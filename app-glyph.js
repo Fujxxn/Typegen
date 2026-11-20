@@ -95,6 +95,12 @@ const glyphActions = {
     if (!clipboard) return;
     checkpoint();
     const o = JSON.parse(clipboard), label = G().label;
+    if (designing()) {                 // design mode: the glyph is added to the canvas, nothing is replaced
+      const d = font.design;
+      for (const c of o.cells) d.cells.add(c);
+      d.strokes.push(...JSON.parse(JSON.stringify(o.strokes))); d.paths.push(...JSON.parse(JSON.stringify(o.paths || [])));
+      return;
+    }
     font.glyphs[curCp] = { adv: o.adv, cells: new Set(o.cells), strokes: o.strokes, paths: o.paths || [], label };
     fitView();
   },

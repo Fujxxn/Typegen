@@ -138,7 +138,7 @@ function drawStrokeLines(g) {
 // A stroke that was not drawn over the image's ink is left exactly as drawn. One that hops from one shape to the
 // next comes back as several strokes: the extra ones are returned.
 function magnetize(st) {
-  if (lettering()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
+  if (lettering() || designing()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
   if (!ui.traceField || !ui.magnet || st.pts.length < 4) return null;
   const field = ui.traceField, map = { k: field.H / rows(), ox: 0, oy: -font.metrics.ascent };
   if (ui.magnetWidth) {
@@ -409,6 +409,7 @@ const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
+  if (zoomKey && e.button === 0) return zoomDragStart(e);          // Z held: a zoom, not a stroke
   if (lettering() && !letteringDown(e)) return;
   const p = gpos(e), g = G();
   if (e.button === 1 || spaceDown || tool === 'hand') {
@@ -423,8 +424,9 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.button !== 0) return;
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
-  if (!lettering() && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
-  const guideKey = !lettering() && !drawsFree && nearGuide(p);
+  const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)
+  if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
+  const guideKey = framed && !drawsFree && nearGuide(p);
   if (guideKey) { checkpoint(); drag = { k: 'metric', key: guideKey }; return; }
   switch (tool) {
     case 'pencil': {
@@ -538,6 +540,7 @@ cv.addEventListener('pointerdown', e => {
 
 /* ----- canvas pointer move: dragging, per tool ----- */
 cv.addEventListener('pointermove', e => {
+  if (drag && drag.k === 'zoom') return zoomDragMove(e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
@@ -548,7 +551,7 @@ cv.addEventListener('pointermove', e => {
   hover = p;
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
-    cv.style.cursor = (spaceDown || tool === 'hand') ? 'grab' : lettering() ? (tool === 'move' ? 'default' : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
+    cv.style.cursor = zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? 'default' : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
     drawSoon();
     return;

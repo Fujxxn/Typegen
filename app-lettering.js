@@ -462,6 +462,7 @@ $('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
 
 /* ----- PNG export ----- */
 function exportPNG(scale) {
+  if (designing()) return exportDesignPNG(scale);
   const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
   if (!r) return toast('Draw something before exporting');
   const out = document.createElement('canvas'); out.width = r.canvas.width; out.height = r.canvas.height;
@@ -498,15 +499,16 @@ function pieceLoaded() {
   syncMode();
 }
 function syncMode() {
-  const on = lettering();
+  const on = lettering(), des = designing();
   document.body.classList.toggle('lettering', on);
-  if (on) { for (const id of ['glyphs', 'style', 'preview']) layout[id].open = false; peek = false; }
-  else layout.material.open = false;
+  document.body.classList.toggle('design', des);
+  if (on || des) { for (const id of ['glyphs', 'style', 'preview']) layout[id].open = false; peek = false; }
+  if (!on) layout.material.open = false;
   applyPanels();
-  if (on && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
+  if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
   $('#wordChip').hidden = !on;
-  $('#exportBtn').textContent = on ? 'Export PNG' : 'Export';
+  $('#exportBtn').textContent = on || des ? 'Export PNG' : 'Export';
   syncWord(); syncMaterial();
   if (on) scheduleMaterial();
 }

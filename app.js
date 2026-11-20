@@ -55,18 +55,23 @@ function newFont() {
     style: { shape: 'block', radius: 0, roundInner: true, cellScale: 0.86, width: 1, slant: 0, tracking: 0 },
     glyphs: {},
     brushes: BR.defaultBrushes(),
-    mode: 'font',                     // 'font' or 'lettering'
+    mode: 'font',                     // 'font', 'lettering' or 'design'
     piece: LT.newPiece(),             // the hand-drawn word of lettering mode
+    design: newDesign(),              // the drawing of design mode: one endless canvas (app-design.js)
     locks: {},                        // brush locks: { [lockKey]: { engine, data } } (locks.js); filled by Locks.lockAll
   };
 }
 const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [], paths: [] });
+const newDesign = () => ({ adv: 24, cells: new Set(), strokes: [], paths: [] });      // (adv: only the Mirror axis reads it)
+const designing = () => font.mode === 'design';
 
 // embed: a project file (saveProject) also carries the frozen engines, helpers and data its locks use (Locks.embed);
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const d = font.design;
+  if (d.strokes.length || d.paths.length || d.cells.size) o.design = { cells: [...d.cells], strokes: d.strokes, paths: d.paths };
   for (const cp in font.glyphs) {
     const g = font.glyphs[cp];
     o.glyphs[cp] = { adv: g.adv, cells: [...g.cells], strokes: g.strokes, paths: g.paths, label: g.label };
@@ -208,7 +213,8 @@ function deserialize(str) {
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
-  f.mode = o.mode === 'lettering' ? 'lettering' : 'font';
+  f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
+  if (o.design) f.design = { adv: 24, cells: new Set((o.design.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(o.design.strokes), paths: cleanPaths(o.design.paths) };
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   return f;
 }
@@ -227,7 +233,7 @@ const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
 let sel = null;                        // node tool selection: { path, node | null }
 
-const G = () => lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+const G = () => designing() ? font.design : lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
 const isEmpty = g => !g || (g.cells.size === 0 && g.strokes.length === 0 && g.paths.length === 0);
 const rows = () => font.metrics.ascent + font.metrics.descent;
 const brushId = () => {                 // id of the node brush in use, if any
@@ -633,6 +639,7 @@ function flushDeferred() {
 }
 
 function glyphChanged(cp = curCp) {
+  if (designing()) return designChanged();
   if (lettering()) return pieceChanged(active);
   cache.delete(cp);
   if (drag) {                             // mid-drag: paint at the next frame, the rest later (see redraw pacing above)
@@ -646,6 +653,7 @@ function glyphChanged(cp = curCp) {
   scheduleSave();
 }
 function redrawAll() {                  // every glyph drawn again, nothing saved (fontChanged without the save)
+  if (designing()) return designChanged(false);
   if (lettering()) return pieceChanged();
   cache.clear();
   for (const cp of tiles.keys()) updateTile(cp);
@@ -653,6 +661,7 @@ function redrawAll() {                  // every glyph drawn again, nothing save
   drawPreview();
 }
 function fontChanged() {
+  if (designing()) return designChanged();
   if (lettering()) return pieceChanged();
   cache.clear();
   for (const cp of tiles.keys()) updateTile(cp);
@@ -665,6 +674,7 @@ function afterLoad(refit = true) {
   Locks.lockAll(font);
   Locks.preload(font);
   cache.clear();
+  designCache = null;
   pieceLoaded();
   if (!font.glyphs[curCp] && !SET_CPS.has(curCp)) curCp = 65;
   sel = null;

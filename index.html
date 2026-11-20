@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261120-pf3">
+<link rel="stylesheet" href="styles.css?v=20261121-pj518g">
 </head>
 <body>
 
@@ -18,8 +18,8 @@
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
-    <div id="modeSeg" title="Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
-      <button data-mode="font">Font</button><button data-mode="lettering">Lettering</button>
+    <div id="modeSeg" title="Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials. Design: one endless canvas to draw on">
+      <button data-mode="font">Font</button><button data-mode="lettering">Lettering</button><button data-mode="design">Design</button>
     </div>
   </div>
   <div class="mb-right">
@@ -285,7 +285,8 @@
       <div><kbd>S</kbd> <kbd>T</kbd></div><div>Style panel, preview panel</div>
       <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
       <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
-      <div><kbd>Ctrl</kbd> + scroll · <kbd>Shift</kbd> <kbd>1</kbd></div><div>Zoom · zoom to fit</div>
+      <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
+      <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
       <div><kbd>\</kbd></div><div>Hide or show the whole interface</div>
       <div><kbd>Ctrl</kbd> <kbd>Z</kbd> · <kbd>Ctrl</kbd> <kbd>S</kbd></div><div>Undo · save project</div>
     </div>
@@ -367,16 +368,17 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261120-p9mt4c"></script>
-<script src="app-canvas.js?v=20261120-p9o7le"></script>
-<script src="app-pointer.js?v=20261120-p9n49a"></script>
-<script src="app-finish.js?v=20261120-p9n499"></script>
-<script src="app-glyph.js?v=20261120-split1"></script>
-<script src="app-ui.js?v=20261120-split1"></script>
+<script src="app.js?v=20261121-pj518g"></script>
+<script src="app-canvas.js?v=20261121-pj6rl8"></script>
+<script src="app-pointer.js?v=20261121-pj518g"></script>
+<script src="app-finish.js?v=20261121-pj1ztd"></script>
+<script src="app-glyph.js?v=20261121-pj518g"></script>
+<script src="app-ui.js?v=20261121-pj518g"></script>
 <script src="app-panels.js?v=20261120-split1"></script>
 <script src="app-prefs.js?v=20261120-pathz3"></script>
-<script src="app-lettering.js?v=20261120-split1"></script>
+<script src="app-lettering.js?v=20261121-pj518g"></script>
 <script src="app-hud.js?v=20261120-pathz2"></script>
+<script src="app-design.js?v=20261121-d2"></script>
 <script src="app-boot.js?v=20261120-p826ur"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>
 <script>if (/regress/.test(location.search)) document.write('<script src="_test/regress/cases.js"><'+'/script><script src="_test/regress/rig.js"><'+'/script>');</script>

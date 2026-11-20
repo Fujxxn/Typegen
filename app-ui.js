@@ -47,7 +47,7 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 
 function setTool(t) {
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
-  if (lettering() && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
+  if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
   if (t !== 'pen') finishPen();
   if (t !== 'node') sel = null;
   tool = t;
@@ -84,6 +84,22 @@ function openPop(items, x, y, above = false, owner = null) {
       input.addEventListener('input', () => { it.set(+input.value); out.textContent = it.fmt(+input.value); });
       row.append(name, input, out);
       pop.append(row);
+      continue;
+    }
+    if (it.input) {                     // a typed value: Enter applies it and closes the menu
+      const row = document.createElement('label'), name = document.createElement('span'), input = document.createElement('input'), unit = document.createElement('output');
+      row.className = 'row pop-input';
+      name.textContent = it.label;
+      Object.assign(input, { type: 'text', inputMode: 'decimal', value: it.value, spellcheck: false });
+      unit.textContent = it.suffix || '';
+      input.addEventListener('keydown', ev => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') { const v = parseFloat(input.value); closePop(); if (Number.isFinite(v)) it.apply(v); }
+        if (ev.key === 'Escape') closePop();
+      });
+      row.append(name, input, unit);
+      pop.append(row);
+      setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
@@ -195,6 +211,7 @@ function runAct(name) {
 cv.addEventListener('contextmenu', e => {
   if (e.altKey) return;                 // Alt + right-drag is brush size
   if (lettering()) return letterMenu(e);
+  if (designing()) return designMenu(e);
   const empty = isEmpty(G()), special = isPUA(curCp) || curCp === 32;
   openPop([
     { label: 'Copy glyph', kbd: 'Ctrl C', run: () => runAct('copy') },
@@ -246,7 +263,7 @@ function menuItems(name) {
       { label: 'Open project…', run: () => $('#fileIn').click() },
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       'sep',
-      lettering() ? { label: 'Export PNG', run: () => exportPNG(2) } : { label: 'Export font (.otf)', run: exportFont },
+      font.mode !== 'font' ? { label: 'Export PNG', run: () => exportPNG(2) } : { label: 'Export font (.otf)', run: exportFont },
     ],
     edit: () => [
       { label: 'Undo', kbd: 'Ctrl Z', disabled: !hist.length, run: undo },
@@ -285,8 +302,8 @@ $$('#menuBar [data-menu]').forEach(b => {
   b.addEventListener('mouseenter', () => { if (menuName && menuName !== name) openMenu(name); });      // like Photoshop: slide along the bar
 });
 
-$('#zoomBtn').onclick = () => { fitView(); draw(); };
-$('#exportBtn').onclick = e => { if (!lettering()) exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
+$('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget); };
+$('#exportBtn').onclick = e => { if (font.mode === 'font') exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
 $('#helpBtn').onclick = () => toggleHelp();
 $('#help').onclick = () => toggleHelp(false);
 function syncUndo() { /* undo and redo live in the menu, which reads the history when it opens */ }
@@ -682,7 +699,7 @@ function holdKind(kind) {
   if (kind && !brushId()) toast(KIND_NAMES[kind] + ' needs a node brush (hold the brush button and pick Cyber sigil)');
   draw();
 }
-window.addEventListener('blur', () => holdKind(''));
+window.addEventListener('blur', () => { holdKind(''); zoomKey = false; });
 
 const TOOL_KEYS = { v: 'move', p: 'pen', k: 'shape', j: 'shape', u: 'shape', a: 'node', c: 'pencil', r: 'rect', g: 'fill', b: 'brush', l: 'line', w: 'width', e: 'eraser', h: 'hand' };
 let tabDownAt = 0, tabOpened = false;
@@ -706,6 +723,11 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && (k === 'c' || k === 'v')) { e.preventDefault(); return runAct(k === 'c' ? 'copy' : 'paste'); }
+  if (mod && (k === '=' || k === '+' || k === '-' || k === '_' || k === '0')) {      // Ctrl + / - / 0: the canvas zooms, not the page
+    e.preventDefault();
+    return k === '0' ? zoomToPct(100) : zoomStep(k === '-' || k === '_' ? -1 : 1);
+  }
+  if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in'; } return; }
   if (mod || e.altKey) return;
   if (k === 'enter') return finishPen();
   if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }
@@ -729,8 +751,10 @@ document.addEventListener('keydown', e => {
   }
   if (SIZE_KEYS[k] && !e.shiftKey && ['brush', 'line', 'width', 'shape'].includes(tool)) { ui.brushW = SIZE_KEYS[k]; toast('Size ' + ui.brushW.toFixed(2)); nodeUI.preview(); return draw(); }
   if (k === '!' || (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }
-  if (k === '+' || k === '=') return zoomAt(cw / 2, chh / 2, 1.25);
-  if (k === '-') return zoomAt(cw / 2, chh / 2, 0.8);
+  if (e.shiftKey && e.code === 'Digit2') return zoomToInk();
+  if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);
+  if (k === '+' || k === '=') return zoomStep(1);
+  if (k === '-' || k === '_') return zoomStep(-1);
   if (k === 'delete' || k === 'backspace') {
     if (tool === 'node' || tool === 'pen') { deleteSelection(); return; }   // never wipe the glyph mid-edit
     return runAct('clear');
@@ -757,6 +781,7 @@ document.addEventListener('keyup', e => {
     draw();
   } else if (HOLD_KEYS[kk] === ui.kind && !kindKey) holdKind('');
   if (e.code === 'Space') { spaceDown = false; setTool(tool); }
+  if (kk === 'z' && zoomKey) { zoomKey = false; if (!drag) setTool(tool); }
   if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {
     const quick = performance.now() - tabDownAt < 250;
     tabDownAt = 0;

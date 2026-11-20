@@ -561,6 +561,7 @@ function endDrag() {
   const g = G(), d = drag;
   drag = null;
   flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)
+  if (d.k === 'zoom') return zoomDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {
@@ -634,7 +635,7 @@ cv.addEventListener('wheel', e => {
     toast('Thickness ' + ui.brushW.toFixed(2));
   } else if (e.ctrlKey || e.metaKey) {
     const p = gpos(e);
-    zoomAt(p.sx, p.sy, Math.exp(-e.deltaY * 0.01));
+    zoomAt(p.sx, p.sy, wheelZoom(e));
   } else {
     view.user = true;
     view.x -= e.deltaX; view.y -= e.deltaY;
@@ -642,8 +643,28 @@ cv.addEventListener('wheel', e => {
   }
 }, { passive: false });
 
-function zoomAt(sx, sy, factor) {
-  const z = clamp(view.z * factor, 3, 160);
+/* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
+// view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a mouse wheel notch is one even
+// step (Shift: a finer one), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS about the pointer,
+// Shift 0 is 100%, Shift 1 fits, Shift 2 zooms to the drawing. Hold Z and drag right / left to zoom smoothly about the
+// press point; Z + click zooms in a level there, Z + Alt + click out.
+const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = 600;
+const ZOOM_LEVELS = [5, 10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2000];
+const zoomPct = () => view.z / Z100 * 100;
+let mouseAt = null, zoomKey = false;                 // pointer over the canvas (screen px); Z held
+cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouseAt = [e.clientX - r.left, e.clientY - r.top]; });
+cv.addEventListener('pointerleave', () => { mouseAt = null; });
+const zoomCentre = () => mouseAt || [cw / 2, chh / 2];
+
+function wheelZoom(e) {
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1), fine = e.shiftKey ? 0.25 : 1;
+  if (Math.abs(dy) >= 50 && Math.abs(e.deltaX) < 1) return Math.pow(1 + 0.2 * fine, -Math.sign(dy));      // a wheel notch
+  return Math.exp(-dy * 0.01 * fine);                                                                       // pinch / smooth scroll
+}
+function zoomAt(sx, sy, factor) { zoomSet(view.z * factor, sx, sy); }
+function zoomSet(z, sx = cw / 2, sy = chh / 2) {
+  z = clamp(z, ZOOM_MIN, ZOOM_MAX);
+  if (Math.abs(z - Math.round(z / Z100 * 100) * Z100 / 100) < 1e-3) z = Math.round(z / Z100 * 100) * Z100 / 100;   // whole percents stay whole
   const k = z / view.z;
   view.user = true;
   view.x = sx - (sx - view.x) * k;
@@ -651,4 +672,73 @@ function zoomAt(sx, sy, factor) {
   view.z = z;
   syncZoom();
   draw();
+}
+const zoomToPct = (pct, at = zoomCentre()) => zoomSet(pct / 100 * Z100, at[0], at[1]);
+function zoomStep(dir, at = zoomCentre()) {          // next level up or down from where the zoom is now
+  const now = zoomPct();
+  const next = dir > 0 ? ZOOM_LEVELS.find(l => l > now * 1.01) : [...ZOOM_LEVELS].reverse().find(l => l < now / 1.01);
+  zoomToPct(next || (dir > 0 ? ZOOM_LEVELS[ZOOM_LEVELS.length - 1] : ZOOM_LEVELS[0]), at);
+}
+// the ink on the canvas, in units: [x0, y0, x1, y1], or null when nothing is drawn
+function inkBox() {
+  const cs = designing() ? designPath().cs : lettering() ? null : gpath(curCp).cs;
+  if (!cs) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+    if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i];
+    if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
+  }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+function zoomToInk() {
+  const b = inkBox();
+  if (!b) { fitView(); return draw(); }
+  const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;
+  const w = Math.max(b[2] - b[0], 0.5), h = Math.max(b[3] - b[1], 0.5);
+  view.z = clamp(Math.min((aw - 120) / w, (ah - 120) / h), ZOOM_MIN, ZOOM_MAX);
+  view.user = true;
+  view.x = ins.l + aw / 2 - (b[0] + b[2]) / 2 * view.z;
+  view.y = ins.t + ah / 2 - (b[1] + b[3]) / 2 * view.z;
+  syncZoom();
+  draw();
+}
+
+// Z + drag: right zooms in, left zooms out, about the point pressed
+function zoomDragStart(e) {
+  const r = cv.getBoundingClientRect();
+  drag = { k: 'zoom', cx: e.clientX, sx: e.clientX - r.left, sy: e.clientY - r.top, z0: view.z, moved: false, out: e.altKey };
+  cv.style.cursor = e.altKey ? 'zoom-out' : 'zoom-in';
+}
+function zoomDragMove(e) {
+  const dx = e.clientX - drag.cx;
+  if (Math.abs(dx) > 3) drag.moved = true;
+  if (!drag.moved) return;
+  const z = clamp(drag.z0 * Math.exp(dx * 0.008), ZOOM_MIN, ZOOM_MAX), k = z / view.z;
+  view.user = true;
+  view.x = drag.sx - (drag.sx - view.x) * k;
+  view.y = drag.sy - (drag.sy - view.y) * k;
+  view.z = z;
+  syncZoom();
+  drawSoon();
+}
+function zoomDragEnd(d) {
+  if (!d.moved) zoomStep(d.out ? -1 : 1, [d.sx, d.sy]); else draw();
+  cv.style.cursor = zoomKey ? 'zoom-in' : '';
+}
+
+// the zoom menu, under the percentage in the menu bar: type an exact value, or pick a level
+function zoomMenu(anchor) {
+  const r = anchor.getBoundingClientRect();
+  openPop([
+    { input: true, label: 'Zoom', suffix: '%', value: Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, [cw / 2, chh / 2]); } },
+    'sep',
+    { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
+    { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
+    'sep',
+    { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
+    { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+    { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, [cw / 2, chh / 2]) },
+    'sep',
+    ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, [cw / 2, chh / 2]) })),
+  ], r.right - 200, r.bottom + 6, false, 'zoom');
 }

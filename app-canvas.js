@@ -111,6 +111,7 @@ function resizeCanvas() {
 
 function fitView() {
   if (lettering()) return fitLettering();
+  if (designing()) return fitDesign();
   const g = G(), m = font.metrics, h = rows();
   const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;   // area not covered by docked UI
   view.z = clamp(Math.min((aw - 220) / g.adv, (ah - 60) / h), 4, 70);
@@ -119,7 +120,7 @@ function fitView() {
   view.y = Math.round(ins.t + (ah - h * view.z) / 2 + m.ascent * view.z);
   syncZoom();
 }
-const syncZoom = () => { $('#zoomBtn').textContent = Math.round(view.z / 30 * 100) + '%'; };
+const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent = (p < 10 ? p.toFixed(1) : Math.round(p)) + '%'; };
 
 /* ----- the canvas background: kept in its own canvas, copied in each frame ----- */
 // Fill, frame label, white frame, tracing image, reference letter and grid sit under the ink and only change when the
@@ -159,11 +160,13 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
       c.drawImage(ui.traceImg, fx, fy, fh * ui.traceImg.width / ui.traceImg.height, fh);
       c.globalAlpha = 1;
     }
-    // faint reference letter to trace over
+    // faint reference letter to trace over: its ink centred across the frame, standing on the baseline
     if (ref) {
+      const ch = String.fromCodePoint(curCp);
       c.font = `${m.cap * z / 0.716}px Arial, Helvetica, sans-serif`;
       c.fillStyle = 'rgba(13,153,255,0.13)';
-      c.fillText(String.fromCodePoint(curCp), fx + 0.5 * z, view.y);
+      const tm = c.measureText(ch), il = tm.actualBoundingBoxLeft || 0, ir = tm.actualBoundingBoxRight || tm.width;
+      c.fillText(ch, fx + fw / 2 - (ir - il) / 2, view.y);
     }
     // grid
     if (grid) {
@@ -177,7 +180,7 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
     c.restore();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(bgCvs, 0, 0);
+  if (bgCvs.width && bgCvs.height) ctx.drawImage(bgCvs, 0, 0);      // (a canvas of no size yet, at boot in a hidden window, cannot be copied)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#fff';
   ctx.font = '11px Inter, "Segoe UI", system-ui, sans-serif';
@@ -190,16 +193,16 @@ function draw() {
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
   if (lettering()) return drawLettering();
-  const g = G(), m = font.metrics, z = view.z;
+  const g = G(), m = font.metrics, z = view.z, des = designing();
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
-  paintBackground(g, m, z, fx, fy, fw, fh);
+  if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);
 
   // ink
   ctx.save();
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   ctx.fillStyle = '#111';
-  ctx.fill(gpath(curCp).p, 'nonzero');
+  ctx.fill(des ? designPath().p : gpath(curCp).p, 'nonzero');
   if (drag?.k === 'line') {
     const tmp = [];
     strokeContours({ w: ui.brushW, pts: [drag.a.x, drag.a.y, drag.b.x, drag.b.y] }, tmp);
@@ -225,9 +228,11 @@ function draw() {
     ctx.textAlign = 'right';
     ctx.fillText(label, fx - 32, y + 3);
   };
-  guide(m.cap, 'Cap', 'rgba(13,153,255,0.75)');
-  guide(m.xh, 'x-height', 'rgba(13,153,255,0.75)');
-  guide(0, 'Baseline', '#f24822');
+  if (!des) {
+    guide(m.cap, 'Cap', 'rgba(13,153,255,0.75)');
+    guide(m.xh, 'x-height', 'rgba(13,153,255,0.75)');
+    guide(0, 'Baseline', '#f24822');
+  }
   ctx.textAlign = 'left';
 
   // hover cell / rectangle preview
@@ -262,7 +267,8 @@ function draw() {
   paintWingGhost(z);
   ctx.restore();
 
-  // frame outline + width handle
+  // frame outline + width handle (design mode: no frame)
+  if (des) return syncBar();
   ctx.strokeStyle = '#0d99ff';
   ctx.lineWidth = 1;
   ctx.strokeRect(fx - 0.5, fy - 0.5, fw + 1, fh + 1);

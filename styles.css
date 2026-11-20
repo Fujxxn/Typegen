@@ -227,6 +227,8 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu hr, dialog hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .menu .row { padding: 2px 8px; }
 .menu .row > span { width: 60px; }
+.menu .pop-input input { flex: 1; min-width: 0; width: 70px; height: 24px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; color: var(--text); font: inherit; font-variant-numeric: tabular-nums; outline: none; }
+.menu .pop-input output { width: auto; }
 
 /* ---------- panels ---------- */
 .panel {
@@ -442,6 +444,8 @@ dialog p { margin: 8px 0; }
 #wordIn:focus { border-color: var(--accent); outline: none; }
 #toolbar #matBtn { display: none; }
 body.lettering #toolbar #matBtn { display: grid; }
+body.design #toolbar #glyphChip, body.design #toolbar #glyphChip + .sep, body.design #toolbar [data-slot="grid"],
+body.design #toolbar #styleBtn, body.design #toolbar #previewBtn { display: none; }
 body.lettering #toolbar #glyphChip, body.lettering #toolbar #glyphChip + .sep, body.lettering #toolbar [data-slot="grid"],
 body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display: none; }
 #p-material { width: 250px; }
