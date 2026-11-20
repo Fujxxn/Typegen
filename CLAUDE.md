@@ -5,14 +5,14 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 
 ## Finding code: use the map, not the big files
 
-`brushes.js` (9.4k lines) and `app.js` (5.6k) are too big to read. **Don't read them top to bottom.** Use the code map in `docs/map/` instead:
+`brushes.js` (9.4k lines) is too big to read, and the app is spread over 11 `app*.js` files (300–800 lines each). **Don't read files top to bottom.** Use the code map in `docs/map/` instead:
 
-1. `docs/map/README.md`: every file, plus the section line ranges of each big file. Read this first.
-2. `docs/map/<file>.md`: every top-level function and table in a file, with its line and the comment above it. Grep these pages by meaning: `grep -ri "thorn\|spike" docs/map/`.
+1. `docs/map/README.md`: every file, plus the section line ranges of each file. Read this first.
+2. `docs/map/<file>.md`: every top-level function and table in a file, with its line and the comment above it. Functions over 150 lines (e.g. `sigilShape`, ~1,000) also list their inner helpers and inner markers. Grep these pages by meaning: `grep -ri "thorn\|spike" docs/map/`.
 3. `docs/map/registries.md`: brush nodes (`NODE_DEFS`), preset brushes, Cyber sigil styles, TGBrush exports, menu items, key bindings.
 4. Then read only the section you need: `sed -n START,ENDp file`, about 50–150 lines. Line numbers are as of the last commit, so confirm them with `grep -n "name" file`.
 
-The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-commit`, turned on by `git config core.hooksPath .githooks`) rewrites it on every commit. During a session you can refresh it with `node _test/tools/map.js`. Never hand-edit `docs/map/`. If a big file has an unmarked stretch, add a landmark to `LANDMARKS` in `map.js`, not a marker comment in `brushes.js`, because its bytes are lock-hashed.
+The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-commit`, turned on by `git config core.hooksPath .githooks`) rewrites it on every commit. During a session you can refresh it with `node _test/tools/map.js`. Never hand-edit `docs/map/`. Sections come from marker comments: `/* ---------------- title ---------------- */` for a section and `/* ----- title ----- */` for a sub-section. Add markers freely in the app files. In `brushes.js`, add a landmark to `LANDMARKS` in `map.js` instead, because its bytes are lock-hashed (sections tagged *(map landmark)* come from there).
 
 ## Where things live
 
@@ -35,7 +35,17 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | File | Lines | Role |
 |---|---|---|
 | `brushes.js` | ~9.4k | All brush/style engines (`TGBrush` factory). Sections: `grep -n "^/\* -------" brushes.js` |
-| `app.js` | ~5.5k | UI, canvas, tools, export, Switcher |
+| `app.js` | ~650 | The app, part 1: state, history & persistence (`serialize` / `deserialize`, the `brushVersion` loader), geometry, change notifications. Its header explains the split |
+| `app-canvas.js` | ~300 | glyph overview panel, editor canvas, `draw()` |
+| `app-pointer.js` | ~680 | pointer tools: pen, thickness, magnetic tracing, Snap brain, `finishStroke`, canvas pointer down / move |
+| `app-finish.js` | ~650 | what a stroke becomes when let go (circuit / iron / wing), Shape / Sweep & fill / Paint tools, `endDrag`, zoom |
+| `app-glyph.js` | ~230 | glyph actions, preview strip, export |
+| `app-ui.js` | ~780 | toolbar, popup, menu bar (`menuItems`), panels, project files, font import, keyboard |
+| `app-panels.js` | ~760 | circuit / ironwork / wing panels, brush status strip, how-to thumbnails |
+| `app-prefs.js` | ~280 | brush locks UI, Edit › Preferences, node editor + processor wiring |
+| `app-lettering.js` | ~530 | lettering mode |
+| `app-hud.js` | ~770 | switchers: wing tooltips, hold Tab / Shift+Tab, hold B brush picker |
+| `app-boot.js` | ~30 | boot + `window.typegen` (test hook). Always last |
 | `nodes-ui.js` | | Node/brush editor UI |
 | `locks.js` | | Brush locks (frozen engines, forks) |
 | `seedlib.js` | | Seed library (`SEED_LIBS`, dealing) |
@@ -49,7 +59,8 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 ## Rules that save time
 
 - **`brushes.js` and `helpers.js` bytes are hashed into brush-lock engine ids.** Any edit (even a comment) makes a new engine id. That is fine for real brush work; don't touch them for cosmetic reasons. Their comments still name old paths (`_test/sigil-refs/…`, `_test/rib-out/…`, `_test/ribseeds/…`) — see the mapping below.
-- After editing a root `.js`/`.css`, bump its `?v=` tag in `index.html`.
+- **The app files share one scope.** `app.js` and `app-*.js` are classic scripts: a top-level `const`/`function` in one is visible in all the others. Code that runs at load can only call functions from its own file or an earlier one. Event handlers can call anything. Boot is in `app-boot.js`, which loads last. A new top-level name must not clash with one in another app file (that's a SyntaxError at load).
+- `?v=` tags in `index.html`: a project hook (`.claude/settings.json`, PostToolUse on Edit/Write) bumps the tag of any root `.js`/`.css` that Claude edits. For edits made some other way, run `node _test/tools/bump-version.js --changed`. `node _test/check.js` fails when a changed file still has its old tag.
 - `sigil-seeds.js` `refs` still say `_test/sigil-refs/…` (it is lock data); `seedlib.js` remaps that to `references/sigil/` when loading.
 - Before a risky edit, copy the file to `backups/<name>.pre-<task>-<date>.<ext>`.
 - `.ignore` hides `backups/` and frozen `engines/` copies from search (Grep/Glob/rg). To search them, pass the path explicitly or use `rg --no-ignore`.
@@ -63,8 +74,11 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 
 ## Checks
 
+**Start with `node _test/check.js`.** It runs syntax, `?v=` tags, map freshness, the unit tests (without the slow one) and the plug test in about 10 s. `--unit` adds the slow test and Python, `--render` runs the 35-letter regression, `--ui` runs every UI scene, and `--full` runs all of it plus lock routing. Headless Edge checks run one at a time, because two at once can time out.
+
 | Command | What it checks | Time |
 |---|---|---|
+| `node _test/check.js [--unit\|--render\|--ui\|--full] [-v]` | the tiers above, one summary line per check, exit 1 on failure | 10 s / 3 min / 1 min / 4 min / ~8 min |
 | `node --test _test/locks.test.js _test/regress/plug.test.js` | lock logic; app talks to the engine only through the plug | seconds |
 | `node --test _test/*.test.js` | all Node unit tests (`sigil-growth` is the slow one) | ~2.5 min |
 | `python -W ignore -m unittest _test/test_autoupdate.py` | watcher, endpoint, `--fork`, `--snapshot` | ~10 s |
@@ -90,14 +104,14 @@ Anchors are names, not line numbers. Find each one in `docs/map/` or with `grep 
 | **Change how one existing brush or style looks** | Don't touch `brushes.js`. Fork it: `python autoupdate.py --fork '<key>'` and edit the printed `engines/fork-*.js` (see Brush locks) | `run.js --as-locked`: only that key's cases may change |
 | **Add a brush node** (one new effect) | `brushes.js`: an entry in `NODE_DEFS`, in the right `/* ----- group ----- */` (`in`/`out` type, `params` built with `num()`/`opt()`, `fn`) → its id in `NODE_MENU` so the Add menu shows it. Thumbnails in `nodes-ui.js` are automatic; add a `THUMB_CTX` entry only if it needs join context | `node --test _test/*.test.js`, `run.js` (unchanged cases must stay pixel-exact) |
 | **Add a preset brush** | `defaultBrushes()` in `brushes.js` → for old projects, an **add-only** step in the `brushVersion` block of the app.js project loader (`if (!f.brushes.some(x => x.id === id)) push`; never replace an existing preset) and raise `brushVersion` in the save object (`app: 'typegen'`) → `DEFAULT_IDS` + `BW` in `_test/regress/cases.js` | `run.js --only brush-<id> --write` for the new case only, then `run.js` |
-| **Add a Cyber sigil style** | Engine: `SIGIL_STYLES` (+ `sigilWhole` / `parseSigilSty` if it is drawn whole) in `brushes.js`. UI: `SIGIL_STYLE_LIST` (+ `SIGIL_VARIANTS` for variations) in `app.js`. Seeds: an `L(...)` row in `SEED_LIBS`. References: `references/sigil/`. Cases: the "Cyber sigil styles" block in `cases.js` | `run.js`; compare renders with the reference (no code-review agent for brush looks) |
+| **Add a Cyber sigil style** | Engine: `SIGIL_STYLES` (+ `sigilWhole` / `parseSigilSty` if it is drawn whole) in `brushes.js`. UI: `SIGIL_STYLE_LIST` (+ `SIGIL_VARIANTS` for variations) in `app-hud.js`. Seeds: an `L(...)` row in `SEED_LIBS`. References: `references/sigil/`. Cases: the "Cyber sigil styles" block in `cases.js` | `run.js`; compare renders with the reference (no code-review agent for brush looks) |
 | **Add a seed library / deck** | One `L(brush, style, id, title, …)` row in `SEED_LIBS` (`brushes.js`). `seedlib.js` lists it with no change | open Window › Seed library |
-| **Add a menu item** | `menuItems()` in `app.js` (`{ label, kbd, run, checked, disabled }`) | `node _test/regress/ui.js menubar` |
-| **Add a keyboard shortcut** | The `keyboard` section of `app.js` (`document.addEventListener('keydown'`). Lettering mode handles its keys first, in `letteringKey`. Add it to the `#help` card in `index.html` and to the menu's `kbd` if it has one. Check `registries.md` › Keyboard for clashes first | try it in the app |
-| **Add a Preferences page** | `index.html`: a `data-page` button + `<section class="pf-page" data-page=…>` in `#prefsDlg`. `app.js`: the Preferences section (`openPrefs`, `PREFS_TIPS`) | `node _test/regress/ui.js prefs` |
+| **Add a menu item** | `menuItems()` in `app-ui.js` (`{ label, kbd, run, checked, disabled }`) | `node _test/regress/ui.js menubar` |
+| **Add a keyboard shortcut** | The `keyboard` section of `app-ui.js` (`document.addEventListener('keydown'`). Lettering mode handles its keys first, in `letteringKey` (`app-lettering.js`); the switchers have their own in `app-hud.js`. Add it to the `#help` card in `index.html` and to the menu's `kbd` if it has one. Check `registries.md` › Keyboard for clashes first | try it in the app |
+| **Add a Preferences page** | `index.html`: a `data-page` button + `<section class="pf-page" data-page=…>` in `#prefsDlg`. `app-prefs.js`: the Preferences section (`openPrefs`, `PREFS_TIPS`) | `node _test/regress/ui.js prefs` |
 | **Add a UI regression scene** | `SCENES` in `_test/regress/ui.js` + a `scene === '<name>'` branch in `_test/regress/rig.js` | `node _test/regress/ui.js <name>` |
-| **Add a root module** | new root `.js` + a `<script>` tag in `index.html` in load order (engine before `locks.js`, UI before `app.js`). The map picks it up on the next run | `node _test/tools/map.js` |
-| **Add a review render script** | `_test/<topic>.js`. It writes to `passes/<topic>/` via the save server (launch config `typegen-rib`) and never to `_test/` | — |
+| **Add a root module** | new root `.js` + a `<script>` tag in `index.html` in load order (engine before `locks.js`, UI modules before `app.js`; a new app part goes between `app.js` and `app-boot.js`). The map picks it up on the next run | `node _test/tools/map.js` |
+| **Add a review render script** | `_test/rigs/<topic>.js` (in-app rig) or `_test/measure/<topic>.js` (compares with a reference). It writes to `passes/<topic>/` via the save server (launch config `typegen-rib`) and never to `_test/` | — |
 
 ## Working style
 
@@ -105,6 +119,8 @@ Anchors are names, not line numbers. Find each one in `docs/map/` or with `grep 
 - One session per file at a time; check `git status` before starting.
 
 ## Old path → new path (2026-11-20 reorg; full move list in `docs/logs/reorg-2026-11-20.txt`)
+
+Old docs (`docs/logs/`, `docs/superpowers/`) and comments in `brushes.js` / seed data keep the old paths. Read them through this table.
 
 | Old | New |
 |---|---|
@@ -118,3 +134,8 @@ Anchors are names, not line numbers. Find each one in `docs/map/` or with `grep 
 | root review PNGs (`snap-*`, `cyber-sigil-*`, `joint-*`, …) | `passes/<topic>/` |
 | `Sigil.json`, `*.typegen.json` | `projects/` |
 | `handoff/`, `brush-match-log.md` | `docs/handoff/`, `docs/logs/` |
+| `_test/<rig>.js` (circuit, iron, wing, ribcage, sigil-styles, snap, fork, demofit, …) | `_test/rigs/` |
+| `_test/<x>-closeup.js`, `*-measure.js`, `sigil-recreate.js`, `blade-seeds.js`, `side.py`, `iron_trace.py` | `_test/measure/` |
+| `_test/sigil-stress.js`, `ribstress.js`, `snap-finish-stress.js`, `snap-wobble.js` | `_test/stress/` |
+| `_test/snap-brain-*.js` | `_test/snap-brain/` |
+| `app.js` (one 5.6k-line file) | `app.js` + `app-*.js` (11 files, same code, split by section) |

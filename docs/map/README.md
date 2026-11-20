@@ -29,7 +29,17 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
-| `app.js` | 5614 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 656 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app-canvas.js` | 302 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
+| `app-pointer.js` | 684 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 653 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-glyph.js` | 229 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
+| `app-ui.js` | 780 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-panels.js` | 764 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
+| `app-prefs.js` | 282 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
+| `app-lettering.js` | 531 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-hud.js` | 774 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-boot.js` | 26 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
@@ -41,26 +51,50 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 296–535  node library: one small effect each  _(240 lines)_
 - 536–1464  rib sweep: a body of slanted ribs, claws and a holed spine (ribcage / feather)  _(929 lines)_
+  - 543–780  rib sweep: seeds and band style (bandMass, bandPlan, bandLay) *(map landmark)*  _(238 lines)_
+  - 781–994  rib sweep: spine style *(map landmark)*  _(214 lines)_
+  - 995–1464  rib sweep: claws, then ribInk (the whole Ribcage drawing) *(map landmark)*  _(470 lines)_
 - 1465–1591  circuit: printed-circuit artwork  _(127 lines)_
 - 1592–2319  iron: wrought-iron gate work  _(728 lines)_
+  - 1606–1740  iron: strokes snapped to bars, waves, circles, boxes *(map landmark)*  _(135 lines)_
+  - 1741–2114  iron: finishing a stroke, splines, several pieces at once (ironMulti) *(map landmark)*  _(374 lines)_
+  - 2115–2319  iron: gate layout *(map landmark)*  _(205 lines)_
 - 2320–2863  wing blades: hard-edged lances that share a hub of fins  _(544 lines)_
-- 2864–4103  node definitions: every node type (NODE_DEFS), then NODE_MENU *(no marker in source)*  _(1240 lines)_
+  - 2326–2546  wing: layout, geometry, hull, welds, seat, cut fit, pick, snap *(map landmark)*  _(221 lines)_
+  - 2547–2709  wing: the pieces (thorn, cut, lance, panel, hub, link) *(map landmark)*  _(163 lines)_
+  - 2710–2863  wing: styles and soft edges, several pieces at once (wingMulti), fins *(map landmark)*  _(154 lines)_
+- 2864–4103  node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  _(1240 lines)_
   - 2867–3312  line effects: path -> path  _(446 lines)_
   - 3313–3379  point makers: path -> points  _(67 lines)_
   - 3380–3701  line shapes: path -> shape  _(322 lines)_
   - 3702–3965  stamps: one mark on every point  _(264 lines)_
   - 3966–4103  shape effects: shape -> shape  _(138 lines)_
 - 4104–4111  running a graph  _(8 lines)_
-- 4112–4189  processor: temporary nodes on a brush  _(78 lines)_
-- 4190–6008  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(no marker in source)*  _(1819 lines)_
+- 4112–4183  processor: temporary nodes on a brush  _(72 lines)_
+- 4184–6008  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  _(1825 lines)_
+  - 4205–4310  Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  _(106 lines)_
+  - 4311–4738  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
+  - 4739–4838  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
+  - 4839–6008  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
 - 6009–6436  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(428 lines)_
 - 6437–6476  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
 - 6477–7147  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6536–6598  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6599–7147  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
 - 7148–8002  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(855 lines)_
+  - 7216–7281  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7282–7836  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7837–8002  Snap: repair and loops *(map landmark)*  _(166 lines)_
 - 8003–8076  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
 - 8077–8157  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
 - 8158–8917  outline: all the rim ink in a letter, joined, drawn as its edge only  _(760 lines)_
+  - 8163–8286  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
+  - 8287–8917  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(631 lines)_
 - 8918–9425  presets and loading  _(508 lines)_
+  - 8923–9088  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9089–9196  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9197–9376  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
+  - 9377–9425  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
 
 ### locks.js
 
@@ -99,53 +133,97 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 34–258  state  _(225 lines)_
-- 259–287  history & persistence  _(29 lines)_
-- 288–589  geometry: glyph -> contours  _(302 lines)_
-  - 393–589  vector outlines: paths of nodes with bezier handles  _(197 lines)_
-- 590–642  change notifications  _(53 lines)_
-- 643–735  glyph overview (left panel)  _(93 lines)_
-- 736–940  editor canvas  _(205 lines)_
-- 941–2254  pointer tools  _(1314 lines)_
-  - 943–1021  pen and node editing  _(79 lines)_
-  - 1022–1068  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
-  - 1069–1095  magnetic tracing  _(27 lines)_
-  - 1096–1098  brushes  _(3 lines)_
-  - 1099–2254  the Snap brain (snapBrainOut): a small model inside the brush  _(1156 lines)_
-- 2255–2377  glyph actions  _(123 lines)_
-- 2378–2425  preview strip  _(48 lines)_
-- 2426–2479  export  _(54 lines)_
-- 2480–4293  UI wiring  _(1814 lines)_
-  - 2493–2540  tools  _(48 lines)_
-  - 2541–2592  one shared popup: main menu, right-click menu, tool flyouts  _(52 lines)_
-  - 2593–2661  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
-  - 2662–2689  right-click on the canvas: everything you can do to this glyph  _(28 lines)_
-  - 2690–2706  main menu  _(17 lines)_
-  - 2707–2767  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(61 lines)_
-  - 2768–2914  panels: closed by default, draggable, dock to the left or right edge  _(147 lines)_
-  - 2915–2964  style panel  _(50 lines)_
-  - 2965–3004  project files  _(40 lines)_
-  - 3005–3023  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 3024–3099  import an existing font as editable outlines  _(76 lines)_
-  - 3100–3128  add character dialog  _(29 lines)_
-  - 3129–3255  keyboard  _(127 lines)_
-  - 3256–3320  circuit elements panel: shown while a circuit brush is in hand  _(65 lines)_
-  - 3321–3405  ironwork elements panel: shown while an ironwork brush is in hand  _(85 lines)_
-  - 3406–3570  Wing blade panel: pieces, one-drag wings, armour cuts, looks  _(165 lines)_
-  - 3571–3905  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(335 lines)_
-  - 3906–4015  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(110 lines)_
-  - 4016–4080  brush locks: Edit > Preferences > Brush locks (locks.js)  _(65 lines)_
-  - 4081–4261  Preferences (Edit > Preferences…, Ctrl K): a modal window with a page list; one page so far, Brush locks  _(181 lines)_
-  - 4262–4293  brush node editor (nodes-ui.js)  _(32 lines)_
-- 4294–4295  boot  _(2 lines)_
-- 4296–5614  lettering mode  _(1319 lines)_
-  - 4371–4431  material image: rendered when the ink settles, never while a stroke is being drawn  _(61 lines)_
-  - 4432–4565  drawing the piece  _(134 lines)_
-  - 4566–4624  pointer: choosing the letter, and the Move tool  _(59 lines)_
-  - 4625–4675  keys and menus  _(51 lines)_
-  - 4676–4715  the word field  _(40 lines)_
-  - 4716–4752  material panel  _(37 lines)_
-  - 4753–4771  PNG export  _(19 lines)_
-  - 4772–4840  switching modes, loading  _(69 lines)_
-  - 4841–5299  wing blade: icons, animated tooltips, hold-a-key switcher  _(459 lines)_
-  - 5300–5614  hold B: every brush, each with a picture of what it is for  _(315 lines)_
+- 49–273  state  _(225 lines)_
+- 274–302  history & persistence  _(29 lines)_
+- 303–604  geometry: glyph -> contours  _(302 lines)_
+  - 408–604  vector outlines: paths of nodes with bezier handles  _(197 lines)_
+- 605–656  change notifications  _(52 lines)_
+
+### app-canvas.js
+
+- 6–98  glyph overview (left panel)  _(93 lines)_
+- 99–302  editor canvas  _(204 lines)_
+
+### app-pointer.js
+
+- 6–684  pointer tools  _(679 lines)_
+  - 8–86  pen and node editing  _(79 lines)_
+  - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
+  - 134–160  magnetic tracing  _(27 lines)_
+  - 161–163  brushes  _(3 lines)_
+  - 164–194  the Snap brain (snapBrainOut): a small model inside the brush  _(31 lines)_
+  - 195–229  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
+  - 230–304  finishing a stroke: smooth, thin out, split at corners  _(75 lines)_
+  - 305–408  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
+  - 409–538  canvas pointer down: what a press starts, per tool  _(130 lines)_
+  - 539–684  canvas pointer move: dragging, per tool  _(146 lines)_
+
+### app-finish.js
+
+- 6–653  stroke finishing and the shape tools  _(648 lines)_
+  - 8–111  circuit: tidy a stroke onto the board grid  _(104 lines)_
+  - 112–178  ironwork: fit a stroke to the ironwork already there, Mirror  _(67 lines)_
+  - 179–283  wing blade: what a stroke turns into when let go, the ghost while drawing  _(105 lines)_
+  - 284–312  Shape tool (shapetool.js)  _(29 lines)_
+  - 313–410  Sweep & fill tool (sweepfill.js)  _(98 lines)_
+  - 411–461  Paint & sharpen tool (paintshape.js)  _(51 lines)_
+  - 462–546  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
+  - 547–653  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(107 lines)_
+
+### app-glyph.js
+
+- 6–128  glyph actions  _(123 lines)_
+- 129–176  preview strip  _(48 lines)_
+- 177–229  export  _(53 lines)_
+
+### app-ui.js
+
+- 6–780  UI wiring  _(775 lines)_
+  - 19–66  tools  _(48 lines)_
+  - 67–118  one shared popup: main menu, right-click menu, tool flyouts  _(52 lines)_
+  - 119–187  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
+  - 188–215  right-click on the canvas: everything you can do to this glyph  _(28 lines)_
+  - 216–232  main menu  _(17 lines)_
+  - 233–293  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(61 lines)_
+  - 294–440  panels: closed by default, draggable, dock to the left or right edge  _(147 lines)_
+  - 441–490  style panel  _(50 lines)_
+  - 491–530  project files  _(40 lines)_
+  - 531–549  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
+  - 550–625  import an existing font as editable outlines  _(76 lines)_
+  - 626–654  add character dialog  _(29 lines)_
+  - 655–780  keyboard  _(126 lines)_
+
+### app-panels.js
+
+  - 6–70  circuit elements panel: shown while a circuit brush is in hand  _(65 lines)_
+  - 71–155  ironwork elements panel: shown while an ironwork brush is in hand  _(85 lines)_
+  - 156–320  Wing blade panel: pieces, one-drag wings, armour cuts, looks  _(165 lines)_
+  - 321–655  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(335 lines)_
+  - 656–764  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
+
+### app-prefs.js
+
+  - 6–70  brush locks: Edit > Preferences > Brush locks (locks.js)  _(65 lines)_
+  - 71–251  Preferences (Edit > Preferences…, Ctrl K): a modal window with a page list; one page so far, Brush locks  _(181 lines)_
+  - 252–282  brush node editor (nodes-ui.js)  _(31 lines)_
+
+### app-lettering.js
+
+- 6–531  lettering mode  _(526 lines)_
+  - 81–141  material image: rendered when the ink settles, never while a stroke is being drawn  _(61 lines)_
+  - 142–275  drawing the piece  _(134 lines)_
+  - 276–334  pointer: choosing the letter, and the Move tool  _(59 lines)_
+  - 335–385  keys and menus  _(51 lines)_
+  - 386–425  the word field  _(40 lines)_
+  - 426–462  material panel  _(37 lines)_
+  - 463–481  PNG export  _(19 lines)_
+  - 482–531  switching modes, loading  _(50 lines)_
+
+### app-hud.js
+
+  - 6–464  wing blade: icons, animated tooltips, hold-a-key switcher  _(459 lines)_
+  - 465–774  hold B: every brush, each with a picture of what it is for  _(310 lines)_
+
+### app-boot.js
+
+- 6–26  boot  _(21 lines)_

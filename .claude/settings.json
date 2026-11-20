@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/_test/tools/bump-version.js\" --hook",
+            "timeout": 10,
+            "statusMessage": "Bumping ?v= tag in index.html"
+          }
+        ]
+      }
+    ]
+  }
+}

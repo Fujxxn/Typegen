@@ -14,5 +14,8 @@ test('code map covers the big files and the registries', () => {
   assert.match(out['registries.md'], /\| `cybersigil` \| Cyber sigil \|/);
   assert.match(out['registries.md'], /\| edit \| Preferences… \| Ctrl K \|/);
   assert.match(out['brushes.md'], /- `sigilShape` :\d+/);
-  assert.match(out['app.md'], /- `menuItems` :\d+/);
+  assert.match(out['app-ui.md'], /- `menuItems` :\d+/);
+  assert.match(out['README.md'], /### app-finish\.js/, 'every app file has its sections');
+  assert.match(out['brushes.md'], /- `sigilShape` :\d+ \*\*\[\d+ lines\]\*\*/, 'big functions show their size');
+  assert.match(out['registries.md'], /## Menu bar — `menuItems\(\)` in app-ui\.js/);
 });

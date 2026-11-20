@@ -1,0 +1,531 @@
+/* Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes.
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ---------------- lettering mode ---------------- */
+// One hand-drawn word instead of a font. Each letter of font.piece is drawn on like a glyph (it has strokes and
+// paths of its own, in its own local coordinates) and carries its own placement, so it can be moved, scaled and
+// turned without touching the drawing. While this mode is on, G() is the letter being drawn on and gpos() gives
+// positions inside that letter, which is what lets every drawing tool above work here unchanged.
+// Materials (material.js) are rendered from the finished ink of the whole piece.
+
+const lettering = () => font.mode === 'lettering';
+const piece = () => font.piece;
+let active = null;                      // the letter the drawing tools act on
+let selL = null;                        // the letter selected with the Move tool
+let letterClip = null;                  // a copied drawing
+const lcache = new WeakMap();           // letter -> { cs, p, bb }
+const letterG = () => active || newGlyph(0);
+const guideSpec = fam => TRACE_FONTS[fam] || TRACE_FONTS.sans;
+const meas = document.createElement('canvas').getContext('2d');
+const capPxOf = new Map();
+function capPx(fam) {                   // cap height of the guide font at 200 px
+  if (!capPxOf.has(fam)) { meas.font = guideSpec(fam).replace('{s}', 200); capPxOf.set(fam, meas.measureText('H').actualBoundingBoxAscent || 143); }
+  return capPxOf.get(fam);
+}
+function guideWidth(ch, fam) {
+  const u = font.metrics.cap / capPx(fam);
+  meas.font = guideSpec(fam).replace('{s}', 200);
+  return clamp(Math.round(meas.measureText(ch).width * u * 100) / 100, 0.5, 60);
+}
+function prepLetter(L) { if (!L.cells) L.cells = new Set(); L.adv = L.w; LT.setPivot(L, font.metrics.cap); return L; }
+function layoutPiece() {
+  const p = piece();
+  p.letters.forEach(prepLetter);
+  LT.layout(p, guideWidth('n', p.family));
+}
+function lpath(L) {
+  let e = lcache.get(L);
+  if (!e) {
+    if (!L.cells) prepLetter(L);        // a letter straight from a file
+    const cs = buildContours(L);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const c of cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+      if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i];
+      if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
+    }
+    e = { cs, p: new Path2D(toD(cs)), bb: x0 <= x1 ? [x0, y0, x1, y1] : null };
+    lcache.set(L, e);
+  }
+  return e;
+}
+// the letter's box in its own coordinates: the guide, grown to hold the ink
+function letterBox(L) {
+  const bb = lpath(L).bb, cap = font.metrics.cap;
+  return bb ? [Math.min(0, bb[0]), Math.min(-cap, bb[1]), Math.max(L.w, bb[2]), Math.max(0, bb[3])] : [0, -cap, L.w, 0];
+}
+const boxCorners = L => { const b = letterBox(L); return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(c => LT.toPiece(L, c[0], c[1])); };
+const piecePos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z }; };
+const toScreen = q => [view.x + q[0] * view.z, view.y + q[1] * view.z];
+const meanScale = L => (L ? Math.sqrt(Math.abs(L.sx * L.sy)) : 1);
+
+// Which letter is at this point of the piece: ink first, then the guide box, then (loose) the nearest box.
+function pickLetter(x, y, loose) {
+  const ls = piece().letters;
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const q = LT.toLocal(ls[i], x, y);
+    if (meas.isPointInPath(lpath(ls[i]).p, q[0], q[1], 'nonzero')) return ls[i];
+  }
+  let best = null, bestD = loose ? 3 : 0;
+  const order = selL ? [selL, ...ls.filter(l => l !== selL)] : ls;
+  for (const L of order) {
+    const q = LT.toLocal(L, x, y), b = letterBox(L);
+    const dx = Math.max(b[0] - q[0], 0, q[0] - b[2]) * Math.abs(L.sx), dy = Math.max(b[1] - q[1], 0, q[1] - b[3]) * Math.abs(L.sy), d = Math.hypot(dx, dy);
+    if (d === 0) return L;
+    if (d < bestD) { bestD = d; best = L; }
+  }
+  return best;
+}
+
+/* ----- material image: rendered when the ink settles, never while a stroke is being drawn ----- */
+let matImg = null, matKey = '', matTimer = 0, matLow = false;
+function pieceBounds() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const L of piece().letters) {
+    const bb = lpath(L).bb;
+    if (!bb) continue;
+    for (const c of [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]]) {
+      const q = LT.toPiece(L, c[0], c[1]);
+      if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0];
+      if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1];
+    }
+  }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+// All ink of the piece, shaded with its material, on a canvas of its own. null when nothing is drawn.
+function renderPiece(ppu, pad, maxPx) {
+  const b = pieceBounds();
+  if (!b) return null;
+  const wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
+  ppu = Math.min(ppu, Math.sqrt(maxPx / (wu * hu)), 16000 / Math.max(wu, hu));
+  const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  for (const L of piece().letters) {
+    g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu);
+    g.transform(...LT.matrix(L));
+    g.fill(lpath(L).p, 'nonzero');
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const src = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, piece().material), w, h), 0, 0);
+  return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu };
+}
+function scheduleMaterial(delay = 40) {
+  clearTimeout(matTimer);
+  if (!lettering() || piece().material.type === 'none') return;
+  matTimer = setTimeout(() => {
+    if (drag) return scheduleMaterial(120);
+    const want = Math.min(view.z * dpr, 90) * (matLow ? 0.5 : 1);
+    matImg = renderPiece(want, 1.2, 5e6);                 // (1.2: room for the Pencil halo, which reaches up to TGMaterial.PENCIL_REACH)
+    matKey = Math.round(view.z) + '|' + matLow;
+    draw();
+  }, delay);
+}
+const shadowOf = (g, ppu) => {          // a soft contact shadow, thrown away from the light
+  const m = piece().material;
+  if (!m.shadow) return;
+  g.shadowColor = 'rgba(0,0,0,0.32)'; g.shadowBlur = 0.35 * ppu;
+  g.shadowOffsetX = -Math.cos(m.light) * 0.22 * ppu; g.shadowOffsetY = -Math.sin(m.light) * 0.22 * ppu;
+};
+
+function pieceChanged(L) {              // ink, placement or material changed
+  if (L) lcache.delete(L); else for (const l of piece().letters) lcache.delete(l);
+  matImg = null;
+  scheduleMaterial();
+  draw();
+  scheduleSave();
+}
+
+/* ----- drawing the piece ----- */
+function drawGuide(g, L) {
+  const fam = piece().family, u = font.metrics.cap / capPx(fam);
+  g.save();
+  g.scale(u, u);
+  g.font = guideSpec(fam).replace('{s}', 200);
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  g.fillStyle = 'rgba(13,153,255,0.16)';
+  g.fillText(L.ch, 0, 0);
+  g.restore();
+}
+function drawPiece(g, opts) {
+  for (const L of piece().letters) {
+    g.save();
+    g.transform(...LT.matrix(L));
+    if (opts.guides) drawGuide(g, L);
+    if (opts.ink) { g.fillStyle = opts.ink; g.fill(lpath(L).p, 'nonzero'); }
+    g.restore();
+  }
+}
+// the gaps that can be kerned: between neighbours that still follow the line
+function kernGaps() {
+  const ls = piece().letters, out = [];
+  for (let i = 0; i + 1 < ls.length; i++) {
+    const a = ls[i], b = ls[i + 1];
+    if (a.placed || b.placed || a.rot || b.rot) continue;
+    out.push({ L: a, x: (a.x + a.w + b.x) / 2 });
+  }
+  return out;
+}
+function selHandles(L) {
+  const c = boxCorners(L).map(toScreen), mid = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2];
+  const cx = (c[0][0] + c[2][0]) / 2, cy = (c[0][1] + c[2][1]) / 2, d = Math.hypot(mid[0] - cx, mid[1] - cy) || 1;
+  return { c, mid, rot: [mid[0] + (mid[0] - cx) / d * 22, mid[1] + (mid[1] - cy) / d * 22] };
+}
+
+function drawLettering() {
+  const p = piece(), m = font.metrics, z = view.z, mat = p.material;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#f4f4f2';
+  ctx.fillRect(0, 0, cw, chh);
+  ctx.lineWidth = 1;
+  for (const [row, col] of [[m.cap, 'rgba(13,153,255,0.22)'], [0, 'rgba(242,72,34,0.4)']]) {
+    const y = Math.round(view.y - row * z) + 0.5;
+    ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+  }
+  if (!p.letters.length) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.font = '13px Inter, "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Type a word in the field above, then draw over the letters', cw / 2, view.y - m.cap * z / 2);
+    ctx.textAlign = 'left';
+  }
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(z, z);
+  const shaded = mat.type !== 'none' && matImg && !(drag && drag.k !== 'pan');
+  drawPiece(ctx, { guides: p.showGuides, ink: shaded ? null : '#111' });
+  if (shaded) {
+    ctx.save();
+    shadowOf(ctx, z * dpr);
+    ctx.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu);
+    ctx.restore();
+    if (matKey !== Math.round(z) + '|' + matLow) scheduleMaterial(250);            // zoomed: sharpen when it settles
+  }
+  if (drag?.k === 'line' && active) {
+    const tmp = [];
+    strokeContours({ w: ui.brushW, pts: [drag.a.x, drag.a.y, drag.b.x, drag.b.y] }, tmp);
+    ctx.transform(...LT.matrix(active));
+    ctx.fillStyle = 'rgba(13,153,255,0.7)';
+    ctx.fill(new Path2D(toD(tmp)));
+  }
+  ctx.restore();
+
+  if (active) {                                          // onion skin of the wing blade stroke in hand, in the letter being drawn on
+    ctx.save();
+    ctx.translate(view.x, view.y); ctx.scale(z, z); ctx.transform(...LT.matrix(active));
+    paintWingGhost(z);
+    ctx.restore();
+  }
+
+  // the vector and thickness overlays draw in glyph space: carry them into the letter's placement
+  if (active && (tool === 'pen' || tool === 'node' || tool === 'width')) {
+    ctx.save();
+    ctx.translate(view.x, view.y); ctx.scale(z, z); ctx.transform(...LT.matrix(active)); ctx.scale(1 / z, 1 / z); ctx.translate(-view.x, -view.y);
+    if (tool === 'width') drawStrokeLines(active); else drawVectorOverlay(active);
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = '#0d99ff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 1;
+  if (tool === 'move') {
+    for (const k of kernGaps()) {                                                   // kerning handles
+      const x = Math.round(view.x + k.x * z) + 0.5, on = drag?.k === 'kern' && drag.L === k.L;
+      ctx.strokeStyle = on ? '#0d99ff' : 'rgba(13,153,255,0.45)';
+      ctx.beginPath(); ctx.moveTo(x, view.y - m.cap * z - 6); ctx.lineTo(x, view.y + 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 4, view.y + 10); ctx.lineTo(x, view.y + 6); ctx.lineTo(x + 4, view.y + 10); ctx.stroke();
+    }
+    ctx.strokeStyle = '#0d99ff';
+    if (selL && p.letters.includes(selL)) {
+      const h = selHandles(selL);
+      ctx.beginPath(); h.c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(h.mid[0], h.mid[1]); ctx.lineTo(h.rot[0], h.rot[1]); ctx.stroke();
+      for (const q of h.c) { ctx.fillRect(q[0] - 3.5, q[1] - 3.5, 7, 7); ctx.strokeRect(q[0] - 3.5, q[1] - 3.5, 7, 7); }
+      ctx.beginPath(); ctx.arc(h.rot[0], h.rot[1], 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  } else if (active && p.letters.includes(active) && ['brush', 'line', 'pen', 'node', 'width', 'eraser'].includes(tool)) {
+    const c = boxCorners(active).map(toScreen);                                     // which letter the ink is going to
+    ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(13,153,255,0.5)';
+    ctx.beginPath(); c.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (hover && ['brush', 'line', 'eraser'].includes(tool)) {                        // brush ring
+    const L = drag ? active : pickLetter(hover.px, hover.py, true);
+    const rad = Math.max((tool === 'eraser' ? 0.5 : ui.brushW / 2) * z * meanScale(L), 2);
+    ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(hover.sx, hover.sy, rad, 0, Math.PI * 2); ctx.stroke();
+    if (drag && drag.k === 'size') { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff'; ctx.fillText(ui.brushW.toFixed(2), hover.sx + rad + 8, hover.sy + 4); }
+  }
+  syncBar();
+}
+
+function fitLettering() {
+  const m = font.metrics, ls = piece().letters;
+  let x0 = 0, y0 = -m.ascent, x1 = 24, y1 = m.descent;
+  if (ls.length) {
+    x0 = Infinity; x1 = -Infinity;
+    for (const L of ls) for (const q of boxCorners(L)) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  }
+  const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b - 40;
+  view.z = clamp(Math.min((aw - 120) / (x1 - x0), (ah - 80) / (y1 - y0)), 3, 70);
+  view.user = false;
+  view.x = Math.round(ins.l + (aw - (x1 - x0) * view.z) / 2 - x0 * view.z);
+  view.y = Math.round(ins.t + 40 + (ah - (y1 - y0) * view.z) / 2 - y0 * view.z);
+  syncZoom();
+}
+
+/* ----- pointer: choosing the letter, and the Move tool ----- */
+const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
+// Runs before the normal pointerdown. true: carry on with the tool as usual (on the active letter).
+function letteringDown(e) {
+  if (e.button === 1 || spaceDown || tool === 'hand' || e.button !== 0) return true;
+  if (e.altKey && (tool === 'brush' || tool === 'line')) return true;
+  const P = piecePos(e), r = cv.getBoundingClientRect(), S = [e.clientX - r.left, e.clientY - r.top];
+  if (tool !== 'move') {
+    if (!(penPath && active)) active = pickLetter(P.x, P.y, true);          // an outline in progress keeps its letter
+    if (!active) { toast(piece().letters.length ? 'Start the stroke on a letter' : 'Type a word first'); return false; }
+    selL = active;
+    return true;
+  }
+  if (selL && piece().letters.includes(selL)) {
+    const h = selHandles(selL), piv = LT.toPiece(selL, selL.px, selL.py);
+    if (near(S, h.rot, 9)) { drag = { lt: 1, k: 'lrot', L: selL, piv, a0: Math.atan2(P.y - piv[1], P.x - piv[0]) - selL.rot }; return false; }
+    const i = h.c.findIndex(q => near(S, q, 8));
+    if (i >= 0) {
+      const b = letterBox(selL), cx = [b[0], b[2], b[2], b[0]][i] - selL.px, cy = [b[1], b[1], b[3], b[3]][i] - selL.py;
+      drag = { lt: 1, k: 'lscale', L: selL, piv, cx: cx || 0.01, cy: cy || 0.01, sx0: selL.sx, sy0: selL.sy };
+      return false;
+    }
+  }
+  const m = font.metrics, gap = kernGaps().find(k => Math.abs(P.x - k.x) < 6 / view.z && P.y > -m.cap - 1 && P.y < 1 && !pickInk(P));
+  if (gap) { drag = { lt: 1, k: 'kern', L: gap.L, x0: P.x, k0: gap.L.kern }; draw(); return false; }
+  selL = active = pickLetter(P.x, P.y, false);
+  if (selL) drag = { lt: 1, k: 'lmove', L: selL, ox: P.x - selL.x, oy: P.y - selL.y, sx: e.clientX, sy: e.clientY };
+  draw();
+  return false;
+}
+const pickInk = P => piece().letters.some(L => { const q = LT.toLocal(L, P.x, P.y); return meas.isPointInPath(lpath(L).p, q[0], q[1], 'nonzero'); });
+
+function letteringDrag(e) {
+  const d = drag, L = d.L, P = piecePos(e);
+  if (!d.began) {
+    if (d.k === 'lmove' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 3) return;   // a click, not a drag
+    checkpoint(); d.began = true;
+  }
+  if (d.k === 'lmove') {
+    L.x = Math.round((P.x - d.ox) * 100) / 100; L.y = Math.round((P.y - d.oy) * 100) / 100; L.placed = true;
+  } else if (d.k === 'kern') {
+    L.kern = clamp(Math.round((d.k0 + P.x - d.x0) * 20) / 20, -40, 40);
+    layoutPiece();
+  } else if (d.k === 'lrot') {
+    let a = Math.atan2(P.y - d.piv[1], P.x - d.piv[0]) - d.a0;
+    if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+    L.rot = a; L.placed = true;
+  } else if (d.k === 'lscale') {
+    const c = Math.cos(-L.rot), s = Math.sin(-L.rot), dx = P.x - d.piv[0], dy = P.y - d.piv[1];
+    const ux = dx * c - dy * s, uy = dx * s + dy * c;                                 // the pointer, with the letter's turn taken out
+    if (e.shiftKey) { L.sx = LT.clampScale(ux / d.cx); L.sy = LT.clampScale(uy / d.cy); }
+    else { const f = Math.hypot(ux, uy) / Math.hypot(d.cx * d.sx0, d.cy * d.sy0); L.sx = LT.clampScale(d.sx0 * f); L.sy = LT.clampScale(d.sy0 * f); }
+    L.placed = true;
+  }
+  matImg = null;
+  draw();
+}
+function letteringUp(d) { if (d.began) { scheduleMaterial(); scheduleSave(); } draw(); }
+
+/* ----- keys and menus ----- */
+function clearLetter(L) { checkpoint(); L.strokes = []; L.paths = []; pieceChanged(L); }
+const cloneInk = L => JSON.parse(JSON.stringify({ strokes: L.strokes, paths: L.paths }));
+function copyDrawing(from, to) { const c = from.strokes ? cloneInk(from) : JSON.parse(JSON.stringify(from)); to.strokes = c.strokes; to.paths = c.paths; lcache.delete(to); }
+// true: the key is dealt with here
+function letteringKey(e, k) {
+  const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
+  if (k === 'tab') { e.preventDefault(); return true; }
+  if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } return true; }
+  if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); pieceChanged(L); } return true; }
+  if (mod) return false;
+  const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
+  if (arrows[k]) {
+    e.preventDefault();
+    if (!L) return true;
+    checkpoint();
+    if (e.altKey) { if (arrows[k][0]) { L.kern = clamp(L.kern + arrows[k][0] * 0.25, -40, 40); layoutPiece(); } }
+    else { const s = e.shiftKey ? 1 : 0.25; L.x += arrows[k][0] * s; L.y += arrows[k][1] * s; L.placed = true; }
+    pieceChanged();
+    return true;
+  }
+  if (e.altKey) return false;
+  if (k === 'delete' || k === 'backspace') {
+    if (tool === 'node' || tool === 'pen') return false;
+    if (L && (L.strokes.length || L.paths.length)) clearLetter(L);
+    return true;
+  }
+  if (k === 'm') { togglePanel('material'); return true; }
+  if (['c', 'r', 'g', 's', 't', ',', '.'].includes(k)) return true;                  // font-mode keys with no meaning here
+  if ((k === '[' || k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;
+  return false;
+}
+function letterMenu(e) {
+  const P = piecePos(e), L = pickLetter(P.x, P.y, false);
+  if (!L) return;
+  selL = active = L; draw();
+  const ink = L.strokes.length || L.paths.length, twins = piece().letters.filter(o => o !== L && o.ch === L.ch);
+  const act = fn => () => { checkpoint(); fn(); pieceChanged(); };
+  openPop([
+    { label: 'Copy drawing', kbd: 'Ctrl C', disabled: !ink, run: () => { letterClip = cloneInk(L); } },
+    { label: 'Paste drawing', kbd: 'Ctrl V', disabled: !letterClip, run: act(() => copyDrawing(letterClip, L)) },
+    twins.length && { label: `Copy this drawing to every ${L.ch}`, disabled: !ink, run: act(() => twins.forEach(t => copyDrawing(L, t))) },
+    'sep',
+    { label: 'Flip horizontal', run: act(() => { L.sx = -L.sx; L.placed = true; }) },
+    { label: 'Flip vertical', run: act(() => { L.sy = -L.sy; L.placed = true; }) },
+    { label: 'Reset placement', disabled: !L.placed && !L.rot && L.sx === 1 && L.sy === 1, run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
+    'sep',
+    { label: 'Clear drawing', kbd: 'Del', disabled: !ink, run: () => clearLetter(L) },
+  ].filter(Boolean), e.clientX, e.clientY);
+}
+
+/* ----- the word field ----- */
+function syncWord() {
+  const p = piece();
+  if (document.activeElement !== $('#wordIn')) $('#wordIn').value = p.text;
+  $('#wordSpacing').value = p.spacing;
+  $('#wordFamily').value = p.family;
+  $('#wordGuides').checked = p.showGuides;
+}
+$('#wordIn').addEventListener('input', e => {
+  finishPen();                                                                       // an open outline must not outlive its letter
+  const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL);
+  const lost = LT.retext(p, e.target.value, ch => guideWidth(ch, p.family));
+  if (lost.length && !confirm(`Remove the drawing on “${lost.map(l => l.ch).join('”, “')}”?`)) {
+    const f = deserialize(before);
+    f.mode = font.mode; f._active = ia; f._sel = is;
+    font = f; sel = null; penPath = null;
+    pieceLoaded(); e.target.value = keepText; draw();
+    return;
+  }
+  hist.push(before); if (hist.length > 80) hist.shift(); fut.length = 0;
+  if (!p.letters.includes(active)) active = null;
+  if (!p.letters.includes(selL)) selL = null;
+  layoutPiece();
+  if (!view.user) fitLettering();
+  pieceChanged();
+});
+$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+// one undo step for a whole slider gesture, however it is made (mouse, keys)
+const gesture = el => { if (!el._g) { el._g = true; checkpoint(); } };
+const gestureEnd = el => { el._g = false; el.blur(); };                               // hand the keyboard back to the canvas
+$('#wordSpacing').addEventListener('input', e => { gesture(e.target); piece().spacing = +e.target.value; layoutPiece(); pieceChanged(); });
+$('#wordSpacing').addEventListener('change', e => gestureEnd(e.target));
+$('#wordFamily').addEventListener('change', e => {
+  const p = piece(); checkpoint();
+  p.family = e.target.value;
+  for (const L of p.letters) L.w = guideWidth(L.ch, p.family);
+  layoutPiece(); pieceChanged();
+});
+$('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target.checked; draw(); scheduleSave(); });
+
+/* ----- material panel ----- */
+const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%' };
+function syncMaterial() {
+  const m = piece().material;
+  $$('#matSeg button').forEach(b => b.classList.toggle('on', b.dataset.mat === m.type));
+  $$('[data-mat-k]').forEach(el => {
+    const k = el.dataset.matK;
+    if (el.type === 'checkbox') el.checked = !!m[k];
+    else if (el.type === 'color') el.value = m[k];
+    else { el.value = m[k]; el.nextElementSibling.textContent = MAT_FMT[k](+m[k]); }
+    el.closest('.row').classList.toggle('dim', m.type === 'none');
+  });
+  $$('[data-mat-for]').forEach(r => { r.hidden = (r.dataset.matFor === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
+  $('#matBtn').classList.toggle('on', layout.material.open);
+}
+$$('#matSeg button').forEach(b => b.onclick = () => {
+  checkpoint();
+  const m = piece().material;
+  m.type = b.dataset.mat;
+  if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
+  syncMaterial(); pieceChanged();
+});
+$$('[data-mat-k]').forEach(el => {
+  const k = el.dataset.matK;
+  el.addEventListener('input', () => {
+    gesture(el);
+    const m = piece().material;
+    m[k] = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : +el.value;
+    matLow = el.type === 'range';                                                    // quick and coarse while the slider moves
+    syncMaterial();
+    if (k === 'shadow') draw(); else scheduleMaterial(0);
+    scheduleSave();
+  });
+  el.addEventListener('change', () => { matLow = false; scheduleMaterial(0); if (el.type !== 'color') gestureEnd(el); else el._g = false; });
+});
+$('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
+
+/* ----- PNG export ----- */
+function exportPNG(scale) {
+  const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
+  if (!r) return toast('Draw something before exporting');
+  const out = document.createElement('canvas'); out.width = r.canvas.width; out.height = r.canvas.height;
+  const g = out.getContext('2d');
+  shadowOf(g, r.ppu);
+  g.drawImage(r.canvas, 0, 0);
+  const got = r.ppu / 30;
+  out.toBlob(blob => {
+    download(blob, fileBase() + '.png', 'image/png');
+    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
+  }, 'image/png');
+}
+function exportMenu(anchor) {
+  const r = anchor.getBoundingClientRect();
+  openPop([1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), r.left, r.bottom + 6, false, 'export');
+}
+
+/* ----- switching modes, loading ----- */
+// Undo and loading rebuild the piece: find the same letters again by position in the word.
+function keepState(f) {
+  const ls = piece().letters;
+  f.mode = font.mode;
+  const same = f.piece.text === piece().text;                                        // the word changed: positions no longer mean the same letters
+  f._active = same ? ls.indexOf(active) : -1; f._sel = same ? ls.indexOf(selL) : -1;
+  return f;
+}
+function pieceLoaded() {
+  const p = piece();
+  for (const L of p.letters) { for (const pt of L.paths) pt.closed = true; L.paths = L.paths.filter(pt => pt.nodes.length >= 2); }
+  layoutPiece();
+  active = p.letters[font._active] || null; selL = p.letters[font._sel] || null;
+  delete font._active; delete font._sel;
+  matImg = null;
+  syncMode();
+}
+function syncMode() {
+  const on = lettering();
+  document.body.classList.toggle('lettering', on);
+  if (on) { for (const id of ['glyphs', 'style', 'preview']) layout[id].open = false; peek = false; }
+  else layout.material.open = false;
+  applyPanels();
+  if (on && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
+  $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
+  $('#wordChip').hidden = !on;
+  $('#exportBtn').textContent = on ? 'Export PNG' : 'Export';
+  syncWord(); syncMaterial();
+  if (on) scheduleMaterial();
+}
+function setMode(mode) {
+  if (font.mode === mode) return;
+  finishPen();
+  font.mode = mode;
+  sel = null;
+  if (lettering()) layoutPiece();
+  syncMode();
+  setTool(tool);
+  relayout();
+  scheduleSave();
+  if (lettering() && !piece().text) $('#wordIn').focus();
+}
+$$('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+function pieceOut() {                  // what is saved: no run-time fields
+  const p = font.piece;
+  return { text: p.text, family: p.family, spacing: p.spacing, showGuides: p.showGuides, material: p.material,
+    letters: p.letters.map(L => ({ ch: L.ch, x: L.x, y: L.y, rot: L.rot, sx: L.sx, sy: L.sy, kern: L.kern, w: L.w, placed: L.placed, strokes: L.strokes, paths: L.paths })) };
+}

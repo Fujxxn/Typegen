@@ -54,20 +54,43 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `thinLoop` :490 — The points of a closed outline that matter: drop every point lying within `tol` of the straight run between its neighbours.
 - `carveInk` :511 — Carve: cut shapes out of ink. The ink is painted, the cuts rubbed out, and the outline traced again. `crisp` keeps the traced out…
 
-## rib sweep: a body of slanted ribs, claws and a holed spine (ribcage / feather)  (536–1464)
+### rib sweep: seeds and band style (bandMass, bandPlan, bandLay) *(map landmark)*  (543–780)
 
 - `RSEEDS` :545 — Pieces chopped out of the loop reference (rib-seeds.js, made by _test/ribseeds/extract.py): claws (centre line, width along it, l…
 - `bandMass` :551
 - `selfCrossings` :567 — Where a stroke's own line crosses itself: [{ s1, s2 }], the two places along it (arc length), s1 < s2. Two passes only count as a…
 - `bandPlan` :590 — Which stretches of the reference band a stroke `T` band widths long is made of. Every stroke starts with the reference's own star…
 - `bandLay` :650 — The band laid along a stroke: stations pts (arc lengths S, tangents T, half widths HW). Returns contours, each marked .band; the …
+
+### rib sweep: spine style *(map landmark)*  (781–994)
+
 - `spineMass` :781
-- `spineLay` :809 — The spine laid along a stroke. No two strokes take the same piece of the reference the same way: the seed picks the stretch, its …
+- `spineLay` :809 **[187 lines]** — The spine laid along a stroke. No two strokes take the same piece of the reference the same way: the seed picks the stretch, its …
+  - `rnd` :811
+  - `pickShort` :823
+  - `NZ` :871
+  - `lay` :877
+  - `clipX` :937
+  - `fewer` :962
+  - `each1` :963
+  - `windowed` :980 — The stroke crossing itself (see bandLay): for each crossing, the upper pass's own lines and cover, …
+
+### rib sweep: claws, then ribInk (the whole Ribcage drawing) *(map landmark)*  (995–1464)
+
 - `polySd` :996 — Signed distance to a closed polygon given as flat [x0, y0, x1, y1, ...]: + inside.
 - `clawSd` :1007 — Signed distance to a claw: a centre line with a half width at every point (+ inside).
 - `QUICK` :1019 [table] — While a stroke is being drawn the app says so (setQuick): a stroke not yet known is then worked out on a coarse grid, and the fin…
 - `setQuick` :1020
-- `ribInk` :1021
+- `ribInk` :1021 **[449 lines]**
+  - `sm` :1039 — width: the hand's pressure, a short rounded head and a long narrowing tail (so the tail turns into …
+  - `at` :1106
+  - `rnd` :1107
+  - `hookSd` :1147
+  - `stripeAt` :1171
+  - `bandSd` :1184
+  - `phiAt` :1241
+  - `clawOf` :1247
+  - `seededShape` :1341
 
 ## circuit: printed-circuit artwork  (1465–1591)
 
@@ -89,6 +112,9 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `ironHw` :1602
 - `toPts` :1603
 - `unit` :1604
+
+### iron: strokes snapped to bars, waves, circles, boxes *(map landmark)*  (1606–1740)
+
 - `ironNear` :1607 — Nearest point on a line of [x, y] points: how far, where, and which way the line runs there.
 - `ironAlong` :1619 — The point `s` along a line (measured from its start) and the way the line runs there.
 - `ironStraight` :1628 — A straight piece from a to b. Within `snapDeg` of level, upright or 45° it is turned exactly onto it, and its length is kept on t…
@@ -97,13 +123,26 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `ironCircle` :1709
 - `ironBox` :1718 — The outline of a frame between two dragged corners, as a closed line starting in the middle of its bottom rail. An arch has a rou…
 - `ironTidy` :1729 — A raw drawn line as the tidy centre line of its element, before it has been fitted to anything else.
+
+### iron: finishing a stroke, splines, several pieces at once (ironMulti) *(map landmark)*  (1741–2114)
+
 - `ironFinish` :1743 — A stroke just drawn, fitted to the ironwork already there. `others` is ironLayout() of the other strokes. Returns the centre line…
 - `ironSpline` :1890 — A smooth curve through a few points (Catmull-Rom), `k` steps between each pair.
-- `ironMulti` :1909 — Strokes that read the ironwork round them and become several pieces at once. Returns [{ kind, pts }] - the pieces to put in place…
+- `ironMulti` :1909 **[187 lines]** — Strokes that read the ironwork round them and become several pieces at once. Returns [{ kind, pts }] - the pieces to put in place…
+  - `hits` :1987 — every place a ray from P along u meets a piece, nearest first
+  - `onPiece` :1999
+  - `up` :2000
 - `ironSpiral` :2096 — The curl on the free end of a scroll, as forged: a volute. From E, heading T, it winds to `side`, each turn `tight` times the siz…
-- `ironLayout` :2124 — Every iron stroke of a glyph laid out together. items: [{ p, st: { w, kind, rt }, pts: flat }], in drawing order. Returns, per st…
 
-## wing blades: hard-edged lances that share a hub of fins  (2320–2863)
+### iron: gate layout *(map landmark)*  (2115–2319)
+
+- `ironLayout` :2124 **[203 lines]** — Every iron stroke of a glyph laid out together. items: [{ p, st: { w, kind, rt }, pts: flat }], in drawing order. Returns, per st…
+  - `box` :2134
+  - `thin` :2141
+  - `far` :2151
+  - `fit` :2152
+
+### wing: layout, geometry, hull, welds, seat, cut fit, pick, snap *(map landmark)*  (2326–2546)
 
 - `wingLayout` :2327 — items: [{ st }] in drawing order -> per stroke { own: grows the hub's fins, dirs: headings of the other blades in the hub }
 - `wingGeom` :2350 — A piece as the other pieces see it: its chord from root A to end B, and how wide it is along the way.
@@ -114,6 +153,9 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `wingCutFit` :2487 — A Cut does not slash. On release it reads the piece it was drawn on and becomes one of the three things the design language takes…
 - `wingPick` :2524 — Auto: what a stroke just drawn should be, from where it starts and stops among the pieces already there. both ends in ink, and st…
 - `wingSnap` :2537 — Where a new lance should start: on the hub it was begun near, if any.
+
+### wing: the pieces (thorn, cut, lance, panel, hub, link) *(map landmark)*  (2547–2709)
+
 - `wingThorn` :2549 — A fin or shard: a thorn standing on O, heading `ang`, `l` long and `b` wide at its foot. `lean` moves the point sideways a little…
 - `wingCut` :2559 — A cut: the same outline wound the other way, so it takes ink away from the piece it lies in (a panel line, a slot, a pin hole). I…
 - `wingGon` :2560
@@ -121,6 +163,9 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `wingPanel` :2625 — Armour plate from A to B, `Hp` to each side at its root. Built by the same rules as the blades: a solid shape with no lines or ho…
 - `wingHub` :2691 — A hub: a burst of thorns of different lengths round a small faceted core. No two come out alike.
 - `wingLink` :2702 — A link: a slender tapering bar, with a lopsided knuckle where it starts and a smaller one where it ends.
+
+### wing: styles and soft edges, several pieces at once (wingMulti), fins *(map landmark)*  (2710–2863)
+
 - `WING_STY` :2713 [table] — The look a stroke was drawn with travels with the stroke (`sty`), so one design can mix blade ends, edges and armour cuts: changi…
 - `wingStyleOf` :2714
 - `wingStyled` :2717
@@ -128,7 +173,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `wingMulti` :2753 — One drag = a whole wing, built only from the references' own pieces (stepped feathers, fat blades, thorns). The drag is the leadi…
 - `wingFins` :2835 — The fins of a hub at O. `a0` = heading of the blade that owns it, `dirs` = headings of the other blades there. Fins are sized fro…
 
-## node definitions: every node type (NODE_DEFS), then NODE_MENU *(no marker in source)*  (2864–4103)
+## node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  (2864–4103)
 
 - `NODE_DEFS` :2864 [table]
 
@@ -140,7 +185,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 
 - `paramsOf` :4106
 
-## processor: temporary nodes on a brush  (4112–4189)
+## processor: temporary nodes on a brush  (4112–4183)
 
 - `PROC` :4118 [table] — brush id -> [{ id, type, params, on }]
 - `procSlot` :4119
@@ -151,18 +196,36 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `run` :4141 — input: [{ pts: [[x, y], ...], pr: [...] }] -> { contours, blobs }
 - `evalBrush` :4178
 
-## Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(no marker in source)*  (4190–6008)
+## Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  (4184–6008)
 
 - `SIGIL_STYLES` :4190 [table] — ----- Cyber sigil styles ----- A stroke drawn with a style carries it as 'style|variant|amount' in st.sty. The first variant of a…
 - `sigilWhole` :4191 — styles drawn whole, from scratch
 - `sigilVineStyle` :4192 — drawn on Bramble's stem, pen and Hand
 - `sigilVineW` :4196 — The width a Bramble or Spire stroke is drawn at, from the brush. Up to 0.3 (the size the styles were tuned at) it is the brush; a…
 - `parseSigilSty` :4197
+
+### Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  (4205–4310)
+
 - `findJoins` :4207 — For every stroke: does its start / its end sit inside another stroke's body? A blade can then stay full width where it grows out …
 - `linkStrokes` :4229 — Strokes that notice each other. For every stroke end: - if it sits inside another stroke, it is a joint (the blade keeps its full…
+
+### Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  (4311–4738)
+
 - `GROW` :4320 [table] — Growth: the pieces a styled stroke adds to itself, worked out from the drawing as it stands. strokes / links are what linkStrokes…
-- `sigilGrowth` :4323
+- `sigilGrowth` :4323 **[286 lines]**
+  - `mix` :4325
+  - `at` :4338
+  - `tan` :4345
+  - `bend` :4347 — signed bend at s: radians turned per unit length; positive = turning to the left of travel
+  - `nearestOn` :4348
+  - `hit` :4357
+  - `fit` :4368 — A piece stops short of the first drawn stroke it would cross, and short of any other stroke's ink i…
+  - `thin` :4583 — Over a limit: every stroke keeps the same share of its pieces, evenly thinned, at least one each wh…
+  - `loose` :4599
 - `sigilRoles` :4609 — Hand-placed spikes. A short Spike stroke that starts or ends on a longer Spike stroke is that stroke's spike: it is drawn as one …
+
+### Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  (4739–4838)
+
 - `SIGIL_MEASURED` :4746 [table] — Width along a spike as a share of its foot, root to tip in 17 stations. Measured on the references with _test/sigil-measure.js (a…
 - `SIGSEEDS` :4757 — A spike's width from one of the spikes traced on the references (sigil-seeds.js), root (u = 0) to tip (u = 1). Two decks (sigil-s…
 - `seedTaper` :4761
@@ -172,7 +235,50 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `SIGIL_MOTIFS` :4777 [table] — A Bramble stroke's temper, from its seed. Every stroke is a vine, but no two need be alike: curl - the share of its branches that…
 - `SPIRE_MOTIFS` :4804 [table] — Spire's structures, read off close-ups of the second reference (_test/sigil-refs/samples/spire-close*.png). Same rules as SIGIL_M…
 - `sigilTemper` :4834
-- `sigilShape` :4850 — ----- Thorn / Spike, drawn from scratch ----- The whole outline of a Spike stroke, made directly from the line the hand drew. Not…
+
+### Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  (4839–6008)
+
+- `sigilShape` :4850 **[1029 lines]** — ----- Thorn / Spike, drawn from scratch ----- The whole outline of a Spike stroke, made directly from the line the hand drew. Not…
+  - `lenOf` :4857
+  - `mix` :4860
+  - `ownSpike` :4887
+  - `rnd` :4893
+  - `hash` :4895 — smooth, uneven noise along a line: -1..1
+  - `noise` :4896
+  - `even` :4898 — evenly spaced points along a polyline
+  - `idx` :4951
+  - `bendAt` :4952
+  - `endTurn` :4954 — how far the hand turned over the last fifth of the stroke toward an end, signed the way it was turn…
+  - `turnBy` :4955
+  - `env` :4959
+  - `meet` :4964
+  - `sOf` :4980 — along a web this stroke throws no chance bursts (spikes placed by hand stay)
+  - `hushed` :4983
+  - `H` :4994 — each rail's share of the half-width (the hole between takes the rest)
+  - `edge` :5004
+  - `area` :5011
+  - `add` :5012
+  - **5019: a spike placed by hand: this whole stroke is one spike, from the joint outward, along the drawn line**
+  - **5050: the spine**
+  - **5054: the ladder**
+  - `gapAt` :5058
+  - **5085: giving way: how far a spike may run before it would touch another stroke's ink**
+  - `segD` :5092
+  - `clearLen` :5093
+  - **5109: melt: soft ink laid round every meeting point**
+  - `lay` :5116
+  - `railAt` :5117
+  - `layRail` :5118
+  - **5122: spikes**
+  - `spike` :5140
+  - `hornWay` :5183 — a horn curls whichever way carries its tip further from the spine (so it never hooks back into the …
+  - `blob` :5188
+  - `stand` :5190 — where a spike stands: on the rail on one side of the spine at s
+  - **5191: Spire: the structures of the second reference (see SPIRE_MOTIFS)**
+  - `spireMotif` :5196 — ----- Spire: the structures of the second reference (see SPIRE_MOTIFS) ----- B: where it stands on …
+  - `crowded` :5471
+  - `path` :5866 — (the app outlines 'contours' and fills 'solid')
+  - `filled` :5867
 - `measureStructure` :5879 — The drawing as one structure. Adds to every link (see linkStrokes), measured at fractions `frac` along the stroke: load - how muc…
 
 ## magnetic tracing: pull a stroke onto the middle of the ink in a picture  (6009–6436)
@@ -200,18 +306,46 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 ## Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  (6477–7147)
 
 - `MARBLE` :6496 [table]
+
+### Marble: seeds, strands, threads, holes *(map landmark)*  (6536–6598)
+
 - `MARBLE_SEEDS` :6537 [table] — The structures a cell can carry (one each). min: the smallest cell that takes it, in cells-on-the-line.
 - `MARBLE_STRANDS` :6547 [table] — Strands: what lives on the walls and in the open paper rather than inside a cell, found in 2x close-ups of the reference (_test/r…
 - `MARBLE_THREADS` :6558 [table] — Threads: each wall (a thread, between two cells) is of one kind, read off 4x close-ups of the reference's threads (_test/rib-out/…
 - `THREAD_TOT` :6575 [table]
 - `threadOf` :6576
 - `MARBLE_HOLES` :6579 [table] — Holes: small holes in heavy ink, found in 3x close-ups of the reference's darkest parts (_test/rib-out/mholes-*.png). Placed at t…
-- `marbleInk` :6599
+
+### Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  (6599–7147)
+
+- `marbleInk` :6599 **[547 lines]**
+  - `hash` :6605
+  - `sstep` :6606
+  - `nlin` :6607 — (straight between knots: kinks)
+  - `noise` :6608
+  - `unit` :6614 — the unit of each stroke: its thickness, growing only as the 0.4 power above 0.4
+  - `nearest` :6639 — the drawn line a point belongs to: of every line, the one it lies deepest within the reach of (so a…
+  - **6653: stretching: at every point a metric that makes cells longer along the river (much longer in lens zones)**
+  - `stretchAt` :6656
+  - `metric` :6657
+  - **6659: the cells: one seed each, scattered so that no two overlap (measured in the metric)**
+  - `fits` :6663
+  - **6705: each cell's structure (MARBLE_SEEDS), never the same one close by**
+  - **6742: strands (MARBLE_STRANDS): spurs, hooks and fans from a cell's wall; drift lines past open edge cells**
+  - `driftAt` :6778
+  - **6792: the picture**
+  - **6826: how deep in the ink each sample is: the walls to its neighbours, melted together where they meet**
+  - `rib` :6830 — (fine lines: per wall, samples of where it runs and how heavy)
+  - **7000: holes (MARBLE_HOLES): small holes cut into heavy ink after it is worked out, read off 3x close-ups of the**
+  - **7100: the fine lines: each thin wall's samples, in order along it, averaged, smoothed and drawn as a ribbon**
 - `isMarble` :7146
 
 ## Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  (7148–8002)
 
 - `SNAP` :7162 [table]
+
+### Snap: the brain (features, ends, output) *(map landmark)*  (7216–7281)
+
 - `SNAP_BRAIN_PARAMS` :7223 [table] — ---- the Snap brain: a small learned model inside the brush ---- It reads each stroke (which way it runs, how long, where it sits…
 - `SNAP_BRAIN_LIM` :7224 [table] — (how far, as a log factor, the brain may move each; others 1.2)
 - `SNAP_BRAIN_NF` :7225 [table]
@@ -220,7 +354,21 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `snapBrainEnd` :7241
 - `snapBrainKey` :7249 — how a stroke looks, for its memory: which way it runs, how long, where it sits, how much it turns, how closed it is, how high eac…
 - `snapBrainOut` :7252 — the brain's reading of one stroke: its own copy of the brush settings, a lash factor and a finish for each end
-- `snapInk` :7282
+
+### Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  (7282–7836)
+
+- `snapInk` :7282 **[562 lines]**
+  - `snapAng` :7291 — (soft: full pull near a step, fading out by the edge - nothing pops)
+  - `gsmooth` :7294 — Gaussian smoothing along a line by arc length, never across the given fixed points (ends, corners);…
+  - `seg` :7316 — (flat ends: square, no round cap)
+  - `nearestOn` :7317
+  - `crosses` :7328 — does the last stretch of a line (within reach of end e) cross another line? Then that end goes thro…
+  - **7542: the blades, once every stroke has snapped: lashes on the free ends, joined ends driven into what they meet**
+  - **7776: the ink: the union of every tapered segment, traced as outlines**
+  - **7817: self-repair: the finished ink checks itself before it is traced (see snapRepair)**
+
+### Snap: repair and loops *(map landmark)*  (7837–8002)
+
 - `snapEdt` :7844 — Snap's self-repair, run on the finished ink of a letter (depth: inside > 0, on a W x H grid of cell `step`): 1. cracks: any gap i…
 - `snapRepair` :7854
 - `isSnapInk` :7963
@@ -234,20 +382,34 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 
 - `compressInk` :8084 — ink: outlines. The ink is painted as coverage on a grid of fake pixels fixed to the page (so strokes side by side share one grid)…
 
-## outline: all the rim ink in a letter, joined, drawn as its edge only  (8158–8917)
+### outline: rim raster, noise, hole shapes *(map landmark)*  (8163–8286)
 
 - `rimRaster` :8165 — One stroke's ink painted on the page grid of cell size `step`: coverage 0..255 over its own box of cells. Kept by content, so a s…
 - `rimNoise` :8199 — Smooth value noise in -1..1 over the lattice cells x0..x1, y0..y1 (lattice units), fixed to the page so a stroke drawn later does…
 - `holeShape` :8215
-- `rimContours` :8291 — rims: what Outline nodes handed on ({ ink, lw, wob, grain, side }). The ink of all of them is filled as one shape, its signed dis…
+
+### outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  (8287–8917)
+
+- `rimContours` :8291 **[629 lines]** — rims: what Outline nodes handed on ({ ink, lw, wob, grain, side }). The ink of all of them is filled as one shape, its signed dis…
+  - `isThread` :8307
+  - `lin` :8361
+  - `phi` :8604
+  - `dens` :8606
+  - `inPoly` :8905
 
 ## presets and loading  (8918–9425)
 
 - `N` :8920
 - `L` :8921
+
+### presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  (8923–9088)
+
 - `defaultBrushes` :8924 — Three distinct starting points. Each is meant to be reshaped in the node editor rather than swapped for a near-copy.
 - `blankBrush` :9064
 - `sanitizeBrush` :9069 — Accept only well-formed brushes from saved projects.
+
+### engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  (9089–9196)
+
 - `circuitNode` :9089
 - `ironNode` :9090
 - `wingNode` :9091
@@ -256,5 +418,20 @@ Line numbers are as of the last map run; confirm with `grep -n "name" brushes.js
 - `insidePoly` :9143
 - `circuitTouch` :9152 — What the point (x, y) touches among the other circuit strokes: 2 = a dot or a solid fill, true = a trace, false = nothing.
 - `ironPlansOf` :9171 — While a stroke is being drawn (`d`, the drag), the layout of everything else is worked out once and kept on the drag: each pointe…
-- `drawGlyph` :9197
+
+### drawGlyph: the entry point that draws one glyph *(map landmark)*  (9197–9376)
+
+- `drawGlyph` :9197 **[188 lines]**
+  - `circuitOf` :9201 — Circuit brushes: the engine finds them in input.brushes; ui.circuitParams(brush) is the live UI inp…
+  - `circuitSkel` :9202
+  - `wingOf` :9204 — Wing blade brushes: the engine finds them in input.brushes (app.js keeps its own copies for the UI)
+  - `isWing` :9205
+  - `flowOf` :9208 — Brushes built on the Load node (Cyber sigil and copies of it) have a flow node: the engine finds th…
+  - `sigilKids` :9211 — Returns { kids: every grown piece, grown: the ones that are drawn as strokes (holes are not), links…
+  - `mine` :9234
+  - `extra` :9243 — not part of the structure
+  - `stamp` :9267
+
+### seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  (9377–9425)
+
 - `SEED_LIBS` :9385 — ----- The seed registry ----- Every library of designs taken from a reference, in one place, by brush and style: the seeds choppe…

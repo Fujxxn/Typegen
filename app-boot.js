@@ -1,0 +1,26 @@
+/* Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs.
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ---------------- boot ---------------- */
+(function boot() {
+  let restored = false;
+  try {
+    const saved = localStorage.getItem(LS_KEY);
+    if (saved) { font = deserialize(saved); restored = true; }
+  } catch (e) { /* start fresh */ }
+  applyPanels();
+  resizeCanvas();
+  setTool('pen');
+  afterLoad();
+  try {
+    if (!localStorage.getItem('typegen.hint.v3')) {
+      localStorage.setItem('typegen.hint.v3', '1');
+      toast('P pen · B brush · hold a tool for more · Menu → Import a font to start from a real one · ? for everything', 10000);
+    }
+  } catch (e) { /* ignore */ }
+})();
+
+// small hook for automated checks
+window.typegen = { get drag() { return drag; }, get curCp() { return curCp; }, saveNow: () => { clearTimeout(saveTimer); try { localStorage.setItem(LS_KEY, serialize()); } catch (e) { /* storage unavailable */ } }, setMode, exportPNG, renderPiece, layoutPiece, pieceChanged, get piece() { return font.piece; }, get active() { return active; }, get selL() { return selL; }, refresh: () => { cache.clear(); draw(); }, gpath, get font() { return font; }, get tool() { return tool; }, view, layout, ui, BR, nodeUI, buildOpenType, serialize, selectGlyph, importFont, snapFinish, SNAP_FIN, snapBrain, G, buildContours, openProject, projectJSON, lockToggle, lockKeysOf, askDialog, lockRepaint, openProjectChecked, setTool, togglePanel, menuItems, openMenu, closeMenu, openPrefs, checkpoint, get hist() { return hist; } };

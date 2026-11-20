@@ -20,13 +20,39 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '
 const splitLines = src => { const l = src.split('\n'); if (l[l.length - 1] === '') l.pop(); return l; };
 
 // Places where a big file has no section marker but a reader needs one. brushes.js bytes are part of the
-// brush-lock hash, so instead of adding a marker there, the map adds it: [symbol it starts at, title].
+// brush-lock hash, so instead of adding a marker there, the map adds it: [symbol it starts at, title, level (1 = section,
+// 2 = sub-section; default 1)]. Big functions also get their inner helpers listed (see INNER_MIN).
 const LANDMARKS = {
   'brushes.js': [
+    ['RSEEDS', 'rib sweep: seeds and band style (bandMass, bandPlan, bandLay)', 2],
+    ['spineMass', 'rib sweep: spine style', 2],
+    ['polySd', 'rib sweep: claws, then ribInk (the whole Ribcage drawing)', 2],
+    ['ironNear', 'iron: strokes snapped to bars, waves, circles, boxes', 2],
+    ['ironFinish', 'iron: finishing a stroke, splines, several pieces at once (ironMulti)', 2],
+    ['ironLayout', 'iron: gate layout', 2],
+    ['wingLayout', 'wing: layout, geometry, hull, welds, seat, cut fit, pick, snap', 2],
+    ['wingThorn', 'wing: the pieces (thorn, cut, lance, panel, hub, link)', 2],
+    ['WING_STY', 'wing: styles and soft edges, several pieces at once (wingMulti), fins', 2],
     ['NODE_DEFS', 'node definitions: every node type (NODE_DEFS), then NODE_MENU'],
     ['SIGIL_STYLES', 'Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes'],
+    ['findJoins', 'Cyber sigil: stroke joins (findJoins, linkStrokes)', 2],
+    ['GROW', 'Cyber sigil: growth and roles (sigilGrowth, sigilRoles)', 2],
+    ['SIGIL_MEASURED', 'Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire)', 2],
+    ['sigilShape', 'Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list)', 2],
+    ['MARBLE_SEEDS', 'Marble: seeds, strands, threads, holes', 2],
+    ['marbleInk', 'Marble: marbleInk, every Marble stroke of a letter as one web', 2],
+    ['SNAP_BRAIN_PARAMS', 'Snap: the brain (features, ends, output)', 2],
+    ['snapInk', 'Snap: snapInk, the whole Snap letter (one big function: see its inner list)', 2],
+    ['snapEdt', 'Snap: repair and loops', 2],
+    ['rimRaster', 'outline: rim raster, noise, hole shapes', 2],
+    ['rimContours', 'outline: rimContours, the whole outline drawing (one big function: see its inner list)', 2],
+    ['defaultBrushes', 'presets: defaultBrushes, blankBrush, sanitizeBrush', 2],
+    ['circuitNode', 'engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf', 2],
+    ['drawGlyph', 'drawGlyph: the entry point that draws one glyph', 2],
+    ['SEED_LIBS', 'seed registry (SEED_LIBS) and the engine\'s exports', 2],
   ],
 };
+const INNER_MIN = 150;       // a top-level function longer than this gets its inner helpers and inner markers listed
 const clip = (s, n = CLIP) => (s = s.replace(/\s+/g, ' ').trim()).length > n ? s.slice(0, n - 1) + '…' : s;
 const md = s => s.replace(/\|/g, '\\|');
 
@@ -59,9 +85,12 @@ function sectionsOf(lines, file) {
     if (!m || !m[3] || /^-+$/.test(m[3])) return;
     out.push({ line: i + 1, title: m[3].replace(/-+$/, '').trim(), level: m[2].length >= 8 && !m[1] ? 1 : 2 });
   });
-  for (const [sym, title] of LANDMARKS[file] || []) {
-    const i = lines.findIndex(l => new RegExp('^(?:const|let|var|function)\\s+' + sym + '\\b').test(l));
-    if (i >= 0) out.push({ line: i + 1, title: title + ' *(no marker in source)*', level: 1 });
+  for (const [sym, title, level] of LANDMARKS[file] || []) {
+    const i = lines.findIndex(l => new RegExp('^(?:const|let|var|function)\\s+' + sym.replace(/\$/g, '\\$') + '\\b').test(l));
+    if (i < 0) continue;
+    // a landmark sits on the symbol's comment, not between the comment and the symbol
+    let at = i; while (at > 0 && /^\s*\/\//.test(lines[at - 1])) at--;
+    out.push({ line: at + 1, title: title + ' *(map landmark)*', level: level || 1 });
   }
   out.sort((a, b) => a.line - b.line);
   // end line: next section of the same or higher level, else end of file
@@ -103,6 +132,22 @@ function symbolsOf(lines) {
     else if ((m = l.match(reWindow))) kind = 'global';
     if (!m) return;
     out.push({ name: m[1], line: i + 1, kind, note: clip(commentAbove(lines, i) || trailing(l)) });
+  });
+  // big functions: list what is inside them (helpers one level in, and `// ----- title -----` markers)
+  const inInd = ind + '  ';
+  const reInFn = new RegExp('^' + inInd + '(?:(?:async\\s+)?function\\s*\\*?\\s*([A-Za-z_$][\\w$]*)\\s*\\(|(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:async\\s*)?(?:function\\b|\\([^)]*\\)\\s*=>|[A-Za-z_$][\\w$]*\\s*=>))');
+  const reInMark = new RegExp('^' + inInd + '(?:\\/\\/|\\/\\*)\\s*-{3,}\\s*(.*?)\\s*-{3,}\\s*(?:\\*\\/)?\\s*$');
+  out.forEach((s, k) => {
+    if (s.kind !== 'fn') return;
+    const end = k + 1 < out.length ? out[k + 1].line - 1 : lines.length;
+    if (end - s.line < INNER_MIN) return;
+    s.span = end - s.line + 1;
+    s.inner = [];
+    for (let i = s.line; i < end; i++) {
+      let m;
+      if ((m = lines[i].match(reInMark))) s.inner.push({ mark: true, title: m[1], line: i + 1 });
+      else if ((m = lines[i].match(reInFn))) s.inner.push({ name: m[1] || m[2], line: i + 1, note: clip(commentAbove(lines, i) || trailing(lines[i]), 100) });
+    }
   });
   return out;
 }
@@ -196,7 +241,10 @@ function writeFileMap(f, lines, secs, syms) {
   if (!majors.length && !secs.length) o.push('_(no section markers)_', '');
   for (const { sec, items } of groups.values()) {
     o.push(sec ? `${sec.level === 1 ? '##' : '###'} ${sec.title}  (${sec.line}–${sec.end})` : '## (top of file)', '');
-    for (const s of items) o.push(`- \`${s.name}\` :${s.line}${s.kind === 'table' ? ' [table]' : s.kind === 'global' ? ' [window]' : ''}${s.note ? ' — ' + s.note : ''}`);
+    for (const s of items) {
+      o.push(`- \`${s.name}\` :${s.line}${s.kind === 'table' ? ' [table]' : s.kind === 'global' ? ' [window]' : ''}${s.span ? ` **[${s.span} lines]**` : ''}${s.note ? ' — ' + s.note : ''}`);
+      for (const n of s.inner || []) o.push(n.mark ? `  - **${n.line}: ${n.title}**` : `  - \`${n.name}\` :${n.line}${n.note ? ' — ' + n.note : ''}`);
+    }
     o.push('');
   }
   return o.join('\n');
@@ -235,7 +283,10 @@ function build() {
   outputs['README.md'] = readme.join('\n');
 
   // registries
-  const br = perFile['brushes.js'], app = perFile['app.js'];
+  const br = perFile['brushes.js'];
+  // the app is app.js + app-*.js (one shared scope); registries look in all of them and name the file
+  const appSrc = Object.keys(perFile).filter(f => /^app(-[a-z]+)?\.js$/.test(f));
+  const findApp = re => { for (const f of appSrc) { const i = perFile[f].lines.findIndex(l => re.test(l)); if (i >= 0) return { f, i }; } return null; };
   const reg = [STAMP, '', '# Registries', '', 'Where named things are registered. Line numbers as of the last map run.', ''];
   if (br) {
     const nodes = nodeRegistry(br.lines);
@@ -249,11 +300,9 @@ function build() {
     const ss = br.lines.findIndex(l => /^const SIGIL_STYLES\s*=/.test(l));
     if (ss >= 0) {
       reg.push('', '## Cyber sigil styles', '', `- Engine list \`SIGIL_STYLES\` brushes.js:${ss + 1} — \`${clip(br.lines[ss].replace(/^const SIGIL_STYLES\s*=\s*/, '').replace(/;.*$/, ''), 220)}\``);
-      if (app) {
-        for (const name of ['SIGIL_STYLE_LIST', 'SIGIL_VARIANTS', 'RIB_STYLES', 'RIB_LOOP_MODES']) {
-          const i = app.lines.findIndex(l => new RegExp('^const ' + name + '\\s*=').test(l));
-          if (i >= 0) reg.push(`- UI list \`${name}\` app.js:${i + 1}`);
-        }
+      for (const name of ['SIGIL_STYLE_LIST', 'SIGIL_VARIANTS', 'RIB_STYLES', 'RIB_LOOP_MODES']) {
+        const at = findApp(new RegExp('^const ' + name + '\\s*='));
+        if (at) reg.push(`- UI list \`${name}\` ${at.f}:${at.i + 1}`);
       }
     }
     const ex = exportRegistry(br.lines, br.syms);
@@ -263,23 +312,24 @@ function build() {
       reg.push(ex.map(e => `\`${e.name}\`${e.line ? ':' + e.line : ''}`).join(' · '));
     }
   }
-  if (app) {
-    const menus = menuRegistry(app.lines);
+  if (appSrc.length) {
+    const mAt = findApp(/^function menuItems\(/);
+    const menus = mAt ? menuRegistry(perFile[mAt.f].lines) : [];
     if (menus.length) {
-      reg.push('', `## Menu bar — \`menuItems()\` in app.js`, '', '| menu | item | shortcut | line |', '|---|---|---|---|');
+      reg.push('', `## Menu bar — \`menuItems()\` in ${mAt.f}`, '', '| menu | item | shortcut | line |', '|---|---|---|---|');
       for (const m of menus) reg.push(`| ${m.menu} | ${md(m.label)} | ${m.kbd} | ${m.line} |`);
     }
-    // Keys: every line in app.js that tests a key, with the code that follows the test.
+    // Keys: every line in the app files that tests a key, with the code that follows the test.
     const keys = [];
-    app.lines.forEach((l, i) => {
+    for (const af of appSrc) perFile[af].lines.forEach((l, i) => {
       const found = [...l.matchAll(/(?<![\w.?])(?:k|e\.key|e\.code)\s*===\s*'([^']+)'/g)].map(m => m[1]);
-      if (found.length) keys.push({ keys: [...new Set(found)], line: i + 1, code: clip(l.trim(), 110) });
+      if (found.length) keys.push({ keys: [...new Set(found)], at: af + ':' + (i + 1), code: clip(l.trim(), 110) });
     });
     if (keys.length) {
-      reg.push('', `## Keyboard — every key test in app.js (${keys.length} lines)`, '',
-        'The main handler is the `keyboard` section of app.js; lettering mode has its own (`letteringKey`).', '',
-        '| keys | line | code |', '|---|---|---|');
-      for (const k of keys) reg.push(`| ${k.keys.map(x => '`' + md(x) + '`').join(' ')} | ${k.line} | \`${md(k.code).replace(/`/g, "'")}\` |`);
+      reg.push('', `## Keyboard — every key test in the app files (${keys.length} lines)`, '',
+        'The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).', '',
+        '| keys | where | code |', '|---|---|---|');
+      for (const k of keys) reg.push(`| ${k.keys.map(x => '`' + md(x) + '`').join(' ')} | ${k.at} | \`${md(k.code).replace(/`/g, "'")}\` |`);
     }
   }
   outputs['registries.md'] = reg.join('\n') + '\n';

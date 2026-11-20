@@ -13,7 +13,11 @@ const ALLOW = new Set((INPUT_TOOLS + ', ' + 'drawGlyph, paramsOf, wingNode, iron
 // params, not any brush's settings (also the fallback when a brush's own engine is missing or throws). Every thumbnail of
 // a brush (node cards, palette jump rows) is drawn with the engine passed to thumbPaint, never with BR.<name> directly.
 const UI_ONLY = { 'nodes-ui.js': new Set(['run', 'meltContours', 'metaContours', 'rimContours']) };
-for (const file of ['app.js', 'nodes-ui.js']) test(file + ' only uses allow-listed BR.<name>', () => {
+// The app is app.js plus the app-*.js files that share its scope (see the top of app.js); every one is checked.
+const ROOT = path.join(__dirname, '..', '..');
+const APP_FILES = fs.readdirSync(ROOT).filter(f => /^app(-[a-z]+)?\.js$/.test(f)).sort();
+test('the app files are all found', () => assert.ok(APP_FILES.includes('app.js') && APP_FILES.length > 1, APP_FILES.join(', ')));
+for (const file of [...APP_FILES, 'nodes-ui.js']) test(file + ' only uses allow-listed BR.<name>', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8').split(/\r?\n/), extra = UI_ONLY[file] || new Set();
   const t0 = src.findIndex(l => l.startsWith('function thumbLive(')), t1 = t0 < 0 ? -1 : src.findIndex((l, i) => i > t0 && l.startsWith('}'));
   const bad = [];

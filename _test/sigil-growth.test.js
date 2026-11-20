@@ -291,7 +291,7 @@ test('the spine is braided: gaps of very different lengths, some off-centre, som
   assert.ok(beside >= 2, 'side by side ' + beside);                                // two slits abreast: three strands
 });
 test('tapers follow what was measured on the references', () => {
-  // _test/sigil-measure.js traced about 135 spikes on the crescent and the sword. Width along a spike, as a share of
+  // _test/measure/sigil-measure.js traced about 135 spikes on the crescent and the sword. Width along a spike, as a share of
   // its foot, root to tip: needle 1 .66 .47 .40 .37 .35 .32 .29 .26 ... ; horn 1 .64 .48 .47 .46 .40 .38 .36 .35 ...
   assert.ok(BR.SIGIL_MEASURED.needle.length === 17 && BR.SIGIL_MEASURED.horn.length === 17 && BR.SIGIL_MEASURED.needle[0] === 1);
   const calm = plain(BR.sigilShape(spine(), { pts: spine().pts, join: [false, false] }, { grain: 0 })).parts.filter(p => p.role === 'spike');
@@ -752,7 +752,7 @@ test('a vine is built from ten different structures; the same one never stands a
 });
 test('structures from the segment pass: comb, drop, bud, finial, and stem ends that curl over', () => {
   // (user: "chop up the reference image into segments...go over each segment and add more seeds". The reference was
-  //  gone over in twelve segments - SIGIL_VINE_SEGMENTS in _test/sigil-styles.js. Found beyond what was there:
+  //  gone over in twelve segments - SIGIL_VINE_SEGMENTS in _test/rigs/sigil-styles.js. Found beyond what was there:
   //  segs 0, 4, 6: a hook with two or three short teeth beside its foot;  segs 3, 9: a hook whose curled tip is a solid drop;
   //  seg 1: a slender closed leaf lying along the stem;  seg 7: a straight spear with a pair of barbs near its point;
   //  segs 0, 1: the stem itself ends by curling over.)
@@ -782,7 +782,7 @@ test('structures from the segment pass: comb, drop, bud, finial, and stem ends t
 });
 test('structures from the close-up pass: spiral, echo, crook, pendant, bracket, fleur, beaded', () => {
   // (user: "chop the references im smaller close up samples and create the structures". The vine reference was cut
-  //  into small close-ups (passes/sigil-samples, SIGIL_CLOSEUPS in _test/sigil-styles.js). Found beyond what was there:
+  //  into small close-ups (passes/sigil-samples, SIGIL_CLOSEUPS in _test/rigs/sigil-styles.js). Found beyond what was there:
   //  'spiral': a curl wound past a full turn with a hairline under it;  'echo': hooks with a fine parallel hairline;
   //  'tallC': a tall stalk curling over only at the top;  'pendant' (the cross): a spear with mirrored curls turned out;
   //  'bracket': a short fat solid C with a bead;  'fleur': two curls turned out round a bead;  'beads': dots in curls.)
@@ -985,7 +985,7 @@ test('a heavier brush gives bolder Bramble and Spire ornaments, not giant ones',
 });
 
 test('stress cases: upright chains stay on the page, short big-brush strokes stay in scale, long hairlines stay quick', () => {
-  // (user: "stress test the brushes and keep conditioning it, then apply fixes if necessary". Full run: node _test/sigil-stress.js)
+  // (user: "stress test the brushes and keep conditioning it, then apply fixes if necessary". Full run: node _test/stress/sigil-stress.js)
   const far = (st, r) => { const P = []; for (let k = 0; k + 1 < st.pts.length; k += 2) P.push([st.pts[k], st.pts[k + 1]]); let m = 0; for (const p of r.parts) for (const q of p.poly) { let b = Infinity; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], c = P[i + 1], dx = c[0] - a[0], dy = c[1] - a[1], l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0; b = Math.min(b, Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy)); } m = Math.max(m, b); } return m; };
   for (let seed = 1; seed <= 6; seed++) {      // a swag on an upright stroke at the finest brush ran 860 units off the page
     const st = mk(Array.from({ length: 61 }, (_, i) => [0, -i * 0.2]), 0.03, { sty: 'spire|auto|0.6', seed }), r = plain(BR.sigilShape(st, { pts: st.pts, join: [false, false] }));

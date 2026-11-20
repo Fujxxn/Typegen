@@ -1,0 +1,282 @@
+/* Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels.
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ----- brush locks: Edit > Preferences > Brush locks (locks.js) ----- */
+// There is no lock control on the main screen: the switches live in the Preferences window (below), one row per lock key.
+// Locks.onChange (a lock change from anywhere, the disk status, the warnings) repaints the open window, so nothing polls.
+const LOCKABLE = k => /^[\w.|-]{1,80}$/.test(k);
+const lockHas = k => !!font.locks && Object.prototype.hasOwnProperty.call(font.locks, k);
+const lockKeysOf = b => b ? Locks.allKeys([b]).filter(LOCKABLE) : [];
+function lockRepaint() {
+  try { nodeUI.thumbs(); } catch (e) { /* (the node editor is not built yet) */ }      // node cards: pictured by the brush's engine, which a lock change / preload may have changed
+  prefsRender();
+  lockWarnCheck();
+}
+// A small in-app question: resolves true for `yes`, false for `no` or Esc. `focus`: which button has the keyboard ('yes' | 'no');
+// `primary`: which one is drawn in the accent colour.
+function askDialog({ text, yes, no, focus = 'no', primary = 'yes' }) {
+  return new Promise(res => {
+    const d = document.createElement('dialog');
+    d.className = 'ask';
+    d.innerHTML = '<form method="dialog"><p></p><div class="dlg-actions"><button value="no"></button><button value="yes"></button></div></form>';
+    d.querySelector('p').textContent = text;
+    const bn = d.querySelector('button[value=no]'), by = d.querySelector('button[value=yes]');
+    bn.textContent = no; by.textContent = yes;
+    (primary === 'no' ? bn : by).classList.add('primary');
+    d.addEventListener('close', () => { const ok = d.returnValue === 'yes'; d.remove(); res(ok); });
+    document.body.append(d);
+    d.showModal();
+    (focus === 'yes' ? by : bn).focus();
+  });
+}
+let lockBusy = false;
+// Click: all locked -> unlock them all after ONE confirm; otherwise lock whatever is live, to the code in use now (no confirm).
+async function lockToggle(keys, name) {
+  if (lockBusy) return false;
+  lockBusy = true;
+  try {
+    keys = keys.filter(LOCKABLE);
+    if (keys.length && keys.every(lockHas)) {
+      const ok = await askDialog({ text: name + ' will switch to the latest brush code. It may look different. Continue?', yes: 'Use updated code', no: 'Keep locked', focus: 'no', primary: 'yes' });
+      if (!ok) return false;
+      checkpoint();
+      for (const k of keys) Locks.unlock(k);
+    } else {
+      checkpoint();
+      for (const k of keys) if (!lockHas(k)) Locks.lock(k);
+    }
+    lockChanged();
+    return true;
+  } finally { lockBusy = false; }
+}
+// Pictures drawn with the old locks (the catalogue thumbnails, the Switcher's samples) are made again.
+function lockSamplesClear() {
+  sigilSamples.clear(); ribSamples.clear();
+  for (const t of brushThumbs.values()) t.sig = null;
+}
+function lockRefreshHud() {
+  if (brushHud) { const body = $('#brushHud .bh-body'), top = body ? body.scrollTop : 0; catRender(); if (body) body.scrollTop = top; brushThumbWarm(brushHud.all); }
+  if (wingHud) { wingHud._warmed = false; wingHudDraw(); }
+}
+function lockChanged() {
+  lockSamplesClear();
+  fontChanged();                          // every glyph drawn again with the new locks, and saved
+  lockRepaint();
+  lockRefreshHud();
+}
+Locks.onChange(lockRepaint);
+
+/* ----- Preferences (Edit > Preferences…, Ctrl K): a modal window with a page list; one page so far, Brush locks ----- */
+// A row per lock key of every brush (styled brushes, Cyber sigil and Ribcage, get one row per style under the brush's name), then
+// a row for each key that is locked / unlocked / warned but belongs to no brush any more (a retired style a stroke still uses).
+// The state reads Locked / Unlocked / Private copy (a fork) / Missing (the frozen code could not be loaded) / Update available.
+function prefsGroups() {
+  const groups = [], seen = new Set();
+  const styleName = k => {
+    const s = k.split('|')[1] || '';
+    if (s === 'precise') return 'Blaydz · Precise';
+    const hit = SIGIL_STYLE_LIST.find(x => x[0] === s) || RIB_LOOP_MODES.find(x => x[0] === s) || RIB_STYLES.find(x => x[0] === s);
+    return hit ? hit[1] : s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  for (const b of font.brushes) {
+    const keys = lockKeysOf(b).filter(k => !seen.has(k));
+    if (!keys.length) continue;
+    keys.forEach(k => seen.add(k));
+    const styled = keys.some(k => k.includes('|'));
+    groups.push({ head: styled ? b.name : '', rows: keys.map(k => ({ key: k, label: styled ? styleName(k) : b.name })) });
+  }
+  const extra = [...new Set([...Object.keys(font.locks || {}), ...Locks.unlockedList(font), ...Locks.warnings])].filter(k => LOCKABLE(k) && !seen.has(k));
+  if (extra.length) groups.push({ head: 'Other (no brush of this name now)', rows: extra.map(k => {
+    const b = font.brushes.find(x => x.id === k.split('|')[0]);
+    return { key: k, label: b && k.includes('|') ? b.name + ' · ' + styleName(k) : b ? b.name : k };
+  }) });
+  return groups;
+}
+function prefsState(k) {
+  if (!lockHas(k)) return 'Unlocked';
+  if (Locks.warnings.has(k)) return 'Missing';
+  if (Locks.forked(k)) return 'Private copy';
+  if (Locks.differs(k)) return 'Update available';
+  return 'Locked';
+}
+const PREFS_TIPS = {
+  'Locked': 'Draws with the brush code it was saved with.',
+  'Unlocked': 'Draws with the latest brush code.',
+  'Private copy': 'Locked to a private copy of the brush code (a fork).',
+  'Missing': 'The locked code could not be loaded here, so this draws with the current code.',
+  'Update available': 'Locked, and newer brush code is waiting. Switch it off and on to lock to the newer code.',
+};
+// The page scales to thousands of brushes: a search box, a filter (All / Unlocked / Private copy / Needs attention), styled
+// brushes folded into one summary row each (open one to see its styles; a search or a filter opens them for you), bulk
+// buttons that act on what is shown, and a list that only builds the rows on screen (every row is PF_ROW px tall).
+const PF_ROW = 32, PF_EXTRA = 8;
+const pf = { q: '', filter: 'all', open: new Set(), items: [], shown: [], total: 0, locked: 0 };
+const PF_FILTERS = {
+  all: () => true,
+  unlocked: st => st === 'Unlocked',
+  fork: st => st === 'Private copy',
+  attention: st => st === 'Missing' || st === 'Update available',
+};
+// Every visible line, top to bottom: { kind: 'group', head, keys, shownKeys, n, m } or { kind: 'row', key, label, st, group }.
+function prefsItems() {
+  const q = pf.q.trim().toLowerCase(), want = PF_FILTERS[pf.filter] || PF_FILTERS.all, items = [], shown = [];
+  let total = 0, locked = 0;
+  for (const g of prefsGroups()) {
+    const rows = g.rows.map(r => ({ ...r, st: prefsState(r.key) }));
+    total += rows.length; locked += rows.filter(r => r.st !== 'Unlocked').length;
+    const headHit = !!g.head && !!q && g.head.toLowerCase().includes(q);
+    const hits = rows.filter(r => want(r.st) && (!q || headHit || r.label.toLowerCase().includes(q)));
+    if (!hits.length) continue;
+    shown.push(...hits.map(r => r.key));
+    if (!g.head) { for (const r of hits) items.push({ kind: 'row', key: r.key, label: r.label, st: r.st, group: '' }); continue; }
+    const n = rows.filter(r => r.st !== 'Unlocked').length;
+    const open = pf.open.has(g.head) || !!q || pf.filter !== 'all';
+    items.push({ kind: 'group', head: g.head, keys: rows.map(r => r.key), shownKeys: hits.map(r => r.key), n, m: rows.length, open,
+      attention: rows.some(r => r.st === 'Missing' || r.st === 'Update available'), forks: rows.filter(r => r.st === 'Private copy').length });
+    if (open) for (const r of hits) items.push({ kind: 'row', key: r.key, label: r.label, st: r.st, group: g.head });
+  }
+  Object.assign(pf, { items, shown, total, locked });
+}
+function prefsSwitch(on, label, mixed) {
+  const sw = document.createElement('button');
+  sw.className = 'lock-switch'; sw.type = 'button'; sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', mixed ? 'mixed' : on ? 'true' : 'false'); sw.setAttribute('aria-label', label + ' lock');
+  return sw;
+}
+function prefsLine(it, i) {
+  const row = document.createElement('div'), nm = document.createElement('span'), s = document.createElement('span');
+  row.style.top = (i * PF_ROW) + 'px';
+  if (it.kind === 'group') {
+    const all = it.n === it.m, none = it.n === 0;
+    row.className = 'lock-grow' + (it.open ? ' open' : ''); row.dataset.group = it.head;
+    const caret = document.createElement('button');
+    caret.type = 'button'; caret.className = 'lock-caret'; caret.setAttribute('aria-expanded', it.open ? 'true' : 'false'); caret.setAttribute('aria-label', (it.open ? 'Close ' : 'Open ') + it.head);
+    caret.onclick = () => { if (pf.open.has(it.head)) pf.open.delete(it.head); else pf.open.add(it.head); prefsRender(); };
+    nm.className = 'lock-name'; nm.textContent = it.head;
+    nm.onclick = caret.onclick;
+    s.className = 'lock-state'; s.textContent = it.n + ' of ' + it.m + ' locked' + (it.forks ? ' · ' + it.forks + ' private' : '') + (it.attention ? ' · ⚠' : '');
+    const sw = prefsSwitch(all, it.head, !all && !none);
+    sw.title = all ? 'Unlock every style of ' + it.head : 'Lock every style of ' + it.head;
+    sw.onclick = () => lockToggle(it.keys, it.head);
+    row.append(caret, nm, s, sw);
+    return row;
+  }
+  const on = it.st !== 'Unlocked';
+  row.className = 'lock-row' + (it.group ? ' child' : ''); row.dataset.key = it.key; row.dataset.state = it.st;
+  if (it.group) row.dataset.group = it.group;
+  nm.className = 'lock-name'; nm.textContent = it.label; nm.title = it.label;
+  s.className = 'lock-state'; s.textContent = it.st; s.title = PREFS_TIPS[it.st];
+  const sw = prefsSwitch(on, it.label);
+  sw.title = PREFS_TIPS[it.st];
+  sw.onclick = () => lockToggle([it.key], it.label);
+  row.append(nm, s, sw);
+  return row;
+}
+// Builds only the lines in (and a little around) the scrolled window.
+function prefsPaint() {
+  const box = $('#pfRows'), space = box.querySelector('.pf-space');
+  space.style.height = (pf.items.length * PF_ROW) + 'px';
+  const first = Math.max(0, Math.floor(box.scrollTop / PF_ROW) - PF_EXTRA);
+  const last = Math.min(pf.items.length, Math.ceil((box.scrollTop + box.clientHeight) / PF_ROW) + PF_EXTRA);
+  const was = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pfRows [data-key], #pfRows [data-group]');
+  const wasSel = was && (was.dataset.key ? '[data-key="' + CSS.escape(was.dataset.key) + '"]' : '.lock-grow[data-group="' + CSS.escape(was.dataset.group) + '"]');
+  const wasBtn = was && document.activeElement.classList.contains('lock-caret') ? '.lock-caret' : '.lock-switch';
+  space.replaceChildren(...pf.items.slice(first, last).map((it, j) => prefsLine(it, first + j)));
+  if (wasSel) space.querySelector(wasSel + ' ' + wasBtn)?.focus({ preventScroll: true });
+}
+function prefsRender() {
+  const d = $('#prefsDlg');
+  if (!d || !d.open) return;
+  prefsItems();
+  prefsPaint();
+  const unl = pf.shown.filter(k => !lockHas(k)).length, lk = pf.shown.length - unl;
+  $('#pfLockAll').disabled = !unl;
+  $('#pfUnlockShown').disabled = !lk;
+  $('#pfCount').textContent = (pf.shown.length === pf.total ? pf.total + ' brushes and styles' : 'Showing ' + pf.shown.length + ' of ' + pf.total) + ' · ' + pf.locked + ' locked';
+  $('#pfDisk').textContent = 'Disk: ' + Locks.diskStatus;
+  $('#pfRows').classList.toggle('empty', !pf.items.length);
+}
+function prefsLockAll() {
+  const todo = pf.shown.filter(k => !lockHas(k));
+  if (!todo.length) return;
+  checkpoint();
+  for (const k of todo) Locks.lock(k);
+  lockChanged();
+}
+async function prefsUnlockShown() {
+  const todo = pf.shown.filter(k => LOCKABLE(k) && lockHas(k));
+  if (!todo.length || lockBusy) return;
+  lockBusy = true;
+  try {
+    const one = todo.length === 1;
+    const ok = await askDialog({ text: 'Unlock ' + todo.length + (one ? ' brush' : ' brushes and styles') + '? ' + (one ? 'It' : 'They') + ' will switch to the latest brush code and may look different.', yes: 'Unlock ' + todo.length, no: 'Keep locked', focus: 'no', primary: 'yes' });
+    if (!ok) return;
+    checkpoint();
+    for (const k of todo) Locks.unlock(k);
+    lockChanged();
+  } finally { lockBusy = false; }
+}
+function openPrefs(page = 'locks') {
+  const d = $('#prefsDlg');
+  closePop();
+  $$('#prefsDlg .pf-nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
+  $$('#prefsDlg .pf-page').forEach(p => { p.hidden = p.dataset.page !== page; });
+  if (!d.open) d.showModal();
+  prefsRender();
+}
+$('#pfRows').addEventListener('scroll', () => { if (pf.items.length) prefsPaint(); }, { passive: true });
+$('#pfSearch').addEventListener('input', e => { pf.q = e.target.value; $('#pfRows').scrollTop = 0; prefsRender(); });
+$$('#pfFilter button').forEach(b => { b.onclick = () => { pf.filter = b.dataset.filter; $$('#pfFilter button').forEach(x => x.classList.toggle('on', x === b)); $('#pfRows').scrollTop = 0; prefsRender(); }; });
+$('#pfUnlockShown').onclick = prefsUnlockShown;
+$('#pfLockAll').onclick = prefsLockAll;
+$('#pfClose').onclick = () => $('#prefsDlg').close();
+$('#prefsDlg').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  const s = $('#pfSearch');
+  if (document.activeElement === s && s.value) { s.value = ''; pf.q = ''; prefsRender(); return; }      // (Esc in a filled search box clears it first)
+  $('#prefsDlg').close();
+});
+$('#prefsDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });      // (a click on the dimmed backdrop)
+
+// The first time a lock key is warned (its frozen code is missing, so it draws with the current code): one toast a session.
+let lockWarnShown = false;
+function lockWarnCheck() {
+  if (lockWarnShown || !Locks.warnings.size) return;
+  lockWarnShown = true;
+  toast('Some locked brushes are drawing with the current code. See Edit › Preferences › Brush locks.', 7000);
+}
+
+/* ----- brush node editor (nodes-ui.js) ----- */
+
+const nodeUI = TGNodeUI({
+  BR, openPop, toast, toD, checkpoint,
+  brushes: () => font.brushes,
+  current: () => brushId(),
+  select: id => { ui.nib = id ? 'brush:' + id : 'ink'; syncElements(); },
+  thickness: () => ui.brushW,
+  // the editor's live sample: drawn like a letter (drawGlyph, by the engine the brush's lock key resolves to)
+  // the engine that draws this brush in the style now selected (its lock key -> Locks -> frozen / fork / live); the node cards' thumbnails use it
+  engineOf: b => {
+    if (!b) return Locks.live();
+    const has = t => Array.isArray(b.nodes) && b.nodes.some(n => n && n.type === t);
+    const key = Locks.keyOf({ brush: b.id, sty: has('flow') ? sigilSty() : has('ribs') ? ui.ribStyle : '', pc: has('flow') && preciseOn() ? 1 : 0 }, [b], ui.ribStyle);
+    const l = key && font.locks && Object.prototype.hasOwnProperty.call(font.locks, key) ? font.locks[key] : null;
+    return (l && Locks.engineFor(l.engine, l.data)) || Locks.live();
+  },
+  sampleInk: (strokes, id) => { const b = font.brushes.find(x => x.id === id); return b ? previewInk(strokes, [b]) : []; },
+  changed: () => { cache.clear(); draw(); drawPreview(); scheduleSave(); },   // live, while a slider moves
+  commit: () => fontChanged(),                                                // settled: refresh every glyph tile
+  save: scheduleSave,
+});
+// Processor: temporary nodes stacked on the brush in hand, for this workspace only (see processor.js).
+const processor = TGProcessor({
+  BR, toast, checkpoint,
+  brushes: () => font.brushes,
+  current: () => brushId(),
+  changed: () => { cache.clear(); draw(); drawPreview(); nodeUI.preview(); },   // live, while a slider moves; nothing to save
+  commit: () => { fontChanged(); nodeUI.refresh(); },
+});
+procSync = processor.sync;
