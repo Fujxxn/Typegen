@@ -3,6 +3,17 @@
 Browser app for drawing lettering with brushes. No build step: `index.html` loads the root `*.js` files directly.
 Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` server in `.claude/launch.json` (port 5173).
 
+## Finding code: use the map, not the big files
+
+`brushes.js` (9.4k lines) and `app.js` (5.6k) are too big to read. **Don't read them top to bottom.** Use the code map in `docs/map/` instead:
+
+1. `docs/map/README.md`: every file, plus the section line ranges of each big file. Read this first.
+2. `docs/map/<file>.md`: every top-level function and table in a file, with its line and the comment above it. Grep these pages by meaning: `grep -ri "thorn\|spike" docs/map/`.
+3. `docs/map/registries.md`: brush nodes (`NODE_DEFS`), preset brushes, Cyber sigil styles, TGBrush exports, menu items, key bindings.
+4. Then read only the section you need: `sed -n START,ENDp file`, about 50–150 lines. Line numbers are as of the last commit, so confirm them with `grep -n "name" file`.
+
+The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-commit`, turned on by `git config core.hooksPath .githooks`) rewrites it on every commit. During a session you can refresh it with `node _test/tools/map.js`. Never hand-edit `docs/map/`. If a big file has an unmarked stretch, add a landmark to `LANDMARKS` in `map.js`, not a marker comment in `brushes.js`, because its bytes are lock-hashed.
+
 ## Where things live
 
 | Folder | What goes here | Add new things as |
@@ -14,9 +25,9 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 | `references/<topic>/` | Reference images a brush/style is matched against. `sigil/` (vine, spire, crescent, sword, needles, ring, marble, snap), `iron/`, `rib/`, `wing/`, `misc/`. | `references/<brush-or-style>/` |
 | `passes/<topic>/` | Review-round renders: close-ups, overlays, before/after, score sheets. `passes/renders/` is the default output of the `_test` render scripts and of `_test/savesrv.py` (`POST /save/<name>.png`). | `passes/<brush-or-style>/` |
 | `training-data/<topic>/` | Data pipelines + their inputs/outputs: `snap-brain/` (Snap brain weights, tune set, training logs), `ribseeds/` (Ribcage seed extraction), `seeds/` (F-055 outline seeds), `shapes/` (shape-tool fitting: gestures, ref masks), `iron/` (gate trace). | `training-data/<topic>/` |
-| `_test/` | Test + harness scripts (Node tests, browser rigs, `regress/`). Scripts only — outputs go to `passes/`, data to `training-data/`. | |
+| `_test/` | Test + harness scripts (Node tests, browser rigs, `regress/`, `tools/`). Scripts only — outputs go to `passes/`, data to `training-data/`. Its own `CLAUDE.md` sorts every script by kind. | |
 | `projects/` | Saved `.typegen.json` / sample project files. | |
-| `docs/` | `superpowers/` specs & plans, `handoff/`, `logs/` (brush-match log, reorg move log). | |
+| `docs/` | `map/` (generated code map, start here), `superpowers/` specs & plans, `handoff/`, `logs/` (brush-match log, reorg move log). | |
 | `backups/` | Pre-change copies `<file>.pre-<task>-<date>.<ext>` and snapshot folders `pre-<feature>-<date>/`. | |
 
 ## The app files (root)
@@ -55,12 +66,13 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 | Command | What it checks | Time |
 |---|---|---|
 | `node --test _test/locks.test.js _test/regress/plug.test.js` | lock logic; app talks to the engine only through the plug | seconds |
-| `node --test _test/*.test.js` | all Node unit tests | seconds |
+| `node --test _test/*.test.js` | all Node unit tests (`sigil-growth` is the slow one) | ~2.5 min |
 | `python -W ignore -m unittest _test/test_autoupdate.py` | watcher, endpoint, `--fork`, `--snapshot` | ~10 s |
 | `node _test/regress/run.js` | 35 letters, pixel-exact vs `baseline.json` (live code) | ~1 min |
 | `node _test/regress/run.js --locks` / `--fork` | lock routing, isolation, forks | ~2 min |
 | `node _test/regress/run.js --as-locked [--write]` | the user's REAL locks/forks from `engines/` vs `baseline-locked.json` | ~1 min |
 | `node _test/regress/ui.js <scene>` | headless UI scenes (menubar, prefs, nopadlocks, toast, …), screenshots in `_test/regress/ui-shots/` | ~30 s each |
+| `node _test/tools/map.js --check` | `docs/map/` matches the code (exit 1 if stale; plain run rewrites it) | <1 s |
 
 ## Brush locks: how to change a brush
 
@@ -68,6 +80,24 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 - One-brush change: `python autoupdate.py --fork 'cybersigil|spire'` (quote the key), run `--as-locked --write`, edit the printed `engines/fork-*.js`, run `--as-locked` — only that key's cases may change. Never ask the user to unlock.
 - Before editing `brushes.js` itself: `python autoupdate.py --snapshot`. Plain `run.js` tests live code only.
 - Never reshape a preset through a `brushVersion` migration in `app.js` (it overwrites locked graphs).
+
+## Recipes: what to touch for common jobs
+
+Anchors are names, not line numbers. Find each one in `docs/map/` or with `grep -n`. Any edit to `brushes.js` or `helpers.js` needs `python autoupdate.py --snapshot` first and a `?v=` bump afterwards (see Brush locks above).
+
+| Job | Touch these, in order | Then check |
+|---|---|---|
+| **Change how one existing brush or style looks** | Don't touch `brushes.js`. Fork it: `python autoupdate.py --fork '<key>'` and edit the printed `engines/fork-*.js` (see Brush locks) | `run.js --as-locked`: only that key's cases may change |
+| **Add a brush node** (one new effect) | `brushes.js`: an entry in `NODE_DEFS`, in the right `/* ----- group ----- */` (`in`/`out` type, `params` built with `num()`/`opt()`, `fn`) → its id in `NODE_MENU` so the Add menu shows it. Thumbnails in `nodes-ui.js` are automatic; add a `THUMB_CTX` entry only if it needs join context | `node --test _test/*.test.js`, `run.js` (unchanged cases must stay pixel-exact) |
+| **Add a preset brush** | `defaultBrushes()` in `brushes.js` → for old projects, an **add-only** step in the `brushVersion` block of the app.js project loader (`if (!f.brushes.some(x => x.id === id)) push`; never replace an existing preset) and raise `brushVersion` in the save object (`app: 'typegen'`) → `DEFAULT_IDS` + `BW` in `_test/regress/cases.js` | `run.js --only brush-<id> --write` for the new case only, then `run.js` |
+| **Add a Cyber sigil style** | Engine: `SIGIL_STYLES` (+ `sigilWhole` / `parseSigilSty` if it is drawn whole) in `brushes.js`. UI: `SIGIL_STYLE_LIST` (+ `SIGIL_VARIANTS` for variations) in `app.js`. Seeds: an `L(...)` row in `SEED_LIBS`. References: `references/sigil/`. Cases: the "Cyber sigil styles" block in `cases.js` | `run.js`; compare renders with the reference (no code-review agent for brush looks) |
+| **Add a seed library / deck** | One `L(brush, style, id, title, …)` row in `SEED_LIBS` (`brushes.js`). `seedlib.js` lists it with no change | open Window › Seed library |
+| **Add a menu item** | `menuItems()` in `app.js` (`{ label, kbd, run, checked, disabled }`) | `node _test/regress/ui.js menubar` |
+| **Add a keyboard shortcut** | The `keyboard` section of `app.js` (`document.addEventListener('keydown'`). Lettering mode handles its keys first, in `letteringKey`. Add it to the `#help` card in `index.html` and to the menu's `kbd` if it has one. Check `registries.md` › Keyboard for clashes first | try it in the app |
+| **Add a Preferences page** | `index.html`: a `data-page` button + `<section class="pf-page" data-page=…>` in `#prefsDlg`. `app.js`: the Preferences section (`openPrefs`, `PREFS_TIPS`) | `node _test/regress/ui.js prefs` |
+| **Add a UI regression scene** | `SCENES` in `_test/regress/ui.js` + a `scene === '<name>'` branch in `_test/regress/rig.js` | `node _test/regress/ui.js <name>` |
+| **Add a root module** | new root `.js` + a `<script>` tag in `index.html` in load order (engine before `locks.js`, UI before `app.js`). The map picks it up on the next run | `node _test/tools/map.js` |
+| **Add a review render script** | `_test/<topic>.js`. It writes to `passes/<topic>/` via the save server (launch config `typegen-rib`) and never to `_test/` | — |
 
 ## Working style
 

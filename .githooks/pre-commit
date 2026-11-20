@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keep the code map (docs/map/) in step with the code: rewrite it and stage it with every commit.
+# Enabled by: git config core.hooksPath .githooks
+if command -v node >/dev/null 2>&1; then
+  node _test/tools/map.js >/dev/null || { echo "pre-commit: _test/tools/map.js failed" >&2; exit 1; }
+  git add docs/map
+fi
