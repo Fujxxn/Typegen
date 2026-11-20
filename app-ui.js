@@ -277,7 +277,9 @@ function menuItems(name) {
     ],
     view: () => [
       { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
-      { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
+      designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
+        : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
+      designing() && { label: 'Snap to layers', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
       { label: 'Hide interface', kbd: '\\', run: toggleZen },
     ],
     window: () => [
@@ -753,6 +755,8 @@ document.addEventListener('keydown', e => {
   if (k === 'enter') return finishPen();
   if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }
   if (k === 'b' && (ui.latch || ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); }      // B: back to the plain blade
+  if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
+  if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (k === 't') return togglePanel('preview');
@@ -760,7 +764,6 @@ document.addEventListener('keydown', e => {
   if (k === 'n') return togglePanel('brush');
   if (k === '\\') return toggleZen();
   if (k === '?') return toggleHelp();
-  if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
   if (k === '[' || k === ']') {         // like Photoshop: brush size while a brush is in hand; otherwise previous / next glyph
     const dir = k === ']' ? 1 : -1;
     return ['brush', 'line', 'width', 'shape'].includes(tool) ? nudgeSize(dir) : stepGlyph(dir);

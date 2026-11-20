@@ -69,7 +69,12 @@ const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [],
 let layerSeq = 0;
 const layerId = p => p + Date.now().toString(36) + (layerSeq++).toString(36);
 const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: true, locked: false, opacity: 1, adv: 24, cells: new Set(), strokes: [], paths: [] });
-const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id }; };
+const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff' }; };
+// A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
+// clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'shadow', 'outline', 'adj'];
+const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
 function designInk() {
@@ -86,9 +91,10 @@ function designInk() {
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
-  o.design = { active: font.design.active, layers: font.design.layers.map(l => l.kind === 'ink'
+  const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; return o; };
+  o.design = { active: font.design.active, bg: font.design.bg, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
-    : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h }) };
+    : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
     const g = font.glyphs[cp];
@@ -170,12 +176,29 @@ function rawBrush(b) {
   return { id: b.id.slice(0, 24), name: String(b.name || 'Brush').slice(0, 40), nodes, links };
 }
 
+// a layer's look read from a file: unknown keys dropped, numbers clamped
+function cleanLook(l, out) {
+  const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
+  if (isHex(l.color)) out.color = l.color;
+  if (BLEND_IDS.includes(l.blend)) out.blend = l.blend;
+  if (l.clip) out.clip = true;
+  if (l.flipX) out.flipX = true;
+  if (l.flipY) out.flipY = true;
+  const sh = l.shadow;
+  if (sh && typeof sh === 'object') out.shadow = { on: !!sh.on, color: isHex(sh.color) ? sh.color : '#000000', opacity: n(sh.opacity, 0, 1, 0.35), blur: n(sh.blur, 0, 10, 0.5), x: n(sh.x, -10, 10, 0.2), y: n(sh.y, -10, 10, 0.3) };
+  const ol = l.outline;
+  if (ol && typeof ol === 'object') out.outline = { on: !!ol.on, color: isHex(ol.color) ? ol.color : '#0d99ff', width: n(ol.width, 0.01, 5, 0.3) };
+  const a = l.adj;
+  if (a && typeof a === 'object') out.adj = { brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
+    hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };
+}
 // Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
 // becomes one ink layer.
 function cleanDesign(od) {
   const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
   const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
   const d = newDesign();
+  if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   for (const l of od.layers.slice(0, 200)) {
@@ -190,6 +213,7 @@ function cleanDesign(od) {
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
       name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
+    cleanLook(l, out);
     d.layers.push(out);
   }
   if (!d.layers.some(l => l.kind === 'ink')) d.layers.push(newInkLayer('Layer ' + (d.layers.length + 1)));

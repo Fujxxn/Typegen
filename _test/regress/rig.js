@@ -541,6 +541,49 @@
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
+    } else if (scene === 'looks') {
+      // a layer's look: colour, outline and shadow on ink, a picture clipped into the ink, blend, adjustments, the canvas
+      // background, rulers. Checked on the canvas pixels; the screenshot shows the result with the properties open.
+      const need = (ok, msg) => { if (!ok) throw new Error('looks: ' + msg); };
+      const v = T.view, at = (ux, uy) => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x + ux * v.z) * devicePixelRatio), Math.round((v.y + uy * v.z) * devicePixelRatio), 1, 1).data; return [d[0], d[1], d[2]]; };
+      const pic = () => new Promise(res => {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 240;
+        const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 480, 0);
+        gr.addColorStop(0, '#ff7262'); gr.addColorStop(0.5, '#a259ff'); gr.addColorStop(1, '#1abc9c');
+        g.fillStyle = gr; g.fillRect(0, 0, 480, 240);
+        c.toBlob(b => res(new File([b], 'gradient.png', { type: 'image/png' })), 'image/png');
+      });
+      const ink = T.G();
+      ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      v.z = 30; v.x = 520; v.y = 420;
+      await T.addMediaFiles([await pic()], [0, 0]);
+      const g = T.design.layers[1];
+      T.setLayer(g.id, { x: -8, y: -4, w: 16, h: 8 });
+      need(at(0.5, -3.6)[0] > 150, 'the picture is not on the canvas');
+      T.setLayer(g.id, { clip: true });
+      T.refresh(); T.refresh();                               // (a clipping group must survive redraws, not just the first paint)
+      const out = at(0.5, -3.6), inside = at(-5, -0.5);      // (off the grid lines)
+      need(out.every(c => c > 230), 'clipped: the picture shows outside the ink ' + out);
+      need(inside[0] > 150 && inside[2] < 200 && Math.abs(inside[0] - inside[1]) > 40, 'clipped: the picture is not inside the ink ' + inside);
+      T.setLayer(ink.id, { color: '#222222', outline: { on: true, color: '#ffd400', width: 0.35 }, shadow: { on: true, color: '#000000', opacity: 0.45, blur: 0.4, x: 0.25, y: 0.4 } });
+      // the whole drawing in view, whatever the window size (the dump run's window is smaller than the screenshot's)
+      v.user = true; v.z = Math.min(24, ($('#cv').width / devicePixelRatio - 320) / 20); v.x = ($('#cv').width / devicePixelRatio - 300) / 2; v.y = $('#cv').height / devicePixelRatio / 2; T.refresh();
+      const all = $('#cv').getContext('2d').getImageData(0, 0, $('#cv').width, $('#cv').height).data;
+      let yellow = 0;
+      for (let i = 0; i < all.length; i += 4) if (all[i] > 200 && all[i + 1] > 170 && all[i + 2] < 80) yellow++;
+      res.outlinePx = yellow;
+      need(yellow > 300, 'no yellow outline round the ink (' + yellow + ' px)');
+      T.setLayer(g.id, { adj: { saturate: 140, contrast: 110 } });
+      T.design.bg = '#fff8ee';
+      T.refresh();
+      need(at(0.5, -6.5).join() !== '255,255,255', 'the canvas background did not change');
+      res.layers = T.design.layers.map(l => l.kind + (l.clip ? '+clip' : '') + (l.color ? ' ' + l.color : ''));
+      const json = JSON.parse(T.serialize());
+      need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].outline.on, 'the look is not saved');
+      T.setTool('move'); T.selectLayer(ink.id);
+      for (const d of $$('#lyProps details')) d.open = true;
+      T.refresh();
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
@@ -553,7 +596,7 @@
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],
-        view: ['Show grid', 'Show reference letter', 'Hide interface'],
+        view: T.font.mode === 'design' ? ['Show grid', 'Show rulers', 'Snap to layers', 'Hide interface'] : ['Show grid', 'Show reference letter', 'Hide interface'],
         window: ['Seed library…', 'Edit brush nodes…'],
         help: ['Shortcuts and gestures'],
       };

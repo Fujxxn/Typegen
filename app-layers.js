@@ -37,7 +37,7 @@ function layerThumb(l) {
   g.translate((W - w * k) / 2 - bx[0] * k, (H - h * k) / 2 - bx[1] * k);
   g.scale(k, k);
   if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); }
-  else { g.fillStyle = '#111'; g.fill(layerPath(l).p, 'nonzero'); }
+  else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
   return c;
 }
 
@@ -97,6 +97,7 @@ function renderLayers() {
   const i = layerIndex(cur.id);
   $('#lyUp').disabled = i >= ls.length - 1;
   $('#lyDown').disabled = i <= 0;
+  renderProps();
 }
 
 function renameLayer(l, el) {
@@ -130,3 +131,107 @@ $('#lyOpacity').addEventListener('input', e => {
   draw();
 });
 $('#lyOpacity').addEventListener('change', () => { lyOpacityGesture = false; scheduleSave(); });
+
+/* ----- the selected layer's properties: colour, blend, clipping, effects, adjustments, transform; the canvas ----- */
+// Built again with the rows (renderLayers). A slider or colour drag makes one undo step at its start and saves at its end.
+const lyProps = $('#lyProps');
+const lyOpen = { fx: false, adj: false, tf: true, canvas: false };       // which sections are unfolded (this session)
+let propGesture = false;
+const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
+const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
+const propDone = () => { draw(); scheduleSave(); renderLayers(); };
+function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+const pRow = (label, ...controls) => mk('div', { className: 'row' }, mk('span', { textContent: label }), ...controls);
+function pSlider(label, min, max, step, get, set, fmt = v => String(v)) {
+  const input = mk('input', { type: 'range', min, max, step, value: get() }), out = mk('output', { textContent: fmt(get()) });
+  input.addEventListener('input', () => { propStart(); set(+input.value); out.textContent = fmt(+input.value); draw(); });
+  input.addEventListener('change', propEnd);
+  return pRow(label, input, out);
+}
+function pColor(get, set, title) {
+  const input = mk('input', { type: 'color', value: get(), title: title || 'Colour' });
+  input.addEventListener('input', () => { propStart(); set(input.value); draw(); });
+  input.addEventListener('change', propEnd);
+  return input;
+}
+// undoable: false for view settings (rulers, snapping), which are not part of the drawing
+function pCheck(label, get, set, disabled, title, undoable = true) {
+  const input = mk('input', { type: 'checkbox', checked: get(), disabled: !!disabled });
+  input.addEventListener('change', () => { if (undoable) checkpoint(); set(input.checked); propDone(); });
+  return mk('label', { className: 'row check', title: title || '' }, input, mk('span', { textContent: label }));
+}
+function pSelect(label, opts, get, set) {
+  const sel = mk('select', {}, ...opts.map(([v, t]) => mk('option', { value: v, textContent: t })));
+  sel.value = get();
+  sel.addEventListener('change', () => { checkpoint(); set(sel.value); propDone(); });
+  return pRow(label, sel);
+}
+function pNum(label, get, set) {
+  const input = mk('input', { type: 'number', step: 1, value: get() });
+  input.addEventListener('change', () => { const v = +input.value; if (!Number.isFinite(v)) return renderLayers(); checkpoint(); set(v); propDone(); });
+  input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+  return mk('label', { className: 'ly-num' }, mk('span', { textContent: label }), input);
+}
+const pBtn = (text, title, run) => mk('button', { className: 'ly-pbtn', textContent: text, title, onclick: run });
+function pSection(key, title, rows) {
+  const d = mk('details', { className: 'ly-sec', open: lyOpen[key] }, mk('summary', { textContent: title }), ...rows.filter(Boolean));
+  d.addEventListener('toggle', () => { lyOpen[key] = d.open; });
+  return d;
+}
+// the layer's effect object, created from its defaults the first time it is set
+const fxOf = (l, key, def) => (l[key] = { ...def, ...l[key] });
+const pxOf = v => Math.round(v * Z100) + ' px';
+
+function renderProps() {
+  const l = currentLayer(), ink = l.kind === 'ink', out = [];
+  out.push(mk('div', { className: 'ly-phead', textContent: (ink ? 'Drawing layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type]) + ' · ' + l.name }));
+  if (ink) out.push(pRow('Colour', pColor(() => l.color || '#111111', v => { l.color = v; }, 'Ink colour of this layer')));
+  out.push(pSelect('Blend', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }));
+  out.push(pCheck('Clip to the layer below', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0,
+    'Show this layer only inside the layer below it (put a picture, GIF or video inside your lettering)'));
+  if (!ink) {
+    const m = l.media;
+    out.push(pSection('tf', 'Transform', [
+      mk('div', { className: 'ly-grid' },
+        pNum('X', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), pNum('Y', () => Math.round(l.y * Z100), v => { l.y = v / Z100; }),
+        pNum('W', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
+        pNum('H', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; })),
+      pCheck('Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, '', false),
+      mk('div', { className: 'ly-pbtns' },
+        pBtn('Flip ↔', 'Flip horizontally', () => { checkpoint(); if (l.flipX) delete l.flipX; else l.flipX = true; propDone(); }),
+        pBtn('Flip ↕', 'Flip vertically', () => { checkpoint(); if (l.flipY) delete l.flipY; else l.flipY = true; propDone(); }),
+        pBtn('1:1', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); })),
+    ]));
+  }
+  const sh = layerShadow(l), ol = layerOutline(l);
+  out.push(pSection('fx', 'Effects', [
+    pCheck('Drop shadow', () => sh.on, v => { fxOf(l, 'shadow', SHADOW_DEF).on = v; }),
+    sh.on && pRow('Colour', pColor(() => sh.color, v => { fxOf(l, 'shadow', SHADOW_DEF).color = v; }, 'Shadow colour')),
+    sh.on && pSlider('Opacity', 0, 100, 1, () => Math.round(sh.opacity * 100), v => { fxOf(l, 'shadow', SHADOW_DEF).opacity = v / 100; }, v => v + '%'),
+    sh.on && pSlider('Blur', 0, 3, 0.02, () => sh.blur, v => { fxOf(l, 'shadow', SHADOW_DEF).blur = v; }, pxOf),
+    sh.on && pSlider('Offset X', -2, 2, 0.02, () => sh.x, v => { fxOf(l, 'shadow', SHADOW_DEF).x = v; }, pxOf),
+    sh.on && pSlider('Offset Y', -2, 2, 0.02, () => sh.y, v => { fxOf(l, 'shadow', SHADOW_DEF).y = v; }, pxOf),
+    ink && pCheck('Outline', () => ol.on, v => { fxOf(l, 'outline', OUTLINE_DEF).on = v; }),
+    ink && ol.on && pRow('Colour', pColor(() => ol.color, v => { fxOf(l, 'outline', OUTLINE_DEF).color = v; }, 'Outline colour')),
+    ink && ol.on && pSlider('Width', 0.02, 2, 0.02, () => ol.width, v => { fxOf(l, 'outline', OUTLINE_DEF).width = v; }, pxOf),
+  ]));
+  const a = layerAdj(l), adj = (k, label, min, max, step, fmt) => pSlider(label, min, max, step, () => a[k], v => { fxOf(l, 'adj', ADJ_DEF)[k] = v; }, fmt);
+  out.push(pSection('adj', 'Adjust', [
+    adj('brightness', 'Brightness', 0, 200, 1, v => v + '%'),
+    adj('contrast', 'Contrast', 0, 200, 1, v => v + '%'),
+    adj('saturate', 'Saturation', 0, 200, 1, v => v + '%'),
+    adj('hue', 'Hue', -180, 180, 1, v => v + '°'),
+    adj('blur', 'Blur', 0, 2, 0.02, pxOf),
+    adj('grayscale', 'Greyscale', 0, 100, 1, v => v + '%'),
+    adj('invert', 'Invert', 0, 100, 1, v => v + '%'),
+    mk('div', { className: 'ly-pbtns' }, pBtn('Reset', 'Back to no adjustment', () => { if (!l.adj) return; checkpoint(); delete l.adj; propDone(); })),
+  ]));
+  const bg = font.design.bg || '#ffffff', clear = bg === 'transparent';
+  out.push(pSection('canvas', 'Canvas', [
+    pRow('Background', pColor(() => clear ? '#ffffff' : bg, v => { font.design.bg = v; }, 'Canvas background (exported with the PNG)')),
+    pCheck('Transparent background', () => clear, v => { font.design.bg = v ? 'transparent' : '#ffffff'; }, false, 'A checkerboard on screen; the PNG export leaves it empty'),
+    pCheck('Rulers', () => !!ui.rulers, v => setDesignUI({ rulers: v }), false, 'Shift R', false),
+    pCheck('Snap to layers', () => ui.snap !== false, v => setDesignUI({ snap: v }), false, 'Pictures snap to other layers and the origin while dragged (hold Alt to drag freely)', false),
+  ]));
+  lyProps.replaceChildren(...out);
+}

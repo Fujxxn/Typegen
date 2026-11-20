@@ -30,6 +30,17 @@ const CHECKS = {
     for (const f of rootJs) { const r = cp.spawnSync(process.execPath, ['--check', path.join(ROOT, f)], { encoding: 'utf8' }); if (r.status) bad.push(f + ': ' + (r.stderr || '').split('\n').slice(0, 5).join(' ')); }
     return { ok: !bad.length, out: bad.join('\n') || rootJs.length + ' files' };
   } },
+  // app.js and app-*.js are classic scripts sharing one top-level scope: a name declared in two of them stops the later
+  // file loading (SyntaxError: Identifier has already been declared). Parsed together, in index.html order, it shows here.
+  scope: { what: 'no top-level name declared twice across the app files', tiers: ['fast', 'unit', 'full'], run: () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const files = [...html.matchAll(/<script src="(app(?:-[\w-]+)?\.js)[?"]/g)].map(m => m[1]);
+    const tmp = path.join(require('os').tmpdir(), 'typegen-scope-check.js');
+    fs.writeFileSync(tmp, files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^'use strict';/m, '')).join('\n;\n'));
+    const r = cp.spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
+    fs.rmSync(tmp, { force: true });
+    return { ok: !r.status, out: r.status ? (r.stderr || '').split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' ') : files.length + ' app files' };
+  } },
   tags: { what: '?v= tag bumped for every changed root file', tiers: ['fast', 'unit', 'full'], cmd: node(path.join(__dirname, 'tools', 'bump-version.js')).concat('--check') },
   map: { what: 'docs/map matches the code (fix: node _test/tools/map.js)', tiers: ['fast', 'unit', 'full'], cmd: node(path.join(__dirname, 'tools', 'map.js')).concat('--check'), warnOnly: true },
   unit: { what: 'Node unit tests' + (tier === 'fast' ? ' (without ' + SLOW.join(', ') + ')' : ''), tiers: ['fast', 'unit', 'full'],

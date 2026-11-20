@@ -12,7 +12,15 @@
 // live in app.js (G() and newFont() need them while the app files load).
 
 let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours and their Path2D
-let designSel = null;                   // id of the media layer selected (Move tool or the Layers panel), or null
+let designSel = null;
+// design-mode view settings, kept in this browser: rulers and snapping (ui.rulers, ui.snap)
+const DESIGN_UI_KEY = 'typegen.designui.v1';
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; } catch (e) { ui.rulers = true; ui.snap = true; }
+function setDesignUI(o) {
+  Object.assign(ui, o);
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap })); } catch (e) { /* storage off */ }
+  draw();
+}                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 const selMedia = () => { const l = designSel && layerById(designSel); return l && l.kind === 'media' ? l : null; };
 const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
@@ -67,7 +75,7 @@ function fitDesign() {
 /* ----- the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin ----- */
 // Painted into bgCvs (app-canvas.js) when the view changes, like the font frame's background.
 function paintDesignBackground() {
-  const z = view.z, key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid].join('|');
+  const z = view.z, bg = font.design.bg || '#ffffff', key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, bg].join('|');
   if (key !== bgKey) {
     bgKey = key; bgTrace = ui.traceImg;
     if (bgCvs.width !== cv.width || bgCvs.height !== cv.height) { bgCvs.width = cv.width; bgCvs.height = cv.height; }
@@ -75,8 +83,12 @@ function paintDesignBackground() {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, bgCvs.width, bgCvs.height);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = '#fff';
-    c.fillRect(0, 0, cw, chh);
+    if (bg === 'transparent') {         // a checkerboard: what the PNG export leaves empty
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, cw, chh);
+      c.fillStyle = '#e9e9e9';
+      for (let y = 0, r = 0; y < chh; y += 10, r++) for (let x = r % 2 * 10; x < cw; x += 20) c.fillRect(x, y, 10, 10);
+    } else { c.fillStyle = bg; c.fillRect(0, 0, cw, chh); }
+    const dark = bg !== 'transparent' && (parseInt(bg.slice(1, 3), 16) * 0.3 + parseInt(bg.slice(3, 5), 16) * 0.59 + parseInt(bg.slice(5, 7), 16) * 0.11) < 128;
     if (ui.showGrid) {
       // minor lines: 1 unit, doubled or halved to stay 10-40 px apart; every 8th is a major line
       let step = 1;
@@ -91,8 +103,8 @@ function paintDesignBackground() {
         c.lineWidth = 1;
         c.stroke();
       };
-      lines(1, '#f0f0f0');
-      lines(8, '#e0e0e0');
+      lines(1, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)');
+      lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
     }
     // the origin: where a new canvas starts
     const ox = Math.round(view.x) + 0.5, oy = Math.round(view.y) + 0.5;
@@ -110,18 +122,60 @@ function paintDesignBackground() {
   ctx.textAlign = 'left';
 }
 
-/* ----- drawing the layers ----- */
-// c is in canvas units (draw() has translated and scaled it). forExport: no placeholders for media still loading.
-function drawDesignLayers(c, forExport) {
+/* ----- a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip ----- */
+const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['darken', 'Darken'], ['lighten', 'Lighten'],
+  ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'], ['hard-light', 'Hard light'], ['soft-light', 'Soft light'], ['difference', 'Difference'],
+  ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
+const SHADOW_DEF = { on: false, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
+const OUTLINE_DEF = { on: false, color: '#0d99ff', width: 0.3 };
+const ADJ_DEF = { brightness: 100, contrast: 100, saturate: 100, hue: 0, blur: 0, grayscale: 0, invert: 0 };
+const layerShadow = l => ({ ...SHADOW_DEF, ...l.shadow });
+const layerOutline = l => ({ ...OUTLINE_DEF, ...l.outline });
+const layerAdj = l => ({ ...ADJ_DEF, ...l.adj });
+const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+// the canvas filter for a layer's adjustments; k = device pixels per unit (blur is given in units)
+function filterOf(l, k) {
+  const a = layerAdj(l), f = [];
+  if (a.brightness !== 100) f.push(`brightness(${a.brightness}%)`);
+  if (a.contrast !== 100) f.push(`contrast(${a.contrast}%)`);
+  if (a.saturate !== 100) f.push(`saturate(${a.saturate}%)`);
+  if (a.hue) f.push(`hue-rotate(${a.hue}deg)`);
+  if (a.grayscale) f.push(`grayscale(${a.grayscale}%)`);
+  if (a.invert) f.push(`invert(${a.invert}%)`);
+  if (a.blur > 0) f.push(`blur(${(a.blur * k).toFixed(2)}px)`);
+  return f.length ? f.join(' ') : 'none';
+}
+// One layer with its opacity, adjustments, shadow, outline and flip (not its blend: the caller sets that). c is in units.
+function paintLayer(c, l, forExport) {
+  const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
+  c.save();
+  c.globalAlpha *= l.opacity;
+  const f = filterOf(l, k);
+  if (f !== 'none') c.filter = f;
+  const sh = layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
+  const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
-  for (const l of font.design.layers) {
-    if (!l.visible) continue;
-    c.globalAlpha = l.opacity;
-    if (l.kind === 'ink') { c.fillStyle = '#111'; c.fill(layerPath(l).p, 'nonzero'); continue; }
+  if (l.kind === 'ink') {
+    const p = layerPath(l).p, ol = layerOutline(l);
+    if (sh.on) shadowOn();
+    if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
+      c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ol.color;
+      c.stroke(p);
+      shadowOff();                      // (one shadow, under the outline)
+    }
+    c.fillStyle = l.color || '#111111';
+    c.fill(p, 'nonzero');
+  } else {
     const src = mediaFrame(l);
-    if (src) { c.drawImage(src, l.x, l.y, l.w, l.h); if (mediaMoves(l)) moving = true; }
-    else if (!forExport) {
-      const px = 1 / view.z, err = mediaError(l);
+    if (src) {
+      if (sh.on) shadowOn();
+      c.translate(l.x + l.w / 2, l.y + l.h / 2);
+      c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
+      c.drawImage(src, -l.w / 2, -l.h / 2, l.w, l.h);
+      moving = mediaMoves(l);
+    } else if (!forExport) {
+      c.filter = 'none';
+      const px = dprOf(c) / k, err = mediaError(l);
       c.fillStyle = err ? 'rgba(242,72,34,0.06)' : 'rgba(13,153,255,0.06)';
       c.fillRect(l.x, l.y, l.w, l.h);
       c.setLineDash([4 * px, 4 * px]); c.lineWidth = px; c.strokeStyle = err ? '#f24822' : '#0d99ff';
@@ -130,13 +184,75 @@ function drawDesignLayers(c, forExport) {
       c.fillText((err ? 'Missing: ' : 'Loading ') + l.media.name, l.x + 6 * px, l.y + 16 * px);
     }
   }
-  c.globalAlpha = 1;
+  c.restore();
+  return moving;
+}
+const dprOf = c => c === ctx ? dpr : 1;
+// a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
+const scratchOf = new WeakMap();
+function scratchFor(c) {
+  let s = scratchOf.get(c.canvas);
+  if (!s) { s = document.createElement('canvas'); scratchOf.set(c.canvas, s); }
+  if (s.width !== c.canvas.width || s.height !== c.canvas.height) { s.width = c.canvas.width; s.height = c.canvas.height; }
+  const g = s.getContext('2d');
+  // (state left from the last group - source-atop above all - would draw the next base on nothing: start clean)
+  Object.assign(g, { globalCompositeOperation: 'source-over', globalAlpha: 1, filter: 'none', shadowColor: 'transparent' });
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, s.width, s.height);
+  g.setTransform(c.getTransform());
+  return g;
+}
+
+/* ----- drawing the layers ----- */
+// Bottom to top. A layer with clip on (and every clip layer right above it) shows only inside the first layer below it
+// that has clip off - its base: they are drawn together on a scratch canvas (each on top with source-atop, so only where
+// the base has ink), then the group goes onto c with the base's blend. A hidden base hides its clip layers.
+// c is in canvas units (draw() has translated and scaled it). forExport: no placeholders for media still loading.
+function drawDesignLayers(c, forExport) {
+  const ls = font.design.layers;
+  let moving = false;
+  for (let i = 0; i < ls.length;) {
+    const base = ls[i];
+    let j = i + 1;
+    while (j < ls.length && ls[j].clip) j++;
+    const clips = ls.slice(i + 1, j).filter(l => l.visible);
+    i = j;
+    if (!base.visible) continue;
+    if (!clips.length) {
+      c.save(); c.globalCompositeOperation = base.blend || 'source-over';
+      if (paintLayer(c, base, forExport)) moving = true;
+      c.restore();
+      continue;
+    }
+    const g = scratchFor(c);
+    if (paintLayer(g, base, forExport)) moving = true;
+    g.globalCompositeOperation = 'source-atop';
+    for (const l of clips) if (paintLayer(g, l, forExport)) moving = true;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = base.blend || 'source-over';
+    c.drawImage(g.canvas, 0, 0);
+    c.restore();
+  }
   if (moving && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
 const mediaCorners = l => [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 function drawDesignOverlay() {
+  if (drag && drag.k === 'media' && drag.guides) {         // smart guides: what the picture snapped to
+    ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const g of drag.guides) {
+      if (g.x !== undefined) { const x = Math.round(view.x + g.x * view.z) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, chh); }
+      else { const y = Math.round(view.y + g.y * view.z) + 0.5; ctx.moveTo(0, y); ctx.lineTo(cw, y); }
+    }
+    ctx.stroke();
+  }
+  drawSelection();
+  drawRulers();
+}
+function drawSelection() {
   const l = selMedia();
   if (!l || !l.visible) return;
   const k = mediaCorners(l);
@@ -147,6 +263,82 @@ function drawDesignOverlay() {
   for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   ctx.fillText(`${Math.round(l.w * Z100)} × ${Math.round(l.h * Z100)}`, k[3][0], k[3][1] + 16);
+}
+
+/* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
+const RULER = 18;
+function drawRulers() {
+  if (!ui.rulers) return;
+  const top = BAR_H, z = view.z, upx = Z100;                // design px per unit
+  // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
+  let step = 1;
+  for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e7) { step = e; break; } }
+  while (step / 10 >= 1 && step / 10 / upx * z >= 64) step /= 10;
+  const sub = step / (String(step)[0] === '5' ? 5 : String(step)[0] === '2' ? 4 : 10);
+  ctx.save();
+  ctx.fillStyle = 'rgba(37,37,37,0.94)';
+  ctx.fillRect(0, top, cw, RULER); ctx.fillRect(0, top, RULER, chh - top);
+  const l = selMedia();
+  ctx.fillStyle = 'rgba(13,153,255,0.28)';
+  if (l) {
+    ctx.fillRect(view.x + l.x * z, top, l.w * z, RULER);
+    ctx.fillRect(0, view.y + l.y * z, RULER, l.h * z);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '9px Inter, system-ui, sans-serif'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  const v0x = Math.floor((RULER - view.x) / z * upx / sub) * sub;
+  for (let v = v0x; ; v += sub) {
+    const x = Math.round(view.x + v / upx * z) + 0.5;
+    if (x > cw) break;
+    if (x < RULER) continue;
+    const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
+    ctx.moveTo(x, top + RULER); ctx.lineTo(x, top + RULER - (major ? 8 : 4));
+    if (major) ctx.fillText(String(Math.round(v)), x + 3, top + 9);
+  }
+  const v0y = Math.floor((top + RULER - view.y) / z * upx / sub) * sub;
+  for (let v = v0y; ; v += sub) {
+    const y = Math.round(view.y + v / upx * z) + 0.5;
+    if (y > chh) break;
+    if (y < top + RULER) continue;
+    const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
+    ctx.moveTo(RULER, y); ctx.lineTo(RULER - (major ? 8 : 4), y);
+    if (major) { ctx.save(); ctx.translate(9, y + 3); ctx.rotate(-Math.PI / 2); ctx.fillText(String(Math.round(v)), 0, 0); ctx.restore(); }
+  }
+  ctx.stroke();
+  if (mouseAt) {                        // where the pointer is
+    ctx.strokeStyle = '#0d99ff'; ctx.beginPath();
+    ctx.moveTo(Math.round(mouseAt[0]) + 0.5, top); ctx.lineTo(Math.round(mouseAt[0]) + 0.5, top + RULER);
+    ctx.moveTo(0, Math.round(mouseAt[1]) + 0.5); ctx.lineTo(RULER, Math.round(mouseAt[1]) + 0.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgb(37,37,37)'; ctx.fillRect(0, top, RULER, RULER);
+  ctx.restore();
+}
+
+/* ----- smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin ----- */
+// Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
+function layerBox(l) {
+  if (l.kind === 'media') return [l.x, l.y, l.x + l.w, l.y + l.h];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+function snapTargets(skipId) {
+  const xs = [0], ys = [0];
+  for (const l of font.design.layers) {
+    if (l.id === skipId || !l.visible) continue;
+    const b = layerBox(l);
+    if (!b) continue;
+    xs.push(b[0], (b[0] + b[2]) / 2, b[2]); ys.push(b[1], (b[1] + b[3]) / 2, b[3]);
+  }
+  return { xs, ys };
+}
+// the shift that brings one of `edges` onto a target within tol, and the target, or null
+function snapOne(edges, targets, tol) {
+  let best = null;
+  for (const e of edges) for (const t of targets) { const d = t - e; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t }; }
+  return best;
 }
 
 /* ----- the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect) ----- */
@@ -175,19 +367,32 @@ function mediaDown(p) {
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { x: l.x, y: l.y, w: l.w, h: l.h } };
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { x: l.x, y: l.y, w: l.w, h: l.h }, snap: snapTargets(l.id), guides: [] };
   draw();
   return true;
 }
 function mediaDragMove(p, e) {
   const l = layerById(drag.id), r = drag.r0;
   if (!l) return;
-  const dx = p.x - drag.at[0], dy = p.y - drag.at[1];
-  if (drag.corner < 0) { l.x = r.x + dx; l.y = r.y + dy; }
-  else {                                // the opposite corner stays put
+  const snapping = ui.snap !== false && !e.altKey, tol = 6 / view.z, T = drag.snap;
+  drag.guides = [];
+  if (drag.corner < 0) {
+    l.x = r.x + p.x - drag.at[0]; l.y = r.y + p.y - drag.at[1];
+    if (snapping) {
+      const sx = snapOne([l.x, l.x + l.w / 2, l.x + l.w], T.xs, tol), sy = snapOne([l.y, l.y + l.h / 2, l.y + l.h], T.ys, tol);
+      if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t }); }
+      if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t }); }
+    }
+  } else {                              // the opposite corner stays put; the dragged one snaps
+    let px = p.x, py = p.y;
+    if (snapping) {
+      const sx = snapOne([px], T.xs, tol), sy = snapOne([py], T.ys, tol);
+      if (sx) { px += sx.d; drag.guides.push({ x: sx.t }); }
+      if (sy) { py += sy.d; drag.guides.push({ y: sy.t }); }
+    }
     const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
     const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
-    let w = Math.max(Math.abs(p.x - ax), 0.1), h = Math.max(Math.abs(p.y - ay), 0.1);
+    let w = Math.max(Math.abs(px - ax), 0.1), h = Math.max(Math.abs(py - ay), 0.1);
     if (!e.shiftKey) { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }
     l.x = left ? ax - w : ax; l.y = top ? ay - h : ay; l.w = w; l.h = h;
   }
@@ -317,7 +522,8 @@ function designMenu(e) {
   ].filter(Boolean), e.clientX, e.clientY);
 }
 
-// Every visible layer as it shows (a GIF or video at the frame on screen now), on a transparent background, cropped to
+// Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent
+// when the background is set so), cropped to
 // the drawing with a small margin. scale 1 = 100% zoom.
 function exportDesignPNG(scale) {
   const b = designBox();
@@ -329,6 +535,7 @@ function exportDesignPNG(scale) {
   const out = document.createElement('canvas');
   out.width = Math.max(1, Math.ceil(w * ppu)); out.height = Math.max(1, Math.ceil(h * ppu));
   const g = out.getContext('2d');
+  if (font.design.bg && font.design.bg !== 'transparent') { g.fillStyle = font.design.bg; g.fillRect(0, 0, out.width, out.height); }
   g.setTransform(ppu, 0, 0, ppu, (pad - b[0]) * ppu, (pad - b[1]) * ppu);
   drawDesignLayers(g, true);
   const got = ppu / Z100;

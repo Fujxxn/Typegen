@@ -563,8 +563,9 @@ dialog.ask { width: 380px; }
 dialog.ask p { margin: 0 0 6px; font-size: 12px; line-height: 1.45; }
 
 /* ---------- design mode: layers panel, dropping files ---------- */
-#p-layers { width: 248px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
-#layerList { padding: 4px; flex: 1; }
+#p-layers { width: 264px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
+#layerList { padding: 4px; flex: 0 0 auto; max-height: 34vh; overflow-y: auto; }
+.ly-foot { flex: 0 0 auto; }
 .ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; }
 .ly-row:hover { background: var(--panel-2); }
 .ly-row.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
@@ -587,3 +588,22 @@ dialog.ask p { margin: 0 0 6px; font-size: 12px; line-height: 1.45; }
 .ly-btns button:disabled { opacity: 0.35; }
 body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; inset: 8px; z-index: 100; pointer-events: none; display: grid; place-items: center;
   border: 2px dashed var(--accent); border-radius: 14px; background: rgba(13, 153, 255, 0.08); color: var(--accent); font-size: 15px; font-weight: 600; }
+#lyProps { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 8px 8px; }
+.ly-phead { font-size: 11px; color: var(--muted); padding: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lyProps .row { min-height: 26px; }
+#lyProps .row > span { width: 70px; font-size: 12px; }
+#lyProps .row.check > span { width: auto; font-size: 12px; }
+#lyProps .row output { width: 42px; font-size: 11px; }
+#lyProps input[type="color"] { width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); cursor: pointer; }
+.ly-sec { border-top: 1px solid var(--border); margin-top: 4px; }
+.ly-sec > summary { cursor: pointer; padding: 6px 0 4px; font-size: 12px; font-weight: 600; color: var(--text); list-style: none; }
+.ly-sec > summary::-webkit-details-marker { display: none; }
+.ly-sec > summary::before { content: '▸ '; color: var(--muted); }
+.ly-sec[open] > summary::before { content: '▾ '; }
+.ly-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 2px 0 4px; }
+.ly-num { min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.ly-num input { flex: 1; min-width: 0; width: 0; height: 24px; padding: 0 6px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: 12px; user-select: text; }
+.ly-num input:focus { border-color: var(--accent); outline: none; }
+.ly-pbtns { display: flex; gap: 4px; padding: 4px 0; }
+.ly-pbtn { padding: 3px 8px; font-size: 11px; border-radius: 4px; background: var(--canvas); color: var(--text); }
+.ly-pbtn:hover { background: var(--panel-2); }
