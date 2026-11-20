@@ -490,7 +490,7 @@ function barChips(parts) {
     c.label = now ? now.label : c.name;
     c.svg = now ? now.svg : '';
     c.count = c.own ? 0 : c.parts.filter(x => x.type === 'switches').flatMap(x => x.items).filter(x => x.on).length;
-    c.icon = first.icon || '';                           // a chip that is a picture, not a word
+    c.icon = first.icon || (c.name === 'Adjust' ? WING_ICONS.adjust : c.name === 'Switches' ? WING_ICONS.switches : '');      // a chip that is a picture, not a word
     c.tip = first.chipTip || (now && now.tip ? now : null);
   }
   return chips;
@@ -621,7 +621,8 @@ function syncBar() {
     b.dataset.chip = c.name;
     b.title = c.own ? c.name : '';
     if (c.icon) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.icon}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.name); }
-    else { if (c.svg) b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; label.textContent = c.label; b.append(label); }
+    else if (c.svg) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.label); b.title = c.label; }      // its picture alone; the name is the tooltip
+    else { label.textContent = c.label; b.append(label); }
     if (c.tip) { b.title = ''; wingTipOn(b, c.tip); }
     if (c.count) { const n = document.createElement('i'); n.textContent = c.count; b.append(n); }
     b.insertAdjacentHTML('beforeend', '<svg class="caret" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg>');

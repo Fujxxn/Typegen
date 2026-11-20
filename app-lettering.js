@@ -508,7 +508,8 @@ function syncMode() {
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
   $('#wordChip').hidden = !on;
-  $('#exportBtn').textContent = on || des ? 'Export PNG' : 'Export';
+  $('#exportBtn').title = on || des ? 'Export PNG' : 'Export font (.otf)';      // (an icon: the word is its tooltip)
+  $('#exportBtn').setAttribute('aria-label', $('#exportBtn').title);
   syncDesignBar();
   renderLayers();
   syncWord(); syncMaterial();

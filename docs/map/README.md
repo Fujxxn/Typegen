@@ -35,12 +35,12 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-finish.js` | 752 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 832 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
-| `app-panels.js` | 764 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
+| `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 294 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
-| `app-lettering.js` | 535 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-lettering.js` | 536 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 959 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-design.js` | 547 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 237 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 273 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
@@ -204,8 +204,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 6–70  circuit elements panel: shown while a circuit brush is in hand  _(65 lines)_
   - 71–155  ironwork elements panel: shown while an ironwork brush is in hand  _(85 lines)_
   - 156–320  Wing blade panel: pieces, one-drag wings, armour cuts, looks  _(165 lines)_
-  - 321–655  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(335 lines)_
-  - 656–764  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
+  - 321–656  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(336 lines)_
+  - 657–765  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
 
 ### app-prefs.js
 
@@ -215,7 +215,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-lettering.js
 
-- 6–535  lettering mode  _(530 lines)_
+- 6–536  lettering mode  _(531 lines)_
   - 81–141  material image: rendered when the ink settles, never while a stroke is being drawn  _(61 lines)_
   - 142–275  drawing the piece  _(134 lines)_
   - 276–334  pointer: choosing the letter, and the Move tool  _(59 lines)_
@@ -223,7 +223,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 386–425  the word field  _(40 lines)_
   - 426–462  material panel  _(37 lines)_
   - 463–482  PNG export  _(20 lines)_
-  - 483–535  switching modes, loading  _(53 lines)_
+  - 483–536  switching modes, loading  _(54 lines)_
 
 ### app-hud.js
 
@@ -245,8 +245,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–237  layers panel  _(231 lines)_
-  - 135–237  the selected layer's properties: colour, blend, clipping, effects, adjustments, transform; the canvas  _(103 lines)_
+- 7–273  layers panel  _(267 lines)_
+  - 135–273  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(139 lines)_
 
 ### app-media.js
 

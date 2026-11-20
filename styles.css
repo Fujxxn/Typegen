@@ -77,7 +77,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 #bbKinds button.on { background: var(--accent); color: #fff; padding: 0 9px 0 7px; }
 #bbKinds svg { flex: none; width: 18px; height: 18px; stroke-width: 1.8; }
 #bbKinds .bb-opt span { display: none; }
-#bbKinds .bb-opt.on span { display: inline; font-weight: 600; }
+#bbKinds .bb-opt.on span { display: none; }        /* (icons only: the name is the tooltip) */
 #bbKinds .bb-opt kbd { min-width: 18px; text-align: center; }
 #bbKinds .bb-opt.on kbd { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
 #bbKinds .bb-more svg { width: 14px; height: 14px; }
@@ -607,3 +607,50 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 .ly-pbtns { display: flex; gap: 4px; padding: 4px 0; }
 .ly-pbtn { padding: 3px 8px; font-size: 11px; border-radius: 4px; background: var(--canvas); color: var(--text); }
 .ly-pbtn:hover { background: var(--panel-2); }
+
+/* ---------- compact, icon-first chrome: every word that can be an icon is one (its word is the tooltip) ---------- */
+#menuBar .mb-ico { width: 28px; padding: 0; display: grid; place-items: center; }
+#menuBar .mb-ico svg { width: 16px; height: 16px; }
+#menuBar #modeSeg button { padding: 0 7px; display: grid; place-items: center; }
+#menuBar #modeSeg svg { width: 15px; height: 15px; }
+#menuBar #exportBtn.mb-ico { width: 30px; padding: 0; }
+#menuBar #exportBtn svg { stroke-width: 1.6; }
+#menuBar #helpBtn { display: none; }             /* (Help menu, ? key) */
+#menuBar #fontName { width: 132px; }
+#menuBar .build-tag { font-size: 10px; opacity: 0.55; }
+#bbSize .bb-ico { display: grid; place-items: center; color: var(--muted); }
+#bbSize .bb-ico svg { width: 14px; height: 14px; }
+.p-ico { display: grid; place-items: center; color: var(--text); }
+.p-ico svg { width: 15px; height: 15px; }
+#p-layers { width: 236px; }
+#p-layers .panel-head { padding-top: 4px; padding-bottom: 4px; }
+.ly-row { gap: 4px; padding: 2px 3px; }
+.ly-thumb { width: 30px; height: 21px; }
+.ly-btn { width: 20px; height: 20px; }
+.ly-foot { display: flex; align-items: center; gap: 2px; padding: 4px 6px; }
+.ly-foot input[type="range"] { flex: 1; min-width: 40px; accent-color: var(--accent); }
+.ly-foot output { width: 32px; font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; margin-right: 2px; }
+.ly-foot .icon-btn { width: 24px; height: 24px; }
+.ly-ico { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ly-ico svg { width: 15px; height: 15px; }
+#lyProps { padding: 0 6px 6px; }
+.ly-tabs { display: flex; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.ly-tab { flex: 1; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.ly-tab svg { width: 15px; height: 15px; }
+.ly-tab:hover { color: var(--text); background: var(--panel-2); }
+.ly-tab.on { color: var(--text); background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+.ly-pbody { padding-top: 4px; }
+.ly-prow { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.ly-prow select { flex: 1; min-width: 0; height: 24px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: 12px; padding: 0 4px; }
+.ly-prow input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.ly-prow output { width: 38px; font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+#lyProps input[type="color"] { width: 30px; height: 22px; }
+.ly-tools { display: flex; gap: 3px; padding: 3px 0; flex-wrap: wrap; }
+.ly-tog { width: 30px; height: 26px; display: grid; place-items: center; border-radius: 6px; background: var(--canvas); color: var(--muted); }
+.ly-tog svg { width: 15px; height: 15px; }
+.ly-tog:hover:not(:disabled) { color: var(--text); }
+.ly-tog.on { background: var(--accent); color: #fff; }
+.ly-tog:disabled { opacity: 0.35; }
+.ly-group { border-left: 2px solid var(--border); padding-left: 6px; margin: 4px 0 2px; }
+#p-layers.dock-left, #p-layers.dock-right { bottom: auto; max-height: calc(100vh - 150px); }      /* (sized to what it holds) */
+#lyProps { flex: 0 1 auto; }
