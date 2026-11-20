@@ -145,6 +145,14 @@ function prefsSwitch(on, label, mixed) {
   sw.setAttribute('aria-checked', mixed ? 'mixed' : on ? 'true' : 'false'); sw.setAttribute('aria-label', label + ' lock');
   return sw;
 }
+const PF_ICONS = {
+  'Locked': '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>',
+  'Unlocked': '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 014.8-1"/>',
+  'Private copy': '<circle cx="4" cy="3.5" r="1.5"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4 5v1.5a2 2 0 002 2h4a2 2 0 002-2V5M8 8.5V11"/>',
+  'Missing': '<path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3M8 11.3h.01" stroke-width="1.6"/>',
+  'Update available': '<path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3M8 11.3h.01" stroke-width="1.6"/>',
+  disk: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M5 3.5v3h6v-3M5 12.5v-3h6v3"/>',
+};
 function prefsLine(it, i) {
   const row = document.createElement('div'), nm = document.createElement('span'), s = document.createElement('span');
   row.style.top = (i * PF_ROW) + 'px';
@@ -156,7 +164,11 @@ function prefsLine(it, i) {
     caret.onclick = () => { if (pf.open.has(it.head)) pf.open.delete(it.head); else pf.open.add(it.head); prefsRender(); };
     nm.className = 'lock-name'; nm.textContent = it.head;
     nm.onclick = caret.onclick;
-    s.className = 'lock-state'; s.textContent = it.n + ' of ' + it.m + ' locked' + (it.forks ? ' · ' + it.forks + ' private' : '') + (it.attention ? ' · ⚠' : '');
+    s.className = 'lock-state';
+    s.dataset.short = it.n + '/' + it.m + (it.forks ? ' ·' + it.forks : '');        // shown (CSS): a count and an icon; the words stay for screen readers
+    s.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS[it.attention ? 'Missing' : 'Locked']}</svg><span class="sr"></span>`;
+    s.lastChild.textContent = it.n + ' of ' + it.m + ' locked' + (it.forks ? ' · ' + it.forks + ' private' : '') + (it.attention ? ' · ⚠' : '');
+    s.title = s.lastChild.textContent;
     const sw = prefsSwitch(all, it.head, !all && !none);
     sw.title = all ? 'Unlock every style of ' + it.head : 'Lock every style of ' + it.head;
     sw.onclick = () => lockToggle(it.keys, it.head);
@@ -167,7 +179,9 @@ function prefsLine(it, i) {
   row.className = 'lock-row' + (it.group ? ' child' : ''); row.dataset.key = it.key; row.dataset.state = it.st;
   if (it.group) row.dataset.group = it.group;
   nm.className = 'lock-name'; nm.textContent = it.label; nm.title = it.label;
-  s.className = 'lock-state'; s.textContent = it.st; s.title = PREFS_TIPS[it.st];
+  s.className = 'lock-state'; s.title = it.st + ': ' + PREFS_TIPS[it.st];
+  s.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS[it.st] || PF_ICONS.Locked}</svg><span class="sr"></span>`;     // an icon; the word, hidden, for screen readers
+  s.lastChild.textContent = it.st;
   const sw = prefsSwitch(on, it.label);
   sw.title = PREFS_TIPS[it.st];
   sw.onclick = () => lockToggle([it.key], it.label);
@@ -194,8 +208,12 @@ function prefsRender() {
   const unl = pf.shown.filter(k => !lockHas(k)).length, lk = pf.shown.length - unl;
   $('#pfLockAll').disabled = !unl;
   $('#pfUnlockShown').disabled = !lk;
-  $('#pfCount').textContent = (pf.shown.length === pf.total ? pf.total + ' brushes and styles' : 'Showing ' + pf.shown.length + ' of ' + pf.total) + ' · ' + pf.locked + ' locked';
-  $('#pfDisk').textContent = 'Disk: ' + Locks.diskStatus;
+  const cnt = $('#pfCount'), words = (pf.shown.length === pf.total ? pf.total + ' brushes and styles' : 'Showing ' + pf.shown.length + ' of ' + pf.total) + ' · ' + pf.locked + ' locked';
+  cnt.dataset.short = (pf.shown.length === pf.total ? '' : pf.shown.length + '/') + pf.total + ' · ' + pf.locked;      // shown: counts and a lock icon
+  cnt.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS.Locked}</svg><span class="sr"></span>`; cnt.lastChild.textContent = words; cnt.title = words;
+  const dk = $('#pfDisk');
+  dk.removeAttribute('data-short'); dk.title = 'Disk: ' + Locks.diskStatus; dk.classList.toggle('ok', Locks.diskStatus === 'synced');
+  dk.innerHTML = `<svg viewBox="0 0 16 16">${PF_ICONS.disk}</svg><span class="sr"></span>`; dk.lastChild.textContent = 'Disk: ' + Locks.diskStatus;
   $('#pfRows').classList.toggle('empty', !pf.items.length);
 }
 function prefsLockAll() {

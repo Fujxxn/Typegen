@@ -289,7 +289,7 @@
       const bar = $('#menuBar [data-menu=edit]'); click(bar);
       click(mk($$('#pop button').find(b => /Preferences/.test(b.textContent))));
       need(dlg.open, 'prefs: Edit > Preferences… did not open the window');
-      same($$('#prefsDlg .pf-nav button.on').map(b => b.textContent), ['Brush locks'], 'page list');
+      same($$('#prefsDlg .pf-nav button.on').map(b => b.getAttribute('aria-label') || b.textContent), ['Brush locks'], 'page list');
       need(!$('#prefsDlg .pf-page[data-page=locks]').hidden, 'prefs: the Brush locks page is not shown');
       dlg.close();
       fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true });
@@ -584,6 +584,30 @@
       $('#lyProps .ly-tab[data-tab="fx"]').click();
       need($$('#lyProps .ly-tog.on').length === 2, 'the Effects tab does not show shadow and outline on');
       T.refresh();
+      res.ok = true;
+    } else if (scene === 'icons-font' || scene === 'icons-lettering') {
+      // icons in place of words: panel titles, row labels, segment buttons and switches show a picture, not a word (the
+      // word stays as the tooltip and, hidden, as the accessible name). The screenshot shows the panels of that mode.
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const seen = el => !!el && el.getClientRects().length > 0;      // (offsetParent is null for fixed panels)
+      // the words a person sees: text outside .sr spans, inputs, selects, outputs and kbd keys
+      const shownWords = el => { let t = ''; const walk = n => { for (const c of n.childNodes) { if (c.nodeType === 3) t += c.textContent; else if (c.nodeType === 1 && !c.matches('.sr, input, select, option, output, kbd, textarea')) walk(c); } }; walk(el); return t.replace(/[^A-Za-z]+/g, ' ').trim(); };
+      const lettering = scene === 'icons-lettering';
+      T.setMode(lettering ? 'lettering' : 'font');
+      for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, false); } catch (e) { /* ok */ } }
+      if (lettering) { $('#wordIn').value = 'Icon'; $('#wordIn').dispatchEvent(new Event('input')); T.togglePanel('material', true); }
+      else { T.togglePanel('style', true); T.togglePanel('glyphs', true); }
+      await wait(100);
+      const panels = $$('.panel').filter(seen);
+      need(panels.length >= 1, 'no panel open');
+      for (const pnl of panels) {
+        const t = pnl.querySelector('.p-title');
+        need(t && t.querySelector('svg') && !shownWords(t), pnl.id + ': the title shows "' + (t && shownWords(t)) + '"');
+        for (const r of pnl.querySelectorAll('.row')) if (seen(r)) need(!shownWords(r), pnl.id + ': a row shows "' + shownWords(r) + '"');
+        for (const sb of pnl.querySelectorAll('.seg button')) need(sb.querySelector('svg') && !shownWords(sb), pnl.id + ': a button shows "' + shownWords(sb) + '"');
+      }
+      if (lettering) for (const l of $$('#wordChip label')) need(!shownWords(l), 'word chip: "' + shownWords(l) + '"');
+      res.panels = panels.map(x => x.id);
       res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's

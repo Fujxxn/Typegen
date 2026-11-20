@@ -510,7 +510,7 @@ body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display
 /* ---------- Preferences (Edit > Preferences…, Ctrl K) ---------- */
 dialog#prefsDlg { width: min(720px, 94vw); height: min(520px, 86vh); padding: 0; overflow: hidden; }
 dialog#prefsDlg[open] { display: block; }
-#prefsDlg .pf-wrap { display: grid; grid-template-columns: 170px 1fr; grid-template-rows: 1fr auto; height: 100%; }
+#prefsDlg .pf-wrap { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: 1fr auto; height: 100%; }
 #prefsDlg .pf-nav { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: var(--canvas); border-right: 1px solid var(--border); }
 #prefsDlg .pf-nav h3 { margin: 0 8px 10px; font-size: 13px; }
 #prefsDlg .pf-nav button { text-align: left; padding: 6px 10px; }
@@ -654,3 +654,32 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 .ly-group { border-left: 2px solid var(--border); padding-left: 6px; margin: 4px 0 2px; }
 #p-layers.dock-left, #p-layers.dock-right { bottom: auto; max-height: calc(100vh - 150px); }      /* (sized to what it holds) */
 #lyProps { flex: 0 1 auto; }
+
+/* ---------- icons in place of words, all panels and dialogs: the word is the tooltip and, hidden (.sr), the accessible name ---------- */
+.sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+[data-short]::before { content: attr(data-short); }
+.row-ico { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--muted); }
+.row-ico svg { width: 15px; height: 15px; }
+.row > .row-ico { width: 20px; }
+.row.check .row-ico { color: var(--text); }
+.panel-head .p-ico svg { width: 15px; height: 15px; }
+#shapeSeg button, .seg button[data-shape], #matSeg button { display: grid; place-items: center; }
+.seg button svg { width: 15px; height: 15px; }
+#matSeg { grid-template-columns: repeat(5, 1fr); }
+.pf-ico { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pf-ico svg { width: 16px; height: 16px; }
+#pfFilter button, #pfLockAll, #pfUnlockShown { display: inline-grid; place-items: center; }
+#pfFilter button svg, #pfLockAll svg, #pfUnlockShown svg { width: 15px; height: 15px; }
+.lock-state { display: inline-flex; align-items: center; gap: 4px; }
+.lock-state svg, #pfCount svg, #pfDisk svg { width: 14px; height: 14px; flex: none; }
+.lock-row[data-state="Update available"] .lock-state, .lock-row[data-state="Missing"] .lock-state { color: #f5a623; }
+#pfCount, #pfDisk { display: inline-flex; align-items: center; gap: 4px; flex-direction: row-reverse; justify-content: flex-end; }
+#pfDisk:not([data-short]) svg { display: none; }
+#wordChip label { display: inline-flex; align-items: center; gap: 4px; }
+#procClear { width: 26px; height: 26px; }
+#prefsDlg .pf-nav { align-items: center; padding: 12px 6px; }
+#prefsDlg .pf-nav button { width: 40px; height: 34px; padding: 0; }
+#pfDisk { color: #f5a623; }
+#pfDisk.ok { color: #1abc9c; }
+#pfDisk svg { display: block !important; }
+#p-material .row input[type="color"] { flex: none; width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }

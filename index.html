@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-plj33j">
+<link rel="stylesheet" href="styles.css?v=20261121-pm1dy8">
 </head>
 <body>
 
@@ -33,11 +33,11 @@
 <!-- lettering mode: the word being drawn -->
 <div class="chip ui" id="wordChip" hidden>
   <input id="wordIn" spellcheck="false" maxlength="40" placeholder="Type a word" aria-label="Word to letter" autocomplete="off">
-  <label title="Space between all letters"><span>Spacing</span><input id="wordSpacing" type="range" min="-2" max="8" step="0.25" aria-label="Letter spacing"></label>
+  <label title="Space between all letters"><span class="row-ico" title="Spacing" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 3v10M13 3v10M5.5 8h5M7 6.5L5.5 8 7 9.5M9 6.5l1.5 1.5L9 9.5"/></svg></span><span class="sr">Spacing</span><input id="wordSpacing" type="range" min="-2" max="8" step="0.25" aria-label="Letter spacing"></label>
   <select id="wordFamily" title="Guide letters to draw over" aria-label="Guide font">
     <option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option><option value="narrow">Condensed</option>
   </select>
-  <label title="Show the faint guide letters"><input id="wordGuides" type="checkbox"><span>Guides</span></label>
+  <label title="Show the faint guide letters"><input id="wordGuides" type="checkbox"><span class="row-ico" title="Guides" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 4.5h12M2 12.5h12" stroke-dasharray="2 1.5"/><path d="M5 12.5L7.5 5.5h1L11 12.5"/></svg></span><span class="sr">Guides</span></label>
 </div>
 
 <!-- bottom: the only toolbar -->
@@ -84,7 +84,7 @@
 <!-- dockable panels -->
 <section class="panel ui" id="p-glyphs" hidden>
   <header class="panel-head">
-    <span class="p-title">Glyphs</span>
+    <span class="p-title p-ico" title="Glyphs"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg><span class="sr">Glyphs</span></span>
     <span class="spacer"></span>
     <button id="addBtn" class="icon-btn" title="Add a character or custom symbol"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
     <button id="pinBtn" class="icon-btn" title="Keep open as a panel"><svg viewBox="0 0 16 16"><path d="M6 2.5h4l-.6 4 2.1 2.5H4.5l2.1-2.5zM8 9v4.5"/></svg></button>
@@ -94,24 +94,24 @@
 
 <section class="panel ui" id="p-style" hidden>
   <header class="panel-head">
-    <span class="p-title">Typeface style</span>
+    <span class="p-title p-ico" title="Typeface style"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg><span class="sr">Typeface style</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <div class="panel-body pad">
     <div class="seg" id="shapeSeg">
-      <button data-shape="block" title="Cells merge into solid shapes">Solid</button>
-      <button data-shape="square" title="Separate squares">Pixels</button>
-      <button data-shape="circle" title="Dots">Dots</button>
-      <button data-shape="diamond" title="Diamonds">Diamond</button>
+      <button data-shape="block" title="Solid: Cells merge into solid shapes" aria-label="Solid"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg></button>
+      <button data-shape="square" title="Pixels: Separate squares" aria-label="Pixels"><svg viewBox="0 0 16 16"><path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z" fill="currentColor" stroke="none"/></svg></button>
+      <button data-shape="circle" title="Dots: Dots" aria-label="Dots"><svg viewBox="0 0 16 16"><circle cx="5" cy="5" r="2" fill="currentColor"/><circle cx="11" cy="5" r="2" fill="currentColor"/><circle cx="5" cy="11" r="2" fill="currentColor"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg></button>
+      <button data-shape="diamond" title="Diamond: Diamonds" aria-label="Diamond"><svg viewBox="0 0 16 16"><path d="M5 2.5L7.5 5 5 7.5 2.5 5zM11 2.5L13.5 5 11 7.5 8.5 5zM5 8.5L7.5 11 5 13.5 2.5 11zM11 8.5l2.5 2.5-2.5 2.5L8.5 11z" fill="currentColor"/></svg></button>
     </div>
-    <label class="row"><span>Corner radius</span><input data-style="radius" type="range" min="0" max="0.5" step="0.01"><output></output></label>
-    <label class="row check"><input data-style="roundInner" type="checkbox"><span>Round inner corners</span></label>
-    <label class="row"><span>Cell size</span><input data-style="cellScale" type="range" min="0.3" max="1" step="0.01"><output></output></label>
-    <label class="row"><span>Stretch</span><input data-style="width" type="range" min="0.6" max="1.6" step="0.01"><output></output></label>
-    <label class="row"><span>Slant</span><input data-style="slant" type="range" min="0" max="25" step="1"><output></output></label>
-    <label class="row"><span>Spacing</span><input data-style="tracking" type="range" min="0" max="3" step="0.25"><output></output></label>
-    <label class="row"><span>Starter shapes</span>
+    <label class="row" title="Corner radius"><span class="row-ico" title="Corner radius" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 13V8a5 5 0 015-5h5"/></svg></span><span class="sr">Corner radius</span><input data-style="radius" type="range" min="0" max="0.5" step="0.01"><output></output></label>
+    <label class="row check" title="Round inner corners"><input data-style="roundInner" type="checkbox"><span class="row-ico" title="Round inner corners" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M13 3H9.5A1.5 1.5 0 008 4.5v2A1.5 1.5 0 016.5 8h-2A1.5 1.5 0 003 9.5V13h10z"/></svg></span><span class="sr">Round inner corners</span></label>
+    <label class="row" title="Cell size"><span class="row-ico" title="Cell size" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" stroke-dasharray="2 1.5"/><rect x="5.2" y="5.2" width="5.6" height="5.6" rx="1" fill="currentColor"/></svg></span><span class="sr">Cell size</span><input data-style="cellScale" type="range" min="0.3" max="1" step="0.01"><output></output></label>
+    <label class="row" title="Stretch"><span class="row-ico" title="Stretch" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 8h12M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5"/></svg></span><span class="sr">Stretch</span><input data-style="width" type="range" min="0.6" max="1.6" step="0.01"><output></output></label>
+    <label class="row" title="Slant"><span class="row-ico" title="Slant" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M6 13l4-10"/><path d="M3 13.5h10" opacity=".5"/></svg></span><span class="sr">Slant</span><input data-style="slant" type="range" min="0" max="25" step="1"><output></output></label>
+    <label class="row" title="Spacing"><span class="row-ico" title="Spacing" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 3v10M13 3v10M5.5 8h5M7 6.5L5.5 8 7 9.5M9 6.5l1.5 1.5L9 9.5"/></svg></span><span class="sr">Spacing</span><input data-style="tracking" type="range" min="0" max="3" step="0.25"><output></output></label>
+    <label class="row" title="Starter shapes"><span class="row-ico" title="Starter shapes" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 3l.8 2.2L15 6l-2.2.8L12 9l-.8-2.2L9 6l2.2-.8z"/></svg></span><span class="sr">Starter shapes</span>
       <select id="traceFamily" title="Which system font the starter shapes are traced from">
         <option value="sans">Sans</option>
         <option value="serif">Serif</option>
@@ -124,7 +124,7 @@
 
 <section class="panel ui" id="p-preview" hidden>
   <header class="panel-head">
-    <span class="p-title">Preview</span>
+    <span class="p-title p-ico" title="Preview"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M13.5 8.5v4M13.5 9.6a1.7 1.7 0 10-.1 2.4"/></svg><span class="sr">Preview</span></span>
     <input id="pvSize" type="range" min="16" max="120" value="30" title="Preview size">
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -135,7 +135,7 @@
 
 <section class="panel ui" id="p-brush" hidden>
   <header class="panel-head">
-    <span class="p-title">Brush</span>
+    <span class="p-title p-ico" title="Brush"><svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M5.3 8h1.4c1.6 0 1.6-4 4-4M6.7 8c1.6 0 1.6 4 4 4"/></svg><span class="sr">Brush</span></span>
     <select id="brushSel" title="Brush to edit"></select>
     <input id="brushName" spellcheck="false" aria-label="Brush name" hidden>
     <button id="brushMenu" class="icon-btn" title="Rename, new, duplicate, delete, fit"><svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.2"/></svg></button>
@@ -152,34 +152,34 @@
 
 <section class="panel ui" id="p-material" hidden>
   <header class="panel-head">
-    <span class="p-title">Material</span>
+    <span class="p-title p-ico" title="Material"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.6a3 3 0 012.4-2.4"/></svg><span class="sr">Material</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <div class="panel-body pad">
     <div class="seg" id="matSeg">
-      <button data-mat="none" title="Flat ink">None</button>
-      <button data-mat="chrome" title="Polished metal">Chrome</button>
-      <button data-mat="liquid" title="Clear gel that pools together">Liquid</button>
-      <button data-mat="plastic" title="Glossy plastic">Plastic</button>
-      <button data-mat="pencil" title="Flat colour, a scribbled pencil line and a halo, like a hand-drawn sticker">Pencil</button>
+      <button data-mat="none" title="None: Flat ink" aria-label="None"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></svg></button>
+      <button data-mat="chrome" title="Chrome: Polished metal" aria-label="Chrome"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4 9.5c2.5-1.2 5.5-1.2 8 0" /><path d="M5.5 5.3a3.2 3.2 0 012.2-1.2"/></svg></button>
+      <button data-mat="liquid" title="Liquid: Clear gel that pools together" aria-label="Liquid"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/><path d="M6.2 9.6a1.8 1.8 0 001.6 1.8"/></svg></button>
+      <button data-mat="plastic" title="Plastic: Glossy plastic" aria-label="Plastic"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="currentColor" opacity=".35"/><circle cx="8" cy="8" r="5.5"/><circle cx="6" cy="6" r="1.1" fill="currentColor"/></svg></button>
+      <button data-mat="pencil" title="Pencil: Flat colour, a scribbled pencil line and a halo, like a hand-drawn sticker" aria-label="Pencil"><svg viewBox="0 0 16 16"><path d="M3 13l1-3.5 7-7 2.5 2.5-7 7z"/><path d="M9.5 4l2.5 2.5"/></svg></button>
     </div>
-    <label class="row"><span>Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
-    <label class="row" data-mat-for="lit"><span>Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
-    <label class="row" data-mat-for="lit"><span>Metalness</span><input data-mat-k="metal" type="range" min="0" max="1" step="0.01"><output></output></label>
-    <label class="row" data-mat-for="lit"><span>Depth</span><input data-mat-k="depth" type="range" min="0" max="1" step="0.01"><output></output></label>
-    <label class="row"><span>Light</span><input data-mat-k="light" type="range" min="-3.14" max="3.14" step="0.02"><output></output></label>
-    <label class="row" data-mat-for="pencil"><span>Halo colour</span><input data-mat-k="halo" type="color" aria-label="Halo colour"></label>
-    <label class="row" data-mat-for="pencil"><span>Halo width</span><input data-mat-k="haloW" type="range" min="0" max="0.88" step="0.01"><output></output></label>
-    <label class="row" data-mat-for="pencil"><span>Pencil line</span><input data-mat-k="line" type="range" min="0" max="1" step="0.01"><output></output></label>
-    <label class="row" data-mat-for="pencil"><span>Grain</span><input data-mat-k="grain" type="range" min="0" max="1" step="0.01"><output></output></label>
-    <label class="row check"><input data-mat-k="shadow" type="checkbox"><span>Shadow underneath</span></label>
+    <label class="row" title="Colour"><span class="row-ico" title="Colour" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/></svg></span><span class="sr">Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
+    <label class="row" data-mat-for="lit" title="Roughness"><span class="row-ico" title="Roughness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11l2-3 2 2 2-4 2 3 2-2 2 2"/></svg></span><span class="sr">Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="lit" title="Metalness"><span class="row-ico" title="Metalness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 12.5l2.5-8h6l2.5 8z"/><path d="M5.5 7h5"/></svg></span><span class="sr">Metalness</span><input data-mat-k="metal" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="lit" title="Depth"><span class="row-ico" title="Depth" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 5l5-2.5L13 5v6l-5 2.5L3 11z"/><path d="M3 5l5 2.5L13 5M8 7.5v6"/></svg></span><span class="sr">Depth</span><input data-mat-k="depth" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" title="Light"><span class="row-ico" title="Light" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.7"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></span><span class="sr">Light</span><input data-mat-k="light" type="range" min="-3.14" max="3.14" step="0.02"><output></output></label>
+    <label class="row" data-mat-for="pencil" title="Halo colour"><span class="row-ico" title="Halo colour" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r="6" stroke-dasharray="2 1.5"/></svg></span><span class="sr">Halo colour</span><input data-mat-k="halo" type="color" aria-label="Halo colour"></label>
+    <label class="row" data-mat-for="pencil" title="Halo width"><span class="row-ico" title="Halo width" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="6"/><path d="M10.5 8h3"/></svg></span><span class="sr">Halo width</span><input data-mat-k="haloW" type="range" min="0" max="0.88" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="pencil" title="Pencil line"><span class="row-ico" title="Pencil line" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11c2-3 4-5 6-5s3 3 6 0"/></svg></span><span class="sr">Pencil line</span><input data-mat-k="line" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="pencil" title="Grain"><span class="row-ico" title="Grain" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 4h.01M8 5h.01M12 4h.01M5 8h.01M10 9h.01M4 12h.01M8 12h.01M12 11h.01" stroke-width="1.9"/></svg></span><span class="sr">Grain</span><input data-mat-k="grain" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row check" title="Shadow underneath"><input data-mat-k="shadow" type="checkbox"><span class="row-ico" title="Shadow underneath" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M13 5.5v7a.5.5 0 01-.5.5h-7" stroke-width="2.2" opacity=".5"/></svg></span><span class="sr">Shadow underneath</span></label>
   </div>
 </section>
 
 <section class="panel ui" id="p-circuit" hidden>
   <header class="panel-head">
-    <span class="p-title">Circuit elements</span>
+    <span class="p-title p-ico" title="Circuit elements"><svg viewBox="0 0 16 16"><path d="M2 8h3.5l2-3H12M7.5 8H14M2 11.5h5l1.5 2H14"/><circle cx="12.8" cy="5" r="1"/></svg><span class="sr">Circuit elements</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
@@ -187,13 +187,13 @@
     <div class="el-grid" id="circuitEls"></div>
     <p class="muted" id="circuitHint"></p>
     <div id="circuitRows"></div>
-    <label class="row check"><input id="circuitVia" type="checkbox"><span>Via where traces join</span></label>
+    <label class="row check" title="Via where traces join"><input id="circuitVia" type="checkbox"><span class="row-ico" title="Via where traces join" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M2 8h3M11 8h3M8 2v3"/></svg></span><span class="sr">Via where traces join</span></label>
   </div>
 </section>
 
 <section class="panel ui" id="p-iron" hidden>
   <header class="panel-head">
-    <span class="p-title">Ironwork elements</span>
+    <span class="p-title p-ico" title="Ironwork elements"><svg viewBox="0 0 16 16"><path d="M3.5 14V5.5a3 3 0 016 0c0 1.6-1.2 2.4-2.4 2.4S5.5 7 5.5 6M12.5 14V3"/><path d="M3.5 10.5h9"/></svg><span class="sr">Ironwork elements</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
@@ -202,16 +202,16 @@
     <p class="muted" id="ironHint"></p>
     <div class="el-grid" id="ironMotifs" hidden></div>
     <div class="el-grid" id="ironGates" hidden></div>
-    <label class="row check"><input id="ironMirror" type="checkbox"><span>Mirror left and right</span></label>
-    <label class="row check"><input id="ironCurl" type="checkbox"><span>Curl free scroll ends</span></label>
-    <label class="row check"><input id="ironTops" type="checkbox"><span>Cap free bar tops</span></label>
-    <label class="row check"><input id="ironCollars" type="checkbox"><span>Collars at joins</span></label>
+    <label class="row check" title="Mirror left and right"><input id="ironMirror" type="checkbox"><span class="row-ico" title="Mirror left and right" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/></svg></span><span class="sr">Mirror left and right</span></label>
+    <label class="row check" title="Curl free scroll ends"><input id="ironCurl" type="checkbox"><span class="row-ico" title="Curl free scroll ends" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 13c0-6 4-10 8-10a3 3 0 010 6c-1.5 0-2.5-1-2.5-2.2"/></svg></span><span class="sr">Curl free scroll ends</span></label>
+    <label class="row check" title="Cap free bar tops"><input id="ironTops" type="checkbox"><span class="row-ico" title="Cap free bar tops" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 14V5.5M11 14V5.5M3.3 5.5h3.4M9.3 5.5h3.4"/></svg></span><span class="sr">Cap free bar tops</span></label>
+    <label class="row check" title="Collars at joins"><input id="ironCollars" type="checkbox"><span class="row-ico" title="Collars at joins" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/><rect x="6" y="6" width="4" height="4" rx="1"/></svg></span><span class="sr">Collars at joins</span></label>
   </div>
 </section>
 
 <section class="panel ui" id="p-wing" hidden>
   <header class="panel-head">
-    <span class="p-title">Wing blade</span>
+    <span class="p-title p-ico" title="Wing blade"><svg viewBox="0 0 16 16"><path d="M2 14L14 2c-1 5.5-4 9-8.6 10.6z"/><path d="M5.4 12.6L9 7"/></svg><span class="sr">Wing blade</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
@@ -228,15 +228,15 @@
     <div class="p-sub">Blade edge</div>
     <div class="el-grid" id="wingEdges"></div>
     <div class="p-sub">Switches</div>
-    <label class="row check" title="Draw the piece in hand as a bite: its shape is taken out of everything drawn before it"><input id="wingNeg" type="checkbox"><span>Cut: draw bites instead of ink</span></label>
-    <label class="row check"><input id="wingMirror" type="checkbox"><span>Mirror left and right</span></label>
+    <label class="row check" title="Draw the piece in hand as a bite: its shape is taken out of everything drawn before it"><input id="wingNeg" type="checkbox"><span class="row-ico" title="Cut: draw bites instead of ink" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4.5" cy="11.5" r="2"/><circle cx="11.5" cy="11.5" r="2"/><path d="M5.8 10L12 2.5M10.2 10L4 2.5"/></svg></span><span class="sr">Cut: draw bites instead of ink</span></label>
+    <label class="row check" title="Mirror left and right"><input id="wingMirror" type="checkbox"><span class="row-ico" title="Mirror left and right" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/></svg></span><span class="sr">Mirror left and right</span></label>
     <div id="wingChecks"></div>
   </div>
 </section>
 
 <section class="panel ui" id="p-brain" hidden>
   <header class="panel-head">
-    <span class="p-title">Brush AI</span>
+    <span class="p-title p-ico" title="Brush AI"><svg viewBox="0 0 16 16"><path d="M6 2.5a2.5 2.5 0 00-2.5 2.5v.3A2.5 2.5 0 002.5 9.5 2.5 2.5 0 005 13.5h1V2.5zM10 2.5A2.5 2.5 0 0112.5 5v.3a2.5 2.5 0 011 4.2 2.5 2.5 0 01-2.5 4h-1V2.5z"/></svg><span class="sr">Brush AI</span></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
@@ -268,7 +268,7 @@
 
 <section class="panel ui" id="p-processor" hidden>
   <header class="panel-head">
-    <span class="p-title">Processor</span>
+    <span class="p-title p-ico" title="Processor"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg><span class="sr">Processor</span></span>
     <span id="procBrush" class="proc-brush"></span>
     <span class="spacer"></span>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -281,7 +281,7 @@
   <div class="proc-foot">
     <span class="proc-tag" title="Nothing here is saved with the project">Temporary</span>
     <span class="spacer"></span>
-    <button id="procClear" title="Remove every temporary node from this brush">Clear</button>
+    <button id="procClear" class="icon-btn" title="Clear: remove every temporary node from this brush" aria-label="Clear"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
   </div>
 </section>
 
@@ -330,47 +330,44 @@
 <dialog id="prefsDlg" aria-labelledby="pfTitle">
   <div class="pf-wrap">
     <nav class="pf-nav">
-      <h3 id="pfTitle">Preferences</h3>
-      <button type="button" class="on" data-page="locks">Brush locks</button>
+      <h3 id="pfTitle" class="pf-ico" title="Preferences"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span class="sr">Preferences</span></h3>
+      <button type="button" class="on pf-ico" data-page="locks" title="Brush locks" aria-label="Brush locks"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg></button>
     </nav>
     <section class="pf-page" data-page="locks">
       <header class="pf-head">
-        <div>
-          <h4>Brush locks</h4>
-          <p>A locked brush keeps drawing with the brush code it was saved with, so updates to the brushes never change a finished font. Switch one off to use the latest code.</p>
-        </div>
+        <div><h4 class="pf-ico" title="Brush locks: A locked brush keeps drawing with the brush code it was saved with, so updates to the brushes never change a finished font. Switch one off to use the latest code."><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg><span class="sr">Brush locks</span></h4></div>
       </header>
       <div class="pf-tools">
         <input id="pfSearch" type="search" placeholder="Search brushes…" aria-label="Search brushes" spellcheck="false" autocomplete="off">
         <div id="pfFilter" class="pf-seg" role="group" aria-label="Show">
-          <button type="button" data-filter="all" class="on">All</button><button type="button" data-filter="unlocked">Unlocked</button><button type="button" data-filter="fork">Private copy</button><button type="button" data-filter="attention" title="Missing frozen code, or newer code waiting">⚠ Needs attention</button>
+          <button type="button" data-filter="all" class="on" title="All" aria-label="All"><svg viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h10"/></svg></button><button type="button" data-filter="unlocked" title="Unlocked" aria-label="Unlocked"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 014.8-1"/></svg></button><button type="button" data-filter="fork" title="Private copy" aria-label="Private copy"><svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="12" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4 5v1.5a2 2 0 002 2h4a2 2 0 002-2V5M8 8.5V11"/></svg></button><button type="button" data-filter="attention" title="Needs attention: missing frozen code, or newer code waiting" aria-label="Needs attention"><svg viewBox="0 0 16 16"><path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3M8 11.3h.01" stroke-width="1.6"/></svg></button>
         </div>
       </div>
       <div class="pf-bulk">
-        <button type="button" id="pfLockAll">Lock all shown</button>
-        <button type="button" id="pfUnlockShown">Unlock all shown…</button>
+        <button type="button" id="pfLockAll" title="Lock all shown" aria-label="Lock all shown"><svg viewBox="0 0 16 16"><rect x="2.5" y="7" width="8" height="6.5" rx="1"/><path d="M4.3 7V5a2.2 2.2 0 014.4 0v2"/><path d="M11 4.5l1.3 1.3L14.5 3"/></svg></button>
+        <button type="button" id="pfUnlockShown" title="Unlock all shown…" aria-label="Unlock all shown"><svg viewBox="0 0 16 16"><rect x="2.5" y="7" width="8" height="6.5" rx="1"/><path d="M4.3 7V5a2.2 2.2 0 014.2-.9"/><path d="M11.5 3.5l3 3M14.5 3.5l-3 3"/></svg></button>
       </div>
       <div id="pfRows" class="pf-rows"><div class="pf-space"></div></div>
     </section>
     <footer class="pf-foot">
       <span id="pfCount"></span>
       <span id="pfDisk"></span>
-      <button type="button" id="pfClose" class="primary">Done</button>
+      <button type="button" id="pfClose" class="primary pf-ico" title="Done" aria-label="Done"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></button>
     </footer>
   </div>
 </dialog>
 
 <dialog id="addDlg">
   <form method="dialog">
-    <h3>Add a character</h3>
-    <label class="row"><span>Character</span><input id="addChar" placeholder="é  or  U+00E9" autocomplete="off"></label>
-    <div class="dlg-actions"><button value="char" class="primary">Add character</button></div>
+    <h3 class="pf-ico" title="Add a character"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 6v6M9 9h6"/></svg><span class="sr">Add a character</span></h3>
+    <label class="row" title="Character"><span class="row-ico" title="Character" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 6v6M9 9h6"/></svg></span><span class="sr">Character</span><input id="addChar" placeholder="é  or  U+00E9" autocomplete="off"></label>
+    <div class="dlg-actions"><button value="char" class="primary pf-ico" title="Add character" aria-label="Add character"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></button></div>
     <hr>
     <p class="muted">Or create a custom symbol (logo, icon, ornament). It gets its own private code point.</p>
-    <label class="row"><span>Name</span><input id="addLabel" placeholder="e.g. star" autocomplete="off"></label>
+    <label class="row" title="Name"><span class="row-ico" title="Name" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".9"/></svg></span><span class="sr">Name</span><input id="addLabel" placeholder="e.g. star" autocomplete="off"></label>
     <div class="dlg-actions">
-      <button value="cancel">Cancel</button>
-      <button value="symbol">New custom symbol</button>
+      <button value="cancel" class="pf-ico" title="Cancel" aria-label="Cancel"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      <button value="symbol" class="pf-ico" title="New custom symbol" aria-label="New custom symbol"><svg viewBox="0 0 16 16"><path d="M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z"/></svg></button>
     </div>
   </form>
 </dialog>
@@ -403,13 +400,13 @@
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
 <script src="app.js?v=20261121-pkx1gl"></script>
-<script src="app-canvas.js?v=20261121-pk4oeh"></script>
+<script src="app-canvas.js?v=20261121-pm4lm7"></script>
 <script src="app-pointer.js?v=20261121-pk4oei"></script>
 <script src="app-finish.js?v=20261121-pk4oeh"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
 <script src="app-ui.js?v=20261121-pkx1gl"></script>
 <script src="app-panels.js?v=20261121-plj33j"></script>
-<script src="app-prefs.js?v=20261120-pathz3"></script>
+<script src="app-prefs.js?v=20261121-pm1dy8"></script>
 <script src="app-lettering.js?v=20261121-plj33j"></script>
 <script src="app-hud.js?v=20261120-pathz2"></script>
 <script src="app-design.js?v=20261121-pl6io2"></script>
