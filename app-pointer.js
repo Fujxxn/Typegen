@@ -542,7 +542,7 @@ cv.addEventListener('pointermove', e => {
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
     ui.brushW = clamp(Math.round((drag.w0 + (e.clientX - drag.sx) / view.z) * 100) / 100, 0.03, 4);
-    hover = drag.at; draw(); nodeUI.preview();
+    hover = drag.at; drawSoon(); nodeUI.preview();
     return;
   }
   hover = p;
@@ -550,7 +550,7 @@ cv.addEventListener('pointermove', e => {
   if (!drag) {
     cv.style.cursor = (spaceDown || tool === 'hand') ? 'grab' : lettering() ? (tool === 'move' ? 'default' : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
-    draw();
+    drawSoon();
     return;
   }
   switch (drag.k) {
@@ -558,7 +558,7 @@ cv.addEventListener('pointermove', e => {
       view.user = true;
       view.x = drag.vx + e.clientX - drag.sx;
       view.y = drag.vy + e.clientY - drag.sy;
-      draw();
+      drawSoon();
       return;
     case 'adv': {
       const a = clamp(e.altKey ? Math.round(p.x * 10) / 10 : Math.round(p.x), 1, 60);   // Alt: fine steps
@@ -601,11 +601,11 @@ cv.addEventListener('pointermove', e => {
       glyphChanged();
       return;
     }
-    case 'sweepPaint': sweepPaintAt(drag, p); draw(); return;
+    case 'sweepPaint': sweepPaintAt(drag, p); drawSoon(); return;
     case 'paint2': {
       const q = drag.pts, last = q[q.length - 1];
       if (e.altKey) drag.neg = true;
-      if (Math.hypot(p.x - last[0], p.y - last[1]) * view.z >= 1.5) { q.push([p.x, p.y]); drag.ws.push(paintWidthOf(e)); paintPreview(drag); draw(); }
+      if (Math.hypot(p.x - last[0], p.y - last[1]) * view.z >= 1.5) { q.push([p.x, p.y]); drag.ws.push(paintWidthOf(e)); paintPreview(drag); drawSoon(); }
       return;
     }
     case 'sweep': {
@@ -615,14 +615,14 @@ cv.addEventListener('pointermove', e => {
         q.push([p.x, p.y]);
         const now = performance.now();
         if (!drag.at || now - drag.at > 40) { drag.at = now; try { drag.line = SweepFill.sweepFromStroke(q, { px: 1 / view.z, smooth: ui.shapeSmooth }); } catch (err) { drag.line = null; } }
-        draw();
+        drawSoon();
       }
       return;
     }
     case 'shape': {
       const q = drag.pts, last = q[q.length - 1];
       if (e.altKey) drag.cut = true;
-      if (Math.hypot(p.x - last[0], p.y - last[1]) * view.z >= 1.5) { q.push([p.x, p.y]); shapePreview(drag); draw(); }
+      if (Math.hypot(p.x - last[0], p.y - last[1]) * view.z >= 1.5) { q.push([p.x, p.y]); shapePreview(drag); drawSoon(); }
       return;
     }
     case 'pen': {                        // drag while placing a point: pull out curve handles
@@ -632,7 +632,7 @@ cv.addEventListener('pointermove', e => {
         n.ix = 2 * n.x - p.x; n.iy = 2 * n.y - p.y;
         n.c = false;
       }
-      draw();
+      drawSoon();
       return;
     }
     case 'width': {
@@ -674,10 +674,10 @@ cv.addEventListener('pointermove', e => {
         else if (Math.abs(dy) > 2 * Math.abs(dx)) drag.b.x = drag.a.x;
         else drag.b.y = drag.a.y + Math.sign(dy) * Math.abs(dx);
       }
-      draw();
+      drawSoon();
       return;
     }
-    case 'rect': drag.c1 = p.c; drag.r1 = p.r; draw(); return;
+    case 'rect': drag.c1 = p.c; drag.r1 = p.r; drawSoon(); return;
     case 'move': shiftGlyph(g, p.c - drag.c, p.r - drag.r, drag.base); break;
   }
   glyphChanged();

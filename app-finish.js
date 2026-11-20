@@ -560,6 +560,7 @@ function endDrag() {
   if (drag.snapLive) clearInterval(drag.snapLive);
   const g = G(), d = drag;
   drag = null;
+  flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {

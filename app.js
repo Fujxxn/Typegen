@@ -604,9 +604,42 @@ const slantTan = () => Math.tan(font.style.slant * Math.PI / 180);
 
 /* ---------------- change notifications ---------------- */
 
+/* ----- redraw pacing: while a drag is going on, at most one canvas paint per screen frame ----- */
+// A pen sends 120-240 moves a second; the screen shows 60. During a drag, drawSoon() asks for one paint at the next frame,
+// and the glyph's tile, the preview strip and the save wait: tiles and preview follow at most ~10 times a second
+// (SIDE_MS), the save comes when the pen lifts (endDrag -> flushDeferred). A plain draw() call always paints at once
+// and replaces a paint still waiting for its frame.
+let frameReq = 0, sideAt = 0, previewDirty = false, saveDirty = false;
+const tilesDirty = new Set(), SIDE_MS = 100;
+function drawSoon() {
+  if (frameReq) return;
+  frameReq = requestAnimationFrame(() => {
+    frameReq = 0;
+    draw();
+    if ((tilesDirty.size || previewDirty) && performance.now() - sideAt >= SIDE_MS) flushSide();
+  });
+}
+function cancelFrame() { if (frameReq) { cancelAnimationFrame(frameReq); frameReq = 0; } }
+function flushSide() {
+  sideAt = performance.now();
+  for (const cp of tilesDirty) updateTile(cp);
+  tilesDirty.clear();
+  if (previewDirty) { previewDirty = false; drawPreview(); }
+}
+// everything a drag held back: called when the pen lifts (endDrag), before the stroke is finished
+function flushDeferred() {
+  flushSide();
+  if (saveDirty) { saveDirty = false; scheduleSave(); }
+}
+
 function glyphChanged(cp = curCp) {
   if (lettering()) return pieceChanged(active);
   cache.delete(cp);
+  if (drag) {                             // mid-drag: paint at the next frame, the rest later (see redraw pacing above)
+    tilesDirty.add(cp); previewDirty = true; saveDirty = true;
+    drawSoon();
+    return;
+  }
   updateTile(cp);
   draw();
   drawPreview();

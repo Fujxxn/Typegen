@@ -121,56 +121,78 @@ function fitView() {
 }
 const syncZoom = () => { $('#zoomBtn').textContent = Math.round(view.z / 30 * 100) + '%'; };
 
+/* ----- the canvas background: kept in its own canvas, copied in each frame ----- */
+// Fill, frame label, white frame, tracing image, reference letter and grid sit under the ink and only change when the
+// view, the glyph, its width or a View setting changes. They are painted into bgCvs when its key changes, and each frame
+// copies that canvas in 1:1 (same pixels as painting them here). Then the canvas state is set as painting them leaves it.
+const bgCvs = document.createElement('canvas'), bgCtx = bgCvs.getContext('2d');
+let bgKey = '', bgTrace = null;
+function paintBackground(g, m, z, fx, fy, fw, fh) {
+  const label = `${tileName(curCp)}   ${cpLabel(curCp)}   ${g.adv} wide`;
+  const ref = ui.showRef && !ui.traceImg && !isPUA(curCp) && curCp !== 32, grid = ui.showGrid && z >= 5;
+  const key = [cv.width, cv.height, dpr, cw, chh, fx, fy, fw, fh, z, view.y, label, ref ? curCp + ':' + m.cap : '', grid ? g.adv + 'x' + rows() : ''].join('|');
+  if (key !== bgKey || bgTrace !== ui.traceImg) {
+    bgKey = key; bgTrace = ui.traceImg;
+    if (bgCvs.width !== cv.width || bgCvs.height !== cv.height) { bgCvs.width = cv.width; bgCvs.height = cv.height; }
+    const c = bgCtx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, bgCvs.width, bgCvs.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#1e1e1e';
+    c.fillRect(0, 0, cw, chh);
+    // frame label, like a design-tool frame title
+    c.font = '11px Inter, "Segoe UI", system-ui, sans-serif';
+    c.fillStyle = 'rgba(255,255,255,0.55)';
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    c.fillText(label, fx, fy - 12);
+    // frame
+    c.fillStyle = '#fff';
+    c.fillRect(fx, fy, fw, fh);
+    c.save();
+    c.beginPath();
+    c.rect(fx, fy, fw, fh);
+    c.clip();
+    // an image of your own to trace over: fitted to the height of the frame, top-left corner on the frame's corner
+    if (ui.traceImg) {
+      c.globalAlpha = 0.35;
+      c.drawImage(ui.traceImg, fx, fy, fh * ui.traceImg.width / ui.traceImg.height, fh);
+      c.globalAlpha = 1;
+    }
+    // faint reference letter to trace over
+    if (ref) {
+      c.font = `${m.cap * z / 0.716}px Arial, Helvetica, sans-serif`;
+      c.fillStyle = 'rgba(13,153,255,0.13)';
+      c.fillText(String.fromCodePoint(curCp), fx + 0.5 * z, view.y);
+    }
+    // grid
+    if (grid) {
+      c.beginPath();
+      for (let i = 1; i < g.adv; i++) { const x = Math.round(fx + i * z) + 0.5; c.moveTo(x, fy); c.lineTo(x, fy + fh); }
+      for (let r = 1; r < rows(); r++) { const y = Math.round(fy + r * z) + 0.5; c.moveTo(fx, y); c.lineTo(fx + fw, y); }
+      c.strokeStyle = '#e4e4e4';
+      c.lineWidth = 1;
+      c.stroke();
+    }
+    c.restore();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bgCvs, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#fff';
+  ctx.font = '11px Inter, "Segoe UI", system-ui, sans-serif';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+}
+
 function draw() {
+  cancelFrame();                                   // (a paint waiting for its frame is replaced by this one)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
   if (lettering()) return drawLettering();
   const g = G(), m = font.metrics, z = view.z;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#1e1e1e';
-  ctx.fillRect(0, 0, cw, chh);
-
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
-
-  // frame label, like a design-tool frame title
-  ctx.font = '11px Inter, "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  ctx.fillText(`${tileName(curCp)}   ${cpLabel(curCp)}   ${g.adv} wide`, fx, fy - 12);
-
-  // frame
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(fx, fy, fw, fh);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(fx, fy, fw, fh);
-  ctx.clip();
-
-  // an image of your own to trace over: fitted to the height of the frame, top-left corner on the frame's corner
-  if (ui.traceImg) {
-    ctx.globalAlpha = 0.35;
-    ctx.drawImage(ui.traceImg, fx, fy, fh * ui.traceImg.width / ui.traceImg.height, fh);
-    ctx.globalAlpha = 1;
-  }
-  // faint reference letter to trace over
-  if (ui.showRef && !ui.traceImg && !isPUA(curCp) && curCp !== 32) {
-    ctx.font = `${m.cap * z / 0.716}px Arial, Helvetica, sans-serif`;
-    ctx.fillStyle = 'rgba(13,153,255,0.13)';
-    ctx.fillText(String.fromCodePoint(curCp), fx + 0.5 * z, view.y);
-  }
-
-  // grid
-  if (ui.showGrid && z >= 5) {
-    ctx.beginPath();
-    for (let c = 1; c < g.adv; c++) { const x = Math.round(fx + c * z) + 0.5; ctx.moveTo(x, fy); ctx.lineTo(x, fy + fh); }
-    for (let r = 1; r < rows(); r++) { const y = Math.round(fy + r * z) + 0.5; ctx.moveTo(fx, y); ctx.lineTo(fx + fw, y); }
-    ctx.strokeStyle = '#e4e4e4';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-  ctx.restore();
+  paintBackground(g, m, z, fx, fy, fw, fh);
 
   // ink
   ctx.save();
