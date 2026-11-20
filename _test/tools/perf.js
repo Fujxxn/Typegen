@@ -2,7 +2,9 @@
 /* Real-clock timings of the running app, measured in headless Edge through the DevTools protocol.
    (Plain --dump-dom runs on virtual time, where performance.now() stands still inside a task, so it cannot time anything.)
      node _test/tools/perf.js                 every scenario
-     node _test/tools/perf.js switcher        one scenario (see SCENARIOS)
+     node _test/tools/perf.js switcher        one scenario: ui (startup + every panel), switcher, nodeopen, jobs (each
+                                              background picture job, timed)
+     node _test/tools/perf.js ui --profile    also a CPU profile: the functions that took the most time
      node _test/tools/perf.js --root <dir>    measure another copy of the app (e.g. an older commit) the same way
    Each scenario runs inside the page and returns { name: ms, ... }. Numbers vary run to run by ~20%: compare
    before / after on the same machine, a few runs each. Needs Edge at the usual path (or EDGE=<path>). */
@@ -16,10 +18,18 @@ const args = process.argv.slice(2);
 const opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const PROFILE = args.includes('--profile');
+// self time per function from a CPU profile (Profiler.stop), largest first
+function topSelf(p) {
+  const byId = new Map(p.nodes.map(n => [n.id, n])), self = new Map(), dt = p.timeDeltas || [];
+  p.samples.forEach((id, i) => { const n = byId.get(id), cf = n.callFrame, k = (cf.functionName || '(anon)') + ' ' + (cf.url.split('/').pop() || '') + ':' + (cf.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); });
+  return [...self.entries()].filter(([k]) => !/(idle)|(program)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v.toFixed(1) + 'ms').join(' | ');
+}
 const PICK = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--root');
 
 // In-page helpers every scenario gets: T (window.typegen), frame() (wait for a painted frame), key()/wheel() events.
 const PRELUDE = `
+let out0 = {};
 const T = window.typegen;
 const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 const idle = ms => new Promise(r => setTimeout(r, ms));
@@ -27,9 +37,48 @@ const key = (type, k, extra) => window.dispatchEvent(new KeyboardEvent(type, Obj
 const wheel = dy => window.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true, clientX: 400, clientY: 300 }));
 const ms = (t0) => +(performance.now() - t0).toFixed(1);
 // time a synchronous action, and the time until the next painted frame after it
-async function timed(fn) { const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
+// every action is preceded by a pointer move, as a real click or key press is (the app holds background work while input comes)
+const touch = () => window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 600, clientY: 400 }));
+async function timed(fn) { touch(); const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
 `;
 const SCENARIOS = {
+  nodeopen: `
+    out0 = { nib: T.ui.nib, tool: T.tool }; await idle(${'${WAIT}'} + 50);
+    const out = out0;
+    for (let i = 0; i < 4; i++) { const r = await timed(() => T.togglePanel('brush', true)); out['open' + i] = r.sync + '/' + r.paint; T.togglePanel('brush', false); await frame(); await idle(40); }
+    return out;`,
+  jobs: `
+    const out = {}; await idle(50); const c = document.createElement('canvas'); c.width = 300; c.height = 168;
+    for (const e of brushEntries()) { const t0 = performance.now(); try { brushThumb(c, e); } catch (x) {} out['thumb:' + e.key] = ms(t0); }
+    const b = font.brushes.find(x => x.id === 'cybersigil');
+    for (const [id] of SIGIL_STYLE_LIST) { const t0 = performance.now(); sigilPreviewD(b, id, ''); out['preview:' + id] = ms(t0); }
+    return out;`,
+  // startup, and the first / second opening of every panel, card and mode (each timed to the next painted frame)
+  ui: `
+    const out = {};
+    const nav = performance.getEntriesByType('navigation')[0];
+    out.bootDomReady = +nav.domContentLoadedEventEnd.toFixed(0); out.bootLoaded = +nav.loadEventEnd.toFixed(0);
+    const long = [];
+    try { new PerformanceObserver(l => l.getEntries().forEach(e => long.push(e))).observe({ type: 'longtask', buffered: true }); } catch (e) { /* not supported */ }
+    await idle(${'${WAIT}'} + 50);
+    out.longTasksSoFar = long.length + ' (' + long.map(e => Math.round(e.duration)).sort((a, b) => b - a).slice(0, 6).join(', ') + ')';
+    const both = async (name, open, close) => {
+      const a = await timed(open); await idle(30); if (close) { close(); await frame(); }
+      const b = await timed(open); await idle(30); if (close) { close(); await frame(); }
+      out[name] = a.paint + ' / ' + b.paint;
+    };
+    await both('nodeEditor', () => T.togglePanel('brush', true), () => T.togglePanel('brush', false));
+    await both('prefs', () => T.openPrefs(), () => document.getElementById('prefsDlg').close());
+    await both('brushPicker', () => brushHudOpen(false), () => brushHudClose());
+    await both('seedLibrary', () => SeedLib.open(), () => SeedLib.close());
+    await both('menuFile', () => T.openMenu('file'), () => T.closeMenu());
+    await both('glyphPanel', () => T.togglePanel('glyphs', true), () => T.togglePanel('glyphs', false));
+    await both('stylePanel', () => T.togglePanel('style', true), () => T.togglePanel('style', false));
+    await both('help', () => toggleHelp(true), () => toggleHelp(false));
+    await both('selectGlyph', () => T.selectGlyph(66), () => T.selectGlyph(65));
+    await both('toolBrush', () => T.setTool('brush'), () => T.setTool('pen'));
+    await both('lettering', () => T.setMode('lettering'), () => T.setMode('font'));
+    return out;`,
   // hold Tab with the Cyber sigil brush: first open (cold) and later opens, scroll steps, Shift+Tab
   switcher: `
     const out = {};
@@ -88,7 +137,9 @@ async function runScenario(name, waitMs, keep) {
     const t = await target(port), c = await cdp(t.webSocketDebuggerUrl);
     await evalIn(c, `new Promise(r => { const go = () => window.typegen ? setTimeout(r, 300) : setTimeout(go, 50); go(); })`);
     const body = SCENARIOS[name].replace('${WAIT}', String(waitMs));
+    if (PROFILE) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); }
     const res = await evalIn(c, `(async () => { ${PRELUDE} ${body} })()`);
+    if (PROFILE) { const { profile } = (await c.send('Profiler.stop')).result; res.profileTop = topSelf(profile); }
     c.close();
     // close Edge properly, so what the page wrote to localStorage reaches the profile (a kill can lose it)
     try { const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(), bc = await cdp(v.webSocketDebuggerUrl); bc.send('Browser.close'); await new Promise(r => { p.once('exit', r); setTimeout(r, 5000); }); } catch (e) { /* killed below */ }

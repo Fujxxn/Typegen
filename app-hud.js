@@ -228,30 +228,48 @@ const sigilLabel = () => {
 // them), and kept in localStorage under a key made of everything that shapes them: the engine and data the stroke's lock
 // draws with (a fork is never kept: it can change under the same id), the brush's graph, the style / variation / growth,
 // the Snap brain, and the code that draws them. The stored form is toD()'s path text, which is what gets painted anyway.
-const PV_KEY = 'typegen.previews.v1', PV_MAX = 1.5e6, PV_STILL = 600;
-let pvStore = null, pvSaveTimer = 0, pvCode = '';
-function pvLoad() {
-  if (pvStore) return pvStore;
-  try { pvStore = JSON.parse(localStorage.getItem(PV_KEY) || '{}'); } catch (e) { pvStore = null; }
-  if (!pvStore || typeof pvStore !== 'object' || Array.isArray(pvStore)) pvStore = {};
-  return pvStore;
-}
-// written at most 1 s after the first preview not yet kept (a run of previews coming in does not keep postponing it),
-// and when the page goes away
+// Kept in IndexedDB (database typegen-cache, one record): previews and brush pictures run to megabytes, more than
+// localStorage (which also holds the font) should carry. Loaded once at startup into pvStore; until then nothing counts
+// as ready and the warm-up waits for it. pvCost: how long each warm-up job took last time (a slow one waits for a longer
+// stillness, see warmStep). Previews kept in localStorage by the version before are moved over once.
+const PV_LEGACY = 'typegen.previews.v1', PV_MAX = 6e6, PV_STILL = 600, PV_STILL_SLOW = 2000, PV_SLOW_MS = 150;
+let pvStore = {}, pvCost = {}, pvLoaded = false, pvSaveTimer = 0, pvCode = '';
+const pvDb = () => new Promise((ok, no) => {
+  const r = indexedDB.open('typegen-cache', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+(async function pvOpen() {
+  try {
+    const db = await pvDb();
+    const rec = await new Promise((ok, no) => { const q = db.transaction('kv').objectStore('kv').get('previews'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+    if (rec && typeof rec === 'object') { pvStore = Object.assign(rec.items || {}, pvStore); pvCost = Object.assign(rec.cost || {}, pvCost); }
+    db.close();
+  } catch (e) { /* no IndexedDB (private window): previews live for this session only */ }
+  try {
+    const old = localStorage.getItem(PV_LEGACY);
+    if (old) { const o = JSON.parse(old); if (o && typeof o === 'object') for (const k in o) if (!(k in pvStore)) pvStore[k] = o[k]; localStorage.removeItem(PV_LEGACY); pvSave(); }
+  } catch (e) { /* nothing to move */ }
+  pvLoaded = true;
+})();
+const pvLoad = () => pvStore;
+// written at most 1 s after the first change not yet kept (a run of new previews does not keep postponing it), and when
+// the page goes away
 function pvSave() {
   if (pvSaveTimer) return;
   pvSaveTimer = setTimeout(pvWrite, 1000);
 }
 addEventListener('pagehide', () => { if (pvSaveTimer) pvWrite(); });
-function pvWrite() {
+async function pvWrite() {
   clearTimeout(pvSaveTimer); pvSaveTimer = 0;
-  {
-    try {
-      let s = JSON.stringify(pvStore);
-      while (s.length > PV_MAX) { const k = Object.keys(pvStore)[0]; if (!k) break; delete pvStore[k]; s = JSON.stringify(pvStore); }   // oldest first
-      localStorage.setItem(PV_KEY, s);
-    } catch (e) { /* storage full or unavailable: previews stay in memory for this session */ }
-  }
+  let size = 0;
+  for (const k in pvStore) size += k.length + JSON.stringify(pvStore[k]).length;
+  for (const k of Object.keys(pvStore)) { if (size <= PV_MAX) break; size -= k.length + JSON.stringify(pvStore[k]).length; delete pvStore[k]; }   // oldest first
+  try {
+    const db = await pvDb();
+    await new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put({ items: pvStore, cost: pvCost }, 'previews'); t.oncomplete = ok; t.onerror = () => no(t.error); });
+    db.close();
+  } catch (e) { /* storage full or unavailable: kept in memory for this session */ }
 }
 // the key part saying who draws the stroke: its locked engine + data, or the live code; null = do not keep (a fork)
 function pvWho(st, b) {
@@ -282,6 +300,7 @@ const sigilSamples = new Map();
 const sigilMemKey = (b, style, variant) => b.id + '|' + style + '|' + variant + '|' + ui.sigilGrow;
 function sigilPreviewReady(style, variant, b = flowBrush()) {
   if (!b || sigilSamples.has(sigilMemKey(b, style, variant))) return true;
+  if (!pvLoaded) return false;
   const pk = pvKey(b, sigilProbe(b, style, variant), sigilRest(style, variant));
   return !!(pk && Object.prototype.hasOwnProperty.call(pvLoad(), pk));
 }
@@ -419,12 +438,17 @@ function warmQueue(jobs) {
   if (!warmOn) { warmOn = true; onIdle(warmStep); }
 }
 function warmStep() {
+  if (!pvLoaded) { setTimeout(() => onIdle(warmStep), 50); return; }      // (what was kept may already hold them)
   while (warmQ.length && warmQ[0].ready()) warmQ.shift();
   if (!warmQ.length) { warmOn = false; return; }
-  const still = performance.now() - lastInput;
-  if (still < PV_STILL) { setTimeout(() => onIdle(warmStep), PV_STILL - still + 20); return; }
-  const job = warmQ.shift();
+  // a job that took long last time (Snap's preview: a second or more) waits for a longer stillness: it cannot be cut
+  // short once started, so it should start when the hand has clearly stopped
+  const cost = pvCost[warmQ[0].id], need = warmQ[0].still || (cost === undefined || cost > PV_SLOW_MS ? PV_STILL_SLOW : PV_STILL), still = performance.now() - lastInput;   // (never timed yet: treated as slow; a job for the card in hand says its own)
+  if (still < need) { setTimeout(() => onIdle(warmStep), need - still + 20); return; }
+  const job = warmQ.shift(), t0 = performance.now();
   try { job.run(); } catch (err) { /* left for when it is asked for */ }
+  const took = Math.round(performance.now() - t0);
+  if (took !== pvCost[job.id]) { pvCost[job.id] = took; pvSave(); }
   onIdle(warmStep);
 }
 function hudWarm(h) {
@@ -621,9 +645,31 @@ function brushEntries() {
     .concat(font.brushes.map(b => ({ key: 'brush:' + b.id, name: b.name, use: BRUSH_USES[b.id] || 'A brush built in the node editor.', brush: b })));
 }
 // One brush drawn on a 10 x 5.6 cell sample.
+// Brush pictures are kept with the Switcher previews (pvStore), as the path text they are painted from: the ink and the
+// holes cut out of it. The key: the picture code, who draws the brush (its lock) and the live engine (the iron and circuit
+// pictures tidy their strokes with it), the brush's graph, the Snap brain, the guides. Wing pictures are animated scenes
+// and are not kept.
+let thumbCode = '';
+function thumbKey(e) {
+  if (!thumbCode) thumbCode = Locks.hash(brushThumb.toString() + thumbPaint.toString() + previewRun.toString() + previewInk.toString() + stackInk.toString() + partsOf.toString() + toD.toString() + strokeContours.toString());
+  const c = Locks.current(), live = c.engine.id + '+' + c.data.id;
+  if (e.nib) return ['thumb', thumbCode, 'nib', e.nib, live].join('|');
+  const who = pvWho({ brush: e.brush.id }, e.brush);
+  if (!who) return null;
+  return ['thumb', thumbCode, who, live, Locks.hash(JSON.stringify([e.brush.nodes, e.brush.links])), snapBrain.on ? 1 : 0, JSON.stringify(font.metrics)].join('|');
+}
+const thumbKept = e => { if (!pvLoaded || (e.brush && BR.wingNode(e.brush))) return false; const k = thumbKey(e); return !!k && Object.prototype.hasOwnProperty.call(pvStore, k); };
+function thumbPaint(g, k, ink, holes) {
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.fillStyle = '#111'; g.fill(new Path2D(ink), 'nonzero');
+  if (holes) { g.globalCompositeOperation = 'destination-out'; g.fill(new Path2D(holes), 'nonzero'); g.globalCompositeOperation = 'source-over'; }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
 function brushThumb(cvs, e) {
   const g = cvs.getContext('2d'), k = cvs.width / 10;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
+  const tk = e.brush && BR.wingNode(e.brush) ? null : thumbKey(e), kept = tk && pvLoaded && Object.prototype.hasOwnProperty.call(pvStore, tk) ? pvStore[tk] : null;
+  if (kept) return thumbPaint(g, k, kept.o, kept.h);
   const curve = (P, n = 26) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push(u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0], u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]); } return o; };
   const A = curve([[0.9, 4.4], [3.2, 0.2], [5.6, 5.6], [9.2, 1.3]]), B = curve([[4.3, 2.9], [5.2, 1.8], [6.2, 1.2], [7.4, 0.7]], 14), C = curve([[2.3, 2.6], [1.8, 1.9], [1.5, 1.4], [1.0, 1.0]], 10);
   const out = [], holes = [];
@@ -651,10 +697,9 @@ function brushThumb(cvs, e) {
       out.push(...parts.ink); holes.push(...parts.cut);
     }
   } catch (err) { out.length = 0; }                      // a picture that cannot be drawn is left blank, never an error
-  g.setTransform(k, 0, 0, k, 0, 0);
-  g.fillStyle = '#111'; g.fill(new Path2D(toD(out)), 'nonzero');
-  if (holes.length) { g.globalCompositeOperation = 'destination-out'; g.fill(new Path2D(toD(holes)), 'nonzero'); g.globalCompositeOperation = 'source-over'; }
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  const ink = toD(out), cut = holes.length ? toD(holes) : '';
+  if (tk && out.length && (e.nib || pvDrewTrue(e.brush, { brush: e.brush.id }))) { pvStore[tk] = { o: ink, h: cut }; pvSave(); }
+  thumbPaint(g, k, ink, cut);
 }
 // The pictures are kept: each is drawn once, ahead of time, and only again when its brush has changed. Opening the
 // card never waits for one; a picture that is out of date shows as it was and is replaced a moment later.
@@ -669,20 +714,19 @@ function brushThumbWarm(list) {
   clearTimeout(brushThumbJob);
   let todo;
   try { todo = (list || brushEntries()).map(e => [e, e.nib || JSON.stringify(e.brush)]).filter(([e, sig]) => brushThumbOf(e).sig !== sig); } catch (err) { return; }
-  const step = () => {
-    const job = todo.shift();
-    if (!job) return;
-    const t = brushThumbOf(job[0]);
-    t.sig = job[1]; brushThumb(t.cvs, job[0]);
-    next();
-  };
-  // one picture a turn, so the pointer and keys stay live; the warm-up at startup (no list) also waits until they are
-  // still (PV_STILL), so it never lands in a stroke. With the card up (a list), the pictures come at once.
-  const next = () => {
-    const wait = list ? 0 : PV_STILL - (performance.now() - lastInput);
-    brushThumbJob = wait > 0 ? setTimeout(next, wait + 20) : setTimeout(step, 0);
-  };
-  next();
+  const draw1 = ([e, sig]) => { const t = brushThumbOf(e); t.sig = sig; brushThumb(t.cvs, e); };
+  if (!list) {
+    // the warm-up at startup goes through the shared queue: after what was kept is read, one picture per idle moment,
+    // and only once the pointer and keys are still (2 s before one that was slow last time or is new: Ribcage's takes
+    // over a second). Kept pictures (pvStore) are painted at once.
+    warmQueue(todo.map(job => ({ id: 'thumb:' + job[0].key, ready: () => brushThumbOf(job[0]).sig === job[1] || thumbKept(job[0]), run: () => draw1(job) })));
+    return;
+  }
+  // the card is up: kept pictures are painted at once; the rest go first in the queue and need only a short rest
+  // (250 ms) of the pointer, wheel and keys, so the card answers while they come in
+  const later = [];
+  for (const job of todo) { if (thumbKept(job[0])) draw1(job); else later.push(job); }
+  warmQueue(later.map(job => ({ id: 'thumb:' + job[0].key, still: 250, ready: () => brushThumbOf(job[0]).sig === job[1], run: () => draw1(job) })));
 }
 setTimeout(() => brushThumbWarm(), 400);
 // The catalogue. Held, it works as before: scroll or click, let B go to draw. As soon as you type, click a tab, a star

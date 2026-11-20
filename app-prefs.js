@@ -251,6 +251,18 @@ function lockWarnCheck() {
 
 /* ----- brush node editor (nodes-ui.js) ----- */
 
+// The node editor's live sample: the same strokes drawn again every time the editor opens or is resized, so the last
+// few are kept, keyed by the strokes, the brush's graph and the engine its lock draws with (a change to any of them
+// draws it afresh). A sample drawn while a lock's engine is still loading is not kept.
+const sampleKept = new Map();
+function sampleInkKept(strokes, b) {
+  const who = pvWho(strokes[0] || { brush: b.id }, b), c = Locks.current();
+  const key = who && JSON.stringify([strokes, b.nodes, b.links, who, c.engine.id, c.data.id, font.metrics, snapBrain.on]);
+  if (key && sampleKept.has(key)) { const v = sampleKept.get(key); sampleKept.delete(key); sampleKept.set(key, v); return v; }
+  const out = previewInk(strokes, [b]);
+  if (key && pvDrewTrue(b, strokes[0] || { brush: b.id })) { sampleKept.set(key, out); if (sampleKept.size > 24) sampleKept.delete(sampleKept.keys().next().value); }
+  return out;
+}
 const nodeUI = TGNodeUI({
   BR, openPop, toast, toD, checkpoint,
   brushes: () => font.brushes,
@@ -266,7 +278,7 @@ const nodeUI = TGNodeUI({
     const l = key && font.locks && Object.prototype.hasOwnProperty.call(font.locks, key) ? font.locks[key] : null;
     return (l && Locks.engineFor(l.engine, l.data)) || Locks.live();
   },
-  sampleInk: (strokes, id) => { const b = font.brushes.find(x => x.id === id); return b ? previewInk(strokes, [b]) : []; },
+  sampleInk: (strokes, id) => { const b = font.brushes.find(x => x.id === id); return b ? sampleInkKept(strokes, b) : []; },
   changed: () => { cache.clear(); draw(); drawPreview(); scheduleSave(); },   // live, while a slider moves
   commit: () => fontChanged(),                                                // settled: refresh every glyph tile
   save: scheduleSave,
