@@ -32,7 +32,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app.js` | 699 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 330 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 687 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 744 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-finish.js` | 750 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 805 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-panels.js` | 764 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
@@ -163,7 +163,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-finish.js
 
-- 6–744  stroke finishing and the shape tools  _(739 lines)_
+- 6–750  stroke finishing and the shape tools  _(745 lines)_
   - 8–111  circuit: tidy a stroke onto the board grid  _(104 lines)_
   - 112–178  ironwork: fit a stroke to the ironwork already there, Mirror  _(67 lines)_
   - 179–283  wing blade: what a stroke turns into when let go, the ghost while drawing  _(105 lines)_
@@ -172,7 +172,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 411–461  Paint & sharpen tool (paintshape.js)  _(51 lines)_
   - 462–546  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
   - 547–645  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(99 lines)_
-  - 646–744  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(99 lines)_
+  - 646–750  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(105 lines)_
 
 ### app-glyph.js
 

@@ -120,7 +120,7 @@ function fitView() {
   view.y = Math.round(ins.t + (ah - h * view.z) / 2 + m.ascent * view.z);
   syncZoom();
 }
-const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent = (p < 10 ? p.toFixed(1) : Math.round(p)) + '%'; };
+const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent = (Math.abs(p - Math.round(p)) < 0.05 ? Math.round(p) : p.toFixed(1)) + '%'; };
 
 /* ----- the canvas background: kept in its own canvas, copied in each frame ----- */
 // Fill, frame label, white frame, tracing image, reference letter and grid sit under the ink and only change when the

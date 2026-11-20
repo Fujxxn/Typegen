@@ -635,7 +635,7 @@ cv.addEventListener('wheel', e => {
     toast('Thickness ' + ui.brushW.toFixed(2));
   } else if (e.ctrlKey || e.metaKey) {
     const p = gpos(e);
-    zoomAt(p.sx, p.sy, wheelZoom(e));
+    wheelZoom(e, [p.sx, p.sy]);
   } else {
     view.user = true;
     view.x -= e.deltaX; view.y -= e.deltaY;
@@ -644,22 +644,28 @@ cv.addEventListener('wheel', e => {
 }, { passive: false });
 
 /* ----- zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag ----- */
-// view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a mouse wheel notch is one even
-// step (Shift: a finer one), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS about the pointer,
-// Shift 0 is 100%, Shift 1 fits, Shift 2 zooms to the drawing. Hold Z and drag right / left to zoom smoothly about the
-// press point; Z + click zooms in a level there, Z + Alt + click out.
+// view.z is screen pixels per unit; 30 = 100%. Ctrl + wheel zooms about the pointer: a wheel notch moves one level on the
+// fine WHEEL_LEVELS ladder (Shift: 3% at a time), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS
+// about the pointer, Shift 0 is 100%, Shift 1 fits, Shift 2 zooms to the drawing. Hold Z and drag right / left to zoom
+// smoothly about the press point; Z + click zooms in a level there, Z + Alt + click out.
 const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = 600;
 const ZOOM_LEVELS = [5, 10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2000];
+// the wheel's ladder: about 10% apart everywhere, every ZOOM_LEVELS level on it
+const WHEEL_LEVELS = [5, 6, 7, 8, 9, 10, 11, 12.5, 14, 15, 17, 20, 22, 25, 28, 30, 33, 37, 40, 45, 50, 55, 60, 67, 75, 83, 90, 100, 110, 125, 140,
+  150, 165, 180, 200, 225, 250, 275, 300, 330, 365, 400, 450, 500, 550, 600, 670, 750, 800, 900, 1000, 1100, 1200, 1350, 1500, 1600, 1800, 2000];
 const zoomPct = () => view.z / Z100 * 100;
 let mouseAt = null, zoomKey = false;                 // pointer over the canvas (screen px); Z held
 cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouseAt = [e.clientX - r.left, e.clientY - r.top]; });
 cv.addEventListener('pointerleave', () => { mouseAt = null; });
 const zoomCentre = () => mouseAt || [cw / 2, chh / 2];
 
-function wheelZoom(e) {
-  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1), fine = e.shiftKey ? 0.25 : 1;
-  if (Math.abs(dy) >= 50 && Math.abs(e.deltaX) < 1) return Math.pow(1 + 0.2 * fine, -Math.sign(dy));      // a wheel notch
-  return Math.exp(-dy * 0.01 * fine);                                                                       // pinch / smooth scroll
+function wheelZoom(e, at) {
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
+  if (Math.abs(dy) >= 50 && Math.abs(e.deltaX) < 1) {                       // a wheel notch: the next level, or 3% with Shift
+    if (e.shiftKey) return zoomAt(at[0], at[1], Math.pow(1.03, -Math.sign(dy)));
+    return zoomStep(-Math.sign(dy), at, WHEEL_LEVELS);
+  }
+  zoomAt(at[0], at[1], Math.exp(-dy * 0.01 * (e.shiftKey ? 0.25 : 1)));    // pinch / smooth scroll
 }
 function zoomAt(sx, sy, factor) { zoomSet(view.z * factor, sx, sy); }
 function zoomSet(z, sx = cw / 2, sy = chh / 2) {
@@ -674,10 +680,10 @@ function zoomSet(z, sx = cw / 2, sy = chh / 2) {
   draw();
 }
 const zoomToPct = (pct, at = zoomCentre()) => zoomSet(pct / 100 * Z100, at[0], at[1]);
-function zoomStep(dir, at = zoomCentre()) {          // next level up or down from where the zoom is now
+function zoomStep(dir, at = zoomCentre(), levels = ZOOM_LEVELS) {          // next level up or down from where the zoom is now
   const now = zoomPct();
-  const next = dir > 0 ? ZOOM_LEVELS.find(l => l > now * 1.01) : [...ZOOM_LEVELS].reverse().find(l => l < now / 1.01);
-  zoomToPct(next || (dir > 0 ? ZOOM_LEVELS[ZOOM_LEVELS.length - 1] : ZOOM_LEVELS[0]), at);
+  const next = dir > 0 ? levels.find(l => l > now * 1.01) : [...levels].reverse().find(l => l < now / 1.01);
+  zoomToPct(next || (dir > 0 ? levels[levels.length - 1] : levels[0]), at);
 }
 // the ink on the canvas, in units: [x0, y0, x1, y1], or null when nothing is drawn
 function inkBox() {
