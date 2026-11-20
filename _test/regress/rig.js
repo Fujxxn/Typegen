@@ -262,6 +262,8 @@
     const answer = async v => { const d = $('dialog.ask[open]'); need(d, 'no question box is up'); d.querySelector('button[value=' + v + ']').click(); await wait(100);
       if (d.isConnected && !d.open) d.dispatchEvent(new Event('close'));      // (headless virtual time sometimes never delivers a dialog's close event: the app removes the box on it)
       await wait(50); };
+    // poll for a condition (every 25 ms) instead of sleeping a fixed time; fails the scene with msg after ms
+    const until = async (cond, ms, msg) => { for (let t = 0; t < ms; t += 25) { if (cond()) return; await wait(25); } need(cond(), msg); };
     const dlgFacts = () => { const d = $('dialog.ask[open]'); return d ? { text: d.querySelector('p').textContent, buttons: $$('dialog.ask[open] button').map(b => b.textContent) } : null; };
     await L.preload(T.font);
     await wait(200);
@@ -603,21 +605,27 @@
         done(); return;
       }
       const p = T.openProjectChecked(text);
-      await wait(100);
+      // (the trust check hashes the file's code first, so the box comes up after a while: wait for it, not for a fixed time)
+      await until(() => $('dialog.ask[open]'), 5000, 'the trust question never came up');
       res.dialog = dlgFacts();
       if (scene !== 'import') {
         await answer(scene === 'import-yes' ? 'yes' : 'no');
-        await p; await wait(300);
+        await p;
+        // opening starts a preload of the project's engines; a stroke drawn live meanwhile is not warned about yet (locks.js)
+        await until(() => !L.pending(), 5000, 'the engine preload never finished');
+        await wait(50);
         res.engineKnown = !!L.engineFor(id, cur.data.id);
         res.warned = L.warnings.has('liquid');
         res.lockKept = !!(T.font.locks.liquid && T.font.locks.liquid.engine === id);
         if (scene === 'import-no') {
-          T.buildContours({ adv: 8, cells: new Set(), strokes: [{ pts: [1, 0, 2.5, -5, 4, -9.5], w: 1.2, s: 1, seed: 11, brush: 'liquid' }], paths: [] });      // a Liquid stroke on a glyph: drawn live, warned
-          T.ui.nib = 'brush:liquid'; T.setTool('brush');
-          key('keydown', { key: 'B', code: 'KeyB', shiftKey: true });      // the catalogue draws a Liquid sample: its lock names the declined engine, so it draws live and warns
-          await wait(900);
-          key('keydown', { key: 'Escape', code: 'Escape' }); await wait(100);
-          T.openPrefs(); await wait(100);
+          // a Liquid stroke drawn through the real draw path (Locks.draw): its lock names the declined engine, so it draws
+          // live and warns. (The hold-B catalogue no longer draws on demand: its pictures come from the idle queue.)
+          T.buildContours({ adv: 8, cells: new Set(), strokes: [{ pts: [1, 0, 2.5, -5, 4, -9.5], w: 1.2, s: 1, seed: 11, brush: 'liquid' }], paths: [] });
+          await until(() => L.warnings.has('liquid'), 3000, 'drawing a Liquid stroke with the declined engine gave no warning');
+          T.refresh();                         // a paint with a warning up shows the Brush locks toast
+          await until(() => /Brush locks/.test(($('#toast') || {}).textContent || ''), 3000, 'no Brush locks toast');
+          T.openPrefs();
+          await until(() => $('#prefsDlg .lock-row[data-key="liquid"] .lock-state'), 3000, 'the Liquid row is not in Preferences');
           res.row = { state: ($('#prefsDlg .lock-row[data-key="liquid"] .lock-state') || {}).textContent, toast: ($('#toast') || {}).textContent };
           need(res.row.state === 'Missing' && /Brush locks/.test(res.row.toast), 'import-no: the Liquid row is ' + res.row.state);
           $('#prefsDlg').close();
