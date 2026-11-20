@@ -236,6 +236,23 @@ async function prefsUnlockShown() {
     lockChanged();
   } finally { lockBusy = false; }
 }
+/* ----- Interface: labels as names (the default), icons and names, or icons only ----- */
+// Every button and setting that has an icon keeps its name in the page (data-label, or a hidden .sr span): the body class
+// picks what shows (styles.css, "labels"). Kept in this browser.
+const LABELS_KEY = 'typegen.labels.v1';
+let labelsMode = 'words';
+try { const v = localStorage.getItem(LABELS_KEY); if (['words', 'both', 'icons'].includes(v)) labelsMode = v; } catch (e) { /* storage off */ }
+function setLabels(mode, keep = true) {
+  labelsMode = mode;
+  for (const m of ['words', 'both', 'icons']) document.body.classList.toggle('lbl-' + m, m === mode);
+  if (keep) { try { localStorage.setItem(LABELS_KEY, mode); } catch (e) { /* storage off */ } }
+  $$('#pfLabels button').forEach(b => { const on = b.dataset.labels === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  if (keep) { barState = ''; syncBar(); draw(); renderLayers(); applyPanels(); }      // (a change, not the load: the strip, the frame label and the panels follow)
+}
+setLabels(labelsMode, false);
+$$('#pfLabels button').forEach(b => { b.onclick = () => setLabels(b.dataset.labels); });
+$$('#prefsDlg .pf-nav button').forEach(b => { b.onclick = () => openPrefs(b.dataset.page); });
+
 function openPrefs(page = 'locks') {
   const d = $('#prefsDlg');
   closePop();

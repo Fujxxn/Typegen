@@ -23,7 +23,9 @@ function buildGlyphPanel() {
   for (const grp of groups) {
     const t = document.createElement('div');
     t.className = 'set-title';
-    t.textContent = GROUP_SHORT[grp.name] || grp.name; t.title = grp.name;      // (a range, not a word: the name is the tooltip)
+    t.title = grp.name;                     // a range for Icons only, the name otherwise (styles.css, labels)
+    t.append(Object.assign(document.createElement('span'), { className: 'g-short', textContent: GROUP_SHORT[grp.name] || grp.name }),
+      Object.assign(document.createElement('span'), { className: 'g-long', textContent: grp.name }));
     const wrap = document.createElement('div');
     wrap.className = 'tiles';
     for (const cp of grp.cps) {
@@ -130,7 +132,7 @@ const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent 
 const bgCvs = document.createElement('canvas'), bgCtx = bgCvs.getContext('2d');
 let bgKey = '', bgTrace = null;
 function paintBackground(g, m, z, fx, fy, fw, fh) {
-  const label = `${tileName(curCp)}   ${cpLabel(curCp)}   ↔ ${g.adv}`;
+  const label = `${tileName(curCp)}   ${cpLabel(curCp)}   ` + (labelsMode === 'icons' ? `↔ ${g.adv}` : `${g.adv} wide`);
   const ref = ui.showRef && !ui.traceImg && !isPUA(curCp) && curCp !== 32, grid = ui.showGrid && z >= 5;
   const key = [cv.width, cv.height, dpr, cw, chh, fx, fy, fw, fh, z, view.y, label, ref ? curCp + ':' + m.cap : '', grid ? g.adv + 'x' + rows() : ''].join('|');
   if (key !== bgKey || bgTrace !== ui.traceImg) {

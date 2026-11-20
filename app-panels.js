@@ -620,8 +620,8 @@ function syncBar() {
     b.className = 'bb-chip' + (barPop === c.name ? ' on' : '');
     b.dataset.chip = c.name;
     b.title = c.own ? c.name : '';
-    if (c.icon) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.icon}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.name); }
-    else if (c.svg) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.label); b.title = c.label; }      // its picture alone; the name is the tooltip
+    if (c.icon) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.icon}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.name); if (!c.parts[0].icon) b.dataset.label = c.name; }
+    else if (c.svg) { b.innerHTML = `<svg viewBox="0 0 32 32">${c.svg}</svg>`; b.classList.add('icon'); b.setAttribute('aria-label', c.label); b.title = c.label; b.dataset.label = c.label; }      // its picture, and its name unless Icons only
     else { label.textContent = c.label; b.append(label); }
     if (c.tip) { b.title = ''; wingTipOn(b, c.tip); }
     if (c.count) { const n = document.createElement('i'); n.textContent = c.count; b.append(n); }

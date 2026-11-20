@@ -593,6 +593,10 @@
       // the words a person sees: text outside .sr spans, inputs, selects, outputs and kbd keys
       const shownWords = el => { let t = ''; const walk = n => { for (const c of n.childNodes) { if (c.nodeType === 3) t += c.textContent; else if (c.nodeType === 1 && !c.matches('.sr, input, select, option, output, kbd, textarea')) walk(c); } }; walk(el); return t.replace(/[^A-Za-z]+/g, ' ').trim(); };
       const lettering = scene === 'icons-lettering';
+      need(T.labelsMode === 'words', 'labels do not start as names (' + T.labelsMode + ')');
+      // Names (the default): the menu shows words
+      need(getComputedStyle($('#menuBar [data-menu="file"]'), '::after').content === '"File"', 'Names: the File menu shows no name');
+      T.setLabels('icons');                   // Edit > Preferences > Interface > Icons only
       T.setMode(lettering ? 'lettering' : 'font');
       for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, false); } catch (e) { /* ok */ } }
       if (lettering) { $('#wordIn').value = 'Icon'; $('#wordIn').dispatchEvent(new Event('input')); T.togglePanel('material', true); }
@@ -608,6 +612,12 @@
       }
       if (lettering) for (const l of $$('#wordChip label')) need(!shownWords(l), 'word chip: "' + shownWords(l) + '"');
       res.panels = panels.map(x => x.id);
+      // back to Names: titles and row labels read as words again (the screenshot shows Names)
+      T.setLabels('words');
+      for (const pnl of panels) {
+        const t = pnl.querySelector('.p-title .sr');
+        need(!t || t.getClientRects()[0].width > 8, pnl.id + ': Names: the title name is still hidden');
+      }
       res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's

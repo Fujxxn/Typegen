@@ -683,3 +683,40 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 #pfDisk.ok { color: #1abc9c; }
 #pfDisk svg { display: block !important; }
 #p-material .row input[type="color"] { flex: none; width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
+
+/* ---------- labels (Edit > Preferences > Interface): Names (lbl-words, default) | Icons and names (lbl-both) | Icons only (lbl-icons) ---------- */
+/* a name kept in data-label is drawn after the icon; a name kept in a hidden .sr span is shown in place */
+body:not(.lbl-icons) [data-label]::after { content: attr(data-label); white-space: nowrap; }
+body:not(.lbl-icons) .sr { position: static !important; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
+body:not(.lbl-icons) [data-short]::before { content: none; }
+body.lbl-words [data-label] > svg, body.lbl-words .row-ico, body.lbl-words .p-ico > svg, body.lbl-words .lock-state > svg,
+body.lbl-words #pfCount > svg, body.lbl-words #pfDisk > svg, body.lbl-words .bb-ico > svg { display: none !important; }
+body.lbl-both [data-label] { gap: 5px; }
+body.lbl-icons .g-long, body:not(.lbl-icons) .g-short { display: none; }
+body:not(.lbl-icons) #bbKinds .bb-opt.on span { display: inline; font-weight: 600; }
+body:not(.lbl-icons) #menuBar #helpBtn { display: inline-block; }
+/* buttons that hold a name grow to fit it */
+body:not(.lbl-icons) #menuBar .mb-ico, body:not(.lbl-icons) #menuBar #exportBtn.mb-ico { width: auto; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; }
+body:not(.lbl-icons) #menuBar #modeSeg button { padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; }
+body:not(.lbl-icons) .seg button[data-label] { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; }
+body:not(.lbl-icons) #pfFilter button, body:not(.lbl-icons) #pfLockAll, body:not(.lbl-icons) #pfUnlockShown, body:not(.lbl-icons) #procClear { width: auto; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; }
+body:not(.lbl-icons) #prefsDlg .pf-wrap { grid-template-columns: 170px 1fr; }
+body:not(.lbl-icons) #prefsDlg .pf-nav { align-items: stretch; padding: 14px 8px; }
+body:not(.lbl-icons) #prefsDlg .pf-nav button { width: auto; height: auto; padding: 6px 10px; justify-content: flex-start; }
+body:not(.lbl-icons) #prefsDlg .pf-nav h3 { justify-content: flex-start; margin: 0 8px 10px; }
+body:not(.lbl-icons) #pfClose, body:not(.lbl-icons) #addDlg button { width: auto; padding: 0 14px; }
+body:not(.lbl-icons) .p-ico { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; }
+body:not(.lbl-icons) .row-ico + .sr { flex: none; }
+body:not(.lbl-icons) .lock-state, body:not(.lbl-icons) #pfCount, body:not(.lbl-icons) #pfDisk { flex-direction: row; }
+body:not(.lbl-icons) #bbSize .bb-ico { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+body:not(.lbl-icons) #bbKinds .bb-chip.icon[data-label] { display: inline-flex; align-items: center; gap: 5px; }
+/* the Layers panel: names beside or instead of its icons */
+body:not(.lbl-icons) #p-layers { width: 268px; }
+body:not(.lbl-icons) .ly-ico[data-label] { width: 78px; justify-content: flex-start; display: flex; align-items: center; gap: 5px; font-size: 11px; overflow: hidden; }
+body:not(.lbl-icons) .ly-tab[data-label] { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; padding: 0 2px; }
+body:not(.lbl-icons) .ly-tog[data-label] { width: auto; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; font-size: 11px; }
+body.lbl-both .ly-tab[data-label] { flex-direction: column; gap: 1px; height: 34px; font-size: 10px; }
+/* the Interface page */
+#prefsDlg .pf-opt { display: flex; align-items: center; gap: 14px; padding: 16px 0; }
+#prefsDlg .pf-opt-name { font-size: 12px; color: var(--muted); }
+#pfLabels button { padding: 5px 12px; }

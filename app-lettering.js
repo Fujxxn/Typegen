@@ -510,6 +510,7 @@ function syncMode() {
   $('#wordChip').hidden = !on;
   $('#exportBtn').title = on || des ? 'Export PNG' : 'Export font (.otf)';      // (an icon: the word is its tooltip)
   $('#exportBtn').setAttribute('aria-label', $('#exportBtn').title);
+  $('#exportBtn').dataset.label = on || des ? 'Export PNG' : 'Export';
   syncDesignBar();
   renderLayers();
   syncWord(); syncMaterial();

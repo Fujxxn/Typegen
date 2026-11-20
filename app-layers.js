@@ -168,7 +168,8 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   rulers: '<path d="M2 11.5L11.5 2 14 4.5 4.5 14z"/><path d="M5.2 8.3l1.3 1.3M7.2 6.3l1.3 1.3M9.2 4.3l1.3 1.3"/>',
   snap: '<path d="M4 2.5v5.5a4 4 0 008 0V2.5"/><path d="M4 5h2.4M9.6 5H12M6.4 2.5v5.5a1.6 1.6 0 003.2 0V2.5"/>',
 };
-const pIcon = (name, title) => mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` });
+const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
+const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
 const LY_TABS = [['look', 'Layer: colour, blend, clipping'], ['fx', 'Effects: shadow, outline'], ['adj', 'Adjust: brightness, contrast, colour, blur'], ['tf', 'Transform: position, size, flip'], ['canvas', 'Canvas: background, rulers, snapping']];
 let lyTab = 'look';
 let propGesture = false;
@@ -194,11 +195,12 @@ function pColor(get, set, title) {
 // an icon switch. undoable: false for view settings (rulers, snapping), which are not part of the drawing
 function pToggle(icon, title, get, set, disabled, undoable = true) {
   const b = mk('button', { className: 'ly-tog' + (get() ? ' on' : ''), title, disabled: !!disabled, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>` });
+  b.dataset.label = shortName(title);
   b.setAttribute('aria-label', title); b.setAttribute('aria-pressed', get() ? 'true' : 'false');
   b.onclick = () => { if (undoable) checkpoint(); set(!get()); propDone(); };
   return b;
 }
-const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); return b; };
+const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = shortName(title); return b; };
 function pSelect(icon, title, opts, get, set) {
   const sel = mk('select', { title }, ...opts.map(([v, t]) => mk('option', { value: v, textContent: t })));
   sel.value = get(); sel.setAttribute('aria-label', title);
@@ -224,7 +226,7 @@ function renderProps() {
   if (!tabs.some(([k]) => k === lyTab)) lyTab = 'look';
   const strip = mk('div', { className: 'ly-tabs', role: 'tablist' }, ...tabs.map(([k, title]) => {
     const b = mk('button', { className: 'ly-tab' + (k === lyTab ? ' on' : ''), title, innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
-    b.dataset.tab = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', title); b.setAttribute('aria-selected', k === lyTab ? 'true' : 'false');
+    b.dataset.tab = k; b.dataset.label = shortName(title); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', title); b.setAttribute('aria-selected', k === lyTab ? 'true' : 'false');
     b.onclick = () => { lyTab = k; renderProps(); };
     return b;
   }));
