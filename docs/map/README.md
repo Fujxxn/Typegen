@@ -34,12 +34,12 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 687 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 750 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 805 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 820 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-panels.js` | 764 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 294 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
-| `app-lettering.js` | 533 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-lettering.js` | 534 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 959 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
-| `app-design.js` | 124 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas to draw on with every brush and tool, no glyph frame. Shares one scope with the other app file… |
+| `app-design.js` | 133 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas to draw on with every brush and tool, no glyph frame. Shares one scope with the other app file… |
 | `app-boot.js` | 26 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
@@ -182,20 +182,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–805  UI wiring  _(800 lines)_
-  - 19–66  tools  _(48 lines)_
-  - 67–134  one shared popup: main menu, right-click menu, tool flyouts  _(68 lines)_
-  - 135–203  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
-  - 204–232  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
-  - 233–249  main menu  _(17 lines)_
-  - 250–310  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(61 lines)_
-  - 311–457  panels: closed by default, draggable, dock to the left or right edge  _(147 lines)_
-  - 458–507  style panel  _(50 lines)_
-  - 508–547  project files  _(40 lines)_
-  - 548–566  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 567–642  import an existing font as editable outlines  _(76 lines)_
-  - 643–671  add character dialog  _(29 lines)_
-  - 672–805  keyboard  _(134 lines)_
+- 6–820  UI wiring  _(815 lines)_
+  - 19–67  tools  _(49 lines)_
+  - 68–135  one shared popup: main menu, right-click menu, tool flyouts  _(68 lines)_
+  - 136–204  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
+  - 205–233  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
+  - 234–251  main menu  _(18 lines)_
+  - 252–325  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(74 lines)_
+  - 326–472  panels: closed by default, draggable, dock to the left or right edge  _(147 lines)_
+  - 473–522  style panel  _(50 lines)_
+  - 523–562  project files  _(40 lines)_
+  - 563–581  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
+  - 582–657  import an existing font as editable outlines  _(76 lines)_
+  - 658–686  add character dialog  _(29 lines)_
+  - 687–820  keyboard  _(134 lines)_
 
 ### app-panels.js
 
@@ -213,7 +213,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-lettering.js
 
-- 6–533  lettering mode  _(528 lines)_
+- 6–534  lettering mode  _(529 lines)_
   - 81–141  material image: rendered when the ink settles, never while a stroke is being drawn  _(61 lines)_
   - 142–275  drawing the piece  _(134 lines)_
   - 276–334  pointer: choosing the letter, and the Move tool  _(59 lines)_
@@ -221,7 +221,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 386–425  the word field  _(40 lines)_
   - 426–462  material panel  _(37 lines)_
   - 463–482  PNG export  _(20 lines)_
-  - 483–533  switching modes, loading  _(51 lines)_
+  - 483–534  switching modes, loading  _(52 lines)_
 
 ### app-hud.js
 
@@ -231,9 +231,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 6–124  design mode  _(119 lines)_
+- 6–133  design mode  _(128 lines)_
   - 44–89  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(46 lines)_
-  - 90–124  right-click menu, clearing, PNG export  _(35 lines)_
+  - 90–133  right-click menu, clearing, PNG export  _(44 lines)_
 
 ### app-boot.js
 

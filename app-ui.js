@@ -31,11 +31,12 @@ const ICONS = {
   node: '<path d="M3 2.5l8 4.2-3.4 1.1L6.4 11.5z"/><rect x="10.5" y="10.5" width="3" height="3"/>',
   shape: '<path d="M8 1.5c1.5 3.5 4.5 5 6.5 6.5-2 1.5-5 3-6.5 6.5C6.5 11 3.5 9.5 1.5 8 3.5 6.5 6.5 5 8 1.5z"/>',
   paint: '<path d="M2 13.5c3-1 4.5-3.5 6-6.5S11.5 2 14 1.5"/><path d="M3.5 13c2.5-.2 4.6-2 6.4-4.6" stroke-width="3"/>',
+  hand: '<path d="M5 8.5V4a1 1 0 012 0v3.5V3a1 1 0 012 0v4.5V4a1 1 0 012 0v5.5c0 2.8-1.8 4.5-4 4.5-1.6 0-2.6-.7-3.4-2L2.4 9.3a1 1 0 011.6-1.1L5 9.5"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
@@ -236,6 +237,7 @@ function startNew(withStarter) {
   if (!confirm('Start a new font? Save your project first if you want to keep the current one.')) return;
   checkpoint();
   font = newFont();
+  font.mode = 'font';                   // (a new project opens in design mode; this one is a font)
   processor.reset();
   if (withStarter) traceAll(false);
   curCp = 65;
@@ -252,6 +254,7 @@ const toggleHelp = (show = $('#help').hidden) => { $('#help').hidden = !show; };
 function menuItems(name) {
   const items = {
     file: () => [
+      { label: 'New design canvas', run: newDesignCanvas },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },
       { label: 'Import a font to edit…', run: () => $('#fontIn').click() },
@@ -272,7 +275,7 @@ function menuItems(name) {
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
     ],
     view: () => [
-      { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; draw(); } },
+      { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
       { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
       { label: 'Hide interface', kbd: '\\', run: toggleZen },
     ],
@@ -306,7 +309,19 @@ $('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget
 $('#exportBtn').onclick = e => { if (font.mode === 'font') exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
 $('#helpBtn').onclick = () => toggleHelp();
 $('#help').onclick = () => toggleHelp(false);
-function syncUndo() { /* undo and redo live in the menu, which reads the history when it opens */ }
+function syncUndo() { $('#dUndo').disabled = !hist.length; $('#dRedo').disabled = !fut.length; }      // (the menu reads the history when it opens)
+// design mode's buttons on the bottom bar
+$('#dUndo').onclick = undo;
+$('#dRedo').onclick = redo;
+$('#dGrid').onclick = () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); };
+$('#dZoomOut').onclick = () => zoomStep(-1, [cw / 2, chh / 2]);
+$('#dZoomIn').onclick = () => zoomStep(1, [cw / 2, chh / 2]);
+$('#dZoom').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget, true); };
+$('#dFit').onclick = zoomToInk;
+function syncDesignBar() {
+  $('#dGrid').classList.toggle('on', !!ui.showGrid);
+  $('#toolbar [data-tool="move"]').title = designing() ? 'Move (V)' : 'Move glyph (V)';
+}
 
 /* ----- panels: closed by default, draggable, dock to the left or right edge ----- */
 

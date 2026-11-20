@@ -733,7 +733,7 @@ function zoomDragEnd(d) {
 }
 
 // the zoom menu, under the percentage in the menu bar: type an exact value, or pick a level
-function zoomMenu(anchor) {
+function zoomMenu(anchor, above = false) {         // above: opened from the bottom bar
   const r = anchor.getBoundingClientRect();
   openPop([
     { input: true, label: 'Zoom', suffix: '%', value: Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, [cw / 2, chh / 2]); } },
@@ -746,5 +746,5 @@ function zoomMenu(anchor) {
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100, [cw / 2, chh / 2]) },
     'sep',
     ...[25, 50, 200, 400, 800].map(l => ({ label: l + '%', checked: Math.abs(zoomPct() - l) < 0.5, run: () => zoomToPct(l, [cw / 2, chh / 2]) })),
-  ], r.right - 200, r.bottom + 6, false, 'zoom');
+  ], above ? r.left + r.width / 2 - 100 : r.right - 200, above ? r.top : r.bottom + 6, above, 'zoom');
 }

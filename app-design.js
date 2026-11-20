@@ -88,6 +88,15 @@ function paintDesignBackground() {
 }
 
 /* ----- right-click menu, clearing, PNG export ----- */
+// File > New design canvas: an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
+function newDesignCanvas() {
+  if (!isEmpty(font.design) && !confirm('Start a new design canvas? The current drawing goes (Undo brings it back).')) return;
+  checkpoint();
+  font.design = newDesign(); designCache = null;
+  if (!designing()) setMode('design');
+  fitView(); draw(); scheduleSave();
+}
+
 function designMenu(e) {
   const empty = isEmpty(font.design);
   openPop([

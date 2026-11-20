@@ -443,6 +443,12 @@ dialog p { margin: 8px 0; }
 #wordIn { width: 190px; min-width: 80px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; padding: 5px 8px; font-size: 13px; }
 #wordIn:focus { border-color: var(--accent); outline: none; }
 #toolbar #matBtn { display: none; }
+#toolbar .design-only { display: none; }
+body.design #toolbar button.design-only { display: grid; }
+body.design #toolbar .sep.design-only { display: block; }
+#toolbar #dZoom { width: auto; min-width: 48px; padding: 0 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#toolbar #dZoom:hover { color: var(--text); }
+#toolbar button:disabled { opacity: 0.35; }
 body.lettering #toolbar #matBtn { display: grid; }
 body.design #toolbar #glyphChip, body.design #toolbar #glyphChip + .sep, body.design #toolbar [data-slot="grid"],
 body.design #toolbar #styleBtn, body.design #toolbar #previewBtn { display: none; }

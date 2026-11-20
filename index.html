@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-pj518g">
+<link rel="stylesheet" href="styles.css?v=20261121-pjgcfz">
 </head>
 <body>
 
@@ -18,8 +18,8 @@
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
-    <div id="modeSeg" title="Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials. Design: one endless canvas to draw on">
-      <button data-mode="font">Font</button><button data-mode="lettering">Lettering</button><button data-mode="design">Design</button>
+    <div id="modeSeg" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
+      <button data-mode="design">Design</button><button data-mode="font">Font</button><button data-mode="lettering">Lettering</button>
     </div>
   </div>
   <div class="mb-right">
@@ -44,12 +44,23 @@
 <div class="chip ui" id="toolbar">
   <button id="glyphChip" title="Glyphs — click, or hold Tab to peek"><span id="glyphChipChar">A</span><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg></button>
   <span class="sep"></span>
+  <button data-tool="hand" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
   <button data-tool="move" title="Move glyph (V)"></button>
   <button data-slot="vector" class="has-more" title="Pen — hold or right-click for more"></button>
   <button data-slot="draw" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
   <button data-slot="grid" class="has-more" title="Grid tools — hold or right-click for more"></button>
   <button data-tool="eraser" title="Eraser (E)"></button>
   <span class="sep"></span>
+  <!-- design mode: history, grid and zoom for the endless canvas -->
+  <button id="dUndo" class="design-only" title="Undo (Ctrl Z)"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 010 8H7"/></svg></button>
+  <button id="dRedo" class="design-only" title="Redo (Ctrl Shift Z)"><svg viewBox="0 0 16 16"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 000 8H9"/></svg></button>
+  <span class="sep design-only"></span>
+  <button id="dGrid" class="design-only" title="Show grid"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/></svg></button>
+  <button id="dZoomOut" class="design-only" title="Zoom out (−)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+  <button id="dZoom" class="design-only" title="Zoom — click to type an exact value or pick a level">100%</button>
+  <button id="dZoomIn" class="design-only" title="Zoom in (+)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+  <button id="dFit" class="design-only" title="Zoom to drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
+  <span class="sep design-only"></span>
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
   <button id="procBtn" title="Processor: temporary nodes on the brush in hand (Shift N)"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></button>
@@ -368,17 +379,17 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261121-pj518g"></script>
-<script src="app-canvas.js?v=20261121-pja3fs"></script>
+<script src="app.js?v=20261121-pjgcfz"></script>
+<script src="app-canvas.js?v=20261121-pjgcfy"></script>
 <script src="app-pointer.js?v=20261121-pj518g"></script>
-<script src="app-finish.js?v=20261121-pj9t9j"></script>
+<script src="app-finish.js?v=20261121-pjgcfy"></script>
 <script src="app-glyph.js?v=20261121-pj518g"></script>
-<script src="app-ui.js?v=20261121-pj518g"></script>
+<script src="app-ui.js?v=20261121-pjh9cx"></script>
 <script src="app-panels.js?v=20261120-split1"></script>
 <script src="app-prefs.js?v=20261120-pathz3"></script>
-<script src="app-lettering.js?v=20261121-pj518g"></script>
+<script src="app-lettering.js?v=20261121-pjgcfz"></script>
 <script src="app-hud.js?v=20261120-pathz2"></script>
-<script src="app-design.js?v=20261121-d2"></script>
+<script src="app-design.js?v=20261121-pjgcfy"></script>
 <script src="app-boot.js?v=20261120-p826ur"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>
 <script>if (/regress/.test(location.search)) document.write('<script src="_test/regress/cases.js"><'+'/script><script src="_test/regress/rig.js"><'+'/script>');</script>

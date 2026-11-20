@@ -45,8 +45,8 @@ const CHECKS = {
     for (const s of scenes) {
       const r = cp.spawnSync(process.execPath, [path.join(__dirname, 'regress', 'ui.js'), s], { cwd: ROOT, encoding: 'utf8', timeout: 300000 });
       const out = r.stdout || '';
-      // a scene fails when it prints no result, or a result with "ok":false or an "error"
-      if (r.status || !/^== /m.test(out) || /NO OUTPUT|"ok":false|"error"/.test(out)) bad.push(s + ': ' + (out + (r.stderr || '')).replace(/\s+/g, ' ').slice(0, 300));
+      // a scene fails when it prints no result, or a result with "ok":false , an "error", or an ERROR line (a scene that threw)
+      if (r.status || !/^== /m.test(out) || /NO OUTPUT|^ERROR |"ok":false|"error"/m.test(out)) bad.push(s + ': ' + (out + (r.stderr || '')).replace(/\s+/g, ' ').slice(0, 300));
     }
     return { ok: !bad.length, out: bad.length ? bad.join('\n') : scenes.length + ' scenes: ' + scenes.join(', ') };
   } },

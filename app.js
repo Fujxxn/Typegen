@@ -55,7 +55,7 @@ function newFont() {
     style: { shape: 'block', radius: 0, roundInner: true, cellScale: 0.86, width: 1, slant: 0, tracking: 0 },
     glyphs: {},
     brushes: BR.defaultBrushes(),
-    mode: 'font',                     // 'font', 'lettering' or 'design'
+    mode: 'design',                   // 'design' (the primary mode: a new project starts here), 'font' or 'lettering'
     piece: LT.newPiece(),             // the hand-drawn word of lettering mode
     design: newDesign(),              // the drawing of design mode: one endless canvas (app-design.js)
     locks: {},                        // brush locks: { [lockKey]: { engine, data } } (locks.js); filled by Locks.lockAll

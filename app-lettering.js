@@ -509,6 +509,7 @@ function syncMode() {
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
   $('#wordChip').hidden = !on;
   $('#exportBtn').textContent = on || des ? 'Export PNG' : 'Export';
+  syncDesignBar();
   syncWord(); syncMaterial();
   if (on) scheduleMaterial();
 }

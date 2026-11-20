@@ -391,7 +391,7 @@
       L.lock('liquid'); await wait(80);
       same(stateOf('liquid'), 'Locked', 'Liquid after an outside lock');
       // Tab, B and N do not reach the drawing screen; Esc closes
-      T.setTool('pencil');
+      T.setTool('eraser');                     // (a tool every mode has: design mode swaps the grid pencil for the brush)
       const panels = () => JSON.stringify($$('.panel').map(p => !p.hidden)), p0 = panels();
       const hudUp = () => ($('#wingHud') && !$('#wingHud').hidden) || ($('#brushHud') && !$('#brushHud').hidden);
       for (const [k, code, sh] of [['Tab', 'Tab', false], ['b', 'KeyB', false], ['B', 'KeyB', true], ['n', 'KeyN', false], ['N', 'KeyN', true], ['p', 'KeyP', false]]) {
@@ -399,7 +399,7 @@
         fireOn(document.activeElement || dlg, 'keyup', { key: k, code, shiftKey: sh });
       }
       await wait(450);
-      need(T.tool === 'pencil', 'prefs: a key changed the tool to ' + T.tool);
+      need(T.tool === 'eraser', 'prefs: a key changed the tool to ' + T.tool);
       need(panels() === p0, 'prefs: a key opened or closed a panel');
       need(!hudUp(), 'prefs: the Switcher or the catalogue opened');
       need(dlg.open, 'prefs: a key closed the window');
@@ -473,6 +473,35 @@
       await T.lockToggle([k], 'Liquid');        // open -> lock, no question
       res.relocked = !!T.font.locks[k]; res.noQuestion = !$('dialog.ask[open]');
       res.started = e0;
+    } else if (scene === 'design') {
+      // design mode is the primary mode: a new project opens in it, and the bottom bar holds the canvas's own buttons
+      const need = (ok, msg) => { if (!ok) throw new Error('design: ' + msg); };
+      const shown = el => !!el && getComputedStyle(el).display !== 'none';
+      const ids = ['dUndo', 'dRedo', 'dGrid', 'dZoomOut', 'dZoom', 'dZoomIn', 'dFit'];
+      res.mode = T.font.mode;
+      need(res.mode === 'design', 'a new project opens in ' + res.mode);
+      need($('#modeSeg button').dataset.mode === 'design', 'Design is not the first mode button');
+      for (const id of ids) need(shown($('#' + id)), '#' + id + ' is not on the bar');
+      need(shown($('#toolbar [data-tool="hand"]')), 'the Hand tool is not on the bar');
+      for (const id of ['glyphChip', 'styleBtn', 'previewBtn']) need(!shown($('#' + id)), '#' + id + ' (a font button) is on the bar');
+      need($('#dUndo').disabled && $('#dRedo').disabled, 'undo / redo are on with no history');
+      const z0 = $('#dZoom').textContent;
+      $('#dZoomIn').click(); res.zoomIn = $('#dZoom').textContent;
+      need(res.zoomIn !== z0 && res.zoomIn === $('#zoomBtn').textContent, 'zoom in: ' + z0 + ' -> ' + res.zoomIn);
+      const g0 = T.ui.showGrid; $('#dGrid').click();
+      need(T.ui.showGrid === !g0 && $('#dGrid').classList.contains('on') === !g0, 'the grid button does not toggle the grid');
+      $('#dGrid').click();
+      T.checkpoint(); T.font.design.strokes.push({ w: 1.2, pts: [0, 0, 4, 3] }); T.refresh();
+      need(!$('#dUndo').disabled, 'undo is off after a change');
+      $('#dUndo').click();
+      need(T.font.design.strokes.length === 0 && !$('#dRedo').disabled, 'the undo button did not undo');
+      $('#dRedo').click(); $('#dFit').click();
+      res.fit = $('#dZoom').textContent;
+      $$('#modeSeg button').find(x => x.dataset.mode === 'font').click();
+      for (const id of ids) need(!shown($('#' + id)), '#' + id + ' stays on the bar in font mode');
+      need(shown($('#glyphChip')), 'the glyph button is gone in font mode');
+      $$('#modeSeg button').find(x => x.dataset.mode === 'design').click();
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
@@ -483,7 +512,7 @@
       same($$('#menuBar [data-menu]').map(b => b.textContent), ['File', 'Edit', 'View', 'Window', 'Help'], 'titles');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'helpBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Export font (.otf)'],
+        file: ['New design canvas', 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],
         view: ['Show grid', 'Show reference letter', 'Hide interface'],
         window: ['Seed library…', 'Edit brush nodes…'],
