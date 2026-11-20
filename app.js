@@ -4118,42 +4118,115 @@ const PREFS_TIPS = {
   'Missing': 'The locked code could not be loaded here, so this draws with the current code.',
   'Update available': 'Locked, and newer brush code is waiting. Switch it off and on to lock to the newer code.',
 };
+// The page scales to thousands of brushes: a search box, a filter (All / Unlocked / Private copy / Needs attention), styled
+// brushes folded into one summary row each (open one to see its styles; a search or a filter opens them for you), bulk
+// buttons that act on what is shown, and a list that only builds the rows on screen (every row is PF_ROW px tall).
+const PF_ROW = 32, PF_EXTRA = 8;
+const pf = { q: '', filter: 'all', open: new Set(), items: [], shown: [], total: 0, locked: 0 };
+const PF_FILTERS = {
+  all: () => true,
+  unlocked: st => st === 'Unlocked',
+  fork: st => st === 'Private copy',
+  attention: st => st === 'Missing' || st === 'Update available',
+};
+// Every visible line, top to bottom: { kind: 'group', head, keys, shownKeys, n, m } or { kind: 'row', key, label, st, group }.
+function prefsItems() {
+  const q = pf.q.trim().toLowerCase(), want = PF_FILTERS[pf.filter] || PF_FILTERS.all, items = [], shown = [];
+  let total = 0, locked = 0;
+  for (const g of prefsGroups()) {
+    const rows = g.rows.map(r => ({ ...r, st: prefsState(r.key) }));
+    total += rows.length; locked += rows.filter(r => r.st !== 'Unlocked').length;
+    const headHit = !!g.head && !!q && g.head.toLowerCase().includes(q);
+    const hits = rows.filter(r => want(r.st) && (!q || headHit || r.label.toLowerCase().includes(q)));
+    if (!hits.length) continue;
+    shown.push(...hits.map(r => r.key));
+    if (!g.head) { for (const r of hits) items.push({ kind: 'row', key: r.key, label: r.label, st: r.st, group: '' }); continue; }
+    const n = rows.filter(r => r.st !== 'Unlocked').length;
+    const open = pf.open.has(g.head) || !!q || pf.filter !== 'all';
+    items.push({ kind: 'group', head: g.head, keys: rows.map(r => r.key), shownKeys: hits.map(r => r.key), n, m: rows.length, open,
+      attention: rows.some(r => r.st === 'Missing' || r.st === 'Update available'), forks: rows.filter(r => r.st === 'Private copy').length });
+    if (open) for (const r of hits) items.push({ kind: 'row', key: r.key, label: r.label, st: r.st, group: g.head });
+  }
+  Object.assign(pf, { items, shown, total, locked });
+}
+function prefsSwitch(on, label, mixed) {
+  const sw = document.createElement('button');
+  sw.className = 'lock-switch'; sw.type = 'button'; sw.setAttribute('role', 'switch');
+  sw.setAttribute('aria-checked', mixed ? 'mixed' : on ? 'true' : 'false'); sw.setAttribute('aria-label', label + ' lock');
+  return sw;
+}
+function prefsLine(it, i) {
+  const row = document.createElement('div'), nm = document.createElement('span'), s = document.createElement('span');
+  row.style.top = (i * PF_ROW) + 'px';
+  if (it.kind === 'group') {
+    const all = it.n === it.m, none = it.n === 0;
+    row.className = 'lock-grow' + (it.open ? ' open' : ''); row.dataset.group = it.head;
+    const caret = document.createElement('button');
+    caret.type = 'button'; caret.className = 'lock-caret'; caret.setAttribute('aria-expanded', it.open ? 'true' : 'false'); caret.setAttribute('aria-label', (it.open ? 'Close ' : 'Open ') + it.head);
+    caret.onclick = () => { if (pf.open.has(it.head)) pf.open.delete(it.head); else pf.open.add(it.head); prefsRender(); };
+    nm.className = 'lock-name'; nm.textContent = it.head;
+    nm.onclick = caret.onclick;
+    s.className = 'lock-state'; s.textContent = it.n + ' of ' + it.m + ' locked' + (it.forks ? ' · ' + it.forks + ' private' : '') + (it.attention ? ' · ⚠' : '');
+    const sw = prefsSwitch(all, it.head, !all && !none);
+    sw.title = all ? 'Unlock every style of ' + it.head : 'Lock every style of ' + it.head;
+    sw.onclick = () => lockToggle(it.keys, it.head);
+    row.append(caret, nm, s, sw);
+    return row;
+  }
+  const on = it.st !== 'Unlocked';
+  row.className = 'lock-row' + (it.group ? ' child' : ''); row.dataset.key = it.key; row.dataset.state = it.st;
+  if (it.group) row.dataset.group = it.group;
+  nm.className = 'lock-name'; nm.textContent = it.label; nm.title = it.label;
+  s.className = 'lock-state'; s.textContent = it.st; s.title = PREFS_TIPS[it.st];
+  const sw = prefsSwitch(on, it.label);
+  sw.title = PREFS_TIPS[it.st];
+  sw.onclick = () => lockToggle([it.key], it.label);
+  row.append(nm, s, sw);
+  return row;
+}
+// Builds only the lines in (and a little around) the scrolled window.
+function prefsPaint() {
+  const box = $('#pfRows'), space = box.querySelector('.pf-space');
+  space.style.height = (pf.items.length * PF_ROW) + 'px';
+  const first = Math.max(0, Math.floor(box.scrollTop / PF_ROW) - PF_EXTRA);
+  const last = Math.min(pf.items.length, Math.ceil((box.scrollTop + box.clientHeight) / PF_ROW) + PF_EXTRA);
+  const was = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pfRows [data-key], #pfRows [data-group]');
+  const wasSel = was && (was.dataset.key ? '[data-key="' + CSS.escape(was.dataset.key) + '"]' : '.lock-grow[data-group="' + CSS.escape(was.dataset.group) + '"]');
+  const wasBtn = was && document.activeElement.classList.contains('lock-caret') ? '.lock-caret' : '.lock-switch';
+  space.replaceChildren(...pf.items.slice(first, last).map((it, j) => prefsLine(it, first + j)));
+  if (wasSel) space.querySelector(wasSel + ' ' + wasBtn)?.focus({ preventScroll: true });
+}
 function prefsRender() {
   const d = $('#prefsDlg');
   if (!d || !d.open) return;
-  const box = $('#pfRows'), top = box.scrollTop, was = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pfRows .lock-row');
-  box.replaceChildren();
-  let n = 0, m = 0;
-  for (const g of prefsGroups()) {
-    const sec = document.createElement('div');
-    sec.className = 'lock-group' + (g.head ? ' styled' : '');
-    if (g.head) { const h = document.createElement('div'); h.className = 'lock-head'; h.textContent = g.head; sec.append(h); }
-    for (const r of g.rows) {
-      const st = prefsState(r.key), on = st !== 'Unlocked';
-      n += on; m++;
-      const row = document.createElement('div'), nm = document.createElement('span'), s = document.createElement('span'), sw = document.createElement('button');
-      row.className = 'lock-row'; row.dataset.key = r.key; row.dataset.state = st;
-      nm.className = 'lock-name'; nm.textContent = r.label;
-      s.className = 'lock-state'; s.textContent = st; s.title = PREFS_TIPS[st];
-      sw.className = 'lock-switch'; sw.type = 'button'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', on ? 'true' : 'false'); sw.setAttribute('aria-label', r.label + ' lock'); sw.title = PREFS_TIPS[st];
-      sw.onclick = () => lockToggle([r.key], r.label);
-      row.append(nm, s, sw);
-      sec.append(row);
-    }
-    box.append(sec);
-  }
-  box.scrollTop = top;
-  if (was) box.querySelector('.lock-row[data-key="' + was.dataset.key.replace(/"/g, '') + '"] .lock-switch')?.focus();
-  $('#pfCount').textContent = n + ' of ' + m + ' locked';
+  prefsItems();
+  prefsPaint();
+  const unl = pf.shown.filter(k => !lockHas(k)).length, lk = pf.shown.length - unl;
+  $('#pfLockAll').disabled = !unl;
+  $('#pfUnlockShown').disabled = !lk;
+  $('#pfCount').textContent = (pf.shown.length === pf.total ? pf.total + ' brushes and styles' : 'Showing ' + pf.shown.length + ' of ' + pf.total) + ' · ' + pf.locked + ' locked';
   $('#pfDisk').textContent = 'Disk: ' + Locks.diskStatus;
-  $('#pfLockAll').disabled = n === m;
+  $('#pfRows').classList.toggle('empty', !pf.items.length);
 }
 function prefsLockAll() {
-  const todo = prefsGroups().flatMap(g => g.rows.map(r => r.key)).filter(k => !lockHas(k));
+  const todo = pf.shown.filter(k => !lockHas(k));
   if (!todo.length) return;
   checkpoint();
   for (const k of todo) Locks.lock(k);
   lockChanged();
+}
+async function prefsUnlockShown() {
+  const todo = pf.shown.filter(k => LOCKABLE(k) && lockHas(k));
+  if (!todo.length || lockBusy) return;
+  lockBusy = true;
+  try {
+    const one = todo.length === 1;
+    const ok = await askDialog({ text: 'Unlock ' + todo.length + (one ? ' brush' : ' brushes and styles') + '? ' + (one ? 'It' : 'They') + ' will switch to the latest brush code and may look different.', yes: 'Unlock ' + todo.length, no: 'Keep locked', focus: 'no', primary: 'yes' });
+    if (!ok) return;
+    checkpoint();
+    for (const k of todo) Locks.unlock(k);
+    lockChanged();
+  } finally { lockBusy = false; }
 }
 function openPrefs(page = 'locks') {
   const d = $('#prefsDlg');
@@ -4163,9 +4236,19 @@ function openPrefs(page = 'locks') {
   if (!d.open) d.showModal();
   prefsRender();
 }
+$('#pfRows').addEventListener('scroll', () => { if (pf.items.length) prefsPaint(); }, { passive: true });
+$('#pfSearch').addEventListener('input', e => { pf.q = e.target.value; $('#pfRows').scrollTop = 0; prefsRender(); });
+$$('#pfFilter button').forEach(b => { b.onclick = () => { pf.filter = b.dataset.filter; $$('#pfFilter button').forEach(x => x.classList.toggle('on', x === b)); $('#pfRows').scrollTop = 0; prefsRender(); }; });
+$('#pfUnlockShown').onclick = prefsUnlockShown;
 $('#pfLockAll').onclick = prefsLockAll;
 $('#pfClose').onclick = () => $('#prefsDlg').close();
-$('#prefsDlg').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); $('#prefsDlg').close(); } });
+$('#prefsDlg').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  const s = $('#pfSearch');
+  if (document.activeElement === s && s.value) { s.value = ''; pf.q = ''; prefsRender(); return; }      // (Esc in a filled search box clears it first)
+  $('#prefsDlg').close();
+});
 $('#prefsDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });      // (a click on the dimmed backdrop)
 
 // The first time a lock key is warned (its frozen code is missing, so it draws with the current code): one toast a session.

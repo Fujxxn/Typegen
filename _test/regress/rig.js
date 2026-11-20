@@ -294,6 +294,15 @@
       need(dlg.open, 'prefs: Ctrl K did not open the window');
       fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true });      // (again while open: nothing breaks)
       need(dlg.open && rows().length, 'prefs: Ctrl K again broke the open window');
+      // styled brushes start folded into one summary row; open them all for the checks below
+      const grow = name => $$('#prefsDlg .lock-grow').find(x => x.dataset.group === name);
+      need(grow('Cyber sigil') && !rowOf('cybersigil|spire'), 'prefs: Cyber sigil does not start folded');
+      need(/^\d+ of \d+ locked/.test(grow('Cyber sigil').querySelector('.lock-state').textContent), 'prefs: the folded row has no summary');
+      res.folded = grow('Cyber sigil').querySelector('.lock-state').textContent;
+      // (the list only builds the rows in its window: make the window tall enough to hold every row for these checks)
+      const tall = on => { const b = $('#pfRows'); b.style.flex = on ? 'none' : ''; b.style.height = on ? '6000px' : ''; b.dispatchEvent(new Event('scroll')); };
+      tall(true);
+      for (let i = 0; i < 20; i++) { const c = $$('#prefsDlg .lock-grow:not(.open) .lock-caret')[0]; if (!c) break; click(c); }
       // one row per key of every brush, none twice
       const want = [];
       for (const b of T.font.brushes) for (const k of T.lockKeysOf(b)) want.push(k);
@@ -302,11 +311,10 @@
       for (const k of want) need(have.includes(k), 'prefs: no row for ' + k);
       res.rows = { brushes: T.font.brushes.length, keys: want.length, shown: have.length };
       // Cyber sigil grouped with its style rows (Blade as Blaydz); Ribcage with its 4 styles
-      const group = name => { const g = $$('#prefsDlg .lock-group.styled').find(x => x.querySelector('.lock-head').textContent === name); return mk(g); };
-      const gl = name => [...group(name).querySelectorAll('.lock-row')].map(r => r.querySelector('.lock-name').textContent);
+      const gl = name => rows().filter(r => r.dataset.group === name).map(r => r.querySelector('.lock-name').textContent);
       res.cyber = gl('Cyber sigil'); res.rib = gl('Ribcage');
       need(nameOf('cybersigil|blade') === 'Blaydz' && !rows().some(r => /^Blade$/.test(r.querySelector('.lock-name').textContent)), 'prefs: Blade is not shown as Blaydz');
-      for (const s of ['blade', 'precise', 'bramble', 'spire', 'marble', 'snap']) need(group('Cyber sigil').querySelector('[data-key="cybersigil|' + s + '"]'), 'prefs: ' + s + ' is not in the Cyber sigil group');
+      for (const s of ['blade', 'precise', 'bramble', 'spire', 'marble', 'snap']) need(mk(rowOf('cybersigil|' + s)).dataset.group === 'Cyber sigil', 'prefs: ' + s + ' is not in the Cyber sigil group');
       need(gl('Ribcage').length === 4, 'prefs: Ribcage has ' + gl('Ribcage').length + ' rows, wanted 4');
       need(nameOf('cybersigil|spire') === 'Spire' && nameOf('cybersigil|bramble') === 'Bramble', 'prefs: style names');
       // a user brush and a retired style each get a row
@@ -341,6 +349,39 @@
       for (const r of rows()) need(r.querySelector('.lock-state').textContent !== 'Unlocked', 'prefs: Lock all left ' + r.dataset.key + ' unlocked');
       for (const k of want) need(!!T.font.locks[k], 'prefs: Lock all: no lock for ' + k);
       res.lockAll = rows().length;
+      // search: only matching rows (and their group) are shown
+      const search = async v => { const s = mk($('#pfSearch')); s.value = v; s.dispatchEvent(new Event('input')); await wait(30); };
+      await search('spi');
+      need(rowOf('cybersigil|spire') && !rowOf('liquid') && !rowOf('cybersigil|bramble'), 'prefs: search "spi" shows ' + JSON.stringify(rows().map(r => r.dataset.key)));
+      need(/Showing \d+ of \d+/.test($('#pfCount').textContent), 'prefs: footer during a search: ' + $('#pfCount').textContent);
+      await search('');
+      // filter: Unlocked shows only unlocked rows; Unlock all shown asks once, with the count
+      const filt = async f => { click(mk($('#pfFilter [data-filter="' + f + '"]'))); await wait(30); };
+      await filt('unlocked');
+      need(rows().length === 0 && $('#pfRows').classList.contains('empty'), 'prefs: Unlocked filter with nothing unlocked shows ' + rows().length);
+      await search('bramble'); await filt('all');
+      click(mk($('#pfUnlockShown'))); await wait(80);
+      const ask = dlgFacts();
+      need(/^Unlock 1 brush\? It will switch to the latest brush code/.test(ask.text) && JSON.stringify(ask.buttons) === '["Keep locked","Unlock 1"]', 'prefs: Unlock all shown asked ' + JSON.stringify(ask));
+      await answer('no'); await wait(60);
+      need(!!T.font.locks['cybersigil|bramble'], 'prefs: Keep locked on Unlock all shown unlocked Bramble');
+      await search('');
+      // thousands of brushes: only the rows on screen are built
+      tall(false);
+      const many = []; for (let i = 0; i < 3000; i++) { const b = JSON.parse(JSON.stringify(mine)); b.id = 'bulk' + i; b.name = 'Bulk brush ' + i; many.push(b); }
+      T.font.brushes.push(...many); L.lockAll(T.font); await wait(60);
+      T.prefsRedraw ? T.prefsRedraw() : (dlg.close(), fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true }));
+      await wait(60);
+      res.big = { built: $$('#prefsDlg .lock-row, #prefsDlg .lock-grow').length, footer: $('#pfCount').textContent };
+      need(res.big.built < 120, 'prefs: 3000 brushes built ' + res.big.built + ' rows');
+      need(/3\d\d\d brushes and styles/.test(res.big.footer), 'prefs: footer with 3000 brushes: ' + res.big.footer);
+      $('#pfRows').scrollTop = 50000; $('#pfRows').dispatchEvent(new Event('scroll')); await wait(40);
+      need(rows().some(r => /^Bulk brush \d+$/.test(r.querySelector('.lock-name').textContent)), 'prefs: scrolling did not build the rows there');
+      await search('brush 2999');
+      need(rows().length === 1 && rowOf('bulk2999'), 'prefs: search in 3000 brushes shows ' + rows().length);
+      await search('');
+      T.font.brushes.splice(T.font.brushes.length - 3000, 3000); for (const b of many) delete T.font.locks[b.id];
+      dlg.close(); fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true }); await wait(40);
       // the footer shows the disk status
       need($('#prefsDlg .pf-foot').textContent.includes(L.diskStatus), 'prefs: footer does not show ' + L.diskStatus);
       res.footer = $('#prefsDlg .pf-foot').textContent;

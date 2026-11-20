@@ -512,12 +512,27 @@ dialog#prefsDlg[open] { display: block; }
 #prefsDlg .pf-head p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 #prefsDlg .pf-head button { flex: none; background: var(--panel-2); }
 #prefsDlg .pf-head button:disabled { opacity: 0.4; pointer-events: none; }
-#prefsDlg .pf-rows { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -18px; padding: 6px 18px 12px; }
-#prefsDlg .lock-group { margin-top: 10px; }
-#prefsDlg .lock-head { padding: 4px 0; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-#prefsDlg .lock-row { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 6px; }
-#prefsDlg .lock-row:hover { background: var(--panel-2); }
-#prefsDlg .lock-group.styled .lock-row { padding-left: 18px; }
+#prefsDlg .pf-tools { display: flex; gap: 8px; align-items: center; padding: 10px 0 6px; }
+#prefsDlg #pfSearch { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas); color: var(--text); font: inherit; font-size: 12px; }
+#prefsDlg #pfSearch:focus { outline: none; border-color: var(--accent); }
+#prefsDlg .pf-seg { display: flex; flex: none; padding: 2px; border-radius: 7px; background: var(--canvas); }
+#prefsDlg .pf-seg button { padding: 4px 9px; border-radius: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+#prefsDlg .pf-seg button.on { background: var(--panel-2); color: var(--text); }
+#prefsDlg .pf-bulk { display: flex; gap: 6px; justify-content: flex-end; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+#prefsDlg .pf-bulk button { padding: 4px 10px; border-radius: 6px; background: var(--panel-2); font-size: 11px; }
+#prefsDlg .pf-bulk button:disabled { opacity: 0.4; pointer-events: none; }
+#prefsDlg .pf-rows { position: relative; flex: 1; min-height: 0; overflow-y: auto; margin: 0 -18px; padding: 4px 18px 12px; }
+#prefsDlg .pf-rows.empty::after { content: 'Nothing matches.'; position: absolute; top: 24px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 12px; }
+#prefsDlg .pf-space { position: relative; }
+#prefsDlg .lock-row, #prefsDlg .lock-grow { position: absolute; left: 0; right: 0; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 6px; }
+#prefsDlg .lock-row:hover, #prefsDlg .lock-grow:hover { background: var(--panel-2); }
+#prefsDlg .lock-row.child { padding-left: 34px; }
+#prefsDlg .lock-grow .lock-name { font-weight: 600; cursor: pointer; }
+#prefsDlg .lock-caret { flex: none; width: 18px; height: 18px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 18px; }
+#prefsDlg .lock-caret::before { content: '▸'; display: inline-block; transition: transform 0.12s; }
+#prefsDlg .lock-grow.open .lock-caret::before { transform: rotate(90deg); }
+#prefsDlg .lock-switch[aria-checked="mixed"] { background: color-mix(in srgb, var(--accent) 45%, #555); }
+#prefsDlg .lock-switch[aria-checked="mixed"]::after { transform: translateX(7px); }
 #prefsDlg .lock-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #prefsDlg .lock-state { flex: none; min-width: 110px; text-align: right; color: var(--muted); font-size: 11px; }
 #prefsDlg .lock-row[data-state="Locked"] .lock-state { color: var(--text); }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261120-mb2">
+<link rel="stylesheet" href="styles.css?v=20261120-pf3">
 </head>
 <body>
 
@@ -305,9 +305,18 @@
           <h4>Brush locks</h4>
           <p>A locked brush keeps drawing with the brush code it was saved with, so updates to the brushes never change a finished font. Switch one off to use the latest code.</p>
         </div>
-        <button type="button" id="pfLockAll">Lock all</button>
       </header>
-      <div id="pfRows" class="pf-rows"></div>
+      <div class="pf-tools">
+        <input id="pfSearch" type="search" placeholder="Search brushes…" aria-label="Search brushes" spellcheck="false" autocomplete="off">
+        <div id="pfFilter" class="pf-seg" role="group" aria-label="Show">
+          <button type="button" data-filter="all" class="on">All</button><button type="button" data-filter="unlocked">Unlocked</button><button type="button" data-filter="fork">Private copy</button><button type="button" data-filter="attention" title="Missing frozen code, or newer code waiting">⚠ Needs attention</button>
+        </div>
+      </div>
+      <div class="pf-bulk">
+        <button type="button" id="pfLockAll">Lock all shown</button>
+        <button type="button" id="pfUnlockShown">Unlock all shown…</button>
+      </div>
+      <div id="pfRows" class="pf-rows"><div class="pf-space"></div></div>
     </section>
     <footer class="pf-foot">
       <span id="pfCount"></span>
@@ -357,7 +366,7 @@
 <script src="paintshape.js?v=20261119e"></script>
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
-<script src="app.js?v=20261120-mb2"></script>
+<script src="app.js?v=20261120-pf3"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>
 <script>if (/regress/.test(location.search)) document.write('<script src="_test/regress/cases.js"><'+'/script><script src="_test/regress/rig.js"><'+'/script>');</script>
 </body>
