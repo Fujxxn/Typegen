@@ -1,0 +1,74 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "typegen",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5173",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "typegen-check",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5199",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5199
+    },
+    {
+      "name": "shapes",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5207",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5207
+    },
+    {
+      "name": "typegen-sigil",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5231",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5231
+    },
+    {
+      "name": "typegen-rib",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "_test/savesrv.py",
+        "5211"
+      ],
+      "port": 5211
+    },
+    {
+      "name": "typegen-catalogue",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5243",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 5243
+    }
+  ]
+}

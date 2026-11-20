@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Material look check</title>
+<style>body{margin:0;background:#888;font:12px system-ui}div{display:flex;flex-wrap:wrap}canvas{display:block}figure{margin:6px}</style>
+<div id="out"></div>
+<script src="../material.js"></script>
+<script>
+const W = 760, H = 250, ppu = 30;
+function mask() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#000';
+  g.font = 'italic 900 150px Georgia, serif'; g.lineWidth = 14; g.strokeText('Type', 30, 160); g.fillText('Type', 30, 160);
+  // hand-drawn strokes: thick, thin and crossing
+  g.lineWidth = 34; g.beginPath(); g.moveTo(440, 60); g.bezierCurveTo(520, 20, 560, 120, 480, 150); g.bezierCurveTo(420, 175, 470, 230, 560, 200); g.stroke();
+  g.lineWidth = 9; g.beginPath(); g.moveTo(590, 40); g.bezierCurveTo(720, 60, 600, 150, 730, 210); g.stroke();
+  g.lineWidth = 20; g.beginPath(); g.moveTo(600, 200); g.lineTo(720, 70); g.stroke();
+  g.beginPath(); g.arc(690, 215, 16, 0, 7); g.fill();
+  const d = g.getImageData(0, 0, W, H).data, a = new Uint8ClampedArray(W * H);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+  return a;
+}
+const a = mask();
+const q = new URLSearchParams(location.search);
+for (const bg of [q.get('bg') || '#ffffff']) for (const [type, extra] of [['chrome', {}], ['liquid', {}], ['plastic', {}], ['chrome:gold', { tint: '#ffb020' }], ['chrome:brushed', { rough: 0.45 }], ['plastic:matte', { rough: 0.8, tint: '#20c070' }]]) {
+  const t0 = performance.now();
+  const px = TGMaterial.shade(a, W, H, ppu, { type, depth: +(q.get('depth') ?? 0.6), light: +(q.get('light') ?? -0.8), ...TGMaterial.PRESETS[type.split(':')[0]], ...extra, type: type.split(':')[0] });
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.style.background = bg; c.title = type + ' ' + Math.round(performance.now() - t0) + ' ms';
+  c.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
+  const f = document.createElement('figure'); f.append(c); document.querySelector('#out').append(f);
+}
+</script>

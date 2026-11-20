@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep &amp; Fill demo</title>
+<style>
+  :root { --bg: #f4f4f2; --ink: #161616; --line: #a259ff; --accent: #0d99ff; --cut: #f24822; --panel: #ffffff; --text: #222; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px system-ui, sans-serif; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid #ddd; z-index: 2; }
+  #bar label { display: flex; gap: 4px; align-items: center; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid #ccc; background: #fff; border-radius: 6px; cursor: pointer; }
+  #msg { margin-left: auto; color: #888; }
+  canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+  #help { position: fixed; left: 12px; bottom: 10px; color: #777; max-width: calc(100% - 24px); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>Sweep &amp; Fill</strong>
+  <label><input type="checkbox" id="mirror"> Mirror</label>
+  <label>Turns <input type="number" id="turns" min="1" max="12" value="1" style="width:46px"></label>
+  <label><input type="checkbox" id="showLines" checked> Lines</label>
+  <button id="undo">Undo</button>
+  <button id="clearLines">Clear lines</button>
+  <button id="clearAll">Clear all</button>
+  <button id="svg">Export SVG</button>
+  <span id="msg"></span>
+</div>
+<canvas id="cv"></canvas>
+<div id="help">Drag: draw a line. Click inside a closed pocket: fill it (click a fill again to remove it). Shift-drag: paint-fill every pocket you cross. Alt-click a line: delete it. Alt-click a pocket: cut it out. Drag a dot: bend that line (fills follow).</div>
+
+<script src="shapetool.js"></script>
+<script src="sweepfill.js"></script>
+<script>
+// Standalone harness for sweepfill.js: drawing units are screen pixels (px = 1), y down.
+// State: lines (sweeps) and fills ({ seed, cut, path }). Fills are rebuilt from their seed whenever the lines change.
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), $ = id => document.getElementById(id);
+let lines = [], fills = [], drag = null, hover = null, hint = null;
+const undo = [];
+const snap = () => JSON.stringify({ lines, fills });
+const checkpoint = () => { undo.push(snap()); if (undo.length > 100) undo.shift(); };
+function resize() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px'; ctx.setTransform(d, 0, 0, d, 0, 0); draw(); }
+const mirror = () => $('mirror').checked, turns = () => Math.max(1, +$('turns').value | 0);
+const centre = () => [innerWidth / 2, (innerHeight + 40) / 2];
+function copies() {                       // point transforms: the drawn one, then its Mirror / Turns copies
+  const [cx, cy] = centre(), base = [p => p];
+  if (mirror()) base.push(p => [2 * cx - p[0], p[1]]);
+  const out = [];
+  for (let k = 0; k < turns(); k++) { const a = k * 2 * Math.PI / turns(), c = Math.cos(a), s = Math.sin(a); for (const f of base) out.push(p => { const q = f(p); return k ? [cx + (q[0] - cx) * c - (q[1] - cy) * s, cy + (q[0] - cx) * s + (q[1] - cy) * c] : q; }); }
+  return out;
+}
+const mapSweep = (sw, f) => SweepFill.withExt({ ...sw, cubics: sw.cubics.map(b => b.map(f)), core: sw.core && sw.core.map(b => b.map(f)) });
+function refill() { for (const f of fills) { const r = SweepFill.fillAt(lines, f.seed, { px: 1 }); if (r.path) f.path = r.path; } }
+const flat = path => { const pts = [], n = path.nodes.length; for (let i = 0; i < n; i++) { const a = path.nodes[i], b = path.nodes[(i + 1) % n]; for (let s = 0; s < 24; s++) pts.push(SweepFill.bez([[a.x, a.y], [a.ox, a.oy], [b.ix, b.iy], [b.x, b.y]], s / 24)); } return pts; };
+const inPoly = (P, [x, y]) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const say = t => { $('msg').textContent = t || ''; };
+function handleAt(p) { for (let i = 0; i < lines.length; i++) { const pcs = SweepFill.piecesOf(lines[i]); for (let k = 0; k < pcs.length; k++) { const m = SweepFill.bez(pcs[k], 0.5); if (Math.hypot(m[0] - p[0], m[1] - p[1]) < 8) return { i, k }; } } return null; }
+
+function fillPath(path) { const N = path.nodes, P = new Path2D(); P.moveTo(N[0].x, N[0].y); for (let i = 0; i < N.length; i++) { const a = N[i], b = N[(i + 1) % N.length]; P.bezierCurveTo(a.ox, a.oy, b.ix, b.iy, b.x, b.y); } P.closePath(); return P; }
+function draw() {
+  if (!cv.width || !cv.height) return;
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  // ink: fills in order, cuts erase what came before
+  const ink = document.createElement('canvas'); ink.width = cv.width; ink.height = cv.height;
+  const g = ink.getContext('2d'); g.setTransform(ctx.getTransform());
+  for (const f of fills) if (f.path) { g.globalCompositeOperation = f.cut ? 'destination-out' : 'source-over'; g.fillStyle = '#161616'; g.fill(fillPath(f.path)); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ink, 0, 0); ctx.restore();
+  if (hint && hint.path && !drag) { ctx.fillStyle = 'rgba(13,153,255,0.25)'; ctx.fill(fillPath(hint.path)); }
+  const [cx, cy] = centre();
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(162,89,255,0.4)'; ctx.lineWidth = 1;
+  if (mirror()) { ctx.beginPath(); ctx.moveTo(cx, 40); ctx.lineTo(cx, innerHeight); ctx.stroke(); }
+  if (turns() > 1) { ctx.beginPath(); for (let k = 0; k < turns(); k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / turns(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 2000, cy + Math.sin(a) * 2000); } ctx.stroke(); }
+  ctx.setLineDash([]);
+  if ($('showLines').checked) for (const sw of lines) {
+    ctx.beginPath(); for (const b of sw.cubics) { ctx.moveTo(b[0][0], b[0][1]); ctx.bezierCurveTo(b[1][0], b[1][1], b[2][0], b[2][1], b[3][0], b[3][1]); }
+    ctx.strokeStyle = '#a259ff'; ctx.lineWidth = 1.25; ctx.stroke();
+    for (const b of SweepFill.piecesOf(sw)) { const m = SweepFill.bez(b, 0.5), on = hover && Math.hypot(m[0] - hover[0], m[1] - hover[1]) < 8; ctx.beginPath(); ctx.arc(m[0], m[1], on ? 5 : 3.5, 0, 7); ctx.fillStyle = on ? '#a259ff' : '#fff'; ctx.fill(); ctx.strokeStyle = '#a259ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+  if (drag && drag.k === 'line') {
+    ctx.beginPath(); drag.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.strokeStyle = 'rgba(13,153,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    if (drag.line) { ctx.beginPath(); for (const b of drag.line.cubics) { ctx.moveTo(b[0][0], b[0][1]); ctx.bezierCurveTo(b[1][0], b[1][1], b[2][0], b[2][1], b[3][0], b[3][1]); } ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+}
+
+function paintAt(p, cut) {
+  if (!lines.length || SweepFill.nearestLine(lines, p, 3)) return;
+  for (const f of copies()) {
+    const seed = f(p);
+    if (fills.some(x => x.path && !!x.cut === !!cut && inPoly(flat(x.path), seed))) continue;
+    const r = SweepFill.fillAt(lines, seed, { px: 1 });
+    if (r.path) fills.push({ seed, cut: !!cut, path: r.path });
+  }
+}
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const p = [e.clientX, e.clientY];
+  if (e.shiftKey) { checkpoint(); drag = { k: 'paint', cut: e.altKey, last: p }; paintAt(p, e.altKey); draw(); return; }
+  const h = handleAt(p);
+  if (h) {                                // bend this line and its copies
+    checkpoint();
+    const items = [];
+    for (const f of copies()) { const hh = handleAt(f(p)); if (hh && !items.some(it => it.i === hh.i)) items.push({ ...hh, f, sw0: JSON.parse(JSON.stringify(lines[hh.i])) }); }
+    drag = { k: 'bend', items, start: p }; return;
+  }
+  drag = { k: 'line', pts: [p], cut: e.altKey };
+});
+cv.addEventListener('pointermove', e => {
+  const p = [e.clientX, e.clientY]; hover = p;
+  if (!drag) {
+    if (!hint || performance.now() - hint.t > 60) { hint = { t: performance.now() }; if (lines.length) { const r = SweepFill.fillAt(lines, p, { px: 1 }); if (r.path) hint.path = r.path; } }
+    draw(); return;
+  }
+  if (drag.k === 'paint') { if (Math.hypot(p[0] - drag.last[0], p[1] - drag.last[1]) > 5) { drag.last = p; paintAt(p, drag.cut); draw(); } return; }
+  if (drag.k === 'bend') {
+    for (const it of drag.items) { const a = it.f(drag.start), b = it.f(p); lines[it.i] = SweepFill.bendSweep(it.sw0, it.k, 0.5, [b[0] - a[0], b[1] - a[1]]); }
+    refill(); draw(); return;
+  }
+  const q = drag.pts, last = q[q.length - 1];
+  if (Math.hypot(p[0] - last[0], p[1] - last[1]) >= 1.5) { q.push(p); drag.line = SweepFill.sweepFromStroke(q, { px: 1, smooth: 0.7 }); draw(); }
+});
+cv.addEventListener('pointerup', e => {
+  const d = drag; drag = null; hint = null;
+  if (!d) return;
+  if (d.k !== 'line') { draw(); return; }
+  let len = 0; for (let i = 1; i < d.pts.length; i++) len += Math.hypot(d.pts[i][0] - d.pts[i - 1][0], d.pts[i][1] - d.pts[i - 1][1]);
+  if (len < 6) {                          // a click
+    const at = d.pts[0];
+    checkpoint();
+    if (d.cut && SweepFill.nearestLine(lines, at, 6)) {           // Alt-click on a line: delete it and its copies
+      const gone = new Set(); for (const f of copies()) { const n = SweepFill.nearestLine(lines, f(at), 6); if (n) gone.add(n.si); }
+      lines = lines.filter((_, i) => !gone.has(i)); refill(); draw(); return;
+    }
+    const hit = fills.slice().reverse().find(f => f.path && inPoly(flat(f.path), at));
+    if (hit) { fills = fills.filter(f => f !== hit); draw(); return; }
+    const before = fills.length; paintAt(at, d.cut);
+    if (fills.length === before) { const r = SweepFill.fillAt(lines, at, { px: 1 }); say(r.error || ''); } else say('');
+    draw(); return;
+  }
+  const sw = SweepFill.sweepFromStroke(d.pts, { px: 1, smooth: 0.7 });
+  if (!sw) return;
+  checkpoint();
+  const fresh = copies().map(f => mapSweep(sw, f));
+  lines.push(...fresh);
+  SweepFill.joinEnds(lines, fresh, 16);
+  refill(); draw();
+});
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('undo').click(); } });
+$('undo').onclick = () => { if (!undo.length) return; const s = JSON.parse(undo.pop()); lines = s.lines; fills = s.fills; draw(); };
+$('clearLines').onclick = () => { checkpoint(); lines = []; draw(); };
+$('clearAll').onclick = () => { checkpoint(); lines = []; fills = []; draw(); };
+for (const id of ['mirror', 'turns', 'showLines']) $(id).onchange = draw;
+$('svg').onclick = () => {
+  // fills as SVG paths; cuts become a mask over everything drawn before them
+  const d = path => { const N = path.nodes; let s = `M${N[0].x} ${N[0].y}`; for (let i = 0; i < N.length; i++) { const a = N[i], b = N[(i + 1) % N.length]; s += `C${a.ox} ${a.oy} ${b.ix} ${b.iy} ${b.x} ${b.y}`; } return s + 'Z'; };
+  let body = '', defs = '', m = 0;
+  for (const f of fills) { if (!f.path) continue; if (f.cut) { const id = 'c' + m++; defs += `<mask id="${id}"><rect width="100%" height="100%" fill="#fff"/><path d="${d(f.path)}"/></mask>`; body = `<g mask="url(#${id})">${body}</g>`; } else body += `<path d="${d(f.path)}"/>`; }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${innerWidth} ${innerHeight}"><defs>${defs}</defs>${body}</svg>`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); a.download = 'sweep-fill.svg'; a.click();
+};
+addEventListener('resize', resize); resize();
+</script>
+</body>
+</html>

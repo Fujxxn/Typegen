@@ -1,0 +1,30 @@
+// Padlock UI checks (Task 13): node _test/regress/ui.js [scene[,scene]] [--shots]
+// Loads index.html?regress&ui=<scene> in headless Edge (fresh profile), prints the DOM facts the rig writes to #regress-out, and with
+// --shots also saves a screenshot of each scene to _test/regress/ui-shots/<scene>.png.
+const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
+const root = path.resolve(__dirname, '..', '..'), EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const args = process.argv.slice(2), shots = args.includes('--shots'), pick = args.find(a => !a.startsWith('--'));
+const SCENES = [
+  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''],
+];
+const run = (scene, unlock, extra) => {
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));
+  const url = 'file:///' + path.join(root, 'index.html').split(path.sep).join('/') + '?regress&ui=' + scene + (unlock ? '&unlock=' + encodeURIComponent(unlock) : '');
+  const r = cp.spawnSync(EDGE, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=60000', ...extra, url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 });
+  try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* edge may still hold it */ }
+  return r;
+};
+for (const [scene, unlock] of SCENES) {
+  if (pick && !pick.split(',').includes(scene)) continue;
+  const tag = scene + (unlock ? '-unlock-' + unlock.split('|')[1] : '');
+  const r = run(scene, unlock, ['--dump-dom']);
+  const m = (r.stdout || '').match(/<pre id="regress-out"[^>]*>([\s\S]*?)<\/pre>/);
+  if (!m) console.log('status', r.status, r.error && r.error.message, (r.stdout||'').length, (r.stderr||'').slice(0,200));
+  const text = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : 'NO OUTPUT ' + (r.stderr || '').slice(0, 300);
+  console.log('== ' + tag + '\n' + text);
+  if (shots) {
+    const file = path.join(__dirname, 'ui-shots', tag + '.png');
+    run(scene, unlock, ['--screenshot=' + file, '--window-size=1280,800']);
+    console.log('   shot: ' + (fs.existsSync(file) ? file : 'MISSING'));
+  }
+}

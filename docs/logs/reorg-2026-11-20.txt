@@ -1,0 +1,215 @@
+cyber-sigil-before-after.png -> passes/cyber-sigil/cyber-sigil-before-after.png
+cyber-sigil-differences.png -> passes/cyber-sigil/cyber-sigil-differences.png
+cyber-sigil-freehand-overlay.png -> passes/cyber-sigil/cyber-sigil-freehand-overlay.png
+cyber-sigil-recreation.png -> passes/cyber-sigil/cyber-sigil-recreation.png
+cyber-sigil-rough-attempt.png -> passes/cyber-sigil/cyber-sigil-rough-attempt.png
+cyber-sigil-short-strokes-overlay.png -> passes/cyber-sigil/cyber-sigil-short-strokes-overlay.png
+cyber-sigil-stress-overlay.png -> passes/cyber-sigil/cyber-sigil-stress-overlay.png
+brush-overlay.png -> passes/cyber-sigil/brush-overlay.png
+brush-recreation.png -> passes/cyber-sigil/brush-recreation.png
+tribal-preset.png -> passes/cyber-sigil/tribal-preset.png
+snap-angular.png -> passes/snap/snap-angular.png
+snap-close-c-d.png -> passes/snap/snap-close-c-d.png
+snap-close-c-e.png -> passes/snap/snap-close-c-e.png
+snap-close-c-i.png -> passes/snap/snap-close-c-i.png
+snap-close-c-n.png -> passes/snap/snap-close-c-n.png
+snap-close-c-o.png -> passes/snap/snap-close-c-o.png
+snap-close-c-v.png -> passes/snap/snap-close-c-v.png
+snap-close-d.png -> passes/snap/snap-close-d.png
+snap-close-lu.png -> passes/snap/snap-close-lu.png
+snap-close-n.png -> passes/snap/snap-close-n.png
+snap-close-o.png -> passes/snap/snap-close-o.png
+snap-close-ti.png -> passes/snap/snap-close-ti.png
+snap-close-v.png -> passes/snap/snap-close-v.png
+snap-d-fixed.png -> passes/snap/snap-d-fixed.png
+snap-round.png -> passes/snap/snap-round.png
+snap-score-c-d.png -> passes/snap/snap-score-c-d.png
+snap-score-c-e.png -> passes/snap/snap-score-c-e.png
+snap-score-c-i.png -> passes/snap/snap-score-c-i.png
+snap-score-c-n.png -> passes/snap/snap-score-c-n.png
+snap-score-c-o.png -> passes/snap/snap-score-c-o.png
+snap-score-c-v.png -> passes/snap/snap-score-c-v.png
+snap-wobbly-hands-heavy.png -> passes/snap/snap-wobbly-hands-heavy.png
+snap-wobbly-hands.png -> passes/snap/snap-wobbly-hands.png
+joint-arched-shoulder.png -> passes/joints/joint-arched-shoulder.png
+joint-before-after.png -> passes/joints/joint-before-after.png
+joint-options.png -> passes/joints/joint-options.png
+joint-sharpness.png -> passes/joints/joint-sharpness.png
+joint-shoulder-mockup.png -> passes/joints/joint-shoulder-mockup.png
+shape-forge-results.png -> passes/shape-tools/shape-forge-results.png
+sweep-hud-frames.png -> passes/shape-tools/sweep-hud-frames.png
+paint-hud-frames.png -> passes/shape-tools/paint-hud-frames.png
+paint-sharpen-examples.png -> passes/shape-tools/paint-sharpen-examples.png
+outline-sketch-result-solid.png -> passes/outline-sketch/outline-sketch-result-solid.png
+outline-sketch-result.png -> passes/outline-sketch/outline-sketch-result.png
+Sigil.json -> projects/Sigil.json
+bug.typegen.json -> projects/bug.typegen.json
+cyber-sigil-recreation.typegen.json -> projects/cyber-sigil-recreation.typegen.json
+brush-match-log.md -> docs/logs/brush-match-log.md
+handoff -> docs/handoff
+_test/sigil-refs/samples -> passes/sigil-samples
+_test/sigil-refs\crescent.png -> references/sigil/crescent.png
+_test/sigil-refs\marble.webp -> references/sigil/marble.webp
+_test/sigil-refs\needles.png -> references/sigil/needles.png
+_test/sigil-refs\ring.png -> references/sigil/ring.png
+_test/sigil-refs\snap.png -> references/sigil/snap.png
+_test/sigil-refs\spire.png -> references/sigil/spire.png
+_test/sigil-refs\sword.png -> references/sigil/sword.png
+_test/sigil-refs\vine.png -> references/sigil/vine.png
+_test\iron-ref-railing-gate.png -> references/iron/iron-ref-railing-gate.png
+_test\iron-ref-scroll-gate.webp -> references/iron/iron-ref-scroll-gate.webp
+_test\rib-ref-band.png -> references/rib/rib-ref-band.png
+_test\rib-ref-loop.webp -> references/rib/rib-ref-loop.webp
+_test\wing-ref-cross.png -> references/wing/wing-ref-cross.png
+_test\wing-ref-freedom.jpg -> references/wing/wing-ref-freedom.jpg
+_test\wing-ref-pair.png -> references/wing/wing-ref-pair.png
+_test\wing-ref-poster.webp -> references/wing/wing-ref-poster.webp
+_test/ref.png -> references/misc/ref.png
+_test/iron-scroll-gate-trace.png -> passes/iron/iron-scroll-gate-trace.png
+_test/iron-scroll-gate-trace.json -> training-data/iron/iron-scroll-gate-trace.json
+_test/shapes -> training-data/shapes
+_test/ribseeds -> training-data/ribseeds
+_test/seeds -> training-data/seeds
+_test/rib-out\snap-brain-mem.json -> training-data/snap-brain/snap-brain-mem.json
+_test/rib-out\snap-brain-mem2.json -> training-data/snap-brain/snap-brain-mem2.json
+_test/rib-out\snap-brain-mem3.json -> training-data/snap-brain/snap-brain-mem3.json
+_test/rib-out\snap-brain-mem4.json -> training-data/snap-brain/snap-brain-mem4.json
+_test/rib-out\snap-brain-focus-log.jsonl -> training-data/snap-brain/snap-brain-focus-log.jsonl
+_test/rib-out\snap-brain-log.jsonl -> training-data/snap-brain/snap-brain-log.jsonl
+_test/rib-out\snap-brain-rl-log.jsonl -> training-data/snap-brain/snap-brain-rl-log.jsonl
+_test/rib-out\snap-brain-teach-log.jsonl -> training-data/snap-brain/snap-brain-teach-log.jsonl
+_test/rib-out/snap-tune-set.json -> training-data/snap-brain/snap-tune-set.json
+_test/rib-out/old-brains -> training-data/snap-brain/old-brains
+_test/rib-out\brain-round1.json -> training-data/snap-brain/brain-round1.json
+_test/rib-out\brain-round2.json -> training-data/snap-brain/brain-round2.json
+_test/rib-out\brain-round3.json -> training-data/snap-brain/brain-round3.json
+_test/rib-out\focus-d-1.json -> training-data/snap-brain/focus-d-1.json
+_test/rib-out\focus-d-2.json -> training-data/snap-brain/focus-d-2.json
+_test/rib-out\focus-d-5.json -> training-data/snap-brain/focus-d-5.json
+_test/rib-out\focus-d-6.json -> training-data/snap-brain/focus-d-6.json
+_test/rib-out\focus-o-3.json -> training-data/snap-brain/focus-o-3.json
+_test/rib-out\focus-o-4.json -> training-data/snap-brain/focus-o-4.json
+_test/rib-out\focus-o-7.json -> training-data/snap-brain/focus-o-7.json
+_test/rib-out\focus-o-8.json -> training-data/snap-brain/focus-o-8.json
+_test/rib-out\focus-d-1.out -> training-data/snap-brain/focus-d-1.out
+_test/rib-out\focus-d-2.out -> training-data/snap-brain/focus-d-2.out
+_test/rib-out\focus-d-5.out -> training-data/snap-brain/focus-d-5.out
+_test/rib-out\focus-d-6.out -> training-data/snap-brain/focus-d-6.out
+_test/rib-out\focus-o-3.out -> training-data/snap-brain/focus-o-3.out
+_test/rib-out\focus-o-4.out -> training-data/snap-brain/focus-o-4.out
+_test/rib-out\focus-o-7.out -> training-data/snap-brain/focus-o-7.out
+_test/rib-out\focus-o-8.out -> training-data/snap-brain/focus-o-8.out
+_test/rib-out\k-35.out -> training-data/snap-brain/k-35.out
+_test/rib-out\k-36.out -> training-data/snap-brain/k-36.out
+_test/rib-out\k-37.out -> training-data/snap-brain/k-37.out
+_test/rib-out\k-38.out -> training-data/snap-brain/k-38.out
+_test/rib-out\k-44.out -> training-data/snap-brain/k-44.out
+_test/rib-out\k-45.out -> training-data/snap-brain/k-45.out
+_test/rib-out\k-46.out -> training-data/snap-brain/k-46.out
+_test/rib-out\k-47.out -> training-data/snap-brain/k-47.out
+_test/rib-out\k-48.out -> training-data/snap-brain/k-48.out
+_test/rib-out\rl-11.out -> training-data/snap-brain/rl-11.out
+_test/rib-out\rl-12.out -> training-data/snap-brain/rl-12.out
+_test/rib-out\rl-13.out -> training-data/snap-brain/rl-13.out
+_test/rib-out\rl-14.out -> training-data/snap-brain/rl-14.out
+_test/rib-out\rl-21.out -> training-data/snap-brain/rl-21.out
+_test/rib-out\rl-22.out -> training-data/snap-brain/rl-22.out
+_test/rib-out\rl-23.out -> training-data/snap-brain/rl-23.out
+_test/rib-out\rl-24.out -> training-data/snap-brain/rl-24.out
+_test/rib-out\rl-25.out -> training-data/snap-brain/rl-25.out
+_test/rib-out\rl-26.out -> training-data/snap-brain/rl-26.out
+_test/rib-out\rl-27.out -> training-data/snap-brain/rl-27.out
+_test/rib-out\rl-28.out -> training-data/snap-brain/rl-28.out
+_test/rib-out\rl-31.out -> training-data/snap-brain/rl-31.out
+_test/rib-out\rl-32.out -> training-data/snap-brain/rl-32.out
+_test/rib-out\rl-33.out -> training-data/snap-brain/rl-33.out
+_test/rib-out\rl-34.out -> training-data/snap-brain/rl-34.out
+_test/rib-out\rl-41.out -> training-data/snap-brain/rl-41.out
+_test/rib-out\rl-42.out -> training-data/snap-brain/rl-42.out
+_test/rib-out\rl-43.out -> training-data/snap-brain/rl-43.out
+_test/rib-out\teach-ends.out -> training-data/snap-brain/teach-ends.out
+_test/rib-out\train-s1.out -> training-data/snap-brain/train-s1.out
+_test/rib-out\train-s2.out -> training-data/snap-brain/train-s2.out
+_test/rib-out\train-s3.out -> training-data/snap-brain/train-s3.out
+_test/rib-out\train-s4.out -> training-data/snap-brain/train-s4.out
+_test/rib-out\train-s5.out -> training-data/snap-brain/train-s5.out
+_test/rib-out\train-s6.out -> training-data/snap-brain/train-s6.out
+_test/rib-out\train-s7.out -> training-data/snap-brain/train-s7.out
+_test/rib-out\train-s8.out -> training-data/snap-brain/train-s8.out
+_test/rib-out -> passes/renders
+rewrote _test\fork.js
+rewrote _test\irongates.js
+rewrote _test\marble-closeup.js
+rewrote _test\marble-stretch.js
+rewrote _test\ribband.js
+rewrote _test\ribspine.js
+rewrote _test\ribstress.js
+rewrote _test\ribtuck.js
+rewrote _test\sigil-growth.test.js
+rewrote _test\sigil-measure.js
+rewrote _test\sigil-recreate.js
+rewrote _test\sigil-styles.js
+rewrote _test\snap-brain-focus.js
+rewrote _test\snap-brain-memory.js
+rewrote _test\snap-brain-merge.js
+rewrote _test\snap-brain-node.js
+rewrote _test\snap-brain-rl.js
+rewrote _test\snap-brain-ship.js
+rewrote _test\snap-brain-teach-ends.js
+rewrote _test\snap-brain-teach.js
+rewrote _test\snap-brain-train.js
+rewrote _test\snap-closeup.js
+rewrote _test\snap-measure.js
+rewrote _test\snap-wobble.js
+rewrote _test\snap.js
+rewrote _test\wingfit.js
+rewrote _test\iron_trace.py
+rewrote _test\savesrv.py
+rewrote training-data\ribseeds\render-claws.js
+rewrote training-data\ribseeds\rib-seeds.hooks.js
+rewrote training-data\ribseeds\rib-seeds.merged.js
+rewrote training-data\ribseeds\rib-seeds.mild-0.42.js
+rewrote training-data\ribseeds\rib-seeds.mild-0.46.js
+rewrote training-data\ribseeds\rib-seeds.none-0.42.js
+rewrote training-data\ribseeds\rib-seeds.none-0.46.js
+rewrote training-data\ribseeds\rib-seeds.try-0.34.js
+rewrote training-data\ribseeds\rib-seeds.try-0.38.js
+rewrote training-data\ribseeds\rib-seeds.try-0.42.js
+rewrote training-data\ribseeds\rib-seeds.try-0.46.js
+rewrote training-data\ribseeds\rib-seeds.try-0.5.js
+rewrote training-data\ribseeds\rib-seeds.try.js
+rewrote training-data\seeds\out\seeds-new.js
+rewrote training-data\shapes\blade-fit.js
+rewrote training-data\shapes\fit.js
+rewrote training-data\shapes\gestures.js
+rewrote training-data\shapes\medial-fit.js
+rewrote training-data\shapes\paint-demo.js
+rewrote training-data\shapes\paint-fit.js
+rewrote training-data\shapes\paintfit-browser.js
+rewrote training-data\shapes\pressurefit-browser.js
+rewrote training-data\shapes\sweep-fit.js
+rewrote training-data\shapes\sweepfit-browser.js
+rewrote training-data\shapes\tool-fit.js
+rewrote training-data\shapes\toolfit-browser.js
+rewrote training-data\ribseeds\extract.py
+rewrote training-data\ribseeds\extract_claws.py
+rewrote training-data\ribseeds\extract_claws.v1.py
+rewrote training-data\ribseeds\extract_claws.v2.py
+rewrote training-data\ribseeds\extract_claws.v3.py
+rewrote training-data\ribseeds\extract_hooks.py
+rewrote training-data\ribseeds\merge_claws.py
+rewrote training-data\seeds\extract.py
+rewrote training-data\seeds\extract2.py
+rewrote passes/renders\closeup.js
+rewrote passes/renders\grid.js
+rewrote passes/renders\old-arc.js
+rewrote passes/renders\old-deck.js
+rewrote passes/renders\old-orig.js
+rewrote passes/renders\cmp-old-arc.html
+rewrote passes/renders\cmp-old-deck.html
+rewrote passes/renders\cmp-old-orig.html
+rewrote C:\Users\ADNAN\.claude\projects\C--Users-ADNAN-Downloads-Typegen\memory\cyber-sigil-marble.md
+rewrote C:\Users\ADNAN\.claude\projects\C--Users-ADNAN-Downloads-Typegen\memory\cyber-sigil-three-styles-bramble.md
+rewrote C:\Users\ADNAN\.claude\projects\C--Users-ADNAN-Downloads-Typegen\memory\review-against-reference-images.md
+rewrote C:\Users\ADNAN\.claude\projects\C--Users-ADNAN-Downloads-Typegen\memory\seed-deck-every-seed-dealt.md
+rewrote C:\Users\ADNAN\.claude\projects\C--Users-ADNAN-Downloads-Typegen\memory\snap-style-magnetic-strokes.md

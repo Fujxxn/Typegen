@@ -1,0 +1,17 @@
+# Kept on disk, not versioned
+backups/
+passes/
+training-data/
+.superpowers/
+_test/regress/ui-shots/
+__pycache__/
+*.pyc
+*.tmp
+
+# Written constantly by the running app / watcher
+version.js
+.autoupdate.lock
+engines/token.js
+engines/locks.json
+engines/forks-applied.json
+engines/.w-*

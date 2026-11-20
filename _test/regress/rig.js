@@ -1,0 +1,573 @@
+// Regression rig, runs inside the app (index.html?regress). Renders every case's glyph through buildContours and hashes
+// the outline coordinates (rounded to 1e-4, cyrb53). regressRun() -> { id: { n, hash } }; the result is also written to
+// <pre id="regress-out"> as JSON. Two passes in one load must agree, or it throws nondeterministic: <id>.
+(function () {
+  const T = window.typegen, CASES = window.REGRESS_CASES;
+  if (!T || !CASES) { console.error('regress: no typegen / cases'); return; }
+  const cyrb53 = (str, seed = 0) => {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  };
+  const r4 = v => { const x = Math.round(v * 1e4) / 1e4; return x === 0 ? 0 : x; };    // (-0 -> 0)
+  const dump = contours => contours.map(c => c.map(s => s.map(v => typeof v === 'number' ? r4(v) : v).join(',')).join(';')).join('|');
+  const run1 = c => {
+    T.font.metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
+    T.font.brushes = T.BR.defaultBrushes();
+    const g = { adv: 8, cells: new Set(), strokes: JSON.parse(JSON.stringify(c.strokes)), paths: [] };
+    const out = T.buildContours(g);
+    return { n: out.length, hash: cyrb53(dump(out)) };
+  };
+  const out = text => { const pre = document.getElementById('regress-out') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'regress-out' })); pre.textContent = text; };
+  // coldOnly cases (Outline sketch: its hole dealing - holeDeal in brushes.js - carries over between calls whenever the
+  // raster cache hits, so a second render of the same letter differs) are only valid as the first render in a fresh load.
+  // The unfiltered run leaves them out; run.js runs each in a load of its own (?only=id).
+  const pass = (ids, write) => {
+    if (T.drag) throw new Error('regress: drag is not null');
+    const res = {}, bad = [];
+    for (const c of CASES) {
+      if (ids ? !ids.includes(c.id) : c.coldOnly) continue;
+      let a, b;
+      try { a = run1(c); b = run1(c); } catch (e) { a = b = { n: -1, hash: 'ERROR ' + String(e && e.message || e).slice(0, 80) }; }
+      if ((a.hash !== b.hash || a.n !== b.n) && !c.coldOnly) bad.push(c.id);
+      res[c.id] = a;
+    }
+    if (bad.length) throw new Error('nondeterministic: ' + bad.join(', '));
+    if (write) out(JSON.stringify(res));
+    return res;
+  };
+  window.regressRun = ids => pass(ids, true);
+
+  // ---- locks mode (index.html?regress&locks; run.js --locks) ----
+  // migrate:   open _test/regress/old-project.typegen.json (saved before locks: no `locks` field). Every key of
+  //            Locks.allKeys is locked to the current snapshot, and each glyph renders as in baseline.json.
+  // roundtrip: lock one key to a second (foreign) snapshot too, export, wipe IndexedDB, import. Every engine and data id
+  //            in use is back in IndexedDB, engineFor builds each one, the lock table survives, and the glyphs still match.
+  // Output keys are '<phase>/<case id>'; run.js compares each with baseline[<case id>]. coldOnly cases are left out
+  // (their render depends on being the first in a fresh load, see above). A failed check -> 'ERROR locks: ...'.
+  const readFile = rel => { const x = new XMLHttpRequest(); x.open('GET', rel, false); x.send(); if (!x.responseText) throw new Error('cannot read ' + rel); return x.responseText; };
+  const need = (ok, msg) => { if (!ok) throw new Error('locks: ' + msg); };
+  const renderAll = (phase, res) => {
+    const f = T.font;
+    for (const cp in f.glyphs) {
+      const g = f.glyphs[cp], c = CASES.find(x => x.id === g.label);
+      if (!c || c.coldOnly) continue;
+      // a copy outside font.glyphs, as run1 renders: seed dealing (dealPlaces in app.js) keys on the glyph's codepoint,
+      // and the baseline was drawn at codepoint 0. The strokes, brushes, metrics and style are the loaded project's.
+      const out = T.buildContours({ adv: g.adv, cells: new Set(g.cells), strokes: JSON.parse(JSON.stringify(g.strokes)), paths: g.paths });
+      // sh: the same contours in any order (a glyph on several engines stacks its pieces by drawing order, not in the
+      // order one engine made them; run.js compares sh with the one-engine migrate render for such glyphs)
+      res[phase + '/' + c.id] = { n: out.length, hash: cyrb53(dump(out)), sh: cyrb53(dump(out).split('|').sort().join('|')) };
+    }
+  };
+  async function locksMode() {
+    const L = window.Locks, res = {};
+    need(L && T.openProject && T.projectJSON, 'Locks / typegen.openProject / typegen.projectJSON missing');
+    need(L.storage && (await L.storage()) === 'ok', 'IndexedDB unavailable');
+    const old = readFile('_test/regress/old-project.typegen.json');
+    need(!('locks' in JSON.parse(old)), 'old project has a locks field');
+    // migrate
+    await L.wipe();
+    await T.openProject(old);
+    const cur = L.takeSnapshot(), keys = L.allKeys(T.font.brushes);
+    need(keys.length >= 20, 'allKeys gave only ' + keys.length);
+    for (const k of keys) {
+      const l = T.font.locks && T.font.locks[k];
+      need(l && l.engine === cur.engine.id && l.data === cur.data.id, 'migrate: ' + k + ' not locked to the current snapshot');
+      need(!L.differs(k), 'migrate: differs(' + k + ')');
+    }
+    const stored = await L.get(cur.engine.id);
+    need(stored.engine && stored.engine.src === cur.engine.src && stored.engine.helpersSrc === cur.helpers.src, 'migrate: current engine not in IndexedDB');
+    need((await L.get(cur.data.id)).data === cur.data.json, 'migrate: current data not in IndexedDB');
+    need(L.engineFor(cur.engine.id, cur.data.id), 'migrate: engineFor(current) is null');
+    renderAll('migrate', res);
+    // roundtrip: a second engine in use (same code plus a comment: another id), locked on one key
+    const alt = { engine: { src: cur.engine.src + '\n// roundtrip', id: '' }, helpers: cur.helpers, data: cur.data };
+    alt.engine.id = L.hash(alt.engine.src + alt.helpers.src);
+    await L.put(alt);
+    T.font.locks.liquid = { engine: alt.engine.id, data: cur.data.id };
+    need(L.differs('liquid'), 'differs(liquid) after locking it to another engine');
+    const table = JSON.stringify(T.font.locks);
+    const json = T.projectJSON(), o = JSON.parse(json);
+    for (const id of [cur.engine.id, alt.engine.id]) need(o.engines && typeof o.engines[id] === 'string' && o.helpers && typeof o.helpers[id] === 'string', 'export: engine ' + id + ' not embedded');
+    need(o.data && typeof o.data[cur.data.id] === 'string', 'export: data not embedded');
+    await L.wipe();
+    need(!(await L.get(alt.engine.id)).engine, 'wipe left the engine in IndexedDB');
+    need(!L.engineFor(alt.engine.id, cur.data.id), 'wipe left the engine in memory');
+    await T.openProject(json);
+    need(JSON.stringify(T.font.locks) === table, 'import: lock table changed');
+    for (const id of [cur.engine.id, alt.engine.id]) {
+      const r = await L.get(id);
+      need(r.engine && L.hash(r.engine.src + r.engine.helpersSrc) === id, 'import: engine ' + id + ' not in IndexedDB');
+      const e = L.engineFor(id, cur.data.id);
+      need(e && e.ENGINE_API === 1, 'import: engineFor(' + id + ') did not build');
+    }
+    need((await L.get(cur.data.id)).data === cur.data.json, 'import: data not in IndexedDB');
+    renderAll('roundtrip', res);
+
+    // ---- Task 10: each stroke is drawn by the engine its lock key resolves to ----
+    need(typeof L._setLiveForTest === 'function' && L.warnings instanceof Set && typeof L.builds === 'function', 'Locks._setLiveForTest / warnings / builds missing');
+    const lockTo = (keys, e, d) => { for (const k of keys) T.font.locks[k] = { engine: e, data: d }; };
+    // isolation: everything locked to the current snapshot, then the live engine is swapped for an edited one (every
+    // 'size' param drawn 1.25x bigger: Round line's default and all; Liquid's bulbs and blobs take it). Locked strokes
+    // must not see it. run.js: every isolation/<id> matches the baseline.
+    lockTo(L.allKeys(T.font.brushes), cur.engine.id, cur.data.id);
+    const from = 'for (const k in def.params) out[k] = node.params && node.params[k] !== undefined ? node.params[k] : def.params[k].def;';
+    need(cur.engine.src.includes(from), 'isolation: paramsOf text not found in the engine source');
+    const edited = L.build({ engineSrc: cur.engine.src.replace(from, from + " if (out.size !== undefined) out.size *= 1.25;"), helpersSrc: cur.helpers.src, data: JSON.parse(cur.data.json) });
+    L._setLiveForTest(edited);
+    try {
+      L.warnings.clear();
+      renderAll('isolation', res);
+      need(!L.warnings.size, 'isolation: warnings ' + [...L.warnings].join(', '));
+      // isolation-unlocked: liquid unlocked as well. run.js: only the cases with a Liquid stroke differ from the baseline.
+      L.unlock('liquid');
+      renderAll('isolation-unlocked', res);
+    } finally { L._setLiveForTest(null); }
+    lockTo(['liquid'], cur.engine.id, cur.data.id);
+    // missing: two keys locked to an engine no store has. While the preload is pending they draw live with no warning;
+    // after it they draw live and are in Locks.warnings. run.js: every missing/<id> matches the baseline (= live).
+    const NONE = '0123456789abcdef';
+    lockTo(['liquid', 'cybersigil|blade'], NONE, cur.data.id);
+    L.warnings.clear();
+    const loading = L.preload(T.font);
+    T.buildContours({ adv: 8, cells: new Set(), strokes: JSON.parse(JSON.stringify(CASES.find(c => c.id === 'brush-liquid').strokes)), paths: [] });
+    need(!L.warnings.size, 'missing: warned while the preload was pending');
+    await loading;
+    renderAll('missing', res);
+    need(L.warnings.has('liquid') && L.warnings.has('cybersigil|blade') && L.warnings.size === 2, 'missing: warnings are ' + JSON.stringify([...L.warnings]));
+    lockTo(['liquid', 'cybersigil|blade'], cur.engine.id, cur.data.id);
+    L.warnings.clear();
+    // nopython (Task 11): Python is not running (nothing listens on the endpoint's port). Locking still works, every glyph
+    // still draws from the locked engine (from memory / IndexedDB), and the status is 'not synced to disk'.
+    // run.js: every nopython/<id> matches the baseline.
+    need(typeof L.setDisk === 'function' && typeof L.syncToDisk === 'function', 'Locks.setDisk / syncToDisk missing');
+    L.setDisk('http://127.0.0.1:1');
+    L.unlock('pencil');
+    L.lock('pencil');
+    need(T.font.locks.pencil && T.font.locks.pencil.engine === cur.engine.id, 'nopython: lock(pencil) did not lock');
+    need((await L.syncToDisk()) === false, 'nopython: syncToDisk reported success with no server');
+    need(L.diskStatus === 'not synced to disk', 'nopython: diskStatus is ' + L.diskStatus);
+    need(L.engineFor(cur.engine.id, cur.data.id), 'nopython: engineFor(current) is null');
+    renderAll('nopython', res);
+    need(!L.warnings.size, 'nopython: warnings ' + [...L.warnings].join(', '));
+    L.setDisk(null);
+    out(JSON.stringify(res));
+  }
+
+  // ---- fork mode (index.html?regress&fork=<phase>; run.js --fork loads it from a temp copy of the app whose engines/ holds
+  //      forks.js and fork-cybersigil-spire-1.js, made by `autoupdate.py --fork cybersigil|spire`) ----
+  // Open the old project (every key is locked to the current snapshot, then engines/forks.js moves cybersigil|spire onto the
+  // fork), wait for the fork file to load, and render every glyph. Output keys '<phase>/<case id>'.
+  async function forkMode(phase) {
+    const L = window.Locks, res = {}, KEY = 'cybersigil|spire';
+    need(L && T.openProject, 'Locks / typegen.openProject missing');
+    need(window.TG_FORKS && window.TG_FORKS[KEY], 'engines/forks.js did not load or has no ' + KEY);
+    const fk = window.TG_FORKS[KEY];
+    await L.wipe();
+    await T.openProject(readFile('_test/regress/old-project.typegen.json'));
+    await L.preload(T.font);
+    const cur = L.takeSnapshot();
+    need(fk.from === cur.engine.id, 'fork: forks.js "from" is ' + fk.from + ', the current engine is ' + cur.engine.id + ' (python and JS ids differ?)');
+    for (const k of L.allKeys(T.font.brushes)) {
+      const l = T.font.locks[k];
+      need(l, 'fork: ' + k + ' is not locked');
+      if (k === KEY) { need(l.engine === fk.to && l.data === cur.data.id, 'fork: ' + k + ' is locked to ' + l.engine + ', not the fork ' + fk.to); need(L.differs(k), 'fork: differs(' + k + ') is false for a forked key'); }
+      else need(l.engine === cur.engine.id && !L.differs(k), 'fork: ' + k + ' is not on the current engine');
+    }
+    need(L.engineFor(fk.to, cur.data.id), 'fork: the fork engine did not build (a syntax error in the fork file?)');
+    L.warnings.clear();
+    renderAll(phase, res);
+    need(!L.warnings.size, 'fork: warnings ' + [...L.warnings].join(', '));
+    out(JSON.stringify(res));
+  }
+
+  // ---- as-locked mode (index.html?regress&aslocked[&only=...]; run.js --as-locked) ----
+  // Renders the cases with the user's REAL locks: the lock table the app mirrored to engines/locks.json, with engines/forks.js
+  // applied the way the app applies it (once per key: engines/forks-applied.json), every engine and data snapshot loaded from
+  // engines/ (this load has a fresh profile: no IndexedDB, and ?regress keeps the disk mirror off, so nothing is posted).
+  // A key not in the table draws live (it is unlocked). Fails if any stroke had to fall back to live (Locks.warnings).
+  async function asLockedMode(ids) {
+    const L = window.Locks;
+    need(L && L.cleanLocks && L.cleanApplied, 'Locks missing');
+    const table = JSON.parse(readFile('engines/locks.json'));
+    let applied = {};
+    try { applied = JSON.parse(readFile('engines/forks-applied.json')); } catch (e) { applied = {}; }      // (none yet: no fork applied)
+    T.font.metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
+    T.font.brushes = T.BR.defaultBrushes();
+    T.font.forksApplied = L.cleanApplied(applied);
+    T.font.locks = L.cleanLocks(table, T.font.forksApplied);
+    T.font.unlocked = L.cleanUnlocked(L.allKeys(T.font.brushes).filter(k => !T.font.locks[k]));      // (lockAll must not lock them)
+    L.warnings.clear();
+    await L.preload(T.font);
+    const res = {};
+    for (const c of CASES) {
+      if (ids ? !ids.includes(c.id) : c.coldOnly) continue;
+      try { res[c.id] = run1(c); } catch (e) { res[c.id] = { n: -1, hash: 'ERROR ' + String(e && e.message || e).slice(0, 80) }; }
+    }
+    need(!L.warnings.size, 'as-locked: drawn live because the frozen engine is missing or failed: ' + [...L.warnings].join(', '));
+    const used = {};
+    for (const k in T.font.locks) used[k] = T.font.locks[k].engine;
+    res['~locks'] = used;          // (run.js prints which engine each key drew with)
+    out(JSON.stringify(res));
+  }
+
+  // ---- perf (index.html?regress&perf; run.js --locks loads it on its own: timed synchronously in the load handler -
+  //      in the async locks mode, after IndexedDB waits, headless virtual time showed 0 ms for everything) ----
+  // One glyph on three engines (liquid, cybersigil|blade, pencil: the current snapshot and two copies of it with another
+  // id), drawn 20 times quick, against the same glyph with every key on the current snapshot (one engine). Synchronous:
+  // the snapshots are put in memory (Locks.put; its IndexedDB write is not waited for). run.js checks each engine is
+  // built once and the 3-engine average is <= 1.5x the 1-engine one.
+  function perfMode() {
+    const L = window.Locks;
+    T.font.metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
+    T.font.brushes = T.BR.defaultBrushes();
+    T.font.locks = Object.create(null);
+    L.lockAll(T.font);
+    const cur = L.current(), copy = tag => { const s = { engine: { src: cur.engine.src + '\n// ' + tag, id: '' }, helpers: cur.helpers, data: cur.data }; s.engine.id = L.hash(s.engine.src + s.helpers.src); L.put(s); return s; };
+    const altA = copy('perf a'), altB = copy('perf b');
+    const lockTo = (keys, e) => { for (const k of keys) T.font.locks[k] = { engine: e, data: cur.data.id }; };
+    const glyph = () => ({ adv: 8, cells: new Set(), strokes: JSON.parse(JSON.stringify(CASES.find(c => c.id === 'mix-liquid-sigilblade').strokes.concat(CASES.find(c => c.id === 'brush-pencil').strokes.slice(2)))), paths: [] });
+    L.warnings.clear();
+    const time = () => {
+      const g = glyph(), b0 = L.builds();
+      for (let i = 0; i < 2; i++) T.buildContours(g, { quick: true });      // (warm: engines built, caches filled)
+      const b1 = L.builds(), t0 = performance.now();
+      for (let i = 0; i < 20; i++) T.buildContours(g, { quick: true });
+      return { ms: (performance.now() - t0) / 20, built: b1 - b0, builtTimed: L.builds() - b1 };
+    };
+    const one = time();
+    lockTo(['cybersigil|blade'], altA.engine.id);
+    lockTo(['pencil'], altB.engine.id);
+    const three = time();
+    const again = time();       // (the same three engines again: nothing more is built)
+    return { 'perf/three-engines': { one: +one.ms.toFixed(3), three: +three.ms.toFixed(3), builds: one.built + three.built + again.built, buildsAgain: again.built, buildsWhileTimed: one.builtTimed + three.builtTimed + again.builtTimed, warnings: L.warnings.size } };
+  }
+
+  // ---- padlock UI (index.html?regress&ui=<scene>[&unlock=<key,key>]; Task 13; _test/regress/ui-shots/ has the screenshots) ----
+  // Each scene sets the app up, leaves what it shows on screen (for `msedge --screenshot`) and writes the DOM facts to #regress-out
+  // (hidden). Scenes: list (the brush catalogue, Shift+B), node (the node editor header), switcher (hold Tab on Cyber sigil),
+  // ribswitcher (Ribcage), confirm (click Liquid's padlock; the box stays up), import (open a project that brings unknown
+  // brush code; the trust box stays up), import-yes / import-no (answer it, report the result), toggle (lock / unlock round trip).
+  async function uiMode(scene, unlockKeys) {
+    const L = window.Locks, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms));
+    const res = { scene };
+    const pre = document.getElementById('regress-out') || document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'regress-out' }));
+    pre.style.display = 'none';
+    const done = () => { pre.textContent = JSON.stringify(res); };
+    const key = (type, init) => window.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+    const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const answer = async v => { const d = $('dialog.ask[open]'); need(d, 'no question box is up'); d.querySelector('button[value=' + v + ']').click(); await wait(100);
+      if (d.isConnected && !d.open) d.dispatchEvent(new Event('close'));      // (headless virtual time sometimes never delivers a dialog's close event: the app removes the box on it)
+      await wait(50); };
+    const dlgFacts = () => { const d = $('dialog.ask[open]'); return d ? { text: d.querySelector('p').textContent, buttons: $$('dialog.ask[open] button').map(b => b.textContent) } : null; };
+    await L.preload(T.font);
+    await wait(200);
+    T.ui.nib = 'brush:cybersigil';
+    T.setTool('brush');
+    for (const k of unlockKeys) { const p = T.lockToggle([k], k); await wait(30); await answer('yes'); await p; }
+    res.locks = { total: Object.keys(T.font.locks).length, unlocked: L.unlockedList(T.font) };
+    const pads = root => $$(root + ' tg-lock').map(e => ({ cls: e.className, label: (e.querySelector('tg-lbl') || {}).textContent || '', title: e.title }));
+    if (scene === 'prefs') {
+      // Edit > Preferences > Brush locks (Task 2 of menu-bar-preferences): the only place a lock can be switched
+      const mk = e => { need(e, 'prefs: missing element'); return e; };
+      const same = (a, b, what) => need(JSON.stringify(a) === JSON.stringify(b), 'prefs: ' + what + ' is ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(b));
+      const dlg = mk($('#prefsDlg')), rowOf = k => $('#prefsDlg .lock-row[data-key="' + k + '"]'), rows = () => $$('#prefsDlg .lock-row');
+      const stateOf = k => (mk(rowOf(k)).querySelector('.lock-state') || {}).textContent, nameOf = k => mk(rowOf(k)).querySelector('.lock-name').textContent;
+      const fireOn = (el, type, init) => el.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      const until = async (cond) => { for (let i = 0; i < 60 && !cond(); i++) await wait(50); };      // (the unlock redraws every glyph: give it time)
+      const confirmText = 'Spire will switch to the latest brush code. It may look different. Continue?';
+      need(!dlg.open, 'prefs: open before it was asked for');
+      // a brush the user made, and a retired style that is still in the lock table
+      const mine = JSON.parse(JSON.stringify(T.font.brushes.find(b => b.id === 'liquid'))); mine.id = 'mybrush1'; mine.name = 'My brush'; T.font.brushes.push(mine);
+      L.lock('mybrush1'); L.lock('cybersigil|oldstyle');
+      // Edit > Preferences… and Ctrl K both open it, on Brush locks
+      const bar = $('#menuBar [data-menu=edit]'); click(bar);
+      click(mk($$('#pop button').find(b => /Preferences/.test(b.textContent))));
+      need(dlg.open, 'prefs: Edit > Preferences… did not open the window');
+      same($$('#prefsDlg .pf-nav button.on').map(b => b.textContent), ['Brush locks'], 'page list');
+      need(!$('#prefsDlg .pf-page[data-page=locks]').hidden, 'prefs: the Brush locks page is not shown');
+      dlg.close();
+      fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true });
+      need(dlg.open, 'prefs: Ctrl K did not open the window');
+      fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true });      // (again while open: nothing breaks)
+      need(dlg.open && rows().length, 'prefs: Ctrl K again broke the open window');
+      // one row per key of every brush, none twice
+      const want = [];
+      for (const b of T.font.brushes) for (const k of T.lockKeysOf(b)) want.push(k);
+      const have = rows().map(r => r.dataset.key);
+      need(new Set(have).size === have.length, 'prefs: a key has two rows');
+      for (const k of want) need(have.includes(k), 'prefs: no row for ' + k);
+      res.rows = { brushes: T.font.brushes.length, keys: want.length, shown: have.length };
+      // Cyber sigil grouped with its style rows (Blade as Blaydz); Ribcage with its 4 styles
+      const group = name => { const g = $$('#prefsDlg .lock-group.styled').find(x => x.querySelector('.lock-head').textContent === name); return mk(g); };
+      const gl = name => [...group(name).querySelectorAll('.lock-row')].map(r => r.querySelector('.lock-name').textContent);
+      res.cyber = gl('Cyber sigil'); res.rib = gl('Ribcage');
+      need(nameOf('cybersigil|blade') === 'Blaydz' && !rows().some(r => /^Blade$/.test(r.querySelector('.lock-name').textContent)), 'prefs: Blade is not shown as Blaydz');
+      for (const s of ['blade', 'precise', 'bramble', 'spire', 'marble', 'snap']) need(group('Cyber sigil').querySelector('[data-key="cybersigil|' + s + '"]'), 'prefs: ' + s + ' is not in the Cyber sigil group');
+      need(gl('Ribcage').length === 4, 'prefs: Ribcage has ' + gl('Ribcage').length + ' rows, wanted 4');
+      need(nameOf('cybersigil|spire') === 'Spire' && nameOf('cybersigil|bramble') === 'Bramble', 'prefs: style names');
+      // a user brush and a retired style each get a row
+      need(nameOf('mybrush1') === 'My brush', 'prefs: no row for the user brush');
+      need(rowOf('cybersigil|oldstyle') && /Cyber sigil/.test(nameOf('cybersigil|oldstyle')), 'prefs: no row for the retired style');
+      res.retired = nameOf('cybersigil|oldstyle');
+      const STATES = ['Locked', 'Unlocked', 'Private copy', 'Missing', 'Update available'];
+      for (const r of rows()) need(STATES.includes(r.querySelector('.lock-state').textContent) && r.querySelector('.lock-switch'), 'prefs: bad row ' + r.dataset.key);
+      same(stateOf('cybersigil|spire'), 'Locked', 'Spire to start');
+      // turning Spire off: the exact confirm; Keep locked keeps it
+      const sw = k => mk(rowOf(k).querySelector('.lock-switch'));
+      click(sw('cybersigil|spire')); await wait(80);
+      res.confirm = dlgFacts();
+      same(res.confirm, { text: confirmText, buttons: ['Keep locked', 'Use updated code'] }, 'the confirm');
+      await answer('no'); await wait(80);
+      same(stateOf('cybersigil|spire'), 'Locked', 'Spire after Keep locked');
+      need(!!T.font.locks['cybersigil|spire'], 'prefs: Keep locked unlocked it');
+      // Use updated code unlocks Spire only
+      click(sw('cybersigil|spire')); await wait(80); await answer('yes'); await until(() => stateOf('cybersigil|spire') === 'Unlocked');
+      need(stateOf('cybersigil|spire') === 'Unlocked', 'prefs: Spire after Use updated code is ' + stateOf('cybersigil|spire') + ' (lock ' + JSON.stringify(T.font.locks['cybersigil|spire']) + ', unlocked ' + JSON.stringify(L.unlockedList(T.font)) + ', dialog ' + JSON.stringify(dlgFacts())+ ')');
+      same(stateOf('cybersigil|bramble'), 'Locked', 'Bramble after Spire unlocked');
+      need(!T.font.locks['cybersigil|spire'] && !!T.font.locks['cybersigil|bramble'], 'prefs: the lock table after unlocking Spire');
+      need(rowOf('cybersigil|spire').querySelector('.lock-switch').getAttribute('aria-checked') === 'false', 'prefs: Spire switch is not off');
+      // on again: locked, no confirm
+      click(sw('cybersigil|spire')); await until(() => stateOf('cybersigil|spire') === 'Locked');
+      need(!$('dialog.ask[open]'), 'prefs: locking asked a question');
+      same(stateOf('cybersigil|spire'), 'Locked', 'Spire after switching on');
+      // Lock all
+      L.unlock('liquid'); click(sw('cybersigil|snap')); await wait(80); await answer('yes'); await until(() => stateOf('cybersigil|snap') === 'Unlocked');
+      need(stateOf('liquid') === 'Unlocked' && stateOf('cybersigil|snap') === 'Unlocked', 'prefs: setup for Lock all: liquid ' + stateOf('liquid') + ', snap ' + stateOf('cybersigil|snap') + ' (lock ' + JSON.stringify(T.font.locks['cybersigil|snap']) + ', unlocked ' + JSON.stringify(L.unlockedList(T.font)) + ', dialog ' + JSON.stringify(dlgFacts()) + ')');
+      click(mk($('#pfLockAll'))); await until(() => rows().every(r => r.querySelector('.lock-state').textContent !== 'Unlocked'));
+      for (const r of rows()) need(r.querySelector('.lock-state').textContent !== 'Unlocked', 'prefs: Lock all left ' + r.dataset.key + ' unlocked');
+      for (const k of want) need(!!T.font.locks[k], 'prefs: Lock all: no lock for ' + k);
+      res.lockAll = rows().length;
+      // the footer shows the disk status
+      need($('#prefsDlg .pf-foot').textContent.includes(L.diskStatus), 'prefs: footer does not show ' + L.diskStatus);
+      res.footer = $('#prefsDlg .pf-foot').textContent;
+      // a lock changed from outside while the window is open
+      L.unlock('liquid'); await wait(80);
+      same(stateOf('liquid'), 'Unlocked', 'Liquid after an outside unlock');
+      L.lock('liquid'); await wait(80);
+      same(stateOf('liquid'), 'Locked', 'Liquid after an outside lock');
+      // Tab, B and N do not reach the drawing screen; Esc closes
+      T.setTool('pencil');
+      const panels = () => JSON.stringify($$('.panel').map(p => !p.hidden)), p0 = panels();
+      const hudUp = () => ($('#wingHud') && !$('#wingHud').hidden) || ($('#brushHud') && !$('#brushHud').hidden);
+      for (const [k, code, sh] of [['Tab', 'Tab', false], ['b', 'KeyB', false], ['B', 'KeyB', true], ['n', 'KeyN', false], ['N', 'KeyN', true], ['p', 'KeyP', false]]) {
+        fireOn(document.activeElement || dlg, 'keydown', { key: k, code, shiftKey: sh }); await wait(30);
+        fireOn(document.activeElement || dlg, 'keyup', { key: k, code, shiftKey: sh });
+      }
+      await wait(450);
+      need(T.tool === 'pencil', 'prefs: a key changed the tool to ' + T.tool);
+      need(panels() === p0, 'prefs: a key opened or closed a panel');
+      need(!hudUp(), 'prefs: the Switcher or the catalogue opened');
+      need(dlg.open, 'prefs: a key closed the window');
+      fireOn(dlg, 'keydown', { key: 'Escape', code: 'Escape' }); await wait(50);
+      need(!dlg.open, 'prefs: Esc did not close the window');
+      res.keys = 'tool pencil kept, no panel, no switcher; Esc closed';
+      fireOn(document.body, 'keydown', { key: 'k', code: 'KeyK', ctrlKey: true });      // left open for the screenshot
+      need(dlg.open, 'prefs: Ctrl K did not reopen it');
+      res.ok = true;
+    } else if (scene === 'nopadlocks') {
+      // no lock control anywhere on the drawing screen: the catalogue (grid and list), the node editor header, both Switchers
+      const SEL = 'tg-lock, .lock-btn, .lock-switch, .lock-row, #brushLock, [aria-label$=" lock"]';
+      res.surfaces = {};
+      const none = what => {
+        const n = $$(SEL).filter(e => !e.closest('#prefsDlg')).length;
+        res.surfaces[what] = n;
+        need(n === 0, 'nopadlocks: ' + n + ' lock control(s) on ' + what);
+      };
+      none('the main screen');
+      need(!$('#prefsDlg').open, 'nopadlocks: Preferences is open');
+      T.togglePanel('brush', true); await wait(400);
+      need($('#brushSel').options.length > 3, 'nopadlocks: the node editor has no brushes');
+      none('the node editor header');
+      T.ui.nib = 'brush:cybersigil'; T.setTool('brush');
+      key('keydown', { key: 'Tab', code: 'Tab' }); await wait(900);
+      const cards = () => $$('#wingHud .wh-list button').length;
+      need(cards() >= 5, 'nopadlocks: the Cyber sigil Switcher has ' + cards() + ' cards');
+      res.sigilCards = cards(); none('the Cyber sigil Switcher');
+      key('keyup', { key: 'Tab', code: 'Tab' }); await wait(100);
+      T.ui.nib = 'brush:ribcage'; T.setTool('brush');
+      key('keydown', { key: 'Tab', code: 'Tab' }); await wait(900);
+      need(cards() === 2, 'nopadlocks: the Ribcage Switcher has ' + cards() + ' cards');
+      none('the Ribcage Switcher');
+      key('keyup', { key: 'Tab', code: 'Tab' }); await wait(100);
+      T.togglePanel('brush', false);
+      need(!($('#wingHud') && !$('#wingHud').hidden), 'nopadlocks: the Switcher is still up');
+      key('keydown', { key: 'B', code: 'KeyB', shiftKey: true }); await wait(900);
+      res.cards = $$('#brushHud .bh-card').length;
+      need(res.cards > 3, 'nopadlocks: the catalogue has ' + res.cards + ' cards');
+      none('the catalogue (grid)');
+      click($('#brushHud .bh-view button[data-view=list]')); await wait(300);
+      need($('#brushHud').classList.contains('list'), 'nopadlocks: the catalogue is not in list view');
+      none('the catalogue (list)');
+      click($('#brushHud .bh-view button[data-view=grid]')); await wait(300);
+      res.ok = true;
+    } else if (scene === 'toast') {
+      // the first locked key that draws with the current code raises one toast a session
+      const TEXT = 'Some locked brushes are drawing with the current code. See Edit › Preferences › Brush locks.', t = () => $('#toast');
+      need(L.warnings.size === 0, 'toast: warnings at the start');
+      t().hidden = true;      // (the welcome toast)
+      L.warnings.add('liquid'); T.refresh(); await wait(100);
+      need(!t().hidden && t().textContent === TEXT, 'toast: the first warning showed ' + JSON.stringify(t().hidden ? '' : t().textContent));
+      res.first = t().textContent;
+      t().hidden = true;
+      L.warnings.add('pencil'); T.refresh(); await wait(100);
+      need(t().hidden, 'toast: a second warning showed ' + JSON.stringify(t().textContent));
+      L.warnings.clear(); L.warnings.add('pencil'); T.refresh(); await wait(100);
+      need(t().hidden, 'toast: a warning after clearing showed a toast again');
+      res.second = 'none';
+      res.ok = true;
+    } else if (scene === 'toggle') {
+      const k = 'liquid', e0 = !!T.font.locks[k];
+      let p = T.lockToggle([k], 'Liquid'); await wait(30);
+      res.confirm = dlgFacts();
+      await answer('no'); res.keptOnNo = (await p) === false && !!T.font.locks[k];
+      p = T.lockToggle([k], 'Liquid'); await wait(30); await answer('yes'); await p;
+      res.unlocked = !T.font.locks[k]; res.listed = L.unlockedList(T.font);
+      T.saveNow();
+      const saved = JSON.parse(localStorage.getItem('typegen.font.v1'));
+      res.savedUnlocked = saved.unlocked; res.savedHasLock = !!(saved.locks && saved.locks[k]);
+      await T.lockToggle([k], 'Liquid');        // open -> lock, no question
+      res.relocked = !!T.font.locks[k]; res.noQuestion = !$('dialog.ask[open]');
+      res.started = e0;
+    } else if (scene === 'menubar') {
+      // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
+      const mk = e => { need(e, 'menubar: missing element'); return e; };
+      const fire = (type, init) => document.body.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      const same = (a, b, what) => need(JSON.stringify(a) === JSON.stringify(b), 'menubar: ' + what + ' is ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(b));
+      const bar = mk($('#menuBar')), title = n => mk($('#menuBar [data-menu=' + n + ']')), popLabels = () => $$('#pop button .ml').map(e => e.textContent), popOpen = () => !$('#pop').hidden;
+      need(!$('#chipLeft') && !$('#chipRight') && !$('#menuBtn'), 'menubar: the old chips or logo button are still there');
+      same($$('#menuBar [data-menu]').map(b => b.textContent), ['File', 'Edit', 'View', 'Window', 'Help'], 'titles');
+      for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'helpBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
+      const WANT = {
+        file: ['New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Export font (.otf)'],
+        edit: ['Undo', 'Redo', 'Preferences…'],
+        view: ['Show grid', 'Show reference letter', 'Hide interface'],
+        window: ['Seed library…', 'Edit brush nodes…'],
+        help: ['Shortcuts and gestures'],
+      };
+      res.menus = {};
+      for (const n in WANT) {
+        click(title(n));
+        need(popOpen(), 'menubar: ' + n + ' did not open');
+        res.menus[n] = popLabels();
+        same(res.menus[n], WANT[n], n + ' items');
+        need(title(n).classList.contains('open'), 'menubar: ' + n + ' title is not marked open');
+        fire('keydown', { key: 'Escape', code: 'Escape' });
+        need(!popOpen() && !$('#menuBar .open'), 'menubar: Esc did not close ' + n);
+      }
+      // hovering another title while a menu is open switches to it
+      click(title('file'));
+      title('edit').dispatchEvent(new MouseEvent('mouseenter'));
+      same(popLabels(), WANT.edit, 'File open, hover Edit');
+      need(title('edit').classList.contains('open') && !title('file').classList.contains('open'), 'menubar: hover did not move the open mark');
+      res.hover = 'file->edit';
+      // a click outside closes it
+      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      need(!popOpen(), 'menubar: a click outside did not close the menu');
+      // with no menu open, hovering does nothing
+      title('view').dispatchEvent(new MouseEvent('mouseenter'));
+      need(!popOpen(), 'menubar: hover opened a menu by itself');
+      // a shortcut with a menu open still runs, and the menu closes
+      await wait(450);      // (a click outside just closed a menu: a click on its title inside 400ms reads as the same click)
+      T.checkpoint();
+      const h0 = T.hist.length;
+      click(title('file'));
+      need(popOpen(), 'menubar: File did not open for the shortcut test');
+      fire('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true });
+      res.undo = { before: h0, after: T.hist.length };
+      need(T.hist.length === h0 - 1, 'menubar: Ctrl Z with a menu open did not undo (' + h0 + ' -> ' + T.hist.length + ')');
+      need(!popOpen(), 'menubar: Ctrl Z did not close the open menu');
+      // Preferences… is in Edit, and Ctrl K reaches the same place
+      need(T.menuItems('edit').find(i => i.label === 'Preferences…' && i.kbd === 'Ctrl K'), 'menubar: Edit has no Preferences… (Ctrl K)');
+      click(title('edit')); click($$('#pop button').find(b => /Preferences/.test(b.textContent)));
+      need($('#prefsDlg').open, 'menubar: Edit > Preferences… did not open the Preferences window');
+      $('#prefsDlg').close();
+      fire('keydown', { key: 'k', code: 'KeyK', ctrlKey: true });
+      need($('#prefsDlg').open, 'menubar: Ctrl K did not open the Preferences window');
+      $('#prefsDlg').close();
+      const barBottom = bar.getBoundingClientRect().bottom;
+      res.bar = { height: bar.getBoundingClientRect().height, bottom: barBottom };
+      need(barBottom >= 28 && barBottom <= 40, 'menubar: odd bar height ' + barBottom);
+      // everything anchored from the top clears the bar: the toast (up now), every panel, the lettering word chip
+      const tops = {};
+      $('#toast').textContent = 'x'; $('#toast').hidden = false;
+      tops.toast = $('#toast').getBoundingClientRect().top;
+      for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, true); } catch (e) { /* a panel that needs a mode */ } }
+      await wait(200);
+      for (const p of $$('.panel')) if (!p.hidden) tops[p.id] = p.getBoundingClientRect().top;
+      T.setMode('lettering'); await wait(300);
+      const wc = $('#wordChip'); need(wc && !wc.hidden, 'menubar: word chip not shown in Lettering mode');
+      tops.wordChip = wc.getBoundingClientRect().top;
+      for (const k in tops) need(tops[k] >= barBottom, 'menubar: ' + k + ' sits under the bar (top ' + tops[k] + ' < ' + barBottom + ')');
+      res.tops = tops; res.panelsChecked = Object.keys(tops).length;
+      T.setMode('font'); await wait(200);
+      // zen (backslash) hides the bar; pressing it again brings it back
+      const shown = () => getComputedStyle(bar).display !== 'none';
+      need(shown(), 'menubar: bar not shown before zen');
+      fire('keydown', { key: '\\', code: 'Backslash' });
+      need(!shown(), 'menubar: backslash did not hide the bar');
+      fire('keydown', { key: '\\', code: 'Backslash' });
+      need(shown(), 'menubar: backslash again did not bring the bar back');
+      res.zen = 'hidden then shown';
+      for (const id of Object.keys(T.layout)) if (id !== 'preview') { try { T.togglePanel(id, false); } catch (e) { /* ok */ } }
+      click(title('file')); title('edit').dispatchEvent(new MouseEvent('mouseenter'));     // leave the Edit menu open for the screenshot
+      res.ok = true;
+    } else if (scene.startsWith('import')) {
+      // a project whose lock table names an engine this browser has never seen: a copy of the current engine with another id
+      const cur = L.takeSnapshot(), src = cur.engine.src + '\n// from another browser', id = L.hash(src + cur.helpers.src);
+      const fakeProject = JSON.parse(T.projectJSON());
+      fakeProject.locks = { ...fakeProject.locks, liquid: { engine: id, data: cur.data.id } };
+      fakeProject.engines = { ...fakeProject.engines, [id]: src }; fakeProject.helpers = { ...fakeProject.helpers, [id]: cur.helpers.src };
+      const text = JSON.stringify(fakeProject);
+      res.unknownBefore = await L.unknownEmbedded(JSON.parse(text));
+      res.knownOnes = (await L.unknownEmbedded(JSON.parse(T.projectJSON()))).length;
+      if (scene === 'import-fail') {          // the trust check itself fails: fail closed, nothing the file brings is used
+        const real = L.unknownEmbedded;
+        L.unknownEmbedded = () => Promise.reject(new Error('check failed'));
+        try { await T.openProjectChecked(text); } finally { L.unknownEmbedded = real; }
+        await wait(300);
+        res.dialog = dlgFacts(); res.engineKnown = !!L.engineFor(id, cur.data.id); res.lockKept = !!(T.font.locks.liquid && T.font.locks.liquid.engine === id);
+        done(); return;
+      }
+      const p = T.openProjectChecked(text);
+      await wait(100);
+      res.dialog = dlgFacts();
+      if (scene !== 'import') {
+        await answer(scene === 'import-yes' ? 'yes' : 'no');
+        await p; await wait(300);
+        res.engineKnown = !!L.engineFor(id, cur.data.id);
+        res.warned = L.warnings.has('liquid');
+        res.lockKept = !!(T.font.locks.liquid && T.font.locks.liquid.engine === id);
+        if (scene === 'import-no') {
+          T.buildContours({ adv: 8, cells: new Set(), strokes: [{ pts: [1, 0, 2.5, -5, 4, -9.5], w: 1.2, s: 1, seed: 11, brush: 'liquid' }], paths: [] });      // a Liquid stroke on a glyph: drawn live, warned
+          T.ui.nib = 'brush:liquid'; T.setTool('brush');
+          key('keydown', { key: 'B', code: 'KeyB', shiftKey: true });      // the catalogue draws a Liquid sample: its lock names the declined engine, so it draws live and warns
+          await wait(900);
+          key('keydown', { key: 'Escape', code: 'Escape' }); await wait(100);
+          T.openPrefs(); await wait(100);
+          res.row = { state: ($('#prefsDlg .lock-row[data-key="liquid"] .lock-state') || {}).textContent, toast: ($('#toast') || {}).textContent };
+          need(res.row.state === 'Missing' && /Brush locks/.test(res.row.toast), 'import-no: the Liquid row is ' + res.row.state);
+          $('#prefsDlg').close();
+        }
+        res.unknownAfter = (await L.unknownEmbedded(JSON.parse(text))).length;
+      }
+    } else throw new Error('unknown ui scene ' + scene);
+    done();
+  }
+
+  addEventListener('load', () => {
+    if (new URLSearchParams(location.search).has('ui')) { const q = new URLSearchParams(location.search); uiMode(q.get('ui'), (q.get('unlock') || '').split(',').filter(Boolean)).catch(e => out('ERROR ' + (e && e.message || e))); return; }
+    if (new URLSearchParams(location.search).has('perf')) { try { out(JSON.stringify(perfMode())); } catch (e) { out('ERROR ' + (e && e.message || e)); } return; }
+    if (new URLSearchParams(location.search).has('aslocked')) { const q = new URLSearchParams(location.search).get('only'); asLockedMode(q ? q.split(',') : undefined).catch(e => out('ERROR ' + (e && e.message || e))); return; }
+    if (new URLSearchParams(location.search).has('fork')) { forkMode(new URLSearchParams(location.search).get('fork')).catch(e => out('ERROR ' + (e && e.message || e))); return; }
+    if (new URLSearchParams(location.search).has('locks')) { locksMode().catch(e => out('ERROR ' + (e && e.message || e))); return; }
+    try {
+      const q = new URLSearchParams(location.search).get('only'), ids = q ? q.split(',') : undefined;
+      const first = pass(ids, true), second = pass(ids, false);      // the whole run twice in one load
+      for (const k in first) if (!CASES.find(c => c.id === k).coldOnly && (first[k].hash !== second[k].hash || first[k].n !== second[k].n)) throw new Error('nondeterministic: ' + k);
+    } catch (e) { out('ERROR ' + (e && e.message || e)); }
+  });
+})();

@@ -1,0 +1,8 @@
+# Search ignore (ripgrep / Claude Grep+Glob). Keeps searches fast and free of duplicate hits.
+# Search these anyway with an explicit path or `rg --no-ignore`.
+backups/
+# frozen brush-lock engine copies (full copies of brushes.js)
+engines/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.js
+# old seed-extraction variants (huge one-line data files)
+training-data/ribseeds/rib-seeds.*.js
+.autoupdate.lock
