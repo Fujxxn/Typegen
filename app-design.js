@@ -1,33 +1,56 @@
-/* Typegen app: design mode: one endless canvas to draw on with every brush and tool, no glyph frame.
+/* Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+   The Layers panel is app-layers.js; pictures, GIFs and videos (dropping, decoding, storing) are app-media.js.
 */
 'use strict';
 
 /* ---------------- design mode ---------------- */
-// font.design is one drawing like a glyph (cells, strokes, paths) with no frame, no metrics guides and no edges: pan
-// and zoom anywhere and draw. While this mode is on G() is font.design, so every brush and tool works on it unchanged;
-// the pixel tools (pencil, rectangle, fill) belong to the font and are swapped for the brush, as in lettering mode.
-// designing() and newDesign() live in app.js (G() and newFont() need them while the app files load).
+// font.design = { layers (bottom first), active }: no frame, no metrics guides and no edges, pan and zoom anywhere and
+// draw. While this mode is on G() is the active ink layer (designInk, app.js), so every brush and tool works on it
+// unchanged; the pixel tools (pencil, rectangle, fill) belong to the font and are swapped for the brush, as in lettering
+// mode. Media layers are moved and resized with the Move tool. designing(), newDesign(), newInkLayer() and designInk()
+// live in app.js (G() and newFont() need them while the app files load).
 
-let designCache = null;                 // { cs, p }: the canvas's contours and their Path2D, dropped on every change
-function designPath() {
-  if (!designCache) {
+let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours and their Path2D
+let designSel = null;                   // id of the media layer selected (Move tool or the Layers panel), or null
+const layerById = id => font.design.layers.find(l => l.id === id) || null;
+const selMedia = () => { const l = designSel && layerById(designSel); return l && l.kind === 'media' ? l : null; };
+const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
+
+function layerPath(l) {
+  let e = designCache.get(l);
+  if (!e) {
     // (a contour with a NaN in it is dropped, as in gpath: one bad number blanks every outline after it)
-    const cs = buildContours(font.design).filter(c => c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v))));
-    designCache = { cs, p: new Path2D(toD(cs)) };
+    const cs = buildContours(l).filter(c => c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v))));
+    e = { cs, p: new Path2D(toD(cs)) };
+    if (!drag) designCache.set(l, e);    // (mid-drag contours are the quick kind: never kept)
   }
-  return designCache;
+  return e;
 }
-function designChanged(save = true) {
-  designCache = null;
+// all: every layer's ink is stale (a brush or the style changed), not just the layer being drawn on
+function designChanged(save = true, all = false) {
+  if (all) designCache = new WeakMap(); else designCache.delete(designInk());
   if (drag) { if (save) saveDirty = true; drawSoon(); return; }     // mid-drag: paint at the next frame, save when the pen lifts
   draw();
+  layersSoon();
   if (save) scheduleSave();
+}
+
+// [x0, y0, x1, y1] round every visible layer, in units, or null when the canvas is empty
+function designBox() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (ax, ay, bx, by) => { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; };
+  for (const l of font.design.layers) {
+    if (!l.visible) continue;
+    if (l.kind === 'media') { add(l.x, l.y, l.x + l.w, l.y + l.h); continue; }
+    for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) add(s[i], s[i + 1], s[i], s[i + 1]);
+  }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
 }
 
 // Fit: the whole drawing in view; an empty canvas puts its origin in the middle at 100%.
 function fitDesign() {
-  const b = inkBox(), ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;
+  const b = designBox(), ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;
   view.user = false;
   if (!b) {
     view.z = Z100;
@@ -87,33 +110,217 @@ function paintDesignBackground() {
   ctx.textAlign = 'left';
 }
 
-/* ----- right-click menu, clearing, PNG export ----- */
-// File > New design canvas: an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
-function newDesignCanvas() {
-  if (!isEmpty(font.design) && !confirm('Start a new design canvas? The current drawing goes (Undo brings it back).')) return;
+/* ----- drawing the layers ----- */
+// c is in canvas units (draw() has translated and scaled it). forExport: no placeholders for media still loading.
+function drawDesignLayers(c, forExport) {
+  let moving = false;
+  for (const l of font.design.layers) {
+    if (!l.visible) continue;
+    c.globalAlpha = l.opacity;
+    if (l.kind === 'ink') { c.fillStyle = '#111'; c.fill(layerPath(l).p, 'nonzero'); continue; }
+    const src = mediaFrame(l);
+    if (src) { c.drawImage(src, l.x, l.y, l.w, l.h); if (mediaMoves(l)) moving = true; }
+    else if (!forExport) {
+      const px = 1 / view.z, err = mediaError(l);
+      c.fillStyle = err ? 'rgba(242,72,34,0.06)' : 'rgba(13,153,255,0.06)';
+      c.fillRect(l.x, l.y, l.w, l.h);
+      c.setLineDash([4 * px, 4 * px]); c.lineWidth = px; c.strokeStyle = err ? '#f24822' : '#0d99ff';
+      c.strokeRect(l.x, l.y, l.w, l.h); c.setLineDash([]);
+      c.font = `${12 * px}px Inter, system-ui, sans-serif`; c.fillStyle = err ? '#f24822' : '#0d99ff';
+      c.fillText((err ? 'Missing: ' : 'Loading ') + l.media.name, l.x + 6 * px, l.y + 16 * px);
+    }
+  }
+  c.globalAlpha = 1;
+  if (moving && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+}
+// the selected media layer's box and corner handles, in screen pixels
+const HANDLE = 4.5;
+const mediaCorners = l => [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
+function drawDesignOverlay() {
+  const l = selMedia();
+  if (!l || !l.visible) return;
+  const k = mediaCorners(l);
+  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(k[0][0], k[0][1], k[2][0] - k[0][0], k[2][1] - k[0][1]);
+  if (l.locked) return;
+  ctx.lineWidth = 1; ctx.fillStyle = '#fff';
+  for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
+  ctx.fillText(`${Math.round(l.w * Z100)} × ${Math.round(l.h * Z100)}`, k[3][0], k[3][1] + 16);
+}
+
+/* ----- the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect) ----- */
+function mediaAt(p) {                   // the top visible media layer under p (units)
+  const ls = font.design.layers;
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const l = ls[i];
+    if (l.kind === 'media' && l.visible && p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) return l;
+  }
+  return null;
+}
+function cornerAt(p, l) {
+  if (!l || l.locked || !l.visible) return -1;
+  return mediaCorners(l).findIndex(([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3);
+}
+function designCursor(p) {
+  const c = cornerAt(p, selMedia());
+  if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
+  const l = mediaAt(p);
+  return l && !l.locked ? 'move' : 'default';
+}
+// pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes)
+function mediaDown(p) {
+  const s = selMedia(), c = cornerAt(p, s), l = c >= 0 ? s : mediaAt(p);
+  if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
+  if (designSel !== l.id) { designSel = l.id; layersSoon(); }
+  if (l.locked) { draw(); return true; }
   checkpoint();
-  font.design = newDesign(); designCache = null;
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { x: l.x, y: l.y, w: l.w, h: l.h } };
+  draw();
+  return true;
+}
+function mediaDragMove(p, e) {
+  const l = layerById(drag.id), r = drag.r0;
+  if (!l) return;
+  const dx = p.x - drag.at[0], dy = p.y - drag.at[1];
+  if (drag.corner < 0) { l.x = r.x + dx; l.y = r.y + dy; }
+  else {                                // the opposite corner stays put
+    const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
+    const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
+    let w = Math.max(Math.abs(p.x - ax), 0.1), h = Math.max(Math.abs(p.y - ay), 0.1);
+    if (!e.shiftKey) { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }
+    l.x = left ? ax - w : ax; l.y = top ? ay - h : ay; l.w = w; l.h = h;
+  }
+  drawSoon();
+}
+function mediaDragEnd(d) {
+  const l = layerById(d.id), r = d.r0;
+  if (!l || (l.x === r.x && l.y === r.y && l.w === r.w && l.h === r.h)) { hist.pop(); syncUndo(); }     // a click only: no history step
+  draw(); layersSoon(); scheduleSave();
+}
+// arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
+function nudgeMedia(dx, dy, big) {
+  const l = selMedia();
+  if (!l || l.locked) return false;
+  checkpoint();
+  l.x += dx * (big ? 10 : 1); l.y += dy * (big ? 10 : 1);
+  draw(); scheduleSave();
+  return true;
+}
+// a drawing tool pressed on a layer that cannot take ink
+function designCanDraw() {
+  const l = designInk();
+  if (l.locked) { toast(`“${l.name}” is locked: unlock it in Layers (Y) to draw on it`); return false; }
+  if (!l.visible) { toast(`“${l.name}” is hidden: show it in Layers (Y) to draw on it`); return false; }
+  return true;
+}
+
+/* ----- layer operations (the Layers panel, menus and keys call these) ----- */
+const layerIndex = id => font.design.layers.findIndex(l => l.id === id);
+const currentLayer = () => selMedia() || designInk();
+function selectLayer(id) {
+  const l = layerById(id);
+  if (!l) return;
+  if (l.kind === 'ink') { font.design.active = l.id; designSel = null; } else designSel = l.id;
+  renderLayers(); draw();
+}
+function layerName(kind) {
+  const names = new Set(font.design.layers.map(l => l.name));
+  let n = font.design.layers.filter(l => l.kind === kind).length + 1;
+  while (names.has('Layer ' + n)) n++;
+  return 'Layer ' + n;
+}
+// a new layer goes right above the current one
+function insertLayer(l) {
+  const ls = font.design.layers, at = layerIndex(currentLayer().id);
+  ls.splice(at < 0 ? ls.length : at + 1, 0, l);
+}
+function addInkLayer() {
+  checkpoint();
+  const l = newInkLayer(layerName('ink'));
+  insertLayer(l);
+  font.design.active = l.id; designSel = null;
+  renderLayers(); draw(); scheduleSave();
+}
+function deleteLayer(id) {
+  const ls = font.design.layers, i = layerIndex(id);
+  if (i < 0) return;
+  checkpoint();
+  const [gone] = ls.splice(i, 1);
+  if (!ls.some(l => l.kind === 'ink')) ls.splice(Math.min(i, ls.length), 0, newInkLayer(layerName('ink')));     // a canvas keeps one ink layer to draw on
+  if (designSel === id) designSel = null;
+  if (font.design.active === id) { const below = ls.slice(0, i).reverse().find(l => l.kind === 'ink'); font.design.active = (below || ls.find(l => l.kind === 'ink')).id; }
+  toast(`Deleted “${gone.name}” (Ctrl Z brings it back)`);
+  renderLayers(); draw(); scheduleSave();
+}
+function duplicateLayer(id) {
+  const l = layerById(id);
+  if (!l) return;
+  checkpoint();
+  const copy = l.kind === 'ink'
+    ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
+    : { ...l, id: layerId('M'), media: { ...l.media }, x: l.x + 1, y: l.y + 1 };
+  copy.name = l.name + ' copy';
+  font.design.layers.splice(layerIndex(id) + 1, 0, copy);
+  if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;
+  renderLayers(); draw(); scheduleSave();
+}
+// move a layer to index `to` in the bottom-first list
+function moveLayer(id, to) {
+  const ls = font.design.layers, i = layerIndex(id);
+  to = clamp(to, 0, ls.length - 1);
+  if (i < 0 || i === to) return;
+  checkpoint();
+  const [l] = ls.splice(i, 1);
+  ls.splice(to, 0, l);
+  renderLayers(); draw(); scheduleSave();
+}
+// visible / locked / opacity / name / paused. undoable: a history step first (an opacity drag makes one at its start)
+function setLayer(id, props, undoable = true) {
+  const l = layerById(id);
+  if (!l) return;
+  if (undoable) checkpoint();
+  Object.assign(l, props);
+  if ('paused' in props) mediaPlayState(l);
+  renderLayers(); draw(); scheduleSave();
+}
+
+/* ----- File > New design canvas, right-click menu, PNG export ----- */
+// an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
+function newDesignCanvas() {
+  if (!designEmpty() && !confirm('Start a new design canvas? The current drawing goes (Undo brings it back).')) return;
+  checkpoint();
+  font.design = newDesign(); designCache = new WeakMap(); designSel = null;
   if (!designing()) setMode('design');
-  fitView(); draw(); scheduleSave();
+  fitView(); renderLayers(); draw(); scheduleSave();
 }
 
 function designMenu(e) {
-  const empty = isEmpty(font.design);
+  const empty = designEmpty(), l = mediaAt(gpos(e)), ink = designInk();
   openPop([
-    { label: 'Copy drawing', kbd: 'Ctrl C', disabled: empty, run: () => runAct('copy') },
+    l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
+    l && (l.media.type !== 'image') && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
+    l && { label: 'Delete this picture', run: () => deleteLayer(l.id) },
+    l && 'sep',
+    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
+    { label: 'New layer', run: addInkLayer },
+    { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+    'sep',
+    { label: 'Copy layer drawing', kbd: 'Ctrl C', disabled: isEmpty(ink), run: () => runAct('copy') },
     { label: 'Paste glyph here', kbd: 'Ctrl V', disabled: !clipboard, run: () => runAct('paste') },
     'sep',
     { label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
     'sep',
     { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
-    { label: 'Clear canvas', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
-  ], e.clientX, e.clientY);
+    { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+  ].filter(Boolean), e.clientX, e.clientY);
 }
 
-// The ink only, on a transparent background, cropped to the drawing with a small margin. scale 1 = 100% zoom.
+// Every visible layer as it shows (a GIF or video at the frame on screen now), on a transparent background, cropped to
+// the drawing with a small margin. scale 1 = 100% zoom.
 function exportDesignPNG(scale) {
-  const b = inkBox();
+  const b = designBox();
   if (!b) return toast('Draw something before exporting');
   const pad = 1, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
   let ppu = Z100 * scale;
@@ -123,10 +330,10 @@ function exportDesignPNG(scale) {
   out.width = Math.max(1, Math.ceil(w * ppu)); out.height = Math.max(1, Math.ceil(h * ppu));
   const g = out.getContext('2d');
   g.setTransform(ppu, 0, 0, ppu, (pad - b[0]) * ppu, (pad - b[1]) * ppu);
-  g.fillStyle = '#111';
-  g.fill(designPath().p, 'nonzero');
+  drawDesignLayers(g, true);
   const got = ppu / Z100;
   out.toBlob(blob => {
+    if (!blob) return toast('Could not export: a picture on the canvas blocks it');
     download(blob, fileBase() + '.png', 'image/png');
     toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
   }, 'image/png');

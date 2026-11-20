@@ -202,7 +202,7 @@ function draw() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   ctx.fillStyle = '#111';
-  ctx.fill(des ? designPath().p : gpath(curCp).p, 'nonzero');
+  if (des) drawDesignLayers(ctx); else ctx.fill(gpath(curCp).p, 'nonzero');
   if (drag?.k === 'line') {
     const tmp = [];
     strokeContours({ w: ui.brushW, pts: [drag.a.x, drag.a.y, drag.b.x, drag.b.y] }, tmp);
@@ -268,7 +268,7 @@ function draw() {
   ctx.restore();
 
   // frame outline + width handle (design mode: no frame)
-  if (des) return syncBar();
+  if (des) { drawDesignOverlay(); return syncBar(); }
   ctx.strokeStyle = '#0d99ff';
   ctx.lineWidth = 1;
   ctx.strokeRect(fx - 0.5, fy - 0.5, fw + 1, fh + 1);

@@ -510,6 +510,7 @@ function syncMode() {
   $('#wordChip').hidden = !on;
   $('#exportBtn').textContent = on || des ? 'Export PNG' : 'Export';
   syncDesignBar();
+  renderLayers();
   syncWord(); syncMaterial();
   if (on) scheduleMaterial();
 }

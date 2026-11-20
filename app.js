@@ -57,21 +57,39 @@ function newFont() {
     brushes: BR.defaultBrushes(),
     mode: 'design',                   // 'design' (the primary mode: a new project starts here), 'font' or 'lettering'
     piece: LT.newPiece(),             // the hand-drawn word of lettering mode
-    design: newDesign(),              // the drawing of design mode: one endless canvas (app-design.js)
+    design: newDesign(),              // design mode: one endless canvas of layers (app-design.js, app-layers.js, app-media.js)
     locks: {},                        // brush locks: { [lockKey]: { engine, data } } (locks.js); filled by Locks.lockAll
   };
 }
 const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [], paths: [] });
-const newDesign = () => ({ adv: 24, cells: new Set(), strokes: [], paths: [] });      // (adv: only the Mirror axis reads it)
+// Design mode's canvas is a stack of layers, bottom first. An ink layer is drawn on like a glyph (cells, strokes, paths;
+// adv only feeds the Mirror axis); a media layer is a picture, an animated GIF / WebP / APNG or a video, placed at x, y
+// with a size w, h in canvas units (its file is kept in IndexedDB by app-media.js, keyed by media.id).
+// design.active is the ink layer the drawing tools work on.
+let layerSeq = 0;
+const layerId = p => p + Date.now().toString(36) + (layerSeq++).toString(36);
+const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: true, locked: false, opacity: 1, adv: 24, cells: new Set(), strokes: [], paths: [] });
+const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id }; };
 const designing = () => font.mode === 'design';
+// the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
+function designInk() {
+  const d = font.design, ls = d.layers;
+  let l = ls.find(x => x.id === d.active && x.kind === 'ink');
+  if (!l) { for (let i = ls.length - 1; i >= 0 && !l; i--) if (ls[i].kind === 'ink') l = ls[i]; }
+  if (!l) { l = newInkLayer('Layer ' + (ls.length + 1)); ls.push(l); }
+  d.active = l.id;
+  return l;
+}
 
 // embed: a project file (saveProject) also carries the frozen engines, helpers and data its locks use (Locks.embed);
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
-  const d = font.design;
-  if (d.strokes.length || d.paths.length || d.cells.size) o.design = { cells: [...d.cells], strokes: d.strokes, paths: d.paths };
+  o.design = { active: font.design.active, layers: font.design.layers.map(l => l.kind === 'ink'
+    ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
+    : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h }) };
+  if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
     const g = font.glyphs[cp];
     o.glyphs[cp] = { adv: g.adv, cells: [...g.cells], strokes: g.strokes, paths: g.paths, label: g.label };
@@ -152,6 +170,32 @@ function rawBrush(b) {
   return { id: b.id.slice(0, 24), name: String(b.name || 'Brush').slice(0, 40), nodes, links };
 }
 
+// Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
+// becomes one ink layer.
+function cleanDesign(od) {
+  const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
+  const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
+  const d = newDesign();
+  if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
+  d.layers = [];
+  for (const l of od.layers.slice(0, 200)) {
+    if (!l || typeof l !== 'object') continue;
+    let out;
+    if (l.kind === 'media') {
+      const m = l.media || {};
+      if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) continue;
+      out = { kind: 'media', paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) },
+        x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else out = ink(l, 'Layer');
+    Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
+      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
+    if (out.kind === 'ink') out.adv = 24;
+    d.layers.push(out);
+  }
+  if (!d.layers.some(l => l.kind === 'ink')) d.layers.push(newInkLayer('Layer ' + (d.layers.length + 1)));
+  d.active = d.layers.some(l => l.id === od.active && l.kind === 'ink') ? od.active : d.layers.filter(l => l.kind === 'ink').pop().id;
+  return d;
+}
 function deserialize(str) {
   const o = JSON.parse(str);
   const f = newFont();
@@ -214,7 +258,8 @@ function deserialize(str) {
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
   f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
-  if (o.design) f.design = { adv: 24, cells: new Set((o.design.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(o.design.strokes), paths: cleanPaths(o.design.paths) };
+  if (o.design) f.design = cleanDesign(o.design);
+  if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   return f;
 }
@@ -233,7 +278,7 @@ const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
 let sel = null;                        // node tool selection: { path, node | null }
 
-const G = () => designing() ? font.design : lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+const G = () => designing() ? designInk() : lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
 const isEmpty = g => !g || (g.cells.size === 0 && g.strokes.length === 0 && g.paths.length === 0);
 const rows = () => font.metrics.ascent + font.metrics.descent;
 const brushId = () => {                 // id of the node brush in use, if any
@@ -653,7 +698,7 @@ function glyphChanged(cp = curCp) {
   scheduleSave();
 }
 function redrawAll() {                  // every glyph drawn again, nothing saved (fontChanged without the save)
-  if (designing()) return designChanged(false);
+  if (designing()) return designChanged(false, true);
   if (lettering()) return pieceChanged();
   cache.clear();
   for (const cp of tiles.keys()) updateTile(cp);
@@ -661,7 +706,7 @@ function redrawAll() {                  // every glyph drawn again, nothing save
   drawPreview();
 }
 function fontChanged() {
-  if (designing()) return designChanged();
+  if (designing()) return designChanged(true, true);
   if (lettering()) return pieceChanged();
   cache.clear();
   for (const cp of tiles.keys()) updateTile(cp);
@@ -674,7 +719,7 @@ function afterLoad(refit = true) {
   Locks.lockAll(font);
   Locks.preload(font);
   cache.clear();
-  designCache = null;
+  designCache = new WeakMap();          // (designSel stays: undo keeps the picture selected; selMedia() checks it is still there)
   pieceLoaded();
   if (!font.glyphs[curCp] && !SET_CPS.has(curCp)) curCp = 65;
   sel = null;

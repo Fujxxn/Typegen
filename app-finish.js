@@ -562,6 +562,7 @@ function endDrag() {
   drag = null;
   flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)
   if (d.k === 'zoom') return zoomDragEnd(d);
+  if (d.k === 'media') return mediaDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {
@@ -687,7 +688,8 @@ function zoomStep(dir, at = zoomCentre(), levels = ZOOM_LEVELS) {          // ne
 }
 // the ink on the canvas, in units: [x0, y0, x1, y1], or null when nothing is drawn
 function inkBox() {
-  const cs = designing() ? designPath().cs : lettering() ? null : gpath(curCp).cs;
+  if (designing()) return designBox();
+  const cs = lettering() ? null : gpath(curCp).cs;
   if (!cs) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {

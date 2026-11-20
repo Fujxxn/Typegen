@@ -423,6 +423,8 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (e.button !== 0) return;
+  if (designing() && tool === 'move' && mediaDown(p)) return;                       // a picture: select, move, resize
+  if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
@@ -541,6 +543,7 @@ cv.addEventListener('pointerdown', e => {
 /* ----- canvas pointer move: dragging, per tool ----- */
 cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'zoom') return zoomDragMove(e);
+  if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
@@ -551,7 +554,7 @@ cv.addEventListener('pointermove', e => {
   hover = p;
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
-    cv.style.cursor = zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? 'default' : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
+    cv.style.cursor = zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
     drawSoon();
     return;

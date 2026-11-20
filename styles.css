@@ -561,3 +561,29 @@ dialog#prefsDlg[open] { display: block; }
 /* the question box (askDialog) */
 dialog.ask { width: 380px; }
 dialog.ask p { margin: 0 0 6px; font-size: 12px; line-height: 1.45; }
+
+/* ---------- design mode: layers panel, dropping files ---------- */
+#p-layers { width: 248px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
+#layerList { padding: 4px; flex: 1; }
+.ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; }
+.ly-row:hover { background: var(--panel-2); }
+.ly-row.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
+.ly-row.ink-active .ly-name::after { content: ' ✎'; color: var(--muted); }
+.ly-row.off .ly-name, .ly-row.off .ly-thumb { opacity: 0.4; }
+.ly-row.dragging { opacity: 0.4; }
+.ly-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.ly-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+.ly-thumb { width: 34px; height: 24px; flex: none; border-radius: 3px; background: #fff; }
+.ly-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.ly-rename { flex: 1; min-width: 0; height: 22px; padding: 0 5px; font: inherit; font-size: 12px; color: var(--text); background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; outline: none; user-select: text; }
+.ly-btn { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; flex: none; color: var(--muted); border-radius: 4px; }
+.ly-btn:hover { color: var(--text); }
+.ly-btn svg { width: 14px; height: 14px; }
+.ly-row:not(:hover) .ly-btn:not(.locked):last-child { opacity: 0.35; }
+.ly-foot { border-top: 1px solid var(--border); padding: 6px 8px 4px; }
+.ly-foot .row > span { width: 56px; }
+.ly-btns { display: flex; align-items: center; gap: 2px; }
+.ly-btns .spacer { flex: 1; }
+.ly-btns button:disabled { opacity: 0.35; }
+body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; inset: 8px; z-index: 100; pointer-events: none; display: grid; place-items: center;
+  border: 2px dashed var(--accent); border-radius: 14px; background: rgba(13, 153, 255, 0.08); color: var(--accent); font-size: 15px; font-weight: 600; }

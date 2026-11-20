@@ -493,16 +493,53 @@
       const g0 = T.ui.showGrid; $('#dGrid').click();
       need(T.ui.showGrid === !g0 && $('#dGrid').classList.contains('on') === !g0, 'the grid button does not toggle the grid');
       $('#dGrid').click();
-      T.checkpoint(); T.font.design.strokes.push({ w: 1.2, pts: [0, 0, 4, 3] }); T.refresh();
+      T.checkpoint(); T.G().strokes.push({ w: 1.2, pts: [0, 0, 4, 3] }); T.refresh();
       need(!$('#dUndo').disabled, 'undo is off after a change');
       $('#dUndo').click();
-      need(T.font.design.strokes.length === 0 && !$('#dRedo').disabled, 'the undo button did not undo');
+      need(T.G().strokes.length === 0 && !$("#dRedo").disabled, 'the undo button did not undo');
       $('#dRedo').click(); $('#dFit').click();
       res.fit = $('#dZoom').textContent;
       $$('#modeSeg button').find(x => x.dataset.mode === 'font').click();
       for (const id of ids) need(!shown($('#' + id)), '#' + id + ' stays on the bar in font mode');
       need(shown($('#glyphChip')), 'the glyph button is gone in font mode');
       $$('#modeSeg button').find(x => x.dataset.mode === 'design').click();
+      res.ok = true;
+    } else if (scene === 'layers') {
+      // design mode's layers: pictures placed as layers (as a drop does), ink on its own layer, order, hide, lock, undo,
+      // the project file carrying the pictures. The screenshot shows the Layers panel and a selected picture.
+      const need = (ok, msg) => { if (!ok) throw new Error('layers: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(res => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.fillText(label, 20, h / 2 + 14);
+        c.toBlob(b => res(new File([b], label + '.png', { type: 'image/png' })), 'image/png');
+      });
+      need(T.font.mode === 'design', 'not in design mode');
+      need(!$('#p-layers').hidden, 'the Layers panel is not open in design mode');
+      T.G().strokes.push({ w: 1.6, pts: [-8, -4, 8, 6] }); T.refresh();
+      await T.addMediaFiles([await pic(360, 240, '#1abc9c', 'Photo'), await pic(240, 240, '#a259ff', 'Sticker')], [0, 0]);
+      const ls = () => T.design.layers;
+      res.stack = ls().map(l => l.kind + ':' + l.name);
+      need(ls().length === 3 && ls()[1].kind === 'media' && ls()[2].kind === 'media', 'two pictures above the ink: ' + res.stack);
+      need(T.tool === 'move' && T.designSel === ls()[2].id, 'the last picture placed is not selected with the Move tool');
+      need($$('#layerList .ly-row').length === 3 && $$('#layerList .ly-row')[0].dataset.id === ls()[2].id, 'the panel does not list the layers top first');
+      // a second ink layer on top, drawn on
+      T.addInkLayer(); T.setTool('brush');
+      T.G().strokes.push({ w: 1, pts: [-10, 5, 10, -5] }); T.refresh();
+      need(ls()[3].kind === 'ink' && ls()[3].strokes.length === 1 && ls()[0].strokes.length === 1, 'ink went to the wrong layer');
+      // order, hide, lock, undo
+      const sticker = ls()[2];
+      T.moveLayer(sticker.id, 1); need(ls()[1].id === sticker.id, 'move down did not reorder');
+      T.setLayer(sticker.id, { visible: false }); need(!ls()[1].visible, 'hide did nothing');
+      T.setLayer(sticker.id, { visible: true, locked: true }); need(ls()[1].locked, 'lock did nothing');
+      $('#dUndo').click(); need(!T.design.layers[1].locked, 'undo did not unlock');
+      // the project file carries the pictures
+      const o = JSON.parse(await (async () => { await T.mediaPrepareEmbed(); return T.projectJSON(); })());
+      res.embedded = Object.keys(o.media || {}).length;
+      need(res.embedded === 2, 'the project file carries ' + res.embedded + ' pictures, wanted 2');
+      need(o.design.layers.length === 4, 'the project file has ' + o.design.layers.length + ' layers');
+      T.setTool('move'); T.selectLayer(T.design.layers[2].id);
+      T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
@@ -514,7 +551,7 @@
       same($$('#menuBar [data-menu]').map(b => b.textContent), ['File', 'Edit', 'View', 'Window', 'Help'], 'titles');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'helpBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],
         view: ['Show grid', 'Show reference letter', 'Hide interface'],
         window: ['Seed library…', 'Edit brush nodes…'],

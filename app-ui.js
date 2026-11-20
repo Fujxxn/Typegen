@@ -255,6 +255,7 @@ function menuItems(name) {
   const items = {
     file: () => [
       { label: 'New design canvas', run: newDesignCanvas },
+      designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },
       { label: 'Import a font to edit…', run: () => $('#fontIn').click() },
@@ -318,6 +319,7 @@ $('#dZoomOut').onclick = () => zoomStep(-1, [cw / 2, chh / 2]);
 $('#dZoomIn').onclick = () => zoomStep(1, [cw / 2, chh / 2]);
 $('#dZoom').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget, true); };
 $('#dFit').onclick = zoomToInk;
+$('#dLayers').onclick = () => togglePanel('layers');
 function syncDesignBar() {
   $('#dGrid').classList.toggle('on', !!ui.showGrid);
   $('#toolbar [data-tool="move"]').title = designing() ? 'Move (V)' : 'Move glyph (V)';
@@ -338,6 +340,7 @@ const layout = {
   material: { open: false, dock: null, x: 16, y: 110 },
   processor: { open: false, dock: 'right', x: 400, y: 70 },
   brain: { open: false, dock: null, x: 420, y: 90 },
+  layers: { open: true, dock: 'right', x: 400, y: 70 },      // design mode only (applyPanels hides it in the others)
 };
 try {
   const saved = JSON.parse(localStorage.getItem(UI_KEY));
@@ -351,7 +354,7 @@ let peek = false;                       // glyph picker shown temporarily in the
 function applyPanels() {
   for (const id in layout) {
     const st = layout[id], el = panelEl(id), isPeek = id === 'glyphs' && peek;
-    el.hidden = !(st.open || isPeek);
+    el.hidden = !(st.open || isPeek) || (id === 'layers' && !designing());
     el.classList.toggle('peek', isPeek);
     el.classList.toggle('dock-left', !isPeek && st.dock === 'left');
     el.classList.toggle('dock-right', !isPeek && st.dock === 'right');
@@ -365,6 +368,7 @@ function applyPanels() {
   $('#pinBtn').classList.toggle('on', layout.glyphs.open);
   $('#procBtn').classList.toggle('on', layout.processor.open);
   $('#brainBtn').classList.toggle('on', layout.brain.open);
+  $('#dLayers').classList.toggle('on', layout.layers.open);
   $('#pinBtn').title = layout.glyphs.open ? 'Close panel' : 'Keep open as a panel';
 }
 
@@ -373,7 +377,7 @@ function insets() {
   let l = 0, r = 0;
   for (const id in layout) {
     const st = layout[id];
-    if (!st.open || !st.dock) continue;
+    if (!st.open || !st.dock || panelEl(id).hidden) continue;
     const w = panelEl(id).offsetWidth + 8;
     if (st.dock === 'left') l = Math.max(l, w); else r = Math.max(r, w);
   }
@@ -404,6 +408,7 @@ function togglePanel(id, open = !layout[id].open) {
   if (id === 'brush' && open) nodeUI.refresh();
   if (id === 'processor' && open) processor.render();
   if (id === 'brain' && open) brainRender();
+  if (id === 'layers' && open) renderLayers();
 }
 
 function setPeek(on) {
@@ -532,6 +537,7 @@ function openProject(text, opt) {
   processor.reset();
   curCp = 65;
   afterLoad();
+  if (next._media) { mediaImport(next._media); delete next._media; }     // pictures and videos the file carries
   return stored;
 }
 // A project can carry its own brush code. Code this browser does not know (not in IndexedDB, not in engines/) is only used if
@@ -754,6 +760,7 @@ document.addEventListener('keydown', e => {
   if (k === 'n') return togglePanel('brush');
   if (k === '\\') return toggleZen();
   if (k === '?') return toggleHelp();
+  if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
   if (k === '[' || k === ']') {         // like Photoshop: brush size while a brush is in hand; otherwise previous / next glyph
     const dir = k === ']' ? 1 : -1;
     return ['brush', 'line', 'width', 'shape'].includes(tool) ? nudgeSize(dir) : stepGlyph(dir);
@@ -772,11 +779,13 @@ document.addEventListener('keydown', e => {
   if (k === '-' || k === '_') return zoomStep(-1);
   if (k === 'delete' || k === 'backspace') {
     if (tool === 'node' || tool === 'pen') { deleteSelection(); return; }   // never wipe the glyph mid-edit
+    if (designing() && selMedia()) return deleteLayer(designSel);         // the selected picture, not the drawing
     return runAct('clear');
   }
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (arrows[k]) {
     e.preventDefault();
+    if (designing() && nudgeMedia(...arrows[k], e.shiftKey)) return;
     if (isEmpty(G())) return;
     finishPen();
     sel = null;

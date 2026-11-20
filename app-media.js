@@ -1,0 +1,245 @@
+/* Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them,
+   keeping them between sessions (IndexedDB) and inside project files.
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ---------------- media ---------------- */
+// A media layer (app.js) names its file by media.id. The file itself (a Blob) lives in IndexedDB 'typegen-media', so
+// the autosave and the undo history stay small; a saved project file carries every file it uses as a data: URL
+// (mediaPrepareEmbed + mediaEmbed), and opening one stores them again (mediaImport).
+// Kinds: 'image' (any still the browser reads: PNG, JPEG, WebP, AVIF, SVG, BMP, ICO...), 'anim' (an animated GIF,
+// WebP, PNG or AVIF, decoded frame by frame with the browser's ImageDecoder and played on the canvas) and 'video'
+// (MP4, WebM, MOV, Ogg... whatever this browser plays; muted and looping).
+
+const MEDIA = new Map();                // media id -> { status: 'loading' | 'ready' | 'error', type, img | frames + total | video, pw, ph, blob, dataUrl }
+const VIDEO_EXT = /\.(mp4|m4v|webm|ogv|ogg|mov|mkv|avi|3gp|mpe?g)$/i;
+const IMAGE_EXT = /\.(png|apng|jpe?g|jfif|pjpeg|pjp|gif|webp|avif|svg|bmp|ico|cur|tiff?|heic|heif|jxl)$/i;
+const MIME_OF = { gif: 'image/gif', webp: 'image/webp', png: 'image/png', apng: 'image/apng', avif: 'image/avif', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', bmp: 'image/bmp', ico: 'image/x-icon' };
+const extOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || [])[1]?.toLowerCase() || '';
+const mimeOf = (name, type) => (/^image\//.test(type || '') ? type : MIME_OF[extOf(name)] || type || '');      // (a server may label any file application/octet-stream)
+function mediaKindOf(file) {
+  const t = file.type || '';
+  if (t.startsWith('video/') || VIDEO_EXT.test(file.name)) return 'video';
+  if (t.startsWith('image/') || IMAGE_EXT.test(file.name)) return 'image';
+  return null;
+}
+
+/* ----- decoding ----- */
+async function decodeMedia(blob, kind, name) {
+  const url = URL.createObjectURL(blob);
+  if (kind === 'video') {
+    const v = document.createElement('video');
+    Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto' });
+    v.src = url;
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('video')); });
+    return { type: 'video', video: v, pw: v.videoWidth || 320, ph: v.videoHeight || 180 };
+  }
+  const mime = mimeOf(name, blob.type);
+  if (window.ImageDecoder && /gif|webp|png|avif/.test(mime) && await ImageDecoder.isTypeSupported(mime).catch(() => false)) {
+    // (a still PNG never settles dec.completed: ask whether it is animated first, and never wait more than 4 s)
+    const within = (p, ms) => Promise.race([p, new Promise((res, rej) => setTimeout(() => rej(new Error('decoder timed out')), ms))]);
+    let dec = null;
+    try {
+      dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: mime });
+      await within(dec.tracks.ready, 4000);
+      let tr = dec.tracks.selectedTrack;
+      if (tr && tr.animated) { await within(dec.completed, 4000); tr = dec.tracks.selectedTrack; }
+      if (tr && tr.animated && tr.frameCount > 1) {
+        const frames = [];
+        let total = 0;
+        for (let i = 0; i < Math.min(tr.frameCount, 1500); i++) {
+          const { image } = await dec.decode({ frameIndex: i });
+          const us = image.duration || 0, d = us > 10000 ? us / 1000 : 100;      // (like browsers: a delay under 20 ms plays at 100 ms)
+          frames.push({ bmp: await createImageBitmap(image), at: total });
+          total += d;
+          image.close();
+        }
+        dec.close();
+        URL.revokeObjectURL(url);
+        return { type: 'anim', frames, total, pw: frames[0].bmp.width, ph: frames[0].bmp.height };
+      }
+      dec.close();
+    } catch (e) { try { dec && dec.close(); } catch (e2) { /* closed */ } /* not animated after all, or the decoder failed: shown as a still */ }
+  }
+  const img = new Image();
+  // onload / onerror, not img.decode(): decode() can stay pending while the window is in the background.
+  // onerror: this browser cannot read the format (TIFF and HEIC in most)
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('unreadable')); img.src = url; });
+  return { type: 'image', img, pw: img.naturalWidth || 300, ph: img.naturalHeight || 150 };
+}
+
+/* ----- IndexedDB: one record per file { blob, name, kind } ----- */
+let mediaDbP = null;
+function mediaDb() {
+  return mediaDbP || (mediaDbP = new Promise((res, rej) => {
+    const r = indexedDB.open('typegen-media', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+}
+async function mediaStore(mode, fn) {
+  const db = await mediaDb();
+  return new Promise((res, rej) => {
+    const t = db.transaction('files', mode), req = fn(t.objectStore('files'));
+    t.oncomplete = () => res(req && req.result);
+    t.onerror = () => rej(t.error);
+  });
+}
+const mediaPut = (id, rec) => mediaStore('readwrite', s => s.put(rec, id));
+const mediaGet = id => mediaStore('readonly', s => s.get(id));
+
+async function mediaLoad(id) {
+  MEDIA.set(id, { status: 'loading' });
+  try {
+    const rec = await mediaGet(id);
+    if (!rec || !rec.blob) throw new Error('not stored here');
+    const e = await decodeMedia(rec.blob, rec.kind, rec.name);
+    Object.assign(e, { status: 'ready', blob: rec.blob });
+    MEDIA.set(id, e);
+    if (e.type === 'video') mediaPlayState({ media: { id } });
+  } catch (err) { MEDIA.set(id, { status: 'error' }); }
+  draw();
+  layersSoon();
+}
+
+/* ----- what the canvas draws ----- */
+// the picture to draw for a media layer now (a GIF's frame for this moment, the video element), or null while loading
+function mediaFrame(l) {
+  const e = MEDIA.get(l.media.id);
+  if (!e) { mediaLoad(l.media.id); return null; }
+  if (e.status !== 'ready') return null;
+  if (e.type === 'image') return e.img;
+  if (e.type === 'video') return e.video.readyState >= 2 ? e.video : null;
+  const t = (l.paused ? (l._pt || 0) : performance.now()) % e.total, fs = e.frames;
+  let lo = 0, hi = fs.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (fs[mid].at <= t) lo = mid; else hi = mid - 1; }
+  return fs[lo].bmp;
+}
+const mediaError = l => MEDIA.get(l.media.id)?.status === 'error';
+function mediaMoves(l) {
+  const e = MEDIA.get(l.media.id);
+  return !!e && e.status === 'ready' && ((e.type === 'anim' && !l.paused) || (e.type === 'video' && !e.video.paused));
+}
+let mediaRaf = 0;
+function mediaAnimate() {               // one more paint at the next frame; drawing a moving layer asks again
+  if (!mediaRaf) mediaRaf = requestAnimationFrame(() => { mediaRaf = 0; if (designing() && !document.hidden) drawSoon(); });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && designing()) draw(); });
+// play / pause follows the layer (a GIF keeps the moment it was paused; a video's element is shared by its copies)
+function mediaPlayState(l) {
+  const e = MEDIA.get(l.media.id);
+  if (l.kind === 'media' && l.paused) l._pt = performance.now(); else if (l.kind === 'media') delete l._pt;
+  if (!e || e.type !== 'video' || e.status !== 'ready') return;
+  const users = font.design.layers.filter(x => x.kind === 'media' && x.media.id === l.media.id);
+  if (users.some(x => !x.paused)) e.video.play().catch(() => {}); else e.video.pause();
+}
+
+/* ----- placing files ----- */
+// at: the canvas point (units) to centre the first file on; null = the middle of the view
+async function addMediaFiles(files, at) {
+  const ok = files.map(f => [f, mediaKindOf(f)]).filter(x => x[1]);
+  if (!ok.length) return false;
+  if (!designing()) { setMode('design'); at = null; }
+  const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  let n = 0;
+  const bad = [];
+  for (const [f, kind] of ok) {
+    let e;
+    try { e = await decodeMedia(f, kind, f.name); } catch (err) { bad.push(f.name); continue; }
+    const id = layerId('m');
+    Object.assign(e, { status: 'ready', blob: f });
+    MEDIA.set(id, e);
+    mediaPut(id, { blob: f, name: f.name, kind }).catch(() => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
+    // 1:1 at 100% zoom, shrunk to fit in 70% of the view
+    let w = e.pw / Z100, h = e.ph / Z100;
+    const k = Math.min(1, 0.7 * cw / view.z / w, 0.7 * chh / view.z / h);
+    w *= k; h *= k;
+    if (!n) checkpoint();
+    const l = { id: layerId('M'), kind: 'media', name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture', visible: true, locked: false, opacity: 1, paused: false,
+      media: { id, type: e.type, name: f.name.slice(0, 40), pw: e.pw, ph: e.ph }, x: c[0] - w / 2 + n, y: c[1] - h / 2 + n, w, h };
+    insertLayer(l);
+    designSel = l.id;
+    if (e.type === 'video') e.video.play().catch(() => {});
+    n++;
+  }
+  const cant = bad.length ? `Can’t open ${bad.join(', ')}: this browser can’t read ${bad.length > 1 ? 'those formats' : '.' + (extOf(bad[0]) || 'that') + ' files'}` : '';
+  if (n) {
+    setTool('move');
+    renderLayers(); draw(); scheduleSave();
+    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + (cant ? ' · ' + cant : ''), cant ? 6000 : 3000);
+  } else if (cant) toast(cant, 5000);
+  return true;
+}
+$('#mediaIn').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) addMediaFiles(files, null);
+});
+
+// Drop files anywhere on the window: pictures, GIFs and videos go on the canvas where they land; a .typegen.json opens,
+// a font file is imported (as File > Import a font).
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+let dropDepth = 0;
+window.addEventListener('dragenter', e => { if (hasFiles(e)) { dropDepth++; document.body.classList.add('dropping'); } });
+window.addEventListener('dragleave', e => { if (hasFiles(e) && --dropDepth <= 0) { dropDepth = 0; document.body.classList.remove('dropping'); } });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('drop', async e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dropDepth = 0; document.body.classList.remove('dropping');
+  const files = [...e.dataTransfer.files];
+  const proj = files.find(f => /\.json$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
+  if (proj) {
+    try { await openProjectChecked(await proj.text()); toast('Opened ' + proj.name); } catch (err) { toast('That file is not a Typegen project'); }
+    return;
+  }
+  if (fnt) {
+    const dt = new DataTransfer();
+    dt.items.add(fnt);
+    $('#fontIn').files = dt.files;
+    $('#fontIn').dispatchEvent(new Event('change'));
+    return;
+  }
+  const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
+  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, GIF, WebP, AVIF, SVG…) or videos (MP4, WebM, MOV…)');
+});
+
+/* ----- project files ----- */
+const blobToDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+// before saveProject: every file the canvas uses, read as a data: URL (serialize is synchronous)
+async function mediaPrepareEmbed() {
+  let bytes = 0;
+  for (const l of font.design.layers) {
+    if (l.kind !== 'media') continue;
+    const id = l.media.id;
+    let e = MEDIA.get(id);
+    if (!e || !e.blob) { const rec = await mediaGet(id).catch(() => null); if (!rec) continue; e = e || {}; e.blob = rec.blob; if (!MEDIA.has(id)) MEDIA.set(id, Object.assign(e, { status: 'error' })); }
+    if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
+    bytes += e.blob.size;
+  }
+  if (bytes > 50e6) toast(`This project carries ${Math.round(bytes / 1e6)} MB of pictures and videos: the file will be large`, 5000);
+}
+function mediaEmbed(design) {
+  const o = {};
+  let any = false;
+  for (const l of design.layers) {
+    const e = l.kind === 'media' && MEDIA.get(l.media.id);
+    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name }; any = true; }
+  }
+  return any ? o : null;
+}
+// after openProject: store the files a project carries, then draw them
+async function mediaImport(map) {
+  for (const id in map) {
+    const m = map[id];
+    if (!/^[\w-]{1,40}$/.test(id) || !m || typeof m.url !== 'string' || !m.url.startsWith('data:')) continue;
+    try {
+      const blob = await (await fetch(m.url)).blob();
+      await mediaPut(id, { blob, name: String(m.name || 'media').slice(0, 40), kind: blob.type.startsWith('video/') ? 'video' : 'image' });
+      MEDIA.delete(id);                 // loaded again from the store on the next draw
+    } catch (err) { /* left as missing */ }
+  }
+  draw();
+}

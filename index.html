@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-pjgcfz">
+<link rel="stylesheet" href="styles.css?v=20261121-pk4oei">
 </head>
 <body>
 
@@ -59,6 +59,7 @@
   <button id="dZoomOut" class="design-only" title="Zoom out (−)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
   <button id="dZoom" class="design-only" title="Zoom — click to type an exact value or pick a level">100%</button>
   <button id="dZoomIn" class="design-only" title="Zoom in (+)"><svg viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+  <button id="dLayers" class="design-only" title="Layers (Y)"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></button>
   <button id="dFit" class="design-only" title="Zoom to drawing (Shift 2)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="2"/></svg></button>
   <span class="sep design-only"></span>
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
@@ -246,6 +247,27 @@
   </div>
 </section>
 
+<section class="panel ui" id="p-layers" hidden>
+  <header class="panel-head">
+    <span class="p-title">Layers</span>
+    <span class="spacer"></span>
+    <button id="lyPlace" class="icon-btn" title="Place an image, GIF or video (or drop files on the canvas)"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M2.5 12l3.8-3.5 2.7 2.4 2-1.8 2.5 2.4"/></svg></button>
+    <button id="lyAdd" class="icon-btn" title="New layer"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="panel-body" id="layerList"></div>
+  <div class="ly-foot">
+    <label class="row" title="Opacity of the selected layer"><span>Opacity</span><input id="lyOpacity" type="range" min="0" max="100" step="1" aria-label="Layer opacity"><output id="lyOpacityOut"></output></label>
+    <div class="ly-btns">
+      <button id="lyUp" class="icon-btn" title="Move up"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button>
+      <button id="lyDown" class="icon-btn" title="Move down"><svg viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>
+      <span class="spacer"></span>
+      <button id="lyDup" class="icon-btn" title="Duplicate"><svg viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 10.5V3.5a1 1 0 011-1h6.5"/></svg></button>
+      <button id="lyDel" class="icon-btn" title="Delete layer"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
+    </div>
+  </div>
+</section>
+
 <section class="panel ui" id="p-processor" hidden>
   <header class="panel-head">
     <span class="p-title">Processor</span>
@@ -297,6 +319,7 @@
       <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
       <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
       <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
+      <div><kbd>Y</kbd> · drop files</div><div>Design: Layers panel · drop pictures, GIFs or videos anywhere to place them (Move tool: drag to move, corners to resize, Shift: free shape; Del removes the selected one)</div>
       <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
       <div><kbd>\</kbd></div><div>Hide or show the whole interface</div>
       <div><kbd>Ctrl</kbd> <kbd>Z</kbd> · <kbd>Ctrl</kbd> <kbd>S</kbd></div><div>Undo · save project</div>
@@ -357,6 +380,7 @@
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <input type="file" id="fontIn" accept=".otf,.ttf,.woff" hidden>
 <input type="file" id="traceIn" accept="image/*" hidden>
+<input type="file" id="mediaIn" accept="image/*,video/*,.gif,.apng,.avif,.svg,.webp,.mkv,.mov,.m4v" multiple hidden>
 
 <script src="version.js"></script>
 <script src="vendor/opentype.min.js"></script>
@@ -379,18 +403,20 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261121-pjgcfz"></script>
-<script src="app-canvas.js?v=20261121-pjgcfy"></script>
-<script src="app-pointer.js?v=20261121-pj518g"></script>
-<script src="app-finish.js?v=20261121-pjgcfy"></script>
-<script src="app-glyph.js?v=20261121-pj518g"></script>
-<script src="app-ui.js?v=20261121-pjh9cx"></script>
+<script src="app.js?v=20261121-pk4oei"></script>
+<script src="app-canvas.js?v=20261121-pk4oeh"></script>
+<script src="app-pointer.js?v=20261121-pk4oei"></script>
+<script src="app-finish.js?v=20261121-pk4oeh"></script>
+<script src="app-glyph.js?v=20261121-pk4oei"></script>
+<script src="app-ui.js?v=20261121-pk4oei"></script>
 <script src="app-panels.js?v=20261120-split1"></script>
 <script src="app-prefs.js?v=20261120-pathz3"></script>
-<script src="app-lettering.js?v=20261121-pjgcfz"></script>
+<script src="app-lettering.js?v=20261121-pk4oei"></script>
 <script src="app-hud.js?v=20261120-pathz2"></script>
-<script src="app-design.js?v=20261121-pjgcfy"></script>
-<script src="app-boot.js?v=20261120-p826ur"></script>
+<script src="app-design.js?v=20261121-pk8qtg"></script>
+<script src="app-layers.js?v=20261121-pk8qtg"></script>
+<script src="app-media.js?v=20261121-pk8qtg"></script>
+<script src="app-boot.js?v=20261121-pkaguf"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>
 <script>if (/regress/.test(location.search)) document.write('<script src="_test/regress/cases.js"><'+'/script><script src="_test/regress/rig.js"><'+'/script>');</script>
 </body>

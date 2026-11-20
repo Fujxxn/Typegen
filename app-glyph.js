@@ -96,7 +96,7 @@ const glyphActions = {
     checkpoint();
     const o = JSON.parse(clipboard), label = G().label;
     if (designing()) {                 // design mode: the glyph is added to the canvas, nothing is replaced
-      const d = font.design;
+      const d = designInk();
       for (const c of o.cells) d.cells.add(c);
       d.strokes.push(...JSON.parse(JSON.stringify(o.strokes))); d.paths.push(...JSON.parse(JSON.stringify(o.paths || [])));
       return;
@@ -232,4 +232,4 @@ function exportFont() {
   toast(`Exported ${count} glyphs to ${fileBase()}.otf`);
 }
 const projectJSON = () => serialize(true);         // a .typegen.json: the project plus the frozen engines its locks use
-const saveProject = async () => { await Locks.preload(font); download(projectJSON(), fileBase() + '.typegen.json', 'application/json'); toast('Project saved'); };
+const saveProject = async () => { await Locks.preload(font); await mediaPrepareEmbed(); download(projectJSON(), fileBase() + '.typegen.json', 'application/json'); toast('Project saved'); };
