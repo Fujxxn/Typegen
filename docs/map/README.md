@@ -38,7 +38,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-panels.js` | 764 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 282 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 531 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
-| `app-hud.js` | 774 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-hud.js` | 915 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-boot.js` | 26 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
@@ -223,8 +223,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-hud.js
 
-  - 6–464  wing blade: icons, animated tooltips, hold-a-key switcher  _(459 lines)_
-  - 465–774  hold B: every brush, each with a picture of what it is for  _(310 lines)_
+  - 6–224  wing blade: icons, animated tooltips, hold-a-key switcher  _(219 lines)_
+  - 225–599  Switcher previews: worked out in idle time, kept between sessions  _(375 lines)_
+  - 600–915  hold B: every brush, each with a picture of what it is for  _(316 lines)_
 
 ### app-boot.js
 

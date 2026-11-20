@@ -163,18 +163,18 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `[` `]` | app-lettering.js:364 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
 | `Enter` | app-lettering.js:412 | `$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
 | `shadow` | app-lettering.js:456 | `if (k === 'shadow') draw(); else scheduleMaterial(0);` |
-| `Backquote` `Tab` | app-hud.js:411 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
-| `Escape` `Enter` | app-hud.js:414 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
-| `Shift` | app-hud.js:415 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |
-| `ArrowLeft` `ArrowRight` | app-hud.js:416 | `if (e.key === 'ArrowLeft' \|\| e.key === 'ArrowRight') { own(); wingHudCat(e.key === 'ArrowRight' ? 1 : -1); re…` |
-| `ArrowUp` `ArrowDown` | app-hud.js:417 | `if (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown') { own(); wingHudStep(e.key === 'ArrowDown' ? 1 : -1); retur…` |
-| `Tab` `Backquote` `Alt` | app-hud.js:442 | `if (e.key === 'Tab' \|\| e.code === 'Backquote' \|\| (e.key === 'Alt' && wingHud.key === 'vent')) {` |
-| `KeyB` | app-hud.js:735 | `if (bHeld && e.code === 'KeyB') { e.preventDefault(); e.stopImmediatePropagation(); return; } // the B that o…` |
-| `Escape` | app-hud.js:736 | `if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (brushHud.q && inSearch) { e.t…` |
-| `Enter` | app-hud.js:737 | `if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const h = brushHud, cur = h.shown.…` |
-| `ArrowDown` `ArrowRight` `ArrowUp` `ArrowLeft` | app-hud.js:738 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowRight' \|\| e.key === 'ArrowUp' \|\| e.key === 'ArrowLeft') {` |
-| `ArrowLeft` `ArrowRight` | app-hud.js:739 | `if (inSearch && (e.key === 'ArrowLeft' \|\| e.key === 'ArrowRight')) { e.stopImmediatePropagation(); return; }` |
-| `ArrowDown` `ArrowUp` `ArrowRight` | app-hud.js:741 | `const cols = catPrefs.view === 'list' ? 1 : 4, d = e.key === 'ArrowDown' ? cols : e.key === 'ArrowUp' ? -cols…` |
-| `Backspace` | app-hud.js:752 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
-| `Tab` | app-hud.js:753 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
-| `KeyB` | app-hud.js:766 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
+| `Backquote` `Tab` | app-hud.js:546 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
+| `Escape` `Enter` | app-hud.js:549 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
+| `Shift` | app-hud.js:550 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |
+| `ArrowLeft` `ArrowRight` | app-hud.js:551 | `if (e.key === 'ArrowLeft' \|\| e.key === 'ArrowRight') { own(); wingHudCat(e.key === 'ArrowRight' ? 1 : -1); re…` |
+| `ArrowUp` `ArrowDown` | app-hud.js:552 | `if (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown') { own(); wingHudStep(e.key === 'ArrowDown' ? 1 : -1); retur…` |
+| `Tab` `Backquote` `Alt` | app-hud.js:577 | `if (e.key === 'Tab' \|\| e.code === 'Backquote' \|\| (e.key === 'Alt' && wingHud.key === 'vent')) {` |
+| `KeyB` | app-hud.js:876 | `if (bHeld && e.code === 'KeyB') { e.preventDefault(); e.stopImmediatePropagation(); return; } // the B that o…` |
+| `Escape` | app-hud.js:877 | `if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (brushHud.q && inSearch) { e.t…` |
+| `Enter` | app-hud.js:878 | `if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const h = brushHud, cur = h.shown.…` |
+| `ArrowDown` `ArrowRight` `ArrowUp` `ArrowLeft` | app-hud.js:879 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowRight' \|\| e.key === 'ArrowUp' \|\| e.key === 'ArrowLeft') {` |
+| `ArrowLeft` `ArrowRight` | app-hud.js:880 | `if (inSearch && (e.key === 'ArrowLeft' \|\| e.key === 'ArrowRight')) { e.stopImmediatePropagation(); return; }` |
+| `ArrowDown` `ArrowUp` `ArrowRight` | app-hud.js:882 | `const cols = catPrefs.view === 'list' ? 1 : 4, d = e.key === 'ArrowDown' ? cols : e.key === 'ArrowUp' ? -cols…` |
+| `Backspace` | app-hud.js:893 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
+| `Tab` | app-hud.js:894 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
+| `KeyB` | app-hud.js:907 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |

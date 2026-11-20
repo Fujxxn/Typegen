@@ -222,15 +222,89 @@ const sigilLabel = () => {
   if (s && ui.sigilStyle === 'blade') return s[1] + (ui.precise ? ' · Precise' : '');
   return s ? s[1] + (v ? ' · ' + v[1] : '') : '';
 };
+/* ----- Switcher previews: worked out in idle time, kept between sessions ----- */
+// A preview is a small drawing made with the real engine, and some take a second (Snap). So they are worked out ahead:
+// in idle time (only once the pointer and the keys have been still PV_STILL ms, so drawing and scrolling never wait on
+// them), and kept in localStorage under a key made of everything that shapes them: the engine and data the stroke's lock
+// draws with (a fork is never kept: it can change under the same id), the brush's graph, the style / variation / growth,
+// the Snap brain, and the code that draws them. The stored form is toD()'s path text, which is what gets painted anyway.
+const PV_KEY = 'typegen.previews.v1', PV_MAX = 1.5e6, PV_STILL = 600;
+let pvStore = null, pvSaveTimer = 0, pvCode = '';
+function pvLoad() {
+  if (pvStore) return pvStore;
+  try { pvStore = JSON.parse(localStorage.getItem(PV_KEY) || '{}'); } catch (e) { pvStore = null; }
+  if (!pvStore || typeof pvStore !== 'object' || Array.isArray(pvStore)) pvStore = {};
+  return pvStore;
+}
+// written at most 1 s after the first preview not yet kept (a run of previews coming in does not keep postponing it),
+// and when the page goes away
+function pvSave() {
+  if (pvSaveTimer) return;
+  pvSaveTimer = setTimeout(pvWrite, 1000);
+}
+addEventListener('pagehide', () => { if (pvSaveTimer) pvWrite(); });
+function pvWrite() {
+  clearTimeout(pvSaveTimer); pvSaveTimer = 0;
+  {
+    try {
+      let s = JSON.stringify(pvStore);
+      while (s.length > PV_MAX) { const k = Object.keys(pvStore)[0]; if (!k) break; delete pvStore[k]; s = JSON.stringify(pvStore); }   // oldest first
+      localStorage.setItem(PV_KEY, s);
+    } catch (e) { /* storage full or unavailable: previews stay in memory for this session */ }
+  }
+}
+// the key part saying who draws the stroke: its locked engine + data, or the live code; null = do not keep (a fork)
+function pvWho(st, b) {
+  const k = Locks.keyOf(st, [b]), l = k && font.locks && Object.prototype.hasOwnProperty.call(font.locks, k) && !(font.unlocked && font.unlocked[k]) ? font.locks[k] : null;
+  if (l) return /^fork-/.test(String(l.engine)) ? null : l.engine + '+' + l.data;
+  const c = Locks.current();
+  return c.engine.id + '+' + c.data.id;
+}
+// kept only when it was drawn by the engine its key names: not while a lock's engine is still loading or is missing
+// (its strokes are then drawn by the live code, as a fallback)
+function pvDrewTrue(b, st) {
+  if (Locks.pending && Locks.pending()) return false;
+  const k = Locks.keyOf(st, [b]), l = k && font.locks && Object.prototype.hasOwnProperty.call(font.locks, k) && !(font.unlocked && font.unlocked[k]) ? font.locks[k] : null;
+  return !l || !!Locks.engineFor(l.engine, l.data);
+}
+function pvKey(b, st, rest) {
+  const who = pvWho(st, b);
+  if (!who) return null;
+  if (!pvCode) pvCode = Locks.hash(sigilPreviewD.toString() + previewInk.toString() + toD.toString());
+  const meta = (window.SNAP_BRAIN_TRAINED && window.SNAP_BRAIN_TRAINED.meta) || {};
+  return [pvCode, who, Locks.hash(JSON.stringify([b.nodes, b.links])), rest, snapBrain.on ? 1 : 0, meta.steps || 0, meta.memories || 0].join('|');
+}
+
 // A small fixed drawing (a carrier, a blade leaving it, a stroke alongside) in the given style, for the card's picture.
+// sigilPreviewD(b, style, variant) -> the drawing as path text (worked out, or from memory / the stored previews);
+// sigilPreviewReady() says whether that is instant; sigilPreview() paints it into a canvas.
 const sigilSamples = new Map();
+const sigilMemKey = (b, style, variant) => b.id + '|' + style + '|' + variant + '|' + ui.sigilGrow;
+function sigilPreviewReady(style, variant, b = flowBrush()) {
+  if (!b || sigilSamples.has(sigilMemKey(b, style, variant))) return true;
+  const pk = pvKey(b, sigilProbe(b, style, variant), sigilRest(style, variant));
+  return !!(pk && Object.prototype.hasOwnProperty.call(pvLoad(), pk));
+}
+// one stroke as the preview draws it, for its lock key (all three strokes share it)
+const sigilProbe = (b, style, variant) => { const sty = BR.SIGIL_STYLES[style] ? [style, variant, ui.sigilGrow].join('|') : ''; return { brush: b.id, ...(sty ? { sty } : {}), ...(style === 'precise' || (style === 'blade' && variant === 'precise') ? { pc: 1 } : {}) }; };
+// what else shapes it: the style, variation, growth, and the font's guide lines (Snap draws on its own fixed ones)
+const sigilRest = (style, variant) => style + '|' + variant + '|' + ui.sigilGrow + '|' + (style === 'snap' ? '' : JSON.stringify(font.metrics));
 function sigilPreview(cvs, style, variant) {
-  const g = cvs.getContext('2d'), W = cvs.width, H = cvs.height, b = flowBrush(), key = (b ? b.id : '') + '|' + style + '|' + variant + '|' + ui.sigilGrow;
+  const g = cvs.getContext('2d'), W = cvs.width, H = cvs.height, b = flowBrush();
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   if (!b) return;
-  let out = sigilSamples.get(key);
-  if (!out) {
-    out = [];
+  const d = sigilPreviewD(b, style, variant);
+  const k = Math.min(W / 12, H / 6.4);
+  g.save(); g.scale(k, k); g.fillStyle = '#111'; g.fill(new Path2D(d), 'nonzero'); g.restore();
+}
+function sigilPreviewD(b, style, variant) {
+  const key = sigilMemKey(b, style, variant);
+  let d = sigilSamples.get(key);
+  if (d !== undefined) return d;
+  const pk = pvKey(b, sigilProbe(b, style, variant), sigilRest(style, variant)), store = pvLoad();
+  if (pk && Object.prototype.hasOwnProperty.call(store, pk)) { d = store[pk]; sigilSamples.set(key, d); return d; }
+  let out = [];
+  {
     try {
       const sty = BR.SIGIL_STYLES[style] ? [style, variant, ui.sigilGrow].join('|') : '', line = (f, n = 40) => { const p = []; for (let i = 0; i <= n; i++) p.push(...f(i / n)); return p; };
       const drawn = [
@@ -241,26 +315,28 @@ function sigilPreview(cvs, style, variant) {
       // (Snap and Marble are drawn coarsely: their snapped blades and webs are the slow ones)
       out = previewInk(drawn.map(st => (style === 'snap' ? { ...st, amount: ui.sigilGrow } : st)), [b], { quick: style === 'snap' || style === 'marble', budget: 3e5, metrics: style === 'snap' ? { ascent: 99, descent: 99, cap: 99, xh: 99 } : font.metrics, brain: style === 'snap' ? brainUse() : null });
     } catch (err) { out = []; }
-    sigilSamples.set(key, out);
   }
-  const k = Math.min(W / 12, H / 6.4);
-  g.save(); g.scale(k, k); g.fillStyle = '#111'; g.fill(new Path2D(toD(out)), 'nonzero'); g.restore();
+  d = toD(out);
+  sigilSamples.set(key, d);
+  if (pk && out.length && pvDrewTrue(b, sigilProbe(b, style, variant))) { store[pk] = d; pvSave(); }   // (a failed or fallback drawing is not kept)
+  return d;
 }
 function sigilHudOpen(sub) {
   if (tool !== 'brush' || !flowBrush()) return false;
   const bid = flowBrush().id, styleName = id => (SIGIL_STYLE_LIST.find(x => x[0] === id) || [])[1] || id;
   const keys = 'scroll to switch<br><kbd>Tab</kbd> style &nbsp; <kbd>Shift</kbd><kbd>Tab</kbd> variation';
   const sty = ui.sigilStyle, name = (SIGIL_STYLE_LIST.find(x => x[0] === sty) || SIGIL_STYLE_LIST[0])[1], vars = SIGIL_VARIANTS[sty];
-  if (!sub) wingHud = { key: 'sigil', title: 'Cyber sigil style', list: SIGIL_STYLE_LIST, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, id, ui.sigilVar[id] || ''),
-    idx: Math.max(0, SIGIL_STYLE_LIST.findIndex(x => x[0] === sty)), pick: id => { ui.sigilStyle = id; syncBar(); draw(); } };
-  else if (sty === 'blade') wingHud = { key: 'sigilvar', title: name + ': Precise', list: BLAYDZ_MODES, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, 'blade', id),
-    idx: ui.precise ? 1 : 0, pick: id => { ui.precise = id === 'precise'; syncBar(); draw(); } };
-  else if (vars) wingHud = { key: 'sigilvar', title: name + ' variation', list: vars, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, sty, id),
-    idx: Math.max(0, vars.findIndex(x => x[0] === ui.sigilVar[sty])), pick: id => { ui.sigilVar[sty] = id; syncBar(); draw(); } };
+  if (!sub) wingHud = { key: 'sigil', title: 'Cyber sigil style', list: SIGIL_STYLE_LIST, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, id, ui.sigilVar[id] || ''), ready: id => sigilPreviewReady(id, ui.sigilVar[id] || ''),
+    idx: Math.max(0, SIGIL_STYLE_LIST.findIndex(x => x[0] === sty)), pick: id => { ui.sigilStyle = id; hudPicked(); } };
+  else if (sty === 'blade') wingHud = { key: 'sigilvar', title: name + ': Precise', list: BLAYDZ_MODES, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, 'blade', id), ready: id => sigilPreviewReady('blade', id),
+    idx: ui.precise ? 1 : 0, pick: id => { ui.precise = id === 'precise'; hudPicked(); } };
+  else if (vars) wingHud = { key: 'sigilvar', title: name + ' variation', list: vars, g: 'sigil', keys, preview: (cvs, id) => sigilPreview(cvs, sty, id), ready: id => sigilPreviewReady(sty, id),
+    idx: Math.max(0, vars.findIndex(x => x[0] === ui.sigilVar[sty])), pick: id => { ui.sigilVar[sty] = id; hudPicked(); } };
   else wingHud = { key: 'sigilvar', title: name + ' variation', list: [['', 'No variations', name + ' has no variations. Press Shift for its styles.', '']], g: 'sigil', keys,
     preview: cvs => sigilPreview(cvs, sty, ''), idx: 0, pick: () => {} };
   wingHud.cats = [['sigil', 'Style', () => sigilHudOpen(false)], ['sigilvar', 'Variation', () => sigilHudOpen(true)]];
   wingHudDraw();
+  sigilWarm();
   return true;
 }
 function ribHudOpen(sub) {
@@ -330,16 +406,58 @@ function wingHudCat(d) {
   const n = h.cats.length, i = Math.max(0, h.cats.findIndex(c => c[0] === h.key));
   h.cats[((i + d) % n + n) % n][2]();
 }
-// Each preview is drawn once and kept, so the first pass through a list should not wait on it: draw the rest of the
-// list ahead of time, one per turn, while the card is up.
+// Each preview is drawn once and kept, so the first pass through a list should not wait on it: the previews are drawn
+// ahead of time, one per idle moment (warmQueue), and only once the pointer, wheel and keys have been still PV_STILL ms
+// (a preview can take a second, and must not land in the middle of a stroke or a scroll).
 const hudWarmCvs = document.createElement('canvas'); hudWarmCvs.width = 40; hudWarmCvs.height = 22;
-let hudWarmJob = 0;
+let lastInput = 0, warmQ = [], warmOn = false;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+const onIdle = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 3000 }) : fn => setTimeout(fn, 60);
+// jobs: [{ ready() -> bool, run() }]; a new call puts its jobs first (the card in hand matters most), old ones after
+function warmQueue(jobs) {
+  warmQ = [...jobs, ...warmQ.filter(j => !jobs.some(n => n.id === j.id))];
+  if (!warmOn) { warmOn = true; onIdle(warmStep); }
+}
+function warmStep() {
+  while (warmQ.length && warmQ[0].ready()) warmQ.shift();
+  if (!warmQ.length) { warmOn = false; return; }
+  const still = performance.now() - lastInput;
+  if (still < PV_STILL) { setTimeout(() => onIdle(warmStep), PV_STILL - still + 20); return; }
+  const job = warmQ.shift();
+  try { job.run(); } catch (err) { /* left for when it is asked for */ }
+  onIdle(warmStep);
+}
 function hudWarm(h) {
-  clearTimeout(hudWarmJob);
   if (!h.preview) return;
-  const todo = h.list.map(x => x[0]).filter((_, i) => i !== h.idx);
-  const step = () => { if (wingHud !== h || !todo.length) return; try { h.preview(hudWarmCvs, todo.shift()); } catch (err) { /* left for later */ } hudWarmJob = setTimeout(step, 0); };
-  hudWarmJob = setTimeout(step, 30);
+  warmQueue(h.list.map(x => x[0]).filter((_, i) => i !== h.idx).map(id => ({
+    id: h.key + ':' + id,
+    ready: () => !!(h.ready && h.ready(id)) || (!h.ready && h._done && h._done.has(id)),
+    run: () => { h.preview(hudWarmCvs, id); (h._done || (h._done = new Set())).add(id); },
+  })));
+}
+// The Cyber sigil previews for every brush that has them, from the start: by the time Tab is first held they are there.
+function sigilWarm() {
+  const jobs = [];
+  for (const b of font.brushes) {
+    if (!b.nodes.some(n => n.type === 'flow')) continue;
+    const add = (style, variant) => jobs.push({ id: 'sigil:' + b.id + ':' + style + ':' + variant, ready: () => sigilPreviewReady(style, variant, b), run: () => sigilPreviewD(b, style, variant) });
+    const cur = SIGIL_STYLE_LIST.find(x => x[0] === ui.sigilStyle) ? ui.sigilStyle : 'blade';
+    for (const [id] of [...SIGIL_STYLE_LIST].sort((x, y) => (y[0] === cur) - (x[0] === cur) || (x[0] === 'snap') - (y[0] === 'snap'))) add(id, ui.sigilVar[id] || '');   // the one in hand first, Snap (the slow one) last
+    for (const [id] of BLAYDZ_MODES) add('blade', id);
+  }
+  warmQueue(jobs);
+}
+setTimeout(sigilWarm, 800);                    // (after boot: app-boot.js runs once every app file is in)
+// a pick made on the card: the strip and the canvas follow once per frame, however fast the wheel turns
+let hudSyncReq = 0;
+function hudPicked() { if (!hudSyncReq) hudSyncReq = requestAnimationFrame(() => { hudSyncReq = 0; syncBar(); draw(); }); }
+// while a preview is being worked out: the card shows at once, with this where the picture goes
+function pvPlaceholder(cvs) {
+  const g = cvs.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, cvs.width, cvs.height);
+  g.fillStyle = '#b8b8b8'; g.font = Math.round(cvs.height / 12) + 'px Inter, "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('drawing preview…', cvs.width / 2, cvs.height / 2);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
 }
 function wingHudStep(d) {
   if (!wingHud) return;
@@ -383,14 +501,17 @@ function wingHudDraw() {
   el.querySelector('.wh-keys').innerHTML = wingHudKeys(h);
   if (h._warmed !== true) { h._warmed = true; hudWarm(h); }
   const list = el.querySelector('.wh-list');
-  list.replaceChildren();
-  h.list.forEach(([id, name, , svg], i) => {
-    const bt = document.createElement('button');
-    bt.className = i === h.idx ? 'on' : '';
-    bt.innerHTML = `<svg viewBox="0 0 32 32">${svg}</svg><span>${name}</span>`;
-    bt.onclick = () => { h.idx = i; h.pick(id); wingHudDraw(); };
-    list.append(bt);
-  });
+  if (list._of !== h.list) {                             // built once per list; a scroll step only moves the lit one
+    list._of = h.list;
+    list.replaceChildren();
+    h.list.forEach(([id, name, , svg], i) => {
+      const bt = document.createElement('button');
+      bt.innerHTML = `<svg viewBox="0 0 32 32">${svg}</svg><span>${name}</span>`;
+      bt.onclick = () => { const H = wingHud; if (!H) return; H.idx = i; H.pick(H.list[i][0]); wingHudDraw(); };
+      list.append(bt);
+    });
+  }
+  [...list.children].forEach((bt, i) => { bt.className = i === h.idx ? 'on' : ''; });
   if (fresh) {                                           // placed once, beside the pointer, kept on screen
     const w = el.offsetWidth, hh = el.offsetHeight;
     el.style.left = (wingMouse.x + 18 + w <= innerWidth - 8 ? wingMouse.x + 18 : Math.max(8, wingMouse.x - 18 - w)) + 'px';
@@ -400,7 +521,21 @@ function wingHudDraw() {
   if (on) list.scrollTop = clamp(on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2, 0, list.scrollHeight);
   const cvs = el.querySelector('canvas'), stamp = {};
   el._stamp = stamp;
-  if (h.preview) { h.preview(cvs, cur[0]); return; }
+  if (h.preview) {
+    if (!h.ready || h.ready(cur[0])) { h.preview(cvs, cur[0]); return; }
+    // not worked out yet: the card goes up now, the picture follows once it is on screen, the wheel and keys have rested
+    // a moment (scrolling straight past a slow one never waits on it), and it is still the one in hand
+    pvPlaceholder(cvs);
+    const id = cur[0], wanted = () => wingHud === h && el._stamp === stamp && !el.hidden && h.list[h.idx][0] === id;
+    const later = () => {
+      if (!wanted()) return;
+      const rest = performance.now() - lastInput;
+      if (rest < 250) { setTimeout(later, 260 - rest); return; }
+      h.preview(cvs, id);
+    };
+    requestAnimationFrame(() => setTimeout(later, 0));
+    return;
+  }
   wingPlay(cvs, { g: h.g, id: cur[0] }, () => wingHud === h && el._stamp === stamp && !el.hidden);
 }
 // These listeners run before the app's own key handling, and keep Tab from opening the glyph picker while the wing
@@ -539,9 +674,15 @@ function brushThumbWarm(list) {
     if (!job) return;
     const t = brushThumbOf(job[0]);
     t.sig = job[1]; brushThumb(t.cvs, job[0]);
-    brushThumbJob = setTimeout(step, 0);              // one picture a turn, so the pointer and keys stay live
+    next();
   };
-  brushThumbJob = setTimeout(step, 0);
+  // one picture a turn, so the pointer and keys stay live; the warm-up at startup (no list) also waits until they are
+  // still (PV_STILL), so it never lands in a stroke. With the card up (a list), the pictures come at once.
+  const next = () => {
+    const wait = list ? 0 : PV_STILL - (performance.now() - lastInput);
+    brushThumbJob = wait > 0 ? setTimeout(next, wait + 20) : setTimeout(step, 0);
+  };
+  next();
 }
 setTimeout(() => brushThumbWarm(), 400);
 // The catalogue. Held, it works as before: scroll or click, let B go to draw. As soon as you type, click a tab, a star

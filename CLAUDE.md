@@ -59,6 +59,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 ## Rules that save time
 
 - **`brushes.js` and `helpers.js` bytes are hashed into brush-lock engine ids.** Any edit (even a comment) makes a new engine id. That is fine for real brush work; don't touch them for cosmetic reasons. Their comments still name old paths (`_test/sigil-refs/…`, `_test/rib-out/…`, `_test/ribseeds/…`) — see the mapping below.
+- **Switcher previews are kept between sessions** in localStorage (`typegen.previews.v1`, max 1.5 MB), keyed by engine + data id, brush graph, style / variation / growth, guides, Snap brain and a hash of the preview code, so they never go stale by themselves. They are worked out in idle time after 600 ms without input (`warmQueue` in `app-hud.js`).
 - **The app files share one scope.** `app.js` and `app-*.js` are classic scripts: a top-level `const`/`function` in one is visible in all the others. Code that runs at load can only call functions from its own file or an earlier one. Event handlers can call anything. Boot is in `app-boot.js`, which loads last. A new top-level name must not clash with one in another app file (that's a SyntaxError at load).
 - `?v=` tags in `index.html`: a project hook (`.claude/settings.json`, PostToolUse on Edit/Write) bumps the tag of any root `.js`/`.css` that Claude edits. For edits made some other way, run `node _test/tools/bump-version.js --changed`. `node _test/check.js` fails when a changed file still has its old tag.
 - `sigil-seeds.js` `refs` still say `_test/sigil-refs/…` (it is lock data); `seedlib.js` remaps that to `references/sigil/` when loading.
@@ -86,6 +87,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `node _test/regress/run.js --locks` / `--fork` | lock routing, isolation, forks | ~2 min |
 | `node _test/regress/run.js --as-locked [--write]` | the user's REAL locks/forks from `engines/` vs `baseline-locked.json` | ~1 min |
 | `node _test/regress/ui.js <scene>` | headless UI scenes (menubar, prefs, nopadlocks, toast, …), screenshots in `_test/regress/ui-shots/` | ~30 s each |
+| `node _test/tools/perf.js [switcher]` | real-clock timings in headless Edge over DevTools (first session, after idle, second session): Switcher open / scroll step. `--root <dir>` measures another copy, e.g. an old commit | ~1 min |
 | `node _test/tools/map.js --check` | `docs/map/` matches the code (exit 1 if stale; plain run rewrites it) | <1 s |
 
 ## Brush locks: how to change a brush
