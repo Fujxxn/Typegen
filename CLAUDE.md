@@ -44,6 +44,36 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 - `.ignore` hides `backups/` and frozen `engines/` copies from search (Grep/Glob/rg). To search them, pass the path explicitly or use `rg --no-ignore`.
 - Render scripts that `fetch('/save/…')` need the save server: launch config `typegen-rib` (`_test/savesrv.py`, port 5211).
 
+## Version history (git, local only)
+
+- The repo is local: no remote, no GitHub. Commit label is "Typegen <typegen@localhost>" (repo-local config).
+- Commit after each finished piece of work with a short plain note. `backups/`, `passes/`, `training-data/` and `.superpowers/` are not versioned (`.gitignore`), and neither are app-written state files (`version.js`, `engines/token.js`, `engines/locks.json`, `engines/forks-applied.json`).
+- Prefer `git diff` / `git restore` over `backups/` copies for undo and review. `backups/` remains for pre-git history.
+
+## Checks
+
+| Command | What it checks | Time |
+|---|---|---|
+| `node --test _test/locks.test.js _test/regress/plug.test.js` | lock logic; app talks to the engine only through the plug | seconds |
+| `node --test _test/*.test.js` | all Node unit tests | seconds |
+| `python -W ignore -m unittest _test/test_autoupdate.py` | watcher, endpoint, `--fork`, `--snapshot` | ~10 s |
+| `node _test/regress/run.js` | 35 letters, pixel-exact vs `baseline.json` (live code) | ~1 min |
+| `node _test/regress/run.js --locks` / `--fork` | lock routing, isolation, forks | ~2 min |
+| `node _test/regress/run.js --as-locked [--write]` | the user's REAL locks/forks from `engines/` vs `baseline-locked.json` | ~1 min |
+| `node _test/regress/ui.js <scene>` | headless UI scenes (menubar, prefs, nopadlocks, toast, …), screenshots in `_test/regress/ui-shots/` | ~30 s each |
+
+## Brush locks: how to change a brush
+
+- Every brush / style is locked to a frozen engine copy (spec: `docs/superpowers/specs/2026-11-20-brush-locks-design.md`). Lock controls live only in Edit › Preferences › Brush locks.
+- One-brush change: `python autoupdate.py --fork 'cybersigil|spire'` (quote the key), run `--as-locked --write`, edit the printed `engines/fork-*.js`, run `--as-locked` — only that key's cases may change. Never ask the user to unlock.
+- Before editing `brushes.js` itself: `python autoupdate.py --snapshot`. Plain `run.js` tests live code only.
+- Never reshape a preset through a `brushVersion` migration in `app.js` (it overwrites locked graphs).
+
+## Working style
+
+- Small UI changes: build directly and run the relevant checks once at the end; no per-step reviewer. Builder + reviewer is for brush-engine and lock work.
+- One session per file at a time; check `git status` before starting.
+
 ## Old path → new path (2026-11-20 reorg; full move list in `docs/logs/reorg-2026-11-20.txt`)
 
 | Old | New |
