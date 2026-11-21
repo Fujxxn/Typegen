@@ -262,7 +262,7 @@
       if (!vis(el)) continue;
       if (!nameOf(el)) set(el.title ? 'titleOnly' : 'unnamed')(tag(el));
       const r = el.getBoundingClientRect();
-      if ((r.width < 23.5 || r.height < 23.5) && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.getAttribute('role') !== 'separator') set('small')(tag(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+      if ((r.width < 23.5 || r.height < 23.5) && r.width > 1.5 &&!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.getAttribute('role') !== 'separator') set('small')(tag(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
       if (el.classList.contains('on') && !el.hasAttribute('aria-pressed') && !el.hasAttribute('aria-checked') && !el.hasAttribute('aria-selected') && !el.hasAttribute('aria-current') && !el.hasAttribute('aria-expanded')) set('onNoState')(tag(el));
     }
     for (const el of document.querySelectorAll('.ui *, .panel *, #pop *, dialog[open] *, #brushHud *, #wingHud *')) {
@@ -769,7 +769,7 @@
         const shown = ['colours', 'props', 'material', 'style', 'layers'].filter(seen);
         need(shown.length === 5, 'not every docked window shows: ' + shown);
         const rr = shown.map(R), lg = R('glyphs');
-        for (const [i, r] of rr.entries()) need(r.h >= 32 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
+        for (const [i, r] of rr.entries()) need(r.h >= 28 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
         const sum = rr.reduce((a, r) => a + r.h, 0);
         need(Math.abs(sum - (420 - 68)) < 1.5, 'the column is not filled exactly: ' + sum);
         need($$('.panel.dock-right.collapsed').length >= 2, 'places that do not fit did not fold to their header');
@@ -818,7 +818,7 @@
         const pe2 = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, bubbles: true }));
         pe2(ph2, 'pointerdown', p2.left + 60, p2.top + 12); pe2(document, 'pointermove', p2.left + 20, p2.top + 60);
         need(Math.abs($('#p-layers').getBoundingClientRect().top - lr.top) < 1, 'lifting a docked window re-flowed the column (Layers moved ' + Math.round(lr.top) + ' -> ' + Math.round($('#p-layers').getBoundingClientRect().top) + '; colours ' + Math.round($('#p-colours').getBoundingClientRect().height) + ($('#p-colours').classList.contains('collapsed') ? 'C' : '') + '; before ' + JSON.stringify(res.beforeLift) + ')');
-        need(!$('#dockGhost').hidden, 'no placeholder where the lifted window was');
+        need(!$('#dockGhost').hidden || !$('#p-colours').hidden, 'no placeholder (or the next tab of its group) where the lifted window was');      // (Properties shares its place with Colours: Colours shows there while Properties is lifted)
         const lr2 = $('#p-layers .panel-head').getBoundingClientRect();
         pe2(document, 'pointermove', lr2.left + 60, lr2.top + 12); pe2(document, 'pointerup', lr2.left + 60, lr2.top + 12);
         need(!document.body.classList.contains('win-dragging') && T.docks.right.slots.some(x => x.ids.includes('props') && x.ids.includes('layers')), 'Properties did not join Layers as a tab where Layers was: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)));
@@ -937,6 +937,25 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (/^look-/.test(scene)) {
+      // for looking at, not checking: every window of one mode, floated side by side (look-design, look-font, look-lettering).
+      // Screenshot at 1900 x 1200: msedge --headless --screenshot=... --window-size=1900,1200 "index.html?regress&ui=look-design"
+      const mode = scene.slice(5);
+      T.setMode(mode); await wait(150);
+      if (mode !== 'design') { T.ui.nib = 'brush:cybersigil'; T.setTool('brush'); }
+      T.docks.left.slots = []; T.docks.right.slots = [];
+      let x = 60, y = 80, rowH = 0;
+      for (const id of Object.keys(T.layout)) {
+        try { T.togglePanel(id, true); } catch (e) { continue; }
+        await wait(60);
+        const el = $('#p-' + id);
+        if (!el || el.hidden) continue;
+        const w = el.offsetWidth, h = el.offsetHeight;
+        if (x + w > innerWidth - 10) { x = 60; y += rowH + 12; rowH = 0; }
+        Object.assign(T.layout[id], { x, y }); x += w + 12; rowH = Math.max(rowH, h);
+      }
+      T.applyPanels(); await wait(300);
+      res.ok = true; done();
     } else if (scene === 'a11y') {
       // accessibility: every mode with every window open; names, states, target sizes, contrast, keyboard (see a11yFacts below)
       res.modes = {};

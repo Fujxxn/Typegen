@@ -18,7 +18,7 @@ const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typ
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
 const DESIGN_ONLY = new Set(['layers', 'props', 'colours']);
 const FLOAT_ONLY = new Set([]);         // (every window docks)
-const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 32, STATUS_H = 24;
+const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 28, STATUS_H = 24;
 const MIN_COL = 180, MIN_CANVAS = 300, MIN_SLOT = SLOT_HEAD + 64;     // a column, the canvas left between the columns, an open place
 // a column's width on screen: what was set, but never so wide that the canvas gets narrower than MIN_CANVAS
 function colW(side) {
@@ -58,7 +58,9 @@ function contentH(id, w) {
   return PANEL_MIN[id] || MIN_SLOT;      // (not measured at this width yet: the guess; it opens, is measured, and the next frame is exact)
 }
 const contentKnown = (id, w) => !!fitH[id] && fitW[id] === Math.round(w);
-const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]; return Math.max(MIN_SLOT, PANEL_FIT.has(id) ? contentH(id, w) : PANEL_MIN[id] || 0); };
+const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]; return Math.max(MIN_SLOT, fitsAlone(c) ? contentH(id, w) : Math.max(0, ...c.slot.ids.filter(shownIn).map(i => PANEL_MIN[i] || 0))); };
+// a place takes its window's fixed size only when that window is alone in it: a place shared as tabs keeps one height whichever tab is in front (or lifted)
+const fitsAlone = c => c.slot.ids.length === 1 && PANEL_FIT.has(c.slot.ids[0]);
 // Every open place gets its minimum first; only the room left over is shared by the places' weights (f), so no window
 // is squeezed below its content and the column still adds up exactly.
 function slotHeights(cols, total, w = 0) {
@@ -73,7 +75,7 @@ function slotHeights(cols, total, w = 0) {
     if (open[k] && cols[k].slot !== lastOpened && open.filter(Boolean).length > 1) open[k] = false;
   }
   // a window whose content has one size (Colours) takes exactly that; the room left goes to the ones that grow
-  const fits = cols.map((c, k) => open[k] && PANEL_FIT.has(placedIds(c)[0] || c.vis[0]));
+  const fits = cols.map((c, k) => open[k] && fitsAlone(c));
   if (!fits.some((f, k) => open[k] && !f)) fits.fill(false);          // (all fixed: they share as usual)
   const m = mins(), extra = Math.max(0, total - sum(m)), sumF = cols.reduce((a, c, k) => a + (open[k] && !fits[k] ? c.slot.f : 0), 0) || 1;
   const hs = cols.map((c, k) => m[k] + (open[k] && !fits[k] ? Math.floor(extra * c.slot.f / sumF) : 0));

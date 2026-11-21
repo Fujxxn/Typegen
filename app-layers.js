@@ -358,7 +358,6 @@ function processorRows(l, ink) {
     const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') }, head, ...procSettings(it.key, l));
     rows.push(card);
   }
-  if (!rows.slice(1).length) rows.push(mk('div', { className: 'proc-empty', textContent: 'Nothing yet: + adds a drop shadow, an outline, colour & blur or a material.' }));
   return rows;
 }
 function procSettings(key, l) {

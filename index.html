@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-qiejx6">
+<link rel="stylesheet" href="styles.css?v=20261121-qim79a">
 </head>
 <body>
 
@@ -151,7 +151,6 @@
   <canvas id="brushPreview" title="Live sample of this brush"></canvas>
   <div id="nodeArea" role="group" aria-label="Brush graph. Tab to a node; Left and Right follow its wires, Up and Down step through the nodes, the menu key connects, disconnects, adds or deletes">
     <div id="nodeLayer"><svg id="nodeWires"></svg></div>
-    <div id="nodeHint"><kbd>Tab</kbd> add <kbd>F</kbd> fit <kbd>Ctrl F</kbd> find</div>
   </div>
 </section>
 
@@ -293,6 +292,7 @@
     <span class="p-title p-ico" title="Processor"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg><span class="sr">Processor</span></span>
     <span id="procBrush" class="proc-brush"></span>
     <span class="spacer"></span>
+    <button id="procClear" class="icon-btn" title="Clear: remove every temporary node from this brush (nothing here is saved with the project)" aria-label="Clear"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <div class="proc-bar">
@@ -300,11 +300,6 @@
   </div>
   <div class="panel-body" id="procList"></div>
   <p class="muted proc-empty" id="procEmpty"></p>
-  <div class="proc-foot">
-    <span class="proc-tag" title="Nothing here is saved with the project">Temporary</span>
-    <span class="spacer"></span>
-    <button id="procClear" class="icon-btn" title="Clear: remove every temporary node from this brush" aria-label="Clear" data-label="Clear"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
-  </div>
 </section>
 
 <div id="dockHint" class="ui" hidden></div>
@@ -439,16 +434,16 @@
 <script src="app-finish.js?v=20261121-qhhcig"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
 <script src="app-ui.js?v=20261121-qi0ha1"></script>
-<script src="app-dock.js?v=20261121-qiejx6"></script>
+<script src="app-dock.js?v=20261121-qim79a"></script>
 <script src="app-scrub.js?v=20261121-pmwrni"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-pmk5zv"></script>
 <script src="app-lettering.js?v=20261121-qggxzd"></script>
 <script src="app-hud.js?v=20261121-qi2b87"></script>
 <script src="app-design.js?v=20261121-qgazwk"></script>
-<script src="app-layers.js?v=20261121-qhzghs"></script>
+<script src="app-layers.js?v=20261121-qim79a"></script>
 <script src="app-text.js?v=20261121-pnshst"></script>
-<script src="app-colours.js?v=20261121-qf0etd"></script>
+<script src="app-colours.js?v=20261121-qim79a"></script>
 <script src="app-status.js?v=20261121-qi0htx"></script>
 <script src="app-media.js?v=20261121-pkx1ig"></script>
 <script src="app-boot.js?v=20261121-pmwrni"></script>

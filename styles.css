@@ -968,3 +968,78 @@ body:not(.lbl-icons) .ly-tools { display: grid; grid-template-columns: repeat(au
 body:not(.lbl-icons) .ly-tools .ly-tog[data-label] { width: auto; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ly-sec2 + .ly-sec2 { margin-top: 4px; }
 body:not(.lbl-icons) .ly-tools > :only-child { grid-column: 1 / -1; justify-self: start; max-width: 100%; }      /* (a switch on its own shows its whole name) */
+
+/* ======================================================================================================================
+   Compact: every window says only what is needed, in less room. One type size (11 px), 24 px rows, 28 px headers.
+   Removed from view: count badges (the status bar counts), the fold arrow (double-click a header; it still takes
+   keyboard focus), hint paragraphs under the element grids (each button's tooltip says the same), the brush chip in
+   the Processor header (the options bar names the brush), Place in the Layers header (it is in the ... menu).
+   ====================================================================================================================== */
+/* headers */
+.panel-head { font-size: 11px; padding: 3px 4px 3px 10px; gap: 4px; min-height: 28px; }
+.panel.dock-left > .panel-head, .panel.dock-right > .panel-head { min-height: 28px; padding: 0 4px 0 10px; }
+#p-layers .panel-head { padding-top: 0; padding-bottom: 0; }
+.panel-head .icon-btn { width: 24px; height: 24px; }
+.p-count, .p-tab-n, .proc-brush, #lyPlace { display: none !important; }
+.p-fold:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; border: 0; }
+.panel > .panel-head > .p-close { opacity: 0; }
+.panel > .panel-head:hover > .p-close, .panel > .panel-head:focus-within > .p-close, .panel.floating > .panel-head > .p-close { opacity: 1; }
+.p-tab { padding: 2px 7px; }
+/* rows and bodies */
+.panel-body.pad { padding: 6px 10px 8px; }
+.row { min-height: 24px; gap: 6px; }
+.row > span { width: 72px; }
+.row input[type="number"], .row select, .row input:not([type]) { height: 22px; padding: 2px 6px; }
+.seg { margin-bottom: 4px; }
+.seg button { padding: 3px 0; }
+body:not(.lbl-icons) .seg button[data-label] { font-size: 11px; }
+.muted { line-height: 14px; }
+#circuitHint, #ironHint, #wingHint { display: none; }
+.el-grid { gap: 3px; margin-bottom: 4px; }
+.el-grid button { padding: 4px 0 2px; gap: 1px; }
+.el-grid svg { width: 24px; height: 24px; }
+#p-wing .p-sub { margin: 6px 0 3px; }
+/* glyphs: smaller tiles, more per row */
+.set-title { padding: 6px 10px 3px; font-size: 10px; }
+.tiles { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; padding: 0 8px; }
+.tile { padding: 2px; border-radius: 4px; }
+.tile .ph { font-size: 13px; }
+#glyphList { padding-bottom: 8px; }
+/* layers */
+.ly-row { padding: 1px 3px; }
+.ly-name, .ly-rename { font-size: 11px; }
+.ly-thumb { width: 28px; height: 20px; }
+/* properties */
+#lyProps { padding: 0 8px 4px; }
+.ly-sec2 { padding: 0 0 4px; }
+.ly-sec2 + .ly-sec2 { margin-top: 0; }
+.ly-sechead { height: 24px; font-size: 11px; }
+.ly-pbody { padding-top: 0; }
+.ly-prow, #lyProps .row { min-height: 24px; }
+.ly-prow select { height: 22px; font-size: 11px; }
+#lyProps .row > span, #lyProps .row.check > span { font-size: 11px; }
+.ly-tog, .ly-add { height: 24px; }
+body:not(.lbl-icons) .ly-tools { gap: 3px; padding: 2px 0; }
+.ly-num input { height: 22px; font-size: 11px; }
+.proc-head { min-height: 24px; font-size: 11px; }
+.proc-card { padding: 0 6px 4px; margin: 3px 0 4px; }
+/* colours */
+#colourBody { padding: 6px 8px 8px; }
+.col-targets { margin-bottom: 6px; }
+.col-targets button { padding: 3px 0; }
+.col-now { margin-bottom: 6px; gap: 6px; }
+.col-pick { width: 36px; height: 24px; }
+.col-hex { height: 24px; font-size: 11px; flex: 1; min-width: 0; }
+.col-title { margin: 6px 0 3px; font-size: 10px; }
+.col-grid { gap: 3px; grid-template-columns: repeat(auto-fill, minmax(20px, 1fr)); }
+.col-grid .col-sw { max-width: 26px; max-height: 26px; }
+/* processor */
+.proc-bar { padding: 6px 8px 2px; }
+#procAdd { height: 24px; }
+#procList { padding: 4px 8px; gap: 4px; }
+.proc-empty { margin: 4px 10px 6px; }
+.pc-name b { font-size: 11px; }
+.pc-name { padding: 1px 4px; }
+/* preview */
+#pvText { font-size: 11px; }
+.p-tab { min-height: 24px; }      /* (still a 24 px target) */
