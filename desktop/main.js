@@ -24,12 +24,6 @@ if (process.platform === 'win32') app.setAppUserModelId('local.typegen.app');
 const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null; };
 const has = name => process.argv.includes('--' + name);
 if (arg('profile')) app.setPath('userData', path.resolve(arg('profile')));     // (checks only) a throwaway profile, not the user's
-// One interface pixel is one screen pixel, as in Photoshop (which ignores Windows' 125% / 150% display scaling): a browser
-// multiplies every size by that scaling, so 12 px type came out 18 px on a 150% display. The interface is drawn 20%
-// larger than that (1.2), which the user found easier to read. --ui-scale=1 gives the exact Photoshop sizes,
-// --ui-scale=1.5 the browser's; --ui-scale=system follows Windows.
-const UI_SCALE = arg('ui-scale') || '1.2';
-if (UI_SCALE !== 'system' && +UI_SCALE > 0) app.commandLine.appendSwitch('force-device-scale-factor', String(+UI_SCALE));
 const isApp = dir => !!dir && fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'brushes.js'));
 
 function findRoot() {
@@ -43,6 +37,14 @@ function findRoot() {
   return { dir: path.join(process.resourcesPath, 'app-files'), live: false };
 }
 const ROOT = findRoot();
+// Interface scale. Windows' 125% / 150% display scaling is ignored, as Photoshop ignores it (a browser multiplies every
+// size by it, so 12 px type came out 18 px on a 150% display). The scale comes from desktop/settings.json in the app
+// folder ({ "uiScale": 1.2 }), read at every start, so changing it needs a restart and no rebuild. 1 is one interface
+// pixel per screen pixel (the exact Photoshop sizes), 1.5 the browser's sizes on this display, "system" follows Windows.
+// --ui-scale=<n|system> overrides the file for one run.
+const SETTINGS = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT.dir, 'desktop', 'settings.json'), 'utf8')) || {}; } catch (e) { return {}; } })();
+const UI_SCALE = String(arg('ui-scale') || SETTINGS.uiScale || '1.2');
+if (UI_SCALE !== 'system' && +UI_SCALE > 0) app.commandLine.appendSwitch('force-device-scale-factor', String(+UI_SCALE));
 const ICON = path.join(__dirname, 'icon.png');
 
 /* ---------------- kept between runs: window place, last save folder, whether the hand-over was offered ---------------- */
