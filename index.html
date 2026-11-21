@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-pmhl4p">
+<link rel="stylesheet" href="styles.css?v=20261121-pmuv4w">
 </head>
 <body>
 
@@ -257,13 +257,20 @@
   </header>
   <div class="panel-body" id="layerList"></div>
   <div class="ly-foot">
-    <span class="ly-ico" title="Opacity" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor" stroke="none"/></svg></span><input id="lyOpacity" type="range" min="0" max="100" step="1" title="Opacity of the selected layer" aria-label="Layer opacity"><output id="lyOpacityOut"></output>
       <button id="lyUp" class="icon-btn" title="Move up"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></svg></button>
       <button id="lyDown" class="icon-btn" title="Move down"><svg viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>
       <button id="lyDup" class="icon-btn" title="Duplicate"><svg viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 10.5V3.5a1 1 0 011-1h6.5"/></svg></button>
       <button id="lyDel" class="icon-btn" title="Delete layer"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
   </div>
-  <div id="lyProps" class="ly-props"></div>
+</section>
+
+<section class="panel ui" id="p-props" hidden>
+  <header class="panel-head">
+    <span class="p-title p-ico" title="Properties of the selected layer"><svg viewBox="0 0 16 16"><path d="M2.5 5h11M2.5 11h11"/><circle cx="6" cy="5" r="1.7" fill="var(--panel)"/><circle cx="10.5" cy="11" r="1.7" fill="var(--panel)"/></svg><span class="sr">Properties</span></span>
+    <span class="spacer"></span>
+    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="panel-body" id="lyProps"></div>
 </section>
 
 <section class="panel ui" id="p-processor" hidden>
@@ -285,7 +292,7 @@
   </div>
 </section>
 
-<div id="dockHint" hidden></div>
+<div id="dockHint" class="ui" hidden></div>
 
 <div id="help" class="ui" hidden>
   <div class="help-card">
@@ -414,15 +421,17 @@
 <script src="app-pointer.js?v=20261121-pk4oei"></script>
 <script src="app-finish.js?v=20261121-pk4oeh"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261121-pkx1gl"></script>
+<script src="app-ui.js?v=20261121-pmuv4w"></script>
+<script src="app-dock.js?v=20261121-pn1ax8"></script>
+<script src="app-scrub.js?v=20261121-pmwrni"></script>
 <script src="app-panels.js?v=20261121-pmhl4p"></script>
 <script src="app-prefs.js?v=20261121-pmk5zv"></script>
 <script src="app-lettering.js?v=20261121-pmhl4p"></script>
 <script src="app-hud.js?v=20261120-pathz2"></script>
 <script src="app-design.js?v=20261121-pl6io2"></script>
-<script src="app-layers.js?v=20261121-pmmjqc"></script>
+<script src="app-layers.js?v=20261121-pmuv4w"></script>
 <script src="app-media.js?v=20261121-pkx1ig"></script>
-<script src="app-boot.js?v=20261121-pmilsk"></script>
+<script src="app-boot.js?v=20261121-pmwrni"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>
 <script>if (/regress/.test(location.search)) document.write('<script src="_test/regress/cases.js"><'+'/script><script src="_test/regress/rig.js"><'+'/script>');</script>
 </body>

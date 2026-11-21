@@ -581,8 +581,7 @@
       const json = JSON.parse(T.serialize());
       need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].outline.on, 'the look is not saved');
       T.setTool('move'); T.selectLayer(ink.id);
-      $('#lyProps .ly-tab[data-tab="fx"]').click();
-      need($$('#lyProps .ly-tog.on').length === 2, 'the Effects tab does not show shadow and outline on');
+      need($$('#lyProps .ly-tog.on[data-label="Drop shadow"], #lyProps .ly-tog.on[data-label="Outline"]').length === 2, 'Properties does not show shadow and outline on');
       T.refresh();
       res.ok = true;
     } else if (scene === 'icons-font' || scene === 'icons-lettering') {
@@ -619,6 +618,48 @@
         need(!t || t.getClientRects()[0].width > 8, pnl.id + ': Names: the title name is still hidden');
       }
       res.ok = true;
+    } else if (scene === 'windows') {
+      // the window system: dock columns with stacked places, tabs, undock by dragging a tab, dock to an edge, a column
+      // splitter, a layout preset; and scrubbing a value by dragging its name. Screenshot: Layers over Properties, docked.
+      const need = (ok, msg) => { if (!ok) throw new Error('windows: ' + msg); };
+      const R = id => $('#p-' + id).getBoundingClientRect(), on = id => !$('#p-' + id).hidden;
+      const drag = (el, from, to) => {
+        const ev = (t, [x, y]) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true }));
+        ev('pointerdown', from); ev('pointermove', [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]); ev('pointermove', to); ev('pointerup', to);
+      };
+      const head = id => $('#p-' + id + ' .panel-head'), headAt = id => { const r = head(id).getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; };
+      need(T.font.mode === 'design' && on('layers') && on('props'), 'Layers and Properties are not both open in design mode');
+      const L = R('layers'), P = R('props');
+      need(Math.abs(L.left - P.left) < 1 && P.top > L.bottom - 1 && L.right > innerWidth - 20, 'Layers and Properties are not stacked in the right column');
+      // Properties onto the Layers header: one place, two tabs
+      drag(head('props'), headAt('props'), [L.left + 80, L.top + 14]);
+      need($$('#p-layers .p-tab, #p-props .p-tab').length === 2, 'no tabs after dropping Properties on Layers: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)) + ' L=' + JSON.stringify(L) + ' props at ' + JSON.stringify(R('props')) + ' size ' + innerWidth + 'x' + innerHeight);
+      need(on('props') !== on('layers'), 'both tabs show at once');
+      // drag the Layers tab out into the canvas: it floats
+      const tab = $$('.p-tab').find(t => t.dataset.tabId === 'layers'), tr = tab.getBoundingClientRect();
+      drag(tab, [tr.left + 10, tr.top + 8], [innerWidth / 2, 240]);
+      need(on('layers') && $('#p-layers').classList.contains('floating') && !$$('.p-tab').length, 'the dragged-out tab does not float');
+      // Layers to the left edge: docked left
+      drag(head('layers'), headAt('layers'), [10, 300]);
+      need(T.docks.left.slots.some(s => s.ids.includes('layers')) && R('layers').left < 20, 'Layers did not dock left');
+      // the left column splitter makes it wider
+      const w0 = R('layers').width, sp = $('.dock-split.col'), sr = sp.getBoundingClientRect();
+      drag(sp, [sr.left + 3, sr.top + 100], [sr.left + 83, sr.top + 100]);
+      need(R('layers').width > w0 + 60, 'the column splitter did not widen the column (' + w0 + ' -> ' + R('layers').width + ')');
+      // a layout preset puts everything back
+      T.applyPreset('Design');
+      need(on('layers') && on('props') && !T.docks.left.slots.length, 'the Design layout did not restore the right column');
+      // scrub: drag the Opacity name in Properties to the left
+      T.renderLayers ? T.renderLayers() : null;
+      const op = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Opacity"]'));
+      need(op, 'no Opacity row in Properties');
+      const grip = op.querySelector('.ly-ico'), gr = grip.getBoundingClientRect(), x0 = gr.left + 5, y0 = gr.top + 5;
+      const pe = (t, x) => (t === 'pointerdown' ? grip : document).dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y0, button: 0, buttons: 1, pointerId: 2, bubbles: true }));
+      pe('pointerdown', x0); pe('pointermove', x0 - 40); pe('pointermove', x0 - 110); pe('pointerup', x0 - 110);
+      const opac = T.G().opacity;
+      res.scrubbedOpacity = opac;
+      need(opac < 0.6 && opac > 0.3, 'scrubbing Opacity by -110 px gave ' + opac);
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
@@ -633,7 +674,7 @@
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],
         view: T.font.mode === 'design' ? ['Show grid', 'Show rulers', 'Snap to layers', 'Hide interface'] : ['Show grid', 'Show reference letter', 'Hide interface'],
-        window: ['Seed library…', 'Edit brush nodes…'],
+        window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: ['Shortcuts and gestures'],
       };
       res.menus = {};

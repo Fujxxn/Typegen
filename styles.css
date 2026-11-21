@@ -236,8 +236,8 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
   overflow: hidden;
 }
-.panel.dock-left { left: 8px !important; top: 60px !important; bottom: 8px; max-height: none; }
-.panel.dock-right { left: auto !important; right: 8px; top: 60px !important; bottom: 8px; max-height: none; }
+.panel.dock-left { max-height: none; }
+.panel.dock-right { max-height: none; }
 .panel.dragging { opacity: 0.85; }
 .panel-head {
   flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px;
@@ -564,7 +564,7 @@ dialog.ask p { margin: 0 0 6px; font-size: 12px; line-height: 1.45; }
 
 /* ---------- design mode: layers panel, dropping files ---------- */
 #p-layers { width: 264px; display: flex; flex-direction: column; max-height: calc(100vh - 160px); }
-#layerList { padding: 4px; flex: 0 0 auto; max-height: 34vh; overflow-y: auto; }
+#layerList { padding: 4px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .ly-foot { flex: 0 0 auto; }
 .ly-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; cursor: default; border: 1px solid transparent; user-select: none; }
 .ly-row:hover { background: var(--panel-2); }
@@ -652,7 +652,6 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 .ly-tog.on { background: var(--accent); color: #fff; }
 .ly-tog:disabled { opacity: 0.35; }
 .ly-group { border-left: 2px solid var(--border); padding-left: 6px; margin: 4px 0 2px; }
-#p-layers.dock-left, #p-layers.dock-right { bottom: auto; max-height: calc(100vh - 150px); }      /* (sized to what it holds) */
 #lyProps { flex: 0 1 auto; }
 
 /* ---------- icons in place of words, all panels and dialogs: the word is the tooltip and, hidden (.sr), the accessible name ---------- */
@@ -720,3 +719,39 @@ body.lbl-both .ly-tab[data-label] { flex-direction: column; gap: 1px; height: 34
 #prefsDlg .pf-opt { display: flex; align-items: center; gap: 14px; padding: 16px 0; }
 #prefsDlg .pf-opt-name { font-size: 12px; color: var(--muted); }
 #pfLabels button { padding: 5px 12px; }
+
+/* ---------- windows: dock columns, stacked places, tabs, splitters, floating resize (app-dock.js) ---------- */
+.panel.dock-left, .panel.dock-right { border-radius: 10px; }
+.panel.dock-left > .panel-body, .panel.dock-right > .panel-body { flex: 1 1 auto; }
+.panel.floating { resize: both; min-width: 200px; min-height: 120px; }
+.panel.tabbed > .panel-head > .p-title { display: none; }
+.p-tabs { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.p-tab { padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; cursor: grab; }
+.p-tab:hover { color: var(--text); background: var(--panel-2); }
+.p-tab.on { color: var(--text); background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+#dockHint { bottom: auto; }
+#dockHint.tab { border-style: solid; background: rgba(13, 153, 255, 0.2); }
+.dock-split { position: fixed; z-index: 11; border-radius: 3px; }
+.dock-split.col { cursor: ew-resize; }
+.dock-split.row { cursor: ns-resize; }
+.dock-split:hover, .dock-split.on { background: rgba(13, 153, 255, 0.55); }
+body.zen #dockSplits { display: none; }
+#p-props #lyProps { padding: 0 8px 8px; }
+.ly-sec2 { border-bottom: 1px solid var(--border); padding: 2px 0 6px; }
+.ly-sechead { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 2px; font-size: 12px; font-weight: 600; color: var(--text); }
+.ly-sechead svg { width: 14px; height: 14px; color: var(--muted); }
+.ly-sechead::before { content: '▾'; color: var(--muted); font-size: 10px; width: 10px; }
+.ly-sechead.folded::before { content: '▸'; }
+body.lbl-icons .ly-sechead { justify-content: flex-start; }
+
+/* ---------- scrubbable values (app-scrub.js): a setting's name, icon or value is a handle ---------- */
+.row:has(> input[type="range"], > input[type="number"]) > span:not(.spacer), .row:has(> input[type="range"]) > .row-ico, .row:has(> input[type="range"]) > output,
+.ly-prow:has(> input[type="range"]) > .ly-ico, .ly-prow:has(> input[type="range"]) > output, .ly-num > span, #bbSize > .bb-ico, #bbSize > output,
+#wordChip label:has(input[type="range"]) > .row-ico, #wordChip label:has(input[type="range"]) > .sr { cursor: ew-resize; user-select: none; }
+.scrubbing { color: var(--accent) !important; }
+body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
+.scrub-edit { position: fixed; z-index: 60; height: 24px; padding: 0 6px; font: inherit; font-size: 12px; color: var(--text); background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; outline: none; }
+
+/* the toolbar and the brush strip centre in the canvas left between the dock columns */
+#toolbar { left: calc(var(--dock-l, 0px) + (100vw - var(--dock-l, 0px) - var(--dock-r, 0px)) / 2); }
+#brushBar { left: var(--dock-l, 0px); right: var(--dock-r, 0px); max-width: calc(100vw - var(--dock-l, 0px) - var(--dock-r, 0px) - 16px); }

@@ -1,0 +1,376 @@
+/* Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a
+   column and group them as tabs; resize columns, stacks and floating windows; window layouts (presets and saved ones).
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ---------------- windows ---------------- */
+// layout[id]: { open, x, y, w, h, dock } for every panel (#p-<id>). x, y, w, h are its floating place and size (w, h
+// only once resized by hand); dock is 'left' / 'right' while it sits in a column (kept from docks, for older code).
+// docks.left / docks.right: { w, slots }. A slot is one place in the column: { ids, active, f } - the windows that share
+// it as tabs, the one in front, and its share of the column's height. Saved together under UI_KEY.
+
+const BAR_H = 32;                       // the menu bar's height (--bar-h in styles.css)
+const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typegen.layouts.v1';
+const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
+const DESIGN_ONLY = new Set(['layers', 'props']);
+const FLOAT_ONLY = new Set([]);         // (every window docks)
+const DOCK_TOP = BAR_H + 28, DOCK_GAP = 6, SLOT_HEAD = 34;
+const freshPanels = () => ({
+  glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: true, x: 16, y: -1 },
+  brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
+  wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 }, processor: { open: false, x: 400, y: 70 },
+  brain: { open: false, x: 420, y: 90 }, layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 },
+});
+// the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
+const LAYOUT_PRESETS = {
+  Design: { open: ['layers', 'props'], docks: { left: [], right: [['layers'], ['props']] }, f: { right: [1, 1.7] } },
+  Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style', 'processor'], ['preview']] }, f: { right: [1.3, 1] } },
+  Lettering: { open: ['material'], docks: { left: [], right: [['material', 'processor']] } },
+  Minimal: { open: [], docks: { left: [], right: [] } },
+};
+let docks = { left: { w: 260, slots: [] }, right: { w: 272, slots: [] } };
+const layout = freshPanels();
+for (const id of PANEL_IDS) if (!layout[id]) layout[id] = { open: false, x: 120, y: 90 };
+function presetDocks(name) {
+  const p = LAYOUT_PRESETS[name], d = { left: { w: docks.left.w, slots: [] }, right: { w: docks.right.w, slots: [] } };
+  for (const side of ['left', 'right']) d[side].slots = p.docks[side].map((ids, i) => ({ ids: ids.slice(), active: ids[0], f: (p.f && p.f[side] && p.f[side][i]) || 1 }));
+  return d;
+}
+docks = presetDocks('Design');
+docks.left.slots.push({ ids: ['glyphs'], active: 'glyphs', f: 1 });
+docks.right.slots.push({ ids: ['style', 'processor'], active: 'style', f: 1 });
+try {
+  const saved = JSON.parse(localStorage.getItem(UI_KEY));
+  if (saved && saved.panels && saved.docks) { for (const id in layout) Object.assign(layout[id], saved.panels[id]); docks = cleanDocks(saved.docks) || docks; }
+  else {                                 // the one-window-per-edge layout before: keep what was open and where it floated
+    const old = JSON.parse(localStorage.getItem(UI_KEY_OLD));
+    if (old) for (const id in layout) if (old[id]) { const o = old[id]; Object.assign(layout[id], { open: !!o.open, x: o.x, y: o.y }); }
+  }
+} catch (e) { /* the default layout */ }
+function cleanDocks(d) {
+  if (!d || typeof d !== 'object') return null;
+  const seen = new Set(), out = {};
+  for (const side of ['left', 'right']) {
+    const c = d[side] || {};
+    out[side] = { w: clamp(+c.w || 264, 200, 560), slots: [] };
+    for (const s of Array.isArray(c.slots) ? c.slots : []) {
+      const ids = (Array.isArray(s.ids) ? s.ids : []).filter(id => layout[id] && !seen.has(id) && !FLOAT_ONLY.has(id));
+      ids.forEach(id => seen.add(id));
+      if (ids.length) out[side].slots.push({ ids, active: ids.includes(s.active) ? s.active : ids[0], f: clamp(+s.f || 1, 0.15, 8) });
+    }
+  }
+  return out;
+}
+const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panels: layout, docks })); } catch (e) { /* ignore */ } };
+
+const panelEl = id => $('#p-' + id);
+const available = id => !DESIGN_ONLY.has(id) || designing();
+const shownIn = id => layout[id].open && available(id);
+let peek = false;                       // glyph picker shown temporarily in the centre of the screen
+function slotOf(id) {
+  for (const side of ['left', 'right']) { const i = docks[side].slots.findIndex(s => s.ids.includes(id)); if (i >= 0) return { side, i, slot: docks[side].slots[i] }; }
+  return null;
+}
+function undock(id) {
+  const at = slotOf(id);
+  if (!at) return;
+  at.slot.ids = at.slot.ids.filter(x => x !== id);
+  if (!at.slot.ids.length) docks[at.side].slots.splice(at.i, 1);
+  else if (at.slot.active === id) at.slot.active = at.slot.ids[0];
+}
+// side, index: a new place in that column at index; tabWith: join that slot's tabs
+function dockPanel(id, side, index, tabWith) {
+  undock(id);
+  if (tabWith) { tabWith.ids.push(id); tabWith.active = id; return; }
+  const slots = docks[side].slots;
+  slots.splice(clamp(index, 0, slots.length), 0, { ids: [id], active: id, f: 1 });
+}
+const panelName = id => { const t = panelEl(id).querySelector('.p-title'); return (t && (t.dataset.label || t.getAttribute('aria-label') || (t.querySelector('.sr') || t).textContent) || id).trim(); };
+
+/* ----- placing every window ----- */
+let slotRects = [];                     // [{ side, i, slot, rect }] of the docked places on screen (drop targets)
+let applying = false;
+function columnSlots(side) { return docks[side].slots.map((slot, i) => ({ slot, i, vis: slot.ids.filter(shownIn) })).filter(v => v.vis.length); }
+function applyPanels() {
+  applying = true;
+  slotRects = [];
+  const placed = new Set();
+  for (const id of PANEL_IDS) renderTabs(panelEl(id), null);      // (tabs are drawn again below, only where a place shows several)
+  for (const side of ['left', 'right']) {
+    const cols = columnSlots(side), w = docks[side].w, x = side === 'left' ? 8 : innerWidth - w - 8;
+    const top = DOCK_TOP, total = innerHeight - 8 - top - DOCK_GAP * Math.max(0, cols.length - 1);
+    const sumF = cols.reduce((a, c) => a + c.slot.f, 0) || 1;
+    let y = top;
+    cols.forEach((c, k) => {
+      const h = k === cols.length - 1 ? innerHeight - 8 - y : Math.max(SLOT_HEAD + 30, Math.round(total * c.slot.f / sumF));
+      const active = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0];
+      c.slot.active = active;
+      for (const id of c.slot.ids) {
+        const el = panelEl(id);
+        placed.add(id);
+        el.hidden = id !== active || !shownIn(id);
+        el.classList.toggle('dock-left', side === 'left'); el.classList.toggle('dock-right', side === 'right');
+        el.classList.remove('peek', 'floating');
+        if (id === active) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+        renderTabs(el, id === active && c.vis.length > 1 ? c.vis : null, active, c.slot);      // (on the window in front only)
+      }
+      slotRects.push({ side, i: c.i, slot: c.slot, rect: { left: x, top: y, width: w, height: h } });
+      y += h + DOCK_GAP;
+    });
+  }
+  for (const id of PANEL_IDS) {
+    if (placed.has(id)) continue;
+    if (slotOf(id)) { const el = panelEl(id); el.hidden = true; el.classList.remove('peek', 'floating'); continue; }      // docked, its place not shown
+    const st = layout[id], el = panelEl(id), isPeek = id === 'glyphs' && peek;
+    el.hidden = !(shownIn(id) || isPeek);
+    el.classList.remove('dock-left', 'dock-right');
+    el.classList.toggle('peek', isPeek);
+    el.classList.toggle('floating', !isPeek);
+    renderTabs(el, null);
+    if (isPeek) { Object.assign(el.style, { left: '', top: '', width: '', height: '' }); continue; }
+    if (st.y < 0) st.y = innerHeight - 290;         // clear of the toolbar and the brush status strip
+    Object.assign(el.style, { left: clamp(st.x, 0, innerWidth - 120) + 'px', top: clamp(st.y, BAR_H + 2, innerHeight - 60) + 'px', width: st.w ? st.w + 'px' : '', height: st.h ? st.h + 'px' : '' });
+  }
+  for (const id in layout) layout[id].dock = slotOf(id)?.side || null;
+  const ins = insets();
+  document.body.style.setProperty('--dock-l', ins.l + 'px');
+  document.body.style.setProperty('--dock-r', ins.r + 'px');
+  placeSplitters();
+  $('#styleBtn').classList.toggle('on', shownIn('style'));
+  $('#previewBtn').classList.toggle('on', shownIn('preview'));
+  $('#glyphChip').classList.toggle('on', layout.glyphs.open || peek);
+  $('#pinBtn').classList.toggle('on', layout.glyphs.open);
+  $('#procBtn').classList.toggle('on', layout.processor.open);
+  $('#brainBtn').classList.toggle('on', layout.brain.open);
+  $('#dLayers').classList.toggle('on', layout.layers.open);
+  $('#pinBtn').title = layout.glyphs.open ? 'Close panel' : 'Keep open as a panel';
+  applying = false;
+}
+// tabs in the header of the window in front, when a place holds more than one window
+function renderTabs(el, ids, active, slot) {
+  let bar = el.querySelector(':scope > .panel-head > .p-tabs');
+  el.classList.toggle('tabbed', !!ids);
+  if (!ids) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.className = 'p-tabs'; el.querySelector('.panel-head').prepend(bar); }
+  bar.replaceChildren(...ids.map(id => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'p-tab' + (id === active ? ' on' : ''); b.dataset.tabId = id; b.textContent = panelName(id); b.title = panelName(id) + ' (drag out to undock)';
+    b.onclick = () => { if (b._dragged) return; slot.active = id; applyPanels(); saveUI(); afterShow(id); };
+    return b;
+  }));
+}
+
+// Space on the canvas the dock columns cover, so the glyph frame centres in what is left.
+function insets() {
+  const l = columnSlots('left').length ? docks.left.w + 16 : 0, r = columnSlots('right').length ? docks.right.w + 16 : 0;
+  return { l, r, t: BAR_H + 20, b: 104 };       // toolbar plus the brush status strip
+}
+
+function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
+function afterShow(id) {
+  if (id === 'brush') nodeUI.refresh();
+  if (id === 'processor') processor.render();
+  if (id === 'brain') brainRender();
+  if (id === 'layers' || id === 'props') renderLayers();
+}
+function togglePanel(id, open = !layout[id].open) {
+  if (layout[id].open === open) return;
+  layout[id].open = open;
+  if (id === 'glyphs') peek = false;
+  if (open) { const at = slotOf(id); if (at) at.slot.active = id; }      // (a tab brought to the front)
+  relayout();
+  if (open) afterShow(id);
+}
+function setPeek(on) {
+  if (peek === on || layout.glyphs.open) return;
+  peek = on;
+  applyPanels();
+  if (on) tiles.get(curCp)?.scrollIntoView({ block: 'nearest' });
+}
+
+/* ----- moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab ----- */
+// Drop targets: within 48 px of an edge -> a new place in that column (above the place under the pointer, or last);
+// a docked window's header -> its tabs; the upper / lower half of a docked window -> a new place above / below it.
+function dropTarget(px, py, id) {
+  const hint = r => r;
+  if (px < 48 || px > innerWidth - 48) {
+    const side = px < 48 ? 'left' : 'right', rs = slotRects.filter(s => s.side === side);
+    const k = rs.findIndex(s => py < s.rect.top + s.rect.height / 2);
+    const index = k < 0 ? docks[side].slots.length : rs[k].i;
+    const w = docks[side].w, x = side === 'left' ? 8 : innerWidth - w - 8;
+    const r = rs.length ? (k < 0 ? { left: x, top: rs[rs.length - 1].rect.top + rs[rs.length - 1].rect.height - 40, width: w, height: 40 } : { left: x, top: rs[k].rect.top, width: w, height: 40 })
+      : { left: x, top: DOCK_TOP, width: w, height: innerHeight - 8 - DOCK_TOP };
+    return { side, index, rect: hint(r) };
+  }
+  for (const s of slotRects) {
+    const r = s.rect;
+    if (px < r.left || px > r.left + r.width || py < r.top || py > r.top + r.height) continue;
+    if (s.slot.ids.includes(id) && s.slot.ids.length === 1) return null;
+    if (py < r.top + SLOT_HEAD) return { tabWith: s.slot, side: s.side, rect: r };
+    const above = py < r.top + r.height / 2;
+    return { side: s.side, index: s.i + (above ? 0 : 1), rect: { left: r.left, top: above ? r.top : r.top + r.height / 2, width: r.width, height: r.height / 2 } };
+  }
+  return null;
+}
+function startWindowDrag(e, id, handle) {
+  const el = panelEl(id), st = layout[id];
+  const r0 = el.getBoundingClientRect();
+  let ox = e.clientX - r0.left, oy = e.clientY - r0.top;
+  const sx = e.clientX, sy = e.clientY, hint = $('#dockHint');
+  let moved = false, target = null;
+  try { handle.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer) */ }
+  const move = ev => {
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+    if (!moved) {
+      moved = true;
+      if (handle.dataset.tabId) handle._dragged = true;
+      if (id === 'glyphs' && peek) { peek = false; st.open = true; }
+      undock(id);                          // it comes loose and floats under the pointer
+      el.classList.add('dragging');
+      applyPanels();
+      const w = el.offsetWidth;
+      if (ox > w - 24) ox = Math.min(w / 2, 120);
+      oy = Math.min(oy, 16);
+    }
+    st.x = ev.clientX - ox; st.y = ev.clientY - oy;
+    target = FLOAT_ONLY.has(id) ? null : dropTarget(ev.clientX, ev.clientY, id);
+    hint.hidden = !target;
+    hint.className = target && target.tabWith ? 'tab' : '';
+    if (target) Object.assign(hint.style, { left: target.rect.left + 'px', top: target.rect.top + 'px', width: target.rect.width + 'px', height: target.rect.height + 'px', right: 'auto', bottom: 'auto' });
+    applyPanels();
+  };
+  const up = () => {
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
+    setTimeout(() => { handle._dragged = false; });
+    if (!moved) return;
+    el.classList.remove('dragging');
+    hint.hidden = true;
+    if (target) dockPanel(id, target.side, target.index, target.tabWith);
+    relayout();
+    afterShow(id);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
+}
+$$('.panel-head').forEach(head => {
+  const id = head.parentElement.id.slice(2);
+  head.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    const tab = e.target.closest('.p-tab');
+    if (tab) return startWindowDrag(e, tab.dataset.tabId, tab);
+    if (e.target.closest('button, input, select')) return;
+    startWindowDrag(e, id, head);
+  });
+});
+
+/* ----- splitters: a column's width, the share of height between two places in a column ----- */
+const splitBox = document.createElement('div');
+splitBox.id = 'dockSplits';
+document.body.append(splitBox);
+function placeSplitters() {
+  const parts = [];
+  for (const side of ['left', 'right']) {
+    const rs = slotRects.filter(s => s.side === side);
+    if (!rs.length) continue;
+    const w = docks[side].w, x = side === 'left' ? 8 + w : innerWidth - w - 8 - 6;
+    parts.push({ kind: 'col', side, style: { left: x + 'px', top: DOCK_TOP + 'px', width: '6px', height: (innerHeight - 8 - DOCK_TOP) + 'px' } });
+    for (let k = 0; k + 1 < rs.length; k++) {
+      const a = rs[k].rect;
+      parts.push({ kind: 'row', side, k, style: { left: a.left + 'px', top: (a.top + a.height) + 'px', width: a.width + 'px', height: DOCK_GAP + 'px' } });
+    }
+  }
+  splitBox.replaceChildren(...parts.map(p => {
+    const d = document.createElement('div');
+    d.className = 'dock-split ' + p.kind; Object.assign(d.style, p.style);
+    d.title = p.kind === 'col' ? 'Drag to make the column wider or narrower' : 'Drag to share the height';
+    d.addEventListener('pointerdown', e => splitDrag(e, p, d));
+    return d;
+  }));
+}
+function splitDrag(e, p, d) {
+  e.preventDefault();
+  try { d.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer) */ }
+  const sx = e.clientX, sy = e.clientY, col = docks[p.side], w0 = col.w;
+  const rs = slotRects.filter(s => s.side === p.side), a = rs[p.k], b = rs[p.k + 1];
+  const fa = a && a.slot.f, fb = b && b.slot.f, ha = a && a.rect.height, hb = b && b.rect.height;
+  d.classList.add('on');
+  const move = ev => {
+    if (p.kind === 'col') col.w = clamp(w0 + (p.side === 'left' ? ev.clientX - sx : sx - ev.clientX), 200, 560);
+    else {
+      const dy = clamp(ev.clientY - sy, -(ha - SLOT_HEAD - 30), hb - SLOT_HEAD - 30), sum = fa + fb;
+      a.slot.f = sum * (ha + dy) / (ha + hb); b.slot.f = sum - a.slot.f;
+    }
+    applyPanels();
+  };
+  const up = () => { d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up); d.classList.remove('on'); relayout(); for (const id of PANEL_IDS) if (shownIn(id)) afterShow(id); };
+  d.addEventListener('pointermove', move);
+  d.addEventListener('pointerup', up);
+}
+
+// a floating window resized by its corner keeps its size
+const sizeWatch = new ResizeObserver(entries => {
+  if (applying) return;
+  for (const en of entries) {
+    const el = en.target, id = el.id.slice(2);
+    if (!el.classList.contains('floating') || el.hidden || !el.style.width) continue;
+    const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+    if (w !== layout[id].w || h !== layout[id].h) { layout[id].w = w; layout[id].h = h; clearTimeout(sizeWatch.t); sizeWatch.t = setTimeout(saveUI, 300); }
+  }
+});
+for (const id of PANEL_IDS) sizeWatch.observe(panelEl(id));
+document.addEventListener('pointerup', () => {         // (the browser's own corner grip sets an inline size: keep it)
+  for (const id of PANEL_IDS) { const el = panelEl(id); if (el.classList.contains('floating') && !el.hidden && el.style.width) { layout[id].w = Math.round(el.offsetWidth); layout[id].h = Math.round(el.offsetHeight); } }
+});
+
+/* ----- layouts: Window > Layout ----- */
+function applyPreset(name) {
+  const p = LAYOUT_PRESETS[name];
+  for (const id of PANEL_IDS) layout[id].open = p.open.includes(id);
+  if (name === 'Design' && !designing()) setMode('design');
+  docks = presetDocks(name);
+  peek = false;
+  relayout();
+  for (const id of p.open) afterShow(id);
+  toast('Layout: ' + name);
+}
+const savedLayouts = () => { try { return JSON.parse(localStorage.getItem(LAYOUTS_KEY)) || {}; } catch (e) { return {}; } };
+function saveLayoutAs() {
+  const name = (prompt('Name this layout', 'My layout') || '').trim().slice(0, 30);
+  if (!name) return;
+  const all = savedLayouts();
+  all[name] = { panels: Object.fromEntries(PANEL_IDS.map(id => [id, { open: layout[id].open, x: layout[id].x, y: layout[id].y, w: layout[id].w, h: layout[id].h }])), docks: JSON.parse(JSON.stringify(docks)) };
+  try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); toast('Saved layout “' + name + '”'); } catch (e) { toast('Could not save: browser storage is off'); }
+}
+function useSavedLayout(name) {
+  const l = savedLayouts()[name];
+  if (!l) return;
+  for (const id of PANEL_IDS) { const o = l.panels[id] || {}; Object.assign(layout[id], { open: !!o.open, x: o.x ?? layout[id].x, y: o.y ?? layout[id].y, w: o.w, h: o.h }); }
+  docks = cleanDocks(l.docks) || docks;
+  peek = false;
+  relayout();
+  for (const id of PANEL_IDS) if (shownIn(id)) afterShow(id);
+  toast('Layout: ' + name);
+}
+function deleteLayout(name) {
+  const all = savedLayouts();
+  delete all[name];
+  try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); } catch (e) { /* storage off */ }
+}
+// Window menu: every window (show / hide) and the layouts
+function windowMenuItems() {
+  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', processor: 'Processor', brain: 'Brush AI', layers: 'Layers', props: 'Properties', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
+  const saved = Object.keys(savedLayouts());
+  return [
+    ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), checked: layout[id].open, run: () => togglePanel(id) })),
+    'sep',
+    ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
+    ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),
+    { label: 'Save layout…', run: saveLayoutAs },
+    saved.length && { label: 'Delete saved layouts', run: () => { if (confirm('Delete every saved layout?')) saved.forEach(deleteLayout); } },
+  ].filter(Boolean);
+}
+window.addEventListener('resize', () => { applyPanels(); });

@@ -34,13 +34,15 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 690 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 752 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 832 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 701 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-dock.js` | 376 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
+| `app-scrub.js` | 82 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 329 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 537 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 959 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-design.js` | 547 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 275 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 271 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
@@ -184,20 +186,32 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–832  UI wiring  _(827 lines)_
+- 6–701  UI wiring  _(696 lines)_
   - 19–67  tools  _(49 lines)_
   - 68–135  one shared popup: main menu, right-click menu, tool flyouts  _(68 lines)_
   - 136–204  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
   - 205–233  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
   - 234–251  main menu  _(18 lines)_
-  - 252–329  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(78 lines)_
-  - 330–479  panels: closed by default, draggable, dock to the left or right edge  _(150 lines)_
-  - 480–529  style panel  _(50 lines)_
-  - 530–570  project files  _(41 lines)_
-  - 571–589  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 590–665  import an existing font as editable outlines  _(76 lines)_
-  - 666–694  add character dialog  _(29 lines)_
-  - 695–832  keyboard  _(138 lines)_
+  - 252–331  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(80 lines)_
+  - 332–348  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(17 lines)_
+  - 349–398  style panel  _(50 lines)_
+  - 399–439  project files  _(41 lines)_
+  - 440–458  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
+  - 459–534  import an existing font as editable outlines  _(76 lines)_
+  - 535–563  add character dialog  _(29 lines)_
+  - 564–701  keyboard  _(138 lines)_
+
+### app-dock.js
+
+- 7–376  windows  _(370 lines)_
+  - 91–191  placing every window  _(101 lines)_
+  - 192–269  moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab  _(78 lines)_
+  - 270–328  splitters: a column's width, the share of height between two places in a column  _(59 lines)_
+  - 329–376  layouts: Window > Layout  _(48 lines)_
+
+### app-scrub.js
+
+- 9–82  scrubbing values  _(74 lines)_
 
 ### app-panels.js
 
@@ -246,8 +260,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–275  layers panel  _(269 lines)_
-  - 135–275  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(141 lines)_
+- 7–271  layers panel  _(265 lines)_
+  - 126–271  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(146 lines)_
 
 ### app-media.js
 

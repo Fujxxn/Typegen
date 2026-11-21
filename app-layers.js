@@ -15,7 +15,7 @@ const LY_ICONS = {
 };
 const lyIcon = n => `<svg viewBox="0 0 16 16">${LY_ICONS[n]}</svg>`;
 const lyList = $('#layerList');
-let lyTimer = 0, lyOpacityGesture = false;
+let lyTimer = 0;
 
 function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers, 120); }
 
@@ -43,7 +43,8 @@ function layerThumb(l) {
 
 function renderLayers() {
   clearTimeout(lyTimer);
-  if (!designing() || !layout.layers.open || drag) return;
+  if (!designing() || drag) return;
+  if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;
   const rows = [];
   for (let i = ls.length - 1; i >= 0; i--) {
@@ -92,12 +93,10 @@ function renderLayers() {
     rows.push(row);
   }
   lyList.replaceChildren(...rows);
-  $('#lyOpacity').value = Math.round(cur.opacity * 100);
-  $('#lyOpacityOut').textContent = Math.round(cur.opacity * 100) + '%';
   const i = layerIndex(cur.id);
   $('#lyUp').disabled = i >= ls.length - 1;
   $('#lyDown').disabled = i <= 0;
-  renderProps();
+  if (layout.props.open) renderProps();
 }
 
 function renameLayer(l, el) {
@@ -123,14 +122,6 @@ $('#lyUp').onclick = () => { const l = currentLayer(); moveLayer(l.id, layerInde
 $('#lyDown').onclick = () => { const l = currentLayer(); moveLayer(l.id, layerIndex(l.id) - 1); };
 $('#lyDup').onclick = () => duplicateLayer(currentLayer().id);
 $('#lyDel').onclick = () => deleteLayer(currentLayer().id);
-$('#lyOpacity').addEventListener('input', e => {
-  const l = currentLayer();
-  if (!lyOpacityGesture) { lyOpacityGesture = true; checkpoint(); }      // one undo step per drag of the slider
-  l.opacity = +e.target.value / 100;
-  $('#lyOpacityOut').textContent = e.target.value + '%';
-  draw();
-});
-$('#lyOpacity').addEventListener('change', () => { lyOpacityGesture = false; scheduleSave(); });
 
 /* ----- the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows ----- */
 // Built again with the rows (renderLayers). Every label is an icon with its word as the tooltip; every switch is an
@@ -168,10 +159,10 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   rulers: '<path d="M2 11.5L11.5 2 14 4.5 4.5 14z"/><path d="M5.2 8.3l1.3 1.3M7.2 6.3l1.3 1.3M9.2 4.3l1.3 1.3"/>',
   snap: '<path d="M4 2.5v5.5a4 4 0 008 0V2.5"/><path d="M4 5h2.4M9.6 5H12M6.4 2.5v5.5a1.6 1.6 0 003.2 0V2.5"/>',
 };
-const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
+const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
-const LY_TABS = [['look', 'Layer: colour, blend, clipping'], ['fx', 'Effects: shadow, outline'], ['adj', 'Adjust: brightness, contrast, colour, blur'], ['tf', 'Transform: position, size, flip'], ['canvas', 'Canvas: background, rulers, snapping']];
-let lyTab = 'look';
+const LY_SECTIONS = [['look', 'Layer: colour, blend, opacity, clipping'], ['tf', 'Transform: position, size, flip'], ['fx', 'Effects: shadow, outline'], ['adj', 'Adjust: brightness, contrast, colour, blur'], ['canvas', 'Canvas: background, rulers, snapping']];
+const lyFolded = new Set(['adj']);      // folded sections (this session)
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
 const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
@@ -222,20 +213,25 @@ const pct = v => v + '%';
 
 function renderProps() {
   const l = currentLayer(), ink = l.kind === 'ink';
-  const tabs = LY_TABS.filter(([k]) => k !== 'tf' || !ink);
-  if (!tabs.some(([k]) => k === lyTab)) lyTab = 'look';
-  const strip = mk('div', { className: 'ly-tabs', role: 'tablist' }, ...tabs.map(([k, title]) => {
-    const b = mk('button', { className: 'ly-tab' + (k === lyTab ? ' on' : ''), title, innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
-    b.dataset.tab = k; b.dataset.label = shortName(title); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', title); b.setAttribute('aria-selected', k === lyTab ? 'true' : 'false');
-    b.onclick = () => { lyTab = k; renderProps(); };
-    return b;
-  }));
+  const out = [];
+  for (const [k, title] of LY_SECTIONS) {
+    if (k === 'tf' && ink) continue;
+    const folded = lyFolded.has(k);
+    const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
+    head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
+    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
+  }
+  lyProps.replaceChildren(...out);
+}
+function sectionRows(key, l, ink) {
   const body = [];
-  if (lyTab === 'look') {
+  if (key === 'look') {
     if (ink) body.push(pRow('colour', 'Ink colour', pColor(() => l.color || '#111111', v => { l.color = v; }, 'Ink colour')));
     body.push(pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }));
+    body.push(pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; }, pct));
     body.push(tools(pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0)));
-  } else if (lyTab === 'fx') {
+  } else if (key === 'fx') {
     const sh = layerShadow(l), ol = layerOutline(l), S = () => fxOf(l, 'shadow', SHADOW_DEF), O = () => fxOf(l, 'outline', OUTLINE_DEF);
     body.push(tools(pToggle('shadow', 'Drop shadow', () => sh.on, v => { S().on = v; }), ink && pToggle('outline', 'Outline', () => ol.on, v => { O().on = v; })));
     if (sh.on) body.push(mk('div', { className: 'ly-group', title: 'Drop shadow' },
@@ -247,12 +243,12 @@ function renderProps() {
     if (ink && ol.on) body.push(mk('div', { className: 'ly-group', title: 'Outline' },
       pRow('colour', 'Outline colour', pColor(() => ol.color, v => { O().color = v; }, 'Outline colour')),
       pSlider('width', 'Outline width', 0.02, 2, 0.02, () => ol.width, v => { O().width = v; }, pxOf)));
-  } else if (lyTab === 'adj') {
+  } else if (key === 'adj') {
     const a = layerAdj(l), adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => a[k], v => { fxOf(l, 'adj', ADJ_DEF)[k] = v; }, fmt);
     body.push(tools(pAction('reset', 'Reset adjustments', () => { if (!l.adj) return; checkpoint(); delete l.adj; propDone(); })));
     body.push(adj('brightness', 'Brightness', 0, 200, 1, pct), adj('contrast', 'Contrast', 0, 200, 1, pct), adj('saturate', 'Saturation', 0, 200, 1, pct),
       adj('hue', 'Hue', -180, 180, 1, v => v + '°'), adj('blur', 'Blur', 0, 2, 0.02, pxOf), adj('grayscale', 'Greyscale', 0, 100, 1, pct), adj('invert', 'Invert', 0, 100, 1, pct));
-  } else if (lyTab === 'tf') {
+  } else if (key === 'tf') {
     const m = l.media;
     body.push(mk('div', { className: 'ly-grid' },
       pNum('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), pNum('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; }),
@@ -271,5 +267,5 @@ function renderProps() {
       pToggle('rulers', 'Rulers (Shift R)', () => !!ui.rulers, v => setDesignUI({ rulers: v }), false, false),
       pToggle('snap', 'Snap to layers (hold Alt while dragging to move freely)', () => ui.snap !== false, v => setDesignUI({ snap: v }), false, false)));
   }
-  lyProps.replaceChildren(strip, mk('div', { className: 'ly-pbody' }, ...body));
+  return body;
 }

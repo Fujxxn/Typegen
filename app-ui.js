@@ -283,6 +283,8 @@ function menuItems(name) {
       { label: 'Hide interface', kbd: '\\', run: toggleZen },
     ],
     window: () => [
+      ...windowMenuItems(),
+      'sep',
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },
       { label: 'Edit brush nodes…', kbd: 'N', run: () => togglePanel('brush', true) },
     ],
@@ -327,140 +329,7 @@ function syncDesignBar() {
   $('#toolbar [data-tool="move"]').title = designing() ? 'Move (V)' : 'Move glyph (V)';
 }
 
-/* ----- panels: closed by default, draggable, dock to the left or right edge ----- */
-
-const BAR_H = 32;                       // the menu bar's height (--bar-h in styles.css)
-const UI_KEY = 'typegen.ui.v2';
-const layout = {
-  glyphs: { open: false, dock: 'left', x: 80, y: 80 },
-  style: { open: false, dock: 'right', x: 400, y: 80 },
-  preview: { open: true, dock: null, x: 16, y: -1 },
-  brush: { open: false, dock: null, x: 70, y: 70 },
-  circuit: { open: false, dock: null, x: 16, y: 64 },
-  iron: { open: false, dock: null, x: 16, y: 64 },
-  wing: { open: false, dock: null, x: 16, y: 64 },
-  material: { open: false, dock: null, x: 16, y: 110 },
-  processor: { open: false, dock: 'right', x: 400, y: 70 },
-  brain: { open: false, dock: null, x: 420, y: 90 },
-  layers: { open: true, dock: 'right', x: 400, y: 70 },      // design mode only (applyPanels hides it in the others)
-};
-try {
-  const saved = JSON.parse(localStorage.getItem(UI_KEY));
-  for (const id in layout) Object.assign(layout[id], saved?.[id]);
-} catch (e) { /* default layout */ }
-const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(layout)); } catch (e) { /* ignore */ } };
-
-const panelEl = id => $('#p-' + id);
-let peek = false;                       // glyph picker shown temporarily in the centre of the screen
-
-function applyPanels() {
-  for (const id in layout) {
-    const st = layout[id], el = panelEl(id), isPeek = id === 'glyphs' && peek;
-    el.hidden = !(st.open || isPeek) || (id === 'layers' && !designing());
-    el.classList.toggle('peek', isPeek);
-    el.classList.toggle('dock-left', !isPeek && st.dock === 'left');
-    el.classList.toggle('dock-right', !isPeek && st.dock === 'right');
-    if (st.y < 0) st.y = innerHeight - 290;         // clear of the toolbar and the brush status strip
-    el.style.left = clamp(st.x, 0, innerWidth - 120) + 'px';
-    el.style.top = clamp(st.y, BAR_H + 2, innerHeight - 60) + 'px';
-  }
-  $('#styleBtn').classList.toggle('on', layout.style.open);
-  $('#previewBtn').classList.toggle('on', layout.preview.open);
-  $('#glyphChip').classList.toggle('on', layout.glyphs.open || peek);
-  $('#pinBtn').classList.toggle('on', layout.glyphs.open);
-  $('#procBtn').classList.toggle('on', layout.processor.open);
-  $('#brainBtn').classList.toggle('on', layout.brain.open);
-  $('#dLayers').classList.toggle('on', layout.layers.open);
-  $('#pinBtn').title = layout.glyphs.open ? 'Close panel' : 'Keep open as a panel';
-}
-
-// Space on the canvas that docked panels cover, so the glyph frame centres in what is left.
-function insets() {
-  let l = 0, r = 0;
-  for (const id in layout) {
-    const st = layout[id];
-    if (!st.open || !st.dock || panelEl(id).hidden) continue;
-    const w = panelEl(id).offsetWidth + 8;
-    if (st.dock === 'left') l = Math.max(l, w); else r = Math.max(r, w);
-  }
-  return { l, r, t: BAR_H + 20, b: 104 };       // toolbar plus the brush status strip
-}
-
-// Only one panel per edge: whatever was docked there before floats beside it.
-function resolveDock(id) {
-  const side = layout[id].dock;
-  if (!side) return;
-  for (const other in layout) {
-    const st = layout[other];
-    if (other === id || !st.open || st.dock !== side) continue;
-    st.dock = null;
-    st.x = side === 'left' ? 280 : innerWidth - 560;
-    st.y = 70;
-  }
-}
-
-function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
-
-function togglePanel(id, open = !layout[id].open) {
-  if (layout[id].open === open) return;
-  layout[id].open = open;
-  if (id === 'glyphs') peek = false;
-  if (open) resolveDock(id);
-  relayout();
-  if (id === 'brush' && open) nodeUI.refresh();
-  if (id === 'processor' && open) processor.render();
-  if (id === 'brain' && open) brainRender();
-  if (id === 'layers' && open) renderLayers();
-}
-
-function setPeek(on) {
-  if (peek === on || layout.glyphs.open) return;
-  peek = on;
-  applyPanels();
-  if (on) tiles.get(curCp)?.scrollIntoView({ block: 'nearest' });
-}
-
-$$('.panel-head').forEach(head => {
-  const el = head.parentElement, id = el.id.slice(2);
-  head.addEventListener('pointerdown', e => {
-    if (e.button || e.target.closest('button, input, select')) return;
-    const r = el.getBoundingClientRect(), oy = e.clientY - r.top;
-    let ox = e.clientX - r.left;
-    const sx = e.clientX, sy = e.clientY, hint = $('#dockHint'), st = layout[id];
-    let moved = false, side = null;
-    head.setPointerCapture(e.pointerId);
-    const move = ev => {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
-      if (!moved) {
-        moved = true;
-        if (id === 'glyphs' && peek) { peek = false; st.open = true; }
-        st.dock = null;
-        el.classList.add('dragging');
-        applyPanels();                                     // a docked or peeking panel changes width when it comes loose:
-        if (ox > el.offsetWidth - 24) ox = el.offsetWidth / 2;   // keep the grab point on it, without moving a panel that did not change
-      }
-      st.x = ev.clientX - ox;
-      st.y = ev.clientY - oy;
-      side = id === 'brush' ? null : ev.clientX < 48 ? 'left' : ev.clientX > innerWidth - 48 ? 'right' : null;   // the node editor only floats
-      hint.hidden = !side;
-      hint.className = side || '';
-      applyPanels();
-    };
-    const up = () => {
-      head.removeEventListener('pointermove', move);
-      head.removeEventListener('pointerup', up);
-      head.removeEventListener('pointercancel', up);
-      if (!moved) return;
-      el.classList.remove('dragging');
-      hint.hidden = true;
-      if (side) { st.dock = side; resolveDock(id); }
-      relayout();
-    };
-    head.addEventListener('pointermove', move);
-    head.addEventListener('pointerup', up);
-    head.addEventListener('pointercancel', up);
-  });
-});
+/* ----- panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js ----- */
 
 $$('.p-close').forEach(b => { b.onclick = () => togglePanel(b.closest('.panel').id.slice(2), false); });
 $('#styleBtn').onclick = () => togglePanel('style');
