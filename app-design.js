@@ -425,7 +425,7 @@ function mediaDown(p) {
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size }, snap: snapTargets(l.id), guides: [] };
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw }, snap: snapTargets(l.id), guides: [] };
   draw();
   return true;
 }
@@ -450,6 +450,11 @@ function mediaDragMove(p, e) {
     }
     const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
     const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
+    if (l.kind === 'text' && r.bw) {      // a text box: the corner sets its width and the text flows again (its top stays put)
+      const bw = Math.max(Math.abs(px - ax), l.size * 0.6);
+      l.bw = bw; l.x = left ? ax - bw : ax;
+      return drawSoon();
+    }
     let w = Math.max(Math.abs(px - ax), 0.1), h = Math.max(Math.abs(py - ay), 0.1);
     if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
     l.x = left ? ax - w : ax; l.y = top ? ay - h : ay;
@@ -459,7 +464,7 @@ function mediaDragMove(p, e) {
 }
 function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
-  if (!l || (l.x === r.x && l.y === r.y && (l.kind === 'text' ? l.size === r.size : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
+  if (!l || (l.x === r.x && l.y === r.y && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
   draw(); layersSoon(); scheduleSave();
 }
 // arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)

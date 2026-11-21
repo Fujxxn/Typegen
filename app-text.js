@@ -8,6 +8,9 @@
 
 /* ---------------- text layers ---------------- */
 // A text layer: { kind: 'text', text, family, size, weight, italic, tracking (em), leading (x size), align, color, x, y }
+// A text BOX also has bw, its width: lines wrap inside it and its height follows the text. Made by dragging with the Text
+// tool (a click still makes plain text, one line per Enter); a corner dragged with the Move tool changes bw, and the text
+// flows again (plain text is scaled by its corners instead).
 // in canvas units (size 2.4 = 72 px at 100%); x, y is the top-left of its box. Lines are drawn at TS times their size
 // and scaled down, so small text stays crisp at any zoom.
 const TEXT_FONTS = [
@@ -48,14 +51,28 @@ const textCache = new WeakMap();
 // lines, each with its width and x offset (alignment), the box size and the line height, in units
 function textLayout(l) {
   if (l.family === 'own') ensureOwnFont();
-  const key = [l.text, l.family, l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken].join('|');
+  const key = [l.text, l.family, l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, l.bw || 0].join('|');
   let e = textCache.get(l);
   if (e && e.key === key) return e;
   const g = textMeasure;
   g.font = textFont(l, l.size * TS);
   g.letterSpacing = (l.tracking * l.size * TS) + 'px';
-  const lines = String(l.text || '').split('\n').map(t => ({ t, w: g.measureText(t).width / TS }));
-  const w = Math.max(l.size * 0.3, ...lines.map(x => x.w)), lh = l.size * l.leading, h = Math.max(lh, lines.length * lh);
+  const wide = t => g.measureText(t).width / TS;
+  let lines;
+  if (l.bw) {                           // a box: each paragraph wrapped at word ends (a word longer than the box is cut by letters)
+    lines = [];
+    for (const para of String(l.text || '').split('\n')) {
+      let cur = '';
+      for (const word of para.split(/(?<= )/)) {
+        if (cur && wide((cur + word).trimEnd()) > l.bw) { lines.push(cur.trimEnd()); cur = ''; }
+        if (wide(word.trimEnd()) > l.bw) { for (const ch of word) { if (cur && wide(cur + ch) > l.bw) { lines.push(cur); cur = ''; } cur += ch; } }
+        else cur += word;
+      }
+      lines.push(cur.trimEnd());
+    }
+    lines = lines.map(t => ({ t, w: wide(t) }));
+  } else lines = String(l.text || '').split('\n').map(t => ({ t, w: wide(t) }));
+  const w = l.bw || Math.max(l.size * 0.3, ...lines.map(x => x.w)), lh = l.size * l.leading, h = Math.max(lh, lines.length * lh);
   for (const ln of lines) ln.x = l.align === 'center' ? (w - ln.w) / 2 : l.align === 'right' ? w - ln.w : 0;
   e = { key, lines, w, h, lh };
   textCache.set(l, e);
@@ -94,12 +111,29 @@ function textDown(p) {
     designSel = hit.id; renderLayers();
     return editText(hit, false);
   }
-  checkpoint();
-  const l = newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
-  insertLayer(l);
-  designSel = l.id;
-  renderLayers();
-  editText(l, true);
+  // a click makes plain text there; a drag makes a text box of that width (a dashed outline follows the drag)
+  const r = cv.getBoundingClientRect(), z = view.z, sx = r.left + view.x + p.x * z, sy = r.top + view.y + p.y * z;
+  const ghost = Object.assign(document.createElement('div'), { className: 'text-drag' });
+  let box = null;
+  const move = ev => {
+    if (!box && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+    if (!box) document.body.append(ghost);
+    box = { x: Math.min(sx, ev.clientX), y: Math.min(sy, ev.clientY), w: Math.abs(ev.clientX - sx), h: Math.abs(ev.clientY - sy) };
+    Object.assign(ghost.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+  };
+  const up = ev => {
+    removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+    ghost.remove();
+    if (ev.type === 'pointercancel') return;
+    checkpoint();
+    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z })
+      : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
+    insertLayer(l);
+    designSel = l.id;
+    renderLayers();
+    editText(l, true);
+  };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 }
 function editText(l, isNew) {
   if (textEd && textEd.l === l) return;
@@ -126,7 +160,8 @@ function placeTextEditor() {
   const { l, ta } = textEd, lay = textLayout(l), z = view.z, r = cv.getBoundingClientRect();
   Object.assign(ta.style, {
     left: (r.left + view.x + l.x * z) + 'px', top: (r.top + view.y + l.y * z) + 'px',
-    width: Math.max(lay.w * z + l.size * z, 48) + 'px', height: (lay.h * z + 6) + 'px',
+    width: (l.bw ? l.bw * z : Math.max(lay.w * z + l.size * z, 48)) + 'px', height: (lay.h * z + 6) + 'px',
+    whiteSpace: l.bw ? 'pre-wrap' : 'pre', overflowWrap: l.bw ? 'anywhere' : 'normal',
     font: textFont(l, l.size * z), letterSpacing: (l.tracking * l.size * z) + 'px', lineHeight: (lay.lh * z) + 'px',
     color: l.color || '#111111', textAlign: l.align,
   });

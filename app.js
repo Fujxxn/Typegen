@@ -96,7 +96,7 @@ function serialize(embed) {
   o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
-    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y }
+    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}) }
     : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
@@ -225,6 +225,7 @@ function cleanDesign(od) {
         size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
         tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right'].includes(l.align) ? l.align : 'left',
         x: num(l.x, 0), y: num(l.y, 0) };
+      if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)
     } else out = ink(l, 'Layer');
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
       name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });

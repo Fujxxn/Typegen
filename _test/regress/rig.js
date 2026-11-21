@@ -938,6 +938,46 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (scene === 'textbox') {
+      // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width
+      const need = (ok, msg) => { if (!ok) throw new Error('textbox: ' + msg); };
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), ls = () => T.design.layers;
+      const pe = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse' }));
+      const type = async text => { await wait(60); const ta = $('.text-edit'); need(ta, 'no text editor opened'); ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); };
+      T.setTool('text');
+      const x0 = cr.left + cr.width * 0.25, y0 = cr.top + cr.height * 0.3;
+      pe(cv, 'pointerdown', x0, y0); pe(window, 'pointermove', x0 + 90, y0 + 40);
+      need($('.text-drag'), 'no outline while dragging a text box');
+      pe(window, 'pointermove', x0 + 180, y0 + 90); pe(window, 'pointerup', x0 + 180, y0 + 90);
+      await type('one two three four five six seven eight nine ten eleven twelve');
+      const box = ls().find(l => l.kind === 'text');
+      need(box && box.bw > 0 && Math.abs(box.bw * T.view.z - 180) < 2, 'a drag did not make a text box 180 px wide: ' + (box && box.bw * T.view.z));
+      const lines = () => $$('#layerList .ly-row').length && T.serialize && JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.bw);
+      need(lines() && lines().bw, 'the text box width is not saved with the project');
+      // a click (no drag): plain text, no box
+      T.setTool('text');
+      pe(cv, 'pointerdown', x0 + 260, y0); pe(window, 'pointerup', x0 + 260, y0);      // (beside the box, not on it)
+      await type('plain');
+      const plain = ls().filter(l => l.kind === 'text').find(l => l !== box);
+      need(plain && !plain.bw, 'a click made a text box');
+      // Move tool: the right-bottom corner dragged left narrows the box; the size of the letters stays
+      T.selectLayer(box.id); T.setTool('move'); await wait(60);
+      const size0 = box.size, bw0 = box.bw, z = T.view.z;
+      const bx = cr.left + T.view.x + (box.x + box.bw) * z, rowH = box.size * box.leading * z;
+      res.before = { bw: Math.round(bw0 * z) };
+      // find the corner by probing just inside the bottom-right of its box at a few heights
+      let done2 = false;
+      for (let n = 1; n <= 60 && !done2; n++) {
+        const by = cr.top + T.view.y + box.y * z + rowH * n;
+        pe(cv, 'pointerdown', bx, by);
+        if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 60, by); pe(cv, 'pointerup', bx - 60, by); done2 = true; }
+        else pe(cv, 'pointerup', bx, by);
+        await wait(20);
+      }
+      need(done2, 'no corner handle found on the text box');
+      need(box.size === size0 && Math.abs((bw0 - box.bw) * z - 60) < 3, 'the corner did not narrow the box by 60 px (or scaled the letters): ' + Math.round(box.bw * z) + ', size ' + box.size);
+      res.after = { bw: Math.round(box.bw * z) }; res.ok = true;
+      done();
     } else if (scene === 'layer-ink') {
       // drawing after pictures are placed: the drawing tool comes back with a drawing layer, and ink never lands under a picture
       const need = (ok, msg) => { if (!ok) throw new Error('layer-ink: ' + msg); };

@@ -1409,3 +1409,6 @@ body .vfield > output, body #lyProps .ly-prow .vfield > output, body .row .vfiel
 .ly-name { line-height: 22px; }
 /* the tiny name inside a field: 6.5 px capitals, spaced so they stay legible at that size */
 body .vfield[data-name]::before { font-size: 6.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255, 255, 255, 0.62); }
+
+/* a text box being dragged out with the Text tool */
+.text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
