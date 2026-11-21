@@ -1277,3 +1277,10 @@ body:not(.lbl-icons) .proc-fold .ly-ico[data-label] { width: auto; flex: 1 1 aut
 /* any segmented choice: a word that cannot fit is cut with an ellipsis, not drawn over its neighbour */
 .seg button, .pf-seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #procAdd.head-add { width: 22px !important; min-width: 22px; max-width: 22px; padding: 0 !important; }
+/* a section head lights up as one whole row, the + included (the name alone used to light, as a stub) */
+.ly-sechead { border-radius: 5px; }
+.ly-sechead:hover { background: rgba(255, 255, 255, 0.05); }
+.ly-sectop { border-radius: 5px; cursor: pointer; transition: background 0.12s; }
+.ly-sectop:hover { background: rgba(255, 255, 255, 0.05); }
+.ly-sectop > .ly-sechead, .ly-sectop > .ly-sechead:hover { background: none; }
+.ly-sectop > .ly-add:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }

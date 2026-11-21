@@ -282,6 +282,7 @@ function renderProps() {
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
     // the Processor's "add" is a small + beside its name, not a row of its own
     const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;
+    if (top !== head) top.onclick = e => { if (e.target === top) head.click(); };      // (the empty part of the row folds too)
     out.push(mk('section', { className: 'ly-sec2' }, top, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
   }
   lyProps.replaceChildren(...out);
