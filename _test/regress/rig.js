@@ -689,7 +689,9 @@
       // the left column splitter makes it wider
       const w0 = R('layers').width, sp = $('.dock-split-col'), sr = sp.getBoundingClientRect();
       drag(sp, [sr.left + 3, sr.top + 100], [sr.left + 83, sr.top + 100]);
-      need(R('layers').width > w0 + 60, 'the column splitter did not widen the column (' + w0 + ' -> ' + R('layers').width + ')');
+      // (as far as the drag went, or as far as the canvas allows: two columns never leave it under MIN_CANVAS, and the test window is small)
+      const wCap = Math.max(MIN_COL, Math.floor((innerWidth - TOOL_W - MIN_CANVAS) / 2)), wWant = Math.min(w0 + 80, wCap);
+      need(R('layers').width > w0 && R('layers').width >= wWant - 1, 'the column splitter did not widen the column (' + w0 + ' -> ' + R('layers').width + ', wanted ' + wWant + ')');
       // a layout preset puts everything back
       T.applyPreset('Design');
       need(on('layers') && on('props') && !T.docks.left.slots.length, 'the Design layout did not restore the right column');
