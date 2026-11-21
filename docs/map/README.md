@@ -30,7 +30,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
-| `app.js` | 787 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 789 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 334 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 708 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -42,9 +42,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-prefs.js` | 330 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 960 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
-| `app-design.js` | 626 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 438 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
-| `app-text.js` | 224 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-design.js` | 631 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-layers.js` | 447 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-text.js` | 251 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 86 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -150,12 +150,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–365  state  _(317 lines)_
-- 366–394  history & persistence  _(29 lines)_
-- 395–696  geometry: glyph -> contours  _(302 lines)_
-  - 500–696  vector outlines: paths of nodes with bezier handles  _(197 lines)_
-- 697–787  change notifications  _(91 lines)_
-  - 699–787  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
+- 49–367  state  _(319 lines)_
+- 368–396  history & persistence  _(29 lines)_
+- 397–698  geometry: glyph -> contours  _(302 lines)_
+  - 502–698  vector outlines: paths of nodes with bezier handles  _(197 lines)_
+- 699–789  change notifications  _(91 lines)_
+  - 701–789  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
 
 ### app-canvas.js
 
@@ -265,30 +265,30 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–626  design mode  _(620 lines)_
+- 7–631  design mode  _(625 lines)_
   - 78–127  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(50 lines)_
   - 128–205  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(78 lines)_
   - 206–257  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
   - 258–321  drawing the layers  _(64 lines)_
   - 322–374  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
   - 375–399  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
-  - 400–486  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(87 lines)_
-  - 487–570  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
-  - 571–626  File > New design canvas, right-click menu, PNG export  _(56 lines)_
+  - 400–491  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(92 lines)_
+  - 492–575  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
+  - 576–631  File > New design canvas, right-click menu, PNG export  _(56 lines)_
 
 ### app-layers.js
 
-- 7–438  layers panel  _(432 lines)_
-  - 181–311  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(131 lines)_
-  - 312–322  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 323–348  position, size, flip: in the options bar while a picture is selected with the Move tool  _(26 lines)_
-  - 349–438  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(90 lines)_
+- 7–447  layers panel  _(441 lines)_
+  - 181–319  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(139 lines)_
+  - 320–330  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 331–356  position, size, flip: in the options bar while a picture is selected with the Move tool  _(26 lines)_
+  - 357–447  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(91 lines)_
 
 ### app-text.js
 
-- 9–224  text layers  _(216 lines)_
-  - 104–186  typing on the canvas  _(83 lines)_
-  - 187–224  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
+- 9–251  text layers  _(243 lines)_
+  - 131–213  typing on the canvas  _(83 lines)_
+  - 214–251  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
 
 ### app-colours.js
 

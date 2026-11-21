@@ -304,7 +304,15 @@ function sectionRows(key, l, ink) {
     body.push(mk('div', { className: 'ly-pair' }, bare(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true)), pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px')));
     body.push(mk('div', { className: 'ly-pair' }, pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
     body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; }),
-      ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; }))));
+      ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; })),
+      // dynamic text: the size follows the box (plain text becomes a box of the size it has now)
+      pToggle('fit', 'Fit to box: the text size follows its box, so the text always fills it (drag a corner with the Move tool)', () => !!l.fit, v => {
+        if (!v) { delete l.fit; return; }
+        const lay = textLayout(l);
+        if (!l.bw) l.bw = lay.w;
+        if (!l.bh || l.bh < lay.h) l.bh = lay.h;
+        l.fit = true;
+      })));
   } else body.push(...processorRows(l, ink));
   return body;
 }
@@ -366,6 +374,7 @@ Object.assign(PI, {
   tracking: '<path d="M3 3v10M13 3v10M5.5 8h5M7 6.5L5.5 8 7 9.5M9 6.5l1.5 1.5L9 9.5"/>',
   leading: '<path d="M2.5 3h11M2.5 13h11M8 5v6M6.5 6.5L8 5l1.5 1.5M6.5 9.5L8 11l1.5-1.5"/>',
   italic: '<path d="M7 3h5M4 13h5M10 3L6 13"/>',
+  fit: '<rect x="2" y="3" width="12" height="10" rx="1.5" stroke-dasharray="2 1.5"/><path d="M5 10.5L7.2 5.5h1.6L11 10.5M6 8.8h4"/>',
   alignleft: '<path d="M2.5 4h11M2.5 8h7M2.5 12h9"/>', aligncenter: '<path d="M2.5 4h11M4.5 8h7M3.5 12h9"/>', alignright: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
   plus: '<path d="M8 3v10M3 8h10"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>', eyeon: LY_ICONS.eye, eyeoff: LY_ICONS.eyeOff,
 });

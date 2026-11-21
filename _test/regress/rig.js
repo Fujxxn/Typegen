@@ -976,7 +976,22 @@
       }
       need(done2, 'no corner handle found on the text box');
       need(box.size === size0 && Math.abs((bw0 - box.bw) * z - 60) < 3, 'the corner did not narrow the box by 60 px (or scaled the letters): ' + Math.round(box.bw * z) + ', size ' + box.size);
-      res.after = { bw: Math.round(box.bw * z) }; res.ok = true;
+      res.after = { bw: Math.round(box.bw * z) };
+      // dynamic text: with Fit on, the size is worked out from the box; more text or a smaller box makes the letters smaller
+      T.selectLayer(box.id); await wait(80);
+      const fitBtn = $$('#lyProps .ly-tog').find(b => /^Fit to box/.test(b.title));
+      need(fitBtn, 'no Fit to box switch in Properties > Type');
+      box.bw = 12; box.bh = 6; box.text = 'Fit me'; fitBtn.click(); await wait(80);
+      const lay1 = T.textLayout(box), s1 = box.size;
+      need(box.fit && lay1.h === 6 && lay1.w === 12 && s1 > 0.5 && s1 <= 6, 'Fit did not size the text to its box: size ' + s1);
+      need(lay1.lines.every(ln => ln.w <= 12.001) && lay1.lines.length * lay1.lh <= 6.001, 'fitted text runs out of its box');
+      box.text = 'Fit me, and a good deal more text than before in the same box'; const s2 = (T.textLayout(box), box.size);
+      need(s2 < s1 * 0.8, 'more text did not make the letters smaller: ' + s1 + ' -> ' + s2);
+      box.bw = 24; box.bh = 12; const s3 = (T.textLayout(box), box.size);
+      need(s3 > s2 * 1.5, 'a larger box did not make the letters larger: ' + s2 + ' -> ' + s3);
+      const saved = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.fit);
+      need(saved && saved.bw === 24 && saved.bh === 12, 'the fitted box is not saved');
+      res.fit = { s1, s2, s3 }; T.refresh(); res.ok = true;
       done();
     } else if (scene === 'layer-ink') {
       // drawing after pictures are placed: the drawing tool comes back with a drawing layer, and ink never lands under a picture

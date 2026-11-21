@@ -11,6 +11,8 @@
 // A text BOX also has bw, its width: lines wrap inside it and its height follows the text. Made by dragging with the Text
 // tool (a click still makes plain text, one line per Enter); a corner dragged with the Move tool changes bw, and the text
 // flows again (plain text is scaled by its corners instead).
+// Dynamic text: a box with fit on (and bh, its height) works its size out from the box, so the text always fills it: type
+// more and the letters shrink, drag a corner and they grow or shrink with the box. Switched in Properties > Type.
 // in canvas units (size 2.4 = 72 px at 100%); x, y is the top-left of its box. Lines are drawn at TS times their size
 // and scaled down, so small text stays crisp at any zoom.
 const TEXT_FONTS = [
@@ -49,14 +51,11 @@ const textFont = (l, px) => `${l.italic ? 'italic ' : ''}${l.weight} ${px}px ${f
 const textMeasure = document.createElement('canvas').getContext('2d');
 const textCache = new WeakMap();
 // lines, each with its width and x offset (alignment), the box size and the line height, in units
-function textLayout(l) {
-  if (l.family === 'own') ensureOwnFont();
-  const key = [l.text, l.family, l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, l.bw || 0].join('|');
-  let e = textCache.get(l);
-  if (e && e.key === key) return e;
+// The lines of a text layer at one size: wrapped inside its box when it has one (bw), else one line per Enter.
+function textLines(l, size) {
   const g = textMeasure;
-  g.font = textFont(l, l.size * TS);
-  g.letterSpacing = (l.tracking * l.size * TS) + 'px';
+  g.font = textFont(l, size * TS);
+  g.letterSpacing = (l.tracking * size * TS) + 'px';
   const wide = t => g.measureText(t).width / TS;
   let lines;
   if (l.bw) {                           // a box: each paragraph wrapped at word ends (a word longer than the box is cut by letters)
@@ -72,9 +71,37 @@ function textLayout(l) {
     }
     lines = lines.map(t => ({ t, w: wide(t) }));
   } else lines = String(l.text || '').split('\n').map(t => ({ t, w: wide(t) }));
-  const w = l.bw || Math.max(l.size * 0.3, ...lines.map(x => x.w)), lh = l.size * l.leading, h = Math.max(lh, lines.length * lh);
+  const lh = size * l.leading;
+  return { lines, lh, h: Math.max(lh, lines.length * lh), widest: Math.max(0, ...lines.map(x => x.w)) };
+}
+// Dynamic text (fit): the largest size at which the text, wrapped, still fits inside its box (bw x bh). No word is cut
+// to make it fit: a size is only good when every word fits the box's width whole.
+function fitSize(l) {
+  const words = String(l.text || '').split(/\s+/).filter(Boolean);
+  if (!words.length) return l.size;
+  const fits = size => {
+    const g = textMeasure;
+    g.font = textFont(l, size * TS); g.letterSpacing = (l.tracking * size * TS) + 'px';
+    if (words.some(w => g.measureText(w).width / TS > l.bw)) return false;
+    return textLines(l, size).h <= l.bh + 1e-6;
+  };
+  let lo = 0.02, hi = Math.max(l.bh, 0.05);      // (a line is never taller than the box)
+  for (let k = 0; k < 22; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  return Math.floor(lo * 1000) / 1000;      // (rounded down: never a hair too big for the box)
+}
+// lines, each with its width and x offset (alignment), the box size and the line height, in units
+function textLayout(l) {
+  if (l.family === 'own') ensureOwnFont();
+  const fit = !!(l.fit && l.bw && l.bh);
+  const key = [l.text, l.family, fit ? 'fit' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, l.bw || 0, fit ? l.bh : 0].join('|');
+  let e = textCache.get(l);
+  if (e && e.key === key) return e;
+  if (fit) l.size = fitSize(l);         // (the size is worked out, not set: everything that reads l.size sees the fitted one)
+  const { lines, lh, h: th, widest } = textLines(l, l.size);
+  const w = l.bw || Math.max(l.size * 0.3, widest), h = fit ? l.bh : th;
+  const top = fit ? (l.bh - th) / 2 : 0;      // (fitted text sits in the middle of its box, top to bottom)
   for (const ln of lines) ln.x = l.align === 'center' ? (w - ln.w) / 2 : l.align === 'right' ? w - ln.w : 0;
-  e = { key, lines, w, h, lh };
+  e = { key, lines, w, h, lh, top };
   textCache.set(l, e);
   return e;
 }
@@ -87,7 +114,7 @@ function textPaint(c, l, how) {
   c.font = textFont(l, l.size * TS);
   c.letterSpacing = (l.tracking * l.size * TS) + 'px';
   c.textBaseline = 'top'; c.textAlign = 'left';
-  lay.lines.forEach((ln, i) => how(ln.t, ln.x * TS, (i * lay.lh + (lay.lh - l.size) / 2) * TS));
+  lay.lines.forEach((ln, i) => how(ln.t, ln.x * TS, (lay.top + i * lay.lh + (lay.lh - l.size) / 2) * TS));
   c.restore();
 }
 function textAt(p) {
@@ -126,7 +153,7 @@ function textDown(p) {
     ghost.remove();
     if (ev.type === 'pointercancel') return;
     checkpoint();
-    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z })
+    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading) })
       : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
     insertLayer(l);
     designSel = l.id;
