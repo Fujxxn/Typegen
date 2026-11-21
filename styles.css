@@ -1314,3 +1314,17 @@ body #tfBar .ly-tog[data-label]::after { content: none; }
 body.design #matBtn, body:not(.lettering) #matBtn { display: none; }
 /* Preferences: Brush AI */
 #prefsDlg .brain-body { padding: 4px 18px 14px; overflow-y: auto; min-height: 0; }
+
+/* ---------- Type, laid out like Photoshop's Character panel ----------
+   The font on its own row; then two fields a row, each named by a small icon inside its left edge (the name is the
+   tooltip); italic and alignment as one strip. */
+#lyProps .ly-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+/* a dropdown that needs no name: the value says what it is (a font, a weight) */
+body #lyProps .ly-prow.ly-bare > .ly-ico, body #lyProps .ly-prow.ly-bare > .ly-ico[data-label] { position: absolute; width: 1px; height: 1px; max-width: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+body #lyProps .ly-prow.ly-bare select { text-align-last: left; padding: 0 22px 0 9px; }
+/* an icon field: the icon inside the left edge, the value at the right */
+body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico[data-label] { position: absolute; left: 6px; top: 3px; z-index: 2; width: 18px; height: 18px; max-width: none; overflow: visible; clip: auto; display: grid; place-items: center; color: rgba(255, 255, 255, 0.6); cursor: ew-resize; pointer-events: auto; }
+body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label] > svg { display: block !important; width: 14px; height: 14px; }
+body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label]::after { content: none; }
+#lyProps .ly-pair .vfield[data-name]::before { content: none; }
+#lyProps .ly-pair .vfield > output { padding-left: 26px; }

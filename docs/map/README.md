@@ -43,7 +43,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 960 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-design.js` | 621 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 436 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 437 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-text.js` | 189 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 86 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
@@ -278,11 +278,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–436  layers panel  _(430 lines)_
-  - 181–309  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(129 lines)_
-  - 310–320  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 321–346  position, size, flip: in the options bar while a picture is selected with the Move tool  _(26 lines)_
-  - 347–436  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(90 lines)_
+- 7–437  layers panel  _(431 lines)_
+  - 181–310  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(130 lines)_
+  - 311–321  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 322–347  position, size, flip: in the options bar while a picture is selected with the Move tool  _(26 lines)_
+  - 348–437  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(90 lines)_
 
 ### app-text.js
 

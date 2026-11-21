@@ -296,11 +296,12 @@ function sectionRows(key, l, ink) {
   const body = [];
   if (key === 'type') {
     const sel = (icon, title, opts, k, num) => pSelect(icon, title, opts, () => String(l[k]), v => { l[k] = num ? +v : v; if (textEd && textEd.l === l) placeTextEditor(); });
-    body.push(sel('font', 'Font', TEXT_FONTS.map(([v, n]) => [v, v === 'own' ? (font.name || 'This font') + ' (yours)' : n]), 'family'));
-    body.push(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true));
-    body.push(pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px'));
-    body.push(pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct));
-    body.push(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct));
+    // Photoshop's Character panel: the font on a row of its own, then two fields a row, each named by its icon (the name
+    // is the tooltip), then italic and alignment as one strip
+    const bare = row => { row.classList.add('ly-bare'); return row; };
+    body.push(bare(sel('font', 'Font', TEXT_FONTS.map(([v, n]) => [v, v === 'own' ? (font.name || 'This font') + ' (yours)' : n]), 'family')));
+    body.push(mk('div', { className: 'ly-pair' }, bare(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true)), pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px')));
+    body.push(mk('div', { className: 'ly-pair' }, pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
     body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; }),
       ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; }))));
   } else body.push(...processorRows(l, ink));
