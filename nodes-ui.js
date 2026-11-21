@@ -407,8 +407,8 @@ function nodeSays(node) {
 function focusNode(id) { const el = id && elOf(id); if (el) el.focus({ preventScroll: true }); }
 
 function render() {
-  const held = layer.contains(document.activeElement) ? (document.activeElement.closest('.gnode') || {}).dataset : null;      // (a node in focus keeps it when the graph is drawn again)
-  const heldId = held && held.id, heldInner = heldId && !document.activeElement.classList.contains('gnode');
+  const fo = document.activeElement, held = fo && fo.closest && layer.contains(fo) ? (fo.closest('.gnode') || {}).dataset : null;      // (a node in focus keeps it when the graph is drawn again)
+  const heldId = held && held.id, heldInner = heldId && !fo.classList.contains('gnode');
   layer.querySelectorAll('.gnode').forEach(n => n.remove());
   if (!brush) return;
   if (sel && !byId(sel)) sel = null;
