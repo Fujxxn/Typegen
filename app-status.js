@@ -44,7 +44,7 @@ function syncBadges() {
 
 /* ----- the status bar ----- */
 const statusEl = document.createElement('div');
-statusEl.id = 'statusBar'; statusEl.className = 'ui';
+statusEl.id = 'statusBar'; statusEl.className = 'ui'; statusEl.setAttribute('role', 'group'); statusEl.setAttribute('aria-label', 'Status');
 statusEl.innerHTML = '<span class="sb-mode"></span><span class="sb-tool"></span><span class="sb-sel"></span><span class="sb-count sb-wide"></span><span class="sb-spacer"></span><span class="sb-pos sb-wide"></span><span class="sb-zoom"></span><span class="sb-hist sb-wide"></span>';
 document.body.append(statusEl);
 const sbPart = c => statusEl.querySelector('.sb-' + c);

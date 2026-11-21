@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-qhdnqr">
+<link rel="stylesheet" href="styles.css?v=20261121-qi1rck">
 </head>
 <body>
 
-<div id="canvasWrap"><canvas id="cv"></canvas></div>
+<div id="canvasWrap" role="main" aria-label="Canvas"><canvas id="cv" role="img" aria-label="Drawing canvas. F6 moves to the menus, tools and windows; the status bar says what is selected">Typegen draws here. Press F6 for the menus, tools and windows.</canvas></div>
 
 <!-- the menu bar: mark and menus on the left, font name and mode in the middle, build / zoom / help / export on the right -->
-<div class="ui" id="menuBar">
-  <div class="mb-left">
+<div class="ui" id="menuBar" role="navigation" aria-label="Menu bar">
+  <div class="mb-left" role="group" aria-label="Menus">
     <span class="mb-logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 18 18"><rect x="1" y="1" width="7" height="7" rx="1.5" fill="#0d99ff"/><rect x="10" y="1" width="7" height="7" rx="3.5" fill="#a259ff"/><rect x="1" y="10" width="7" height="7" rx="1.5" fill="#1abc9c"/><rect x="10" y="10" width="7" height="7" rx="1.5" fill="#ff7262"/></svg></span>
     <button data-menu="file" class="mb-ico" title="File" aria-label="File" data-label="File"><svg viewBox="0 0 16 16"><path d="M2 4.5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1v6.5a1 1 0 01-1 1H3a1 1 0 01-1-1z"/></svg></button><button data-menu="edit" class="mb-ico" title="Edit" aria-label="Edit" data-label="Edit"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.8 10.2l.5-2 3.6-3.6 1.5 1.5-3.6 3.6z"/></svg></button><button data-menu="view" class="mb-ico" title="View" aria-label="View" data-label="View"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button><button data-menu="window" class="mb-ico" title="Window" aria-label="Window" data-label="Window"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12M6.5 6v7"/></svg></button><button data-menu="help" class="mb-ico" title="Help" aria-label="Help" data-label="Help"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.7.4-1.3.8-1.3 1.6"/><path d="M8 11.2h.01" stroke-width="1.8"/></svg></button>
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
-    <div id="modeSeg" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
+    <div id="modeSeg" role="group" aria-label="Mode" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
       <button data-mode="design" title="Design: one endless canvas of layers" aria-label="Design" data-label="Design"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 11c1.4-3.6 3.8-5 6-5.8"/><circle cx="11" cy="5.2" r=".9" fill="currentColor"/></svg></button><button data-mode="font" title="Font: a typeface, glyph by glyph" aria-label="Font" data-label="Font"><svg viewBox="0 0 16 16"><path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M14 9.5v3.5M14 10.6a1.6 1.6 0 10-.1 2.3"/></svg></button><button data-mode="lettering" title="Lettering: one hand-drawn word with materials" aria-label="Lettering" data-label="Lettering"><svg viewBox="0 0 16 16"><path d="M1.8 11.5c1.6-.6 2.7-3.2 3-5.7.2-1.7-1.5-1.7-1.5 0 0 2.6 1.7 5.2 3.1 5.2 1.3 0 1.7-2.1 2.5-2.1s.8 2.1 2.1 2.1c1 0 1.8-1 2.7-2.1"/></svg></button>
     </div>
   </div>
@@ -31,7 +31,7 @@
 </div>
 
 <!-- the options bar (Photoshop): the tool in hand and what it can do; the word chip, brush strip and text options move in -->
-<div class="ui" id="optBar"><span id="optTool"></span></div>
+<div class="ui" id="optBar" role="toolbar" aria-label="Tool options"><span id="optTool"></span></div>
 
 <!-- lettering mode: the word being drawn -->
 <div class="chip ui" id="wordChip" hidden>
@@ -44,7 +44,7 @@
 </div>
 
 <!-- bottom: the only toolbar -->
-<div class="chip ui" id="toolbar">
+<div class="chip ui" id="toolbar" role="toolbar" aria-label="Tools" aria-orientation="vertical">
   <button id="glyphChip" title="Glyphs — click, or hold Tab to peek"><span id="glyphChipChar">A</span><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg></button>
   <span class="sep"></span>
   <button data-tool="hand" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
@@ -83,7 +83,7 @@
 </div>
 
 <!-- one shared popup: main menu, right-click menu, tool flyouts -->
-<div id="pop" class="menu" hidden></div>
+<div id="pop" class="menu" role="menu" hidden></div>
 
 <!-- dockable panels -->
 <section class="panel ui" id="p-glyphs" hidden>
@@ -309,10 +309,11 @@
 
 <div id="dockHint" class="ui" hidden></div>
 
-<div id="help" class="ui" hidden>
-  <div class="help-card">
-    <h3>Shortcuts and gestures</h3>
+<div id="help" class="ui" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+  <div class="help-card" tabindex="-1" role="document" aria-labelledby="helpTitle">
+    <h3 id="helpTitle">Shortcuts and gestures</h3>
     <div class="help-grid">
+      <div><kbd>F6</kbd> · <kbd>Shift</kbd> <kbd>F6</kbd></div><div>Keyboard only: step through the menu bar, the options bar, the tools and each open window, then back to the canvas. Once there, <kbd>Tab</kbd> moves between controls, the arrow keys step along a row of buttons or a menu, <kbd>Enter</kbd> or <kbd>Space</kbd> presses, the menu key (or <kbd>Alt</kbd> <kbd>↓</kbd>) opens a tool's extra menu, <kbd>Esc</kbd> returns to the canvas. On a divider between docked windows the arrow keys resize</div>
       <div><kbd>Tab</kbd> hold</div><div>Peek at all glyphs; release over one to open it</div>
       <div><kbd>[</kbd> <kbd>]</kbd></div><div>Brush size while a brush is in hand (otherwise previous / next glyph; <kbd>,</kbd> <kbd>.</kbd> always step glyphs)</div>
       <div><kbd>Alt</kbd> + drag</div><div>Brush size: drag left or right, the ring shows the size</div>
@@ -389,9 +390,9 @@
   </div>
 </dialog>
 
-<dialog id="addDlg">
+<dialog id="addDlg" aria-labelledby="addTitle">
   <form method="dialog">
-    <h3 class="pf-ico" title="Add a character"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 6v6M9 9h6"/></svg><span class="sr">Add a character</span></h3>
+    <h3 id="addTitle" class="pf-ico" title="Add a character"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 6v6M9 9h6"/></svg><span class="sr">Add a character</span></h3>
     <label class="row" title="Character"><span class="row-ico" title="Character" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M1.8 12.5L4.6 4h.9l2.8 8.5M2.7 9.7h4.6"/><path d="M12 6v6M9 9h6"/></svg></span><span class="sr">Character</span><input id="addChar" placeholder="é  or  U+00E9" autocomplete="off"></label>
     <div class="dlg-actions"><button value="char" class="primary pf-ico" title="Add character" aria-label="Add character" data-label="Add character"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></button></div>
     <hr>
@@ -404,7 +405,7 @@
   </form>
 </dialog>
 
-<div id="toast" hidden></div>
+<div id="toast" aria-hidden="true" hidden></div><!-- (read out through a11y.js's announce(), which screen readers hear reliably) -->
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <input type="file" id="fontIn" accept=".otf,.ttf,.woff" hidden>
 <input type="file" id="traceIn" accept="image/*" hidden>
@@ -421,7 +422,8 @@
 <script src="locks.js?v=20261120-finalfix"></script>
 <script src="engines/forks.js" onerror="this.remove()"></script>
 <script src="engines/token.js" onerror="this.remove()"></script>
-<script src="nodes-ui.js?v=20261120-mb2"></script>
+<script src="a11y.js?v=20261121-qhz08k"></script>
+<script src="nodes-ui.js?v=20261121-qi2b87"></script>
 <script src="processor.js?v=20261120-task10"></script>
 <script src="lettering.js?v=20261122a"></script>
 <script src="material.js?v=20261122b"></script>
@@ -436,18 +438,18 @@
 <script src="app-pointer.js?v=20261121-qhhcig"></script>
 <script src="app-finish.js?v=20261121-qhhcig"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261121-qgbl7x"></script>
-<script src="app-dock.js?v=20261121-qhez7w"></script>
+<script src="app-ui.js?v=20261121-qi0ha1"></script>
+<script src="app-dock.js?v=20261121-qi0hmz"></script>
 <script src="app-scrub.js?v=20261121-pmwrni"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-pmk5zv"></script>
 <script src="app-lettering.js?v=20261121-qggxzd"></script>
-<script src="app-hud.js?v=20261121-pnshqu"></script>
+<script src="app-hud.js?v=20261121-qi2b87"></script>
 <script src="app-design.js?v=20261121-qgazwk"></script>
-<script src="app-layers.js?v=20261121-qgazwl"></script>
+<script src="app-layers.js?v=20261121-qhzghs"></script>
 <script src="app-text.js?v=20261121-pnshst"></script>
 <script src="app-colours.js?v=20261121-qf0etd"></script>
-<script src="app-status.js?v=20261121-qhez7w"></script>
+<script src="app-status.js?v=20261121-qi0htx"></script>
 <script src="app-media.js?v=20261121-pkx1ig"></script>
 <script src="app-boot.js?v=20261121-pmwrni"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>

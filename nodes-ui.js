@@ -722,6 +722,7 @@ let ateTab = false;
 window.addEventListener('keydown', e => {
   if (!brush || panel.hidden || !pal.hidden || document.querySelector('dialog[open]') || !overPanel()) return;
   if (e.target.matches?.('input:not([type=range]), textarea, select')) return;
+  if (window.kbdNav && kbdNav(e)) return;                  // a control has focus: Tab moves on from it (a11y.js)
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), node = sel ? byId(sel) : null;
   if (e.altKey) return;
   if (k === 'tab' && !mod) { ateTab = true; if (!e.repeat) quickAdd(); }

@@ -246,6 +246,37 @@
     return { 'perf/three-engines': { one: +one.ms.toFixed(3), three: +three.ms.toFixed(3), builds: one.built + three.built + again.built, buildsAgain: again.built, buildsWhileTimed: one.builtTimed + three.builtTimed + again.builtTimed, warnings: L.warnings.size } };
   }
 
+  // What an accessibility check can read off the page as it stands: controls with no name, things that are clicked but are not
+  // controls, switched-on buttons that do not say so, targets under 24 px, text under 4.5:1 against what is behind it.
+  function a11yFacts() {
+    const vis = el => { if (el.closest('[hidden]')) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const tag = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '') + (el.id ? '' : ' in ' + ((el.closest('[id]') || {}).id || '?'));
+    const nameOf = el => (el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(i => (document.getElementById(i) || {}).textContent || '').join(' ') || (el.labels && el.labels[0] ? el.labels[0].textContent : '') || (/^(BUTTON|A|SUMMARY)$/.test(el.tagName) || el.getAttribute('role') ? el.textContent : '') || '').trim();
+    const rgba = c => { const m = c.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; };
+    const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3])).concat(1);
+    const bgOf = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { stack.push(c); if (c[3] === 1) break; } } let b = [30, 30, 30, 1]; for (let i = stack.length - 1; i >= 0; i--) b = over(stack[i], b); return b; };
+    const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const f = { unnamed: [], titleOnly: [], clickNotControl: [], onNoState: [], small: [], contrast: [], noFocusRing: [] };
+    const set = k => v => { if (!f[k].includes(v)) f[k].push(v); };
+    for (const el of document.querySelectorAll('button, input:not([type=hidden]):not([type=file]), select, textarea, [role=button], [role=tab], [role=menuitem], [tabindex]')) {
+      if (!vis(el)) continue;
+      if (!nameOf(el)) set(el.title ? 'titleOnly' : 'unnamed')(tag(el));
+      const r = el.getBoundingClientRect();
+      if ((r.width < 23.5 || r.height < 23.5) && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.getAttribute('role') !== 'separator') set('small')(tag(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+      if (el.classList.contains('on') && !el.hasAttribute('aria-pressed') && !el.hasAttribute('aria-checked') && !el.hasAttribute('aria-selected') && !el.hasAttribute('aria-current') && !el.hasAttribute('aria-expanded')) set('onNoState')(tag(el));
+    }
+    for (const el of document.querySelectorAll('.ui *, .panel *, #pop *, dialog[open] *, #brushHud *, #wingHud *')) {
+      if (!vis(el)) continue;
+      if (getComputedStyle(el).cursor === 'pointer' && !el.closest('button, a, input, select, textarea, label, summary, [role], [tabindex]')) set('clickNotControl')(tag(el));
+      if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+      const cs = getComputedStyle(el), fg0 = rgba(cs.color), bg = bgOf(el), fg = over([fg0[0], fg0[1], fg0[2], fg0[3] * (+cs.opacity || 1)], bg);
+      if (el.closest('button:disabled, [aria-disabled=true]')) continue;
+      const a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 4.5) set('contrast')(tag(el) + ' ' + ratio.toFixed(2) + ' "' + el.textContent.trim().slice(0, 16) + '"');
+    }
+    return f;
+  }
+
   // ---- padlock UI (index.html?regress&ui=<scene>[&unlock=<key,key>]; Task 13; _test/regress/ui-shots/ has the screenshots) ----
   // Each scene sets the app up, leaves what it shows on screen (for `msedge --screenshot`) and writes the DOM facts to #regress-out
   // (hidden). Scenes: list (the brush catalogue, Shift+B), node (the node editor header), switcher (hold Tab on Cyber sigil),
@@ -906,6 +937,101 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (scene === 'a11y') {
+      // accessibility: every mode with every window open; names, states, target sizes, contrast, keyboard (see a11yFacts below)
+      res.modes = {};
+      for (const mode of ['design', 'font', 'lettering']) {
+        T.setMode(mode); await wait(150);
+        for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, true); } catch (e) { /* not in this mode */ } }
+        await wait(250);
+        res.modes[mode] = a11yFacts();
+      }
+      // the surfaces that are not up by default: a menu, Preferences (both pages), the help card, the brush catalogue
+      res.extra = {};
+      T.setMode('design'); await wait(150);
+      T.openMenu('view'); await wait(50); res.extra.menu = a11yFacts(); T.closeMenu();
+      T.openPrefs('locks'); await wait(200); res.extra.prefsLocks = a11yFacts();
+      T.openPrefs('interface'); await wait(100); res.extra.prefsInterface = a11yFacts(); $('#prefsDlg').close();
+      $('#helpBtn').click(); await wait(50); res.extra.help = a11yFacts(); $('#help').click();
+      const need = (ok, msg) => { if (!ok) throw new Error('a11y: ' + msg); };
+      // nothing found, in any mode or on any surface. Allowed: a wire in the node editor (cut with a double-click: pointer only),
+      // a lock group's name (the caret button beside it does the same), the 18 px lock switch (alone in its 32 px row)
+      const OK = [/^path in nodeWires$/, /^span\.lock-name in pfRows$/, /^button\.lock-switch in pfRows 32x18$/];
+      for (const [where, f] of [...Object.entries(res.modes), ...Object.entries(res.extra)]) for (const k in f) {
+        const bad = f[k].filter(v => !OK.some(re => re.test(v)));
+        need(!bad.length, where + ': ' + k + ': ' + bad.slice(0, 6).join(' | '));
+      }
+      // ---- the keyboard ----
+      const keyOn = (el, key, init) => { const ev = new KeyboardEvent('keydown', { key, code: init && init.code || key, bubbles: true, cancelable: true, ...init }); el.dispatchEvent(ev); return ev; };
+      const act = () => document.activeElement, inside = sel => !!(act() && act().closest(sel));
+      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      // on the canvas, Tab is the app's (the glyph peek / the Switcher); F6 walks the parts of the interface and comes back
+      need(keyOn(document.body, 'Tab').defaultPrevented, 'Tab on the canvas is no longer the app\'s');
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab', bubbles: true }));
+      const walk = [];
+      for (let i = 0; i < 12; i++) { keyOn(act() || document.body, 'F6'); if (act() === document.body) break; walk.push((act().closest('#menuBar, #optBar, #toolbar, .panel') || {}).id); }
+      res.f6 = walk;
+      need(walk[0] === 'menuBar' && walk.includes('toolbar') && walk.some(id => /^p-/.test(id)) && act() === document.body, 'F6 does not walk menu bar, tools, windows and back to the canvas: ' + walk.join(' > '));
+      keyOn(document.body, 'F6', { shiftKey: true });
+      need(walk[walk.length - 1] === (act().closest('.panel, #toolbar') || {}).id, 'Shift F6 from the canvas does not land on the last part');
+      act().blur();
+      // with a control in focus, Tab / Space / Enter / arrows are left to it
+      const pen = $('#toolbar [data-slot="vector"]'), move = $('#toolbar [data-tool="move"]');
+      move.focus();
+      for (const k of ['Tab', 'Enter', ' ', 'ArrowLeft']) need(!keyOn(move, k, { code: k === ' ' ? 'Space' : k }).defaultPrevented || k === 'ArrowLeft', k + ' on a focused button was taken by the canvas');
+      need(inside('#toolbar') && act() !== move, 'an arrow key did not step along the toolbar');
+      move.focus(); keyOn(move, 'ArrowDown'); need(act() === pen, 'Down on Move did not reach the next tool');
+      // pressed from the keyboard, a button keeps focus; clicked with the mouse, it gives it back to the canvas
+      pen.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); need(act() === pen, 'a button pressed from the keyboard lost focus');
+      await wait(30);                    // (states follow the app's own marks a moment later: a11y.js watches them)
+      need(pen.getAttribute('aria-pressed') === 'true' && move.getAttribute('aria-pressed') === 'false', 'the tool in hand is not marked pressed');
+      pen.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); need(act() === document.body, 'a clicked button kept focus (Space would press it again)');
+      // menus: Down opens from the title, arrows move, Left / Right change menu, Esc closes and returns to the title
+      const file = $('#menuBar [data-menu=file]'), edit = $('#menuBar [data-menu=edit]'), pop = $('#pop');
+      need(file.getAttribute('aria-haspopup') === 'menu' && file.getAttribute('aria-expanded') === 'false', 'a menu title does not say it opens a menu');
+      file.focus(); keyOn(file, 'ArrowDown');
+      need(!pop.hidden && pop.getAttribute('role') === 'menu' && file.getAttribute('aria-expanded') === 'true', 'Down on File did not open its menu');
+      const first = act(); need(inside('#pop') && first.getAttribute('role') === 'menuitem', 'the open menu did not take focus on its first item');
+      keyOn(first, 'ArrowDown'); need(inside('#pop') && act() !== first, 'Down did not move in the menu');
+      keyOn(act(), 'End'); need(act() === $$('#pop button:not(:disabled)').pop(), 'End did not reach the last item');
+      keyOn(act(), 'ArrowRight'); need(edit.getAttribute('aria-expanded') === 'true' && inside('#pop'), 'Right did not move to the Edit menu');
+      keyOn(act(), 'Escape'); need(pop.hidden && act() === edit && edit.getAttribute('aria-expanded') === 'false', 'Esc did not close the menu and return to its title');
+      $('#menuBar [data-menu=view]').focus(); keyOn(act(), 'ArrowDown');
+      need($$('#pop [role=menuitemcheckbox]').every(b => /^(true|false)$/.test(b.getAttribute('aria-checked'))) && $$('#pop [role=menuitemcheckbox]').length >= 2, 'ticked menu items do not say whether they are on');
+      keyOn(act(), 'Escape'); act().blur();
+      // a tool with more behind it opens its menu from the keyboard (Alt + Down; the menu key is the same contextmenu event)
+      const brush = $('#toolbar [data-slot="draw"]');
+      brush.focus(); keyOn(brush, 'ArrowDown', { altKey: true });
+      need(!pop.hidden && inside('#pop'), 'Alt + Down on the brush button did not open its menu');
+      keyOn(act(), 'Escape'); need(act() === brush, 'Esc in the brush menu did not return to the brush button'); brush.blur();
+      // layers: the name is the row's button
+      T.togglePanel('layers', true); T.addInkLayer(); await wait(150);
+      const names = $$('#layerList .ly-name');
+      need(names.length >= 2 && names.every(n => n.getAttribute('role') === 'button' && n.tabIndex === 0 && n.getAttribute('aria-label')), 'layer rows cannot be reached from the keyboard');
+      names[1].focus(); keyOn(names[1], 'Enter'); await wait(50);
+      need($$('#layerList .ly-name')[1].getAttribute('aria-pressed') === 'true' && $$('#layerList .ly-name')[0].getAttribute('aria-pressed') === 'false', 'Enter on a layer did not select it');
+      act().blur();
+      // dividers between docked windows: focus, arrows
+      const split = $('#dockSplits .dock-split-col');
+      need(split && split.tabIndex === 0 && split.getAttribute('role') === 'separator', 'a column divider cannot take focus');
+      const side = split.dataset.split.split(':')[1], w0 = T.docks[side].w || 0;
+      split.focus(); const f0 = act() === split;
+      keyOn(split, side === 'left' ? 'ArrowRight' : 'ArrowLeft', { shiftKey: true }); keyOn(act(), side === 'left' ? 'ArrowLeft' : 'ArrowRight'); await wait(50);
+      need(f0 && T.docks[side].w !== w0 && inside('#dockSplits'), 'an arrow key on a divider did not resize the column, or lost focus: focus ' + f0 + ', width ' + w0 + ' > ' + T.docks[side].w + ', now on ' + (act().id || act().className || act().tagName));
+      act().blur();
+      // windows and bars are named; the help card is a dialog that takes focus; a toast is read out
+      need($$('.panel[id^="p-"]').every(p => p.getAttribute('aria-label')), 'a window has no name');
+      need($('#toolbar').getAttribute('role') === 'toolbar' && $('#cv').getAttribute('aria-label'), 'the toolbar or canvas is not described');
+      $('#helpBtn').click(); await wait(30);
+      need($('#help').getAttribute('role') === 'dialog' && inside('#help'), 'the help card did not take focus');
+      keyOn(act(), 'Escape'); need($('#help').hidden, 'Esc did not close the help card');
+      T.setTool('brush'); keyOn(document.body, ']'); await wait(120);
+      need(/^Size /.test($('#a11yLive').textContent), 'a toast was not passed to the screen reader line');
+      // the three marks that used white on the bright accent now sit on the darker fill (4.5:1)
+      res.fill = getComputedStyle($('#toolbar button.on')).backgroundColor;
+      need(res.fill === 'rgb(12, 119, 216)', 'the tool in hand is not on the accent fill: ' + res.fill);
+      res.ok = true;
+      done();
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };

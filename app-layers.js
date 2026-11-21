@@ -60,6 +60,18 @@ function renderLayers() {
     name.className = 'ly-name'; name.textContent = l.name;
     name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
     name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
+    // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
+    name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
+    name.setAttribute('aria-label', l.name + ', ' + name.title.split(' (')[0].toLowerCase() + (l.visible ? '' : ', hidden') + (l.locked ? ', locked' : ''));
+    name.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); row.click(); }
+      else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); renameLayer(l, name); }
+      else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+        const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)];
+        ev.preventDefault(); ev.stopPropagation();
+        if (to) to.focus();
+      }
+    });
     row.append(eye, layerThumb(l), name);
     if (l.kind === 'media' && l.media.type !== 'image') {
       const play = document.createElement('button');
@@ -113,6 +125,7 @@ function syncLayerSelection() {
   for (const r of rows) {
     const l = layerById(r.dataset.id);
     r.classList.toggle('on', l === cur);
+    r.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
     r.classList.toggle('ink-active', l.kind === 'ink' && l.id === font.design.active && l !== cur);
   }
   if (layout.props.open) renderProps();
@@ -122,7 +135,7 @@ function syncLayerSelection() {
 }
 function renameLayer(l, el) {
   const input = document.createElement('input');
-  input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40;
+  input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40; input.setAttribute('aria-label', 'Layer name');
   el.replaceWith(input);
   input.focus(); input.select();
   let done = false;

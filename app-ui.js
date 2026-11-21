@@ -12,6 +12,7 @@ let toastTimer = 0;
 function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg; t.hidden = false;
+  announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
@@ -75,7 +76,12 @@ function setTool(t) {
 const pop = $('#pop');
 let popOwner = null, lastClosed = { owner: null, t: 0 };
 
+// From the keyboard (a11y.js): a menu opened with the keys takes focus on its first item; Up / Down, Home / End move,
+// Enter picks, Esc closes and hands focus back to the button that opened it, Left / Right move along the menu bar.
+let popFrom = null;                     // what had focus when a menu was opened from the keyboard
 function openPop(items, x, y, above = false, owner = null) {
+  const back = pop.contains(document.activeElement) ? popFrom : document.activeElement;      // (one menu replacing another keeps the first opener)
+  popFrom = kbdMode() && back && back !== document.body ? back : null;
   pop.replaceChildren();
   for (const it of items) {
     if (it === 'sep') { pop.append(document.createElement('hr')); continue; }
@@ -87,7 +93,8 @@ function openPop(items, x, y, above = false, owner = null) {
       Object.assign(input, { type: 'range', min: it.min, max: it.max, step: it.step });
       input.value = it.get();
       out.textContent = it.fmt(it.get());
-      input.addEventListener('input', () => { it.set(+input.value); out.textContent = it.fmt(+input.value); });
+      input.setAttribute('aria-valuetext', it.fmt(it.get()));
+      input.addEventListener('input', () => { it.set(+input.value); out.textContent = it.fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); });
       row.append(name, input, out);
       pop.append(row);
       continue;
@@ -111,6 +118,10 @@ function openPop(items, x, y, above = false, owner = null) {
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
     mark.className = 'mi';
     if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
+    mark.setAttribute('aria-hidden', 'true');
+    b.setAttribute('role', 'checked' in it ? 'menuitemcheckbox' : 'menuitem');
+    if ('checked' in it) b.setAttribute('aria-checked', it.checked ? 'true' : 'false');
+    b.tabIndex = -1;
     label.className = 'ml';
     label.textContent = it.label;
     b.append(mark, label);
@@ -122,21 +133,45 @@ function openPop(items, x, y, above = false, owner = null) {
   }
   pop.hidden = false;
   popOwner = owner;
+  pop.removeAttribute('aria-label');
+  if (popFrom && !items.some(it => it.input)) popItems()[0]?.focus();
   const r = pop.getBoundingClientRect();
   if (above) y -= r.height + 10;
   pop.style.left = clamp(x, 8, innerWidth - r.width - 8) + 'px';
   pop.style.top = clamp(y, 8, innerHeight - r.height - 8) + 'px';
 }
 let menuName = null;                    // the menu-bar menu that is open ('file', 'edit', ...)
-function closePop() { pop.hidden = true; if (menuName) { menuName = null; syncMenuBar(); } }
+function closePop() {
+  const had = pop.contains(document.activeElement);
+  pop.hidden = true;
+  if (menuName) { menuName = null; syncMenuBar(); }
+  if (had && popFrom && popFrom.isConnected) popFrom.focus();      // (a menu used from the keyboard: back to its button)
+  popFrom = null;
+}
+const popItems = () => [...pop.querySelectorAll('button:not(:disabled), input')];
+pop.setAttribute('role', 'menu');
+pop.addEventListener('keydown', e => {
+  const list = popItems(), i = list.indexOf(document.activeElement), k = e.key;
+  const own = () => { e.preventDefault(); e.stopPropagation(); };
+  if (k === 'ArrowDown' || k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
+  else if ((k === 'Home' || k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.length - 1]?.focus(); }
+  else if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName && !e.target.matches('input')) {      // along the menu bar
+    own();
+    const names = $$('#menuBar [data-menu]').map(b => b.dataset.menu);
+    openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
+  } else if (k === 'Tab' || k === 'Escape') { own(); closePop(); }
+  else if ((k === 'Enter' || k === ' ') && e.target.matches('button')) e.stopPropagation();      // (the item's own click runs it: the app must not see the key)
+  else if (k.startsWith('Arrow')) e.stopPropagation();        // (a slider in the menu: the arrows change it, the glyph is not nudged)
+});
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
 document.addEventListener('pointerdown', e => {
   if (!pop.hidden && !pop.contains(e.target)) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
   if (peek && !panelEl('glyphs').contains(e.target) && !e.target.closest('#glyphChip, dialog')) setPeek(false);
 }, true);
-// keep keyboard focus on the canvas so Space pans instead of re-pressing the last button
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('dialog')) b.blur(); });
+// keep keyboard focus on the canvas so Space pans instead of re-pressing the last button. Only after a click with the
+// pointer (detail > 0): a control pressed from the keyboard keeps focus, or the next Tab would start from the top (a11y.js)
+document.addEventListener('click', e => { if (!e.detail) return; const b = e.target.closest('button, [tabindex]'); if (b && !b.closest('dialog') && !b.matches('input, select, textarea')) b.blur(); });
 
 /* ----- toolbar: tap to select, hold or right-click for the rest ----- */
 
@@ -204,6 +239,7 @@ $$('#toolbar [data-slot]').forEach(b => {
   b.addEventListener('pointerleave', cancel);
   b.addEventListener('click', () => { if (held) { held = false; return; } setTool(slotTool[b.dataset.slot]); });
   b.addEventListener('contextmenu', e => { e.preventDefault(); cancel(); openFlyout(b); });
+  b.setAttribute('aria-haspopup', 'menu');                   // (from the keyboard: the menu key, Shift F10 or Alt + Down)
 });
 $$('#toolbar [data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
 
@@ -252,7 +288,18 @@ function toggleZen() {
   const on = document.body.classList.toggle('zen');
   if (on) toast('Interface hidden — press \\ to bring it back', 3500);
 }
-const toggleHelp = (show = $('#help').hidden) => { $('#help').hidden = !show; };
+// The help card is a dialog: it takes focus while it is up (so a screen reader reads it and Tab cannot wander behind it)
+// and hands focus back to where it was when it closes.
+let helpFrom = null;
+const toggleHelp = (show = $('#help').hidden) => {
+  const h = $('#help');
+  if (h.hidden === !show) return;
+  if (show) helpFrom = document.activeElement !== document.body ? document.activeElement : null;
+  h.hidden = !show;
+  if (show) h.querySelector('.help-card').focus({ preventScroll: true });
+  else { if (h.contains(document.activeElement)) document.activeElement.blur(); if (helpFrom && helpFrom.isConnected && kbdMode()) helpFrom.focus(); helpFrom = null; }
+};
+$('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); });
 
 /* ----- the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title ----- */
 
@@ -307,13 +354,15 @@ function menuItems(name) {
   }[name];
   return items ? items().filter(Boolean) : [];
 }
-function syncMenuBar() { $$('#menuBar [data-menu]').forEach(b => b.classList.toggle('open', b.dataset.menu === menuName)); }
+function syncMenuBar() { $$('#menuBar [data-menu]').forEach(b => { const open = b.dataset.menu === menuName; b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); }); }
 function openMenu(name) {
   const btn = $('#menuBar [data-menu="' + name + '"]');
   if (!btn) return;
   const r = btn.getBoundingClientRect();
+  if (pop.contains(document.activeElement)) popFrom = btn;      // (moved along the bar with the arrows: Esc goes back to this title)
   openPop(menuItems(name), r.left, r.bottom + 2, false, 'menu');
   menuName = name;
+  pop.setAttribute('aria-label', btn.getAttribute('aria-label') || name);
   syncMenuBar();
 }
 function closeMenu() { if (menuName) closePop(); }
@@ -321,6 +370,8 @@ $$('#menuBar [data-menu]').forEach(b => {
   const name = b.dataset.menu;
   b.onclick = () => { if (justClosed('menu')) return; if (menuName === name) closeMenu(); else openMenu(name); };
   b.addEventListener('mouseenter', () => { if (menuName && menuName !== name) openMenu(name); });      // like Photoshop: slide along the bar
+  b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.preventDefault(); e.stopPropagation(); openMenu(name); } });
 });
 
 $('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget); };
@@ -616,6 +667,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
   if (k === 'escape') { closePop(); setPeek(false); toggleHelp(false); finishPen(); return; }
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)
+  if (kbdNav(e)) return;                // a control has focus: Tab, arrows, Enter and Space are its own (a11y.js)
   if (lettering() && letteringKey(e, k)) return;
   if (k === 'tab') {                   // hold to peek at the glyphs, tap to keep the picker open
     e.preventDefault();
@@ -690,7 +742,7 @@ document.addEventListener('keyup', e => {
     ui.kind = ui.latch || '';
     draw();
   } else if (HOLD_KEYS[kk] === ui.kind && !kindKey) holdKind('');
-  if (e.code === 'Space') { spaceDown = false; setTool(tool); }
+  if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }
   if (kk === 'z' && zoomKey) { zoomKey = false; if (!drag) setTool(tool); }
   if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {
     const quick = performance.now() - tabDownAt < 250;

@@ -239,10 +239,11 @@ function renderTabs(el, ids, active, slot) {
   let bar = el.querySelector(':scope > .panel-head > .p-tabs');
   el.classList.toggle('tabbed', !!ids);
   if (!ids) { if (bar) bar.remove(); return; }
-  if (!bar) { bar = document.createElement('div'); bar.className = 'p-tabs'; el.querySelector('.panel-head').prepend(bar); }
+  if (!bar) { bar = document.createElement('div'); bar.className = 'p-tabs'; bar.setAttribute('role', 'tablist'); el.querySelector('.panel-head').prepend(bar); }
   bar.replaceChildren(...ids.map(id => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'p-tab' + (id === active ? ' on' : ''); b.dataset.tabId = id; b.textContent = panelName(id); b.title = panelName(id) + ' (drag out to undock)';
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === active ? 'true' : 'false'); b.setAttribute('aria-controls', 'p-' + id);
     b.onclick = () => { if (b._dragged) return; slot.active = id; applyPanels(); saveUI(); afterShow(id); };
     const n = typeof panelBadge === 'function' ? panelBadge(id) : '';
     if (n) b.append(Object.assign(document.createElement('span'), { className: 'p-tab-n', textContent: n }));
@@ -378,6 +379,7 @@ function startWindowDrag(e, id, handle) {
 }
 $$('.panel-head').forEach(head => {
   const id = head.parentElement.id.slice(2);
+  head.parentElement.setAttribute('aria-label', panelName(id));      // (a named region: screen readers list the windows)
   const fold = document.createElement('button');
   fold.type = 'button'; fold.className = 'icon-btn p-fold'; fold.title = 'Fold / unfold (or double-click the header)';
   fold.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>';
@@ -411,14 +413,37 @@ function placeSplitters() {
       parts.push({ kind: 'row', side, k, style: { left: a.left + 'px', top: (a.top + a.height - 3) + 'px', width: a.width + 'px', height: '6px' } });
     }
   }
+  const held = splitBox.contains(document.activeElement) ? document.activeElement.dataset.split : null;      // (a divider in focus keeps it when the dividers are drawn again)
   splitBox.replaceChildren(...parts.map(p => {
     const d = document.createElement('div');
     d.className = 'dock-split dock-split-' + p.kind + (activeSplit && activeSplit.kind === p.kind && activeSplit.side === p.side && activeSplit.k === p.k ? ' on' : '');      // (not 'row' / 'col': .row is the settings-row style)
     Object.assign(d.style, p.style);
     d.title = p.kind === 'col' ? 'Drag to make the column wider or narrower' : 'Drag to share the height';
     d.addEventListener('pointerdown', e => splitDrag(e, p, d));
+    // from the keyboard: a divider takes focus, and the arrow keys move it (Shift: bigger steps)
+    d.tabIndex = 0; d.setAttribute('role', 'separator'); d.setAttribute('aria-orientation', p.kind === 'col' ? 'vertical' : 'horizontal');
+    d.setAttribute('aria-label', p.kind === 'col' ? 'Width of the ' + p.side + ' column' : 'Height shared by two windows in the ' + p.side + ' column');
+    if (p.kind === 'col') { d.setAttribute('aria-valuemin', '200'); d.setAttribute('aria-valuemax', '560'); d.setAttribute('aria-valuenow', String(Math.round(colW(p.side)))); }
+    d.dataset.split = p.kind + ':' + p.side + ':' + (p.k ?? '');
+    d.addEventListener('keydown', e => splitKey(e, p));
     return d;
   }));
+  if (held) { const d = splitBox.querySelector('[data-split="' + held + '"]'); if (d) d.focus(); }
+}
+function splitKey(e, p) {
+  const along = p.kind === 'col' ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 }, dir = along[e.key];
+  if (!dir) return;
+  e.preventDefault(); e.stopPropagation();
+  const step = dir * (e.shiftKey ? 40 : 10);
+  if (p.kind === 'col') docks[p.side].w = clamp(colW(p.side) + (p.side === 'left' ? step : -step), 200, 560);
+  else {
+    const rs = slotRects.filter(s => s.side === p.side), a = rs[p.k], b = rs[p.k + 1];
+    if (!a || !b) return;
+    const ha = a.rect.height, hb = b.rect.height, dy = clamp(step, -(ha - a.min), hb - b.min), sum = a.slot.f + b.slot.f;
+    const ea = Math.max(1, ha + dy - a.min), eb = Math.max(1, hb - dy - b.min);
+    a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f;
+  }
+  relayout();
 }
 let activeSplit = null;                 // the splitter being dragged (re-created while it moves: kept lit by this)
 function splitDrag(e, p, d) {

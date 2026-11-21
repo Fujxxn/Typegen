@@ -567,6 +567,7 @@ function wingHudDraw() {
 addEventListener('keydown', e => {
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a question box is up: it owns the keys)
   if (brushHud) return;                                    // the brush catalogue owns the keyboard while it is up
+  if (!wingHud && kbdNav(e)) return;                       // a control has focus: Tab moves on from it (a11y.js)
   const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey;
   if (wingHud) {                                           // the card is up, held or pinned
     const own = () => { e.preventDefault(); e.stopImmediatePropagation(); };

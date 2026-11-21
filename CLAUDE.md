@@ -46,6 +46,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `app-lettering.js` | ~530 | lettering mode |
 | `app-hud.js` | ~770 | switchers: wing tooltips, hold Tab / Shift+Tab, hold B brush picker |
 | `app-boot.js` | ~30 | boot + `window.typegen` (test hook). Always last |
+| `a11y.js` | | Accessibility: keyboard reach (F6 parts, `kbdNav(e)`, arrows in a group, focus kept after a redraw), `announce()`, and names / states kept in step by a MutationObserver (`.on` → `aria-pressed`, tooltip → `aria-label`). A new control needs only a `title` and the `on` class. Check: `node _test/regress/ui.js a11y` |
 | `nodes-ui.js` | | Node/brush editor UI |
 | `locks.js` | | Brush locks (frozen engines, forks) |
 | `seedlib.js` | | Seed library (`SEED_LIBS`, dealing) |
