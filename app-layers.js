@@ -276,7 +276,9 @@ function renderProps() {
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
-    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
+    // the Processor's "add" is a small + beside its name, not a row of its own
+    const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;
+    out.push(mk('section', { className: 'ly-sec2' }, top, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
   }
   lyProps.replaceChildren(...out);
 }
@@ -343,17 +345,22 @@ Object.assign(PI, {
   alignleft: '<path d="M2.5 4h11M2.5 8h7M2.5 12h9"/>', aligncenter: '<path d="M2.5 4h11M4.5 8h7M3.5 12h9"/>', alignright: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
   plus: '<path d="M8 3v10M3 8h10"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>', eyeon: LY_ICONS.eye, eyeoff: LY_ICONS.eyeOff,
 });
-function processorRows(l, ink) {
-  const rows = [];
+// Effect modules fold: a folded one is a single row (name, eye, remove), its settings out of the way until wanted.
+// procOpen: the modules shown open (this session); one just added opens, the rest stay as they were left.
+const procOpen = new Set();
+function procAddButton(l) {
   const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
-  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add to the Processor', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
-  add.dataset.label = 'Add';
+  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add to the Processor: drop shadow, outline, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
+  add.setAttribute('aria-label', 'Add to the Processor');
   add.disabled = !avail.length;
   add.onclick = () => {
     const r = add.getBoundingClientRect();
-    openPop(avail.map(it => ({ label: it.name, run: () => { checkpoint(); it.add(l); lyFolded.delete('proc'); propDone(); } })), r.left, r.bottom + 4, false, 'procAdd');
+    openPop(avail.map(it => ({ label: it.name, run: () => { checkpoint(); it.add(l); procOpen.add(it.key); lyFolded.delete('proc'); propDone(); } })), r.left, r.bottom + 4, false, 'procAdd');
   };
-  rows.push(tools(add));
+  return add;
+}
+function processorRows(l, ink) {
+  const rows = [];
   for (const it of PROC_ITEMS) {
     if ((it.only && !it.only(l)) || !it.has(l)) continue;
     const on = it.on(l);
@@ -361,8 +368,12 @@ function processorRows(l, ink) {
     sw.onclick = () => { checkpoint(); it.set(l, !on); propDone(); };
     const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove from the Processor', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
     rm.onclick = () => { checkpoint(); delete l[it.key]; propDone(); };
-    const head = mk('div', { className: 'proc-head' }, pIcon(it.icon, it.name), mk('span', { className: 'spacer' }), sw, rm);
-    const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') }, head, ...procSettings(it.key, l));
+    const open = procOpen.has(it.key);
+    const fold = mk('button', { className: 'proc-fold', type: 'button', title: (open ? 'Hide' : 'Show') + ' the settings of ' + it.name }, pIcon(it.icon, it.name));
+    fold.setAttribute('aria-expanded', open ? 'true' : 'false'); fold.setAttribute('aria-label', it.name);
+    fold.onclick = () => { if (open) procOpen.delete(it.key); else procOpen.add(it.key); renderProps(); };
+    const head = mk('div', { className: 'proc-head' }, fold, sw, rm);
+    const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') + (open ? ' open' : '') }, head, ...(open ? procSettings(it.key, l) : []));
     rows.push(card);
   }
   return rows;
