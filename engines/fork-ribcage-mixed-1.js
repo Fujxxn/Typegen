@@ -1308,7 +1308,12 @@ function ribInk(path, p, w, seed) {
         // which claw: the reference's claws are long where the body bends hard (the fringe hanging off the bottom of
         // the loop) and shorter along straighter stretches, so each place takes a seed of about the length it wants
         const want = (0.45 + 0.8 * clamp(aH, 0, 1)) * (kr % 1 ? 0.65 : 1);
-        const sc = seedClaws[dealSeed(seedClaws, 'rib.claws', Math.round(kr * 4), j => Math.max(0, Math.abs(Math.log(seedClaws[j].len / want)) - Math.log(1.35)))];
+        // (Mixed: straight through the deck, every claw the next seed. A claw's length here is the place's own and the seed
+        //  gives only its curve, so asking for a seed "about this long" was pointless - and where the body bends hard the
+        //  wanted length (up to 1.25 body widths) is longer than any seed (0.14-0.87), so the test always fell back to the
+        //  same four longest: one stroke dealt 4 of the 39.)
+        // (one card a rib: steps of four skipped three cards in four whenever the deck's size is a multiple of four)
+        const sc = seedClaws[dealSeed(seedClaws, 'rib.claws', MX ? Math.round(kr) : Math.round(kr * 4), MX ? null : j => Math.max(0, Math.abs(Math.log(seedClaws[j].len / want)) - Math.log(1.35)))];
         // (x1.8: the chopper measured a claw only from where it leaves the body's dense ink; on the page it reaches about
         // twice that past the body's edge - the reference's bottom fringe hangs two body widths)
         // (uneven, as the reference's fringe is: most a little shorter or longer, now and then one much longer)
@@ -1323,12 +1328,24 @@ function ribInk(path, p, w, seed) {
         { const ta = (rnd(kr, 29) - 0.5) * 0.12, c = Math.cos(ta), sn = Math.sin(ta), ex = dx * c - dy * sn; dy = dx * sn + dy * c; dx = ex; }
         // its curve: the seed's own bend, made half again as deep, and a sickle's curl over its last part
         const deep = 2.2, curlT = 0.16 + 0.18 * rnd(kr, 30);
+        // (Mixed deals every seed, the short ones too: a claw 0.15 body widths long in the reference is a few pixels of
+        //  centre line, and drawn a body width long its pixel steps show as kinks. Its bend is smoothed and made shallower.)
+        let sy = sc.pts.map(q => q[1]);
+        if (MX) {
+          for (let pass = 0; pass < 3; pass++) sy = sy.map((v, m) => m === 0 || m === sy.length - 1 ? v : (sy[m - 1] + 2 * v + sy[m + 1]) / 4);
+          // every seed bows the same way and about as deep (0.04-0.085 of its length), whatever it did in the reference:
+          // with all 39 in play, seeds bowing the other way or three times as deep crossed their neighbours and the pen
+          // joined them into webs. The reference's fringe is combed: its claws run side by side.
+          let top = 0, sum = 0; for (const v of sy) { top = Math.max(top, Math.abs(v)); sum += v; }
+          const k = top > 1e-4 ? (0.04 + 0.045 * rnd(kr, 39)) / top * (sum < 0 ? -1 : 1) : 0;
+          sy = sy.map(v => v * k);
+        }
         if (typeof window !== 'undefined' && window.RIB_DEBUG) (window.RIB_DEBUG.claws = window.RIB_DEBUG.claws || []).push([+(Lc / B).toFixed(2), +aH.toFixed(2), +(hw / hw0).toFixed(2)]);      // (for the rig)
         const back = 0.06 * B;
         let cx = qx, cy = qy; if (cx * tx + cy * ty > 0) { cx = -cx; cy = -cy; }      // the comb: every claw bows back along the stroke
         const C0 = { n: sc.pts.length, px: [], py: [], hw: [] };
         sc.pts.forEach(([x, y], m) => {
-          const yy = y * deep + curlT * Math.pow(Math.max(0, x), 2.5);
+          const yy = sy[m] * deep + curlT * Math.pow(Math.max(0, x), 2.5);
           C0.px.push(bx - dx * back + dx * x * Lc + cx * yy * Lc);
           C0.py.push(by - dy * back + dy * x * Lc + cy * yy * Lc);
           // the reference's own width along it (it comes to its point by itself); only so thin the pen can still go round it
