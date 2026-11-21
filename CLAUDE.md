@@ -10,7 +10,8 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 - Run from source: `cd desktop; npm start`. Build installer + portable `.exe` into `desktop/dist/`: `npm run dist` (`-- --frozen` for a build that only runs its packed copy).
 - Check (from PowerShell): `node desktop/tools/smoke.js [--exe <Typegen.exe>]` starts it on a throwaway profile, draws, saves, reopens, exports.
 - Electron has no `prompt()`; `desktop/preload.js` supplies one. Downloads (`download()` in `app-glyph.js`) become native Save dialogs; file inputs are native Open dialogs already.
-- Flags: `--import-browser` (run the browser hand-over again; it replaces the program's stored work), `--root=<folder>`, `--profile=<folder>`, `--no-watcher`.
+- Flags: `--import-browser` (run the browser hand-over again; it replaces the program's stored work), `--root=<folder>`, `--profile=<folder>`, `--no-watcher`, `--ui-scale=<n|system>`.
+- The program forces device scale 1: one CSS px is one screen px, as in Photoshop, so sizes in `styles.css` are Photoshop's real pixel sizes there. In the browser route Windows' display scaling (150% on this machine) still enlarges everything.
 
 ## Finding code: use the map, not the big files
 
