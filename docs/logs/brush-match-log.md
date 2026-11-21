@@ -2215,3 +2215,17 @@ rib-gpu.js takes job.v 2 with job.mix (from Mixed's fork: RM = the roll per stat
 Found by the comparison: the card cut rib tips short (9.2 % of ink differed). A cell chose its ribs round a rib number worked out along a slanted, draped bar, and the drape read the page-down table the card no longer had. Mixed now takes the rib pair a cell stands beside (round(phi)) on both sides, and nothing in it turns toward the page bottom.
 Check (node _test/rigs/ribgpu.js --aslocked, RTX 4060): all 17 strokes on the card, none fell back. rib-mixed: CPU 1726 ms, card 265 ms, 0.019 % of ink differs (rib-claws 0.048 %, as before). as-locked: only rib-mixed changed; run.js: 35 live cases identical; check.js 6 ok.
 
+
+## Change: Ribcage Mixed, the second missed list (denser sickles) — 2026-11-22
+User, after the list of what the brush still missed: "Yes, start". Its fork only (engines/fork-ribcage-mixed-1.js); rib-gpu.js follows the one field change.
+- Rib keys run in eighths of a rib period: whole and half keys are near ribs (twice as many; the half-key rib starts outside the webbing), quarter keys far ribs (55 % / 15 %), odd eighths rungs. J 6 (quick 5), eight slots a period.
+- A rib is a gentle sickle: 0.4 to 0.56 of the half hoop on a bigger hoop (1.6 to 2.2 half widths), a lean (chev) and its own bend in the page (curl, cubic toward the tip). Lean and bend come from the smooth length envelope, so neighbours lie side by side and do not cross. One in five on a bend is 1.2 to 1.45 times longer.
+- Straight runs (roll under 0.3): ribs half as long, at a chevron angle, more loose tip beads; the webbing is narrow and even about the spine (0.4 either side), widening under the ribs with the roll.
+- Hand-drawn edge: each rib's width wanders point by point (0.88 to 1.12), a notch or a bump one point in ten.
+- Rungs: uneven width, bowed, a swelling in some; fewer (30 % / 10 %), never longer than 0.28 body widths.
+- Knobs: a bigger bulb on a thin stalk, in runs (four stretches in ten), so most of the inner edge is bare as in the reference.
+Tried and dropped: a straight gentle rib with no bend in the page (the loop read as a sunburst of spikes); far ribs as long as near ones at every quarter key (clutter, 21 lines a body width inside the body against 13).
+Measuring tool: rib_profile.py now unrolls a render on the reference's side (it chose a side per picture and flipped once the knobs outweighed the ribs).
+Score on the reference stretch, two seeds: 0.251 / 0.219 (was 0.245 / 0.223): level. Better: claws row 7.9 lines a body width against 8.2 (was 5), reach median 1.0 against 0.91, long reach 1.4 against 1.51 (was 1.15), lean 63 against 70 degrees. Worse or still off: paper in pockets 0.069 against 0.14, 20 lines a body width in the outer body against 13 (every rib root shows both its edges; in the reference roots merge into the lattice), long claws 1.5 to 2 against 4.
+Card (node _test/rigs/ribgpu.js --aslocked): rib-mixed 0.006 % of ink differs; CPU 4148 ms (was 1726: eight slots a period), card 256 ms. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-dense-8.png.
+NOT done from the list: the zigzag seam and bead rows on straight runs, ribs wrapping over the body on the arch, face-on vertebra ladder, barbs and forks, crest lobes, the open head, the tail's double comb, self-overlap.

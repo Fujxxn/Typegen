@@ -256,7 +256,7 @@ void main() {
   float bodySd = (ce - au) * hw;
   if (uMix == 1) {
     float v0H = -0.25 * rollH;
-    bodySd = min(vS - (v0H - 0.42 - 0.1 * rollH - 0.22 * nB - 0.12 * nC), v0H + 0.75 + 0.5 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 1.0 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {

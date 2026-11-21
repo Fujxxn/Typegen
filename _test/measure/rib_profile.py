@@ -123,7 +123,7 @@ scores = {}
 for path in args:
     g = load(path)
     if g.shape != gref.shape: g = cv2.resize(g, gref.shape[::-1], interpolation=cv2.INTER_AREA)
-    M, st = measure(g, side_of(g)); strips.append(st)
+    M, st = measure(g, sref); strips.append(st)   # (the render is drawn along the reference's own centre line: same side)
     print('\n== %s ==' % os.path.basename(path))
     print('%-16s | %-17s | %-17s | %-15s | %-15s' % ('row across', 'density ref/mine', 'lines/bw ref/mine', 'angle ref/mine', 'across% ref/mine'))
     parts = []
