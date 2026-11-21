@@ -20,7 +20,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 9472 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 660 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
-| `locks.js` | 745 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 121 | [processor.md](processor.md) | Typegen processor A docked side panel that stacks extra nodes onto the brush in hand, for this workspace only. The stack lives in memory (B… |
@@ -33,7 +33,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
 | `app.js` | 791 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-pointer.js` | 708 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-pointer.js` | 710 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 860 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -42,7 +42,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 330 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
-| `app-hud.js` | 960 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-pvwork.js` | 213 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 776 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-layers.js` | 534 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-text.js` | 253 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -114,12 +115,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### locks.js
 
-  - 133–223  lock keys  _(91 lines)_
-  - 224–353  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
-  - 354–523  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
-  - 524–586  the lock table  _(63 lines)_
-  - 587–656  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
-  - 657–745  project files  _(89 lines)_
+  - 135–225  lock keys  _(91 lines)_
+  - 226–355  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
+  - 356–525  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
+  - 526–588  the lock table  _(63 lines)_
+  - 589–658  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
+  - 659–752  project files  _(94 lines)_
 
 ### a11y.js
 
@@ -172,17 +173,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–708  pointer tools  _(703 lines)_
+- 6–710  pointer tools  _(705 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
   - 161–163  brushes  _(3 lines)_
-  - 164–194  the Snap brain (snapBrainOut): a small model inside the brush  _(31 lines)_
-  - 195–229  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
-  - 230–318  finishing a stroke: smooth, thin out, split at corners  _(89 lines)_
-  - 319–422  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 423–559  canvas pointer down: what a press starts, per tool  _(137 lines)_
-  - 560–708  canvas pointer move: dragging, per tool  _(149 lines)_
+  - 164–196  the Snap brain (snapBrainOut): a small model inside the brush  _(33 lines)_
+  - 197–231  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
+  - 232–320  finishing a stroke: smooth, thin out, split at corners  _(89 lines)_
+  - 321–424  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
+  - 425–561  canvas pointer down: what a press starts, per tool  _(137 lines)_
+  - 562–710  canvas pointer move: dragging, per tool  _(149 lines)_
 
 ### app-finish.js
 
@@ -268,8 +269,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-hud.js
 
   - 6–224  wing blade: icons, animated tooltips, hold-a-key switcher  _(219 lines)_
-  - 225–624  Switcher previews: worked out in idle time, kept between sessions  _(400 lines)_
-  - 625–960  hold B: every brush, each with a picture of what it is for  _(336 lines)_
+  - 225–629  Switcher previews: worked out in idle time, kept between sessions  _(405 lines)_
+  - 630–971  hold B: every brush, each with a picture of what it is for  _(342 lines)_
+
+### app-pvwork.js
+
+- 24–75  the worker's side (this function's text is the worker)  _(52 lines)_
+- 76–213  the page's side  _(138 lines)_
 
 ### app-design.js
 
