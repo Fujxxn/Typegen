@@ -1137,3 +1137,43 @@ button { transition: background 0.12s, color 0.12s; }
 /* (a field's own background rule must not wipe the dropdown's chevron) */
 select { background-repeat: no-repeat !important; background-position: right 7px center !important; background-size: 8px 5px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a8a8a8' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; }
+
+/* ---------- Properties, built like Blender's: aligned label column, value fields, joined switches ----------
+   Every row is [name | value]. Names are right-aligned in one column, so every value starts on the same line.
+   A number is one field: the bar inside it fills to the value (drag to change, double-click to type). Switches that
+   belong together are one joined strip of icons (the name is the tooltip); a switch on its own keeps its name. */
+#lyProps .ly-prow { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 24px; margin: 1px 0; }
+body:not(.lbl-icons) #lyProps .ly-prow > .ly-ico[data-label] { width: auto; display: block; text-align: right; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+body.lbl-both #lyProps .ly-prow > .ly-ico[data-label] { display: flex; justify-content: flex-end; }
+body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+#lyProps .ly-prow:has(.vfield) > .ly-ico { cursor: ew-resize; }
+.vfield { position: relative; height: 22px; border-radius: 5px; overflow: hidden; background: var(--field); border: 1px solid var(--line); cursor: ew-resize; transition: border-color 0.12s; }
+.vfield::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: rgba(13, 153, 255, 0.34); pointer-events: none; }
+.vfield:hover { border-color: var(--line-2); }
+.vfield:hover::before { background: rgba(13, 153, 255, 0.46); }
+.vfield > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.vfield > output, #lyProps .ly-prow .vfield > output { position: absolute; inset: 0; width: auto; display: grid; place-items: center; font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; text-align: center; }
+.vfield:has(> input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.vfield:has(> input:disabled) { opacity: 0.4; }
+#lyProps .ly-prow select { width: 100%; height: 22px; }
+#lyProps .ly-prow input[type="color"] { width: 100%; height: 22px; }
+/* X Y W H: two joined pairs, the letter inside the field's left edge */
+#lyProps .ly-grid { gap: 2px 2px; padding: 1px 0 2px; }
+#lyProps .ly-num { position: relative; gap: 0; }
+#lyProps .ly-num > span { position: absolute; left: 7px; top: 0; line-height: 22px; color: rgba(255, 255, 255, 0.5); z-index: 1; cursor: ew-resize; }
+#lyProps .ly-num input { height: 22px; padding: 0 6px 0 22px; text-align: right; border-radius: 0; font-variant-numeric: tabular-nums; }
+#lyProps .ly-num:nth-child(odd) input { border-radius: 5px 0 0 5px; }
+#lyProps .ly-num:nth-child(even) input { border-radius: 0 5px 5px 0; }
+/* switches that belong together: one joined strip of icons */
+body:not(.lbl-icons) #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) { display: flex; gap: 0; padding: 1px 0 2px; }
+#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog { flex: 1 1 0; width: auto; min-width: 0; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 0; margin-left: -1px; }
+#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog:last-child { border-radius: 0 5px 5px 0; }
+body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] > svg { display: block !important; }
+body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label]::after { content: none; }
+#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog.on { position: relative; z-index: 1; }
+/* a switch on its own lines up with the values, under the name column */
+body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) { display: block; padding: 1px 0 2px calc(36% + 8px); }
+body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog { width: 100%; justify-content: flex-start; }
+body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] { display: flex; justify-content: center; align-items: center; padding: 0; gap: 0; }
+body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 15px; height: 15px; }

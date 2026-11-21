@@ -219,11 +219,17 @@ const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
 function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
+  // A value field (Blender's): one box that is the value, its bar and its text box. The bar fills to the value; drag
+  // anywhere on it to change it (Shift: fast, Alt: fine), double-click to type, arrow keys when it has focus. The range
+  // input is still there underneath (keyboard, screen readers, the same events), only drawn differently (styles.css).
   const input = mk('input', { type: 'range', min, max, step, value: get(), title }), out = mk('output', { textContent: fmt(get()) });
+  const field = mk('div', { className: 'vfield' }, input, out);
+  const sync = () => { field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);
-  input.addEventListener('input', () => { propStart(); set(+input.value); out.textContent = fmt(+input.value); draw(); });
+  input.addEventListener('input', () => { propStart(); set(+input.value); sync(); draw(); });
   input.addEventListener('change', propEnd);
-  return pRow(icon, title, input, out);
+  sync();
+  return pRow(icon, title, field);
 }
 function pColor(get, set, title) {
   const input = mk('input', { type: 'color', value: get(), title });
