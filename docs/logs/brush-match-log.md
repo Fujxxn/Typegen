@@ -2197,3 +2197,15 @@ Mechanism (engines/fork-ribcage-mixed-1.js, clawOf, Mixed only): the stroke is t
 Score on the reference stretch (two seeds): 0.265 / 0.240 - worse than the flat rules fitted to that one stretch (0.210 / 0.180), with the form right everywhere else: sheet passes/ribcage/mixed-hoops-3.png (reference | whole loop | reference stretch). as-locked: only rib-mixed changed. Before this change: backups/fork-ribcage-mixed-1.pre-hoops-2026-11-22.js.
 Not done yet: vertebrae (a ladder of big cells face-on, keyhole knobs from the side); far ribs broken into dashes; rib tips with a foot, barbs, forks; the open head end with its big curled claws; the tail's double comb; ribs still too few past 1.2 body widths on a bend (0.2 lines a body width against 4.0) and pockets too small (a half of the reference's paper). Mixed still runs on the CPU.
 
+## Round: Ribcage Mixed - what the first feature list overlooked — 2026-11-22
+User: "after rechecking the list, go into the reference and make list of the things we overlooked and execute it".
+Overlooked in the reference, and now in Mixed (engines/fork-ribcage-mixed-1.js):
+- Rungs: neighbouring ribs are bridged near their roots, so the webbing between ribs is ladder cells, not a sponge. A short bridge from near rib k to k+1 (quarter keys in clawOf: one in two at 0.17-0.37 of the rib, one in five at 0.42-0.62), never longer than 0.45 body widths.
+- A smooth length envelope: rib length swells and falls slowly along the body (noise over five ribs, 1.0-1.5 half widths) and runs down toward both ends of the stroke; a neighbour differs by a tenth; one in seven is 1.3x.
+- A sickle's profile: slim at the spine (0.7), fullest a third of the way, easing to 0.78, blunt at the tip; six in ten end in a small foot turned the way the stroke runs.
+- Breaks: a width below zero is a gap. A far rib is always in three pieces; four near ribs in ten have a loose tip dash; seen from the back half of them float clear of the spine as capsules.
+- Vertebrae seen from the side: a keyhole knob (stalk and bulb) off the spine on the side away from the ribs, one a rib pair, leaning back (knobOf), where the roll is over 0.3.
+Bug met: a rung between two ribs that had swapped sides drew a straight line across the body (the 0.45 limit).
+Score on the reference stretch, two seeds: 0.245 / 0.251 (was 0.265 / 0.240); paper in pockets 0.141 / 0.075 against 0.14. Sheet: passes/ribcage/mixed-details-2.png. as-locked: only rib-mixed changed.
+Seen in the reference and NOT done: the vertebrae face-on (a ladder of big rounded cells with a zigzag seam down the middle); bead rows (small ovals in a row beside the far edge); barbs and forked ribs; drippy finger lobes with pinholes on the outer crest; the open head end; the tail's double comb with capsule teeth; near pass over far pass where a stroke crosses itself; ribs past 1.2 body widths on a bend (0.5 lines a body width against 4.0).
+
