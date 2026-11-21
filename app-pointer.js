@@ -183,7 +183,9 @@ function brainFrom(data) {
   return b;
 }
 // Every glyph and preview goes through here: each stroke is drawn by the engine its lock key resolves to (Locks.draw).
-function engineDraw(input) { return Locks.draw(input, { brain: brainFrom }); }
+// (pvTap: while a picture job is being handed to the worker, or its result put back, app-pvwork.js answers in its place)
+let pvTap = null;
+function engineDraw(input) { return pvTap ? pvTap(input) : Locks.draw(input, { brain: brainFrom }); }
 function brainRender() {
   const T = window.SNAP_BRAIN_TRAINED, meta = T && T.meta;
   $('#brainOn').checked = snapBrain.on;

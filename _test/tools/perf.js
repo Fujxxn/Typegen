@@ -6,6 +6,13 @@
                                               background picture job, timed)
      node _test/tools/perf.js ui --profile    also a CPU profile: the functions that took the most time
      node _test/tools/perf.js --root <dir>    measure another copy of the app (e.g. an older commit) the same way
+     node _test/tools/perf.js warm            the picture jobs' warm-up from nothing kept, hands off: the longest stretch
+                                              the page was held (longest task, widest gap between frames)
+     node _test/tools/perf.js warmswitch      the Switcher opened and scrolled while that warm-up runs: how late each
+                                              key or wheel step reaches the screen
+     node _test/tools/perf.js warm --query ?pvwork=off     the same page opened with switches in its address (here: the
+                                              picture worker off, so every job runs on the page as it used to)
+     node _test/tools/perf.js warm --gpu      Edge with the graphics card (the default passes --disable-gpu)
    Each scenario runs inside the page and returns { name: ms, ... }. Numbers vary run to run by ~20%: compare
    before / after on the same machine, a few runs each. Needs Edge at the usual path (or EDGE=<path>). */
 'use strict';
@@ -18,14 +25,14 @@ const args = process.argv.slice(2);
 const opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const PROFILE = args.includes('--profile');
+const PROFILE = args.includes('--profile'), GPU = args.includes('--gpu'), QUERY = opt('query') || '';
 // self time per function from a CPU profile (Profiler.stop), largest first
 function topSelf(p) {
   const byId = new Map(p.nodes.map(n => [n.id, n])), self = new Map(), dt = p.timeDeltas || [];
   p.samples.forEach((id, i) => { const n = byId.get(id), cf = n.callFrame, k = (cf.functionName || '(anon)') + ' ' + (cf.url.split('/').pop() || '') + ':' + (cf.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); });
   return [...self.entries()].filter(([k]) => !/(idle)|(program)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v.toFixed(1) + 'ms').join(' | ');
 }
-const PICK = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--root');
+const PICK = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--root' && args[i - 1] !== '--query');
 
 // In-page helpers every scenario gets: T (window.typegen), frame() (wait for a painted frame), key()/wheel() events.
 const PRELUDE = `
@@ -42,6 +49,42 @@ const touch = () => window.dispatchEvent(new PointerEvent('pointermove', { bubbl
 async function timed(fn) { touch(); const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
 `;
 const SCENARIOS = {
+  // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
+  // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
+  warm: `
+    const out = {}, long = [], t0 = performance.now();
+    try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.startTime >= t0) long.push(e.duration); })).observe({ type: 'longtask', buffered: true }); } catch (e) { /* not supported */ }
+    let gap = 0, last = performance.now(), on = true;
+    const tick = () => { const n = performance.now(); if (n - last > gap) gap = n - last; last = n; if (on) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    await idle(1500);
+    while ((warmOn || warmQ.length) && performance.now() - t0 < 120000) await idle(100);
+    out.warmUpTook = ms(t0);
+    await idle(1600); on = false;                               // (and what was made is written to the cache: within a second)
+    long.sort((a, b) => b - a);
+    out.longestTask = Math.round(long[0] || 0); out.longTasks = long.length + ' (' + long.slice(0, 8).map(Math.round).join(', ') + ')'; out.widestFrameGap = Math.round(gap);
+    out.pictures = typeof pvwInfo === 'function' ? JSON.stringify(pvwInfo()) : 'page only';
+    out.kept = Object.keys(pvStore).length; out.pageMsPerJob = Object.entries(pvCost).map(([k, v]) => k.replace('thumb:brush:', 'b:').replace('sigil:cybersigil:', 's:') + ' ' + v).join(', ');
+    return out;`,
+  // the same warm-up with a hand on the Switcher: four times over, the hand rests 2.3 s (a slow job starts after 2 s of
+  // stillness), then Tab goes down, the wheel turns eight steps 100 ms apart and Tab comes up. Each of those is due at
+  // a set time; how long after that time it is on screen is its lateness (a step that waits behind a job is late by it).
+  warmswitch: `
+    const out = {}, late = [], rounds = [];
+    T.ui.nib = 'brush:cybersigil'; T.setTool('brush'); T.refresh();
+    let due = performance.now();
+    const at = async (wait, fn) => { due += wait; const w = due - performance.now(); await idle(Math.max(0, w)); fn(); await frame(); const l = performance.now() - due; late.push(l); return l; };
+    for (let r = 0; r < 4; r++) {
+      let worst = await at(2300, () => key('keydown', 'Tab'));
+      for (let i = 0; i < 8; i++) worst = Math.max(worst, await at(100, () => wheel(i < 4 ? 100 : -100)));
+      worst = Math.max(worst, await at(100, () => key('keyup', 'Tab')));
+      rounds.push(Math.round(worst));
+      due = performance.now();
+    }
+    late.sort((a, b) => b - a);
+    out.latestStep = Math.round(late[0]); out.worstPerRound = rounds.join(' / '); out.stepsOver50 = late.filter(v => v > 50).length + ' of ' + late.length; out.medianStep = Math.round(late[late.length >> 1]);
+    out.pictures = typeof pvwInfo === 'function' ? JSON.stringify(pvwInfo()) : 'page only';
+    return out;`,
   nodeopen: `
     out0 = { nib: T.ui.nib, tool: T.tool }; await idle(${'${WAIT}'} + 50);
     const out = out0;
@@ -104,7 +147,7 @@ const SCENARIOS = {
 
 function edge(url, port, keep) {
   const prof = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'tgperf-'));
-  const p = cp.spawn(EDGE, ['--headless=new', '--disable-gpu', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900',
+  const p = cp.spawn(EDGE, ['--headless=new', ...(GPU ? [] : ['--disable-gpu']), '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900',
     '--remote-debugging-port=' + port, '--user-data-dir=' + prof, url], { stdio: 'ignore' });
   return { p, prof };
 }
@@ -131,7 +174,7 @@ async function evalIn(c, expr) {
 
 async function runScenario(name, waitMs, keep) {
   const port = 9300 + Math.floor(Math.random() * 600);
-  const url = 'file:///' + path.join(ROOT, 'index.html').split(path.sep).join('/');
+  const url = 'file:///' + path.join(ROOT, 'index.html').split(path.sep).join('/') + QUERY;
   // Edge starts on a blank page, so the watcher's endpoint can be blocked before the app loads: a test page in a fresh
   // profile locks every brush to the current engine, and must never post that lock table to engines/locks.json
   const { p, prof } = edge('about:blank', port, keep);

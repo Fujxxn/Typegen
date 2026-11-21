@@ -25,7 +25,7 @@
      ?ribgpu=off | on in the address                     (wins over localStorage)
      'on' also accepts a software renderer; a page opened with ?regress is off unless ?ribgpu=on.
    TGRibGpu.info() says what happened (mode, state, strokes drawn each way, the last stroke's timings). */
-(function () {
+(function TGRibGpuMake() {                                     // (named: the picture worker runs a copy made from this text, see TGRibGpu.make)
   'use strict';
   if (typeof window === 'undefined') return;
   const SW = 2048, KW = 2048, VW = 2048, CW = 1024;          // how wide each table is before it wraps onto a new row
@@ -646,7 +646,7 @@ void main() {
     tick();
   }
   const api = window.TGRibGpu = {
-    field, warm, timing: false,
+    field, warm, timing: false, make: TGRibGpuMake,
     mode: () => MODE,
     setMode: m => { if (m === 'on' || m === 'off' || m === 'auto') { MODE = m; if (state === 'dead' && m !== 'off' && !gl) state = 'new'; } },   // (rigs; not kept)
     tally: on => { const s = stats.sum; stats.sum = on ? {} : null; return s; },      // (rigs: add up the timings of every stroke from here on; returns what was added up so far)

@@ -71,7 +71,9 @@
    'data' (data id -> json string). Engine source and helpers source are kept together under the engine id, which
    hashes both. If IndexedDB is unavailable every write resolves false and every read empty; memory still works.
    ============================================================ */
-window.Locks = (() => {
+// (A named factory, so its source text can be handed to the picture worker - app-pvwork.js - which makes its own Locks
+//  from it and routes each stroke to its engine with this same code. The page's Locks is made once, at the end.)
+window.TGLocks = function () {
   'use strict';
 
   /* hash: cyrb53's mixing, with the full 64 bits kept (cyrb53 itself keeps 53).
@@ -736,10 +738,15 @@ window.Locks = (() => {
     });
   }
 
-  const api = { hash, takeSnapshot, build, live, DATA_KEYS, RIB_STYLES, attach, keyOf, allKeys, cleanLocks, cleanTable, cleanApplied, applyForks, current, lockAll, lock, unlock, differs,
+  // The picture worker: source(engineId, dataId) is what is in memory for a lock's engine and data, or null (not loaded
+  // yet); hold(...) puts the same into another Locks' memory (the worker's), with no IndexedDB write and no disk sync.
+  const source = (engineId, dataId) => { const e = SRC.get(engineId), d = DATA.get(dataId); return e && d !== undefined ? { src: e.src, helpersSrc: e.helpersSrc, data: d } : null; };
+  const hold = (engineId, e, dataId, json) => { if (e && !SRC.has(engineId)) SRC.set(engineId, { src: e.src, helpersSrc: e.helpersSrc }); if (typeof json === 'string' && !DATA.has(dataId)) DATA.set(dataId, json); };
+  const api = { source, hold, hash, takeSnapshot, build, live, DATA_KEYS, RIB_STYLES, attach, keyOf, allKeys, cleanLocks, cleanTable, cleanApplied, applyForks, current, lockAll, lock, unlock, differs,
     put, get, engineFor, preload, embed, importEmbedded, unknownEmbedded, storage, wipe, onChange, forked, cleanUnlocked, unlockedList,
     draw, dataOf, brushFor, band, warnings, builds: () => BUILDS, pending: () => PENDING > 0, _setLiveForTest,
     syncToDisk, setDisk };
   Object.defineProperty(api, 'diskStatus', { get: () => DISK, enumerable: true });
   return api;
-})();
+};
+window.Locks = window.TGLocks();

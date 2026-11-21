@@ -446,17 +446,20 @@ function warmStep() {
   const cost = pvCost[warmQ[0].id], need = warmQ[0].still || (cost === undefined || cost > PV_SLOW_MS ? PV_STILL_SLOW : PV_STILL), still = performance.now() - lastInput;   // (never timed yet: treated as slow; a job for the card in hand says its own)
   if (still < need) { setTimeout(() => onIdle(warmStep), need - still + 20); return; }
   const job = warmQ.shift(), t0 = performance.now();
-  try { job.run(); } catch (err) { /* left for when it is asked for */ }
-  const took = Math.round(performance.now() - t0);
-  if (took !== pvCost[job.id]) { pvCost[job.id] = took; pvSave(); }
-  onIdle(warmStep);
+  // (a job handed to the picture worker - app-pvwork.js - answers later with the time the page itself spent on it: that
+  //  is its cost here, and the next job waits for it, one at a time as before)
+  const done = ms => { const took = Math.round(ms); if (took !== pvCost[job.id]) { pvCost[job.id] = took; pvSave(); } onIdle(warmStep); };
+  let r = null;
+  try { r = job.run(); } catch (err) { /* left for when it is asked for */ }
+  if (r && typeof r.then === 'function') r.then(x => done(x && typeof x.ms === 'number' ? x.ms : performance.now() - t0), () => done(performance.now() - t0));
+  else done(performance.now() - t0);
 }
 function hudWarm(h) {
   if (!h.preview) return;
   warmQueue(h.list.map(x => x[0]).filter((_, i) => i !== h.idx).map(id => ({
     id: h.key + ':' + id,
     ready: () => !!(h.ready && h.ready(id)) || (!h.ready && h._done && h._done.has(id)),
-    run: () => { h.preview(hudWarmCvs, id); (h._done || (h._done = new Set())).add(id); },
+    run: () => pvOffload(() => h.preview(hudWarmCvs, id), { text: h.g === 'sigil' }).then(x => { if (x.drawn) (h._done || (h._done = new Set())).add(id); return x; }),
   })));
 }
 // The Cyber sigil previews for every brush that has them, from the start: by the time Tab is first held they are there.
@@ -464,7 +467,7 @@ function sigilWarm() {
   const jobs = [];
   for (const b of font.brushes) {
     if (!b.nodes.some(n => n.type === 'flow')) continue;
-    const add = (style, variant) => jobs.push({ id: 'sigil:' + b.id + ':' + style + ':' + variant, ready: () => sigilPreviewReady(style, variant, b), run: () => sigilPreviewD(b, style, variant) });
+    const add = (style, variant) => jobs.push({ id: 'sigil:' + b.id + ':' + style + ':' + variant, ready: () => sigilPreviewReady(style, variant, b), run: () => pvOffload(() => sigilPreviewD(b, style, variant), { text: true }) });
     const cur = SIGIL_STYLE_LIST.find(x => x[0] === ui.sigilStyle) ? ui.sigilStyle : 'blade';
     for (const [id] of [...SIGIL_STYLE_LIST].sort((x, y) => (y[0] === cur) - (x[0] === cur) || (x[0] === 'snap') - (y[0] === 'snap'))) add(id, ui.sigilVar[id] || '');   // the one in hand first, Snap (the slow one) last
     for (const [id] of BLAYDZ_MODES) add('blade', id);
@@ -555,7 +558,9 @@ function wingHudDraw() {
       if (!wanted()) return;
       const rest = performance.now() - lastInput;
       if (rest < 250) { setTimeout(later, 260 - rest); return; }
-      h.preview(cvs, id);
+      // (worked out by the picture worker: the card stays live meanwhile, and the picture is painted here only if this
+      //  is still the one in hand when it comes back)
+      pvOffload(real => h.preview(real && wanted() ? cvs : hudWarmCvs, id), { text: h.g === 'sigil' }).catch(() => { /* the placeholder stays */ });
     };
     requestAnimationFrame(() => setTimeout(later, 0));
     return;
@@ -715,7 +720,13 @@ function brushThumbWarm(list) {
   clearTimeout(brushThumbJob);
   let todo;
   try { todo = (list || brushEntries()).map(e => [e, e.nib || JSON.stringify(e.brush)]).filter(([e, sig]) => brushThumbOf(e).sig !== sig); } catch (err) { return; }
-  const draw1 = ([e, sig]) => { const t = brushThumbOf(e); t.sig = sig; brushThumb(t.cvs, e); };
+  // (a picture that takes real engine work goes to the picture worker, app-pvwork.js; the plain nibs, the wing, ironwork
+  //  and circuit pictures and any picture already kept are quick and painted here at once)
+  const draw1 = ([e, sig]) => {
+    const t = brushThumbOf(e);
+    if (e.nib || BR.wingNode(e.brush) || BR.ironNode(e.brush) || BR.circuitNode(e.brush) || thumbKept(e)) { t.sig = sig; brushThumb(t.cvs, e); return null; }
+    return pvOffload(real => brushThumb(real ? t.cvs : pvwScratch(t.cvs), e), { text: true }).then(x => { if (x.drawn) t.sig = sig; return x; });
+  };
   if (!list) {
     // the warm-up at startup goes through the shared queue: after what was kept is read, one picture per idle moment,
     // and only once the pointer and keys are still (2 s before one that was slow last time or is new: Ribcage's takes
