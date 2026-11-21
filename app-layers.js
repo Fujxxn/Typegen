@@ -233,7 +233,8 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
   // input is still there underneath (keyboard, screen readers, the same events), only drawn differently (styles.css).
   const input = mk('input', { type: 'range', min, max, step, value: get(), title }), out = mk('output', { textContent: fmt(get()) });
   const field = mk('div', { className: 'vfield' }, input, out);
-  field.dataset.name = shortName(title);      // (drawn inside the field's left edge: styles.css)
+  field.dataset.name = tinyName(shortName(title));      // (a tiny name inside the field's left edge; the full one is the tooltip)
+  field.title = title;
   const sync = () => { field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);
   input.addEventListener('input', () => { propStart(); set(+input.value); sync(); draw(); });

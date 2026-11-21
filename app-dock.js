@@ -18,7 +18,7 @@ const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typ
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
 const DESIGN_ONLY = new Set(['layers', 'props', 'colours']);
 const FLOAT_ONLY = new Set([]);         // (every window docks)
-const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 28, STATUS_H = 24;
+const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 26, STATUS_H = 24;
 const MIN_COL = 180, MIN_CANVAS = 300, MIN_SLOT = SLOT_HEAD + 64;     // a column, the canvas left between the columns, an open place
 // a column's width on screen: what was set, but never so wide that the canvas gets narrower than MIN_CANVAS
 function colW(side) {
@@ -29,7 +29,7 @@ function colW(side) {
 // fold first (never the one opened last, never the top one); rounding goes to the last open place, so the column is exact.
 let lastOpened = null;
 // the least an open place needs to show its window's content (Colours: the swatches; Layers: a few rows)
-const PANEL_MIN = { colours: 212, layers: 150, props: 220, glyphs: 220, style: 200, material: 220, brush: 300 };
+const PANEL_MIN = { colours: 150, layers: 130, props: 150, glyphs: 200, style: 170, material: 190, brush: 280 };
 const PANEL_FIT = new Set(['colours']);      // content of one size: exactly its minimum, never stretched
 // how much a window is needed while working (higher stays open longer when a column runs out of room)
 const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, processor: 3, preview: 3, colours: 2, brain: 1 };
@@ -98,7 +98,7 @@ const LAYOUT_PRESETS = {
   Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
-let docks = { left: { w: 260, slots: [] }, right: { w: 272, slots: [] } };
+let docks = { left: { w: 224, slots: [] }, right: { w: 232, slots: [] } };
 const layout = freshPanels();
 for (const id of PANEL_IDS) if (!layout[id]) layout[id] = { open: false, x: 120, y: 90 };
 function presetDocks(name) {
@@ -126,12 +126,20 @@ try {
     if (ci >= 0 && pr) { pr.ids.splice(pr.ids.indexOf('props') + 1, 0, 'colours'); pr.active = 'props'; pr.f = Math.max(pr.f, 1.35); rs.splice(ci, 1); }
   }
 } catch (e) { /* storage off: the layout as it is */ }
+// Once, when the windows were made smaller (type, rows, icons): columns saved at the old sizes narrow by the same share,
+// so the smaller windows also take less of the screen. A width set by hand after this is kept.
+try {
+  if (!localStorage.getItem('typegen.ui.small1')) {
+    localStorage.setItem('typegen.ui.small1', '1');
+    for (const side of ['left', 'right']) docks[side].w = Math.max(180, Math.round(docks[side].w * 0.86));
+  }
+} catch (e) { /* storage off */ }
 function cleanDocks(d) {
   if (!d || typeof d !== 'object') return null;
   const seen = new Set(), out = {};
   for (const side of ['left', 'right']) {
     const c = d[side] || {};
-    out[side] = { w: clamp(+c.w || 264, 200, 560), slots: [] };
+    out[side] = { w: clamp(+c.w || 232, 180, 560), slots: [] };
     for (const s of Array.isArray(c.slots) ? c.slots : []) {
       const ids = (Array.isArray(s.ids) ? s.ids : []).filter(id => layout[id] && !seen.has(id) && !FLOAT_ONLY.has(id));
       ids.forEach(id => seen.add(id));
@@ -435,7 +443,7 @@ function placeSplitters() {
     // from the keyboard: a divider takes focus, and the arrow keys move it (Shift: bigger steps)
     d.tabIndex = 0; d.setAttribute('role', 'separator'); d.setAttribute('aria-orientation', p.kind === 'col' ? 'vertical' : 'horizontal');
     d.setAttribute('aria-label', p.kind === 'col' ? 'Width of the ' + p.side + ' column' : 'Height shared by two windows in the ' + p.side + ' column');
-    if (p.kind === 'col') { d.setAttribute('aria-valuemin', '200'); d.setAttribute('aria-valuemax', '560'); d.setAttribute('aria-valuenow', String(Math.round(colW(p.side)))); }
+    if (p.kind === 'col') { d.setAttribute('aria-valuemin', '180'); d.setAttribute('aria-valuemax', '560'); d.setAttribute('aria-valuenow', String(Math.round(colW(p.side)))); }
     d.dataset.split = p.kind + ':' + p.side + ':' + (p.k ?? '');
     d.addEventListener('keydown', e => splitKey(e, p));
     return d;
@@ -447,7 +455,7 @@ function splitKey(e, p) {
   if (!dir) return;
   e.preventDefault(); e.stopPropagation();
   const step = dir * (e.shiftKey ? 40 : 10);
-  if (p.kind === 'col') docks[p.side].w = clamp(colW(p.side) + (p.side === 'left' ? step : -step), 200, 560);
+  if (p.kind === 'col') docks[p.side].w = clamp(colW(p.side) + (p.side === 'left' ? step : -step), 180, 560);
   else {
     const rs = slotRects.filter(s => s.side === p.side), a = rs[p.k], b = rs[p.k + 1];
     if (!a || !b) return;
@@ -467,7 +475,7 @@ function splitDrag(e, p, d) {
   const fa = a && a.slot.f, fb = b && b.slot.f, ha = a && a.rect.height, hb = b && b.rect.height;
   d.classList.add('on');
   const move = ev => {
-    if (p.kind === 'col') col.w = clamp(w0 + (p.side === 'left' ? ev.clientX - sx : sx - ev.clientX), 200, 560);
+    if (p.kind === 'col') col.w = clamp(w0 + (p.side === 'left' ? ev.clientX - sx : sx - ev.clientX), 180, 560);
     else {
       // the two places' new heights, each kept at or above its minimum; their weights follow the room above the minimums
       const dy = clamp(ev.clientY - sy, -(ha - a.min), hb - b.min), sum = fa + fb, ea = Math.max(1, ha + dy - a.min), eb = Math.max(1, hb - dy - b.min);

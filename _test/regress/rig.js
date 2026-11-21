@@ -262,7 +262,8 @@
       if (!vis(el)) continue;
       if (!nameOf(el)) set(el.title ? 'titleOnly' : 'unnamed')(tag(el));
       const r = el.getBoundingClientRect();
-      if ((r.width < 23.5 || r.height < 23.5) && r.width > 1.5 &&!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.getAttribute('role') !== 'separator') set('small')(tag(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+      if ((r.width < 21.5 || r.height < 21.5) && r.width > 1.5 &&      /* 22 px controls, at least 2 px apart: a 24 px circle on each never reaches its neighbour (WCAG 2.5.8, spacing) */
+         !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.getAttribute('role') !== 'separator') set('small')(tag(el) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
       if (el.classList.contains('on') && !el.hasAttribute('aria-pressed') && !el.hasAttribute('aria-checked') && !el.hasAttribute('aria-selected') && !el.hasAttribute('aria-current') && !el.hasAttribute('aria-expanded')) set('onNoState')(tag(el));
     }
     for (const el of document.querySelectorAll('.ui *, .panel *, #pop *, dialog[open] *, #brushHud *, #wingHud *')) {
@@ -769,7 +770,7 @@
         const shown = ['colours', 'props', 'processor', 'style', 'layers'].filter(seen);
         need(shown.length === 5, 'not every docked window shows: ' + shown);
         const rr = shown.map(R), lg = R('glyphs');
-        for (const [i, r] of rr.entries()) need(r.h >= 28 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
+        for (const [i, r] of rr.entries()) need(r.h >= 26 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
         const sum = rr.reduce((a, r) => a + r.h, 0);
         need(Math.abs(sum - (420 - 68)) < 1.5, 'the column is not filled exactly: ' + sum);
         need($$('.panel.dock-right.collapsed').length >= 2, 'places that do not fit did not fold to their header');
@@ -1081,8 +1082,9 @@
       need(split && split.tabIndex === 0 && split.getAttribute('role') === 'separator', 'a column divider cannot take focus');
       const side = split.dataset.split.split(':')[1], w0 = T.docks[side].w || 0;
       split.focus(); const f0 = act() === split;
-      keyOn(split, side === 'left' ? 'ArrowRight' : 'ArrowLeft', { shiftKey: true }); keyOn(act(), side === 'left' ? 'ArrowLeft' : 'ArrowRight'); await wait(50);
-      need(f0 && T.docks[side].w !== w0 && inside('#dockSplits'), 'an arrow key on a divider did not resize the column, or lost focus: focus ' + f0 + ', width ' + w0 + ' > ' + T.docks[side].w + ', now on ' + (act().id || act().className || act().tagName));
+      T.docks[side].w = 260; T.applyPanels(); const w1 = T.docks[side].w; $('#dockSplits .dock-split-col').focus();
+      keyOn(act(), side === 'left' ? 'ArrowLeft' : 'ArrowRight', { shiftKey: true }); await wait(50);      // (narrower: a wide column may already be at what the window allows)
+      need(f0 && T.docks[side].w < w1 && inside('#dockSplits'), 'an arrow key on a divider did not resize the column, or lost focus: focus ' + f0 + ', width ' + w0 + ' > ' + T.docks[side].w + ', now on ' + (act().id || act().className || act().tagName));
       act().blur();
       // windows and bars are named; the help card is a dialog that takes focus; a toast is read out
       need($$('.panel[id^="p-"]').every(p => p.getAttribute('aria-label')), 'a window has no name');
