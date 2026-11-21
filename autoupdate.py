@@ -52,7 +52,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'version.js')
 WATCH_EXT = ('.js', '.css', '.html')
-SKIP_DIRS = {'_test', 'backups', 'handoff', 'docs', '.claude', '.git', 'node_modules', 'passes', 'references', 'training-data', 'projects', '.superpowers'}
+SKIP_DIRS = {'_test', 'desktop', 'backups', 'handoff', 'docs', '.claude', '.git', 'node_modules', 'passes', 'references', 'training-data', 'projects', '.superpowers'}
 PORT = 47321
 IDLE_STOP = 7 * 24 * 3600        # the watcher goes away by itself after a week in which no app file changed
 HOST = '127.0.0.1'

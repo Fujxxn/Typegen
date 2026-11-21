@@ -3,6 +3,15 @@
 Browser app for drawing lettering with brushes. No build step: `index.html` loads the root `*.js` files directly.
 Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` server in `.claude/launch.json` (port 5173).
 
+## Desktop program
+
+`desktop/` wraps the same root files in an Electron window. Installed copy: `%LOCALAPPDATA%\Programs	ypegen\Typegen.exe` (Start menu + desktop entry); its storage is `%APPDATA%\Typegen`, separate from the browser's. The installed program runs **this working folder live** (`desktop/live-root.json`, written at build time) and falls back to the copy packed into it if the folder is gone, so app edits need no rebuild. Rebuild only after changing `desktop/` itself.
+
+- Run from source: `cd desktop; npm start`. Build installer + portable `.exe` into `desktop/dist/`: `npm run dist` (`-- --frozen` for a build that only runs its packed copy).
+- Check (from PowerShell): `node desktop/tools/smoke.js [--exe <Typegen.exe>]` starts it on a throwaway profile, draws, saves, reopens, exports.
+- Electron has no `prompt()`; `desktop/preload.js` supplies one. Downloads (`download()` in `app-glyph.js`) become native Save dialogs; file inputs are native Open dialogs already.
+- Flags: `--import-browser` (run the browser hand-over again; it replaces the program's stored work), `--root=<folder>`, `--profile=<folder>`, `--no-watcher`.
+
 ## Finding code: use the map, not the big files
 
 `brushes.js` (9.4k lines) is too big to read, and the app is spread over 11 `app*.js` files (300–800 lines each). **Don't read files top to bottom.** Use the code map in `docs/map/` instead:
@@ -19,6 +28,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | Folder | What goes here | Add new things as |
 |---|---|---|
 | *(root)* | The running app. Every file `index.html` loads stays at root. | new module → root `.js` + a `<script>` tag in `index.html` |
+| `desktop/` | The desktop program (Electron shell): `main.js` (window, native Save dialogs, `prompt()`, starts the watcher, browser hand-over), `migrate.html` (the hand-over page), `tools/` (`build.js`, `smoke.js`, `make-icon.js`). It loads the root `index.html` unchanged from `file://`. `node_modules/` and `dist/` are not versioned. | shell-only code; never app features |
 | `assets/` | Images the **app itself** loads at runtime (`assets/sigil-ref.png`). | |
 | `vendor/` | Third-party libraries (opentype.js). | |
 | `engines/` | Brush-lock mirror written by `autoupdate.py`. 16-hex `*.js` / `*.data.js` are frozen engine copies: **never edit**. `fork-*.js` are hand-editable forks. | |

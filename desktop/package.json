@@ -1,0 +1,44 @@
+{
+  "name": "typegen",
+  "productName": "Typegen",
+  "version": "0.1.0",
+  "description": "Typegen: lettering drawn with brushes",
+  "author": "Typegen",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron tools/make-icon.js",
+    "dist": "node tools/build.js"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "local.typegen.app",
+    "productName": "Typegen",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "prompt.html", "prompt-preload.js", "migrate.html", "icon.png", "live-root.json"],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "app-files",
+        "filter": ["index.html", "styles.css", "*.js", "assets/**", "vendor/**", "engines/*.js", "references/sigil/**"]
+      }
+    ],
+    "win": {
+      "icon": "icon.png",
+      "target": ["nsis", "portable"]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Typegen-Setup-${version}.exe",
+      "shortcutName": "Typegen"
+    },
+    "portable": {
+      "artifactName": "Typegen-Portable-${version}.exe"
+    }
+  }
+}

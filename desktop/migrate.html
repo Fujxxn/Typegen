@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Typegen: bring your work over</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1e1e1e; color: #e6e6e6; font: 13px "Segoe UI", system-ui, sans-serif; }
+  main { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 24px; box-sizing: border-box; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  p { margin: 0; color: #a8a8a8; max-width: 420px; }
+  button { background: #3a3a3a; color: #e6e6e6; border: 0; border-radius: 4px; padding: 6px 14px; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="head">Typegen</h1>
+  <p id="line"></p>
+  <button id="skip" hidden>Start empty instead</button>
+</main>
+<script>
+/* One page, two halves (see desktop/main.js, "hand-over from the browser").
+     #export,<port>,<token>   in the browser: read every typegen* setting and database, post it to the desktop program
+     #import,<port>,<token>   in the desktop window: wait for that, then write it into this program's storage
+   Values go as JSON; what JSON cannot hold is wrapped as { $t: kind, ... }: a Blob / File is posted by itself and named
+   by its number. */
+'use strict';
+const [side, port, token] = location.hash.slice(1).split(',');
+const base = 'http://127.0.0.1:' + port + '/' + token + '/';
+const head = t => { document.getElementById('head').textContent = t; };
+const line = t => { document.getElementById('line').textContent = t; };
+const post = (what, body, type) => fetch(base + what, { method: 'POST', headers: type ? { 'Content-Type': type } : {}, body }).then(r => { if (!r.ok) throw new Error(what + ' ' + r.status); return r.json(); });
+const get = what => fetch(base + what, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(what + ' ' + r.status); return r; });
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+const TYPED = { Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, BigInt64Array, BigUint64Array };
+
+async function enc(v) {
+  if (v === undefined) return { $t: 'undef' };
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : { $t: 'num', v: String(v) };
+  if (typeof v === 'bigint') return { $t: 'big', v: String(v) };
+  if (v instanceof Date) return { $t: 'date', v: v.getTime() };
+  if (v instanceof Blob) {
+    const r = await post('blob', v, 'application/octet-stream');
+    return { $t: v instanceof File ? 'file' : 'blob', n: r.n, type: v.type, name: v.name, lastModified: v.lastModified };
+  }
+  if (v instanceof ArrayBuffer) return { $t: 'buf', v: b64(v) };
+  if (ArrayBuffer.isView(v)) return { $t: 'view', kind: v.constructor.name, v: b64(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)) };
+  if (v instanceof Map) return { $t: 'map', v: await enc([...v.entries()]) };
+  if (v instanceof Set) return { $t: 'set', v: await enc([...v.values()]) };
+  if (Array.isArray(v)) { const out = []; for (const x of v) out.push(await enc(x)); return out; }
+  if (typeof v === 'object') {
+    const out = {};
+    for (const k of Object.keys(v)) out[k] = await enc(v[k]);
+    return '$t' in out ? { $t: 'obj', v: Object.entries(out) } : out;
+  }
+  return { $t: 'undef' };
+}
+async function dec(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) { const out = []; for (const x of v) out.push(await dec(x)); return out; }
+  if (!('$t' in v)) { const out = {}; for (const k of Object.keys(v)) out[k] = await dec(v[k]); return out; }
+  switch (v.$t) {
+    case 'undef': return undefined;
+    case 'num': return Number(v.v);
+    case 'big': return BigInt(v.v);
+    case 'date': return new Date(v.v);
+    case 'buf': return unb64(v.v);
+    case 'view': { const buf = unb64(v.v), T = TYPED[v.kind]; return T ? new T(buf) : new DataView(buf); }
+    case 'map': return new Map(await dec(v.v));
+    case 'set': return new Set(await dec(v.v));
+    case 'obj': { const out = {}; for (const [k, x] of v.v) out[k] = await dec(x); return out; }
+    case 'blob': case 'file': {
+      const b = await (await get('blob/' + v.n)).blob();
+      return v.$t === 'file' ? new File([b], v.name || 'file', { type: v.type || '', lastModified: v.lastModified }) : new Blob([b], { type: v.type || '' });
+    }
+  }
+  return undefined;
+}
+const item = o => post('item', JSON.stringify(o), 'application/json');
+
+async function exportAll() {
+  head('Handing your work to Typegen…');
+  const ls = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^typegen/i.test(k)) ls[k] = localStorage.getItem(k); }
+  await item({ kind: 'ls', data: ls });
+  const dbs = (await indexedDB.databases()).filter(d => /^typegen/i.test(d.name || ''));
+  let rows = 0;
+  for (const d of dbs) {
+    const db = await req(indexedDB.open(d.name));
+    const stores = [...db.objectStoreNames].map(name => {
+      const s = db.transaction(name).objectStore(name);
+      return { name, keyPath: s.keyPath, autoIncrement: s.autoIncrement, indexes: [...s.indexNames].map(n => { const x = s.index(n); return { name: n, keyPath: x.keyPath, unique: x.unique, multiEntry: x.multiEntry }; }) };
+    });
+    await item({ kind: 'db', name: d.name, version: db.version, stores });
+    for (const s of stores) {
+      const t = db.transaction(s.name).objectStore(s.name);
+      const [keys, vals] = await Promise.all([req(t.getAllKeys()), req(t.getAll())]);
+      for (let i = 0; i < keys.length; i++) {
+        await item({ kind: 'row', db: d.name, store: s.name, key: await enc(keys[i]), value: await enc(vals[i]) });
+        line(d.name + ': ' + (++rows) + ' saved');
+      }
+    }
+    db.close();
+  }
+  await post('exported', '{}', 'application/json');
+  head('Done');
+  line(Object.keys(ls).length + ' settings and ' + rows + ' stored items handed to Typegen. You can close this tab; nothing here was changed.');
+}
+
+async function importAll() {
+  head('Bring your work over');
+  line('Waiting for the browser tab that just opened…');
+  const skip = document.getElementById('skip');
+  let skipped = false;
+  skip.hidden = false;
+  skip.onclick = () => { skipped = true; post('skip', '{}', 'application/json').catch(() => {}); };
+  let st;
+  for (;;) {
+    if (skipped) return;
+    st = await (await get('status')).json();
+    if (st.exported) break;
+    if (st.items) line('Receiving… ' + st.items);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  skip.hidden = true;
+  head('Writing it into Typegen…');
+  const open = new Map();
+  let rows = 0, keysSet = 0;
+  for (let i = 0; i < st.items; i++) {
+    const it = await (await get('item/' + i)).json();
+    if (it.kind === 'ls') { for (const k of Object.keys(it.data)) { localStorage.setItem(k, it.data[k]); keysSet++; } }
+    else if (it.kind === 'db') {
+      await new Promise(res => { const r = indexedDB.deleteDatabase(it.name); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+      const r = indexedDB.open(it.name, it.version);
+      r.onupgradeneeded = () => {
+        for (const s of it.stores) {
+          const os = r.result.createObjectStore(s.name, { keyPath: s.keyPath == null ? undefined : s.keyPath, autoIncrement: !!s.autoIncrement });
+          for (const x of s.indexes) os.createIndex(x.name, x.keyPath, { unique: x.unique, multiEntry: x.multiEntry });
+        }
+      };
+      open.set(it.name, { db: await req(r), stores: it.stores });
+    } else if (it.kind === 'row') {
+      const o = open.get(it.db), s = o.stores.find(x => x.name === it.store);
+      const key = await dec(it.key), value = await dec(it.value);
+      const t = o.db.transaction(it.store, 'readwrite');
+      if (s.keyPath == null) t.objectStore(it.store).put(value, key); else t.objectStore(it.store).put(value);
+      await new Promise((res, rej) => { t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
+      line(++rows + ' stored items');
+    }
+  }
+  for (const o of open.values()) o.db.close();
+  line(keysSet + ' settings and ' + rows + ' stored items brought over.');
+  await post('imported', JSON.stringify({ settings: keysSet, rows }), 'application/json');
+}
+
+(side === 'export' ? exportAll() : importAll()).catch(e => {
+  head('That did not work');
+  line(String(e && e.message || e) + (side === 'export' ? '. Is the Typegen window still open?' : ''));
+  if (side !== 'export') document.getElementById('skip').hidden = false;
+});
+</script>
+</body>
+</html>
