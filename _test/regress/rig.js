@@ -794,6 +794,22 @@
         const tab = $$('.p-tab').find(x => x.dataset.tabId === 'layers'), tr2 = tab.getBoundingClientRect();
         pe2(tab, 'pointerdown', tr2.left + 10, tr2.top + 8); pe2(document, 'pointermove', 400, 300); pe2(document, 'pointermove', 420, 320); pe2(document, 'pointerup', 420, 320);
         need(!document.body.classList.contains('win-dragging') && $('#p-layers').classList.contains('floating'), 'a tab dragged out did not finish (the drag got stuck)');
+        // each mode keeps its own windows: Font shows its windows after Design and back
+        T.setMode('font'); await wait(30);
+        need(!$('#p-style').hidden || !$('#p-glyphs').hidden, 'Font mode opened with none of its windows');
+        need($('#p-layers').hidden && $('#p-props').hidden, 'Design windows show in Font mode');
+        T.setMode('design'); await wait(30);
+        need(!$('#p-layers').hidden && !$('#p-props').hidden, 'Design lost its windows after a trip to Font');
+        // a folded floating window is just its header; Glyphs closes like every window
+        T.togglePanel('brain', true); T.layout.brain.folded = true; T.applyPanels();
+        need($('#p-brain').getBoundingClientRect().height < 48, 'a folded floating window is taller than its header: ' + Math.round($('#p-brain').getBoundingClientRect().height));
+        T.layout.brain.folded = false; T.togglePanel('brain', false);
+        need($('#p-glyphs .p-close'), 'Glyphs has no close button');
+        // a click on a layer row keeps the row (a rebuild under the first click swallowed the double-click that renames)
+        T.addInkLayer(); await wait(30);
+        const row0 = $$('#layerList .ly-row')[1];
+        row0.click();
+        need($$('#layerList .ly-row')[1] === row0 && row0.classList.contains('on'), 'a click on a layer rebuilt the rows');
         // the status bar and the counts
         T.refresh(); await wait(250);
         const sb = $('#statusBar');

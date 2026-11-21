@@ -187,7 +187,7 @@ function drawLettering() {
   }
   if (!p.letters.length) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.font = '13px Inter, "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('Type a word in the field above, then draw over the letters', cw / 2, view.y - m.cap * z / 2);
+    { const ins = insets(); ctx.fillText('Type a word in the field above, then draw over the letters', (ins.l + cw - ins.r) / 2, view.y - m.cap * z / 2); }      // (centred in the canvas between the docks)
     ctx.textAlign = 'left';
   }
   ctx.save();
@@ -514,8 +514,8 @@ function syncMode() {
   const on = lettering(), des = designing();
   document.body.classList.toggle('lettering', on);
   document.body.classList.toggle('design', des);
-  if (on || des) { for (const id of ['glyphs', 'style', 'preview']) layout[id].open = false; peek = false; }
-  if (!on && !des) layout.material.open = false;
+  modeWindows(font.mode);              // each mode its own open windows (app-dock.js)
+  if (on || des) peek = false;
   applyPanels();
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));

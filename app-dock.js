@@ -128,7 +128,7 @@ function cleanDocks(d) {
   }
   return out;
 }
-const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panels: layout, docks })); } catch (e) { /* ignore */ } };
+const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panels: layout, docks, modeOpen })); } catch (e) { /* ignore */ } };
 
 const panelEl = id => $('#p-' + id);
 const available = id => !DESIGN_ONLY.has(id) || designing();
@@ -505,11 +505,13 @@ function deleteLayout(name) {
   try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); } catch (e) { /* storage off */ }
 }
 // Window menu: every window (show / hide) and the layouts
+const WINDOW_KEYS = { layers: 'Y', brush: 'N', processor: 'Shift N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
+const windowKey = id => (id === 'preview' && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool in Design; M opens Material in Lettering)
 function windowMenuItems() {
   const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', processor: 'Brush processor', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
   const saved = Object.keys(savedLayouts());
   return [
-    ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), checked: layout[id].open, run: () => togglePanel(id) })),
+    ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
     'sep',
     ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
     ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),
@@ -571,3 +573,28 @@ document.addEventListener('wheel', e => { const bar = e.target.closest && e.targ
 
 /* ----- dock zones: shown at both edges while a window is dragged, so it is clear where it can go ----- */
 for (const side of ['left', 'right']) { const z = document.createElement('div'); z.className = 'dock-zone ' + side; z.id = 'dockZone' + side; document.body.append(z); }
+
+/* ----- each mode remembers its own open windows ----- */
+// Leaving a mode keeps the windows that were open in it; entering one opens what was open there last time (the first
+// time: that mode's layout preset). Where windows dock is shared by all modes; only which are open is per mode.
+let modeOpen = {}, winMode = null;
+try { const saved = JSON.parse(localStorage.getItem(UI_KEY)); if (saved && saved.modeOpen && typeof saved.modeOpen === 'object') modeOpen = saved.modeOpen; } catch (e) { /* none */ }
+const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering' };
+function modeWindows(mode) {
+  if (winMode === mode) return;
+  const availableIn = (id, m) => !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
+  if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
+  if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
+    const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];
+    const want = saved.length ? saved : LAYOUT_PRESETS[MODE_PRESET[mode]].open;      // (nothing of its own open there: its default layout)
+    for (const id of PANEL_IDS) layout[id].open = want.includes(id);
+    for (const id of want) { const at = slotOf(id); if (at) at.slot.active = id; }
+  }
+  else if (!Array.isArray(modeOpen[mode]) && !PANEL_IDS.some(id => layout[id].open && availableIn(id, mode))) {
+    // starting in a mode never seen with its own windows, and none of them open: its default layout, once
+    for (const id of LAYOUT_PRESETS[MODE_PRESET[mode]].open) layout[id].open = true;
+  }
+  winMode = mode;
+  modeOpen[mode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, mode));
+  saveUI();
+}

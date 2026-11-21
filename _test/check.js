@@ -41,6 +41,9 @@ const CHECKS = {
     fs.rmSync(tmp, { force: true });
     return { ok: !r.status, out: r.status ? (r.stderr || '').split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' ') : files.length + ' app files' };
   } },
+  // the app's scripts loaded in index.html order with a stand-in browser: a name used at load before its file has loaded
+  // (it stops the rest of that file in the browser, silently)
+  load: { what: 'every script loads in index.html order (no name used before its file loads)', tiers: ['fast', 'unit', 'full'], cmd: node(path.join(__dirname, 'tools', 'load-order.js')) },
   tags: { what: '?v= tag bumped for every changed root file', tiers: ['fast', 'unit', 'full'], cmd: node(path.join(__dirname, 'tools', 'bump-version.js')).concat('--check') },
   map: { what: 'docs/map matches the code (fix: node _test/tools/map.js)', tiers: ['fast', 'unit', 'full'], cmd: node(path.join(__dirname, 'tools', 'map.js')).concat('--check'), warnOnly: true },
   unit: { what: 'Node unit tests' + (tier === 'fast' ? ' (without ' + SLOW.join(', ') + ')' : ''), tiers: ['fast', 'unit', 'full'],

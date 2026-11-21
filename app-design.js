@@ -486,7 +486,9 @@ function selectLayer(id) {
   const l = layerById(id);
   if (!l) return;
   if (l.kind === 'ink') { font.design.active = l.id; designSel = null; } else designSel = l.id;
-  renderLayers(); draw();
+  // the rows stay (only their highlight moves): rebuilding them under a click would swallow a double-click (rename)
+  if (!syncLayerSelection()) renderLayers();
+  draw();
 }
 function layerName(kind) {
   const names = new Set(font.design.layers.map(l => l.name));

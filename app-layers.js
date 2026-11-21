@@ -103,6 +103,23 @@ function renderLayers() {
   if (layout.material.open) syncMaterial();
 }
 
+// the selection changed, the layers did not: move the highlight on the rows that are there, refresh what follows the
+// selection (Properties, Colours, the text bar, Material). false: the rows do not match the layers (build them instead)
+function syncLayerSelection() {
+  if (!designing() || !layout.layers.open) return false;
+  const rows = [...lyList.children], ls = font.design.layers;
+  if (rows.length !== ls.length || rows.some((r, i) => r.dataset.id !== ls[ls.length - 1 - i].id)) return false;
+  const cur = currentLayer();
+  for (const r of rows) {
+    const l = layerById(r.dataset.id);
+    r.classList.toggle('on', l === cur);
+    r.classList.toggle('ink-active', l.kind === 'ink' && l.id === font.design.active && l !== cur);
+  }
+  if (layout.props.open) renderProps();
+  renderColours(); syncTextBar();
+  if (layout.material.open) syncMaterial();
+  return true;
+}
 function renameLayer(l, el) {
   const input = document.createElement('input');
   input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40;

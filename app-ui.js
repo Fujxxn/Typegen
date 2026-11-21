@@ -298,7 +298,6 @@ function menuItems(name) {
       ...windowMenuItems(),
       'sep',
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },
-      { label: 'Edit brush nodes…', kbd: 'N', run: () => togglePanel('brush', true) },
     ],
     help: () => [
       { label: 'Shortcuts and gestures', kbd: '?', run: () => toggleHelp(true) },

@@ -877,3 +877,5 @@ body.win-dragging .dock-zone { display: block; }
 body.split-dragging, body.split-dragging * { cursor: ns-resize !important; user-select: none; }
 body.split-dragging[data-split="col"], body.split-dragging[data-split="col"] * { cursor: ew-resize !important; }
 body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-select: none; }
+.panel.collapsed.floating { min-height: 0; }
+#p-glyphs:not(.peek) #pinBtn { display: none; }      /* (the pin keeps a Tab peek open; an open window has its close button) */
