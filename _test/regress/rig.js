@@ -823,6 +823,62 @@
         T.applyPreset('Design'); T.applyPanels();
       }
       res.ok = true;
+    } else if (scene === 'overflow') {
+      // nothing overflows a docked window: in every mode, every window open and docked (half left, half right), at column
+      // widths from the narrowest to wide, and in a short window - no window off screen, no two overlapping, no header item
+      // past the header's edge, no cut tabs, no content sticking out sideways, nothing cut off without a way to scroll
+      const need = (ok, msg) => { if (!ok) throw new Error('overflow: ' + msg); };
+      const desc = { h: Object.getOwnPropertyDescriptor(window, 'innerHeight') };
+      const audit = () => {
+        const out = [], vw = innerWidth, vh = innerHeight;
+        const panels = $$('.panel[id^="p-"]').filter(x => !x.hidden && x.getClientRects().length);
+        for (const pn of panels) {
+          const r = pn.getBoundingClientRect(), id = pn.id.slice(2), docked = /dock-(left|right)/.test(pn.className);
+          if (!docked) continue;
+          if (r.right > vw + 0.5 || r.bottom > vh + 0.5 || r.left < -0.5 || r.top < 67) out.push(id + ': off screen');
+          const hd = pn.querySelector(':scope > .panel-head'), hr = hd.getBoundingClientRect();
+          for (const c of hd.children) { if (!c.getClientRects().length) continue; const e = c.getBoundingClientRect(); if (e.right > hr.right + 1) out.push(id + ': header item past the edge ' + (c.id || c.className)); }
+          const tabs = hd.querySelector('.p-tabs'); if (tabs && tabs.scrollWidth > tabs.clientWidth + 1) out.push(id + ': tabs cut');
+          for (const q of panels) if (q !== pn && /dock-(left|right)/.test(q.className)) { const t = q.getBoundingClientRect(); if (t.left < r.right - 1 && t.right > r.left + 1 && t.top < r.bottom - 1 && t.bottom > r.top + 1) out.push(id + ': overlaps ' + q.id.slice(2)); }
+          if (pn.classList.contains('collapsed')) continue;
+          for (const el of pn.querySelectorAll('*')) {
+            if (!el.getClientRects().length || el.closest('.p-tabs')) continue;
+            const sc = el.closest('.panel-body, #layerList, #lyProps, .pv-scroll'); if (sc && sc !== el && getComputedStyle(sc).overflowX !== 'visible') continue;
+            const e = el.getBoundingClientRect();
+            if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) { out.push(id + ': sticks out sideways ' + (el.id || (typeof el.className === 'string' ? el.className.split(' ')[0] : '') || el.tagName)); break; }
+          }
+          for (const bd of pn.querySelectorAll('.panel-body, #layerList, #lyProps')) {
+            if (!bd.getClientRects().length) continue;
+            if (bd.scrollWidth > bd.clientWidth + 1) out.push(id + ': ' + (bd.id || 'body') + ' scrolls sideways');
+            if (bd.scrollHeight > bd.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(bd).overflowY)) out.push(id + ': ' + (bd.id || 'body') + ' cut off with no scroll');
+          }
+        }
+        return out;
+      };
+      const found = {};
+      try {
+        for (const h of [800, 520]) {
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h });
+          for (const mode of ['design', 'font', 'lettering']) {
+            T.setMode(mode); await wait(30);
+            const ids = [...document.querySelectorAll('.panel[id^="p-"]')].map(x => x.id.slice(2)).filter(id => mode === 'design' || !['layers', 'props', 'colours'].includes(id));
+            for (const id of ids) T.togglePanel(id, true);
+            const half = Math.ceil(ids.length / 2);
+            T.docks.left.slots = ids.slice(0, half).map(id => ({ ids: [id], active: id, f: 1 }));
+            T.docks.right.slots = ids.slice(half).map(id => ({ ids: [id], active: id, f: 1 }));
+            for (const w of [180, 220, 272, 400]) {
+              T.docks.left.w = T.docks.right.w = w; T.applyPanels(); T.refresh(); await wait(60); T.applyPanels(); await wait(20);
+              const pr = audit(); if (pr.length) found[mode + ' ' + w + 'px wide, ' + h + 'px tall'] = [...new Set(pr)];
+            }
+          }
+        }
+      } finally {
+        if (desc.h) Object.defineProperty(window, 'innerHeight', desc.h);
+        T.setMode('design'); T.applyPreset('Design');
+      }
+      res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
+      need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };

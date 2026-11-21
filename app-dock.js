@@ -82,7 +82,7 @@ function slotHeights(cols, total, w = 0) {
   return { hs, open, mins: m };
 }
 const freshPanels = () => ({
-  glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: true, x: 16, y: -1 },
+  glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: false, x: 16, y: -1 },
   brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
   wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 }, processor: { open: false, x: 400, y: 70 },
   brain: { open: false, x: 420, y: 90 }, layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },

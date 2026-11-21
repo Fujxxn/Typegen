@@ -258,7 +258,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 #p-glyphs.peek .panel-head { cursor: default; }
 
 #p-preview { width: 340px; height: 168px; min-width: 240px; min-height: 110px; max-height: none; resize: both; }
-#p-preview.dock-left, #p-preview.dock-right { width: 300px !important; height: auto !important; resize: none; }
+#p-preview.dock-left, #p-preview.dock-right { resize: none; }      /* (a docked window takes the size of its place) */
 #pvSize { width: 90px; accent-color: var(--accent); }
 #pvText {
   flex: none; margin: 8px 10px 0; background: var(--canvas); border: 1px solid transparent;
@@ -879,3 +879,36 @@ body.split-dragging[data-split="col"], body.split-dragging[data-split="col"] * {
 body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-select: none; }
 .panel.collapsed.floating { min-height: 0; }
 #p-glyphs:not(.peek) #pinBtn { display: none; }      /* (the pin keeps a Tab peek open; an open window has its close button) */
+
+/* ======================================================================================================================
+   Content fits whatever width its window has (a docked column can be 180 px): each window is a size container, its
+   header gives way in order (title shortens, extras that are also in the ⋯ menu step aside, tabs beat labels), and
+   rows of choices wrap instead of running out sideways.
+   ====================================================================================================================== */
+.panel { container-type: inline-size; }
+.panel-head { min-width: 0; }
+.panel-head > .p-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-head > button, .panel-head > .icon-btn { flex: none; }
+.panel.tabbed > .panel-head > :not(.p-tabs):not(button):not(.spacer) { display: none; }      /* (extra labels give way to the tabs) */
+.p-tabs { flex: 1 1 auto; min-width: 0; }
+.p-tab { flex: 0 1 auto; min-width: 40px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 250px) {
+  #lyPlace, #lyAdd { display: none; }                                     /* (both are in the ⋯ menu) */
+  .panel-head > .p-count { display: none; }
+}
+@container (max-width: 200px) { .panel-head > .p-fold { display: none; } }  /* (a double-click on the header folds too) */
+.seg { --seg-min: 56px; }
+body.lbl-icons .seg { --seg-min: 30px; }
+.panel .seg, .panel #matSeg, .panel #shapeSeg { grid-template-columns: repeat(auto-fit, minmax(min(var(--seg-min), 100%), 1fr)); }
+.panel .seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-targets { grid-template-columns: repeat(auto-fit, minmax(min(60px, 100%), 1fr)); }
+.panel-body { min-width: 0; }
+.panel .row > select, .panel .row > input:not([type="checkbox"]), .panel .ly-prow > select { min-width: 0; }
+.panel.dock-left, .panel.dock-right { min-width: 0 !important; min-height: 0 !important; }      /* (a docked window is exactly its place: the column sizes it, never its own minimums) */
+.panel.collapsed { min-height: 0 !important; }
+/* the node editor's header in a narrow window: the brush picker shrinks, "Add node" becomes its + */
+#p-brush > .panel-head > #brushSel { flex: 0 1 auto; min-width: 60px; max-width: 100%; }
+#nodeAdd .na-plus { display: none; font-weight: 700; }
+@container (max-width: 420px) { #nodeAdd .na-text, #nodeAdd kbd { display: none; } #nodeAdd .na-plus { display: inline; } #nodeAdd { padding: 0 8px; } }
+/* names on rows wrap inside their window (a long switch name never runs out sideways) */
+.panel .row > .sr, .panel .row.check > .sr { white-space: normal !important; min-width: 0; flex: 1 1 auto; }
