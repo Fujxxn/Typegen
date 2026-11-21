@@ -1408,8 +1408,18 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 body .vfield[data-name]::before { max-width: 48%; font-size: 11px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.6); }
 body .vfield > output, body #lyProps .ly-prow .vfield > output, body .row .vfield > output { padding: 0 7px; }
 .ly-name { line-height: 22px; }
-/* the tiny name inside a field: 6.5 px capitals, spaced so they stay legible at that size */
-body .vfield[data-name]::before { font-size: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255, 255, 255, 0.62); }
+/* the name inside a field: the whole word in small type, cut with an ellipsis only where the value needs the room */
+body .vfield[data-name]::before { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; max-width: calc(100% - 46px); color: rgba(255, 255, 255, 0.62); }
+/* a long name (Brightness, Saturation) gets a whole row, so no word is ever cut; in a field too narrow for name and value the name is left out (it is the tooltip) */
+.panel-body.pad > .row.vf:has(.vfield[data-long]), #wingRows > .row.vf:has(.vfield[data-long]), #circuitRows > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
+.vfield { container-type: inline-size; }
+@container (max-width: 92px) { .vfield[data-name]::before { content: none; } }
+/* the top of Layers: the blend mode takes four parts, Opacity five, so its name fits beside its value */
+.ly-top > .ly-prow:has(select) { flex-grow: 4; }
+.ly-top > .ly-prow:has(.vfield) { flex-grow: 5; }
+body .ly-top .vfield[data-name]::before { left: 6px; max-width: none; }
+body .ly-top .vfield > output { padding: 0 6px; }
+.ly-top > .ly-prow select { padding: 0 16px 0 6px; }
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }

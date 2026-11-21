@@ -87,13 +87,11 @@ document.addEventListener('dblclick', e => {
 // Alt fine), double-click to type, arrow keys in focus. Nothing about the row's parts changes for the app: the same
 // input and output, in the same order, now inside a .vfield box; the name is drawn from data-name (no extra words in
 // the page, so "Icons only" stays icons). Rows made later (wing, circuit, processor) are picked up as they appear.
-// The tiny name drawn inside a field (the full name is its tooltip): two fields fit side by side in a 230 px column.
-const TINY = { 'opacity': 'Opac', 'blur': 'Blur', 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'stretch': 'Stretch',
-  'slant': 'Slant', 'spacing': 'Space', 'roughness': 'Rough', 'metalness': 'Metal', 'depth': 'Depth', 'light': 'Light', 'halo width': 'Halo', 'pencil line': 'Line',
-  'grain': 'Grain', 'brightness': 'Bright', 'contrast': 'Contr', 'saturation': 'Sat', 'saturate': 'Sat', 'hue': 'Hue', 'grayscale': 'Gray', 'trace width': 'Trace',
-  'grid': 'Grid', 'pad size': 'Pad', 'hole': 'Hole', 'feathers': 'Feath', 'spread': 'Spread', 'size': 'Size', 'letter spacing': 'Track', 'line height': 'Lead',
-  'thickness': 'Thick', 'steady': 'Steady', 'smoothness': 'Smooth', 'turns': 'Turns', 'amount': 'Amt', 'length': 'Len', 'strength': 'Str', 'radius': 'Radius' };
-const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 6 ? k : k.split(/\s+/)[0].slice(0, 6)); };
+// The name drawn inside a field: the real word, never a clipped one (no 'Opac', 'Contr'). Only a name of two words is
+// shortened, to the word that says it (the full name is the tooltip); two fields fit side by side in a 230 px column.
+const TINY = { 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
+  'trace width': 'Trace', 'pad size': 'Pad', 'letter spacing': 'Spacing', 'line height': 'Leading', 'saturate': 'Saturation' };
+const tinyName = name => { const k = String(name || '').trim(); return TINY[k.toLowerCase()] || (k.length <= 10 ? k : k.split(/\s+/)[0]); };
 const vfSync = field => {
   const i = field.querySelector('input[type="range"]');
   if (!i) return;
@@ -111,6 +109,7 @@ function fieldify(row) {
   field.className = 'vfield';
   const full = (src ? src.textContent : input.getAttribute('aria-label') || row.title || '').trim();
   field.dataset.name = tinyName(full);
+  field.toggleAttribute('data-long', field.dataset.name.length > 9);
   if (!field.title && !row.title) field.title = full;
   input.before(field);
   if (!out) { out = document.createElement('output'); out.textContent = input.value; input.addEventListener('input', () => { out.textContent = input.value; }); }
