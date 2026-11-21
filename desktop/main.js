@@ -25,9 +25,10 @@ const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name 
 const has = name => process.argv.includes('--' + name);
 if (arg('profile')) app.setPath('userData', path.resolve(arg('profile')));     // (checks only) a throwaway profile, not the user's
 // One interface pixel is one screen pixel, as in Photoshop (which ignores Windows' 125% / 150% display scaling): a browser
-// multiplies every size by that scaling, so 12 px type came out 18 px on a 150% display. --ui-scale=1.5 gives the
-// browser's sizes back; --ui-scale=system follows Windows.
-const UI_SCALE = arg('ui-scale') || '1';
+// multiplies every size by that scaling, so 12 px type came out 18 px on a 150% display. The interface is drawn 20%
+// larger than that (1.2), which the user found easier to read. --ui-scale=1 gives the exact Photoshop sizes,
+// --ui-scale=1.5 the browser's; --ui-scale=system follows Windows.
+const UI_SCALE = arg('ui-scale') || '1.2';
 if (UI_SCALE !== 'system' && +UI_SCALE > 0) app.commandLine.appendSwitch('force-device-scale-factor', String(+UI_SCALE));
 const isApp = dir => !!dir && fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'brushes.js'));
 
