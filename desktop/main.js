@@ -24,6 +24,11 @@ if (process.platform === 'win32') app.setAppUserModelId('local.typegen.app');
 const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : null; };
 const has = name => process.argv.includes('--' + name);
 if (arg('profile')) app.setPath('userData', path.resolve(arg('profile')));     // (checks only) a throwaway profile, not the user's
+// One interface pixel is one screen pixel, as in Photoshop (which ignores Windows' 125% / 150% display scaling): a browser
+// multiplies every size by that scaling, so 12 px type came out 18 px on a 150% display. --ui-scale=1.5 gives the
+// browser's sizes back; --ui-scale=system follows Windows.
+const UI_SCALE = arg('ui-scale') || '1';
+if (UI_SCALE !== 'system' && +UI_SCALE > 0) app.commandLine.appendSwitch('force-device-scale-factor', String(+UI_SCALE));
 const isApp = dir => !!dir && fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'brushes.js'));
 
 function findRoot() {
@@ -71,7 +76,7 @@ function createWindow() {
       nodeIntegration: false, sandbox: true, spellcheck: false,
     },
   });
-  if (state.maximized) win.maximize();
+  if (state.maximized !== false) win.maximize();          // the first time too: it starts filling the screen
   win.once('ready-to-show', () => win.show());
 
   const keep = () => { if (!win.isMaximized() && !win.isMinimized() && !win.isFullScreen()) state.bounds = win.getBounds(); state.maximized = win.isMaximized(); };
