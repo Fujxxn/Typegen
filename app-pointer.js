@@ -228,6 +228,20 @@ function snapFinish(raw, tUp, w, eps) {
 }
 
 /* ----- finishing a stroke: smooth, thin out, split at corners ----- */
+// The steadied line trails behind the pointer (Steady). When it is let go, the line runs on to where the pointer was,
+// so a stroke ends where you let go and a quick flick is not cut short.
+function strokeCatchUp(d) {
+  const tip = d.tip, last = d.raw[d.raw.length - 1];
+  if (!tip || !last) return;
+  const gap = Math.hypot(tip.x - last.x, tip.y - last.y);
+  if (gap < 0.05) return;
+  const steps = Math.min(8, Math.ceil(gap / 0.25)), dt = Math.max((tip.t - last.t) / steps, 8);
+  for (let i = 1; i <= steps; i++) {
+    const f = i / steps, x = last.x + (tip.x - last.x) * f, y = last.y + (tip.y - last.y) * f;
+    d.raw.push({ x, y, t: last.t + dt * i, p: tip.p, pen: tip.pen });
+    d.st.pts.push(x, y);
+  }
+}
 // Turn the raw pointer trail into a clean stroke: smooth it, thin it out, and for the ink
 // brush derive thickness from pen pressure (or drawing speed with a mouse) with tapered ends.
 function finishStroke(st, raw, tUp) {
@@ -590,6 +604,7 @@ cv.addEventListener('pointermove', e => {
     case 'erase': eraseAt(p); break;
     case 'brush': {
       const sm = drag.sm, q = drag.st.pts, n = q.length;
+      drag.tip = { x: p.x, y: p.y, t: e.timeStamp, p: e.pressure, pen: e.pointerType === 'pen' };      // (where the pointer really is)
       const follow = 1 - ui.steady;      // steadier = the line lags further behind the pointer and irons out shake
       sm.x += (p.x - sm.x) * follow;
       sm.y += (p.y - sm.y) * follow;

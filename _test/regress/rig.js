@@ -797,6 +797,9 @@
         // each mode keeps its own windows: Font shows its windows after Design and back
         T.setMode('font'); await wait(30);
         need(!$('#p-style').hidden || !$('#p-glyphs').hidden, 'Font mode opened with none of its windows');
+        need($('#p-preview').hidden || /dock-(left|right)/.test($('#p-preview').className), 'In Font mode, Preview floats over the docks instead of docking where its layout puts it');
+        T.refresh(); await wait(200);
+        need($('#statusBar .sb-zoom').textContent === $('#zoomBtn').textContent, 'the status bar zoom is stale after a mode switch: ' + $('#statusBar .sb-zoom').textContent + ' vs ' + $('#zoomBtn').textContent);
         need($('#p-layers').hidden && $('#p-props').hidden, 'Design windows show in Font mode');
         T.setMode('design'); await wait(30);
         need(!$('#p-layers').hidden && !$('#p-props').hidden, 'Design lost its windows after a trip to Font');
@@ -810,6 +813,16 @@
         const row0 = $$('#layerList .ly-row')[1];
         row0.click();
         need($$('#layerList .ly-row')[1] === row0 && row0.classList.contains('on'), 'a click on a layer rebuilt the rows');
+        // a brush stroke ends where it is let go, however quick the flick (the steadied line trails the pointer)
+        {
+          T.setTool('brush'); T.refresh(); await wait(30);
+          const cvs = $('#cv'), cr = cvs.getBoundingClientRect(), x = cr.left + cr.width / 2, y0 = cr.top + cr.height / 2 - 60, y1 = y0 + 120;
+          const pe = (t, y) => cvs.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 5, pointerType: 'mouse', bubbles: true }));
+          const n0 = currentLayer().strokes.length;
+          pe('pointerdown', y0); pe('pointermove', (y0 + y1) / 2); pe('pointermove', y1); pe('pointerup', y1); await wait(30);
+          const st = currentLayer().strokes[n0], want = (y1 - view.y) / view.z;
+          need(st && Math.abs(st.pts[st.pts.length - 1] - want) < 0.05, 'a quick stroke stopped short of where it was let go: ends at ' + (st && st.pts[st.pts.length - 1]) + ', let go at ' + want.toFixed(2));
+        }
         // the status bar and the counts
         T.refresh(); await wait(250);
         const sb = $('#statusBar');
@@ -843,7 +856,9 @@
           if (pn.classList.contains('collapsed')) continue;
           for (const el of pn.querySelectorAll('*')) {
             if (!el.getClientRects().length || el.closest('.p-tabs')) continue;
-            const sc = el.closest('.panel-body, #layerList, #lyProps, .pv-scroll'); if (sc && sc !== el && getComputedStyle(sc).overflowX !== 'visible') continue;
+            let clipped = false;            // (inside something that clips or scrolls - a scroller, the node editor's pannable area: not overflow)
+            for (let a = el.parentElement; a && a !== pn; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') { clipped = true; break; }
+            if (clipped) continue;
             const e = el.getBoundingClientRect();
             if (e.width && (e.right > r.right + 1 || e.left < r.left - 1)) { out.push(id + ': sticks out sideways ' + (el.id || (typeof el.className === 'string' ? el.className.split(' ')[0] : '') || el.tagName)); break; }
           }
@@ -852,6 +867,11 @@
             if (bd.scrollWidth > bd.clientWidth + 1) out.push(id + ': ' + (bd.id || 'body') + ' scrolls sideways');
             if (bd.scrollHeight > bd.clientHeight + 1 && !/auto|scroll/.test(getComputedStyle(bd).overflowY)) out.push(id + ': ' + (bd.id || 'body') + ' cut off with no scroll');
           }
+        }
+        // each column is filled to the bottom: no window's own height cap leaves the canvas showing under the dock
+        for (const side of ['left', 'right']) {
+          const col = panels.filter(x => x.classList.contains('dock-' + side));
+          if (col.length && Math.max(...col.map(x => x.getBoundingClientRect().bottom)) < vh - 2) out.push(side + ' column: not filled to the bottom');
         }
         return out;
       };
@@ -869,6 +889,13 @@
             for (const w of [180, 220, 272, 400]) {
               T.docks.left.w = T.docks.right.w = w; T.applyPanels(); T.refresh(); await wait(60); T.applyPanels(); await wait(20);
               const pr = audit(); if (pr.length) found[mode + ' ' + w + 'px wide, ' + h + 'px tall'] = [...new Set(pr)];
+            }
+            // each window alone in the left column (a window's own height cap shows only when nothing shares its column)
+            for (const id of ids) {
+              T.docks.left.slots = [{ ids: [id], active: id, f: 1 }];
+              T.docks.right.slots = ids.filter(x => x !== id).map(x => ({ ids: [x], active: x, f: 1 }));
+              T.docks.left.w = T.docks.right.w = 272; T.applyPanels(); await wait(20); T.applyPanels();
+              const pr = audit(); if (pr.length) found[mode + ' ' + id + ' alone, ' + h + 'px tall'] = [...new Set(pr)];
             }
           }
         }

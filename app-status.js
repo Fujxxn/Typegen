@@ -88,6 +88,7 @@ function syncStatus() {
     pos = designing() ? `x ${Math.round(ux * Z100)}  y ${Math.round(uy * Z100)}` : `x ${ux.toFixed(1)}  y ${uy.toFixed(1)}`;
   }
   setPart('pos', pos, designing() ? 'Pointer position (px at 100%)' : 'Pointer position (grid cells)');
-  setPart('zoom', $('#zoomBtn').textContent, 'Zoom');
+  const zp = view.z / 30 * 100;          // (from the view itself: the zoom button's text is set later in the same paint)
+  setPart('zoom', (Math.abs(zp - Math.round(zp)) < 0.05 ? Math.round(zp) : zp.toFixed(1)) + '%', 'Zoom');
   setPart('hist', hist.length ? '↶ ' + hist.length : '', hist.length + ' undo step' + (hist.length === 1 ? '' : 's') + (fut.length ? ' · ' + fut.length + ' to redo' : ''));
 }

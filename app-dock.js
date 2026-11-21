@@ -205,7 +205,7 @@ function applyPanels() {
     el.classList.toggle('floating', !isPeek);
     renderTabs(el, null);
     if (isPeek) { Object.assign(el.style, { left: '', top: '', width: '', height: '' }); continue; }
-    if (st.y < 0) st.y = innerHeight - 290;         // clear of the toolbar and the brush status strip
+    if (st.y < 0) { st.y = innerHeight - 290; st.x = Math.max(st.x, insets().l + 4); }     // (first placed: clear of the toolbar, the status strip and the left docks)
     const fw = st.w ? Math.min(st.w, innerWidth - 16) : 0, fh = st.h ? Math.min(st.h, innerHeight - TOP_H - 8) : 0;
     el.classList.toggle('collapsed', !!st.folded);
     // the whole window stays between the options bar and the status bar: pulled up if it would run past the bottom,
@@ -580,6 +580,19 @@ for (const side of ['left', 'right']) { const z = document.createElement('div');
 let modeOpen = {}, winMode = null;
 try { const saved = JSON.parse(localStorage.getItem(UI_KEY)); if (saved && saved.modeOpen && typeof saved.modeOpen === 'object') modeOpen = saved.modeOpen; } catch (e) { /* none */ }
 const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering' };
+// a mode's default windows that are docked nowhere go where its layout puts them: tabbed with a window of their group
+// that is docked already, or as a new place on that side (they would otherwise float at their old spot, over the docks)
+function dockLikePreset(name, ids) {
+  const pr = LAYOUT_PRESETS[name];
+  if (!pr || !pr.docks) return;
+  for (const side of ['left', 'right']) for (const group of pr.docks[side] || []) {
+    const missing = group.filter(id => ids.includes(id) && layout[id] && !slotOf(id));
+    if (!missing.length) continue;
+    const home = group.map(slotOf).find(Boolean);
+    if (home) home.slot.ids.push(...missing);
+    else docks[side].slots.push({ ids: missing, active: missing[0], f: 1 });
+  }
+}
 function modeWindows(mode) {
   if (winMode === mode) return;
   const availableIn = (id, m) => !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
@@ -588,11 +601,13 @@ function modeWindows(mode) {
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];
     const want = saved.length ? saved : LAYOUT_PRESETS[MODE_PRESET[mode]].open;      // (nothing of its own open there: its default layout)
     for (const id of PANEL_IDS) layout[id].open = want.includes(id);
+    if (!saved.length) dockLikePreset(MODE_PRESET[mode], want);
     for (const id of want) { const at = slotOf(id); if (at) at.slot.active = id; }
   }
   else if (!Array.isArray(modeOpen[mode]) && !PANEL_IDS.some(id => layout[id].open && availableIn(id, mode))) {
     // starting in a mode never seen with its own windows, and none of them open: its default layout, once
     for (const id of LAYOUT_PRESETS[MODE_PRESET[mode]].open) layout[id].open = true;
+    dockLikePreset(MODE_PRESET[mode], LAYOUT_PRESETS[MODE_PRESET[mode]].open);
   }
   winMode = mode;
   modeOpen[mode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, mode));

@@ -31,11 +31,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
 | `app.js` | 786 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 334 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-pointer.js` | 691 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 753 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-pointer.js` | 706 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 715 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
-| `app-dock.js` | 600 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
+| `app-dock.js` | 615 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 82 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 329 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
@@ -45,7 +45,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layers.js` | 384 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-text.js` | 189 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 79 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
-| `app-status.js` | 93 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
+| `app-status.js` | 94 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 87 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
@@ -156,21 +156,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–691  pointer tools  _(686 lines)_
+- 6–706  pointer tools  _(701 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
   - 161–163  brushes  _(3 lines)_
   - 164–194  the Snap brain (snapBrainOut): a small model inside the brush  _(31 lines)_
   - 195–229  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
-  - 230–304  finishing a stroke: smooth, thin out, split at corners  _(75 lines)_
-  - 305–408  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 409–543  canvas pointer down: what a press starts, per tool  _(135 lines)_
-  - 544–691  canvas pointer move: dragging, per tool  _(148 lines)_
+  - 230–318  finishing a stroke: smooth, thin out, split at corners  _(89 lines)_
+  - 319–422  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
+  - 423–557  canvas pointer down: what a press starts, per tool  _(135 lines)_
+  - 558–706  canvas pointer move: dragging, per tool  _(149 lines)_
 
 ### app-finish.js
 
-- 6–753  stroke finishing and the shape tools  _(748 lines)_
+- 6–754  stroke finishing and the shape tools  _(749 lines)_
   - 8–111  circuit: tidy a stroke onto the board grid  _(104 lines)_
   - 112–178  ironwork: fit a stroke to the ironwork already there, Mirror  _(67 lines)_
   - 179–283  wing blade: what a stroke turns into when let go, the ghost while drawing  _(105 lines)_
@@ -178,8 +178,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 313–410  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 411–461  Paint & sharpen tool (paintshape.js)  _(51 lines)_
   - 462–546  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 547–647  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(101 lines)_
-  - 648–753  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(106 lines)_
+  - 547–648  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(102 lines)_
+  - 649–754  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(106 lines)_
 
 ### app-glyph.js
 
@@ -206,7 +206,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-dock.js
 
-- 7–600  windows  _(594 lines)_
+- 7–615  windows  _(609 lines)_
   - 157–282  placing every window  _(126 lines)_
   - 283–396  moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab  _(114 lines)_
   - 397–472  splitters: a column's width, the share of height between two places in a column  _(76 lines)_
@@ -214,7 +214,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 525–537  the options bar (Photoshop): what the tool in hand can do, under the menu bar  _(13 lines)_
   - 538–573  which window is being worked in (highlighted, in front), folding, resetting  _(36 lines)_
   - 574–576  dock zones: shown at both edges while a window is dragged, so it is clear where it can go  _(3 lines)_
-  - 577–600  each mode remembers its own open windows  _(24 lines)_
+  - 577–615  each mode remembers its own open windows  _(39 lines)_
 
 ### app-scrub.js
 
@@ -284,8 +284,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-status.js
 
-- 8–93  indicators  _(86 lines)_
-  - 45–93  the status bar  _(49 lines)_
+- 8–94  indicators  _(87 lines)_
+  - 45–94  the status bar  _(50 lines)_
 
 ### app-media.js
 

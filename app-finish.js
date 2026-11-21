@@ -566,6 +566,7 @@ function endDrag() {
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {
+    strokeCatchUp(d);
     finishStroke(d.st, d.raw, performance.now());
     circuitFinish(d.st);
     for (const made of ironFinish(d.st, d.ironKeep)) ironMirror(made);

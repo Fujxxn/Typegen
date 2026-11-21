@@ -868,7 +868,16 @@ body.win-dragging .dock-zone { display: block; }
 /* narrow windows: fewer words, nothing pushed off */
 #optBar { overflow-x: auto; scrollbar-width: none; }
 #optBar::-webkit-scrollbar { display: none; }
-@media (max-width: 1000px) { #statusBar .sb-wide { display: none; } }
+/* the status bar fits the space between the docks: the selection gives way first (ellipsis), then the extras go, then the tool */
+#statusBar { container-type: inline-size; }
+#statusBar > span { flex: none; }
+#statusBar > .sb-sel { flex: 0 1 auto; }
+#statusBar > .sb-spacer { flex: 1 1 0; }
+@container (max-width: 620px) { #statusBar > .sb-wide { display: none; } }
+@container (max-width: 330px) { #statusBar > .sb-tool { display: none; } }
+@container (max-width: 230px) { #statusBar > .sb-mode { display: none; } }
+/* a docked window fills its place: no window's own height cap (an id rule, e.g. #p-layers) shortens it */
+.panel.dock-left, .panel.dock-right { max-height: none !important; }
 @media (max-width: 820px) { #menuBar #fontName { display: none; } #menuBar .mb-mid { gap: 0; } }
 @media (max-width: 640px) { #menuBar #modeSeg button { padding: 0 6px; } #optTool span { display: none; } }
 #dockGhost { position: fixed; z-index: 9; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.5); background: rgba(13, 153, 255, 0.05); }
