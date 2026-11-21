@@ -26,7 +26,7 @@ function layerThumb(l) {
   const g = c.getContext('2d');
   g.scale(d, d);
   let bx;
-  if (isBox(l)) { const b = boxOf(l); bx = [b.x, b.y, b.x + b.w, b.y + b.h]; }
+  if (isBox(l)) bx = boxOf(l) && [l.x, l.y, l.x + boxOf(l).w, l.y + boxOf(l).h];      // (the thumbnail shows the layer upright)
   else {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const ct of layerPath(l).cs) for (const s of ct) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
@@ -331,30 +331,65 @@ function renderLyTop() {
 /* ----- position, size, flip: in the options bar while a picture is selected with the Move tool ----- */
 const tfBar = mk('div', { id: 'tfBar', hidden: true });
 $('#optBar').append(tfBar);
+// one number field of the bar: scrubbed or typed, one undo step for the whole change
+function tfNum(label, title, get, set) {
+  const input = mk('input', { type: 'number', step: 1, value: get(), title });
+  input.setAttribute('aria-label', title);
+  input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(v); draw(); });
+  input.addEventListener('change', propEnd);
+  input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+  return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
+}
+// A drawing layer is turned and slanted by moving its ink itself (its strokes and outlines), about the middle of what is
+// drawn: there is no box to keep. The angle is remembered for this session, so the field reads like any other angle.
+function turnInk(l, deg, slant) {
+  const b = layerBox(l);
+  if (!b) return;
+  const c = l._tc || (l._tc = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+  const dr = (deg - (l._rot || 0)) * Math.PI / 180, co = Math.cos(dr), si = Math.sin(dr), dt = Math.tan(slant * Math.PI / 180) - Math.tan((l._skx || 0) * Math.PI / 180);
+  // the slant is taken off and put back in the unturned frame, so turn and slant read as two separate settings
+  const r0 = (l._rot || 0) * Math.PI / 180, c0 = Math.cos(r0), s0 = Math.sin(r0);
+  const at = (x, y) => {
+    let dx = x - c[0], dy = y - c[1];
+    if (dt) { const ux = c0 * dx + s0 * dy, uy = -s0 * dx + c0 * dy, sx = ux + dt * uy; dx = c0 * sx - s0 * uy; dy = s0 * sx + c0 * uy; }
+    return [c[0] + co * dx - si * dy, c[1] + si * dx + co * dy];
+  };
+  const r3 = v => Math.round(v * 1000) / 1000;
+  l.strokes = l.strokes.map(st => { const pts = st.pts.slice(); for (let i = 0; i + 1 < pts.length; i += 2) { const q = at(pts[i], pts[i + 1]); pts[i] = r3(q[0]); pts[i + 1] = r3(q[1]); } return { ...st, pts }; });
+  l.paths = l.paths.map(pt => ({ ...pt,
+    ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
+    ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])) })) } : {}),
+    nodes: pt.nodes.map(n => { const p = at(n.x, n.y), i = at(n.ix, n.iy), o = at(n.ox, n.oy); return { ...n, x: r3(p[0]), y: r3(p[1]), ix: r3(i[0]), iy: r3(i[1]), ox: r3(o[0]), oy: r3(o[1]) }; }) }));
+  l._rot = deg; l._skx = slant;
+  designCache.delete(l);
+}
 function syncTfBar() {
   const l = designing() && tool === 'move' ? selMedia() : null, on = !!l;      // (a picture or a text layer)
+  const ink = !on && designing() && tool === 'move' ? currentLayer() : null;
+  if (ink && ink.kind === 'ink' && !ink.locked && (ink.strokes.length || ink.paths.length)) {      // a drawing layer: turn and slant its ink
+    tfBar.hidden = false;
+    if (tfBar.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    tfBar.replaceChildren(
+      tfNum('∠', 'Turn the drawing (degrees, clockwise)', () => Math.round((ink._rot || 0) * 10) / 10, v => turnInk(ink, v, ink._skx || 0)),
+      tfNum('▱', 'Slant the drawing sideways (degrees)', () => Math.round((ink._skx || 0) * 10) / 10, v => turnInk(ink, ink._rot || 0, clamp(v, -80, 80))));
+    return;
+  }
   tfBar.hidden = !on;
   if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
   const m = l.media, pic = l.kind === 'media';
   const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; });
-  const num = (label, title, get, set) => {
-    const input = mk('input', { type: 'number', step: 1, value: get(), title });
-    input.setAttribute('aria-label', title);
-    input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(v); draw(); });
-    input.addEventListener('change', propEnd);
-    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
-    return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
-  };
+  const num = tfNum;
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
   if (pic) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
     num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }));
-  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box; Shift steps by 15', 'rot'),
+  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective', 'rot'),
     deg('▱', 'Slant sideways (degrees)', 'skx', -80, 80), deg('◿', 'Slant up and down (degrees)', 'sky', -80, 80));
   if (pic) parts.push(
     pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
     pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }));
+  if (tfOn(l) || warpOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant or distortion', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; propDone(); }));
   tfBar.replaceChildren(...parts);
 }
 

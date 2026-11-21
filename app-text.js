@@ -189,6 +189,8 @@ function placeTextEditor() {
     left: (r.left + view.x + l.x * z) + 'px', top: (r.top + view.y + l.y * z) + 'px',
     width: (l.bw ? l.bw * z : Math.max(lay.w * z + l.size * z, 48)) + 'px', height: (lay.h * z + 6) + 'px',
     whiteSpace: l.bw ? 'pre-wrap' : 'pre', overflowWrap: l.bw ? 'anywhere' : 'normal',
+    // (turned or slanted text is typed in at its own angle, about the same centre)
+    transformOrigin: (lay.w * z / 2) + 'px ' + (lay.h * z / 2) + 'px', transform: tfOn(l) ? 'matrix(' + tfMat(l).join(',') + ',0,0)' : 'none',
     font: textFont(l, l.size * z), letterSpacing: (l.tracking * l.size * z) + 'px', lineHeight: (lay.lh * z) + 'px',
     color: l.color || '#111111', textAlign: l.align,
   });

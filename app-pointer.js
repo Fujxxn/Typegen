@@ -438,7 +438,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (e.button !== 0) return;
-  if (designing() && tool === 'move' && mediaDown(p)) return;                       // a picture: select, move, resize
+  if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') return textDown(p);                           // place or edit text
   if (designing() && !['move', 'eraser', 'node'].includes(tool)) { inkForDrawing(); g = G(); }   // with a picture selected: the drawing layer above it
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink

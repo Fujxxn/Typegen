@@ -41,6 +41,27 @@ function tfBack(l, x, y, c = tfCentre(l)) {
   const m = tfMat(l), det = m[0] * m[3] - m[2] * m[1] || 1e-9, dx = x - c[0], dy = y - c[1];
   return [c[0] + (m[3] * dx - m[2] * dy) / det, c[1] + (-m[1] * dx + m[0] * dy) / det];
 }
+// Free distort and perspective: warp is 8 numbers, how far each corner (top-left, top-right, bottom-right, bottom-left)
+// is pulled from the upright box's corner, in the box's own frame (before the turn). The picture is drawn through the
+// four corners as a mesh of small triangles (paintWarped), each placed by the perspective mapping of the unit square.
+const warpOf = l => (Array.isArray(l.warp) && l.warp.length === 8 ? l.warp : null);
+function boxQuad(l) { const b = boxOf(l), w = warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]; return [[b.x + w[0], b.y + w[1]], [b.x + b.w + w[2], b.y + w[3]], [b.x + b.w + w[4], b.y + b.h + w[5]], [b.x + w[6], b.y + b.h + w[7]]]; }
+const worldQuad = l => boxQuad(l).map(q => tfPoint(l, q[0], q[1]));      // the four corners where they are on the canvas (units)
+function quadBounds(l) { const q = worldQuad(l), xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+function inQuad(q, x, y) {
+  let inside = false;
+  for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = q[i], [xj, yj] = q[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; }
+  return inside;
+}
+// the unit square (u, v) -> the quad, as a perspective mapping (Heckbert). null: the corners are in a line
+function squareToQuad(q) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(den) < 1e-9) return null;
+  const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  return (u, v) => { const k = g * u + h * v + 1; return [(a * u + b * v + x0) / k, (d * u + e * v + y0) / k]; };
+}
 const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
 
 function layerPath(l) {
@@ -68,7 +89,7 @@ function designBox() {
   const add = (ax, ay, bx, by) => { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; };
   for (const l of font.design.layers) {
     if (!l.visible) continue;
-    if (isBox(l)) { const b = boxOf(l); add(b.x, b.y, b.x + b.w, b.y + b.h); continue; }
+    if (isBox(l)) { const b = quadBounds(l); add(b[0], b[1], b[2], b[3]); continue; }      // (as it sits on the canvas: turned, slanted, distorted)
     for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) add(s[i], s[i + 1], s[i], s[i + 1]);
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
@@ -165,14 +186,16 @@ function filterOf(l, k) {
   return f.length ? f.join(' ') : 'none';
 }
 // One layer with its opacity, adjustments, shadow, outline and flip (not its blend: the caller sets that). c is in units.
-function paintLayer(c, l, forExport) {
+// plain: only the layer's own picture, upright (no opacity, adjustments, shadow, turn or distortion): the texture for paintWarped
+function paintLayer(c, l, forExport, plain) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
+  if (!plain && isBox(l) && warpOf(l)) { const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
   c.save();
-  c.globalAlpha *= l.opacity;
-  if (isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
-  const f = filterOf(l, k);
+  if (!plain) c.globalAlpha *= l.opacity;
+  if (!plain && isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
+  const f = plain ? 'none' : filterOf(l, k);
   if (f !== 'none') c.filter = f;
-  const sh = layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
+  const sh = plain ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
   const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
   if (l.kind === 'ink') {
@@ -218,6 +241,70 @@ function paintLayer(c, l, forExport) {
   return moving;
 }
 const dprOf = c => c === ctx ? dpr : 1;
+// A distorted picture or text. Its upright picture (the media frame, or the text painted on a canvas of its own) is the
+// texture; it is laid through the four corners as a mesh of triangles, each an affine piece of the perspective mapping,
+// onto a canvas of the target's size; that canvas then goes onto c in one piece, so opacity, adjustments and the shadow
+// apply to the whole shape and not to each triangle. null: nothing to draw yet (the picture is still loading).
+const warpTex = document.createElement('canvas'), warpOut = document.createElement('canvas');
+function paintWarped(c, l, forExport, k) {
+  const b = boxOf(l), map = squareToQuad(boxQuad(l));
+  if (!map) return null;
+  let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
+  if (l.kind === 'media') {
+    tex = mediaFrame(l);
+    if (!tex) return null;
+    tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
+    fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
+  } else {
+    if (l._editing) return { moving: false };
+    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15;      // room for an outline and for letters that overhang
+    const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
+    tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
+    if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }
+    const g = warpTex.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tw, th);
+    g.setTransform(ppu, 0, 0, ppu, -(b.x - m) * ppu, -(b.y - m) * ppu);
+    paintLayer(g, l, forExport, true);
+    tex = warpTex; u0 = -m / b.w; u1 = 1 + m / b.w; v0 = -m / b.h; v1 = 1 + m / b.h;
+  }
+  if (!tw || !th) return null;
+  if (warpOut.width !== c.canvas.width || warpOut.height !== c.canvas.height) { warpOut.width = c.canvas.width; warpOut.height = c.canvas.height; }
+  const g2 = warpOut.getContext('2d');
+  g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, warpOut.width, warpOut.height);
+  g2.setTransform(c.getTransform());
+  const N = 16, P = [], grow = 1.25 / k;      // (each triangle's clip is grown by under a pixel, so no hairlines show between them)
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const q = map(u0 + (u1 - u0) * i / N, v0 + (v1 - v0) * j / N), w = tfPoint(l, q[0], q[1]);
+    P.push({ x: w[0], y: w[1], sx: (fx ? 1 - i / N : i / N) * tw, sy: (fy ? 1 - j / N : j / N) * th });
+  }
+  const tri = (A, B, C) => {
+    const d = (A.sx - C.sx) * (B.sy - C.sy) - (B.sx - C.sx) * (A.sy - C.sy);
+    if (!d) return;
+    const a = ((A.x - C.x) * (B.sy - C.sy) - (B.x - C.x) * (A.sy - C.sy)) / d, cc = ((B.x - C.x) * (A.sx - C.sx) - (A.x - C.x) * (B.sx - C.sx)) / d;
+    const bq = ((A.y - C.y) * (B.sy - C.sy) - (B.y - C.y) * (A.sy - C.sy)) / d, dd = ((B.y - C.y) * (A.sx - C.sx) - (A.y - C.y) * (B.sx - C.sx)) / d;
+    const mx = (A.x + B.x + C.x) / 3, my = (A.y + B.y + C.y) / 3;
+    const out = q => { const dx = q.x - mx, dy = q.y - my, len = Math.hypot(dx, dy) || 1; return [q.x + dx / len * grow, q.y + dy / len * grow]; };
+    g2.save();
+    g2.beginPath(); g2.moveTo(...out(A)); g2.lineTo(...out(B)); g2.lineTo(...out(C)); g2.closePath(); g2.clip();
+    g2.transform(a, bq, cc, dd, C.x - a * C.sx - cc * C.sy, C.y - bq * C.sx - dd * C.sy);
+    g2.drawImage(tex, 0, 0);
+    g2.restore();
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
+    tri(p00, p10, p11); tri(p00, p11, p01);
+  }
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha *= l.opacity;
+  const f = filterOf(l, k);
+  if (f !== 'none') c.filter = f;
+  const sh = layerShadow(l);
+  if (sh.on) { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; }
+  c.drawImage(warpOut, 0, 0);
+  c.restore();
+  return { moving };
+}
 
 /* ----- materials on ink and text layers (the Processor's Material, the Material window): material.js shading ----- */
 // The layer's ink becomes an alpha mask at about screen resolution, shaded by TGMaterial.shade, kept per layer until its
@@ -306,7 +393,7 @@ function drawDesignLayers(c, forExport) {
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
-const mediaCorners = l => { const b = boxOf(l); return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(q => tfPoint(l, q[0], q[1])).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]); };
+const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
 const ROT_REACH = 22;
 const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y - ROT_REACH / view.z), t = tfPoint(l, b.x + b.w / 2, b.y); return { at: [view.x + q[0] * view.z, view.y + q[1] * view.z], from: [view.x + t[0] * view.z, view.y + t[1] * view.z] }; };
@@ -340,7 +427,7 @@ function drawSelection() {
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
   const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
-  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
+  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} Ã— ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}Â°` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
@@ -399,7 +486,7 @@ function drawRulers() {
 /* ----- smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin ----- */
 // Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
 function layerBox(l) {
-  if (isBox(l)) { const b = boxOf(l); return [b.x, b.y, b.x + b.w, b.y + b.h]; }
+  if (isBox(l)) return quadBounds(l);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
@@ -427,8 +514,7 @@ function mediaAt(p) {                   // the top visible media layer under p (
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     if (!isBox(l) || !l.visible) continue;
-    const b = boxOf(l), [qx, qy] = tfBack(l, p.x, p.y);      // (the point, seen from the upright box)
-    if (qx >= b.x && qx <= b.x + b.w && qy >= b.y && qy <= b.y + b.h) return l;
+    if (inQuad(worldQuad(l), p.x, p.y)) return l;      // (its real outline: turned, slanted, distorted)
   }
   return null;
 }
@@ -444,7 +530,9 @@ function designCursor(p) {
   return l && !l.locked ? 'move' : 'default';
 }
 // pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes)
-function mediaDown(p) {
+// e (the pointer event): Ctrl on a corner pulls that corner alone (free distort); Ctrl + Alt mirrors the pull on the
+// corner's two neighbours (perspective)
+function mediaDown(p, e) {
   const s = selMedia();
   if (rotAt(p, s)) {                    // the round handle: turn about the centre
     checkpoint();
@@ -458,7 +546,8 @@ function mediaDown(p) {
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, c: tfCentre(l) }, snap: snapTargets(l.id), guides: [] };
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
+    distort: c >= 0 && e && (e.ctrlKey || e.metaKey) ? (e.altKey ? 'persp' : 'free') : null, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
   draw();
   return true;
 }
@@ -475,10 +564,19 @@ function mediaDragMove(p, e) {
     if (deg) l.rot = Math.round(deg * 10) / 10; else delete l.rot;
     return drawSoon();
   }
+  if (drag.distort) {                   // one corner pulled, in the box's own frame (its centre does not move)
+    const a0 = tfBack(l, drag.at[0], drag.at[1], r.c), q = tfBack(l, p.x, p.y, r.c), dx = q[0] - a0[0], dy = q[1] - a0[1], w = drag.w0.slice(), i = drag.corner;
+    w[i * 2] += dx; w[i * 2 + 1] += dy;
+    if (drag.distort === 'persp') { w[[1, 0, 3, 2][i] * 2] -= dx; w[[3, 2, 1, 0][i] * 2 + 1] -= dy; }      // (its neighbour along the top or bottom edge, and the one along the side)
+    if (w.some(v => Math.abs(v) > 1e-4)) l.warp = w.map(v => Math.round(v * 1000) / 1000); else delete l.warp;
+    return drawSoon();
+  }
   if (drag.corner < 0) {
     l.x = r.x + p.x - drag.at[0]; l.y = r.y + p.y - drag.at[1];
     if (snapping) {
-      const sx = snapOne([l.x, l.x + r.w / 2, l.x + r.w], T.xs, tol), sy = snapOne([l.y, l.y + r.h / 2, l.y + r.h], T.ys, tol);
+      // (snapped by its outline on the canvas: a turned or distorted layer's own edges and centre, not its upright box's)
+      const ddx = l.x - r.x, ddy = l.y - r.y, B = r.bb || [r.x, r.y, r.x + r.w, r.y + r.h];
+      const sx = snapOne([B[0] + ddx, (B[0] + B[2]) / 2 + ddx, B[2] + ddx], T.xs, tol), sy = snapOne([B[1] + ddy, (B[1] + B[3]) / 2 + ddy, B[3] + ddy], T.ys, tol);
       if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t }); }
       if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t }); }
     }
@@ -509,13 +607,14 @@ function mediaDragMove(p, e) {
     if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
     l.x = left ? ax - w : ax; l.y = top ? ay - h : ay;
     if (l.kind === 'text') l.size = r.size * w / r.w; else { l.w = w; l.h = h; }
+    if (r.warp) l.warp = r.warp.map((v, i) => Math.round(v * (i % 2 ? h / r.h : w / r.w) * 1000) / 1000);      // (a distorted shape keeps its shape as it is resized)
     keepAnchor(ax, ay);
   }
   drawSoon();
 }
 function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
-  if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
+  if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && JSON.stringify(warpOf(l)) === JSON.stringify(r.warp) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
   draw(); layersSoon(); scheduleSave();
 }
 // arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
@@ -530,8 +629,8 @@ function nudgeMedia(dx, dy, big) {
 // a drawing tool pressed on a layer that cannot take ink
 function designCanDraw() {
   const l = designInk();
-  if (l.locked) { toast(`“${l.name}” is locked: unlock it in Layers (Y) to draw on it`); return false; }
-  if (!l.visible) { toast(`“${l.name}” is hidden: show it in Layers (Y) to draw on it`); return false; }
+  if (l.locked) { toast(`â€œ${l.name}â€ is locked: unlock it in Layers (Y) to draw on it`); return false; }
+  if (!l.visible) { toast(`â€œ${l.name}â€ is hidden: show it in Layers (Y) to draw on it`); return false; }
   return true;
 }
 
@@ -583,7 +682,7 @@ function deleteLayer(id) {
   if (!ls.some(l => l.kind === 'ink')) ls.splice(Math.min(i, ls.length), 0, newInkLayer(layerName('ink')));     // a canvas keeps one ink layer to draw on
   if (designSel === id) designSel = null;
   if (font.design.active === id) { const below = ls.slice(0, i).reverse().find(l => l.kind === 'ink'); font.design.active = (below || ls.find(l => l.kind === 'ink')).id; }
-  toast(`Deleted “${gone.name}” (Ctrl Z brings it back)`);
+  toast(`Deleted â€œ${gone.name}â€ (Ctrl Z brings it back)`);
   renderLayers(); draw(); scheduleSave();
 }
 function duplicateLayer(id) {
@@ -632,14 +731,14 @@ function newDesignCanvas() {
 function designMenu(e) {
   const empty = designEmpty(), l = mediaAt(gpos(e)), ink = designInk();
   openPop([
-    l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
+    l && { label: `Select â€œ${l.name}â€`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
+    l && { label: `Delete â€œ${l.name}â€`, run: () => deleteLayer(l.id) },
     l && 'sep',
-    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
+    { label: 'Place image, GIF or videoâ€¦', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },
-    { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+    { label: 'Layersâ€¦', kbd: 'Y', run: () => togglePanel('layers', true) },
     'sep',
     { label: 'Copy layer drawing', kbd: 'Ctrl C', disabled: isEmpty(ink), run: () => runAct('copy') },
     { label: 'Paste glyph here', kbd: 'Ctrl V', disabled: !clipboard, run: () => runAct('paste') },
@@ -647,8 +746,8 @@ function designMenu(e) {
     { label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
     'sep',
-    { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
-    { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+    { label: 'Export PNG at 2Ã—', disabled: empty, run: () => exportDesignPNG(2) },
+    { label: `Clear â€œ${ink.name}â€`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
   ].filter(Boolean), e.clientX, e.clientY);
 }
 
@@ -672,6 +771,6 @@ function exportDesignPNG(scale) {
   out.toBlob(blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
     download(blob, fileBase() + '.png', 'image/png');
-    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
+    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}Ã— to stay within size limits` : `Exported ${out.width} Ã— ${out.height} px to ${fileBase()}.png`);
   }, 'image/png');
 }

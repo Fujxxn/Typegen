@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff' }; };
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'shadow', 'outline', 'adj', 'material'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'adj', 'material'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -187,6 +187,7 @@ function cleanLook(l, out) {
   if (l.clip) out.clip = true;
   if (l.flipX) out.flipX = true;
   if (l.flipY) out.flipY = true;
+  if (Array.isArray(l.warp) && l.warp.length === 8 && l.warp.every(v => Number.isFinite(+v)) && l.warp.some(v => +v)) out.warp = l.warp.map(v => clamp(+v, -4000, 4000));      // (free distort: each corner's pull)
   for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
   const sh = l.shadow;
   if (sh && typeof sh === 'object') out.shadow = { on: !!sh.on, color: isHex(sh.color) ? sh.color : '#000000', opacity: n(sh.opacity, 0, 1, 0.35), blur: n(sh.blur, 0, 10, 0.5), x: n(sh.x, -10, 10, 0.2), y: n(sh.y, -10, 10, 0.3) };

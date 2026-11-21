@@ -939,6 +939,7 @@
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
     } else if (scene === 'transform') {
+      T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // pictures and text turn and slant: the round handle turns, the options bar has the numbers, hit tests and corners follow
       const need = (ok, msg) => { if (!ok) throw new Error('transform: ' + msg); };
       const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
@@ -975,7 +976,54 @@
       need(saved.rot === 30, 'the turn is not saved with the project');
       l.skx = 15; T.refresh(); res.ok = true; res.rot = l.rot;
       done();
+    } else if (scene === 'distort') {
+      T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
+      // free distort and perspective on a picture (Ctrl / Ctrl + Alt on a corner), drawn through its four corners; a drawing layer turned
+      const need = (ok, msg) => { if (!ok) throw new Error('distort: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      T.G().strokes.push({ w: 1.6, pts: [-8, -4, 8, 6] }); T.refresh();
+      await T.addMediaFiles([await pic(300, 200, '#1abc9c', 'Photo')], [0, 0]); await wait(150);
+      const l = T.design.layers.find(x => x.kind === 'media'), inkL = T.design.layers.find(x => x.kind === 'ink'), cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...more }));
+      const pixel = (x, y) => { const d = window.devicePixelRatio || 1, q = cv.getContext('2d').getImageData(Math.round((x - cr.left) * d), Math.round((y - cr.top) * d), 1, 1).data; return [q[0], q[1], q[2]]; };
+      const teal = q => Math.abs(q[0] - 26) < 30 && Math.abs(q[1] - 188) < 30 && Math.abs(q[2] - 156) < 30;
+      // Ctrl + drag the bottom-right corner out by (50, 40) px: only that corner moves
+      const [bx, by] = scr(l.x + l.w, l.y + l.h), w0 = l.w, h0 = l.h;
+      pe('pointerdown', bx, by, { ctrlKey: true }); need(T.drag && T.drag.distort === 'free', 'Ctrl on a corner did not start a distort');
+      pe('pointermove', bx + 25, by + 20, { ctrlKey: true }); pe('pointermove', bx + 50, by + 40, { ctrlKey: true }); pe('pointerup', bx + 50, by + 40, { ctrlKey: true }); await wait(120);
+      need(l.warp && Math.abs(l.warp[4] * z() - 50) < 1.5 && Math.abs(l.warp[5] * z() - 40) < 1.5 && l.warp.every((v, i) => i === 4 || i === 5 || v === 0) && l.w === w0 && l.h === h0, 'the corner was not pulled alone: ' + JSON.stringify(l.warp));
+      // the picture is drawn out to the pulled corner (where there was only paper before), and a click there selects it
+      T.refresh(); await wait(120);
+      need(teal(pixel(bx + 38, by + 30)), 'the distorted picture is not drawn out to its pulled corner: ' + pixel(bx + 38, by + 30));
+      need(!teal(pixel(bx + 40, by - 60)), 'the distorted picture is drawn beyond its outline: ' + pixel(bx + 40, by - 60));
+      T.selectLayer(inkL.id); T.setTool('move'); await wait(40);
+      pe('pointerdown', bx + 36, by + 28); pe('pointerup', bx + 36, by + 28); await wait(40);
+      need(T.designSel === l.id, 'a click inside the pulled corner did not select the picture');
+      // Ctrl + Alt on the top-right corner, dragged 30 px left: the top-left corner moves 30 px right (perspective)
+      const [tx, ty] = scr(l.x + l.w, l.y);
+      pe('pointerdown', tx, ty, { ctrlKey: true, altKey: true }); need(T.drag && T.drag.distort === 'persp', 'Ctrl + Alt on a corner did not start a perspective pull');
+      pe('pointermove', tx - 30, ty, { ctrlKey: true, altKey: true }); pe('pointerup', tx - 30, ty, { ctrlKey: true, altKey: true }); await wait(80);
+      need(Math.abs(l.warp[2] * z() + 30) < 1.5 && Math.abs(l.warp[0] * z() - 30) < 1.5, 'perspective did not mirror the pull on the other top corner: ' + JSON.stringify(l.warp));
+      need(JSON.parse(T.serialize()).design.layers.find(x => x.kind === 'media').warp.length === 8, 'the distortion is not saved with the project');
+      // Reset shape in the options bar
+      await wait(80);
+      const reset = $$('#tfBar .ly-tog').find(b => /^Reset shape/.test(b.title)); need(reset, 'no Reset shape button in the options bar');
+      const keep = l.warp.slice(); reset.click(); await wait(60);
+      need(!l.warp && !l.rot, 'Reset shape left a distortion');
+      l.warp = keep; T.refresh();
+      // a drawing layer: Turn in the options bar moves its ink about its middle
+      T.selectLayer(inkL.id); T.setTool('move'); await wait(80);
+      const turn = $$('#tfBar .tb-num input').find(i => /^Turn the drawing/.test(i.getAttribute('aria-label'))); need(turn, 'no Turn field for a drawing layer');
+      const before = inkL.strokes[0].pts.slice(), len0 = Math.hypot(before[2] - before[0], before[3] - before[1]);
+      turn.value = '90'; turn.dispatchEvent(new Event('input', { bubbles: true })); turn.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
+      const after = inkL.strokes[0].pts, len1 = Math.hypot(after[2] - after[0], after[3] - after[1]);
+      const dot = (before[2] - before[0]) * (after[2] - after[0]) + (before[3] - before[1]) * (after[3] - after[1]);
+      need(Math.abs(len1 - len0) < 0.01 && Math.abs(dot) < 0.05, 'Turn 90 did not turn the stroke a quarter (same length, at right angles): ' + JSON.stringify(after));
+      res.warp = l.warp; res.ok = true;
+      done();
     } else if (scene === 'textbox') {
+      T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width
       const need = (ok, msg) => { if (!ok) throw new Error('textbox: ' + msg); };
       const cv = $('#cv'), cr = cv.getBoundingClientRect(), ls = () => T.design.layers;
@@ -1006,9 +1054,9 @@
       let done2 = false;
       for (let n = 1; n <= 60 && !done2; n++) {
         const by = cr.top + T.view.y + box.y * z + rowH * n;
-        pe(cv, 'pointerdown', bx, by);
-        if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 60, by); pe(cv, 'pointerup', bx - 60, by); done2 = true; }
-        else pe(cv, 'pointerup', bx, by);
+        pe(cv, 'pointerdown', bx - 2, by - 2);      // (just inside the corner: a press outside the box would deselect it)
+        if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 62, by - 2); pe(cv, 'pointerup', bx - 62, by - 2); done2 = true; }
+        else pe(cv, 'pointerup', bx - 2, by - 2);
         await wait(20);
       }
       need(done2, 'no corner handle found on the text box');
