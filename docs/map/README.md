@@ -18,7 +18,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 463 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9437 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9472 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 660 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 745 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
@@ -87,25 +87,25 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 4323–4750  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
   - 4751–4850  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
   - 4851–6020  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
-- 6021–6448  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(428 lines)_
-- 6449–6488  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
-- 6489–7159  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
-  - 6548–6610  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
-  - 6611–7159  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
-- 7160–8014  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(855 lines)_
-  - 7228–7293  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
-  - 7294–7848  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
-  - 7849–8014  Snap: repair and loops *(map landmark)*  _(166 lines)_
-- 8015–8088  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
-- 8089–8169  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8170–8929  outline: all the rim ink in a letter, joined, drawn as its edge only  _(760 lines)_
-  - 8175–8298  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
-  - 8299–8929  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(631 lines)_
-- 8930–9437  presets and loading  _(508 lines)_
-  - 8935–9100  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9101–9208  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9209–9388  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
-  - 9389–9437  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
+- 6021–6464  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(444 lines)_
+- 6465–6504  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
+- 6505–7175  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6564–6626  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6627–7175  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
+- 7176–8044  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
+  - 7244–7309  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7310–7864  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7865–8044  Snap: repair and loops *(map landmark)*  _(180 lines)_
+- 8045–8118  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
+- 8119–8199  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
+- 8200–8964  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
+  - 8205–8328  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
+  - 8329–8964  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
+- 8965–9472  presets and loading  _(508 lines)_
+  - 8970–9135  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9136–9243  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9244–9423  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
+  - 9424–9472  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
 
 ### rib-gpu.js
 

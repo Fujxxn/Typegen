@@ -6381,21 +6381,37 @@ const TUNE = {
 };
 
 // Box blur in place (three of these in a row is a good stand-in for a Gaussian).
+// (Every running sum is taken in the order it always was - enter, then leave - so each value is the same to the last
+//  bit. What changed is how memory is walked: the pass down the columns goes row by row with one running sum a column,
+//  not column by column across the whole grid, and the buffers are kept between calls.)
+let blurRow = null, blurAcc = null, blurOut = null;
 function boxBlur(F, W, H, r) {
-  const n = 2 * r + 1, tmp = new Float32Array(Math.max(W, H));
+  const n = 2 * r + 1, N = W * H;
+  if (!blurRow || blurRow.length < W) { blurRow = new Float32Array(W); blurAcc = new Float64Array(W); }
+  if (!blurOut || blurOut.length < N) blurOut = new Float32Array(N);
+  const tmp = blurRow, col = blurAcc, O = blurOut, wide = W > 2 * r + 1;
   for (let y = 0; y < H; y++) {
     const base = y * W;
     let acc = 0;
     for (let x = 0; x <= r && x < W; x++) acc += F[base + x];
-    for (let x = 0; x < W; x++) { tmp[x] = acc / n; if (x + r + 1 < W) acc += F[base + x + r + 1]; if (x - r >= 0) acc -= F[base + x - r]; }
+    if (wide) {
+      const xb = W - r - 1;
+      for (let x = 0; x < r; x++) { tmp[x] = acc / n; acc += F[base + x + r + 1]; }
+      for (let x = r; x < xb; x++) { tmp[x] = acc / n; acc += F[base + x + r + 1]; acc -= F[base + x - r]; }
+      for (let x = xb; x < W; x++) { tmp[x] = acc / n; acc -= F[base + x - r]; }
+    } else for (let x = 0; x < W; x++) { tmp[x] = acc / n; if (x + r + 1 < W) acc += F[base + x + r + 1]; if (x - r >= 0) acc -= F[base + x - r]; }
     for (let x = 0; x < W; x++) F[base + x] = tmp[x];
   }
-  for (let x = 0; x < W; x++) {
-    let acc = 0;
-    for (let y = 0; y <= r && y < H; y++) acc += F[y * W + x];
-    for (let y = 0; y < H; y++) { tmp[y] = acc / n; if (y + r + 1 < H) acc += F[(y + r + 1) * W + x]; if (y - r >= 0) acc -= F[(y - r) * W + x]; }
-    for (let y = 0; y < H; y++) F[y * W + x] = tmp[y];
+  for (let x = 0; x < W; x++) col[x] = 0;
+  for (let y = 0; y <= r && y < H; y++) { const b = y * W; for (let x = 0; x < W; x++) col[x] += F[b + x]; }
+  for (let y = 0; y < H; y++) {
+    const b = y * W, add = y + r + 1 < H ? (y + r + 1) * W : -1, sub = y - r >= 0 ? (y - r) * W : -1;
+    if (add >= 0 && sub >= 0) for (let x = 0; x < W; x++) { const a = col[x]; O[b + x] = a / n; col[x] = a + F[add + x] - F[sub + x]; }
+    else if (add >= 0) for (let x = 0; x < W; x++) { const a = col[x]; O[b + x] = a / n; col[x] = a + F[add + x]; }
+    else if (sub >= 0) for (let x = 0; x < W; x++) { const a = col[x]; O[b + x] = a / n; col[x] = a - F[sub + x]; }
+    else for (let x = 0; x < W; x++) O[b + x] = col[x] / n;
   }
+  for (let i = 0; i < N; i++) F[i] = O[i];
 }
 
 // All the Melt ink in a glyph as one material: paint it on a grid, blur, re-cut the outline.
@@ -7976,39 +7992,53 @@ const isSnapInk = st => { const o = st && !st.grown && !st.pc && !st.fit && !st.
 
 // Outline of the region where F >= 1, as closed loops (clockwise outside, reversed around holes).
 // Walks the border between inside and outside samples and places each point where the surface really crosses.
+// (The same edges, found, listed and walked in the same order as ever, so the loops and their points are the same.
+//  They are kept in flat arrays - the cell an edge belongs to and which of its four sides it is - not as a map of
+//  lists of objects. A corner has at most two edges leaving it: isoA holds the first found, isoB the second.)
+let isoA = null, isoB = null;
+const ISO_DX = [1, 0, -1, 0], ISO_DY = [0, 1, 0, -1], ISO_NC = [0, 1, 0, -1], ISO_NR = [-1, 0, 1, 0];      // side: 0 top, 1 right, 2 bottom, 3 left
 function isoLoops(F, W, H) {
-  const inside = (c, r) => c >= 0 && r >= 0 && c < W && r < H && F[r * W + c] >= 1;
-  const val = (c, r) => (c >= 0 && r >= 0 && c < W && r < H) ? Math.log(Math.max(F[r * W + c], 1e-9)) : -20;
-  const edges = new Map(), S = W + 1;
-  const add = (x1, y1, x2, y2, c, r, nc, nr) => {
-    const k = y1 * S + x1;
-    let a = edges.get(k);
-    if (!a) edges.set(k, a = []);
-    a.push({ x1, y1, x2, y2, c, r, nc, nr, used: false });
+  const S = W + 1, NV = S * (H + 1), ENDK = [1, S, -1, -S];
+  if (!isoA || isoA.length < NV) { isoA = new Int32Array(NV); isoB = new Int32Array(NV); }
+  const VA = isoA, VB = isoB;
+  let cap = 4096, ne = 0, EC = new Int32Array(cap), EK = new Int32Array(cap), ES = new Uint8Array(cap);
+  const add = (i, side, k) => {
+    if (ne === cap) { cap *= 2; const c2 = new Int32Array(cap), k2 = new Int32Array(cap), s2 = new Uint8Array(cap); c2.set(EC); k2.set(EK); s2.set(ES); EC = c2; EK = k2; ES = s2; }
+    EC[ne] = i; EK[ne] = k; ES[ne] = side;
+    if (!VA[k]) VA[k] = ne + 1; else VB[k] = ne + 1;
+    ne++;
   };
-  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-    if (!inside(c, r)) continue;
-    if (!inside(c, r - 1)) add(c, r, c + 1, r, c, r, c, r - 1);
-    if (!inside(c + 1, r)) add(c + 1, r, c + 1, r + 1, c, r, c + 1, r);
-    if (!inside(c, r + 1)) add(c + 1, r + 1, c, r + 1, c, r, c, r + 1);
-    if (!inside(c - 1, r)) add(c, r + 1, c, r, c, r, c - 1, r);
+  for (let r = 0; r < H; r++) for (let c = 0, i = r * W, k = r * S; c < W; c++, i++, k++) {
+    if (!(F[i] >= 1)) continue;
+    if (r === 0 || !(F[i - W] >= 1)) add(i, 0, k);
+    if (c === W - 1 || !(F[i + 1] >= 1)) add(i, 1, k + 1);
+    if (r === H - 1 || !(F[i + W] >= 1)) add(i, 2, k + S + 1);
+    if (c === 0 || !(F[i - 1] >= 1)) add(i, 3, k + S);
   }
-  const loops = [];
-  for (const list of edges.values()) for (const start of list) {
-    if (start.used) continue;
+  const used = new Uint8Array(ne), loops = [];
+  const walk = start => {
+    if (used[start]) return;
     const pts = [];
     let cur = start;
-    while (cur && !cur.used) {
-      cur.used = true;
-      const va = val(cur.c, cur.r), vb = val(cur.nc, cur.nr), t = clamp(va / (va - vb || 1), 0.02, 0.98);
-      pts.push([cur.c + 0.5 + (cur.nc - cur.c) * t, cur.r + 0.5 + (cur.nr - cur.r) * t]);
-      const outs = edges.get(cur.y2 * S + cur.x2) || [];
-      if (outs.length <= 1) { cur = outs[0]; continue; }
-      const rx = -(cur.y2 - cur.y1), ry = cur.x2 - cur.x1;
-      cur = outs.find(o => o.x2 - o.x1 === rx && o.y2 - o.y1 === ry) || outs.find(o => !o.used);
+    while (cur >= 0 && !used[cur]) {
+      used[cur] = 1;
+      const i = EC[cur], sd = ES[cur], c = i % W, r = (i - c) / W, dc = ISO_NC[sd], dr = ISO_NR[sd], nc = c + dc, nr = r + dr;
+      const va = Math.log(Math.max(F[i], 1e-9)), vb = (nc >= 0 && nr >= 0 && nc < W && nr < H) ? Math.log(Math.max(F[nr * W + nc], 1e-9)) : -20, t = clamp(va / (va - vb || 1), 0.02, 0.98);
+      pts.push([c + 0.5 + dc * t, r + 0.5 + dr * t]);
+      const k2 = EK[cur] + ENDK[sd], a = VA[k2] - 1, b = VB[k2] - 1;
+      if (b < 0) { cur = a; continue; }
+      const rx = -ISO_DY[sd], ry = ISO_DX[sd];
+      cur = ISO_DX[ES[a]] === rx && ISO_DY[ES[a]] === ry ? a : ISO_DX[ES[b]] === rx && ISO_DY[ES[b]] === ry ? b : !used[a] ? a : !used[b] ? b : -1;
     }
     if (pts.length >= 4) loops.push(pts);
+  };
+  for (let e = 0; e < ne; e++) {
+    const k = EK[e];
+    if (VA[k] - 1 !== e) continue;                 // (the second edge of a corner comes right after the first, as it did in its list)
+    walk(e);
+    if (VB[k]) walk(VB[k] - 1);
   }
+  for (let e = 0; e < ne; e++) { VA[EK[e]] = 0; VB[EK[e]] = 0; }
   return loops;
 }
 
@@ -8342,11 +8372,11 @@ function rimContours(rims, out, budget) {
     for (let y = 0; y < R.h; y++) {
       const gy = R.j0 + y - cj;
       if (gy < 0 || gy >= H) continue;
-      for (let x = 0; x < R.w; x++) {
-        const v = R.d[y * R.w + x];
+      const d = R.d, ro = y * R.w, go = gy * W + R.i0 - ci;      // (only the columns that land on the grid are visited)
+      for (let x = Math.max(0, ci - R.i0), xb = Math.min(R.w, W + ci - R.i0); x < xb; x++) {
+        const v = d[ro + x];
         if (!v) continue;
-        const gx = R.i0 + x - ci;
-        if (gx >= 0 && gx < W) { cnt[gy * W + gx] += v / 255; if (body) cntB[gy * W + gx] += v / 255; }
+        cnt[go + x] += v / 255; if (body) cntB[go + x] += v / 255;
       }
     }
   }
@@ -8381,21 +8411,26 @@ function rimContours(rims, out, budget) {
   // Pockets: a hole in the ink smaller than a few pen widths across is no window, only dust; the bar closes over it
   // (neither a ring nor a blot is left).
   {
-    const lab = new Uint8Array(N), stack = [], lim = Math.pow(t * (R0.dust ?? 8), 2);
+    // (the same flood, cell for cell in the same order; the stack is a flat array, the four neighbours are tried without
+    //  making a list of them, and a region already too big to be a pocket - the paper round the letter - is not listed)
+    const lab = new Uint8Array(N), stack = new Int32Array(N), lim = Math.pow(t * (R0.dust ?? 8), 2);
     var dashes = [];
     for (let i0 = 0; i0 < N; i0++) {
       if (lab[i0] || A[i0] >= 0.5) continue;
       const cells = [];
-      let edge = false;
-      lab[i0] = 1; stack.push(i0);
-      while (stack.length) {
-        const i = stack.pop(), x = i % W;
-        cells.push(i);
+      let edge = false, sp = 0, got = 0;
+      lab[i0] = 1; stack[sp++] = i0;
+      while (sp) {
+        const i = stack[--sp], x = i % W;
+        if (++got <= lim) cells.push(i);
         if (x === 0 || x === W - 1 || i < W || i >= N - W) edge = true;
-        for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < N && !lab[j] && A[j] < 0.5 && Math.abs((j % W) - x) <= 1) { lab[j] = 1; stack.push(j); }
-        if (cells.length > lim) { edge = true; }
+        if (x > 0 && !lab[i - 1] && A[i - 1] < 0.5) { lab[i - 1] = 1; stack[sp++] = i - 1; }
+        if (x < W - 1 && !lab[i + 1] && A[i + 1] < 0.5) { lab[i + 1] = 1; stack[sp++] = i + 1; }
+        if (i >= W && !lab[i - W] && A[i - W] < 0.5) { lab[i - W] = 1; stack[sp++] = i - W; }
+        if (i + W < N && !lab[i + W] && A[i + W] < 0.5) { lab[i + W] = 1; stack[sp++] = i + W; }
+        if (got > lim) { edge = true; }
       }
-      if (!edge && cells.length <= lim) {
+      if (!edge && got <= lim) {
         for (const i of cells) A[i] = 1;
         // the speck a closed-over pocket leaves: a short dark dash along its length (not every pocket leaves one)
         if (cells.length >= t * t * 3 && rand01(i0 * 0.37, 59) < 0.6) {

@@ -3,7 +3,8 @@
    real clock and compared pixel by pixel. Run from PowerShell (Edge exits at once when started from Git Bash):
      node _test/rigs/ribgpu.js                 the hold-B Ribcage picture, four regression letters, a typical stroke
      node _test/rigs/ribgpu.js --runs 5        how many times the typical stroke is timed (default 4, a new seed each)
-     node _test/rigs/ribgpu.js --profile       also the functions that took the most time, each way
+     node _test/rigs/ribgpu.js --profile       also the functions that took the most time, each way (--lines: the lines
+                                               too; --stroke-only: time and profile the typical stroke alone)
      node _test/rigs/ribgpu.js --aslocked      draw with the user's REAL lock table (engines/locks.json, forks applied):
                                                shows whether the locked Ribcage goes through the card. Read-only.
      node _test/rigs/ribgpu.js --software      Edge with --disable-gpu: the shader on the software renderer (a check of
@@ -20,8 +21,8 @@ const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const OUT = path.join(ROOT, 'passes', 'ribcage-gpu');
 const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const RUNS = Math.max(1, +(opt('runs') || 4)), PROFILE = args.includes('--profile'), ASLOCKED = args.includes('--aslocked'), SOFT = args.includes('--software'), AUTO = args.includes('--auto');
-const IDS = ['rib-claws', 'rib-mixed', 'rib-default-nosty', 'brush-ribcage'];
+const RUNS = Math.max(1, +(opt('runs') || 4)), PROFILE = args.includes('--profile'), ASLOCKED = args.includes('--aslocked'), SOFT = args.includes('--software'), AUTO = args.includes('--auto'), LINES = args.includes('--lines'), ONLY = args.includes('--stroke-only');
+const IDS = ONLY ? [] : ['rib-claws', 'rib-mixed', 'rib-default-nosty', 'brush-ribcage'];
 const CASES = require(path.join(ROOT, '_test', 'regress', 'cases.js')).filter(c => IDS.includes(c.id));
 
 // Runs in the page. o: { cases, runs, aslocked }
@@ -54,7 +55,7 @@ const SCENE = async o => {
   const flat = c => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const g = d.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, d.width, d.height); g.drawImage(c, 0, 0); return d.toDataURL('image/png'); };
   const before = G ? G.info() : { gpu: 0, cpu: 0 };
   // 1. the hold-B picture of Ribcage (the app's own job, on a larger canvas)
-  {
+  if (!o.only) {
     const e = brushEntries().find(x => x.key === 'brush:ribcage'), c = document.createElement('canvas');
     c.width = 1200; c.height = 672;
     try { const k = thumbKey(e); if (k) delete pvStore[k]; } catch (x) { /* not kept */ }
@@ -132,7 +133,13 @@ async function evalIn(c, expr) {
 function topSelf(p) {
   const byId = new Map(p.nodes.map(n => [n.id, n])), self = new Map(), dt = p.timeDeltas || [];
   p.samples.forEach((id, i) => { const cf = byId.get(id).callFrame, k = (cf.functionName || '(anon)') + ' ' + (cf.url.split('/').pop().split('?')[0] || '') + ':' + (cf.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); });
-  return [...self.entries()].filter(([k]) => !/\(idle\)|\(program\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v.toFixed(0) + 'ms').join(' | ');
+  let s = [...self.entries()].filter(([k]) => !/\(idle\)|\(program\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v.toFixed(0) + 'ms').join(' | ');
+  if (LINES) {                                                 // the lines that took the most samples (the engine's own line numbers: a few less than the file's)
+    const per = new Map(), unit = p.samples.length ? (p.endTime - p.startTime) / 1000 / p.samples.length : 0;
+    for (const n of p.nodes) for (const q of n.positionTicks || []) { const k = (n.callFrame.functionName || '(anon)') + ':' + q.line; per.set(k, (per.get(k) || 0) + q.ticks * unit); }
+    s += '\n  lines: ' + [...per.entries()].sort((a, b) => b[1] - a[1]).slice(0, 45).map(([k, v]) => k + ' ' + v.toFixed(0) + 'ms').join(' | ');
+  }
+  return s;
 }
 // one load of index.html<query> in a fresh profile; fn(c) runs with the page ready
 async function withPage(query, fn) {
@@ -162,7 +169,7 @@ async function withPage(query, fn) {
 }
 async function scene(c) {
   if (PROFILE) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); }
-  const r = await evalIn(c, `(${SCENE})(${JSON.stringify({ cases: CASES, runs: RUNS, aslocked: ASLOCKED })})`);
+  const r = await evalIn(c, `(${SCENE})(${JSON.stringify({ cases: CASES, runs: RUNS, aslocked: ASLOCKED, only: ONLY })})`);
   if (PROFILE) r.top = topSelf((await c.send('Profiler.stop')).result.profile);
   return r;
 }

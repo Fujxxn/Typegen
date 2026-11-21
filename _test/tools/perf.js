@@ -111,7 +111,7 @@ function edge(url, port, keep) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function target(port) {
   for (let i = 0; i < 100; i++) {
-    try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const t = l.find(x => x.type === 'page' && /index\.html/.test(x.url)); if (t) return t; } catch (e) { /* not up yet */ }
+    try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const t = l.find(x => x.type === 'page'); if (t) return t; } catch (e) { /* not up yet */ }
     await sleep(150);
   }
   throw new Error('Edge did not come up');
@@ -132,9 +132,14 @@ async function evalIn(c, expr) {
 async function runScenario(name, waitMs, keep) {
   const port = 9300 + Math.floor(Math.random() * 600);
   const url = 'file:///' + path.join(ROOT, 'index.html').split(path.sep).join('/');
-  const { p, prof } = edge(url, port, keep);
+  // Edge starts on a blank page, so the watcher's endpoint can be blocked before the app loads: a test page in a fresh
+  // profile locks every brush to the current engine, and must never post that lock table to engines/locks.json
+  const { p, prof } = edge('about:blank', port, keep);
   try {
     const t = await target(port), c = await cdp(t.webSocketDebuggerUrl);
+    await c.send('Network.enable'); await c.send('Network.setBlockedURLs', { urls: ['*127.0.0.1:47321*', '*localhost:47321*'] });
+    await c.send('Page.enable'); await c.send('Page.navigate', { url });
+    for (let i = 0; i < 200; i++) { try { if (await evalIn(c, '!!window.typegen')) break; } catch (e) { /* still loading */ } await sleep(50); }
     await evalIn(c, `new Promise(r => { const go = () => window.typegen ? setTimeout(r, 300) : setTimeout(go, 50); go(); })`);
     const body = SCENARIOS[name].replace('${WAIT}', String(waitMs));
     if (PROFILE) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); }
