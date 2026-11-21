@@ -266,12 +266,12 @@ const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
 function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
-  // A value field (Blender's): one box that is the value, its bar and its text box. The bar fills to the value; drag
-  // anywhere on it to change it (Shift: fast, Alt: fine), double-click to type, arrow keys when it has focus. The range
+  // A value field (Photoshop's): the name as plain text, then a small box with the value. Drag the name or the box
+  // to change it (Shift: fast, Alt: fine), double-click to type, arrow keys when it has focus. The range
   // input is still there underneath (keyboard, screen readers, the same events), only drawn differently (styles.css).
   const input = mk('input', { type: 'range', min, max, step, value: get(), title }), out = mk('output', { textContent: fmt(get()) });
   const field = mk('div', { className: 'vfield' }, input, out);
-  field.dataset.name = tinyName(shortName(title));      // (the name inside the field's left edge; the full one is the tooltip)
+  field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
   field.toggleAttribute('data-long', field.dataset.name.length > 9);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
   const sync = () => { field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };

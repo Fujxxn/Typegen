@@ -82,12 +82,13 @@ document.addEventListener('dblclick', e => {
 }, true);
 
 /* ---------------- value fields: every slider row in a window ---------------- */
-// A row that holds a slider (<label class="row"> name, range input, output) is drawn as one value field: the name inside
-// its left edge, the value inside its right edge, a bar behind them filled to the value. Drag anywhere on it (Shift fast,
+// A row that holds a slider (<label class="row"> name, range input, output) is drawn as one value field, Photoshop's:
+// the name as plain text, then a small dark box with the value. Drag the name or the box (Shift fast,
 // Alt fine), double-click to type, arrow keys in focus. Nothing about the row's parts changes for the app: the same
-// input and output, in the same order, now inside a .vfield box; the name is drawn from data-name (no extra words in
-// the page, so "Icons only" stays icons). Rows made later (wing, circuit, processor) are picked up as they appear.
-// The name drawn inside a field: the real word, never a clipped one (no 'Opac', 'Contr'). Only a name of two words is
+// input and output, in the same order, now inside a .vfield; the name is drawn from data-name (no extra words in
+// the page, so "Icons only" stays icons) and the unseen input lies over name and box. Rows made later (wing, circuit,
+// processor) are picked up as they appear.
+// The name drawn beside a box: the real word, never a clipped one (no 'Opac', 'Contr'). Only a name of two words is
 // shortened, to the word that says it (the full name is the tooltip); two fields fit side by side in a 230 px column.
 const TINY = { 'offset x': 'X', 'offset y': 'Y', 'width': 'W', 'corner radius': 'Radius', 'cell size': 'Cell', 'halo width': 'Halo', 'pencil line': 'Line',
   'trace width': 'Trace', 'pad size': 'Pad', 'letter spacing': 'Spacing', 'line height': 'Leading', 'saturate': 'Saturation' };

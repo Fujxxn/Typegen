@@ -776,7 +776,7 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
    Photoshop's arrangement, Figma's look: menu bar, a flush options bar under it, the tools in a column on the left edge,
    dock columns flush with the window edges, windows separated by hairlines (no floating cards unless a window floats).
    ====================================================================================================================== */
-:root { --top-h: 63px; --tool-w: 37px; }
+:root { --top-h: 63px; --tool-w: 0px; }      /* (the tools float over the canvas and take no room of their own) */
 #menuBar { z-index: 14; }
 #optBar { position: fixed; top: var(--bar-h); left: 0; right: 0; height: 31px; z-index: 13; display: flex; align-items: center; gap: 10px; padding: 0 10px;
   background: var(--panel); border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -796,13 +796,37 @@ body.lbl-icons #optTool span { display: none; }
 #textBar .tb-tog:hover { color: var(--text); background: var(--panel-2); }
 #textBar .tb-tog.on { color: #fff; background: var(--accent-fill); }
 #textBar input[type="color"] { width: 30px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
-/* the tools: one column on the left edge, only what is used all the time (the rest is in Edit, View and Window) */
-#toolbar { top: var(--top-h); bottom: 0; left: 0 !important; transform: none !important; width: var(--tool-w); flex-direction: column; align-items: center; justify-content: flex-start;
-  gap: 2px; padding: 6px 0; border-radius: 0; border: 0; border-right: 1px solid var(--border); box-shadow: none; }
-#toolbar button { width: 33px; height: 26px; border-radius: 4px; }      /* (Photoshop's tool slot) */
+/* the tools (Blender's viewport toolbar): dark buttons floating over the left edge of the canvas, a group's buttons joined
+   into one rounded block; no panel behind them. Only what is used all the time (the rest is in Edit, View and Window).
+   body.tools-bottom: the same buttons in a row centred along the bottom of the canvas. The classes g-a / g-z (first / last
+   of a group, among the buttons shown in this mode) and g-0 (first of all) come from joinTools in app-ui.js */
+#toolbar { top: calc(var(--top-h) + 6px); bottom: auto; left: calc(var(--dock-l, 12px) - 6px); transform: none; width: auto; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  gap: 0; padding: 0; border-radius: 0; border: 0; background: transparent; box-shadow: none; pointer-events: none; }
+body.has-rulers #toolbar { top: calc(var(--top-h) + 24px); left: calc(var(--dock-l, 12px) + 12px); }      /* (clear of the 18 px rulers and their corner) */
+body.tools-bottom #toolbar { top: auto; bottom: 30px; left: calc((100vw + var(--dock-l, 12px) - var(--dock-r, 12px)) / 2); transform: translateX(-50%); flex-direction: row; }
+#toolbar button { width: 30px; height: 30px; flex: none; margin: -1px 0 0; border: 1px solid rgba(0, 0, 0, 0.55); border-radius: 0; background: rgba(48, 48, 48, 0.92); pointer-events: auto; }
+#toolbar button:hover { background: rgba(72, 72, 72, 0.95); }
+#toolbar button.on, #toolbar button.on:hover { background: var(--accent-fill); }
+#toolbar button.g-a { margin-top: 5px; border-top-left-radius: 5px; border-top-right-radius: 5px; }
+#toolbar button.g-z { border-bottom-left-radius: 5px; border-bottom-right-radius: 5px; }
+body.tools-bottom #toolbar button { margin: 0 0 0 -1px; }
+body.tools-bottom #toolbar button.g-a { margin-left: 5px; border-radius: 5px 0 0 5px; }
+body.tools-bottom #toolbar button.g-z { border-radius: 0 5px 5px 0; }
+body.tools-bottom #toolbar button.g-a.g-z { border-radius: 5px; }
+#toolbar button.g-0, body.tools-bottom #toolbar button.g-0 { margin: 0; }
+#toolbar .has-more::after { right: 2px; bottom: 2px; }
 #toolbar .sep { display: none !important; }
-#toolbar #glyphChip { width: 33px; padding: 0; justify-content: center; font-size: var(--fs-xl); margin-bottom: 6px; }
+#toolbar #glyphChip { width: 30px; padding: 0; gap: 0; justify-content: center; font-size: var(--fs-xl); }
 #toolbar #glyphChip svg { display: none; }
+/* the corner grip at the end of the tools: drag it to the bottom edge, or back to the left edge */
+#toolGrip { flex: none; align-self: flex-end; width: 10px; height: 10px; margin: 4px 0 0; pointer-events: auto; cursor: grab; touch-action: none; opacity: 0.5;
+  background: linear-gradient(135deg, transparent 38%, var(--muted) 38% 48%, transparent 48% 62%, var(--muted) 62% 72%, transparent 72% 86%, var(--muted) 86%); }
+body.tools-bottom #toolGrip { margin: 0 0 0 4px; }
+#toolGrip:hover, body.tools-dragging #toolGrip { opacity: 1; }
+body.tools-dragging, body.tools-dragging * { cursor: grabbing !important; user-select: none; }
+body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
+.tool-drop { position: fixed; z-index: 24; pointer-events: none; border: 1px dashed var(--accent); border-radius: 5px; background: rgba(13, 153, 255, 0.08); opacity: 0.55; }
+.tool-drop.on { border-style: solid; background: rgba(13, 153, 255, 0.22); opacity: 1; }
 #toolbar #styleBtn, #toolbar #previewBtn, #toolbar #procBtn, #toolbar #brainBtn, #toolbar #matBtn, #toolbar #dUndo, #toolbar #dRedo, #toolbar #dGrid,
 #toolbar #dZoomOut, #toolbar #dZoom, #toolbar #dZoomIn, #toolbar #dLayers, #toolbar #dFit { display: none !important; }
 #menuBar #buildTag { display: none; }
@@ -869,9 +893,6 @@ body.win-dragging .dock-zone { display: block; }
 .p-count, .p-tab-n { display: inline-block; min-width: 16px; padding: 0 5px; margin-left: 6px; border-radius: 8px; background: var(--panel-2); color: var(--muted);
   font-size: var(--fs-small); font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .p-tab.on .p-tab-n { background: rgba(13, 153, 255, 0.25); color: var(--text); }
-#toolbar button[data-key] svg { transform: translate(3px, 1px); }      /* (room for the key letter in a 33 x 26 slot) */
-#toolbar button[data-key]::before { content: attr(data-key); position: absolute; left: 3px; top: 1px; line-height: 9px; font-size: var(--fs-tiny); font-weight: 600; color: var(--muted); opacity: 0.8; pointer-events: none; }
-#toolbar button.on[data-key]::before { color: rgba(255, 255, 255, 0.85); }
 #statusBar { position: fixed; bottom: 0; left: calc(var(--dock-l, 56px) - 12px); right: calc(var(--dock-r, 12px) - 12px); height: 24px; z-index: 12;
   display: flex; align-items: center; gap: 0; padding: 0 4px; background: var(--panel); border-top: 1px solid var(--border);
   font-size: var(--fs-body); color: var(--muted); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
@@ -1157,11 +1178,11 @@ body:not(.lbl-icons) #lyProps .ly-prow > .ly-ico[data-label] { width: auto; disp
 body.lbl-both #lyProps .ly-prow > .ly-ico[data-label] { display: flex; justify-content: flex-end; }
 body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
 #lyProps .ly-prow:has(.vfield) > .ly-ico { cursor: ew-resize; }
-.vfield { position: relative; height: 22px; border-radius: 5px; overflow: hidden; background: var(--field); border: 1px solid var(--line); cursor: ew-resize; transition: border-color 0.12s; }
-.vfield:hover { border-color: var(--line-2); }
+.vfield { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 5px; height: 22px; min-width: 0; cursor: ew-resize; }
 .vfield > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
-.vfield > output, #lyProps .ly-prow .vfield > output { position: absolute; inset: 0; width: auto; display: grid; place-items: center; font-size: var(--fs-body); color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; text-align: center; }
-.vfield:has(> input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { position: static; flex: none; display: block; box-sizing: border-box; width: auto; min-width: 46px; max-width: 60px; height: 20px; padding: 0 5px; line-height: 18px; overflow: hidden; white-space: nowrap; text-align: left;
+  background: var(--field); border: 1px solid var(--border); border-radius: 3px; font-size: var(--fs-small); font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
+.vfield:has(> input:focus-visible) > output { outline: 2px solid var(--focus); outline-offset: -1px; }
 .vfield:has(> input:disabled) { opacity: 0.4; }
 #lyProps .ly-prow select { width: 100%; height: 22px; }
 #lyProps .ly-prow input[type="color"] { width: 100%; height: 22px; }
@@ -1193,16 +1214,13 @@ body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 15px;
    space, not lines. (Icons only: the name is the icon beside the field, as before.)
    ====================================================================================================================== */
 /* ----- the value field ----- */
-.vfield { height: 24px; border-radius: 6px; border: 1px solid transparent; cursor: ew-resize;
-  background: linear-gradient(to right, rgba(13, 153, 255, 0.30) var(--p, 0%), transparent var(--p, 0%)) var(--field);
-  transition: border-color 0.15s, box-shadow 0.15s, filter 0.15s; }
-.vfield:hover { border-color: var(--line-2); filter: brightness(1.18); }
-.vfield:has(.scrubbing) { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.18); filter: brightness(1.25); }
-.vfield[data-name]::before { content: attr(data-name); position: absolute; left: 9px; top: 0; line-height: 22px; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--fs-body); color: rgba(255, 255, 255, 0.72); pointer-events: none; z-index: 1; }
-.vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { place-items: center end; padding: 0 9px; text-align: right; width: auto; color: var(--text); font-weight: 500; z-index: 1; }
+/* Photoshop's field: the name is plain muted text outside the box, to its left ("Opacity [100%]"); the box is small and
+   dark and holds only the value. The range input lies unseen over name and box, so a drag on either one scrubs. */
+.vfield:hover > output, #lyProps .ly-prow .vfield:hover > output { border-color: rgba(255, 255, 255, 0.3); }
+.vfield:has(.scrubbing) > output, #lyProps .ly-prow .vfield:has(.scrubbing) > output { border-color: var(--accent); }
+.vfield[data-name]::before { content: attr(data-name); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--muted); }
 body.lbl-icons .vfield[data-name]::before { content: none; }
-body.lbl-icons .vfield > output { place-items: center; }
+body.lbl-icons .vfield { justify-content: flex-start; }
 /* a slider row: the field is the whole row; the old name stays for screen readers only */
 .row.vf { display: flex; gap: 6px; min-height: 24px; }
 .row.vf > .vfield { flex: 1; min-width: 0; }
@@ -1337,7 +1355,7 @@ body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair
 body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label] > svg { display: block !important; width: 14px; height: 14px; }
 body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label]::after { content: none; }
 #lyProps .ly-pair .vfield[data-name]::before { content: none; }
-#lyProps .ly-pair .vfield > output { padding-left: 26px; }
+#lyProps .ly-pair .vfield > output { flex: 1 1 0; max-width: none; margin-left: 21px; }
 
 /* ======================================================================================================================
    Smaller windows: 22 px rows and fields, 26 px headers, smaller icons, tiles and swatches, tighter padding.
@@ -1351,9 +1369,6 @@ body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label]::after { content: none; 
 .p-tab::after { left: 7px; right: 7px; }
 .panel.dock-left:not(.tabbed) > .panel-head, .panel.dock-right:not(.tabbed) > .panel-head { padding-left: 9px; }
 /* fields and rows */
-body .vfield { height: 22px; border-radius: 5px; }
-body .vfield[data-name]::before { line-height: 20px; left: 8px; }
-body .vfield > output, body #lyProps .ly-prow .vfield > output, body .row .vfield > output { padding: 0 8px; }
 .row, .row.vf, body:not(.lbl-icons) .panel .row.check, body:not(.lbl-icons) .panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) { min-height: 22px; }
 body:not(.lbl-icons) .panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) > .sr { line-height: 22px; left: 9px; }
 body:not(.lbl-icons) .panel .row:not(.check) > select, body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"] { height: 22px; border-radius: 5px; }
@@ -1375,9 +1390,8 @@ body:not(.lbl-icons) #lyProps .ly-prow select, body:not(.lbl-icons) #lyProps .ly
 .ly-sectop > .ly-add, .ly-add { width: 22px; height: 22px; }
 #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog { height: 22px; }
 body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 13px; height: 13px; }
-body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico[data-label] { top: 2px; left: 5px; }
+body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico, body #lyProps .ly-pair > .ly-prow:has(.vfield) > .ly-ico[data-label] { top: 2px; left: 0; }
 body #lyProps .ly-pair > .ly-prow > .ly-ico[data-label] > svg { width: 13px; height: 13px; }
-#lyProps .ly-pair .vfield > output { padding-left: 24px; }
 .proc-head { min-height: 24px; }
 .proc-fold { height: 22px; }
 .ly-btn { width: 22px; height: 22px; }
@@ -1414,20 +1428,15 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .panel-body.pad > *, .ly-pbody > *, .proc-card > *, #wingRows > *, #circuitRows > * { flex: 1 1 100%; min-width: 0; }
 .panel-body.pad > .row.vf, #wingRows > .row.vf, #circuitRows > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
 #wingRows, #circuitRows { flex-direction: row; }
-body .vfield[data-name]::before { max-width: 48%; font-size: var(--fs-small); letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.6); }
-body .vfield > output, body #lyProps .ly-prow .vfield > output, body .row .vfield > output { padding: 0 7px; }
 .ly-name { line-height: 22px; }
-/* the name inside a field: the whole word in small type, cut with an ellipsis only where the value needs the room */
-body .vfield[data-name]::before { font-size: var(--fs-small); font-weight: 400; text-transform: none; letter-spacing: 0; max-width: calc(100% - 46px); color: rgba(255, 255, 255, 0.62); }
 /* a long name (Brightness, Saturation) gets a whole row, so no word is ever cut; in a field too narrow for name and value the name is left out (it is the tooltip) */
 .panel-body.pad > .row.vf:has(.vfield[data-long]), #wingRows > .row.vf:has(.vfield[data-long]), #circuitRows > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
 .vfield { container-type: inline-size; }
-@container (max-width: 96px) { .vfield[data-name]::before { content: none; } }
-/* the top of Layers: the blend mode takes four parts, Opacity five, so its name fits beside its value */
-.ly-top > .ly-prow:has(select) { flex-grow: 4; }
-.ly-top > .ly-prow:has(.vfield) { flex-grow: 5; }
-body .ly-top .vfield[data-name]::before { left: 6px; max-width: none; }
-body .ly-top .vfield > output { padding: 0 6px; }
+@container (max-width: 80px) { .vfield[data-name]::before { content: none; } }
+/* the top of Layers, as in Photoshop: the blend mode takes the room, then "Opacity" and its small box at their own width */
+.ly-top > .ly-prow:has(.vfield) { flex: 0 0 auto; margin-left: 3px; }
+.ly-top .vfield { container-type: normal; }
+.ly-top .vfield[data-name]::before { flex: none; }
 .ly-top > .ly-prow select { padding: 0 16px 0 6px; }
 
 /* a text box being dragged out with the Text tool */

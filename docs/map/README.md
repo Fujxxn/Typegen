@@ -18,8 +18,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 463 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9425 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
-| `locks.js` | 742 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `brushes.js` | 9431 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `locks.js` | 745 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 121 | [processor.md](processor.md) | Typegen processor A docked side panel that stacks extra nodes onto the brush in hand, for this workspace only. The stack lives in memory (B… |
@@ -60,60 +60,60 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### brushes.js
 
 - 296–535  node library: one small effect each  _(240 lines)_
-- 536–1464  rib sweep: a body of slanted ribs, claws and a holed spine (ribcage / feather)  _(929 lines)_
+- 536–1470  rib sweep: a body of slanted ribs, claws and a holed spine (ribcage / feather)  _(935 lines)_
   - 543–780  rib sweep: seeds and band style (bandMass, bandPlan, bandLay) *(map landmark)*  _(238 lines)_
   - 781–994  rib sweep: spine style *(map landmark)*  _(214 lines)_
-  - 995–1464  rib sweep: claws, then ribInk (the whole Ribcage drawing) *(map landmark)*  _(470 lines)_
-- 1465–1591  circuit: printed-circuit artwork  _(127 lines)_
-- 1592–2319  iron: wrought-iron gate work  _(728 lines)_
-  - 1606–1740  iron: strokes snapped to bars, waves, circles, boxes *(map landmark)*  _(135 lines)_
-  - 1741–2114  iron: finishing a stroke, splines, several pieces at once (ironMulti) *(map landmark)*  _(374 lines)_
-  - 2115–2319  iron: gate layout *(map landmark)*  _(205 lines)_
-- 2320–2863  wing blades: hard-edged lances that share a hub of fins  _(544 lines)_
-  - 2326–2546  wing: layout, geometry, hull, welds, seat, cut fit, pick, snap *(map landmark)*  _(221 lines)_
-  - 2547–2709  wing: the pieces (thorn, cut, lance, panel, hub, link) *(map landmark)*  _(163 lines)_
-  - 2710–2863  wing: styles and soft edges, several pieces at once (wingMulti), fins *(map landmark)*  _(154 lines)_
-- 2864–4103  node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  _(1240 lines)_
-  - 2867–3312  line effects: path -> path  _(446 lines)_
-  - 3313–3379  point makers: path -> points  _(67 lines)_
-  - 3380–3701  line shapes: path -> shape  _(322 lines)_
-  - 3702–3965  stamps: one mark on every point  _(264 lines)_
-  - 3966–4103  shape effects: shape -> shape  _(138 lines)_
-- 4104–4111  running a graph  _(8 lines)_
-- 4112–4183  processor: temporary nodes on a brush  _(72 lines)_
-- 4184–6008  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  _(1825 lines)_
-  - 4205–4310  Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  _(106 lines)_
-  - 4311–4738  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
-  - 4739–4838  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
-  - 4839–6008  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
-- 6009–6436  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(428 lines)_
-- 6437–6476  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
-- 6477–7147  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
-  - 6536–6598  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
-  - 6599–7147  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
-- 7148–8002  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(855 lines)_
-  - 7216–7281  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
-  - 7282–7836  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
-  - 7837–8002  Snap: repair and loops *(map landmark)*  _(166 lines)_
-- 8003–8076  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
-- 8077–8157  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8158–8917  outline: all the rim ink in a letter, joined, drawn as its edge only  _(760 lines)_
-  - 8163–8286  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
-  - 8287–8917  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(631 lines)_
-- 8918–9425  presets and loading  _(508 lines)_
-  - 8923–9088  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9089–9196  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9197–9376  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
-  - 9377–9425  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
+  - 995–1470  rib sweep: claws, then ribInk (the whole Ribcage drawing) *(map landmark)*  _(476 lines)_
+- 1471–1597  circuit: printed-circuit artwork  _(127 lines)_
+- 1598–2325  iron: wrought-iron gate work  _(728 lines)_
+  - 1612–1746  iron: strokes snapped to bars, waves, circles, boxes *(map landmark)*  _(135 lines)_
+  - 1747–2120  iron: finishing a stroke, splines, several pieces at once (ironMulti) *(map landmark)*  _(374 lines)_
+  - 2121–2325  iron: gate layout *(map landmark)*  _(205 lines)_
+- 2326–2869  wing blades: hard-edged lances that share a hub of fins  _(544 lines)_
+  - 2332–2552  wing: layout, geometry, hull, welds, seat, cut fit, pick, snap *(map landmark)*  _(221 lines)_
+  - 2553–2715  wing: the pieces (thorn, cut, lance, panel, hub, link) *(map landmark)*  _(163 lines)_
+  - 2716–2869  wing: styles and soft edges, several pieces at once (wingMulti), fins *(map landmark)*  _(154 lines)_
+- 2870–4109  node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  _(1240 lines)_
+  - 2873–3318  line effects: path -> path  _(446 lines)_
+  - 3319–3385  point makers: path -> points  _(67 lines)_
+  - 3386–3707  line shapes: path -> shape  _(322 lines)_
+  - 3708–3971  stamps: one mark on every point  _(264 lines)_
+  - 3972–4109  shape effects: shape -> shape  _(138 lines)_
+- 4110–4117  running a graph  _(8 lines)_
+- 4118–4189  processor: temporary nodes on a brush  _(72 lines)_
+- 4190–6014  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  _(1825 lines)_
+  - 4211–4316  Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  _(106 lines)_
+  - 4317–4744  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
+  - 4745–4844  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
+  - 4845–6014  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
+- 6015–6442  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(428 lines)_
+- 6443–6482  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
+- 6483–7153  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6542–6604  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6605–7153  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
+- 7154–8008  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(855 lines)_
+  - 7222–7287  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7288–7842  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7843–8008  Snap: repair and loops *(map landmark)*  _(166 lines)_
+- 8009–8082  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
+- 8083–8163  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
+- 8164–8923  outline: all the rim ink in a letter, joined, drawn as its edge only  _(760 lines)_
+  - 8169–8292  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
+  - 8293–8923  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(631 lines)_
+- 8924–9431  presets and loading  _(508 lines)_
+  - 8929–9094  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9095–9202  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9203–9382  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
+  - 9383–9431  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
 
 ### locks.js
 
-  - 130–220  lock keys  _(91 lines)_
-  - 221–350  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
-  - 351–520  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
-  - 521–583  the lock table  _(63 lines)_
-  - 584–653  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
-  - 654–742  project files  _(89 lines)_
+  - 133–223  lock keys  _(91 lines)_
+  - 224–353  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
+  - 354–523  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
+  - 524–586  the lock table  _(63 lines)_
+  - 587–656  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
+  - 657–745  project files  _(89 lines)_
 
 ### a11y.js
 

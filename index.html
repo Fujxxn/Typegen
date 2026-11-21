@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-qtpc04">
+<link rel="stylesheet" href="styles.css?v=20261122-qucp37">
 </head>
 <body>
 
@@ -44,15 +44,15 @@
 
 <!-- bottom: the only toolbar -->
 <div class="chip ui" id="toolbar" role="toolbar" aria-label="Tools" aria-orientation="vertical">
-  <button id="glyphChip" title="Glyphs — click, or hold Tab to peek"><span id="glyphChipChar">A</span><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg></button>
+  <button id="glyphChip" data-g="0" title="Glyphs — click, or hold Tab to peek"><span id="glyphChipChar">A</span><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg></button>
   <span class="sep"></span>
-  <button data-tool="hand" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
-  <button data-tool="move" title="Move glyph (V)"></button>
-  <button data-slot="vector" class="has-more" title="Pen — hold or right-click for more"></button>
-  <button data-tool="text" class="design-only" title="Text (T)"></button>
-  <button data-slot="draw" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
-  <button data-slot="grid" class="has-more" title="Grid tools — hold or right-click for more"></button>
-  <button data-tool="eraser" title="Eraser (E)"></button>
+  <button data-tool="hand" data-g="1" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
+  <button data-tool="move" data-g="1" title="Move glyph (V)"></button>
+  <button data-slot="vector" data-g="2" class="has-more" title="Pen — hold or right-click for more"></button>
+  <button data-tool="text" data-g="2" class="design-only" title="Text (T)"></button>
+  <button data-slot="draw" data-g="3" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
+  <button data-slot="grid" data-g="3" class="has-more" title="Grid tools — hold or right-click for more"></button>
+  <button data-tool="eraser" data-g="3" title="Eraser (E)"></button>
   <span class="sep"></span>
   <!-- design mode: history, grid and zoom for the endless canvas -->
   <button id="dUndo" class="design-only" title="Undo (Ctrl Z)"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 010 8H7"/></svg></button>
@@ -69,6 +69,7 @@
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
   <button id="procBtn" title="Processor: temporary nodes on the brush in hand (Shift N)"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></button>
   <button id="matBtn" title="Material (M)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 7.2a3 3 0 012.4-2.4"/></svg></button>
+  <span id="toolGrip" title="Drag to the bottom edge to dock"></span>
 </div>
 
 <!-- brush status strip: what is in hand right now (brush, stroke kind, size). Shown with the brush, line and thickness tools -->
@@ -409,8 +410,8 @@
 <script src="sigil-seeds.js?v=20261120c"></script>
 <script src="seedlib.js?v=20261120-reorg"></script>
 <script src="helpers.js?v=20261120-locks1"></script>
-<script src="brushes.js?v=20261120-task10"></script>
-<script src="locks.js?v=20261120-finalfix"></script>
+<script src="brushes.js?v=20261122-quk5bw"></script>
+<script src="locks.js?v=20261122-qukg4g"></script>
 <script src="engines/forks.js" onerror="this.remove()"></script>
 <script src="engines/token.js" onerror="this.remove()"></script>
 <script src="a11y.js?v=20261121-qhz08k"></script>
@@ -425,19 +426,19 @@
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
 <script src="app.js?v=20261121-qm6bvt"></script>
-<script src="app-canvas.js?v=20261121-qdny9x"></script>
+<script src="app-canvas.js?v=20261122-qudwsy"></script>
 <script src="app-pointer.js?v=20261121-qm6bvt"></script>
 <script src="app-finish.js?v=20261121-qhhcig"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261121-qnn694"></script>
-<script src="app-dock.js?v=20261121-qn6bke"></script>
-<script src="app-scrub.js?v=20261121-qpj0ih"></script>
+<script src="app-ui.js?v=20261122-qudx2l"></script>
+<script src="app-dock.js?v=20261122-qucpmt"></script>
+<script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-ql3jkk"></script>
 <script src="app-lettering.js?v=20261121-qggxzd"></script>
 <script src="app-hud.js?v=20261121-qi2b87"></script>
 <script src="app-design.js?v=20261121-qm6bvs"></script>
-<script src="app-layers.js?v=20261121-qpk57y"></script>
+<script src="app-layers.js?v=20261122-quck5a"></script>
 <script src="app-text.js?v=20261121-qm6bvt"></script>
 <script src="app-colours.js?v=20261121-ql3jkk"></script>
 <script src="app-status.js?v=20261121-ql3jkk"></script>

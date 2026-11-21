@@ -517,7 +517,8 @@
       need(res.mode === 'design', 'a new project opens in ' + res.mode);
       need($('#modeSeg button').dataset.mode === 'design', 'Design is not the first mode button');
       const tb = $('#toolbar').getBoundingClientRect();
-      need(tb.left < 2 && tb.height > tb.width * 3, 'the tools are not a column on the left edge');
+      const canvasLeft = T.insets ? T.insets().l - 12 : parseFloat(document.body.style.getPropertyValue('--dock-l')) - 12;
+      need(tb.left - canvasLeft > 0 && tb.left - canvasLeft < 32 && tb.width <= 32 && tb.height > tb.width * 3, 'the tools are not a column floating over the left edge of the canvas');      // (Blender's viewport toolbar: no strip of its own)
       need(shown($('#optBar')) && $('#optBar').getBoundingClientRect().top >= 31, 'no options bar under the menu bar');
       for (const id of ids) need(!shown($('#' + id)), '#' + id + ' is still in the toolbar (it belongs in the menus)');
       for (const t of ['hand', 'move', 'text']) need(shown($('#toolbar [data-tool="' + t + '"]')), 'the ' + t + ' tool is not in the toolbar');
@@ -862,7 +863,7 @@
         const sb = $('#statusBar');
         need(sb && /of \d+/.test(sb.textContent) && /drawing/.test(sb.textContent) && !/Design|%/.test(sb.textContent), 'the status bar does not show the selection and counts, or still repeats the mode or zoom: ' + (sb && sb.textContent));      // (mode and zoom are in the menu bar)
         need($('#p-layers .p-count') && $('#p-layers .p-count').textContent === String(T.design.layers.length), 'Layers shows no layer count');
-        need($$('#toolbar [data-tool="move"]')[0].dataset.key === 'V', 'the Move tool shows no key');
+        need(/\(V\)/.test($$('#toolbar [data-tool="move"]')[0].title), 'the Move tool names no key in its tooltip');      // (keys are in the tooltip, not on the button)
         res.status = sb.textContent;
       } finally {
         if (desc.w) Object.defineProperty(window, 'innerWidth', desc.w); else delete window.innerWidth;

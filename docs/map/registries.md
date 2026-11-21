@@ -10,84 +10,84 @@ A node is one effect in a brush graph. Menu = its group in the node editor's Add
 
 | id | line | name | in → out | menu | hint |
 |---|---|---|---|---|---|
-| `stroke` | 2865 | Stroke | – → path |  | The line you draw |
-| `smooth` | 2869 | Smooth | path → path | Line effects | Redraw a shaky line as clean sweeping curves |
-| `simplify` | 2901 | Simplify | path → path | Line effects | Reduce to a few straight runs |
-| `snap` | 2909 | Angle snap | path → path | Line effects | Force runs onto fixed angles (use after Simplify) |
-| `jitter` | 2927 | Roughen | path → path | Line effects | Shaky, hand-made wobble |
-| `wave` | 2941 | Wave | path → path | Line effects | Regular ripple along the line |
-| `taper` | 2954 | Taper | path → path | Line effects | Thin out the ends |
-| `thread` | 2979 | Thread | path → path | Line effects | A stroke much thinner than the one it grows out of runs out into a long needle, like a ha… |
-| `tip` | 2998 | Needle tip | path → path | Line effects | A point of fixed length; the rest of the line keeps its full width |
-| `follow` | 3009 | Follow-through | path → path | Line effects | Carries a free end on past where the hand stopped, so the needle runs out fully |
-| `flow` | 3028 | Load | path → path | Line effects | Thickness from structure: every point is as thick as the amount of drawing that hangs off… |
-| `profile` | 3106 | Blade language | path → path | Line effects | Redraws the thickness of every stroke the way the reference sigil draws that kind of stro… |
-| `room` | 3141 | Room | path → path | Line effects | Thins the line where another stroke runs alongside, so a channel of white always stays op… |
-| `bulb` | 3160 | Bulb ends | path → path | Line effects | Fatter, rounded terminals, like a drop gathering |
-| `swell` | 3174 | Swell | path → path | Line effects | Lumpy thickness, like poured liquid |
-| `branches` | 3182 | Branches | path → path | Line effects | Curved thorns growing off the line, thinning to a point |
-| `width` | 3213 | Thickness | path → path | Line effects | Make everything after this thicker or thinner |
-| `pressure` | 3218 | Pressure | path → path | Line effects | How much pen pressure or speed changes thickness |
-| `contrast` | 3223 | Script contrast | path → path | Line effects | Thick where the hand pulls down, thin where it pushes up, like a sign-painter's brush |
-| `offset` | 3247 | Parallel | path → path | Line effects | A copy shifted sideways |
-| `extend` | 3265 | Extend | path → path | Line effects | Push the ends further out |
-| `trim` | 3276 | Trim | path → path | Line effects | Cut some off each end |
-| `dash` | 3286 | Dash | path → path | Line effects | Break the line into pieces |
-| `joinends` | 3300 | Joined ends | path → path | Line effects | Only the part of the line near an end that sits inside another stroke |
-| `scatter` | 3315 | Points along | path → path | Make points | Evenly spaced points on the line |
-| `droplets` | 3324 | Droplets | path → path | Make points | Stray drops beside a line, or clustered round each point |
-| `corners` | 3355 | Corner points | path → path | Make points | A point at every bend |
-| `ends` | 3367 | End points | path → path | Make points | Points at the tips, facing outward |
-| `pencil` | 3382 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
-| `round` | 3446 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
-| `worn` | 3461 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
-| `sharp` | 3523 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
-| `nib` | 3610 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
-| `blobs` | 3625 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
-| `melt` | 3646 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
-| `spikes` | 3676 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
-| `diamond` | 3704 | Diamond | path → shape | Stamp on points | A diamond on every point |
-| `square` | 3713 | Square | path → shape | Stamp on points | A square on every point |
-| `cross` | 3722 | Cross | path → shape | Stamp on points | A plus sign on every point |
-| `bar` | 3731 | Bar | path → shape | Stamp on points | A tick across the line on every point |
-| `arrow` | 3740 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
-| `circuit` | 3753 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
-| `iron` | 3788 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
-| `wing` | 3911 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
-| `dots` | 3979 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
-| `compress` | 4005 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
-| `ribs` | 4017 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
-| `outline` | 4052 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
-| `output` | 4092 | Output | shape → – |  | What ends up in the letter |
+| `stroke` | 2871 | Stroke | – → path |  | The line you draw |
+| `smooth` | 2875 | Smooth | path → path | Line effects | Redraw a shaky line as clean sweeping curves |
+| `simplify` | 2907 | Simplify | path → path | Line effects | Reduce to a few straight runs |
+| `snap` | 2915 | Angle snap | path → path | Line effects | Force runs onto fixed angles (use after Simplify) |
+| `jitter` | 2933 | Roughen | path → path | Line effects | Shaky, hand-made wobble |
+| `wave` | 2947 | Wave | path → path | Line effects | Regular ripple along the line |
+| `taper` | 2960 | Taper | path → path | Line effects | Thin out the ends |
+| `thread` | 2985 | Thread | path → path | Line effects | A stroke much thinner than the one it grows out of runs out into a long needle, like a ha… |
+| `tip` | 3004 | Needle tip | path → path | Line effects | A point of fixed length; the rest of the line keeps its full width |
+| `follow` | 3015 | Follow-through | path → path | Line effects | Carries a free end on past where the hand stopped, so the needle runs out fully |
+| `flow` | 3034 | Load | path → path | Line effects | Thickness from structure: every point is as thick as the amount of drawing that hangs off… |
+| `profile` | 3112 | Blade language | path → path | Line effects | Redraws the thickness of every stroke the way the reference sigil draws that kind of stro… |
+| `room` | 3147 | Room | path → path | Line effects | Thins the line where another stroke runs alongside, so a channel of white always stays op… |
+| `bulb` | 3166 | Bulb ends | path → path | Line effects | Fatter, rounded terminals, like a drop gathering |
+| `swell` | 3180 | Swell | path → path | Line effects | Lumpy thickness, like poured liquid |
+| `branches` | 3188 | Branches | path → path | Line effects | Curved thorns growing off the line, thinning to a point |
+| `width` | 3219 | Thickness | path → path | Line effects | Make everything after this thicker or thinner |
+| `pressure` | 3224 | Pressure | path → path | Line effects | How much pen pressure or speed changes thickness |
+| `contrast` | 3229 | Script contrast | path → path | Line effects | Thick where the hand pulls down, thin where it pushes up, like a sign-painter's brush |
+| `offset` | 3253 | Parallel | path → path | Line effects | A copy shifted sideways |
+| `extend` | 3271 | Extend | path → path | Line effects | Push the ends further out |
+| `trim` | 3282 | Trim | path → path | Line effects | Cut some off each end |
+| `dash` | 3292 | Dash | path → path | Line effects | Break the line into pieces |
+| `joinends` | 3306 | Joined ends | path → path | Line effects | Only the part of the line near an end that sits inside another stroke |
+| `scatter` | 3321 | Points along | path → path | Make points | Evenly spaced points on the line |
+| `droplets` | 3330 | Droplets | path → path | Make points | Stray drops beside a line, or clustered round each point |
+| `corners` | 3361 | Corner points | path → path | Make points | A point at every bend |
+| `ends` | 3373 | End points | path → path | Make points | Points at the tips, facing outward |
+| `pencil` | 3388 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
+| `round` | 3452 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
+| `worn` | 3467 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
+| `sharp` | 3529 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
+| `nib` | 3616 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
+| `blobs` | 3631 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
+| `melt` | 3652 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
+| `spikes` | 3682 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
+| `diamond` | 3710 | Diamond | path → shape | Stamp on points | A diamond on every point |
+| `square` | 3719 | Square | path → shape | Stamp on points | A square on every point |
+| `cross` | 3728 | Cross | path → shape | Stamp on points | A plus sign on every point |
+| `bar` | 3737 | Bar | path → shape | Stamp on points | A tick across the line on every point |
+| `arrow` | 3746 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
+| `circuit` | 3759 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
+| `iron` | 3794 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
+| `wing` | 3917 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
+| `dots` | 3985 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
+| `compress` | 4011 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
+| `ribs` | 4023 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
+| `outline` | 4058 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
+| `output` | 4098 | Output | shape → – |  | What ends up in the letter |
 
 ## Preset brushes — `defaultBrushes()` in brushes.js (10)
 
 | id | name | line | note |
 |---|---|---|---|
-| `liquid` | Liquid | 8930 | Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends. To change it: Swell 'amo… |
-| `cybersigil` | Cyber sigil | 8955 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
-| `signscript` | Sign script | 8972 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
-| `sigil` | Circuit lines | 8984 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
-| `ironwork` | Ironwork | 8991 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
-| `wingblade` | Wing blade | 8999 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
-| `outlinesketch` | Outline sketch | 9012 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
-| `ribcage` | Ribcage | 9031 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
-| `pencil` | Pencil | 9046 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
-| `dotmatrix` | Dot matrix | 9055 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
+| `liquid` | Liquid | 8936 | Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends. To change it: Swell 'amo… |
+| `cybersigil` | Cyber sigil | 8961 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
+| `signscript` | Sign script | 8978 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
+| `sigil` | Circuit lines | 8990 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
+| `ironwork` | Ironwork | 8997 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
+| `wingblade` | Wing blade | 9005 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
+| `outlinesketch` | Outline sketch | 9018 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
+| `ribcage` | Ribcage | 9037 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
+| `pencil` | Pencil | 9052 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
+| `dotmatrix` | Dot matrix | 9061 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
 
 ## Cyber sigil styles
 
-- Engine list `SIGIL_STYLES` brushes.js:4190 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
+- Engine list `SIGIL_STYLES` brushes.js:4196 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
 - UI list `SIGIL_STYLE_LIST` app-hud.js:182
 - UI list `SIGIL_VARIANTS` app-hud.js:203
 - UI list `RIB_STYLES` app-panels.js:337
 - UI list `RIB_LOOP_MODES` app-panels.js:328
 
-## TGBrush exports — the engine's API (return at brushes.js:9424)
+## TGBrush exports — the engine's API (return at brushes.js:9430)
 
 app.js and the other files reach the engine only through these (as `BR.name`).
 
-`ENGINE_API`:9132 · `drawGlyph`:9197 · `snapInk`:7282 · `isSnapInk`:7963 · `SNAP`:7162 · `snapBrainOut`:7252 · `marbleInk`:6599 · `isMarble`:7146 · `MARBLE`:6496 · `MARBLE_SEEDS`:6537 · `MARBLE_STRANDS`:6547 · `MARBLE_HOLES`:6579 · `MARBLE_THREADS`:6558 · `wingNode`:9091 · `wingLayout`:2327 · `wingSnap`:2537 · `wingPick`:2524 · `wingMulti`:2753 · `wingStyleOf`:2714 · `wingCutFit`:2487 · `wingSeat`:2450 · `ironNode`:9090 · `ironPlansOf`:9171 · `ironLayout`:2124 · `ironFinish`:1743 · `ironMulti`:1909 · `circuitCorners`:1562 · `circuitNode`:9089 · `circuitDot`:1540 · `circuitDotPitch`:1555 · `circuitSkeleton`:1575 · `circuitRoute`:1470 · `circuitSnap`:1548 · `TUNE`:6349 · `NODE_DEFS`:2864 · `NODE_MENU`:4096 · `run`:4141 · `evalBrush`:4178 · `findJoins`:4207 · `linkStrokes`:4229 · `SIGIL_STYLES`:4190 · `SIGIL_MEASURED`:4746 · `SIGIL_MOTIFS`:4777 · `SPIRE_MOTIFS`:4804 · `sigilTemper`:4834 · `parseSigilSty`:4197 · `sigilGrowth`:4323 · `sigilShape`:4850 · `sigilRoles`:4609 · `GROW`:4320 · `meltContours`:6390 · `traceField`:6062 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6050 · `fitToInk`:6223 · `inkTaken`:6169 · `inkDepth`:6081 · `snapToInk`:6285 · `inkWidths`:6089 · `growToTips`:6123 · `metaContours`:6441 · `rimContours`:8291 · `ribInk`:1021 · `setQuick`:1020 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9385 · `SEED_REFS` · `defaultBrushes`:8924 · `blankBrush`:9064 · `sanitizeBrush`:9069 · `paramsOf`:4106 · `processorOf`:4120 · `setProcessor`:4121 · `clearProcessors`:4122 · `processed`:4123 · `procSlot`:4119
+`ENGINE_API`:9138 · `drawGlyph`:9203 · `snapInk`:7288 · `isSnapInk`:7969 · `SNAP`:7168 · `snapBrainOut`:7258 · `marbleInk`:6605 · `isMarble`:7152 · `MARBLE`:6502 · `MARBLE_SEEDS`:6543 · `MARBLE_STRANDS`:6553 · `MARBLE_HOLES`:6585 · `MARBLE_THREADS`:6564 · `wingNode`:9097 · `wingLayout`:2333 · `wingSnap`:2543 · `wingPick`:2530 · `wingMulti`:2759 · `wingStyleOf`:2720 · `wingCutFit`:2493 · `wingSeat`:2456 · `ironNode`:9096 · `ironPlansOf`:9177 · `ironLayout`:2130 · `ironFinish`:1749 · `ironMulti`:1915 · `circuitCorners`:1568 · `circuitNode`:9095 · `circuitDot`:1546 · `circuitDotPitch`:1561 · `circuitSkeleton`:1581 · `circuitRoute`:1476 · `circuitSnap`:1554 · `TUNE`:6355 · `NODE_DEFS`:2870 · `NODE_MENU`:4102 · `run`:4147 · `evalBrush`:4184 · `findJoins`:4213 · `linkStrokes`:4235 · `SIGIL_STYLES`:4196 · `SIGIL_MEASURED`:4752 · `SIGIL_MOTIFS`:4783 · `SPIRE_MOTIFS`:4810 · `sigilTemper`:4840 · `parseSigilSty`:4203 · `sigilGrowth`:4329 · `sigilShape`:4856 · `sigilRoles`:4615 · `GROW`:4326 · `meltContours`:6396 · `traceField`:6068 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6056 · `fitToInk`:6229 · `inkTaken`:6175 · `inkDepth`:6087 · `snapToInk`:6291 · `inkWidths`:6095 · `growToTips`:6129 · `metaContours`:6447 · `rimContours`:8297 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9391 · `SEED_REFS` · `defaultBrushes`:8930 · `blankBrush`:9070 · `sanitizeBrush`:9075 · `paramsOf`:4112 · `processorOf`:4126 · `setProcessor`:4127 · `clearProcessors`:4128 · `processed`:4129 · `procSlot`:4125
 
 ## Menu bar — `menuItems()` in app-ui.js
 

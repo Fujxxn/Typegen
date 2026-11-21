@@ -11,9 +11,10 @@
 // it as tabs, the one in front, and its share of the column's height. Saved together under UI_KEY.
 
 const BAR_H = 32;                       // the menu bar's height (--bar-h in styles.css)
-// Photoshop's places, Figma's look: the options bar under the menu bar, the tools in a column on the left edge, the
-// dock columns flush with the window edges (no gaps, no cards: hairlines between windows). --top-h / --tool-w in CSS.
-const OPT_H = 31, TOOL_W = 37;      // (Photoshop 2022: a 31 px options bar; 33 x 26 tool slots with a 2 px margin)
+// Photoshop's places, Figma's look: the options bar under the menu bar, the dock columns flush with the window edges
+// (no gaps, no cards: hairlines between windows). --top-h / --tool-w in CSS. The tools float over the canvas (Blender's
+// viewport toolbar, app-ui.js: toolsAt is 'left' or 'bottom'), so they take no room: TOOL_W is 0.
+const OPT_H = 31, TOOL_W = 0;       // (Photoshop 2022: a 31 px options bar)
 let TOP_H = BAR_H + OPT_H;              // where the canvas, tools and columns start: under the options bar, or under the menu bar while that bar is empty (syncOptRoom)
 const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typegen.layouts.v1';
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
@@ -244,6 +245,7 @@ function applyPanels() {
   const ins = insets();
   document.body.style.setProperty('--dock-l', ins.l + 'px');
   document.body.style.setProperty('--dock-r', ins.r + 'px');
+  syncToolRoom();
   placeSplitters();
   for (const id of PANEL_FIT) measureFit(id);      // (measured now it sits at its real width: a new size lays out again next frame)
   $('#styleBtn').classList.toggle('on', shownIn('style'));

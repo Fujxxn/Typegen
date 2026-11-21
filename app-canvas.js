@@ -194,6 +194,7 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
 function draw() {
   cancelFrame();                                   // (a paint waiting for its frame is replaced by this one)
   if (typeof statusSoon === 'function') statusSoon();      // (status bar and window counts, at most ten times a second)
+  if (typeof syncToolRoom === 'function') syncToolRoom();      // (the floating tools stand clear of the rulers when those are shown)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
   if (lettering()) return drawLettering();

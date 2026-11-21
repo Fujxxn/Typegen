@@ -88,6 +88,7 @@ async function until(fn, ms, what) { const end = Date.now() + ms; for (;;) { con
   step('prompt() answers', await ev('prompt("Name", "x")') === 'Smoke layout');
 
   const shot = opt('shot');
+  if (opt('before-shot')) { console.log('before-shot ->', JSON.stringify(await ev(opt('before-shot')))); await sleep(600); }      // e.g. a state to look at
   if (shot) { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(shot, Buffer.from(r.result.data, 'base64')); console.log('shot ' + shot); }
   ws.close();
 })().catch(e => { step(String(e.message || e), false); }).finally(() => {

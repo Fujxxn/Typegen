@@ -68,7 +68,7 @@ function setTool(t) {
     b.innerHTML = icon(name);
     b.classList.toggle('on', name === t);
     if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]} (${TOOL_INFO[name][1]}) — hold or right-click for more`;
-    if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (shown in the button's corner)
+    if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
   });
   cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
@@ -229,7 +229,8 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
     if (tool === 'shape') items.push('sep', ...shapeMenuItems());
     else if (tool === 'brush' && ui.nib.startsWith('brush:') && ribOf(ui.nib.slice(6))) items.push('sep', ...ribMenuItems());
   }
-  openPop(items, r.right + 6, r.top, false, owner);         // (beside the vertical toolbar)
+  if (toolsAt === 'bottom' && anchor === btn) openPop(items, r.left, r.top + 4, true, owner);      // (above the row of tools along the bottom)
+  else openPop(items, r.right + 6, r.top, false, owner);    // (beside the column of tools)
 }
 
 let holdTimer = 0, held = false;
@@ -247,6 +248,93 @@ $$('#toolbar [data-slot]').forEach(b => {
   b.setAttribute('aria-haspopup', 'menu');                   // (from the keyboard: the menu key, Shift F10 or Alt + Down)
 });
 $$('#toolbar [data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+/* ----- toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip) ----- */
+
+// The tools float over the canvas like Blender's viewport toolbar and take no room in the layout (TOOL_W is 0 in app-dock.js).
+// Two places only, kept in this browser for the whole app (not per mode): toolsAt and body.tools-bottom say which.
+const TOOLS_KEY = 'typegen.toolbar.v1';
+let toolsAt = 'left';
+function setToolsAt(at, keep = true) {
+  toolsAt = at === 'bottom' ? 'bottom' : 'left';
+  document.body.classList.toggle('tools-bottom', toolsAt === 'bottom');
+  $('#toolbar').setAttribute('aria-orientation', toolsAt === 'bottom' ? 'horizontal' : 'vertical');
+  $('#toolGrip').title = toolsAt === 'bottom' ? 'Drag to the left edge to dock' : 'Drag to the bottom edge to dock';
+  if (keep) try { localStorage.setItem(TOOLS_KEY, JSON.stringify({ at: toolsAt })); } catch (e) { /* storage off */ }
+}
+try { setToolsAt((JSON.parse(localStorage.getItem(TOOLS_KEY)) || {}).at, false); } catch (e) { /* storage off, or not ours */ }
+// the rulers (design mode) take 18 px along the top and left of the canvas: the tools stand clear of them (body.has-rulers)
+function syncToolRoom() { document.body.classList.toggle('has-rulers', designing() && !!ui.rulers); }
+// A group's buttons are joined into one rounded block. Which buttons show depends on the mode, so the first and last of
+// each group (data-g) are marked among the buttons that show now: g-a, g-z, and g-0 on the first of all.
+function joinTools() {
+  const bs = $$('#toolbar > button').filter(b => getComputedStyle(b).display !== 'none');
+  bs.forEach((b, i) => {
+    b.classList.toggle('g-0', i === 0);
+    b.classList.toggle('g-a', i === 0 || bs[i - 1].dataset.g !== b.dataset.g);
+    b.classList.toggle('g-z', i === bs.length - 1 || bs[i + 1].dataset.g !== b.dataset.g);
+  });
+}
+joinTools();
+new MutationObserver(joinTools).observe(document.body, { attributes: true, attributeFilter: ['class'] });      // (the mode is a class on the body)
+// The grip: the tools follow the pointer; let go near the bottom edge of the canvas for the row, near its left edge for
+// the column (both places are outlined while dragging), anywhere else and they go back where they were.
+{
+  const bar = $('#toolbar'), grip = $('#toolGrip'), NEAR = 64;
+  let drag = null;
+  const area = () => { const ins = insets(); return { l: ins.l - 12, r: innerWidth - ins.r + 12, t: TOP_H, b: innerHeight - STATUS_H }; };
+  const spotAt = (x, y) => {
+    const a = area(), dl = x - a.l, db = a.b - y;
+    return dl >= NEAR && db >= NEAR ? null : db < dl ? 'bottom' : 'left';
+  };
+  const showSpots = (x, y) => {
+    const at = spotAt(x, y);
+    for (const k in drag.spots) drag.spots[k].classList.toggle('on', k === at);
+  };
+  const startDrag = e => {
+    const r = bar.getBoundingClientRect(), a = area(), long = Math.max(r.width, r.height), short = Math.min(r.width, r.height);
+    const off = document.body.classList.contains('has-rulers') ? 18 : 0;
+    const boxes = { left: [a.l + off + 6, a.t + off + 6, short, long], bottom: [(a.l + a.r - long) / 2, a.b - 6 - short, long, short] };
+    drag.spots = {};
+    for (const k in boxes) {
+      const el = document.createElement('div'), [x, y, w, h] = boxes[k];
+      el.className = 'tool-drop';
+      Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      document.body.append(el);
+      drag.spots[k] = el;
+    }
+    drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+    Object.assign(bar.style, { transform: 'none', bottom: 'auto' });
+    document.body.classList.add('tools-dragging');
+    closePop();
+  };
+  const dropTools = (e, drop) => {
+    if (!drag) return;
+    const moved = !!drag.spots, at = moved && drop ? spotAt(e.clientX, e.clientY) : null;
+    if (moved) {
+      for (const k in drag.spots) drag.spots[k].remove();
+      Object.assign(bar.style, { transform: '', bottom: '', left: '', top: '' });
+      document.body.classList.remove('tools-dragging');
+    }
+    drag = null;
+    if (at && at !== toolsAt) setToolsAt(at);
+  };
+  grip.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone */ }
+    drag = { x: e.clientX, y: e.clientY, spots: null };
+  });
+  grip.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.spots) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return; startDrag(e); }
+    bar.style.left = (e.clientX - drag.dx) + 'px';
+    bar.style.top = (e.clientY - drag.dy) + 'px';
+    showSpots(e.clientX, e.clientY);
+  });
+  grip.addEventListener('pointerup', e => dropTools(e, true));
+  grip.addEventListener('pointercancel', e => dropTools(e, false));
+}
 
 /* ----- right-click on the canvas: everything you can do to this glyph ----- */
 
