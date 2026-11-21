@@ -755,3 +755,75 @@ body.scrubbing, body.scrubbing * { cursor: ew-resize !important; }
 /* the toolbar and the brush strip centre in the canvas left between the dock columns */
 #toolbar { left: calc(var(--dock-l, 0px) + (100vw - var(--dock-l, 0px) - var(--dock-r, 0px)) / 2); }
 #brushBar { left: var(--dock-l, 0px); right: var(--dock-r, 0px); max-width: calc(100vw - var(--dock-l, 0px) - var(--dock-r, 0px) - 16px); }
+
+/* ======================================================================================================================
+   Photoshop's arrangement, Figma's look: menu bar, a flush options bar under it, the tools in a column on the left edge,
+   dock columns flush with the window edges, windows separated by hairlines (no floating cards unless a window floats).
+   ====================================================================================================================== */
+:root { --top-h: 68px; --tool-w: 44px; }
+#menuBar { z-index: 14; }
+#optBar { position: fixed; top: var(--bar-h); left: 0; right: 0; height: 36px; z-index: 13; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+  background: var(--panel); border-bottom: 1px solid var(--border); white-space: nowrap; }
+#optTool { display: flex; align-items: center; gap: 6px; height: 22px; padding-right: 12px; border-right: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text); flex: none; }
+#optTool svg { width: 15px; height: 15px; }
+body.lbl-icons #optTool span { display: none; }
+#optBar #brushBar, #optBar #wordChip { position: static; transform: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  max-width: none; width: auto; left: auto; right: auto; top: auto; bottom: auto; z-index: auto; min-width: 0; }
+#optBar #brushBar[hidden], #optBar #wordChip[hidden], #textBar[hidden] { display: none; }
+#textBar { display: flex; align-items: center; gap: 6px; }
+#textBar select, #textBar .tb-num input { height: 24px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: 12px; padding: 0 6px; }
+#textBar select:hover, #textBar .tb-num input:hover { border-color: var(--border); }
+#textBar .tb-num { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+#textBar .tb-num input { width: 58px; }
+#textBar .tb-tog { width: 26px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--muted); font-weight: 700; }
+#textBar .tb-tog svg { width: 14px; height: 14px; }
+#textBar .tb-tog:hover { color: var(--text); background: var(--panel-2); }
+#textBar .tb-tog.on { color: #fff; background: var(--accent); }
+#textBar input[type="color"] { width: 30px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
+/* the tools: one column on the left edge, only what is used all the time (the rest is in Edit, View and Window) */
+#toolbar { top: var(--top-h); bottom: 0; left: 0 !important; transform: none !important; width: var(--tool-w); flex-direction: column; align-items: center; justify-content: flex-start;
+  gap: 2px; padding: 6px 0; border-radius: 0; border: 0; border-right: 1px solid var(--border); box-shadow: none; }
+#toolbar button { width: 34px; height: 34px; border-radius: 6px; }
+#toolbar .sep { display: none !important; }
+#toolbar #glyphChip { width: 34px; padding: 0; justify-content: center; font-size: 15px; margin-bottom: 6px; }
+#toolbar #glyphChip svg { display: none; }
+#toolbar #styleBtn, #toolbar #previewBtn, #toolbar #procBtn, #toolbar #brainBtn, #toolbar #matBtn, #toolbar #dUndo, #toolbar #dRedo, #toolbar #dGrid,
+#toolbar #dZoomOut, #toolbar #dZoom, #toolbar #dZoomIn, #toolbar #dLayers, #toolbar #dFit { display: none !important; }
+#menuBar #buildTag { display: none; }
+/* docked windows: flush, hairlines between, Figma headers */
+.panel.dock-left, .panel.dock-right { border-radius: 0; box-shadow: none; border: 0; }
+.panel.dock-right { border-left: 1px solid var(--border); }
+.panel.dock-left { border-right: 1px solid var(--border); }
+.panel.dock-below { border-top: 1px solid var(--border); }
+.panel.dock-left > .panel-head, .panel.dock-right > .panel-head { min-height: 32px; padding: 0 6px 0 12px; border-bottom: 0; }
+.panel.dock-left .p-title, .panel.dock-right .p-title { font-size: 11px; }
+.p-tab { font-size: 11px; padding: 3px 8px; }
+#toast { top: calc(var(--top-h) + 12px); }
+/* typing text on the canvas */
+.text-edit { position: fixed; z-index: 30; margin: 0; padding: 0; border: 1px dashed var(--accent); outline: none; resize: none; overflow: hidden; background: transparent;
+  white-space: pre; caret-color: var(--accent); }
+/* the Processor in Properties: a stack of cards */
+.ly-add { width: auto; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--canvas); color: var(--text); font-size: 11px; }
+.ly-add svg { width: 14px; height: 14px; }
+.ly-add:disabled { opacity: 0.4; }
+.proc-card { border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px 6px; margin: 4px 0 6px; }
+.proc-card.off > :not(.proc-head) { opacity: 0.45; }
+.proc-head { display: flex; align-items: center; gap: 4px; min-height: 28px; font-size: 12px; font-weight: 600; color: var(--text); }
+.proc-head .ly-ico { color: var(--text); }
+.proc-empty { font-size: 11px; color: var(--muted); padding: 2px 2px 6px; line-height: 1.4; white-space: normal; }
+/* the Colours window */
+#colourBody { padding: 8px 10px 10px; }
+.col-targets { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+.col-targets button { font-size: 11px; padding: 4px 0; }
+.col-now { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.col-pick { width: 44px; height: 30px; padding: 0 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas); cursor: pointer; }
+.col-hex { width: 76px; height: 26px; padding: 0 6px; background: var(--canvas); border: 1px solid transparent; border-radius: 4px; color: var(--text); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-transform: uppercase; user-select: text; }
+.col-hex:focus { border-color: var(--accent); outline: none; }
+.col-what { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.col-title { font-size: 11px; font-weight: 600; color: var(--muted); margin: 6px 0 5px; }
+.col-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.col-sw { aspect-ratio: 1; padding: 0; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.14); }
+.col-sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.col-add { background: var(--canvas); color: var(--muted); font-size: 14px; line-height: 1; }
+#p-material.dim-all .panel-body { opacity: 0.4; pointer-events: none; }
+#p-layers .ly-foot { display: none; }      /* (move, duplicate, delete: the ⋯ menu and right-click) */

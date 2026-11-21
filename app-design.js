@@ -22,7 +22,10 @@ function setDesignUI(o) {
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
-const selMedia = () => { const l = designSel && layerById(designSel); return l && l.kind === 'media' ? l : null; };
+// pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
+const isBox = l => l.kind === 'media' || l.kind === 'text';
+const boxOf = l => l.kind === 'text' ? { x: l.x, y: l.y, w: textLayout(l).w, h: textLayout(l).h } : { x: l.x, y: l.y, w: l.w, h: l.h };
+const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
 
 function layerPath(l) {
@@ -50,7 +53,7 @@ function designBox() {
   const add = (ax, ay, bx, by) => { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; };
   for (const l of font.design.layers) {
     if (!l.visible) continue;
-    if (l.kind === 'media') { add(l.x, l.y, l.x + l.w, l.y + l.h); continue; }
+    if (isBox(l)) { const b = boxOf(l); add(b.x, b.y, b.x + b.w, b.y + b.h); continue; }
     for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) add(s[i], s[i + 1], s[i], s[i + 1]);
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
@@ -135,6 +138,7 @@ const layerAdj = l => ({ ...ADJ_DEF, ...l.adj });
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 // the canvas filter for a layer's adjustments; k = device pixels per unit (blur is given in units)
 function filterOf(l, k) {
+  if (!l.adj || l.adj.off) return 'none';
   const a = layerAdj(l), f = [];
   if (a.brightness !== 100) f.push(`brightness(${a.brightness}%)`);
   if (a.contrast !== 100) f.push(`contrast(${a.contrast}%)`);
@@ -163,8 +167,18 @@ function paintLayer(c, l, forExport) {
       c.stroke(p);
       shadowOff();                      // (one shadow, under the outline)
     }
-    c.fillStyle = l.color || '#111111';
-    c.fill(p, 'nonzero');
+    const mi = matImage(l);
+    if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
+    else { c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
+  } else if (l.kind === 'text') {
+    if (!l._editing) {                  // (while typed in, the editor shows it)
+      const ol = layerOutline(l);
+      if (sh.on) shadowOn();
+      if (ol.on) { textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); }); shadowOff(); }
+      const mi = matImage(l);
+      if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
+      else textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
+    }
   } else {
     const src = mediaFrame(l);
     if (src) {
@@ -188,6 +202,44 @@ function paintLayer(c, l, forExport) {
   return moving;
 }
 const dprOf = c => c === ctx ? dpr : 1;
+
+/* ----- materials on ink and text layers (the Processor's Material, the Material window): material.js shading ----- */
+// The layer's ink becomes an alpha mask at about screen resolution, shaded by TGMaterial.shade, kept per layer until its
+// ink, its material or the zoom (by more than a quarter) changes. Rendered a moment after the last change, never mid-drag.
+const matCache = new WeakMap(), matQueue = new Set(), objTokens = new WeakMap();
+let matTimerD = 0, objTokenN = 0;
+const tokenOf = o => { if (!objTokens.has(o)) objTokens.set(o, ++objTokenN); return objTokens.get(o); };
+const matOn = l => l.kind !== 'media' && l.material && l.material.type !== 'none' && !l.material.off;
+const matKeyOf = l => (l.kind === 'ink' ? tokenOf(layerPath(l)) : textLayout(l).key + '|' + l.x + ',' + l.y) + '#' + JSON.stringify(l.material);
+function matImage(l) {
+  if (!matOn(l)) return null;
+  const want = Math.min(view.z * dpr, 90), key = matKeyOf(l), e = matCache.get(l);
+  if (!e || e.key !== key || Math.abs(e.want - want) / want > 0.25) { matQueue.add(l); clearTimeout(matTimerD); matTimerD = setTimeout(runDesignMat, 80); }
+  return e && e.key === key && e.canvas ? e : null;
+}
+function runDesignMat() {
+  if (drag) { matTimerD = setTimeout(runDesignMat, 200); return; }
+  for (const l of matQueue) if (matOn(l)) matCache.set(l, renderLayerMat(l));
+  matQueue.clear();
+  draw();
+}
+function renderLayerMat(l) {
+  const key = matKeyOf(l), want = Math.min(view.z * dpr, 90), b = layerBox(l);
+  if (!b) return { key, want, canvas: null };
+  const pad = 1.2, wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
+  const ppu = Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
+  const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu);
+  g.fillStyle = '#000';
+  if (l.kind === 'ink') g.fill(layerPath(l).p, 'nonzero'); else textPaint(g, l, (t, x, y) => g.fillText(t, x, y));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const src = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, l.material), w, h), 0, 0);
+  return { key, want, canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu };
+}
 // a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
 const scratchOf = new WeakMap();
 function scratchFor(c) {
@@ -238,7 +290,7 @@ function drawDesignLayers(c, forExport) {
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
-const mediaCorners = l => [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
+const mediaCorners = l => { const b = boxOf(l); return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]); };
 function drawDesignOverlay() {
   if (drag && drag.k === 'media' && drag.guides) {         // smart guides: what the picture snapped to
     ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
@@ -251,6 +303,7 @@ function drawDesignOverlay() {
   }
   drawSelection();
   drawRulers();
+  placeTextEditor();
 }
 function drawSelection() {
   const l = selMedia();
@@ -262,14 +315,15 @@ function drawSelection() {
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
   for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
-  ctx.fillText(`${Math.round(l.w * Z100)} × ${Math.round(l.h * Z100)}`, k[3][0], k[3][1] + 16);
+  const bx = boxOf(l);
+  ctx.fillText(l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`, k[3][0], k[3][1] + 16);
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
 const RULER = 18;
 function drawRulers() {
   if (!ui.rulers) return;
-  const top = BAR_H, z = view.z, upx = Z100;                // design px per unit
+  const top = TOP_H, left0 = TOOL_W, z = view.z, upx = Z100;      // (under the options bar, right of the tools)
   // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
   let step = 1;
   for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e7) { step = e; break; } }
@@ -277,19 +331,21 @@ function drawRulers() {
   const sub = step / (String(step)[0] === '5' ? 5 : String(step)[0] === '2' ? 4 : 10);
   ctx.save();
   ctx.fillStyle = 'rgba(37,37,37,0.94)';
+  ctx.translate(left0, 0);
   ctx.fillRect(0, top, cw, RULER); ctx.fillRect(0, top, RULER, chh - top);
   const l = selMedia();
   ctx.fillStyle = 'rgba(13,153,255,0.28)';
   if (l) {
-    ctx.fillRect(view.x + l.x * z, top, l.w * z, RULER);
-    ctx.fillRect(0, view.y + l.y * z, RULER, l.h * z);
+    const bx = boxOf(l);
+    ctx.fillRect(view.x - left0 + bx.x * z, top, bx.w * z, RULER);
+    ctx.fillRect(0, view.y + bx.y * z, RULER, bx.h * z);
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '9px Inter, system-ui, sans-serif'; ctx.lineWidth = 1;
   ctx.beginPath();
-  const v0x = Math.floor((RULER - view.x) / z * upx / sub) * sub;
+  const v0x = Math.floor((RULER + left0 - view.x) / z * upx / sub) * sub;
   for (let v = v0x; ; v += sub) {
-    const x = Math.round(view.x + v / upx * z) + 0.5;
+    const x = Math.round(view.x - left0 + v / upx * z) + 0.5;
     if (x > cw) break;
     if (x < RULER) continue;
     const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
@@ -308,7 +364,7 @@ function drawRulers() {
   ctx.stroke();
   if (mouseAt) {                        // where the pointer is
     ctx.strokeStyle = '#0d99ff'; ctx.beginPath();
-    ctx.moveTo(Math.round(mouseAt[0]) + 0.5, top); ctx.lineTo(Math.round(mouseAt[0]) + 0.5, top + RULER);
+    ctx.moveTo(Math.round(mouseAt[0] - left0) + 0.5, top); ctx.lineTo(Math.round(mouseAt[0] - left0) + 0.5, top + RULER);
     ctx.moveTo(0, Math.round(mouseAt[1]) + 0.5); ctx.lineTo(RULER, Math.round(mouseAt[1]) + 0.5);
     ctx.stroke();
   }
@@ -319,7 +375,7 @@ function drawRulers() {
 /* ----- smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin ----- */
 // Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
 function layerBox(l) {
-  if (l.kind === 'media') return [l.x, l.y, l.x + l.w, l.y + l.h];
+  if (isBox(l)) { const b = boxOf(l); return [b.x, b.y, b.x + b.w, b.y + b.h]; }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
@@ -346,7 +402,9 @@ function mediaAt(p) {                   // the top visible media layer under p (
   const ls = font.design.layers;
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
-    if (l.kind === 'media' && l.visible && p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) return l;
+    if (!isBox(l) || !l.visible) continue;
+    const b = boxOf(l);
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return l;
   }
   return null;
 }
@@ -367,7 +425,7 @@ function mediaDown(p) {
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { x: l.x, y: l.y, w: l.w, h: l.h }, snap: snapTargets(l.id), guides: [] };
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size }, snap: snapTargets(l.id), guides: [] };
   draw();
   return true;
 }
@@ -379,7 +437,7 @@ function mediaDragMove(p, e) {
   if (drag.corner < 0) {
     l.x = r.x + p.x - drag.at[0]; l.y = r.y + p.y - drag.at[1];
     if (snapping) {
-      const sx = snapOne([l.x, l.x + l.w / 2, l.x + l.w], T.xs, tol), sy = snapOne([l.y, l.y + l.h / 2, l.y + l.h], T.ys, tol);
+      const sx = snapOne([l.x, l.x + r.w / 2, l.x + r.w], T.xs, tol), sy = snapOne([l.y, l.y + r.h / 2, l.y + r.h], T.ys, tol);
       if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t }); }
       if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t }); }
     }
@@ -393,14 +451,15 @@ function mediaDragMove(p, e) {
     const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
     const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
     let w = Math.max(Math.abs(px - ax), 0.1), h = Math.max(Math.abs(py - ay), 0.1);
-    if (!e.shiftKey) { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }
-    l.x = left ? ax - w : ax; l.y = top ? ay - h : ay; l.w = w; l.h = h;
+    if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
+    l.x = left ? ax - w : ax; l.y = top ? ay - h : ay;
+    if (l.kind === 'text') l.size = r.size * w / r.w; else { l.w = w; l.h = h; }
   }
   drawSoon();
 }
 function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
-  if (!l || (l.x === r.x && l.y === r.y && l.w === r.w && l.h === r.h)) { hist.pop(); syncUndo(); }     // a click only: no history step
+  if (!l || (l.x === r.x && l.y === r.y && (l.kind === 'text' ? l.size === r.size : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
   draw(); layersSoon(); scheduleSave();
 }
 // arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
@@ -464,6 +523,7 @@ function duplicateLayer(id) {
   checkpoint();
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
+    : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
     : { ...l, id: layerId('M'), media: { ...l.media }, x: l.x + 1, y: l.y + 1 };
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
@@ -504,8 +564,9 @@ function designMenu(e) {
   const empty = designEmpty(), l = mediaAt(gpos(e)), ink = designInk();
   openPop([
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
-    l && (l.media.type !== 'image') && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
-    l && { label: 'Delete this picture', run: () => deleteLayer(l.id) },
+    l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
+    l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
+    l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-pmuv4w">
+<link rel="stylesheet" href="styles.css?v=20261121-pnshqv">
 </head>
 <body>
 
@@ -30,6 +30,9 @@
   </div>
 </div>
 
+<!-- the options bar (Photoshop): the tool in hand and what it can do; the word chip, brush strip and text options move in -->
+<div class="ui" id="optBar"><span id="optTool"></span></div>
+
 <!-- lettering mode: the word being drawn -->
 <div class="chip ui" id="wordChip" hidden>
   <input id="wordIn" spellcheck="false" maxlength="40" placeholder="Type a word" aria-label="Word to letter" autocomplete="off">
@@ -47,6 +50,7 @@
   <button data-tool="hand" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
   <button data-tool="move" title="Move glyph (V)"></button>
   <button data-slot="vector" class="has-more" title="Pen — hold or right-click for more"></button>
+  <button data-tool="text" class="design-only" title="Text (T)"></button>
   <button data-slot="draw" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
   <button data-slot="grid" class="has-more" title="Grid tools — hold or right-click for more"></button>
   <button data-tool="eraser" title="Eraser (E)"></button>
@@ -252,6 +256,7 @@
     <span class="p-title p-ico" title="Layers (Y)" aria-label="Layers" data-label="Layers"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></span>
     <span class="spacer"></span>
     <button id="lyPlace" class="icon-btn" title="Place an image, GIF or video (or drop files on the canvas)"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1.2"/><path d="M2.5 12l3.8-3.5 2.7 2.4 2-1.8 2.5 2.4"/></svg></button>
+    <button id="lyMore" class="icon-btn" title="More: new, move, duplicate, lock, delete"><svg viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.2"/></svg></button>
     <button id="lyAdd" class="icon-btn" title="New layer"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
@@ -262,6 +267,15 @@
       <button id="lyDup" class="icon-btn" title="Duplicate"><svg viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 10.5V3.5a1 1 0 011-1h6.5"/></svg></button>
       <button id="lyDel" class="icon-btn" title="Delete layer"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
   </div>
+</section>
+
+<section class="panel ui" id="p-colours" hidden>
+  <header class="panel-head">
+    <span class="p-title p-ico" title="Colours"><svg viewBox="0 0 16 16"><path d="M8 2a6 6 0 100 12c.9 0 1.3-.6 1.3-1.2 0-.8-.6-1-.6-1.8 0-.7.6-1.2 1.4-1.2H12a2 2 0 002-2C14 4.6 11.3 2 8 2z"/><circle cx="5" cy="7" r=".9" fill="currentColor"/><circle cx="7.5" cy="4.8" r=".9" fill="currentColor"/><circle cx="10.6" cy="5.6" r=".9" fill="currentColor"/></svg><span class="sr">Colours</span></span>
+    <span class="spacer"></span>
+    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="panel-body" id="colourBody"></div>
 </section>
 
 <section class="panel ui" id="p-props" hidden>
@@ -416,20 +430,22 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261121-pkx1gl"></script>
+<script src="app.js?v=20261121-pnshqv"></script>
 <script src="app-canvas.js?v=20261121-pmhl4p"></script>
-<script src="app-pointer.js?v=20261121-pk4oei"></script>
-<script src="app-finish.js?v=20261121-pk4oeh"></script>
+<script src="app-pointer.js?v=20261121-pnshqv"></script>
+<script src="app-finish.js?v=20261121-pnshqu"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261121-pmuv4w"></script>
-<script src="app-dock.js?v=20261121-pn1ax8"></script>
+<script src="app-ui.js?v=20261121-pnshqv"></script>
+<script src="app-dock.js?v=20261121-pny2rk"></script>
 <script src="app-scrub.js?v=20261121-pmwrni"></script>
-<script src="app-panels.js?v=20261121-pmhl4p"></script>
+<script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-pmk5zv"></script>
-<script src="app-lettering.js?v=20261121-pmhl4p"></script>
-<script src="app-hud.js?v=20261120-pathz2"></script>
-<script src="app-design.js?v=20261121-pl6io2"></script>
-<script src="app-layers.js?v=20261121-pmuv4w"></script>
+<script src="app-lettering.js?v=20261121-pnshqu"></script>
+<script src="app-hud.js?v=20261121-pnshqu"></script>
+<script src="app-design.js?v=20261121-pnshsu"></script>
+<script src="app-layers.js?v=20261121-pnshst"></script>
+<script src="app-text.js?v=20261121-pnshst"></script>
+<script src="app-colours.js?v=20261121-pnshst"></script>
 <script src="app-media.js?v=20261121-pkx1ig"></script>
 <script src="app-boot.js?v=20261121-pmwrni"></script>
 <script src="autoupdate.js?v=20261120-mb2"></script>

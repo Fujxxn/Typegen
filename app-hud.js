@@ -135,7 +135,7 @@ function showWingTip(anchor, o) {
     el.style.top = clamp(r.top + r.height / 2 - h / 2, BAR_H + 8, innerHeight - h - 8) + 'px';
   } else {
     el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
-    el.style.top = Math.max(BAR_H + 8, $('#brushBar').getBoundingClientRect().top - h - 10) + 'px';
+    el.style.top = Math.min(innerHeight - h - 8, $('#brushBar').getBoundingClientRect().bottom + 10) + 'px';
   }
   cancelAnimationFrame(wingTipRaf);
   const cvs = el.querySelector('canvas'), stamp = {};

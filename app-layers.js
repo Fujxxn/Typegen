@@ -26,7 +26,7 @@ function layerThumb(l) {
   const g = c.getContext('2d');
   g.scale(d, d);
   let bx;
-  if (l.kind === 'media') bx = [l.x, l.y, l.x + l.w, l.y + l.h];
+  if (isBox(l)) { const b = boxOf(l); bx = [b.x, b.y, b.x + b.w, b.y + b.h]; }
   else {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const ct of layerPath(l).cs) for (const s of ct) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
@@ -37,6 +37,7 @@ function layerThumb(l) {
   g.translate((W - w * k) / 2 - bx[0] * k, (H - h * k) / 2 - bx[1] * k);
   g.scale(k, k);
   if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); }
+  else if (l.kind === 'text') textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); });
   else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
   return c;
 }
@@ -57,7 +58,7 @@ function renderLayers() {
     eye.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { visible: !l.visible }); };
     const name = document.createElement('span');
     name.className = 'ly-name'; name.textContent = l.name;
-    name.title = (l.kind === 'ink' ? 'Drawing layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+    name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
     name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
     row.append(eye, layerThumb(l), name);
     if (l.kind === 'media' && l.media.type !== 'image') {
@@ -70,7 +71,8 @@ function renderLayers() {
     lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
     lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
     row.append(lock);
-    row.onclick = () => { if (l.kind === 'media' && tool !== 'move') setTool('move'); selectLayer(l.id); };
+    row.onclick = () => { if (isBox(l) && tool !== 'move' && tool !== 'text') setTool('move'); selectLayer(l.id); };
+    row.oncontextmenu = ev => { ev.preventDefault(); selectLayer(l.id); layerMenu(ev.clientX, ev.clientY); };
     row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', l.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
     row.addEventListener('dragend', () => row.classList.remove('dragging'));
     row.addEventListener('dragover', ev => {
@@ -97,6 +99,8 @@ function renderLayers() {
   $('#lyUp').disabled = i >= ls.length - 1;
   $('#lyDown').disabled = i <= 0;
   if (layout.props.open) renderProps();
+  renderColours(); syncTextBar();
+  if (layout.material.open) syncMaterial();
 }
 
 function renameLayer(l, el) {
@@ -118,10 +122,24 @@ function renameLayer(l, el) {
 
 $('#lyAdd').onclick = addInkLayer;
 $('#lyPlace').onclick = () => $('#mediaIn').click();
-$('#lyUp').onclick = () => { const l = currentLayer(); moveLayer(l.id, layerIndex(l.id) + 1); };
-$('#lyDown').onclick = () => { const l = currentLayer(); moveLayer(l.id, layerIndex(l.id) - 1); };
-$('#lyDup').onclick = () => duplicateLayer(currentLayer().id);
-$('#lyDel').onclick = () => deleteLayer(currentLayer().id);
+// what is used now and then sits one step away: the ⋯ button and a right-click on a row
+function layerMenu(x, y) {
+  const l = currentLayer(), i = layerIndex(l.id), n = font.design.layers.length;
+  openPop([
+    { label: 'New drawing layer', run: addInkLayer },
+    { label: 'New text', kbd: 'T', run: () => setTool('text') },
+    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
+    'sep',
+    { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
+    { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
+    { label: 'Duplicate', run: () => duplicateLayer(l.id) },
+    { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
+    { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
+    'sep',
+    { label: `Delete “${l.name}”`, kbd: 'Del', run: () => deleteLayer(l.id) },
+  ], x, y, false, 'layerMenu');
+}
+$('#lyMore').onclick = e => { if (justClosed('layerMenu')) return; const r = e.currentTarget.getBoundingClientRect(); layerMenu(r.right - 220, r.bottom + 4); };
 
 /* ----- the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows ----- */
 // Built again with the rows (renderLayers). Every label is an icon with its word as the tooltip; every switch is an
@@ -161,8 +179,9 @@ const PI = {                            // property icons, 16 x 16, drawn like t
 };
 const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
-const LY_SECTIONS = [['look', 'Layer: colour, blend, opacity, clipping'], ['tf', 'Transform: position, size, flip'], ['fx', 'Effects: shadow, outline'], ['adj', 'Adjust: brightness, contrast, colour, blur'], ['canvas', 'Canvas: background, rulers, snapping']];
-const lyFolded = new Set(['adj']);      // folded sections (this session)
+const LY_SECTIONS = [['look', 'Layer: colour, blend, opacity, clipping'], ['type', 'Type: font, size, weight, spacing'], ['tf', 'Transform: position, size, flip'],
+  ['proc', 'Processor: drop shadow, outline, colour & blur, material, stacked on this layer'], ['canvas', 'Canvas: background, rulers, snapping']];
+const lyFolded = new Set(['canvas']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
 const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
@@ -215,7 +234,7 @@ function renderProps() {
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {
-    if (k === 'tf' && ink) continue;
+    if ((k === 'tf' && l.kind !== 'media') || (k === 'type' && l.kind !== 'text')) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -227,27 +246,21 @@ function renderProps() {
 function sectionRows(key, l, ink) {
   const body = [];
   if (key === 'look') {
-    if (ink) body.push(pRow('colour', 'Ink colour', pColor(() => l.color || '#111111', v => { l.color = v; }, 'Ink colour')));
+    if (l.kind !== 'media') { const nm = ink ? 'Ink colour' : 'Text colour'; body.push(pRow('colour', nm, pColor(() => l.color || '#111111', v => { l.color = v; }, nm))); }
     body.push(pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }));
     body.push(pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; }, pct));
     body.push(tools(pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0)));
-  } else if (key === 'fx') {
-    const sh = layerShadow(l), ol = layerOutline(l), S = () => fxOf(l, 'shadow', SHADOW_DEF), O = () => fxOf(l, 'outline', OUTLINE_DEF);
-    body.push(tools(pToggle('shadow', 'Drop shadow', () => sh.on, v => { S().on = v; }), ink && pToggle('outline', 'Outline', () => ol.on, v => { O().on = v; })));
-    if (sh.on) body.push(mk('div', { className: 'ly-group', title: 'Drop shadow' },
-      pRow('colour', 'Shadow colour', pColor(() => sh.color, v => { S().color = v; }, 'Shadow colour')),
-      pSlider('opacity', 'Shadow opacity', 0, 100, 1, () => Math.round(sh.opacity * 100), v => { S().opacity = v / 100; }, pct),
-      pSlider('blur', 'Shadow blur', 0, 3, 0.02, () => sh.blur, v => { S().blur = v; }, pxOf),
-      pSlider('offx', 'Shadow offset X', -2, 2, 0.02, () => sh.x, v => { S().x = v; }, pxOf),
-      pSlider('offy', 'Shadow offset Y', -2, 2, 0.02, () => sh.y, v => { S().y = v; }, pxOf)));
-    if (ink && ol.on) body.push(mk('div', { className: 'ly-group', title: 'Outline' },
-      pRow('colour', 'Outline colour', pColor(() => ol.color, v => { O().color = v; }, 'Outline colour')),
-      pSlider('width', 'Outline width', 0.02, 2, 0.02, () => ol.width, v => { O().width = v; }, pxOf)));
-  } else if (key === 'adj') {
-    const a = layerAdj(l), adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => a[k], v => { fxOf(l, 'adj', ADJ_DEF)[k] = v; }, fmt);
-    body.push(tools(pAction('reset', 'Reset adjustments', () => { if (!l.adj) return; checkpoint(); delete l.adj; propDone(); })));
-    body.push(adj('brightness', 'Brightness', 0, 200, 1, pct), adj('contrast', 'Contrast', 0, 200, 1, pct), adj('saturate', 'Saturation', 0, 200, 1, pct),
-      adj('hue', 'Hue', -180, 180, 1, v => v + '°'), adj('blur', 'Blur', 0, 2, 0.02, pxOf), adj('grayscale', 'Greyscale', 0, 100, 1, pct), adj('invert', 'Invert', 0, 100, 1, pct));
+  } else if (key === 'type') {
+    const sel = (icon, title, opts, k, num) => pSelect(icon, title, opts, () => String(l[k]), v => { l[k] = num ? +v : v; if (textEd && textEd.l === l) placeTextEditor(); });
+    body.push(sel('font', 'Font', TEXT_FONTS.map(([v, n]) => [v, v === 'own' ? (font.name || 'This font') + ' (yours)' : n]), 'family'));
+    body.push(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true));
+    body.push(pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px'));
+    body.push(pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct));
+    body.push(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct));
+    body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; }),
+      ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; }))));
+  } else if (key === 'proc') {
+    body.push(...processorRows(l, ink));
   } else if (key === 'tf') {
     const m = l.media;
     body.push(mk('div', { className: 'ly-grid' },
@@ -268,4 +281,87 @@ function sectionRows(key, l, ink) {
       pToggle('snap', 'Snap to layers (hold Alt while dragging to move freely)', () => ui.snap !== false, v => setDesignUI({ snap: v }), false, false)));
   }
   return body;
+}
+
+/* ----- the Processor: what a layer is put through (any layer), added from a menu, each switched or removed ----- */
+// Items: Drop shadow, Outline (ink, text), Colour & blur (adjustments), Material (ink, text). An item is on the layer
+// while its object is (l.shadow, l.outline, l.adj, l.material); its switch is .on (shadow, outline) or .off (the others).
+const PROC_ITEMS = [
+  { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!l.shadow, add: l => { l.shadow = { ...SHADOW_DEF, on: true }; }, on: l => l.shadow.on, set: (l, v) => { l.shadow.on = v; } },
+  { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!l.outline, add: l => { l.outline = { ...OUTLINE_DEF, on: true }; }, on: l => l.outline.on, set: (l, v) => { l.outline.on = v; } },
+  { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
+  { key: 'material', name: 'Material', icon: 'material', only: l => l.kind !== 'media', has: l => !!l.material && l.material.type !== 'none',
+    add: l => { l.material = { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; }, on: l => !l.material.off, set: (l, v) => { l.material.off = !v; } },
+];
+Object.assign(PI, {
+  type: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
+  proc: '<rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/>',
+  material: '<circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.6a3 3 0 012.4-2.4"/>',
+  font: '<path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M12 6v7M10.5 6h3"/>',
+  weight: '<path d="M3 13L6 3h1.5l3 10M4.2 9.5h5.6" stroke-width="2"/>',
+  size: '<path d="M2 12.5L4.6 5h.8l2.6 7.5M2.8 10.3h4.4"/><path d="M9.5 12.5L12.6 3h1l3 9.5" transform="translate(-1 0)"/>',
+  tracking: '<path d="M3 3v10M13 3v10M5.5 8h5M7 6.5L5.5 8 7 9.5M9 6.5l1.5 1.5L9 9.5"/>',
+  leading: '<path d="M2.5 3h11M2.5 13h11M8 5v6M6.5 6.5L8 5l1.5 1.5M6.5 9.5L8 11l1.5-1.5"/>',
+  italic: '<path d="M7 3h5M4 13h5M10 3L6 13"/>',
+  alignleft: '<path d="M2.5 4h11M2.5 8h7M2.5 12h9"/>', aligncenter: '<path d="M2.5 4h11M4.5 8h7M3.5 12h9"/>', alignright: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
+  plus: '<path d="M8 3v10M3 8h10"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>', eyeon: LY_ICONS.eye, eyeoff: LY_ICONS.eyeOff,
+});
+function processorRows(l, ink) {
+  const rows = [];
+  const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
+  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add to the Processor', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
+  add.dataset.label = 'Add';
+  add.disabled = !avail.length;
+  add.onclick = () => {
+    const r = add.getBoundingClientRect();
+    openPop(avail.map(it => ({ label: it.name, run: () => { checkpoint(); it.add(l); lyFolded.delete('proc'); propDone(); } })), r.left, r.bottom + 4, false, 'procAdd');
+  };
+  rows.push(tools(add));
+  for (const it of PROC_ITEMS) {
+    if ((it.only && !it.only(l)) || !it.has(l)) continue;
+    const on = it.on(l);
+    const sw = mk('button', { className: 'ly-btn', type: 'button', title: on ? 'Switch off' : 'Switch on', innerHTML: `<svg viewBox="0 0 16 16">${on ? PI.eyeon : PI.eyeoff}</svg>` });
+    sw.onclick = () => { checkpoint(); it.set(l, !on); propDone(); };
+    const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove from the Processor', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
+    rm.onclick = () => { checkpoint(); delete l[it.key]; propDone(); };
+    const head = mk('div', { className: 'proc-head' }, pIcon(it.icon, it.name), mk('span', { className: 'spacer' }), sw, rm);
+    const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') }, head, ...procSettings(it.key, l));
+    rows.push(card);
+  }
+  if (!rows.slice(1).length) rows.push(mk('div', { className: 'proc-empty', textContent: 'Nothing yet: + adds a drop shadow, an outline, colour & blur or a material.' }));
+  return rows;
+}
+function procSettings(key, l) {
+  if (key === 'shadow') {
+    const sh = l.shadow;
+    return [pRow('colour', 'Colour', pColor(() => sh.color, v => { sh.color = v; }, 'Shadow colour')),
+      pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(sh.opacity * 100), v => { sh.opacity = v / 100; }, pct),
+      pSlider('blur', 'Blur', 0, 3, 0.02, () => sh.blur, v => { sh.blur = v; }, pxOf),
+      pSlider('offx', 'Offset X', -2, 2, 0.02, () => sh.x, v => { sh.x = v; }, pxOf),
+      pSlider('offy', 'Offset Y', -2, 2, 0.02, () => sh.y, v => { sh.y = v; }, pxOf)];
+  }
+  if (key === 'outline') {
+    const ol = l.outline;
+    return [pRow('colour', 'Colour', pColor(() => ol.color, v => { ol.color = v; }, 'Outline colour')),
+      pSlider('width', 'Width', 0.02, 2, 0.02, () => ol.width, v => { ol.width = v; }, pxOf)];
+  }
+  if (key === 'adj') {
+    const a = layerAdj(l), adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => a[k], v => { l.adj[k] = v; }, fmt);
+    return [adj('brightness', 'Brightness', 0, 200, 1, pct), adj('contrast', 'Contrast', 0, 200, 1, pct), adj('saturate', 'Saturation', 0, 200, 1, pct),
+      adj('hue', 'Hue', -180, 180, 1, v => v + '°'), adj('blur', 'Blur', 0, 2, 0.02, pxOf), adj('grayscale', 'Greyscale', 0, 100, 1, pct), adj('invert', 'Invert', 0, 100, 1, pct)];
+  }
+  if (key === 'material') {
+    const m = l.material, deg = v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°';
+    const typeSel = pSelect('material', 'Material', [['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['pencil', 'Pencil']], () => m.type, v => { Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); });
+    const rows = [typeSel, pRow('colour', 'Colour', pColor(() => m.tint, v => { m.tint = v; }, 'Material colour'))];
+    if (m.type === 'pencil') rows.push(pRow('colour', 'Halo', pColor(() => m.halo, v => { m.halo = v; }, 'Halo colour')),
+      pSlider('width', 'Halo width', 0, 0.88, 0.01, () => m.haloW, v => { m.haloW = v; }, v => v.toFixed(2)),
+      pSlider('grayscale', 'Grain', 0, 1, 0.01, () => m.grain, v => { m.grain = v; }, v => Math.round(v * 100) + '%'));
+    else rows.push(pSlider('opacity', 'Depth', 0, 1, 0.01, () => m.depth, v => { m.depth = v; }, v => Math.round(v * 100) + '%'),
+      pSlider('blur', 'Roughness', 0.03, 1, 0.01, () => m.rough, v => { m.rough = v; }, v => Math.round(v * 100) + '%'),
+      pSlider('brightness', 'Light', -3.14, 3.14, 0.02, () => m.light, v => { m.light = v; }, deg));
+    rows.push(tools(pAction('material', 'More material settings (Material window)', () => togglePanel('material', true))));
+    return rows;
+  }
+  return [];
 }

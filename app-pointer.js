@@ -408,7 +408,7 @@ const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 
 
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
   if (zoomKey && e.button === 0) return zoomDragStart(e);          // Z held: a zoom, not a stroke
   if (lettering() && !letteringDown(e)) return;
   const p = gpos(e), g = G();
@@ -424,6 +424,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.button !== 0) return;
   if (designing() && tool === 'move' && mediaDown(p)) return;                       // a picture: select, move, resize
+  if (designing() && tool === 'text') return textDown(p);                           // place or edit text
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)

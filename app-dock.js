@@ -11,22 +11,26 @@
 // it as tabs, the one in front, and its share of the column's height. Saved together under UI_KEY.
 
 const BAR_H = 32;                       // the menu bar's height (--bar-h in styles.css)
+// Photoshop's places, Figma's look: the options bar under the menu bar, the tools in a column on the left edge, the
+// dock columns flush with the window edges (no gaps, no cards: hairlines between windows). --top-h / --tool-w in CSS.
+const OPT_H = 36, TOP_H = BAR_H + OPT_H, TOOL_W = 44;
 const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typegen.layouts.v1';
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
-const DESIGN_ONLY = new Set(['layers', 'props']);
+const DESIGN_ONLY = new Set(['layers', 'props', 'colours']);
 const FLOAT_ONLY = new Set([]);         // (every window docks)
-const DOCK_TOP = BAR_H + 28, DOCK_GAP = 6, SLOT_HEAD = 34;
+const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 32;
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: true, x: 16, y: -1 },
   brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
   wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 }, processor: { open: false, x: 400, y: 70 },
-  brain: { open: false, x: 420, y: 90 }, layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 },
+  brain: { open: false, x: 420, y: 90 }, layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
 const LAYOUT_PRESETS = {
-  Design: { open: ['layers', 'props'], docks: { left: [], right: [['layers'], ['props']] }, f: { right: [1, 1.7] } },
+  Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['colours'], ['props', 'material'], ['layers']] }, f: { right: [0.85, 1.7, 1] } },
   Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style', 'processor'], ['preview']] }, f: { right: [1.3, 1] } },
   Lettering: { open: ['material'], docks: { left: [], right: [['material', 'processor']] } },
+  Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'material', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
 let docks = { left: { w: 260, slots: [] }, right: { w: 272, slots: [] } };
@@ -42,7 +46,7 @@ docks.left.slots.push({ ids: ['glyphs'], active: 'glyphs', f: 1 });
 docks.right.slots.push({ ids: ['style', 'processor'], active: 'style', f: 1 });
 try {
   const saved = JSON.parse(localStorage.getItem(UI_KEY));
-  if (saved && saved.panels && saved.docks) { for (const id in layout) Object.assign(layout[id], saved.panels[id]); docks = cleanDocks(saved.docks) || docks; }
+  if (saved && saved.panels && saved.docks) { for (const id in layout) Object.assign(layout[id], saved.panels[id]); docks = cleanDocks(saved.docks) || docks; if (!saved.panels.colours) { layout.colours.open = true; docks.right.slots.unshift({ ids: ['colours'], active: 'colours', f: 0.85 }); } }      // (a layout from before Colours: it goes on top of the right column, once)
   else {                                 // the one-window-per-edge layout before: keep what was open and where it floated
     const old = JSON.parse(localStorage.getItem(UI_KEY_OLD));
     if (old) for (const id in layout) if (old[id]) { const o = old[id]; Object.assign(layout[id], { open: !!o.open, x: o.x, y: o.y }); }
@@ -98,12 +102,12 @@ function applyPanels() {
   const placed = new Set();
   for (const id of PANEL_IDS) renderTabs(panelEl(id), null);      // (tabs are drawn again below, only where a place shows several)
   for (const side of ['left', 'right']) {
-    const cols = columnSlots(side), w = docks[side].w, x = side === 'left' ? 8 : innerWidth - w - 8;
-    const top = DOCK_TOP, total = innerHeight - 8 - top - DOCK_GAP * Math.max(0, cols.length - 1);
+    const cols = columnSlots(side), w = docks[side].w, x = side === 'left' ? TOOL_W : innerWidth - w;
+    const top = DOCK_TOP, total = innerHeight - top - DOCK_GAP * Math.max(0, cols.length - 1);
     const sumF = cols.reduce((a, c) => a + c.slot.f, 0) || 1;
     let y = top;
     cols.forEach((c, k) => {
-      const h = k === cols.length - 1 ? innerHeight - 8 - y : Math.max(SLOT_HEAD + 30, Math.round(total * c.slot.f / sumF));
+      const h = k === cols.length - 1 ? innerHeight - y : Math.max(SLOT_HEAD + 30, Math.round(total * c.slot.f / sumF));
       const active = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0];
       c.slot.active = active;
       for (const id of c.slot.ids) {
@@ -112,6 +116,7 @@ function applyPanels() {
         el.hidden = id !== active || !shownIn(id);
         el.classList.toggle('dock-left', side === 'left'); el.classList.toggle('dock-right', side === 'right');
         el.classList.remove('peek', 'floating');
+        el.classList.toggle('dock-below', k > 0);      // (a hairline above it, not a gap)
         if (id === active) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
         renderTabs(el, id === active && c.vis.length > 1 ? c.vis : null, active, c.slot);      // (on the window in front only)
       }
@@ -130,7 +135,7 @@ function applyPanels() {
     renderTabs(el, null);
     if (isPeek) { Object.assign(el.style, { left: '', top: '', width: '', height: '' }); continue; }
     if (st.y < 0) st.y = innerHeight - 290;         // clear of the toolbar and the brush status strip
-    Object.assign(el.style, { left: clamp(st.x, 0, innerWidth - 120) + 'px', top: clamp(st.y, BAR_H + 2, innerHeight - 60) + 'px', width: st.w ? st.w + 'px' : '', height: st.h ? st.h + 'px' : '' });
+    Object.assign(el.style, { left: clamp(st.x, 0, innerWidth - 120) + 'px', top: clamp(st.y, TOP_H + 2, innerHeight - 60) + 'px', width: st.w ? st.w + 'px' : '', height: st.h ? st.h + 'px' : '' });
   }
   for (const id in layout) layout[id].dock = slotOf(id)?.side || null;
   const ins = insets();
@@ -163,8 +168,8 @@ function renderTabs(el, ids, active, slot) {
 
 // Space on the canvas the dock columns cover, so the glyph frame centres in what is left.
 function insets() {
-  const l = columnSlots('left').length ? docks.left.w + 16 : 0, r = columnSlots('right').length ? docks.right.w + 16 : 0;
-  return { l, r, t: BAR_H + 20, b: 104 };       // toolbar plus the brush status strip
+  const l = TOOL_W + (columnSlots('left').length ? docks.left.w : 0) + 12, r = (columnSlots('right').length ? docks.right.w : 0) + 12;
+  return { l, r, t: TOP_H + (designing() && ui.rulers ? 18 : 0) + 16, b: 16 };
 }
 
 function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
@@ -173,6 +178,8 @@ function afterShow(id) {
   if (id === 'processor') processor.render();
   if (id === 'brain') brainRender();
   if (id === 'layers' || id === 'props') renderLayers();
+  if (id === 'colours') renderColours();
+  if (id === 'material') syncMaterial();
 }
 function togglePanel(id, open = !layout[id].open) {
   if (layout[id].open === open) return;
@@ -194,13 +201,13 @@ function setPeek(on) {
 // a docked window's header -> its tabs; the upper / lower half of a docked window -> a new place above / below it.
 function dropTarget(px, py, id) {
   const hint = r => r;
-  if (px < 48 || px > innerWidth - 48) {
-    const side = px < 48 ? 'left' : 'right', rs = slotRects.filter(s => s.side === side);
+  if (px < TOOL_W + 48 || px > innerWidth - 48) {
+    const side = px < TOOL_W + 48 ? 'left' : 'right', rs = slotRects.filter(s => s.side === side);
     const k = rs.findIndex(s => py < s.rect.top + s.rect.height / 2);
     const index = k < 0 ? docks[side].slots.length : rs[k].i;
-    const w = docks[side].w, x = side === 'left' ? 8 : innerWidth - w - 8;
+    const w = docks[side].w, x = side === 'left' ? TOOL_W : innerWidth - w;
     const r = rs.length ? (k < 0 ? { left: x, top: rs[rs.length - 1].rect.top + rs[rs.length - 1].rect.height - 40, width: w, height: 40 } : { left: x, top: rs[k].rect.top, width: w, height: 40 })
-      : { left: x, top: DOCK_TOP, width: w, height: innerHeight - 8 - DOCK_TOP };
+      : { left: x, top: DOCK_TOP, width: w, height: innerHeight - DOCK_TOP };
     return { side, index, rect: hint(r) };
   }
   for (const s of slotRects) {
@@ -276,11 +283,11 @@ function placeSplitters() {
   for (const side of ['left', 'right']) {
     const rs = slotRects.filter(s => s.side === side);
     if (!rs.length) continue;
-    const w = docks[side].w, x = side === 'left' ? 8 + w : innerWidth - w - 8 - 6;
-    parts.push({ kind: 'col', side, style: { left: x + 'px', top: DOCK_TOP + 'px', width: '6px', height: (innerHeight - 8 - DOCK_TOP) + 'px' } });
+    const w = docks[side].w, x = side === 'left' ? TOOL_W + w - 3 : innerWidth - w - 3;
+    parts.push({ kind: 'col', side, style: { left: x + 'px', top: DOCK_TOP + 'px', width: '6px', height: (innerHeight - DOCK_TOP) + 'px' } });
     for (let k = 0; k + 1 < rs.length; k++) {
       const a = rs[k].rect;
-      parts.push({ kind: 'row', side, k, style: { left: a.left + 'px', top: (a.top + a.height) + 'px', width: a.width + 'px', height: DOCK_GAP + 'px' } });
+      parts.push({ kind: 'row', side, k, style: { left: a.left + 'px', top: (a.top + a.height - 3) + 'px', width: a.width + 'px', height: '6px' } });
     }
   }
   splitBox.replaceChildren(...parts.map(p => {
@@ -362,7 +369,7 @@ function deleteLayout(name) {
 }
 // Window menu: every window (show / hide) and the layouts
 function windowMenuItems() {
-  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', processor: 'Processor', brain: 'Brush AI', layers: 'Layers', props: 'Properties', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
+  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', processor: 'Brush processor', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
   const saved = Object.keys(savedLayouts());
   return [
     ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), checked: layout[id].open, run: () => togglePanel(id) })),
@@ -374,3 +381,16 @@ function windowMenuItems() {
   ].filter(Boolean);
 }
 window.addEventListener('resize', () => { applyPanels(); });
+
+/* ----- the options bar (Photoshop): what the tool in hand can do, under the menu bar ----- */
+// #optBar is one flush row: the tool's name, then the word (lettering), the brush strip and the text options, each shown
+// when it applies (they keep their own show / hide logic).
+const optBar = $('#optBar');
+optBar.append($('#wordChip'), $('#brushBar'));
+function syncOptBar() {
+  const name = TOOL_INFO[tool] ? TOOL_INFO[tool][0].split(' — ')[0] : '';
+  $('#optTool').innerHTML = (ICONS[tool] ? icon(tool) : '') + '<span></span>';
+  $('#optTool span').textContent = name;
+  $('#optTool').title = name;
+  if (typeof syncTextBar === 'function') syncTextBar();
+}

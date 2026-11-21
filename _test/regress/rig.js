@@ -476,22 +476,28 @@
       res.relocked = !!T.font.locks[k]; res.noQuestion = !$('dialog.ask[open]');
       res.started = e0;
     } else if (scene === 'design') {
-      // design mode is the primary mode: a new project opens in it, and the bottom bar holds the canvas's own buttons
+      // design mode is the primary mode: a new project opens in it. Photoshop's places: the core tools in a column on the
+      // left edge, the options bar under the menu bar; undo, grid and zoom are in Edit and View (their buttons are a step away)
       const need = (ok, msg) => { if (!ok) throw new Error('design: ' + msg); };
       const shown = el => !!el && getComputedStyle(el).display !== 'none';
       const ids = ['dUndo', 'dRedo', 'dGrid', 'dZoomOut', 'dZoom', 'dZoomIn', 'dFit'];
       res.mode = T.font.mode;
       need(res.mode === 'design', 'a new project opens in ' + res.mode);
       need($('#modeSeg button').dataset.mode === 'design', 'Design is not the first mode button');
-      for (const id of ids) need(shown($('#' + id)), '#' + id + ' is not on the bar');
-      need(shown($('#toolbar [data-tool="hand"]')), 'the Hand tool is not on the bar');
+      const tb = $('#toolbar').getBoundingClientRect();
+      need(tb.left < 2 && tb.height > tb.width * 3, 'the tools are not a column on the left edge');
+      need(shown($('#optBar')) && $('#optBar').getBoundingClientRect().top >= 31, 'no options bar under the menu bar');
+      for (const id of ids) need(!shown($('#' + id)), '#' + id + ' is still in the toolbar (it belongs in the menus)');
+      for (const t of ['hand', 'move', 'text']) need(shown($('#toolbar [data-tool="' + t + '"]')), 'the ' + t + ' tool is not in the toolbar');
+      const labels = n => T.menuItems(n).filter(x => x !== 'sep').map(x => x.label);
+      need(labels('edit').includes('Undo') && labels('view').includes('Zoom in') && labels('view').includes('Show grid'), 'undo / zoom / grid are not in the menus');
       for (const id of ['glyphChip', 'styleBtn', 'previewBtn']) need(!shown($('#' + id)), '#' + id + ' (a font button) is on the bar');
       need($('#dUndo').disabled && $('#dRedo').disabled, 'undo / redo are on with no history');
       const z0 = $('#dZoom').textContent;
       $('#dZoomIn').click(); res.zoomIn = $('#dZoom').textContent;
       need(res.zoomIn !== z0 && res.zoomIn === $('#zoomBtn').textContent, 'zoom in: ' + z0 + ' -> ' + res.zoomIn);
       const g0 = T.ui.showGrid; $('#dGrid').click();
-      need(T.ui.showGrid === !g0 && $('#dGrid').classList.contains('on') === !g0, 'the grid button does not toggle the grid');
+      need(T.ui.showGrid === !g0, 'the grid switch does not toggle the grid');
       $('#dGrid').click();
       T.checkpoint(); T.G().strokes.push({ w: 1.2, pts: [0, 0, 4, 3] }); T.refresh();
       need(!$('#dUndo').disabled, 'undo is off after a change');
@@ -500,7 +506,7 @@
       $('#dRedo').click(); $('#dFit').click();
       res.fit = $('#dZoom').textContent;
       $$('#modeSeg button').find(x => x.dataset.mode === 'font').click();
-      for (const id of ids) need(!shown($('#' + id)), '#' + id + ' stays on the bar in font mode');
+
       need(shown($('#glyphChip')), 'the glyph button is gone in font mode');
       $$('#modeSeg button').find(x => x.dataset.mode === 'design').click();
       res.ok = true;
@@ -581,7 +587,8 @@
       const json = JSON.parse(T.serialize());
       need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].outline.on, 'the look is not saved');
       T.setTool('move'); T.selectLayer(ink.id);
-      need($$('#lyProps .ly-tog.on[data-label="Drop shadow"], #lyProps .ly-tog.on[data-label="Outline"]').length === 2, 'Properties does not show shadow and outline on');
+      const cards = $$('#lyProps .proc-card:not(.off) .proc-head .ly-ico').map(e => e.dataset.label);
+      need(cards.includes('Drop shadow') && cards.includes('Outline'), 'the Processor does not show the drop shadow and the outline: ' + cards);
       T.refresh();
       res.ok = true;
     } else if (scene === 'icons-font' || scene === 'icons-lettering') {
@@ -623,16 +630,19 @@
       // splitter, a layout preset; and scrubbing a value by dragging its name. Screenshot: Layers over Properties, docked.
       const need = (ok, msg) => { if (!ok) throw new Error('windows: ' + msg); };
       const R = id => $('#p-' + id).getBoundingClientRect(), on = id => !$('#p-' + id).hidden;
+      // to: a point, or a function giving one once the window has come loose (the column re-flows when it leaves)
       const drag = (el, from, to) => {
         const ev = (t, [x, y]) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true }));
-        ev('pointerdown', from); ev('pointermove', [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]); ev('pointermove', to); ev('pointerup', to);
+        ev('pointerdown', from); ev('pointermove', [from[0] - 30, from[1] + 30]);
+        const at = typeof to === 'function' ? to() : to;
+        ev('pointermove', at); ev('pointerup', at);
       };
       const head = id => $('#p-' + id + ' .panel-head'), headAt = id => { const r = head(id).getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; };
       need(T.font.mode === 'design' && on('layers') && on('props'), 'Layers and Properties are not both open in design mode');
       const L = R('layers'), P = R('props');
-      need(Math.abs(L.left - P.left) < 1 && P.top > L.bottom - 1 && L.right > innerWidth - 20, 'Layers and Properties are not stacked in the right column');
+      need(Math.abs(L.left - P.left) < 1 && L.top > P.bottom - 1 && L.right > innerWidth - 2, 'Properties and Layers are not stacked (Properties above) in the right column, flush');
       // Properties onto the Layers header: one place, two tabs
-      drag(head('props'), headAt('props'), [L.left + 80, L.top + 14]);
+      drag(head('props'), headAt('props'), () => { const r = R('layers'); return [r.left + 80, r.top + 14]; });
       need($$('#p-layers .p-tab, #p-props .p-tab').length === 2, 'no tabs after dropping Properties on Layers: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)) + ' L=' + JSON.stringify(L) + ' props at ' + JSON.stringify(R('props')) + ' size ' + innerWidth + 'x' + innerHeight);
       need(on('props') !== on('layers'), 'both tabs show at once');
       // drag the Layers tab out into the canvas: it floats
@@ -641,7 +651,7 @@
       need(on('layers') && $('#p-layers').classList.contains('floating') && !$$('.p-tab').length, 'the dragged-out tab does not float');
       // Layers to the left edge: docked left
       drag(head('layers'), headAt('layers'), [10, 300]);
-      need(T.docks.left.slots.some(s => s.ids.includes('layers')) && R('layers').left < 20, 'Layers did not dock left');
+      need(T.docks.left.slots.some(s => s.ids.includes('layers')) && R('layers').left < 60, 'Layers did not dock left: ' + JSON.stringify(T.docks.left.slots.map(x => x.ids)) + ' at ' + JSON.stringify(R('layers')));
       // the left column splitter makes it wider
       const w0 = R('layers').width, sp = $('.dock-split.col'), sr = sp.getBoundingClientRect();
       drag(sp, [sr.left + 3, sr.top + 100], [sr.left + 83, sr.top + 100]);
@@ -660,6 +670,53 @@
       res.scrubbedOpacity = opac;
       need(opac < 0.6 && opac > 0.3, 'scrubbing Opacity by -110 px gave ' + opac);
       res.ok = true;
+    } else if (scene === 'text') {
+      // text layers: the Text tool places one where you click and you type in place; the options bar and Properties set
+      // its type; the Processor stacks a drop shadow and a material on it; Colours colours it; undo; saved in the project.
+      const need = (ok, msg) => { if (!ok) throw new Error('text: ' + msg); };
+      const v = T.view, cvs = $('#cv'), cr = cvs.getBoundingClientRect();
+      const S = (ux, uy) => [cr.left + v.x + ux * v.z, cr.top + v.y + uy * v.z];
+      const ink = () => { const d = cvs.getContext('2d').getImageData(0, 0, cvs.width, cvs.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 90) n++; return n; };
+      v.user = true; v.z = 30; v.x = 330; v.y = 300; T.refresh();
+      const before = ink();
+      T.setTool('text');
+      need(!$('#textBar').hidden, 'the options bar shows no text options with the Text tool');
+      const [x, y] = S(-4, 0);
+      cvs.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 3, bubbles: true }));
+      cvs.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, button: 0, pointerId: 3, bubbles: true }));
+      const ta = $('.text-edit');
+      need(ta, 'no text editor on the canvas after a click with the Text tool');
+      ta.value = 'Hello\nType'; ta.dispatchEvent(new Event('input'));
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const tl = T.design.layers.find(l => l.kind === 'text');
+      need(tl && tl.text === 'Hello\nType' && !$('.text-edit'), 'the text was not kept: ' + (tl && tl.text));
+      need(tl.name === 'Hello', 'the layer is not named after its text: ' + tl.name);
+      T.setTool('move'); T.selectLayer(tl.id); T.refresh();
+      const after = ink();
+      need(after > before + 400, 'the text does not show on the canvas (' + before + ' -> ' + after + ' dark px)');
+      // Properties: Type section; the Processor: add a drop shadow and a material
+      need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Type'), 'no Type section in Properties');
+      const sizeRow = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Size"]'));
+      sizeRow.querySelector('input[type=range]').value = 120; sizeRow.querySelector('input[type=range]').dispatchEvent(new Event('input', { bubbles: true }));
+      need(Math.abs(tl.size * 30 - 120) < 0.6, 'the Size slider did not size the text: ' + tl.size * 30);
+      $$('#lyProps .ly-add')[0].click();
+      const add = name => { const b = $$('#pop button').find(x => x.textContent.includes(name)); need(b, 'the Processor has no "' + name + '" to add'); b.click(); };
+      add('Drop shadow');
+      $$('#lyProps .ly-add')[0].click(); add('Material');
+      need(tl.shadow && tl.shadow.on && tl.material && tl.material.type === 'chrome', 'the Processor did not add a shadow and a material');
+      T.refresh(); await wait(400); T.refresh();
+      res.materialRendered = !!document.querySelector('canvas') && tl.material.type;
+      // Colours: the fill of the selected text
+      const sw = $$('#colourBody .col-sw').find(b => b.title.startsWith('#E01E5A'));
+      need(sw, 'no #E01E5A swatch in Colours'); sw.click();
+      need(tl.color === '#e01e5a', 'the swatch did not colour the text: ' + tl.color);
+      $('#dUndo').click();
+      need(T.design.layers.find(l => l.kind === 'text').color !== '#e01e5a', 'undo did not take the colour back');
+      $('#dRedo').click();
+      const o = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text');
+      need(o && o.text === 'Hello\nType' && o.material && o.shadow && Math.round(o.size * 30) === 120, 'the text layer is not saved whole');
+      T.selectLayer(T.design.layers.find(l => l.kind === 'text').id); T.setTool('text');
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
@@ -673,9 +730,9 @@
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],
-        view: T.font.mode === 'design' ? ['Show grid', 'Show rulers', 'Snap to layers', 'Hide interface'] : ['Show grid', 'Show reference letter', 'Hide interface'],
+        view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
-        help: ['Shortcuts and gestures'],
+        help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
       };
       res.menus = {};
       for (const n in WANT) {

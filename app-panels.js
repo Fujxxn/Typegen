@@ -562,7 +562,7 @@ function syncBarPop(chips) {
   barPopEl.hidden = false;
   const r = anchor.getBoundingClientRect(), w = barPopEl.offsetWidth;
   barPopEl.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
-  barPopEl.style.bottom = (innerHeight - r.top + 10) + 'px';
+  barPopEl.style.top = (r.bottom + 8) + 'px'; barPopEl.style.bottom = 'auto';      // (the strip sits in the options bar: open below it)
 }
 const closeBarPop = () => { if (barPop) { barPop = null; barState = ''; syncBar(); } };
 document.addEventListener('pointerdown', e => { if (barPop && !barPopEl.contains(e.target) && !e.target.closest('.bb-chip')) closeBarPop(); }, true);

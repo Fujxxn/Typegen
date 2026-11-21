@@ -609,6 +609,7 @@ cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('dblclick', e => {
+  if (designing() && tool !== 'pen') { const t = textAt(gpos(e)); if (t && !t.locked) { setTool('text'); designSel = t.id; return editText(t, false); } }      // edit text in place
   if (tool === 'pen') return finishPen();          // double-click ends the outline
   if (tool !== 'node') return;
   const p = gpos(e), hn = hitNode(p);

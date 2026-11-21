@@ -72,10 +72,11 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff' }; };
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'shadow', 'outline', 'adj'];
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'shadow', 'outline', 'adj', 'material'];
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
+let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
 function designInk() {
   const d = font.design, ls = d.layers;
@@ -92,8 +93,10 @@ function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; return o; };
-  o.design = { active: font.design.active, bg: font.design.bg, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
+    : l.kind === 'text'
+    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y }
     : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
@@ -188,8 +191,14 @@ function cleanLook(l, out) {
   if (sh && typeof sh === 'object') out.shadow = { on: !!sh.on, color: isHex(sh.color) ? sh.color : '#000000', opacity: n(sh.opacity, 0, 1, 0.35), blur: n(sh.blur, 0, 10, 0.5), x: n(sh.x, -10, 10, 0.2), y: n(sh.y, -10, 10, 0.3) };
   const ol = l.outline;
   if (ol && typeof ol === 'object') out.outline = { on: !!ol.on, color: isHex(ol.color) ? ol.color : '#0d99ff', width: n(ol.width, 0.01, 5, 0.3) };
+  const m = l.material;
+  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'pencil'].includes(m.type)) {
+    const d = LT.newMaterial();
+    out.material = { type: m.type, off: !!m.off };
+    for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
+  }
   const a = l.adj;
-  if (a && typeof a === 'object') out.adj = { brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
+  if (a && typeof a === 'object') out.adj = { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
     hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };
 }
 // Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
@@ -199,6 +208,7 @@ function cleanDesign(od) {
   const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
+  if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   for (const l of od.layers.slice(0, 200)) {
@@ -209,9 +219,15 @@ function cleanDesign(od) {
       if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) continue;
       out = { kind: 'media', paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) },
         x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else if (l.kind === 'text') {
+      out = { kind: 'text', text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
+        family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
+        size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
+        tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right'].includes(l.align) ? l.align : 'left',
+        x: num(l.x, 0), y: num(l.y, 0) };
     } else out = ink(l, 'Layer');
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
-      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
+      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
     cleanLook(l, out);
     d.layers.push(out);
@@ -709,6 +725,7 @@ function flushDeferred() {
 
 function glyphChanged(cp = curCp) {
   if (designing()) return designChanged();
+  ownFontDirty = true;
   if (lettering()) return pieceChanged(active);
   cache.delete(cp);
   if (drag) {                             // mid-drag: paint at the next frame, the rest later (see redraw pacing above)
@@ -730,6 +747,7 @@ function redrawAll() {                  // every glyph drawn again, nothing save
   drawPreview();
 }
 function fontChanged() {
+  ownFontDirty = true;
   if (designing()) return designChanged(true, true);
   if (lettering()) return pieceChanged();
   cache.clear();

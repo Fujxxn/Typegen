@@ -32,11 +32,12 @@ const ICONS = {
   shape: '<path d="M8 1.5c1.5 3.5 4.5 5 6.5 6.5-2 1.5-5 3-6.5 6.5C6.5 11 3.5 9.5 1.5 8 3.5 6.5 6.5 5 8 1.5z"/>',
   paint: '<path d="M2 13.5c3-1 4.5-3.5 6-6.5S11.5 2 14 1.5"/><path d="M3.5 13c2.5-.2 4.6-2 6.4-4.6" stroke-width="3"/>',
   hand: '<path d="M5 8.5V4a1 1 0 012 0v3.5V3a1 1 0 012 0v4.5V4a1 1 0 012 0v5.5c0 2.8-1.8 4.5-4 4.5-1.6 0-2.6-.7-3.4-2L2.4 9.3a1 1 0 011.6-1.1L5 9.5"/>',
+  text: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
@@ -49,6 +50,8 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 function setTool(t) {
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
   if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
+  if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
+  if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();
   if (t !== 'node') sel = null;
   tool = t;
@@ -60,9 +63,10 @@ function setTool(t) {
     b.classList.toggle('on', name === t);
     if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]} (${TOOL_INFO[name][1]}) — hold or right-click for more`;
   });
-  cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : 'crosshair';
+  cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
   draw();
+  if (typeof syncOptBar === 'function') syncOptBar();
 }
 
 /* ----- one shared popup: main menu, right-click menu, tool flyouts ----- */
@@ -184,7 +188,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
     if (tool === 'shape') items.push('sep', ...shapeMenuItems());
     else if (tool === 'brush' && ui.nib.startsWith('brush:') && ribOf(ui.nib.slice(6))) items.push('sep', ...ribMenuItems());
   }
-  openPop(items, r.left - 6, r.top, true, owner);
+  openPop(items, r.right + 6, r.top, false, owner);         // (beside the vertical toolbar)
 }
 
 let holdTimer = 0, held = false;
@@ -280,6 +284,13 @@ function menuItems(name) {
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
       designing() && { label: 'Snap to layers', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
+      'sep',
+      { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
+      { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
+      { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
+      { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
+      'sep',
       { label: 'Hide interface', kbd: '\\', run: toggleZen },
     ],
     window: () => [
@@ -290,6 +301,8 @@ function menuItems(name) {
     ],
     help: () => [
       { label: 'Shortcuts and gestures', kbd: '?', run: () => toggleHelp(true) },
+      'sep',
+      { label: 'Typegen ' + ($('#buildTag').textContent || '').trim(), disabled: true, run: () => {} },
     ],
   }[name];
   return items ? items().filter(Boolean) : [];
@@ -628,6 +641,7 @@ document.addEventListener('keydown', e => {
   if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
+  if (designing() && k === 't' && !e.shiftKey) return setTool('text');
   if (k === 't') return togglePanel('preview');
   if (k === 'n' && e.shiftKey) return togglePanel('processor');
   if (k === 'n') return togglePanel('brush');

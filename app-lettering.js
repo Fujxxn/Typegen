@@ -425,8 +425,18 @@ $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target
 
 /* ----- material panel ----- */
 const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%' };
+// the material the window edits: the lettering piece's, or the selected design layer's (attach: give it one to edit)
+function matTarget(attach) {
+  if (!designing()) return piece().material;
+  const l = currentLayer();
+  if (l.kind === 'media') return null;
+  if (!l.material && attach) l.material = LT.newMaterial();
+  return l.material || LT.newMaterial();
+}
+function matChanged(quick) { if (designing()) { draw(); renderLayers(); scheduleSave(); } else if (quick) scheduleMaterial(0); else pieceChanged(); }
 function syncMaterial() {
-  const m = piece().material;
+  const m = matTarget(false) || LT.newMaterial();
+  $('#p-material').classList.toggle('dim-all', !matTarget(false));
   $$('#matSeg button').forEach(b => b.classList.toggle('on', b.dataset.mat === m.type));
   $$('[data-mat-k]').forEach(el => {
     const k = el.dataset.matK;
@@ -439,22 +449,24 @@ function syncMaterial() {
   $('#matBtn').classList.toggle('on', layout.material.open);
 }
 $$('#matSeg button').forEach(b => b.onclick = () => {
+  if (!matTarget(false)) return toast('Materials work on drawing and text layers');
   checkpoint();
-  const m = piece().material;
-  m.type = b.dataset.mat;
+  const m = matTarget(true);
+  m.type = b.dataset.mat; delete m.off;
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
-  syncMaterial(); pieceChanged();
+  syncMaterial(); matChanged();
 });
 $$('[data-mat-k]').forEach(el => {
   const k = el.dataset.matK;
   el.addEventListener('input', () => {
+    if (!matTarget(false)) return;
     gesture(el);
-    const m = piece().material;
+    const m = matTarget(true);
     m[k] = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : +el.value;
     matLow = el.type === 'range';                                                    // quick and coarse while the slider moves
     syncMaterial();
-    if (k === 'shadow') draw(); else scheduleMaterial(0);
-    scheduleSave();
+    if (designing()) { draw(); scheduleSave(); }
+    else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }
   });
   el.addEventListener('change', () => { matLow = false; scheduleMaterial(0); if (el.type !== 'color') gestureEnd(el); else el._g = false; });
 });
@@ -503,7 +515,7 @@ function syncMode() {
   document.body.classList.toggle('lettering', on);
   document.body.classList.toggle('design', des);
   if (on || des) { for (const id of ['glyphs', 'style', 'preview']) layout[id].open = false; peek = false; }
-  if (!on) layout.material.open = false;
+  if (!on && !des) layout.material.open = false;
   applyPanels();
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
