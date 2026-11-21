@@ -36,7 +36,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 767 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
-| `app-dock.js` | 640 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
+| `app-dock.js` | 650 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 82 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 329 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
@@ -215,15 +215,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-dock.js
 
-- 7–640  windows  _(634 lines)_
-  - 157–283  placing every window  _(127 lines)_
-  - 284–398  moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab  _(115 lines)_
-  - 399–497  splitters: a column's width, the share of height between two places in a column  _(99 lines)_
-  - 498–549  layouts: Window > Layout  _(52 lines)_
-  - 550–562  the options bar (Photoshop): what the tool in hand can do, under the menu bar  _(13 lines)_
-  - 563–598  which window is being worked in (highlighted, in front), folding, resetting  _(36 lines)_
-  - 599–601  dock zones: shown at both edges while a window is dragged, so it is clear where it can go  _(3 lines)_
-  - 602–640  each mode remembers its own open windows  _(39 lines)_
+- 7–650  windows  _(644 lines)_
+  - 167–293  placing every window  _(127 lines)_
+  - 294–408  moving windows: drag a header (or a tab) to float it, to a screen edge to dock it, onto a docked window to stack or tab  _(115 lines)_
+  - 409–507  splitters: a column's width, the share of height between two places in a column  _(99 lines)_
+  - 508–559  layouts: Window > Layout  _(52 lines)_
+  - 560–572  the options bar (Photoshop): what the tool in hand can do, under the menu bar  _(13 lines)_
+  - 573–608  which window is being worked in (highlighted, in front), folding, resetting  _(36 lines)_
+  - 609–611  dock zones: shown at both edges while a window is dragged, so it is clear where it can go  _(3 lines)_
+  - 612–650  each mode remembers its own open windows  _(39 lines)_
 
 ### app-scrub.js
 

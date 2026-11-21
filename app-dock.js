@@ -89,7 +89,8 @@ const freshPanels = () => ({
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
 const LAYOUT_PRESETS = {
-  Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['colours'], ['props', 'material'], ['layers']] }, f: { right: [0.85, 1.7, 1] } },
+  // Design: two places, not three. Properties, Colours and Material share the top one as tabs (one is read at a time), Layers has the bottom
+  Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours', 'material'], ['layers']] }, f: { right: [1.35, 1] } },
   Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style', 'processor'], ['preview']] }, f: { right: [1.3, 1] } },
   Lettering: { open: ['material'], docks: { left: [], right: [['material', 'processor']] } },
   Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'material', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
@@ -114,6 +115,15 @@ try {
     if (old) for (const id in layout) if (old[id]) { const o = old[id]; Object.assign(layout[id], { open: !!o.open, x: o.x, y: o.y }); }
   }
 } catch (e) { /* the default layout */ }
+// Once, for a layout saved before the right column was tidied: Colours, alone in its own place above Properties, joins
+// Properties as a tab (three stacked windows left each too little room). Any layout arranged after this is left as it is.
+try {
+  if (!localStorage.getItem('typegen.ui.tidy1')) {
+    localStorage.setItem('typegen.ui.tidy1', '1');
+    const rs = docks.right.slots, ci = rs.findIndex(s => s.ids.length === 1 && s.ids[0] === 'colours'), pr = rs.find(s => s.ids.includes('props'));
+    if (ci >= 0 && pr) { pr.ids.splice(pr.ids.indexOf('props') + 1, 0, 'colours'); pr.active = 'props'; pr.f = Math.max(pr.f, 1.35); rs.splice(ci, 1); }
+  }
+} catch (e) { /* storage off: the layout as it is */ }
 function cleanDocks(d) {
   if (!d || typeof d !== 'object') return null;
   const seen = new Set(), out = {};

@@ -957,3 +957,14 @@ body.lbl-icons .seg { --seg-min: 30px; }
 /* Preferences: every button at least 24 px tall (the lock switch is 18 px in a 32 px row: the room around it is its target) */
 #prefsDlg .pf-seg button, #prefsDlg .pf-bulk button, #prefsDlg .pf-foot button { min-height: 24px; }
 #prefsDlg .lock-caret { width: 24px; height: 24px; line-height: 24px; }
+
+/* ---------- a calmer dock: fewer things asking to be looked at ---------- */
+/* a docked window's fold and close buttons stay faint until its header is pointed at or has focus; a switched-on one stays lit */
+.panel.dock-left > .panel-head > .icon-btn, .panel.dock-right > .panel-head > .icon-btn { opacity: 0.45; }
+.panel.dock-left > .panel-head:hover > .icon-btn, .panel.dock-right > .panel-head:hover > .icon-btn,
+.panel > .panel-head:focus-within > .icon-btn, .panel > .panel-head > .icon-btn.on { opacity: 1; }
+/* named switches in Properties sit in even columns (they wrapped at ragged widths); a section's own space is a little larger */
+body:not(.lbl-icons) .ly-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px; padding: 4px 0; }
+body:not(.lbl-icons) .ly-tools .ly-tog[data-label] { width: auto; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ly-sec2 + .ly-sec2 { margin-top: 4px; }
+body:not(.lbl-icons) .ly-tools > :only-child { grid-column: 1 / -1; justify-self: start; max-width: 100%; }      /* (a switch on its own shows its whole name) */
