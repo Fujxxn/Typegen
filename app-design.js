@@ -26,6 +26,21 @@ const layerById = id => font.design.layers.find(l => l.id === id) || null;
 const isBox = l => l.kind === 'media' || l.kind === 'text';
 const boxOf = l => l.kind === 'text' ? { x: l.x, y: l.y, w: textLayout(l).w, h: textLayout(l).h } : { x: l.x, y: l.y, w: l.w, h: l.h };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
+// Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
+// box's centre. The box itself (x, y, w, h) stays upright; drawing, hit tests and handles go through this matrix.
+const tfOn = l => !!(l.rot || l.skx || l.sky);
+function tfMat(l) {                     // [a, b, c, d]: x' = a x + c y, y' = b x + d y (canvas transform order)
+  const r = (l.rot || 0) * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), tx = Math.tan((l.skx || 0) * Math.PI / 180), ty = Math.tan((l.sky || 0) * Math.PI / 180);
+  return [co - si * ty, si + co * ty, co * tx - si, si * tx + co];
+}
+const tfCentre = l => { const b = boxOf(l); return [b.x + b.w / 2, b.y + b.h / 2]; };
+// a point of the upright box -> where it is on the canvas; and back. c: the centre to turn about (the box's own by default)
+function tfPoint(l, x, y, c = tfCentre(l)) { if (!tfOn(l)) return [x, y]; const m = tfMat(l), dx = x - c[0], dy = y - c[1]; return [c[0] + m[0] * dx + m[2] * dy, c[1] + m[1] * dx + m[3] * dy]; }
+function tfBack(l, x, y, c = tfCentre(l)) {
+  if (!tfOn(l)) return [x, y];
+  const m = tfMat(l), det = m[0] * m[3] - m[2] * m[1] || 1e-9, dx = x - c[0], dy = y - c[1];
+  return [c[0] + (m[3] * dx - m[2] * dy) / det, c[1] + (-m[1] * dx + m[0] * dy) / det];
+}
 const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
 
 function layerPath(l) {
@@ -154,6 +169,7 @@ function paintLayer(c, l, forExport) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   c.save();
   c.globalAlpha *= l.opacity;
+  if (isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
   const f = filterOf(l, k);
   if (f !== 'none') c.filter = f;
   const sh = layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
@@ -290,7 +306,11 @@ function drawDesignLayers(c, forExport) {
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
-const mediaCorners = l => { const b = boxOf(l); return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]); };
+const mediaCorners = l => { const b = boxOf(l); return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(q => tfPoint(l, q[0], q[1])).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]); };
+// the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
+const ROT_REACH = 22;
+const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y - ROT_REACH / view.z), t = tfPoint(l, b.x + b.w / 2, b.y); return { at: [view.x + q[0] * view.z, view.y + q[1] * view.z], from: [view.x + t[0] * view.z, view.y + t[1] * view.z] }; };
+const rotAt = (p, l) => { if (!l || l.locked || !l.visible) return false; const h = rotHandle(l).at; return Math.hypot(p.sx - h[0], p.sy - h[1]) <= HANDLE + 5; };
 function drawDesignOverlay() {
   if (drag && drag.k === 'media' && drag.guides) {         // smart guides: what the picture snapped to
     ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
@@ -310,13 +330,17 @@ function drawSelection() {
   if (!l || !l.visible) return;
   const k = mediaCorners(l);
   ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
-  ctx.strokeRect(k[0][0], k[0][1], k[2][0] - k[0][0], k[2][1] - k[0][1]);
+  ctx.beginPath(); k.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();      // (a turned box: its real outline)
   if (l.locked) return;
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
+  const rh = rotHandle(l);
+  ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
+  ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
-  ctx.fillText(l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`, k[3][0], k[3][1] + 16);
+  const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
+  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
@@ -403,8 +427,8 @@ function mediaAt(p) {                   // the top visible media layer under p (
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     if (!isBox(l) || !l.visible) continue;
-    const b = boxOf(l);
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return l;
+    const b = boxOf(l), [qx, qy] = tfBack(l, p.x, p.y);      // (the point, seen from the upright box)
+    if (qx >= b.x && qx <= b.x + b.w && qy >= b.y && qy <= b.y + b.h) return l;
   }
   return null;
 }
@@ -413,6 +437,7 @@ function cornerAt(p, l) {
   return mediaCorners(l).findIndex(([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3);
 }
 function designCursor(p) {
+  if (rotAt(p, selMedia())) return 'grab';
   const c = cornerAt(p, selMedia());
   if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
   const l = mediaAt(p);
@@ -420,20 +445,36 @@ function designCursor(p) {
 }
 // pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes)
 function mediaDown(p) {
-  const s = selMedia(), c = cornerAt(p, s), l = c >= 0 ? s : mediaAt(p);
+  const s = selMedia();
+  if (rotAt(p, s)) {                    // the round handle: turn about the centre
+    checkpoint();
+    const c0 = tfCentre(s);
+    drag = { k: 'media', id: s.id, corner: -1, turn: { c: c0, a0: Math.atan2(p.y - c0[1], p.x - c0[0]), rot0: s.rot || 0 }, at: [p.x, p.y], r0: { ...boxOf(s), size: s.size, bw: s.bw, bh: s.bh, rot: s.rot || 0 }, snap: { xs: [], ys: [] }, guides: [] };
+    draw();
+    return true;
+  }
+  const c = cornerAt(p, s), l = c >= 0 ? s : mediaAt(p);
   if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh }, snap: snapTargets(l.id), guides: [] };
+  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, c: tfCentre(l) }, snap: snapTargets(l.id), guides: [] };
   draw();
   return true;
 }
 function mediaDragMove(p, e) {
   const l = layerById(drag.id), r = drag.r0;
   if (!l) return;
-  const snapping = ui.snap !== false && !e.altKey, tol = 6 / view.z, T = drag.snap;
+  const snapping = ui.snap !== false && !e.altKey && !(drag.corner >= 0 && tfOn(l)), tol = 6 / view.z, T = drag.snap;
   drag.guides = [];
+  if (drag.turn) {
+    const t = drag.turn;
+    let deg = t.rot0 + (Math.atan2(p.y - t.c[1], p.x - t.c[0]) - t.a0) * 180 / Math.PI;
+    if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+    deg = ((deg % 360) + 360) % 360;
+    if (deg) l.rot = Math.round(deg * 10) / 10; else delete l.rot;
+    return drawSoon();
+  }
   if (drag.corner < 0) {
     l.x = r.x + p.x - drag.at[0]; l.y = r.y + p.y - drag.at[1];
     if (snapping) {
@@ -442,7 +483,9 @@ function mediaDragMove(p, e) {
       if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t }); }
     }
   } else {                              // the opposite corner stays put; the dragged one snaps
-    let px = p.x, py = p.y;
+    let [px, py] = tfBack(l, p.x, p.y, r.c);      // (a turned box is resized in its own upright frame)
+    // ...and afterwards slid so the corner that stays put is still where it was on the canvas (its centre moved)
+    const keepAnchor = (ax, ay) => { if (!tfOn(l)) return; const was = tfPoint(l, ax, ay, r.c), now = tfPoint(l, ax, ay); l.x += was[0] - now[0]; l.y += was[1] - now[1]; };
     if (snapping) {
       const sx = snapOne([px], T.xs, tol), sy = snapOne([py], T.ys, tol);
       if (sx) { px += sx.d; drag.guides.push({ x: sx.t }); }
@@ -454,22 +497,25 @@ function mediaDragMove(p, e) {
       if (l.fit) {                        // dynamic text: the box is free both ways and the letters follow it
         const bw = Math.max(Math.abs(px - ax), 0.3), bh = Math.max(Math.abs(py - ay), 0.3);
         l.bw = bw; l.bh = bh; l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay;
+        keepAnchor(ax, ay);
         return drawSoon();
       }
       const bw = Math.max(Math.abs(px - ax), l.size * 0.6);
-      l.bw = bw; l.x = left ? ax - bw : ax;
+      l.bw = bw; l.x = left ? ax - bw : ax; l.y = r.y;
+      keepAnchor(ax, r.y);
       return drawSoon();
     }
     let w = Math.max(Math.abs(px - ax), 0.1), h = Math.max(Math.abs(py - ay), 0.1);
     if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
     l.x = left ? ax - w : ax; l.y = top ? ay - h : ay;
     if (l.kind === 'text') l.size = r.size * w / r.w; else { l.w = w; l.h = h; }
+    keepAnchor(ax, ay);
   }
   drawSoon();
 }
 function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
-  if (!l || (l.x === r.x && l.y === r.y && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
+  if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
   draw(); layersSoon(); scheduleSave();
 }
 // arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)

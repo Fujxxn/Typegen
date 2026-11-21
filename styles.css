@@ -1412,3 +1412,6 @@ body .vfield[data-name]::before { font-size: 6.5px; font-weight: 600; text-trans
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
+
+/* the options bar's turn and slant fields are narrower than position and size */
+#tfBar .tb-num input[aria-label^="Turn"], #tfBar .tb-num input[aria-label^="Slant"] { width: 56px; }

@@ -332,10 +332,11 @@ function renderLyTop() {
 const tfBar = mk('div', { id: 'tfBar', hidden: true });
 $('#optBar').append(tfBar);
 function syncTfBar() {
-  const l = designing() && tool === 'move' ? selMedia() : null, on = !!l && l.kind === 'media';
+  const l = designing() && tool === 'move' ? selMedia() : null, on = !!l;      // (a picture or a text layer)
   tfBar.hidden = !on;
   if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
-  const m = l.media;
+  const m = l.media, pic = l.kind === 'media';
+  const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; });
   const num = (label, title, get, set) => {
     const input = mk('input', { type: 'number', step: 1, value: get(), title });
     input.setAttribute('aria-label', title);
@@ -344,14 +345,17 @@ function syncTfBar() {
     input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
     return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
   };
-  tfBar.replaceChildren(
-    num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; }),
-    num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
-    num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }),
+  const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
+  if (pic) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
+    num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }));
+  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box; Shift steps by 15', 'rot'),
+    deg('▱', 'Slant sideways (degrees)', 'skx', -80, 80), deg('◿', 'Slant up and down (degrees)', 'sky', -80, 80));
+  if (pic) parts.push(
     pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
     pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }));
+  tfBar.replaceChildren(...parts);
 }
 
 /* ----- the Processor: what a layer is put through (any layer), added from a menu, each switched or removed ----- */

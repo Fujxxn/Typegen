@@ -938,6 +938,43 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (scene === 'transform') {
+      // pictures and text turn and slant: the round handle turns, the options bar has the numbers, hit tests and corners follow
+      const need = (ok, msg) => { if (!ok) throw new Error('transform: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(300, 150, '#1abc9c', 'Photo')], [0, 0]); await wait(120);
+      const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...more }));
+      const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+      // the round handle sits 22 px above the top edge: drag it round to the right side (a quarter turn)
+      const [hx, hy] = scr(cx, l.y - 22 / z()), [rx, ry] = scr(cx + l.h / 2 + 22 / z(), cy);
+      pe('pointerdown', hx, hy); need(T.drag && T.drag.turn, 'the round handle did not start a turn');
+      pe('pointermove', (hx + rx) / 2 + 30, (hy + ry) / 2 - 30); pe('pointermove', rx, ry); pe('pointerup', rx, ry); await wait(60);
+      need(Math.abs(l.rot - 90) < 1.5, 'a quarter turn of the handle gave ' + l.rot + ' degrees');
+      // turned a quarter, the box is tall: a point above the centre that was outside the upright box is now on it
+      const [ox, oy] = scr(cx, cy - l.w * 0.4);
+      T.selectLayer(T.design.layers.find(x => x.kind === 'ink').id); await wait(40); T.setTool('move');
+      pe('pointerdown', ox, oy); pe('pointerup', ox, oy); await wait(40);
+      need(T.designSel === l.id, 'a click on the turned picture (outside its upright box) did not select it');
+      // the options bar: the angle shows, and typing a slant slants it
+      await wait(80);
+      const field = name => $$('#tfBar .tb-num input').find(i => i.getAttribute('aria-label').startsWith(name));
+      need(field('Turn') && Math.abs(+field('Turn').value - l.rot) < 0.11, 'the options bar does not show the angle');
+      const sk = field('Slant sideways'); sk.value = '20'; sk.dispatchEvent(new Event('input', { bubbles: true })); sk.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+      need(l.skx === 20, 'typing a slant did not slant the picture');
+      // a corner dragged on the turned picture: the opposite corner stays where it is on the canvas
+      l.skx = 0; delete l.skx; l.rot = 30; T.refresh(); await wait(40);
+      const world = (x, y) => { const r = l.rot * Math.PI / 180, c = [l.x + l.w / 2, l.y + l.h / 2], dx = x - c[0], dy = y - c[1]; return [c[0] + Math.cos(r) * dx - Math.sin(r) * dy, c[1] + Math.sin(r) * dx + Math.cos(r) * dy]; };
+      const tl0 = world(l.x, l.y), br = world(l.x + l.w, l.y + l.h), [bx, by] = scr(br[0], br[1]), w0 = l.w;
+      pe('pointerdown', bx, by); need(T.drag && T.drag.corner === 2, 'the turned corner handle was not found');
+      pe('pointermove', bx + 40, by + 40); pe('pointerup', bx + 40, by + 40); await wait(60);
+      const tl1 = world(l.x, l.y);
+      need(l.w > w0 * 1.05 && Math.hypot(tl1[0] - tl0[0], tl1[1] - tl0[1]) < 0.05, 'resizing a turned picture moved its fixed corner by ' + Math.hypot(tl1[0] - tl0[0], tl1[1] - tl0[1]).toFixed(3) + ' units');
+      const saved = JSON.parse(T.serialize()).design.layers.find(x => x.kind === 'media');
+      need(saved.rot === 30, 'the turn is not saved with the project');
+      l.skx = 15; T.refresh(); res.ok = true; res.rot = l.rot;
+      done();
     } else if (scene === 'textbox') {
       // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width
       const need = (ok, msg) => { if (!ok) throw new Error('textbox: ' + msg); };
