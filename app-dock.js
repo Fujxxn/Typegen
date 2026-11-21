@@ -18,7 +18,26 @@ const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typ
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
 const DESIGN_ONLY = new Set(['layers', 'props', 'colours']);
 const FLOAT_ONLY = new Set([]);         // (every window docks)
-const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 32;
+const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 32, STATUS_H = 24;
+const MIN_COL = 180, MIN_CANVAS = 300, MIN_SLOT = SLOT_HEAD + 64;     // a column, the canvas left between the columns, an open place
+// a column's width on screen: what was set, but never so wide that the canvas gets narrower than MIN_CANVAS
+function colW(side) {
+  const both = columnSlots('left').length > 0 && columnSlots('right').length > 0, room = innerWidth - TOOL_W - MIN_CANVAS;
+  return Math.round(clamp(docks[side].w, MIN_COL, Math.max(MIN_COL, both ? room / 2 : room)));
+}
+// heights of the shown places in a column. A folded place is its header; when the open ones do not all fit, the lowest
+// fold first (never the one opened last, never the top one); rounding goes to the last open place, so the column is exact.
+let lastOpened = null;
+function slotHeights(cols, total) {
+  const open = cols.map(c => !c.slot.folded);
+  const need = () => open.reduce((a, o) => a + (o ? MIN_SLOT : SLOT_HEAD), 0);
+  for (let k = cols.length - 1; k > 0 && need() > total; k--) if (open[k] && cols[k].slot !== lastOpened) open[k] = false;
+  const room = total - open.reduce((a, o) => a + (o ? 0 : SLOT_HEAD), 0), sumF = cols.reduce((a, c, k) => a + (open[k] ? c.slot.f : 0), 0) || 1;
+  const hs = cols.map((c, k) => open[k] ? Math.max(MIN_SLOT, Math.floor(room * c.slot.f / sumF)) : SLOT_HEAD);
+  const last = open.lastIndexOf(true), diff = total - hs.reduce((a, b) => a + b, 0);
+  if (last >= 0) hs[last] = Math.max(SLOT_HEAD, hs[last] + diff);
+  return { hs, open };
+}
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: true, x: 16, y: -1 },
   brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
@@ -61,7 +80,7 @@ function cleanDocks(d) {
     for (const s of Array.isArray(c.slots) ? c.slots : []) {
       const ids = (Array.isArray(s.ids) ? s.ids : []).filter(id => layout[id] && !seen.has(id) && !FLOAT_ONLY.has(id));
       ids.forEach(id => seen.add(id));
-      if (ids.length) out[side].slots.push({ ids, active: ids.includes(s.active) ? s.active : ids[0], f: clamp(+s.f || 1, 0.15, 8) });
+      if (ids.length) out[side].slots.push({ ids, active: ids.includes(s.active) ? s.active : ids[0], f: clamp(+s.f || 1, 0.15, 8), folded: !!s.folded });
     }
   }
   return out;
@@ -102,12 +121,11 @@ function applyPanels() {
   const placed = new Set();
   for (const id of PANEL_IDS) renderTabs(panelEl(id), null);      // (tabs are drawn again below, only where a place shows several)
   for (const side of ['left', 'right']) {
-    const cols = columnSlots(side), w = docks[side].w, x = side === 'left' ? TOOL_W : innerWidth - w;
-    const top = DOCK_TOP, total = innerHeight - top - DOCK_GAP * Math.max(0, cols.length - 1);
-    const sumF = cols.reduce((a, c) => a + c.slot.f, 0) || 1;
+    const cols = columnSlots(side), w = colW(side), x = side === 'left' ? TOOL_W : innerWidth - w;
+    const top = DOCK_TOP, { hs, open } = slotHeights(cols, Math.max(SLOT_HEAD, innerHeight - top));
     let y = top;
     cols.forEach((c, k) => {
-      const h = k === cols.length - 1 ? innerHeight - y : Math.max(SLOT_HEAD + 30, Math.round(total * c.slot.f / sumF));
+      const h = hs[k];
       const active = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0];
       c.slot.active = active;
       for (const id of c.slot.ids) {
@@ -117,10 +135,12 @@ function applyPanels() {
         el.classList.toggle('dock-left', side === 'left'); el.classList.toggle('dock-right', side === 'right');
         el.classList.remove('peek', 'floating');
         el.classList.toggle('dock-below', k > 0);      // (a hairline above it, not a gap)
+        el.classList.toggle('collapsed', !open[k]);
+        el.style.zIndex = '';
         if (id === active) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
         renderTabs(el, id === active && c.vis.length > 1 ? c.vis : null, active, c.slot);      // (on the window in front only)
       }
-      slotRects.push({ side, i: c.i, slot: c.slot, rect: { left: x, top: y, width: w, height: h } });
+      slotRects.push({ side, i: c.i, slot: c.slot, open: open[k], rect: { left: x, top: y, width: w, height: h } });
       y += h + DOCK_GAP;
     });
   }
@@ -135,9 +155,19 @@ function applyPanels() {
     renderTabs(el, null);
     if (isPeek) { Object.assign(el.style, { left: '', top: '', width: '', height: '' }); continue; }
     if (st.y < 0) st.y = innerHeight - 290;         // clear of the toolbar and the brush status strip
-    Object.assign(el.style, { left: clamp(st.x, 0, innerWidth - 120) + 'px', top: clamp(st.y, TOP_H + 2, innerHeight - 60) + 'px', width: st.w ? st.w + 'px' : '', height: st.h ? st.h + 'px' : '' });
+    const fw = st.w ? Math.min(st.w, innerWidth - 16) : 0, fh = st.h ? Math.min(st.h, innerHeight - TOP_H - 8) : 0;
+    el.classList.toggle('collapsed', !!st.folded);
+    // the whole window stays between the options bar and the status bar: pulled up if it would run past the bottom,
+    // and never taller than the room below its top
+    const floor = innerHeight - STATUS_H - 4;
+    let top = clamp(st.y, TOP_H + 2, floor - SLOT_HEAD);
+    if (fh && !st.folded && top + fh > floor) top = Math.max(TOP_H + 2, floor - fh);
+    Object.assign(el.style, { left: clamp(st.x, 0, innerWidth - Math.min(fw || 256, 140)) + 'px', top: top + 'px',
+      width: fw ? fw + 'px' : '', height: fh && !st.folded ? Math.min(fh, floor - top) + 'px' : '', maxHeight: (floor - top) + 'px',
+      zIndex: String(15 + Math.max(0, zOrder.indexOf(id))) });
   }
   for (const id in layout) layout[id].dock = slotOf(id)?.side || null;
+  for (const id of PANEL_IDS) panelEl(id).classList.toggle('active-win', id === activeWin && !panelEl(id).hidden);
   const ins = insets();
   document.body.style.setProperty('--dock-l', ins.l + 'px');
   document.body.style.setProperty('--dock-r', ins.r + 'px');
@@ -162,14 +192,16 @@ function renderTabs(el, ids, active, slot) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'p-tab' + (id === active ? ' on' : ''); b.dataset.tabId = id; b.textContent = panelName(id); b.title = panelName(id) + ' (drag out to undock)';
     b.onclick = () => { if (b._dragged) return; slot.active = id; applyPanels(); saveUI(); afterShow(id); };
+    const n = typeof panelBadge === 'function' ? panelBadge(id) : '';
+    if (n) b.append(Object.assign(document.createElement('span'), { className: 'p-tab-n', textContent: n }));
     return b;
   }));
 }
 
 // Space on the canvas the dock columns cover, so the glyph frame centres in what is left.
 function insets() {
-  const l = TOOL_W + (columnSlots('left').length ? docks.left.w : 0) + 12, r = (columnSlots('right').length ? docks.right.w : 0) + 12;
-  return { l, r, t: TOP_H + (designing() && ui.rulers ? 18 : 0) + 16, b: 16 };
+  const l = TOOL_W + (columnSlots('left').length ? colW('left') : 0) + 12, r = (columnSlots('right').length ? colW('right') : 0) + 12;
+  return { l, r, t: TOP_H + (designing() && ui.rulers ? 18 : 0) + 16, b: STATUS_H + 16 };
 }
 
 function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
@@ -185,7 +217,7 @@ function togglePanel(id, open = !layout[id].open) {
   if (layout[id].open === open) return;
   layout[id].open = open;
   if (id === 'glyphs') peek = false;
-  if (open) { const at = slotOf(id); if (at) at.slot.active = id; }      // (a tab brought to the front)
+  if (open) { const at = slotOf(id); if (at) { at.slot.active = id; at.slot.folded = false; lastOpened = at.slot; } layout[id].folded = false; }      // (a tab brought to the front, unfolded)
   relayout();
   if (open) afterShow(id);
 }
@@ -205,7 +237,7 @@ function dropTarget(px, py, id) {
     const side = px < TOOL_W + 48 ? 'left' : 'right', rs = slotRects.filter(s => s.side === side);
     const k = rs.findIndex(s => py < s.rect.top + s.rect.height / 2);
     const index = k < 0 ? docks[side].slots.length : rs[k].i;
-    const w = docks[side].w, x = side === 'left' ? TOOL_W : innerWidth - w;
+    const w = colW(side), x = side === 'left' ? TOOL_W : innerWidth - w;
     const r = rs.length ? (k < 0 ? { left: x, top: rs[rs.length - 1].rect.top + rs[rs.length - 1].rect.height - 40, width: w, height: 40 } : { left: x, top: rs[k].rect.top, width: w, height: 40 })
       : { left: x, top: DOCK_TOP, width: w, height: innerHeight - DOCK_TOP };
     return { side, index, rect: hint(r) };
@@ -226,7 +258,19 @@ function startWindowDrag(e, id, handle) {
   let ox = e.clientX - r0.left, oy = e.clientY - r0.top;
   const sx = e.clientX, sy = e.clientY, hint = $('#dockHint');
   let moved = false, target = null;
+  const before = { docks: JSON.stringify(docks), x: st.x, y: st.y, open: st.open };      // (Escape restores this)
+  focusWindow(id);
   try { handle.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer) */ }
+  const esc = ev => {
+    if (ev.key !== 'Escape') return;
+    ev.preventDefault(); ev.stopPropagation();
+    docks = cleanDocks(JSON.parse(before.docks)) || docks; st.x = before.x; st.y = before.y;
+    target = null; moved = false;
+    finish();
+    el.classList.remove('dragging'); hint.hidden = true; document.body.classList.remove('win-dragging');
+    relayout(); afterShow(id);
+  };
+  document.addEventListener('keydown', esc, true);
   const move = ev => {
     if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
     if (!moved) {
@@ -235,6 +279,7 @@ function startWindowDrag(e, id, handle) {
       if (id === 'glyphs' && peek) { peek = false; st.open = true; }
       undock(id);                          // it comes loose and floats under the pointer
       el.classList.add('dragging');
+      document.body.classList.add('win-dragging');
       applyPanels();
       const w = el.offsetWidth;
       if (ox > w - 24) ox = Math.min(w / 2, 120);
@@ -247,13 +292,18 @@ function startWindowDrag(e, id, handle) {
     if (target) Object.assign(hint.style, { left: target.rect.left + 'px', top: target.rect.top + 'px', width: target.rect.width + 'px', height: target.rect.height + 'px', right: 'auto', bottom: 'auto' });
     applyPanels();
   };
-  const up = () => {
+  const finish = () => {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', up);
     handle.removeEventListener('pointercancel', up);
+    document.removeEventListener('keydown', esc, true);
     setTimeout(() => { handle._dragged = false; });
+  };
+  const up = () => {
+    finish();
     if (!moved) return;
     el.classList.remove('dragging');
+    document.body.classList.remove('win-dragging');
     hint.hidden = true;
     if (target) dockPanel(id, target.side, target.index, target.tabWith);
     relayout();
@@ -265,6 +315,13 @@ function startWindowDrag(e, id, handle) {
 }
 $$('.panel-head').forEach(head => {
   const id = head.parentElement.id.slice(2);
+  const fold = document.createElement('button');
+  fold.type = 'button'; fold.className = 'icon-btn p-fold'; fold.title = 'Fold / unfold (or double-click the header)';
+  fold.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>';
+  fold.onclick = () => foldWindow(id);
+  const close = head.querySelector('.p-close');
+  if (close) close.before(fold); else head.append(fold);
+  head.addEventListener('dblclick', e => { if (!e.target.closest('button, input, select')) foldWindow(id); });
   head.addEventListener('pointerdown', e => {
     if (e.button) return;
     const tab = e.target.closest('.p-tab');
@@ -283,9 +340,10 @@ function placeSplitters() {
   for (const side of ['left', 'right']) {
     const rs = slotRects.filter(s => s.side === side);
     if (!rs.length) continue;
-    const w = docks[side].w, x = side === 'left' ? TOOL_W + w - 3 : innerWidth - w - 3;
+    const w = colW(side), x = side === 'left' ? TOOL_W + w - 3 : innerWidth - w - 3;
     parts.push({ kind: 'col', side, style: { left: x + 'px', top: DOCK_TOP + 'px', width: '6px', height: (innerHeight - DOCK_TOP) + 'px' } });
     for (let k = 0; k + 1 < rs.length; k++) {
+      if (!rs[k].open || !rs[k + 1].open) continue;          // (a folded place has no height to share)
       const a = rs[k].rect;
       parts.push({ kind: 'row', side, k, style: { left: a.left + 'px', top: (a.top + a.height - 3) + 'px', width: a.width + 'px', height: '6px' } });
     }
@@ -301,14 +359,14 @@ function placeSplitters() {
 function splitDrag(e, p, d) {
   e.preventDefault();
   try { d.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer) */ }
-  const sx = e.clientX, sy = e.clientY, col = docks[p.side], w0 = col.w;
+  const sx = e.clientX, sy = e.clientY, col = docks[p.side], w0 = colW(p.side);
   const rs = slotRects.filter(s => s.side === p.side), a = rs[p.k], b = rs[p.k + 1];
   const fa = a && a.slot.f, fb = b && b.slot.f, ha = a && a.rect.height, hb = b && b.rect.height;
   d.classList.add('on');
   const move = ev => {
     if (p.kind === 'col') col.w = clamp(w0 + (p.side === 'left' ? ev.clientX - sx : sx - ev.clientX), 200, 560);
     else {
-      const dy = clamp(ev.clientY - sy, -(ha - SLOT_HEAD - 30), hb - SLOT_HEAD - 30), sum = fa + fb;
+      const dy = clamp(ev.clientY - sy, -(ha - MIN_SLOT), hb - MIN_SLOT), sum = fa + fb;
       a.slot.f = sum * (ha + dy) / (ha + hb); b.slot.f = sum - a.slot.f;
     }
     applyPanels();
@@ -377,6 +435,7 @@ function windowMenuItems() {
     ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
     ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),
     { label: 'Save layout…', run: saveLayoutAs },
+    { label: 'Reset layout', run: resetLayout },
     saved.length && { label: 'Delete saved layouts', run: () => { if (confirm('Delete every saved layout?')) saved.forEach(deleteLayout); } },
   ].filter(Boolean);
 }
@@ -394,3 +453,42 @@ function syncOptBar() {
   $('#optTool').title = name;
   if (typeof syncTextBar === 'function') syncTextBar();
 }
+
+/* ----- which window is being worked in (highlighted, in front), folding, resetting ----- */
+let activeWin = null;
+const zOrder = [];                      // floating windows, back to front
+function focusWindow(id) {
+  if (!id || !layout[id]) return;
+  const i = zOrder.indexOf(id);
+  if (i >= 0) zOrder.splice(i, 1);
+  zOrder.push(id);
+  if (zOrder.length > 8) zOrder.shift();
+  if (activeWin === id) { const el = panelEl(id); if (el.classList.contains('floating')) el.style.zIndex = String(15 + zOrder.indexOf(id)); return; }
+  activeWin = id;
+  for (const pid of PANEL_IDS) {
+    const el = panelEl(pid);
+    el.classList.toggle('active-win', pid === id);
+    if (el.classList.contains('floating')) el.style.zIndex = String(15 + Math.max(0, zOrder.indexOf(pid)));
+  }
+}
+document.addEventListener('pointerdown', e => {
+  const p = e.target.closest && e.target.closest('.panel[id^="p-"]');
+  if (p) focusWindow(p.id.slice(2));
+}, true);
+function foldWindow(id) {
+  const at = slotOf(id);
+  if (at) { at.slot.folded = !at.slot.folded && slotRects.find(r => r.slot === at.slot)?.open !== false; if (!at.slot.folded) lastOpened = at.slot; }
+  else layout[id].folded = !layout[id].folded;
+  relayout();
+  afterShow(id);
+}
+function resetLayout() {
+  applyPreset(designing() ? 'Design' : lettering() ? 'Lettering' : 'Font');
+  for (const id of PANEL_IDS) { delete layout[id].w; delete layout[id].h; delete layout[id].folded; }
+  relayout();
+}
+// tabs that do not fit scroll with the wheel
+document.addEventListener('wheel', e => { const bar = e.target.closest && e.target.closest('.p-tabs'); if (bar && bar.scrollWidth > bar.clientWidth) { bar.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); } }, { passive: false });
+
+/* ----- dock zones: shown at both edges while a window is dragged, so it is clear where it can go ----- */
+for (const side of ['left', 'right']) { const z = document.createElement('div'); z.className = 'dock-zone ' + side; z.id = 'dockZone' + side; document.body.append(z); }

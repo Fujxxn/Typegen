@@ -62,6 +62,7 @@ function setTool(t) {
     b.innerHTML = icon(name);
     b.classList.toggle('on', name === t);
     if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]} (${TOOL_INFO[name][1]}) — hold or right-click for more`;
+    if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (shown in the button's corner)
   });
   cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
@@ -711,5 +712,5 @@ new ResizeObserver(() => {
   draw();
 }).observe($('#canvasWrap'));
 new ResizeObserver(drawPreview).observe($('.pv-scroll'));
-window.addEventListener('resize', applyPanels);
+// (the windows follow the window size from app-dock.js, which registers its own resize handler)
 window.addEventListener('resize', () => { barState = ''; syncBar(); });      // the option strip folds to fit the window

@@ -322,7 +322,7 @@ function drawSelection() {
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
 const RULER = 18;
 function drawRulers() {
-  if (!ui.rulers) return;
+  if (!ui.rulers || !Number.isFinite(view.x + view.y + view.z) || view.z <= 0) return;      // (a view that is not a number would never end the tick loops)
   const top = TOP_H, left0 = TOOL_W, z = view.z, upx = Z100;      // (under the options bar, right of the tools)
   // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
   let step = 1;
@@ -344,7 +344,7 @@ function drawRulers() {
   ctx.font = '9px Inter, system-ui, sans-serif'; ctx.lineWidth = 1;
   ctx.beginPath();
   const v0x = Math.floor((RULER + left0 - view.x) / z * upx / sub) * sub;
-  for (let v = v0x; ; v += sub) {
+  for (let v = v0x, n = 0; n < 4000; v += sub, n++) {
     const x = Math.round(view.x - left0 + v / upx * z) + 0.5;
     if (x > cw) break;
     if (x < RULER) continue;
@@ -353,7 +353,7 @@ function drawRulers() {
     if (major) ctx.fillText(String(Math.round(v)), x + 3, top + 9);
   }
   const v0y = Math.floor((top + RULER - view.y) / z * upx / sub) * sub;
-  for (let v = v0y; ; v += sub) {
+  for (let v = v0y, n = 0; n < 4000; v += sub, n++) {
     const y = Math.round(view.y + v / upx * z) + 0.5;
     if (y > chh) break;
     if (y < top + RULER) continue;

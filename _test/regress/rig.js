@@ -717,6 +717,71 @@
       need(o && o.text === 'Hello\nType' && o.material && o.shadow && Math.round(o.size * 30) === 120, 'the text layer is not saved whole');
       T.selectLayer(T.design.layers.find(l => l.kind === 'text').id); T.setTool('text');
       res.ok = true;
+    } else if (scene === 'windows-robust') {
+      // windows hold up: a small window with five places in one column (no window off screen, no negative heights, places
+      // that do not fit fold to their header), columns never cover each other, a floating window larger than the screen,
+      // folding, Escape cancels a drag, a click brings a floating window to the front; the status bar and the counts.
+      const need = (ok, msg) => { if (!ok) throw new Error('windows-robust: ' + msg); };
+      const desc = { w: Object.getOwnPropertyDescriptor(window, 'innerWidth'), h: Object.getOwnPropertyDescriptor(window, 'innerHeight') };
+      const size = (w, h) => { Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => w }); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => h }); T.applyPanels(); };
+      const seen = id => !$('#p-' + id).hidden;
+      const R = id => { const st = $('#p-' + id).style; return { l: parseFloat(st.left), t: parseFloat(st.top), w: parseFloat(st.width) || $('#p-' + id).offsetWidth, h: parseFloat(st.height) || $('#p-' + id).offsetHeight }; };
+      try {
+        // five windows in the right column, and Glyphs on the left
+        for (const id of ['colours', 'props', 'layers', 'material', 'style']) T.togglePanel(id, true);
+        T.docks.right.slots = [['colours'], ['props'], ['material'], ['style'], ['layers']].map(ids => ({ ids, active: ids[0], f: 1 }));
+        T.docks.left.slots = [{ ids: ['glyphs'], active: 'glyphs', f: 1 }]; T.togglePanel('glyphs', true);
+        T.docks.left.w = 520; T.docks.right.w = 520;            // (both far too wide for a small window)
+        size(700, 420);
+        const shown = ['colours', 'props', 'material', 'style', 'layers'].filter(seen);
+        need(shown.length === 5, 'not every docked window shows: ' + shown);
+        const rr = shown.map(R), lg = R('glyphs');
+        for (const [i, r] of rr.entries()) need(r.h >= 32 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
+        const sum = rr.reduce((a, r) => a + r.h, 0);
+        need(Math.abs(sum - (420 - 68)) < 1.5, 'the column is not filled exactly: ' + sum);
+        need($$('.panel.dock-right.collapsed').length >= 2, 'places that do not fit did not fold to their header');
+        need(lg.l + lg.w <= rr[0].l + 0.5, 'the left and right columns cover each other: ' + JSON.stringify([lg, rr[0]]));
+        need(rr[0].l - (lg.l + lg.w) >= 280, 'the canvas got far too narrow: ' + (rr[0].l - (lg.l + lg.w)));
+        size(1000, 600);
+        const r2 = R('colours'), g2 = R('glyphs');
+        need(r2.l - (g2.l + g2.w) >= 299, 'with room, the canvas got narrower than 300 px: ' + (r2.l - (g2.l + g2.w)));
+        size(700, 420);
+        // fold and unfold by double-click
+        const hd = $('#p-layers .panel-head');
+        const wasFolded = $('#p-layers').classList.contains('collapsed');
+        hd.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        need($('#p-layers').classList.contains('collapsed') !== wasFolded, 'a double-click on the header did not fold / unfold the window');
+        size(1280, 800);
+        // a floating window with a saved size larger than the screen
+        T.docks.left.slots = []; T.layout.glyphs.w = 3000; T.layout.glyphs.h = 3000; T.layout.glyphs.x = -500; T.layout.glyphs.y = -500;
+        size(900, 600);
+        const g = R('glyphs');
+        need($('#p-glyphs').classList.contains('floating') && g.l >= 0 && g.t >= 68 && g.w <= 884 && g.t + g.h <= 600.5, 'a floating window is larger than the screen: ' + JSON.stringify(g));
+        // Escape cancels a drag: the window goes back to its place
+        const before = JSON.stringify(T.docks.right.slots.map(x => x.ids)), ph = $('#p-props .panel-head'), pr = ph.getBoundingClientRect();
+        const ev = (t, x, y) => ph.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 4, bubbles: true }));
+        ev('pointerdown', pr.left + 40, pr.top + 10); ev('pointermove', pr.left - 200, pr.top + 120); ev('pointermove', 300, 300);
+        need(!T.docks.right.slots.some(x => x.ids.includes('props')), 'the dragged window did not come loose');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        need(JSON.stringify(T.docks.right.slots.map(x => x.ids)) === before, 'Escape did not put the window back: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)));
+        // a click on a floating window brings it to the front and highlights it
+        T.togglePanel('brain', true);
+        const zg0 = +$('#p-glyphs').style.zIndex;
+        $('#p-glyphs').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        need(+$('#p-glyphs').style.zIndex >= +$('#p-brain').style.zIndex && $('#p-glyphs').classList.contains('active-win'), 'a click did not bring the window to the front (' + zg0 + ' -> ' + $('#p-glyphs').style.zIndex + ')');
+        // the status bar and the counts
+        T.refresh(); await wait(250);
+        const sb = $('#statusBar');
+        need(sb && /Design/.test(sb.textContent) && /of \d+/.test(sb.textContent) && /%/.test(sb.textContent), 'the status bar does not show mode, selection and zoom: ' + (sb && sb.textContent));
+        need($('#p-layers .p-count') && $('#p-layers .p-count').textContent === String(T.design.layers.length), 'Layers shows no layer count');
+        need($$('#toolbar [data-tool="move"]')[0].dataset.key === 'V', 'the Move tool shows no key');
+        res.status = sb.textContent;
+      } finally {
+        if (desc.w) Object.defineProperty(window, 'innerWidth', desc.w); else delete window.innerWidth;
+        if (desc.h) Object.defineProperty(window, 'innerHeight', desc.h); else delete window.innerHeight;
+        T.applyPreset('Design'); T.applyPanels();
+      }
+      res.ok = true;
     } else if (scene === 'menubar') {
       // the menu bar (Task 1 of menu-bar-preferences): replaces the two chips and the logo menu; behaves like Photoshop's
       const mk = e => { need(e, 'menubar: missing element'); return e; };
