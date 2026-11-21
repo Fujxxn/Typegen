@@ -770,9 +770,9 @@
         const shown = ['colours', 'props', 'processor', 'style', 'layers'].filter(seen);
         need(shown.length === 5, 'not every docked window shows: ' + shown);
         const rr = shown.map(R), lg = R('glyphs');
-        for (const [i, r] of rr.entries()) need(r.h >= 26 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
+        for (const [i, r] of rr.entries()) need(r.h >= 26 && r.t >= 62 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
         const sum = rr.reduce((a, r) => a + r.h, 0);
-        need(Math.abs(sum - (420 - 68)) < 1.5, 'the column is not filled exactly: ' + sum);
+        need(Math.abs(sum - (420 - 63)) < 1.5, 'the column is not filled exactly: ' + sum);
         need($$('.panel.dock-right.collapsed').length >= 2, 'places that do not fit did not fold to their header');
         need(lg.l + lg.w <= rr[0].l + 0.5, 'the left and right columns cover each other: ' + JSON.stringify([lg, rr[0]]));
         need(rr[0].l - (lg.l + lg.w) >= 280, 'the canvas got far too narrow: ' + (rr[0].l - (lg.l + lg.w)));
@@ -790,7 +790,7 @@
         T.docks.left.slots = []; T.layout.glyphs.w = 3000; T.layout.glyphs.h = 3000; T.layout.glyphs.x = -500; T.layout.glyphs.y = -500;
         size(900, 600);
         const g = R('glyphs');
-        need($('#p-glyphs').classList.contains('floating') && g.l >= 0 && g.t >= 68 && g.w <= 884 && g.t + g.h <= 600.5, 'a floating window is larger than the screen: ' + JSON.stringify(g));
+        need($('#p-glyphs').classList.contains('floating') && g.l >= 0 && g.t >= 63 && g.w <= 884 && g.t + g.h <= 600.5, 'a floating window is larger than the screen: ' + JSON.stringify(g));
         // Escape cancels a drag: the window goes back to its place
         const before = JSON.stringify(T.docks.right.slots.map(x => x.ids)), ph = $('#p-props .panel-head'), pr = ph.getBoundingClientRect();
         const ev = (t, x, y) => ph.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 4, bubbles: true }));
@@ -880,7 +880,7 @@
         for (const pn of panels) {
           const r = pn.getBoundingClientRect(), id = pn.id.slice(2), docked = /dock-(left|right)/.test(pn.className);
           if (!docked) continue;
-          if (r.right > vw + 0.5 || r.bottom > vh + 0.5 || r.left < -0.5 || r.top < 67) out.push(id + ': off screen');
+          if (r.right > vw + 0.5 || r.bottom > vh + 0.5 || r.left < -0.5 || r.top < 62) out.push(id + ': off screen');
           const hd = pn.querySelector(':scope > .panel-head'), hr = hd.getBoundingClientRect();
           for (const c of hd.children) { if (!c.getClientRects().length) continue; const e = c.getBoundingClientRect(); if (e.right > hr.right + 1) out.push(id + ': header item past the edge ' + (c.id || c.className)); }
           const tabs = hd.querySelector('.p-tabs'); if (tabs && tabs.scrollWidth > tabs.clientWidth + 1) out.push(id + ': tabs cut');

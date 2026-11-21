@@ -13,12 +13,13 @@
 const BAR_H = 32;                       // the menu bar's height (--bar-h in styles.css)
 // Photoshop's places, Figma's look: the options bar under the menu bar, the tools in a column on the left edge, the
 // dock columns flush with the window edges (no gaps, no cards: hairlines between windows). --top-h / --tool-w in CSS.
-const OPT_H = 36, TOP_H = BAR_H + OPT_H, TOOL_W = 44;
+const OPT_H = 31, TOOL_W = 37;      // (Photoshop 2022: a 31 px options bar; 33 x 26 tool slots with a 2 px margin)
+let TOP_H = BAR_H + OPT_H;              // where the canvas, tools and columns start: under the options bar, or under the menu bar while that bar is empty (syncOptRoom)
 const UI_KEY = 'typegen.ui.v3', UI_KEY_OLD = 'typegen.ui.v2', LAYOUTS_KEY = 'typegen.layouts.v1';
 const PANEL_IDS = [...document.querySelectorAll('.panel[id^="p-"]')].map(p => p.id.slice(2));
 const DESIGN_ONLY = new Set(['layers', 'props', 'colours']);
 const FLOAT_ONLY = new Set([]);         // (every window docks)
-const DOCK_TOP = TOP_H, DOCK_GAP = 0, SLOT_HEAD = 26, STATUS_H = 24;
+const DOCK_GAP = 0, SLOT_HEAD = 26, STATUS_H = 24;
 const MIN_COL = 180, MIN_CANVAS = 300, MIN_SLOT = SLOT_HEAD + 64;     // a column, the canvas left between the columns, an open place
 // a column's width on screen: what was set, but never so wide that the canvas gets narrower than MIN_CANVAS
 function colW(side) {
@@ -192,7 +193,7 @@ function applyPanels() {
   for (const id of PANEL_IDS) renderTabs(panelEl(id), null);      // (tabs are drawn again below, only where a place shows several)
   for (const side of ['left', 'right']) {
     const cols = columnSlots(side), w = colW(side), x = side === 'left' ? TOOL_W : innerWidth - w;
-    const top = DOCK_TOP, { hs, open, mins } = slotHeights(cols, Math.max(SLOT_HEAD, innerHeight - top), w);
+    const top = TOP_H, { hs, open, mins } = slotHeights(cols, Math.max(SLOT_HEAD, innerHeight - top), w);
     let y = top;
     cols.forEach((c, k) => {
       const h = hs[k], shows = placedIds(c);
@@ -312,7 +313,7 @@ function dropTarget(px, py, id) {
     const index = k < 0 ? docks[side].slots.length : rs[k].i;
     const w = colW(side), x = side === 'left' ? TOOL_W : innerWidth - w;
     const r = rs.length ? (k < 0 ? { left: x, top: rs[rs.length - 1].rect.top + rs[rs.length - 1].rect.height - 40, width: w, height: 40 } : { left: x, top: rs[k].rect.top, width: w, height: 40 })
-      : { left: x, top: DOCK_TOP, width: w, height: innerHeight - DOCK_TOP };
+      : { left: x, top: TOP_H, width: w, height: innerHeight - TOP_H };
     return { side, index, rect: hint(r) };
   }
   for (const s of slotRects) {
@@ -426,7 +427,7 @@ function placeSplitters() {
     const rs = slotRects.filter(s => s.side === side);
     if (!rs.length) continue;
     const w = colW(side), x = side === 'left' ? TOOL_W + w - 3 : innerWidth - w - 3;
-    parts.push({ kind: 'col', side, style: { left: x + 'px', top: DOCK_TOP + 'px', width: '6px', height: (innerHeight - DOCK_TOP) + 'px' } });
+    parts.push({ kind: 'col', side, style: { left: x + 'px', top: TOP_H + 'px', width: '6px', height: (innerHeight - TOP_H) + 'px' } });
     for (let k = 0; k + 1 < rs.length; k++) {
       if (!rs[k].open || !rs[k + 1].open) continue;          // (a folded place has no height to share)
       const a = rs[k].rect;
@@ -579,7 +580,21 @@ function syncOptBar() {
   $('#optTool').title = name;
   if (typeof syncTextBar === 'function') syncTextBar();
   if (typeof syncTfBar === 'function') syncTfBar();
+  syncOptRoom();
 }
+// An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
+let optRoomRaf = 0;
+function syncOptRoom() {
+  const shown = [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');
+  if (optBar.hidden === !shown) return;
+  optBar.hidden = !shown;
+  TOP_H = BAR_H + (shown ? OPT_H : 0);
+  document.documentElement.style.setProperty('--top-h', TOP_H + 'px');
+  applyPanels();
+  if (typeof draw === 'function') draw();
+}
+new MutationObserver(() => { if (!optRoomRaf) optRoomRaf = requestAnimationFrame(() => { optRoomRaf = 0; syncOptRoom(); }); })
+  .observe(optBar, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
 
 /* ----- which window is being worked in (highlighted, in front), folding, resetting ----- */
 let activeWin = null;
