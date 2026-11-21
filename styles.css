@@ -1043,3 +1043,30 @@ body:not(.lbl-icons) .ly-tools { gap: 3px; padding: 2px 0; }
 /* preview */
 #pvText { font-size: 11px; }
 .p-tab { min-height: 24px; }      /* (still a 24 px target) */
+
+/* ---------- tabs and headers, drawn properly ----------
+   A tab is plain text on the header strip, the full height of the header: no pill, no fill. The one in front is white
+   with a 2 px accent line sitting on the header's hairline; the others are grey and brighten when pointed at.
+   Tabs never change width when picked (one weight for all). */
+.panel.tabbed > .panel-head { align-items: stretch; gap: 0; padding: 0 4px 0 2px; border-bottom: 1px solid var(--border); background: none; }
+.panel.tabbed > .panel-head > button:not(.p-tab) { align-self: center; }
+.p-tabs { gap: 0; align-self: stretch; align-items: stretch; }
+.p-tab, .p-tab:hover, .p-tab.on { background: none; box-shadow: none; border: 0; border-radius: 0; }
+.p-tab { position: relative; min-height: 28px; padding: 0 9px; font-size: 11px; font-weight: 600; letter-spacing: 0.01em; color: rgba(255, 255, 255, 0.5); transition: color 0.12s; }
+.p-tab:hover { color: rgba(255, 255, 255, 0.85); }
+.p-tab.on { color: var(--text); cursor: default; }
+.p-tab::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px; border-radius: 1px; background: var(--accent); opacity: 0; transform: scaleX(0.4); transition: opacity 0.12s, transform 0.12s; }
+.p-tab.on::after { opacity: 1; transform: none; }
+.p-tabs { overflow: visible; }
+.panel.tabbed > .panel-head { overflow: visible; }
+/* a window on its own: the same strip, its title where a tab would be */
+.panel.dock-left > .panel-head, .panel.dock-right > .panel-head { border-bottom: 1px solid var(--border); }
+.panel.dock-left:not(.tabbed) > .panel-head, .panel.dock-right:not(.tabbed) > .panel-head { padding-left: 11px; }
+.panel-head > .p-title { letter-spacing: 0.01em; }
+/* the window being worked in is not marked with a second blue line (the tab's line is the only accent in a header) */
+.panel.dock-left.active-win > .panel-head, .panel.dock-right.active-win > .panel-head { box-shadow: none; }
+.panel-head:hover { background: none; }
+/* a section's fold mark is a drawn chevron, not a text triangle */
+.ly-sechead::before, .ly-sechead.folded::before { content: ''; flex: none; width: 5px; height: 5px; margin: 0 3px 2px 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0.55; transition: transform 0.12s; }
+.ly-sechead.folded::before { transform: rotate(-45deg); margin-bottom: 0; }
+.ly-sechead { color: rgba(255, 255, 255, 0.9); letter-spacing: 0.01em; }
