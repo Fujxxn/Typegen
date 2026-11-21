@@ -1018,6 +1018,10 @@ function clawSd(x, y, C) {
 // and the fine one is made once the pen lifts. Strokes already finished keep their fine ink.
 let QUICK = false;
 function setQuick(v) { QUICK = !!v; }
+// A field provider (rib-gpu.js: the graphics card) may fill ribInk's grid in place of the loop that does it here:
+// setRibField(fn), fn(job) -> true once it has written job.F. With none set, or when it returns anything else, the loop runs.
+let RIB_FIELD = null;
+function setRibField(fn) { RIB_FIELD = typeof fn === 'function' ? fn : null; }
 function ribInk(path, p, w, seed) {
   if (typeof document === 'undefined' || path.pts.length < 2) return [];
   let key = ((RSEEDS().spineMass || []).length) + ':' + RSEEDS().claws.length + ':' + (RSEEDS().stripes || []).length + ':' + ((RSEEDS().bandMass || {}).len || 0) + ':' + seed + ':' + CUR.deal + ':' + w.toFixed(5) + ':' + JSON.stringify(p) + ':';
@@ -1085,6 +1089,10 @@ function ribInk(path, p, w, seed) {
   const BEST = new Float32Array(N).fill(Infinity), SS = new Float32Array(N), DD = new Float32Array(N), FI = new Float32Array(N);
   // nearest point of the centre line for every cell within reach
   const stp = Math.max(1, Math.round(B * 0.12 / (B * 0.04)));
+  let neared = false;
+  const near = () => {                                         // (run when the field is worked out here: a field provider finds the nearest points itself)
+  if (neared) return;
+  neared = true;
   for (let i = 0; i < n - 1; i += stp) {
     const j = Math.min(n - 1, i + stp), a = pts[i], b = pts[j], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, l = Math.sqrt(l2) || 1e-9;
     const rr = Math.max(HW[i], HW[j], hw0 * 0.5) * uMax * 1.05, first = i === 0, lastSeg = j === n - 1;
@@ -1099,6 +1107,7 @@ function ribInk(path, p, w, seed) {
       BEST[k] = dd; SS[k] = S[i] + (S[j] - S[i]) * t; DD[k] = ((X - a[0]) * -dy + (Y - a[1]) * dx >= 0 ? dd : -dd); FI[k] = i + (j - i) * t;
     }
   }
+  };
   // smooth noise in the stroke frame (s in fifths of a body width, u in thirds of the half width)
   const NX0 = -uMax * 6, NX1 = L / (B * 0.2) + uMax * 6, NY = uMax * 3 + 2;
   const nzA = rimNoise(seed + 11, NX0, -NY, NX1, NY), nzB = rimNoise(seed + 23, NX0 * 2, -NY * 2, NX1 * 2, NY * 2), nzC = rimNoise(seed + 37, NX0 * 3, -NY * 3, NX1 * 3, NY * 3), nzD = rimNoise(seed + 53, NX0 * 7, -NY * 7, NX1 * 7, NY * 7);
@@ -1344,7 +1353,10 @@ function ribInk(path, p, w, seed) {
     const lx = (x * c + y * sn) / (r * st), ly = (-x * sn + y * c) / (r / st);
     return polySd(lx, ly, P) * r;
   };
-  for (let k = 0; k < N; k++) {
+  // the field: from the provider when one is set and takes this stroke (it is handed all the loop below reads), else worked out here
+  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: 1, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
+  if (!given) near();
+  for (let k = given ? N : 0; k < N; k++) {
     if (BEST[k] === Infinity) { if (hooks.length) { const h = hookSd(k); if (h > -B) F[k] = Math.exp(clamp(h / cs, -30, 30)); } continue; }
     const fi = FI[k], s = SS[k], hw = Math.max(at(HW, fi), hw0 * 0.05), a = at(A, fi);
     let phi = at(PH, clamp(fi, 0, n - 1));
@@ -9421,5 +9433,5 @@ const SEED_LIBS = (() => {
   ];
 })();
 
-return { ENGINE_API, drawGlyph, snapInk, isSnapInk, SNAP, snapBrainOut, marbleInk, isMarble, MARBLE, MARBLE_SEEDS, MARBLE_STRANDS, MARBLE_HOLES, MARBLE_THREADS, wingNode, wingLayout, wingSnap, wingPick, wingMulti, wingStyleOf, wingCutFit, wingSeat, ironNode, ironPlansOf, ironLayout, ironFinish, ironMulti, circuitCorners, circuitNode, circuitDot, circuitDotPitch, circuitSkeleton, circuitRoute, circuitSnap, TUNE, NODE_DEFS, NODE_MENU, run, evalBrush, findJoins, linkStrokes, SIGIL_STYLES, SIGIL_MEASURED, SIGIL_MOTIFS, SPIRE_MOTIFS, sigilTemper, parseSigilSty, sigilGrowth, sigilShape, sigilRoles, GROW, meltContours, traceField, webFill, carveInk, prepareHeels, fieldFromImage, fitToInk, inkTaken, inkDepth, snapToInk, inkWidths, growToTips, metaContours, rimContours, ribInk, setQuick, dealSeed, seedUse, noteDealt, favourLeastUsed, seedQuiet, SEED_LIBS, SEED_REFS: () => SIGSEEDS().refs, SIGIL_MEASURED, defaultBrushes, blankBrush, sanitizeBrush, paramsOf, processorOf, setProcessor, clearProcessors, processed, procSlot };
+return { ENGINE_API, drawGlyph, snapInk, isSnapInk, SNAP, snapBrainOut, marbleInk, isMarble, MARBLE, MARBLE_SEEDS, MARBLE_STRANDS, MARBLE_HOLES, MARBLE_THREADS, wingNode, wingLayout, wingSnap, wingPick, wingMulti, wingStyleOf, wingCutFit, wingSeat, ironNode, ironPlansOf, ironLayout, ironFinish, ironMulti, circuitCorners, circuitNode, circuitDot, circuitDotPitch, circuitSkeleton, circuitRoute, circuitSnap, TUNE, NODE_DEFS, NODE_MENU, run, evalBrush, findJoins, linkStrokes, SIGIL_STYLES, SIGIL_MEASURED, SIGIL_MOTIFS, SPIRE_MOTIFS, sigilTemper, parseSigilSty, sigilGrowth, sigilShape, sigilRoles, GROW, meltContours, traceField, webFill, carveInk, prepareHeels, fieldFromImage, fitToInk, inkTaken, inkDepth, snapToInk, inkWidths, growToTips, metaContours, rimContours, ribInk, setQuick, setRibField, dealSeed, seedUse, noteDealt, favourLeastUsed, seedQuiet, SEED_LIBS, SEED_REFS: () => SIGSEEDS().refs, SIGIL_MEASURED, defaultBrushes, blankBrush, sanitizeBrush, paramsOf, processorOf, setProcessor, clearProcessors, processed, procSlot };
 };

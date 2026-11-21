@@ -112,17 +112,20 @@ window.Locks = (() => {
 
   // build({ engineSrc, helpersSrc, data }) with data the parsed object; also takes a takeSnapshot() result as is.
   let BUILDS = 0;                     // engine instances built from source (Locks.builds(): the perf check counts them)
+  // Ribcage on the graphics card (rib-gpu.js): every engine that has the setter gets the field provider, the live one
+  // and frozen ones alike. An engine from before the setter has none and draws on the CPU as it always did.
+  const wire = e => { try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ } return e; };
   function build(spec) {
     if (spec && spec.engine) spec = { engineSrc: spec.engine.src, helpersSrc: spec.helpers.src, data: spec.data ? JSON.parse(spec.data.json) : null };
     BUILDS++;
     const factory = new Function('return ' + spec.engineSrc)();
     const helpers = new Function('return ' + spec.helpersSrc)()();
-    return factory({ ...helpers, data: spec.data || null });
+    return wire(factory({ ...helpers, data: spec.data || null }));
   }
 
   let LIVE = null, LIVE_TEST = null;
   function live() {
-    return LIVE_TEST || LIVE || (LIVE = window.TGBrush(window.TGHelpers()));
+    return LIVE_TEST || LIVE || (LIVE = wire(window.TGBrush(window.TGHelpers())));
   }
   // test only (rig locks mode): draw with `e` as the live engine; null puts the page's own back
   function _setLiveForTest(e) { LIVE_TEST = e || null; }

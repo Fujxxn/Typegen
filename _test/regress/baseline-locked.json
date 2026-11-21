@@ -1,0 +1,142 @@
+{
+ "nobrush-round": {
+  "n": 9,
+  "hash": "d8b910973a2da9f3"
+ },
+ "nobrush-flat": {
+  "n": 36,
+  "hash": "643cb85fc9dbdba0"
+ },
+ "brush-liquid": {
+  "n": 8,
+  "hash": "ebf70de55a40c3e6"
+ },
+ "brush-cybersigil": {
+  "n": 14,
+  "hash": "83656d0390a3526d"
+ },
+ "brush-signscript": {
+  "n": 3,
+  "hash": "972912ce1874bd91"
+ },
+ "brush-sigil": {
+  "n": 5,
+  "hash": "b71d2c152516fea4"
+ },
+ "brush-ironwork": {
+  "n": 9,
+  "hash": "cd62095400375225"
+ },
+ "brush-wingblade": {
+  "n": 21,
+  "hash": "c82b22c608bebe55"
+ },
+ "brush-ribcage": {
+  "n": 904,
+  "hash": "4642f612398cf81d"
+ },
+ "brush-pencil": {
+  "n": 12,
+  "hash": "dad268563c84e3d3"
+ },
+ "brush-dotmatrix": {
+  "n": 679,
+  "hash": "1b91ebe9c59492f5"
+ },
+ "sigil-blade": {
+  "n": 14,
+  "hash": "83656d0390a3526d"
+ },
+ "sigil-precise": {
+  "n": 14,
+  "hash": "09775b24a86e5c65"
+ },
+ "sigil-bramble": {
+  "n": 77,
+  "hash": "61a213cbd1fd48fe"
+ },
+ "sigil-spire": {
+  "n": 119,
+  "hash": "af4e62203cac1d5d"
+ },
+ "sigil-marble": {
+  "n": 1190,
+  "hash": "22738d7736c9c641"
+ },
+ "sigil-snap": {
+  "n": 2,
+  "hash": "1dade5789b3a747c"
+ },
+ "sigil-thorn-spike": {
+  "n": 203,
+  "hash": "1ca380492a4d81d3"
+ },
+ "sigil-scroll-hook": {
+  "n": 22,
+  "hash": "32f2d65f4d0b0f50"
+ },
+ "sigil-web-lobes": {
+  "n": 32,
+  "hash": "24b550991641a4fb"
+ },
+ "sigil-thorn-hook": {
+  "n": 56,
+  "hash": "151d90bc62c8ee89"
+ },
+ "sigil-scroll-spiral": {
+  "n": 22,
+  "hash": "340acf5c18f72778"
+ },
+ "sigil-web-cells": {
+  "n": 30,
+  "hash": "8bf8ff314fc09af5"
+ },
+ "rib-claws": {
+  "n": 904,
+  "hash": "4642f612398cf81d"
+ },
+ "rib-bands": {
+  "n": 293,
+  "hash": "5f8543189f0372be"
+ },
+ "rib-spines": {
+  "n": 641,
+  "hash": "be3ff47d31e76d30"
+ },
+ "rib-mixed": {
+  "n": 764,
+  "hash": "87b225096cf001cc"
+ },
+ "rib-default-nosty": {
+  "n": 904,
+  "hash": "4642f612398cf81d"
+ },
+ "mix-liquid-sigilblade": {
+  "n": 12,
+  "hash": "1dfec8fd2ef38f46"
+ },
+ "mix-marble-bramble": {
+  "n": 638,
+  "hash": "ec70a2d25a72a3c0"
+ },
+ "mix-ironwork-knot": {
+  "n": 20,
+  "hash": "574cc18dbf19876c"
+ },
+ "mix-circuit-pad-via": {
+  "n": 4,
+  "hash": "f7cc821f427e5873"
+ },
+ "mix-wing-hub-cut": {
+  "n": 7,
+  "hash": "7b8b589d3954c4b1"
+ },
+ "mix-sigil-web-pocket": {
+  "n": 10,
+  "hash": "e1613a0e7e4a1b5e"
+ },
+ "brush-outlinesketch": {
+  "n": 9,
+  "hash": "61fd69e5d6f4a6a5"
+ }
+}

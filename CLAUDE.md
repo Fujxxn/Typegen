@@ -61,6 +61,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `a11y.js` | | Accessibility: keyboard reach (F6 parts, `kbdNav(e)`, arrows in a group, focus kept after a redraw), `announce()`, and names / states kept in step by a MutationObserver (`.on` → `aria-pressed`, tooltip → `aria-label`). A new control needs only a `title` and the `on` class. Check: `node _test/regress/ui.js a11y` |
 | `nodes-ui.js` | | Node/brush editor UI |
 | `locks.js` | | Brush locks (frozen engines, forks) |
+| `rib-gpu.js` | | Ribcage on the graphics card (WebGL2): fills `ribInk`'s field grid through the engine's `setRibField` hook (wired in `locks.js` `build` / `live`); CPU loop is the fallback. Off with `localStorage['typegen.rib.gpu'] = 'off'` or `?ribgpu=off`; always off under `?regress`. Compare both: `node _test/rigs/ribgpu.js` (PowerShell) |
 | `seedlib.js` | | Seed library (`SEED_LIBS`, dealing) |
 | `helpers.js` | | Shared helpers (`TGHelpers`, part of the lock hash) |
 | `processor.js`, `lettering.js`, `material.js` | | Post-processing, lettering, material look |
