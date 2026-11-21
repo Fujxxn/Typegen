@@ -44,6 +44,7 @@ function layerThumb(l) {
 
 function renderLayers() {
   clearTimeout(lyTimer);
+  syncTfBar();
   if (!designing() || drag) return;
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;
@@ -111,6 +112,7 @@ function renderLayers() {
     rows.push(row);
   }
   lyList.replaceChildren(...rows);
+  renderLyTop();
   const i = layerIndex(cur.id);
   $('#lyUp').disabled = i >= ls.length - 1;
   $('#lyDown').disabled = i <= 0;
@@ -125,6 +127,7 @@ function syncLayerSelection() {
   if (!designing() || !layout.layers.open) return false;
   const rows = [...lyList.children], ls = font.design.layers;
   if (rows.length !== ls.length || rows.some((r, i) => r.dataset.id !== ls[ls.length - 1 - i].id)) return false;
+  renderLyTop(); syncTfBar();
   const cur = currentLayer();
   for (const r of rows) {
     const l = layerById(r.dataset.id);
@@ -213,8 +216,10 @@ const PI = {                            // property icons, 16 x 16, drawn like t
 };
 const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
-const LY_SECTIONS = [['look', 'Layer: colour, blend, opacity, clipping'], ['type', 'Type: font, size, weight, spacing'], ['tf', 'Transform: position, size, flip'],
-  ['proc', 'Processor: drop shadow, outline, colour & blur, material, stacked on this layer'], ['canvas', 'Canvas: background, rulers, snapping']];
+// Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
+// opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
+// rulers and snapping are in the View menu.
+const LY_SECTIONS = [['type', 'Type: font, size, weight, spacing'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
 const lyFolded = new Set(['canvas']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
@@ -289,12 +294,7 @@ function renderProps() {
 }
 function sectionRows(key, l, ink) {
   const body = [];
-  if (key === 'look') {
-    if (l.kind !== 'media') { const nm = ink ? 'Ink colour' : 'Text colour'; body.push(pRow('colour', nm, pColor(() => l.color || '#111111', v => { l.color = v; }, nm))); }
-    body.push(pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }));
-    body.push(pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; }, pct));
-    body.push(tools(pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0)));
-  } else if (key === 'type') {
+  if (key === 'type') {
     const sel = (icon, title, opts, k, num) => pSelect(icon, title, opts, () => String(l[k]), v => { l[k] = num ? +v : v; if (textEd && textEd.l === l) placeTextEditor(); });
     body.push(sel('font', 'Font', TEXT_FONTS.map(([v, n]) => [v, v === 'own' ? (font.name || 'This font') + ' (yours)' : n]), 'family'));
     body.push(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true));
@@ -303,28 +303,45 @@ function sectionRows(key, l, ink) {
     body.push(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct));
     body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; }),
       ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; }))));
-  } else if (key === 'proc') {
-    body.push(...processorRows(l, ink));
-  } else if (key === 'tf') {
-    const m = l.media;
-    body.push(mk('div', { className: 'ly-grid' },
-      pNum('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), pNum('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; }),
-      pNum('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
-      pNum('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; })));
-    body.push(tools(
-      pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
-      pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
-      pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
-      pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); })));
-  } else {
-    const bg = font.design.bg || '#ffffff', clear = bg === 'transparent';
-    body.push(pRow('bg', 'Canvas background (exported with the PNG)', pColor(() => clear ? '#ffffff' : bg, v => { font.design.bg = v; }, 'Canvas background')));
-    body.push(tools(
-      pToggle('clear', 'Transparent background (a checkerboard on screen; the PNG export leaves it empty)', () => clear, v => { font.design.bg = v ? 'transparent' : '#ffffff'; }),
-      pToggle('rulers', 'Rulers (Shift R)', () => !!ui.rulers, v => setDesignUI({ rulers: v }), false, false),
-      pToggle('snap', 'Snap to layers (hold Alt while dragging to move freely)', () => ui.snap !== false, v => setDesignUI({ snap: v }), false, false)));
-  }
+  } else body.push(...processorRows(l, ink));
   return body;
+}
+
+/* ----- blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them) ----- */
+const lyTop = mk('div', { className: 'ly-top' });
+lyList.before(lyTop);
+function renderLyTop() {
+  const l = currentLayer();
+  lyTop.replaceChildren(
+    pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
+    pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; }, pct),
+    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { if (v) l.clip = true; else delete l.clip; }, layerIndex(l.id) === 0));
+}
+
+/* ----- position, size, flip: in the options bar while a picture is selected with the Move tool ----- */
+const tfBar = mk('div', { id: 'tfBar', hidden: true });
+$('#optBar').append(tfBar);
+function syncTfBar() {
+  const l = designing() && tool === 'move' ? selMedia() : null, on = !!l && l.kind === 'media';
+  tfBar.hidden = !on;
+  if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
+  const m = l.media;
+  const num = (label, title, get, set) => {
+    const input = mk('input', { type: 'number', step: 1, value: get(), title });
+    input.setAttribute('aria-label', title);
+    input.addEventListener('input', () => { const v = +input.value; if (input.value === '' || !Number.isFinite(v)) return; propStart(); set(v); draw(); });
+    input.addEventListener('change', propEnd);
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+    return mk('label', { className: 'tb-num', title }, mk('span', { textContent: label }), input);
+  };
+  tfBar.replaceChildren(
+    num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; }),
+    num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
+    num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }),
+    pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
+    pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
+    pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
+    pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }));
 }
 
 /* ----- the Processor: what a layer is put through (any layer), added from a menu, each switched or removed ----- */
@@ -355,8 +372,8 @@ Object.assign(PI, {
 const procOpen = new Set();
 function procAddButton(l) {
   const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
-  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add to the Processor: drop shadow, outline, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
-  add.setAttribute('aria-label', 'Add to the Processor');
+  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
+  add.setAttribute('aria-label', 'Add an effect');
   add.disabled = !avail.length;
   add.onclick = () => {
     const r = add.getBoundingClientRect();
@@ -371,7 +388,7 @@ function processorRows(l, ink) {
     const on = it.on(l);
     const sw = mk('button', { className: 'ly-btn', type: 'button', title: on ? 'Switch off' : 'Switch on', innerHTML: `<svg viewBox="0 0 16 16">${on ? PI.eyeon : PI.eyeoff}</svg>` });
     sw.onclick = () => { checkpoint(); it.set(l, !on); propDone(); };
-    const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove from the Processor', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
+    const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove this effect', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
     rm.onclick = () => { checkpoint(); delete l[it.key]; propDone(); };
     const open = procOpen.has(it.key);
     const fold = mk('button', { className: 'proc-fold', type: 'button', title: (open ? 'Hide' : 'Show') + ' the settings of ' + it.name }, pIcon(it.icon, it.name));

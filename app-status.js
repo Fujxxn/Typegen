@@ -43,9 +43,10 @@ function syncBadges() {
 }
 
 /* ----- the status bar ----- */
+// What is selected, counts, the pointer, undo steps. Not the mode, the tool or the zoom: the menu bar and the options bar show those.
 const statusEl = document.createElement('div');
 statusEl.id = 'statusBar'; statusEl.className = 'ui'; statusEl.setAttribute('role', 'group'); statusEl.setAttribute('aria-label', 'Status');
-statusEl.innerHTML = '<span class="sb-mode"></span><span class="sb-tool"></span><span class="sb-sel"></span><span class="sb-count sb-wide"></span><span class="sb-spacer"></span><span class="sb-pos sb-wide"></span><span class="sb-zoom"></span><span class="sb-hist sb-wide"></span>';
+statusEl.innerHTML = '<span class="sb-sel"></span><span class="sb-count sb-wide"></span><span class="sb-spacer"></span><span class="sb-pos sb-wide"></span><span class="sb-hist sb-wide"></span>';
 document.body.append(statusEl);
 const sbPart = c => statusEl.querySelector('.sb-' + c);
 const setPart = (c, text, title) => { const e = sbPart(c); if (e.textContent !== text) e.textContent = text; e.title = title || ''; e.hidden = !text; };
@@ -58,10 +59,6 @@ function statusSoon() {
   statusTimer = setTimeout(() => { statusAt = performance.now(); syncStatus(); syncBadges(); }, 160);
 }
 function syncStatus() {
-  const mode = designing() ? 'Design' : lettering() ? 'Lettering' : 'Font';
-  setPart('mode', mode);
-  const ti = TOOL_INFO[tool];
-  setPart('tool', ti ? ti[0].split(' — ')[0] + '  ' + ti[1] : '', 'Tool in hand and its key');
   let sel = '', count = '';
   if (designing()) {
     const ls = font.design.layers, l = currentLayer(), i = ls.indexOf(l) + 1;
@@ -88,7 +85,5 @@ function syncStatus() {
     pos = designing() ? `x ${Math.round(ux * Z100)}  y ${Math.round(uy * Z100)}` : `x ${ux.toFixed(1)}  y ${uy.toFixed(1)}`;
   }
   setPart('pos', pos, designing() ? 'Pointer position (px at 100%)' : 'Pointer position (grid cells)');
-  const zp = view.z / 30 * 100;          // (from the view itself: the zoom button's text is set later in the same paint)
-  setPart('zoom', (Math.abs(zp - Math.round(zp)) < 0.05 ? Math.round(zp) : zp.toFixed(1)) + '%', 'Zoom');
   setPart('hist', hist.length ? '↶ ' + hist.length : '', hist.length + ' undo step' + (hist.length === 1 ? '' : 's') + (fut.length ? ' · ' + fut.length + ' to redo' : ''));
 }

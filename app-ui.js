@@ -381,7 +381,6 @@ $$('#menuBar [data-menu]').forEach(b => {
 
 $('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget); };
 $('#exportBtn').onclick = e => { if (font.mode === 'font') exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
-$('#helpBtn').onclick = () => toggleHelp();
 $('#help').onclick = () => toggleHelp(false);
 function syncUndo() { $('#dUndo').disabled = !hist.length; $('#dRedo').disabled = !fut.length; }      // (the menu reads the history when it opens)
 // design mode's buttons on the bottom bar
@@ -406,7 +405,6 @@ $('#previewBtn').onclick = () => togglePanel('preview');
 $('#glyphChip').onclick = () => { if (layout.glyphs.open) togglePanel('glyphs', false); else setPeek(!peek); };
 $('#pinBtn').onclick = () => togglePanel('glyphs');
 $('#procBtn').onclick = () => togglePanel('processor');
-$('#brainBtn').onclick = () => togglePanel('brain');
 $('#brainOn').onchange = e => { snapBrain.on = e.target.checked; try { localStorage.setItem(BRAIN_ON, snapBrain.on ? '1' : '0'); } catch (er) { /* ignore */ } glyphChanged(); };
 $('#glyphList').addEventListener('click', e => {
   const b = e.target.closest('.tile');

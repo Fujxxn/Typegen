@@ -8,8 +8,8 @@
 
 /* ---------------- scrubbing values ---------------- */
 // what can be grabbed: a row's name / icon / value, the X Y W H letters, the brush size icon
-const SCRUB_GRIP = '.row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .ly-num > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
-const SCRUB_BOX = '.row, .ly-prow, .ly-num, #bbSize, #wordChip label';
+const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .ly-num > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
+const SCRUB_BOX = '#tfBar .tb-num, .row, .ly-prow, .ly-num, #bbSize, #wordChip label';
 const scrubInput = grip => { const box = grip.closest(SCRUB_BOX); const i = box && box.querySelector('input[type="range"], input[type="number"]'); return i && !i.disabled ? i : null; };
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
 let scrub = null;

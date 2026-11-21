@@ -74,6 +74,13 @@ function renderColours() {
   const title = t => mk3('div', { className: 'col-title', textContent: t });
   const l = currentLayer();
   box.replaceChildren(seg, mk3('div', { className: 'col-now' }), sw(swatchesOf(), true), ...(recentColours.length ? [title('Recent'), sw(recentColours, false)] : []));
-  box.querySelector('.col-now').append(pick, hex);      // (what is coloured is the highlighted layer: no need to name it again)
+  box.querySelector('.col-now').append(pick, hex);
+  if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)
+    const clear = font.design.bg === 'transparent';
+    const b = mk3('button', { type: 'button', className: 'ly-tog col-clear' + (clear ? ' on' : ''), textContent: 'Transparent', title: 'Transparent background (a checkerboard on screen; the PNG export leaves it empty)' });
+    b.setAttribute('aria-pressed', clear ? 'true' : 'false');
+    b.onclick = () => { checkpoint(); font.design.bg = clear ? '#ffffff' : 'transparent'; draw(); scheduleSave(); renderColours(); };
+    box.querySelector('.col-now').append(b);
+  }      // (what is coloured is the highlighted layer: no need to name it again)
   if (typeof measureFit === 'function') measureFit('colours');      // (its height follows its content: recent colours add a row)
 }

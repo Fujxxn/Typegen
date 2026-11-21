@@ -694,8 +694,8 @@
       need(on('layers') && on('props') && !T.docks.left.slots.length, 'the Design layout did not restore the right column');
       // scrub: drag the Opacity name in Properties to the left
       T.renderLayers ? T.renderLayers() : null;
-      const op = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Opacity"]'));
-      need(op, 'no Opacity row in Properties');
+      const op = $$('.ly-top .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Opacity"]'));      // (at the top of Layers)
+      need(op, 'no Opacity field at the top of Layers');
       const grip = op.querySelector('.ly-ico'), gr = grip.getBoundingClientRect(), x0 = gr.left + 5, y0 = gr.top + 5;
       const pe = (t, x) => (t === 'pointerdown' ? grip : document).dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y0, button: 0, buttons: 1, pointerId: 2, bubbles: true }));
       pe('pointerdown', x0); pe('pointermove', x0 - 40); pe('pointermove', x0 - 110); pe('pointerup', x0 - 110);
@@ -761,12 +761,12 @@
       const R = id => { const st = $('#p-' + id).style; return { l: parseFloat(st.left), t: parseFloat(st.top), w: parseFloat(st.width) || $('#p-' + id).offsetWidth, h: parseFloat(st.height) || $('#p-' + id).offsetHeight }; };
       try {
         // five windows in the right column, and Glyphs on the left
-        for (const id of ['colours', 'props', 'layers', 'material', 'style']) T.togglePanel(id, true);
-        T.docks.right.slots = [['colours'], ['props'], ['material'], ['style'], ['layers']].map(ids => ({ ids, active: ids[0], f: 1 }));
+        for (const id of ['colours', 'props', 'layers', 'processor', 'style']) T.togglePanel(id, true);
+        T.docks.right.slots = [['colours'], ['props'], ['processor'], ['style'], ['layers']].map(ids => ({ ids, active: ids[0], f: 1 }));
         T.docks.left.slots = [{ ids: ['glyphs'], active: 'glyphs', f: 1 }]; T.togglePanel('glyphs', true);
         T.docks.left.w = 520; T.docks.right.w = 520;            // (both far too wide for a small window)
         size(700, 420);
-        const shown = ['colours', 'props', 'material', 'style', 'layers'].filter(seen);
+        const shown = ['colours', 'props', 'processor', 'style', 'layers'].filter(seen);
         need(shown.length === 5, 'not every docked window shows: ' + shown);
         const rr = shown.map(R), lg = R('glyphs');
         for (const [i, r] of rr.entries()) need(r.h >= 28 && r.t >= 67 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
@@ -798,10 +798,10 @@
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         need(JSON.stringify(T.docks.right.slots.map(x => x.ids)) === before, 'Escape did not put the window back: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)));
         // a click on a floating window brings it to the front and highlights it
-        T.togglePanel('brain', true);
+        T.togglePanel('preview', true);
         const zg0 = +$('#p-glyphs').style.zIndex;
         $('#p-glyphs').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        need(+$('#p-glyphs').style.zIndex >= +$('#p-brain').style.zIndex && $('#p-glyphs').classList.contains('active-win'), 'a click did not bring the window to the front (' + zg0 + ' -> ' + $('#p-glyphs').style.zIndex + ')');
+        need(+$('#p-glyphs').style.zIndex >= +$('#p-preview').style.zIndex && $('#p-glyphs').classList.contains('active-win'), 'a click did not bring the window to the front (' + zg0 + ' -> ' + $('#p-glyphs').style.zIndex + ')');
         // the bugs found with a real mouse: a splitter must be exactly as tall as it is drawn (a .row style once made it
         // 28 px, over the header below), every stacked header grabbable at its very top, and a drag must end even when
         // the grabbed tab is re-drawn mid-drag (its events are on the document)
@@ -830,14 +830,14 @@
         need(!$('#p-style').hidden || !$('#p-glyphs').hidden, 'Font mode opened with none of its windows');
         need($('#p-preview').hidden || /dock-(left|right)/.test($('#p-preview').className), 'In Font mode, Preview floats over the docks instead of docking where its layout puts it');
         T.refresh(); await wait(200);
-        need($('#statusBar .sb-zoom').textContent === $('#zoomBtn').textContent, 'the status bar zoom is stale after a mode switch: ' + $('#statusBar .sb-zoom').textContent + ' vs ' + $('#zoomBtn').textContent);
         need($('#p-layers').hidden && $('#p-props').hidden, 'Design windows show in Font mode');
         T.setMode('design'); await wait(30);
         need(!$('#p-layers').hidden && !$('#p-props').hidden, 'Design lost its windows after a trip to Font');
         // a folded floating window is just its header; Glyphs closes like every window
-        T.togglePanel('brain', true); T.layout.brain.folded = true; T.applyPanels();
-        need($('#p-brain').getBoundingClientRect().height < 48, 'a folded floating window is taller than its header: ' + Math.round($('#p-brain').getBoundingClientRect().height));
-        T.layout.brain.folded = false; T.togglePanel('brain', false);
+        for (const side of ['left', 'right']) T.docks[side].slots = T.docks[side].slots.map(x => ({ ...x, ids: x.ids.filter(i => i !== 'preview') })).filter(x => x.ids.length);      // (Preview floating, not in a column)
+        T.togglePanel('preview', true); T.layout.preview.folded = true; T.applyPanels();
+        need($('#p-preview').getBoundingClientRect().height < 48, 'a folded floating window is taller than its header: ' + Math.round($('#p-preview').getBoundingClientRect().height));
+        T.layout.preview.folded = false; T.togglePanel('preview', false);
         need($('#p-glyphs .p-close'), 'Glyphs has no close button');
         // a click on a layer row keeps the row (a rebuild under the first click swallowed the double-click that renames)
         T.addInkLayer(); await wait(30);
@@ -857,7 +857,7 @@
         // the status bar and the counts
         T.refresh(); await wait(250);
         const sb = $('#statusBar');
-        need(sb && /Design/.test(sb.textContent) && /of \d+/.test(sb.textContent) && /%/.test(sb.textContent), 'the status bar does not show mode, selection and zoom: ' + (sb && sb.textContent));
+        need(sb && /of \d+/.test(sb.textContent) && /drawing/.test(sb.textContent) && !/Design|%/.test(sb.textContent), 'the status bar does not show the selection and counts, or still repeats the mode or zoom: ' + (sb && sb.textContent));      // (mode and zoom are in the menu bar)
         need($('#p-layers .p-count') && $('#p-layers .p-count').textContent === String(T.design.layers.length), 'Layers shows no layer count');
         need($$('#toolbar [data-tool="move"]')[0].dataset.key === 'V', 'the Move tool shows no key');
         res.status = sb.textContent;
@@ -1001,12 +1001,12 @@
       T.openMenu('view'); await wait(50); res.extra.menu = a11yFacts(); T.closeMenu();
       T.openPrefs('locks'); await wait(200); res.extra.prefsLocks = a11yFacts();
       T.openPrefs('interface'); await wait(100); res.extra.prefsInterface = a11yFacts(); $('#prefsDlg').close();
-      $('#helpBtn').click(); await wait(50); res.extra.help = a11yFacts(); $('#help').click();
+      T.openMenu('help'); $('#pop button').click(); await wait(50); res.extra.help = a11yFacts(); $('#help').click();
       const need = (ok, msg) => { if (!ok) throw new Error('a11y: ' + msg); };
       // nothing found, in any mode or on any surface. Allowed: a wire in the node editor (cut with a double-click: pointer only),
       // a lock group's name (the caret button beside it does the same), the 18 px lock switch (alone in its 32 px row)
-      // (and a graph node, whose size on screen is the graph's zoom: scroll to enlarge)
-      const OK = [/^div\.gnode(\.\w+)* in nodeLayer \d+x\d+$/, /^path in nodeWires$/,/^span\.lock-name in pfRows$/, /^button\.lock-switch in pfRows 32x18$/];
+      // (and a graph node, whose size on screen is the graph's zoom: scroll to enlarge; the Effects row, whose name button does the same as a click on the row)
+      const OK = [/^div\.ly-sectop in lyProps$/, /^div\.gnode(\.\w+)* in nodeLayer \d+x\d+$/, /^path in nodeWires$/,/^span\.lock-name in pfRows$/, /^button\.lock-switch in pfRows 32x18$/];
       for (const [where, f] of [...Object.entries(res.modes), ...Object.entries(res.extra)]) for (const k in f) {
         const bad = f[k].filter(v => !OK.some(re => re.test(v)));
         need(!bad.length, where + ': ' + k + ': ' + bad.slice(0, 6).join(' | '));
@@ -1087,7 +1087,7 @@
       // windows and bars are named; the help card is a dialog that takes focus; a toast is read out
       need($$('.panel[id^="p-"]').every(p => p.getAttribute('aria-label')), 'a window has no name');
       need($('#toolbar').getAttribute('role') === 'toolbar' && $('#cv').getAttribute('aria-label'), 'the toolbar or canvas is not described');
-      $('#helpBtn').click(); await wait(30);
+      T.openMenu('help'); $('#pop button').click(); await wait(30);
       need($('#help').getAttribute('role') === 'dialog' && inside('#help'), 'the help card did not take focus');
       keyOn(act(), 'Escape'); need($('#help').hidden, 'Esc did not close the help card');
       T.setTool('brush'); keyOn(document.body, ']'); await wait(120);
@@ -1106,7 +1106,7 @@
       need(!$('#chipLeft') && !$('#chipRight') && !$('#menuBtn'), 'menubar: the old chips or logo button are still there');
       same($$('#menuBar [data-menu]').map(b => b.getAttribute('aria-label')), ['File', 'Edit', 'View', 'Window', 'Help'], 'titles');      // (icons: the word is the name)
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
-      for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'helpBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
+      for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', T.font.mode === 'font' ? 'Export font (.otf)' : 'Export PNG'],
         edit: ['Undo', 'Redo', 'Preferences…'],

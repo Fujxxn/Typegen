@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261121-qkw5xq">
+<link rel="stylesheet" href="styles.css?v=20261121-ql3jkk">
 </head>
 <body>
 
@@ -25,7 +25,6 @@
   <div class="mb-right">
     <span id="buildTag" class="build-tag" title="The version of Typegen in this window"></span>
     <button id="zoomBtn" class="text-btn" title="Zoom to fit (Shift 1)">100%</button>
-    <button id="helpBtn" class="text-btn" title="Shortcuts and gestures (?)">?</button>
     <button id="exportBtn" class="primary mb-ico" title="Export" aria-label="Export" data-label="Export"><svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg></button>
   </div>
 </div>
@@ -69,7 +68,6 @@
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
   <button id="procBtn" title="Processor: temporary nodes on the brush in hand (Shift N)"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></button>
-  <button id="brainBtn" title="Brush AI: what the Snap brush has learned, and its log"><svg viewBox="0 0 16 16"><path d="M6 2.5a2.5 2.5 0 00-2.5 2.5v.3A2.5 2.5 0 002.5 9.5 2.5 2.5 0 005 13.5h1V2.5zM10 2.5A2.5 2.5 0 0112.5 5v.3a2.5 2.5 0 011 4.2 2.5 2.5 0 01-2.5 4h-1V2.5zM6 8h1.5M10 6.5H8.5M10 10.5H8.5"/></svg></button>
   <button id="matBtn" title="Material (M)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 7.2a3 3 0 012.4-2.4"/></svg></button>
 </div>
 
@@ -238,19 +236,6 @@
   </div>
 </section>
 
-<section class="panel ui" id="p-brain" hidden>
-  <header class="panel-head">
-    <span class="p-title p-ico" title="Brush AI"><svg viewBox="0 0 16 16"><path d="M6 2.5a2.5 2.5 0 00-2.5 2.5v.3A2.5 2.5 0 002.5 9.5 2.5 2.5 0 005 13.5h1V2.5zM10 2.5A2.5 2.5 0 0112.5 5v.3a2.5 2.5 0 011 4.2 2.5 2.5 0 01-2.5 4h-1V2.5z"/></svg><span class="sr">Brush AI</span></span>
-    <span class="spacer"></span>
-    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
-  <div class="panel-body pad brain-body">
-    <label class="brain-on"><input id="brainOn" type="checkbox" checked> Snap brush uses its training</label>
-    <p class="muted" id="brainSum"></p>
-    <div id="brainList" class="brain-list"></div>
-  </div>
-</section>
-
 <section class="panel ui" id="p-layers" hidden>
   <header class="panel-head">
     <span class="p-title p-ico" title="Layers (Y)" aria-label="Layers" data-label="Layers"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></span>
@@ -349,6 +334,7 @@
       <h3 id="pfTitle" class="pf-ico" title="Preferences"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span class="sr">Preferences</span></h3>
       <button type="button" class="on pf-ico" data-page="locks" title="Brush locks" aria-label="Brush locks" data-label="Brush locks"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg></button>
       <button type="button" class="pf-ico" data-page="interface" title="Interface" aria-label="Interface" data-label="Interface"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12M5 9.5h3"/></svg></button>
+      <button type="button" class="pf-ico" data-page="brain" title="Brush AI" aria-label="Brush AI" data-label="Brush AI"><svg viewBox="0 0 16 16"><path d="M6 2.5a2.5 2.5 0 00-2.5 2.5v.3A2.5 2.5 0 002.5 9.5 2.5 2.5 0 005 13.5h1V2.5zM10 2.5A2.5 2.5 0 0112.5 5v.3a2.5 2.5 0 011 4.2 2.5 2.5 0 01-2.5 4h-1V2.5z"/></svg></button>
     </nav>
     <section class="pf-page" data-page="locks">
       <header class="pf-head">
@@ -373,6 +359,14 @@
         <div id="pfLabels" class="pf-seg" role="radiogroup" aria-label="Labels">
           <button type="button" data-labels="words" role="radio">Names</button><button type="button" data-labels="both" role="radio">Icons and names</button><button type="button" data-labels="icons" role="radio">Icons only</button>
         </div>
+      </div>
+    </section>
+    <section class="pf-page" data-page="brain" hidden>
+      <header class="pf-head"><div><h4>Brush AI</h4><p>What the Snap brush has learned, and its log.</p></div></header>
+      <div class="brain-body">
+        <label class="brain-on"><input id="brainOn" type="checkbox" checked> Snap brush uses its training</label>
+        <p class="muted" id="brainSum"></p>
+        <div id="brainList" class="brain-list"></div>
       </div>
     </section>
     <footer class="pf-foot">
@@ -431,18 +425,18 @@
 <script src="app-pointer.js?v=20261121-qksklg"></script>
 <script src="app-finish.js?v=20261121-qhhcig"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261121-qksklg"></script>
-<script src="app-dock.js?v=20261121-qim79a"></script>
-<script src="app-scrub.js?v=20261121-qke47n"></script>
+<script src="app-ui.js?v=20261121-ql3jkk"></script>
+<script src="app-dock.js?v=20261121-ql3jkk"></script>
+<script src="app-scrub.js?v=20261121-ql3jkk"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
-<script src="app-prefs.js?v=20261121-pmk5zv"></script>
+<script src="app-prefs.js?v=20261121-ql3jkk"></script>
 <script src="app-lettering.js?v=20261121-qggxzd"></script>
 <script src="app-hud.js?v=20261121-qi2b87"></script>
 <script src="app-design.js?v=20261121-qksklg"></script>
-<script src="app-layers.js?v=20261121-qkw5xq"></script>
+<script src="app-layers.js?v=20261121-ql3jkk"></script>
 <script src="app-text.js?v=20261121-pnshst"></script>
-<script src="app-colours.js?v=20261121-qim79a"></script>
-<script src="app-status.js?v=20261121-qi0htx"></script>
+<script src="app-colours.js?v=20261121-ql3jkk"></script>
+<script src="app-status.js?v=20261121-ql3jkk"></script>
 <script src="app-media.js?v=20261121-qksklg"></script>
 <script src="app-boot.js?v=20261121-pmwrni"></script>
 <script src="autoupdate.js?v=20261121-qjaijz"></script>

@@ -87,15 +87,15 @@ const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: false, x: 16, y: -1 },
   brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
   wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 }, processor: { open: false, x: 400, y: 70 },
-  brain: { open: false, x: 420, y: 90 }, layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
+  layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
 const LAYOUT_PRESETS = {
   // Design: two places, not three. Properties, Colours and Material share the top one as tabs (one is read at a time), Layers has the bottom
-  Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours', 'material'], ['layers']] }, f: { right: [1.35, 1] } },
+  Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours'], ['layers']] }, f: { right: [1, 1.5] } },
   Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style', 'processor'], ['preview']] }, f: { right: [1.3, 1] } },
   Lettering: { open: ['material'], docks: { left: [], right: [['material', 'processor']] } },
-  Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'material', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
+  Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
 let docks = { left: { w: 260, slots: [] }, right: { w: 272, slots: [] } };
@@ -143,7 +143,8 @@ function cleanDocks(d) {
 const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panels: layout, docks, modeOpen })); } catch (e) { /* ignore */ } };
 
 const panelEl = id => $('#p-' + id);
-const available = id => !DESIGN_ONLY.has(id) || designing();
+// (the Material window is Lettering's: in Design a layer's material is one of its Effects, in Properties)
+const available = id => id === 'material' ? lettering() : !DESIGN_ONLY.has(id) || designing();
 const shownIn = id => layout[id].open && available(id);
 let peek = false;                       // glyph picker shown temporarily in the centre of the screen
 function slotOf(id) {
@@ -241,7 +242,6 @@ function applyPanels() {
   $('#glyphChip').classList.toggle('on', layout.glyphs.open || peek);
   $('#pinBtn').classList.toggle('on', layout.glyphs.open);
   $('#procBtn').classList.toggle('on', layout.processor.open);
-  $('#brainBtn').classList.toggle('on', layout.brain.open);
   $('#dLayers').classList.toggle('on', layout.layers.open);
   $('#pinBtn').title = layout.glyphs.open ? 'Close panel' : 'Keep open as a panel';
   applying = false;
@@ -570,6 +570,7 @@ function syncOptBar() {
   $('#optTool span').textContent = name;
   $('#optTool').title = name;
   if (typeof syncTextBar === 'function') syncTextBar();
+  if (typeof syncTfBar === 'function') syncTfBar();
 }
 
 /* ----- which window is being worked in (highlighted, in front), folding, resetting ----- */
@@ -632,7 +633,7 @@ function dockLikePreset(name, ids) {
 }
 function modeWindows(mode) {
   if (winMode === mode) return;
-  const availableIn = (id, m) => !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
+  const availableIn = (id, m) => id === 'material' ? m === 'lettering' : !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
   if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
   if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];

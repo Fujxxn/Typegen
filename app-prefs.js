@@ -259,6 +259,7 @@ function openPrefs(page = 'locks') {
   $$('#prefsDlg .pf-nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
   $$('#prefsDlg .pf-page').forEach(p => { p.hidden = p.dataset.page !== page; });
   if (!d.open) d.showModal();
+  if (page === 'brain') brainRender();      // (Brush AI: what the Snap brush learned; it used to be a window of its own)
   prefsRender();
 }
 $('#pfRows').addEventListener('scroll', () => { if (pf.items.length) prefsPaint(); }, { passive: true });
