@@ -231,7 +231,22 @@
   @media (max-width: 640px) { .seedlib { inset: 8px; } .seedlib-nav { display: none; } .seedlib-head .brushpick { display: block; } .seedlib-head .sum { display: none; } }`;
 
   let root = null, onlyUnused = false, observer = null;
-  const used = () => { const b = BR(); return b && b.seedUse ? b.seedUse() : {}; };
+  // What has been dealt: every engine keeps its own count, and a locked brush is drawn by its frozen engine or fork,
+  // not by the live one - so the counts of the live engine and of every engine the font's locks point at are added up.
+  // (Asking the live engine alone showed 0 dealt for every locked brush.)
+  const used = () => {
+    const out = {}, add = e => { if (!e || !e.seedUse) return; const u = e.seedUse(); for (const k in u) out[k] = [...new Set((out[k] || []).concat(u[k]))].sort((a, b) => a - b); };
+    add(BR());
+    try {
+      const f = window.typegen && window.typegen.font, seen = new Set();
+      if (f && f.locks && window.Locks && Locks.engineFor) for (const k in f.locks) {
+        const l = f.locks[k], id = l && l.engine + '|' + l.data;
+        if (!l || seen.has(id)) continue;
+        seen.add(id); add(Locks.engineFor(l.engine, l.data));
+      }
+    } catch (e) { /* the live count stands */ }
+    return out;
+  };
   const isSampled = lib => lib.draw === 'motif' || lib.draw === 'marble' || lib.draw === 'wing';
   const labelOf = (lib, s, i) => isSampled(lib) || lib.id === 'sigil.tapers' ? (s.name || s.id || 'plain') : '#' + i;
   const stateOf = (lib, s, i, U) => {
