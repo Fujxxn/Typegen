@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process'),
 const root = path.resolve(__dirname, '..', '..'), EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const args = process.argv.slice(2), shots = args.includes('--shots'), pick = args.find(a => !a.startsWith('--'));
 const SCENES = [
-  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['distort', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''],
+  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['distort', ''], ['reach', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''],
 ];
 const run = (scene, unlock, extra) => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));

@@ -1022,6 +1022,68 @@
       need(Math.abs(len1 - len0) < 0.01 && Math.abs(dot) < 0.05, 'Turn 90 did not turn the stroke a quarter (same length, at right angles): ' + JSON.stringify(after));
       res.warp = l.warp; res.ok = true;
       done();
+    } else if (scene === 'reach') {
+      // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
+      const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };
+      const key = (type, init) => window.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      const pm = (x, y, el) => (el || document.body).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
+      // Ctrl P: type, Enter runs
+      key('keydown', { key: 'p', code: 'KeyP', ctrlKey: true });
+      const pal = $('#cmdPal'), box = pal.querySelector('input');
+      need(!pal.hidden && document.activeElement === box, 'Ctrl P did not open the command palette');
+      need($$('#cmdList .cmd-row').length > 20, 'the palette lists too little: ' + $$('#cmdList .cmd-row').length);
+      box.value = 'tool eras'; box.dispatchEvent(new Event('input', { bubbles: true }));
+      need($$('#cmdList .cmd-row').length === 1 && /Eraser/.test($('#cmdList .cmd-row').textContent), 'typing did not narrow the list to the Eraser: ' + $$('#cmdList .cmd-row').map(r => r.textContent).join(' | '));
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      need(pal.hidden && T.tool === 'eraser', 'Enter did not run the command');
+      key('keydown', { key: 'p', code: 'KeyP', ctrlKey: true }); box.value = 'layout minimal'; box.dispatchEvent(new Event('input', { bubbles: true }));
+      need(/Layout: Minimal/.test(($('#cmdList .cmd-row') || {}).textContent || ''), 'a menu item is not in the palette');
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); need(pal.hidden, 'Esc did not close the palette');
+      // hold `: the pie shows after a moment; let go over a tool takes it
+      const cx = 500, cy = 320; pm(cx, cy);
+      key('keydown', { key: '`', code: 'Backquote' }); await wait(260);
+      const ring = $('#toolPie'); need(!ring.hidden && $$('#toolPie .pie-item').length === 8, 'holding ` did not show the tool pie');
+      const names = $$('#toolPie .pie-item span').map(e => e.textContent);
+      pm(cx + 70, cy);      // to the right: the third of eight (up, up-right, right)
+      need($$('#toolPie .pie-item')[2].classList.contains('on'), 'the pie did not light the tool the pointer points at');
+      key('keyup', { key: '`', code: 'Backquote' });
+      need(ring.hidden && T.tool === 'pen', 'letting go over a tool did not take it (pie: ' + names.join(', ') + '; tool ' + T.tool + ')');
+      // a flick: down, let go before the ring shows
+      pm(cx, cy); key('keydown', { key: '`', code: 'Backquote' }); pm(cx, cy + 60); key('keyup', { key: '`', code: 'Backquote' });
+      need(ring.hidden && T.tool === 'text', 'a quick flick down did not take the tool at the bottom of the pie: ' + T.tool);
+      // a tap with no move changes nothing
+      pm(cx, cy); key('keydown', { key: '`', code: 'Backquote' }); key('keyup', { key: '`', code: 'Backquote' });
+      need(T.tool === 'text', 'a tap on ` changed the tool');
+      // layers: three of them; a press on the top eye dragged down over the others hides all three in one undo step
+      T.addInkLayer(); T.addInkLayer(); await wait(120);
+      const rows = () => $$('#layerList .ly-row'), mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      need(rows().length === 3, 'not three layers: ' + rows().length);
+      const h0 = T.hist.length, eyes = rows().map(r => r.querySelector('.ly-btn')), [ex, ey] = mid(eyes[0]);
+      eyes[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: ex, clientY: ey, button: 0, pointerId: 2 }));
+      for (const e of eyes.slice(1)) { const [x, y] = mid(e); window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 2 })); }
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2 })); await wait(80);
+      need(T.design.layers.every(l => !l.visible) && T.hist.length === h0 + 1, 'the swept eyes did not hide all three layers in one step: ' + T.design.layers.map(l => l.visible) + ', steps ' + (T.hist.length - h0));
+      T.design.layers.forEach(l => { l.visible = true; }); T.refresh(); T.selectLayer(T.design.layers[0].id); await wait(80);
+      // opacity on the row: dragged 60 px left = half
+      const op = rows()[0].querySelector('.ly-op'), [ox, oy] = mid(op), top = T.design.layers[2];
+      op.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: ox, clientY: oy, button: 0, pointerId: 3 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: ox - 60, clientY: oy, pointerId: 3 })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3 })); await wait(260);
+      need(Math.abs(top.opacity - 0.5) < 0.02, 'dragging the row\'s % did not change the opacity: ' + top.opacity);
+      // Ctrl D copies the layer in hand; Del with the pointer over Layers removes it
+      const n0 = T.design.layers.length; pm(cx, cy, $('#cv'));
+      key('keydown', { key: 'd', code: 'KeyD', ctrlKey: true }); await wait(80);
+      need(T.design.layers.length === n0 + 1, 'Ctrl D did not copy the layer');
+      const [lx, ly] = mid($('#layerList')); pm(lx, ly, $('#layerList'));
+      key('keydown', { key: 'Delete', code: 'Delete' }); await wait(80);
+      need(T.design.layers.length === n0, 'Del over the Layers window did not remove the layer in hand');
+      // Shift \ : the window in use fills the work area, and back
+      $('#p-layers .panel-head').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: lx, clientY: 5, button: 2 }));
+      key('keydown', { key: '|', code: 'Backslash', shiftKey: true }); await wait(60);
+      const mx = $('.panel.maxed'); need(mx && mx.getBoundingClientRect().width > innerWidth * 0.8, 'Shift \\ did not maximize a window');
+      key('keydown', { key: '|', code: 'Backslash', shiftKey: true }); await wait(60);
+      need(!$('.panel.maxed'), 'Shift \\ again did not put the window back');
+      res.pie = names; res.ok = true;
+      done();
     } else if (scene === 'textbox') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width
@@ -1142,7 +1204,7 @@
       T.openMenu('view'); await wait(50); res.extra.menu = a11yFacts(); T.closeMenu();
       T.openPrefs('locks'); await wait(200); res.extra.prefsLocks = a11yFacts();
       T.openPrefs('interface'); await wait(100); res.extra.prefsInterface = a11yFacts(); $('#prefsDlg').close();
-      T.openMenu('help'); $('#pop button').click(); await wait(50); res.extra.help = a11yFacts(); $('#help').click();
+      T.openMenu('help'); $$('#pop button').find(b => /Shortcuts/.test(b.textContent)).click(); await wait(50); res.extra.help = a11yFacts(); $('#help').click();
       const need = (ok, msg) => { if (!ok) throw new Error('a11y: ' + msg); };
       // nothing found, in any mode or on any surface. Allowed: a wire in the node editor (cut with a double-click: pointer only),
       // a lock group's name (the caret button beside it does the same), the 18 px lock switch (alone in its 32 px row)
@@ -1229,7 +1291,7 @@
       // windows and bars are named; the help card is a dialog that takes focus; a toast is read out
       need($$('.panel[id^="p-"]').every(p => p.getAttribute('aria-label')), 'a window has no name');
       need($('#toolbar').getAttribute('role') === 'toolbar' && $('#cv').getAttribute('aria-label'), 'the toolbar or canvas is not described');
-      T.openMenu('help'); $('#pop button').click(); await wait(30);
+      T.openMenu('help'); $$('#pop button').find(b => /Shortcuts/.test(b.textContent)).click(); await wait(30);
       need($('#help').getAttribute('role') === 'dialog' && inside('#help'), 'the help card did not take focus');
       keyOn(act(), 'Escape'); need($('#help').hidden, 'Esc did not close the help card');
       T.setTool('brush'); keyOn(document.body, ']'); await wait(120);

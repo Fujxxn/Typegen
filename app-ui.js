@@ -349,9 +349,11 @@ function menuItems(name) {
     window: () => [
       ...windowMenuItems(),
       'sep',
+      { label: 'Maximize the window in use', kbd: 'Shift \\', checked: !!document.querySelector('.panel.maxed'), run: () => cmdMaximize() },
       { label: 'Seed library…', run: () => window.SeedLib && SeedLib.open() },
     ],
     help: () => [
+      { label: 'Search commands…', kbd: 'Ctrl P', run: () => cmdOpen() },
       { label: 'Shortcuts and gestures', kbd: '?', run: () => toggleHelp(true) },
       'sep',
       { label: 'Typegen ' + ($('#buildTag').textContent || '').trim(), disabled: true, run: () => {} },

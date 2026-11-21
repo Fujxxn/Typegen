@@ -56,7 +56,9 @@ function renderLayers() {
     row.draggable = true;
     const eye = document.createElement('button');
     eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = l.visible ? 'Hide' : 'Show';
-    eye.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { visible: !l.visible }); };
+    // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step)
+    eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); eyeSweep(l); });
+    eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
     const name = document.createElement('span');
     name.className = 'ly-name'; name.textContent = l.name;
     name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
@@ -80,6 +82,24 @@ function renderLayers() {
       play.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { paused: !l.paused }, false); };
       row.append(play);
     }
+    // on the row itself: fx when the layer has effects (a click shows them), and its opacity (drag it sideways)
+    if ((l.shadow && l.shadow.on) || (l.outline && l.outline.on) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off)) {
+      const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to see them in Properties' });
+      fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); lyFolded.delete('proc'); togglePanel('props', true); const at = slotOf('props'); if (at) { at.slot.active = 'props'; relayout(); } renderLayers(); };
+      row.append(fx);
+    }
+    const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
+    op.addEventListener('click', ev => ev.stopPropagation());
+    op.addEventListener('pointerdown', ev => {
+      if (ev.button) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const x0 = ev.clientX, o0 = l.opacity;
+      const move = e2 => { propStart(); l.opacity = clamp(Math.round((o0 + (e2.clientX - x0) / 120) * 100) / 100, 0, 1); op.textContent = Math.round(l.opacity * 100) + '%'; op.classList.toggle('set', l.opacity < 0.995); draw(); };
+      const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); document.body.classList.remove('scrubbing'); if (l.opacity !== o0) propEnd(); };
+      document.body.classList.add('scrubbing');
+      addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
+    });
+    row.append(op);
     const lock = document.createElement('button');
     lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
     lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
@@ -139,6 +159,24 @@ function syncLayerSelection() {
   renderColours(); syncTextBar();
   if (layout.material.open) syncMaterial();
   return true;
+}
+// Eyes in one stroke: press an eye and drag over the other rows; each one crossed is shown or hidden like the first.
+function eyeSweep(first) {
+  const want = !first.visible, done = new Set();
+  checkpoint();
+  const put = l => {
+    if (done.has(l.id)) return;
+    done.add(l.id);
+    if (l.visible === want) return;
+    l.visible = want;
+    const row = [...lyList.children].find(r => r.dataset.id === l.id);
+    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = want ? 'Hide' : 'Show'; } }
+    draw();
+  };
+  put(first);
+  const move = e => { const row = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#layerList .ly-row'); const l = row && layerById(row.dataset.id); if (l) put(l); };
+  const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); renderLayers(); scheduleSave(); };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 }
 function renameLayer(l, el) {
   const input = document.createElement('input');
@@ -446,6 +484,15 @@ function processorRows(l, ink) {
     fold.onclick = () => { if (open) procOpen.delete(it.key); else procOpen.add(it.key); renderProps(); };
     const head = mk('div', { className: 'proc-head' }, fold, sw, rm);
     const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') + (open ? ' open' : '') }, head, ...(open ? procSettings(it.key, l) : []));
+    card.oncontextmenu = ev => {          // right-click an effect: what its buttons do, by name
+      ev.preventDefault(); ev.stopPropagation();
+      openPop([
+        { label: open ? 'Hide its settings' : 'Show its settings', run: () => fold.click() },
+        { label: on ? 'Switch off' : 'Switch on', run: () => sw.click() },
+        'sep',
+        { label: 'Remove ' + it.name, run: () => rm.click() },
+      ], ev.clientX, ev.clientY, false, 'fxMenu');
+    };
     rows.push(card);
   }
   return rows;

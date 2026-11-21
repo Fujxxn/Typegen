@@ -46,6 +46,7 @@ function applyView() {
   layer.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
   area.style.backgroundSize = `${20 * view.k}px ${20 * view.k}px`;
   area.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  area.classList.toggle('far', view.k < 0.62);      // (zoomed out: names only, larger; the settings line comes back up close)
 }
 
 function fit() {
