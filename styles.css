@@ -732,8 +732,9 @@ body.lbl-both .ly-tab[data-label] { flex-direction: column; gap: 1px; height: 34
 #dockHint { bottom: auto; }
 #dockHint.tab { border-style: solid; background: rgba(13, 153, 255, 0.2); }
 .dock-split { position: fixed; z-index: 11; border-radius: 3px; }
-.dock-split.col { cursor: ew-resize; }
-.dock-split.row { cursor: ns-resize; }
+.dock-split-col { cursor: ew-resize; }
+.dock-split-row { cursor: ns-resize; }
+.dock-split { min-height: 0; padding: 0; margin: 0; box-sizing: border-box; }      /* (exactly the size it is given) */
 .dock-split:hover, .dock-split.on { background: rgba(13, 153, 255, 0.55); }
 body.zen #dockSplits { display: none; }
 #p-props #lyProps { padding: 0 8px 8px; }
@@ -821,7 +822,8 @@ body.lbl-icons #optTool span { display: none; }
 .col-hex:focus { border-color: var(--accent); outline: none; }
 .col-what { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .col-title { font-size: 11px; font-weight: 600; color: var(--muted); margin: 6px 0 5px; }
-.col-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 4px; max-width: 100%; }
+.col-grid .col-sw { max-width: 32px; max-height: 32px; }      /* (a wide column fits more per row; the swatches never balloon) */
 .col-sw { aspect-ratio: 1; padding: 0; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.14); }
 .col-sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .col-add { background: var(--canvas); color: var(--muted); font-size: 14px; line-height: 1; }
@@ -869,3 +871,9 @@ body.win-dragging .dock-zone { display: block; }
 @media (max-width: 1000px) { #statusBar .sb-wide { display: none; } }
 @media (max-width: 820px) { #menuBar #fontName { display: none; } #menuBar .mb-mid { gap: 0; } }
 @media (max-width: 640px) { #menuBar #modeSeg button { padding: 0 6px; } #optTool span { display: none; } }
+#dockGhost { position: fixed; z-index: 9; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.5); background: rgba(13, 153, 255, 0.05); }
+#dockGhost[hidden] { display: none; }
+#dockHint.home { border-style: dotted; background: rgba(255, 255, 255, 0.04); }
+body.split-dragging, body.split-dragging * { cursor: ns-resize !important; user-select: none; }
+body.split-dragging[data-split="col"], body.split-dragging[data-split="col"] * { cursor: ew-resize !important; }
+body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-select: none; }

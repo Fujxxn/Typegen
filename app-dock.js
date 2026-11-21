@@ -28,15 +28,58 @@ function colW(side) {
 // heights of the shown places in a column. A folded place is its header; when the open ones do not all fit, the lowest
 // fold first (never the one opened last, never the top one); rounding goes to the last open place, so the column is exact.
 let lastOpened = null;
-function slotHeights(cols, total) {
+// the least an open place needs to show its window's content (Colours: the swatches; Layers: a few rows)
+const PANEL_MIN = { colours: 212, layers: 150, props: 220, glyphs: 220, style: 200, material: 220, brush: 300 };
+const PANEL_FIT = new Set(['colours']);      // content of one size: exactly its minimum, never stretched
+// how much a window is needed while working (higher stays open longer when a column runs out of room)
+const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, processor: 3, preview: 3, colours: 2, brain: 1 };
+// a fixed-size window's real content height (header + body), measured while it shows; the guess above until then
+// A fixed-size window's content height, by column width. Measured only after layout has put the window at its real
+// width (end of applyPanels, and when its content is drawn); layout itself only reads what was measured, so one layout
+// never measures a window at the width it is about to leave. A new size lays out once more on the next frame.
+const fitH = {}, fitW = {};
+function measureFit(id) {
+  const el = panelEl(id), body = el && el.querySelector(':scope > .panel-body');
+  if (!el || el.hidden || !body || !body.offsetHeight) return;      // (folded or hidden: nothing to measure)
+  // the content's own height (top of the body to the end of its last item, plus padding); not scrollHeight, which is
+  // never less than the window's current height and would lock a stretched window at its stretched size
+  const last = body.lastElementChild, br = body.getBoundingClientRect(), pad = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+  const inner = last ? last.getBoundingClientRect().bottom - br.top + body.scrollTop + pad : body.scrollHeight;
+  const h = Math.ceil(el.querySelector(':scope > .panel-head').offsetHeight + inner + 2), w = Math.round(el.offsetWidth);
+  const was = fitW[id] === w ? fitH[id] : undefined;
+  fitH[id] = h; fitW[id] = w;
+  if (was === undefined || Math.abs(was - h) > 2) layoutSoon();      // (first measure at this width, or the content changed)
+}
+let layoutRaf = 0;
+function layoutSoon() { if (!layoutRaf) layoutRaf = requestAnimationFrame(() => { layoutRaf = 0; applyPanels(); }); }
+// what layout uses: the height measured at this width, else the guess
+function contentH(id, w) {
+  if (fitH[id] && fitW[id] === Math.round(w)) return fitH[id];
+  return PANEL_MIN[id] || MIN_SLOT;      // (not measured at this width yet: the guess; it opens, is measured, and the next frame is exact)
+}
+const contentKnown = (id, w) => !!fitH[id] && fitW[id] === Math.round(w);
+const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]; return Math.max(MIN_SLOT, PANEL_FIT.has(id) ? contentH(id, w) : PANEL_MIN[id] || 0); };
+// Every open place gets its minimum first; only the room left over is shared by the places' weights (f), so no window
+// is squeezed below its content and the column still adds up exactly.
+function slotHeights(cols, total, w = 0) {
   const open = cols.map(c => !c.slot.folded);
-  const need = () => open.reduce((a, o) => a + (o ? MIN_SLOT : SLOT_HEAD), 0);
-  for (let k = cols.length - 1; k > 0 && need() > total; k--) if (open[k] && cols[k].slot !== lastOpened) open[k] = false;
-  const room = total - open.reduce((a, o) => a + (o ? 0 : SLOT_HEAD), 0), sumF = cols.reduce((a, c, k) => a + (open[k] ? c.slot.f : 0), 0) || 1;
-  const hs = cols.map((c, k) => open[k] ? Math.max(MIN_SLOT, Math.floor(room * c.slot.f / sumF)) : SLOT_HEAD);
-  const last = open.lastIndexOf(true), diff = total - hs.reduce((a, b) => a + b, 0);
+  const mins = () => cols.map((c, k) => open[k] ? slotMin(c, w) : SLOT_HEAD);
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  // when they do not all fit, the least needed fold first (Colours before Layers and Properties), lowest first among
+  // equals; never the one opened last, never the last one open
+  const rank = cols.map((c, k) => ({ k, p: PANEL_RANK[placedIds(c)[0] || c.vis[0]] || 2 })).sort((a, b) => a.p - b.p || b.k - a.k);
+  for (const { k } of rank) {
+    if (sum(mins()) <= total) break;
+    if (open[k] && cols[k].slot !== lastOpened && open.filter(Boolean).length > 1) open[k] = false;
+  }
+  // a window whose content has one size (Colours) takes exactly that; the room left goes to the ones that grow
+  const fits = cols.map((c, k) => open[k] && PANEL_FIT.has(placedIds(c)[0] || c.vis[0]));
+  if (!fits.some((f, k) => open[k] && !f)) fits.fill(false);          // (all fixed: they share as usual)
+  const m = mins(), extra = Math.max(0, total - sum(m)), sumF = cols.reduce((a, c, k) => a + (open[k] && !fits[k] ? c.slot.f : 0), 0) || 1;
+  const hs = cols.map((c, k) => m[k] + (open[k] && !fits[k] ? Math.floor(extra * c.slot.f / sumF) : 0));
+  const grow = open.map((o, k) => o && !fits[k]), last = grow.lastIndexOf(true) >= 0 ? grow.lastIndexOf(true) : open.lastIndexOf(true), diff = total - sum(hs);
   if (last >= 0) hs[last] = Math.max(SLOT_HEAD, hs[last] + diff);
-  return { hs, open };
+  return { hs, open, mins: m };
 }
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: true, x: 16, y: -1 },
@@ -113,22 +156,30 @@ const panelName = id => { const t = panelEl(id).querySelector('.p-title'); retur
 
 /* ----- placing every window ----- */
 let slotRects = [];                     // [{ side, i, slot, rect }] of the docked places on screen (drop targets)
+let lifted = null;                      // the docked window being dragged: its place stays (a ghost) until it is dropped
+const ghost = document.createElement('div');
+ghost.id = 'dockGhost'; ghost.hidden = true;
+document.body.append(ghost);
 let applying = false;
 function columnSlots(side) { return docks[side].slots.map((slot, i) => ({ slot, i, vis: slot.ids.filter(shownIn) })).filter(v => v.vis.length); }
+const placedIds = c => c.vis.filter(id => id !== lifted);      // the windows a place really shows (not one being dragged out)
 function applyPanels() {
   applying = true;
   slotRects = [];
+  ghost.hidden = true;
   const placed = new Set();
   for (const id of PANEL_IDS) renderTabs(panelEl(id), null);      // (tabs are drawn again below, only where a place shows several)
   for (const side of ['left', 'right']) {
     const cols = columnSlots(side), w = colW(side), x = side === 'left' ? TOOL_W : innerWidth - w;
-    const top = DOCK_TOP, { hs, open } = slotHeights(cols, Math.max(SLOT_HEAD, innerHeight - top));
+    const top = DOCK_TOP, { hs, open, mins } = slotHeights(cols, Math.max(SLOT_HEAD, innerHeight - top), w);
     let y = top;
     cols.forEach((c, k) => {
-      const h = hs[k];
-      const active = c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0];
-      c.slot.active = active;
+      const h = hs[k], shows = placedIds(c);
+      const active = shows.includes(c.slot.active) ? c.slot.active : shows[0];      // (undefined: only the lifted window was here)
+      if (active) c.slot.active = active;
+      if (!shows.length) Object.assign(ghost.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }), ghost.hidden = false;
       for (const id of c.slot.ids) {
+        if (id === lifted) continue;      // (floats under the pointer: placed below with the floating windows)
         const el = panelEl(id);
         placed.add(id);
         el.hidden = id !== active || !shownIn(id);
@@ -137,16 +188,16 @@ function applyPanels() {
         el.classList.toggle('dock-below', k > 0);      // (a hairline above it, not a gap)
         el.classList.toggle('collapsed', !open[k]);
         el.style.zIndex = '';
-        if (id === active) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-        renderTabs(el, id === active && c.vis.length > 1 ? c.vis : null, active, c.slot);      // (on the window in front only)
+        if (id === active) Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', maxHeight: '', maxWidth: '' });      // (a limit set while it floated goes)
+        renderTabs(el, id === active && shows.length > 1 ? shows : null, active, c.slot);      // (on the window in front only)
       }
-      slotRects.push({ side, i: c.i, slot: c.slot, open: open[k], rect: { left: x, top: y, width: w, height: h } });
+      slotRects.push({ side, i: c.i, slot: c.slot, open: open[k], min: mins[k], rect: { left: x, top: y, width: w, height: h } });
       y += h + DOCK_GAP;
     });
   }
   for (const id of PANEL_IDS) {
     if (placed.has(id)) continue;
-    if (slotOf(id)) { const el = panelEl(id); el.hidden = true; el.classList.remove('peek', 'floating'); continue; }      // docked, its place not shown
+    if (slotOf(id) && id !== lifted) { const el = panelEl(id); el.hidden = true; el.classList.remove('peek', 'floating'); continue; }      // docked, its place not shown
     const st = layout[id], el = panelEl(id), isPeek = id === 'glyphs' && peek;
     el.hidden = !(shownIn(id) || isPeek);
     el.classList.remove('dock-left', 'dock-right');
@@ -172,6 +223,7 @@ function applyPanels() {
   document.body.style.setProperty('--dock-l', ins.l + 'px');
   document.body.style.setProperty('--dock-r', ins.r + 'px');
   placeSplitters();
+  for (const id of PANEL_FIT) measureFit(id);      // (measured now it sits at its real width: a new size lays out again next frame)
   $('#styleBtn').classList.toggle('on', shownIn('style'));
   $('#previewBtn').classList.toggle('on', shownIn('preview'));
   $('#glyphChip').classList.toggle('on', layout.glyphs.open || peek);
@@ -245,7 +297,7 @@ function dropTarget(px, py, id) {
   for (const s of slotRects) {
     const r = s.rect;
     if (px < r.left || px > r.left + r.width || py < r.top || py > r.top + r.height) continue;
-    if (s.slot.ids.includes(id) && s.slot.ids.length === 1) return null;
+    if (s.slot.ids.includes(id) && s.slot.ids.length === 1) return { home: true, rect: r };      // (its own place: it goes back)
     if (py < r.top + SLOT_HEAD) return { tabWith: s.slot, side: s.side, rect: r };
     const above = py < r.top + r.height / 2;
     return { side: s.side, index: s.i + (above ? 0 : 1), rect: { left: r.left, top: above ? r.top : r.top + r.height / 2, width: r.width, height: r.height / 2 } };
@@ -265,19 +317,21 @@ function startWindowDrag(e, id, handle) {
     if (ev.key !== 'Escape') return;
     ev.preventDefault(); ev.stopPropagation();
     docks = cleanDocks(JSON.parse(before.docks)) || docks; st.x = before.x; st.y = before.y;
-    target = null; moved = false;
+    target = null; moved = false; lifted = null;
     finish();
     el.classList.remove('dragging'); hint.hidden = true; document.body.classList.remove('win-dragging');
     relayout(); afterShow(id);
   };
   document.addEventListener('keydown', esc, true);
+  const pid = e.pointerId;
   const move = ev => {
+    if (ev.pointerId !== pid) return;
     if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
     if (!moved) {
       moved = true;
       if (handle.dataset.tabId) handle._dragged = true;
       if (id === 'glyphs' && peek) { peek = false; st.open = true; }
-      undock(id);                          // it comes loose and floats under the pointer
+      if (slotOf(id)) lifted = id; else undock(id);      // a docked window lifts out; its place waits (nothing re-flows)
       el.classList.add('dragging');
       document.body.classList.add('win-dragging');
       applyPanels();
@@ -288,30 +342,39 @@ function startWindowDrag(e, id, handle) {
     st.x = ev.clientX - ox; st.y = ev.clientY - oy;
     target = FLOAT_ONLY.has(id) ? null : dropTarget(ev.clientX, ev.clientY, id);
     hint.hidden = !target;
-    hint.className = target && target.tabWith ? 'tab' : '';
+    hint.className = target && target.tabWith ? 'tab' : target && target.home ? 'home' : '';
     if (target) Object.assign(hint.style, { left: target.rect.left + 'px', top: target.rect.top + 'px', width: target.rect.width + 'px', height: target.rect.height + 'px', right: 'auto', bottom: 'auto' });
     applyPanels();
   };
   const finish = () => {
-    handle.removeEventListener('pointermove', move);
-    handle.removeEventListener('pointerup', up);
-    handle.removeEventListener('pointercancel', up);
+    document.removeEventListener('pointermove', move, true);
+    document.removeEventListener('pointerup', up, true);
+    document.removeEventListener('pointercancel', up, true);
     document.removeEventListener('keydown', esc, true);
     setTimeout(() => { handle._dragged = false; });
   };
-  const up = () => {
+  const up = ev => {
+    if (ev && ev.pointerId !== undefined && ev.pointerId !== pid) return;
     finish();
     if (!moved) return;
     el.classList.remove('dragging');
     document.body.classList.remove('win-dragging');
     hint.hidden = true;
-    if (target) dockPanel(id, target.side, target.index, target.tabWith);
+    const own = slotOf(id), alone = own && own.slot.ids.length === 1;
+    lifted = null;
+    if (target && target.home) { /* back onto its own place: nothing changes */ }
+    else if (target) {
+      let index = target.index;
+      if (alone && !target.tabWith && own.side === target.side && own.i < index) index--;      // (its own place goes first)
+      dockPanel(id, target.side, index, target.tabWith);
+    } else undock(id);                     // dropped on the canvas: it floats where it was let go
     relayout();
     afterShow(id);
   };
-  handle.addEventListener('pointermove', move);
-  handle.addEventListener('pointerup', up);
-  handle.addEventListener('pointercancel', up);
+  // (on the document: whatever is re-drawn under the pointer, the drag sees every move and its end)
+  document.addEventListener('pointermove', move, true);
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
 }
 $$('.panel-head').forEach(head => {
   const id = head.parentElement.id.slice(2);
@@ -350,14 +413,17 @@ function placeSplitters() {
   }
   splitBox.replaceChildren(...parts.map(p => {
     const d = document.createElement('div');
-    d.className = 'dock-split ' + p.kind; Object.assign(d.style, p.style);
+    d.className = 'dock-split dock-split-' + p.kind + (activeSplit && activeSplit.kind === p.kind && activeSplit.side === p.side && activeSplit.k === p.k ? ' on' : '');      // (not 'row' / 'col': .row is the settings-row style)
+    Object.assign(d.style, p.style);
     d.title = p.kind === 'col' ? 'Drag to make the column wider or narrower' : 'Drag to share the height';
     d.addEventListener('pointerdown', e => splitDrag(e, p, d));
     return d;
   }));
 }
+let activeSplit = null;                 // the splitter being dragged (re-created while it moves: kept lit by this)
 function splitDrag(e, p, d) {
   e.preventDefault();
+  activeSplit = p;
   try { d.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer) */ }
   const sx = e.clientX, sy = e.clientY, col = docks[p.side], w0 = colW(p.side);
   const rs = slotRects.filter(s => s.side === p.side), a = rs[p.k], b = rs[p.k + 1];
@@ -366,14 +432,27 @@ function splitDrag(e, p, d) {
   const move = ev => {
     if (p.kind === 'col') col.w = clamp(w0 + (p.side === 'left' ? ev.clientX - sx : sx - ev.clientX), 200, 560);
     else {
-      const dy = clamp(ev.clientY - sy, -(ha - MIN_SLOT), hb - MIN_SLOT), sum = fa + fb;
-      a.slot.f = sum * (ha + dy) / (ha + hb); b.slot.f = sum - a.slot.f;
+      // the two places' new heights, each kept at or above its minimum; their weights follow the room above the minimums
+      const dy = clamp(ev.clientY - sy, -(ha - a.min), hb - b.min), sum = fa + fb, ea = Math.max(1, ha + dy - a.min), eb = Math.max(1, hb - dy - b.min);
+      a.slot.f = sum * ea / (ea + eb); b.slot.f = sum - a.slot.f;
     }
     applyPanels();
   };
-  const up = () => { d.removeEventListener('pointermove', move); d.removeEventListener('pointerup', up); d.classList.remove('on'); relayout(); for (const id of PANEL_IDS) if (shownIn(id)) afterShow(id); };
-  d.addEventListener('pointermove', move);
-  d.addEventListener('pointerup', up);
+  const pid = e.pointerId;
+  document.body.classList.add('split-dragging');
+  document.body.dataset.split = p.kind;
+  const up = ev => {
+    if (ev && ev.pointerId !== undefined && ev.pointerId !== pid) return;
+    document.removeEventListener('pointermove', move2, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true);
+    document.body.classList.remove('split-dragging');
+    activeSplit = null;
+    relayout(); for (const id of PANEL_IDS) if (shownIn(id)) afterShow(id);
+  };
+  const move2 = ev => { if (ev.pointerId === pid) move(ev); };
+  // (on the document: the splitter itself is re-created by every layout while it moves)
+  document.addEventListener('pointermove', move2, true);
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
 }
 
 // a floating window resized by its corner keeps its size

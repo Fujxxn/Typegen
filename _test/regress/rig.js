@@ -632,7 +632,9 @@
       const R = id => $('#p-' + id).getBoundingClientRect(), on = id => !$('#p-' + id).hidden;
       // to: a point, or a function giving one once the window has come loose (the column re-flows when it leaves)
       const drag = (el, from, to) => {
-        const ev = (t, [x, y]) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true }));
+        // the press on the element, the moves and the release on the document - as real input arrives (what was grabbed
+        // can be re-drawn mid-drag; an event sent to a detached element would never reach the page)
+        const ev = (t, [x, y]) => (t === 'pointerdown' ? el : document).dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true }));
         ev('pointerdown', from); ev('pointermove', [from[0] - 30, from[1] + 30]);
         const at = typeof to === 'function' ? to() : to;
         ev('pointermove', at); ev('pointerup', at);
@@ -653,7 +655,7 @@
       drag(head('layers'), headAt('layers'), [10, 300]);
       need(T.docks.left.slots.some(s => s.ids.includes('layers')) && R('layers').left < 60, 'Layers did not dock left: ' + JSON.stringify(T.docks.left.slots.map(x => x.ids)) + ' at ' + JSON.stringify(R('layers')));
       // the left column splitter makes it wider
-      const w0 = R('layers').width, sp = $('.dock-split.col'), sr = sp.getBoundingClientRect();
+      const w0 = R('layers').width, sp = $('.dock-split-col'), sr = sp.getBoundingClientRect();
       drag(sp, [sr.left + 3, sr.top + 100], [sr.left + 83, sr.top + 100]);
       need(R('layers').width > w0 + 60, 'the column splitter did not widen the column (' + w0 + ' -> ' + R('layers').width + ')');
       // a layout preset puts everything back
@@ -761,7 +763,7 @@
         const before = JSON.stringify(T.docks.right.slots.map(x => x.ids)), ph = $('#p-props .panel-head'), pr = ph.getBoundingClientRect();
         const ev = (t, x, y) => ph.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 4, bubbles: true }));
         ev('pointerdown', pr.left + 40, pr.top + 10); ev('pointermove', pr.left - 200, pr.top + 120); ev('pointermove', 300, 300);
-        need(!T.docks.right.slots.some(x => x.ids.includes('props')), 'the dragged window did not come loose');
+        need(document.body.classList.contains('win-dragging') && !$('#dockGhost').hidden, 'the dragged window did not lift out (its place keeps a placeholder)');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         need(JSON.stringify(T.docks.right.slots.map(x => x.ids)) === before, 'Escape did not put the window back: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)));
         // a click on a floating window brings it to the front and highlights it
@@ -769,6 +771,29 @@
         const zg0 = +$('#p-glyphs').style.zIndex;
         $('#p-glyphs').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         need(+$('#p-glyphs').style.zIndex >= +$('#p-brain').style.zIndex && $('#p-glyphs').classList.contains('active-win'), 'a click did not bring the window to the front (' + zg0 + ' -> ' + $('#p-glyphs').style.zIndex + ')');
+        // the bugs found with a real mouse: a splitter must be exactly as tall as it is drawn (a .row style once made it
+        // 28 px, over the header below), every stacked header grabbable at its very top, and a drag must end even when
+        // the grabbed tab is re-drawn mid-drag (its events are on the document)
+        if (desc.w) Object.defineProperty(window, 'innerWidth', desc.w); if (desc.h) Object.defineProperty(window, 'innerHeight', desc.h);      // (the real size: hit tests need the real screen)
+        T.docks.left.w = 260; T.docks.right.w = 272;      // (earlier steps widened the columns)
+        T.applyPreset('Design'); await wait(120);      // (a fixed-size window re-measures and lays out once more, a frame later)
+        for (const d of $$('.dock-split')) need(Math.round(d.getBoundingClientRect()[d.classList.contains('dock-split-col') ? 'width' : 'height']) === 6, 'a splitter is not 6 px: ' + d.className + ' ' + JSON.stringify(d.getBoundingClientRect()));
+        for (const id of ['props', 'layers']) {
+          const hr = $('#p-' + id + ' .panel-head').getBoundingClientRect(), hit = document.elementFromPoint(hr.left + 70, hr.top + 4);
+          need(hit && hit.closest('#p-' + id + ' .panel-head'), id + ': the top of the header is covered by ' + (hit && (hit.id || hit.className)));
+        }
+        const lr = $('#p-layers').getBoundingClientRect(), ph2 = $('#p-props .panel-head'), p2 = ph2.getBoundingClientRect();
+        res.beforeLift = { slots: T.docks.right.slots.map(x => x.ids.join('+') + ' f' + x.f + (x.folded ? ' F' : '')), props: Math.round($('#p-props').getBoundingClientRect().height), layers: Math.round(lr.height), colours: Math.round($('#p-colours').getBoundingClientRect().height), vp: [innerWidth, innerHeight], fit: JSON.stringify(window.fitH || null) };
+        const pe2 = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, bubbles: true }));
+        pe2(ph2, 'pointerdown', p2.left + 60, p2.top + 12); pe2(document, 'pointermove', p2.left + 20, p2.top + 60);
+        need(Math.abs($('#p-layers').getBoundingClientRect().top - lr.top) < 1, 'lifting a docked window re-flowed the column (Layers moved ' + Math.round(lr.top) + ' -> ' + Math.round($('#p-layers').getBoundingClientRect().top) + '; colours ' + Math.round($('#p-colours').getBoundingClientRect().height) + ($('#p-colours').classList.contains('collapsed') ? 'C' : '') + '; before ' + JSON.stringify(res.beforeLift) + ')');
+        need(!$('#dockGhost').hidden, 'no placeholder where the lifted window was');
+        const lr2 = $('#p-layers .panel-head').getBoundingClientRect();
+        pe2(document, 'pointermove', lr2.left + 60, lr2.top + 12); pe2(document, 'pointerup', lr2.left + 60, lr2.top + 12);
+        need(!document.body.classList.contains('win-dragging') && T.docks.right.slots.some(x => x.ids.includes('props') && x.ids.includes('layers')), 'Properties did not join Layers as a tab where Layers was: ' + JSON.stringify(T.docks.right.slots.map(x => x.ids)));
+        const tab = $$('.p-tab').find(x => x.dataset.tabId === 'layers'), tr2 = tab.getBoundingClientRect();
+        pe2(tab, 'pointerdown', tr2.left + 10, tr2.top + 8); pe2(document, 'pointermove', 400, 300); pe2(document, 'pointermove', 420, 320); pe2(document, 'pointerup', 420, 320);
+        need(!document.body.classList.contains('win-dragging') && $('#p-layers').classList.contains('floating'), 'a tab dragged out did not finish (the drag got stuck)');
         // the status bar and the counts
         T.refresh(); await wait(250);
         const sb = $('#statusBar');

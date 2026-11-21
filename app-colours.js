@@ -75,4 +75,5 @@ function renderColours() {
   const l = currentLayer();
   box.replaceChildren(seg, mk3('div', { className: 'col-now' }), title('Swatches'), sw(swatchesOf(), true), ...(recentColours.length ? [title('Recent'), sw(recentColours, false)] : []));
   box.querySelector('.col-now').append(pick, hex, mk3('span', { className: 'col-what', textContent: colourTarget === 'bg' ? 'Canvas' : l.name }));
+  if (typeof measureFit === 'function') measureFit('colours');      // (its height follows its content: recent colours add a row)
 }

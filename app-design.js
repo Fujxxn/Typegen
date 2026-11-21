@@ -323,7 +323,7 @@ function drawSelection() {
 const RULER = 18;
 function drawRulers() {
   if (!ui.rulers || !Number.isFinite(view.x + view.y + view.z) || view.z <= 0) return;      // (a view that is not a number would never end the tick loops)
-  const top = TOP_H, left0 = TOOL_W, z = view.z, upx = Z100;      // (under the options bar, right of the tools)
+  const top = TOP_H, left0 = insets().l - 12, z = view.z, upx = Z100;      // (under the options bar, right of the tools and the left dock column)
   // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
   let step = 1;
   for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e7) { step = e; break; } }
