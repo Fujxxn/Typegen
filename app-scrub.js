@@ -80,3 +80,39 @@ document.addEventListener('dblclick', e => {
   ed.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
   ed.addEventListener('blur', () => finish(true));
 }, true);
+
+/* ---------------- value fields: every slider row in a window ---------------- */
+// A row that holds a slider (<label class="row"> name, range input, output) is drawn as one value field: the name inside
+// its left edge, the value inside its right edge, a bar behind them filled to the value. Drag anywhere on it (Shift fast,
+// Alt fine), double-click to type, arrow keys in focus. Nothing about the row's parts changes for the app: the same
+// input and output, in the same order, now inside a .vfield box; the name is drawn from data-name (no extra words in
+// the page, so "Icons only" stays icons). Rows made later (wing, circuit, processor) are picked up as they appear.
+const vfSync = field => {
+  const i = field.querySelector('input[type="range"]');
+  if (!i) return;
+  const min = +i.min || 0, max = i.max === '' ? 100 : +i.max;
+  field.style.setProperty('--p', clamp((+i.value - min) / ((max - min) || 1) * 100, 0, 100) + '%');
+};
+const vfWatch = new MutationObserver(list => { for (const m of list) { const f = (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest('.vfield'); if (f) vfSync(f); } });      // (the app wrote a new value into the output)
+function fieldify(row) {
+  if (row.classList.contains('vf')) return;
+  const input = row.querySelector(':scope > input[type="range"]');
+  if (!input) return;
+  let out = row.querySelector(':scope > output');
+  const src = row.querySelector(':scope > .sr') || [...row.children].find(c => c.tagName === 'SPAN' && !c.classList.contains('row-ico') && c.textContent.trim());
+  const field = document.createElement('div');
+  field.className = 'vfield';
+  field.dataset.name = (src ? src.textContent : input.getAttribute('aria-label') || row.title || '').trim();
+  input.before(field);
+  if (!out) { out = document.createElement('output'); out.textContent = input.value; input.addEventListener('input', () => { out.textContent = input.value; }); }
+  field.append(input, out);
+  if (src) src.classList.add('vf-src');
+  row.classList.add('vf');
+  input.addEventListener('input', () => vfSync(field));
+  field.addEventListener('pointerenter', () => vfSync(field));
+  vfWatch.observe(out, { childList: true, characterData: true, subtree: true });
+  vfSync(field);
+}
+const fieldifyIn = root => { if (root.nodeType !== 1) return; if (root.matches('.panel .row')) fieldify(root); for (const r of root.querySelectorAll('.row')) if (r.closest('.panel')) fieldify(r); };
+fieldifyIn(document.body);
+new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) { fieldifyIn(n); const r = n.parentElement && n.parentElement.closest('.panel .row'); if (r) fieldify(r); } }).observe(document.body, { childList: true, subtree: true });

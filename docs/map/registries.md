@@ -203,5 +203,5 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Backspace` | app-hud.js:938 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
 | `Tab` | app-hud.js:939 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:952 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
-| `tf` `type` | app-layers.js:273 | `if ((k === 'tf' && l.kind !== 'media') \|\| (k === 'type' && l.kind !== 'text')) continue;` |
+| `tf` `type` | app-layers.js:274 | `if ((k === 'tf' && l.kind !== 'media') \|\| (k === 'type' && l.kind !== 'text')) continue;` |
 | `Enter` | app-colours.js:56 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |

@@ -1148,9 +1148,7 @@ body.lbl-both #lyProps .ly-prow > .ly-ico[data-label] { display: flex; justify-c
 body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
 #lyProps .ly-prow:has(.vfield) > .ly-ico { cursor: ew-resize; }
 .vfield { position: relative; height: 22px; border-radius: 5px; overflow: hidden; background: var(--field); border: 1px solid var(--line); cursor: ew-resize; transition: border-color 0.12s; }
-.vfield::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: rgba(13, 153, 255, 0.34); pointer-events: none; }
 .vfield:hover { border-color: var(--line-2); }
-.vfield:hover::before { background: rgba(13, 153, 255, 0.46); }
 .vfield > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .vfield > output, #lyProps .ly-prow .vfield > output { position: absolute; inset: 0; width: auto; display: grid; place-items: center; font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; text-align: center; }
 .vfield:has(> input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -1177,3 +1175,74 @@ body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) { display: bl
 body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog { width: 100%; justify-content: flex-start; }
 body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog[data-label] { display: flex; justify-content: center; align-items: center; padding: 0; gap: 0; }
 body #lyProps .ly-tools:has(> .ly-tog:nth-child(2)) > .ly-tog svg { width: 15px; height: 15px; }
+
+/* ======================================================================================================================
+   Docked window settings: one kind of row, room between groups, a little life
+   Every setting is a 24 px field: its name inside the left edge, its value inside the right edge. A number's field
+   fills behind the words to show where the value sits. Rows are 4 px apart; groups are 12 px apart and separated by
+   space, not lines. (Icons only: the name is the icon beside the field, as before.)
+   ====================================================================================================================== */
+/* ----- the value field ----- */
+.vfield { height: 24px; border-radius: 6px; border: 1px solid transparent; cursor: ew-resize;
+  background: linear-gradient(to right, rgba(13, 153, 255, 0.30) var(--p, 0%), transparent var(--p, 0%)) var(--field);
+  transition: border-color 0.15s, box-shadow 0.15s, filter 0.15s; }
+.vfield:hover { border-color: var(--line-2); filter: brightness(1.18); }
+.vfield:has(.scrubbing) { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.18); filter: brightness(1.25); }
+.vfield[data-name]::before { content: attr(data-name); position: absolute; left: 9px; top: 0; line-height: 22px; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; color: rgba(255, 255, 255, 0.72); pointer-events: none; z-index: 1; }
+.vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { place-items: center end; padding: 0 9px; text-align: right; width: auto; color: var(--text); font-weight: 500; z-index: 1; }
+body.lbl-icons .vfield[data-name]::before { content: none; }
+body.lbl-icons .vfield > output { place-items: center; }
+/* a slider row: the field is the whole row; the old name stays for screen readers only */
+.row.vf { display: flex; gap: 6px; min-height: 24px; }
+.row.vf > .vfield { flex: 1; min-width: 0; }
+body:not(.lbl-icons) .row.vf > .vf-src, body:not(.lbl-icons) .row.vf > .row-ico { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); flex: none; }
+/* Properties: the same field for every row */
+body:not(.lbl-icons) #lyProps .ly-prow { display: block; position: relative; min-height: 24px; margin: 0; }
+body:not(.lbl-icons) #lyProps .ly-prow:has(.vfield) > .ly-ico { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+body:not(.lbl-icons) #lyProps .ly-prow:not(:has(.vfield)) > .ly-ico[data-label] { position: absolute; left: 10px; top: 0; z-index: 1; width: auto; max-width: 55%; line-height: 24px; text-align: left; color: rgba(255, 255, 255, 0.72); pointer-events: none; }
+body:not(.lbl-icons) #lyProps .ly-prow select { height: 24px; width: 100%; text-align-last: right; padding: 0 24px 0 40%; border-color: transparent; border-radius: 6px; }
+body:not(.lbl-icons) #lyProps .ly-prow input[type="color"] { height: 24px; width: 100%; border-radius: 6px; border-color: transparent; background: var(--field); }
+body:not(.lbl-icons) #lyProps .ly-prow input[type="color"]::-webkit-color-swatch-wrapper { padding: 4px 5px 4px calc(100% - 39px); }
+body:not(.lbl-icons) #lyProps .ly-prow input[type="color"]::-webkit-color-swatch { border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+/* the other windows' dropdown and colour rows, the same way */
+body:not(.lbl-icons) .panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) { position: relative; display: block; min-height: 24px; }
+body:not(.lbl-icons) .panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) > .sr { position: absolute !important; left: 10px; top: 0; z-index: 1; width: auto; height: auto; line-height: 24px; clip: auto; margin: 0; color: rgba(255, 255, 255, 0.72); pointer-events: none; }
+body:not(.lbl-icons) .panel .row:not(.check):not(.vf):has(> select, > input[type="color"]) > .row-ico { display: none; }
+body:not(.lbl-icons) .panel .row:not(.check) > select { height: 24px; width: 100%; text-align-last: right; padding: 0 24px 0 40%; border-color: transparent; border-radius: 6px; }
+body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"] { height: 24px; width: 100%; flex: none; border-radius: 6px; border-color: transparent; background: var(--field); }
+body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"]::-webkit-color-swatch-wrapper { padding: 4px 5px 4px calc(100% - 39px); }
+body:not(.lbl-icons) .panel .row:not(.check) > input[type="color"]::-webkit-color-swatch { border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+/* a tick row reads as a row of the same list: name left, tick right */
+body:not(.lbl-icons) .panel .row.check { min-height: 24px; padding: 0 9px 0 10px; border-radius: 6px; background: var(--field); flex-direction: row-reverse; justify-content: space-between; cursor: pointer; transition: filter 0.15s; }
+body:not(.lbl-icons) .panel .row.check:hover { filter: brightness(1.18); }
+body:not(.lbl-icons) .panel .row.check > .row-ico { display: none; }
+body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.check > span { color: rgba(255, 255, 255, 0.72); flex: 1 1 auto; }
+/* ----- room: 4 px between rows, 12 px between groups, space instead of lines ----- */
+.panel-body.pad { padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.panel-body.pad > .seg, .panel-body.pad > .el-grid { margin-bottom: 6px; }
+.panel-body.pad > .p-sub { margin: 10px 0 2px; }
+#p-wing .p-sub, .p-sub { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
+#wingRows, #circuitRows, #wingChecks { display: flex; flex-direction: column; gap: 4px; }
+#lyProps { padding: 4px 10px 12px; }
+.ly-sec2 { border-bottom: 0; padding: 0 0 10px; }
+.ly-sechead { height: 26px; margin-top: 2px; padding: 0; }
+.ly-pbody { display: flex; flex-direction: column; gap: 4px; }
+#lyProps .ly-grid { gap: 4px; padding: 0; }
+#lyProps .ly-num:nth-child(n) input { height: 24px; border-radius: 6px; border-color: transparent; }
+#lyProps .ly-num > span { line-height: 24px; left: 9px; }
+#lyProps .ly-tools:has(> .ly-tog:nth-child(2)) { padding: 0; }
+body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) { padding: 0; }
+body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog { border-color: transparent; border-radius: 6px; padding: 0 10px; color: rgba(255, 255, 255, 0.72); }
+body:not(.lbl-icons) #lyProps .ly-tools:not(:has(> :nth-child(2))) > .ly-tog.on { color: #fff; }
+.ly-add { border-color: transparent; border-radius: 6px; }
+.proc-card { border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.035); padding: 2px 6px 6px; margin: 2px 0; display: flex; flex-direction: column; gap: 4px; }
+.proc-card .vfield, .proc-card select, .proc-card input[type="color"] { --field: #191919; }
+#colourBody { padding: 10px; }
+/* ----- a little life ----- */
+.ly-tog, .ly-add, .el-grid button, .seg button, .col-sw, .tile { transition: transform 0.08s, background 0.12s, border-color 0.12s, color 0.12s, filter 0.12s; }
+.ly-tog:active:not(:disabled), .ly-add:active:not(:disabled), .el-grid button:active, .col-sw:active, .tile:active { transform: scale(0.94); }
+.el-grid button:hover svg { transform: scale(1.08); }
+.el-grid svg { transition: transform 0.12s; }
+.col-sw:hover { transform: scale(1.12); z-index: 1; }
+.ly-row { transition: background 0.12s; }
