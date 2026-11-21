@@ -501,6 +501,17 @@ function insertLayer(l) {
   const ls = font.design.layers, at = layerIndex(currentLayer().id);
   ls.splice(at < 0 ? ls.length : at + 1, 0, l);
 }
+// Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just
+// above it (a new one when there is none): never on an older drawing layer underneath, where the picture would hide it.
+function inkForDrawing() {
+  const sel = designSel && layerById(designSel);
+  if (!sel || sel.kind === 'ink') return;
+  const ls = font.design.layers, i = ls.indexOf(sel), next = ls[i + 1];
+  let up = next && next.kind === 'ink' && next.visible && !next.locked ? next : null;
+  if (!up) { checkpoint(); up = newInkLayer(layerName('ink')); ls.splice(i + 1, 0, up); toast('Drawing on a new layer above ' + sel.name); }
+  font.design.active = up.id; designSel = null;
+  renderLayers(); scheduleSave();
+}
 function addInkLayer() {
   checkpoint();
   const l = newInkLayer(layerName('ink'));

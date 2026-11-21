@@ -1,11 +1,11 @@
-// Padlock UI checks (Task 13): node _test/regress/ui.js [scene[,scene]] [--shots]
+﻿// Padlock UI checks (Task 13): node _test/regress/ui.js [scene[,scene]] [--shots]
 // Loads index.html?regress&ui=<scene> in headless Edge (fresh profile), prints the DOM facts the rig writes to #regress-out, and with
 // --shots also saves a screenshot of each scene to _test/regress/ui-shots/<scene>.png.
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const root = path.resolve(__dirname, '..', '..'), EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const args = process.argv.slice(2), shots = args.includes('--shots'), pick = args.find(a => !a.startsWith('--'));
 const SCENES = [
-  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''],
+  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['layer-ink', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''],
 ];
 const run = (scene, unlock, extra) => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));

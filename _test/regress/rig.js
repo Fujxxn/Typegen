@@ -937,6 +937,36 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (scene === 'layer-ink') {
+      // drawing after pictures are placed: the drawing tool comes back with a drawing layer, and ink never lands under a picture
+      const need = (ok, msg) => { if (!ok) throw new Error('layer-ink: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const ls = () => T.design.layers, rowOf = id => $$('#layerList .ly-row').find(r => r.dataset.id === id);
+      const realClick = el => { const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, detail: 1, pointerId: 1 };
+        el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', o)); };
+      const stroke = async () => { const cv = $('#cv'), cr = cv.getBoundingClientRect(), cx = cr.left + cr.width * 0.3, cy = cr.top + cr.height * 0.8;
+        const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 5, pointerType: 'mouse', pressure: 0.5 }));
+        pe('pointerdown', cx, cy); for (let i = 1; i <= 12; i++) pe('pointermove', cx + i * 6, cy - i * 2); pe('pointerup', cx + 72, cy - 24); await wait(120); };
+      T.setTool('brush');
+      T.G().strokes.push({ w: 1.6, pts: [-8, -4, 8, 6] }); T.refresh();
+      await T.addMediaFiles([await pic(360, 240, '#1abc9c', 'Photo'), await pic(240, 240, '#a259ff', 'Sticker')], [0, 0]); await wait(100);
+      const ink1 = ls()[0], photo = ls()[1], sticker = ls()[2];
+      need(T.tool === 'move' && T.designSel === sticker.id, 'placing pictures did not select the last one with Move');
+      // a drawing layer picked again: the brush is back, and a stroke lands on that layer
+      realClick(rowOf(ink1.id).querySelector('.ly-name')); await wait(60);
+      need(T.tool === 'brush' && !T.designSel && T.design.active === ink1.id, 'picking the drawing layer did not hand the brush back: ' + T.tool);
+      await stroke(); need(ink1.strokes.length === 2, 'the stroke did not land on the picked drawing layer');
+      // a picture picked, then the brush taken by hand: the stroke goes to a new drawing layer right above that picture
+      realClick(rowOf(photo.id).querySelector('.ly-name')); await wait(60);
+      need(T.tool === 'move' && T.designSel === photo.id, 'picking a picture did not take the Move tool');
+      T.setTool('brush'); await stroke();
+      const above = ls()[ls().indexOf(photo) + 1];
+      need(ls().length === 4 && above.kind === 'ink' && above.strokes.length === 1 && ink1.strokes.length === 2 && T.design.active === above.id && !T.designSel, 'ink with a picture selected did not go to a new layer above it: ' + ls().map(l => l.kind + (l.strokes ? l.strokes.length : '')).join(' '));
+      // again with that picture selected: the same layer above it is used, not another new one
+      realClick(rowOf(photo.id).querySelector('.ly-name')); await wait(60); T.setTool('brush'); await stroke();
+      need(ls().length === 4 && above.strokes.length === 2, 'a second stroke made another layer');
+      res.stack = ls().map(l => l.kind + ':' + l.name); res.ok = true;
+      done();
     } else if (/^look-/.test(scene)) {
       // for looking at, not checking: every window of one mode, floated side by side (look-design, look-font, look-lettering).
       // Screenshot at 1900 x 1200: msedge --headless --screenshot=... --window-size=1900,1200 "index.html?regress&ui=look-design"

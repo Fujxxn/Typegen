@@ -48,7 +48,12 @@ const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape
 const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
+// The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
+// replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
+let toolBeforeMove = null;
+function moveToolFor() { const was = tool; if (was === 'move' || was === 'text') return; setTool('move'); toolBeforeMove = was; }
 function setTool(t) {
+  toolBeforeMove = null;                // (any tool picked by hand forgets it)
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
   if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
   if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)

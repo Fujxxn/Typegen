@@ -32,18 +32,18 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
 | `app.js` | 786 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 334 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-pointer.js` | 706 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-pointer.js` | 708 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 767 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 772 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 652 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 118 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 329 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 960 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
-| `app-design.js` | 610 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 414 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-design.js` | 621 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-layers.js` | 418 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-text.js` | 189 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 79 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 94 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
@@ -165,7 +165,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–706  pointer tools  _(701 lines)_
+- 6–708  pointer tools  _(703 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
@@ -174,8 +174,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 195–229  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 230–318  finishing a stroke: smooth, thin out, split at corners  _(89 lines)_
   - 319–422  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 423–557  canvas pointer down: what a press starts, per tool  _(135 lines)_
-  - 558–706  canvas pointer move: dragging, per tool  _(149 lines)_
+  - 423–559  canvas pointer down: what a press starts, per tool  _(137 lines)_
+  - 560–708  canvas pointer move: dragging, per tool  _(149 lines)_
 
 ### app-finish.js
 
@@ -198,20 +198,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–767  UI wiring  _(762 lines)_
-  - 20–73  tools  _(54 lines)_
-  - 74–175  one shared popup: main menu, right-click menu, tool flyouts  _(102 lines)_
-  - 176–245  toolbar: tap to select, hold or right-click for the rest  _(70 lines)_
-  - 246–274  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
-  - 275–303  main menu  _(29 lines)_
-  - 304–395  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(92 lines)_
-  - 396–412  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(17 lines)_
-  - 413–462  style panel  _(50 lines)_
-  - 463–503  project files  _(41 lines)_
-  - 504–522  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 523–598  import an existing font as editable outlines  _(76 lines)_
-  - 599–627  add character dialog  _(29 lines)_
-  - 628–767  keyboard  _(140 lines)_
+- 6–772  UI wiring  _(767 lines)_
+  - 20–78  tools  _(59 lines)_
+  - 79–180  one shared popup: main menu, right-click menu, tool flyouts  _(102 lines)_
+  - 181–250  toolbar: tap to select, hold or right-click for the rest  _(70 lines)_
+  - 251–279  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
+  - 280–308  main menu  _(29 lines)_
+  - 309–400  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(92 lines)_
+  - 401–417  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(17 lines)_
+  - 418–467  style panel  _(50 lines)_
+  - 468–508  project files  _(41 lines)_
+  - 509–527  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
+  - 528–603  import an existing font as editable outlines  _(76 lines)_
+  - 604–632  add character dialog  _(29 lines)_
+  - 633–772  keyboard  _(140 lines)_
 
 ### app-dock.js
 
@@ -265,7 +265,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–610  design mode  _(604 lines)_
+- 7–621  design mode  _(615 lines)_
   - 78–127  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(50 lines)_
   - 128–205  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(78 lines)_
   - 206–257  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
@@ -273,14 +273,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 322–374  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
   - 375–399  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
   - 400–481  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(82 lines)_
-  - 482–554  layer operations (the Layers panel, menus and keys call these)  _(73 lines)_
-  - 555–610  File > New design canvas, right-click menu, PNG export  _(56 lines)_
+  - 482–565  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
+  - 566–621  File > New design canvas, right-click menu, PNG export  _(56 lines)_
 
 ### app-layers.js
 
-- 7–414  layers panel  _(408 lines)_
-  - 174–324  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(151 lines)_
-  - 325–414  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(90 lines)_
+- 7–418  layers panel  _(412 lines)_
+  - 178–328  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(151 lines)_
+  - 329–418  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(90 lines)_
 
 ### app-text.js
 

@@ -83,7 +83,11 @@ function renderLayers() {
     lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
     lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
     row.append(lock);
-    row.onclick = () => { if (isBox(l) && tool !== 'move' && tool !== 'text') setTool('move'); selectLayer(l.id); };
+    row.onclick = () => {
+      if (isBox(l)) moveToolFor();
+      else if (tool === 'move' && toolBeforeMove) setTool(toolBeforeMove);      // back to drawing on a drawing layer
+      selectLayer(l.id);
+    };
     row.oncontextmenu = ev => { ev.preventDefault(); selectLayer(l.id); layerMenu(ev.clientX, ev.clientY); };
     row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', l.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
     row.addEventListener('dragend', () => row.classList.remove('dragging'));

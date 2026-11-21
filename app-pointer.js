@@ -425,7 +425,8 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
   if (zoomKey && e.button === 0) return zoomDragStart(e);          // Z held: a zoom, not a stroke
   if (lettering() && !letteringDown(e)) return;
-  const p = gpos(e), g = G();
+  const p = gpos(e);
+  let g = G();
   if (e.button === 1 || spaceDown || tool === 'hand') {
     drag = { k: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
     cv.style.cursor = 'grabbing';
@@ -439,6 +440,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (designing() && tool === 'move' && mediaDown(p)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') return textDown(p);                           // place or edit text
+  if (designing() && !['move', 'eraser', 'node'].includes(tool)) { inkForDrawing(); g = G(); }   // with a picture selected: the drawing layer above it
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)

@@ -166,7 +166,7 @@ async function addMediaFiles(files, at) {
   }
   const cant = bad.length ? `Can’t open ${bad.join(', ')}: this browser can’t read ${bad.length > 1 ? 'those formats' : '.' + (extOf(bad[0]) || 'that') + ' files'}` : '';
   if (n) {
-    setTool('move');
+    moveToolFor();
     renderLayers(); draw(); scheduleSave();
     toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + (cant ? ' · ' + cant : ''), cant ? 6000 : 3000);
   } else if (cant) toast(cant, 5000);
