@@ -51,6 +51,7 @@ precision highp sampler2D;
 uniform sampler2D uGrid, uSta, uNzA, uNzB, uNzC, uNzD, uKr, uVor, uClaw, uPoly, uHook;
 uniform float uP[17];
 uniform float uCs, uX0, uY0, uB, uHw0, uL, uHWa, uHWb;
+uniform int uMix, uKnobBase, uKrA, uNKnob;
 uniform int uN, uQuick, uSeedClaws, uHasCells, uHasDots, uNCells, uJ, uInv, uSlot0, uNSlots, uClawRows, uKr0, uNKr, uIx0, uIy0, uNIx, uNIy, uNHooks;
 uniform ivec4 uBoxA, uBoxB, uBoxC, uBoxD;
 out vec4 o;
@@ -137,6 +138,8 @@ float clawSd(float x, float y, int ci) {
   }
   return best;
 }
+// Mixed's rib hoops (job.v 2): is claw slot ci a far rib?
+bool clawFar(int ci) { return texelFetch(uClaw, ivec2(ci % CW, (ci / CW) * uClawRows + 1), 0).y > 0.5; }
 float hookSd(float x, float y) {
   float best = -INF;
   for (int h = 0; h < uNHooks; h++) {
@@ -184,7 +187,7 @@ void main() {
   float beyond = max(0.0, au - 1.0);
   float spW = spacing * 2.0 * hw;
   // ---- ribs
-  float ue = clamp(uu, -1.0, 1.0), down = clamp(st.w * 3.0, -1.0, 1.0);
+  float ue = clamp(uu, -1.0, 1.0), down = uMix == 1 ? 0.0 : clamp(st.w * 3.0, -1.0, 1.0);   // (Mixed: st.w is the roll; nothing there turns toward the page bottom)
   float off = slant * ue + bow * ue * ue;
   float bq = beyond * beyond / (beyond + 0.35);
   if (beyond > 0.0) { float slope = (slant + 2.0 * bow * ue) * sg; off += beyond * slope + drape * (1.4 * down - slope) * bq + hookP * down * beyond * bq; }
@@ -205,7 +208,7 @@ void main() {
   if (outer || thinB > 0.0) { float taperFrom = 1.0 + (uEnd - 1.0) * 0.2; f = au < taperFrom ? 1.0 : fMin + (1.0 - fMin) * pow(clamp((uEnd - au) / (uEnd - taperFrom), 0.0, 1.0), 0.8); }
   float ribSd = max(th0 * f * spW, 0.018 * B) - e * spW;
   float layerSd = -INF, moatSd = INF;
-  if (layerP > 0.0 && thinB < 0.5) {
+  if (layerP > 0.0 && thinB < 0.5 && uMix == 0) {
     float off2 = (slant + 0.55) * ue + bow * 2.4 * ue * ue, q2 = phi + 0.5 - off2 / (2.0 * spacing) + 0.025 * organic * nA;
     float k2f = floor(q2 + 0.5), e2 = abs(q2 - k2f);
     vec4 k3 = krRow(int(k2f), 3);
@@ -218,8 +221,25 @@ void main() {
   if (k1.w < mesh * 0.3) { float c0 = (k2r.x - 0.5) * coreW, hl = 0.15 + 0.3 * k2r.y; ribSd = min(ribSd, (abs(uu - c0) - hl) * hw); }
   if (outer && r2 > 0.6 && uEnd > 1.3) { float gu = 1.0 + (uEnd - 1.0) * (0.25 + 0.4 * k2r.w); ribSd = min(ribSd, (abs(au - gu) - 0.07) * hw); }
   if (au > uEnd) ribSd = th0 * (outer || thinB > 0.0 ? fMin : 1.0) * spW - length(vec2(e * spW, (au - uEnd) * hw));
-  float clawInk = -INF;
-  if (uSeedClaws == 1 && outer && thinB < 0.5) {
+  float clawInk = -INF, farInk = -INF;
+  // Mixed (job.v 2; ribInk's MX): the hoops are the ribs - near ribs and rungs into clawInk, far ribs into farInk
+  float vS = uu * (a >= 0.0 ? 1.0 : -1.0), rollH = uMix == 1 ? st.w : 0.0;
+  int krM = int(floor(phi + 0.5));                             // the rib pair this cell stands beside (hoops are set by station, not along a slanted bar)
+  if (uMix == 1) {
+    if (thinB < 0.5) {
+      ribSd = -INF;
+      if (uSeedClaws == 1) {
+        int base = (krM - uJ) * uInv - uSlot0, cnt = 2 * uJ * uInv;
+        for (int m = 0; m <= cnt; m++) {
+          int ci = base + m;
+          if (ci < 0 || ci >= uNSlots) continue;
+          float d = clawSd(X0, Y0, ci);
+          if (d == -INF) continue;
+          if (clawFar(ci)) farInk = max(farInk, d); else clawInk = max(clawInk, d);
+        }
+      }
+    }
+  } else if (uSeedClaws == 1 && outer && thinB < 0.5) {
     ribSd = min(ribSd, (0.72 - au) * hw);
     if (au > 0.45) {
       int base = (kr - uJ) * uInv - uSlot0, cnt = 2 * uJ * uInv;
@@ -234,6 +254,10 @@ void main() {
   float narrow = sm((hw / hw0 - 0.3) / 0.35);
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw;
+  if (uMix == 1) {
+    float v0H = -0.25 * rollH;
+    bodySd = min(vS - (v0H - 0.42 - 0.1 * rollH - 0.22 * nB - 0.12 * nC), v0H + 0.75 + 0.5 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+  }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
     float cz = pore * 2.0 * hw, wx = phi * spacing / pore + 0.35 * organic * nA, uw = u + 0.07 * organic * nC, wy = uw * (1.0 + 1.1 * uw * uw) / (2.0 * pore);
@@ -250,7 +274,7 @@ void main() {
     float net = (wall * B / cz * (0.6 + 0.8 * (nB * 0.5 + 0.5)) - (d2 - d1)) * 0.5 * cz + 0.012 * B * organic * nD;
     if (nD > 0.35 && d2 - d1 < 0.45) net = max(net, (wall * B / cz * 0.5 - (d2 - d1) * 0.35) * cz * 0.5 * (nD - 0.35) / 0.3);
     if (uHasCells == 1 && uQuick == 0) {
-      float hr = 0.6 + 0.25 * v1.x;
+      float hr = (uMix == 1 ? 0.7 : 0.6) + 0.25 * v1.x;
       net = max(net, -shapeSd(int(v1.y), v1.z, v1.w, (wx - c1x) * cz, (wy - c1y) * cz, hr * cz));
     }
     float lr = v0.z;
@@ -269,6 +293,16 @@ void main() {
     }
   }
   float sd = max(min(max(max(ribSd, coreSd), max(dropSd, clawInk)), moatSd), layerSd);
+  if (uMix == 1) {                                             // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
+    float knobInk = -INF;
+    if (thinB < 0.5 && rollH > 0.25 && vS < 0.2) for (int j = -3; j <= 3; j++) {
+      int ki = krM + j - uKrA;
+      if (ki < 0 || ki >= uNKnob) continue;
+      knobInk = max(knobInk, clawSd(X0, Y0, uKnobBase + ki));
+    }
+    float gM = 0.006 * B;
+    sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
+  }
   sd = min(sd, min(s + B * 0.08 * (1.0 + nB), L - s + B * 0.1 * (1.0 + nA)));
   if (tailP > 0.0) sd = min(sd, (hw / hw0 - 0.3) * B * 0.6);
   if (uNHooks > 0) sd = max(sd, hookSd(X0, Y0));
@@ -454,7 +488,9 @@ void main() {
   function run(job) {
     const t0 = now();
     const { F, GW, GH, p, n, B, hw0, L, seed, quick, uMax } = job, N = GW * GH;
-    if (job.v !== 1 || p.style === 'bands' || !(N > 0) || GW > maxTex || GH > maxTex || F.length !== N) return false;
+    // job.v 2: Mixed's ribcage in three dimensions (job.mix: RM = the roll per station, knobOf, pore, J, inv); see ribInk's MX
+    const mix = job.v === 2 && job.mix && job.mix.RM && job.mix.knobOf ? job.mix : null;
+    if ((job.v !== 1 && !mix) || p.style === 'bands' || !(N > 0) || GW > maxTex || GH > maxTex || F.length !== N) return false;
     for (const k of PARAMS) if (!Number.isFinite(k === 'core' ? job.coreW : p[k])) return false;
     if (!(p.spacing > 0) || !(p.pore > 0)) return false;
     const hooks = job.hooks || [];
@@ -490,7 +526,7 @@ void main() {
     const A = job.A, PH = job.PH, TY = job.TY;
     const sw = Math.min(n, SW), sh = Math.ceil(n / SW), ST = new Float32Array(sw * sh * 4);
     let hwMax = hw0;
-    for (let i = 0; i < n; i++) { ST[i * 4] = HW[i]; ST[i * 4 + 1] = A[i]; ST[i * 4 + 2] = PH[i]; ST[i * 4 + 3] = TY[i]; if (HW[i] > hwMax) hwMax = HW[i]; }
+    for (let i = 0; i < n; i++) { ST[i * 4] = HW[i]; ST[i * 4 + 1] = A[i]; ST[i * 4 + 2] = PH[i]; ST[i * 4 + 3] = mix ? mix.RM[i] : TY[i]; if (HW[i] > hwMax) hwMax = HW[i]; }
     // ---- noise
     const NZ = [1, 2, 3, 7].map((m, i) => lattice(job.nz[i], m, job.nzBox));
     if (NZ.some(z => z.nw > maxTex || z.nh > maxTex)) return false;
@@ -512,8 +548,9 @@ void main() {
       }
     }
     // ---- the spine's cells
-    const ceB = Math.abs(job.coreW) * (1 + 0.2 * org) + Math.abs(p.fringe) * (0.18 * 1.6 + 0.22), uB = ceB + 0.2 + 0.13 * org;
-    const wyB = uB * (1 + 1.1 * uB * uB) / (2 * p.pore), wxA = phiLo * p.spacing / p.pore, wxB = phiHi * p.spacing / p.pore;
+    const poreV = mix ? mix.pore : p.pore;
+    const ceB = Math.abs(job.coreW) * (1 + 0.2 * org) + Math.abs(p.fringe) * (0.18 * 1.6 + 0.22), uB = mix ? 2.1 + 0.3 * org : ceB + 0.2 + 0.13 * org;   // (Mixed: its webbing band, at full roll)
+    const wyB = uB * (1 + 1.1 * uB * uB) / (2 * poreV), wxA = phiLo * p.spacing / poreV, wxB = phiHi * p.spacing / poreV;
     const ix0 = Math.floor(Math.min(wxA, wxB) - 0.35 * org) - 2, nIx = Math.floor(Math.max(wxA, wxB) + 0.35 * org) + 2 - ix0 + 1;
     const iy0 = Math.floor(-wyB) - 2, nIy = Math.floor(wyB) + 2 - iy0 + 1, nV = nIx * nIy;
     if (!(nV > 0) || nV > 400000) return false;
@@ -526,8 +563,8 @@ void main() {
       if (dots.length && !(lr < p.lumps * 0.4) && lr < p.lumps * 1.6) { VO[o2] = deal(dots, 'rib.dots', Math.round(h * 7) + 71); VO[o2 + 1] = rand01(h, seed + 72) * 6.283; VO[o2 + 2] = 0.8 + 0.4 * rand01(h, seed + 73); }
     }
     // ---- the claws: every claw place there is along the stroke, built by the engine's own clawOf
-    const longC = p.style === 'claws' || p.style === 'mixed', J = longC ? (quick ? 4 : 6) : quick ? 2 : 3, inv = quick ? 1 : p.style === 'claws' ? 4 : 2;
-    let nSlots = 0, slot0 = 0, CL = null, cwid = 1, chgt = 1, rows = 2;
+    const longC = p.style === 'claws' || p.style === 'mixed', J = mix ? mix.J : longC ? (quick ? 4 : 6) : quick ? 2 : 3, inv = mix ? mix.inv : quick ? 1 : p.style === 'claws' ? 4 : 2;
+    let nSlots = 0, slot0 = 0, CL = null, cwid = 1, chgt = 1, rows = 2, knobBase = 0, krA0 = 0, nKnob = 0;
     if (job.seedClaws) {
       const shift = (sl + bw) / sp2 + 1.1, krA = Math.floor(PH[0] - shift), krB = Math.ceil(PH[n - 1] + shift);
       slot0 = krA * inv; nSlots = (krB - krA) * inv + 1;
@@ -535,14 +572,18 @@ void main() {
       const list = new Array(nSlots);
       let maxPts = 2;
       for (let m = 0; m < nSlots; m++) { const C = job.clawOf(krA + m / inv); list[m] = C; if (C && C.n > maxPts) maxPts = C.n; }
-      rows = 2 + maxPts; cwid = Math.min(nSlots, CW); chgt = Math.ceil(nSlots / CW) * rows;
+      // (Mixed: the vertebra knobs ride in the same table, after the claws - one a rib number)
+      if (mix) { knobBase = nSlots; krA0 = krA; nKnob = krB - krA + 1; for (let m = 0; m < nKnob; m++) { const C = mix.knobOf(krA + m); list.push(C); if (C && C.n > maxPts) maxPts = C.n; } }
+      const nAll = list.length;
+      if (nAll > CW * 64) return false;
+      rows = 2 + maxPts; cwid = Math.min(nAll, CW); chgt = Math.ceil(nAll / CW) * rows;
       if (chgt > maxTex) return false;
       CL = new Float32Array(cwid * chgt * 4);
-      for (let m = 0; m < nSlots; m++) {
+      for (let m = 0; m < nAll; m++) {
         const C = list[m], col = m % CW, blk = Math.floor(m / CW) * rows, at = r => ((blk + r) * cwid + col) * 4;
         if (!C || !(C.n >= 2)) { const o = at(0); CL[o] = 1e30; CL[o + 1] = 1e30; CL[o + 2] = -1e30; CL[o + 3] = -1e30; continue; }
         let o = at(0); CL[o] = C.bx0; CL[o + 1] = C.by0; CL[o + 2] = C.bx1; CL[o + 3] = C.by1;
-        CL[at(1)] = C.n;
+        CL[at(1)] = C.n; CL[at(1) + 1] = C.far ? 1 : 0;
         for (let q = 0; q < C.n; q++) { o = at(2 + q); CL[o] = C.px[q]; CL[o + 1] = C.py[q]; CL[o + 2] = C.hw[q]; }
       }
     }
@@ -583,11 +624,12 @@ void main() {
     put('uClaw', cwid, chgt, 4, CL || new Float32Array(4));
     put('uPoly', pw, Math.max(1, polys.length), 4, PO);
     put('uHook', hwid, Math.max(1, hooks.length), 4, HK);
-    gl.uniform1fv(U.uP, PARAMS.map(k => k === 'core' ? job.coreW : p[k]));
+    gl.uniform1fv(U.uP, PARAMS.map(k => k === 'core' ? job.coreW : k === 'pore' ? poreV : p[k]));
     const f1 = (name, v) => { if (U[name]) gl.uniform1f(U[name], v); }, i1 = (name, v) => { if (U[name]) gl.uniform1i(U[name], v); };
     f1('uCs', cs); f1('uX0', gx0); f1('uY0', gy0); f1('uB', B); f1('uHw0', hw0); f1('uL', L); f1('uHWa', HW[0]); f1('uHWb', HW[n - 1]);
     i1('uN', n); i1('uQuick', quick ? 1 : 0); i1('uSeedClaws', job.seedClaws ? 1 : 0); i1('uHasCells', cells.length ? 1 : 0); i1('uHasDots', dots.length ? 1 : 0); i1('uNCells', cells.length);
     i1('uJ', J); i1('uInv', inv); i1('uSlot0', slot0); i1('uNSlots', nSlots); i1('uClawRows', rows); i1('uKr0', kr0); i1('uNKr', nKr);
+    i1('uMix', mix ? 1 : 0); i1('uKnobBase', knobBase); i1('uKrA', krA0); i1('uNKnob', nKnob);
     i1('uIx0', ix0); i1('uIy0', iy0); i1('uNIx', nIx); i1('uNIy', nIy); i1('uNHooks', hooks.length);
     aim(GW, GH);
     const t2 = now();

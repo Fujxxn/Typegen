@@ -1472,7 +1472,7 @@ function ribInk(path, p, w, seed) {
     return polySd(lx, ly, P) * r;
   };
   // the field: from the provider when one is set and takes this stroke (it is handed all the loop below reads), else worked out here
-  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
+  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, mix: p.style === 'mixed' ? { RM, knobOf, pore: p.pore * 1.6, J: quick ? 5 : 8, inv: quick ? 2 : 4 } : null, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
   if (!given) near();
   for (let k = given ? N : 0; k < N; k++) {
     if (BEST[k] === Infinity) { if (hooks.length) { const h = hookSd(k); if (h > -B) F[k] = Math.exp(clamp(h / cs, -30, 30)); } continue; }
@@ -1490,7 +1490,8 @@ function ribInk(path, p, w, seed) {
     // how far along the stroke the rib line has moved by this point across it, in half widths: a slanted, bowed rib in
     // the body; past the edge the claw carries on in the rib's own direction, turned toward the bottom of the page by
     // `drape` and curled further that way by `hook` (claws hang, whichever side of the body they are on)
-    const ue = clamp(uu, -1, 1), down = clamp(at(TY, fi) * 3, -1, 1);
+    const ue = clamp(uu, -1, 1), down = MX ? 0 : clamp(at(TY, fi) * 3, -1, 1);   // (Mixed: nothing turns toward the page bottom)
+    const krM = Math.round(phi);                              // Mixed: the rib pair this cell stands beside (hoops are set by station, not along a slanted bar)
     // (the turn toward the bottom starts gently at the edge, so a rib runs on into its claw as one smooth arc)
     let off = p.slant * ue + p.bow * ue * ue;
     const bq = beyond * beyond / (beyond + 0.35);
@@ -1538,7 +1539,7 @@ function ribInk(path, p, w, seed) {
         const longC = p.style === 'claws' || p.style === 'mixed';
         // (Claw: a claw place every quarter rib - the reference's fringe, measured across, packs ~8 claws a body width
         //  along the outside of the bend, where the edge is longer than the centre line the ribs are counted on)
-        for (let J = MX ? (quick ? 5 : 8) : longC ? (quick ? 4 : 6) : quick ? 2 : 3, js = MX ? (quick ? 0.5 : 0.25) : quick ? 1 : p.style === 'claws' ? 0.25 : 0.5, j = -J; j <= J; j += js) { const C = clawOf(kr + j); if (C) { if (C.far) farInk = Math.max(farInk, clawSd(X0, Y0, C)); else clawInk = Math.max(clawInk, clawSd(X0, Y0, C)); } }   // (half steps: a shorter claw between two ribs, as the reference packs them)
+        for (let J = MX ? (quick ? 5 : 8) : longC ? (quick ? 4 : 6) : quick ? 2 : 3, js = MX ? (quick ? 0.5 : 0.25) : quick ? 1 : p.style === 'claws' ? 0.25 : 0.5, j = -J; j <= J; j += js) { const C = clawOf((MX ? krM : kr) + j); if (C) { if (C.far) farInk = Math.max(farInk, clawSd(X0, Y0, C)); else clawInk = Math.max(clawInk, clawSd(X0, Y0, C)); } }   // (half steps: a shorter claw between two ribs, as the reference packs them)
       }
     }
     // ---- the spine: a sponge of thin cell walls (a Voronoi network, shaken by the noise) between and across the ribs,
@@ -1584,7 +1585,7 @@ function ribInk(path, p, w, seed) {
     // Mixed: a claw lies over the lattice it starts in, a pen-wide gap round it, so its root shows as a rib across the body
     if (MX) {                                                // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
       let knobInk = -Infinity;
-      if (thinB < 0.5 && rollH > 0.25 && vS < 0.2) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(kr + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
+      if (thinB < 0.5 && rollH > 0.25 && vS < 0.2) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
       const g = 0.006 * B; sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
     }
     // the ends: the head is cut off lumpily, the tail stops where the stroke stops
