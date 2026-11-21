@@ -347,25 +347,73 @@ function nodeEl(node) {
   el.append(body);
 
   el.addEventListener('pointerdown', e => { if (!e.target.closest('.port')) setSel(node.id); });
+  // ----- from the keyboard: a node takes focus (Tab), which selects it and opens its controls -----
+  // Left / Right follow its wires, Up / Down step through the nodes in reading order, Alt + arrows move it (Shift: further),
+  // Del removes it, Ctrl D copies it, the menu key (or Shift F10) opens its menu: connect to…, disconnect, add after, delete.
+  el.tabIndex = 0;
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', nodeSays(node));
+  el.addEventListener('focus', () => { if (sel !== node.id) setSel(node.id); reveal(node); });
+  el.addEventListener('keydown', e => {
+    if (e.target !== el) return;                       // (a slider or list inside the node keeps its own keys)
+    const k = e.key, mod = e.ctrlKey || e.metaKey, own = () => { e.preventDefault(); e.stopPropagation(); };
+    const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (dirs[k] && e.altKey) {
+      own();
+      const step = e.shiftKey ? 40 : 10;
+      api.checkpoint();
+      node.x += dirs[k][0] * step; node.y += dirs[k][1] * step;
+      el.style.left = node.x + 'px'; el.style.top = node.y + 'px';
+      drawWires(); reveal(node); api.save();
+    } else if (dirs[k]) {
+      own();
+      const order = [...brush.nodes].sort((a, b) => a.x - b.x || a.y - b.y);
+      const next = k === 'ArrowRight' ? byId((brush.links.find(l => l.from === node.id) || {}).to)
+        : k === 'ArrowLeft' ? byId((brush.links.find(l => l.to === node.id) || {}).from)
+        : order[order.indexOf(node) + dirs[k][1]];
+      if (next) focusNode(next.id); else if (window.announce) announce(k === 'ArrowRight' ? 'Nothing is connected after ' + d.name : k === 'ArrowLeft' ? 'Nothing is connected before ' + d.name : 'No more nodes');
+    } else if (k === 'Delete' || k === 'Backspace') {
+      own();
+      if (FIXED[node.type]) return api.toast(d.name + ' cannot be removed: every brush has one');
+      const order = brush.nodes, near = order[order.indexOf(node) + 1] || order[order.indexOf(node) - 1];
+      deleteNode(node);
+      if (near) focusNode(near.id);
+    } else if (mod && k.toLowerCase() === 'd') { own(); duplicateNode(node); focusNode(sel); }
+  });
   el.addEventListener('contextmenu', e => {
     e.preventDefault(); e.stopPropagation();
     setSel(node.id);
     const fixed = FIXED[node.type];
+    // the nodes this one's output can go to: the same as dropping its wire on them
+    const targets = d.out ? brush.nodes.filter(n => n !== node && def(n).in === d.out && !brush.links.some(l => l.from === node.id && l.to === n.id) && !reaches(n.id, node.id)) : [];
     api.openPop([
+      ...targets.map(n => ({ label: 'Connect to ' + def(n).name + (brush.nodes.filter(x => x.type === n.type).length > 1 ? ' (' + summary(n).slice(0, 28) + ')' : ''), run: () => { const problem = connect(node, n); if (problem) api.toast(problem); else { api.toast(d.name + ' connected to ' + def(n).name); focusNode(node.id); } } })),
+      d.out === 'path' && { label: 'Add a node after this…', kbd: 'Tab', run: () => { setSel(node.id); quickAdd(); } },
+      (targets.length || d.out === 'path') && 'sep',
       { label: 'Disconnect', disabled: !brush.links.some(l => l.from === node.id || l.to === node.id),
         run: () => structural(() => { brush.links = brush.links.filter(l => l.from !== node.id && l.to !== node.id); }) },
       { label: 'Duplicate node', kbd: 'Ctrl D', disabled: fixed, run: () => duplicateNode(node) },
       { label: 'Delete node', kbd: 'Del', disabled: fixed, run: () => deleteNode(node) },
-    ], e.clientX, e.clientY);
+    ].filter(Boolean), e.clientX, e.clientY);
   });
   return el;
 }
+// What a screen reader says for a node: its name, what it is set to, and what it is wired to.
+function nodeSays(node) {
+  const d = def(node), names = ids => ids.map(id => byId(id)).filter(Boolean).map(n => def(n).name).join(', ');
+  const from = names(brush.links.filter(l => l.to === node.id).map(l => l.from)), to = names(brush.links.filter(l => l.from === node.id).map(l => l.to));
+  return [d.name + ' node', Object.keys(d.params || {}).length ? summary(node) : '', d.in ? (from ? 'input from ' + from : 'no input connected') : '', d.out ? (to ? 'output to ' + to : 'output not connected') : ''].filter(Boolean).join('; ');
+}
+function focusNode(id) { const el = id && elOf(id); if (el) el.focus({ preventScroll: true }); }
 
 function render() {
+  const held = layer.contains(document.activeElement) ? (document.activeElement.closest('.gnode') || {}).dataset : null;      // (a node in focus keeps it when the graph is drawn again)
+  const heldId = held && held.id, heldInner = heldId && !document.activeElement.classList.contains('gnode');
   layer.querySelectorAll('.gnode').forEach(n => n.remove());
   if (!brush) return;
   if (sel && !byId(sel)) sel = null;
   for (const node of brush.nodes) layer.append(nodeEl(node));
+  if (heldId && !heldInner) focusNode(byId(heldId) ? heldId : sel);
   if (needFit && fit()) needFit = false;
   applyView();
   drawWires();
@@ -513,6 +561,7 @@ function addNode(type, at, from) {
   });
   const node = byId(sel);
   if (node) reveal(node);
+  if (node && window.kbdMode && kbdMode()) focusNode(node.id);      // (added from the keyboard: carry on from the new node)
 }
 
 area.addEventListener('pointermove', e => { lastPt = [e.clientX, e.clientY]; });

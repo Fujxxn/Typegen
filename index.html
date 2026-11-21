@@ -149,7 +149,7 @@
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <canvas id="brushPreview" title="Live sample of this brush"></canvas>
-  <div id="nodeArea">
+  <div id="nodeArea" role="group" aria-label="Brush graph. Tab to a node; Left and Right follow its wires, Up and Down step through the nodes, the menu key connects, disconnects, adds or deletes">
     <div id="nodeLayer"><svg id="nodeWires"></svg></div>
     <div id="nodeHint"><kbd>Tab</kbd> add <kbd>F</kbd> fit <kbd>Ctrl F</kbd> find</div>
   </div>
@@ -332,7 +332,7 @@
       <div><kbd>A</kbd> edit points</div><div>Drag points and handles; double-click a point to switch corner / smooth, double-click a curve to add a point; <kbd>Del</kbd> removes; <kbd>Alt</kbd> bends one side only</div>
       <div><kbd>B</kbd> brush</div><div>Hold B for the brush catalogue: scroll or click, let go to draw. Start typing to search; it then stays open. It opens on All, with the brushes you draw with most at the top (most strokes first). Families on the left, stars for Favourites, your last picks under Recent, large cards or compact rows. <kbd>Shift</kbd> <kbd>B</kbd> opens it ready to search; double tap and hold <kbd>B</kbd> opens it and keeps it open.</div>
       <div><kbd>W</kbd> thickness</div><div>Drag up or down on a brush stroke to fatten or thin it at that spot; hold <kbd>Shift</kbd> for the whole stroke</div>
-      <div><kbd>N</kbd> brush nodes</div><div>Build brushes from small effects. Click a node to see its controls. <kbd>Tab</kbd> searches for a node to add; drag from a node's right dot onto another node to connect, or into empty space to add the next one; drop a loose node on a wire to insert it. Scroll zooms, <kbd>F</kbd> fits, <kbd>Ctrl F</kbd> finds a node, <kbd>Del</kbd> removes the selected one</div>
+      <div><kbd>N</kbd> brush nodes</div><div>Build brushes from small effects. Keyboard only: <kbd>Tab</kbd> to a node, <kbd>←</kbd> <kbd>→</kbd> follow its wires, <kbd>↑</kbd> <kbd>↓</kbd> step through the nodes, <kbd>Alt</kbd> + arrows move it, the menu key (or <kbd>Shift</kbd> <kbd>F10</kbd>) connects it to another node, disconnects it or adds one after it. Click a node to see its controls. <kbd>Tab</kbd> searches for a node to add; drag from a node's right dot onto another node to connect, or into empty space to add the next one; drop a loose node on a wire to insert it. Scroll zooms, <kbd>F</kbd> fits, <kbd>Ctrl F</kbd> finds a node, <kbd>Del</kbd> removes the selected one</div>
       <div><kbd>Shift</kbd> <kbd>N</kbd> processor</div><div>Stack temporary nodes onto the brush in hand. They change that brush only while this project is open and are never saved into the brush</div>
       <div><kbd>L</kbd> <kbd>E</kbd> <kbd>V</kbd></div><div>Line, eraser, move</div>
       <div><kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd></div><div>Grid pencil, block, fill (pixel-style letters)</div>
@@ -423,7 +423,7 @@
 <script src="engines/forks.js" onerror="this.remove()"></script>
 <script src="engines/token.js" onerror="this.remove()"></script>
 <script src="a11y.js?v=20261121-qhz08k"></script>
-<script src="nodes-ui.js?v=20261121-qi2b87"></script>
+<script src="nodes-ui.js?v=20261121-qibuwb"></script>
 <script src="processor.js?v=20261120-task10"></script>
 <script src="lettering.js?v=20261122a"></script>
 <script src="material.js?v=20261122b"></script>

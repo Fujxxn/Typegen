@@ -21,7 +21,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `brushes.js` | 9425 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `locks.js` | 742 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
-| `nodes-ui.js` | 877 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
+| `nodes-ui.js` | 926 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 121 | [processor.md](processor.md) | Typegen processor A docked side panel that stacks extra nodes onto the brush in hand, for this workspace only. The stack lives in memory (B… |
 | `lettering.js` | 107 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
 | `material.js` | 289 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
@@ -126,12 +126,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 43–89  view: pan, zoom, fit  _(47 lines)_
   - 90–135  drawing the graph  _(46 lines)_
-  - 136–374  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(239 lines)_
-  - 375–568  interactions  _(194 lines)_
-  - 569–713  search palette  _(145 lines)_
-  - 714–738  keyboard (only while the pointer is over the node panel)  _(25 lines)_
-  - 739–826  brush list  _(88 lines)_
-  - 827–877  live sample of the brush  _(51 lines)_
+  - 136–422  thumbnails: every node run on the same small sample stroke, so its picture is what it really does  _(287 lines)_
+  - 423–617  interactions  _(195 lines)_
+  - 618–762  search palette  _(145 lines)_
+  - 763–787  keyboard (only while the pointer is over the node panel)  _(25 lines)_
+  - 788–875  brush list  _(88 lines)_
+  - 876–926  live sample of the brush  _(51 lines)_
 
 ### material.js
 

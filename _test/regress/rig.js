@@ -956,7 +956,8 @@
       const need = (ok, msg) => { if (!ok) throw new Error('a11y: ' + msg); };
       // nothing found, in any mode or on any surface. Allowed: a wire in the node editor (cut with a double-click: pointer only),
       // a lock group's name (the caret button beside it does the same), the 18 px lock switch (alone in its 32 px row)
-      const OK = [/^path in nodeWires$/, /^span\.lock-name in pfRows$/, /^button\.lock-switch in pfRows 32x18$/];
+      // (and a graph node, whose size on screen is the graph's zoom: scroll to enlarge)
+      const OK = [/^div\.gnode(\.\w+)* in nodeLayer \d+x\d+$/, /^path in nodeWires$/,/^span\.lock-name in pfRows$/, /^button\.lock-switch in pfRows 32x18$/];
       for (const [where, f] of [...Object.entries(res.modes), ...Object.entries(res.extra)]) for (const k in f) {
         const bad = f[k].filter(v => !OK.some(re => re.test(v)));
         need(!bad.length, where + ': ' + k + ': ' + bad.slice(0, 6).join(' | '));
@@ -1011,6 +1012,21 @@
       names[1].focus(); keyOn(names[1], 'Enter'); await wait(50);
       need($$('#layerList .ly-name')[1].getAttribute('aria-pressed') === 'true' && $$('#layerList .ly-name')[0].getAttribute('aria-pressed') === 'false', 'Enter on a layer did not select it');
       act().blur();
+      // the brush graph: a node takes focus (which selects it), arrows follow the wires, Alt + arrows move it, the menu connects
+      T.togglePanel('brush', true); await wait(250);
+      const gn = () => $$('#nodeLayer .gnode'), brushNow = () => T.font.brushes.find(b => b.id === $('#brushSel').value) || T.font.brushes[0];
+      need(gn().length >= 2 && gn().every(n => n.tabIndex === 0 && /node/.test(n.getAttribute('aria-label'))), 'graph nodes cannot take focus or have no name');
+      const b0 = brushNow(), link = b0.links[0], nA = gn().find(n => n.dataset.id === link.from);
+      nA.focus(); need(nA.classList.contains('sel'), 'focus on a node did not select it');
+      keyOn(nA, 'ArrowRight'); need(act().dataset.id === link.to, 'Right on a node did not follow its wire');
+      keyOn(act(), 'ArrowLeft'); need(act().dataset.id === link.from, 'Left on a node did not go back along the wire');
+      const x0 = b0.nodes.find(n => n.id === link.from).x;
+      keyOn(act(), 'ArrowDown', { altKey: true }); keyOn(act(), 'ArrowRight', { altKey: true });
+      need(b0.nodes.find(n => n.id === link.from).x === x0 + 10 && act().dataset.id === link.from, 'Alt + arrow did not move the node');
+      act().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }));
+      need(!pop.hidden && $$('#pop button .ml').some(e => /^(Disconnect|Delete node)$/.test(e.textContent)), 'the node menu did not open from the keyboard');
+      res.nodeMenu = $$('#pop button .ml').map(e => e.textContent);
+      keyOn(act(), 'Escape'); if (act() !== document.body) act().blur();
       // dividers between docked windows: focus, arrows
       const split = $('#dockSplits .dock-split-col');
       need(split && split.tabIndex === 0 && split.getAttribute('role') === 'separator', 'a column divider cannot take focus');
