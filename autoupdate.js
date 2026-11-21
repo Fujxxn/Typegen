@@ -31,8 +31,10 @@
   function safe() {
     const t = window.typegen;
     if (down > 0 || (t && t.drag)) return false;
+    // only while something is being typed: a slider, tick box or list that was merely used last keeps focus for good,
+    // and used to hold the update back until something else was clicked
     const a = document.activeElement;
-    if (a && (a.matches('input, textarea, select, [contenteditable="true"]'))) return false;
+    if (a && a.matches('textarea, [contenteditable="true"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="button"])')) return false;
     if (document.querySelector('dialog[open]')) return false;
     return true;
   }
@@ -46,6 +48,29 @@
     } catch (e) { /* private mode */ }
     location.reload();
   }
+
+  // Served by a local web server (not opened as a file), the page can see changes by itself, so it updates even when the
+  // watcher is not running: every edit to an app file also changes its ?v= tag in index.html, so index.html's change
+  // time is enough; every fifth look also asks each loaded script and stylesheet, for an edit that did not bump a tag.
+  const overHttp = /^https?:$/.test(location.protocol);
+  const seen = new Map();
+  let looks = 0;
+  async function lookHttp() {
+    const urls = ['index.html'];
+    if (++looks % 5 === 0) for (const el of document.querySelectorAll('script[src], link[rel="stylesheet"]')) {
+      const u = new URL(el.src || el.href, location.href);
+      if (u.origin === location.origin && !/version\.js$/.test(u.pathname)) urls.push(u.pathname);
+    }
+    for (const u of urls) {
+      try {
+        const r = await fetch(u, { method: 'HEAD', cache: 'no-store' }), m = r.ok && r.headers.get('last-modified');
+        if (!m) continue;
+        if (seen.has(u) && seen.get(u) !== m && !pending) { pending = true; showBuild(); }
+        seen.set(u, m);
+      } catch (e) { /* the server went away: nothing to do */ }
+    }
+  }
+  if (overHttp) { lookHttp(); setInterval(lookHttp, 2000); }
 
   function check() {
     const s = document.createElement('script');
@@ -74,7 +99,12 @@
   // the version in this window, shown top right: when the running build was made
   function showBuild() {
     const el = document.getElementById('buildTag');
-    if (!el || !base) return;
+    if (!el) return;
+    if (!base) {                                          // no build number: the watcher has never run here
+      el.textContent = pending ? 'updating…' : '';
+      el.title = overHttp ? 'Typegen updates itself when the app changes' : 'Auto update is off: start Typegen with Typegen.bat';
+      return;
+    }
     const d = new Date(+base), two = n => String(n).padStart(2, '0');
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     el.textContent = 'v ' + d.getDate() + ' ' + months[d.getMonth()] + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());

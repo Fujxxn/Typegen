@@ -54,6 +54,7 @@ OUT = os.path.join(HERE, 'version.js')
 WATCH_EXT = ('.js', '.css', '.html')
 SKIP_DIRS = {'_test', 'backups', 'handoff', 'docs', '.claude', '.git', 'node_modules', 'passes', 'references', 'training-data', 'projects', '.superpowers'}
 PORT = 47321
+IDLE_STOP = 7 * 24 * 3600        # the watcher goes away by itself after a week in which no app file changed
 HOST = '127.0.0.1'
 MAX_BODY = 8 * 1024 * 1024
 # engines/ files written by this program (content-addressed, never edited by hand): not app changes
@@ -590,10 +591,13 @@ def main():
         except OSError:
             return
     start_endpoint()
-    last, began = None, time.time()
-    while time.time() - began < 12 * 3600 and os.path.exists(os.path.join(HERE, 'index.html')):
+    # Runs for as long as the app is being worked on: it stops only after IDLE_STOP with no change to any app file
+    # (it used to stop 12 hours after it started, whatever was going on, and the open app then never updated again).
+    last, quiet_since = None, time.time()
+    while time.time() - quiet_since < IDLE_STOP and os.path.exists(os.path.join(HERE, 'index.html')):
         v = stamp()
         if v != last:
+            quiet_since = time.time()
             # wait for a burst of saves to settle before telling the app
             time.sleep(0.6)
             v = stamp()
