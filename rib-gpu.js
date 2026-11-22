@@ -257,9 +257,9 @@ void main() {
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
-    float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
+    float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.07 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.1 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.13 * organic * nA + 0.1 * nB) * nzS + (0.13 * max(0.0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.05 * nB + 0.03 * nC) * nzS - 0.05 * ((int(floor(phi * 1.7 + 0.5)) & 1) == 1 ? 1.0 : -1.0) - 0.05 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.06 * organic * nA + 0.05 * nB) * nzS + 0.06 * ((int(floor(phi * 2.5)) & 1) == 1 ? 1.0 : -1.0) + (0.08 * max(0.0, nD) + 0.03 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -285,8 +285,18 @@ void main() {
     else if (lr < lumps * 1.6) net = max(net, uHasDots == 1 ? shapeSd(uNCells + int(v2.x), v2.y, v2.z, (wx - c1x) * cz, (wy - c1y) * cz, (0.07 + 0.08 * v0.w) * cz)
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
-    float flatC = 1.0 - sm(rollH / 0.3);
-    if (uMix == 1 && flatC > 0.15) coreSd = min(coreSd, (abs(vS - v0HM) - 0.25 * flatC) * hw);   // (the channel the spinal column lies in)
+    if (uMix == 1) {                                           // the spinal column: a zigzag seam and vertebra blocks in pairs (see ribInk)
+      float flatC = 1.0 - sm(rollH / 0.3);
+      bool one = flatC > 0.5;
+      int kv = one ? int(floor(phi + 0.5)) : 2 * int(floor(phi / 2.0 + 0.5));
+      vec3 V = krRow(kv, 0).xyz;
+      float uL = spacing * 2.0 / 1.2, halfL = (one ? 1.0 : 2.0) * uL / 2.0, vv = vS - v0HM, da = (phi - float(kv)) * uL + (vv > 0.0 ? 0.03 : -0.03) * (V.z - 0.5);
+      float endSd = halfL - abs(da) - 0.04, seamSd = 9.0, hA, hV, hcA, hcV; bool on;
+      if (one) { float s1 = vv >= 0.0 ? 1.0 : -1.0, r = s1 > 0.0 ? V.x : V.y; seamSd = abs(vv - 0.04 * (abs(fract(phi * 2.0) * 2.0 - 1.0) * 2.0 - 1.0)) - 0.055; hcV = s1 * (0.27 + 0.05 * r); hcA = (V.z - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0.0 ? V.y : V.x); on = r < 0.9; }
+      else { float sa = da >= 0.0 ? 1.0 : -1.0, r = sa > 0.0 ? V.x : V.y; hcA = sa * halfL * 0.5; hcV = 0.1 + 0.12 * r; hA = halfL * 0.26; hV = 0.085 + 0.04 * (sa > 0.0 ? V.y : V.x); on = r < 0.9; }
+      float sh = (V.z - 0.5) * 0.9, ha = abs(da - hcA - sh * (vv - hcV)) / hA, hb = abs(vv - hcV) / hV, holeSd = on ? (max(ha, hb) - 1.0) * min(hA, hV) : 9.0;
+      coreSd = min(min(bodySd, endSd * hw), min(seamSd * hw, holeSd * hw));
+    }
   }
   // ---- spray
   float dropSd = -INF;

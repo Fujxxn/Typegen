@@ -1570,8 +1570,8 @@ function ribInk(path, p, w, seed) {
           const mg = top + 0.03 * B;
           C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
         }
-      } else if (roll < 0.3) {
-        // seen from the back: one small round bead a rib pair down the middle - five uneven discs set ROUND a middle (a
+      } else if (false) {
+        // (was: seen from the back: one small round bead a rib pair down the middle - five uneven discs set ROUND a middle (a
         // row of discs is a capsule, and a capsule reads as a stamped box), each sized off a dealt spine-cell seed
         const flatK = 1 - sm(roll / 0.3), v0 = -0.1 * roll + 0.03 * flatK * (even ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
         const W = hwM * 0.145 * (0.85 + 0.3 * rnd(kp, 75));
@@ -1675,8 +1675,8 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the lattice is the inner half - out to its lumpy edge on the inside, stopping raggedly about the middle on the claw side)
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
-    const cbM = 1 - 0.7 * thinB, flatH = 1 - sm(rollH / 0.3), zg = 0.03 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
-    const v0H = -0.1 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.13 * p.organic * nA + 0.1 * nB) * nzS + (0.13 * Math.max(0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const cbM = 1 - 0.7 * thinB, flatH = 1 - sm(rollH / 0.3), zg = 0.07 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
+    const v0H = -0.1 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.05 * nB + 0.03 * nC) * nzS - 0.05 * ((Math.floor(phi * 1.7 + 0.5) & 1) ? 1 : -1) - 0.05 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.06 * p.organic * nA + 0.05 * nB) * nzS + 0.06 * ((Math.floor(phi * 2.5) & 1) ? 1 : -1) + (0.08 * Math.max(0, nD) + 0.03 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
       const pore = MX ? p.pore * 0.8 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
@@ -1705,7 +1705,24 @@ function ribInk(path, p, w, seed) {
       //  on the user's drawing in the app.)
       // (items 21 to 24: on a bend too there is a channel, a thin one, so the spinal cord shows as a line with white
       //  either side; the inner strip is wider now, so it does not break into dashes as the first channel's did)
-      if (MX && flatH > 0.15) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - 0.25 * flatH) * hw);   // (the beads' channel, on an upright run only)
+      if (MX) {
+        // ---- Mixed: the spinal column as the reference draws it (user: "the drawing has slightly more geometrical /
+        // angular way of drawing instead of curvy, the columns run in pairs"; reference arm at 5x: passes/ribcage/refz-arm.png).
+        // Seen from the back: a jagged zigzag seam down the middle, and either side of it a column of vertebra blocks -
+        // angular pieces, one beside each rib place, a thin gap between one and the next, most with a hole: so holes and
+        // blocks run in PAIRS, left and right of the seam. Rolled onto its side there is no seam: the blocks are twice
+        // as long, one under each tall lobe, each with a pair of holes along it. Everything is cut with straight edges
+        // (an eight-sided hole, straight gaps), not grown as blobs. This replaces the sponge of cells for Mixed.
+        const perV = flatH > 0.5 ? 1 : 2, kv = perV === 1 ? Math.round(phi) : 2 * Math.round(phi / 2), V1 = rnd(kv, 1), V2 = rnd(kv, 2), V3 = rnd(kv, 3);
+        const uL = p.spacing * 2 / 1.2, halfL = perV * uL / 2, vv = vS - v0H, da = (phi - kv) * uL + (vv > 0 ? 0.03 : -0.03) * (V3 - 0.5);
+        const endSd = halfL - Math.abs(da) - 0.04;                // + inside the block; the gap between two vertebrae
+        let seamSd = 9, hA, hV, hcA, hcV, on;
+        if (perV === 1) { const s1 = vv >= 0 ? 1 : -1, r = s1 > 0 ? V1 : V2; seamSd = Math.abs(vv - 0.04 * (Math.abs(((phi * 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1)) - 0.055; hcV = s1 * (0.27 + 0.05 * r);   // (the seam: a fine jagged line, four teeth a vertebra)
+          hcA = (V3 - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0 ? V2 : V1); on = r < 0.9; }
+        else { const sa = da >= 0 ? 1 : -1, r = sa > 0 ? V1 : V2; hcA = sa * halfL * 0.5; hcV = 0.1 + 0.12 * r; hA = halfL * 0.26; hV = 0.085 + 0.04 * (sa > 0 ? V2 : V1); on = r < 0.9; }
+        const sh = (V3 - 0.5) * 0.9, ha = Math.abs(da - hcA - sh * (vv - hcV)) / hA, hb = Math.abs(vv - hcV) / hV, holeSd = on ? (Math.max(ha, hb) - 1) * Math.min(hA, hV) : 9;   // (a slanted four-sided hole: straight edges, corners)
+        coreSd = Math.min(bodySd, endSd * hw, seamSd * hw, holeSd * hw);
+      }
     }
     // ---- spray: a dot or dash flicked off the end of a rib, on its own line
     let dropSd = -Infinity;

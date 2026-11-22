@@ -2405,3 +2405,15 @@ Loop: pass 1 - keyholes and heights right, lobes too fat; pass 2 - slimmer, but 
 The crop, reference above render: passes/ribcage/vert2-cmp-3.png; whole strokes (before, two seeds after): vert2-whole.png.
 Still unlike: four seeds only; the reference's mass has creases and small enclosed shapes mine lacks.
 Card: 0.021 % of ink differs, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
+
+## Change: Ribcage Mixed, the spinal column drawn the reference's way: a zigzag seam, angular blocks in pairs — 2026-11-22
+User: "the spinal cord vertebrae columns are missing alot of detail and how it is drawn. the drawing has slightly more geometrical / angular way of drawing instead of curvy, the columns run in pairs".
+Studied at 5x (passes/ribcage/refz-arm.png, refz-left.png): down the upright arm there is a fine jagged seam in the middle and, either side of it, a column of angular vertebra pieces, each with a hole and a rib off its outer side - pieces and holes in pairs, left and right; lower down the same thing reads as an ink mass with paired holes. Mine had a sponge of rounded cells and a single row of round beads.
+Its fork; rib-gpu.js mirrors it. For Mixed the body is no longer the sponge of cells but vertebra blocks, cut with straight edges:
+- seen from the back (flat over 0.5): a seam 0.055 half widths wide down the spine line, jagged (a triangle wave, two teeth a rib period, on a slower sway of 0.07); either side a block one rib period long with a gap of 0.04 to the next; in each block a slanted four-sided hole (present nine times in ten), so holes run in pairs across the seam;
+- rolled onto its side: no seam; blocks two periods long, one under each tall lobe, with a pair of holes along each;
+- the band's edges step (a square wave) where they waved; the round beads are gone.
+The block's three random numbers are the rib table's (rnd(k, 1..3) on the CPU, krRow(k, 0) on the card), so both sides agree.
+Loop: pass 1 - seam 0.03 wide closed up under the pen line and eight-sided holes came out round: one blobby column; pass 2 - seam and gaps wider, a fine zigzag, four-sided holes: the paired columns read; pass 3 - holes a little larger and more frequent.
+Seen (reference arm beside an upright stroke: passes/ribcage/blocks3-upright.png; the user's stroke shape before / after: blocks3-whole.png): a jagged seam with paired angular blocks and holes, ribs off both sides. Still unlike: the reference's pieces are larger and each ends in its rib; its gaps slant as chevrons (mine are square to the stroke: the card has no page-down direction for Mixed); at small brush sizes my blocks are fine and busy.
+Card: 0.018 % of ink differs, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
