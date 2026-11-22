@@ -602,10 +602,11 @@ $('#fileIn').addEventListener('change', async e => {
 
 /* ----- a picture behind the glyph to trace over (kept for this session only, never saved or exported) ----- */
 
-$('#traceIn').addEventListener('change', e => {
-  const file = e.target.files[0];
+$('#traceIn').addEventListener('change', async e => {
+  let file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  try { file = await TGIos.prepare(file); } catch (err) { return toast('Could not read that image: ' + (err && err.message || err)); }      // (HEIC, DNG, TIFF: ios-media.js)
   const img = new Image();
   img.onload = () => {
     ui.traceImg = img;

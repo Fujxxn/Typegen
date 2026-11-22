@@ -31,7 +31,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | *(root)* | The running app. Every file `index.html` loads stays at root. | new module → root `.js` + a `<script>` tag in `index.html` |
 | `desktop/` | The desktop program (Electron shell): `main.js` (window, native Save dialogs, `prompt()`, starts the watcher, browser hand-over), `migrate.html` (the hand-over page), `tools/` (`build.js`, `smoke.js`, `make-icon.js`). It loads the root `index.html` unchanged from `file://`. `node_modules/` and `dist/` are not versioned. | shell-only code; never app features |
 | `assets/` | Images the **app itself** loads at runtime (`assets/sigil-ref.png`). | |
-| `vendor/` | Third-party libraries (opentype.js). | |
+| `vendor/` | Third-party libraries: opentype.js; heic-to 1.6.7 (`heic-to.iife.js`, libheif in WebAssembly, LGPL-3, loaded only when a HEIC arrives). | |
 | `engines/` | Brush-lock mirror written by `autoupdate.py`. 16-hex `*.js` / `*.data.js` are frozen engine copies: **never edit**. `fork-*.js` are hand-editable forks. | |
 | `references/<topic>/` | Reference images a brush/style is matched against. `sigil/` (vine, spire, crescent, sword, needles, ring, marble, snap), `iron/`, `rib/`, `wing/`, `misc/`. | `references/<brush-or-style>/` |
 | `passes/<topic>/` | Review-round renders: close-ups, overlays, before/after, score sheets. `passes/renders/` is the default output of the `_test` render scripts and of `_test/savesrv.py` (`POST /save/<name>.png`). | `passes/<brush-or-style>/` |
@@ -65,6 +65,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `nodes-ui.js` | | Node/brush editor UI |
 | `locks.js` | | Brush locks (frozen engines, forks) |
 | `depth.js` | | `TGDepth`: Depth Anything V2 Small via transformers.js (jsDelivr, pinned; WebGPU, WASM fallback; model files kept in IndexedDB `typegen-models`) and the maths (edge-aware upsample, depth-band mask, 16-bit pack). Off under `?regress`; `?depth=stub` / `fail` / `model` pick a backend. Test: `node --test _test/depth.test.js` |
+| `ios-media.js` | | `TGIos`: iPhone files made readable at import (`addMediaFiles`, trace image): HEIC/HEIF → JPEG (PNG if see-through) via `vendor/heic-to.iife.js`; ProRAW DNG → its largest JPEG preview, turned by its orientation; TIFF (plain / PackBits); MOV played as MP4; HEVC video that won't play gets its reason; .AAE skipped, a Live Photo's .MOV left out beside its photo. Storage and project files keep the converted file. Tests: `node --test _test/ios-media.test.js`, `node _test/regress/ui.js ios` |
 | `rib-gpu.js` | | Ribcage on the graphics card (WebGL2): fills `ribInk`'s field grid through the engine's `setRibField` hook (wired in `locks.js` `build` / `live`); CPU loop is the fallback. Off with `localStorage['typegen.rib.gpu'] = 'off'` or `?ribgpu=off`; always off under `?regress`. Compare both: `node _test/rigs/ribgpu.js` (PowerShell) |
 | `seedlib.js` | | Seed library (`SEED_LIBS`, dealing) |
 | `helpers.js` | | Shared helpers (`TGHelpers`, part of the lock hash) |

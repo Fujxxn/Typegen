@@ -32,12 +32,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
 | `depth.js` | 221 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
+| `ios-media.js` | 200 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `app.js` | 831 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 722 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 755 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 869 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 870 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 679 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
@@ -51,13 +52,12 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 331 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 209 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-boards.js` | 381 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
-| `ios-media.js` | 195 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -170,6 +170,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 118–146  the model's files, in IndexedDB  _(29 lines)_
   - 147–221  loading and running  _(75 lines)_
 
+### ios-media.js
+
+  - 15–38  what a file is, from its first bytes  _(24 lines)_
+  - 39–108  TIFF / DNG  _(70 lines)_
+  - 109–132  video, Live Photos, sidecars  _(24 lines)_
+  - 133–200  in the browser: a readable file for each  _(68 lines)_
+
 ### app.js
 
 - 49–409  state  _(361 lines)_
@@ -220,7 +227,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–869  UI wiring  _(864 lines)_
+- 6–870  UI wiring  _(865 lines)_
   - 20–81  tools  _(62 lines)_
   - 82–184  one shared popup: main menu, right-click menu, tool flyouts  _(103 lines)_
   - 185–255  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
@@ -231,10 +238,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 496–511  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
   - 512–561  style panel  _(50 lines)_
   - 562–602  project files  _(41 lines)_
-  - 603–621  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 622–697  import an existing font as editable outlines  _(76 lines)_
-  - 698–726  add character dialog  _(29 lines)_
-  - 727–869  keyboard  _(143 lines)_
+  - 603–622  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 623–698  import an existing font as editable outlines  _(76 lines)_
+  - 699–727  add character dialog  _(29 lines)_
+  - 728–870  keyboard  _(143 lines)_
 
 ### app-dock.js
 
@@ -338,13 +345,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–323  media  _(317 lines)_
+- 7–331  media  _(325 lines)_
   - 28–71  decoding  _(44 lines)_
   - 72–106  IndexedDB: one record per file { blob, name, kind }  _(35 lines)_
   - 107–138  what the canvas draws  _(32 lines)_
-  - 139–208  placing files  _(70 lines)_
-  - 209–248  project files  _(40 lines)_
-  - 249–323  copy and paste  _(75 lines)_
+  - 139–216  placing files  _(78 lines)_
+  - 217–256  project files  _(40 lines)_
+  - 257–331  copy and paste  _(75 lines)_
 
 ### app-depth.js
 
@@ -377,10 +384,3 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–27  boot  _(22 lines)_
-
-### ios-media.js
-
-  - 15–38  what a file is, from its first bytes  _(24 lines)_
-  - 39–108  TIFF / DNG  _(70 lines)_
-  - 109–129  video, Live Photos, sidecars  _(21 lines)_
-  - 130–195  in the browser: a readable file for each  _(66 lines)_

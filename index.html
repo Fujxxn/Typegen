@@ -402,8 +402,8 @@
 <div id="toast" aria-hidden="true" hidden></div><!-- (read out through a11y.js's announce(), which screen readers hear reliably) -->
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <input type="file" id="fontIn" accept=".otf,.ttf,.woff" hidden>
-<input type="file" id="traceIn" accept="image/*" hidden>
-<input type="file" id="mediaIn" accept="image/*,video/*,.gif,.apng,.avif,.svg,.webp,.mkv,.mov,.m4v" multiple hidden>
+<input type="file" id="traceIn" accept="image/*,.heic,.heif,.dng,.tif,.tiff" hidden>
+<input type="file" id="mediaIn" accept="image/*,video/*,.gif,.apng,.avif,.svg,.webp,.mkv,.mov,.m4v,.heic,.heif,.heics,.heifs,.dng,.tif,.tiff,.mp4" multiple hidden>
 
 <script src="version.js"></script>
 <script src="vendor/opentype.min.js"></script>
@@ -428,13 +428,14 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <script src="depth.js?v=20261122-s3gcaz"></script>
+<script src="ios-media.js?v=1"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
 <script src="app.js?v=20261122-s7jvci"></script>
 <script src="app-canvas.js?v=20261122-qudwsy"></script>
 <script src="app-pointer.js?v=20261122-s7jvci"></script>
 <script src="app-finish.js?v=20261122-s3jj9c"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261122-s8n3q9"></script>
+<script src="app-ui.js?v=20261122-s9155u"></script>
 <script src="app-dock.js?v=20261122-s3jj9c"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
@@ -448,7 +449,7 @@
 <script src="app-text.js?v=20261122-s1q3le"></script>
 <script src="app-colours.js?v=20261122-r90jnh"></script>
 <script src="app-status.js?v=20261121-ql3jkk"></script>
-<script src="app-media.js?v=20261122-s3e98n"></script>
+<script src="app-media.js?v=20261122-s90ums"></script>
 <script src="app-depth.js?v=20261122-s8nd8p"></script>
 <script src="app-boards.js?v=20261122-s7gvbx"></script>
 <script src="app-commands.js?v=20261121-cmd1"></script>

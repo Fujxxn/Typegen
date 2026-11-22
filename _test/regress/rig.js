@@ -1772,6 +1772,72 @@
       need(window.__depthCalls === 1, 'opening the project ran the model again');
       T.selectLayer(top2.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'ios') {
+      // iPhone files (ios-media.js): a real HEIC (libheif's example) with its Live Photo .MOV and .AAE beside it, a
+      // ProRAW-like DNG (a JPEG preview in a SubIFD, turned 90° by its orientation), a plain TIFF, an HEVC clip that
+      // cannot play. Each becomes a plain picture once, at import.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const bytesOf = url => new Promise((r2, j2) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => r2(new Uint8Array(x.response)); x.onerror = () => j2(new Error('cannot read ' + url)); x.send(); });
+      const toastText = () => [...document.querySelectorAll('.toast, #toast')].map(t => t.textContent).join(' | ');
+      const medias = () => T.design.layers.filter(x => x.kind === 'media');
+      const placed = async (name, ms = 30000) => { await until(() => { const l = medias().find(x => x.name === name); return l && T.MEDIA.get(l.media.id)?.status === 'ready'; }, ms, name + ' was not placed: ' + toastText()); return medias().find(x => x.name === name); };
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.naturalWidth || src.width; c.height = src.naturalHeight || src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return [...g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data]; };
+      // 1. HEIC + its Live Photo video + edit notes: one picture layer, stored as JPEG
+      const heic = await bytesOf('_test/regress/fixtures/example.heic');
+      const n0 = medias().length;
+      await T.addMediaFiles([new File([heic], 'IMG_0001.HEIC'), new File([new Uint8Array(64)], 'IMG_0001.MOV', { type: 'video/quicktime' }), new File(['<plist/>'], 'IMG_0001.AAE')], [0, 0]);
+      const h = await placed('IMG_0001');
+      const he = T.MEDIA.get(h.media.id);
+      need(medias().length === n0 + 1, 'the Live Photo .MOV or the .AAE was placed too: ' + medias().map(x => x.name));
+      need(he.blob.type === 'image/jpeg' && /\.jpg$/.test(he.blob.name), 'the HEIC was not kept as a JPEG: ' + he.blob.type + ' ' + he.blob.name);
+      need(he.pw > 100 && he.ph > 100 && h.media.pw === he.pw, 'the HEIC has no size: ' + he.pw + ' x ' + he.ph);
+      const mid = px(he.img, 0.5, 0.5);
+      need(mid[3] === 255 && mid[0] + mid[1] + mid[2] > 30, 'the HEIC decoded empty: ' + mid);
+      need(/Live Photo/.test(toastText()), 'no word about the Live Photo: ' + toastText());
+      const stored = await mediaGet(h.media.id);
+      need(stored && stored.blob.type === 'image/jpeg', 'storage keeps the HEIC, not the converted picture');
+      // 2. DNG: the larger JPEG preview, turned by orientation 6 (left of the stored picture goes to the top)
+      const jpeg = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 200; c.height = 100; const g = c.getContext('2d'); g.fillStyle = '#f00'; g.fillRect(0, 0, 100, 100); g.fillStyle = '#00f'; g.fillRect(100, 0, 100, 100); c.toBlob(b => b.arrayBuffer().then(a => r2(new Uint8Array(a))), 'image/jpeg', 0.95); });
+      const tiffOf = ifds => {      // little-endian TIFF: [{ tags: { tag: [type, [values]] }, strip: Uint8Array, subs: [...] }]
+        const parts = []; let at = 8;
+        const push = u8 => { const o = at; parts.push([o, u8]); at += u8.length + (u8.length & 1); return o; };
+        const write = ifd => {
+          const tags = { ...ifd.tags };
+          if (ifd.strip) { tags[273] = [4, [push(ifd.strip)]]; tags[279] = [4, [ifd.strip.length]]; }
+          if (ifd.subs) tags[330] = [4, ifd.subs.map(write)];
+          const keys = Object.keys(tags).map(Number).sort((a, b) => a - b), buf = new Uint8Array(2 + keys.length * 12 + 4), dv = new DataView(buf.buffer);
+          dv.setUint16(0, keys.length, true);
+          keys.forEach((k, i) => { const [type, v] = tags[k], e = 2 + i * 12, sz = type === 3 ? 2 : 4; dv.setUint16(e, k, true); dv.setUint16(e + 2, type, true); dv.setUint32(e + 4, v.length, true);
+            if (v.length * sz <= 4) v.forEach((x, j) => sz === 2 ? dv.setUint16(e + 8 + j * 2, x, true) : dv.setUint32(e + 8, x, true));
+            else { const ex = new Uint8Array(v.length * sz), xv = new DataView(ex.buffer); v.forEach((x, j) => sz === 2 ? xv.setUint16(j * 2, x, true) : xv.setUint32(j * 4, x, true)); dv.setUint32(e + 8, push(ex), true); } });
+          return push(buf);
+        };
+        const first = write(ifds[0]), out = new Uint8Array(at);
+        out.set([0x49, 0x49, 42, 0]); new DataView(out.buffer).setUint32(4, first, true);
+        for (const [o, u8] of parts) out.set(u8, o);
+        return out;
+      };
+      const dng = tiffOf([{ tags: { 256: [3, [4]], 257: [3, [2]], 258: [3, [8, 8, 8]], 259: [3, [1]], 262: [3, [2]], 274: [3, [6]], 277: [3, [3]], 50706: [1, [1, 6, 0, 0]] }, strip: new Uint8Array(24),
+        subs: [{ tags: { 254: [4, [0]], 256: [4, [4032]], 257: [4, [3024]], 259: [3, [7]], 262: [3, [34892]] }, strip: new Uint8Array([0xff, 0xd8, 0xff, 0xc3, 0, 0]) },
+               { tags: { 254: [4, [1]], 256: [3, [200]], 257: [3, [100]], 259: [3, [7]], 262: [3, [6]] }, strip: jpeg }] }]);
+      await T.addMediaFiles([new File([dng], 'RAW_0002.DNG')], [0, 0]);
+      const d = await placed('RAW_0002'), de = T.MEDIA.get(d.media.id);
+      need(de.pw === 100 && de.ph === 200, 'the DNG preview is not turned by its orientation: ' + de.pw + ' x ' + de.ph);
+      const top = px(de.img, 0.5, 0.1), bot = px(de.img, 0.5, 0.9);
+      need(top[0] > 200 && top[2] < 60 && bot[2] > 200 && bot[0] < 60, 'the DNG preview is turned the wrong way: ' + top + ' / ' + bot);
+      // 3. a plain TIFF (uncompressed RGB)
+      const tif = tiffOf([{ tags: { 256: [3, [2]], 257: [3, [1]], 258: [3, [8, 8, 8]], 259: [3, [1]], 262: [3, [2]], 277: [3, [3]] }, strip: new Uint8Array([0, 255, 0, 0, 255, 0]) }]);
+      await T.addMediaFiles([new File([tif], 'Scan.tif', { type: 'image/tiff' })], [0, 0]);
+      const t = await placed('Scan'), te = T.MEDIA.get(t.media.id);
+      need(te.pw === 2 && te.ph === 1 && px(te.img, 0, 0)[1] > 200, 'the TIFF did not come through: ' + te.pw + ' x ' + te.ph);
+      // 4. an HEVC clip this computer cannot play: the reason, not just "can't read"
+      const hevc = new Uint8Array(4096); hevc.set([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20], 0); hevc.set([0x68, 0x76, 0x63, 0x31], 600);
+      await T.addMediaFiles([new File([hevc], 'CLIP.MOV', { type: 'video/quicktime' })], [0, 0]);
+      await until(() => /HEVC/.test(toastText()), 15000, 'no HEVC reason for an unplayable clip: ' + toastText());
+      // 5. a HEIC traced over in font mode goes through the same converter
+      need(typeof TGIos.prepare === 'function', 'no converter');
+      res.ok = true; res.layers = medias().map(x => x.name + ' ' + T.MEDIA.get(x.media.id).pw + 'x' + T.MEDIA.get(x.media.id).ph);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

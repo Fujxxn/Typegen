@@ -14,7 +14,7 @@
 
 const MEDIA = new Map();                // media id -> { status: 'loading' | 'ready' | 'error', type, img | frames + total | video, pw, ph, blob, dataUrl }
 const VIDEO_EXT = /\.(mp4|m4v|webm|ogv|ogg|mov|mkv|avi|3gp|mpe?g)$/i;
-const IMAGE_EXT = /\.(png|apng|jpe?g|jfif|pjpeg|pjp|gif|webp|avif|svg|bmp|ico|cur|tiff?|heic|heif|jxl)$/i;
+const IMAGE_EXT = /\.(png|apng|jpe?g|jfif|pjpeg|pjp|gif|webp|avif|svg|bmp|ico|cur|tiff?|heic|heif|heics|heifs|dng|jxl)$/i;
 const MIME_OF = { gif: 'image/gif', webp: 'image/webp', png: 'image/png', apng: 'image/apng', avif: 'image/avif', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', bmp: 'image/bmp', ico: 'image/x-icon' };
 const extOf = name => (/\.([a-z0-9]+)$/i.exec(name || '') || [])[1]?.toLowerCase() || '';
 const mimeOf = (name, type) => (/^image\//.test(type || '') ? type : MIME_OF[extOf(name)] || type || '');      // (a server may label any file application/octet-stream)
@@ -139,15 +139,21 @@ function mediaPlayState(l) {
 /* ----- placing files ----- */
 // at: the canvas point (units) to centre the first file on; null = the middle of the view
 async function addMediaFiles(files, at) {
-  const ok = files.map(f => [f, mediaKindOf(f)]).filter(x => x[1]);
-  if (!ok.length) return false;
+  const { keep, live } = TGIos.pairs(files);      // (no .AAE edit notes; a Live Photo gives its photo: ios-media.js)
+  const ok = keep.map(f => [f, mediaKindOf(f)]).filter(x => x[1]);
+  if (!ok.length) return files.some(f => /\.aae$/i.test(f.name)) ? (toast('.AAE files only hold Photos edits: drop the photo itself'), true) : false;
   if (!designing()) { setMode('design'); at = null; }
   const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
   let n = 0;
   const bad = [];
-  for (const [f, kind] of ok) {
-    let e;
-    try { e = await decodeMedia(f, kind, f.name); } catch (err) { bad.push(f.name); continue; }
+  for (const [orig, kind] of ok) {
+    let e, f = orig;
+    // iPhone formats (HEIC, ProRAW DNG, TIFF, QuickTime) become a plain picture or MP4 here, once: storage and project
+    // files keep the converted file
+    const slow = setTimeout(() => toast('Converting ' + orig.name + '…', 8000), 400);
+    try { f = await TGIos.prepare(orig); } catch (err) { clearTimeout(slow); bad.push([orig.name, String(err && err.message || err)]); continue; }
+    clearTimeout(slow);
+    try { e = await decodeMedia(f, kind, f.name); } catch (err) { bad.push([orig.name, kind === 'video' ? await TGIos.videoProblem(orig).catch(() => '') : '']); continue; }
     const id = layerId('m');
     Object.assign(e, { status: 'ready', blob: f });
     MEDIA.set(id, e);
@@ -157,18 +163,20 @@ async function addMediaFiles(files, at) {
     const k = Math.min(1, 0.7 * cw / view.z / w, 0.7 * chh / view.z / h);
     w *= k; h *= k;
     if (!n) checkpoint();
-    const l = { id: layerId('M'), kind: 'media', name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture', visible: true, locked: false, opacity: 1, paused: false,
+    const l = { id: layerId('M'), kind: 'media', name: orig.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture', visible: true, locked: false, opacity: 1, paused: false,
       media: { id, type: e.type, name: f.name.slice(0, 40), pw: e.pw, ph: e.ph }, x: c[0] - w / 2 + n, y: c[1] - h / 2 + n, w, h };
     insertLayer(l);
     designSel = l.id;
     if (e.type === 'video') e.video.play().catch(() => {});
     n++;
   }
-  const cant = bad.length ? `Can’t open ${bad.join(', ')}: this browser can’t read ${bad.length > 1 ? 'those formats' : '.' + (extOf(bad[0]) || 'that') + ' files'}` : '';
+  const cant = !bad.length ? '' : bad.length === 1 ? `Can’t open ${bad[0][0]}: ${bad[0][1] || 'this browser can’t read .' + (extOf(bad[0][0]) || 'that') + ' files'}`
+    : `Can’t open ${bad.map(b => b[0]).join(', ')}` + (bad.some(b => b[1]) ? ': ' + [...new Set(bad.map(b => b[1]).filter(Boolean))].join('; ') : ': this browser can’t read those formats');
+  const liveNote = live ? ` · Live Photo: placed the photo${live > 1 ? 's' : ''} (drop the .MOV alone for the motion)` : '';
   if (n) {
     moveToolFor();
     renderLayers(); draw(); scheduleSave();
-    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + (cant ? ' · ' + cant : ''), cant ? 6000 : 3000);
+    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live ? 6000 : 3000);
   } else if (cant) toast(cant, 5000);
   return true;
 }
@@ -203,7 +211,7 @@ window.addEventListener('drop', async e => {
     return;
   }
   const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
-  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, GIF, WebP, AVIF, SVG…) or videos (MP4, WebM, MOV…)');
+  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, HEIC, GIF, WebP, AVIF, DNG, TIFF, SVG…) or videos (MOV, MP4, WebM…)');
 });
 
 /* ----- project files ----- */
