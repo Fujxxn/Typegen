@@ -294,7 +294,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['proc', 'Effects: drop shadow, outline, colour & blur, growth, material, stacked on this layer']];
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
@@ -548,6 +548,8 @@ const PROC_ITEMS = [
     on: l => l.lightFrom.on, set: (l, v) => { l.lightFrom.on = v; } },
   { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
+  { key: 'growth', name: 'Growth', icon: 'grow', only: l => l.kind === 'ink' || l.kind === 'text', has: l => !!l.growth,      // (parts grown from the layer's skeleton: app-growth.js)
+    add: l => { l.growth = TGGrowth.newGrowth('bone'); growthMaterial(l, 'bone'); }, on: l => !l.growth.off, set: (l, v) => { l.growth.off = !v; } },
   { key: 'material', name: 'Material', icon: 'material', only: l => l.kind !== 'media', has: l => !!l.material && l.material.type !== 'none',
     add: l => { l.material = { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; }, on: l => !l.material.off, set: (l, v) => { l.material.off = !v; } },
 ];
@@ -578,6 +580,16 @@ Object.assign(PI, {
   mask: '<rect x="2" y="2.500" width="12" height="11" rx="1.500"/><path d="M5 11L7.400 5h1.200L11 11M6 9h4" stroke-width="1.800"/>',
   proc: '<rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/>',
   material: '<circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.6a3 3 0 012.4-2.4"/>',
+  grow: '<path d="M5 14V9.500c0-2 1-3 3-3s3 1 3 3V14"/><path d="M5 10L2 7M11 10l3-3M8 6.500V2M6.500 3.500L8 2l1.500 1.500"/>',
+  stipple: '<circle cx="4" cy="4" r="1"/><circle cx="8" cy="4" r=".7"/><circle cx="12" cy="4" r=".4"/><circle cx="4" cy="8" r="1.2"/><circle cx="8" cy="8" r=".9"/><circle cx="12" cy="8" r=".5"/><circle cx="4" cy="12" r="1.4"/><circle cx="8" cy="12" r="1.1"/><circle cx="12" cy="12" r=".7"/>',
+  contrast: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.500v11a5.500 5.500 0 000-11z" fill="currentColor"/>',
+  gblade: '<path d="M2.500 13.500C6 11 10 7 13.500 2.500 11 7.500 8 11 2.500 13.500z"/>',
+  gthorn: '<path d="M2 13h12M5 13l1.500-6L8 13M10 13l1.500-4L13 13"/>',
+  gbone: '<path d="M4.500 11.500l7-7"/><circle cx="3.500" cy="12.500" r="1.500"/><circle cx="12.500" cy="3.500" r="1.500"/>',
+  grib: '<path d="M8 2v12M4 4.500h8M3.500 8h9M4 11.500h8"/>',
+  grim: '<rect x="2.500" y="2.500" width="11" height="11" rx="3"/><rect x="5" y="5" width="6" height="6" rx="1.500" stroke-dasharray="1.500 1.500"/>',
+  ghole: '<path d="M3 3h10v10H3z"/><path d="M6 6.500c1-1.200 3-1 3.500.500.500 1.500-1 2.500-2.200 2.200C6 8.900 5.500 7.500 6 6.500z"/>',
+  gdetail: '<path d="M2.500 5.500l2 1M7 3.500l.5 2M11 5l1.500-1M4 10.500l1.500.5M9 9l2 1.500M6.500 13l1-1.500"/>',
   font: '<path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M12 6v7M10.5 6h3"/>',
   weight: '<path d="M3 13L6 3h1.5l3 10M4.2 9.5h5.6" stroke-width="2"/>',
   size: '<path d="M2 12.5L4.6 5h.8l2.6 7.5M2.8 10.3h4.4"/><path d="M9.5 12.5L12.6 3h1l3 9.5" transform="translate(-1 0)"/>',
@@ -604,7 +616,7 @@ Object.assign(PI, {
 const procOpen = new Set();
 function procAddButton(l) {
   const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
-  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, background, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
+  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, background, colour & blur, growth, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
   add.setAttribute('aria-label', 'Add an effect');
   add.disabled = !avail.length;
   add.onclick = () => {
@@ -674,10 +686,11 @@ function procSettings(key, l) {
     return [adj('brightness', 'Brightness', 0, 200, 1, pct), adj('contrast', 'Contrast', 0, 200, 1, pct), adj('saturate', 'Saturation', 0, 200, 1, pct),
       adj('hue', 'Hue', -180, 180, 1, v => v + '°'), adj('blur', 'Blur', 0, 2, 0.02, pxOf), adj('grayscale', 'Greyscale', 0, 100, 1, pct), adj('invert', 'Invert', 0, 100, 1, pct)];
   }
+  if (key === 'growth') return growthSettings(l);
   if (key === 'material') {
     const m = l.material, deg = v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°';
     // the materials as thumbnails: click one to switch (its preset is the starting point)
-    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['pencil', 'Pencil']].map(([v, t]) => {
+    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['pencil', 'Pencil'], ['gel', 'Gel'], ['bone', 'Bone']].map(([v, t]) => {
       const b = mk('button', { type: 'button', title: t, className: m.type === v ? 'on' : '' }, matThumbImg(v));
       b.setAttribute('aria-label', t);
       b.addEventListener('click', () => { if (m.type === v) return; checkpoint(); Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); propDone(); });
@@ -690,6 +703,14 @@ function procSettings(key, l) {
     else rows.push(pSlider('opacity', 'Depth', 0, 1, 0.01, () => m.depth, v => { m.depth = v; }, v => Math.round(v * 100) + '%'),
       pSlider('blur', 'Roughness', 0.03, 1, 0.01, () => m.rough, v => { m.rough = v; }, v => Math.round(v * 100) + '%'),
       pSlider('brightness', 'Light', -3.14, 3.14, 0.02, () => m.light, v => { m.light = v; }, deg));
+    if (m.type === 'gel') rows.push(pSlider('blur', 'Glow: a soft halo of the colour round the shape', 0, 1, 0.01, () => m.glow ?? TGMaterial.PRESETS.gel.glow, v => { m.glow = v; }, v => Math.round(v * 100) + '%'));
+    if (m.type !== 'pencil') {      // stipple: the lit picture as ink dots (any material)
+      const st = () => m.stipple || (m.stipple = { on: false, dot: 0.6, contrast: 1 });
+      rows.push(pRow('stipple', 'Stipple', pToggle('stipple', 'Stipple: the lit picture as ink dots', () => !!(m.stipple && m.stipple.on), v => { st().on = v; })));
+      if (m.stipple && m.stipple.on) rows.push(
+        pSlider('stipple', 'Dot size', 0, 1, 0.01, () => st().dot, v => { st().dot = v; }, v => Math.round(v * 100) + '%'),
+        pSlider('contrast', 'Dot contrast: how fast light parts lose their dots', 0.3, 3, 0.01, () => st().contrast, v => { st().contrast = v; }, v => v.toFixed(2)));
+    }
     rows.push(tools(pAction('material', 'More material settings (Material window)', () => togglePanel('material', true))));
     return rows;
   }

@@ -638,6 +638,58 @@
       T.deleteLayer(big.id);
       v.z = 30; v.x = 520; v.y = 420; T.refresh();
       res.ok = true;
+    } else if (scene === 'growth-ui') {
+      // the Growth effect in the Processor: added from the menu (with its look's material), a look picked by thumbnail,
+      // re-rolled, a part switched off, a slider moved, undone; switched off the layer draws plain
+      const need = (ok, msg) => { if (!ok) throw new Error('growth-ui: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const settled = l => T.growthShown(l) && T.growthShown(l) === T.growthWant(l);
+      const tl = T.newTextLayer('S', -3, -4); tl.size = 7; T.insertLayer(tl);
+      T.setTool('move'); T.selectLayer(tl.id); T.refresh(); await wait(60);
+      $$('#lyProps .ly-add')[0].click();
+      const add = $$('#pop button').find(x => x.textContent.includes('Growth'));
+      need(add, 'the Processor has no Growth to add'); add.click(); await wait(60);
+      need(tl.growth && tl.growth.preset === 'bone' && tl.material && tl.material.type === 'bone' && tl.material.stipple && tl.material.stipple.on, 'adding Growth did not give the Bone look and its material: ' + JSON.stringify(tl.material));
+      await until(() => settled(tl), 4000, 'growth never rendered');
+      // the look thumbnails
+      const thumb = name => $$('#lyProps button').find(b => b.getAttribute('aria-label') === name);
+      need(thumb('Bone') && thumb('Gel blades'), 'no look thumbnails');
+      thumb('Gel blades').click(); await wait(40);
+      need(tl.growth.preset === 'gelBlades' && tl.material.type === 'gel', 'the Gel blades thumbnail did not switch the look');
+      await until(() => settled(tl), 4000, 'gel blades never rendered');
+      need(T.growthPaths(tl).some(p => p.grow.kind === 'blade'), 'no blades after picking Gel blades');
+      // re-roll twice quickly, then undo once: the parts shown are the first re-roll's
+      const reroll = () => $$('#lyProps button').find(b => /^Re-roll/.test(b.getAttribute('aria-label') || '')).click();
+      // (the app folds quick changes into one undo step, so undo may land on the seed before both)
+      const s0 = tl.growth.seed; reroll(); const s1 = tl.growth.seed; reroll(); const s2 = tl.growth.seed;
+      need(s0 !== s1 && s1 !== s2, 're-roll did not change the seed');
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'z', code: 'KeyZ', ctrlKey: true })); await wait(40);
+      const tl2 = T.design.layers.find(l => l.id === tl.id);
+      need(tl2.growth.seed === s1 || tl2.growth.seed === s0, 'undo did not bring back an earlier seed: ' + tl2.growth.seed + ' vs ' + [s0, s1, s2]);
+      await until(() => settled(tl2), 4000, 'after undo the parts never matched the restored seed');
+      // a part's switch
+      const sw = $$('#lyProps button').find(b => b.getAttribute('aria-label') === 'Thorns');
+      need(sw, 'no Thorns switch'); sw.click(); await wait(30);
+      const tl3 = T.design.layers.find(l => l.id === tl.id);
+      need(!tl3.growth.parts.thorns.on, 'the Thorns switch did not switch thorns off');
+      await until(() => settled(tl3), 4000, 'parts never regrew after switching thorns off');
+      need(!T.growthPaths(tl3).some(p => p.grow.kind === 'thorn'), 'thorns still grown');
+      // a slider: blade length
+      const row = $$('#lyProps .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths');
+      need(row, 'no blade length slider');
+      const inp = row.querySelector('input[type=range]'); inp.value = 4.5; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(T.design.layers.find(l => l.id === tl.id).growth.parts.blades.length - 4.5) < 1e-9, 'the slider did not set blade length');
+      // switched off: the layer's bounds are its own again
+      const tl4 = T.design.layers.find(l => l.id === tl.id), grownBox = T.layerBox(tl4);
+      tl4.growth.off = true; T.refresh(); await wait(30);
+      const plainBox = T.layerBox(tl4);
+      need(plainBox[2] - plainBox[0] < grownBox[2] - grownBox[0] || plainBox[3] - plainBox[1] < grownBox[3] - grownBox[1], 'switched off, the layer still has its grown bounds');
+      // saved and loaded (a project file, undo): the growth and the look's material come back
+      const back = JSON.parse(T.serialize()).design.layers.find(l => l.id === tl.id);
+      need(back.growth && back.growth.parts.blades && back.material.type === 'gel' && back.material.glow !== undefined, 'growth or gel glow not saved');
+      tl4.growth.off = false; T.refresh();
+      res.ok = true; res.seed = tl4.growth.seed;
     } else if (scene === 'looks') {
       // a layer's look: colour, outline and shadow on ink, a picture clipped into the ink, blend, adjustments, the canvas
       // background, rulers. Checked on the canvas pixels; the screenshot shows the result with the properties open.

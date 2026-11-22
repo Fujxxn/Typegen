@@ -109,6 +109,77 @@ function growOpsPx(paths, x0, y0, ppu) {
     return { kind: p.grow.kind, profile: o };
   });
 }
+/* ----- the Growth effect's settings (the Processor, app-layers.js) ----- */
+const GROW_LOOKS = [['bone', 'Bone'], ['gelBlades', 'Gel blades']];
+// a look brings its material: Bone is stippled bone, Gel blades green gel with a glow
+function growthMaterial(l, look) {
+  const pm = JSON.parse(JSON.stringify(TGGrowth.PRESET_MATERIAL[look] || {}));
+  l.material = { ...LT.newMaterial(), ...(TGMaterial.PRESETS[pm.type] || {}), ...pm };
+}
+// [key, title (says what it does), min, max, step, format] per part; the part's own switch carries its name
+const gPct = v => Math.round(v * 100) + '%', gX2 = v => v.toFixed(2), gDeg = v => Math.round(v * 180 / Math.PI) + '°';
+const GROW_PARTS = [
+  ['blades', 'Blades', 'gblade', [['count', 'Blade count: how many blades leave the edge', 0.2, 3, 0.01, gX2], ['length', 'Blade length: how far blades reach, in stroke widths', 0.5, 6, 0.05, gX2],
+    ['taper', 'Blade taper: how fast blades thin to their point', 0.5, 3, 0.01, gX2], ['curve', 'Blade curve: how much blades bend', 0, 1.2, 0.01, gX2],
+    ['sweep', 'Sweep: the way blades lean', -Math.PI, Math.PI, 0.01, gDeg], ['sweepAmt', 'Sweep strength: how much blades follow the sweep', 0, 1, 0.01, gPct], ['layers', 'Blade layers: blades over blades', 1, 3, 1, String]]],
+  ['thorns', 'Thorns', 'gthorn', [['spacing', 'Thorn spacing, in stroke widths', 0.6, 5, 0.05, gX2], ['length', 'Thorn length, in stroke widths', 0.2, 2, 0.01, gX2],
+    ['taper', 'Thorn taper', 0.5, 3, 0.01, gX2], ['hook', 'Thorn hook: how much thorns curl', 0, 1, 0.01, gPct], ['jitter', 'Thorn jitter: how uneven they are', 0, 1, 0.01, gPct]]],
+  ['bones', 'Bones', 'gbone', [['thickness', 'Bone thickness, of the stroke width', 0.1, 0.6, 0.01, gPct], ['straight', 'Straightness: fewer, straighter bones', 0, 1, 0.01, gPct],
+    ['overshoot', 'Overshoot: how far bones run past the joints', 0, 1.5, 0.01, gX2], ['knuckle', 'Knuckles: how big the bone ends are', 0, 1, 0.01, gPct]]],
+  ['ribs', 'Ribs', 'grib', [['spacing', 'Rib spacing, in stroke widths', 0.3, 3, 0.01, gX2], ['length', 'Rib length, in stroke widths', 0.2, 2, 0.01, gX2], ['thickness', 'Rib thickness', 0.04, 0.3, 0.005, gX2]]],
+  ['rim', 'Rim cord', 'grim', [['width', 'Rim width: the cord along the edge, of the stroke width', 0.1, 0.8, 0.01, gPct], ['lump', 'Rim lumps: how much the cord swells', 0, 1, 0.01, gPct]]],
+  ['holes', 'Holes', 'ghole', [['amount', 'Holes: how many tears in the skin', 0, 1, 0.01, gPct], ['size', 'Hole size', 0, 1, 0.01, gPct], ['rag', 'Hole rag: how torn their edges are', 0, 1, 0.01, gPct]]],
+  ['detail', 'Surface detail', 'gdetail', [['pits', 'Pits', 0, 1, 0.01, gPct], ['wrinkles', 'Wrinkles', 0, 1, 0.01, gPct], ['scratches', 'Scratches', 0, 1, 0.01, gPct]]],
+];
+const GROW_THUMB = {};
+// a look's thumbnail: the same S-curve stroke the material thumbnails use, grown and shaded with the look's material
+function growthThumb(look) {
+  if (GROW_THUMB[look]) return GROW_THUMB[look];
+  const S = MAT_THUMB_PX * 3, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', { willReadFrequently: true }), k = 0.62, o = S * (1 - k) / 2;
+  g.setTransform(k, 0, 0, k, o, o); g.lineCap = 'round'; g.lineWidth = S * 0.2;
+  g.beginPath(); g.moveTo(S * 0.78, S * 0.2); g.bezierCurveTo(S * 0.3, S * 0.02, S * 0.08, S * 0.42, S * 0.5, S * 0.5);
+  g.bezierCurveTo(S * 0.92, S * 0.58, S * 0.7, S * 0.98, S * 0.22, S * 0.8); g.stroke();
+  let src = g.getImageData(0, 0, S, S).data, alpha = new Uint8ClampedArray(S * S);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+  const r = TGGrowth.grow(alpha, S, S, { x0: 0, y0: 0, ppu: 1 }, TGGrowth.newGrowth(look, 7));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const p of r.paths) { g.globalCompositeOperation = p.cut ? 'destination-out' : 'source-over'; g.fill(new Path2D(toD([pathContour(p.nodes)]))); }
+  g.globalCompositeOperation = 'source-over';
+  src = g.getImageData(0, 0, S, S).data;
+  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+  const m = { type: 'none' }; growthMaterial(m, look);
+  const px = TGMaterial.shade(alpha, S, S, S * 0.32, m.material, { heightOps: r.heightOps });
+  if (m.material.stipple && m.material.stipple.on) for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 215;     // (dark dots drawn light, so they show on the dark panel)
+  g.clearRect(0, 0, S, S); g.putImageData(new ImageData(px, S, S), 0, 0);
+  return (GROW_THUMB[look] = c.toDataURL());
+}
+// a slider held: quick, coarse growth until it is let go
+function growSlider(row) {
+  const inp = row.querySelector('input[type=range]');
+  if (inp) { inp.addEventListener('pointerdown', () => growHold(true)); inp.addEventListener('change', () => growHold(false)); }
+  return row;
+}
+function growthSettings(l) {
+  const gw = l.growth, rows = [];
+  const looks = mk('div', { className: 'seg ly-matseg' }, ...GROW_LOOKS.map(([v, t]) => {
+    const im = new Image(MAT_THUMB_PX, MAT_THUMB_PX); im.className = 'mat-thumb'; im.alt = ''; im.src = growthThumb(v);
+    const b = mk('button', { type: 'button', title: t, className: gw.preset === v ? 'on' : '' }, im);
+    b.setAttribute('aria-label', t);
+    b.addEventListener('click', () => { if (gw.preset === v) return; checkpoint(); l.growth = TGGrowth.newGrowth(v, gw.seed); growthMaterial(l, v); propDone(); });
+    return b;
+  }));
+  rows.push(looks);
+  rows.push(tools(pAction('shuffle', 'Re-roll: grow the parts again from a new seed', () => { checkpoint(); l.growth.seed = (Math.random() * 1e9) | 0; propDone(); })));
+  for (const [key, name, icon, sliders] of GROW_PARTS) {
+    const part = gw.parts[key] || (gw.parts[key] = { ...TGGrowth.DEFAULTS[key] });
+    rows.push(pRow(icon, name, pToggle(icon, name, () => !!part.on, v => { part.on = v; })));
+    if (part.on) for (const [k, title, min, max, step, fmt] of sliders)
+      rows.push(growSlider(pSlider(icon, title, min, max, step, () => part[k] ?? TGGrowth.DEFAULTS[key][k], v => { part[k] = v; }, fmt)));
+  }
+  return rows;
+}
+
 // a layer's bounds grown by its parts (units, untransformed)
 function growBox(l, b) {
   const gr = growResult(l);

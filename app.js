@@ -199,6 +199,18 @@ function cleanMask(m, oldDepth, n) {
   return { parts, grow: n(s.grow, -50, 50, 0), feather: n(s.feather, 0, 50, 0), invert: !!s.invert };
 }
 // a layer's look read from a file: unknown keys dropped, numbers clamped
+// a saved growth (growth.js): a known look, an integer seed, each known part's settings as finite numbers; unknown parts dropped
+function cleanGrowth(g, n) {
+  if (!g || typeof g !== 'object' || typeof TGGrowth === 'undefined') return null;
+  const out = { preset: TGGrowth.PRESETS[g.preset] ? g.preset : 'bone', seed: Number.isFinite(+g.seed) ? (+g.seed | 0) : 1, off: !!g.off, parts: {} };
+  const ps = g.parts && typeof g.parts === 'object' ? g.parts : {};
+  for (const k in TGGrowth.DEFAULTS) {
+    const d = TGGrowth.DEFAULTS[k], p = ps[k] && typeof ps[k] === 'object' ? ps[k] : null;
+    out.parts[k] = { on: !!(p && p.on) };
+    for (const s in d) if (s !== 'on') out.parts[k][s] = p ? n(p[s], -100, 100, d[s]) : d[s];
+  }
+  return out;
+}
 function cleanLook(l, out) {
   const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
   if (isHex(l.color)) out.color = l.color;
@@ -218,11 +230,15 @@ function cleanLook(l, out) {
     shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
     line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' };
   const m = l.material;
-  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil'].includes(m.type)) {
+  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil', 'gel', 'bone'].includes(m.type)) {
     const d = LT.newMaterial();
     out.material = { type: m.type, off: !!m.off };
     for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
+    if (m.glow !== undefined) out.material.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
+    if (m.stipple && typeof m.stipple === 'object') out.material.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
   }
+  const gw = cleanGrowth(l.growth, n);   // parts grown from the layer's skeleton (growth.js)
+  if (gw) out.growth = gw;
   const mk = cleanMask(l.mask, l.depthMask, n);      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
   if (mk) out.mask = mk;
   const rl = l.relight;                  // a picture's light (app-vision.js)
