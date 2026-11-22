@@ -1,7 +1,8 @@
 /* Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex
    field and H S B / R G B numbers for what it colours (the selected layer's fill, its outline or its shadow, or the
-   canvas background), a pipette for any pixel on screen, pictures to pick colours from (this session only), the
-   document's swatches (kept with the project) and the colours used lately. Click a swatch to use it, + keeps the
+   canvas background, each an icon), a pipette for any pixel on screen, pictures to pick colours from (this session only;
+   the picture button opens and closes them, and each shows its own main colours), the document's swatches (kept with
+   the project) and one row of the colours used lately. Click a swatch to use it, + keeps the
    current colour, right-click a swatch to remove it.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
@@ -9,7 +10,13 @@
 
 /* ---------------- colours ---------------- */
 const DEFAULT_SWATCHES = ['#111111', '#ffffff', '#8a8f98', '#e01e5a', '#ff7262', '#f5a623', '#ffd400', '#1abc9c', '#2eb67d', '#0d99ff', '#5b5bf0', '#a259ff', '#ff6bd6', '#6d4c41', '#203040', '#fff8ee'];
-const COLOUR_TARGETS = [['fill', 'Fill'], ['outline', 'Outline'], ['shadow', 'Shadow'], ['bg', 'Background']];
+const COLOUR_TARGETS = [
+  ['fill', 'Fill', '<rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/>'],
+  ['outline', 'Outline', '<rect x="3.5" y="3.5" width="9" height="9" rx="2" stroke-width="1.8"/>'],
+  ['shadow', 'Shadow', '<rect x="2.5" y="2.5" width="8" height="8" rx="1.5" fill="currentColor"/><path d="M13.5 6v7.5H6"/>'],
+  ['bg', 'Background', '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M3 3h5v5H3zM8 8h5v5H8z" fill="currentColor" stroke="none" opacity=".55"/>'],
+];
+const RECENT_MAX = 8;      // one row; a colour close to the newest one takes its place (a slow drag leaves one, not a trail)
 let colourTarget = 'fill';
 const recentColours = [];
 const swatchesOf = () => font.design.swatches || DEFAULT_SWATCHES;
@@ -18,7 +25,7 @@ const swatchesOf = () => font.design.swatches || DEFAULT_SWATCHES;
 let colHSV = { h: 0, s: 0, v: 0 };      // kept apart from the hex, so the hue survives grey and black
 let colPicking = false;                 // a drag in the area, the strip or a picture: the window is not rebuilt under it
 const colImgs = [];                     // pictures to pick colours from: { name, cv } (a canvas no larger than 1400 px)
-let colImgAt = 0;
+let colImgAt = 0, colImgOpen = false;      // (the pictures show only while the picture button is on)
 const hsvToRgb = (h, s, v) => [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); });
 function rgbToHsv(r, g, b) {
   r /= 255; g /= 255; b /= 255;
@@ -38,8 +45,27 @@ function hsvFollow(hex) {
 const COL_ICONS = {
   pipette: '<svg viewBox="0 0 16 16"><path d="M9.2 4.2l2.6 2.6M10.2 2.8a1.9 1.9 0 013 3l-1.6 1.6-2.9-2.9zM9.4 6.6l-5.6 5.6-.6 1.6 1.6-.6 5.6-5.6"/></svg>',
   image: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.4" r="1"/><path d="M3 11.6l3.2-3 2.2 2 2.1-1.9 2.6 2.7"/></svg>',
+  add: '<svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>',
   prev: '<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>', next: '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>', close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
 };
+// a picture's main colours: counted in coarse boxes on a small copy, the fullest first, each well apart from the ones before
+function imagePalette(cv, n = 7) {      // (seven and the + make one row of eight)
+  const k = Math.min(1, 64 / Math.max(cv.width, cv.height)), w = Math.max(1, Math.round(cv.width * k)), h = Math.max(1, Math.round(cv.height * k));
+  const t = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = t.getContext('2d');
+  x.drawImage(cv, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, boxes = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4;
+    let b = boxes.get(key);
+    if (!b) boxes.set(key, b = [0, 0, 0, 0]);
+    b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2];
+  }
+  const list = [...boxes.values()].sort((a, b) => b[0] - a[0]).map(b => [1, 2, 3].map(j => Math.round(b[j] / b[0]))), out = [];
+  for (let apart = 96; out.length < n && apart >= 24; apart /= 2)
+    for (const c of list) { if (out.length >= n) break; if (out.every(o => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) >= apart)) out.push(c); }
+  return out.map(c => rgbToHex(...c));
+}
 // pictures chosen with the picture button: each is drawn once on a canvas, and a press reads the pixel under it
 async function addColourImages(files) {
   for (const f of files) {
@@ -47,8 +73,8 @@ async function addColourImages(files) {
       const bmp = await createImageBitmap(f), k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
       const cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
       cv.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, cv.width, cv.height);
-      colImgs.push({ name: f.name, cv });
-      colImgAt = colImgs.length - 1;
+      colImgs.push({ name: f.name, cv, pal: imagePalette(cv) });
+      colImgAt = colImgs.length - 1; colImgOpen = true;
     } catch (e) { toast('Could not open ' + f.name); }
   }
   renderColours();
@@ -77,18 +103,20 @@ function applyColour(hex, live) {
   if (!live) { useRecent(hex); scheduleSave(); renderLayers(); }
 }
 function useRecent(hex) {
+  if (!isHex(hex)) return;
   const i = recentColours.indexOf(hex);
   if (i >= 0) recentColours.splice(i, 1);
+  else if (recentColours.length) { const a = hexToRgb(hex), b = hexToRgb(recentColours[0]); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 40) recentColours.shift(); }
   recentColours.unshift(hex);
-  recentColours.length = Math.min(recentColours.length, 12);
+  recentColours.length = Math.min(recentColours.length, RECENT_MAX);
 }
 function renderColours() {
   const box = $('#colourBody');
   if (!box || !designing() || !layout.colours.open || colPicking) return;
   const now = colourNow(), mk3 = (tag, props) => Object.assign(document.createElement(tag), props);
   const seg = mk3('div', { className: 'pf-seg col-targets', role: 'radiogroup' });
-  for (const [k, name] of COLOUR_TARGETS) {
-    const b = mk3('button', { type: 'button', textContent: name, className: k === colourTarget ? 'on' : '', title: 'Colour the ' + name.toLowerCase() });
+  for (const [k, name, icon] of COLOUR_TARGETS) {
+    const b = mk3('button', { type: 'button', innerHTML: '<svg viewBox="0 0 16 16">' + icon + '</svg>', className: k === colourTarget ? 'on' : '', title: name });
     b.onclick = () => { colourTarget = k; renderColours(); };
     seg.append(b);
   }
@@ -166,14 +194,18 @@ function renderColours() {
     b.onclick = () => new EyeDropper().open().then(r => { const h = String(r.sRGBHex).toLowerCase(); if (isHex(h)) { applyColour(h); renderColours(); } }).catch(() => {});
     tools.push(b);
   }
-  const addImg = ico('image', 'Add pictures to pick colours from');
-  addImg.onclick = () => { const f = mk3('input', { type: 'file', accept: 'image/*', multiple: true }); f.onchange = () => addColourImages([...f.files]); f.click(); };
+  const openFiles = () => { const f = mk3('input', { type: 'file', accept: 'image/*', multiple: true }); f.onchange = () => addColourImages([...f.files]); f.click(); };
+  const addImg = ico('image', 'Pictures to pick colours from');      // (the first press asks for pictures; after that it shows and hides them)
+  addImg.classList.toggle('on', colImgOpen && colImgs.length > 0);
+  addImg.onclick = () => { if (!colImgs.length) return openFiles(); colImgOpen = !colImgOpen; renderColours(); };
   tools.push(addImg);
   // the picture in front: press or drag on it to take the colour under the pointer
-  let imgBox = null;
-  if (colImgs.length) {
+  let imgBox = null, im = null;
+  if (colImgs.length && colImgOpen) {
     colImgAt = clamp(colImgAt, 0, colImgs.length - 1);
-    const im = colImgs[colImgAt], bar = mk3('div', { className: 'col-img-bar' });
+    im = colImgs[colImgAt];
+    const bar = mk3('div', { className: 'col-img-bar' }), more = ico('add', 'Add more pictures');
+    more.onclick = openFiles; bar.append(more);
     im.cv.title = now.ok ? 'Press or drag to pick a colour' : now.why;
     drag(im.cv, (x, y) => {
       const p = im.cv.getContext('2d').getImageData(Math.min(im.cv.width - 1, Math.floor(x * im.cv.width)), Math.min(im.cv.height - 1, Math.floor(y * im.cv.height)), 1, 1).data;
@@ -182,7 +214,7 @@ function renderColours() {
     });
     const go = d => () => { colImgAt = (colImgAt + d + colImgs.length) % colImgs.length; renderColours(); };
     if (colImgs.length > 1) { const a = ico('prev', 'Previous picture'), b = ico('next', 'Next picture'); a.onclick = go(-1); b.onclick = go(1); bar.append(a, b); }
-    const x = ico('close', 'Remove this picture'); x.onclick = () => { colImgs.splice(colImgAt, 1); renderColours(); };
+    const x = ico('close', 'Remove this picture'); x.onclick = () => { colImgs.splice(colImgAt, 1); if (!colImgs.length) colImgOpen = false; renderColours(); };
     bar.append(x);
     imgBox = mk3('div', { className: 'col-img' }); imgBox.append(im.cv, bar);
   }
@@ -202,10 +234,19 @@ function renderColours() {
     }
     return grid;
   };
-  const title = t => mk3('div', { className: 'col-title', textContent: t });
+  // the picture's main colours, under it: press one to use it, + keeps them all as swatches
+  let pal = null;
+  if (im && im.pal.length) {
+    pal = sw(im.pal, false); pal.classList.add('col-pal');
+    const keep = mk3('button', { type: 'button', className: 'col-sw col-add', title: "Keep the picture's colours as swatches", textContent: '+' });
+    keep.onclick = () => { checkpoint(); font.design.swatches = [...swatchesOf().filter(c => !im.pal.includes(c)), ...im.pal].slice(-96); scheduleSave(); renderColours(); };
+    pal.append(keep);
+  }
+  const recent = recentColours.length ? sw(recentColours.slice(0, RECENT_MAX), false) : null;
+  if (recent) recent.classList.add('col-recent');
   const l = currentLayer();
   box.classList.toggle('col-off', !now.ok);
-  box.replaceChildren(seg, area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), sw(swatchesOf(), true), ...(recentColours.length ? [title('Recent'), sw(recentColours, false)] : []));
+  box.replaceChildren(seg, area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), ...(pal ? [pal] : []), sw(swatchesOf(), true), ...(recent ? [recent] : []));
   box.querySelector('.col-now').append(cur, hex, ...tools);
   if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)
     const clear = font.design.bg === 'transparent';

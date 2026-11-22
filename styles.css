@@ -1540,3 +1540,9 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
 #p-layers .ly-row:hover .ly-act, #p-layers .ly-row:focus-within .ly-act { opacity: 1; }
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
+/* Colours: what is coloured as four small icons; the picture's main colours; the recent row under a hairline */
+#colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
+#colourBody .col-targets button { flex: none; width: 26px; min-width: 0; height: 22px; min-height: 0; padding: 0; display: grid; place-items: center; }
+#colourBody .col-targets svg { width: 14px; height: 14px; }
+.col-pal { margin-bottom: 6px; }
+.col-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
