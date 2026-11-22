@@ -1296,12 +1296,12 @@ function ribInk(path, p, w, seed) {
         const fR = phiAt(k8 / 8), flatR = fR >= 0 ? 1 - sm(at(RM, fR) / 0.3) : 0, inner = (k8 & 4) === 0, fr = (k8 & 3) === 1 ? 0.25 : 0.75;
         let a = clawOf((k8 - 1) / 8), b = clawOf((k8 + 3) / 8);
         if (flatR > 0.5) { if (!a) a = clawOf((k8 - 5) / 8); if (!b) b = clawOf((k8 + 7) / 8); }
-        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.14 : 0.05) + flatR * (inner ? 0.6 : 0.3)) {
-          const ta = flatR > 0.5 ? (inner ? 0.2 + 0.1 * rnd(kr, 45) : 0.5 + 0.14 * rnd(kr, 45)) : fr === 0.25 ? 0.17 + 0.2 * rnd(kr, 45) : 0.42 + 0.2 * rnd(kr, 45), ia = clamp(Math.round(ta * (a.n - 1)), 3, a.n - 5), ib = clamp(ia + Math.round((rnd(kr, 46) - 0.5) * 3), 3, b.n - 5);
-          const w = Math.max(0.006 * B, (0.45 + 0.5 * rnd(kr, 48)) * (1 + 0.4 * flatR) * Math.min(Math.abs(a.hw[ia]), Math.abs(b.hw[ib]))), bl = (rnd(kr, 47) - 0.5) * 0.7, wm = rnd(kr, 56) < 0.35 ? 1.5 : 0.6;
+        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.36 : 0.05) + flatR * (inner ? 0.4 : 0.3)) {
+          const ta = flatR > 0.5 ? (inner ? 0.2 + 0.1 * rnd(kr, 45) : 0.5 + 0.14 * rnd(kr, 45)) : fr === 0.25 ? 0.12 + 0.16 * rnd(kr, 45) : 0.42 + 0.2 * rnd(kr, 45), ia = clamp(Math.round(ta * (a.n - 1)), 3, a.n - 5), ib = clamp(ia + Math.round((rnd(kr, 46) - 0.5) * 3), 3, b.n - 5);
+          const w = Math.max(0.006 * B, (0.45 + 0.5 * rnd(kr, 48)) * (1 + 0.4 * flatR) * Math.min(Math.abs(a.hw[ia]), Math.abs(b.hw[ib]))), bl = (rnd(kr, 47) - 0.5) * 0.7, wm = rnd(kr, 56) < 0.6 ? 1.7 : 0.7;
           const mx = (a.px[ia] + b.px[ib]) / 2 + (b.py[ib] - a.py[ia]) * bl, my = (a.py[ia] + b.py[ib]) / 2 - (b.px[ib] - a.px[ia]) * bl, mg = 0.03 * B;
           if (Math.hypot(b.px[ib] - a.px[ia], b.py[ib] - a.py[ia]) < 0.28 * B) {      // (never across a gap in the row: ribs that swapped sides, or the comb)
-          C = { n: 3, px: [a.px[ia], mx, b.px[ib]], py: [a.py[ia], my, b.py[ib]], hw: [w * 1.15, w * wm, w * 0.85], far: false };
+          C = { n: 3, px: [a.px[ia], mx, b.px[ib]], py: [a.py[ia], my, b.py[ib]], hw: [w * 1.3, w * wm, w * 0.9], far: flatR < 0.5 };   // (on a bend a rung is part of the layer under the ribs: it joins the body, no outline of its own)
           C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
           }
         }
@@ -1630,7 +1630,7 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
     const flatH = 1 - sm(rollH / 0.3), zg = 0.03 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
-    const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * p.organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * p.organic * nA + 0.18 * nB) * nzS + (0.24 * Math.max(0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
       const pore = MX ? p.pore * 1.05 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
@@ -1676,7 +1676,9 @@ function ribInk(path, p, w, seed) {
       if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
       // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
       //  gap opens where the webbing ends)
-      const g = 0.006 * B; sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
+      // (item 18: inside the band a rib has no gap round it, so its root grows out of the body's mass as the reference's
+      //  do; the gap opens where the band ends and the rib hangs free. The band is narrow now, so the hoops still show.)
+      const g = 0.006 * B * (1 - sm(bodySd / (0.1 * hw))); sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
     }
     // the ends: the head is cut off lumpily, the tail stops where the stroke stops
     sd = Math.min(sd, s + B * 0.08 * (1 + nB), L - s + B * 0.1 * (1 + nA));

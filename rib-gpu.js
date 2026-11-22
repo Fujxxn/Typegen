@@ -257,7 +257,7 @@ void main() {
   if (uMix == 1) {
     float flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.45 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -303,7 +303,7 @@ void main() {
       if (ki < 0 || ki >= uNKnob) continue;
       knobInk = max(knobInk, clawSd(X0, Y0, uKnobBase + ki));
     }
-    float gM = 0.006 * B;   // (no gap round a rib inside the webbing: its root runs into the lattice)
+    float gM = 0.006 * B * (1.0 - sm(bodySd / (0.1 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
   }
   sd = min(sd, min(s + B * 0.08 * (1.0 + nB), L - s + B * 0.1 * (1.0 + nA)));

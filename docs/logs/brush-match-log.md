@@ -2343,3 +2343,10 @@ User: "Redo 22: bead column". Its fork; rib-gpu.js follows the channel, zigzag a
 The round before drew a zigzag cord threading the beads there: cord and beads ran into one wavy seam with long cells beside it. Now on an upright run (flat over 0.6) there is no cord, the zigzag is slight (0.03), and each rib pair has one round bead (0.175 half widths, hardly longer than wide) standing by itself in a channel of 0.25 either side: a column of separate small blobs down the middle of the arm. The cord and the slim swellings stay on bends.
 Arm close-up, reference left: passes/ribcage/mixed-beads-arm.png. Still unlike: the reference's blobs are larger, lumpier and closer together, with a second column of smaller ones beside; ribs on my arm are sparser.
 Card: 0.042 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-beads.png.
+
+## Change: Ribcage Mixed, items 18 and 19: rib roots and the webbing between them — 2026-11-22
+User: "18 and 19". Its fork; rib-gpu.js follows the gap and the band's edge.
+- 18, roots merging: inside the band a rib has no pen-wide gap round it (the gap fades over the band's last 0.1 half widths), so the root grows out of the body's mass and the rib hangs free below. (Tried once before on the WIDE lattice, where it hid the hoops; the band is narrow now.)
+- 19, webbing: the band's rib-side edge runs down between the roots in lumps and drips (fine noise, up to 0.24 half widths, with the roll); rungs near the roots on a bend are back to 36 %, set at 0.12 to 0.28 of the rib, fatter and lumpier, and drawn in the layer under the ribs so they join the body with no outline of their own (as a ladder of outlined rectangles they had been cut to 14 %).
+Bottom close-up, reference left: passes/ribcage/mixed-roots-bottom.png. Seen: roots now run out of a lumpy mass with drips between them, as in the reference; my band shows more closed cells along the spine channel than the reference's does.
+Card: 0.047 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-roots.png.
