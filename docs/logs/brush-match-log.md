@@ -2312,3 +2312,12 @@ Its fork; rib-gpu.js follows the channel.
 - The spine channel is cut on upright runs only (0.34 x flat; none under flat 0.15). On a bend the band is whole: the channel there left a strip 0.06 half widths wide along the inner edge, which broke into the dashes. The reference's band is a solid lumpy mass at those places.
 - Rib thickness from its seed is 0.6 of the seed's width, between 0.0145 and 0.028 body widths (was half, 0.012 to 0.024): about a fifth wider, so more paper shows inside the outline.
 Card: 0.045 % of ink differs. as-locked: only rib-mixed changed (its baseline entry read 764 contours before this run, not the 597 I last wrote: _test/regress/rig.js was changed by other work in between). check.js ok bar the map. Test wave: passes/renders/z1w-21.png.
+
+## Change: Ribcage Mixed, items 1, 4, 9 and 11 of the remaining list — 2026-11-22
+User, picking from the list of partly done features: "do 1 , 4 , 9 and 11". Its fork only, geometry only (roll and side reach the card through the tables).
+- 1, slanted runs bare on one side: the roll now grows from a tangent 0.22 sideways to 0.84 (was 0.15 to 0.7) and the hoop turns with roll^2.5, so a slanted run is only part rolled; the far rib is splayed a little further out there (x (1 + 0.3 x 4 roll (1 - roll))), so it shows on the upper side. Steep slants draw as the herringbone.
+- 4, the far layer: the far rib is present on 92 % of pairs (was 55 %), a second one between on 40 %, broken in only one in five (was three in five), 0.78 of the near rib's length, under the near ribs.
+- 9, longer ribs: a slow swell along the body (one value every nine rib pairs) gives stretches of ribs up to 1.3 to 1.5 times longer, in place of single stand-outs; never past 1.7 times with the seed's own length.
+- 11, the tip barb: 0.2 to 0.29 of the hoop long, at least 0.09 B (was 0.13 to 0.19, 0.06 B), kicked at 2.2 to 2.5 rad.
+Tried and toned down: a far-rib splay of 0.7 and a roll range of 0.3 to 1.0 - big stray loops where the body turns, and steep slants too thin.
+Left: a few stray arcs from far ribs where the body turns from level to upright. Card: 0.072 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-items-2.png.
