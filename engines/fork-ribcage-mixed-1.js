@@ -1323,7 +1323,10 @@ function ribInk(path, p, w, seed) {
         //  the lattice and comes down past the other edge. Its length and its width along it are its dealt seed's own.)
         const flat = 1 - sm(roll / 0.3), lng = rnd(kq, 38) < 0.15 * (1 - flat), half = !far && (k8 & 7) === 4;
         const sc = seedClaws ? seedClaws[dealSeed(seedClaws, 'rib.claws', Math.round(kr * 4))] : null, lenS = sc ? clamp(Math.pow(sc.len / 0.3, 0.35), 0.8, 1.35) : 1;
-        const R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (0.8 + 0.3 * envN) * flat + 0.1 * (rnd(kq, 40) - 0.5)) * lenS * (0.55 + 0.45 * sm(Math.min(sA, L - sA) / (B * 1.6))) * (p.claws / 0.72) * (lng ? 1.25 + 0.2 * rnd(kq, 39) : 1);
+        let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (0.8 + 0.3 * envN) * flat + 0.1 * (rnd(kq, 40) - 0.5)) * lenS * (0.55 + 0.45 * sm(Math.min(sA, L - sA) / (B * 1.6))) * (p.claws / 0.72) * (lng && lenS < 1.12 ? 1.18 + 0.14 * rnd(kq, 39) : 1);
+        // (ribs that hang to the INSIDE of a bend - under a hump - all aim at the bend's centre: longer than the bend is
+        //  wide they run into one point, a fan. There a rib is kept shorter than the bend's radius.)
+        { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / Math.abs(kk))); }
         const thMax = Math.PI * ((far ? 0.6 + 0.2 * rnd(kr, 41) : half ? 0.6 + 0.15 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat), sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0.5 * flat, curl = 0.28 * flat;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
         const v0 = -0.45 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
@@ -1343,7 +1346,10 @@ function ribInk(path, p, w, seed) {
         // toward the UPHILL end of the body, comes round and its tip heads back under - a ")" whose bulge faces the way
         // the stroke climbs the page, the hollow facing the low point. So the bulge goes along the stroke toward up
         // the page (nothing where the stroke is level), fullest about the middle of the rib.
-        const upS = -clamp(ty * 3, -1, 1), bowA = 0.3 - 0.1 * flat;
+        // (over the top of a hump the uphill end is on both sides toward the crest, so the bows would lean in on each
+        //  other and the ribs pinch into a fan - seen on the user's wave drawn in the app. There the bow is mostly let go.)
+        const fA = phiAt(kq - 2), fB = phiAt(kq + 2), hump = fA >= 0 && fB >= 0 ? clamp((T[clamp(Math.floor(fB), 0, n - 1)][1] - T[clamp(Math.floor(fA), 0, n - 1)][1]) * 2.5, 0, 1) : 0;
+        const upS = -clamp(ty * 3, -1, 1), bowA = (0.3 - 0.1 * flat) * (1 - 0.8 * hump);
         const NS = 20, w0 = (wTop > 0 ? clamp(wTop / 2, 0.012, 0.024) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.55 * flat);
         C = { n: NS, px: [], py: [], hw: [], far: far || (half && flat < 0.5) };   // (far: the layer under the main ribs - the far ribs and the short ribs between two pairs)
         for (let m = 0; m < NS; m++) {

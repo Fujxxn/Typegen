@@ -2278,3 +2278,10 @@ User, on their own Mixed drawing (after Mixed was made the default): "Yes, body 
 - Vertebrae: fatter and shorter (0.22 wide, 0.12 half long, in half widths), channel 0.34 either side.
 Reference stretch 0.206 / 0.209 (was 0.205 / 0.234). Card: 0.033 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-spine-1.png, arm close-up mixed-spine-1-closeup.png.
 Seen in the close-up: the cord joins bones, rib roots and lattice into one outline, so the spine reads as a wavy white channel with blocks either side rather than as separate bones on a cord. On upright arms the wider body hides most of the short chevron ribs.
+
+## Change: Ribcage Mixed, ribs under a hump — 2026-11-22
+From the user's wave drawn in the app (Mixed): under the top of a hump the ribs ran into one point, a fan, and a few ribs stood far longer than their neighbours. Its fork only, geometry only.
+- A rib that hangs to the inside of a bend is kept shorter than the bend's radius (R at most 0.4 / |curvature|, at least 0.3 half widths).
+- Over a hump the bow toward the uphill end is mostly let go (it leaned both sides in on each other).
+- The stand-out long rib is 1.18 to 1.32 times (was 1.25 to 1.45) and never on a seed that is already long.
+Reference stretch 0.224 / 0.199 (was 0.206 / 0.209). Card: 0.039 % of ink differs. as-locked: only rib-mixed changed. Test wave: passes/renders/w3-21.png.
