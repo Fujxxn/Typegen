@@ -2139,6 +2139,83 @@
       const t2 = T.design.layers.find(x => x.id === t.id);
       need(JSON.stringify({ x: t2.x, y: t2.y, warp: t2.warp || null }) === before, 'undo did not bring the text back as it was');
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'erase') {
+      // Erase (app-vision.js) with the stub model (?vision=stub: the painted part takes the mean colour of the rest): Picture tools >
+      // Erase starts painting on the picture ([ ] size, Alt paints back); Enter fills it in: a new picture file, pixels far from the
+      // paint unchanged, its depth map carried over, the mask kept, one undo step back to the old file; Esc during the work keeps
+      // nothing; nothing painted = nothing done; Object mode erases a clicked object; Detect again works the maps out afresh
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const mkPic = () => new Promise(r2 => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#ff0000'; g.fillRect(340, 270, 120, 60); c.toBlob(b => r2(new File([b], 'Photo.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.naturalWidth || src.width; c.height = src.naturalHeight || src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const stroke = (l, a, b, alt) => { const n = 8; pe('pointerdown', scr(l, ...a), alt); for (let i = 1; i <= n; i++) pe('pointermove', scr(l, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n), alt); pe('pointerup', scr(l, ...b), alt); };
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      const painted = () => { const m = ERASE && ERASE.paint; if (!m) return 0; const d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      await T.addMediaFiles([await mkPic()], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      need(await detectDepth(l), 'no depth before erasing');
+      l.mask = { parts: [{ kind: 'depth', near: 1, far: 0, feather: 0.05, op: 'add' }], grow: 0, feather: 0, invert: false };
+      const mask0 = JSON.stringify(l.mask), id0 = l.media.id;
+      const startErase = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Erase'); if (!r) throw new Error(scene + ': no Erase row'); r.click(); await until(() => ERASE && $('#visBar') && !$('#visBar').hidden, 15000, 'the erase step did not start'); };
+      await startErase();
+      const s0 = ERASE.size;
+      for (let i = 0; i < 6; i++) key(']');
+      need(ERASE.size > s0 * 2, '] did not make the brush bigger: ' + s0 + ' -> ' + ERASE.size);
+      key('['); need(ERASE.size < s0 * 4, '[ did not make the brush smaller');
+      // nothing painted: Enter does nothing
+      key('Enter'); await wait(150);
+      need(l.media.id === id0 && /Paint over/.test(document.body.textContent), 'Enter with nothing painted did something');
+      // Alt paints back
+      stroke(l, [0.42, 0.5], [0.58, 0.5]);
+      need(painted() > 0, 'painting left no mark');
+      stroke(l, [0.42, 0.5], [0.58, 0.5], true);
+      need(painted() === 0, 'Alt did not paint back: ' + painted());
+      // paint over the red square and erase it
+      for (const v of [0.46, 0.5, 0.54]) stroke(l, [0.4, v], [0.6, v]);
+      const n0 = hist.length;
+      key('Enter');
+      await until(() => !ERASE && l.media.id !== id0, 15000, 'Enter did not erase');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the erased picture did not load');
+      need(hist.length === n0 + 1, 'erasing was not one undo step');
+      const img = T.MEDIA.get(l.media.id).img, c = px(img, 0.5, 0.5), far = px(img, 0.05, 0.05);
+      need(c[1] > 150 && c[2] > 150, 'the red square is still there: ' + [...c]);
+      need(far[0] === 255 && far[1] === 255 && far[2] === 255, 'a pixel far from the paint changed: ' + [...far]);
+      need((img.naturalWidth || img.width) === 800, 'the erased picture lost its size');
+      need(await mediaGet('depth:' + l.media.id), 'the depth map was not carried over to the new file');
+      need(JSON.stringify(l.mask) === mask0, 'the mask changed');
+      need(await mediaGet(id0), 'the old file is gone');
+      undo(); await wait(150);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.media.id === id0, 'undo did not bring the old file back');
+      // Esc during the work keeps nothing
+      await startErase();
+      for (const v of [0.46, 0.5, 0.54]) stroke(l, [0.4, v], [0.6, v]);
+      key('Enter'); await wait(20); key('Escape');
+      await wait(600);
+      need(l.media.id === id0 && !ERASE && $('#visBar').hidden, 'Esc during the work did not stop it');
+      // Object mode: a click picks what to erase
+      await startErase();
+      bar('Object').click(); await wait(30);
+      const p = scr(l, 0.5, 0.5); pe('pointerdown', p); pe('pointerup', p);
+      await until(() => ERASE && !ERASE.busy && painted() > 0, 15000, 'Object mode did not mark the object');
+      key('Enter');
+      await until(() => !ERASE && l.media.id !== id0, 15000, 'Object mode did not erase');
+      // Detect again
+      closePop(); T.selectLayer(l.id); T.refresh(); await wait(30);
+      $('#tfBar .pic-btn').click();
+      need(item('Detect again'), 'no Detect again row');
+      const calls = window.__visionCalls || 0;
+      item('Detect again').click();
+      await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
+      T.selectLayer(l.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

@@ -30,7 +30,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
-| `vision.js` | 309 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
+| `vision.js` | 356 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
 | `vision-math.js` | 303 | [vision-math.md](vision-math.md) | Typegen vision maths (TGVisionMath): pure pixel maths for the picture features, no DOM, no model. - masks { w, h, data: Uint8ClampedArray }… |
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `app.js` | 860 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -54,7 +54,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 129 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 876 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1085 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-boards.js` | 381 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -165,14 +165,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### vision.js
 
-- 21–34  the model table  _(14 lines)_
-- 35–63  the model's files, in IndexedDB  _(29 lines)_
-- 64–121  loading  _(58 lines)_
-- 122–180  stubs (tests)  _(59 lines)_
-- 181–309  running  _(129 lines)_
-  - 204–213  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(10 lines)_
-  - 214–239  cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²)  _(26 lines)_
-  - 240–309  select: SlimSAM. selectEmbed reads the picture once (about a second); selectMask is quick for every click  _(70 lines)_
+- 21–35  the model table  _(15 lines)_
+- 36–64  the model's files, in IndexedDB  _(29 lines)_
+- 65–122  loading  _(58 lines)_
+- 123–181  stubs (tests)  _(59 lines)_
+- 182–356  running  _(175 lines)_
+  - 205–214  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(10 lines)_
+  - 215–240  cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²)  _(26 lines)_
+  - 241–304  select: SlimSAM. selectEmbed reads the picture once (about a second); selectMask is quick for every click  _(64 lines)_
+  - 305–356  erase: LaMa → the 512 × 512 picture with the masked part filled in from its surroundings  _(52 lines)_
 
 ### vision-math.js
 
@@ -377,11 +378,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 134–182  the Picture tools button and menu  _(49 lines)_
 - 183–212  depth  _(30 lines)_
 - 213–290  background removal  _(78 lines)_
-- 291–500  select object  _(210 lines)_
-  - 396–500  the step's bar and what it draws  _(105 lines)_
-- 501–679  relight  _(179 lines)_
-- 680–808  text on a surface  _(129 lines)_
-- 809–876  project files  _(68 lines)_
+- 291–501  select object  _(211 lines)_
+  - 396–501  the step's bar and what it draws  _(106 lines)_
+- 502–680  relight  _(179 lines)_
+- 681–809  text on a surface  _(129 lines)_
+- 810–1017  erase  _(208 lines)_
+- 1018–1085  project files  _(68 lines)_
 
 ### app-boards.js
 

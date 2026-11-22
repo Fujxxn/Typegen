@@ -28,7 +28,8 @@ const MODELS = {
   // (BiRefNet lite at 512²: the 1024² export fails on WebGPU here and runs out of memory on WASM; on the processor, in the
   // runtime's worker; its mask is brought up to the picture's size along the photo's own edges by the app)
   cutout: { id: 'studioludens/birefnet-lite-512', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
-  erase: { id: 'Carve/LaMa-ONNX', licence: 'Apache-2.0', sizeMB: 200, dtype: { webgpu: 'fp32', wasm: 'fp32' }, worker: true },
+  // (LaMa has no transformers.js config: its one file is run by onnxruntime-web itself, on the processor, in its worker)
+  erase: { id: 'Carve/LaMa-ONNX', file: 'lama_fp32.onnx', licence: 'Apache-2.0', sizeMB: 208, dtype: { webgpu: 'fp32', wasm: 'fp32' }, gpu: false },
 };
 const RUNS = {};               // task → async (input, ctx) → output, with the real model (registered below and by later work)
 
@@ -299,6 +300,52 @@ RUNS.selectMask = async ({ embed, points = [], box }) => {
   const pad = 0.02, X0 = Math.floor((box[0] - pad) * best.w), X1 = Math.ceil((box[2] + pad) * best.w), Y0 = Math.floor((box[1] - pad) * best.h), Y1 = Math.ceil((box[3] + pad) * best.h);
   for (let y = 0; y < best.h; y++) for (let x = 0; x < best.w; x++) if (x < X0 || x > X1 || y < Y0 || y > Y1) best.data[y * best.w + x] = 0;
   return { w: best.w, h: best.h, data: best.data };
+};
+
+/* ----- erase: LaMa → the 512 × 512 picture with the masked part filled in from its surroundings ----- */
+const ORT_DIR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+let ortP = null;
+function ort() {
+  return ortP || (ortP = import(ORT_DIR + 'ort.wasm.min.mjs').then(o => { o.env.wasm.wasmPaths = ORT_DIR; o.env.wasm.proxy = true; return o; })
+    .catch(err => { ortP = null; throw err; }));
+}
+// one model file, from IndexedDB when it is there, else downloaded (with progress) and kept
+async function modelFile(url, onProgress, minBytes = 1e6) {
+  const hit = await cache.match(url);
+  if (hit) { const b = new Uint8Array(await hit.arrayBuffer()); if (b.length >= minBytes) return b; }      // (a cut-short copy is fetched again)
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('vision: could not download the model (' + r.status + ')');
+  const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
+  let got = 0, shown = -1;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    const p = total ? Math.min(0.99, got / total) : 0;
+    if (onProgress && p - shown >= 0.01) { shown = p; onProgress(p); }      // (each whole per cent once)
+  }
+  const buf = new Uint8Array(got);
+  let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  // kept in the background, not waited for (storing a file this size can take long); a copy, because the runtime hands
+  // the buffer itself to its worker
+  if (got >= minBytes) cache.put(url, new Response(buf.slice())).catch(() => {});
+  return buf;
+}
+RUNS.erase = async ({ image, mask }, { onProgress, signal }) => {
+  const o = await ort(), row = MODELS.erase, url = 'https://huggingface.co/' + row.id + '/resolve/main/' + row.file;
+  const sess = await loadOnce('erase', async () => o.InferenceSession.create(await modelFile(url, onProgress), { executionProviders: ['wasm'] }));
+  aborted(signal);
+  const N = 512 * 512, src = image.data, img = new Float32Array(3 * N), mk = new Float32Array(N);
+  for (let i = 0; i < N; i++) { img[i] = src[i * 4] / 255; img[N + i] = src[i * 4 + 1] / 255; img[2 * N + i] = src[i * 4 + 2] / 255; mk[i] = mask[i] >= 128 ? 1 : 0; }
+  const names = sess.inputNames, mName = names.find(n => /mask/i.test(n)) || names[1], iName = names.find(n => n !== mName) || names[0];
+  const out = (await sess.run({ [iName]: new o.Tensor('float32', img, [1, 3, 512, 512]), [mName]: new o.Tensor('float32', mk, [1, 1, 512, 512]) }))[sess.outputNames[0]];
+  const d = out.data;
+  let hi = 0;
+  for (let i = 0; i < d.length; i += 101) if (d[i] > hi) hi = d[i];
+  const k = hi > 1.5 ? 1 : 255, px = new Uint8ClampedArray(N * 4);      // (the output is 0..255 or 0..1, depending on the export)
+  for (let i = 0; i < N; i++) { px[i * 4] = d[i] * k; px[i * 4 + 1] = d[N + i] * k; px[i * 4 + 2] = d[2 * N + i] * k; px[i * 4 + 3] = src[i * 4 + 3]; }
+  return typeof ImageData !== 'undefined' ? new ImageData(px, 512, 512) : { data: px, width: 512, height: 512 };
 };
 
 const ready = task => MODE === 'stub' || !!device[task];
