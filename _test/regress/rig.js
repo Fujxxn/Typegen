@@ -1189,6 +1189,15 @@
       await setDyn('stair');
       const sr = T.textLayout(box);
       need(sr.lines.length === 5 && sr.lines.every((ln, i) => !i || (ln.x > sr.lines[i - 1].x - 0.01 && ln.y > sr.lines[i - 1].y)) && sr.lines.every(ln => ln.x + ln.w <= box.bw + 0.01), 'Stair: the rows do not step right inside the box');
+      // Warp: the letters cut into strips, each stretched to the outline's height there (a lens is tallest in the middle)
+      await setDyn('warp');
+      const wp = T.textLayout(box), wMid = wp.glyphs.reduce((a, q) => (Math.abs(q.x - box.bw / 2) < Math.abs(a.x - box.bw / 2) ? q : a));
+      need(box.shape === 'warp' && wp.glyphs.length > 40 && wp.glyphs.every(q => q.sy > 0 && q.cw > 0 && q.x > -0.01 && q.x < box.bw + 0.01 && q.y > 0 && q.y < box.bh + 0.01), 'Warp: the letters are not laid out as strips inside the box');
+      need(wMid.sy > wp.glyphs[0].sy * 1.5, 'Warp: a lens is not taller in the middle: ' + wp.glyphs[0].sy + ' -> ' + wMid.sy);
+      box.warp = 'rise'; box.warpAmt = 0.5;
+      const wps = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'warp');
+      need(wps && wps.warp === 'rise' && wps.warpAmt === 0.5, 'Warp is not saved');
+      delete box.warp; delete box.warpAmt;
       // Letters: scatter turns lines into glyphs, each moved; the same seed gives the same scatter; a texture fills the box
       await setDyn('');
       Object.assign(box, { text: 'scatter me', size: 1, bw: 12, bh: 6, jitRot: 20, jitShift: 0.2, jitSize: 0.3 });
@@ -1213,7 +1222,7 @@
       need(bar && !bar.hidden && bar.querySelector('button[data-menu="shape"]') && bar.querySelector('button[data-menu="space"]'), 'no Dynamic Text bar beside the selected text');
       need(bb().left >= cr.left && bb().right <= cr.right + 1 && bb().top >= cr.top && bb().bottom <= cr.bottom + 1, 'the Dynamic Text bar is not on the canvas');
       let pop = await menu('shape');
-      need(!pop.hidden && pop.querySelectorAll('.dyn-tile').length === 9, 'the Shape panel does not list the nine shapes');
+      need(!pop.hidden && pop.querySelectorAll('.dyn-tile').length === 10, 'the Shape panel does not list the ten shapes');
       pop.querySelector('button[title="Block"]').click(); await wait(80);
       need(box.shape === 'block' && pop.hidden && bar.querySelector('button[data-menu="opts"]'), 'the Shape panel did not set Block, close, and give the bar Block options');
       pop = await menu('opts');

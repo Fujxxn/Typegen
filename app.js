@@ -218,11 +218,12 @@ function textExtras(l, box = l) {
   if (l.hang) o.hang = true;
   if (l.valign === 'middle' || l.valign === 'bottom') o.valign = l.valign;
   if (l.pv) o.pv = 1;
-  if (box.bh && ['block', 'circle', 'arch', 'bow', 'wave', 'spiral', 'stair'].includes(l.shape)) {
+  if (box.bh && ['block', 'circle', 'arch', 'bow', 'wave', 'spiral', 'stair', 'warp'].includes(l.shape)) {
     o.shape = l.shape; n('lineGap', -1, 4);
     if (l.pathPos === 'center' || l.pathPos === 'below') o.pathPos = l.pathPos;
     if (l.shape === 'wave') n('waves', 0.25, 12);
     if (l.shape === 'spiral') n('turns', 1, 12);
+    if (l.shape === 'warp') { if (['disc', 'pinch', 'rise', 'fall', 'flag', 'dome', 'bridge'].includes(l.warp)) o.warp = l.warp; n('warpAmt', 0.05, 1); }
     if (l.shape === 'block') {
       if (l.blockFill === 'stretch') o.blockFill = 'stretch';
       if (l.emph) o.emph = true;

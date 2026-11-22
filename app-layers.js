@@ -349,7 +349,7 @@ function sectionRows(key, l, ink) {
     const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const bare = row => { row.classList.add('ly-bare'); return row; };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
-    const dyn = textDyn(l), curve = textCurve(l), block = dyn === 'block', box = !!l.bw;
+    const dyn = textDyn(l), curve = textCurve(l), block = dyn === 'block', warp = dyn === 'warp', box = !!l.bw;
     const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
     const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
     const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
@@ -361,19 +361,19 @@ function sectionRows(key, l, ink) {
     body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; delete l.style; live(); }),
       align('left', 'Align left'), align('center', 'Align center'), align('right', 'Align right'),
       ...(curve ? [align('justify', 'Justify: spread every line over its whole curve')]
-        : box && !block ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
-    if (box && !curve && !block) {
+        : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
+    if (box && !curve && !block && !warp) {
       body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
       body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), dyn ? null : wordGap));
       body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
     }
     const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
     body.push(tools(
-      ...(box && !curve && !block ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
+      ...(box && !curve && !block && !warp ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
       ...(box && (!dyn || block) ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
       pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
     // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it
-    body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
+    body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve, Warp stretches the letters to fill an outline; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
     const lineGap = title => pSlider('linegap', title, -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct);
     if (block) {
       body.push(pair(lineGap('Line gap: extra space between lines'),
@@ -382,6 +382,8 @@ function sectionRows(key, l, ink) {
         l.bend ? pSlider('bendamt', 'Bend: how far the side comes in', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pct) : null));
       body.push(tools(flag('emph', 'Weight by emphasis: a larger line is heavier too', 'emph')));
     }
+    if (warp) body.push(pair(bare(pSelect('warp', 'Outline: the shape the letters stretch to fill', TEXT_WARPS, () => l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; live(); })),
+      pSlider('warpamt', 'Amount: how far the outline departs from the box', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pct)), pair(lineGap('Line gap: extra space between lines')));
     if (dyn === 'stair') body.push(pair(lineGap('Line gap: extra space between the steps')));
     if (dyn === 'wave') body.push(pair(pSlider('waves', 'Waves: how many across the box', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1))));
     if (dyn === 'spiral') body.push(pair(pSlider('turns', 'Turns: how many times round', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1))));
@@ -506,6 +508,7 @@ Object.assign(PI, {
   type: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   letters: '<path d="M2.5 11L4.5 5h1L7.5 11M3.2 9h3.6" transform="rotate(-12 5 8)"/><path d="M9.5 12l2-6h1l2 6M10.2 10h3.6" transform="rotate(10 12 9)"/>',
   blockfill: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M4.5 6.2h7M4.5 9.8h7" stroke-width="2"/>',
+  warp: '<path d="M2 8c3-5 9-5 12 0c-3 5-9 5-12 0z"/>', warpamt: '<path d="M2 8c3-5 9-5 12 0c-3 5-9 5-12 0z" stroke-dasharray="2 1.5"/><path d="M8 5.5v5M7 6.5l1-1 1 1M7 9.5l1 1 1-1"/>',
   bend: '<path d="M5 2.5h6L14 13.5H2z"/>', bendamt: '<path d="M5 2.5h6L14 13.5H2z" stroke-dasharray="2 1.5"/><path d="M6.5 8h3M7.5 7L6.5 8l1 1M8.5 7l1 1-1 1"/>',
   emph: '<path d="M3 5.5h10" stroke-width="2.6"/><path d="M3 9.5h10" stroke-width="1.6"/><path d="M3 12.5h10" stroke-width="0.8"/>',
   waves: '<path d="M1.5 8c1.6-5 3.3-5 5 0s3.3 5 5 0 2-3.5 3-3.5"/>',
