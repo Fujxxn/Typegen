@@ -670,11 +670,12 @@
       await until(() => settled(tl2), 4000, 'after undo the parts never matched the restored seed');
       // a part's switch
       const sw = $$('#lyProps button').find(b => b.getAttribute('aria-label') === 'Thorns');
+      const was = T.design.layers.find(l => l.id === tl.id).growth.parts.thorns.on;
       need(sw, 'no Thorns switch'); sw.click(); await wait(30);
       const tl3 = T.design.layers.find(l => l.id === tl.id);
-      need(!tl3.growth.parts.thorns.on, 'the Thorns switch did not switch thorns off');
-      await until(() => settled(tl3), 4000, 'parts never regrew after switching thorns off');
-      need(!T.growthPaths(tl3).some(p => p.grow.kind === 'thorn'), 'thorns still grown');
+      need(tl3.growth.parts.thorns.on === !was, 'the Thorns switch did not flip thorns');
+      await until(() => settled(tl3), 4000, 'parts never regrew after the Thorns switch');
+      need(T.growthPaths(tl3).some(p => p.grow.kind === 'thorn') === !was, 'thorns grown: ' + !was + ' expected');
       // a slider: blade length
       const row = $$('#lyProps .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths');
       need(row, 'no blade length slider');
@@ -758,6 +759,27 @@
       document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'z', code: 'KeyZ', ctrlKey: true })); await wait(60);
       const ls2 = T.design.layers, t2 = ls2.find(l => l.id === tl.id);
       need(ls2.length === n0 && t2.visible && t2.growth, 'undo did not bring the text and its growth back');
+      res.ok = true;
+    } else if (scene === 'growth-look' || scene === 'growth-look-gel') {
+      // look review (Task 9): a heavy S large on the canvas, grown with Bone (stippled) or a word with Gel blades, panels
+      // closed, for comparing with references/growth/ (screenshots: node _test/regress/ui.js growth-look --shots)
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, false); } catch (e) { /* ok */ } }
+      const gel = scene === 'growth-look-gel', v = T.view;
+      const tl = T.newTextLayer(gel ? 'OLA' : 'S', 0, 0); tl.size = gel ? 9 : 22; tl.weight = 900; T.insertLayer(tl);
+      tl.growth = TGGrowth.newGrowth(gel ? 'gelBlades' : 'bone', 11);
+      const pm = JSON.parse(JSON.stringify(TGGrowth.PRESET_MATERIAL[gel ? 'gelBlades' : 'bone']));
+      tl.material = { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS[pm.type], ...pm };
+      T.refresh();
+      await until(() => T.growthShown(tl) && T.growthShown(tl) === T.growthWant(tl), 6000, 'never grew');
+      const b = T.layerBox(tl), cv = $('#cv').getBoundingClientRect();
+      v.z = Math.min(cv.width / (b[2] - b[0]), cv.height / (b[3] - b[1])) * 0.9;
+      v.x = cv.width / 2 - (b[0] + b[2]) / 2 * v.z; v.y = cv.height / 2 - (b[1] + b[3]) / 2 * v.z; T.refresh();
+      for (let t = 0; t < 8000 && !(T.matImage(tl) && T.matImage(tl).canvas); t += 25) await wait(25);
+      need(T.matImage(tl) && T.matImage(tl).canvas, 'no material picture');
+      await wait(100);
+      res.parts = T.growthPaths(tl).reduce((o, p) => (o[p.grow.kind] = (o[p.grow.kind] || 0) + 1, o), {});
       res.ok = true;
     } else if (scene === 'growth-letter') {
       // Growth in lettering mode: one growth for the whole word (saved with it), regrown when a letter moves, its controls in

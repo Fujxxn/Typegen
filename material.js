@@ -198,8 +198,7 @@ function padFor(m, reach = 0) {
   const glow = m && m.type === 'gel' ? 0.75 * (0.5 + (m.glow ?? PRESETS.gel.glow)) : 0;
   return 1.2 + Math.max(0, reach) + glow;
 }
-// interleaved gradient noise: an even scatter of thresholds, so stipple dots don't clump
-const ign = (x, y) => { const v = 52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1); return v - Math.floor(v); };
+
 // the lit picture turned into dots: ink where it is dark, nothing where it is light
 function stippleOver(out, w, h, st) {
   const cell = 1 + Math.round((st.dot ?? 0.6) * 2), con = st.contrast ?? 1;
@@ -207,8 +206,9 @@ function stippleOver(out, w, h, st) {
     const o = (y * w + x) * 4;
     if (out[o + 3] < 128) { out[o + 3] = 0; continue; }
     const L = (0.299 * out[o] + 0.587 * out[o + 1] + 0.114 * out[o + 2]) / 255;
-    const dark = Math.pow(1 - L, 1 / Math.max(0.2, con));
-    const ink = dark > ign(Math.floor(x / cell) * 7.13, Math.floor(y / cell) * 3.71) * 0.95;
+    // (levels first: a pale material's light range is spread over the whole ink-to-paper range, so form reads in dots)
+    const dark = Math.pow(sat((0.98 - L) / 0.5), 1 / Math.max(0.2, con));
+    const ink = dark > hash(Math.floor(x / cell) + 0.37, Math.floor(y / cell) + 0.61);      // (white noise: no stripes)
     out[o] = out[o + 1] = out[o + 2] = 20; out[o + 3] = ink ? 255 : 0;
   }
   return out;
@@ -362,7 +362,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
         let diffuse = (1 - metal) * tint[c] * (ndl * LIGHT / Math.PI + hemi) * ao;
         if (liquid) {
           const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
-          let body = tint[c] * mix(1.0, 0.28, deep * 0.85) * (0.55 + 0.45 * hemi);     // light is absorbed on its way through
+          let body = tint[c] * mix(1.0, gel ? 0.2 : 0.28, deep * (gel ? 0.95 : 0.85)) * (0.55 + 0.45 * hemi);     // light is absorbed on its way through (gel: deeper, darker)
           body *= 1 - 0.5 * Math.max(0, toward);                                       // the side the light enters is dark...
           body += Math.pow(Math.max(0, -toward), 1.5) * 0.9 * mix(tint[c], 1, 0.35);   // ...and it is focused onto the far side
           diffuse = body;

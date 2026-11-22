@@ -365,8 +365,8 @@ const parts = {
         const sink = 0.6 * r, rx = p.x - p.nx * sink, ry = p.y - p.ny * sink;
         const turn = Math.sign(dx * sv[1] - dy * sv[0]) || 1;
         const bend = -turn * s.curve * (0.6 + 0.8 * rnd());
-        const { path, tip } = spike(rx, ry, Math.atan2(dy, dx), len + sink, 1.1 * r * (0.8 + 0.4 * scale), s.taper, bend);
-        out.push({ kind: 'blade', path, profile: { type: 'blade', h: 0.9 * r, w: 1.1 * r, along: [rx, ry, tip.x, tip.y] } });
+        const { path, tip } = spike(rx, ry, Math.atan2(dy, dx), len + sink, 1.6 * r * (0.8 + 0.4 * scale), s.taper, bend);
+        out.push({ kind: 'blade', path, profile: { type: 'blade', h: 0.9 * r, w: 1.6 * r, along: [rx, ry, tip.x, tip.y] } });
       }
     }
     return out;
@@ -382,8 +382,8 @@ const parts = {
       const sink = 0.3 * r, rx = p.x - p.nx * sink, ry = p.y - p.ny * sink;
       const len = s.length * r * (0.7 + 0.6 * rnd()) + sink;
       const bend = (rnd() < 0.5 ? -1 : 1) * s.hook * 1.2;
-      const { path, tip } = spike(rx, ry, a0, len, 0.5 * r, s.taper, bend);
-      out.push({ kind: 'thorn', path, profile: { type: 'knob', h: 0.7 * r, w: 0.5 * r, along: [rx, ry, tip.x, tip.y] } });
+      const { path, tip } = spike(rx, ry, a0, len, 0.6 * r, s.taper, bend);
+      out.push({ kind: 'thorn', path, profile: { type: 'knob', h: 0.7 * r, w: 0.6 * r, along: [rx, ry, tip.x, tip.y] } });
     }
     return out;
   },
@@ -460,14 +460,14 @@ const parts = {
       }
       return best;
     };
-    const step = 3, taken = [];
+    const step = 5, taken = [];      // (candidates every 5 px; few tears, not a sieve)
     for (let y = 1; y < g.h; y += step) for (let x = 1; x < g.w; x += step) {
       const px = x + (rnd() - 0.5) * step, py = y + (rnd() - 0.5) * step, ix = Math.floor(px), iy = Math.floor(py);
       if (ix < 0 || iy < 0 || ix >= g.w || iy >= g.h) continue;
       const de = g.dist[iy * g.w + ix];
       if (de <= 0) continue;
       const free = Math.min(de - rimW(ix, iy), dBone(px, py));
-      if (free < 2.5 || rnd() > s.amount * 0.35) continue;
+      if (free < 2.5 || rnd() > s.amount * 0.12) continue;
       const hr = Math.max(1, (free - 1) * (0.4 + 0.6 * s.size));
       if (taken.some(t => Math.hypot(t.x - px, t.y - py) < t.r + hr + 2)) continue;
       taken.push({ x: px, y: py, r: hr });
@@ -519,11 +519,11 @@ const DEFAULTS = {
 };
 const preset = over => { const p = {}; for (const k in DEFAULTS) p[k] = { ...DEFAULTS[k], ...(over[k] || {}) }; return p; };
 const PRESETS = {
-  bone: preset({ rim: { on: true }, bones: { on: true }, ribs: { on: true }, thorns: { on: true, length: 0.7, hook: 0.35 }, holes: { on: true }, detail: { on: true } }),
-  gelBlades: preset({ blades: { on: true, count: 1.2, length: 3, taper: 1.5, curve: 0.35, sweepAmt: 0.7, layers: 2 }, thorns: { on: true, spacing: 3, length: 0.6, taper: 1.6, hook: 0.1, jitter: 0.6 } }),
+  bone: preset({ rim: { on: true, width: 0.3 }, bones: { on: true, thickness: 0.36, overshoot: 0.8 }, ribs: { on: true, spacing: 0.7, length: 1.1, thickness: 0.16 }, thorns: { on: true, spacing: 0.9, length: 0.45, hook: 0.3 }, holes: { on: true, amount: 0.3, size: 1, rag: 0.7 }, detail: { on: true } }),
+  gelBlades: preset({ blades: { on: true, count: 1.6, length: 3.2, taper: 1.1, curve: 0.45, sweepAmt: 0.55, layers: 3 } }),
 };
 const PRESET_MATERIAL = {
-  bone: { type: 'bone', stipple: { on: true, dot: 0.6, contrast: 1.2 } },
+  bone: { type: 'bone', depth: 0.85, stipple: { on: true, dot: 0.4, contrast: 1.2 } },
   gelBlades: { type: 'gel', tint: '#1ed82a', glow: 0.5 },
 };
 function newGrowth(name, seed) {

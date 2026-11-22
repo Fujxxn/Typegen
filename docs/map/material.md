@@ -27,8 +27,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" material.j
 - `profileAt` :146 — Height of a part at distance d from its axis, t along it (0 root .. 1 tip), in px. Each kind tapers its own way.
 - `heightWithParts` :154 — The letter's soap-film height (scaled by `base`) with every part raised on it. Where two surfaces are about equally high (a seam:…
 - `padFor` :197 — how much margin (units) a render needs round the ink: the old materials 1.2 (Pencil's halo), more for glow and parts
-- `ign` :202 — interleaved gradient noise: an even scatter of thresholds, so stipple dots don't clump
-- `stippleOver` :204 — the lit picture turned into dots: ink where it is dark, nothing where it is light
+- `stippleOver` :203 — the lit picture turned into dots: ink where it is dark, nothing where it is light
 
 ### Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  (217–404)
 
