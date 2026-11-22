@@ -1173,13 +1173,15 @@
       const st = T.textLayout(box);
       need(st.lines.length >= 2 && st.lines.every(ln => ln.size === st.lines[0].size && Math.abs(ln.w - 12) < 0.01 && ln.sx > 0), 'Stretch: the lines are not one height and the box wide');
       // Letters and Spacing: the same lines, drawn glyph by glyph; every line still ends at the box's right side
+      const wasText = box.text; box.text = 'HELLO\nTO ALL'; box.bh = 4;      // (short lines in a flat box: they have to be widened)
       for (const fill of ['letters', 'space']) {
         box.blockFill = fill;
         const sl = T.textLayout(box), ends = sl.lines.map(ln => Math.max(...sl.glyphs.filter(q => Math.abs(q.y - (sl.top + ln.y + ln.lh / 2)) < 1e-6).map(q => q.x + q.hw * (q.sx || 1))));
-        need(sl.lines.length === st.lines.length && sl.glyphs && ends.every(x => Math.abs(x - 12) < 0.05), fill + ': the lines do not end at the box side: ' + ends.map(x => x.toFixed(2)));
+        need(sl.lines.length === 2 && sl.glyphs && ends.every(x => Math.abs(x - 12) < 0.05), fill + ': the lines do not end at the box side: ' + ends.map(x => x.toFixed(2)));
         if (fill === 'letters') need(sl.glyphs.some(q => q.sx > 1.05) && sl.glyphs.some(q => !q.sx), 'Letters: not only some letters are widened');
         else need(sl.glyphs.every(q => !q.sx || q.sx < 1), 'Spacing: letters were widened');
       }
+      box.text = wasText; box.bh = 12;
       need(JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'block').blockFill === 'space', 'the Spacing fill is not saved');
       delete box.blockFill; box.bend = 'taper'; box.bendAmt = 0.6;
       const tp = T.textLayout(box);
