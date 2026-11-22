@@ -31,6 +31,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
 | `vision.js` | 206 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
+| `vision-math.js` | 266 | [vision-math.md](vision-math.md) | Typegen vision maths (TGVisionMath): pure pixel maths for the picture features, no DOM, no model. - masks { w, h, data: Uint8ClampedArray }… |
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `app.js` | 831 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
@@ -169,6 +170,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 109–167  stubs (tests)  _(59 lines)_
 - 168–206  running  _(39 lines)_
   - 191–206  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(16 lines)_
+
+### vision-math.js
+
+- 14–114  masks  _(101 lines)_
+- 115–139  normals  _(25 lines)_
+- 140–192  light  _(53 lines)_
+- 193–266  flat surfaces  _(74 lines)_
 
 ### depth.js
 
