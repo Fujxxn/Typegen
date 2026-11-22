@@ -19,10 +19,11 @@ const newMask = () => ({ parts: [], grow: 0, feather: 0, invert: false });
 let maskVer = 0;                         // bumped when a part's data arrives, so every cached mask is made again
 const maskBump = () => { maskVer++; draw(); };
 
+// (a picture whose map is being worked out again keeps using the one it has)
 MASK_PART_KINDS.depth = {
   alpha(l, p) {
     const id = l.media.id, e = DEPTH.get(id);
-    if (!e || e.status !== 'ready') {
+    if (!e || !e.map) {
       if (!e || !e.loading) depthOf(id).then(m => { if (m) maskBump(); });
       return e && e.checked ? false : null;
     }
@@ -45,7 +46,7 @@ function maskAlpha(l) {
     if (!kind) continue;
     const a = kind.alpha(l, p);
     if (a === null) return null;
-    if (!a) continue;
+    if (!a) return false;                // (a part with no data leaves the whole mask off: the plain picture, never a wrong one)
     acc = acc ? VM.combine(acc, a, p.op || 'add') : a;
   }
   if (!acc) return false;
@@ -226,11 +227,12 @@ async function cutoutOf(id) {
   }).catch(() => null);
   return e.loading;
 }
-// remove the background of a layer's picture with the model; true when it has a cutout afterwards
-async function detectCutout(l) {
+// remove the background of a layer's picture with the model; true when it has a cutout afterwards. force: work it out
+// again even when it has one (that one stays until the new one is ready)
+async function detectCutout(l, force) {
   if (!depthIsPic(l)) return false;
   const id = l.media.id, e = cutEntry(id);
-  if (await cutoutOf(id)) return true;
+  if ((await cutoutOf(id)) && !force) return true;
   if (e.status === 'busy') return false;
   const m = MEDIA.get(id);
   if (!m || m.status !== 'ready') { toast('The picture is still loading'); return false; }
@@ -247,7 +249,7 @@ async function detectCutout(l) {
     announce('Background removed');
     return true;
   } catch (err) {
-    e.status = 'none';
+    e.status = e.map ? 'ready' : 'none';
     if (err && err.name === 'AbortError') announce('Background removal cancelled');
     else toast('Background removal failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
     return false;
@@ -271,7 +273,7 @@ function cutoutCancel(l) { const e = depthIsPic(l) && CUT.get(l.media.id); if (e
 MASK_PART_KINDS.cutout = {
   alpha(l) {
     const id = l.media.id, e = CUT.get(id);
-    if (!e || e.status !== 'ready') {
+    if (!e || !e.map) {
       if (!e || !e.loading) cutoutOf(id).then(m => { if (m) maskBump(); });
       return e && e.checked ? false : null;
     }
@@ -325,9 +327,11 @@ function picPoint(l, x, y, clamp) {
   if (l.flipY) v = 1 - v;
   return { u, v };
 }
-// the other way: a point on the picture (0..1) → on the screen canvas, and the picture's own frame there
+// the other way: a point on the picture (0..1) → on the screen canvas, and the picture's own frame there (its box with
+// its turn and slant, before any distortion: the same frame picPoint reads clicks in)
 function picFrame(l) {
-  const k = mediaCorners(l), fx = !!l.flipX, fy = !!l.flipY;
+  const bx = boxOf(l), fx = !!l.flipX, fy = !!l.flipY;
+  const k = [[bx.x, bx.y], [bx.x + bx.w, bx.y], [bx.x + bx.w, bx.y + bx.h], [bx.x, bx.y + bx.h]].map(([x, y]) => { const q = tfPoint(l, x, y); return [view.x + q[0] * view.z, view.y + q[1] * view.z]; });
   const a = [k[1][0] - k[0][0], k[1][1] - k[0][1]], b = [k[3][0] - k[0][0], k[3][1] - k[0][1]];
   const o = [k[0][0] + (fx ? a[0] : 0) + (fy ? b[0] : 0), k[0][1] + (fx ? a[1] : 0) + (fy ? b[1] : 0)];
   const ex = fx ? [-a[0], -a[1]] : a, ey = fy ? [-b[0], -b[1]] : b;
@@ -485,8 +489,10 @@ addEventListener('pointerup', e => {
   else st.points.push({ x: d.p0.u, y: d.p0.v, on: !d.alt });
   selUpdate(); draw();
 }, true);
+// a key typed into a field (Properties, a menu's value) belongs to the field, not to a picture tool's step
+const typingIn = e => { const t = e.target; return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')); };
 addEventListener('keydown', e => {
-  if (!SEL) return;
+  if (!SEL || typingIn(e)) return;
   const k = e.key;
   if (k === 'Enter') selEnd('mask');
   else if (k === 'Escape') selEnd(null);
@@ -552,7 +558,7 @@ function relightSource(l, src) {
   const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
   const small = document.createElement('canvas'); small.width = w; small.height = h;
   const sg = small.getContext('2d');
-  const out = (kept && kept.canvas) || document.createElement('canvas'); out.width = W; out.height = H;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;      // (a new canvas each time: the mask's cache knows it by identity)
   const g = out.getContext('2d');
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   // out = picture × min(F, 1) + picture × max(F − 1, 0), keeping the picture's own transparency
@@ -591,10 +597,18 @@ function pictureLightBelow(layer) {
     const p = ls[j];
     if (p.kind !== 'media' || !p.visible || (p.board || null) !== (layer.board || null) || !p.relight) continue;
     const r = p.relight;
-    if (r.on) return r.type === 'point' ? { angle: Math.atan2(r.y - 0.5, r.x - 0.5), height: r.height } : { angle: r.angle, height: r.height };
-    if (r.found) return { angle: r.found.angle, height: r.found.height };
+    if (r.on) return r.type === 'point' ? seenLight(p, (r.x - 0.5) * p.w, (r.y - 0.5) * p.h, r.height) : seenLight(p, Math.cos(r.angle), Math.sin(r.angle), r.height);
+    if (r.found) return seenLight(p, Math.cos(r.found.angle), Math.sin(r.found.angle), r.found.height);
   }
   return null;
+}
+// a light direction in the picture's own frame (dx, dy) → as the eye sees it on the canvas: through the picture's flips
+// and its turn and slant
+function seenLight(p, dx, dy, height) {
+  if (p.flipX) dx = -dx;
+  if (p.flipY) dy = -dy;
+  if (tfOn(p)) { const m = tfMat(p); [dx, dy] = [m[0] * dx + m[2] * dy, m[1] * dx + m[3] * dy]; }
+  return { angle: Math.atan2(dy, dx), height };
 }
 // before every draw: each layer with Light from picture takes that light into its material and its drop shadow
 function visionLightSync() {
@@ -800,7 +814,7 @@ addEventListener('pointerdown', e => {
   })();
 }, true);
 addEventListener('keydown', e => {
-  if (!SURF || e.key !== 'Escape') return;
+  if (!SURF || e.key !== 'Escape' || typingIn(e)) return;
   SURF = null; draw();
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
@@ -992,7 +1006,7 @@ addEventListener('pointerup', e => {
 }, true);
 addEventListener('keydown', e => {
   const st = ERASE;
-  if (!st) return;
+  if (!st || typingIn(e)) return;
   const k = e.key;
   if (k === 'Enter') eraseRun();
   else if (k === 'Escape') eraseEnd();
@@ -1005,13 +1019,10 @@ VI.erase = '<path d="M9.5 2.5l4 4-6.5 6.5H3.5l-1-1v-2.5z"/><path d="M6 6l4 4M7 1
 VI.again = '<path d="M13 8a5 5 0 11-1.5-3.6"/><path d="M13 2.5v3h-3"/>';
 picAddRow(60, l => ({ svg: picSvg('erase'), label: 'Erase…', hint: 'Paint over a thing or old text, or click it, and it is filled in from its surroundings (the first time downloads a ' + TGVision.MODELS.erase.sizeMB + ' MB model)', run: () => eraseStart(l) }));
 picAddRow(65, l => (depthReady(l) || CUT.get(l.media.id)?.status === 'ready') && { svg: picSvg('again'), label: 'Detect again', hint: 'Work out the depth (and the background) of this picture afresh, e.g. after an erase', run: () => detectAgain(l) });
+// the stored maps are replaced only when a new one is ready: a cancel, a failure or no network keeps the old ones
 async function detectAgain(l) {
-  const id = l.media.id, hadCut = CUT.get(id)?.status === 'ready';
-  await mediaPut('depth:' + id, null).catch(() => {});
-  DEPTH.delete(id); NORMALS.delete(id);
-  if (hadCut) { await mediaPut('cut:' + id, null).catch(() => {}); CUT.delete(id); }
-  maskVer++;
-  if (await detectDepth(l) && hadCut) await detectCutout(l);
+  const hadCut = CUT.get(l.media.id)?.status === 'ready';
+  if (await detectDepth(l, true) && hadCut) await detectCutout(l, true);
   maskVer++; draw();
 }
 

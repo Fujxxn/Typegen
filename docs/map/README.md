@@ -53,8 +53,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
-| `app-depth.js` | 129 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1085 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-depth.js` | 130 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
+| `app-vision.js` | 1096 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-boards.js` | 381 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -366,24 +366,24 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-depth.js
 
-- 9–129  depth  _(121 lines)_
-  - 82–102  what the canvas draws  _(21 lines)_
-  - 103–129  project files  _(27 lines)_
+- 9–130  depth  _(122 lines)_
+  - 83–103  what the canvas draws  _(21 lines)_
+  - 104–130  project files  _(27 lines)_
 
 ### app-vision.js
 
-- 11–133  layer masks  _(123 lines)_
-  - 64–94  what the canvas draws  _(31 lines)_
-  - 95–133  the three endings  _(39 lines)_
-- 134–182  the Picture tools button and menu  _(49 lines)_
-- 183–212  depth  _(30 lines)_
-- 213–290  background removal  _(78 lines)_
-- 291–501  select object  _(211 lines)_
-  - 396–501  the step's bar and what it draws  _(106 lines)_
-- 502–680  relight  _(179 lines)_
-- 681–809  text on a surface  _(129 lines)_
-- 810–1017  erase  _(208 lines)_
-- 1018–1085  project files  _(68 lines)_
+- 11–134  layer masks  _(124 lines)_
+  - 65–95  what the canvas draws  _(31 lines)_
+  - 96–134  the three endings  _(39 lines)_
+- 135–183  the Picture tools button and menu  _(49 lines)_
+- 184–213  depth  _(30 lines)_
+- 214–292  background removal  _(79 lines)_
+- 293–507  select object  _(215 lines)_
+  - 400–507  the step's bar and what it draws  _(108 lines)_
+- 508–694  relight  _(187 lines)_
+- 695–823  text on a surface  _(129 lines)_
+- 824–1028  erase  _(205 lines)_
+- 1029–1096  project files  _(68 lines)_
 
 ### app-boards.js
 

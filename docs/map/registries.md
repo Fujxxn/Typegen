@@ -216,13 +216,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-colours.js:138 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:147 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
 | `_depthView` | app-media.js:264 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
-| `Enter` | app-vision.js:491 | `if (k === 'Enter') selEnd('mask');` |
-| `Escape` | app-vision.js:492 | `else if (k === 'Escape') selEnd(null);` |
-| `Backspace` `Delete` | app-vision.js:493 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
-| `Enter` | app-vision.js:997 | `if (k === 'Enter') eraseRun();` |
-| `Escape` | app-vision.js:998 | `else if (k === 'Escape') eraseEnd();` |
-| `]` | app-vision.js:999 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
-| `[` | app-vision.js:1000 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
+| `Enter` | app-vision.js:497 | `if (k === 'Enter') selEnd('mask');` |
+| `Escape` | app-vision.js:498 | `else if (k === 'Escape') selEnd(null);` |
+| `Backspace` `Delete` | app-vision.js:499 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
+| `Enter` | app-vision.js:1011 | `if (k === 'Enter') eraseRun();` |
+| `Escape` | app-vision.js:1012 | `else if (k === 'Escape') eraseEnd();` |
+| `]` | app-vision.js:1013 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
+| `[` | app-vision.js:1014 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `ArrowDown` `ArrowUp` | app-commands.js:95 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
 | `Enter` | app-commands.js:96 | `else if (e.key === 'Enter') { e.preventDefault(); if (cmdShown[cmdSel]) cmdRun(cmdShown[cmdSel]); }` |
 | `Escape` `Tab` | app-commands.js:97 | `else if (e.key === 'Escape' \|\| e.key === 'Tab' \|\| ((e.ctrlKey \|\| e.metaKey) && e.key.toLowerCase() === 'p')) …` |

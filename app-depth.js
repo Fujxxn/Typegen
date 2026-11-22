@@ -25,11 +25,12 @@ async function depthOf(id) {
 }
 const depthReady = l => depthIsPic(l) && DEPTH.get(l.media.id)?.status === 'ready';
 
-// work out the depth of a layer's picture with the model; true when it has a map afterwards
-async function detectDepth(l) {
+// work out the depth of a layer's picture with the model; true when it has a map afterwards. force: work it out again
+// even when it has one (that one stays until the new one is ready)
+async function detectDepth(l, force) {
   if (!depthIsPic(l)) return false;
   const id = l.media.id, e = depthEntry(id);
-  if (await depthOf(id)) return true;
+  if ((await depthOf(id)) && !force) return true;
   if (e.status === 'busy') return false;
   const m = MEDIA.get(id);
   if (!m || m.status !== 'ready') { toast('The picture is still loading'); return false; }
@@ -44,7 +45,7 @@ async function detectDepth(l) {
     announce('Depth ready');
     return true;
   } catch (err) {
-    e.status = 'none';
+    e.status = e.map ? 'ready' : 'none';
     if (err && err.name === 'AbortError') announce('Depth detection cancelled');
     else toast('Depth detection failed: ' + String(err && err.message || err).replace(/^depth:\s*/, ''), 5000);
     return false;

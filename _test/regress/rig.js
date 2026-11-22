@@ -1829,6 +1829,11 @@
       tl.mask = { parts: [{ kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'add' }], grow: 2, feather: 1, invert: false };
       const tf = T.mediaFrame(tl);
       need(tf && tf.width === 40 && tf.height === 30 && px(tf, 0.5, 0.95)[3] > 200 && px(tf, 0.5, 0.05)[3] < 60, 'the tiny picture does not mask');
+      // a part with no data: the whole mask is left off, never a wrong picture
+      tl.mask = { parts: [{ kind: 'cutout', op: 'add' }, { kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'subtract' }], grow: 0, feather: 0, invert: false };
+      T.mediaFrame(tl); await until(() => CUT.get(tl.media.id)?.checked, 15000, 'the cutout record was not looked up'); await wait(50);
+      need(T.mediaFrame(tl) && T.mediaFrame(tl).tagName === 'IMG', 'a mask with a missing first part drew something other than the plain picture');
+      tl.mask = { parts: [{ kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'add' }], grow: 2, feather: 1, invert: false };
       // old projects and bad values
       await T.mediaPrepareEmbed();
       const proj = JSON.parse(T.projectJSON());
@@ -1956,6 +1961,8 @@
       await click(l, 0.3, 0.5);
       need(SEL.points.length === 1 && Math.abs(SEL.points[0].x - 0.3) < 0.02 && SEL.points[0].on, 'the click was not a point at 0.3: ' + JSON.stringify(SEL.points));
       need(at(SEL.alpha, 0.3, 0.5) === 255 && at(SEL.alpha, 0.8, 0.5) === 0, 'the mask is not a disc round the point');
+      { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); inp.remove();
+        need(SEL && SEL.points.length === 1, 'Backspace typed in a field removed a point'); }
       await click(l, 0.3, 0.5, true);
       need(SEL.points.length === 2 && !SEL.points[1].on && at(SEL.alpha, 0.3, 0.5) === 0, 'Alt+click did not cut a hole');
       bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 1, 15000, 'Undo point did not drop the last point'); await wait(30);
@@ -1988,6 +1995,10 @@
       bar('Put text behind').click(); await wait(150);
       const ip = T.design.layers.findIndex(x => x.id === l.id), top = T.design.layers[ip + 2];
       need(T.design.layers[ip + 1].kind === 'text' && top && top.mask && top.mask.parts[0].kind === 'select' && top.mask.parts[0].box, 'Put text behind did not cut out with the box: ' + T.design.layers.map(x => x.name).join(' | '));
+      { checkpoint(); l.warp = [0.5, 0.3, -0.4, 0.2, 0.6, -0.5, -0.2, 0.4];
+        const F = picFrame(l), [ax, ay] = tfPoint(l, l.x, l.y), k0 = [view.x + ax * view.z, view.y + ay * view.z];
+        need(Math.hypot(F.at(1, 0)[0] - k0[0], F.at(1, 0)[1] - k0[1]) < 0.5, 'the overlay frame of a distorted picture is not its box before the distortion');
+        delete l.warp; T.refresh(); }
       // the selection travels inside a project file
       await T.mediaPrepareEmbed();
       const text = T.projectJSON(), sid = top.mask.parts[0].id;
@@ -2058,6 +2069,13 @@
       need(Math.abs(d1 - d0) < 1e-6 && txt.shadow.x * Math.cos(0.5) + txt.shadow.y * Math.sin(0.5) < -0.9 * d0, 'the drop shadow does not fall away from the light: ' + txt.shadow.x + ',' + txt.shadow.y);
       l.relight.angle = 2.0; draw();
       need(Math.abs(txt.material.light - 2.0) < 1e-9, 'the text did not follow a change of the picture light');
+      l.flipX = true; draw();
+      need(Math.abs(Math.cos(txt.material.light) - Math.cos(Math.PI - 2.0)) < 1e-6 && Math.abs(Math.sin(txt.material.light) - Math.sin(Math.PI - 2.0)) < 1e-6, 'a flipped picture did not flip the text light: ' + txt.material.light);
+      l.flipX = false; draw();
+      l.mask = { parts: [{ kind: 'depth', near: 1, far: 0, feather: 0.05, op: 'add' }], grow: 0, feather: 0, invert: false };
+      const lm1 = px(T.mediaFrame(l), 0.65, 0.35)[0]; l.relight.angle = 2.0 + Math.PI; const lm2 = px(T.mediaFrame(l), 0.65, 0.35)[0];
+      need(Math.abs(lm1 - lm2) > 15, 'a masked picture did not follow a change of its light: ' + lm1 + ' / ' + lm2);
+      delete l.mask; l.relight.angle = 2.0; draw();
       // without a material or a drop shadow it says so
       const bare = newTextLayer('Bare', 300, 300);
       font.design.layers.push(bare);
@@ -2166,6 +2184,8 @@
       const startErase = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Erase'); if (!r) throw new Error(scene + ': no Erase row'); r.click(); await until(() => ERASE && $('#visBar') && !$('#visBar').hidden, 15000, 'the erase step did not start'); };
       await startErase();
       const s0 = ERASE.size;
+      { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true })); inp.remove();
+        need(ERASE.size === s0, '] typed in a field changed the brush'); }
       for (let i = 0; i < 6; i++) key(']');
       need(ERASE.size > s0 * 2, '] did not make the brush bigger: ' + s0 + ' -> ' + ERASE.size);
       key('['); need(ERASE.size < s0 * 4, '[ did not make the brush smaller');
@@ -2211,6 +2231,11 @@
       closePop(); T.selectLayer(l.id); T.refresh(); await wait(30);
       $('#tfBar .pic-btn').click();
       need(item('Detect again'), 'no Detect again row');
+      item('Detect again').click();
+      await until(() => DEPTH.get(l.media.id)?.status === 'busy', 15000, 'Detect again did not start');
+      depthCancel(l); await wait(500);
+      need((await mediaGet('depth:' + l.media.id))?.data && DEPTH.get(l.media.id)?.status === 'ready', 'a cancelled Detect again lost the depth map');
+      closePop(); $('#tfBar .pic-btn').click(); await wait(30);
       const calls = window.__visionCalls || 0;
       item('Detect again').click();
       await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
