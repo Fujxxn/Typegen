@@ -1208,6 +1208,22 @@
       box.warp = 'rise'; box.warpAmt = 0.5;
       const wps = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'warp');
       need(wps && wps.warp === 'rise' && wps.warpAmt === 0.5, 'Warp is not saved');
+      // Stack: a band per line, the seams between them tilted; another seed tilts them another way
+      box.warp = 'stack'; delete box.warpAmt;
+      const sk = T.textLayout(box), skSy = sk.glyphs.map(q => q.sy);
+      need(sk.glyphs.length > 40 && sk.glyphs.every(q => q.sy > 0 && q.cw > 0 && q.x > -0.01 && q.x < box.bw + 0.01 && q.y > 0 && q.y < box.bh + 0.01), 'Stack: the letters are not laid out as strips inside the box');
+      need(Math.max(...skSy) > Math.min(...skSy) * 1.3, 'Stack: the lines are not wedges: ' + Math.min(...skSy) + ' .. ' + Math.max(...skSy));
+      box.warpSeed = 1;
+      need(T.textLayout(box).glyphs.some((q, i) => Math.abs(q.sy - skSy[i]) > 1e-6), 'Stack: another seed gives the same seams');
+      const sks = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'warp');
+      need(sks && sks.warp === 'stack' && sks.warpSeed === 1, 'Stack is not saved');
+      // Mixed fonts: every letter dealt a font; Background: a panel behind the text. Both saved.
+      box.mix = ['Georgia, serif', '"Courier New", monospace']; box.bg = { on: true, area: 'lines', shape: 'burst', radius: 0.4 };
+      const mx = T.textLayout(box), fams = new Set(mx.glyphs.map(q => q.fam));
+      need(fams.size === 3 && mx.glyphs.every(q => q.fam && q.fx > 0), 'Mixed fonts: the letters are not dealt the three fonts: ' + [...fams].join(' / '));
+      const mxs = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'warp');
+      need(mxs && mxs.mix && mxs.mix.length === 2 && mxs.bg && mxs.bg.on && mxs.bg.area === 'lines' && mxs.bg.shape === 'burst' && mxs.bg.radius === 0.4, 'Mixed fonts / Background are not saved');
+      delete box.mix; delete box.bg; delete box.warpSeed;
       delete box.warp; delete box.warpAmt;
       // Letters: scatter turns lines into glyphs, each moved; the same seed gives the same scatter; a texture fills the box
       await setDyn('');

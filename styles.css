@@ -1568,3 +1568,8 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .col-grid .col-add:hover { color: var(--text); filter: none; }
 .col-pal { margin-bottom: 4px; }
 .col-recent { margin-top: 4px; padding-top: 4px; }
+/* mixed fonts (Properties > Letters): a font menu with its remove button beside it */
+body #lyProps .ly-prow.ly-mix { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
+body #lyProps .ly-prow.ly-mix > .ly-ico { display: none; }
+body #lyProps .ly-prow.ly-mix .font-pick { flex: 1; width: auto; }
+body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }

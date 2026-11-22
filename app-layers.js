@@ -383,7 +383,7 @@ function sectionRows(key, l, ink) {
       body.push(tools(flag('emph', 'Weight by emphasis: a larger line is heavier too', 'emph')));
     }
     if (warp) body.push(pair(bare(pSelect('warp', 'Outline: the shape the letters stretch to fill', TEXT_WARPS, () => l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; live(); })),
-      pSlider('warpamt', 'Amount: how far the outline departs from the box', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pct)), pair(lineGap('Line gap: extra space between lines')));
+      pSlider('warpamt', 'Amount: how far the outline departs from the box', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pct)), pair(lineGap('Line gap: extra space between lines'), l.warp === 'stack' ? tools(pAction('shuffle', 'Shuffle: tilt the seams between the lines another way', () => { checkpoint(); l.warpSeed = ((l.warpSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
     if (dyn === 'stair') body.push(pair(lineGap('Line gap: extra space between the steps')));
     if (dyn === 'wave') body.push(pair(pSlider('waves', 'Waves: how many across the box', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1))));
     if (dyn === 'spiral') body.push(pair(pSlider('turns', 'Turns: how many times round', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1))));
@@ -398,6 +398,18 @@ function sectionRows(key, l, ink) {
     body.push(pair(val('jitrot', 'Scatter turn: each letter turned by chance, up to this many degrees', 'jitRot', 0, 90, 1, v => v + '°'), val('jitshift', 'Scatter shift: each letter moved off its line by chance', 'jitShift', 0, 100, 100, pct)));
     body.push(pair(val('jitsize', 'Scatter size: each letter larger or smaller by chance', 'jitSize', 0, 90, 100, pct),
       textJit(l) ? tools(pAction('shuffle', 'Shuffle: scatter the letters another way', () => { checkpoint(); l.jitSeed = ((l.jitSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
+    // mixed fonts: a switch, another deal, one more font; then the fonts dealt from, each with its own menu
+    const mixOn = textMixOn(l), mixDone = () => { live(); propDone(); renderProps(); };
+    body.push(tools(pToggle('mixfont', 'Mix fonts: each letter in a font of its own, dealt from this text\'s font and the list below', () => mixOn, v => { if (v) l.mix = TEXT_MIX_DEF.slice(); else { delete l.mix; delete l.mixSeed; } live(); }),
+      mixOn ? pAction('shuffle', 'Shuffle: deal the fonts another way', () => { checkpoint(); l.mixSeed = ((l.mixSeed | 0) + 1) % 99999; mixDone(); }) : null,
+      mixOn && l.mix.length < 12 ? pAction('plus', 'Add a font to the mix', () => { checkpoint(); l.mix.push(TEXT_MIX_DEF.find(f => !l.mix.includes(f)) || 'Georgia, serif'); mixDone(); }) : null));
+    if (mixOn) l.mix.forEach((fam, i) => {
+      const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Take this font out of the mix', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
+      rm.onclick = () => { checkpoint(); l.mix.splice(i, 1); if (!l.mix.length) { delete l.mix; delete l.mixSeed; } mixDone(); };
+      const row = pRow('font', 'Mixed font ' + (i + 1), fontPicker(() => l.mix[i], v => { checkpoint(); l.mix[i] = v; mixDone(); }), rm);
+      row.classList.add('ly-bare', 'ly-mix');
+      body.push(row);
+    });
     body.push(pair(pSlider('echon', 'Echo: copies of the text behind it', 0, 30, 1, () => l.echoN | 0, v => {
       if (!v) { delete l.echoN; return; }
       if (!l.echoN && l.echoX == null && l.echoY == null) { l.echoX = 0; l.echoY = Math.round(l.size * 0.35 * 100) / 100; }      // (the first time: a step down the page)
@@ -495,16 +507,23 @@ function syncTfBar() {
 }
 
 /* ----- the Processor: what a layer is put through (any layer), added from a menu, each switched or removed ----- */
-// Items: Drop shadow, Outline (ink, text), Colour & blur (adjustments), Material (ink, text). An item is on the layer
+// Items: Drop shadow, Outline (ink, text), Background (text: a panel behind it), Colour & blur (adjustments), Material (ink, text). An item is on the layer
 // while its object is (l.shadow, l.outline, l.adj, l.material); its switch is .on (shadow, outline) or .off (the others).
 const PROC_ITEMS = [
   { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!l.shadow, add: l => { l.shadow = { ...SHADOW_DEF, on: true }; }, on: l => l.shadow.on, set: (l, v) => { l.shadow.on = v; } },
   { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!l.outline, add: l => { l.outline = { ...OUTLINE_DEF, on: true }; }, on: l => l.outline.on, set: (l, v) => { l.outline.on = v; } },
+  { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
   { key: 'material', name: 'Material', icon: 'material', only: l => l.kind !== 'media', has: l => !!l.material && l.material.type !== 'none',
     add: l => { l.material = { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; }, on: l => !l.material.off, set: (l, v) => { l.material.off = !v; } },
 ];
 Object.assign(PI, {
+  mixfont: '<path d="M1.500 12L4 4.500h1L7.500 12M2.500 9.500h4"/><path d="M10 12.500c-1.500 0-1.500-2.500 0.500-2.500H13M13 12.500V8.500c0-2-3-2-3.500-0.500"/>',
+  bg: '<rect x="2" y="4" width="12" height="8" rx="2"/><path d="M5.5 10l2.500-4 2.500 4M6.500 8.700h3"/>',
+  bgarea: '<rect x="2" y="3" width="12" height="10" rx="1" stroke-dasharray="2 1.500"/><path d="M4.500 6.500h7M4.500 9.500h5"/>',
+  bgshape: '<path d="M8 2l1.300 3.200 3.200-1.200-1.200 3.200L14.500 8.500l-3.200 1.300 1.200 3.200-3.200-1.200L8 15l-1.300-3.200-3.200 1.200 1.200-3.200L1.500 8.500l3.200-1.300-1.200-3.200 3.200 1.200z"/>',
+  padx: '<rect x="5" y="4" width="6" height="8"/><path d="M1.500 8h2.500M12 8h2.500"/>', pady: '<rect x="4" y="5" width="8" height="6"/><path d="M8 1.500V4M8 12v2.500"/>',
+  radius: '<path d="M3 13V8a5 5 0 015-5h5"/>',
   type: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   letters: '<path d="M2.5 11L4.5 5h1L7.5 11M3.2 9h3.6" transform="rotate(-12 5 8)"/><path d="M9.5 12l2-6h1l2 6M10.2 10h3.6" transform="rotate(10 12 9)"/>',
   blockfill: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M4.5 6.2h7M4.5 9.8h7" stroke-width="2"/>',
@@ -551,7 +570,7 @@ Object.assign(PI, {
 const procOpen = new Set();
 function procAddButton(l) {
   const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
-  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
+  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, background, colour & blur, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
   add.setAttribute('aria-label', 'Add an effect');
   add.disabled = !avail.length;
   add.onclick = () => {
@@ -601,6 +620,20 @@ function procSettings(key, l) {
     const ol = l.outline;
     return [pRow('colour', 'Colour', pColor(() => ol.color, v => { ol.color = v; }, 'Outline colour')),
       pSlider('width', 'Width', 0.02, 2, 0.02, () => ol.width, v => { ol.width = v; }, pxOf)];
+  }
+  if (key === 'bg') {
+    const b = (l.bg = { ...TEXT_BG_DEF, ...l.bg }), u = (icon, title, k, min, max) => pSlider(icon, title, min, max, 0.02, () => b[k], v => { b[k] = v; }, pxOf);
+    return [pRow('colour', 'Colour', pColor(() => b.color, v => { b.color = v; }, 'Background colour')),
+      pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(b.opacity * 100), v => { b.opacity = v / 100; }, pct),
+      pSelect('bgarea', 'Area: what the background covers', TEXT_BG_AREAS, () => b.area, v => { b.area = v; }),
+      pSelect('bgshape', 'Shape', TEXT_BG_SHAPES, () => b.shape, v => { b.shape = v; }),
+      b.shape === 'slant' || b.shape === 'burst' ? pSlider('warpamt', b.shape === 'slant' ? 'Slant' : 'Spikes', 0, 100, 1, () => Math.round(b.amt * 100), v => { b.amt = v / 100; }, pct) : null,
+      u('padx', 'Pad X: how far the background reaches past the text, sideways', 'padX', -1, 4), u('pady', 'Pad Y: how far the background reaches past the text, up and down', 'padY', -1, 4),
+      b.shape === 'ellipse' ? null : u('radius', 'Corners: how round the corners are', 'radius', 0, 4),
+      u('width', 'Outline: a line round the background', 'line', 0, 1),
+      b.line > 0 ? pRow('colour', 'Outline colour', pColor(() => b.lineColor, v => { b.lineColor = v; }, 'Background outline colour')) : null,
+      u('offx', 'Shadow X: the background again behind itself, moved sideways', 'dropX', -2, 2), u('offy', 'Shadow Y: the background again behind itself, moved down', 'dropY', -2, 2),
+      b.dropX || b.dropY ? pRow('colour', 'Shadow colour', pColor(() => b.dropColor, v => { b.dropColor = v; }, 'Background shadow colour')) : null].filter(Boolean);
   }
   if (key === 'adj') {
     const a = layerAdj(l), adj = (k, title, min, max, step, fmt) => pSlider(k, title, min, max, step, () => a[k], v => { l.adj[k] = v; }, fmt);

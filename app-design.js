@@ -210,6 +210,7 @@ function paintLayer(c, l, forExport, plain) {
     if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
     else { c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
   } else if (l.kind === 'text') {
+    textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
       const ol = layerOutline(l);
       textEcho(c, l, lined => textPaint(c, l, lined
@@ -260,7 +261,7 @@ function paintWarped(c, l, forExport, k) {
     fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
-    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15;      // room for an outline and for letters that overhang
+    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, for letters that overhang and for the background
     const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
     tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
     if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }

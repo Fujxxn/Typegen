@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff' }; };
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'adj', 'material'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -193,6 +193,10 @@ function cleanLook(l, out) {
   if (sh && typeof sh === 'object') out.shadow = { on: !!sh.on, color: isHex(sh.color) ? sh.color : '#000000', opacity: n(sh.opacity, 0, 1, 0.35), blur: n(sh.blur, 0, 10, 0.5), x: n(sh.x, -10, 10, 0.2), y: n(sh.y, -10, 10, 0.3) };
   const ol = l.outline;
   if (ol && typeof ol === 'object') out.outline = { on: !!ol.on, color: isHex(ol.color) ? ol.color : '#0d99ff', width: n(ol.width, 0.01, 5, 0.3) };
+  const bg = l.bg;                       // a text layer's background (TEXT_BG_DEF in app-text.js)
+  if (bg && typeof bg === 'object') out.bg = { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',
+    shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
+    line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' };
   const m = l.material;
   if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'pencil'].includes(m.type)) {
     const d = LT.newMaterial();
@@ -211,6 +215,7 @@ function textExtras(l, box = l) {
   if (typeof l.style === 'string' && l.style) o.style = l.style.slice(0, 60);
   n('wordGap', -0.5, 4);
   n('jitRot', 0, 180); n('jitShift', 0, 2); n('jitSize', 0, 0.95); n('jitSeed', 0, 99999);
+  if (Array.isArray(l.mix)) { const mix = l.mix.filter(f => typeof f === 'string' && f).slice(0, 12).map(f => f.slice(0, 120)); if (mix.length) { o.mix = mix; n('mixSeed', 0, 99999); } }      // (mixed fonts)
   if (l.echoN >= 1) { o.echoN = Math.min(40, Math.round(+l.echoN) || 1); n('echoX', -2000, 2000); n('echoY', -2000, 2000); if (Number.isFinite(+l.echoFade) && l.echoFade != null) o.echoFade = Math.min(1, Math.max(0, +l.echoFade)); if (l.echoLine) o.echoLine = true; }
   if (!box.bw) return o;
   n('indentL', 0, 2000); n('indentR', 0, 2000); n('indentFirst', -2000, 2000); n('spaceBefore', 0, 2000); n('spaceAfter', 0, 2000);
@@ -223,7 +228,7 @@ function textExtras(l, box = l) {
     if (l.pathPos === 'center' || l.pathPos === 'below') o.pathPos = l.pathPos;
     if (l.shape === 'wave') n('waves', 0.25, 12);
     if (l.shape === 'spiral') n('turns', 1, 12);
-    if (l.shape === 'warp') { if (['disc', 'pinch', 'rise', 'fall', 'flag', 'dome', 'bridge'].includes(l.warp)) o.warp = l.warp; n('warpAmt', 0.05, 1); }
+    if (l.shape === 'warp') { if (['disc', 'pinch', 'rise', 'fall', 'flag', 'dome', 'bridge', 'stack'].includes(l.warp)) o.warp = l.warp; n('warpAmt', 0.05, 1); if (l.warp === 'stack') n('warpSeed', 0, 99999); }
     if (l.shape === 'block') {
       if (['stretch', 'letters', 'space'].includes(l.blockFill)) o.blockFill = l.blockFill;
       if (l.emph) o.emph = true;

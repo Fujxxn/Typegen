@@ -43,7 +43,11 @@
 //
 // 'warp' stretches the letters themselves so the text fills an outline (warp: 'lens' | 'disc' | 'pinch' | 'rise' |
 // 'fall' | 'flag' | 'dome' | 'bridge'; warpAmt 0..1, how far the outline departs from the box): see textWarpLayout.
+// warp: 'stack' is the poster stack: every line a band of its own across the whole box, short lines tall and long ones
+// low, the seams between them tilted one way then the other (some bowed), so each line is a wedge that locks into the
+// next. warpAmt is how far the seams tilt, warpSeed which way each goes.
 //
+// mix: [family, ...] deals every letter a font from the layer's and these (mixSeed: another deal): see textMix.
 // LETTERS, on any text: jitRot (degrees), jitShift (em), jitSize (0..1) move each letter by chance, a different way
 // for each jitSeed. echoN copies of the text behind it, each echoX / echoY further off and echoFade as opaque as the
 // one before, drawn as outlines with echoLine. repeat: a paragraph box is filled to its bottom with the text over and
@@ -57,7 +61,7 @@ const TEXT_FONTS = [
 const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [900, 'Black']];
 const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
 const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow'], ['wave', 'Wave'], ['spiral', 'Spiral'], ['stair', 'Stair'], ['warp', 'Warp']];
-const TEXT_WARPS = [['lens', 'Lens'], ['disc', 'Disc'], ['pinch', 'Pinch'], ['rise', 'Rise'], ['fall', 'Fall'], ['flag', 'Flag'], ['dome', 'Dome'], ['bridge', 'Bridge']];
+const TEXT_WARPS = [['lens', 'Lens'], ['disc', 'Disc'], ['pinch', 'Pinch'], ['rise', 'Rise'], ['fall', 'Fall'], ['flag', 'Flag'], ['dome', 'Dome'], ['bridge', 'Bridge'], ['stack', 'Stack']];
 const TEXT_BENDS = [['', 'Straight sides'], ['taper', 'Taper to the top'], ['taper-down', 'Taper to the bottom'], ['bulge', 'Bulge'], ['pinch', 'Pinch']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
@@ -67,7 +71,7 @@ const textDyn = l => (l.bw && l.bh ? (l.shape || (l.fit ? 'fit' : null)) : null)
 const textCurve = l => { const d = textDyn(l); return d && d !== 'block' && d !== 'fit' && d !== 'stair' && d !== 'warp' ? d : null; };
 // Text that the typing box cannot show as it will be drawn (a curve, hyphens, paragraph spacing, hanging punctuation):
 // it stays drawn on the canvas while it is typed, and the typing box sits under it.
-const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || textDyn(l) === 'stair' || textDyn(l) === 'warp' || textJit(l) || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
+const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || textDyn(l) === 'stair' || textDyn(l) === 'warp' || textJit(l) || textMixOn(l) || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
 
 // the font you are designing, as a web font ("This font"): built from the glyphs when a text layer asks for it
 let ownFace = null, ownBuilding = false, ownToken = 0;
@@ -374,7 +378,8 @@ function textWarpEdges(kind, a, u) {
 // letter) and gi, gx, gy (its letter, and that letter's middle).
 function textWarpLayout(l, key) {
   const g = textMeasure, W = l.bw, H = l.bh, kind = TEXT_WARPS.some(([v]) => v === l.warp) ? l.warp : 'lens', amt = clamp(l.warpAmt == null ? 0.8 : l.warpAmt, 0, 1);
-  const texts = String(l.text || '').split('\n').map(t => t.trim()).filter(Boolean);
+  const raw = String(l.text || ''), stack = kind === 'stack';
+  const texts = (stack && !raw.includes('\n') ? raw.split(/\s+/) : raw.split('\n')).map(t => t.trim()).filter(Boolean);      // (a stack with no Enter: a line per word)
   const rows = texts.map(t => textGlyphRun(l, t)).filter(r => r.T > 0), n = rows.length;
   if (!n) return { key, lines: [], glyphs: [], w: W, h: H, lh: l.size * l.leading, top: 0, pad: 0, over: false };
   textSetFont(g, l, TS); g.textBaseline = 'alphabetic';
@@ -382,20 +387,49 @@ function textWarpLayout(l, key) {
   let asc = m.actualBoundingBoxAscent / TS, desc = m.actualBoundingBoxDescent / TS;      // the ink of this text: what is stretched from edge to edge
   if (!(asc + desc > 0.05)) { asc = TEXT_ASC; desc = 0; }
   const em = asc + desc, gap = clamp(l.leading + (l.lineGap || 0) - 1, 0, 3), total = n + (n - 1) * gap;
-  const N = 240, edges = [], acc = [0];
-  for (let i = 0; i <= N; i++) edges.push(textWarpEdges(kind, amt, i / N));
-  let mean = 0;
-  for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + 1 / Math.sqrt(h)); }
-  const edge = u => { const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), k = f - i; return [edges[i][0] + (edges[i + 1][0] - edges[i][0]) * k, edges[i][1] + (edges[i + 1][1] - edges[i][1]) * k]; };
-  // where a part v (0..1) of a line's length lands across the box: more of the box where the outline is tall
-  const across = v => { const a = clamp(v, 0, 1) * acc[N]; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (acc[mid] <= a) lo = mid; else hi = mid; } return (lo + (a - acc[lo]) / (acc[lo + 1] - acc[lo])) / N; };
-  const size = clamp(Math.floor(H * mean / total / em * 1000) / 1000, 0.02, 400);
+  // two edges (fn: u across the box -> [top, bottom] as parts of its height) as a table: edge reads it, across says
+  // where a part v (0..1) of a line's length lands across the box: more of the box where the edges are far apart
+  const N = 240, table = fn => {
+    const edges = [], acc = [0];
+    for (let i = 0; i <= N; i++) edges.push(fn(i / N));
+    let mean = 0;
+    for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + 1 / Math.sqrt(h)); }
+    const edge = u => { const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), k = f - i; return [edges[i][0] + (edges[i + 1][0] - edges[i][0]) * k, edges[i][1] + (edges[i + 1][1] - edges[i][1]) * k]; };
+    const across = v => { const a = clamp(v, 0, 1) * acc[N]; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (acc[mid] <= a) lo = mid; else hi = mid; } return (lo + (a - acc[lo]) / (acc[lo + 1] - acc[lo])) / N; };
+    return { edge, across, mean };
+  };
+  let bands;                            // each line's band: its two edges and its across
+  if (stack) {
+    // a line's share of the height: short lines tall, long ones low (none over three times another), then the gaps
+    let wts = rows.map(r => (1 / r.T) ** 0.6);
+    const top = Math.max(...wts);
+    wts = wts.map(w => Math.max(w, top / 3));
+    const S = wts.reduce((a, b) => a + b, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
+    // the seams: seam i runs between line i - 1 and line i, at cs[i] in the middle of their gap, and leaves that level
+    // by at most 0.4 of the lower of its two lines (so a line keeps a fifth of its height at its thin end)
+    const cs = [0];
+    for (let i = 1; i < n; i++) cs.push(cs[i - 1] + hs[i - 1] + (i === 1 ? gp / 2 : gp));
+    cs.push(1);
+    let seed = ((l.warpSeed | 0) + 1) * 2654435761 >>> 0;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const flip = (l.warpSeed | 0) & 1, seams = cs.map((c, i) => {
+      if (!i || i === n) return () => c;
+      const D = amt * 0.4 * Math.min(hs[i - 1], hs[i]) * (0.55 + 0.45 * rnd()) * ((i + flip) & 1 ? 1 : -1);
+      const k = rnd() < 0.3 ? 0.4 + 0.3 * rnd() : 1, bow = rnd() < 0.5 ? -1 : 1;      // (three seams in ten are bowed)
+      return u => c + D * (k * (2 * u - 1) + (1 - k) * bow * (2 * Math.sin(Math.PI * u) - 1));
+    });
+    bands = rows.map((r, j) => table(u => [seams[j](u) + (j ? gp / 2 : 0), seams[j + 1](u) - (j < n - 1 ? gp / 2 : 0)]));
+  } else {
+    const out = table(u => textWarpEdges(kind, amt, u));
+    bands = rows.map((r, j) => { const f0 = j * (1 + gap) / total, f1 = f0 + 1 / total; return { across: out.across, mean: out.mean / total, edge: u => { const [t, b] = out.edge(u); return [t + (b - t) * f0, t + (b - t) * f1]; } }; });
+  }
+  const size = clamp(Math.floor(H * bands.reduce((a, q) => a + q.mean, 0) / n / em * 1000) / 1000, 0.02, 400);
   l.size = size;                        // (worked out, not set: about the letters' mean height)
   const glyphs = [];
   let gi = 0;
   rows.forEach((r, j) => {
-    const f0 = j * (1 + gap) / total, f1 = f0 + 1 / total;
-    const band = u => { const [t, b] = edge(u), top = t + (b - t) * f0, bot = t + (b - t) * f1; return { h: (bot - top) * H, base: (bot - (bot - top) * desc / em) * H, mid: (top + bot) / 2 * H }; };
+    const { edge, across } = bands[j];
+    const band = u => { const [top, bot] = edge(u); return { h: (bot - top) * H, base: (bot - (bot - top) * desc / em) * H, mid: (top + bot) / 2 * H }; };
     for (const q of r.gs) {
       if (!q.ch.trim()) continue;
       const K = clamp(Math.ceil(q.hw * 2 / r.T * 240), 4, 40), t0 = q.c - q.hw, mid = band(across(q.c / r.T));
@@ -523,6 +557,55 @@ function textPathLayout(l, shape, key) {
   });
   return { key, lines: [], glyphs, w: W, h: H, lh: size * lead, top: 0, pad: size * 1.3, over: false };
 }
+// Mixed fonts: every letter in a font of its own, dealt by chance from the layer's font and the fonts in l.mix (family
+// names, as l.family: a built-in list or 'sys:<Family>'), never the same font twice running, the same way every time for
+// one mixSeed. The letters share one baseline. Lines become glyphs, each as wide as its own font makes it: a line
+// keeps its place by its alignment, and a Block line is scaled so it still fills its width. A letter on a curve keeps
+// its middle; a warped letter is squeezed into the room its strips were cut for.
+const TEXT_MIX_DEF = ['Georgia, serif', 'Impact, "Arial Narrow", sans-serif', '"Courier New", monospace', '"Times New Roman", Times, serif'];
+const textMixOn = l => Array.isArray(l.mix) && l.mix.length > 0;
+// the layer as one glyph draws it: in the glyph's font (mixed fonts) and weight (Block's emphasis)
+const textGlyphFont = (l, q) => (q.fam && q.fam !== l.family ? Object.assign(Object.create(l), { family: q.fam, style: undefined, weight: q.wt || l.weight }) : textLineFont(l, q.wt));
+function textMix(l, lay) {
+  const g = textMeasure, fams = [l.family, ...l.mix.filter(f => f !== l.family)];
+  let seed = ((l.mixSeed | 0) + 1) * 2654435761 >>> 0, last = -1;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const deal = () => { let i = Math.floor(rnd() * fams.length); if (i === last && fams.length > 1) i = (i + 1 + Math.floor(rnd() * (fams.length - 1))) % fams.length; last = i; return fams[i]; };
+  const wide = (ch, fam, wt, size) => { textSetFont(g, textGlyphFont(l, { fam, wt }), size * TS); return g.measureText(ch).width / TS; };
+  // from the top of a line's letters down to their baseline, in the layer's own font
+  const ascOf = (size, wt) => { textSetFont(g, textLineFont(l, wt), size * TS); g.textBaseline = 'alphabetic'; const m = g.measureText('H'); return (m.fontBoundingBoxAscent || m.emHeightAscent || size * TS * 0.8) / TS; };
+  const split = t => (textSeg ? Array.from(textSeg.segment(t), q => q.segment) : Array.from(t));
+  if (lay.glyphs) {
+    let gi = null, fam = l.family, fx = 1;
+    const glyphs = lay.glyphs.map(q => {
+      if (!q.ch.trim()) return q;
+      const size = q.size || l.size;
+      if (q.cw) {                       // a strip of a warped letter: one font for all the strips of the letter
+        if (q.gi !== gi) { gi = q.gi; fam = deal(); fx = wide(q.ch, l.family, q.wt, size) / Math.max(wide(q.ch, fam, q.wt, size), 1e-6); }
+        return { ...q, fam, fx };
+      }
+      const f = deal(), o = { ...q, fam: f, hw: wide(q.ch, f, q.wt, size) / 2 };
+      if (q.mid) { o.mid = false; o.y = q.y + (ascOf(size, q.wt) - size / 2) * (q.k || 1); }
+      return o;
+    });
+    return { ...lay, glyphs };
+  }
+  const glyphs = [], al = l.align || 'left', block = textDyn(l) === 'block';
+  const lines = lay.lines.map(ln => {
+    const size = ln.size || l.size, lh = ln.lh || lay.lh, gap = (l.wordGap || 0) * size + (ln.ws || 0), row = [];
+    let W = 0;
+    for (const ch of split(ln.t)) {
+      const sp = !ch.trim(), fam = sp ? l.family : deal(), w = wide(ch, fam, ln.wt, size) + (ch === ' ' ? gap : 0);
+      row.push({ ch, fam, w, sp, at: W });
+      W += w;
+    }
+    const slot = ln.w, k = block && W > 0 ? slot / W : 1, x0 = ln.x + (ln.hl || 0) + (block ? 0 : al === 'center' || al === 'justify-center' ? (slot - W) / 2 : al === 'right' || al === 'justify-right' ? slot - W : 0);
+    const stretch = block && ln.sx, base = lay.top + ln.y + (lh - size * (stretch ? 1 : k)) / 2 + ascOf(size, ln.wt) * (stretch ? 1 : k);
+    for (const q of row) if (!q.sp) glyphs.push({ ch: q.ch, x: x0 + (q.at + q.w / 2) * k, y: base, a: 0, hw: q.w / 2, size, wt: ln.wt, fam: q.fam, ...(k === 1 ? {} : stretch ? { sx: k } : { k }) });
+    return { ...ln, x: x0, w: W * k, vw: W * k, hl: 0, ws: 0 };
+  });
+  return { ...lay, lines, glyphs };
+}
 // Scatter: every letter turned, moved off its line and resized by chance (jitRot degrees, jitShift em, jitSize 0..1),
 // the same way every time for one jitSeed. Lines become glyphs first, each drawn about its own middle.
 const textJit = l => !!(l.jitRot || l.jitShift || l.jitSize);
@@ -580,7 +663,7 @@ function textLayout(l) {
   if (l.family === 'own') ensureOwnFont();
   const dyn = textDyn(l);
   const key = [l.text, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
-    l.waves || 0, l.turns || 0, l.warp || '', l.warpAmt == null ? '' : l.warpAmt, l.blockFill || '', !!l.emph, l.bend || '', l.bendAmt == null ? '' : l.bendAmt, l.jitRot || 0, l.jitShift || 0, l.jitSize || 0, l.jitSeed || 0, !!l.repeat,
+    l.waves || 0, l.turns || 0, l.warp || '', l.warpAmt == null ? '' : l.warpAmt, l.warpSeed || 0, l.blockFill || '', !!l.emph, l.bend || '', l.bendAmt == null ? '' : l.bendAmt, l.jitRot || 0, l.jitShift || 0, l.jitSize || 0, l.jitSeed || 0, !!l.repeat, textMixOn(l) ? l.mix.join(';') + '#' + (l.mixSeed || 0) : '',
     l.wordGap || 0, l.lineGap || 0, l.pathPos || '', l.indentL || 0, l.indentR || 0, l.indentFirst || 0, l.spaceBefore || 0, l.spaceAfter || 0, !!l.hyphenate, !!l.hang, l.valign || ''].join('|');
   let e = textCache.get(l);
   if (e && e.key === key) return e;
@@ -624,6 +707,7 @@ function textLayout(l) {
     }
     e = { key, lines, w, h, lh, top, over, pad: 0 };
   }
+  if (textMixOn(l)) e = textMix(l, e);
   if (textJit(l)) e = textJitter(l, e);
   textCache.set(l, e);
   return e;
@@ -642,8 +726,8 @@ function textPaint(c, l, how) {
     // (k: a spiral's shrinking, scatter's sizes; sx: a stretched line). mid: drawn about its middle, else on its baseline.
     let fontNow = '';
     for (const q of lay.glyphs) {
-      const size = q.size || l.size, f = size + '|' + (q.wt || '');
-      if (f !== fontNow) { textSetFont(c, textLineFont(l, q.wt), size * TS); fontNow = f; }
+      const size = q.size || l.size, f = size + '|' + (q.wt || '') + '|' + (q.fam || ''), fx = q.sy && q.fx ? q.fx : 1;
+      if (f !== fontNow) { textSetFont(c, textGlyphFont(l, q), size * TS); fontNow = f; }
       c.save();
       c.translate(q.x * TS, q.y * TS); c.rotate(q.a);
       if (q.sy) {                       // a strip of a warped letter: scaled, slanted, and only its own width of the letter drawn
@@ -651,9 +735,10 @@ function textPaint(c, l, how) {
         c.transform(q.sx, q.sh, 0, q.sy, 0, 0);
         const m = c.getTransform(), ov = 0.6 / Math.max(Math.hypot(m.a, m.b), 1e-6);      // (strips overlap by half a screen pixel: no seams)
         c.beginPath(); c.rect(-q.cw * TS - ov, -size * TS * 4, q.cw * 2 * TS + ov * 2, size * TS * 8); c.clip();
+        if (fx !== 1) c.scale(fx, 1);   // (a letter in another font: as wide as the one its strips were cut for)
       } else if (q.k || q.sx) c.scale((q.k || 1) * (q.sx || 1), q.k || 1);
       c.textBaseline = q.mid ? 'top' : 'alphabetic';
-      how(q.ch, -q.hw * TS, q.mid ? -size / 2 * TS : 0);
+      how(q.ch, -q.hw * TS / fx, q.mid ? -size / 2 * TS : 0);
       c.restore();
     }
   } else {
@@ -667,6 +752,88 @@ function textPaint(c, l, how) {
       else how(ln.t, x, y);
     }
   }
+  c.restore();
+}
+/* ----- the background: a panel behind the text ----- */
+// l.bg, an effect like the shadow and the outline (Properties > Effects > Background). Lengths are in canvas units.
+//   area    'box' the whole text box | 'text' round the lines together | 'lines' a bar behind each line
+//   shape   'rect' | 'slant' (a parallelogram) | 'ellipse' | 'burst' (a star with uneven points); amt: how slanted, how spiky
+//   padX, padY   how far the panel reaches past its area (may be negative)
+//   radius  corner rounding (of the rectangle, the slanted corners, the star's points)
+//   line, lineColor      an outline round the panel (0: none)
+//   dropX, dropY, dropColor   the panel again behind itself, moved: a hard shadow (0, 0: none)
+// Text on a curve or warped has no lines: 'text' and 'lines' take the box there.
+const TEXT_BG_DEF = { on: false, color: '#ecffc4', opacity: 1, area: 'text', shape: 'rect', amt: 0.5, padX: 0.3, padY: 0.15, radius: 0.2, line: 0, lineColor: '#111111', dropX: 0, dropY: 0, dropColor: '#111111' };
+const TEXT_BG_AREAS = [['box', 'The whole box'], ['text', 'Round the text'], ['lines', 'Each line']];
+const TEXT_BG_SHAPES = [['rect', 'Rectangle'], ['slant', 'Slanted'], ['ellipse', 'Ellipse'], ['burst', 'Burst']];
+const textBg = l => (l.bg && l.bg.on ? { ...TEXT_BG_DEF, ...l.bg } : null);
+// how far the background reaches outside the text's box (room for it in a picture of the layer)
+function textBgReach(l) {
+  const b = textBg(l);
+  if (!b) return 0;
+  const lay = textLayout(l), grow = b.shape === 'burst' ? Math.max(lay.w, lay.h) : b.shape === 'ellipse' ? 0.25 * Math.max(lay.w, lay.h) : b.shape === 'slant' ? lay.h * 0.3 : 0;
+  return Math.max(0, b.padX, b.padY) + grow + b.line + Math.max(Math.abs(b.dropX), Math.abs(b.dropY));
+}
+// the areas the background covers, in the layer's box: [x, y, w, h] each, already padded
+function textBgRects(l, b) {
+  const lay = textLayout(l);
+  let rs = [];
+  if (b.area !== 'box' && lay.lines.length) {
+    rs = lay.lines.filter(ln => ln.t && ln.t.trim()).map(ln => {
+      const w = (ln.vw == null ? ln.w : ln.vw) + (ln.ws || 0) * ((ln.t.match(/ /g) || []).length);
+      return [ln.x + (ln.hl || 0), lay.top + ln.y, w, ln.lh || lay.lh];
+    });
+    if (b.area === 'text' && rs.length) {
+      const x0 = Math.min(...rs.map(r => r[0])), y0 = Math.min(...rs.map(r => r[1])), x1 = Math.max(...rs.map(r => r[0] + r[2])), y1 = Math.max(...rs.map(r => r[1] + r[3]));
+      rs = [[x0, y0, x1 - x0, y1 - y0]];
+    }
+  }
+  if (!rs.length) rs = [[0, 0, lay.w, lay.h]];
+  return rs.map(([x, y, w, h]) => { const px = Math.max(b.padX, -w * 0.45), py = Math.max(b.padY, -h * 0.45); return [x - px, y - py, w + 2 * px, h + 2 * py]; });
+}
+// a closed outline through pts with its corners rounded by r (less where a side is short)
+function textBgPoly(p, pts, r) {
+  const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const m0 = mid(pts[n - 1], pts[0]);
+  p.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], z = pts[(i + n - 1) % n], m = mid(a, b);
+    const rr = Math.min(r, Math.hypot(a[0] - z[0], a[1] - z[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+    if (rr > 1e-4) p.arcTo(a[0], a[1], m[0], m[1], rr); else p.lineTo(a[0], a[1]);
+    p.lineTo(m[0], m[1]);
+  }
+  p.closePath();
+}
+function textBgPath(l, b) {
+  const p = new Path2D(), amt = clamp(b.amt, 0, 1), r = Math.max(0, b.radius);
+  textBgRects(l, b).forEach(([x, y, w, h], k) => {
+    if (b.shape === 'ellipse') { p.moveTo(x + w / 2 + w * 0.71, y + h / 2); p.ellipse(x + w / 2, y + h / 2, w * 0.71, h * 0.71, 0, 0, Math.PI * 2); }      // (the ellipse that holds the area's corners)
+    else if (b.shape === 'slant') { const s = h * amt * 0.6; textBgPoly(p, [[x + s / 2, y], [x + w + s / 2, y], [x + w - s / 2, y + h], [x - s / 2, y + h]], r); }
+    else if (b.shape === 'burst') {
+      // a star round the area: its points reach out by chance (the same way every time), its dents stay outside the text's middle
+      const n = 12, pts = [];
+      let seed = (k + 1) * 2654435761 >>> 0;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < n * 2; i++) {
+        const a = Math.PI * 2 * (i + (i & 1 ? 0 : (rnd() - 0.5) * 0.5)) / (n * 2) - Math.PI / 2, out = i & 1 ? 1 - 0.25 * amt : 1.15 + amt * (0.2 + 0.6 * rnd());
+        pts.push([x + w / 2 + Math.cos(a) * w * 0.71 * out, y + h / 2 + Math.sin(a) * Math.max(h * 0.71, w * 0.4) * out]);      // (a single line's star is not flat)
+      }
+      textBgPoly(p, pts, r);
+    } else if (r > 0) p.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+    else p.rect(x, y, w, h);
+  });
+  return p;
+}
+// c is in canvas units, at the layer's place
+function textBgPaint(c, l) {
+  const b = textBg(l);
+  if (!b || !String(l.text || '').trim()) return;
+  const p = textBgPath(l, b);
+  c.save();
+  c.translate(l.x, l.y);
+  if (b.dropX || b.dropY) { c.save(); c.translate(b.dropX, b.dropY); c.fillStyle = b.dropColor; c.fill(p); if (b.line > 0) { c.lineWidth = b.line; c.lineJoin = 'round'; c.strokeStyle = b.dropColor; c.stroke(p); } c.restore(); }
+  c.save(); c.globalAlpha *= clamp(b.opacity, 0, 1); c.fillStyle = b.color; c.fill(p); c.restore();
+  if (b.line > 0) { c.lineWidth = b.line; c.lineJoin = 'round'; c.strokeStyle = b.lineColor; c.stroke(p); }
   c.restore();
 }
 function textAt(p) {
@@ -684,7 +851,7 @@ function textConvert(l) {
   const lay = textLayout(l);
   if (l.bw) {
     if (!textCurve(l) && lay.lines.length) l.text = lay.lines.map(ln => ln.t).join('\n');
-    for (const k of ['bw', 'bh', 'fit', 'shape', 'lineGap', 'pathPos', 'waves', 'turns', 'warp', 'warpAmt', 'blockFill', 'emph', 'bend', 'bendAmt', 'repeat', 'pv', 'valign', 'indentL', 'indentR', 'indentFirst', 'hyphenate', 'hang']) delete l[k];
+    for (const k of ['bw', 'bh', 'fit', 'shape', 'lineGap', 'pathPos', 'waves', 'turns', 'warp', 'warpAmt', 'warpSeed', 'blockFill', 'emph', 'bend', 'bendAmt', 'repeat', 'pv', 'valign', 'indentL', 'indentR', 'indentFirst', 'hyphenate', 'hang']) delete l[k];
     if (l.align.startsWith('justify')) l.align = 'left';
   } else Object.assign(l, { bw: lay.w + l.size * 0.05, bh: lay.h, pv: 1 });
 }
@@ -872,6 +1039,7 @@ const DYN_ICONS = {
   'warp-lens': '<path d="M2 8c3-5 9-5 12 0c-3 5-9 5-12 0z"/>', 'warp-disc': '<circle cx="8" cy="8" r="5.5"/>', 'warp-pinch': '<path d="M2.5 3.5c3 3 8 3 11 0v9c-3-3-8-3-11 0z"/>',
   'warp-rise': '<path d="M2.5 12.5h11v-9l-11 6z"/>', 'warp-fall': '<path d="M13.5 12.5h-11v-9l11 6z"/>', 'warp-flag': '<path d="M2 5c2-2.5 4-2.5 6 0s4 2.5 6 0v6c-2 2.5-4 2.5-6 0s-4-2.5-6 0z"/>',
   'warp-dome': '<path d="M2.5 12.5h11V9a5.5 5.5 0 00-11 0z"/>', 'warp-bridge': '<path d="M2.5 3.5h11v9c-2.5-4-8.5-4-11 0z"/>',
+  'warp-stack': '<path d="M2.5 3h11v3.5l-11-1.5zM2.5 6.5l11 1.5v2l-11 1.5zM2.5 13v-.5l11-1.5v2z"/>',
   stretch: '<path d="M2.5 8h11M5 5.5L2.5 8 5 10.5M11 5.5L13.5 8 11 10.5"/>',
   emph: '<path d="M5 3.5h3.4a2.2 2.2 0 010 4.4H5zM5 7.900h4a2.300 2.300 0 010 4.600H5z" stroke-width="1.800"/>',
   above: '<path d="M2 12c2.5-5 9.5-5 12 0"/><path d="M6.5 5.5h3" stroke-width="2"/>',
@@ -955,6 +1123,7 @@ function dynPopBuild(l) {
     if (dyn === 'warp') {
       rows.push(seg('Outline', TEXT_WARPS.map(([v, name]) => [v, name, 'warp-' + v, name]), l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; }));
       rows.push(slide('Amount', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pc, 80));
+      if (l.warp === 'stack') rows.push(seg('Seams', [['next', 'Shuffle', 0, 'Shuffle: tilt the seams between the lines another way']], '', () => { l.warpSeed = ((l.warpSeed | 0) + 1) % 99999; }));
     }
     if (textCurve(l)) {
       rows.push(seg('Letters', [['above', 'Above', 'above', 'Letters above the curve'], ['center', 'Centre', 'center', 'Letters centred on the curve'], ['below', 'Below', 'below', 'Letters below the curve']], l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }));
@@ -987,7 +1156,7 @@ function dynBarBuild(l) {
 }
 // shown, built and placed (drawDesignOverlay calls this every paint; syncTextBar when the mode, tool or selection changes)
 // what the bar and its open panel show of a layer: they are built again when this changes
-const dynSigOf = l => [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.warp || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0, l.leading, l.tracking, l.bendAmt == null ? '' : l.bendAmt, l.warpAmt == null ? '' : l.warpAmt].join('|');
+const dynSigOf = l => [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.warp || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0, l.leading, l.tracking, l.bendAmt == null ? '' : l.bendAmt, l.warpAmt == null ? '' : l.warpAmt, l.warpSeed || 0].join('|');
 function placeDynBar() {
   const l = designing() && ui.textBar !== false && (tool === 'move' || tool === 'text') ? textTarget() : null;
   const show = !!l && !l.locked && l.visible && !drag;
