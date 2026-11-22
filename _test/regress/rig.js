@@ -1209,14 +1209,26 @@
       // the Dynamic Text bar: beside the selected text on the canvas; a press sets the shape, with what belongs to it
       T.setTool('move'); T.refresh(); await wait(80);
       const bar = $('#dynBar'), bb = () => bar.getBoundingClientRect();
-      need(bar && !bar.hidden && bar.querySelector('button[title="Block"]'), 'no Dynamic Text bar beside the selected text');
+      const menu = async id => { const m = bar.querySelector('button[data-menu="' + id + '"]'); need(m, 'the Dynamic Text bar has no ' + id + ' button'); m.click(); await wait(80); return $('#dynPop'); };
+      need(bar && !bar.hidden && bar.querySelector('button[data-menu="shape"]') && bar.querySelector('button[data-menu="space"]'), 'no Dynamic Text bar beside the selected text');
       need(bb().left >= cr.left && bb().right <= cr.right + 1 && bb().top >= cr.top && bb().bottom <= cr.bottom + 1, 'the Dynamic Text bar is not on the canvas');
-      bar.querySelector('button[title="Block"]').click(); await wait(80);
-      need(box.shape === 'block' && bar.querySelector('button[title="Block"]').classList.contains('on') && bar.querySelector('button[title^="Stretch"]'), 'the bar did not set Block and show its settings');
-      bar.querySelector('button[title^="Stretch"]').click(); await wait(80);
-      need(box.blockFill === 'stretch', 'the bar did not turn Stretch on');
-      bar.querySelector('button[title="Dynamic text off"]').click(); await wait(80);
-      need(!box.shape && !box.fit && !bar.querySelector('button[title^="Stretch"]'), 'the bar did not turn dynamic text off');
+      let pop = await menu('shape');
+      need(!pop.hidden && pop.querySelectorAll('.dyn-tile').length === 9, 'the Shape panel does not list the nine shapes');
+      pop.querySelector('button[title="Block"]').click(); await wait(80);
+      need(box.shape === 'block' && pop.hidden && bar.querySelector('button[data-menu="opts"]'), 'the Shape panel did not set Block, close, and give the bar Block options');
+      pop = await menu('opts');
+      pop.querySelector('button[title^="Stretch"]').click(); await wait(80);
+      need(box.blockFill === 'stretch' && !pop.hidden && pop.querySelector('button[title^="Stretch"]').classList.contains('on'), 'the options panel did not turn Stretch on and stay open');
+      pop = await menu('space');
+      const gap = [...pop.querySelectorAll('input[type=range]')].find(i => i.title === 'Line gap');
+      need(gap && pop.querySelectorAll('input[type=range]').length === 4, 'the Spacing panel does not hold the four spacings');
+      gap.value = 40; gap.dispatchEvent(new Event('input', { bubbles: true })); gap.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
+      need(box.lineGap === 0.4, 'the Line gap slider did not set the line gap: ' + box.lineGap);
+      delete box.lineGap;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(40);
+      need(pop.hidden, 'Escape did not close the panel');
+      pop = await menu('shape'); pop.querySelector('button[title="Dynamic text off"]').click(); await wait(80);
+      need(!box.shape && !box.fit && !bar.querySelector('button[data-menu="opts"]'), 'the bar did not turn dynamic text off');
       delete box.blockFill;
       // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
       await setDyn('');

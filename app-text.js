@@ -731,10 +731,7 @@ function syncTextBar() {
 
 /* ----- the Dynamic Text bar: its settings beside the selected text, on the canvas ----- */
 // A small bar under the selected text layer (above it when there is no room below), where the eye already is. It
-// follows the box as the view moves, steps out of the way during a drag, and holds only what applies:
-//   the shapes        one press each; resting the pointer on one shows the text in that shape before it is chosen
-//   for the shape     Block: stretch, weight by emphasis, sides. A curve: above / centre / below, waves or turns
-//   gaps              line gap and word gap, as numbers to type
+// follows the box as the view moves and steps out of the way during a drag. Settings of one kind are behind one button.
 // View > Dynamic text bar turns it off (ui.textBar). Everything here is also in Properties > Type.
 const DYN_ICONS = {
   '': '<path d="M4 4.5h8M8 4.5V12"/>',
@@ -768,55 +765,88 @@ function dynPreviewEnd() {              // the layer as it was before a shape wa
   for (const k of DYN_KEYS) { if (k in was) l[k] = was[k]; else delete l[k]; }
   draw();
 }
+// The bar is three buttons, each naming what it holds and opening a small panel (dynPop) beside it:
+//   Shape     the nine shapes as named tiles; resting on one tries it on
+//   Options   what belongs to the shape (named after it): Block's fill, emphasis and sides; a curve's position, waves, turns
+//   Spacing   line height, letter spacing, word gap, line gap, as sliders that redraw the text as they move
+const dynPop = document.createElement('div');
+dynPop.id = 'dynPop'; dynPop.hidden = true;
+document.body.append(dynPop);
+dynPop.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target.closest('button')) e.preventDefault(); });
+let dynOpen = '';                       // the panel that is open: 'shape' | 'opts' | 'space' | ''
+function dynPopClose() { if (!dynOpen) return; dynPreviewEnd(); dynOpen = ''; dynPop.hidden = true; for (const b of dynBar.children) b.classList.remove('open'); }
+addEventListener('pointerdown', e => { if (dynOpen && !dynPop.contains(e.target) && !dynBar.contains(e.target)) dynPopClose(); }, true);
+addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); } }, true);
+const dynSvg = icon => `<svg viewBox="0 0 16 16">${DYN_ICONS[icon]}</svg>`;
+function dynPopBuild(l) {
+  const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
+  const commit = fn => { dynPreviewEnd(); checkpoint(); fn(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); if (dynPop.contains(document.activeElement)) document.activeElement.blur(); dynSig = ''; placeDynBar(); };
+  const dyn = textDyn(l) || '', rows = [];
+  const tile = (icon, name, title, on, run) => { const b = el('button', { type: 'button', className: 'dyn-tile' + (on ? ' on' : ''), title, innerHTML: dynSvg(icon) }, el('span', { textContent: name })); b.onclick = run; return b; };
+  const seg = (label, opts, cur, set) => el('div', { className: 'dyn-row' }, el('span', { className: 'dyn-lab', textContent: label }),
+    el('div', { className: 'dyn-seg' }, ...opts.map(([v, name, icon, title]) => { const b = el('button', { type: 'button', className: v === cur ? 'on' : '', title: title || name, innerHTML: icon ? dynSvg(icon) : '' }, icon ? null : name); b.onclick = () => commit(() => set(v)); return b; })));
+  // a slider: the text follows it as it moves, and the whole move is one undo step
+  const slide = (label, min, max, step, get, set, fmt) => {
+    const input = el('input', { type: 'range', min, max, step, value: get(), title: label }), out = el('output', { textContent: fmt(get()) });
+    input.setAttribute('aria-label', label);
+    input.addEventListener('input', () => { propStart(); set(+input.value); out.textContent = fmt(+input.value); if (textEd && textEd.l === l) placeTextEditor(); draw(); });
+    input.addEventListener('change', propEnd);
+    input.addEventListener('dblclick', () => { propStart(); input.value = input.defaultValue; set(+input.value); out.textContent = fmt(+input.value); draw(); propEnd(); });
+    input.addEventListener('keydown', ev => ev.stopPropagation());
+    return el('label', { className: 'dyn-row' }, el('span', { className: 'dyn-lab', textContent: label }), input, out);
+  };
+  const pc = v => v + '%', opt = (k, mul) => v => { if (v) l[k] = v / mul; else delete l[k]; };
+  if (dynOpen === 'shape') {
+    const grid = el('div', { className: 'dyn-grid' });
+    for (const [v, name] of TEXT_SHAPES) {
+      const b = tile(v, v === 'fit' ? 'Fit' : v ? name : 'Off', v ? name : 'Dynamic text off', dyn === v, () => { commit(() => textSetShape(l, v)); dynPopClose(); });
+      // resting on a shape tries it on: the text is drawn that way until the pointer leaves or the shape is chosen
+      b.addEventListener('pointerenter', () => {
+        if (dyn === v || drag || (textEd && textEd.l === l)) return;
+        dynPreviewEnd();
+        const was = {};
+        for (const k of DYN_KEYS) if (k in l) was[k] = l[k];
+        dynPreview = { l, was };
+        textSetShape(l, v); draw();
+      });
+      b.addEventListener('pointerleave', dynPreviewEnd);
+      grid.append(b);
+    }
+    rows.push(grid);
+  } else if (dynOpen === 'opts') {
+    if (dyn === 'block') {
+      rows.push(seg('Fill', [['', 'Size', 0, 'Size each line: every line at the size that fills the box'], ['stretch', 'Stretch', 0, 'Stretch each line to the box (lines of one height)']], l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }));
+      rows.push(seg('Weight', [[false, 'Even', 0, 'Every line in the same weight'], [true, 'By size', 0, 'Weight by emphasis: a larger line is heavier too']], !!l.emph, v => { if (v) l.emph = true; else delete l.emph; }));
+      rows.push(seg('Sides', TEXT_BENDS.map(([v, name]) => [v, name, 'bend-' + v, name]), l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } }));
+      if (l.bend) rows.push(slide('Bend', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pc));
+    }
+    if (textCurve(l)) {
+      rows.push(seg('Letters', [['above', 'Above', 'above', 'Letters above the curve'], ['center', 'Centre', 'center', 'Letters centred on the curve'], ['below', 'Below', 'below', 'Letters below the curve']], l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }));
+      if (dyn === 'wave') rows.push(slide('Waves', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1)));
+      if (dyn === 'spiral') rows.push(slide('Turns', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1)));
+    }
+  } else if (dynOpen === 'space') {
+    rows.push(slide('Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pc));
+    if (dyn && dyn !== 'fit') rows.push(slide('Line gap', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), opt('lineGap', 100), pc));
+    rows.push(slide('Letters', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pc));
+    rows.push(slide('Words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), opt('wordGap', 100), pc));
+  }
+  dynPop.replaceChildren(...rows);
+}
 function dynBarBuild(l) {
-  const mkB = (icon, title, on, run) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'dyn-b' + (on ? ' on' : ''), title, innerHTML: `<svg viewBox="0 0 16 16">${DYN_ICONS[icon]}</svg>` });
-    b.onclick = run;
+  const dyn = textDyn(l) || '', name = (TEXT_SHAPES.find(([v]) => v === dyn) || [0, 'Off'])[1].replace(' (one size)', '');
+  const menu = (id, icon, label, title) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'dyn-m' + (dynOpen === id ? ' open' : ''), title, innerHTML: dynSvg(icon) + `<span>${label}</span><i></i>` });
+    b.dataset.menu = id; b.setAttribute('aria-haspopup', 'true');
+    b.onclick = () => { const again = dynOpen === id; dynPopClose(); if (again) return; dynOpen = id; dynPopBuild(l); dynPop.hidden = false; b.classList.add('open'); placeDynBar(); };
     return b;
   };
-  const sep = () => Object.assign(document.createElement('span'), { className: 'dyn-sep' });
-  const commit = fn => { dynPreviewEnd(); checkpoint(); fn(); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); };
-  const dyn = textDyn(l) || '', kids = [];
-  for (const [v, name] of TEXT_SHAPES) {
-    const b = mkB(v, v ? name : 'Dynamic text off', dyn === v, () => commit(() => textSetShape(l, v)));
-    // resting on a shape tries it on: the text is drawn that way until the pointer leaves or the shape is chosen
-    b.addEventListener('pointerenter', () => {
-      if (dyn === v || drag || (textEd && textEd.l === l)) return;
-      dynPreviewEnd();
-      const was = {};
-      for (const k of DYN_KEYS) if (k in l) was[k] = l[k];
-      dynPreview = { l, was };
-      textSetShape(l, v); draw();
-    });
-    b.addEventListener('pointerleave', dynPreviewEnd);
-    kids.push(b);
-  }
-  const num = (icon, title, get, set, min, max, step) => {
-    const input = Object.assign(document.createElement('input'), { type: 'number', min, max, step, value: get(), title });
-    input.setAttribute('aria-label', title);
-    input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') input.blur(); });
-    input.addEventListener('change', () => { const v = clamp(+input.value, min, max); if (Number.isFinite(v)) commit(() => set(v)); });
-    const box = Object.assign(document.createElement('label'), { className: 'dyn-n', title, innerHTML: `<svg viewBox="0 0 16 16">${DYN_ICONS[icon]}</svg>` });
-    box.append(input);
-    return box;
-  };
-  const flip = (k, v) => () => commit(() => { if (l[k] === v) delete l[k]; else l[k] = v; });
-  if (dyn === 'block') {
-    kids.push(sep(), mkB('stretch', 'Stretch each line to the box (lines of one height)', l.blockFill === 'stretch', flip('blockFill', 'stretch')),
-      mkB('emph', 'Weight by emphasis: a larger line is heavier too', !!l.emph, flip('emph', true)));
-    // the sides: one button that steps through them (straight, taper up, taper down, bulge, pinch), drawn as the shape it gives
-    const at = Math.max(0, TEXT_BENDS.findIndex(([v]) => v === (l.bend || ''))), next = TEXT_BENDS[(at + 1) % TEXT_BENDS.length];
-    kids.push(mkB('bend-' + (l.bend || ''), 'Sides: ' + TEXT_BENDS[at][1] + ' (press for ' + next[1].toLowerCase() + ')', !!l.bend, () => commit(() => { if (next[0]) l.bend = next[0]; else { delete l.bend; delete l.bendAmt; } })));
-  }
-  if (textCurve(l)) {
-    kids.push(sep(), ...[['above', 'Letters above the curve'], ['center', 'Letters centred on the curve'], ['below', 'Letters below the curve']].map(([v, t]) =>
-      mkB(v, t, (l.pathPos || 'above') === v, () => commit(() => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
-    if (dyn === 'wave') kids.push(num('wave', 'Waves across the box', () => l.waves || 1, v => { l.waves = v; }, 0.5, 6, 0.5));
-    if (dyn === 'spiral') kids.push(num('spiral', 'Turns of the spiral', () => l.turns || 3, v => { l.turns = v; }, 1, 8, 0.5));
-  }
-  if (dyn && dyn !== 'fit') kids.push(sep(), num('linegap', 'Line gap (%)', () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, -50, 200, 5));
-  if (dyn) kids.push(num('wordgap', 'Word gap (%)', () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, -20, 200, 5));
+  const kids = [menu('shape', dyn, dyn ? name : 'Dynamic text', 'Shape: how the text fills its box (rest on one to try it)')];
+  if (dyn === 'block' || textCurve(l)) kids.push(menu('opts', dyn === 'block' ? 'bend-' + (l.bend || '') : (l.pathPos || 'above'), dyn === 'block' ? 'Block options' : name + ' options', dyn === 'block' ? 'Fill, weight and sides of the block' : 'Where the letters sit on the curve'));
+  kids.push(menu('space', 'linegap', 'Spacing', 'Line height, line gap, letter and word spacing'));
+  if (dynOpen && !kids.some(b => b.dataset.menu === dynOpen)) dynPopClose();
   dynBar.replaceChildren(...kids);
+  if (dynOpen) dynPopBuild(l);          // (the open panel shows the layer as it is now)
 }
 // shown, built and placed (drawDesignOverlay calls this every paint; syncTextBar when the mode, tool or selection changes)
 function placeDynBar() {
@@ -824,9 +854,9 @@ function placeDynBar() {
   const show = !!l && !l.locked && l.visible && !drag;
   if (dynPreview && (!show || dynPreview.l !== l)) dynPreviewEnd();
   dynBar.hidden = !show;
-  if (!show) { dynSig = ''; return; }
+  if (!show) { dynSig = ''; dynPopClose(); return; }
   const sig = [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0].join('|');
-  if (sig !== dynSig && !dynPreview && !dynBar.contains(document.activeElement)) { dynSig = sig; dynBarBuild(l); }
+  if (sig !== dynSig && !dynPreview && !dynPop.contains(document.activeElement)) { dynSig = sig; dynBarBuild(l); }
   const z = view.z, r = cv.getBoundingClientRect(), b = quadBounds(l), pad = (textLayout(l).pad || 0) * z;
   const x0 = r.left + view.x + b[0] * z, x1 = r.left + view.x + b[2] * z, y0 = r.top + view.y + b[1] * z - pad, y1 = r.top + view.y + b[3] * z + pad;
   const w = dynBar.offsetWidth, h = dynBar.offsetHeight;
@@ -834,5 +864,11 @@ function placeDynBar() {
   let top = y1 + (strip ? 8 : 20) + strip;
   if (top + h > r.bottom - 6) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)
   top = clamp(top, r.top + 6, Math.max(r.top + 6, r.bottom - h - 6));
-  Object.assign(dynBar.style, { left: clamp((x0 + x1) / 2 - w / 2, r.left + 6, Math.max(r.left + 6, r.right - w - 6)) + 'px', top: top + 'px' });
+  const left = clamp((x0 + x1) / 2 - w / 2, r.left + 6, Math.max(r.left + 6, r.right - w - 6));
+  Object.assign(dynBar.style, { left: left + 'px', top: top + 'px' });
+  if (dynOpen) {                        // the open panel: under its button, or over the bar when there is no room under
+    const btn = [...dynBar.children].find(q => q.dataset.menu === dynOpen), br = btn ? btn.getBoundingClientRect() : { left, width: 0 };
+    const pw = dynPop.offsetWidth, ph = dynPop.offsetHeight, under = top + h + 4 + ph <= innerHeight - 6;
+    Object.assign(dynPop.style, { left: clamp(br.left + br.width / 2 - pw / 2, 6, Math.max(6, innerWidth - pw - 6)) + 'px', top: (under ? top + h + 4 : top - ph - 4) + 'px' });
+  }
 }
