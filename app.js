@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'shadow', 'outline', 'bg', 'adj', 'material', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'shadow', 'outline', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';

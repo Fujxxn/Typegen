@@ -580,6 +580,64 @@
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
+    } else if (scene === 'growth') {
+      // Growth (growth.js, app-growth.js): parts grown from an ink layer's and a text layer's skeleton join the layer's shape
+      // in its bounds, its outline and its material mask; a poster-size text layer grows without freezing the page
+      const need = (ok, msg) => { if (!ok) throw new Error('growth: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const cvAt = (ux, uy) => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x + ux * v.z) * devicePixelRatio), Math.round((v.y + uy * v.z) * devicePixelRatio), 1, 1).data; return [d[0], d[1], d[2], d[3]]; };
+      const settled = l => T.growthShown(l) && T.growthShown(l) === T.growthWant(l);
+      const ink = T.G(); ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      const plain = T.layerBox(il);
+      T.setLayer(il.id, { growth: TGGrowth.newGrowth('bone', 3) }); T.refresh();
+      await until(() => settled(il), 4000, 'the ink layer\'s growth never rendered');
+      const grown = T.layerBox(il), parts = T.growthPaths(il);
+      need(parts.length > 10, 'too few parts: ' + parts.length);
+      need(grown[0] < plain[0] - 0.05 || grown[1] < plain[1] - 0.05 || grown[2] > plain[2] + 0.05 || grown[3] > plain[3] + 0.05, 'the layer\'s bounds did not grow with its parts');
+      // a thorn's point outside the plain ink: drawn in the ink colour, then in the outline colour with an outline on
+      // (a point inside some thorn's outline that is blank with the growth switched off)
+      const g2 = document.createElement('canvas').getContext('2d'), cands = [];
+      for (const th of parts.filter(p => p.grow.kind === 'thorn')) {
+        const poly = new Path2D(); th.nodes.forEach((n, i) => (i ? poly.lineTo(n.x, n.y) : poly.moveTo(n.x, n.y))); poly.closePath();
+        const [rx, ry, tx, ty] = th.grow.profile.along;
+        for (let k = 0.15; k < 0.7; k += 0.05) { const x = rx + (tx - rx) * k, y = ry + (ty - ry) * k; if (g2.isPointInPath(poly, x, y)) cands.push([x, y]); }
+      }
+      T.setLayer(il.id, { color: '#222222' }); il.growth.off = true; T.refresh(); await wait(30);
+      const blank = cands.filter(([x, y]) => cvAt(x, y)[0] > 200);
+      il.growth.off = false; T.refresh();
+      await until(() => settled(il), 4000, 'growth did not come back after switching it on');
+      T.refresh(); await wait(30);
+      need(blank.length > 3, 'no thorn reaches past the plain ink');
+      const painted = blank.filter(([x, y]) => cvAt(x, y)[0] < 120);
+      need(painted.length >= blank.length * 0.8, `thorns are not painted: ${painted.length} of ${blank.length}`);
+      const [px, py] = painted[0];
+      // with a material: the material picture covers the thorn (the mask has the parts in it)
+      T.setLayer(il.id, { material: { type: 'gel', tint: '#1ed82a', glow: 0.5, depth: 0.6 } }); T.refresh();
+      for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+      need(T.matImage(il) && T.matImage(il).canvas, 'no material picture');
+      const mi = T.matImage(il), mx = Math.floor((px - mi.x0) * mi.ppu), my = Math.floor((py - mi.y0) * mi.ppu);
+      need(mi.canvas.getContext('2d').getImageData(mx, my, 1, 1).data[3] > 200, 'the material picture leaves the thorn out');
+      res.ink = { parts: parts.length, kinds: [...new Set(parts.map(p => p.grow.kind))].sort(), plain: plain.map(n => +n.toFixed(2)), grown: grown.map(n => +n.toFixed(2)) };
+      // a text layer grows too
+      const tl = T.newTextLayer('S', 10, -4); tl.size = 6; T.insertLayer(tl); tl.growth = TGGrowth.newGrowth('gelBlades', 5); T.refresh();
+      await until(() => settled(tl), 4000, 'the text layer\'s growth never rendered');
+      need(T.growthPaths(tl).some(p => p.grow.kind === 'blade'), 'no blades on the text layer');
+      // a poster-size text layer: growth reads a small mask, so it is quick, and the page keeps answering
+      const big = T.newTextLayer('S', -2000, -2000); big.size = 4000; T.insertLayer(big); T.refresh();
+      let maxGap = 0, last = performance.now();
+      const tick = setInterval(() => { const n = performance.now(); maxGap = Math.max(maxGap, n - last); last = n; }, 10);
+      const t0 = performance.now(); big.growth = TGGrowth.newGrowth('bone', 1); T.refresh();
+      await until(() => settled(big), 6000, 'the poster-size layer never grew');
+      clearInterval(tick);
+      const took = performance.now() - t0;
+      res.big = { ms: Math.round(took), maxGapMs: Math.round(maxGap) };
+      need(took < 2000, 'a poster-size layer took ' + Math.round(took) + ' ms to grow');
+      need(maxGap < 300, 'the page froze for ' + Math.round(maxGap) + ' ms while growing');
+      T.deleteLayer(big.id);
+      v.z = 30; v.x = 520; v.y = 420; T.refresh();
+      res.ok = true;
     } else if (scene === 'looks') {
       // a layer's look: colour, outline and shadow on ink, a picture clipped into the ink, blend, adjustments, the canvas
       // background, rulers. Checked on the canvas pixels; the screenshot shows the result with the properties open.
