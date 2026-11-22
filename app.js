@@ -342,10 +342,10 @@ let procSync = () => {};               // keeps the Processor panel on the brush
 let curCp = 65;
 let tool = 'pencil';
 let clipboard = null;
-const ui = { brushW: 1.2, nib: 'ink', nibAngle: -0.7, steady: 0.5, showGrid: true, showRef: true, magnet: true, magnetWidth: true, kind: '', latch: '', element: '', iron: '', wing: 'auto', neg: false, mirror: false, turns: 1, paintW: 1.4, paintBlade: true, ribStyle: 'claws', ribLoop: 'claws', ribMeet: 'auto', shapeSmooth: 0.7, shapeFat: 0.14, shapeCut: false, sigilStyle: 'blade', precise: false, sigilVar: { thorn: 'spike', scroll: 'hook', web: 'lobes' }, sigilGrow: 0.6 };   // latch: the stroke kind picked in the status strip; kind: latch, or the key held right now
+const ui = { brushW: 1.2, nib: 'ink', nibAngle: -0.7, steady: 0.5, showGrid: true, showRef: true, magnet: true, magnetWidth: true, kind: '', latch: '', element: '', iron: '', wing: 'auto', neg: false, mirror: false, turns: 1, paintW: 1.4, paintBlade: true, ribStyle: 'mixed', ribLoop: 'mixed', ribMeet: 'auto', shapeSmooth: 0.7, shapeFat: 0.14, shapeCut: false, sigilStyle: 'blade', precise: false, sigilVar: { thorn: 'spike', scroll: 'hook', web: 'lobes' }, sigilGrow: 0.6 };   // latch: the stroke kind picked in the status strip; kind: latch, or the key held right now
 // (ribDefault: only for a ribcage brush whose ribs node has no style; onLoaded: frozen engines arrived from IndexedDB
 //  after the first draw, which drew those strokes live - clear the caches and draw again)
-Locks.attach(() => font, { ribDefault: ui.ribStyle, onLoaded: () => { lockSamplesClear(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
+Locks.attach(() => font, { ribDefault: 'claws', onLoaded: () => { lockSamplesClear(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
 const view = { x: 0, y: 0, z: 30 };
 const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
