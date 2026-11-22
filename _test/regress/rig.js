@@ -1302,6 +1302,49 @@
       redo(); redo(); await wait(60);
       const p2 = T.design.layers.find(x => x.kind === 'media'); T.selectLayer(p2.id); setTfMode('warp', p2); T.refresh(); await wait(80);
       res.ok = true; done();
+    } else if (scene === 'tftextsize') {
+      // a text layer's corner: resizes in proportion (point text by its size; a text box by its box AND its size, so the
+      // lines wrap the same); Shift on a text box: the box alone (the text flows again); Alt: from the centre
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('tftextsize: ' + msg); };
+      const cv = $('#cv'), cr = cv.getBoundingClientRect();
+      const pe = (el, t, x, y, more = {}) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse', ...more }));
+      const dragBy = (x, y, dx, dy, more = {}) => { pe(cv, 'pointerdown', x, y, more); pe(cv, 'pointermove', x + dx / 2, y + dy / 2, more); pe(cv, 'pointermove', x + dx, y + dy, more); pe(cv, 'pointerup', x + dx, y + dy, more); };
+      const type = async (text, what) => { await wait(60); const ta = $('.text-edit'); need(ta, 'no text editor opened for the ' + (what || 'text')); ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); };
+      const snap = l => { const b = boxOf(l); return { size: +l.size.toFixed(3), bw: l.bw && +l.bw.toFixed(3), bh: l.bh && +l.bh.toFixed(3), x: +b.x.toFixed(3), y: +b.y.toFixed(3), w: +b.w.toFixed(3), h: +b.h.toFixed(3), lines: textLayout(l).lines ? textLayout(l).lines.length : null }; };
+      res.cases = {};
+      // point text
+      T.setTool('text');
+      let x0 = cr.left + cr.width * 0.25, y0 = cr.top + cr.height * 0.25;
+      pe(cv, 'pointerdown', x0, y0); pe(window, 'pointerup', x0, y0); await type('Typegen', 'point text');
+      const pt = T.design.layers.filter(x => x.kind === 'text').pop();
+      T.setTool('move'); T.selectLayer(pt.id); T.refresh(); await wait(60);
+      const cornerOf = (l, i) => { const q = mediaCorners(l)[i]; return [cr.left + q[0], cr.top + q[1]]; };
+      let a = snap(pt);
+      dragBy(...cornerOf(pt, 2), 60, 10); await wait(60);
+      res.cases.point = [a, snap(pt)];
+      // text box
+      T.setTool('text');
+      x0 = cr.left + cr.width * 0.25; y0 = cr.top + cr.height * 0.55;
+      pe(cv, 'pointerdown', x0, y0); pe(window, 'pointermove', x0 + 90, y0 + 40); pe(window, 'pointermove', x0 + 200, y0 + 80); pe(window, 'pointerup', x0 + 200, y0 + 80);
+      await type('one two three four five six seven eight', 'text box');
+      const bx = T.design.layers.filter(x => x.kind === 'text').pop();
+      T.setTool('move'); T.selectLayer(bx.id); T.refresh(); await wait(60);
+      a = snap(bx);
+      dragBy(...cornerOf(bx, 2), 60, 10); await wait(60);
+      res.cases.box = [a, snap(bx)];
+      a = snap(bx);
+      dragBy(...cornerOf(bx, 2), 40, 0, { shiftKey: true }); await wait(60);
+      res.cases.boxShift = [a, snap(bx)];
+      const [p0, p1] = res.cases.point, [b0, b1] = res.cases.box, [s0, s1] = res.cases.boxShift, r = (x, y) => x / y;
+      need(p1.size > p0.size * 1.1 && Math.abs(r(p1.w, p1.h) - r(p0.w, p0.h)) < 0.03, 'point text did not resize in proportion: ' + JSON.stringify(res.cases.point));
+      need(b1.size > b0.size * 1.1 && Math.abs(b1.bw / b0.bw - b1.size / b0.size) < 0.01 && Math.abs(b1.bh / b0.bh - b1.size / b0.size) < 0.01, 'a text box corner did not scale box and letters together: ' + JSON.stringify(res.cases.box));
+      need(s1.bw > s0.bw && s1.size === s0.size, 'Shift on a text box corner did not resize the box alone: ' + JSON.stringify(res.cases.boxShift));
+      // paragraph indents scale with the letters
+      bx.indentL = 1; T.refresh(); await wait(40);
+      const k0 = bx.size; dragBy(...cornerOf(bx, 2), 50, 20); await wait(60);
+      need(Math.abs(bx.indentL - bx.size / k0) < 0.01, 'the indent did not scale with the text: ' + [bx.indentL, bx.size / k0]);
+      res.ok = true; done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };
@@ -1369,7 +1412,7 @@
       // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width
       const need = (ok, msg) => { if (!ok) throw new Error('textbox: ' + msg); };
       const cv = $('#cv'), cr = cv.getBoundingClientRect(), ls = () => T.design.layers;
-      const pe = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse' }));
+      const pe = (el, t, x, y, more = {}) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse', ...more }));
       const type = async text => { await wait(60); const ta = $('.text-edit'); need(ta, 'no text editor opened'); ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80); };
       T.setTool('text');
       const x0 = cr.left + cr.width * 0.25, y0 = cr.top + cr.height * 0.3;
@@ -1398,12 +1441,12 @@
       {
         const by = cr.top + T.view.y + (box.y + box.bh) * z;
         pe(cv, 'pointerdown', bx - 2, by - 2);      // (just inside the corner: a press outside the box would deselect it)
-        if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 62, by - 2); pe(cv, 'pointerup', bx - 62, by - 2); done2 = true; }
+        if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 62, by - 2, { shiftKey: true }); pe(cv, 'pointerup', bx - 62, by - 2, { shiftKey: true }); done2 = true; }      // (Shift: the box alone; a plain corner scales box and letters together, scene tftextsize)
         else pe(cv, 'pointerup', bx - 2, by - 2);
         await wait(20);
       }
       need(done2, 'no corner handle found on the text box');
-      need(box.size === size0 && Math.abs((bw0 - box.bw) * z - 60) < 3, 'the corner did not narrow the box by 60 px (or scaled the letters): ' + Math.round(box.bw * z) + ', size ' + box.size);
+      need(box.size === size0 && Math.abs((bw0 - box.bw) * z - 60) < 3, 'Shift + corner did not narrow the box by 60 px (or scaled the letters): ' + Math.round(box.bw * z) + ', size ' + box.size);
       res.after = { bw: Math.round(box.bw * z) };
       // dynamic text: with Fit on, the size is worked out from the box; more text or a smaller box makes the letters smaller
       T.selectLayer(box.id); await wait(80);
@@ -1561,13 +1604,13 @@
       // handle pressed while the box is typed in (the typing goes on)
       T.selectLayer(box.id); T.setTool('move'); await wait(60);
       const zz = T.view.z, spt = (ux, uy) => [cr.left + T.view.x + ux * zz, cr.top + T.view.y + uy * zz];
-      const pull = async (a, dx, dy) => { pe(cv, 'pointerdown', a[0], a[1]); pe(cv, 'pointermove', a[0] + dx, a[1] + dy); pe(cv, 'pointerup', a[0] + dx, a[1] + dy); await wait(60); };
+      const pull = async (a, dx, dy, more = {}) => { pe(cv, 'pointerdown', a[0], a[1], more); pe(cv, 'pointermove', a[0] + dx, a[1] + dy, more); pe(cv, 'pointerup', a[0] + dx, a[1] + dy, more); await wait(60); };
       const bw1 = box.bw, bh1 = box.bh;
       await pull(spt(box.x + box.bw, box.y + box.bh / 2), 40, 25);
       need(box.bw - bw1 > 20 / zz && box.bh === bh1, 'the right side handle did not widen the box alone: ' + bw1 + ' x ' + bh1 + ' -> ' + box.bw + ' x ' + box.bh);
       T.setTool('text'); await wait(40);
       const nL = ls().length, bw2 = box.bw;
-      await pull(spt(box.x + box.bw, box.y + box.bh), -40, 40);
+      await pull(spt(box.x + box.bw, box.y + box.bh), -40, 40, { shiftKey: true });      // (Shift: the box alone, the text flows again)
       need(ls().length === nL && !$('.text-edit') && bw2 - box.bw > 20 / zz && box.bh - bh1 > 20 / zz, 'the Text tool did not resize the box by its corner');
       const inb = spt(box.x + 1, box.y + 0.5); pe(cv, 'pointerdown', inb[0], inb[1]); pe(window, 'pointerup', inb[0], inb[1]); await wait(150);
       need($('.text-edit'), 'a click with the Text tool did not start typing');

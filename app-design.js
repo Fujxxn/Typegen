@@ -703,7 +703,7 @@ function mediaDown(p, e) {
   const typing = !!(textEd && textEd.l === l);      // (resized while typed in: the edit's own undo step covers it)
   if (!typing) checkpoint();
   const skew = c >= 0 && (m === 'skew' || (m === 'free' && ctrl && c >= 4));
-  drag = { k: 'media', id: l.id, corner: c, typing, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, skx: l.skx || 0, sky: l.sky || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, mesh: meshOf(l) ? l.mesh.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
+  drag = { k: 'media', id: l.id, corner: c, typing, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, units: textUnits(l), rot: l.rot || 0, skx: l.skx || 0, sky: l.sky || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, mesh: meshOf(l) ? l.mesh.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
     distort, skew, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
   draw();
   return true;
@@ -760,10 +760,12 @@ function mediaDragMove(p, e) {
       l.y = fromC || vy ? (fromC ? cy : r.y + r.h / 2) - h / 2 : top ? ay - h : ay;
     };
     const anchorAt = () => keepAnchor(fromC ? cx : side === 4 || side === 6 ? cx : ax, fromC ? cy : side === 5 || side === 7 ? cy : ay);
-    if (l.kind === 'text' && r.bw) {      // a text box: the corner sets its width and height and the text flows again
-      // (dynamic text: the letters follow the box; Shift keeps a circle's box square; a side handle moves its side alone)
+    if (l.kind === 'text' && r.bw) {      // a text box
+      // A corner resizes it in proportion: the box and the letters together, so the lines wrap just as before. Shift on a
+      // corner, or a side handle: the box alone, and the text flows again (dynamic text: the letters follow the box).
       let bw = side === 4 || side === 6 ? r.bw : span(px, ax, 0.3), bh = side === 5 || side === 7 ? r.bh : span(py, ay, 0.3);
-      if (e.shiftKey && l.shape === 'circle') bw = bh = side ? (side % 2 ? bw : bh) : Math.max(bw, bh);
+      if (!side && !e.shiftKey) { const k = Math.max(bw / r.bw, bh / r.bh, 0.02); bw = r.bw * k; bh = r.bh * k; scaleText(l, r, k); }
+      else scaleText(l, r, 1);
       l.bw = bw; l.bh = bh; l.pv = 1;
       if (fromC) place(bw, bh); else { l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay; }
       keepAnchor(ax, ay);
@@ -779,7 +781,7 @@ function mediaDragMove(p, e) {
       if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
     }
     place(w, h);
-    if (l.kind === 'text') l.size = r.size * w / r.w; else { l.w = w; l.h = h; }
+    if (l.kind === 'text') scaleText(l, r, w / r.w); else { l.w = w; l.h = h; }      // (point text: its size, and the spacing measured in units with it)
     if (r.warp) l.warp = r.warp.map((v, i) => Math.round(v * (i % 2 ? h / r.h : w / r.w) * 1000) / 1000);      // (a distorted shape keeps its shape as it is resized)
     anchorAt();
   }

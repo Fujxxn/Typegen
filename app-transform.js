@@ -109,6 +109,14 @@ function tfMenuItems(l) {
   ].filter(Boolean);
 }
 
+/* ----- text resized in proportion: its size and every setting measured in units scale together ----- */
+const TEXT_UNITS = ['indentL', 'indentR', 'indentFirst', 'spaceBefore', 'spaceAfter', 'echoX', 'echoY'];
+const textUnits = l => (l.kind !== 'text' ? null : Object.fromEntries(TEXT_UNITS.filter(k => l[k] != null && Number.isFinite(+l[k])).map(k => [k, +l[k]])));
+function scaleText(l, r, k) {           // r: the drag's start (r.size, r.units)
+  l.size = r.size * k;
+  for (const key in r.units || {}) l[key] = Math.round(r.units[key] * k * 1000) / 1000;
+}
+
 /* ----- the warp grid: a bicubic Bézier patch of 16 points over the box ----- */
 // mesh is 32 numbers: how far each of the 16 points (row by row, top-left first) sits from its place on an even 4 × 4
 // grid, in fractions of the box. The even grid draws the box unchanged; the patch then goes through the box's distort /
@@ -315,6 +323,7 @@ const TF_ICON = {
 function tfHintRows(kind, mode, text) {
   const rows = tfHintRows0(kind, mode);
   if (text) for (const r of rows) if (['distort', 'persp'].includes(r[0]) && mode === 'free') r[1] += ' · rasterizes';
+  if (text === 'box' && kind === 'corner' && mode === 'free') for (const r of rows) if (r[0] === 'free') r[1] = 'Box only: text reflows';
   return rows;
 }
 function tfHintRows0(kind, mode) {
@@ -354,7 +363,7 @@ cv.addEventListener('pointermove', e => {
   if (!kind) return tfHintHide();
   if (tfHintAt && tfHintAt.kind === kind && tfHintAt.mode === mode) { tfHintAt.x = e.clientX; tfHintAt.y = e.clientY; tfHintAt.held = tfHeld(e); if (!tfHintEl.hidden) tfHintPaint(tfHintAt.held); return; }
   tfHintHide();
-  tfHintAt = { kind, mode, x: e.clientX, y: e.clientY, held: tfHeld(e), text: selMedia().kind === 'text' };
+  tfHintAt = { kind, mode, x: e.clientX, y: e.clientY, held: tfHeld(e), text: selMedia().kind === 'text' && (selMedia().bw ? 'box' : 'point') };
   tfHintT = setTimeout(() => { if (!tfHintAt) return; tfHintEl.hidden = false; tfHintPaint(tfHintAt.held); requestAnimationFrame(() => tfHintEl.classList.add('in')); }, 250);
 });
 cv.addEventListener('pointerdown', tfHintHide);
