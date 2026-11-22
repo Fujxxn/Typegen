@@ -1031,11 +1031,12 @@ function setRibField(fn) { RIB_FIELD = typeof fn === 'function' ? fn : null; }
 //     behind it), the saddle over the rib roots (no gap: ribs grow out of it), the vertebrae. Then traced.
 // Proportions, read off the reference at a stroke width of 120 px (body width B): tube radius 0.74 B at the head,
 // about 0.6 B half way, 0.5 B where the tail starts; a rib pair every 0.17 B at the head (closer as the tube slims); a rib 0.05 B wide; claws hang 0.5 to 1.4
-// radii past the hoop; vertebra lobes 0.2 B apart.
+// radii past the hoop; vertebra lobes 0.21 B apart, each with a shorter one in front; the saddle reaches about 55 degrees
+// either side of the spine at the head and about 38 at the tail; lobes 0.31 B apart.
 //   - A rib bulges UPHILL (toward the end of the body that is higher on the page) and its tip comes back under: the
 //     bulge is BULGE plus the dealt claw seed's own curve, scaled by how steeply the body climbs, so it is straight
 //     only where the body is level and switches side at a low point, as the reference's ribs do. Each rib fans a little.
-const TUBE = { UPZ: 0.9, HANG: [-0.2, 0.98], R0: 0.74, TAPER: 0.34, PITCH: 0.85, HOOP: 1.7, SAG: 1.6, BULGE: 0.4, SADDLE: 0.6, MOAT: 0.012 };
+const TUBE = { UPZ: 0.55, HANG: [-0.2, 0.98], R0: 0.74, TAPER: 0.34, PITCH: 0.85, HOOP: 1.7, SAG: 1.6, BULGE: 0.4, SADDLE: 0.95, MOAT: 0.012 };
 // the reference's spine lobes as skeletons [along, out, radius] in body widths (training-data/ribseeds/extract_vertebrae.py)
 const VERT_LOBES = [[[0, 0.0479, 0.0667], [0.001, 0.0854, 0.0656], [0.0375, 0.1208, 0.0292], [0.0167, 0.1583, 0.0458], [0.0021, 0.1938, 0.05], [-0.0073, 0.2313, 0.049], [-0.0104, 0.2667, 0.0437], [-0.0167, 0.2844, 0.0262]], [[0, 0.0187, 0.0792], [0, 0.0604, 0.0792], [0.0115, 0.1, 0.049], [0.0073, 0.1396, 0.0427], [0.0021, 0.1812, 0.05], [0.0031, 0.2208, 0.0573], [0.0063, 0.2604, 0.0542], [0.0042, 0.2802, 0.0325]], [[0, -0.0021, 0.0667], [0.0219, 0.0437, 0.0885], [-0.0187, 0.0896, 0.0479], [-0.0104, 0.1333, 0.0479], [0.0021, 0.1792, 0.0375], [0.0021, 0.2229, 0.0688], [0.0115, 0.2687, 0.076], [0.0229, 0.2906, 0.0456]], [[0, 0.0729, 0.0542], [-0.0198, 0.0979, 0.074], [-0.0615, 0.1229, 0.0635], [-0.0865, 0.1479, 0.0635], [-0.1073, 0.1729, 0.0677], [-0.1167, 0.1979, 0.0583], [-0.1313, 0.2229, 0.0437], [-0.1281, 0.2354, 0.0262]]];
 function mixedTube(path, p, w, seed) {
@@ -1152,9 +1153,12 @@ function mixedTube(path, p, w, seed) {
   const over = pa => { g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2 * moat; g.stroke(pa); g.fill(pa, 'nonzero'); g.globalCompositeOperation = 'source-over'; g.fill(pa, 'nonzero'); };
   for (const rb of ribs) { over(blade(rb.P, rb.HWs)); if (rb.barb) g.fill(blade(rb.barb.P, rb.barb.HWs), 'nonzero'); }
 
-  // ---- the saddle: the strip of surface either side of the spine, lumpy along both edges
+  // ---- the saddle: the strip of surface either side of the spine, lumpy along both edges, fleshier at the head
+  // (the reference's body is about as thick as the tube's radius where it is seen from the side at the head, and under
+  // half the tube's width on the slim arm seen from the back)
   const stepS = B * (quick ? 0.08 : 0.05), M = quick ? 6 : 9;
-  const edge = (s, side) => (TUBE.SADDLE + 0.22 * vn(s / (0.33 * B), 20 + side) + 0.1 * vn(s / (0.12 * B), 30 + side)) * (0.3 + 0.7 * sm((s + 0.05 * B) / (0.45 * B)));   // (the head end is rounded off, not cut straight across)
+  const flesh = s => TUBE.SADDLE * (1 - 0.3 * clamp(s / L, 0, 1));
+  const edge = (s, side) => (flesh(s) + 0.2 * vn(s / (0.33 * B), 20 + side) + 0.09 * vn(s / (0.12 * B), 30 + side)) * (0.3 + 0.7 * sm((s + 0.05 * B) / (0.45 * B)));   // (the head end is rounded off, not cut straight across)
   let prev = null;
   g.lineWidth = 1.2 / res;
   for (let s = -0.06 * B; s <= L + 1e-6; s += stepS) {
@@ -1163,37 +1167,54 @@ function mixedTube(path, p, w, seed) {
     if (prev) for (let j = 0; j < M; j++) { const pa = new Path2D(); pa.moveTo(prev[j][0], prev[j][1]); pa.lineTo(prev[j + 1][0], prev[j + 1][1]); pa.lineTo(row[j + 1][0], row[j + 1][1]); pa.lineTo(row[j][0], row[j][1]); pa.closePath(); g.fill(pa); g.stroke(pa); }
     prev = row;
   }
-  // its cells: the reference's own spine cells, a pair to a vertebra, laid on the surface (so they narrow as it turns away)
-  const cells = (RSEEDS().cells || []);
+  // its cells: the reference's own spine cells at their own sizes, laid on the surface (so they narrow as it turns
+  // away). To each vertebra: one on the spine between it and the next (the middle column seen from the back), and on
+  // each side a small one near the spine and a larger one farther out, toward where the ribs leave.
+  const cells = RSEEDS().cells || [], cPitch = s => 0.21 * B * (0.45 + 0.55 * rad(s) / R0), vPitch = s => 0.31 * B * (0.45 + 0.55 * rad(s) / R0);   // (the reference's lobes stand 0.31 body widths apart)
   if (cells.length) {
+    const cut = (kk, s, th, rho, along) => {
+      const C = cells[dealSeed(cells, 'rib.cells', kk)], r = rad(s) || 1, rot = rnd(kk, 43) * 6.283, cr = Math.cos(rot), sr = Math.sin(rot), pa = new Path2D();
+      C.pts.forEach(([px, py], i) => { const a = px * cr - py * sr, b = px * sr + py * cr, q = surf(s + a * rho * along, th + b * rho / r, 0); if (i) pa.lineTo(q[0], q[1]); else pa.moveTo(q[0], q[1]); });
+      pa.closePath(); g.fill(pa, 'nonzero');
+    };
     g.globalCompositeOperation = 'destination-out';
-    for (let s = 0.16 * B, k = 0; s < L - 0.3 * B; k++) {
-      const r = rad(s);
+    for (let s = 0.14 * B, k = 0; s < L - 0.3 * tailLen - 0.1 * B; k++) {
+      const pv = cPitch(s), sc = pv / (0.21 * B), r = rad(s);
+      if (rnd(k, 44) < 0.85) cut(k * 5 + 4, s + 0.5 * pv, 0, (0.034 + 0.02 * rnd(k, 45)) * B * sc, 1.5);
       for (const side of [1, -1]) {
-        const kk = k * 2 + (side > 0 ? 0 : 1);
-        if (rnd(kk, 40) < 0.12) continue;
-        const C = cells[dealSeed(cells, 'rib.cells', kk)], rho = (0.05 + 0.06 * rnd(kk, 41)) * B * (0.4 + 0.6 * r / R0), th0 = side * (0.25 + 0.4 * rnd(kk, 42)) * edge(s, side), rot = rnd(kk, 43) * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
-        const pa = new Path2D();
-        C.pts.forEach(([px, py], i) => { const a = px * cr - py * sr, b = px * sr + py * cr, q = surf(s + a * rho * 1.25, th0 + b * rho / (r || 1), 0); if (i) pa.lineTo(q[0], q[1]); else pa.moveTo(q[0], q[1]); });
-        pa.closePath(); g.fill(pa, 'nonzero');
+        const e = edge(s, side);
+        for (let h = 0; h < 2; h++) {
+          const kk = k * 5 + (side > 0 ? 0 : 2) + h;
+          if (rnd(kk, 40) < 0.1) continue;
+          const C = cells[dealSeed(cells, 'rib.cells', kk)], th = side * e * (h ? 0.7 + 0.12 * rnd(kk, 42) : 0.32 + 0.1 * rnd(kk, 42));
+          const rho = Math.min(clamp(C.r * 2.0, 0.045, 0.12) * B * sc * (h ? 1.3 : 1), 0.3 * e * r);
+          cut(kk, s + (h ? 0.5 + 0.2 * (rnd(kk, 46) - 0.5) : 0.2 * (rnd(kk, 46) - 0.5)) * pv, th, rho, 1.25);
+        }
       }
-      s += 0.15 * B * (0.45 + 0.55 * r / R0);
+      s += pv;
     }
     g.globalCompositeOperation = 'source-over';
   }
 
-  // ---- the vertebrae: the reference's lobes, standing off the spine away from the axis (so they show tall where the
-  // spine is on the body's edge and shrink to a row of beads where it faces the viewer)
-  for (let s = 0.1 * B, k = 0; s < L - 0.5 * tailLen; k++) {
-    const r = rad(s), V = VERT_LOBES[dealSeed(VERT_LOBES, 'rib.vertebrae', k)], sc = 1.35 * B * (0.5 + 0.5 * r / R0) * (0.85 + 0.3 * rnd(k, 50)), mir = rnd(k, 51) < 0.5 ? -1 : 1, o0 = V[0][1];
-    let q0 = null, r0 = 0;
-    for (const [a, o, rr] of V) {
-      const q = surf(s + mir * a * sc, 0, (o - o0) * sc - 0.02 * B), rq = rr * sc * 0.8;
-      g.beginPath(); g.arc(q[0], q[1], rq, 0, 6.2832); g.fill();
-      if (q0) { g.lineWidth = rq + r0; g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q[0], q[1]); g.stroke(); }
-      q0 = q; r0 = rq;
+  // ---- the vertebrae: the reference's lobes (slim fingers with a round head), standing off the spine away from the
+  // axis, so they show tall where the spine is on the body's edge and shrink to beads where it faces the viewer. They
+  // come in pairs (user, marking the reference: A1 / A2): a tall one, and a shorter one close beside it in front,
+  // drawn over it with a pen-wide gap so it keeps its own outline.
+  const chain = (Q, RR, grow) => { for (let i = 0; i < Q.length; i++) { g.beginPath(); g.arc(Q[i][0], Q[i][1], RR[i] + grow, 0, 6.2832); g.fill(); if (i) { g.lineWidth = RR[i] + RR[i - 1] + 2 * grow; g.beginPath(); g.moveTo(Q[i - 1][0], Q[i - 1][1]); g.lineTo(Q[i][0], Q[i][1]); g.stroke(); } } };
+  const lobeOf = (k, s, th, tall, wide) => {
+    const r = rad(s), V = VERT_LOBES[dealSeed(VERT_LOBES, 'rib.vertebrae', k)], sc = 1.35 * B * (0.5 + 0.5 * r / R0), mir = rnd(k, 51) < 0.5 ? -1 : 1, o0 = V[0][1], Q = [], RR = [];
+    for (const [a, o, rr] of V) { Q.push(surf(s + mir * a * sc * tall, th, (o - o0) * sc * tall - 0.02 * B)); RR.push(rr * sc * 0.8 * wide); }
+    return [Q, RR];
+  };
+  for (let s = 0.1 * B, k = 0; s < L - 0.55 * tailLen; k++) {
+    const pv = vPitch(s), F = frame(fOf(s)), nearSide = F[7] >= 0 ? 1 : -1;
+    const tallK = 1.0 + 0.4 * rnd(k, 50), [Q, RR] = lobeOf(k * 2, s, 0, tallK, 0.72);
+    chain(Q, RR, 0);
+    if (rnd(k, 52) < 0.85) {
+      const [Q2, RR2] = lobeOf(k * 2 + 1, s + (0.3 + 0.08 * rnd(k, 53)) * pv, nearSide * 0.07, tallK * (0.55 + 0.15 * rnd(k, 54)), 0.62);
+      g.globalCompositeOperation = 'destination-out'; chain(Q2, RR2, moat); g.globalCompositeOperation = 'source-over'; chain(Q2, RR2, 0);
     }
-    s += 0.2 * B * (0.5 + 0.5 * r / R0);
+    s += pv;
   }
 
   // ---- trace
