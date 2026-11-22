@@ -1016,12 +1016,193 @@ function setQuick(v) { QUICK = !!v; }
 // setRibField(fn), fn(job) -> true once it has written job.F. With none set, or when it returns anything else, the loop runs.
 let RIB_FIELD = null;
 function setRibField(fn) { RIB_FIELD = typeof fn === 'function' ? fn : null; }
+/* ---------------- Mixed as a tube (the 2026-11-22 restart) ---------------- */
+// Mixed is ONE model, with no rule that depends on which way the stroke runs: the stroke is the axis of a tube in
+// three dimensions, seen from one fixed place, flattened onto the page and painted back to front.
+//   - "Up" for the creature is the top of the page, leaning toward the viewer (UPZ). At every station the spine sits
+//     on the tube where up is: along the top edge where the body runs sideways (seen from the side), in the middle
+//     where it runs up or down the page (seen from the back). Nothing switches; it is one cross product.
+//   - A rib is half a hoop: it leaves the spine, goes round the tube to about 115 degrees, then hangs free as a claw
+//     that turns toward the bottom of the page (HANG). It also sags along the body by how far the body points up or
+//     down the page, so on an upright run the ribs sweep down as chevrons. The two ribs of a pair share one hoop.
+//   - The body is a saddle of mass over the spine (the strip of the tube's surface either side of it), with the
+//     reference's own cells cut in it; the vertebrae are the reference's lobes standing off the spine, away from the axis.
+//   - Painted back to front on a canvas: far ribs, near ribs (a pen-wide gap round each, so a rib shows across the ones
+//     behind it), the saddle over the rib roots (no gap: ribs grow out of it), the vertebrae. Then traced.
+// Proportions, read off the reference at a stroke width of 120 px (body width B): tube radius 0.74 B at the head,
+// about 0.6 B half way, 0.5 B where the tail starts; a rib pair every 0.15 B at the head (closer as the tube slims); a rib 0.05 B wide; claws hang 0.5 to 1.4
+// radii past the hoop; vertebra lobes 0.2 B apart.
+//   - Every rib also leans toward the head and bows as it goes (LEAN, BOW), so side on it reads as a sickle, not a straight bar.
+const TUBE = { UPZ: 0.9, HANG: [-0.2, 0.98], R0: 0.74, TAPER: 0.34, PITCH: 0.75, HOOP: 2.0, SAG: 1.3, LEAN: 0.3, BOW: 0.22, SADDLE: 0.6, MOAT: 0.012 };
+// the reference's spine lobes as skeletons [along, out, radius] in body widths (training-data/ribseeds/extract_vertebrae.py)
+const VERT_LOBES = [[[0, 0.0479, 0.0667], [0.001, 0.0854, 0.0656], [0.0375, 0.1208, 0.0292], [0.0167, 0.1583, 0.0458], [0.0021, 0.1938, 0.05], [-0.0073, 0.2313, 0.049], [-0.0104, 0.2667, 0.0437], [-0.0167, 0.2844, 0.0262]], [[0, 0.0187, 0.0792], [0, 0.0604, 0.0792], [0.0115, 0.1, 0.049], [0.0073, 0.1396, 0.0427], [0.0021, 0.1812, 0.05], [0.0031, 0.2208, 0.0573], [0.0063, 0.2604, 0.0542], [0.0042, 0.2802, 0.0325]], [[0, -0.0021, 0.0667], [0.0219, 0.0437, 0.0885], [-0.0187, 0.0896, 0.0479], [-0.0104, 0.1333, 0.0479], [0.0021, 0.1792, 0.0375], [0.0021, 0.2229, 0.0688], [0.0115, 0.2687, 0.076], [0.0229, 0.2906, 0.0456]], [[0, 0.0729, 0.0542], [-0.0198, 0.0979, 0.074], [-0.0615, 0.1229, 0.0635], [-0.0865, 0.1479, 0.0635], [-0.1073, 0.1729, 0.0677], [-0.1167, 0.1979, 0.0583], [-0.1313, 0.2229, 0.0437], [-0.1281, 0.2354, 0.0262]]];
+function mixedTube(path, p, w, seed) {
+  const quick = QUICK, B = Math.max(0.02, w * p.size);
+  const R = resample(path, B * 0.05);
+  let pts = R.pts.map(q => q.slice());
+  // the axis: the stroke, rounded over about a quarter of a body width so the frames do not flicker with the hand
+  for (let pass = 0; pass < 40; pass++) pts = pts.map((q, i) => i === 0 || i === pts.length - 1 ? q : [(pts[i - 1][0] + 2 * q[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * q[1] + pts[i + 1][1]) / 4]);
+  const n = pts.length;
+  if (n < 3) return [];
+  const S = lengths(pts), L = S[n - 1];
+  if (L < B * 0.2) return [];
+  const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const rnd = (k, salt) => rand01(k * 1.618 + salt * 7.31, seed);
+  const vn = (x, salt) => { const i = Math.floor(x), u = x - i, a = rnd(i, salt), b = rnd(i + 1, salt); return (a + (b - a) * u * u * (3 - 2 * u)) * 2 - 1; };   // smooth noise, -1..1
+  // frames: t along the axis, U from the axis to the spine, V = t x U (side +1 goes round toward +V)
+  let T = pts.map((q, i) => { const a = pts[Math.max(0, i - 2)], b = pts[Math.min(n - 1, i + 2)], l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  for (let pass = 0; pass < 8; pass++) T = T.map((t, i) => { if (i === 0 || i === n - 1) return t; const x = T[i - 1][0] + 2 * t[0] + T[i + 1][0], y = T[i - 1][1] + 2 * t[1] + T[i + 1][1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
+  const gl = Math.hypot(1, TUBE.UPZ), G = [0, -1 / gl, TUBE.UPZ / gl], hl = Math.hypot(TUBE.HANG[0], TUBE.HANG[1]), HX = TUBE.HANG[0] / hl, HY = TUBE.HANG[1] / hl;
+  const FR = T.map(([tx, ty]) => {
+    const gt = G[0] * tx + G[1] * ty; let ux = G[0] - gt * tx, uy = G[1] - gt * ty, uz = G[2]; const l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l;
+    return [tx, ty, ux, uy, uz, ty * uz, -tx * uz, tx * uy - ty * ux, HX * tx + HY * ty];   // t, U, V, and how far the body points down the page
+  });
+  // radius: big and blunt at the head, slimmer toward the tail, then the tail's own long taper. A short stroke is a slimmer tube.
+  const R0 = TUBE.R0 * B * clamp(L / (3 * B), 0.4, 1), tailLen = Math.min(0.32 * L, 4 * B) * p.tail;
+  const rad = s => R0 * (1 - TUBE.TAPER * clamp(s / L, 0, 1)) * (tailLen > 0 ? 0.07 + 0.93 * sm((L - s) / tailLen) : 1);
+  const fOf = s => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; } return lo + clamp((s - S[lo]) / ((S[hi] - S[lo]) || 1), 0, 1); };
+  const frame = f => { const i = clamp(Math.floor(f), 0, n - 2), u = clamp(f - i, 0, 1), a = FR[i], b = FR[i + 1], o = new Array(11); for (let k = 0; k < 9; k++) o[k] = a[k] + (b[k] - a[k]) * u; o[9] = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u; o[10] = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u; return o; };
+  // a point of the tube's surface: s along, th round from the spine, `lift` off the surface (away from the axis)
+  const surf = (s, th, lift) => { const sc = clamp(s, 0, L), F = frame(fOf(sc)), r = rad(sc) + (lift || 0), c = Math.cos(th), sn = Math.sin(th), e = s - sc;
+    return [F[9] + F[0] * e + r * (c * F[2] + sn * F[5]), F[10] + F[1] * e + r * (c * F[3] + sn * F[6]), r * (c * F[4] + sn * F[7])]; };
+
+  // ---- the ribs
+  const claws = RSEEDS().claws || [], medLen = 0.3;
+  const ribs = [];
+  const pitch0 = TUBE.PITCH * p.spacing * B;
+  for (let s = pitch0 * 0.6, k = 0; s < L - 0.03 * B; k++) {
+    const rT = rad(s), r = Math.max(rT, Math.min(0.1 * B, R0)), F = frame(fOf(s)), cx = F[9] + (rT - r) * F[2], cy = F[10] + (rT - r) * F[3], grp = Math.max(0.35, 0.8 + 0.6 * vn(s / (0.7 * B), 60));   // (the tail's teeth: a hoop no smaller than a tenth of a body width, hung from the thin spine)
+    for (const side of [1, -1]) {
+      const kk = k * 2 + (side > 0 ? 0 : 1), sd = claws.length ? claws[dealSeed(claws, 'rib.claws', kk)] : null;
+      const thH = TUBE.HOOP + 0.3 * (rnd(k, 3) - 0.5) + 0.12 * (rnd(kk, 4) - 0.5);          // the pair shares its hoop
+      const far = side * F[7] < 0, long = rnd(kk, 5) < 0.2, lenC = rT * grp * (far ? 0.4 : 1) * p.claws / 0.72 * (sd ? clamp(sd.len / medLen, 0.45, 2.1) * 0.8 : long ? 1.1 + 0.4 * rnd(kk, 6) : 0.4 + 0.5 * rnd(kk, 6));
+      const nH = quick ? 8 : 12, nC = quick ? 5 : 8, P = [], hoopShare = thH * r / (thH * r + lenC);
+      for (let j = 0; j <= nH; j++) {
+        const a = j / nH, th = side * thH * a, c = Math.cos(th), sn = Math.sin(th), aa = a * hoopShare, sag = r * (TUBE.SAG * F[8] * Math.pow(a, 1.5) - TUBE.LEAN * aa - TUBE.BOW * Math.sin(Math.PI * Math.min(1, aa * 1.15)));
+        P.push([cx + r * (c * F[2] + sn * F[5]) + F[0] * sag, cy + r * (c * F[3] + sn * F[6]) + F[1] * sag, r * (c * F[4] + sn * F[7])]);
+      }
+      let a0 = P[nH - 1], b0 = P[nH], dx = b0[0] - a0[0], dy = b0[1] - a0[1], dz = b0[2] - a0[2], dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      const step = lenC / nC;
+      for (let j = 1; j <= nC; j++) {                           // the free claw: on from the hoop's end, turning toward the hang
+        dx += 0.3 * HX + 0.1 * F[0]; dy += 0.3 * HY + 0.1 * F[1]; dz *= 0.8; dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+        const q = P[P.length - 1]; P.push([q[0] + dx * step, q[1] + dy * step, q[2] + dz * step]);
+      }
+      // width along it: the dealt claw's own (round root, long even middle, a point), at the reference's weight
+      const m = P.length, wS = (p.rib / 0.4) * B * (0.55 + 0.45 * r / R0), HWs = [];
+      for (let j = 0; j < m; j++) {
+        const a = j / (m - 1); let hwj;
+        if (sd) { const x = a * (sd.w.length - 1), i0 = Math.min(sd.w.length - 2, Math.floor(x)); hwj = (sd.w[i0] + (sd.w[i0 + 1] - sd.w[i0]) * (x - i0)) * 0.95; if (a < 0.3) hwj = Math.max(hwj, 0.024); hwj *= 1.35; }
+        else hwj = 0.024 * (a > 0.75 ? Math.pow((1 - a) / 0.25, 0.8) : 1);
+        HWs.push(Math.max(hwj * wS, 0.004 * B));
+      }
+      let z = 0; for (const q of P) z += q[2];
+      ribs.push({ P, HWs, z: z / m / (r || 1) });
+    }
+    s += pitch0 * (0.45 + 0.55 * r / R0);
+  }
+  // the tail ends in two long hooks (the reference's own, rib-seeds.js hooks), carrying on the way the tail was going
+  const hookLib = RSEEDS().hooks || [];
+  if (p.tail > 0 && hookLib.length && L > 2 * B) {
+    const E = pts[n - 1], te = T[n - 1], ang0 = Math.atan2(te[1], te[0]);
+    [[1, 1], [-1, 0.72]].forEach(([sgn, len], hi) => {
+      const sd = hookLib[dealSeed(hookLib, 'rib.hooks', hi)], Lh = sd.len * B * 0.9 * len, an = ang0 + sgn * 0.16, c = Math.cos(an), sn = Math.sin(an), P = [], HWs = [];
+      sd.pts.forEach(([u, v], m) => { P.push([E[0] + (c * u - sn * v * sgn) * Lh, E[1] + (sn * u + c * v * sgn) * Lh, 0]); const tt = m / (sd.pts.length - 1); HWs.push(Math.max(0.005 * B, 0.6 * sd.w[m] * B * (tt > 0.75 ? Math.pow((1 - tt) / 0.25, 0.7) : 1))); });
+      ribs.push({ P, HWs, z: 9 });
+    });
+  }
+  ribs.sort((a, b) => a.z - b.z);
+
+  // ---- the canvas
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const rb of ribs) for (const q of rb.P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  for (let i = 0; i < n; i++) { const r = rad(S[i]) * 1.5 + 0.3 * B; x0 = Math.min(x0, pts[i][0] - r); x1 = Math.max(x1, pts[i][0] + r); y0 = Math.min(y0, pts[i][1] - r); y1 = Math.max(y1, pts[i][1] + r); }
+  const pad = 0.1 * B; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const res = Math.min((quick ? 1.3 : 2.6) / (TUBE.MOAT * B), Math.sqrt((quick ? 5e5 : 3e6) / ((x1 - x0) * (y1 - y0))));
+  const W = Math.ceil((x1 - x0) * res), H = Math.ceil((y1 - y0) * res);
+  if (!(W > 2 && H > 2)) return [];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
+  g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.lineCap = 'round';
+  const moat = Math.max(TUBE.MOAT * B, 1.5 / res);
+  const blade = (P, HWs) => {                                  // a tapered line as an outline
+    const m = P.length, Lf = [], Rt = [];
+    for (let i = 0; i < m; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(m - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, h = HWs[i]; Lf.push([P[i][0] + nx * h, P[i][1] + ny * h]); Rt.push([P[i][0] - nx * h, P[i][1] - ny * h]); }
+    const pa = new Path2D(); Lf.concat(Rt.reverse()).forEach((q, i) => i ? pa.lineTo(q[0], q[1]) : pa.moveTo(q[0], q[1])); pa.closePath(); return pa;
+  };
+  const over = pa => { g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2 * moat; g.stroke(pa); g.fill(pa, 'nonzero'); g.globalCompositeOperation = 'source-over'; g.fill(pa, 'nonzero'); };
+  for (const rb of ribs) over(blade(rb.P, rb.HWs));
+
+  // ---- the saddle: the strip of surface either side of the spine, lumpy along both edges
+  const stepS = B * (quick ? 0.08 : 0.05), M = quick ? 6 : 9;
+  const edge = (s, side) => (TUBE.SADDLE + 0.22 * vn(s / (0.33 * B), 20 + side) + 0.1 * vn(s / (0.12 * B), 30 + side)) * (0.75 + 0.25 * sm(s / (0.25 * B)));
+  let prev = null;
+  g.lineWidth = 1.2 / res;
+  for (let s = -0.06 * B; s <= L + 1e-6; s += stepS) {
+    const sc = clamp(s, 0, L - 0.02 * B), row = [], eA = -edge(sc, -1), eB = edge(sc, 1);
+    for (let j = 0; j <= M; j++) row.push(surf(sc, eA + (eB - eA) * j / M, 0));
+    if (prev) for (let j = 0; j < M; j++) { const pa = new Path2D(); pa.moveTo(prev[j][0], prev[j][1]); pa.lineTo(prev[j + 1][0], prev[j + 1][1]); pa.lineTo(row[j + 1][0], row[j + 1][1]); pa.lineTo(row[j][0], row[j][1]); pa.closePath(); g.fill(pa); g.stroke(pa); }
+    prev = row;
+  }
+  // its cells: the reference's own spine cells, a pair to a vertebra, laid on the surface (so they narrow as it turns away)
+  const cells = (RSEEDS().cells || []);
+  if (cells.length) {
+    g.globalCompositeOperation = 'destination-out';
+    for (let s = 0.16 * B, k = 0; s < L - 0.3 * B; k++) {
+      const r = rad(s);
+      for (const side of [1, -1]) {
+        const kk = k * 2 + (side > 0 ? 0 : 1);
+        if (rnd(kk, 40) < 0.12) continue;
+        const C = cells[dealSeed(cells, 'rib.cells', kk)], rho = (0.05 + 0.06 * rnd(kk, 41)) * B * (0.4 + 0.6 * r / R0), th0 = side * (0.25 + 0.4 * rnd(kk, 42)) * edge(s, side), rot = rnd(kk, 43) * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
+        const pa = new Path2D();
+        C.pts.forEach(([px, py], i) => { const a = px * cr - py * sr, b = px * sr + py * cr, q = surf(s + a * rho * 1.25, th0 + b * rho / (r || 1), 0); if (i) pa.lineTo(q[0], q[1]); else pa.moveTo(q[0], q[1]); });
+        pa.closePath(); g.fill(pa, 'nonzero');
+      }
+      s += 0.15 * B * (0.45 + 0.55 * r / R0);
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  // ---- the vertebrae: the reference's lobes, standing off the spine away from the axis (so they show tall where the
+  // spine is on the body's edge and shrink to a row of beads where it faces the viewer)
+  for (let s = 0.1 * B, k = 0; s < L - 0.5 * tailLen; k++) {
+    const r = rad(s), V = VERT_LOBES[dealSeed(VERT_LOBES, 'rib.vertebrae', k)], sc = 1.35 * B * (0.5 + 0.5 * r / R0) * (0.85 + 0.3 * rnd(k, 50)), mir = rnd(k, 51) < 0.5 ? -1 : 1, o0 = V[0][1];
+    let q0 = null, r0 = 0;
+    for (const [a, o, rr] of V) {
+      const q = surf(s + mir * a * sc, 0, (o - o0) * sc - 0.02 * B), rq = rr * sc * 0.8;
+      g.beginPath(); g.arc(q[0], q[1], rq, 0, 6.2832); g.fill();
+      if (q0) { g.lineWidth = rq + r0; g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q[0], q[1]); g.stroke(); }
+      q0 = q; r0 = rq;
+    }
+    s += 0.2 * B * (0.5 + 0.5 * r / R0);
+  }
+
+  // ---- trace
+  const d = g.getImageData(0, 0, W, H).data, Fd = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) Fd[i] = Math.exp((d[i * 4 + 3] / 255 - 0.5) * 4);
+  const out = [];
+  for (const loop of isoLoops(Fd, W, H)) {
+    const lp = [];
+    for (const [gx, gy] of loop) { const x = x0 + (gx + 0.5) / res, y = y0 + (gy + 0.5) / res, last = lp[lp.length - 1]; if (!last || Math.hypot(x - last[0], y - last[1]) > 0.6 / res) lp.push([x, y]); }
+    if (Math.abs(polyArea(lp)) < 8 / (res * res)) continue;
+    const thin = thinLoop(lp, 0.3 / res);
+    if (thin.length >= 4) out.push(smoothLoop(thin));
+  }
+  return out;
+}
+
 function ribInk(path, p, w, seed) {
   if (typeof document === 'undefined' || path.pts.length < 2) return [];
   let key = ((RSEEDS().spineMass || []).length) + ':' + RSEEDS().claws.length + ':' + (RSEEDS().stripes || []).length + ':' + ((RSEEDS().bandMass || {}).len || 0) + ':' + seed + ':' + CUR.deal + ':' + w.toFixed(5) + ':' + JSON.stringify(p) + ':';
   { let h = 0; path.pts.forEach((q, i) => { h = (h * 31 + Math.round(q[0] * 4096) * 7 + Math.round(q[1] * 4096) + Math.round((path.pr[i] || 1) * 64)) | 0; }); key += h + ':' + path.pts.length; }
   const hit = ribCache.get(key) || (QUICK && ribCache.get(key + ':q'));
   if (hit) return hit;
+  if (p.style === 'mixed') {                                    // Mixed is the tube (mixedTube); the rules below are the other styles'
+    const out = mixedTube(path, p, w, seed);
+    if (ribCache.size > 60) ribCache.clear();
+    ribCache.set(QUICK ? key + ':q' : key, out);
+    return out;
+  }
   const quick = QUICK;
   const B = Math.max(0.02, w * p.size), hw0 = B / 2, bands = p.style === 'bands';
   // stations along the stroke, lightly smoothed so the normals do not flicker with the hand

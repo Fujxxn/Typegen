@@ -10,6 +10,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         body = self.rfile.read(int(self.headers['Content-Length'])).decode()
         open(os.path.join(BRAIN if name.startswith(('snap-brain', 'snap-tune')) and not name.endswith('.png') else OUT, name), 'wb').write(base64.b64decode(body.split(',', 1)[1]))
         self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
+    def do_GET(self):
+        # A bare app page (no ?regress) posts a fresh lock table to the running watcher and overwrites engines/locks.json.
+        # The Browser pane opens the bare address by itself, so the bare address is sent on to the safe one.
+        if self.path in ('/', '/index.html'):
+            self.send_response(302); self.send_header('Location', '/?regress=1'); self.end_headers(); return
+        super().do_GET()
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store'); super().end_headers()
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1]) if len(sys.argv) > 1 else 5211), H).serve_forever()

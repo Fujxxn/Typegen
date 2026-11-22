@@ -59,6 +59,15 @@
       "port": 5211
     },
     {
+      "name": "typegen-rib-b",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "_test/savesrv.py",
+        "5214"
+      ],
+      "port": 5214
+    },
+    {
       "name": "typegen-catalogue",
       "runtimeExecutable": "python",
       "runtimeArgs": [
