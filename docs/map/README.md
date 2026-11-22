@@ -54,6 +54,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `depth.js` | 111 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -346,3 +347,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–27  boot  _(22 lines)_
+
+### depth.js
+
+- 10–105  depth maths  _(96 lines)_
+  - 95–105  16-bit storage  _(11 lines)_
+- 106–111  model  _(6 lines)_
