@@ -1338,6 +1338,12 @@ function ribInk(path, p, w, seed) {
         }
         // (the sweep along the body goes the way that is down the page; on a level run, a little back along the stroke)
         const sdir = clamp(ty * 3 - 0.5 * (1 - Math.min(1, Math.abs(ty) * 3)), -1, 1);
+        // the bow (user, marking the same spot on our render and on the reference: "see how its curved wrong for us"):
+        // ours ran straight out and kicked sideways at the tip; the reference's rib leaves its root over a shoulder
+        // toward the UPHILL end of the body, comes round and its tip heads back under - a ")" whose bulge faces the way
+        // the stroke climbs the page, the hollow facing the low point. So the bulge goes along the stroke toward up
+        // the page (nothing where the stroke is level), fullest about the middle of the rib.
+        const upS = -clamp(ty * 3, -1, 1), bowA = 0.3 - 0.1 * flat;
         const NS = 20, w0 = (wTop > 0 ? clamp(wTop / 2, 0.012, 0.024) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.55 * flat);
         C = { n: NS, px: [], py: [], hw: [], far: far || (half && flat < 0.5) };   // (far: the layer under the main ribs - the far ribs and the short ribs between two pairs)
         for (let m = 0; m < NS; m++) {
@@ -1345,7 +1351,7 @@ function ribInk(path, p, w, seed) {
           const wf = wob ? tt * (wob.length - 1) : 0, wi = wob ? Math.min(wob.length - 2, Math.floor(wf)) : 0, wv = wob ? wob[wi] + (wob[wi + 1] - wob[wi]) * (wf - wi) : 0;
           // (its tip turns a little the way the stroke runs: the ribs of the reference end in a small foot)
           const foot = 0;
-          const un = R * (sig * s1 * cr + c1 * sr) + wv * R, z = R * (sig * s1 * sr - c1 * cr), ut = sdir * (sw * R * c1 * 0.7 + chev * R * s1 + curl * R * tt * tt * tt) - sdir * kz * z + foot;
+          const un = R * (sig * s1 * cr + c1 * sr) + wv * R, z = R * (sig * s1 * sr - c1 * cr), ut = sdir * (0.2 * sw * R * c1 + chev * R * s1) + upS * bowA * R * Math.sin(Math.PI * Math.min(1, tt * 1.08)) - sdir * kz * z + foot;
           C.px.push(sx + nx * sgn * un + tx * ut); C.py.push(sy0 + ny * sgn * un + ty * ut);
           // a sickle: slim where it leaves the spine, fullest a third of the way, easing down, blunt at the tip
           let prof = tt < 0.3 ? 0.7 + 0.3 * sm(tt / 0.3) : tt < 0.85 ? 1 - 0.22 * (tt - 0.3) / 0.55 : 0.78 * (0.5 + 0.5 * Math.pow((1 - tt) / 0.15, 0.6));
