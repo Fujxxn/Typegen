@@ -2296,3 +2296,12 @@ Changed (its fork; rib-gpu.js follows the band and cord):
 - Spine: on an upright run a small bead to every rib pair (0.15 wide) and no cord; on a bend the lump on the inner edge on nine bones in ten.
 Score 0.277 / 0.245 (was 0.224 / 0.199): worse - the score counts lattice lines inside the body, which the reference has less of than the score's rows suggest at this spot; this round was judged on the tiles. Card: 0.022 % of ink differs. as-locked: only rib-mixed changed.
 Still unlike on the tiles: B - the reference has about ten ribs across the tile to my eight, thinner, all leaning one way where mine fan; C - my arm is narrower and sparser, its ribs fused with the edge; A - the reference's column of big rounded vertebra cells is not there; D (the tail comb) not looked at.
+
+## Change: Ribcage Mixed, close-up round 2: the tail comb and the big vertebrae — 2026-11-22
+User: "Yes, next round". Tiles A (left-bottom) and D (tail) of the chopped reference: passes/ribcage/t4-AD.png (reference left, render right), all four after: t5-tile-*.png, overview: mixed-closeup-round2.png.
+Seen: D - the reference's tail is a long double comb (a thin spine line, short capsule teeth both sides, evenly spaced); mine had a bare stretch with a few oversized hoops and then a short comb. A - a column of large rounded vertebra cells near the head; mine had none.
+Changed (its fork; rib-gpu.js follows thinB):
+- For Mixed the comb takes over where the body is under 0.75 of full width (was 0.55) and the hoops stop at 0.62 (was 0.55), so there is no bare stretch and the comb is long.
+- Vertebrae toward the head on upright or slanted runs (first half of the stroke, roll under about 0.5): one to three rib pairs, large (0.3 half widths across).
+Result: the tail is a double comb with a spine line and the two end hooks; its teeth are fatter, longer on one side and about half as many as the reference's. The big vertebrae are in but hard to pick out among the rib roots on tile A.
+Score 0.286 / 0.244 (was 0.277 / 0.245). Card: 0.028 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.

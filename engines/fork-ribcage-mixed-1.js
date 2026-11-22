@@ -1310,7 +1310,7 @@ function ribInk(path, p, w, seed) {
       }
       const hwM = fiM >= 0 ? at(HW, fiM) : 0;
       const flat0 = fiM >= 0 ? 1 - sm(at(RM, fiM) / 0.3) : 0;   // 1 on a straight run: the cage seen from the back, both sides alike
-      if (fiM >= 0 && hwM > hw0 * 0.55 && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.55 + 0.45 * flat0 : 0.15) : (k8 & 7) === 0 ? 1 : 0.9 * (1 - 0.25 * flat0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
+      if (fiM >= 0 && hwM > hw0 * 0.62 && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.55 + 0.45 * flat0 : 0.15) : (k8 & 7) === 0 ? 1 : 0.9 * (1 - 0.25 * flat0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
         const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], nx = -ty, ny = tx;
         const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), rho = 0.2 * sm(roll / 0.3) + 1.1 * roll, cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? -1 : 1;
         // (rib length swells and falls smoothly along the body and runs down toward both ends of the stroke: the fringe of
@@ -1512,10 +1512,13 @@ function ribInk(path, p, w, seed) {
     if (knobGeo.has(kp)) return knobGeo.get(kp);
     let C = null;
     const fiM = phiAt(kp), hwM = fiM >= 0 ? at(HW, fiM) : 0, roll = fiM >= 0 ? at(RM, fiM) : 0;
-    if (fiM >= 0 && hwM > hw0 * 0.55 && (kp % 2 === 0 || roll < 0.15)) {       // (one bone to two rib pairs, so there is a clear gap between bones)
+    // (toward the head of an upright run the vertebrae are seen face-on and big: a column of large rounded cells, one
+    //  to three rib pairs - the reference's left side)
+    const headF = fiM >= 0 ? (1 - sm(at(S, fiM) / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) : 0, bigV = headF > 0.4;
+    if (fiM >= 0 && hwM > hw0 * 0.62 && (bigV ? ((kp % 3) + 3) % 3 === 0 : kp % 2 === 0 || roll < 0.15)) {       // (one bone to two rib pairs, so there is a clear gap between bones)
       const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the inside
       const flatK = 1 - sm(roll / 0.3), v0 = -0.45 * roll + 0.13 * flatK * (((kp % 4) + 4) % 4 < 2 ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
-      const bead = roll < 0.15, hl = p.spacing * 2 * hwM * (bead ? 0.12 : 0.3), W = hwM * (bead ? 0.15 : 0.22) * (0.85 + 0.3 * rnd(kp, 75));
+      const bead = roll < 0.15, hl = p.spacing * 2 * hwM * (bigV ? 0.38 : bead ? 0.12 : 0.3), W = hwM * (bigV ? 0.3 : bead ? 0.15 : 0.22) * (0.85 + 0.3 * rnd(kp, 75));
       const P = cellPolys.length ? cellPolys[dealSeed(cellPolys, 'rib.cells', kp * 3 + 1)] : null, pr = x => P ? clamp(halfAt(P, x) * 1.25, 0.5, 1.2) : 1;
       const proc = roll > 0.3 && rnd(kp, 70) < 0.85 && rnd(Math.floor(kp / 8), 74) < 0.9;
       C = { n: 5, px: [], py: [], hw: [] };
@@ -1567,7 +1570,7 @@ function ribInk(path, p, w, seed) {
     const kr = Math.round(q), e = Math.abs(q - kr);
     const outer = sg * a > 0, oa = outer ? Math.abs(a) : 0;
     const r1 = rnd(kr, 1), r2 = rnd(kr, 2), r3 = rnd(kr, 3);
-    const thinB = sm((0.55 - hw / hw0) / 0.25);              // 1 where the body has narrowed to a comb
+    const thinB = sm(((MX ? 0.75 : 0.55) - hw / hw0) / 0.25);   // (Mixed: the comb takes over sooner, so the tail is a long double comb as in the reference, with no bare stretch before it)              // 1 where the body has narrowed to a comb
     const clawL = r1 < 0.2 ? 0.95 + 0.3 * rnd(kr, 16) : 0.2 + 0.6 * r1;  // a few very long claws among shorter ones
     let uEnd = outer ? 1 + 2 * p.claws * (0.15 + 0.85 * oa) * clawL : (r3 < 0.8 ? 0.3 + 0.5 * r2 : 0.85 + p.fringe * 0.35 * r2);
     if (thinB > 0) uEnd = uEnd * (1 - thinB) + (1.3 + 0.25 * r2) * thinB;   // a comb: short even bars on both sides
