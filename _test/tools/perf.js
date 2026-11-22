@@ -49,6 +49,45 @@ const touch = () => window.dispatchEvent(new PointerEvent('pointermove', { bubbl
 async function timed(fn) { touch(); const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
 `;
 const SCENARIOS = {
+  // a huge design: 150 artboards with 20 layers each (3000 layers: plain-pen drawings and text), zoomed in on one board
+  // as you would work. Times the first paint, a pan step, a whole-canvas paint (zoomed out), the Layers panel built and
+  // built again, and one undo. Compare with --root <older copy> to see what a change bought.
+  many: `
+    const out = {};
+    setMode('design');
+    font.design = newDesign(); designCache = new WeakMap();
+    const B = 36, boards = font.design.boards = [], ls = font.design.layers = [];
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 15; c++) {
+      const id = 'B' + r + '_' + c, x = c * (B + 6), y = r * (B + 6);
+      boards.push({ id, name: 'Board ' + (boards.length + 1), x, y, w: B, h: B });
+      for (let k = 0; k < 20; k++) {
+        const fx = x + 2 + (k % 5) * 6.5, fy = y + 3 + Math.floor(k / 5) * 8;
+        if (k % 2) { const l = newTextLayer('Line ' + k, fx, fy); l.board = id; ls.push(l); }
+        else { const l = newInkLayer('ink ' + k); l.board = id; l.strokes.push({ w: 0.8, pts: [fx, fy, fx + 2, fy + 3, fx + 4, fy + 1, fx + 5, fy + 4] }); ls.push(l); }
+      }
+    }
+    font.design.active = ls[0].id;
+    out.layers = ls.length; out.boards = boards.length;
+    if (!layout.layers.open) togglePanel('layers', true);
+    view.z = Math.min(cw, chh) / (B * 1.1); view.x = cw / 2 - (B / 2) * view.z; view.y = chh / 2 - (B / 2) * view.z;
+    await frame();
+    let t0 = performance.now(); draw(); out.firstPaint = ms(t0);
+    t0 = performance.now(); for (let i = 0; i < 20; i++) { view.x += 3; draw(); } out.panStep = +(ms(t0) / 20).toFixed(2);
+    const z0 = view.z, x0 = view.x, y0 = view.y;
+    view.z = Math.min(cw / (15 * (B + 6)), chh / (10 * (B + 6))); view.x = 0; view.y = 0;
+    t0 = performance.now(); draw(); out.wholeCanvasPaint = ms(t0);
+    view.z = z0; view.x = x0 - 300; view.y = y0 - 200; draw();
+    { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; out.viewHash = String(h); }      // (the same picture old and new: nothing in view was skipped)
+    view.x = x0; view.y = y0; draw();
+    t0 = performance.now(); renderLayers(); out.layersPanelFirst = ms(t0);
+    await frame(); await frame();
+    t0 = performance.now(); renderLayers(); out.layersPanelAgain = ms(t0);
+    checkpoint(); ls[5].opacity = 0.5;
+    t0 = performance.now(); undo(); draw(); out.undo = ms(t0);
+    await frame();
+    t0 = performance.now(); draw(); out.paintAfterUndo = ms(t0);
+    out.histChars = hist.reduce((n, s) => n + s.length, 0);
+    return out;`,
   // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
   // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
   warm: `
