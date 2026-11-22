@@ -107,6 +107,7 @@ function drawBoardsOverlay() {
     const [pw, ph] = boardPx(s), txt = `${pw} × ${ph}`;
     ctx.font = BOARD_FONT;
     const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = y + h + 8;
+    if (sizePillPlace(s, x + w / 2, ty)) { ctx.restore(); return; }      // (at rest the size is a field: app-status.js)
     ctx.fillStyle = '#0d99ff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 3) : ctx.rect(tx, ty, tw, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, tx + 5, ty + 12);
   }

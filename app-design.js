@@ -433,9 +433,11 @@ function drawDesignOverlay() {
     }
     ctx.stroke();
   }
+  sizePillBegin();                      // (the size pill under the selection is a field at rest: app-status.js)
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
+  sizePillEnd();
   drawRulers();
   placeTextEditor();
   placeDynBar();
@@ -485,12 +487,14 @@ function drawSelLabel(l, k, mode) {
   else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1])) + 10; }
   const lo = ui.rulers ? RULER + 4 : 4;
   x = Math.round(clamp(x, lo, Math.max(lo, cw - w - 4))); y = Math.round(clamp(y, lo, Math.max(lo, chh - h - 4)));
+  drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
+  // at rest: the size field takes its place (type the size, presets in its corner), the turn / slant / mode after it
+  if (!ptr && sizePillPlace(l, x + w / 2, y, parts.slice(1).filter(Boolean).join('  ·  '))) { ctx.restore(); return; }
   ctx.fillStyle = '#0d99ff';
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   ctx.fillText(text, x + 6, y + h / 2 + 0.5);
   ctx.restore();
-  drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */

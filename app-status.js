@@ -46,7 +46,7 @@ function syncBadges() {
 // What is selected, counts, the pointer, undo steps. Not the mode, the tool or the zoom: the menu bar and the options bar show those.
 const statusEl = document.createElement('div');
 statusEl.id = 'statusBar'; statusEl.className = 'ui'; statusEl.setAttribute('role', 'group'); statusEl.setAttribute('aria-label', 'Status');
-statusEl.innerHTML = '<span class="sb-size" hidden></span><span class="sb-sel"></span><span class="sb-count sb-wide"></span><span class="sb-spacer"></span><span class="sb-pos sb-wide"></span><span class="sb-hist sb-wide"></span>';
+statusEl.innerHTML = '<span class="sb-sel"></span><span class="sb-count sb-wide"></span><span class="sb-spacer"></span><span class="sb-pos sb-wide"></span><span class="sb-hist sb-wide"></span>';
 document.body.append(statusEl);
 const sbPart = c => statusEl.querySelector('.sb-' + c);
 const setPart = (c, text, title) => { const e = sbPart(c); if (e.textContent !== text) e.textContent = text; e.title = title || ''; e.hidden = !text; };
@@ -78,7 +78,7 @@ function syncStatus() {
     sel = `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${g ? g.strokes.length + g.paths.length : 0} strokes`;
     count = panelBadge('glyphs') + ' glyphs';
   }
-  syncSizeField();
+  if (!designing()) szHide();
   setPart('sel', sel, 'What is selected');
   setPart('count', count, designing() ? 'Layers on the canvas' : 'Glyphs drawn of all');
   let pos = '';
@@ -90,28 +90,31 @@ function syncStatus() {
   setPart('hist', hist.length ? '↶ ' + hist.length : '', hist.length + ' undo step' + (hist.length === 1 ? '' : 's') + (fut.length ? ' · ' + fut.length + ' to redo' : ''));
 }
 
-/* ----- the size field: width × height of what is selected, typed in; its corner opens the size presets ----- */
-// First part of the status bar, in design mode: the selected artboard, picture or text box (its upright box), or the
-// drawing layer in hand (the bounds of its ink), in px at 100%. Click a number to type one: Enter or leaving the field
-// applies it, Esc puts it back, Up / Down step 1 (Shift 10). The × between the numbers keeps the proportions while lit.
-// The little corner (click, or hold and let go on an item, like a tool flyout) opens the presets: the artboard sizes,
-// sizes you saved, portrait / landscape, a picture's own size, fit to its artboard.
+/* ----- the size pill: width × height under the selection, typed in; its corner opens the size presets ----- */
+// The blue pill under a selected picture or text box (drawSelLabel, app-design.js) and under a selected artboard
+// (drawBoardsOverlay, app-boards.js) is this field while nothing is being dragged: the canvas works out where the pill
+// goes and hands it here (sizePillPlace) instead of painting it; while a drag goes on the canvas paints it beside the
+// pointer as before. Click a number to type one: Enter or leaving the field applies it, Esc puts it back, Up / Down step
+// 1 (Shift 10). The × between the numbers keeps the proportions while lit. The little corner tick (click, or hold and
+// let go on an item, like a tool flyout) opens the presets: the artboard sizes, sizes you saved, portrait / landscape,
+// a picture's own size, fit to its artboard. Sizes are in px at 100%; a box's size is its upright box.
 const SZ_KEY = 'typegen.sizefield.v1';
 let szPrefs = { link: false, mine: [] };
 try { const o = JSON.parse(localStorage.getItem(SZ_KEY)); if (o) szPrefs = { link: !!o.link, mine: Array.isArray(o.mine) ? o.mine.filter(p => p[0] > 0 && p[1] > 0).slice(0, 8) : [] }; } catch (e) { /* storage off */ }
 const szSave = () => { try { localStorage.setItem(SZ_KEY, JSON.stringify(szPrefs)); } catch (e) { /* storage off */ } };
-// what the field shows and changes, or null: { kind, size() -> [w, h] px, set(w, h), locked, fixed (shape kept), l / b }
+let szObj = null;                       // the artboard or layer the pill was last placed under
+// what the pill shows and changes, or null: { kind, size() -> [w, h] px, set(w, h), locked, fixed (shape kept), l / b }
 function szTarget() {
-  if (!designing()) return null;
-  const b = typeof selBoard === 'function' ? selBoard() : null;
-  if (b) return { kind: 'board', b, locked: !!b.locked, size: () => boardPx(b), set: (w, h) => setBoard(b, { w: w / Z100, h: h / Z100 }) };
-  const l = currentLayer();
-  if (!l) return null;
-  const locked = !!l.locked, px = v => Math.max(1, Math.round(v * Z100));
-  if (isBox(l)) return { kind: l.kind, l, locked, fixed: l.kind === 'text' && !l.bw, size: () => { const o = boxOf(l); return [px(o.w), px(o.h)]; }, set: (w, h) => szBox(l, w, h) };
-  const r = layerBounds(l);
-  if (!r) return null;
-  return { kind: 'ink', l, locked, size: () => [px(r[2] - r[0]), px(r[3] - r[1])], set: (w, h) => szInk(l, r, w, h) };
+  const o = szObj;
+  if (!o || !designing()) return null;
+  if (!o.kind) {                        // an artboard
+    const b = boardById(o.id);
+    return b ? { kind: 'board', b, locked: !!b.locked, size: () => boardPx(b), set: (w, h) => setBoard(b, { w: w / Z100, h: h / Z100 }) } : null;
+  }
+  const l = layerById(o.id);
+  if (!l || !isBox(l)) return null;
+  const px = v => Math.max(1, Math.round(v * Z100));
+  return { kind: l.kind, l, locked: !!l.locked, fixed: l.kind === 'text' && !l.bw, size: () => { const b = boxOf(l); return [px(b.w), px(b.h)]; }, set: (w, h) => szBox(l, w, h) };
 }
 function szDone() {
   if (typeof adoptLayers === 'function') adoptLayers();
@@ -133,26 +136,6 @@ function szBox(l, W, H) {
   l.x += was[0] - now[0]; l.y += was[1] - now[1];
   szDone();
 }
-// a drawing layer: its strokes, shapes and cells scaled from the top-left of its ink (stroke widths with them)
-function szInk(l, r, W, H) {
-  const kx = W / ((r[2] - r[0]) * Z100), ky = H / ((r[3] - r[1]) * Z100);
-  if (!(kx > 0 && ky > 0) || !Number.isFinite(kx * ky)) return;
-  checkpoint();
-  const ax = r[0], ay = r[1], fx = x => ax + (x - ax) * kx, fy = y => ay + (y - ay) * ky, kw = Math.sqrt(kx * ky);
-  const wide = st => (st.w ? { ...st, w: st.w * kw } : st);
-  l.strokes = l.strokes.map(st => wide({ ...st, pts: st.pts.map((v, i) => (i % 2 ? fy(v) : fx(v))) }));
-  l.paths = l.paths.map(pt => { const m = mapPath(pt, fx, fy); if (m.paint) m.paint = m.paint.map(wide); return m; });
-  if (l.cells.size) {                   // (each cell covers the cells its scaled square lands on)
-    const out = new Set();
-    for (const k of l.cells) {
-      const [c, rw] = k.split(',').map(Number), x0 = Math.floor(fx(c)), y0 = Math.floor(fy(rw));
-      for (let x = x0; x < Math.max(x0 + 1, Math.round(fx(c + 1))); x++) for (let y = y0; y < Math.max(y0 + 1, Math.round(fy(rw + 1))); y++) out.add(x + ',' + y);
-    }
-    l.cells = out;
-  }
-  designCache.delete(l);
-  szDone();
-}
 function szApply(t, w, h) {
   w = clamp(Math.round(w), 1, 30000); h = clamp(Math.round(h), 1, 30000);
   if (t.locked) return toast(t.kind === 'board' ? 'This artboard’s size is locked' : 'This layer is locked');
@@ -161,17 +144,43 @@ function szApply(t, w, h) {
   t.set(w, h);
 }
 
-const szEl = sbPart('size');
+const szEl = document.createElement('div');
+szEl.id = 'sizePill'; szEl.className = 'ui'; szEl.hidden = true; szEl.setAttribute('role', 'group');
 szEl.innerHTML = '<input class="sz-n" data-k="0"><button class="sz-x" type="button">×</button><input class="sz-n" data-k="1">'
-  + '<span class="sz-u">px</span><button class="sz-corner" type="button" aria-haspopup="menu" title="Size presets (click, or hold and pick)" aria-label="Size presets"></button>';
-const szIns = [...szEl.querySelectorAll('.sz-n')], szLink = szEl.querySelector('.sz-x'), szCorner = szEl.querySelector('.sz-corner');
-const szFit = i => { i.style.width = Math.max(2, i.value.length) + 1 + 'ch'; };
+  + '<span class="sz-more"></span><button class="sz-corner" type="button" aria-haspopup="menu" title="Size presets (click, or hold and pick)" aria-label="Size presets"></button>';
+document.body.append(szEl);
+const szIns = [...szEl.querySelectorAll('.sz-n')], szLink = szEl.querySelector('.sz-x'), szCorner = szEl.querySelector('.sz-corner'), szMore = szEl.querySelector('.sz-more');
+const szFit = i => { i.style.width = Math.max(2, i.value.length) + 'ch'; };
+// Called while the canvas overlay is drawn: sizePillBegin first, then sizePillPlace by whoever would paint a size pill
+// (true: the field took it, so the caller paints nothing), then sizePillEnd hides the field if no one placed it.
+// o: the layer or artboard; cx, top: the middle of the pill's top edge on the canvas (CSS px); more: words after the size.
+let szPlaced = false;
+function sizePillBegin() { szPlaced = false; }
+function sizePillPlace(o, cx, top, more = '') {
+  if (drag || !designing()) return false;
+  if (szObj !== o && szEl.contains(document.activeElement)) document.activeElement.blur();      // (a number half typed for the last one is applied to it first)
+  szObj = o;
+  const t = szTarget();
+  if (!t) return false;
+  if (szMore.textContent !== more) szMore.textContent = more;
+  szMore.hidden = !more;
+  syncSizeField();
+  szEl.hidden = false;
+  const r = cv.getBoundingClientRect(), w = szEl.offsetWidth, h = szEl.offsetHeight, lo = ui.rulers ? RULER + 4 : 4;
+  szEl.style.left = Math.round(r.left + clamp(cx - w / 2, lo, Math.max(lo, r.width - w - 4))) + 'px';
+  szEl.style.top = Math.round(r.top + clamp(top, lo, Math.max(lo, r.height - h - 4))) + 'px';
+  szPlaced = true;
+  return true;
+}
+function sizePillEnd() { if (!szPlaced && !szEl.contains(document.activeElement)) szHide(); }
+function szHide() { if (!szEl.hidden) { szEl.hidden = true; if (!pop.hidden && popOwner === 'size') closePop(); } }
+szEl.addEventListener('wheel', e => { e.preventDefault(); cv.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });      // (the canvas still zooms and scrolls under it)
 let szEditing = null;                   // the target while a number is being typed
 szIns.forEach((input, k) => {
   Object.assign(input, { type: 'text', inputMode: 'numeric', spellcheck: false, autocomplete: 'off' });
   input.title = k ? 'Height (px): click to type' : 'Width (px): click to type';
   input.setAttribute('aria-label', k ? 'Height in pixels' : 'Width in pixels');
-  input.addEventListener('focus', () => { szEditing = szTarget(); setTimeout(() => input.select()); });
+  input.addEventListener('focus', () => { szEditing = szTarget(); setTimeout(() => { if (document.activeElement === input) input.select(); }); });      // (select() would also take focus back)
   input.addEventListener('input', () => szFit(input));
   const commit = () => {
     const t = szEditing || szTarget();
@@ -181,7 +190,6 @@ szIns.forEach((input, k) => {
     const s = old.slice(); s[k] = v;
     if (szPrefs.link || t.fixed) s[1 - k] = Math.max(1, Math.round(old[1 - k] * v / old[k]));
     szApply(t, s[0], s[1]);
-    szEditing = szTarget();             // (a drawing's bounds changed: measure it again)
     syncSizeField(true);
   };
   input.addEventListener('keydown', ev => {
@@ -197,7 +205,7 @@ szIns.forEach((input, k) => {
   input.addEventListener('blur', () => { if (szEditing) { commit(); szEditing = null; } });
 });
 szLink.onclick = () => { szPrefs.link = !szPrefs.link; szSave(); syncSizeField(true); };
-// the presets, opened above the corner
+// the presets, opened under the pill
 function szMenu() {
   const t = szTarget();
   if (!t) return;
@@ -213,7 +221,10 @@ function szMenu() {
   items.push('sep', { label: 'Save this size', kbd: w + ' × ' + h, disabled: szPrefs.mine.some(p => p[0] === w && p[1] === h) || BOARD_PRESETS.some(p => (p[0] === w && p[1] === h) || (p[0] === h && p[1] === w)),
     run: () => { szPrefs.mine = [[w, h], ...szPrefs.mine].slice(0, 8); szSave(); toast(`Saved ${w} × ${h} px`); } });
   if (szPrefs.mine.length) items.push({ label: 'Clear saved sizes', run: () => { szPrefs.mine = []; szSave(); } });
-  openPop(items, szEl.getBoundingClientRect().left, szEl.getBoundingClientRect().top, true, 'size');
+  const r = szEl.getBoundingClientRect(), up = r.top > innerHeight - r.bottom;      // (under the pill, or over it when there is more room above)
+  openPop(items, r.left, up ? r.top + 6 : r.bottom + 4, up, 'size');
+  const p = pop.getBoundingClientRect();
+  if (p.top < r.bottom && p.bottom > r.top) pop.style.left = clamp(r.right + 6, 8, innerWidth - p.width - 8) + 'px';      // (room on neither side: beside it)
   pop.setAttribute('aria-label', 'Size presets');
 }
 // as big as fits inside its artboard, its shape kept, in the middle of it
@@ -223,7 +234,7 @@ function szFitBoard(t, bd) {
   const r = layerBounds(t.l);
   if (!r) return;
   const dx = bd.x + bd.w / 2 - (r[0] + r[2]) / 2, dy = bd.y + bd.h / 2 - (r[1] + r[3]) / 2;
-  if (isBox(t.l)) { t.l.x += dx; t.l.y += dy; } else { shiftGlyph(t.l, dx, dy); designCache.delete(t.l); }
+  t.l.x += dx; t.l.y += dy;
   szDone();
 }
 szCorner.addEventListener('pointerdown', e => {
@@ -244,8 +255,7 @@ szCorner.addEventListener('click', e => { if (!e.detail) { if (!pop.hidden && po
 // force: write the numbers even into the one being typed in (after Enter / Esc)
 function syncSizeField(force) {
   const t = szTarget();
-  szEl.hidden = !t;
-  if (!t) return;
+  if (!t) return szHide();
   const [w, h] = t.size();
   szIns.forEach((input, k) => {
     input.disabled = t.locked;
@@ -258,5 +268,5 @@ function syncSizeField(force) {
   szLink.disabled = !!t.fixed || t.locked;
   szLink.title = t.fixed ? 'Point text keeps its shape' : on ? 'Proportions kept: click to change width and height apart' : 'Keep proportions';
   szLink.setAttribute('aria-pressed', on ? 'true' : 'false');
-  szEl.title = { board: 'Artboard size', media: 'Picture size', text: 'Text box size', ink: 'Drawing size (its ink)' }[t.kind] + (t.locked ? ' · locked' : '');
+  szEl.title = { board: 'Artboard size', media: 'Picture size', text: 'Text box size' }[t.kind] + (t.locked ? ' · locked' : '');
 }

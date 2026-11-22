@@ -913,21 +913,23 @@ body.win-dragging .dock-zone { display: block; }
 #statusBar .sb-sel { color: var(--text); min-width: 0; }
 #statusBar .sb-spacer { flex: 1; border-right: 0; padding: 0; }
 #statusBar .sb-hist { border-right: 0; }
-/* the size field: W × H of what is selected, typed in place; the corner tick opens the presets (app-status.js) */
-#statusBar > .sb-size { position: relative; display: flex; align-items: center; height: 100%; padding: 0 12px 0 5px; color: var(--text); overflow: visible; }
-#statusBar > .sb-size[hidden] { display: none; }
-.sb-size .sz-n { box-sizing: content-box; height: 16px; min-width: 2ch; padding: 0 3px; border: 0; border-radius: 3px; background: transparent; color: inherit;
-  font: inherit; font-variant-numeric: tabular-nums; text-align: center; outline: none; cursor: text; }
-.sb-size .sz-n:hover:not(:disabled) { background: var(--panel-2); }
-.sb-size .sz-n:focus { background: var(--canvas); box-shadow: inset 0 0 0 1px var(--accent); }
-.sb-size .sz-n:disabled { color: var(--muted); cursor: default; }
-.sb-size .sz-x { width: 14px; height: 16px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font: inherit; line-height: 16px; }
-.sb-size .sz-x.on { color: var(--accent); font-weight: 700; }
-.sb-size .sz-x:disabled { opacity: 0.6; }
-.sb-size .sz-u { margin-left: 2px; color: var(--muted); }
-.sb-size .sz-corner { position: absolute; right: 1px; bottom: 1px; width: 11px; height: 11px; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--muted); }
-.sb-size .sz-corner::after { content: ""; position: absolute; right: 2px; bottom: 2px; border: 3px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; }
-.sb-size .sz-corner:hover { color: var(--text); background: var(--panel-2); }
+/* the size pill under a selected picture, text box or artboard: W × H typed in place; the corner tick opens the presets (app-status.js) */
+#sizePill { position: fixed; z-index: 8; display: flex; align-items: center; height: 18px; padding: 0 10px 0 3px; border-radius: 4px; background: #0d99ff; color: #fff;
+  font: 600 11px Inter, system-ui, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+#sizePill[hidden] { display: none; }
+#sizePill .sz-n { box-sizing: content-box; height: 14px; min-width: 2ch; padding: 0 2px; border: 0; border-radius: 3px; background: transparent; color: inherit;
+  font: inherit; text-align: center; outline: none; cursor: text; }
+#sizePill .sz-n:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+#sizePill .sz-n:focus { background: #fff; color: #0b1a26; }
+#sizePill .sz-n:disabled { cursor: default; }
+#sizePill .sz-x { width: 12px; height: 14px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: rgba(255, 255, 255, 0.75); font: inherit; line-height: 14px; }
+#sizePill .sz-x:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); color: #fff; }
+#sizePill .sz-x.on { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+#sizePill .sz-more { margin-left: 6px; opacity: 0.85; }
+#sizePill .sz-more[hidden] { display: none; }
+#sizePill .sz-corner { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 0 0 4px 0; background: transparent; color: rgba(255, 255, 255, 0.8); }
+#sizePill .sz-corner::after { content: ""; position: absolute; right: 2px; bottom: 2px; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; }
+#sizePill .sz-corner:hover { color: #fff; background: rgba(255, 255, 255, 0.22); }
 /* narrow windows: fewer words, nothing pushed off */
 #optBar { overflow-x: auto; scrollbar-width: none; }
 #optBar::-webkit-scrollbar { display: none; }
