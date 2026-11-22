@@ -1597,7 +1597,7 @@
       T.view.user = true; await wait(250);
       const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
       const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
-      await T.addMediaFiles([await pic(640, 480, '#e67e22', 'Photo')], [0, 0]);
+      await T.addMediaFiles([await pic(2400, 1800, '#e67e22', 'Photo')], [0, 0]);      // (over the 2048 px depth cap: the split copy must keep every pixel)
       const l = T.design.layers.find(x => x.kind === 'media');
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
@@ -1660,11 +1660,22 @@
       const top2 = T.design.layers.find(x => x.depthMask);
       need(top2, 'the depth mask was not saved');
       T.mediaFrame(top2);
+      if (scene === 'depth') {
+        // Cancel while it works (the stub takes 300 ms): back to Detect, no error, nothing stored; then detect for real
+        await until(() => btn('Cancel'), 15000, 'no Cancel while detecting');
+        btn('Cancel').click();
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && btn('Detect depth'), 15000, 'Cancel did not stop the detection');
+        await wait(400);
+        need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
+        need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
+        window.__depthCalls = 0;
+        btn('Detect depth').click();
+      }
       await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 15000, 'the reopened split layer does not draw');
       need(px(T.mediaFrame(top2), 0.5, 0.05)[3] === 0, 'the reopened mask is wrong');
       need(window.__depthCalls === 1, 'opening the project ran the model again');
       T.selectLayer(top2.id); T.refresh();
-      res.ok = true; res.layers = T.design.layers.length;
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }
@@ -1677,8 +1688,14 @@
     if (new URLSearchParams(location.search).has('locks')) { locksMode().catch(e => out('ERROR ' + (e && e.message || e))); return; }
     try {
       const q = new URLSearchParams(location.search).get('only'), ids = q ? q.split(',') : undefined;
+      T.selectLayer(l.id); copyAny();
+      need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
       const first = pass(ids, true), second = pass(ids, false);      // the whole run twice in one load
       for (const k in first) if (!CASES.find(c => c.id === k).coldOnly && (first[k].hash !== second[k].hash || first[k].n !== second[k].n)) throw new Error('nondeterministic: ' + k);
     } catch (e) { out('ERROR ' + (e && e.message || e)); }
   });
 })();
+      l.shadow = { on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
+      need(cut.width === 2400 && cut.height === 1800, 'the split copy lost resolution: ' + cut.width + ' x ' + cut.height);
+      top.shadow.on = false;
+      need(l.shadow.on, 'switching the split copy\'s shadow off switched the original\'s off too');

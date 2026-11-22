@@ -253,6 +253,7 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   reset: '<path d="M3 8a5 5 0 105-5H5.5"/><path d="M7 1.5L5.2 3 7 4.5"/>',
   depthview: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2" fill="currentColor"/>',
   depth: '<path d="M2.5 11.5L8 14l5.5-2.5M2.5 8L8 10.5 13.5 8"/><path d="M2.5 4.5L8 2l5.5 2.5L8 7z"/>',
+  cancel: '<path d="M4 4l8 8M12 4l-8 8"/>',
   split: '<path d="M2.5 10L8 12.5l5.5-2.5L8 7.5z"/><path d="M2.5 5.5L8 8l5.5-2.5L8 3z" stroke-dasharray="1.6 1.4"/>',
   near: '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/>',
   far: '<circle cx="8" cy="8" r="5" stroke-dasharray="1.6 1.4"/><circle cx="8" cy="8" r="0.8" fill="currentColor" stroke="none"/>',
@@ -438,7 +439,7 @@ function sectionRows(key, l, ink) {
     const e = DEPTH.get(l.media.id);
     if (!depthReady(l)) {
       if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
-      if (e && e.status === 'busy') body.push(pRow('depth', 'Detecting depth', mk('output', { textContent: Math.round((e.p || 0) * 100) + '%' })));
+      if (e && e.status === 'busy') body.push(pRow('depth', 'Detecting depth', mk('output', { textContent: Math.round((e.p || 0) * 100) + '%' })), tools(pAction('cancel', 'Cancel detecting depth', () => depthCancel(l))));
       else body.push(tools(pAction('depth', 'Detect depth (the first time downloads a 25 MB model, then it works offline)', () => detectDepth(l))));
       return body;
     }

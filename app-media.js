@@ -261,8 +261,8 @@ function copyAny() {
   const l = designing() && selMedia();
   clipOurs = true;
   if (!l) { layerClip = null; return runAct('copy'); }
-  layerClip = { layer: JSON.stringify(l), n: 0 };
-  const src = l.kind === 'media' && mediaFrame(l);
+  layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 };      // (Show depth is a view, not part of the layer)
+  const src = l.kind === 'media' && mediaFrame(l, true);
   if (src && navigator.clipboard && window.ClipboardItem) {
     try {
       const c = document.createElement('canvas');

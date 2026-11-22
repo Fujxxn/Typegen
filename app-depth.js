@@ -33,20 +33,25 @@ async function detectDepth(l) {
   if (e.status === 'busy') return false;
   const m = MEDIA.get(id);
   if (!m || m.status !== 'ready') { toast('The picture is still loading'); return false; }
-  e.status = 'busy'; e.p = 0;
+  e.status = 'busy'; e.p = 0; e.ctrl = new AbortController();
+  const signal = e.ctrl.signal;
   layersSoon();
   try {
-    const map = await TGDepth.estimate(m.img, { onProgress: p => { e.p = p; layersSoon(); } });
+    const map = await TGDepth.estimate(m.img, { signal, onProgress: p => { e.p = p; layersSoon(); } });
+    if (signal.aborted) throw Object.assign(new Error('depth: cancelled'), { name: 'AbortError' });
     await mediaPut('depth:' + id, TGDepth.pack(map));
     Object.assign(e, { status: 'ready', map, full: null, gray: null, url: null });
     announce('Depth ready');
     return true;
   } catch (err) {
     e.status = 'none';
-    toast('Depth detection failed: ' + String(err && err.message || err).replace(/^depth:\s*/, ''), 5000);
+    if (err && err.name === 'AbortError') announce('Depth detection cancelled');
+    else toast('Depth detection failed: ' + String(err && err.message || err).replace(/^depth:\s*/, ''), 5000);
     return false;
-  } finally { draw(); layersSoon(); }
+  } finally { delete e.ctrl; draw(); layersSoon(); }
 }
+// stop a detection in progress (the model may finish its pass, but its result is dropped)
+function depthCancel(l) { const e = depthIsPic(l) && DEPTH.get(l.media.id); if (e && e.ctrl) e.ctrl.abort(); }
 
 // the map brought up to the picture's size (at most DEPTH_FULL_MAX on the long side), edges following the picture
 function depthFull(id) {
@@ -100,15 +105,22 @@ function depthSource(l, src, forExport) {
   const dm = l.depthMask, key = id + ':' + dm.near + ':' + dm.far + ':' + dm.feather;
   let kept = depthMasked.get(l);
   if (kept && kept.key === key) return kept.canvas;
-  const c = kept ? kept.canvas : document.createElement('canvas');
-  c.width = f.w; c.height = f.h;
-  const g = c.getContext('2d'), a = TGDepth.mask(f, dm), im = g.createImageData(f.w, f.h);
+  // the mask is worked out at the map's size, stretched (smoothly) to the picture's own size, and the picture goes in 1:1,
+  // so the kept part keeps every pixel of a photo larger than the map
+  const c = kept ? kept.canvas : document.createElement('canvas'), am = kept ? kept.alpha : document.createElement('canvas');
+  am.width = f.w; am.height = f.h;
+  const ga = am.getContext('2d'), a = TGDepth.mask(f, dm), im = ga.createImageData(f.w, f.h);
   for (let i = 0; i < a.length; i++) im.data[i * 4 + 3] = a[i];
-  g.putImageData(im, 0, 0);
+  ga.putImageData(im, 0, 0);
+  const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(am, 0, 0, W, H);
   g.globalCompositeOperation = 'source-in';
-  g.drawImage(src, 0, 0, f.w, f.h);
+  g.drawImage(src, 0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
-  depthMasked.set(l, { key, canvas: c });
+  depthMasked.set(l, { key, canvas: c, alpha: am });
   return c;
 }
 
@@ -118,8 +130,8 @@ function depthSource(l, src, forExport) {
 function depthSplit(l) {
   if (!depthReady(l)) return null;
   checkpoint();
-  const copy = { ...l, id: layerId('M'), media: { ...l.media }, name: l.name.replace(/ \(near\)$/, '') + ' (near)', depthMask: { near: 1, far: 0.5, feather: 0.05 } };
-  delete copy._depthView;
+  const copy = JSON.parse(JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v));      // (its own shadow, adjustments, warp: nothing shared with the original)
+  Object.assign(copy, { id: layerId('M'), name: l.name.replace(/ \(near\)$/, '') + ' (near)', depthMask: { near: 1, far: 0.5, feather: 0.05 } });
   font.design.layers.splice(layerIndex(l.id) + 1, 0, copy);
   designSel = copy.id;
   renderLayers(); draw(); scheduleSave();

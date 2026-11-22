@@ -165,13 +165,19 @@ function loadPipe() {
     env.customCache = idbCache;
     let gpu = false;
     try { gpu = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (err) { gpu = false; }
-    device = gpu ? 'webgpu' : 'wasm';
-    try { return await lib.pipeline('depth-estimation', MODEL, { device, dtype: gpu ? 'fp16' : 'q8', progress_callback: onLoadProgress }); }
-    catch (err) {
-      if (!gpu) throw err;
-      device = 'wasm';                   // (a graphics card that cannot run it: the processor can)
-      return lib.pipeline('depth-estimation', MODEL, { device, dtype: 'q8', progress_callback: onLoadProgress });
-    }
+    try { if (localStorage.getItem('typegen.depth.device') === 'wasm') gpu = false; } catch (err) { /* storage unavailable */ }      // (to try the processor path on a machine with a graphics card)
+    // On the processor the model runs in a worker (onnxruntime's proxy), so a pass of several seconds never freezes the
+    // canvas; where a worker cannot start, it runs on the page.
+    const onCpu = async () => {
+      device = 'wasm';
+      env.backends.onnx.wasm.proxy = true;
+      try { return await lib.pipeline('depth-estimation', MODEL, { device, dtype: 'q8', progress_callback: onLoadProgress }); }
+      catch (err) { env.backends.onnx.wasm.proxy = false; return lib.pipeline('depth-estimation', MODEL, { device, dtype: 'q8', progress_callback: onLoadProgress }); }
+    };
+    if (!gpu) return onCpu();
+    device = 'webgpu';
+    try { return await lib.pipeline('depth-estimation', MODEL, { device, dtype: 'fp16', progress_callback: onLoadProgress }); }
+    catch (err) { return onCpu(); }      // (a graphics card that cannot run it: the processor can)
   })();
   pipeP.catch(() => { pipeP = null; });  // (a failed download is tried again next time)
   return pipeP;
@@ -185,6 +191,8 @@ async function estimate(source, { onProgress, signal } = {}) {
   if (MODE === 'off') throw new Error('depth: off in test mode');
   if (MODE === 'fail') throw new Error('depth: stub failure');
   if (MODE === 'stub') {
+    await new Promise(r => setTimeout(r, 300));      // (long enough to press Cancel)
+    aborted(signal);
     const w = 64, h = 48, data = new Float32Array(w * h);
     for (let y = 0; y < h; y++) data.fill(y / (h - 1), y * w, (y + 1) * w);
     if (onProgress) onProgress(1);
