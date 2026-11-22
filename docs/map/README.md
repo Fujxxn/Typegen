@@ -33,7 +33,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `vision.js` | 206 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
 | `vision-math.js` | 266 | [vision-math.md](vision-math.md) | Typegen vision maths (TGVisionMath): pure pixel maths for the picture features, no DOM, no model. - masks { w, h, data: Uint8ClampedArray }… |
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
-| `app.js` | 831 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 850 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 722 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 755 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -53,7 +53,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
-| `app-depth.js` | 209 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
+| `app-depth.js` | 129 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
+| `app-vision.js` | 211 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-boards.js` | 381 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -186,12 +187,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–409  state  _(361 lines)_
-- 410–438  history & persistence  _(29 lines)_
-- 439–740  geometry: glyph -> contours  _(302 lines)_
-  - 544–740  vector outlines: paths of nodes with bezier handles  _(197 lines)_
-- 741–831  change notifications  _(91 lines)_
-  - 743–831  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
+- 49–428  state  _(380 lines)_
+- 429–457  history & persistence  _(29 lines)_
+- 458–759  geometry: glyph -> contours  _(302 lines)_
+  - 563–759  vector outlines: paths of nodes with bezier handles  _(197 lines)_
+- 760–850  change notifications  _(91 lines)_
+  - 762–850  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
 
 ### app-canvas.js
 
@@ -362,11 +363,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-depth.js
 
-- 9–209  depth  _(201 lines)_
-  - 82–126  what the canvas draws  _(45 lines)_
-  - 127–141  Split by depth  _(15 lines)_
-  - 142–182  the Depth menu: one icon on the picture's options bar, and an item in the right-click menus  _(41 lines)_
-  - 183–209  project files  _(27 lines)_
+- 9–129  depth  _(121 lines)_
+  - 82–102  what the canvas draws  _(21 lines)_
+  - 103–129  project files  _(27 lines)_
+
+### app-vision.js
+
+- 11–133  layer masks  _(123 lines)_
+  - 64–94  what the canvas draws  _(31 lines)_
+  - 95–133  the three endings  _(39 lines)_
+- 134–182  the Picture tools button and menu  _(49 lines)_
+- 183–211  depth  _(29 lines)_
 
 ### app-boards.js
 

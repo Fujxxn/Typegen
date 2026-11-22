@@ -725,7 +725,7 @@ function duplicateLayer(id) {
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
-    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.depthMask ? { depthMask: { ...l.depthMask } } : {}), x: l.x + 1, y: l.y + 1 };
+    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;
@@ -771,7 +771,7 @@ function designMenu(e) {
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => { setTool('move'); selectLayer(l.id); depthOpen(l, e.clientX, e.clientY); } },
+    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { setTool('move'); selectLayer(l.id); picMenu(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },

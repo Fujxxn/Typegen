@@ -1597,5 +1597,5 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .ly-tog > svg { display: block; width: 15px; height: 15px; }
 #boardBar .ly-tog[data-label]::after { content: none; }
 /* the Depth icon on a picture's options bar: while it detects, the share done beside a cancel cross */
-#tfBar .depth-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
-#tfBar .depth-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+#tfBar .pic-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
+#tfBar .pic-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }

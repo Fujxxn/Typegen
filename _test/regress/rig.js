@@ -1684,30 +1684,32 @@
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       need(!$$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'Properties still has a Depth section (the options bar has it now)');
       // the one Depth icon on the options bar; its menu items (#pop) by their words
-      const dbtn = () => $('#tfBar .depth-btn');
+      const dbtn = () => $('#tfBar .pic-btn');
       const item = label => $$('#pop button').find(b => b.textContent.includes(label));
       const popOpen = () => !$('#pop').hidden;
-      const menu = async () => { closePop(); dbtn().click(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
-      need(dbtn() && /find what is near and far/.test(dbtn().title), 'no Depth icon on the options bar of a picture');
+      const startDepth = () => { closePop(); dbtn().click(); const d = item('Depth'); if (!d) throw new Error(scene + ': no Depth row in the Picture tools menu'); d.click(); };
+      const menu = async () => { startDepth(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
+      const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
+      need(dbtn() && /Picture tools/.test(dbtn().title), 'no Picture tools icon on the options bar of a picture');
       window.__depthCalls = 0;
-      dbtn().click();
+      startDepth();
       if (scene === 'depth') {
         // Cancel while it works (the stub takes 300 ms): the icon shows the share done and cancels; nothing stored
         await until(() => dbtn() && /click to cancel/.test(dbtn().title) && /%/.test(dbtn().textContent), 15000, 'the Depth icon does not show the detection');
         dbtn().click();
-        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /find what is near/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /Picture tools/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
         await wait(400);
         need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
         need(!popOpen(), 'a cancelled detection opened the menu');
         need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
         window.__depthCalls = 0;
-        dbtn().click();
+        startDepth();
       }
       if (scene === 'depth-fail') {
         await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
         await wait(200);
-        need(dbtn() && /find what is near/.test(dbtn().title) && !popOpen(), 'the Depth icon cannot try again after a failure');
+        need(dbtn() && /Picture tools/.test(dbtn().title) && !popOpen(), 'the Picture tools icon cannot try again after a failure');
         res.ok = true; done(); return;
       }
       // when it is done the menu opens by itself
@@ -1735,7 +1737,7 @@
       item('Cut out').click(); await wait(150);
       need(T.design.layers.length === n0 + 1, 'Cut out did not add a layer');
       const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
-      need(top && top.kind === 'media' && top.depthMask && top.media.id === l.media.id && /\(near\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
+      need(top && top.kind === 'media' && dpart(top) && top.media.id === l.media.id && /\(cut out\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
       need(top.x === l.x && top.y === l.y, 'the cut-out layer moved');
       const cut = T.mediaFrame(top);
       need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the cut-out layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
@@ -1748,8 +1750,8 @@
       const fin = slider('Farthest');
       need(fin && slider('Nearest') && slider('Soft edge'), 'no Nearest / Farthest / Soft edge sliders for the cut-out layer');
       fin.value = 90; fin.dispatchEvent(new Event('input', { bubbles: true })); fin.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
-      need(Math.abs(top.depthMask.far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
-      need(!l.depthMask, 'the slider changed the original layer too');
+      need(Math.abs(dpart(top).far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
+      need(!l.mask, 'the slider changed the original layer too');
       closePop();
       // the mask follows a flipped, turned picture (it is part of the picture itself)
       top.flipX = true; top.rot = 30; T.refresh(); await wait(80);
@@ -1764,13 +1766,84 @@
       await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
       DEPTH.clear(); T.MEDIA.clear();
       await T.openProject(text); await wait(300);
-      const top2 = T.design.layers.find(x => x.depthMask);
+      const top2 = T.design.layers.find(x => x.mask);
       need(top2, 'the depth mask was not saved');
       T.mediaFrame(top2);
       await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 15000, 'the reopened split layer does not draw');
       need(px(T.mediaFrame(top2), 0.5, 0.05)[3] === 0, 'the reopened mask is wrong');
       need(window.__depthCalls === 1, 'opening the project ran the model again');
       T.selectLayer(top2.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'mask') {
+      // layer masks on pictures (app-vision.js), with the stub models: Picture tools > Depth > Keep only the near part adds a depth
+      // part to l.mask; the menu lists the parts with Grow, Soft edge, Invert, Clear; one undo step each; a tiny picture works;
+      // an old project's depthMask opens as a mask part, bad values clamped, unknown parts dropped
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
+      const popOpen = () => !$('#pop').hidden;
+      const picMenu = async () => { closePop(); $('#tfBar .pic-btn').click(); await until(() => popOpen() && item('Depth'), 15000, 'the Picture tools menu did not open'); };
+      const slide = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      await T.addMediaFiles([await pic(2400, 1800, '#3498db', 'Photo')], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      await picMenu();
+      item('Depth').click();
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && popOpen() && item('Keep only the near part'), 15000, 'Depth did not open its menu');
+      item('Keep only the near part').click(); await wait(100);
+      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'depth' && l.mask.parts[0].op === 'add' && !('depthMask' in l), 'Keep only the near part did not add a depth part: ' + JSON.stringify(l.mask));
+      let f = T.mediaFrame(l);
+      need(f && f.width === 2400 && f.height === 1800, 'the masked picture lost resolution');
+      need(px(f, 0.5, 0.05)[3] === 0 && px(f, 0.5, 0.95)[3] === 255, 'the depth part does not keep the near (bottom) part');
+      // the mask rows: the part, Grow, Soft edge, Invert, Clear
+      await picMenu();
+      need(item('Depth band'), 'the menu does not list the depth part');
+      const g = slider('Grow');
+      need(g && slider('Soft edge'), 'no Grow / Soft edge sliders');
+      need(px(T.mediaFrame(l), 0.5, 0.46)[3] < 128, 'the kept part reaches too far before Grow');
+      slide(g, 50); await wait(100);
+      need(l.mask.grow === 50, 'Grow did not set the mask: ' + l.mask.grow);
+      need(px(T.mediaFrame(l), 0.5, 0.46)[3] > 200, 'Grow 50 px did not widen the kept part');
+      await picMenu();
+      item('Invert mask').click(); await wait(100);
+      need(l.mask.invert === true, 'Invert did not set the mask');
+      f = T.mediaFrame(l);
+      need(px(f, 0.5, 0.05)[3] === 255 && px(f, 0.5, 0.95)[3] === 0, 'Invert did not swap the kept part');
+      await picMenu();
+      item('Clear mask').click(); await wait(100);
+      need(!l.mask && T.mediaFrame(l).tagName === 'IMG', 'Clear did not take the mask off');
+      undo(); await wait(150);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.mask && l.mask.invert === true && l.mask.grow === 50, 'one undo did not bring back the mask as it was: ' + JSON.stringify(l.mask));
+      // a tiny picture: a mask with grow and soft edge
+      await T.addMediaFiles([await pic(40, 30, '#e74c3c', 'Tiny')], [3000, 0]);
+      const tl = T.design.layers.find(x => x.kind === 'media' && x.media.name === 'Tiny.png');
+      T.mediaFrame(tl);
+      await until(() => T.MEDIA.get(tl.media.id)?.status === 'ready', 15000, 'the tiny picture did not load');
+      need(await detectDepth(tl), 'no depth for the tiny picture');
+      tl.mask = { parts: [{ kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'add' }], grow: 2, feather: 1, invert: false };
+      const tf = T.mediaFrame(tl);
+      need(tf && tf.width === 40 && tf.height === 30 && px(tf, 0.5, 0.95)[3] > 200 && px(tf, 0.5, 0.05)[3] < 60, 'the tiny picture does not mask');
+      // old projects and bad values
+      await T.mediaPrepareEmbed();
+      const proj = JSON.parse(T.projectJSON());
+      const ml = proj.design.layers.find(x => x.id === l.id), mt = proj.design.layers.find(x => x.id === tl.id);
+      ml.mask = undefined; ml.depthMask = { near: 1, far: 0.4, feather: 0.1 };
+      mt.mask = { parts: [{ kind: 'nope' }, { kind: 'depth', near: 5, far: -1, feather: 3, op: 'xor' }, { kind: 'depth', op: 'subtract' }], grow: 999, feather: -4, invert: 'yes' };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const m1 = T.design.layers.find(x => x.id === l.id), m2 = T.design.layers.find(x => x.id === tl.id);
+      need(m1 && !('depthMask' in m1) && JSON.stringify(m1.mask.parts) === JSON.stringify([{ kind: 'depth', near: 1, far: 0.4, feather: 0.1, op: 'add' }]), 'an old depthMask did not open as a mask part: ' + JSON.stringify(m1 && m1.mask));
+      need(m2 && m2.mask.parts.length === 2 && m2.mask.parts[0].near === 1 && m2.mask.parts[0].far === 0 && m2.mask.parts[0].feather === 0.5 && m2.mask.parts[0].op === 'add' && m2.mask.parts[1].op === 'subtract', 'bad mask parts were not cleaned: ' + JSON.stringify(m2 && m2.mask.parts));
+      need(m2.mask.grow === 50 && m2.mask.feather === 0 && m2.mask.invert === true, 'bad mask settings were not clamped: ' + JSON.stringify(m2.mask));
+      T.mediaFrame(m1);
+      await until(() => T.MEDIA.get(m1.media.id)?.status === 'ready' && T.mediaFrame(m1), 15000, 'the reopened picture does not draw');
+      need(px(T.mediaFrame(m1), 0.5, 0.05)[3] === 0 && px(T.mediaFrame(m1), 0.5, 0.95)[3] === 255, 'the migrated mask does not draw');
+      T.selectLayer(m1.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();

@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'depthMask'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'mask'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -179,6 +179,25 @@ function rawBrush(b) {
   return { id: b.id.slice(0, 24), name: String(b.name || 'Brush').slice(0, 40), nodes, links };
 }
 
+// A picture's mask read from a file: parts of a known kind, in order (the first one adds), each value clamped; null when
+// no part is left. An old file's depthMask { near, far, feather } becomes one depth part.
+function cleanMask(m, oldDepth, n) {
+  const parts = [], src = m && typeof m === 'object' && Array.isArray(m.parts) ? m.parts : oldDepth && typeof oldDepth === 'object' ? [{ kind: 'depth', ...oldDepth }] : [];
+  for (const p of src.slice(0, 32)) {
+    if (!p || typeof p !== 'object') continue;
+    const op = parts.length && ['add', 'subtract', 'intersect'].includes(p.op) ? p.op : 'add';
+    if (p.kind === 'depth') parts.push({ kind: 'depth', near: n(p.near, 0, 1, 1), far: n(p.far, 0, 1, 0.5), feather: n(p.feather, 0, 0.5, 0.05), op });
+    else if (p.kind === 'cutout') parts.push({ kind: 'cutout', op });
+    else if (p.kind === 'select' && typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id)) {
+      const pts = (Array.isArray(p.points) ? p.points : []).slice(0, 64).filter(q => q && Number.isFinite(+q.x) && Number.isFinite(+q.y)).map(q => ({ x: n(q.x, 0, 1, 0), y: n(q.y, 0, 1, 0), on: q.on !== false }));
+      const box = Array.isArray(p.box) && p.box.length === 4 && p.box.every(v => Number.isFinite(+v)) ? p.box.map(v => n(v, 0, 1, 0)) : null;
+      parts.push({ kind: 'select', id: p.id, points: pts, ...(box ? { box } : {}), op });
+    }
+  }
+  if (!parts.length) return null;
+  const s = m && typeof m === 'object' ? m : {};
+  return { parts, grow: n(s.grow, -50, 50, 0), feather: n(s.feather, 0, 50, 0), invert: !!s.invert };
+}
 // a layer's look read from a file: unknown keys dropped, numbers clamped
 function cleanLook(l, out) {
   const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
@@ -203,8 +222,8 @@ function cleanLook(l, out) {
     out.material = { type: m.type, off: !!m.off };
     for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
   }
-  const dm = l.depthMask;                // a picture's depth mask (app-depth.js)
-  if (dm && typeof dm === 'object') out.depthMask = { near: n(dm.near, 0, 1, 1), far: n(dm.far, 0, 1, 0.5), feather: n(dm.feather, 0, 0.5, 0.05) };
+  const mk = cleanMask(l.mask, l.depthMask, n);      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
+  if (mk) out.mask = mk;
   const a = l.adj;
   if (a && typeof a === 'object') out.adj = { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
     hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };

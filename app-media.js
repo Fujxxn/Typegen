@@ -110,7 +110,7 @@ function mediaFrame(l, forExport) {
   const e = MEDIA.get(l.media.id);
   if (!e) { mediaLoad(l.media.id); return null; }
   if (e.status !== 'ready') return null;
-  if (e.type === 'image') return depthSource(l, e.img, forExport);      // (through its depth mask or as its depth view: app-depth.js)
+  if (e.type === 'image') return maskSource(l, e.img, forExport);      // (relit, through its mask, or as its depth view: app-vision.js)
   if (e.type === 'video') return e.video.readyState >= 2 ? e.video : null;
   const t = (l.paused ? (l._pt || 0) : performance.now()) % e.total, fs = e.frames;
   let lo = 0, hi = fs.length - 1;
