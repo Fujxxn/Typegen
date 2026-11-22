@@ -24,6 +24,8 @@ test('modes: ?vision= wins, ?depth= is an alias, ?regress alone turns models off
   assert.equal(load('?regress&depth=fail').mode, 'fail');
   assert.equal(load('?regress').mode, 'off');
   assert.equal(load('').mode, 'model');
+  assert.equal(load('?vision=stub-plane-blob').stub, 'plane-blob', 'a stub variant with a dash in its name');
+  assert.equal(load('?vision=stub-plane-blob').mode, 'stub');
 });
 
 test('off and fail modes reject', async () => {

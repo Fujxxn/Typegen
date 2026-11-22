@@ -305,6 +305,7 @@ function paintWarped(c, l, forExport, k) {
     const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
+  if (l.occlude && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha *= l.opacity;

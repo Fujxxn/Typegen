@@ -420,6 +420,7 @@ function selBar() {
 // drawn over the canvas while the step is on: the mask as a tint, the points, the box
 function visionOverlay() {
   relightOverlay();
+  surfaceOverlay();
   const st = SEL;
   if (!st) return;
   if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer) { setTimeout(() => { if (SEL === st) selEnd(null); }); return; }
@@ -675,6 +676,135 @@ addEventListener('pointerup', e => {
   relightDrag = null;
   scheduleSave(); layersSoon();
 }, true);
+
+/* ---------------- text on a surface ---------------- */
+// Put text on a surface: a click on a picture finds the flat surface there in its depth map (TGVisionMath.fitPlane) and
+// sets the text's perspective corners (l.warp) so it lies on that surface, keeping its width; after that it is ordinary
+// distortion. Hide behind nearer things (l.occlude = { layer: picture id, plane }) leaves the text out where the photo is
+// nearer than that surface; the plane is in the picture's own 0..1 frame, so it moves with the picture.
+let SURF = null;                         // the step: { pic (or null: any picture), text (or null: a new text layer) }
+let surfFlash = null;                    // the surface just found, outlined for a moment: { pic, region, until }
+// a point on the picture itself (0..1, before flips) → the canvas (design units)
+function picToDesign(pic, u, v) {
+  const U = pic.flipX ? 1 - u : u, V = pic.flipY ? 1 - v : v;
+  return tfPoint(pic, pic.x + U * pic.w, pic.y + V * pic.h);
+}
+// the text a picture's Put text on a surface moves: the nearest text above it
+const textAbove = pic => { const ls = font.design.layers; return ls.slice(ls.indexOf(pic) + 1).find(x => x.kind === 'text') || null; };
+async function surfaceStart(pic, text) {
+  if (pic && !depthReady(pic) && !(await detectDepth(pic))) return;
+  SURF = { pic, text };
+  toast('Click a flat surface in the picture: a wall, a floor, a sign (Esc cancels)', 4000);
+  draw();
+}
+function surfacePlace(pic, u, v, text) {
+  const f = depthFull(pic.media.id);
+  if (!f) return false;
+  const k = Math.min(1, 512 / Math.max(f.w, f.h)), d = k < 1 ? TGDepth.resize(f, Math.max(1, Math.round(f.w * k)), Math.max(1, Math.round(f.h * k))) : f;
+  const p = TGVisionMath.fitPlane(d, u, v);
+  if (!p || p.confidence < 0.5) { toast('No flat surface there: try a wall, a floor or a sign', 4000); return false; }
+  checkpoint();
+  let t = text;
+  if (!t) {
+    t = newTextLayer('Text', pic.x + u * pic.w, pic.y + v * pic.h);
+    font.design.layers.splice(font.design.layers.indexOf(pic) + 1, 0, t);
+  }
+  delete t.rot; delete t.skx; delete t.sky; delete t.warp;      // (on a surface its four corners say it all)
+  const b0 = boxOf(t), q = TGVisionMath.planeQuad(p, u, v, b0.w / pic.w, b0.h / pic.w, 1, pic.h / pic.w);
+  if (!q) { undo(); toast('No flat surface there: try a wall, a floor or a sign', 4000); return false; }
+  const Q = q.map(([qu, qv]) => picToDesign(pic, qu, qv));
+  const cx = Q.reduce((s, c) => s + c[0], 0) / 4, cy = Q.reduce((s, c) => s + c[1], 0) / 4;
+  t.x += cx - (b0.x + b0.w / 2); t.y += cy - (b0.y + b0.h / 2);
+  const b = boxOf(t), base = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+  t.warp = Q.flatMap((c, i) => [c[0] - base[i][0], c[1] - base[i][1]]);
+  const plane = { a: p.a, b: p.b, c: p.c };
+  t._surf = { layer: pic.id, plane };    // (remembered for Hide behind nearer things; saved only once that is on)
+  if (t.occlude) t.occlude = { layer: pic.id, plane };
+  surfFlash = { pic, region: p.region, until: performance.now() + 1000 };
+  setTimeout(() => draw(), 1050);
+  designSel = t.id;
+  propDone();
+  announce('The text lies on the surface');
+  return t;
+}
+function occludeMenu(t, x, y) {
+  const s = t.occlude || t._surf;
+  if (!s) return;
+  openPop([{ label: 'Hide behind nearer things', checked: !!t.occlude, hint: 'Leave the text out where the photo is nearer than the surface (a pole, a person in front)',
+    run: () => { checkpoint(); if (t.occlude) delete t.occlude; else t.occlude = { layer: s.layer, plane: { ...s.plane } }; propDone(); occludeMenu(t, x, y); } }], x, y, false, 'surfMenu');
+}
+// where the photo is nearer than the surface: a mask in the picture's frame (255 = nearer), kept per picture and plane
+const nearKept = new Map();              // picture layer id -> { key, f, canvas }
+function nearMask(pic, plane) {
+  const f = depthReady(pic) ? depthFull(pic.media.id) : (depthOf(pic.media.id).then(m => { if (m) draw(); }), null);
+  if (!f) return null;
+  const key = JSON.stringify(plane), kept = nearKept.get(pic.id);
+  if (kept && kept.key === key && kept.f === f) return kept.canvas;
+  const k = Math.min(1, MASK_MAX / Math.max(f.w, f.h)), d = k < 1 ? TGDepth.resize(f, Math.max(1, Math.round(f.w * k)), Math.max(1, Math.round(f.h * k))) : f;
+  const c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
+  const g = c.getContext('2d'), im = g.createImageData(d.w, d.h), E0 = 0.02, E1 = 0.05;
+  for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) {
+    const i = y * d.w + x, over = d.data[i] - TGVisionMath.planeDepthAt(plane, x / (d.w - 1 || 1), y / (d.h - 1 || 1));
+    const t = over <= E0 ? 0 : over >= E1 ? 1 : (over - E0) / (E1 - E0);
+    im.data[i * 4 + 3] = t * t * (3 - 2 * t) * 255;
+  }
+  g.putImageData(im, 0, 0);
+  nearKept.set(pic.id, { key, f, canvas: c });
+  return c;
+}
+// called by paintWarped (app-design.js) on the text drawn through its corners, before it goes on the canvas: g has the
+// canvas's transform (design units)
+function occludeCut(g, t) {
+  const o = t.occlude, pic = o && font.design.layers.find(x => x.id === o.layer);
+  if (!pic || !pic.visible || pic.kind !== 'media') return;
+  const nm = nearMask(pic, o.plane);
+  if (!nm) return;
+  g.save();
+  if (tfOn(pic)) { const [cx, cy] = tfCentre(pic), m = tfMat(pic); g.translate(cx, cy); g.transform(m[0], m[1], m[2], m[3], 0, 0); g.translate(-cx, -cy); }
+  g.translate(pic.x + pic.w / 2, pic.y + pic.h / 2);
+  g.scale(pic.flipX ? -1 : 1, pic.flipY ? -1 : 1);
+  g.globalCompositeOperation = 'destination-out';
+  g.imageSmoothingEnabled = true;
+  g.drawImage(nm, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
+  g.restore();
+}
+function surfaceOverlay() {
+  if (!surfFlash) return;
+  if (performance.now() > surfFlash.until || !font.design.layers.includes(surfFlash.pic)) { surfFlash = null; return; }
+  const { pic, region } = surfFlash, F = picFrame(pic);
+  if (!surfFlash.canvas) {
+    const c = document.createElement('canvas'); c.width = region.w; c.height = region.h;
+    const g = c.getContext('2d'), im = g.createImageData(region.w, region.h);
+    for (let i = 0; i < region.data.length; i++) if (region.data[i]) { im.data[i * 4] = 255; im.data[i * 4 + 1] = 61; im.data[i * 4 + 2] = 154; im.data[i * 4 + 3] = 70; }
+    g.putImageData(im, 0, 0); surfFlash.canvas = c;
+  }
+  ctx.save();
+  ctx.transform(F.ex[0] / region.w, F.ex[1] / region.w, F.ey[0] / region.h, F.ey[1] / region.h, F.o[0], F.o[1]);
+  ctx.drawImage(surfFlash.canvas, 0, 0);
+  ctx.restore();
+}
+addEventListener('pointerdown', e => {
+  const st = SURF;
+  if (!st || e.target !== cv) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  SURF = null;
+  const g = gpos(e), ls = font.design.layers;
+  let pic = st.pic, uv = pic ? picPoint(pic, g.x, g.y) : null;
+  if (!pic) for (let i = ls.length - 1; i >= 0 && !uv; i--) { const x = ls[i]; if (depthIsPic(x) && x.visible) { uv = picPoint(x, g.x, g.y); if (uv) pic = x; } }
+  if (!pic || !uv) { toast('That is not on a picture'); draw(); return; }
+  (async () => {
+    if (!depthReady(pic) && !(await detectDepth(pic))) return;
+    const t = surfacePlace(pic, uv.u, uv.v, st.text && font.design.layers.includes(st.text) ? st.text : null);
+    if (t) occludeMenu(t, e.clientX + 8, e.clientY + 8);
+  })();
+}, true);
+addEventListener('keydown', e => {
+  if (!SURF || e.key !== 'Escape') return;
+  SURF = null; draw();
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+VI.surface = '<path d="M1.5 13.5l4-9h9l-4 9z"/><path d="M6.5 10.5h4M7.3 8.5h4" stroke-width="1.6"/>';
+picAddRow(50, l => ({ svg: picSvg('surface'), label: 'Put text on a surface…', hint: 'Click a wall, a floor or a sign: the text above this picture (or a new one) lies on it in perspective', run: () => surfaceStart(l, textAbove(l)) }));
 
 /* ---------------- project files ---------------- */
 // A project file carries, per picture file, what was worked out for it, so it opens anywhere without the models:

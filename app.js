@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'mask', 'relight', 'lightFrom'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'mask', 'relight', 'lightFrom', 'occlude'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -231,6 +231,9 @@ function cleanLook(l, out) {
     if (rl.found && typeof rl.found === 'object') out.relight.found = { angle: n(rl.found.angle, -10, 10, -0.8), height: n(rl.found.height, 0, 1.57, 0.87) };
   }
   if (l.lightFrom && typeof l.lightFrom === 'object') out.lightFrom = { on: !!l.lightFrom.on };      // (a text or drawing lit like the picture below)
+  const oc = l.occlude;                  // text on a surface, hidden where the picture is nearer (app-vision.js)
+  if (oc && typeof oc === 'object' && typeof oc.layer === 'string' && /^[\w-]{1,40}$/.test(oc.layer) && oc.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+oc.plane[k])))
+    out.occlude = { layer: oc.layer, plane: { a: n(oc.plane.a, -50, 50, 0), b: n(oc.plane.b, -50, 50, 0), c: n(oc.plane.c, -50, 50, 0) } };
   const a = l.adj;
   if (a && typeof a === 'object') out.adj = { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
     hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };

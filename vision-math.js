@@ -195,42 +195,79 @@ function estimateLight(n, lum, mask) {
 // affine in the image, so in disparity a flat surface is d = a·u + b·v + c. Fit that round the click: RANSAC on a window
 // (robust to a pole or a person in front), least squares on the inliers, then the connected region that fits.
 // confidence = the share of the window that fits; a curved thing fits only a small part of it.
+// The tolerance steps up (0.006, 0.01, 0.015, 0.02) until most of the window fits, unless opts.threshold says: a photo's
+// depth is grainy, so a real wall needs a looser fit than a drawn one. A loose fit could make a gentle curve look flat, so
+// the fit is then checked against a curved surface (a quadratic through the same points): grain fits both alike, a dome
+// fits the curve far better, and then it is not called flat.
 function fitPlane(dm, u, v, opts = {}) {
-  const { w, h } = dm, half = opts.window ?? 0.15, thr = opts.threshold ?? 0.006, grow = opts.region ?? thr * 2;
+  const { w, h } = dm, half = opts.window ?? 0.15;
   const cx = Math.round(clamp01(u) * (w - 1)), cy = Math.round(clamp01(v) * (h - 1));
   const rx = Math.max(2, Math.round(half * (w - 1))), ry = Math.max(2, Math.round(half * (h - 1)));
   const pts = [];
   for (let y = Math.max(0, cy - ry); y <= Math.min(h - 1, cy + ry); y++) for (let x = Math.max(0, cx - rx); x <= Math.min(w - 1, cx + rx); x++) pts.push([x / (w - 1), y / (h - 1), dm.data[y * w + x]]);
   if (pts.length < 9) return null;
-  let seed = 12345; const rnd = n => (seed = (seed * 16807) % 2147483647) % n;
   const fit3 = (p, q, r) => solve([[p[0], p[1], 1], [q[0], q[1], 1], [r[0], r[1], 1]], [p[2], q[2], r[2]]);
-  let best = null, bestN = -1;
-  for (let t = 0; t < (opts.tries ?? 200); t++) {
-    const s = fit3(pts[rnd(pts.length)], pts[rnd(pts.length)], pts[rnd(pts.length)]);
-    if (!s) continue;
-    let n = 0;
-    for (const p of pts) if (Math.abs(s[0] * p[0] + s[1] * p[1] + s[2] - p[2]) < thr) n++;
-    if (n > bestN) { bestN = n; best = s; }
+  const res = (s, p) => Math.abs(s[0] * p[0] + s[1] * p[1] + s[2] - p[2]);
+  // RANSAC at one tolerance, then least squares on its inliers
+  const fitAt = thr => {
+    let seed = 12345; const rnd = n => (seed = (seed * 16807) % 2147483647) % n;
+    let best = null, bestN = -1;
+    for (let t = 0; t < (opts.tries ?? 200); t++) {
+      const s = fit3(pts[rnd(pts.length)], pts[rnd(pts.length)], pts[rnd(pts.length)]);
+      if (!s) continue;
+      let n = 0;
+      for (const p of pts) if (res(s, p) < thr) n++;
+      if (n > bestN) { bestN = n; best = s; }
+    }
+    if (!best) return null;
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0], inliers = [];
+    for (const p of pts) {
+      if (res(best, p) >= thr) continue;
+      const f = [p[0], p[1], 1];
+      for (let r = 0; r < 3; r++) { b[r] += f[r] * p[2]; for (let c = 0; c < 3; c++) A[r][c] += f[r] * f[c]; }
+      inliers.push(p);
+    }
+    return { s: (inliers.length >= 3 && solve(A, b)) || best, inliers, thr };
+  };
+  const steps = opts.threshold !== undefined ? [opts.threshold] : [0.006, 0.01, 0.015, 0.02];
+  let fit = null;
+  for (const thr of steps) { fit = fitAt(thr) || fit; if (fit && fit.inliers.length >= 0.7 * pts.length) break; }
+  if (!fit) return null;
+  const [pa, pb, pc] = fit.s, thr = fit.thr, grow = opts.region ?? thr * 2;
+  let confidence = fit.inliers.length / pts.length;
+  if (opts.threshold === undefined && fit.inliers.length >= 12) {
+    // curved or flat: the plane's misfit over its inliers against a quadratic's
+    const Q = Array.from({ length: 6 }, () => new Array(6).fill(0)), qb = new Array(6).fill(0);
+    let sp = 0;
+    for (const p of fit.inliers) {
+      const f = [p[0] * p[0], p[0] * p[1], p[1] * p[1], p[0], p[1], 1];
+      for (let r = 0; r < 6; r++) { qb[r] += f[r] * p[2]; for (let c = 0; c < 6; c++) Q[r][c] += f[r] * f[c]; }
+      sp += (pa * p[0] + pb * p[1] + pc - p[2]) ** 2;
+    }
+    const q = solve(Q, qb);
+    if (q) {
+      let sq = 0;
+      for (const p of fit.inliers) sq += (q[0] * p[0] * p[0] + q[1] * p[0] * p[1] + q[2] * p[1] * p[1] + q[3] * p[0] + q[4] * p[1] + q[5] - p[2]) ** 2;
+      const rp = Math.sqrt(sp / fit.inliers.length), rq = Math.sqrt(sq / fit.inliers.length);
+      if (rp > 1.6 * rq + 1e-4) confidence *= 0.3;
+    }
   }
-  if (!best) return null;
-  const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
-  let inl = 0;
-  for (const p of pts) {
-    if (Math.abs(best[0] * p[0] + best[1] * p[1] + best[2] - p[2]) >= thr) continue;
-    const f = [p[0], p[1], 1];
-    for (let r = 0; r < 3; r++) { b[r] += f[r] * p[2]; for (let c = 0; c < 3; c++) A[r][c] += f[r] * f[c]; }
-    inl++;
-  }
-  const ls = inl >= 3 ? solve(A, b) : null, [pa, pb, pc] = ls || best;
-  const region = new Uint8ClampedArray(w * h), stack = [cy * w + cx];
+  // the region that fits, grown from the click (or from the nearest point that fits, when the click itself is off it)
+  const region = new Uint8ClampedArray(w * h);
   const fits = i => { const x = i % w, y = (i - x) / w; return Math.abs(pa * x / (w - 1) + pb * y / (h - 1) + pc - dm.data[i]) < grow; };
-  if (!fits(stack[0])) return { a: pa, b: pb, c: pc, region: { w, h, data: region }, confidence: 0 };
-  region[stack[0]] = 255;
+  let start = cy * w + cx;
+  if (!fits(start)) {
+    let bestD = Infinity;
+    for (const p of fit.inliers) { const x = Math.round(p[0] * (w - 1)), y = Math.round(p[1] * (h - 1)), d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bestD) { bestD = d; start = y * w + x; } }
+    if (!fits(start)) return { a: pa, b: pb, c: pc, region: { w, h, data: region }, confidence: 0 };
+  }
+  const stack = [start];
+  region[start] = 255;
   while (stack.length) {
     const i = stack.pop(), x = i % w, y = (i - x) / w;
     for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && !region[j] && fits(j)) { region[j] = 255; stack.push(j); }
   }
-  return { a: pa, b: pb, c: pc, region: { w, h, data: region }, confidence: inl / pts.length };
+  return { a: pa, b: pb, c: pc, region: { w, h, data: region }, confidence };
 }
 const planeDepthAt = (p, u, v) => p.a * u + p.b * v + p.c;
 

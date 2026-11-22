@@ -2070,6 +2070,75 @@
       need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'surface' || scene === 'surface-curved') {
+      // Text on a surface (app-vision.js). surface: stub depth = a floor (near at the bottom) with a near disc at (0.75, 0.5); a click on
+      // the floor sets the text's perspective corners (narrower at the top, centred on the click), one undo step; Hide behind nearer
+      // things hides the text over the disc only, follows the picture when it moves, and switches off when the picture goes; saved.
+      // surface-curved: stub depth = a sphere: no flat surface, the text is left as it was.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, pointerId: 1, isPrimary: true }));
+      await T.addMediaFiles([await pic(1000, 750, '#95a5a6', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const t = newTextLayer('MMMMMMMM', l.x + l.w * 0.1, l.y - l.h * 0.3);
+      t.color = '#000000';
+      font.design.layers.push(t);
+      T.refresh(); await wait(50);
+      t.size *= 0.7 * l.w / boxOf(t).w; T.refresh(); await wait(50);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const before = JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null });
+      const startSurface = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Put text on a surface'); if (!r) throw new Error(scene + ': no Put text on a surface row'); r.click(); await until(() => SURF && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'the surface step did not start'); };
+      await startSurface();
+      const n0 = hist.length;
+      const p = scr(l, 0.5, 0.5);
+      pe('pointerdown', p); pe('pointerup', p); await wait(150);
+      need(!SURF, 'the click did not end the step');
+      if (scene === 'surface-curved') {
+        need(/No flat surface/.test(document.body.textContent), 'no word that there is no flat surface there');
+        need(JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null }) === before && hist.length === n0, 'the text changed on a curved surface');
+        res.ok = true; done(); return;
+      }
+      need(Array.isArray(t.warp) && t.warp.length === 8, 'the text has no perspective corners');
+      need(hist.length === n0 + 1, 'placing was not one undo step');
+      const q = worldQuad(t), top = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), bottom = Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]);
+      need(top < bottom * 0.97, 'the text does not narrow towards the far edge: top ' + top + ' bottom ' + bottom);
+      const cx = q.reduce((s, c) => s + c[0], 0) / 4, cy = q.reduce((s, c) => s + c[1], 0) / 4, at = [l.x + l.w * 0.5, l.y + l.h * 0.5];
+      need(Math.abs(cx - at[0]) < l.w * 0.03 && Math.abs(cy - at[1]) < l.h * 0.05, 'the text is not centred on the click: ' + [cx, cy] + ' vs ' + at);
+      need(popOpen() && item('Hide behind nearer things'), 'no Hide behind nearer things after placing');
+      // ink of the text over a picture point (bu, bv), drawn on its own: the largest alpha in a small window there
+      const inkAt = (bu, bv) => {
+        const s = 1000 / l.w, c = document.createElement('canvas'); c.width = 1000; c.height = 750;
+        const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -l.x * s, -l.y * s);
+        paintLayer(g, t, true);
+        const d = g.getImageData(Math.round(bu * 1000) - 12, Math.round(bv * 750) - 6, 24, 12).data;
+        let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m;
+      };
+      need(inkAt(0.75, 0.5) > 100 && inkAt(0.4, 0.5) > 100, 'the text does not cover both test points before hiding');
+      item('Hide behind nearer things').click(); await wait(100);
+      need(t.occlude && t.occlude.layer === l.id && t.occlude.plane && Number.isFinite(t.occlude.plane.a), 'Hide behind nearer things did not set the occlusion: ' + JSON.stringify(t.occlude));
+      need(inkAt(0.75, 0.5) === 0, 'the text still shows over the nearer disc');
+      need(inkAt(0.4, 0.5) > 100, 'the text is hidden on the floor too');
+      // the hidden area follows the picture
+      l.x += l.w * 0.1; T.refresh(); await wait(50);
+      need(inkAt(0.75, 0.5) === 0, 'the hidden area did not move with the picture (sampled where the disc is now)');
+      // saved
+      const proj = JSON.parse(T.serialize()), pt = proj.design.layers.find(x => x.id === t.id);
+      need(pt.occlude && pt.occlude.layer === l.id && Array.isArray(pt.warp), 'the occlusion or the corners were not saved: ' + JSON.stringify(pt.occlude));
+      // the picture goes: the occlusion switches off quietly
+      font.design.layers.splice(font.design.layers.indexOf(l), 1); T.refresh(); await wait(50);
+      need(inkAt(0.85, 0.5) > 100 || inkAt(0.75, 0.5) > 100, 'with the picture gone the text is still hidden');
+      // undo all the way back: the text as it was
+      while (hist.length > n0) undo();
+      await wait(100);
+      const t2 = T.design.layers.find(x => x.id === t.id);
+      need(JSON.stringify({ x: t2.x, y: t2.y, warp: t2.warp || null }) === before, 'undo did not bring the text back as it was');
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

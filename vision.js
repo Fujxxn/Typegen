@@ -14,7 +14,7 @@
 
 const LIB_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
 const query = typeof location !== 'undefined' ? String(location.search || '') : '';
-const wanted = (/[?&](?:vision|depth)=(stub(?:-\w+)?|fail|model)\b/.exec(query) || [])[1];
+const wanted = (/[?&](?:vision|depth)=(stub(?:-[\w-]+)?|fail|model)\b/.exec(query) || [])[1];
 const MODE = wanted ? wanted.replace(/-.*/, '') : (/[?&]regress\b/.test(query) ? 'off' : 'model');
 const STUB = wanted && wanted.startsWith('stub-') ? wanted.slice(5) : '';      // (a stub variant: ?vision=stub-plane …)
 

@@ -237,6 +237,8 @@ function layerMenu(x, y) {
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
     { label: 'Duplicate', run: () => duplicateLayer(l.id) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => picMenu(l, x, y) },
+    l.kind === 'text' && { svg: picSvg('surface'), label: 'Put on a surface…', hint: 'Click a wall, a floor or a sign in a picture: the text lies on it in perspective', run: () => surfaceStart(null, l) },
+    l.kind === 'text' && (l.occlude || l._surf) && { label: 'Hide behind nearer things', checked: !!l.occlude, run: () => { checkpoint(); if (l.occlude) delete l.occlude; else { const s = l._surf; l.occlude = { layer: s.layer, plane: { ...s.plane } }; } propDone(); } },
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
     { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',

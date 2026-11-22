@@ -68,6 +68,16 @@ test('fitPlane finds a plane and leaves out a near blob; a sphere is not flat', 
   assert.ok(Math.abs(M.planeDepthAt(p, 0.2, 0.4) - (0.3 * 0.2 + 0.5 * 0.4 + 0.1)) < 0.03);
 });
 
+test('fitPlane: a grainy flat surface (a photo\'s depth) still fits; a smooth curve still does not', () => {
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grainy = depth(128, 96, (u, v) => 0.2 * u + 0.6 * v + 0.1 + (rnd() - 0.5) * 0.04);
+  const p = M.fitPlane(grainy, 0.3, 0.4);
+  assert.ok(p && p.confidence > 0.6, 'grainy wall confidence ' + (p && p.confidence));
+  assert.ok(Math.abs(p.b - 0.6) < 0.08, 'grainy wall slope ' + p.b);
+  const s = M.fitPlane(depth(64, 48, (u, v) => { const r = Math.hypot(u - 0.5, v - 0.5) / 0.45; return r < 1 ? 0.3 + 0.7 * Math.sqrt(1 - r * r) : 0.1; }), 0.5, 0.5);
+  assert.ok(!s || s.confidence < 0.5, 'a smooth dome looked flat ' + (s && s.confidence));
+});
+
 test('planeQuad: frontal plane gives a rectangle; a floor receding upward narrows at the top', () => {
   const q = M.planeQuad({ a: 0, b: 0, c: 0.5 }, 0.5, 0.5, 0.4, 0.2);
   const [tl, tr, br, bl] = q;
