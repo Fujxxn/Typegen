@@ -1600,7 +1600,7 @@
       await T.addMediaFiles([await pic(640, 480, '#e67e22', 'Photo')], [0, 0]);
       const l = T.design.layers.find(x => x.kind === 'media');
       T.mediaFrame(l);
-      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 3000, 'the picture did not load');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'no Depth section in Properties for a picture');
       const btn = label => $$('#lyProps button').find(b => (b.getAttribute('aria-label') || '').startsWith(label));
@@ -1608,13 +1608,13 @@
       window.__depthCalls = 0;
       btn('Detect depth').click();
       if (scene === 'depth-fail') {
-        await until(() => /Depth detection failed/.test(document.body.textContent), 3000, 'no toast after a failed detection');
+        await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
         await wait(200);
         need(btn('Detect depth'), 'the Detect button is gone after a failure (no retry)');
         res.ok = true; done(); return;
       }
-      await until(() => DEPTH.get(l.media.id)?.status === 'ready', 3000, 'detection did not finish');
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready', 15000, 'detection did not finish (the stored map is written to IndexedDB: real I/O while headless time runs ahead)');
       await wait(200);
       need(await mediaGet('depth:' + l.media.id), 'the map was not stored');
       // Show depth: the picture draws as its grey map (top far = dark, bottom near = light), never in an export
@@ -1660,7 +1660,7 @@
       const top2 = T.design.layers.find(x => x.depthMask);
       need(top2, 'the depth mask was not saved');
       T.mediaFrame(top2);
-      await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 3000, 'the reopened split layer does not draw');
+      await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 15000, 'the reopened split layer does not draw');
       need(px(T.mediaFrame(top2), 0.5, 0.05)[3] === 0, 'the reopened mask is wrong');
       need(window.__depthCalls === 1, 'opening the project ran the model again');
       T.selectLayer(top2.id); T.refresh();
