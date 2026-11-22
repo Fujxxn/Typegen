@@ -387,8 +387,181 @@ const parts = {
     }
     return out;
   },
+  // Bones: each centre line straightened into a few rods that run past the joints, knuckles at the ends
+  bones(g, s, rnd) {
+    const out = [];
+    for (const br of g.branches) {
+      const pts = br.loop ? [...br.pts, br.pts[0]] : br.pts;
+      if (pts.length < 2) continue;
+      const rMean = pts.reduce((a, p) => a + p.r, 0) / pts.length;
+      const keep = simplify(pts, rMean * (0.15 + 1.1 * s.straight));
+      for (let i = 0; i + 1 < keep.length; i++) {
+        const a = keep[i], b = keep[i + 1], [dx, dy] = norm(b.x - a.x, b.y - a.y);
+        const r = (a.r + b.r) / 2 || rMean;
+        const over = s.overshoot * r * (0.6 + 0.8 * rnd());
+        const ax = a.x - dx * over, ay = a.y - dy * over, bx = b.x + dx * over, by = b.y + dy * over;
+        const hw = Math.max(1, s.thickness * r);
+        out.push({ kind: 'bone', path: rod(ax, ay, bx, by, hw, 1 + s.knuckle * 0.8), profile: { type: 'tube', h: hw, w: 2 * hw, along: [ax, ay, bx, by] } });
+      }
+    }
+    return out;
+  },
+  // Ribs: short tapered stubs across each bone, both sides, at regular steps
+  ribs(g, s, rnd, bones) {
+    const out = [];
+    for (const b of bones) {
+      const [ax, ay, bx, by] = b.profile.along, L = Math.hypot(bx - ax, by - ay), hw = b.profile.w / 2;
+      const r = hw / 0.32, step = Math.max(3, s.spacing * r), a = Math.atan2(by - ay, bx - ax);
+      for (let d = step * (0.5 + 0.5 * rnd()); d < L - step * 0.3; d += step * (0.85 + 0.3 * rnd())) {
+        const cx = ax + (bx - ax) * d / L, cy = ay + (by - ay) * d / L;
+        for (const side of [-1, 1]) {
+          const ang = a + side * (Math.PI / 2) + (rnd() - 0.5) * 0.3, len = s.length * r * (0.7 + 0.5 * rnd());
+          const { path, tip } = spike(cx, cy, ang, len, Math.max(1, s.thickness * r * 2), 0.7, side * 0.15);
+          out.push({ kind: 'rib', path, profile: { type: 'ridge', h: s.thickness * r * 1.2, w: s.thickness * r * 2, along: [cx, cy, tip.x, tip.y] } });
+        }
+      }
+    }
+    return out;
+  },
+  // Rim cord: a band along every edge loop, lying just inside the edge, its width wobbling
+  rim(g, s, rnd) {
+    const out = [];
+    for (const e of g.edge) {
+      const pts = e.pts.filter((_, i) => i % 3 === 0);
+      if (pts.length < 6) continue;
+      const ph = rnd() * 6.28, f = 2 + Math.floor(rnd() * 4);
+      const outer = [], inner = [], line = [];
+      let wSum = 0;
+      pts.forEach((p, i) => {
+        const r = radiusAt(g, p.x, p.y, p.nx, p.ny), t = i / pts.length;
+        const wv = Math.min(r * 0.95, s.width * r * (1 + s.lump * 0.5 * Math.sin(ph + t * f * 6.28) + s.lump * 0.3 * (rnd() - 0.5)));
+        outer.push({ x: p.x - p.nx * 0.3, y: p.y - p.ny * 0.3, c: false });
+        inner.push({ x: p.x - p.nx * wv, y: p.y - p.ny * wv, c: false });
+        line.push(p.x - p.nx * wv / 2, p.y - p.ny * wv / 2);
+        wSum += wv;
+      });
+      // one closed path: round the outside, across, back round the inside (a band; the seam has no width)
+      outer.push({ ...outer[0], c: true }); outer[0].c = true;
+      inner.push({ ...inner[0], c: true }); inner[0].c = true;
+      const w = wSum / pts.length;
+      out.push({ kind: 'rim', path: { closed: true, nodes: toNodes([...outer, ...inner.reverse()]) }, profile: { type: 'tube', h: 0.6 * w, w, line } });
+    }
+    return out;
+  },
+  // Holes: ragged tears in the skin, where it is furthest from any bone and from the rim
+  holes(g, s, rnd, bones, rimW) {
+    const out = [], segs = bones.map(b => b.profile);
+    const dBone = (x, y) => {
+      let best = Infinity;
+      for (const b of segs) {
+        const [ax, ay, bx, by] = b.along, L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+        best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) - b.w / 2);
+      }
+      return best;
+    };
+    const step = 3, taken = [];
+    for (let y = 1; y < g.h; y += step) for (let x = 1; x < g.w; x += step) {
+      const px = x + (rnd() - 0.5) * step, py = y + (rnd() - 0.5) * step, ix = Math.floor(px), iy = Math.floor(py);
+      if (ix < 0 || iy < 0 || ix >= g.w || iy >= g.h) continue;
+      const de = g.dist[iy * g.w + ix];
+      if (de <= 0) continue;
+      const free = Math.min(de - rimW(ix, iy), dBone(px, py));
+      if (free < 2.5 || rnd() > s.amount * 0.35) continue;
+      const hr = Math.max(1, (free - 1) * (0.4 + 0.6 * s.size));
+      if (taken.some(t => Math.hypot(t.x - px, t.y - py) < t.r + hr + 2)) continue;
+      taken.push({ x: px, y: py, r: hr });
+      const pts = [], N = 8, ph = rnd() * 6.28;
+      for (let k = 0; k < N; k++) {
+        const a = ph + k * 6.28 / N, rr = hr * (1 - s.rag * 0.45 * rnd());
+        pts.push({ x: px + Math.cos(a) * rr, y: py + Math.sin(a) * rr, c: false });
+      }
+      out.push({ kind: 'hole', path: { closed: true, cut: true, nodes: toNodes(pts) }, profile: { type: 'hole', h: 0, w: 2 * hr, along: [px, py, px, py] } });
+    }
+    return out;
+  },
 };
+// Douglas–Peucker on centre-line points (keeps their r)
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(), a = pts[i], b = pts[j], L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    let far = -1, fd = tol;
+    for (let k = i + 1; k < j; k++) { const d = Math.abs((b.x - a.x) * (a.y - pts[k].y) - (a.x - pts[k].x) * (b.y - a.y)) / L; if (d > fd) { fd = d; far = k; } }
+    if (far >= 0) { keep[far] = 1; st.push([i, far], [far, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+// a rod from a to b, half width hw, with knuckles (rounded ends knob× wider)
+function rod(ax, ay, bx, by, hw, knob) {
+  const [dx, dy] = norm(bx - ax, by - ay), px = -dy, py = dx, k = hw * knob;
+  const P = (x, y, c) => ({ x, y, c });
+  return { closed: true, nodes: toNodes([
+    P(ax + px * hw, ay + py * hw, true), P(bx + px * hw, by + py * hw, true),
+    P(bx + px * k + dx * k * 0.6, by + py * k + dy * k * 0.6, false), P(bx + dx * k * 1.2, by + dy * k * 1.2, false), P(bx - px * k + dx * k * 0.6, by - py * k + dy * k * 0.6, false),
+    P(bx - px * hw, by - py * hw, true), P(ax - px * hw, ay - py * hw, true),
+    P(ax - px * k - dx * k * 0.6, ay - py * k - dy * k * 0.6, false), P(ax - dx * k * 1.2, ay - dy * k * 1.2, false), P(ax + px * k - dx * k * 0.6, ay + py * k - dy * k * 0.6, false),
+  ]) };
+}
 
-const TGGrowth = { distanceField, skeleton, rng, parts };
+/* ---------------- grow: the whole set, in layer units ---------------- */
+const PART_ORDER = ['rim', 'bones', 'ribs', 'blades', 'thorns', 'holes'];
+const DEFAULTS = {
+  blades: { on: false, count: 1, length: 2.5, taper: 1.4, curve: 0.3, sweep: -70 * Math.PI / 180, sweepAmt: 0.6, layers: 1 },
+  thorns: { on: false, spacing: 1.6, length: 0.7, taper: 1.3, hook: 0.3, jitter: 0.5 },
+  bones: { on: false, thickness: 0.32, straight: 0.6, overshoot: 0.5, knuckle: 0.5 },
+  ribs: { on: false, spacing: 0.9, length: 0.9, thickness: 0.12 },
+  rim: { on: false, width: 0.35, lump: 0.4 },
+  holes: { on: false, amount: 0.55, size: 0.7, rag: 0.5 },
+  detail: { on: false, pits: 0.5, wrinkles: 0.4, scratches: 0.2 },
+};
+const preset = over => { const p = {}; for (const k in DEFAULTS) p[k] = { ...DEFAULTS[k], ...(over[k] || {}) }; return p; };
+const PRESETS = {
+  bone: preset({ rim: { on: true }, bones: { on: true }, ribs: { on: true }, thorns: { on: true, length: 0.7, hook: 0.35 }, holes: { on: true }, detail: { on: true } }),
+  gelBlades: preset({ blades: { on: true, count: 1.2, length: 3, taper: 1.5, curve: 0.35, sweepAmt: 0.7, layers: 2 }, thorns: { on: true, spacing: 3, length: 0.6, taper: 1.6, hook: 0.1, jitter: 0.6 } }),
+};
+const PRESET_MATERIAL = {
+  bone: { type: 'bone', stipple: { on: true, dot: 0.6, contrast: 1.2 } },
+  gelBlades: { type: 'gel', tint: '#1ed82a', glow: 0.5 },
+};
+function newGrowth(name, seed) {
+  return { preset: name, seed: seed === undefined ? (Math.random() * 1e9) | 0 : seed, off: false, parts: JSON.parse(JSON.stringify(PRESETS[name] || PRESETS.bone)) };
+}
+function grow(alpha, w, h, place, growth) {
+  const g = skeleton(alpha, w, h), ps = (growth && growth.parts) || {}, seed = (growth && growth.seed) | 0;
+  const on = k => ps[k] && ps[k].on, set = k => ({ ...DEFAULTS[k], ...ps[k] });
+  const got = {};
+  const rimW = on('rim') ? (x, y) => set('rim').width * g.dist[y * w + x] * 1.4 : () => 0;
+  PART_ORDER.forEach((k, idx) => {
+    if (!on(k) || !g.branches.length) { got[k] = []; return; }
+    const rnd = rng(seed * 31 + idx + 1);
+    if (k === 'ribs') got[k] = parts.ribs(g, set(k), rnd, got.bones.length ? got.bones : parts.bones(g, set('bones'), rng(seed * 31 + 2)));
+    else if (k === 'holes') got[k] = parts.holes(g, set(k), rnd, got.bones.length ? got.bones : parts.bones(g, set('bones'), rng(seed * 31 + 2)), rimW);
+    else got[k] = parts[k](g, set(k), rnd);
+  });
+  const all = PART_ORDER.flatMap(k => got[k]);
+  // pixels -> layer units
+  const { x0, y0, ppu } = place, X = x => x0 + x / ppu, Y = y => y0 + y / ppu;
+  const unitProfile = pr => {
+    const o = { ...pr, h: pr.h / ppu, w: pr.w / ppu };
+    if (pr.along) o.along = [X(pr.along[0]), Y(pr.along[1]), X(pr.along[2]), Y(pr.along[3])];
+    if (pr.line) o.line = pr.line.map((v, i) => (i % 2 ? Y(v) : X(v)));
+    return o;
+  };
+  const paths = all.map(p => ({
+    ...p.path,
+    nodes: p.path.nodes.map(n => ({ x: X(n.x), y: Y(n.y), ix: X(n.ix), iy: Y(n.iy), ox: X(n.ox), oy: Y(n.oy), c: n.c })),
+    grow: { kind: p.kind, profile: unitProfile(p.profile) },
+  }));
+  // how far parts reach past the mask's own box, in units
+  let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity, reach = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alpha[y * w + x] > 127) { mx0 = Math.min(mx0, x); mx1 = Math.max(mx1, x + 1); my0 = Math.min(my0, y); my1 = Math.max(my1, y + 1); }
+  for (const p of all) for (const n of p.path.nodes) reach = Math.max(reach, mx0 - n.x, n.x - mx1, my0 - n.y, n.y - my1);
+  return { paths, heightOps: all.map(p => ({ kind: p.kind, profile: p.profile })), reach: Math.max(0, reach) / ppu };
+}
+
+const TGGrowth = { distanceField, skeleton, rng, parts, grow, newGrowth, PRESETS, PRESET_MATERIAL, DEFAULTS };
 if (typeof module !== 'undefined') module.exports = TGGrowth; else window.TGGrowth = TGGrowth;
 })();

@@ -111,4 +111,61 @@ test('thorns cover a ring evenly, counter included', () => {
   }
 });
 
-module.exports = { raster, empty, dot, bar, T, ring, barWithBumps };
+/* ----- Task 3: inner parts, holes, grow() and presets ----- */
+// an S in 200 x 260: two bowls of mid radius 48, stroke 30
+const sMask = () => raster(200, 260, (x, y) => {
+  const up = Math.hypot(x - 100, y - 78), au = Math.atan2(y - 78, x - 100), lo = Math.hypot(x - 100, y - 174), al = Math.atan2(y - 174, x - 100);
+  const inUp = Math.abs(up - 48) <= 15 && !(au > -Math.PI / 4 && au < Math.PI / 2);
+  const inLo = Math.abs(lo - 48) <= 15 && !(al > 3 * Math.PI / 4 || al < -Math.PI / 2);
+  return inUp || inLo;
+});
+const P = { x0: 0, y0: 0, ppu: 1 };
+const polyOf = path => path.nodes.map(n => ({ x: n.x, y: n.y }));
+const inPolyT = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+const touchesInkOrPart = (p, all, m) => { const [x, y] = p.grow.profile.along || p.grow.profile.line; return m[Math.floor(y) * 200 + Math.floor(x)] > 127 || all.some(q => q !== p && !q.cut && inPolyT(polyOf(q), x, y)); };
+test('bone preset on an S grows bones, ribs, rim, thorns and holes', () => {
+  const r = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 9)), kinds = new Set(r.paths.map(p => p.grow.kind));
+  for (const k of ['bone', 'rib', 'rim', 'thorn', 'hole']) assert.ok(kinds.has(k), k);
+  assert.ok(r.heightOps.length > 0 && r.reach > 0);
+});
+test('holes come last and are cuts', () => {
+  const r = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 9)), i = r.paths.findIndex(p => p.cut);
+  assert.ok(i > 0 && r.paths.slice(i).every(p => p.cut && p.grow.kind === 'hole'));
+});
+test('holes never cut a bone', () => {
+  const r = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 9));
+  const bones = r.paths.filter(p => p.grow.kind === 'bone').map(p => p.grow.profile);
+  for (const h of r.paths.filter(p => p.cut)) {
+    const [cx, cy] = h.grow.profile.along, hr = h.grow.profile.w / 2;
+    for (const b of bones) { const [ax, ay, bx, by] = b.along, t = Math.max(0, Math.min(1, ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); assert.ok(Math.hypot(cx - ax - t * (bx - ax), cy - ay - t * (by - ay)) > hr + b.w / 2 - 0.5); }
+  }
+});
+test('paths are in layer units', () => {
+  const px = S.grow(bar(120, 30), 140, 50, P, S.newGrowth('gelBlades', 1)), u = S.grow(bar(120, 30), 140, 50, { x0: 10, y0: -5, ppu: 20 }, S.newGrowth('gelBlades', 1));
+  assert.ok(px.paths.length > 0 && u.paths.length === px.paths.length);
+  px.paths.forEach((p, i) => p.nodes.forEach((n, k) => { const m = u.paths[i].nodes[k]; assert.ok(Math.abs(m.x - (10 + n.x / 20)) < 1e-9 && Math.abs(m.oy - (-5 + n.oy / 20)) < 1e-9); }));
+  assert.ok(Math.abs(u.paths[0].grow.profile.w - px.paths[0].grow.profile.w / 20) < 1e-9);
+  assert.ok(Math.abs(u.reach - px.reach / 20) < 1e-9);
+});
+test('parts stay attached', () => {
+  for (const pre of ['gelBlades', 'bone']) { const m = sMask(), r = S.grow(m, 200, 260, P, S.newGrowth(pre, 4)); assert.ok(r.paths.filter(p => !p.cut).every(p => touchesInkOrPart(p, r.paths, m)), pre); }
+});
+test('same seed same result, new seed different', () => {
+  const a = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 9)), b = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 9)), c = S.grow(sMask(), 200, 260, P, S.newGrowth('bone', 10));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.paths, c.paths);
+});
+test('switching one part off leaves the others as they were', () => {
+  const g1 = S.newGrowth('bone', 9), g2 = JSON.parse(JSON.stringify(g1)); g2.parts.ribs.on = false;
+  const thorns = r => JSON.stringify(r.paths.filter(p => p.grow.kind === 'thorn'));
+  assert.equal(thorns(S.grow(sMask(), 200, 260, P, g1)), thorns(S.grow(sMask(), 200, 260, P, g2)));
+});
+test('grow on empty mask returns no paths', () => {
+  assert.deepEqual(S.grow(empty(40, 40), 40, 40, P, S.newGrowth('bone', 1)).paths, []);
+});
+test('presets name their material', () => {
+  assert.equal(S.PRESET_MATERIAL.bone.type, 'bone'); assert.ok(S.PRESET_MATERIAL.bone.stipple.on);
+  assert.equal(S.PRESET_MATERIAL.gelBlades.type, 'gel');
+});
+
+module.exports = { raster, empty, dot, bar, T, ring, barWithBumps, sMask };
