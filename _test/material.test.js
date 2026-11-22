@@ -60,3 +60,11 @@ test('metal tints its reflection', () => {
   const gold = ratio(M.shade(a, W, H, 30, mat('chrome', { tint: '#ffb020' })));
   assert.ok(gold > 1.6, 'gold r/b ' + gold);
 });
+test('polycarbon is see-through, deeper where thick, keeps hue', () => {
+  const a = bars(), o = M.shade(a, W, H, 30, mat('polycarbon', { tint: '#ff6000' }));
+  const al = (x, y) => o[at(x, y) * 4 + 3];
+  assert.ok(al(100, 20) < 230 && al(100, 20) > 100, 'thin alpha ' + al(100, 20));
+  assert.ok(al(100, 80) > al(100, 20) - 10, 'thick ' + al(100, 80) + ' thin ' + al(100, 20));
+  assert.equal(al(100, 5), 0);
+  const i = at(100, 85) * 4; assert.ok(o[i] > 1.5 * o[i + 2], `r ${o[i]} b ${o[i + 2]}`);
+});

@@ -670,7 +670,13 @@ function procSettings(key, l) {
   }
   if (key === 'material') {
     const m = l.material, deg = v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°';
-    const typeSel = pSelect('material', 'Material', [['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['pencil', 'Pencil']], () => m.type, v => { Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); });
+    // the materials as thumbnails: click one to switch (its preset is the starting point)
+    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['pencil', 'Pencil']].map(([v, t]) => {
+      const b = mk('button', { type: 'button', title: t, className: m.type === v ? 'on' : '' }, matThumbImg(v));
+      b.setAttribute('aria-label', t);
+      b.addEventListener('click', () => { if (m.type === v) return; checkpoint(); Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); propDone(); });
+      return b;
+    }));
     const rows = [typeSel, pRow('colour', 'Colour', pColor(() => m.tint, v => { m.tint = v; }, 'Material colour'))];
     if (m.type === 'pencil') rows.push(pRow('colour', 'Halo', pColor(() => m.halo, v => { m.halo = v; }, 'Halo colour')),
       pSlider('width', 'Halo width', 0, 0.88, 0.01, () => m.haloW, v => { m.haloW = v; }, v => v.toFixed(2)),

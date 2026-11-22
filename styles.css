@@ -686,7 +686,11 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 .panel-head .p-ico svg { width: 15px; height: 15px; }
 #shapeSeg button, .seg button[data-shape], #matSeg button { display: grid; place-items: center; }
 .seg button svg { width: 15px; height: 15px; }
-#matSeg { grid-template-columns: repeat(5, 1fr); }
+#matSeg { grid-template-columns: repeat(3, 1fr); }
+.mat-thumb { width: 22px; height: 22px; flex: none; display: block; pointer-events: none; }
+#matSeg button[data-label]::after { font-size: 11px; letter-spacing: -0.3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ly-matseg { grid-template-columns: repeat(5, 1fr) !important; margin: 2px 0 4px; }
+.ly-matseg button { display: grid; place-items: center; padding: 3px 0; }
 .pf-ico { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .pf-ico svg { width: 16px; height: 16px; }
 #pfFilter button, #pfLockAll, #pfUnlockShown { display: inline-grid; place-items: center; }

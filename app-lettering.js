@@ -425,6 +425,31 @@ $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target
 
 /* ----- material panel ----- */
 const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%' };
+// A small rendered sample of each material (a thick S swash shaded by TGMaterial), made once and kept as a data URL.
+// Shown on the Material window's buttons and in Properties › Material.
+const MAT_THUMB = {}, MAT_THUMB_PX = 22;
+function materialThumb(type) {
+  if (MAT_THUMB[type]) return MAT_THUMB[type];
+  const S = MAT_THUMB_PX * 3, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const pencil = type === 'pencil', k = pencil ? 0.62 : 0.86, o = S * (1 - k) / 2;   // (the pencil halo needs room round the ink)
+  g.setTransform(k, 0, 0, k, o, o);
+  g.lineCap = 'round'; g.lineWidth = S * 0.2;
+  g.beginPath(); g.moveTo(S * 0.78, S * 0.2); g.bezierCurveTo(S * 0.3, S * 0.02, S * 0.08, S * 0.42, S * 0.5, S * 0.5);
+  g.bezierCurveTo(S * 0.92, S * 0.58, S * 0.7, S * 0.98, S * 0.22, S * 0.8); g.stroke();
+  const src = g.getImageData(0, 0, S, S).data, alpha = new Uint8ClampedArray(S * S);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+  const m = { ...LT.newMaterial(), ...(TGMaterial.PRESETS[type] || {}), type };
+  const px = TGMaterial.shade(alpha, S, S, S * 0.32, m);
+  if (type === 'none') for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 215;   // flat ink, drawn light so it shows on the dark panel
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
+  g.putImageData(new ImageData(px, S, S), 0, 0);
+  return (MAT_THUMB[type] = c.toDataURL());
+}
+const matThumbImg = type => { const im = new Image(MAT_THUMB_PX, MAT_THUMB_PX); im.className = 'mat-thumb'; im.alt = ''; im.src = materialThumb(type); return im; };
+function matSegThumbs() {
+  $$('#matSeg button').forEach(b => { if (b.querySelector('.mat-thumb')) return; const ic = b.querySelector('svg'); if (ic) ic.replaceWith(matThumbImg(b.dataset.mat)); else b.prepend(matThumbImg(b.dataset.mat)); });
+}
 // the material the window edits: the lettering piece's, or the selected design layer's (attach: give it one to edit)
 function matTarget(attach) {
   if (!designing()) return piece().material;
@@ -436,6 +461,7 @@ function matTarget(attach) {
 function matChanged(quick) { if (designing()) { draw(); renderLayers(); scheduleSave(); } else if (quick) scheduleMaterial(0); else pieceChanged(); }
 function syncMaterial() {
   const m = matTarget(false) || LT.newMaterial();
+  matSegThumbs();
   $('#p-material').classList.toggle('dim-all', !matTarget(false));
   $$('#matSeg button').forEach(b => b.classList.toggle('on', b.dataset.mat === m.type));
   $$('[data-mat-k]').forEach(el => {

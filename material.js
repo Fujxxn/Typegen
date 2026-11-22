@@ -3,7 +3,9 @@
       so thick and thin strokes both dome across their whole width (no flat top with a bevelled rim).
    2. The slope of the height map is the surface normal.
    3. Each material lights that normal its own way: chrome mirrors a built-in sky and ground, liquid is a
-      tinted gel with a fresnel rim and hard highlights, plastic is a flat colour with one sharp highlight.
+      tinted gel with a fresnel rim and hard highlights, plastic is a flat colour with one sharp highlight,
+      polycarbon is clear tinted hard plastic: see-through where thin, deeper in colour where thick, edges lit
+      from inside (its alpha is below the ink's, so what is behind it shows through).
    Coordinates: x right, y down, z toward the viewer. */
 (() => {
 'use strict';
@@ -133,6 +135,7 @@ const PRESETS = {
   chrome:  { metal: 1, rough: 0.06, tint: '#dfe5ea' },
   plastic: { metal: 0, rough: 0.32, tint: '#ff3b6b' },
   liquid:  { metal: 0, rough: 0.05, tint: '#2f7cf6' },
+  polycarbon: { metal: 0, rough: 0.07, tint: '#ff7a1c' },
   pencil:  { tint: '#e8380d', halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 },
 };
 
@@ -228,7 +231,7 @@ function shade(alpha, w, h, pxPerUnit, material) {
     return out;
   }
   if (type === 'pencil') return shadePencil(alpha, w, h, pxPerUnit, material);
-  const liquid = type === 'liquid', preset = PRESETS[type] || PRESETS.plastic;
+  const liquid = type === 'liquid', poly = type === 'polycarbon', preset = PRESETS[type] || PRESETS.plastic;
   const metal = sat(material.metal ?? preset.metal), rough = Math.max(0.03, sat(material.rough ?? preset.rough));
   let cover = null, height;
   if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
@@ -275,10 +278,21 @@ function shade(alpha, w, h, pxPerUnit, material) {
           body += Math.pow(Math.max(0, -toward), 1.5) * 0.9 * mix(tint[c], 1, 0.35);   // ...and it is focused onto the far side
           diffuse = body;
         }
+        if (poly) {                                                                    // clear body: colour by thickness (Beer-Lambert)
+          const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
+          let body = Math.pow(tint[c], 0.9 + 1.3 * deep) * (0.85 + 0.35 * hemi);
+          body += Math.pow(Math.max(0, -toward), 1.5) * 0.75 * Math.pow(tint[c], 0.5);     // light gathers on the side away from it (the bright core)
+          body = mix(body, Math.pow(tint[c], 2.4) * 0.3, smooth(0.6, 0.12, nz) * 0.85);   // at the silhouette it bends the dark room in: a deep rim
+          diffuse = body;
+        }
         const lin = diffuse * (1 - F) + env[c] * env[c] * F * (metal > 0.5 ? 1.45 : 1.2) + spec * Fl;   // env colours are display values: squared ~ linear
         out[o + c] = LUT[Math.min(4095, (toneMap(lin) * 4095) | 0)];
       }
-      out[o + 3] = a;
+      if (poly) {                                                                      // see-through: thin parts let more through; reflections are opaque
+        const deep = sat(height[i] / thick), rim = smooth(0.6, 0.12, nz);
+        const shine = sat(Math.max(spec * 0.35, (fe + 0.04) * 1.6));
+        out[o + 3] = Math.round(a * sat(Math.max(0.6 + 0.3 * deep + 0.35 * rim, shine)));
+      } else out[o + 3] = a;
     }
   }
   return out;
