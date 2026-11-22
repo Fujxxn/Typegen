@@ -33,7 +33,8 @@
 // curve's length. wordGap (em, extra space between words), lineGap (x size, extra space between lines) and pathPos
 // ('above' | 'center' | 'below': where the letters sit against the curve) are its controls.
 // Block has three more: blockFill: 'stretch' (every line the same height, widened or narrowed to the box, where the
-// default gives each line a size), emph (a larger line is heavier too), and bend + bendAmt ('taper' | 'taper-down' |
+// default gives each line a size), 'letters' (the same lines, but only a few letters of each are widened: see
+// textBlockSpread) or 'space' (the gaps between the letters are opened instead), emph (a larger line is heavier too), and bend + bendAmt ('taper' | 'taper-down' |
 // 'bulge' | 'pinch': the lines' widths follow a slanted or curved side instead of a straight one).
 // More shapes: 'wave' (a sine across the box, waves of them), 'spiral' (from the box's edge in to its middle, turns
 // times round, the letters shrinking as they go), 'stair' (each word or Enter-line on a row of its own, stepping from
@@ -197,7 +198,7 @@ function textBlockLayout(l, key) {
   const g = textMeasure, W = l.bw, H = l.bh, lead = l.leading + (l.lineGap || 0), raw = String(l.text || '');
   textSetFont(g, l, TS);
   const wide = t => Math.max(g.measureText(t).width / TS, 1e-6);
-  const stretch = l.blockFill === 'stretch';
+  const spread = l.blockFill === 'letters' || l.blockFill === 'space', stretch = spread || l.blockFill === 'stretch';
   // the width each line should have: the box's, or less where a bent side comes in (t: how far down the box the line is)
   const amt = l.bend ? clamp(l.bendAmt == null ? 0.5 : l.bendAmt, 0, 0.9) : 0;
   const side = t => 1 - amt * (l.bend === 'taper' ? 1 - t : l.bend === 'taper-down' ? t : l.bend === 'bulge' ? (2 * t - 1) ** 2 : l.bend === 'pinch' ? 1 - (2 * t - 1) ** 2 : 0);
@@ -294,7 +295,45 @@ function textBlockLayout(l, key) {
   }
   if (big) l.size = big;                // (the size is worked out, not set: l.size is the largest line's)
   const top = (H - y) * (l.valign === 'top' ? 0 : l.valign === 'bottom' ? 1 : 0.5);
-  return { key, lines, w: W, h: H, lh: lines.length ? y / lines.length : l.size * lead, top, over: false, pad: 0 };
+  const lay = { key, lines, w: W, h: H, lh: lines.length ? y / lines.length : l.size * lead, top, over: false, pad: 0 };
+  return spread ? textBlockSpread(l, lay) : lay;
+}
+// Block's Letters and Spacing fills: lines of one height, as Stretch makes them, each filled to its width another way.
+//   letters  a few letters of the line are widened and the rest keep their shape: letters with a bar first (E T F L Z
+//            H A), the widest of them first, and as many as it takes for none to be more than three times its width
+//   space    the gaps between the letters are opened
+// A line too wide for the box is narrowed whole. The lines stay in the layout; glyphs is what is drawn.
+const TEXT_BARS = 'ETFLZHAetfz';
+function textBlockSpread(l, lay) {
+  const g = textMeasure, glyphs = [], isLetter = /[\p{L}\p{N}]/u;
+  for (const ln of lay.lines) {
+    textSetFont(g, textLineFont(l, ln.wt), ln.size * TS);
+    const gs = [];
+    let pre = '', x0 = 0;
+    for (const ch of textSeg ? Array.from(textSeg.segment(ln.t), q => q.segment) : Array.from(ln.t)) {
+      pre += ch;
+      const x1 = g.measureText(pre).width / TS;
+      gs.push({ ch, w: x1 - x0, f: 1 });
+      x0 = x1;
+    }
+    const nat = Math.max(x0, 1e-6), extra = ln.w - nat;
+    let all = 1, gap = 0;
+    const cand = l.blockFill === 'letters' ? gs.filter(q => isLetter.test(q.ch) && q.w > 0).sort((a, b) => (TEXT_BARS.includes(b.ch) - TEXT_BARS.includes(a.ch)) || b.w - a.w) : [];
+    if (extra <= 0) all = ln.w / nat;
+    else if (cand.length) {
+      let k = 1, sum = cand[0].w;
+      while (k < cand.length && extra / sum > 2) sum += cand[k++].w;
+      for (let i = 0; i < k; i++) cand[i].f = 1 + extra / sum;
+    } else if (l.blockFill === 'space' && gs.length > 1) gap = extra / (gs.length - 1);
+    else all = ln.w / nat;
+    let x = ln.x;
+    for (const q of gs) {
+      const sx = all * q.f, w = q.w * sx;
+      if (q.ch.trim()) glyphs.push({ ch: q.ch, x: x + w / 2, y: lay.top + ln.y + ln.lh / 2, a: 0, hw: q.w / 2, mid: true, size: ln.size, wt: ln.wt, sx: Math.abs(sx - 1) < 1e-6 ? 0 : sx });
+      x += w + gap;
+    }
+  }
+  return { ...lay, glyphs };
 }
 // Stair: each word (or each line broken with Enter) on a row of its own, at one size, the rows stepping from the box's
 // left edge to its right.
@@ -897,7 +936,7 @@ function dynPopBuild(l) {
     rows.push(grid);
   } else if (dynOpen === 'opts') {
     if (dyn === 'block') {
-      rows.push(seg('Fill', [['', 'Size', 0, 'Size each line: every line at the size that fills the box'], ['stretch', 'Stretch', 0, 'Stretch each line to the box (lines of one height)']], l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }));
+      rows.push(seg('Fill', [['', 'Size', 0, 'Size each line: every line at the size that fills the box'], ['stretch', 'Stretch', 0, 'Stretch each line to the box (lines of one height)'], ['letters', 'Letters', 0, 'Widen a few letters of each line to fill the box; the rest keep their shape'], ['space', 'Spacing', 0, 'Open the gaps between the letters to fill the box']], l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }));
       rows.push(seg('Weight', [[false, 'Even', 0, 'Every line in the same weight'], [true, 'By size', 0, 'Weight by emphasis: a larger line is heavier too']], !!l.emph, v => { if (v) l.emph = true; else delete l.emph; }));
       rows.push(seg('Sides', TEXT_BENDS.map(([v, name]) => [v, name, 'bend-' + v, name]), l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } }));
       if (l.bend) rows.push(slide('Bend', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pc));

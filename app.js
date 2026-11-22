@@ -225,7 +225,7 @@ function textExtras(l, box = l) {
     if (l.shape === 'spiral') n('turns', 1, 12);
     if (l.shape === 'warp') { if (['disc', 'pinch', 'rise', 'fall', 'flag', 'dome', 'bridge'].includes(l.warp)) o.warp = l.warp; n('warpAmt', 0.05, 1); }
     if (l.shape === 'block') {
-      if (l.blockFill === 'stretch') o.blockFill = 'stretch';
+      if (['stretch', 'letters', 'space'].includes(l.blockFill)) o.blockFill = l.blockFill;
       if (l.emph) o.emph = true;
       if (['taper', 'taper-down', 'bulge', 'pinch'].includes(l.bend)) { o.bend = l.bend; n('bendAmt', 0.01, 0.9); }
     }

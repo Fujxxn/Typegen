@@ -377,7 +377,7 @@ function sectionRows(key, l, ink) {
     const lineGap = title => pSlider('linegap', title, -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct);
     if (block) {
       body.push(pair(lineGap('Line gap: extra space between lines'),
-        bare(pSelect('blockfill', 'Fill: how a line is made to fill the box', [['', 'Size each line'], ['stretch', 'Stretch each line']], () => l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }))));
+        bare(pSelect('blockfill', 'Fill: how a line is made to fill the box', [['', 'Size each line'], ['stretch', 'Stretch each line'], ['letters', 'Stretch a few letters'], ['space', 'Space the letters']], () => l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }))));
       body.push(pair(bare(pSelect('bend', 'Sides: the lines follow a slanted or curved side', TEXT_BENDS, () => l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } })),
         l.bend ? pSlider('bendamt', 'Bend: how far the side comes in', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pct) : null));
       body.push(tools(flag('emph', 'Weight by emphasis: a larger line is heavier too', 'emph')));
