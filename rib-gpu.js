@@ -256,7 +256,7 @@ void main() {
   float bodySd = (ce - au) * hw;
   if (uMix == 1) {
     float v0H = -0.25 * rollH;
-    bodySd = min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 1.0 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 0.95 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -300,7 +300,7 @@ void main() {
       if (ki < 0 || ki >= uNKnob) continue;
       knobInk = max(knobInk, clawSd(X0, Y0, uKnobBase + ki));
     }
-    float gM = 0.006 * B;
+    float gM = 0.006 * B * (1.0 - sm(bodySd / (0.12 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
   }
   sd = min(sd, min(s + B * 0.08 * (1.0 + nB), L - s + B * 0.1 * (1.0 + nA)));

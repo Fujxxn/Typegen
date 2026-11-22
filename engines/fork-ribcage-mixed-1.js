@@ -1278,7 +1278,7 @@ function ribInk(path, p, w, seed) {
         // a rung: a short bridge from near rib kp to the next one, so the roots of the ribs close into ladder cells (in the
         // reference the webbing between ribs is rungs, not a sponge)
         const a = clawOf((k8 - 1) / 8), b = clawOf((k8 + 3) / 8), fr = (k8 & 3) === 1 ? 0.25 : 0.75;
-        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.3 : 0.1)) {
+        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.45 : 0.16)) {
           const ta = fr === 0.25 ? 0.17 + 0.2 * rnd(kr, 45) : 0.42 + 0.2 * rnd(kr, 45), ia = clamp(Math.round(ta * (a.n - 1)), 3, a.n - 5), ib = clamp(ia + Math.round((rnd(kr, 46) - 0.5) * 3), 3, b.n - 5);
           const w = Math.max(0.006 * B, (0.45 + 0.5 * rnd(kr, 48)) * Math.min(Math.abs(a.hw[ia]), Math.abs(b.hw[ib]))), bl = (rnd(kr, 47) - 0.5) * 0.7, wm = rnd(kr, 56) < 0.35 ? 1.5 : 0.6;
           const mx = (a.px[ia] + b.px[ib]) / 2 + (b.py[ib] - a.py[ia]) * bl, my = (a.py[ia] + b.py[ib]) / 2 - (b.px[ib] - a.px[ia]) * bl, mg = 0.03 * B;
@@ -1480,7 +1480,7 @@ function ribInk(path, p, w, seed) {
     return polySd(lx, ly, P) * r;
   };
   // the field: from the provider when one is set and takes this stroke (it is handed all the loop below reads), else worked out here
-  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, mix: p.style === 'mixed' ? { RM, knobOf, pore: p.pore * 1.6, J: quick ? 5 : 6, inv: quick ? 4 : 8 } : null, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
+  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, mix: p.style === 'mixed' ? { RM, knobOf, pore: p.pore * 1.75, J: quick ? 5 : 6, inv: quick ? 4 : 8 } : null, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
   if (!given) near();
   for (let k = given ? N : 0; k < N; k++) {
     if (BEST[k] === Infinity) { if (hooks.length) { const h = hookSd(k); if (h > -B) F[k] = Math.exp(clamp(h / cs, -30, 30)); } continue; }
@@ -1557,10 +1557,10 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the lattice is the inner half - out to its lumpy edge on the inside, stopping raggedly about the middle on the claw side)
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
-    const v0H = -0.25 * rollH, bodySd = MX ? Math.min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 1.0 * rollH + 0.25 * p.organic * nA + 0.18 * nB - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const v0H = -0.25 * rollH, bodySd = MX ? Math.min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 0.95 * rollH + 0.25 * p.organic * nA + 0.18 * nB - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
-      const pore = MX ? p.pore * 1.6 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
+      const pore = MX ? p.pore * 1.75 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
       const ix = Math.floor(wx), iy = Math.floor(wy);
       let d1 = 9, d2 = 9, c1 = 0, c1x = 0, c1y = 0;
       for (let a1 = -1; a1 <= 1; a1++) for (let b1 = -1; b1 <= 1; b1++) {
@@ -1594,7 +1594,9 @@ function ribInk(path, p, w, seed) {
     if (MX) {                                                // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
       let knobInk = -Infinity;
       if (thinB < 0.5 && rollH > 0.25 && vS < 0.2) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
-      const g = 0.006 * B; sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
+      // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
+      //  gap opens where the webbing ends)
+      const g = 0.006 * B * (1 - sm(bodySd / (0.12 * hw))); sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
     }
     // the ends: the head is cut off lumpily, the tail stops where the stroke stops
     sd = Math.min(sd, s + B * 0.08 * (1 + nB), L - s + B * 0.1 * (1 + nA));
