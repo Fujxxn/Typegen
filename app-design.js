@@ -363,7 +363,10 @@ function renderLayerMat(l) {
   const pad = TGMaterial.padFor(l.material, 0) + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   const ppu = Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
   const m = layerMask(l, b, pad, ppu, true), gr = growResult(l), det = gr && l.growth.parts && l.growth.parts.detail;
-  const extra = gr ? { heightOps: growOpsPx(gr.paths, m.x0, m.y0, ppu), detail: det && det.on ? det : null } : undefined;
+  // (live parts from Growth, or parts baked into the ink: their tags carry the height profiles; app-growth.js)
+  const baked = !gr && l.kind === 'ink' && l.paths.some(p => p.grow) ? l.paths.filter(p => p.grow) : null;
+  const extra = gr ? { heightOps: growOpsPx(gr.paths, m.x0, m.y0, ppu), detail: det && det.on ? det : null }
+    : baked ? { heightOps: growOpsPx(baked, m.x0, m.y0, ppu), detail: l.material.detail || null } : undefined;
   m.g.putImageData(new ImageData(TGMaterial.shade(m.alpha, m.w, m.h, ppu, l.material, extra), m.w, m.h), 0, 0);
   return { key, want, canvas: m.canvas, x0: m.x0, y0: m.y0, ppu };
 }

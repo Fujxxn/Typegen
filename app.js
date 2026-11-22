@@ -135,12 +135,25 @@ function cleanStrokes(arr) {
           return o;
         });
 }
+// a baked Growth part's tag: { kind, profile: { type, h, w, along: [4 numbers] | line: [even count of numbers] } }
+function cleanGrowTag(g) {
+  if (!g || typeof g !== 'object' || !['blade', 'thorn', 'bone', 'rib', 'rim', 'hole'].includes(g.kind)) return null;
+  const p = g.profile;
+  if (!p || typeof p !== 'object' || !['tube', 'ridge', 'blade', 'knob', 'hole'].includes(p.type) || !Number.isFinite(+p.h) || !Number.isFinite(+p.w)) return null;
+  const nums = a => Array.isArray(a) && a.every(v => Number.isFinite(+v)) ? a.map(Number) : null;
+  const out = { kind: g.kind, profile: { type: p.type, h: +p.h, w: +p.w } };
+  if (nums(p.along) && p.along.length === 4) out.profile.along = nums(p.along);
+  else if (nums(p.line) && p.line.length >= 4 && p.line.length % 2 === 0) out.profile.line = nums(p.line).slice(0, 20000);
+  else return null;
+  return out;
+}
 function cleanPaths(arr) {
   return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.length >= 2).map(pt => ({
         closed: pt.closed !== false,
         ...(pt.cut ? { cut: true } : {}),
         ...(pt.guide ? { guide: true, ext: Number.isFinite(+pt.ext) ? +pt.ext : 0.3 } : {}),
         ...(pt.fill ? { fill: true } : {}),
+        ...(cleanGrowTag(pt.grow) ? { grow: cleanGrowTag(pt.grow) } : {}),      // (a part baked from Growth: its kind and height profile)
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
         ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(0.01, +v || 0.01)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
         ...(pt.fill && Array.isArray(pt.seed) && pt.seed.length === 2 ? { seed: [+pt.seed[0] || 0, +pt.seed[1] || 0] } : {}),
@@ -236,6 +249,7 @@ function cleanLook(l, out) {
     for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
     if (m.glow !== undefined) out.material.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
     if (m.stipple && typeof m.stipple === 'object') out.material.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
+    if (m.detail && typeof m.detail === 'object') out.material.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
   }
   const gw = cleanGrowth(l.growth, n);   // parts grown from the layer's skeleton (growth.js)
   if (gw) out.growth = gw;
@@ -668,8 +682,8 @@ function vectorContours(g, out) {
     }
     flushCuts();
     const i = adds.indexOf(p), [x, y] = polys[i][0];
-    let depth = 0;
-    polys.forEach((q, j) => { if (j !== i && inPoly(q, x, y)) depth++; });
+    let depth = 0;      // (a part baked from Growth is always ink, and never makes another path a hole: it overlaps on purpose)
+    if (!p.grow) polys.forEach((q, j) => { if (j !== i && !adds[j].grow && inPoly(q, x, y)) depth++; });
     const clockwise = polyArea(polys[i]) > 0;
     out.push(pathContour(clockwise === (depth % 2 === 0) ? p.nodes : reversedNodes(p.nodes)));
   }

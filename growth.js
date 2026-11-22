@@ -562,6 +562,29 @@ function grow(alpha, w, h, place, growth) {
   return { paths, heightOps: all.map(p => ({ kind: p.kind, profile: p.profile })), reach: Math.max(0, reach) / ppu };
 }
 
-const TGGrowth = { distanceField, skeleton, rng, parts, grow, newGrowth, PRESETS, PRESET_MATERIAL, DEFAULTS };
+// A mask's own outline as Typegen paths in units (Bake turns a text layer's letters into these): every edge loop,
+// simplified, sharp where it turns hard, smooth elsewhere. Counters come out as loops of their own; the ink's
+// nesting rule makes them holes.
+function outline(alpha, w, h, place) {
+  const { x0, y0, ppu } = place, out = [];
+  for (const e of edgeLoops(alpha, w, h)) {
+    const pts = e.pts.map(p => ({ x: p.x, y: p.y, r: 0 }));
+    if (pts.length < 6) continue;
+    let far = 0, fd = -1;                       // (a closed loop is split at its farthest point: each half simplified on its own)
+    pts.forEach((p, i) => { const d = (p.x - pts[0].x) ** 2 + (p.y - pts[0].y) ** 2; if (d > fd) { fd = d; far = i; } });
+    const keep = [...simplify(pts.slice(0, far + 1), 0.6).slice(0, -1), ...simplify([...pts.slice(far), pts[0]], 0.6).slice(0, -1)];
+    if (keep.length < 3) continue;
+    const n = keep.length;
+    const marked = keep.map((p, i) => {
+      const a = keep[(i - 1 + n) % n], b = keep[(i + 1) % n];
+      const [ax, ay] = norm(p.x - a.x, p.y - a.y), [bx, by] = norm(b.x - p.x, b.y - p.y);
+      return { x: x0 + p.x / ppu, y: y0 + p.y / ppu, c: ax * bx + ay * by < 0.55 };      // (a turn of more than ~57 degrees is a corner)
+    });
+    out.push({ closed: true, nodes: toNodes(marked) });
+  }
+  return out;
+}
+
+const TGGrowth = { distanceField, skeleton, rng, parts, grow, newGrowth, outline, PRESETS, PRESET_MATERIAL, DEFAULTS };
 if (typeof module !== 'undefined') module.exports = TGGrowth; else window.TGGrowth = TGGrowth;
 })();

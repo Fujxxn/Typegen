@@ -170,7 +170,8 @@ function growthSettings(l) {
     return b;
   }));
   rows.push(looks);
-  rows.push(tools(pAction('shuffle', 'Re-roll: grow the parts again from a new seed', () => { checkpoint(); l.growth.seed = (Math.random() * 1e9) | 0; propDone(); })));
+  rows.push(tools(pAction('shuffle', 'Re-roll: grow the parts again from a new seed', () => { checkpoint(); l.growth.seed = (Math.random() * 1e9) | 0; propDone(); }),
+    pAction('convert', l.kind === 'text' ? 'Bake: the letters and their parts become a drawing layer you can edit point by point (the text is kept, hidden)' : 'Bake: the parts become paths of this layer you can edit point by point', () => { growBake(l); })));
   for (const [key, name, icon, sliders] of GROW_PARTS) {
     const part = gw.parts[key] || (gw.parts[key] = { ...TGGrowth.DEFAULTS[key] });
     rows.push(pRow(icon, name, pToggle(icon, name, () => !!part.on, v => { part.on = v; })));
@@ -178,6 +179,60 @@ function growthSettings(l) {
       rows.push(growSlider(pSlider(icon, title, min, max, step, () => part[k] ?? TGGrowth.DEFAULTS[key][k], v => { part[k] = v; }, fmt)));
   }
   return rows;
+}
+
+/* ----- Bake: the grown parts become ordinary paths ----- */
+// a text layer's own point -> where it shows on the canvas (its distortion, then its turn and slant)
+function localToWorld(l, x, y) {
+  let p = [x, y];
+  if (isBox(l) && ((typeof warpOf === 'function' && warpOf(l)) || (typeof meshOf === 'function' && meshOf(l)))) {
+    const b = boxOf(l), f = boxMap(l);
+    if (f && b.w && b.h) p = f((x - b.x) / b.w, (y - b.y) / b.h);
+  }
+  return isBox(l) ? tfPoint(l, p[0], p[1]) : p;
+}
+function growMapPath(l, p) {
+  const M = (x, y) => localToWorld(l, x, y), out = { ...p, nodes: p.nodes.map(n => { const [x, y] = M(n.x, n.y), [ix, iy] = M(n.ix, n.iy), [ox, oy] = M(n.ox, n.oy); return { x, y, ix, iy, ox, oy, c: n.c }; }) };
+  if (p.grow) {
+    const pr = p.grow.profile, o = { ...pr };
+    const [ax, ay] = M(0, 0), [bx, by] = M(1, 0), [cx, cy] = M(0, 1), s = Math.sqrt(Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))) || 1;   // (how much it is scaled)
+    o.h = pr.h * s; o.w = pr.w * s;
+    if (pr.along) o.along = [...M(pr.along[0], pr.along[1]), ...M(pr.along[2], pr.along[3])];
+    if (pr.line) { o.line = []; for (let i = 0; i < pr.line.length; i += 2) o.line.push(...M(pr.line[i], pr.line[i + 1])); }
+    out.grow = { kind: p.grow.kind, profile: o };
+  }
+  return out;
+}
+// Ink: the parts join the layer's paths (holes last, as cuts), tagged with their kind and height profile, so they stay
+// ink and shade as they did live. Text: a new drawing layer just above gets the letters (traced from the text) and the
+// parts, with the text's look; the text is hidden, not deleted. One undo step either way.
+function growBake(l) {
+  const gr = growResult(l);
+  if (!gr || gr.key !== growKeyOf(l) || !gr.paths.length) { toast(gr && gr.paths && !gr.paths.length ? 'Nothing has grown on this layer' : 'Still growing: try again in a moment'); return false; }
+  checkpoint();
+  const parts = JSON.parse(JSON.stringify(gr.paths)), adds = parts.filter(p => !p.cut), cuts = parts.filter(p => p.cut);
+  const det = l.growth.parts && l.growth.parts.detail;      // (surface detail outlives the growth: it goes with the material)
+  if (l.material && det && det.on) l.material.detail = { pits: det.pits, wrinkles: det.wrinkles, scratches: det.scratches };
+  if (l.kind === 'ink') {
+    l.paths = [...l.paths, ...adds, ...cuts];
+    delete l.growth;
+    designCache.delete(l);
+  } else {
+    const b = ownBounds(l), ppu = Math.min(200, 1600 / Math.max(b[2] - b[0] + 0.4, b[3] - b[1] + 0.4));
+    const m = layerMask(l, b, 0.2, ppu, false);
+    const letters = TGGrowth.outline(m.alpha, m.w, m.h, { x0: m.x0, y0: m.y0, ppu: m.ppu });
+    const ink = { ...newInkLayer(l.name), paths: [...letters, ...adds, ...cuts].map(p => growMapPath(l, p)) };
+    for (const k of LOOK_KEYS) if (l[k] !== undefined && !['growth', 'rot', 'skx', 'sky', 'warp', 'mesh', 'bg', 'flipX', 'flipY'].includes(k)) ink[k] = JSON.parse(JSON.stringify(l[k]));
+    if (!ink.color) ink.color = l.color || '#111111';
+    if (l.board) ink.board = l.board;
+    ink.opacity = l.opacity;
+    const ls = font.design.layers;
+    ls.splice(ls.indexOf(l) + 1, 0, ink);
+    l.visible = false;
+    font.design.active = ink.id;
+  }
+  draw(); renderLayers(); scheduleSave();
+  return true;
 }
 
 // a layer's bounds grown by its parts (units, untransformed)

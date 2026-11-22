@@ -163,6 +163,13 @@ test('switching one part off leaves the others as they were', () => {
 test('grow on empty mask returns no paths', () => {
   assert.deepEqual(S.grow(empty(40, 40), 40, 40, P, S.newGrowth('bone', 1)).paths, []);
 });
+test('outline: a ring traces to an outside loop and a counter, as smooth closed paths in units', () => {
+  const ps = S.outline(ring(60, 20), 160, 160, { x0: 100, y0: 0, ppu: 10 });
+  assert.equal(ps.length, 2);
+  for (const p of ps) { assert.ok(p.closed && p.nodes.length >= 8 && p.nodes.length < 80, String(p.nodes.length)); assert.ok(p.nodes.every(n => n.x > 100 && n.x < 116)); }
+  const r = ps.map(p => Math.max(...p.nodes.map(n => Math.hypot(n.x - 108, n.y - 8)))).sort((a, b) => a - b);
+  assert.ok(Math.abs(r[0] - 5) < 0.3 && Math.abs(r[1] - 7) < 0.3, String(r));
+});
 test('presets name their material', () => {
   assert.equal(S.PRESET_MATERIAL.bone.type, 'bone'); assert.ok(S.PRESET_MATERIAL.bone.stipple.on);
   assert.equal(S.PRESET_MATERIAL.gelBlades.type, 'gel');
