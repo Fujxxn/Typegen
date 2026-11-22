@@ -257,9 +257,9 @@ void main() {
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
-    float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.07 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
+    float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.035 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.1 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.05 * nB + 0.03 * nC) * nzS - 0.05 * ((int(floor(phi * 1.7 + 0.5)) & 1) == 1 ? 1.0 : -1.0) - 0.05 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.06 * organic * nA + 0.05 * nB) * nzS + 0.06 * ((int(floor(phi * 2.5)) & 1) == 1 ? 1.0 : -1.0) + (0.08 * max(0.0, nD) + 0.03 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - (0.62 - 0.52 * rollH) * cbM - (0.05 * nB + 0.03 * nC) * nzS - 0.02 * ((int(floor(phi * 1.7 + 0.5)) & 1) == 1 ? 1.0 : -1.0) - 0.02 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.17 * flatH + 0.1 * rollH) * cbM + (0.06 * organic * nA + 0.05 * nB) * nzS + 0.02 * ((int(floor(phi * 2.5)) & 1) == 1 ? 1.0 : -1.0) + (0.03 * max(0.0, nD) + 0.02 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -292,14 +292,20 @@ void main() {
       vec3 V = krRow(kv, 0).xyz;
       float uL = spacing * 2.0 / 1.2, halfL = (one ? 1.0 : 2.0) * uL / 2.0, vv = vS - v0HM, da = (phi - float(kv)) * uL + (vv > 0.0 ? 0.03 : -0.03) * (V.z - 0.5);
       float endSd = halfL - abs(da) - 0.04, seamSd = 9.0, hA, hV, hcA, hcV; bool on;
-      if (one) { float s1 = vv >= 0.0 ? 1.0 : -1.0, r = s1 > 0.0 ? V.x : V.y; seamSd = abs(vv - 0.04 * (abs(fract(phi * 2.0) * 2.0 - 1.0) * 2.0 - 1.0)) - 0.055; hcV = s1 * (0.27 + 0.05 * r); hcA = (V.z - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0.0 ? V.y : V.x); on = r < 0.9; }
+      if (one) { float s1 = vv >= 0.0 ? 1.0 : -1.0, r = s1 > 0.0 ? V.x : V.y; seamSd = abs(vv) - 0.3; hcV = s1 * (0.27 + 0.05 * r); hcA = (V.z - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0.0 ? V.y : V.x); on = false; }
       else { float sa = da >= 0.0 ? 1.0 : -1.0, r = sa > 0.0 ? V.x : V.y; hcA = sa * halfL * 0.5; hcV = 0.1 + 0.12 * r; hA = halfL * 0.26; hV = 0.085 + 0.04 * (sa > 0.0 ? V.y : V.x); on = r < 0.9; }
       float sh = (V.z - 0.5) * 0.9, ha = abs(da - hcA - sh * (vv - hcV)) / hA, hb = abs(vv - hcV) / hV, holeSd = on ? (max(ha, hb) - 1.0) * min(hA, hV) : 9.0;
       if (on && uHasCells == 1 && uQuick == 0) {                // the hole is one of the reference's own spine cells
         vec4 Hc = krRow(kv, 5); bool hF = one ? vv >= 0.0 : da >= 0.0; float rr = min(hA, hV) * 1.3;
         holeSd = -shapeSd(int(hF ? Hc.x : Hc.z), hF ? Hc.y : Hc.w, 1.0, da - hcA, vv - hcV, rr);
       }
-      coreSd = min(min(bodySd, endSd * hw), min(seamSd * hw, holeSd * hw));
+      coreSd = min(min(bodySd, (one ? 9.0 : endSd) * hw), min(seamSd * hw, holeSd * hw));
+      if (one) {                                               // the middle column: one cell to two rib periods, a dealt spine cell
+        int kI = 2 * int(floor(phi / 2.0 + 0.5)); float daI = (phi - float(kI)) * uL;
+        float iSd = 0.18 - (max(abs(daI), abs(vv)) * 0.65 + (abs(daI) + abs(vv)) * 0.35);
+        if (uHasCells == 1 && uQuick == 0) { vec4 Hi = krRow(kI, 5); iSd = shapeSd(int(Hi.x), Hi.y, 1.0, daI, vv, 0.23); }
+        coreSd = max(coreSd, min(iSd, 0.31 - abs(vv)) * hw);
+      }
     }
   }
   // ---- spray
@@ -322,7 +328,7 @@ void main() {
       if (clawFar(uKnobBase + ki)) frontInk = max(frontInk, dK); else knobInk = max(knobInk, dK);
     }
     if (thinB < 0.5 && vS < 0.4) {                             // angular lines: a faceted wobble on the vertebrae's edges (see ribInk)
-      float jag = 0.015 * B * ((abs(fract((X0 + Y0) / (0.062 * B)) - 0.5) + abs(fract((X0 - Y0) / (0.047 * B)) - 0.5)) * 2.0 - 1.0);
+      float jag = 0.0 * B * ((abs(fract((X0 + Y0) / (0.062 * B)) - 0.5) + abs(fract((X0 - Y0) / (0.047 * B)) - 0.5)) * 2.0 - 1.0);
       if (knobInk > -INF) knobInk += jag;
       if (frontInk > -INF) frontInk += jag;
     }

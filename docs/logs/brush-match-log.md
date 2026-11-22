@@ -2445,3 +2445,19 @@ User, on the tube round: "why is there a thing on its head ?" and "yoou made the
 - The rim with claws added for the tube's open end is removed: it read as a cap stuck on the head.
 - The head is at full size right to the start of the stroke: no start ramp on the width (it was 0.8 rising to 1; before that 0.45), the pen's light start is ignored over the first third (the width takes max(pressure, 1 - sm(s / 0.35 L))), ribs at the head are full length (they ramped up from 0.72), and where the head is seen from the back its ribs are up to 1.6 times longer over the first quarter of the stroke. The taper from 1.22 at the head to 0.8 before the tail stays.
 Seen (passes/ribcage/tube-2.png): a wide blunt head with full hoops, narrowing toward the tail. Card: 0.014 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
+
+## Change: Ribcage Mixed, how the vertebrae are drawn; clean lines; the arm's middle column — 2026-11-22
+User, with three marked pictures: "u still havnt implemented the pairing. check the difference in pattern in the tail and i want the ribs to make almost a full circle with its pair"; then "check how our output vertebrae differs from reference ....the way its drawn"; then "our output is too rugged".
+How ours differed from the reference (the crop under the loop, passes/ribcage/pairs-2-bottom.png):
+1. shape - the reference's vertebra is a slim finger, its sides near parallel, a small round head hardly wider than the neck; ours was a pawn: a ball on a wide cone;
+2. pairs - each tall one has a shorter one DIRECTLY in front of it (A1 / A2); ours stood the short one off to the side, mostly hidden behind the tall one's cone;
+3. heights - the reference's differ a good deal; ours were near alike;
+4. the mass - a low lumpy band with few small holes; ours a deep slab with large holes;
+5. line - the reference's is clean, with straight runs and corners; ours had a faceted wobble on it (my reading of "angular"): rugged.
+Changed (its fork; rib-gpu.js follows the field changes):
+- vertebra: radius 0.66 of the seed's (was 0.76), the seed's wide foot capped at 1.15 of its middle (no cone), no foot flare on the tall ones; heights 0.72 to 1.52 of the seed; the front lobe 0.6 to 0.76, at its partner's own place (0.28 of a rib period along), on its broad foot;
+- clean lines: the faceted wobble is off, the stepped edges 0.02 (were 0.06 / 0.05), drips and lobes 0.03 / 0.02, the ribs' point jitter 0.006 (was 0.022), width notches and bumps 1.5 % each (were 6 / 7 %) in a range of 0.95 to 1.05, the seed's sideways wander 0.07 (was 0.11);
+- the arm (seen from the back): one middle column - a clear channel 0.3 either side of the spine line with one cell to two rib periods, each a dealt spine-cell seed - between two unbroken side strips (cut into blocks they drew as a row of boxes); ribs start outside the channel; one rib pair to a period (the in-between rib mostly gone there).
+Tried and taken out: the head's rib pair as an almost full circle. Turned on over the head's first sixth it stripped the head of its ribs and left stray arcs; turned on for the first pair alone it drew one long half arc. NOT done.
+Seen (passes/ribcage/clean-1-bottom.png, clean-1-whole.png): slim round-headed fingers of different heights with a small one in front of several, clean lines. Still unlike: the mass under them is flatter and more slab-like than the reference's lumpy one; the front lobes read as rings more than as small fingers.
+Card: 0 % of ink differs on the test letter, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
