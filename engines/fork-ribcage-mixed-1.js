@@ -1345,7 +1345,7 @@ function ribInk(path, p, w, seed) {
         // (a hoop seen partly from the back comes round and heads home again: drawn that far it is a closed loop standing
         //  off the body. A rib stops where its distance from the spine stops growing, a touch past it.)
         const thMax = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0.8 * flat, curl = 0.28 * flat;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
-        const v0 = -0.45 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
+        const v0 = -0.1 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
         let wob = null;
         let wpr = null, wTop = 0;
@@ -1532,37 +1532,54 @@ function ribInk(path, p, w, seed) {
   // whose thickness along it is read off a dealt spine-cell seed (rib.cells: the outline's half height at five places
   // along its long axis), a gap to the next one. Where the cage is rolled onto its side the vertebra carries its
   // process: a stalk with a bulb standing off its back end toward the inside, leaning back (in runs, as before).
+  // Mixed's vertebrae (user, with a crop of the reference's spine: "i need seeds similar to reference image that looks
+  // like proper vertebrae columns"). VERT_SEEDS are the reference's own spine lobes - the finger lobes with rounded
+  // heads that stand in a row along the free edge of the body, round the bottom of the loop - cut out of the reference
+  // unrolled along its centre line by training-data/ribseeds/extract_vertebrae.py (vertebrae.json): each a skeleton,
+  // points up its middle [a, o, r] in body widths (a along the stroke from its foot, o toward the free side from the
+  // centre line, r the radius there). They are dealt like every other seed (library name rib.vertebrae), one to two
+  // rib pairs - the reference's lobes stand 0.31 body widths apart - sometimes mirrored, and stand as tall as the cage
+  // is rolled; where it is seen from the back there is the column of small round beads instead.
+  const VERT_SEEDS = [[[0, 0.0479, 0.0667], [0.001, 0.0854, 0.0656], [0.0375, 0.1208, 0.0292], [0.0167, 0.1583, 0.0458], [0.0021, 0.1938, 0.05], [-0.0073, 0.2313, 0.049], [-0.0104, 0.2667, 0.0437], [-0.0167, 0.2844, 0.0262]], [[0, 0.0187, 0.0792], [0, 0.0604, 0.0792], [0.0115, 0.1, 0.049], [0.0073, 0.1396, 0.0427], [0.0021, 0.1812, 0.05], [0.0031, 0.2208, 0.0573], [0.0063, 0.2604, 0.0542], [0.0042, 0.2802, 0.0325]], [[0, -0.0021, 0.0667], [0.0219, 0.0437, 0.0885], [-0.0187, 0.0896, 0.0479], [-0.0104, 0.1333, 0.0479], [0.0021, 0.1792, 0.0375], [0.0021, 0.2229, 0.0688], [0.0115, 0.2687, 0.076], [0.0229, 0.2906, 0.0456]], [[0, 0.0729, 0.0542], [-0.0198, 0.0979, 0.074], [-0.0615, 0.1229, 0.0635], [-0.0865, 0.1479, 0.0635], [-0.1073, 0.1729, 0.0677], [-0.1167, 0.1979, 0.0583], [-0.1313, 0.2229, 0.0437], [-0.1281, 0.2354, 0.0262]]];
   const knobGeo = new Map();
   const halfAt = (P, x) => { let h = 0; for (let j = 0; j < P.length; j += 2) if (Math.abs(P[j] - x) < 0.3) h = Math.max(h, Math.abs(P[j + 1])); return h > 0 ? h : 0.7; };
   const knobOf = kp => {
     if (knobGeo.has(kp)) return knobGeo.get(kp);
     let C = null;
     const fiM = phiAt(kp), hwM = fiM >= 0 ? at(HW, fiM) : 0, roll = fiM >= 0 ? at(RM, fiM) : 0;
-    // (toward the head of an upright run the vertebrae are seen face-on and big: a column of large rounded cells, one
-    //  to three rib pairs - the reference's left side)
-    const headF = fiM >= 0 ? (1 - sm(at(S, fiM) / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) : 0, bigV = false;   // (taken out: an outlined solid that size reads as a stamped box however uneven; the reference's are holes in a mass. headF kept for a later try.)
-    if (fiM >= 0 && hwM > hw0 * 0.62 && (bigV ? ((kp % 3) + 3) % 3 === 0 : kp % 2 === 0 || roll < 0.3)) {       // (one bone to two rib pairs, so there is a clear gap between bones)
-      const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the inside
-      const flatK = 1 - sm(roll / 0.3), v0 = -0.45 * roll + 0.03 * flatK * (((kp % 2) + 2) % 2 === 0 ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
-      const bead = roll < 0.3, hl = p.spacing * 2 * hwM * (bigV ? 0.45 : bead ? 0.025 : 0.3), W = hwM * (bigV ? 0.27 : bead ? 0.145 : 0.09) * (0.85 + 0.3 * rnd(kp, 75));
-      const P = cellPolys.length ? cellPolys[dealSeed(cellPolys, 'rib.cells', kp * 3 + 1)] : null, pr = x => P ? clamp(halfAt(P, x) * 1.25, 0.5, 1.2) : 1;
-      const proc = roll > 0.3 && rnd(kp, 70) < 0.85 && rnd(Math.floor(kp / 8), 74) < 0.9;
-      C = { n: 5, px: [], py: [], hw: [] };
-      if (proc) {
-        const Lk = hwM * (0.5 + 0.28 * rnd(kp, 71)) * (0.4 + 0.6 * roll), lean = -0.25 + 0.2 * (rnd(kp, 72) - 0.5), sc = Math.sqrt(hwM / hw0) * (0.8 + 0.4 * rnd(kp, 73)) * B;
-        [[-hl, 0, W * pr(-0.6)], [0, 0, W * pr(0)], [hl, 0, W * pr(0.6)], [hl, 0.55, 0.013 * sc], [hl, 1, 0.042 * sc]].forEach(([al, ou, w]) => {
-          C.px.push(cx + tx * (al + lean * ou * Lk) + ix * ou * Lk); C.py.push(cy + ty * (al + lean * ou * Lk) + iy * ou * Lk); C.hw.push(w); });
-      } else if (bead || bigV) [0, 1, 2, 3, 4].forEach(j => {
-        // a blob, not a box: five uneven discs set ROUND a middle (not in a row - a row of discs is a capsule, and a
-        // capsule reads as a stamped rounded rectangle), a little longer along the body, each sized off the dealt seed
-        const ang = j * 1.2566 + (rnd(kp, 81 + j) - 0.5) * 1.1, rr = W * 0.4 * (0.55 + 0.9 * rnd(kp, 86 + j)), el = bigV ? 1.45 : 1.15;
-        C.px.push(cx + tx * Math.cos(ang) * rr * el + ix * Math.sin(ang) * rr); C.py.push(cy + ty * Math.cos(ang) * rr * el + iy * Math.sin(ang) * rr);
-        C.hw.push(W * (0.5 + 0.32 * rnd(kp, 76 + j)) * (0.8 + 0.2 * pr(Math.cos(ang) * 0.7))); });
-      else [-1, -0.5, 0, 0.5, 1].forEach((u, j) => {      // (on a bend: a slim uneven swelling of the cord)
-        const off = j > 0 && j < 4 ? (rnd(kp, 81 + j) - 0.5) * 0.4 * W : 0, ell = [0.48, 0.86, 1, 0.82, 0.44][j] * (0.85 + 0.3 * rnd(kp, 76 + j));
-        C.px.push(cx + tx * hl * u + ix * off); C.py.push(cy + ty * hl * u + iy * off); C.hw.push(W * ell * (0.75 + 0.25 * pr(u * 0.7))); });
-      const mg = 0.05 * B;
-      C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
+    if (fiM >= 0 && hwM > hw0 * 0.62) {
+      const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the free side
+      const rs = sm((roll - 0.3) / 0.35), even = ((kp % 2) + 2) % 2 === 0;
+      if (rs > 0.05) {
+        // (every second place the tall lobe; between two of them, six times in ten, a low one - the reference has small
+        //  bumps standing in front of and between its fingers)
+        const low = !even;
+        if (even || rnd(kp, 78) < 0.6) {
+          const V = VERT_SEEDS[dealSeed(VERT_SEEDS, 'rib.vertebrae', kp)], bwL = 2 * hwM, k = (0.88 + 0.26 * rnd(kp, 75)) * (low ? 0.6 : 1), mir = rnd(kp, 77) < 0.5 ? -1 : 1, lean = (rnd(kp, 72) - 0.5) * 0.1;
+          const cx = at(PX, fiM), cy = at(PY, fiM);
+          C = { n: V.length, px: [], py: [], hw: [] };
+          let top = 0;
+          for (const [a, o, r] of V) {
+            const ou = o * (0.35 + 0.65 * rs) * k * 1.15 * bwL, al = (a * mir + lean * o) * k * bwL, w = Math.max(0.01 * B, r * k * bwL * 0.88 * (0.8 + 0.2 * rs));
+            C.px.push(cx + tx * al + ix * ou); C.py.push(cy + ty * al + iy * ou); C.hw.push(w); top = Math.max(top, w);
+          }
+          const mg = top + 0.03 * B;
+          C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
+        }
+      } else if (roll < 0.3) {
+        // seen from the back: one small round bead a rib pair down the middle - five uneven discs set ROUND a middle (a
+        // row of discs is a capsule, and a capsule reads as a stamped box), each sized off a dealt spine-cell seed
+        const flatK = 1 - sm(roll / 0.3), v0 = -0.1 * roll + 0.03 * flatK * (even ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
+        const W = hwM * 0.145 * (0.85 + 0.3 * rnd(kp, 75));
+        const P = cellPolys.length ? cellPolys[dealSeed(cellPolys, 'rib.cells', kp * 3 + 1)] : null, pr = x => P ? clamp(halfAt(P, x) * 1.25, 0.5, 1.2) : 1;
+        C = { n: 5, px: [], py: [], hw: [] };
+        [0, 1, 2, 3, 4].forEach(j => {
+          const ang = j * 1.2566 + (rnd(kp, 81 + j) - 0.5) * 1.1, rr = W * 0.4 * (0.55 + 0.9 * rnd(kp, 86 + j));
+          C.px.push(cx + tx * Math.cos(ang) * rr * 1.15 + ix * Math.sin(ang) * rr); C.py.push(cy + ty * Math.cos(ang) * rr * 1.15 + iy * Math.sin(ang) * rr);
+          C.hw.push(W * (0.5 + 0.32 * rnd(kp, 76 + j)) * (0.8 + 0.2 * pr(Math.cos(ang) * 0.7))); });
+        const mg = 0.05 * B;
+        C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
+      }
     }
     knobGeo.set(kp, C);
     return C;
@@ -1576,7 +1593,7 @@ function ribInk(path, p, w, seed) {
     return polySd(lx, ly, P) * r;
   };
   // the field: from the provider when one is set and takes this stroke (it is handed all the loop below reads), else worked out here
-  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, mix: p.style === 'mixed' ? { RM, knobOf, pore: p.pore * 1.05, J: quick ? 6 : 7, inv: quick ? 4 : 8 } : null, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
+  const given = !!RIB_FIELD && !bands && RIB_FIELD({ v: p.style === 'mixed' ? 2 : 1, mix: p.style === 'mixed' ? { RM, knobOf, pore: p.pore * 0.8, J: quick ? 6 : 7, inv: quick ? 4 : 8 } : null, F, GW, GH, cs, x0, y0, B, hw0, L, n, p, seed, quick, uMax, coreW, BEST, SS, DD, FI, near, pts, S, stp, HW, A, PH, TY, nz: [nzA, nzB, nzC, nzD], nzBox: [NX0, NY, NX1], hooks, rnd, rand01, clawOf, cellPolys, dotPolys, seedClaws: !!seedClaws, deal: dealSeed }) === true;
   if (!given) near();
   for (let k = given ? N : 0; k < N; k++) {
     if (BEST[k] === Infinity) { if (hooks.length) { const h = hookSd(k); if (h > -B) F[k] = Math.exp(clamp(h / cs, -30, 30)); } continue; }
@@ -1655,10 +1672,10 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
     const cbM = 1 - 0.7 * thinB, flatH = 1 - sm(rollH / 0.3), zg = 0.03 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
-    const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.13 * p.organic * nA + 0.1 * nB) * nzS + (0.13 * Math.max(0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const v0H = -0.1 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - (0.5 - 0.4 * rollH) * cbM - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.1 * rollH) * cbM + (0.13 * p.organic * nA + 0.1 * nB) * nzS + (0.13 * Math.max(0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
-      const pore = MX ? p.pore * 1.05 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
+      const pore = MX ? p.pore * 0.8 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
       const ix = Math.floor(wx), iy = Math.floor(wy);
       let d1 = 9, d2 = 9, c1 = 0, c1x = 0, c1y = 0;
       for (let a1 = -1; a1 <= 1; a1++) for (let b1 = -1; b1 <= 1; b1++) {
@@ -1684,7 +1701,7 @@ function ribInk(path, p, w, seed) {
       //  on the user's drawing in the app.)
       // (items 21 to 24: on a bend too there is a channel, a thin one, so the spinal cord shows as a line with white
       //  either side; the inner strip is wider now, so it does not break into dashes as the first channel's did)
-      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - Math.max(0.15, 0.25 * flatH, 0)) * hw);
+      if (MX && flatH > 0.15) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - 0.25 * flatH) * hw);   // (the beads' channel, on an upright run only)
     }
     // ---- spray: a dot or dash flicked off the end of a rib, on its own line
     let dropSd = -Infinity;
@@ -1697,7 +1714,7 @@ function ribInk(path, p, w, seed) {
     // Mixed: a claw lies over the lattice it starts in, a pen-wide gap round it, so its root shows as a rib across the body
     if (MX) {                                                // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
       // the spinal cord: a thin line down the middle of the channel, threading the vertebrae
-      let knobInk = narrow > 0 && thinB < 0.5 && flatH < 0.6 ? (0.03 - Math.abs(vS - v0H)) * hw : -Infinity;   // (no cord on an upright run: there the beads stand apart, a column of small round blobs as on the reference's arm)   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
+      let knobInk = -Infinity;   // (no drawn cord: the reference's spine is the row of vertebra lobes on its lumpy mass)   // (no cord on an upright run: there the beads stand apart, a column of small round blobs as on the reference's arm)   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
       if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
       // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
       //  gap opens where the webbing ends)
