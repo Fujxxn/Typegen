@@ -283,7 +283,8 @@ function paintWarped(c, l, forExport, k) {
     fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
-    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, for letters that overhang and for the background
+    const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
+    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + Math.max(l.size * 0.15, reach + 0.05) + textBgReach(l);      // room for an outline, for letters that overhang (or grown parts: app-growth.js) and for the background
     const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
     tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
     if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }

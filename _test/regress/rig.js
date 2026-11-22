@@ -624,6 +624,24 @@
       const tl = T.newTextLayer('S', 10, -4); tl.size = 6; T.insertLayer(tl); tl.growth = TGGrowth.newGrowth('gelBlades', 5); T.refresh();
       await until(() => settled(tl), 4000, 'the text layer\'s growth never rendered');
       need(T.growthPaths(tl).some(p => p.grow.kind === 'blade'), 'no blades on the text layer');
+      // distorted (perspective corners): the blades are drawn whole, not cut off at the letters' own margin
+      tl.color = '#111111'; Object.assign(tl.growth.parts.blades, { length: 6, sweep: 0, sweepAmt: 1 }); T.refresh();      // (long blades swept sideways: past the letters' own margin)
+      await until(() => settled(tl), 4000, 'long blades never grew');
+      tl.warp = [0.3, 0, -0.3, 0, 0, 0, 0, 0]; T.refresh(); await wait(60);
+      const tips = T.growthPaths(tl).filter(p => p.grow.kind === 'blade').map(p => { const [rx, ry, tx, ty] = p.grow.profile.along; return [rx + (tx - rx) * 0.8, ry + (ty - ry) * 0.8]; });
+      const g3 = document.createElement('canvas').getContext('2d'), far = [];
+      for (const p of T.growthPaths(tl).filter(q => q.grow.kind === 'blade')) {
+        const poly = new Path2D(); p.nodes.forEach((n, i) => (i ? poly.lineTo(n.x, n.y) : poly.moveTo(n.x, n.y))); poly.closePath();
+        const [rx, ry, tx, ty] = p.grow.profile.along;
+        for (let k = 0.95; k > 0.6; k -= 0.03) { const x = rx + (tx - rx) * k, y = ry + (ty - ry) * k; if (g3.isPointInPath(poly, x, y)) { far.push([x, y]); break; } }      // (as near the point as the blade still has body)
+      }
+      const shown = far.filter(([x, y]) => { const [wx, wy] = window.localToWorld(tl, x, y), q = cvAt(wx, wy); return q[0] < 160; });
+      const lay = T.textLayout(tl), out = ([x, y]) => Math.max(tl.x - x, x - (tl.x + lay.w), tl.y - y, y - (tl.y + lay.h));
+      const beyond = far.filter(q => out(q) > tl.size * 0.15 + 0.02);      // (past the letters' own margin: where the cut was)
+      res.warp = { far: far.length, beyond: beyond.length, shown: shown.length };
+      need(beyond.length >= 1, 'too few blades past the margin: ' + beyond.length + ' max out ' + Math.max(...far.map(out)).toFixed(2) + ' box ' + [tl.x, tl.y, lay.w, lay.h].map(v => (+v).toFixed(2)) + ' far ' + far.length);
+      need(beyond.every(q => shown.includes(q)), `blades cut off on distorted text: ${beyond.filter(q => shown.includes(q)).length} of ${beyond.length} far points drawn`);
+      tl.warp = undefined; delete tl.warp; T.refresh();
       // a poster-size text layer: growth reads a small mask, so it is quick, and the page keeps answering
       const big = T.newTextLayer('S', -2000, -2000); big.size = 4000; T.insertLayer(big); T.refresh();
       let maxGap = 0, last = performance.now();
@@ -681,6 +699,12 @@
       need(row, 'no blade length slider');
       const inp = row.querySelector('input[type=range]'); inp.value = 4.5; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
       need(Math.abs(T.design.layers.find(l => l.id === tl.id).growth.parts.blades.length - 4.5) < 1e-9, 'the slider did not set blade length');
+      // a slider pressed and let go without moving: growth goes back to full quality (a range input sends no change then)
+      const inp2 = $$('#lyProps .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths').querySelector('input[type=range]');
+      inp2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 })); await wait(20);
+      need(T.growthQuickMode(), 'pressing a Growth slider did not switch to the quick pass');
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 5 })); await wait(20);
+      need(!T.growthQuickMode(), 'letting go of a Growth slider without moving it left growth coarse');
       // switched off: the layer's bounds are its own again
       const tl4 = T.design.layers.find(l => l.id === tl.id), grownBox = T.layerBox(tl4);
       tl4.growth.off = true; T.refresh(); await wait(30);
@@ -746,6 +770,20 @@
       // saved and loaded: the tags survive
       const back = JSON.parse(T.serialize()).design.layers.find(l => l.id === il.id);
       need(back.paths.filter(p => p.grow).length === nParts, 'the grow tags were not saved');
+      // the shading data follows the part when the ink is moved, turned or a part is dragged
+      const bone = il2.paths.find(p => p.grow && p.grow.profile.along && p.grow.kind === 'bone'), a0 = bone.grow.profile.along.slice();
+      const moved = T.mapPath(bone, x => x + 1, y => y - 2);
+      need(Math.abs(moved.grow.profile.along[0] - (a0[0] + 1)) < 1e-9 && Math.abs(moved.grow.profile.along[3] - (a0[3] - 2)) < 1e-9, 'mapPath left the bone\'s profile behind');
+      const rim = il2.paths.find(p => p.grow && p.grow.profile.line), l0 = rim.grow.profile.line.slice();
+      T.turnInk(il2, 90, 0);
+      const b1 = il2.paths.find(p => p.grow && p.grow.kind === 'bone' && p.nodes.length === bone.nodes.length && p.grow.profile.along), rim1 = il2.paths.find(p => p.grow && p.grow.profile.line);
+      const bn0 = bone.nodes[0], bn1 = b1.nodes[0];
+      need(JSON.stringify(rim1.grow.profile.line) !== JSON.stringify(l0), 'turning the ink left the rim\'s profile behind');
+      need(Math.abs(Math.hypot(b1.grow.profile.along[0] - bn1.x, b1.grow.profile.along[1] - bn1.y) - Math.hypot(a0[0] - bn0.x, a0[1] - bn0.y)) < 1e-3, 'turning the ink moved the profile away from its part');
+      T.turnInk(il2, 0, 0);
+      const before = il2.paths.find(p => p.grow && p.grow.profile.along).grow.profile.along.slice(), pt = il2.paths.find(p => p.grow && p.grow.profile.along);
+      T.growShiftPath(pt, 0.5, 0.25);
+      need(Math.abs(pt.grow.profile.along[0] - before[0] - 0.5) < 1e-9 && Math.abs(pt.grow.profile.along[1] - before[1] - 0.25) < 1e-9, 'dragging a part left its profile behind');
       // a text layer
       const tl = T.newTextLayer('S', 10, -4); tl.size = 6; T.insertLayer(tl); tl.growth = TGGrowth.newGrowth('gelBlades', 5); T.refresh();
       await until(() => settled(tl), 4000, 'text growth never rendered');
@@ -790,6 +828,10 @@
       LTL.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
       need(p.letters.length === 2, 'the word did not make two letters');
       for (const L of p.letters) L.strokes.push({ w: 1.4, pts: [1, -1, 2.5, -6, 4, -1] });
+      T.pieceChanged();
+      // an old project (no growth, no material): the PNG export keeps the margin it asks for
+      const e11 = T.renderPiece(30, 1.1, 16e6), e10 = T.renderPiece(30, 1.0, 16e6);
+      need(e11 && e10 && Math.abs((e10.x0 - e11.x0) - 0.1) < 1e-9, 'the export margin changed for a word without growth: ' + (e10 && e11 && (e10.x0 - e11.x0)));
       p.growth = TGGrowth.newGrowth('gelBlades', 2); p.material = { ...LTL.newMaterial(), ...TGMaterial.PRESETS.gel, type: 'gel', glow: 0.5 };
       T.pieceChanged();
       await until(() => T.pieceGrowthShown() && T.pieceGrowthShown() === T.pieceGrowthWant(), 4000, 'the word never grew');

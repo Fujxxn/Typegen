@@ -501,6 +501,7 @@ function turnInk(l, deg, slant) {
   l.paths = l.paths.map(pt => ({ ...pt,
     ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
     ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])) })) } : {}),
+    ...(pt.grow ? { grow: growTagMap(pt.grow, at) } : {}),      // (a baked Growth part's shading turns with it)
     nodes: pt.nodes.map(n => { const p = at(n.x, n.y), i = at(n.ix, n.iy), o = at(n.ox, n.oy); return { ...n, x: r3(p[0]), y: r3(p[1]), ix: r3(i[0]), iy: r3(i[1]), ox: r3(o[0]), oy: r3(o[1]) }; }) }));
   l._rot = deg; l._skx = slant;
   designCache.delete(l);

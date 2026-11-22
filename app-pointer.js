@@ -701,7 +701,7 @@ cv.addEventListener('pointermove', e => {
     case 'pathmove': {
       const dx = p.x - drag.x, dy = p.y - drag.y;
       drag.x = p.x; drag.y = p.y;
-      for (const n of drag.path.nodes) { n.x += dx; n.ix += dx; n.ox += dx; n.y += dy; n.iy += dy; n.oy += dy; }
+      growShiftPath(drag.path, dx, dy);      // (a baked Growth part's shading moves with it: app.js)
       break;
     }
     case 'line': {

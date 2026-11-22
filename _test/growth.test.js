@@ -170,6 +170,13 @@ test('outline: a ring traces to an outside loop and a counter, as smooth closed 
   const r = ps.map(p => Math.max(...p.nodes.map(n => Math.hypot(n.x - 108, n.y - 8)))).sort((a, b) => a - b);
   assert.ok(Math.abs(r[0] - 5) < 0.3 && Math.abs(r[1] - 7) < 0.3, String(r));
 });
+test('bone preset on a ring (an O) grows real bones and ribs all round', () => {
+  const r = S.grow(ring(60, 20), 160, 160, P, S.newGrowth('bone', 9));
+  const bones = r.paths.filter(p => p.grow.kind === 'bone'), ribs = r.paths.filter(p => p.grow.kind === 'rib');
+  assert.ok(bones.length >= 3, 'bones: ' + bones.length);
+  assert.ok(bones.every(b => { const [ax, ay, bx, by] = b.grow.profile.along; return Math.hypot(bx - ax, by - ay) > 5; }), 'a bone of no length');
+  assert.ok(ribs.length >= 1, 'ribs: ' + ribs.length);
+});
 test('presets name their material', () => {
   assert.equal(S.PRESET_MATERIAL.bone.type, 'bone'); assert.ok(S.PRESET_MATERIAL.bone.stipple.on);
   assert.equal(S.PRESET_MATERIAL.gelBlades.type, 'gel');

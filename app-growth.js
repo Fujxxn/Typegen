@@ -151,7 +151,14 @@ function growthThumb(look) {
 // a slider held: quick, coarse growth until it is let go
 function growSlider(row) {
   const inp = row.querySelector('input[type=range]');
-  if (inp) { inp.addEventListener('pointerdown', () => growHold(true)); inp.addEventListener('change', () => growHold(false)); }
+  if (inp) {      // (let go anywhere ends it: a press that moved nothing sends no change)
+    inp.addEventListener('pointerdown', () => {
+      growHold(true);
+      const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); growHold(false); };
+      addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    inp.addEventListener('change', () => growHold(false));
+  }
   return row;
 }
 // The settings rows for a layer's growth (Properties) or the lettering word's (the Material window: piece() is `l`,

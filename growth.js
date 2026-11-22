@@ -394,7 +394,8 @@ const parts = {
       const pts = br.loop ? [...br.pts, br.pts[0]] : br.pts;
       if (pts.length < 2) continue;
       const rMean = pts.reduce((a, p) => a + p.r, 0) / pts.length;
-      const keep = simplify(pts, rMean * (0.15 + 1.1 * s.straight));
+      const tol = rMean * (0.15 + 1.1 * s.straight);
+      const keep = br.loop ? (k => [...k, k[0]])(simplifyLoop(br.pts, tol)) : simplify(pts, tol);      // (a loop closes back on its first point)
       for (let i = 0; i + 1 < keep.length; i++) {
         const a = keep[i], b = keep[i + 1], [dx, dy] = norm(b.x - a.x, b.y - a.y);
         const r = (a.r + b.r) / 2 || rMean;
@@ -482,6 +483,13 @@ const parts = {
   },
 };
 // Douglas–Peucker on centre-line points (keeps their r)
+// a closed loop (last point not repeated): split at the point farthest from the first, each half simplified on its own
+// (Douglas–Peucker measures against the line between the ends, which has no length when they meet)
+function simplifyLoop(pts, tol) {
+  let far = 0, fd = -1;
+  pts.forEach((p, i) => { const d = (p.x - pts[0].x) ** 2 + (p.y - pts[0].y) ** 2; if (d > fd) { fd = d; far = i; } });
+  return [...simplify(pts.slice(0, far + 1), tol).slice(0, -1), ...simplify([...pts.slice(far), pts[0]], tol).slice(0, -1)];
+}
 function simplify(pts, tol) {
   if (pts.length < 3) return pts.slice();
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
@@ -570,9 +578,7 @@ function outline(alpha, w, h, place) {
   for (const e of edgeLoops(alpha, w, h)) {
     const pts = e.pts.map(p => ({ x: p.x, y: p.y, r: 0 }));
     if (pts.length < 6) continue;
-    let far = 0, fd = -1;                       // (a closed loop is split at its farthest point: each half simplified on its own)
-    pts.forEach((p, i) => { const d = (p.x - pts[0].x) ** 2 + (p.y - pts[0].y) ** 2; if (d > fd) { fd = d; far = i; } });
-    const keep = [...simplify(pts.slice(0, far + 1), 0.6).slice(0, -1), ...simplify([...pts.slice(far), pts[0]], 0.6).slice(0, -1)];
+    const keep = simplifyLoop(pts, 0.6);
     if (keep.length < 3) continue;
     const n = keep.length;
     const marked = keep.map((p, i) => {

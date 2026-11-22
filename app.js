@@ -639,8 +639,25 @@ function inPoly(pts, x, y) {
   return inside;
 }
 const reversedNodes = nodes => nodes.slice().reverse().map(n => ({ ...n, ix: n.ox, iy: n.oy, ox: n.ix, oy: n.iy }));
+// a baked Growth part's tag through a point mapping f(x, y) -> [x, y]: its axis or band moves with the part, its height
+// and width scale with the area the mapping gives a unit square (app-growth.js)
+function growTagMap(grow, f) {
+  if (!grow || !grow.profile) return grow;
+  const pr = grow.profile, o = { ...pr }, [ax, ay] = f(0, 0), [bx, by] = f(1, 0), [cx, cy] = f(0, 1);
+  const s = Math.sqrt(Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))) || 1;
+  o.h = pr.h * s; o.w = pr.w * s;
+  if (pr.along) o.along = [...f(pr.along[0], pr.along[1]), ...f(pr.along[2], pr.along[3])];
+  if (pr.line) { o.line = []; for (let i = 0; i + 1 < pr.line.length; i += 2) o.line.push(...f(pr.line[i], pr.line[i + 1])); }
+  return { kind: grow.kind, profile: o };
+}
+// a part dragged by (dx, dy): its tag moves with it (the pen's path move, app-pointer.js)
+function growShiftPath(path, dx, dy) {
+  for (const n of path.nodes) { n.x += dx; n.ix += dx; n.ox += dx; n.y += dy; n.iy += dy; n.oy += dy; }
+  if (path.grow) path.grow = growTagMap(path.grow, (x, y) => [x + dx, y + dy]);
+}
 const mapPath = (path, fx, fy) => ({
   ...path,
+  ...(path.grow ? { grow: growTagMap(path.grow, (x, y) => [fx(x), fy(y)]) } : {}),
   ...(path.seed ? { seed: [fx(path.seed[0]), fy(path.seed[1])] } : {}),
   ...(path.paint ? { paint: path.paint.map(st => ({ ...st, pts: st.pts.map(q => [fx(q[0]), fy(q[1])]) })) } : {}),
   nodes: path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) })),

@@ -103,7 +103,7 @@ function pieceBounds(raw) {
 function renderPiece(ppu, pad, maxPx) {
   const b = pieceBounds();
   if (!b) return null;
-  pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow needs more room)
+  if (piece().material.type === 'gel') pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow needs more room; every other word keeps the margin it asks for)
   const wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   ppu = Math.min(ppu, Math.sqrt(maxPx / (wu * hu)), 16000 / Math.max(wu, hu));
   const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
