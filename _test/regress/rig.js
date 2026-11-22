@@ -2002,6 +2002,74 @@
       need(px(f, 0.25, 0.5)[3] === 255 && px(f, 0.7, 0.5)[3] === 0, 'the reopened selection is wrong');
       T.selectLayer(top2.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'relight') {
+      // Relight (app-vision.js) with the stub sphere depth (?vision=stub-sphere): Picture tools > Relight works out depth and opens its
+      // menu; Light on lights the picture from its normals (one side of the sphere brighter than the other); Find light; a point light's
+      // handle drags on the canvas; a text layer with a material and a drop shadow above the picture takes the picture's light (Light
+      // from picture, live); without either it says so; the picture file never changes; relight and lightFrom are saved
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const pe = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, pointerId: 1, isPrimary: true }));
+      await T.addMediaFiles([await pic(800, 600, '#808080', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const blob0 = T.MEDIA.get(l.media.id).blob;
+      const txt = newTextLayer('Hi', 100, 100);
+      txt.material = { ...LT.newMaterial(), type: 'plastic' };
+      txt.shadow = { ...SHADOW_DEF, on: true, x: 0.2, y: 0.3 };
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const relightMenu = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Relight'); if (!r) throw new Error(scene + ': no Relight row'); r.click(); await until(() => popOpen() && item('Light on'), 15000, 'the Relight menu did not open'); };
+      await relightMenu();
+      need(DEPTH.get(l.media.id)?.status === 'ready', 'Relight did not work out the depth first');
+      item('Light on').click(); await wait(150);
+      need(l.relight && l.relight.on && l.relight.type === 'sun', 'Light on did not switch the light on: ' + JSON.stringify(l.relight));
+      let f = T.mediaFrame(l);
+      need(f && f.tagName !== 'IMG' && f.width === 800 && f.height === 600, 'the relit picture is not drawn at full size');
+      const a = px(f, 0.65, 0.35)[0], b = px(f, 0.35, 0.65)[0];
+      need(Math.abs(a - b) > 20, 'one side of the sphere is not lit more than the other: ' + a + ' / ' + b);
+      // Find light
+      await relightMenu();
+      item('Find light').click(); await wait(150);
+      need(l.relight.found && Number.isFinite(l.relight.found.angle) && Number.isFinite(l.relight.found.height), 'Find light did not find a light: ' + JSON.stringify(l.relight));
+      // a point light: its handle drags on the canvas
+      await relightMenu();
+      item('Point light').click(); await wait(150);
+      need(l.relight.type === 'point', 'Point light did not switch the type');
+      closePop(); T.refresh(); await wait(50);
+      const x0 = l.relight.x, y0 = l.relight.y, r = cv.getBoundingClientRect(), [hx, hy] = picFrame(l).at(x0, y0);
+      const n0 = hist.length;
+      pe('pointerdown', [r.left + hx, r.top + hy]); pe('pointermove', [r.left + hx + 40, r.top + hy + 20]); pe('pointerup', [r.left + hx + 40, r.top + hy + 20]); await wait(80);
+      need(l.relight.x > x0 + 0.01 && l.relight.y > y0 + 0.005, 'dragging the handle did not move the point light: ' + x0 + ',' + y0 + ' -> ' + l.relight.x + ',' + l.relight.y);
+      need(hist.length === n0 + 1, 'dragging the handle was not one undo step');
+      need(T.design.layers.find(x => x.id === l.id) === l && T.drag === null, 'the handle drag moved the picture instead');
+      // Light from picture: the text takes the picture's light, live
+      checkpoint(); l.relight.type = 'sun'; l.relight.angle = 0.5; l.relight.height = 0.6; draw();
+      const lf = PROC_ITEMS.find(k => k.key === 'lightFrom');
+      need(lf && lf.only(txt) && !lf.only(l), 'no Light from picture effect for text (or it is offered on a picture)');
+      checkpoint(); lf.add(txt); draw(); await wait(50);
+      need(Math.abs(txt.material.light - 0.5) < 1e-9 && Math.abs(txt.material.lightH - 0.6) < 1e-9, 'the text material did not take the light: ' + txt.material.light + ' / ' + txt.material.lightH);
+      const d0 = Math.hypot(0.2, 0.3), d1 = Math.hypot(txt.shadow.x, txt.shadow.y);
+      need(Math.abs(d1 - d0) < 1e-6 && txt.shadow.x * Math.cos(0.5) + txt.shadow.y * Math.sin(0.5) < -0.9 * d0, 'the drop shadow does not fall away from the light: ' + txt.shadow.x + ',' + txt.shadow.y);
+      l.relight.angle = 2.0; draw();
+      need(Math.abs(txt.material.light - 2.0) < 1e-9, 'the text did not follow a change of the picture light');
+      // without a material or a drop shadow it says so
+      const bare = newTextLayer('Bare', 300, 300);
+      font.design.layers.push(bare);
+      lf.add(bare); await wait(50);
+      need(/material or a drop shadow/.test(document.body.textContent), 'no word that Light from picture needs a material or a drop shadow');
+      // the picture file never changes; the light is saved
+      need(T.MEDIA.get(l.media.id).blob === blob0 && (await mediaGet(l.media.id)).blob.size === blob0.size, 'relighting changed the picture file');
+      const proj = JSON.parse(T.serialize()), pl = proj.design.layers.find(x => x.id === l.id), pt = proj.design.layers.find(x => x.id === txt.id);
+      need(pl.relight && pl.relight.on && pl.relight.type === 'sun' && Math.abs(pl.relight.angle - 2.0) < 1e-6 && pl.relight.found, 'the light was not saved: ' + JSON.stringify(pl.relight));
+      need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
+      T.selectLayer(l.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

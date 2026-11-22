@@ -377,6 +377,7 @@ function scratchFor(c) {
 // A layer on an artboard (app-boards.js) is cut at the board's edge unless the board's clip is off. only: draw just the
 // layers of that board (its PNG export).
 function drawDesignLayers(c, forExport, only) {
+  if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
   const ls = font.design.layers;
   let moving = false;
   for (let i = 0; i < ls.length;) {

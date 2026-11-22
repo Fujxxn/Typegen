@@ -419,6 +419,7 @@ function selBar() {
 }
 // drawn over the canvas while the step is on: the mask as a tint, the points, the box
 function visionOverlay() {
+  relightOverlay();
   const st = SEL;
   if (!st) return;
   if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer) { setTimeout(() => { if (SEL === st) selEnd(null); }); return; }
@@ -495,6 +496,185 @@ VI.select = '<path d="M3 2.5l9 4-3.8 1.3L6.8 12z"/><path d="M9.2 8.8l3.3 3.3" st
 VI.undo = '<path d="M5.5 4L2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 010 8H7"/>';
 PIC_BUSY.push(l => SEL && SEL.layer === l && !SEL.embed ? { p: SEL.p, what: 'Reading the picture', cancel: () => selEnd(null) } : null);
 picAddRow(10, l => ({ svg: picSvg('select'), label: 'Select object…', hint: 'Click the thing you want in the picture; Alt+click takes away, drag a box (the first time downloads a ' + TGVision.MODELS.selectEmbed.sizeMB + ' MB model)', run: () => selStart(l) }));
+
+/* ---------------- relight ---------------- */
+// A picture can take a new light: l.relight = { on, type: 'sun' | 'point', angle, height (radians), x, y (a point
+// light's place, 0..1 on the picture), strength 0..2, colour, ambient 0..1, found: the photo's own light (Find light) }.
+// Shading comes from the normals of the picture's depth map; the picture is darkened where the light misses and
+// brightened where it hits, at the mask's size and stretched, so every pixel of the photo is kept. The file never changes.
+// Text and drawings above it can take the same light (the Light from picture effect, l.lightFrom).
+const RELIGHT_DEF = { on: true, type: 'sun', angle: -0.8, height: 50 * Math.PI / 180, x: 0.3, y: 0.3, strength: 0.6, colour: '#ffffff', ambient: 0.35 };
+const NORMALS = new Map();               // media id -> { ver, n } (made again when the depth map changes)
+function normalsOf(id) {
+  const f = depthFull(id);
+  if (!f) return null;
+  const kept = NORMALS.get(id);
+  if (kept && kept.f === f) return kept.n;
+  const k = Math.min(1, MASK_MAX / Math.max(f.w, f.h));
+  const d = k < 1 ? TGDepth.resize(f, Math.max(1, Math.round(f.w * k)), Math.max(1, Math.round(f.h * k))) : f;
+  const n = TGVisionMath.normals(d, 2.5);      // (gentle: a photo's depth map has a fine grain that a steeper relief turns into plaster)
+  NORMALS.set(id, { f, n });
+  return n;
+}
+// the direction the light comes from at a picture point (u, v), with how much of it arrives there (k): a sun is the same
+// everywhere; a point light is somewhere above the picture and fades with distance
+function lightAt(r, u, v, asp) {
+  if (r.type !== 'point') return { ...TGVisionMath.lightDir(r.angle, r.height), k: 1 };
+  const lx = r.x - u, ly = (r.y - v) * asp, lz = 0.05 + 0.5 * Math.sin(r.height), len = Math.hypot(lx, ly, lz) || 1;
+  return { x: lx / len, y: ly / len, z: lz / len, k: 1 / (1 + 3 * (lx * lx + ly * ly)) };
+}
+const relightKept = new WeakMap();       // layer -> { key, src, canvas }
+function relightSource(l, src) {
+  const r = l.relight, id = l.media.id;
+  if (!r || !r.on) return null;
+  const n = depthReady(l) ? normalsOf(id) : (depthOf(id).then(m => { if (m) maskBump(); }), null);
+  if (!n) return null;
+  const key = JSON.stringify(r) + ':' + n.w, kept = relightKept.get(l);
+  if (kept && kept.key === key && kept.src === src && kept.n === n) return kept.canvas;
+  const { w, h } = n, asp = h / w, col = [1, 3, 5].map(i => parseInt(r.colour.slice(i, i + 2), 16) / 255);
+  const dark = new ImageData(w, h), bright = new ImageData(w, h);
+  const sun = r.type !== 'point' ? lightAt(r, 0, 0, asp) : null, sMid = r.ambient + (1 - r.ambient) * 0.5;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, L = sun || lightAt(r, (x + 0.5) / w, (y + 0.5) / h, asp);
+    const d = n.data[i * 3] * L.x + n.data[i * 3 + 1] * L.y + n.data[i * 3 + 2] * L.z;
+    const S = r.ambient + (1 - r.ambient) * (d > 0 ? d : 0) * L.k;
+    // F: what the light does to the photo here; 1 (unchanged) where the shading is middling, so a strength of 0 is the
+    // photo itself and the light only adds its own shape
+    for (let c = 0; c < 3; c++) {
+      const F = 1 - r.strength + r.strength * S * col[c] / sMid;
+      dark.data[i * 4 + c] = Math.min(F, 1) * 255;
+      bright.data[i * 4 + c] = Math.max(F - 1, 0) * 255;
+    }
+    dark.data[i * 4 + 3] = bright.data[i * 4 + 3] = 255;
+  }
+  const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
+  const small = document.createElement('canvas'); small.width = w; small.height = h;
+  const sg = small.getContext('2d');
+  const out = (kept && kept.canvas) || document.createElement('canvas'); out.width = W; out.height = H;
+  const g = out.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  // out = picture × min(F, 1) + picture × max(F − 1, 0), keeping the picture's own transparency
+  g.drawImage(src, 0, 0, W, H);
+  sg.putImageData(dark, 0, 0);
+  g.globalCompositeOperation = 'multiply'; g.drawImage(small, 0, 0, W, H);
+  const lit = document.createElement('canvas'); lit.width = W; lit.height = H;
+  const lg = lit.getContext('2d');
+  lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = 'high';
+  lg.drawImage(src, 0, 0, W, H);
+  sg.putImageData(bright, 0, 0);
+  lg.globalCompositeOperation = 'multiply'; lg.drawImage(small, 0, 0, W, H);
+  lg.globalCompositeOperation = 'destination-in'; lg.drawImage(src, 0, 0, W, H);
+  g.globalCompositeOperation = 'lighter'; g.drawImage(lit, 0, 0);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  relightKept.set(l, { key, src, n, canvas: out });
+  return out;
+}
+// the photo's own light, from how bright it is where its surfaces face each way (TGVisionMath.estimateLight)
+async function findLight(l) {
+  if (!depthReady(l) && !(await detectDepth(l))) return null;
+  const n = normalsOf(l.media.id), m = MEDIA.get(l.media.id);
+  if (!n || !m || m.status !== 'ready') return null;
+  const c = document.createElement('canvas'); c.width = n.w; c.height = n.h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.img, 0, 0, n.w, n.h);
+  const px = g.getImageData(0, 0, n.w, n.h).data, lum = new Float32Array(n.w * n.h);
+  for (let i = 0; i < lum.length; i++) lum[i] = (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255;
+  const e = TGVisionMath.estimateLight(n, lum);
+  return { angle: e.angle, height: Math.max(0.1, Math.min(1.5, e.height)) };
+}
+// the light a text or drawing takes: the nearest picture below it on the same artboard that has one
+function pictureLightBelow(layer) {
+  const ls = font.design.layers, i = ls.indexOf(layer);
+  for (let j = i - 1; j >= 0; j--) {
+    const p = ls[j];
+    if (p.kind !== 'media' || !p.visible || (p.board || null) !== (layer.board || null) || !p.relight) continue;
+    const r = p.relight;
+    if (r.on) return r.type === 'point' ? { angle: Math.atan2(r.y - 0.5, r.x - 0.5), height: r.height } : { angle: r.angle, height: r.height };
+    if (r.found) return { angle: r.found.angle, height: r.found.height };
+  }
+  return null;
+}
+// before every draw: each layer with Light from picture takes that light into its material and its drop shadow
+function visionLightSync() {
+  for (const l of font.design.layers) {
+    if (!l.lightFrom || !l.lightFrom.on) continue;
+    const L = pictureLightBelow(l);
+    if (!L) continue;
+    const m = l.material;
+    if (m && m.type && m.type !== 'none' && (m.light !== L.angle || m.lightH !== L.height)) { m.light = L.angle; m.lightH = L.height; }
+    const s = l.shadow;
+    if (s && s.on) {
+      const d = Math.hypot(s.x, s.y) || Math.hypot(SHADOW_DEF.x, SHADOW_DEF.y), x = -Math.cos(L.angle) * d, y = -Math.sin(L.angle) * d;
+      if (Math.abs(s.x - x) > 1e-9 || Math.abs(s.y - y) > 1e-9) { s.x = x; s.y = y; }
+    }
+  }
+}
+
+VI.relight = '<circle cx="5.5" cy="5.5" r="2.2"/><path d="M5.5 1.2v1M1.2 5.5h1M2.4 2.4l.7.7M8.6 2.4l-.7.7M2.4 8.6l.7-.7"/><path d="M14 14a6 6 0 00-7-5.5" stroke-width="1.8"/>';
+picAddRow(40, l => ({ svg: picSvg('relight'), label: 'Relight…', hint: 'Light the picture with a new light, find the photo’s own light, and light text above it to match', run: () => relightOpen(l) }));
+async function relightOpen(l) {
+  if (!depthReady(l) && !(await detectDepth(l))) return;
+  if (currentLayer() !== l) return;
+  relightMenu(l, ...picAt(0, 0));
+}
+function relightMenu(l, x, y) {
+  const r = () => l.relight, again = () => relightMenu(l, x, y);
+  const make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
+  const set = (k, v) => { propStart(); make()[k] = v; draw(); };
+  const deg = v => Math.round(v * 180 / Math.PI) + '°';
+  const on = !!(r() && r().on), type = r() ? r().type : 'sun';
+  openPop([
+    { svg: picSvg('relight'), label: 'Light on', checked: on, run: () => { checkpoint(); make().on = !on; propDone(); again(); } },
+    { svg: picSvg('light'), label: 'Find light from the photo', hint: 'Work out where the photo’s own light comes from and set the light there (text with Light from picture follows it)', run: async () => {
+      const f = await findLight(l);
+      if (!f) return;
+      checkpoint(); const rr = make(); rr.found = f; rr.angle = f.angle; rr.height = f.height; propDone(); announce('Light found'); again();
+    } },
+    'sep',
+    { label: 'Sun', checked: type === 'sun', hint: 'Light from far away: the same direction everywhere', run: () => { checkpoint(); make().type = 'sun'; propDone(); again(); } },
+    { label: 'Point light', checked: type === 'point', hint: 'A lamp in the picture: drag its handle on the canvas', run: () => { checkpoint(); make().type = 'point'; propDone(); again(); } },
+    ...(type === 'sun' ? [{ slider: true, label: 'Direction', min: -180, max: 180, step: 1, fmt: v => v + '°', get: () => Math.round((r() ? r().angle : RELIGHT_DEF.angle) * 180 / Math.PI), set: v => set('angle', v * Math.PI / 180), end: propEnd }] : []),
+    { slider: true, label: 'Height', min: 5, max: 90, step: 1, fmt: v => v + '°', get: () => Math.round((r() ? r().height : RELIGHT_DEF.height) * 180 / Math.PI), set: v => set('height', v * Math.PI / 180), end: propEnd },
+    { slider: true, label: 'Strength', min: 0, max: 200, step: 1, fmt: v => v + '%', get: () => Math.round((r() ? r().strength : RELIGHT_DEF.strength) * 100), set: v => set('strength', v / 100), end: propEnd },
+    { slider: true, label: 'Ambient', min: 0, max: 100, step: 1, fmt: v => v + '%', get: () => Math.round((r() ? r().ambient : RELIGHT_DEF.ambient) * 100), set: v => set('ambient', v / 100), end: propEnd },
+  ].filter(Boolean), x, y, false, 'picMenu');
+}
+// a point light's handle on the canvas (while its picture is selected): drag to move the light, one undo step
+const HANDLE_R = 7;
+function relightHandle(l) { if (!l || l.kind !== 'media' || !l.relight || !l.relight.on || l.relight.type !== 'point' || !l.visible) return null; return picFrame(l).at(l.relight.x, l.relight.y); }
+let relightDrag = null;
+function relightOverlay() {
+  const l = currentLayer(), p = relightHandle(l);
+  if (!p) return;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(p[0], p[1], HANDLE_R, 0, Math.PI * 2);
+  ctx.fillStyle = l.relight.colour || '#fff'; ctx.fill();
+  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
+addEventListener('pointerdown', e => {
+  if (SEL || e.target !== cv || e.button !== 0) return;
+  const l = currentLayer(), p = relightHandle(l);
+  if (!p) return;
+  const r = cv.getBoundingClientRect();
+  if (Math.hypot(e.clientX - r.left - p[0], e.clientY - r.top - p[1]) > HANDLE_R + 3) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  checkpoint();
+  relightDrag = { l };
+}, true);
+addEventListener('pointermove', e => {
+  if (!relightDrag) return;
+  e.stopImmediatePropagation();
+  const l = relightDrag.l, g = gpos(e), q = picPoint(l, g.x, g.y, true);
+  l.relight.x = q.u; l.relight.y = q.v;
+  draw();
+}, true);
+addEventListener('pointerup', e => {
+  if (!relightDrag) return;
+  e.stopImmediatePropagation();
+  relightDrag = null;
+  scheduleSave(); layersSoon();
+}, true);
 
 /* ---------------- project files ---------------- */
 // A project file carries, per picture file, what was worked out for it, so it opens anywhere without the models:

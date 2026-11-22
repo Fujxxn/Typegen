@@ -60,3 +60,10 @@ test('metal tints its reflection', () => {
   const gold = ratio(M.shade(a, W, H, 30, mat('chrome', { tint: '#ffb020' })));
   assert.ok(gold > 1.6, 'gold r/b ' + gold);
 });
+test('light height: unset is the old 50 degrees exactly; a higher light brightens the flat top', () => {
+  const a = bars(), base = M.shade(a, W, H, 30, mat('plastic')), same = M.shade(a, W, H, 30, mat('plastic', { lightH: 50 * Math.PI / 180 }));
+  for (let i = 0; i < base.length; i++) if (base[i] !== same[i]) assert.fail('50 degrees differs from unset at ' + i);
+  const lum = o => { const i = at(100, 80) * 4; return o[i] + o[i + 1] + o[i + 2]; };
+  const high = M.shade(a, W, H, 30, mat('plastic', { lightH: 80 * Math.PI / 180 })), low = M.shade(a, W, H, 30, mat('plastic', { lightH: 20 * Math.PI / 180 }));
+  assert.ok(lum(high) > lum(low) + 10, 'top face: high ' + lum(high) + ' low ' + lum(low));
+});
