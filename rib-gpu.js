@@ -283,7 +283,8 @@ void main() {
     else if (lr < lumps * 1.6) net = max(net, uHasDots == 1 ? shapeSd(uNCells + int(v2.x), v2.y, v2.z, (wx - c1x) * cz, (wy - c1y) * cz, (0.07 + 0.08 * v0.w) * cz)
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
-    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - 0.34) * hw);   // (the channel the spinal column lies in)
+    float flatC = 1.0 - sm(rollH / 0.3);
+    if (uMix == 1 && flatC > 0.15) coreSd = min(coreSd, (abs(vS - v0HM) - 0.34 * flatC) * hw);   // (the channel the spinal column lies in)
   }
   // ---- spray
   float dropSd = -INF;

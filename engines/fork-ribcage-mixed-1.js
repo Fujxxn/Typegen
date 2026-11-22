@@ -1350,7 +1350,7 @@ function ribInk(path, p, w, seed) {
         //  other and the ribs pinch into a fan - seen on the user's wave drawn in the app. There the bow is mostly let go.)
         const fA = phiAt(kq - 2), fB = phiAt(kq + 2), hump = fA >= 0 && fB >= 0 ? clamp((T[clamp(Math.floor(fB), 0, n - 1)][1] - T[clamp(Math.floor(fA), 0, n - 1)][1]) * 2.5, 0, 1) : 0;
         const upS = -clamp(ty * 3, -1, 1), bowA = (0.3 - 0.1 * flat) * (1 - 0.8 * hump);
-        const NS = 20, w0 = (wTop > 0 ? clamp(wTop / 2, 0.012, 0.024) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.1 * flat);
+        const NS = 20, w0 = (wTop > 0 ? clamp(wTop * 0.6, 0.0145, 0.028) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.1 * flat);
         C = { n: NS, px: [], py: [], hw: [], far };   // (far: the layer under the main ribs - the far ribs and the short ribs between two pairs)
         for (let m = 0; m < NS; m++) {
           const tt = m / (NS - 1), th = thMax * tt, s1 = Math.sin(th), c1 = 1 - Math.cos(th);
@@ -1644,7 +1644,10 @@ function ribInk(path, p, w, seed) {
       else if (lr < p.lumps * 1.6) net = Math.max(net, dotPolys.length ? seededShape(dotPolys, c1, (wx - c1x) * cz, (wy - c1y) * cz, (0.07 + 0.08 * rand01(c1, seed + 49)) * cz, 71)
         : (0.05 + 0.08 * rand01(c1, seed + 49) - d1 * (1 + 0.6 * nC)) * cz);
       coreSd = Math.min(bodySd, net);
-      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - 0.34) * hw);   // (the channel the spinal column lies in)
+      // (the channel the bead column lies in: on an upright run only. On a bend the band is whole - the reference's is a
+      //  solid lumpy mass there - and a channel left a thin strip along the inner edge that broke into loose dashes, seen
+      //  on the user's drawing in the app.)
+      if (MX && flatH > 0.15) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - 0.34 * flatH) * hw);
     }
     // ---- spray: a dot or dash flicked off the end of a rib, on its own line
     let dropSd = -Infinity;

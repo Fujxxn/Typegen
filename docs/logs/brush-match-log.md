@@ -2305,3 +2305,10 @@ Changed (its fork; rib-gpu.js follows thinB):
 - Vertebrae toward the head on upright or slanted runs (first half of the stroke, roll under about 0.5): one to three rib pairs, large (0.3 half widths across).
 Result: the tail is a double comb with a spine line and the two end hooks; its teeth are fatter, longer on one side and about half as many as the reference's. The big vertebrae are in but hard to pick out among the rib roots on tile A.
 Score 0.286 / 0.244 (was 0.277 / 0.245). Card: 0.028 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
+
+## Change: Ribcage Mixed, from the user's drawing in the app: loose dashes and solid-looking ribs — 2026-11-22
+User sent a Mixed wave drawn in the app. Seen: a row of loose dashes along the spine's free edge on slanted and level runs; ribs reading as solid black bars at the size it was drawn and viewed (a rib is about 0.029 body widths across with a pen of 0.0065: little paper left inside once the view is small).
+Its fork; rib-gpu.js follows the channel.
+- The spine channel is cut on upright runs only (0.34 x flat; none under flat 0.15). On a bend the band is whole: the channel there left a strip 0.06 half widths wide along the inner edge, which broke into the dashes. The reference's band is a solid lumpy mass at those places.
+- Rib thickness from its seed is 0.6 of the seed's width, between 0.0145 and 0.028 body widths (was half, 0.012 to 0.024): about a fifth wider, so more paper shows inside the outline.
+Card: 0.045 % of ink differs. as-locked: only rib-mixed changed (its baseline entry read 764 contours before this run, not the 597 I last wrote: _test/regress/rig.js was changed by other work in between). check.js ok bar the map. Test wave: passes/renders/z1w-21.png.
