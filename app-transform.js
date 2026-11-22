@@ -25,6 +25,7 @@ const tfModeOf = l => (l && tfModeId === l.id ? tfMode : 'free');
 const tfModeName = m => TF_MODES.find(t => t[0] === m)[1];
 function setTfMode(m, l = selMedia()) {
   if (!l) return;
+  if (l.kind === 'text' && TF_RASTER[m]) return rasterThen(l, m, nl => setTfMode(m, nl));      // (Distort, Perspective, Warp need the text as a picture)
   tfMode = m; tfModeId = m === 'free' ? null : l.id;
   if (typeof setTool === 'function' && tool !== 'move' && m !== 'free') setTool('move');
   toast(`${tfModeName(m)}: ${TF_TIPS[m]}`);
@@ -33,9 +34,66 @@ function setTfMode(m, l = selMedia()) {
 function stepTfMode(dir) {
   const l = selMedia();
   if (!l || l.locked) return false;
-  const i = TF_MODES.findIndex(t => t[0] === tfModeOf(l));
-  setTfMode(TF_MODES[(i + dir + TF_MODES.length) % TF_MODES.length][0], l);
+  const i = TF_MODES.findIndex(t => t[0] === tfModeOf(l)), next = TF_MODES[(i + dir + TF_MODES.length) % TF_MODES.length][0];
+  if (l.kind === 'text' && TF_RASTER[next]) { setTfMode('free', l); setTfMode(next, l); return true; }      // (asked first; a No leaves it on Free transform)
+  setTfMode(next, l);
   return true;
+}
+// Text stays live text for Free transform, Rotate and Skew (its editor box turns and slants with it). Distort, Perspective
+// and Warp bend it in ways a typed line cannot follow, so they first ask to rasterize it: the text becomes a picture layer
+// in its place, drawn exactly as it shows (letters, outline, background, material, echo), and the picture is transformed.
+// The layer's own turn, slant, opacity, blend, clipping, shadow, flip and adjustments carry over unchanged.
+const TF_RASTER = { distort: 'Distort', persp: 'Perspective', warp: 'Warp' };
+const textPad = l => (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, overhanging letters, the background
+async function rasterThen(l, why, then) {
+  if (!l || l.kind !== 'text' || l.locked) return;
+  if (textEd && textEd.l === l) commitText();
+  const name = l.name || 'Text', ok = await askDialog({ text: (why ? `${TF_RASTER[why]} needs “${name}” as a picture. ` : '') + `Rasterize “${name}”? It will no longer be editable as text (Undo brings it back).`, yes: 'Rasterize', no: 'Cancel', focus: 'yes', primary: 'yes' });
+  if (!ok) return;
+  const nl = await rasterizeText(l);
+  if (nl && then) then(nl);
+}
+async function rasterizeText(l) {
+  const b = boxOf(l), m = textPad(l);
+  const ppu = Math.min(Z100 * 2, 4096 / Math.max(b.w + 2 * m, b.h + 2 * m));      // (twice the 100% size, up to 4096 px)
+  const cw0 = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)), ch0 = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
+  const c = document.createElement('canvas'); c.width = cw0; c.height = ch0;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -(b.x - m) * ppu, -(b.y - m) * ppu);
+  paintLayer(g, { ...l, _editing: false }, true, true);      // (plain: its letters as they look; opacity, shadow and adjustments stay layer settings)
+  // cropped to the pixels that are there (unless it is already distorted: its corners are pinned to its box)
+  let x0 = 0, y0 = 0, x1 = cw0, y1 = ch0;
+  if (!warpOf(l) && !meshOf(l)) {
+    const d = g.getImageData(0, 0, cw0, ch0).data;
+    x0 = cw0; y0 = ch0; x1 = 0; y1 = 0;
+    for (let y = 0; y < ch0; y++) for (let x = 0; x < cw0; x++) if (d[(y * cw0 + x) * 4 + 3]) { if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1; }
+    if (x1 <= x0) { toast('Nothing to rasterize: the text is empty'); return null; }
+    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(cw0, x1 + 1); y1 = Math.min(ch0, y1 + 1);
+  }
+  const out = document.createElement('canvas'); out.width = x1 - x0; out.height = y1 - y0;
+  out.getContext('2d').drawImage(c, -x0, -y0);
+  const blob = await new Promise(r => out.toBlob(r, 'image/png'));
+  const file = new File([blob], (l.name || 'Text').slice(0, 36) + '.png', { type: 'image/png' });
+  const e = await decodeMedia(file, 'image', file.name);
+  const id = layerId('m');
+  Object.assign(e, { status: 'ready', blob: file });
+  MEDIA.set(id, e);
+  mediaPut(id, { blob: file, name: file.name, kind: 'image' }).catch(() => toast('Shown but not kept for next time: browser storage is full or turned off'));
+  const nl = { id: layerId('M'), kind: 'media', name: l.name || 'Text', visible: l.visible, locked: false, opacity: l.opacity, paused: false,
+    media: { id, type: 'image', name: file.name, pw: e.pw, ph: e.ph }, x: b.x - m + x0 / ppu, y: b.y - m + y0 / ppu, w: out.width / ppu, h: out.height / ppu };
+  for (const k of ['blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'mesh', 'shadow', 'adj', 'board']) if (l[k] !== undefined) nl[k] = JSON.parse(JSON.stringify(l[k]));
+  if (warpOf(l)) nl.warp = l.warp.slice();
+  if (tfOn(l)) {                        // (cropped off centre: slid so the letters stay exactly where the turn and slant put them)
+    const c0 = tfCentre(l), c1 = [nl.x + nl.w / 2, nl.y + nl.h / 2], M = tfMat(l), dx = c1[0] - c0[0], dy = c1[1] - c0[1];
+    nl.x += M[0] * dx + M[2] * dy - dx; nl.y += M[1] * dx + M[3] * dy - dy;
+  }
+  checkpoint();
+  const ls = font.design.layers, i = ls.indexOf(l);
+  ls.splice(i < 0 ? ls.length : i, i < 0 ? 0 : 1, nl);
+  designSel = nl.id;
+  draw(); layersSoon(); scheduleSave();
+  toast(`“${nl.name}” is a picture now`);
+  return nl;
 }
 // the Transform part of the right-click menu on a picture or text box
 function tfMenuItems(l) {
@@ -43,6 +101,7 @@ function tfMenuItems(l) {
   const cur = tfModeOf(l), on = l.rot || l.skx || l.sky || warpOf(l) || meshOf(l);
   return [
     ...TF_MODES.map(([m, label]) => ({ label: m === 'free' ? 'Free transform' : `Transform: ${label}`, kbd: m === 'free' ? 'Ctrl T' : undefined, checked: cur === m, run: () => { setTool('move'); selectLayer(l.id); setTfMode(m, l); } })),
+    l.kind === 'text' && { label: 'Rasterize text', run: () => rasterThen(l, null, nl => { setTool('move'); selectLayer(nl.id); }) },
     { label: 'Flip horizontally', run: () => { checkpoint(); if (l.flipX) delete l.flipX; else l.flipX = true; draw(); scheduleSave(); } },
     { label: 'Flip vertically', run: () => { checkpoint(); if (l.flipY) delete l.flipY; else l.flipY = true; draw(); scheduleSave(); } },
     on && { label: 'Reset shape', run: () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; delete l.mesh; draw(); layersSoon(); scheduleSave(); } },
@@ -253,7 +312,12 @@ const TF_ICON = {
   modes: '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/><path d="M9 4.5h4M3 11.5h4"/>',
 };
 // [icon, what it does, keys ('' = a plain drag), the held keys that light it ('-': never lit)]
-function tfHintRows(kind, mode) {
+function tfHintRows(kind, mode, text) {
+  const rows = tfHintRows0(kind, mode);
+  if (text) for (const r of rows) if (['distort', 'persp'].includes(r[0]) && mode === 'free') r[1] += ' · rasterizes';
+  return rows;
+}
+function tfHintRows0(kind, mode) {
   if (kind === 'turn') return [['turn', 'Turn', '', ''], ['steps', '15° steps', 'Shift', 's']];
   if (kind === 'point') return [['point', 'Move this point', '', ''], ['warp', 'Drag inside to bend', '', '-'], ['modes', 'Finish', 'Enter', '-']];
   if (mode !== 'free') return [[{ rotate: 'turn', skew: 'skew', distort: 'distort', persp: 'persp' }[mode], tfModeName(mode), '', ''], ...(mode === 'skew' ? [['centre', 'About the centre', 'Alt', 'a']] : []), ['modes', 'Finish', 'Enter', '-']];
@@ -268,7 +332,7 @@ const tfHeld = e => (e.ctrlKey || e.metaKey ? 'c' : '') + (e.altKey ? 'a' : '') 
 function tfHintPaint(held = '') {
   const h = tfHintAt;
   if (!h) return;
-  const rows = tfHintRows(h.kind, h.mode), lit = rows.findIndex(r => r[3] !== '-' && r[3] === held);
+  const rows = tfHintRows(h.kind, h.mode, h.text), lit = rows.findIndex(r => r[3] !== '-' && r[3] === held);
   tfHintEl.innerHTML = rows.map((r, i) => `<div class="th-row${i === lit ? ' on' : ''}"><svg viewBox="0 0 16 16">${TF_ICON[r[0]]}</svg><span>${r[1]}</span>${r[2] ? r[2].split(' ').map(k => `<kbd>${k}</kbd>`).join('') : '<i>drag</i>'}</div>`).join('')
     + (h.mode === 'free' && h.kind !== 'point' ? '<div class="th-foot"><kbd>Ctrl</kbd><kbd>T</kbd> more modes</div>' : '');
   const r = tfHintEl.getBoundingClientRect(), x = h.x + 18 + r.width > innerWidth - 8 ? h.x - 14 - r.width : h.x + 18, y = Math.min(h.y + 14, innerHeight - r.height - 8);
@@ -290,7 +354,7 @@ cv.addEventListener('pointermove', e => {
   if (!kind) return tfHintHide();
   if (tfHintAt && tfHintAt.kind === kind && tfHintAt.mode === mode) { tfHintAt.x = e.clientX; tfHintAt.y = e.clientY; tfHintAt.held = tfHeld(e); if (!tfHintEl.hidden) tfHintPaint(tfHintAt.held); return; }
   tfHintHide();
-  tfHintAt = { kind, mode, x: e.clientX, y: e.clientY, held: tfHeld(e) };
+  tfHintAt = { kind, mode, x: e.clientX, y: e.clientY, held: tfHeld(e), text: selMedia().kind === 'text' };
   tfHintT = setTimeout(() => { if (!tfHintAt) return; tfHintEl.hidden = false; tfHintPaint(tfHintAt.held); requestAnimationFrame(() => tfHintEl.classList.add('in')); }, 250);
 });
 cv.addEventListener('pointerdown', tfHintHide);

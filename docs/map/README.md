@@ -49,8 +49,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 575 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 891 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-transform.js` | 299 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
+| `app-design.js` | 895 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-transform.js` | 363 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 697 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -326,25 +326,25 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–891  design mode  _(885 lines)_
+- 7–895  design mode  _(889 lines)_
   - 122–175  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
-  - 176–326  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(151 lines)_
-  - 327–378  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
-  - 379–499  drawing the layers  _(121 lines)_
-  - 500–552  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 553–577  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
-  - 578–738  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(161 lines)_
-  - 739–823  layer operations (the Layers panel, menus and keys call these)  _(85 lines)_
-  - 824–891  File > New design canvas, right-click menu, PNG export  _(68 lines)_
+  - 176–329  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(154 lines)_
+  - 330–381  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
+  - 382–502  drawing the layers  _(121 lines)_
+  - 503–555  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 556–580  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
+  - 581–742  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(162 lines)_
+  - 743–827  layer operations (the Layers panel, menus and keys call these)  _(85 lines)_
+  - 828–895  File > New design canvas, right-click menu, PNG export  _(68 lines)_
 
 ### app-transform.js
 
-- 13–299  transform modes  _(287 lines)_
-  - 53–136  the warp grid: a bicubic Bézier patch of 16 points over the box  _(84 lines)_
-  - 137–173  Warp mode on the Move tool: press, drag  _(37 lines)_
-  - 174–193  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
-  - 194–237  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(44 lines)_
-  - 238–299  the shortcut card: hover a handle a moment and it lists what each key does there  _(62 lines)_
+- 13–363  transform modes  _(351 lines)_
+  - 112–195  the warp grid: a bicubic Bézier patch of 16 points over the box  _(84 lines)_
+  - 196–232  Warp mode on the Move tool: press, drag  _(37 lines)_
+  - 233–252  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
+  - 253–296  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(44 lines)_
+  - 297–363  the shortcut card: hover a handle a moment and it lists what each key does there  _(67 lines)_
 
 ### app-layers.js
 

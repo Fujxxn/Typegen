@@ -1239,6 +1239,69 @@
       res.rot = l.rot;      // (pointer still held: the screenshot shows the pill mid-turn)
       res.ok = true;
       done();
+    } else if (scene === 'tftext') {
+      // transform modes on a text layer (app-transform.js): Rotate and Skew keep it live text; Distort, Perspective and Warp
+      // (and Ctrl / Ctrl Alt on a corner) ask to rasterize first. Cancel keeps the text; Rasterize puts a picture of it in its place
+      // (same spot in the layer list, same look on the canvas even turned), and the mode then works on the picture
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('tftext: ' + msg); };
+      const cv = $('#cv'), cr = cv.getBoundingClientRect();
+      const pe = (el, t, x, y, more = {}) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse', ...more }));
+      const dragBy = (x, y, dx, dy, more = {}) => { pe(cv, 'pointerdown', x, y, more); pe(cv, 'pointermove', x + dx / 2, y + dy / 2, more); pe(cv, 'pointermove', x + dx, y + dy, more); pe(cv, 'pointerup', x + dx, y + dy, more); };
+      const ask = () => document.querySelector('dialog.ask[open]');
+      const answer = async v => { await until(() => ask(), 5000, 'no rasterize question'); const d = ask(); need(/Rasterize/.test(d.textContent), 'the question does not offer Rasterize: ' + d.textContent); d.querySelector(`button[value=${v}]`).click(); await wait(150); };
+      T.setTool('text');
+      const x0 = cr.left + cr.width * 0.3, y0 = cr.top + cr.height * 0.4;
+      pe(cv, 'pointerdown', x0, y0); pe(window, 'pointerup', x0, y0);
+      await wait(60); const ta = $('.text-edit'); need(ta, 'no text editor'); ta.value = 'Typegen'; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
+      let l = T.design.layers.find(x => x.kind === 'text'); need(l, 'no text layer');
+      l.size *= 3; T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(60);
+      const corner = i => { const q = mediaCorners(l)[i]; return [cr.left + q[0], cr.top + q[1]]; };
+      // Rotate and Skew: still text
+      setTfMode('rotate', l); dragBy(...corner(2), 0, 40); await wait(40);
+      need(l.kind === 'text' && l.rot && !ask(), 'Rotate did not turn the live text: ' + JSON.stringify([l.kind, l.rot]));
+      setTfMode('skew', l); dragBy(...corner(2), 30, 0); await wait(40);
+      need(l.kind === 'text' && (l.skx || l.sky) && !ask(), 'Skew did not slant the live text');
+      delete l.skx; delete l.sky; setTfMode('free', l); T.refresh(); await wait(40);
+      // Distort: asks; Cancel keeps the text and Free transform
+      setTfMode('distort', l); await answer('no');
+      need(T.design.layers.includes(l) && l.kind === 'text' && tfModeOf(l) === 'free', 'Cancel did not keep the text as it was');
+      // Ctrl on a corner asks too (and Cancel leaves no undo step and no drag)
+      const h0 = hist.length;
+      pe(cv, 'pointerdown', ...corner(2), { ctrlKey: true }); pe(cv, 'pointerup', ...corner(2), { ctrlKey: true });
+      await answer('no'); need(!drag && hist.length === h0 && l.kind === 'text' && !l.warp, 'Ctrl + corner on text did something before asking');
+      // the shortcut card says Distort rasterizes
+      cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: corner(2)[0], clientY: corner(2)[1], buttons: 0, pointerId: 3, pointerType: 'mouse' })); await wait(400);
+      need(/Distort · rasterizes/.test($('.tf-hint').textContent), 'the shortcut card does not say Distort rasterizes on text');
+      cv.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+      // Warp: Rasterize; the picture takes the text's place and looks the same (turned 30 degrees)
+      const grab = () => { T.refresh(); const d = window.devicePixelRatio || 1; return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; };
+      l.rot = 30; T.refresh(); await wait(60);
+      const ink = d => { let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 120 && d[k + 1] < 120 && d[k + 2] < 120) n++; return n; };
+      // (the selection outline and handles are blue: counting dark pixels measures the letters alone)
+      const idx = T.design.layers.indexOf(l), before = grab();
+      setTfMode('warp', l); await answer('yes');
+      await until(() => T.design.layers[idx] && T.design.layers[idx].kind === 'media', 8000, 'Rasterize did not finish');
+      const p = T.design.layers[idx];
+      need(p && p.kind === 'media' && !T.design.layers.some(x => x.kind === 'text') && p.rot === 30, 'Rasterize did not put a turned picture in the text\u2019s place: ' + JSON.stringify(p && { kind: p.kind, rot: p.rot }));
+      await until(() => T.MEDIA.get(p.media.id)?.status === 'ready', 5000, 'the rasterized picture did not load');
+      need(tfModeOf(p) === 'warp' && designSel === p.id, 'Warp did not go on after rasterizing');
+      T.refresh(); await wait(80);
+      const after = grab();
+      let diff = 0, n = 0;
+      for (let k = 0; k < before.length; k += 4) { const a = before[k] < 120 && before[k + 1] < 120 && before[k + 2] < 120, b = after[k] < 120 && after[k + 1] < 120 && after[k + 2] < 120; if (a || b) { n++; if (a !== b) diff++; } }
+      res.ink = [ink(before), ink(after)]; res.mismatch = Math.round(diff / Math.max(n, 1) * 1000) / 1000;
+      need(res.ink[0] > 200 && res.mismatch < 0.12, 'the picture does not cover the letters where they were: ' + JSON.stringify(res));
+      // the warp grid works on the picture
+      const P = meshScreenPts(p);
+      dragBy(cr.left + P[5][0], cr.top + P[5][1], 0, 25); await wait(60);
+      need(meshOf(p), 'Warp did nothing on the rasterized text');
+      // undo brings the text back
+      undo(); undo(); await wait(60);
+      need(T.design.layers.some(x => x.kind === 'text' && x.text === 'Typegen'), 'Undo did not bring the text back');
+      redo(); redo(); await wait(60);
+      const p2 = T.design.layers.find(x => x.kind === 'media'); T.selectLayer(p2.id); setTfMode('warp', p2); T.refresh(); await wait(80);
+      res.ok = true; done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };

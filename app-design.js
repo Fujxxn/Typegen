@@ -274,7 +274,7 @@ function paintWarped(c, l, forExport, k) {
     fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
-    const m = (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, for letters that overhang and for the background
+    const m = textPad(l);      // room for an outline, for letters that overhang and for the background (app-transform.js)
     const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
     tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
     if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }
@@ -299,10 +299,13 @@ function paintWarped(c, l, forExport, k) {
     if (!d) return;
     const a = ((A.x - C.x) * (B.sy - C.sy) - (B.x - C.x) * (A.sy - C.sy)) / d, cc = ((B.x - C.x) * (A.sx - C.sx) - (A.x - C.x) * (B.sx - C.sx)) / d;
     const bq = ((A.y - C.y) * (B.sy - C.sy) - (B.y - C.y) * (A.sy - C.sy)) / d, dd = ((B.y - C.y) * (A.sx - C.sx) - (A.y - C.y) * (B.sx - C.sx)) / d;
-    const mx = (A.x + B.x + C.x) / 3, my = (A.y + B.y + C.y) / 3;
-    const out = q => { const dx = q.x - mx, dy = q.y - my, len = Math.hypot(dx, dy) || 1; return [q.x + dx / len * grow, q.y + dy / len * grow]; };
+    // each edge pushed out by `grow` along its own normal (not the corners away from the middle, which hardly moves the long
+    // edges of a thin triangle and left faint seams); corners at the meeting of the pushed edges, capped for sharp ones
+    const V = [A, B, C], sg = Math.sign((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) || 1;
+    const N = V.map((p, i) => { const q = V[(i + 1) % 3], dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1; return [dy / len * sg, -dx / len * sg]; });
+    const out = i => { const n1 = N[(i + 2) % 3], n2 = N[i], f = grow / Math.max(1 + n1[0] * n2[0] + n1[1] * n2[1], 0.25); return [V[i].x + (n1[0] + n2[0]) * f, V[i].y + (n1[1] + n2[1]) * f]; };
     g2.save();
-    g2.beginPath(); g2.moveTo(...out(A)); g2.lineTo(...out(B)); g2.lineTo(...out(C)); g2.closePath(); g2.clip();
+    g2.beginPath(); g2.moveTo(...out(0)); g2.lineTo(...out(1)); g2.lineTo(...out(2)); g2.closePath(); g2.clip();
     g2.transform(a, bq, cc, dd, C.x - a * C.sx - cc * C.sy, C.y - bq * C.sx - dd * C.sy);
     g2.drawImage(tex, 0, 0);
     g2.restore();
@@ -624,10 +627,11 @@ function mediaDown(p, e) {
   if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
-  const typing = !!(textEd && textEd.l === l);      // (resized while typed in: the edit's own undo step covers it)
-  if (!typing) checkpoint();
   const ctrl = !!(e && (e.ctrlKey || e.metaKey)), m = l === s ? mode : 'free';
   const distort = c >= 0 && c < 4 ? (m === 'distort' ? 'free' : m === 'persp' ? 'persp' : m === 'free' && ctrl ? (e.altKey ? 'persp' : 'free') : null) : null;
+  if (distort && l.kind === 'text') { draw(); rasterThen(l, distort === 'persp' ? 'persp' : 'distort', () => toast('Rasterized: drag the corner again')); return true; }      // (asked first: app-transform.js)
+  const typing = !!(textEd && textEd.l === l);      // (resized while typed in: the edit's own undo step covers it)
+  if (!typing) checkpoint();
   const skew = c >= 0 && (m === 'skew' || (m === 'free' && ctrl && c >= 4));
   drag = { k: 'media', id: l.id, corner: c, typing, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, skx: l.skx || 0, sky: l.sky || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, mesh: meshOf(l) ? l.mesh.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
     distort, skew, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
