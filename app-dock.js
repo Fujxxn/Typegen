@@ -31,7 +31,7 @@ function colW(side) {
 // fold first (never the one opened last, never the top one); rounding goes to the last open place, so the column is exact.
 let lastOpened = null;
 // the least an open place needs to show its window's content (Colours: the swatches; Layers: a few rows)
-const PANEL_MIN = { colours: 150, layers: 130, props: 150, glyphs: 200, style: 170, material: 190, brush: 280 };
+const PANEL_MIN = { colours: 290, layers: 130, props: 150, glyphs: 200, style: 170, material: 190, brush: 280 };
 const PANEL_FIT = new Set(['colours']);      // content of one size: exactly its minimum, never stretched
 // how much a window is needed while working (higher stays open longer when a column runs out of room)
 const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, processor: 3, preview: 3, colours: 2, brain: 1 };

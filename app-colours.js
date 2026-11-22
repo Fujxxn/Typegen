@@ -1,6 +1,8 @@
-/* Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected
-   layer's fill, its outline or its shadow, or the canvas background), the document's swatches (kept with the project)
-   and the colours used lately. Click a swatch to use it, + keeps the current colour, right-click a swatch to remove it.
+/* Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex
+   field and H S B / R G B numbers for what it colours (the selected layer's fill, its outline or its shadow, or the
+   canvas background), a pipette for any pixel on screen, pictures to pick colours from (this session only), the
+   document's swatches (kept with the project) and the colours used lately. Click a swatch to use it, + keeps the
+   current colour, right-click a swatch to remove it.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
 'use strict';
@@ -12,6 +14,47 @@ let colourTarget = 'fill';
 const recentColours = [];
 const swatchesOf = () => font.design.swatches || DEFAULT_SWATCHES;
 
+/* ----- colour maths, and what the area is showing ----- */
+let colHSV = { h: 0, s: 0, v: 0 };      // kept apart from the hex, so the hue survives grey and black
+let colPicking = false;                 // a drag in the area, the strip or a picture: the window is not rebuilt under it
+const colImgs = [];                     // pictures to pick colours from: { name, cv } (a canvas no larger than 1400 px)
+let colImgAt = 0;
+const hsvToRgb = (h, s, v) => [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))); });
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  const h = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s: mx ? d / mx : 0, v: mx };
+}
+const rgbToHex = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+const hexToRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const hsvHex = () => rgbToHex(...hsvToRgb(colHSV.h, colHSV.s, colHSV.v));
+// the area follows a colour set elsewhere (a swatch, the hex field, another layer); grey and black keep the hue they had
+function hsvFollow(hex) {
+  if (!isHex(hex) || hsvHex() === hex.toLowerCase()) return;
+  const n = rgbToHsv(...hexToRgb(hex));
+  colHSV = { h: n.s && n.v ? n.h : colHSV.h, s: n.v ? n.s : colHSV.s, v: n.v };
+}
+const COL_ICONS = {
+  pipette: '<svg viewBox="0 0 16 16"><path d="M9.2 4.2l2.6 2.6M10.2 2.8a1.9 1.9 0 013 3l-1.6 1.6-2.9-2.9zM9.4 6.6l-5.6 5.6-.6 1.6 1.6-.6 5.6-5.6"/></svg>',
+  image: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><circle cx="6" cy="6.4" r="1"/><path d="M3 11.6l3.2-3 2.2 2 2.1-1.9 2.6 2.7"/></svg>',
+  prev: '<svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg>', next: '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>', close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+};
+// pictures chosen with the picture button: each is drawn once on a canvas, and a press reads the pixel under it
+async function addColourImages(files) {
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f), k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+      const cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
+      cv.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, cv.width, cv.height);
+      colImgs.push({ name: f.name, cv });
+      colImgAt = colImgs.length - 1;
+    } catch (e) { toast('Could not open ' + f.name); }
+  }
+  renderColours();
+}
+
+/* ----- the window ----- */
 // what the current target is now, and whether it can be coloured
 function colourNow() {
   const l = currentLayer();
@@ -41,7 +84,7 @@ function useRecent(hex) {
 }
 function renderColours() {
   const box = $('#colourBody');
-  if (!box || !designing() || !layout.colours.open) return;
+  if (!box || !designing() || !layout.colours.open || colPicking) return;
   const now = colourNow(), mk3 = (tag, props) => Object.assign(document.createElement(tag), props);
   const seg = mk3('div', { className: 'pf-seg col-targets', role: 'radiogroup' });
   for (const [k, name] of COLOUR_TARGETS) {
@@ -49,12 +92,100 @@ function renderColours() {
     b.onclick = () => { colourTarget = k; renderColours(); };
     seg.append(b);
   }
-  const pick = mk3('input', { type: 'color', value: now.hex || '#111111', className: 'col-pick', disabled: !now.ok, title: now.ok ? 'Pick a colour' : now.why });
-  pick.addEventListener('input', () => { applyColour(pick.value, true); hex.value = pick.value; });
-  pick.addEventListener('change', () => { propEnd(); useRecent(pick.value); renderLayers(); renderColours(); });
-  const hex = mk3('input', { type: 'text', value: (now.hex || '').toUpperCase(), className: 'col-hex', maxLength: 7, spellcheck: false, disabled: !now.ok, title: 'Hex colour' });
+  hsvFollow(now.hex);
+  const ico = (name, title) => mk3('button', { type: 'button', className: 'icon-btn', title, innerHTML: COL_ICONS[name] });
+  const knob = () => mk3('div', { className: 'col-knob' });
+  const area = mk3('div', { className: 'col-area', tabIndex: 0, title: 'Saturation and brightness' }), hue = mk3('div', { className: 'col-hue', tabIndex: 0, title: 'Hue' });
+  area.setAttribute('role', 'slider'); hue.setAttribute('role', 'slider');
+  hue.setAttribute('aria-valuemin', 0); hue.setAttribute('aria-valuemax', 360);
+  const ak = knob(), hk = knob(), cur = mk3('div', { className: 'col-cur' });
+  area.append(ak); hue.append(hk);
+  const hex = mk3('input', { type: 'text', className: 'col-hex', maxLength: 7, spellcheck: false, disabled: !now.ok, title: 'Hex colour' });
   hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });
   hex.addEventListener('change', () => { let v = hex.value.trim(); if (!v.startsWith('#')) v = '#' + v; if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + [...v.slice(1)].map(c => c + c).join(''); if (isHex(v)) { applyColour(v.toLowerCase()); renderColours(); } else hex.value = (now.hex || '').toUpperCase(); });
+  // the six numbers: hue 0-360, saturation and brightness 0-100, red green blue 0-255
+  const nums = mk3('div', { className: 'col-nums' }), field = {};
+  for (const [k, name, max] of [['h', 'Hue', 360], ['s', 'Saturation', 100], ['v', 'Brightness', 100], ['r', 'Red', 255], ['g', 'Green', 255], ['b', 'Blue', 255]]) {
+    const inp = field[k] = mk3('input', { type: 'number', min: 0, max, step: 1, disabled: !now.ok, title: name });
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+    inp.addEventListener('change', () => {
+      const val = k2 => clamp(Math.round(+field[k2].value || 0), 0, +field[k2].max);
+      let hx;
+      if ('hsv'.includes(k)) { colHSV = { h: Math.min(359.99, val('h')), s: val('s') / 100, v: val('v') / 100 }; hx = hsvHex(); }
+      else { hx = rgbToHex(val('r'), val('g'), val('b')); hsvFollow(hx); }
+      applyColour(hx); renderColours();
+    });
+    const lab = mk3('label', { title: name });
+    lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);
+  }
+  // everything that shows the colour, put in step without rebuilding the window (a drag keeps its pointer)
+  const show = c => {
+    const { h, s, v } = colHSV, rgb = hexToRgb(c);
+    area.style.setProperty('--hue', 'hsl(' + h + ' 100% 50%)');
+    ak.style.left = s * 100 + '%'; ak.style.top = (1 - v) * 100 + '%'; ak.style.background = c;
+    hk.style.left = h / 360 * 100 + '%'; hk.style.background = 'hsl(' + h + ' 100% 50%)';
+    cur.style.background = c; hex.value = now.ok ? c.toUpperCase() : '';
+    field.h.value = Math.round(h) % 360; field.s.value = Math.round(s * 100); field.v.value = Math.round(v * 100);
+    field.r.value = rgb[0]; field.g.value = rgb[1]; field.b.value = rgb[2];
+    hue.setAttribute('aria-valuenow', Math.round(h));
+    area.setAttribute('aria-valuetext', 'Saturation ' + Math.round(s * 100) + '%, brightness ' + Math.round(v * 100) + '%');
+  };
+  const live = () => { const c = hsvHex(); applyColour(c, true); show(c); };
+  // a press or a drag on el: at(x, y) with both from 0 to 1; one undo step for the whole drag
+  const drag = (el, at) => {
+    el.onpointerdown = e => {
+      if (e.button || !now.ok) return;
+      e.preventDefault(); if (el.tabIndex >= 0) el.focus(); el.setPointerCapture(e.pointerId); colPicking = true;
+      const move = ev => { const r = el.getBoundingClientRect(); at(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)); };
+      el.onpointermove = move;
+      el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; colPicking = false; propEnd(); useRecent(colourNow().hex); renderLayers(); renderColours(); };
+      move(e);
+    };
+  };
+  drag(area, (x, y) => { colHSV.s = x; colHSV.v = 1 - y; live(); });
+  drag(hue, x => { colHSV.h = Math.min(359.99, x * 360); live(); });
+  // arrows move the knob by 1 (Shift: by 10); one undo step for as long as the keys are held
+  const keys = (el, step) => {
+    let held = false;
+    const end = () => { if (!held) return; held = false; colPicking = false; propEnd(); useRecent(colourNow().hex); };
+    el.addEventListener('keydown', e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!d || !now.ok) return;
+      e.preventDefault(); e.stopPropagation(); held = colPicking = true;
+      step(d[0] * (e.shiftKey ? 10 : 1), d[1] * (e.shiftKey ? 10 : 1)); live();
+    });
+    el.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) end(); });
+    el.addEventListener('blur', end);
+  };
+  keys(area, (dx, dy) => { colHSV.s = clamp(colHSV.s + dx / 100, 0, 1); colHSV.v = clamp(colHSV.v + dy / 100, 0, 1); });
+  keys(hue, (dx, dy) => { colHSV.h = clamp(colHSV.h + dx + dy, 0, 359.99); });
+  show(now.hex || '#111111');
+  const tools = [];
+  if (window.EyeDropper) {      // any pixel on screen (Edge, Chrome and the desktop program have it)
+    const b = ico('pipette', 'Pick a colour from anywhere on screen'); b.disabled = !now.ok;
+    b.onclick = () => new EyeDropper().open().then(r => { const h = String(r.sRGBHex).toLowerCase(); if (isHex(h)) { applyColour(h); renderColours(); } }).catch(() => {});
+    tools.push(b);
+  }
+  const addImg = ico('image', 'Add pictures to pick colours from');
+  addImg.onclick = () => { const f = mk3('input', { type: 'file', accept: 'image/*', multiple: true }); f.onchange = () => addColourImages([...f.files]); f.click(); };
+  tools.push(addImg);
+  // the picture in front: press or drag on it to take the colour under the pointer
+  let imgBox = null;
+  if (colImgs.length) {
+    colImgAt = clamp(colImgAt, 0, colImgs.length - 1);
+    const im = colImgs[colImgAt], bar = mk3('div', { className: 'col-img-bar' });
+    im.cv.title = now.ok ? 'Press or drag to pick a colour' : now.why;
+    drag(im.cv, (x, y) => {
+      const p = im.cv.getContext('2d').getImageData(Math.min(im.cv.width - 1, Math.floor(x * im.cv.width)), Math.min(im.cv.height - 1, Math.floor(y * im.cv.height)), 1, 1).data;
+      if (!p[3]) return;      // (an empty pixel has no colour)
+      const c = rgbToHex(p[0], p[1], p[2]); hsvFollow(c); applyColour(c, true); show(c);
+    });
+    const go = d => () => { colImgAt = (colImgAt + d + colImgs.length) % colImgs.length; renderColours(); };
+    if (colImgs.length > 1) { const a = ico('prev', 'Previous picture'), b = ico('next', 'Next picture'); a.onclick = go(-1); b.onclick = go(1); bar.append(a, b); }
+    const x = ico('close', 'Remove this picture'); x.onclick = () => { colImgs.splice(colImgAt, 1); renderColours(); };
+    bar.append(x);
+    imgBox = mk3('div', { className: 'col-img' }); imgBox.append(im.cv, bar);
+  }
   const sw = (list, removable) => {
     const grid = mk3('div', { className: 'col-grid' });
     list.forEach((c, i) => {
@@ -73,8 +204,9 @@ function renderColours() {
   };
   const title = t => mk3('div', { className: 'col-title', textContent: t });
   const l = currentLayer();
-  box.replaceChildren(seg, mk3('div', { className: 'col-now' }), sw(swatchesOf(), true), ...(recentColours.length ? [title('Recent'), sw(recentColours, false)] : []));
-  box.querySelector('.col-now').append(pick, hex);
+  box.classList.toggle('col-off', !now.ok);
+  box.replaceChildren(seg, area, hue, mk3('div', { className: 'col-now' }), nums, ...(imgBox ? [imgBox] : []), sw(swatchesOf(), true), ...(recentColours.length ? [title('Recent'), sw(recentColours, false)] : []));
+  box.querySelector('.col-now').append(cur, hex, ...tools);
   if (colourTarget === 'bg') {            // the canvas can also have no background at all (a checkerboard on screen, empty in the PNG)
     const clear = font.design.bg === 'transparent';
     const b = mk3('button', { type: 'button', className: 'ly-tog col-clear' + (clear ? ' on' : ''), textContent: 'Transparent', title: 'Transparent background (a checkerboard on screen; the PNG export leaves it empty)' });
