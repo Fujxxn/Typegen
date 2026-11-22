@@ -12,7 +12,6 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 
 | File | Lines | Map | What it is |
 |---|---|---|---|
-| `version.js` | 1 | — |  **Generated data; never grep-print it.** |
 | `outline-seeds.js` | 5 | — | Seeds chopped out of the F-055 outline references (both scans) by training-data/seeds/extract2.py. Do not edi… **Generated data; never grep-print it.** |
 | `rib-seeds.js` | 7 | — | Seeds chopped out of the Ribcage loop reference by training-data/ribseeds/extract.py. Do not edit by hand: re… **Generated data; never grep-print it.** |
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
@@ -31,7 +30,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
-| `depth.js` | 221 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
+| `vision.js` | 206 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
+| `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `app.js` | 831 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 722 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -57,7 +57,6 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
-| `ios-media.js` | 195 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -162,13 +161,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 88–249  2. the pocket under a click -> an exact outline  _(162 lines)_
 - 250–277  3. editing lines  _(28 lines)_
 
+### vision.js
+
+- 21–32  the model table  _(12 lines)_
+- 33–61  the model's files, in IndexedDB  _(29 lines)_
+- 62–108  loading  _(47 lines)_
+- 109–167  stubs (tests)  _(59 lines)_
+- 168–206  running  _(39 lines)_
+  - 191–206  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(16 lines)_
+
 ### depth.js
 
 - 10–105  depth maths  _(96 lines)_
   - 95–105  16-bit storage  _(11 lines)_
-- 106–221  model  _(116 lines)_
-  - 118–146  the model's files, in IndexedDB  _(29 lines)_
-  - 147–221  loading and running  _(75 lines)_
+- 106–129  model  _(24 lines)_
 
 ### app.js
 
@@ -377,10 +383,3 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–27  boot  _(22 lines)_
-
-### ios-media.js
-
-  - 15–38  what a file is, from its first bytes  _(24 lines)_
-  - 39–108  TIFF / DNG  _(70 lines)_
-  - 109–129  video, Live Photos, sidecars  _(21 lines)_
-  - 130–195  in the browser: a readable file for each  _(66 lines)_

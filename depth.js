@@ -104,118 +104,26 @@ function toPng16(map) {
 function fromPng16(rgba, w, h) { const q = new Uint16Array(w * h); for (let i = 0; i < q.length; i++) q[i] = (rgba[i * 4] << 8) | rgba[i * 4 + 1]; return unpack({ w, h, data: q }); }
 
 /* ---------------- model ---------------- */
-// Depth Anything V2 Small through transformers.js, loaded on first use from jsDelivr (pinned). The graphics card
-// (WebGPU, fp16) when there is one, else the processor (WASM, 8-bit). The model's files (~25 MB) are kept in IndexedDB
-// 'typegen-models', which works in the browser and in the desktop program's file:// page alike, so after the first
-// download it works offline. Test flags: ?depth=stub (a fixed gradient, near at the bottom), ?depth=fail (always fails);
-// under ?regress without ?depth= the model is off.
-const LIB_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
-const MODEL = 'onnx-community/depth-anything-v2-small';
-const query = typeof location !== 'undefined' ? String(location.search || '') : '';
-const wanted = (/[?&]depth=(stub|fail|model)\b/.exec(query) || [])[1];
-const MODE = wanted || (/[?&]regress\b/.test(query) ? 'off' : 'model');      // (?regress&depth=model: the real model in a test page)
-
-/* ----- the model's files, in IndexedDB ----- */
-let modelDbP = null;
-function modelDb() {
-  return modelDbP || (modelDbP = new Promise((res, rej) => {
-    const r = indexedDB.open('typegen-models', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('files');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  }));
-}
-function modelStore(mode, fn) {
-  return modelDb().then(db => new Promise((res, rej) => {
-    const t = db.transaction('files', mode), req = fn(t.objectStore('files'));
-    t.oncomplete = () => res(req && req.result);
-    t.onerror = () => rej(t.error);
-  }));
-}
-const keyOf = req => typeof req === 'string' ? req : req.url;
-const idbCache = {           // what transformers.js wants of a custom cache: match and put
-  async match(req) {
-    const rec = await modelStore('readonly', s => s.get(keyOf(req))).catch(() => null);
-    return rec ? new Response(rec.body, { headers: { 'content-type': rec.type || 'application/octet-stream', 'content-length': String(rec.body.byteLength) } }) : undefined;
-  },
-  async put(req, resp) {
-    const body = await resp.arrayBuffer();
-    await modelStore('readwrite', s => s.put({ body, type: resp.headers.get('content-type') || '' }, keyOf(req))).catch(() => {});
-  },
-};
-
-/* ----- loading and running ----- */
-let pipeP = null, lib = null, progressTo = null, device = '';
-const loaded = {};           // file → { loaded, total }: one progress figure over every file
-function onLoadProgress(e) {
-  if (e.status !== 'progress' || !e.file) return;
-  loaded[e.file] = { loaded: e.loaded || 0, total: e.total || 0 };
-  let a = 0, b = 0;
-  for (const k in loaded) { a += loaded[k].loaded; b += loaded[k].total; }
-  if (progressTo && b) progressTo(Math.min(0.99, a / b));
-}
-function loadPipe() {
-  if (pipeP) return pipeP;
-  pipeP = (async () => {
-    lib = await import(LIB_URL);
-    const env = lib.env;
-    env.allowLocalModels = false;
-    env.useBrowserCache = false;
-    env.useCustomCache = true;
-    env.customCache = idbCache;
-    let gpu = false;
-    try { gpu = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (err) { gpu = false; }
-    try { if (localStorage.getItem('typegen.depth.device') === 'wasm') gpu = false; } catch (err) { /* storage unavailable */ }      // (to try the processor path on a machine with a graphics card)
-    // On the processor the model runs in a worker (onnxruntime's proxy), so a pass of several seconds never freezes the
-    // canvas; where a worker cannot start, it runs on the page.
-    const onCpu = async () => {
-      device = 'wasm';
-      env.backends.onnx.wasm.proxy = true;
-      try { return await lib.pipeline('depth-estimation', MODEL, { device, dtype: 'q8', progress_callback: onLoadProgress }); }
-      catch (err) { env.backends.onnx.wasm.proxy = false; return lib.pipeline('depth-estimation', MODEL, { device, dtype: 'q8', progress_callback: onLoadProgress }); }
-    };
-    if (!gpu) return onCpu();
-    device = 'webgpu';
-    try { return await lib.pipeline('depth-estimation', MODEL, { device, dtype: 'fp16', progress_callback: onLoadProgress }); }
-    catch (err) { return onCpu(); }      // (a graphics card that cannot run it: the processor can)
-  })();
-  pipeP.catch(() => { pipeP = null; });  // (a failed download is tried again next time)
-  return pipeP;
-}
-const aborted = signal => { if (signal && signal.aborted) { const e = new Error('depth: cancelled'); e.name = 'AbortError'; throw e; } };
+// The model (Depth Anything V2 Small) is run by the shared engine, TGVision (vision.js): it loads the library, keeps the
+// model's files in IndexedDB and holds the test modes (?depth=stub / fail / model, also as ?vision=). This only turns its
+// raw output into a DepthMap. In Node (the maths tests) there is no engine.
+const V = () => (typeof TGVision !== 'undefined' ? TGVision : null);
 
 // source: an <img>, canvas, ImageBitmap or video frame → a DepthMap at the model's size (about 518 px on the long side)
 async function estimate(source, { onProgress, signal } = {}) {
   if (typeof window !== 'undefined') window.__depthCalls = (window.__depthCalls || 0) + 1;      // (counted for the UI scene)
-  aborted(signal);
-  if (MODE === 'off') throw new Error('depth: off in test mode');
-  if (MODE === 'fail') throw new Error('depth: stub failure');
-  if (MODE === 'stub') {
-    await new Promise(r => setTimeout(r, 300));      // (long enough to press Cancel)
-    aborted(signal);
-    const w = 64, h = 48, data = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) data.fill(y / (h - 1), y * w, (y + 1) * w);
-    if (onProgress) onProgress(1);
-    return { w, h, data };
-  }
-  progressTo = onProgress || null;
+  const v = V();
+  if (!v) throw new Error('depth: no vision engine');
   try {
-    const pipe = await loadPipe();
-    aborted(signal);
-    const sw = source.naturalWidth || source.videoWidth || source.width, sh = source.naturalHeight || source.videoHeight || source.height;
-    const k = Math.min(1, 1024 / Math.max(sw, sh));       // (the model looks at ~518 px: a smaller copy is plenty and quicker to read)
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
-    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
-    const out = await pipe(lib.RawImage.fromCanvas(c));
-    aborted(signal);
-    const t = out.predicted_depth, dims = t.dims, h = dims[dims.length - 2], w = dims[dims.length - 1];
-    if (onProgress) onProgress(1);
-    return normalize(t.data, w, h);      // (the model gives larger = nearer already)
-  } finally { progressTo = null; }
+    const out = await v.run('depth', source, { onProgress, signal });
+    return normalize(out.data, out.w, out.h);      // (the model gives larger = nearer already)
+  } catch (err) {
+    if (err && err.name !== 'AbortError' && err.message) err.message = err.message.replace(/^vision:/, 'depth:');
+    throw err;
+  }
 }
-const backend = () => MODE === 'model' ? (device || 'model') : MODE;
+const backend = () => (V() ? V().backend('depth') : 'off');
 
-const TGDepth = { normalize, upsample, resize, mask, pack, unpack, toPng16, fromPng16, estimate, backend, get ready() { return MODE === 'stub' || !!(pipeP && device); } };
+const TGDepth = { normalize, upsample, resize, mask, pack, unpack, toPng16, fromPng16, estimate, backend, get ready() { return !!(V() && V().ready('depth')); } };
 if (typeof module !== 'undefined') module.exports = TGDepth; else window.TGDepth = TGDepth;
 })();
