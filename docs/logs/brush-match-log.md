@@ -2390,3 +2390,8 @@ Loop: pass 1 - lobes too short and fat, no small bumps, holes too big; pass 2 - 
 Still unlike: the reference's lobes vary more in height and some have a narrower neck under the head; it draws small lobes IN FRONT of the mass with their own outline, mine join it; only four seeds exist (that stretch of the reference has no more clear lobes).
 Not done: a rib.vertebrae row in SEED_LIBS, so the Seed library window does not list them (that row lives in brushes.js, whose bytes are lock-hashed).
 Card: 0.021 % of ink differs, all 17 strokes on the card. as-locked: only rib-mixed changed; run.js 35 live cases identical; check.js 7 ok.
+
+## Change: Ribcage Mixed's vertebra seeds in the Seed library — 2026-11-22
+User: "Yes, add them". brushes.js (after `python autoupdate.py --snapshot`, engine a23fc123fb673fe1 kept): RIB_VERT_SEEDS, the four vertebra lobes in the Seed library's claw form (middle line foot to head, width along it, length, in body widths; same lobes and order as VERT_SEEDS in Mixed's fork), and one SEED_LIBS row: Ribcage > Mixed > Vertebrae, dealt as rib.vertebrae. The live engine's own Mixed does not draw them (its code is the old one); the row is there so the window lists them and counts what the locked fork deals.
+Seen in the window (rig page, after one Mixed stroke): Ribcage 3 styles, 10 libraries; Mixed > Vertebrae 4 / 4, each "dealt this session". The thumbnails could not be looked at (the pane was hidden, so nothing painted); their outlines were worked out by hand from the same formula and are sound.
+run.js 35 live cases identical; as-locked 35 identical; check.js ok bar the map.

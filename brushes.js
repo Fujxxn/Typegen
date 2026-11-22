@@ -9429,6 +9429,15 @@ function drawGlyph(input) {
 //   deal: the dealSeed / noteDealt name it is counted under (null: not dealt - used whole, or picked by hand)
 //   use:  'dealt' (the deck deals it) | 'whole' (used as one piece) | 'picked' (you choose it) | 'unused' (saved, no brush uses it yet)
 //   draw: how the library draws a thumbnail
+// Ribcage Mixed's vertebra seeds as the Seed library shows them (the same four lobes, in the same order, that Mixed's
+// engine deals as rib.vertebrae; cut from the loop reference by training-data/ribseeds/extract_vertebrae.py): the
+// middle line foot (0, 0) to head, its width along it and its length, in body widths.
+const RIB_VERT_SEEDS = [
+    { pts: [[0, 0], [0.1427, 0.0038], [0.2775, 0.1427], [0.4203, 0.0636], [0.5554, 0.008], [0.6981, -0.0278], [0.8329, -0.0396], [0.9003, -0.0636]], w: [0.1334, 0.1312, 0.0584, 0.0916, 0.1, 0.098, 0.0874, 0.0524], len: 0.2627 },
+    { pts: [[0, 0], [0.1418, 0], [0.2765, 0.0391], [0.4112, 0.0248], [0.5527, 0.0071], [0.6874, 0.0105], [0.8221, 0.0214], [0.8895, 0.0143]], w: [0.1584, 0.1584, 0.098, 0.0854, 0.1, 0.1146, 0.1084, 0.065], len: 0.294 },
+    { pts: [[0, 0], [0.1354, 0.0647], [0.2711, -0.0553], [0.4002, -0.0307], [0.5359, 0.0062], [0.6651, 0.0062], [0.8005, 0.034], [0.8652, 0.0677]], w: [0.1334, 0.177, 0.0958, 0.0958, 0.075, 0.1376, 0.152, 0.0912], len: 0.3383 },
+    { pts: [[0, 0], [0.1325, -0.1049], [0.265, -0.3259], [0.3975, -0.4584], [0.5299, -0.5686], [0.6624, -0.6184], [0.7949, -0.6958], [0.8612, -0.6789]], w: [0.1084, 0.148, 0.127, 0.127, 0.1354, 0.1166, 0.0874, 0.0524], len: 0.1887 },
+  ];
 const SEED_LIBS = (() => {
   const O = () => DATA.OUTLINE_SEEDS || {}, Rb = () => RSEEDS(), S = () => SIGSEEDS();
   const off = list => list.filter(mo => !(mo.wt > 0)).map(mo => mo.id);
@@ -9446,6 +9455,7 @@ const SEED_LIBS = (() => {
     L('Ribcage', 'Claws', 'rib.cells', 'Spine cells', 'poly', 'dealt', 'rib.cells', () => Rb().cells || [], 'Holes in the spine sponge'),
     L('Ribcage', 'Claws', 'rib.dots', 'Dots & flakes', 'poly', 'dealt', 'rib.dots', () => Rb().dots || [], 'Lumps, dots and flakes off the ragged edge'),
     L('Ribcage', 'Claws', 'rib.spine', 'Spine mass', 'mass', 'whole', null, () => Rb().spineMass || [], 'Stretches of the loop reference spine, unrolled along it (used whole)'),
+    L('Ribcage', 'Mixed', 'rib.vertebrae', 'Vertebrae', 'claw', 'dealt', 'rib.vertebrae', () => RIB_VERT_SEEDS, "The reference's own spine lobes, foot at the left; Mixed stands one at every second rib place along the body's free edge"),
     L('Ribcage', 'Bands', 'rib.stripes', 'Stripes', 'poly', 'dealt', 'rib.stripes', () => Rb().stripes || [], 'The slanted bars across the band'),
     L('Ribcage', 'Bands', 'rib.streaks', 'Streaks', 'poly', 'unused', null, () => Rb().streaks || [], 'From the frayed start - saved, no brush uses them yet'),
     L('Ribcage', 'Bands', 'rib.lumps', 'Lumps', 'poly', 'unused', null, () => Rb().lumps || [], 'None saved'),

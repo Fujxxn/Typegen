@@ -18,7 +18,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 478 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9472 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9482 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 707 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
@@ -103,11 +103,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 8200–8964  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
   - 8205–8328  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
   - 8329–8964  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 8965–9472  presets and loading  _(508 lines)_
+- 8965–9482  presets and loading  _(518 lines)_
   - 8970–9135  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
   - 9136–9243  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9244–9423  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(180 lines)_
-  - 9424–9472  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(49 lines)_
+  - 9244–9440  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
+  - 9441–9482  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
 
 ### rib-gpu.js
 
