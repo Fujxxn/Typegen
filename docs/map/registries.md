@@ -208,8 +208,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Backspace` | app-hud.js:949 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
 | `Tab` | app-hud.js:950 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:963 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
-| `tf` `type` `letters` | app-layers.js:331 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
-| `proc` | app-layers.js:337 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
+| `tf` `type` `letters` `depth` | app-layers.js:337 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text') \|\| (k === …` |
+| `proc` | app-layers.js:343 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
 | `Escape` | app-text.js:1100 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:132 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:138 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |

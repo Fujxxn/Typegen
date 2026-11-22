@@ -1590,6 +1590,81 @@
         }
         res.unknownAfter = (await L.unknownEmbedded(JSON.parse(text))).length;
       }
+    } else if (scene === 'depth' || scene === 'depth-fail') {
+      // depth for pictures (app-depth.js) with the stub model (?depth=stub: near at the bottom; ?depth=fail: always fails):
+      // Properties > Depth detects, Show depth shows the grey map, Split copies the near part above; one map per picture
+      // file; the map travels inside a saved project
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(640, 480, '#e67e22', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 3000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'no Depth section in Properties for a picture');
+      const btn = label => $$('#lyProps button').find(b => (b.getAttribute('aria-label') || '').startsWith(label));
+      need(btn('Detect depth'), 'no Detect depth button');
+      window.__depthCalls = 0;
+      btn('Detect depth').click();
+      if (scene === 'depth-fail') {
+        await until(() => /Depth detection failed/.test(document.body.textContent), 3000, 'no toast after a failed detection');
+        need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
+        await wait(200);
+        need(btn('Detect depth'), 'the Detect button is gone after a failure (no retry)');
+        res.ok = true; done(); return;
+      }
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready', 3000, 'detection did not finish');
+      await wait(200);
+      need(await mediaGet('depth:' + l.media.id), 'the map was not stored');
+      // Show depth: the picture draws as its grey map (top far = dark, bottom near = light), never in an export
+      btn('Show depth').click(); await wait(100);
+      need(l._depthView, 'Show depth did not switch the view');
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const grey = T.mediaFrame(l);
+      need(px(grey, 0.5, 0.02)[0] < 30 && px(grey, 0.5, 0.98)[0] > 225, 'the depth view is not dark at the top and light at the bottom');
+      need(T.mediaFrame(l, true).tagName === 'IMG', 'the depth view reaches an export');
+      btn('Show depth').click(); await wait(100);
+      need(!l._depthView, 'Show depth did not switch back');
+      need(!('_depthView' in JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id)), 'the depth view is saved with the project');
+      // Split by depth: a copy above with the near part only
+      const n0 = T.design.layers.length;
+      btn('Split by depth').click(); await wait(150);
+      need(T.design.layers.length === n0 + 1, 'Split did not add a layer');
+      const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
+      need(top && top.kind === 'media' && top.depthMask && top.media.id === l.media.id && /\(near\)$/.test(top.name), 'the split layer is not right above with a depth mask');
+      need(top.x === l.x && top.y === l.y, 'the split layer moved');
+      const cut = T.mediaFrame(top);
+      need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the split layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
+      // the Far slider narrows the kept part, on the split layer only
+      await wait(150);
+      const far = $$('#lyProps .vfield').find(f => /^Far/.test(f.title));
+      need(far && $$('#lyProps .vfield').some(f => /^Near/.test(f.title)), 'no Near / Far sliders on the split layer');
+      const fin = far.querySelector('input');
+      fin.value = 90; fin.dispatchEvent(new Event('input', { bubbles: true })); fin.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+      need(Math.abs(top.depthMask.far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Far slider did not narrow the kept part');
+      need(!l.depthMask, 'the slider changed the original layer too');
+      // the mask follows a flipped, turned picture (it is part of the picture itself)
+      top.flipX = true; top.rot = 30; T.refresh(); await wait(80);
+      need(px(T.mediaFrame(top), 0.5, 0.05)[3] === 0, 'flip and turn changed the mask');
+      // a duplicate shares the map: no second detection
+      T.duplicateLayer(l.id); await wait(80);
+      need(window.__depthCalls === 1, 'the model ran ' + window.__depthCalls + ' times for one picture');
+      // the map travels inside a project file: an emptied store still draws the mask without the model
+      await T.mediaPrepareEmbed();
+      const text = T.projectJSON();
+      need(JSON.parse(text).media[l.media.id].depth, 'the project file does not carry the depth map');
+      await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
+      DEPTH.clear(); T.MEDIA.clear();
+      await T.openProject(text); await wait(300);
+      const top2 = T.design.layers.find(x => x.depthMask);
+      need(top2, 'the depth mask was not saved');
+      T.mediaFrame(top2);
+      await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 3000, 'the reopened split layer does not draw');
+      need(px(T.mediaFrame(top2), 0.5, 0.05)[3] === 0, 'the reopened mask is wrong');
+      need(window.__depthCalls === 1, 'opening the project ran the model again');
+      T.selectLayer(top2.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.length;
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

@@ -46,13 +46,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 796 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 657 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 679 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
-| `app-depth.js` | 141 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
+| `app-depth.js` | 156 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
@@ -304,11 +304,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–657  layers panel  _(651 lines)_
-  - 227–432  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(206 lines)_
-  - 433–443  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 444–508  position, size, flip: in the options bar while a picture is selected with the Move tool  _(65 lines)_
-  - 509–657  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(149 lines)_
+- 7–679  layers panel  _(673 lines)_
+  - 227–454  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(228 lines)_
+  - 455–465  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 466–530  position, size, flip: in the options bar while a picture is selected with the Move tool  _(65 lines)_
+  - 531–679  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(149 lines)_
 
 ### app-fonts.js
 
@@ -346,9 +346,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-depth.js
 
-- 9–141  depth  _(133 lines)_
+- 9–156  depth  _(148 lines)_
   - 77–114  what the canvas draws  _(38 lines)_
-  - 115–141  project files  _(27 lines)_
+  - 115–129  Split by depth  _(15 lines)_
+  - 130–156  project files  _(27 lines)_
 
 ### app-commands.js
 

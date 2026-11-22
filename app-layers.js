@@ -251,6 +251,12 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   grayscale: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor" opacity=".45" stroke="none"/>',
   invert: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M3 13L13 3v10z" fill="currentColor" stroke="none"/>',
   reset: '<path d="M3 8a5 5 0 105-5H5.5"/><path d="M7 1.5L5.2 3 7 4.5"/>',
+  depthview: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2" fill="currentColor"/>',
+  depth: '<path d="M2.5 11.5L8 14l5.5-2.5M2.5 8L8 10.5 13.5 8"/><path d="M2.5 4.5L8 2l5.5 2.5L8 7z"/>',
+  split: '<path d="M2.5 10L8 12.5l5.5-2.5L8 7.5z"/><path d="M2.5 5.5L8 8l5.5-2.5L8 3z" stroke-dasharray="1.6 1.4"/>',
+  near: '<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/>',
+  far: '<circle cx="8" cy="8" r="5" stroke-dasharray="1.6 1.4"/><circle cx="8" cy="8" r="0.8" fill="currentColor" stroke="none"/>',
+  feather: '<path d="M3 13L12.5 3.5M5 11h4M7 9h3.5M9 7h2.5"/>',
   link: '<path d="M6.5 9.5l3-3"/><path d="M7 4.8l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.2l-1 1a2.5 2.5 0 01-3.5-3.5l1-1"/>',
   flipx: '<path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/>',
   flipy: '<path d="M2 8h12" stroke-dasharray="1.5 1.5"/><path d="M4 6l7.5-3.5V6zM4 10l7.5 3.5V10z"/>',
@@ -265,7 +271,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['depth', 'Depth: how near each part of the picture is; view it, keep the near part, split it off'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
@@ -328,7 +334,7 @@ function renderProps() {
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {
-    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text')) continue;
+    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'depth' && !depthIsPic(l))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -426,6 +432,22 @@ function sectionRows(key, l, ink) {
         if (!above) return toast('Put a picture or a drawing layer above this text first');
         if (v) above.clip = true; else delete above.clip;
       })));
+  } else if (key === 'depth') {
+    // depth of a picture (app-depth.js): detect it once; then view it, or keep a band of it (near / far / feather) and
+    // split the near part off to a layer above, so a text between the two sits behind the subject
+    const e = DEPTH.get(l.media.id);
+    if (!depthReady(l)) {
+      if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
+      if (e && e.status === 'busy') body.push(pRow('depth', 'Detecting depth', mk('output', { textContent: Math.round((e.p || 0) * 100) + '%' })));
+      else body.push(tools(pAction('depth', 'Detect depth (the first time downloads a 25 MB model, then it works offline)', () => detectDepth(l))));
+      return body;
+    }
+    const dm = l.depthMask, band = (icon, title, k, max) => pSlider(icon, title, 0, max, 1, () => Math.round(l.depthMask[k] * 100), v => { l.depthMask = { ...l.depthMask, [k]: v / 100 }; }, pct);
+    if (dm) body.push(band('near', 'Near: the nearest depth kept (100% = the nearest point)', 'near', 100), band('far', 'Far: the farthest depth kept', 'far', 100), band('feather', 'Feather: how softly the kept part fades out', 'feather', 50));
+    body.push(tools(
+      pToggle('depthview', 'Show depth (view only: light is near, dark is far)', () => !!l._depthView, v => { if (v) l._depthView = true; else delete l._depthView; }, false, false),
+      pAction('split', 'Split by depth: copy the near part to a layer above', () => depthSplit(l)),
+      dm ? pAction('reset', 'Remove the depth mask', () => { checkpoint(); delete l.depthMask; propDone(); }) : null));
   } else body.push(...processorRows(l, ink));
   return body;
 }

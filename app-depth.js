@@ -112,6 +112,21 @@ function depthSource(l, src, forExport) {
   return c;
 }
 
+/* ----- Split by depth ----- */
+// a copy of the picture right above it, in the same place, keeping only its near part: a text put between the two
+// sits behind the subject. One undo step.
+function depthSplit(l) {
+  if (!depthReady(l)) return null;
+  checkpoint();
+  const copy = { ...l, id: layerId('M'), media: { ...l.media }, name: l.name.replace(/ \(near\)$/, '') + ' (near)', depthMask: { near: 1, far: 0.5, feather: 0.05 } };
+  delete copy._depthView;
+  font.design.layers.splice(layerIndex(l.id) + 1, 0, copy);
+  designSel = copy.id;
+  renderLayers(); draw(); scheduleSave();
+  announce('Split by depth: ' + copy.name);
+  return copy;
+}
+
 /* ----- project files ----- */
 // before a save: each picture's stored map as a PNG data URL (16 bits in red and green), kept for the next save
 async function depthPrepareEmbed(ids) {
