@@ -48,9 +48,11 @@ function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
   if (!designing() || drag) return;
+  if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;
-  const rows = [];
+  const rows = [], shown = new Set();
+  let inBoard = null;
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i], row = document.createElement('div');
     row.className = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
@@ -137,8 +139,13 @@ function renderLayers() {
       if (from < to) to--;
       moveLayer(id, to);
     });
+    const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
+    if (bd && bd.id !== inBoard) rows.push(boardRow(bd));
+    if (bd) { row.classList.add('ly-in'); shown.add(bd.id); }
+    inBoard = bd ? bd.id : null;
     rows.push(row);
   }
+  for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
   lyList.replaceChildren(...rows);
   renderLyTop();
   const i = layerIndex(cur.id);
@@ -149,11 +156,24 @@ function renderLayers() {
   if (layout.material.open) syncMaterial();
 }
 
+// an artboard's row in the Layers panel: its name and size; a click (or Enter) selects the board
+function boardRow(b) {
+  const [pw, ph] = boardPx(b), row = mk('div', { className: 'ly-frame' + (selBoard() === b ? ' on' : ''), title: b.name + ': artboard (click to select it)', tabIndex: 0 });
+  row.dataset.board = b.id; row.setAttribute('role', 'button');
+  row.append(mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),
+    mk('span', { className: 'ly-frame-name', textContent: b.name }), mk('span', { className: 'ly-frame-size', textContent: pw + ' × ' + ph }));
+  const pick = () => { if (tool !== 'board' && tool !== 'move') setTool('move'); selectBoard(b.id); renderLayers(); };
+  row.onclick = pick;
+  row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); pick(); } });
+  return row;
+}
+
 // the selection changed, the layers did not: move the highlight on the rows that are there, refresh what follows the
 // selection (Properties, Colours, the text bar, Material). false: the rows do not match the layers (build them instead)
 function syncLayerSelection() {
   if (!designing() || !layout.layers.open) return false;
-  const rows = [...lyList.children], ls = font.design.layers;
+  for (const r of lyList.querySelectorAll('.ly-frame')) r.classList.toggle('on', !!selBoard() && selBoard().id === r.dataset.board);
+  const rows = [...lyList.querySelectorAll('.ly-row')], ls = font.design.layers;
   if (rows.length !== ls.length || rows.some((r, i) => r.dataset.id !== ls[ls.length - 1 - i].id)) return false;
   renderLyTop(); syncTfBar();
   const cur = currentLayer();

@@ -15,10 +15,10 @@ let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours 
 let designSel = null;
 // design-mode view settings, kept in this browser: rulers and snapping (ui.rulers, ui.snap)
 const DESIGN_UI_KEY = 'typegen.designui.v1';
-try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; }
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; }
 function setDesignUI(o) {
   Object.assign(ui, o);
-  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar })); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid })); } catch (e) { /* storage off */ }
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
@@ -78,6 +78,7 @@ function layerPath(l) {
 function designChanged(save = true, all = false) {
   if (all) designCache = new WeakMap(); else designCache.delete(designInk());
   if (drag) { if (save) saveDirty = true; drawSoon(); return; }     // mid-drag: paint at the next frame, save when the pen lifts
+  if (typeof adoptLayers === 'function') adoptLayers();      // (a stroke may have put a layer on an artboard or off one)
   draw();
   layersSoon();
   if (save) scheduleSave();
@@ -114,10 +115,9 @@ function fitDesign() {
 
 /* ----- the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin ----- */
 // The grid: minor lines 1 unit apart, doubled or halved to stay 10-40 px apart on screen; every 8th is a major line.
-// kind 'outside': the same lines, drawn light on the darker pasteboard round the artboards (inside them they stay dark
-// on white), so the grid runs on everywhere but the frame and the endless canvas never look alike.
-function designGrid(c, dark, kind) {
-  const z = view.z, out = kind === 'outside';
+// (inside an artboard only with View > Grid inside artboards: a board shows what it exports)
+function designGrid(c, dark) {
+  const z = view.z;
   let step = 1;
   while (step * z < 10) step *= 2;
   while (step > 1 / 16 && step * z >= 40) step /= 2;
@@ -130,17 +130,12 @@ function designGrid(c, dark, kind) {
     c.lineWidth = 1;
     c.stroke();
   };
-  if (out) {
-    lines(1, dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.55)');
-    lines(8, dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.95)');
-    return;
-  }
   lines(1, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)');
   lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
 }
 // Painted into bgCvs (app-canvas.js) when the view changes, like the font frame's background.
 function paintDesignBackground() {
-  const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, bg, JSON.stringify(boards)].join('|');
+  const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, ui.frameGrid, bg, JSON.stringify(boards)].join('|');
   if (key !== bgKey) {
     bgKey = key; bgTrace = ui.traceImg;
     if (bgCvs.width !== cv.width || bgCvs.height !== cv.height) { bgCvs.width = cv.width; bgCvs.height = cv.height; }
@@ -154,8 +149,8 @@ function paintDesignBackground() {
       for (let y = 0, r = 0; y < chh; y += 10, r++) for (let x = r % 2 * 10; x < cw; x += 20) c.fillRect(x, y, 10, 10);
     } else { c.fillStyle = bg; c.fillRect(0, 0, cw, chh); }
     const dark = bg !== 'transparent' && (parseInt(bg.slice(1, 3), 16) * 0.3 + parseInt(bg.slice(3, 5), 16) * 0.59 + parseInt(bg.slice(5, 7), 16) * 0.11) < 128;
-    if (boards.length && typeof boardsBackground === 'function') boardsBackground(c, dark);      // artboards (app-boards.js): white frames, a different grid outside
-    else if (ui.showGrid) designGrid(c, dark, 'lines');
+    if (boards.length && typeof boardsBackground === 'function') boardsBackground(c, dark);      // artboards (app-boards.js): white sheets on the canvas
+    else if (ui.showGrid) designGrid(c, dark);
     // the origin: where a new canvas starts
     const ox = Math.round(view.x) + 0.5, oy = Math.round(view.y) + 0.5;
     c.beginPath();
@@ -210,6 +205,7 @@ function paintLayer(c, l, forExport, plain) {
   const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
   if (l.kind === 'ink') {
+    if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
     const p = layerPath(l).p, ol = layerOutline(l);
     if (sh.on) shadowOn();
     if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
@@ -378,7 +374,9 @@ function scratchFor(c) {
 // that has clip off - its base: they are drawn together on a scratch canvas (each on top with source-atop, so only where
 // the base has ink), then the group goes onto c with the base's blend. A hidden base hides its clip layers.
 // c is in canvas units (draw() has translated and scaled it). forExport: no placeholders for media still loading.
-function drawDesignLayers(c, forExport) {
+// A layer on an artboard (app-boards.js) is cut at the board's edge unless the board's clip is off. only: draw just the
+// layers of that board (its PNG export).
+function drawDesignLayers(c, forExport, only) {
   const ls = font.design.layers;
   let moving = false;
   for (let i = 0; i < ls.length;) {
@@ -387,9 +385,10 @@ function drawDesignLayers(c, forExport) {
     while (j < ls.length && ls[j].clip) j++;
     const clips = ls.slice(i + 1, j).filter(l => l.visible);
     i = j;
-    if (!base.visible) continue;
+    if (!base.visible || (only && base.board !== only)) continue;
+    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } };
     if (!clips.length) {
-      c.save(); c.globalCompositeOperation = base.blend || 'source-over';
+      c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
       if (paintLayer(c, base, forExport)) moving = true;
       c.restore();
       continue;
@@ -398,7 +397,7 @@ function drawDesignLayers(c, forExport) {
     if (paintLayer(g, base, forExport)) moving = true;
     g.globalCompositeOperation = 'source-atop';
     for (const l of clips) if (paintLayer(g, l, forExport)) moving = true;
-    c.save();
+    c.save(); cut(c);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = base.blend || 'source-over';
     c.drawImage(g.canvas, 0, 0);
@@ -647,6 +646,7 @@ function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
   if (d.typing) { if (textEd && textEd.l === l) { placeTextEditor(); textEd.ta.focus(); } draw(); layersSoon(); scheduleSave(); return; }
   if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && JSON.stringify(warpOf(l)) === JSON.stringify(r.warp) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
+  if (typeof adoptLayers === 'function') adoptLayers();      // (moved onto an artboard, or off one)
   draw(); layersSoon(); scheduleSave();
 }
 // arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
@@ -655,6 +655,7 @@ function nudgeMedia(dx, dy, big) {
   if (!l || l.locked) return false;
   checkpoint();
   l.x += dx * (big ? 10 : 1); l.y += dy * (big ? 10 : 1);
+  if (typeof adoptLayers === 'function') adoptLayers();
   draw(); scheduleSave();
   return true;
 }

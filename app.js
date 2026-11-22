@@ -92,7 +92,7 @@ function designInk() {
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
-  const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; return o; };
+  const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
   o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
@@ -248,7 +248,7 @@ function cleanDesign(od) {
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
   if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 200).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
-    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked }));
+    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(b.clip === false ? { clip: false } : {}) }));
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   for (const l of od.layers.slice(0, 200)) {
@@ -274,6 +274,7 @@ function cleanDesign(od) {
       name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
     cleanLook(l, out);
+    if (typeof l.board === 'string' && (d.boards || []).some(b => b.id === l.board)) out.board = l.board;
     d.layers.push(out);
   }
   if (!d.layers.some(l => l.kind === 'ink')) d.layers.push(newInkLayer('Layer ' + (d.layers.length + 1)));

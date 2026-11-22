@@ -448,7 +448,11 @@ cv.addEventListener('pointerdown', e => {
     if (s && s.kind === 'text' && cornerAt(p, s) >= 0 && mediaDown(p, e)) return;
     return textDown(p);
   }
-  if (designing() && !['move', 'eraser', 'node'].includes(tool)) { inkForDrawing(); g = G(); }   // with a picture selected: the drawing layer above it
+  if (designing() && !['move', 'eraser', 'node'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers
+    inkForDrawing();
+    if (tool !== 'width' && typeof inkForBoard === 'function') inkForBoard(p);
+    g = G();
+  }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)

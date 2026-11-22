@@ -960,13 +960,13 @@
       need(Math.abs(b.w * z() - 200) < 2 && Math.abs(b.h * z() - 120) < 2, 'the board is not the size dragged: ' + b.w * z() + ' x ' + b.h * z());
       need(Math.abs(b.w * 30 - px(b.w)) < 1e-6, 'the board size is not whole pixels');
       res.drawn = [px(b.w), px(b.h)];
-      // the background: white inside the board, tinted outside
+      // the background: white inside the board, the canvas left as it is outside (no tint)
       T.refresh(); await wait(30);
       const g = cv.getContext('2d'), dpr = cv.width / cr.width, at = (sx, sy) => [...g.getImageData(Math.round((sx - cr.left) * dpr), Math.round((sy - cr.top) * dpr), 1, 1).data];
       const inside = at(x0 + 103, y0 + 63), outside = at(x0 - 40, y0 + 63);
       res.px = { inside, outside };
       need(inside[0] >= 250 && inside[1] >= 250 && inside[2] >= 250, 'inside the board is not white: ' + inside);
-      need(outside[0] < inside[0] - 8, 'outside the board looks the same as inside: ' + outside);
+      need(outside[0] >= 235, 'the canvas round the board is tinted: ' + outside);
       // a click on empty canvas: a board at the bar's size
       pe('pointerdown', x0 + 400, y0); pe('pointerup', x0 + 400, y0); await wait(40);
       need(bs().length === 2, 'a click did not place an artboard');
@@ -993,6 +993,33 @@
       // saved with the project
       const saved = JSON.parse(T.serialize()).design.boards;
       need(saved && saved.length === 2 && saved[0].locked, 'the boards are not saved');
+      // ownership: a stroke started on the board goes onto a layer of that board, is cut at its edge, moves with it
+      T.setTool('brush'); await wait(20);
+      const cy = b.y + b.h / 2, [sx0, sy0] = scr(b.x + b.w * 0.4, cy), [ex, ey] = scr(b.x + b.w, cy);
+      pe('pointerdown', sx0, sy0); for (let k = 1; k <= 8; k++) pe('pointermove', sx0 + (ex + 80 - sx0) * k / 8, sy0); pe('pointerup', ex + 80, sy0); await wait(60);
+      const ink = T.design.layers.find(l => l.kind === 'ink' && !isEmpty(l));
+      need(ink && ink.board === b.id, 'a stroke drawn on the board is not on a layer of the board: ' + (ink && ink.board));
+      T.refresh(); await wait(30);
+      res.clip = { on: at(ex - 20, ey), off: at(ex + 40, ey) };
+      need(res.clip.on[0] < 128, 'the stroke is not drawn inside the board: ' + res.clip.on);
+      need(res.clip.off[0] >= 235, 'the stroke shows past the board edge with Clip content on: ' + res.clip.off);
+      setBoard(b, { clip: false }); T.refresh(); await wait(30);
+      need(at(ex + 40, ey)[0] < 128, 'Clip content off: the stroke is still cut at the edge');
+      setBoard(b, { clip: true });
+      need(b.clip === undefined, 'clip on is not stored as the default');
+      // the Layers panel: the board's row, its layer indented under it
+      T.refresh(); renderLayers(); await wait(30);
+      need($$('#layerList .ly-frame').length === 2, 'the Layers panel does not list both artboards: ' + $$('#layerList .ly-frame').length);
+      need($$('#layerList .ly-row.ly-in').some(r => r.dataset.id === ink.id), 'the board\'s layer is not under its row');
+      // the board moves; its layer goes with it
+      T.setTool('board'); await wait(20);
+      const ob = layerBounds(ink), [mx, my] = scr(b.x + 0.3, b.y + 0.3);
+      pe('pointerdown', mx, my); pe('pointermove', mx + 25, my + 15); pe('pointermove', mx + 50, my + 30); pe('pointerup', mx + 50, my + 30); await wait(60);
+      const nb = layerBounds(ink);
+      res.carried = [(nb[0] - ob[0]) * z(), (nb[1] - ob[1]) * z()];
+      need(Math.abs(res.carried[0] - 50) < 2 && Math.abs(res.carried[1] - 30) < 2, 'the layer did not move with its board: ' + res.carried);
+      need(ink.board === b.id, 'the layer left its board when the board moved');
+      need(JSON.parse(T.serialize()).design.layers.some(l => l.id === ink.id && l.board === b.id), 'the layer\'s board is not saved');
       res.ok = true;
     } else if (scene === 'transform') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)

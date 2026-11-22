@@ -5,6 +5,12 @@
    The Artboard tool (F): drag on empty canvas to draw one, click to place one at the size in the options bar, drag a
    board's body or name to move it, its handles to resize it (Shift: keep its shape). With the Move tool a board's
    name moves it. A locked board keeps its size (it can still be moved).
+   The canvas round the boards looks as it always does: a board stands out by itself (white sheet, soft shadow, its
+   name and size above it, a blue outline on hover), not by changing the canvas.
+   A board owns the layers on it: layer.board = its id. A layer belongs to the board under the middle of its bounds
+   (adoptLayers, after every change); a stroke started on a board goes onto a drawing layer of that board (inkForBoard).
+   Owned layers move with the board, are cut at its edge (board.clip, on unless false), and sit under its row in the
+   Layers panel; exporting a board draws its own layers only.
 */
 'use strict';
 
@@ -22,8 +28,8 @@ const boardById = id => boardList().find(b => b.id === id) || null;
 const selBoard = () => (designing() && boardSel && boardById(boardSel)) || null;
 const snapPx = v => Math.round(v * Z100) / Z100;
 const boardPx = b => [Math.round(b.w * Z100), Math.round(b.h * Z100)];
-function clearBoardSel() { if (boardSel) { boardSel = null; syncBoardBar(); } }
-function selectBoard(id) { boardSel = id; if (id && designSel) { designSel = null; layersSoon(); } syncBoardBar(); draw(); }
+function clearBoardSel() { if (boardSel) { boardSel = null; syncBoardBar(); layersSoon(); } }
+function selectBoard(id) { boardSel = id; if (id && designSel) designSel = null; layersSoon(); syncBoardBar(); draw(); }
 function boardName() {
   const names = new Set(boardList().map(b => b.name));
   let n = boardList().length + 1;
@@ -36,21 +42,19 @@ function boardScreen(b) {
   return [x0, y0, Math.round(view.x + (b.x + b.w) * view.z) - x0, Math.round(view.y + (b.y + b.h) * view.z) - y0];
 }
 
-/* ----- background: darker pasteboard with the grid drawn light outside, white boards with the line grid inside ----- */
+/* ----- background: the canvas and its grid as always; each board a white sheet with a soft shadow on top ----- */
 function boardsBackground(c, dark) {
-  c.fillStyle = dark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.16)';
-  c.fillRect(0, 0, cw, chh);
-  if (ui.showGrid) designGrid(c, dark, 'outside');
+  if (ui.showGrid) designGrid(c, dark);
   for (const b of boardList()) {
     const [x, y, w, h] = boardScreen(b);
     if (x > cw || y > chh || x + w < 0 || y + h < 0) continue;
     c.save();
-    c.shadowColor = 'rgba(0,0,0,0.22)'; c.shadowBlur = 8; c.shadowOffsetY = 1;
+    c.shadowColor = dark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.16)'; c.shadowBlur = 14; c.shadowOffsetY = 2;
     c.fillStyle = '#ffffff';
     c.fillRect(x, y, w, h);
     c.restore();
-    if (ui.showGrid) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); designGrid(c, false, 'lines'); c.restore(); }
-    c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1;      // a crisp edge: where the frame ends, grid on or off
+    if (ui.showGrid && ui.frameGrid) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); designGrid(c, false); c.restore(); }
+    c.strokeStyle = 'rgba(0,0,0,0.08)'; c.lineWidth = 1;      // a hairline: a white sheet still shows on a white canvas
     c.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
   }
 }
@@ -71,19 +75,26 @@ function drawBoardsOverlay() {
   const bs = boardList();
   if (!bs.length) return;
   const s = selBoard(), dark = isDarkBg();
+  // hovered (Move or Artboard tool, nothing being dragged): a thin blue outline, as in Figma
+  const hv = !drag && hover && (tool === 'board' || tool === 'move') ? (boardLabelAt(hover) || (tool === 'board' || !mediaAt(hover) ? boardAt(hover) : null)) : null;
   ctx.save();
   ctx.font = BOARD_FONT; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const b of bs) {
     const [x, y, w, h] = boardScreen(b), on = s === b;
     if (x > cw || y - 20 > chh || x + w < 0 || y + h < 0) continue;
-    ctx.fillStyle = on ? '#0d99ff' : dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)';
+    if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
+    ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
     ctx.fillText(b.name, x, y - 6);
+    let lx = x + ctx.measureText(b.name).width + 5;
     if (b.locked) {                     // a small padlock after the name
-      const lx = x + ctx.measureText(b.name).width + 5, ly = y - 14;
+      const ly = y - 14;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
       ctx.fillRect(lx, ly + 3.5, 7, 5);
       ctx.beginPath(); ctx.arc(lx + 3.5, ly + 3.5, 2.2, Math.PI, 0); ctx.stroke();
+      lx += 12;
     }
+    const [pw, ph] = boardPx(b), size = `${pw} × ${ph}`;      // its size after the name, quieter (when there is room)
+    if (ctx.measureText(size).width + lx - x <= Math.max(w, 60)) { ctx.fillStyle = dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)'; ctx.fillText(size, lx + 1, y - 6); }
   }
   if (s) {
     const [x, y, w, h] = boardScreen(s);
@@ -132,6 +143,72 @@ function boardCursor(p) {
   return null;
 }
 
+/* ----- ownership: the layers on a board belong to it ----- */
+const boardOf = l => (l && l.board && boardById(l.board)) || null;
+const boardKids = id => font.design.layers.filter(l => l.board === id);
+// [x0, y0, x1, y1] round a layer as it sits on the canvas, or null (an empty drawing layer)
+function layerBounds(l) {
+  if (isBox(l)) return quadBounds(l);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+    if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i]; if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
+  }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+// every layer joins the top board under the middle of its bounds, or none; an empty drawing layer keeps its board
+// (it is where the next stroke on that board goes). true: something changed
+function adoptLayers() {
+  if (!designing() || drag) return false;
+  let changed = false;
+  for (const l of font.design.layers) {
+    let id = l.board && boardById(l.board) ? l.board : undefined;
+    const bb = l.kind === 'ink' && isEmpty(l) ? null : layerBounds(l);
+    if (bb) { const f = boardAt({ x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2 }); id = f ? f.id : undefined; }
+    if (l.board !== id) { if (id) l.board = id; else delete l.board; changed = true; }
+  }
+  if (changed) layersSoon();
+  return changed;
+}
+// A stroke started on a board goes onto a drawing layer of that board, one started off every board onto a free one:
+// the current layer when it already belongs there (or is empty), else the top such layer, else a new one (put right
+// above the board's own layers, so they stay together in the Layers panel)
+function inkForBoard(p) {
+  if (!designing() || penPath || !boardList().length) return;
+  const cur = designInk(), f = boardAt(p), id = f ? f.id : undefined;
+  if (!cur || cur.board === id) return;
+  if (isEmpty(cur) && cur.visible && !cur.locked) { if (id) cur.board = id; else delete cur.board; layersSoon(); return; }
+  const ls = font.design.layers;
+  let to = null;
+  for (let i = ls.length - 1; i >= 0 && !to; i--) if (ls[i].kind === 'ink' && ls[i].board === id && ls[i].visible && !ls[i].locked) to = ls[i];
+  if (!to) {
+    checkpoint();
+    to = newInkLayer(layerName('ink'));
+    if (id) to.board = id;
+    let at = ls.length;
+    if (id) for (let i = ls.length - 1; i >= 0; i--) if (ls[i].board === id) { at = i + 1; break; }
+    ls.splice(at, 0, to);
+    toast(id ? 'Drawing on a new layer in ' + f.name : 'Drawing on a new layer outside the artboards');
+  }
+  font.design.active = to.id; designSel = null;
+  renderLayers(); scheduleSave();
+}
+// what moves with a board: its picture and text layers by their box, its drawing layers (shifted when the move ends;
+// painted shifted meanwhile, see paintLayer). Grid cells only move by whole units, so a board whose layers have
+// cells moves by whole units too.
+function boardCargo(id) {
+  const kids = boardKids(id).filter(l => !l.locked);
+  return {
+    box: kids.filter(isBox).map(l => ({ l, x: l.x, y: l.y })),
+    ink: kids.filter(l => l.kind === 'ink' && !isEmpty(l)).map(l => ({ l, base: { cells: [...l.cells], strokes: l.strokes, paths: l.paths } })),
+    whole: kids.some(l => l.kind === 'ink' && l.cells.size),
+  };
+}
+function cargoShift(cg, dx, dy, done) {
+  for (const k of cg.box) { k.l.x = k.x + dx; k.l.y = k.y + dy; }
+  if (!done) return;
+  for (const k of cg.ink) { shiftGlyph(k.l, dx, dy, k.base); designCache.delete(k.l); }
+}
+
 /* ----- pointer: create, move, resize ----- */
 // true: an artboard took the press. With the Move tool only a board's name and the selected board's handles do.
 function boardDown(p, e) {
@@ -146,7 +223,7 @@ function boardDown(p, e) {
   if (b) {
     selectBoard(b.id);
     checkpoint();
-    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h } };
+    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h }, cargo: boardCargo(b.id) };
     return true;
   }
   if (tool !== 'board') { clearBoardSel(); return false; }
@@ -165,7 +242,11 @@ function boardDragMove(p, e) {
     if (e.shiftKey) { const d = Math.max(Math.abs(x1 - r.x), Math.abs(y1 - r.y)); x1 = r.x + Math.sign(x1 - r.x || 1) * d; y1 = r.y + Math.sign(y1 - r.y || 1) * d; }
     b.x = Math.min(r.x, x1); b.y = Math.min(r.y, y1); b.w = Math.abs(x1 - r.x); b.h = Math.abs(y1 - r.y);
   } else if (drag.handle < 0) {
-    b.x = snapPx(r.x + p.x - drag.at[0]); b.y = snapPx(r.y + p.y - drag.at[1]);
+    let dx = snapPx(r.x + p.x - drag.at[0]) - r.x, dy = snapPx(r.y + p.y - drag.at[1]) - r.y;
+    if (drag.cargo.whole) { dx = Math.round(dx); dy = Math.round(dy); }
+    b.x = r.x + dx; b.y = r.y + dy;
+    cargoShift(drag.cargo, dx, dy);
+    drag.inkOff = [dx, dy];             // (its drawing layers are painted shifted until the pen lifts)
   } else {
     const hd = drag.handle, min = 1 / Z100;
     let x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
@@ -187,13 +268,17 @@ function boardDragEnd(d) {
   if (b && d.create && (b.w * Z100 < 4 || b.h * Z100 < 4)) {      // a click: a board at the size in the options bar, its corner at the click
     b.w = boardNext[0] / Z100; b.h = boardNext[1] / Z100;
   } else if (!b || (b.x === r.x && b.y === r.y && b.w === r.w && b.h === r.h)) { hist.pop(); syncUndo(); }      // a click only: no history step
-  syncBoardBar(); draw(); scheduleSave();
+  else if (d.cargo) cargoShift(d.cargo, b.x - r.x, b.y - r.y, true);
+  adoptLayers();
+  syncBoardBar(); draw(); layersSoon(); scheduleSave();
 }
 function nudgeBoard(dx, dy, big) {
   const b = selBoard();
   if (!b) return false;
   checkpoint();
-  b.x += dx * (big ? 10 : 1) / Z100; b.y += dy * (big ? 10 : 1) / Z100;
+  const cg = boardCargo(b.id), k = (big ? 10 : 1) / (cg.whole ? 1 : Z100);      // (grid cells: whole units)
+  b.x += dx * k; b.y += dy * k;
+  cargoShift(cg, dx * k, dy * k, true);
   syncBoardBar(); draw(); scheduleSave();
   return true;
 }
@@ -203,19 +288,21 @@ function deleteBoard(id) {
   checkpoint();
   const [gone] = bs.splice(i, 1);
   if (boardSel === id) boardSel = null;
-  toast(`Deleted “${gone.name}” (Ctrl Z brings it back)`);
+  adoptLayers();                        // (its layers stay, on the canvas)
+  toast(`Deleted “${gone.name}”; its layers stay (Ctrl Z brings it back)`);
   syncBoardBar(); draw(); scheduleSave();
 }
-function setBoard(b, props) { checkpoint(); Object.assign(b, props); syncBoardBar(); draw(); scheduleSave(); }
+function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
-/* ----- export: one board at its own pixel size, white, with every visible layer cut to it ----- */
+/* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 function exportBoardPNG(b, scale = 1) {
   const [pw, ph] = boardPx(b), out = document.createElement('canvas');
   out.width = Math.max(1, Math.round(pw * scale)); out.height = Math.max(1, Math.round(ph * scale));
   const g = out.getContext('2d'), ppu = Z100 * scale;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
   g.setTransform(ppu, 0, 0, ppu, -b.x * ppu, -b.y * ppu);
-  drawDesignLayers(g, true);
+  adoptLayers();
+  drawDesignLayers(g, true, b.id);
   const name = fileBase() + '-' + b.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.png';
   out.toBlob(blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
@@ -232,6 +319,7 @@ const BB_ICONS = {
   swap: '<path d="M4 2.5v11M2 11.5l2 2 2-2M12 13.5v-11M10 4.5l2-2 2 2"/>',
   lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>',
   unlock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 014.8-1"/>',
+  clip: '<rect x="3.5" y="3.5" width="9" height="9" rx="0.5" stroke-dasharray="2 1.6"/><path d="M1.5 5.5h2M12.5 10.5h2M5.5 1.5v2M10.5 12.5v2"/>',
   export: '<path d="M8 2v8M5 5l3-3 3 3"/><path d="M2.5 10v3.5h11V10"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>',
 };
@@ -286,6 +374,7 @@ function syncBoardBar() {
   boardBar.replaceChildren(name, bbPreset(w, h, size, lk),
     bbNum('W', 'Width (px)', () => w, v => size(v, h), lk), bbNum('H', 'Height (px)', () => h, v => size(w, v), lk),
     bbButton('swap', 'Portrait / landscape', () => size(h, w), undefined, lk),
+    bbButton('clip', b.clip !== false ? 'Clip content: its layers are cut at the edge (click to let them show past it)' : 'Clip content', () => setBoard(b, { clip: b.clip === false }), b.clip !== false),
     bbButton(lk ? 'lock' : 'unlock', lk ? 'Size locked: click to allow resizing' : 'Lock size', () => setBoard(b, { locked: !lk }), lk),
     bbButton('export', `Export PNG (${w} × ${h} px)`, () => exportBoardPNG(b)),
     bbButton('remove', 'Delete artboard', () => deleteBoard(b.id)));
