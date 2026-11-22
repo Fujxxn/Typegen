@@ -1172,6 +1172,32 @@
       setTfMode('warp', l2); T.refresh(); await wait(60);
       res.ok = true;
       done();
+    } else if (scene === 'tfhint') {
+      // the glass shortcut card (app-transform.js): hover a corner a moment and it lists the keys; Ctrl held lights Distort
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('tfhint: ' + msg); };
+      const pic = (w, h, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ff3d9a'); gr.addColorStop(1, '#1abc9c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(300, 200, 'Photo')], [0, 0]); await wait(150);
+      const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
+      T.setTool('move'); T.selectLayer(l.id); await wait(60);
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const hover = (x, y, more = {}) => cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, buttons: 0, pointerId: 4, pointerType: 'mouse', ...more }));
+      const card = () => $('.tf-hint'), lit = () => card().querySelector('.th-row.on')?.textContent || '';
+      const [sx, sy] = scr(l.x + l.w / 2, l.y + l.h);
+      hover(sx, sy); await wait(400);
+      need(!card().hidden && /Skew/.test(card().textContent) && /Stretch/.test(card().textContent), 'hovering a side did not show the side card');
+      const [bx, by] = scr(l.x + l.w, l.y + l.h);
+      hover(bx + 1, by); await wait(100); need(card().hidden, 'the card did not go when the pointer left the side');
+      await wait(400);
+      need(!card().hidden && /Perspective/.test(card().textContent) && card().querySelectorAll('svg').length >= 6, 'hovering a corner did not show the corner card with icons');
+      need(/Resize in proportion/.test(lit()), 'with no key held the plain drag is not lit: ' + lit());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, bubbles: true })); await wait(40);
+      need(/Distort/.test(lit()), 'Ctrl did not light Distort: ' + lit());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', ctrlKey: true, altKey: true, bubbles: true })); await wait(40);
+      need(/Perspective/.test(lit()), 'Ctrl Alt did not light Perspective: ' + lit());
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', ctrlKey: true, bubbles: true })); await wait(40);
+      res.lit = lit(); res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
+      done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };

@@ -1603,3 +1603,19 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 /* the Depth icon on a picture's options bar: while it detects, the share done beside a cancel cross */
 #tfBar .depth-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
 #tfBar .depth-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* ---------- the transform shortcut card (app-transform.js): frosted glass beside a hovered handle ---------- */
+.tf-hint { position: fixed; z-index: 40; pointer-events: none; min-width: 176px; padding: 6px; border-radius: 10px;
+  background: linear-gradient(145deg, rgba(40, 44, 52, 0.55), rgba(20, 22, 28, 0.35)); color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+  font-size: var(--fs-small); opacity: 0; transform: translateY(3px) scale(0.98); transition: opacity 0.12s ease-out, transform 0.12s ease-out; }
+.tf-hint.in { opacity: 1; transform: none; }
+.tf-hint .th-row { display: flex; align-items: center; gap: 7px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; }
+.tf-hint .th-row span { flex: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.tf-hint .th-row.on { background: rgba(13, 153, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.tf-hint svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.tf-hint kbd { color: #fff; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); font-size: var(--fs-tiny); margin-left: 2px; }
+.tf-hint i { font-style: normal; color: rgba(255, 255, 255, 0.65); font-size: var(--fs-tiny); }
+.tf-hint .th-foot { margin-top: 4px; padding: 4px 6px 1px; border-top: 1px solid rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.72); font-size: var(--fs-tiny); }
+.tf-hint .th-foot kbd { margin: 0 2px 0 0; }

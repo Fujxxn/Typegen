@@ -48,7 +48,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 860 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-transform.js` | 200 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
+| `app-transform.js` | 263 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 691 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -319,11 +319,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-transform.js
 
-- 13–200  transform modes  _(188 lines)_
+- 13–263  transform modes  _(251 lines)_
   - 53–136  the warp grid: a bicubic Bézier patch of 16 points over the box  _(84 lines)_
   - 137–173  Warp mode on the Move tool: press, drag  _(37 lines)_
   - 174–193  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
-  - 194–200  turning from just outside a corner  _(7 lines)_
+  - 194–201  turning from just outside a corner  _(8 lines)_
+  - 202–263  the shortcut card: hover a handle a moment and it lists what each key does there  _(62 lines)_
 
 ### app-layers.js
 

@@ -198,3 +198,66 @@ function cornerRotAt(p, l) {
   if (inOutline(l, u.x, u.y)) return false;
   return mediaCorners(l).some(([x, y]) => { const d = Math.hypot(p.sx - x, p.sy - y); return d > HANDLE + 3 && d <= HANDLE + 18; });
 }
+
+/* ----- the shortcut card: hover a handle a moment and it lists what each key does there ----- */
+// A frosted-glass card beside the pointer, 250 ms after it settles on a handle (corner, side, round handle, just outside
+// a corner, a warp grid point). The row the held keys pick is lit, and follows Ctrl / Shift / Alt as they go down and up.
+const TF_ICON = {
+  scale: '<path d="M3 13L13 3M9 3h4v4M7 13H3V9"/>',
+  free: '<rect x="3" y="5" width="10" height="7" rx="1"/><path d="M11 3h3v3"/>',
+  centre: '<path d="M8 2v3M8 11v3M2 8h3M11 8h3"/><circle cx="8" cy="8" r="1.4"/>',
+  distort: '<path d="M3 4l9-1 1 10-10-2z"/><circle cx="13" cy="13" r="1.3"/>',
+  persp: '<path d="M5 4h6l2 9H3z"/>',
+  skew: '<path d="M5 4h8l-2 8H3z"/>',
+  stretch: '<path d="M2 8h12M4 6L2 8l2 2M12 6l2 2-2 2"/>',
+  turn: '<path d="M12.5 6A5 5 0 1 0 13 9.5"/><path d="M13 2.5V6H9.5"/>',
+  steps: '<path d="M8 8h5M8 8l3.5-3.5M8 8V3"/><circle cx="8" cy="8" r="1"/>',
+  warp: '<path d="M2 5c4-3 8 3 12 0M2 11c4-3 8 3 12 0M5 3v10M11 3v10"/>',
+  point: '<circle cx="8" cy="8" r="2.5"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2"/>',
+  modes: '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/><path d="M9 4.5h4M3 11.5h4"/>',
+};
+// [icon, what it does, keys ('' = a plain drag), the held keys that light it ('-': never lit)]
+function tfHintRows(kind, mode) {
+  if (kind === 'turn') return [['turn', 'Turn', '', ''], ['steps', '15° steps', 'Shift', 's']];
+  if (kind === 'point') return [['point', 'Move this point', '', ''], ['warp', 'Drag inside to bend', '', '-'], ['modes', 'Finish', 'Enter', '-']];
+  if (mode !== 'free') return [[{ rotate: 'turn', skew: 'skew', distort: 'distort', persp: 'persp' }[mode], tfModeName(mode), '', ''], ...(mode === 'skew' ? [['centre', 'About the centre', 'Alt', 'a']] : []), ['modes', 'Finish', 'Enter', '-']];
+  if (kind === 'side') return [['stretch', 'Stretch one way', '', ''], ['scale', 'In proportion', 'Shift', 's'], ['centre', 'From the centre', 'Alt', 'a'], ['skew', 'Skew', 'Ctrl', 'c']];
+  return [['scale', 'Resize in proportion', '', ''], ['free', 'Free resize', 'Shift', 's'], ['centre', 'From the centre', 'Alt', 'a'], ['distort', 'Distort', 'Ctrl', 'c'], ['persp', 'Perspective', 'Ctrl Alt', 'ca'], ['turn', 'Turn: just outside', '', '-']];
+}
+const tfHintEl = document.createElement('div');
+tfHintEl.className = 'tf-hint'; tfHintEl.hidden = true; tfHintEl.setAttribute('role', 'tooltip');
+document.body.append(tfHintEl);
+let tfHintT = 0, tfHintAt = null;       // { kind, mode, x, y }: the card on show, or waiting to show
+const tfHeld = e => (e.ctrlKey || e.metaKey ? 'c' : '') + (e.altKey ? 'a' : '') + (e.shiftKey ? 's' : '');
+function tfHintPaint(held = '') {
+  const h = tfHintAt;
+  if (!h) return;
+  const rows = tfHintRows(h.kind, h.mode), lit = rows.findIndex(r => r[3] !== '-' && r[3] === held);
+  tfHintEl.innerHTML = rows.map((r, i) => `<div class="th-row${i === lit ? ' on' : ''}"><svg viewBox="0 0 16 16">${TF_ICON[r[0]]}</svg><span>${r[1]}</span>${r[2] ? r[2].split(' ').map(k => `<kbd>${k}</kbd>`).join('') : '<i>drag</i>'}</div>`).join('')
+    + (h.mode === 'free' && h.kind !== 'point' ? '<div class="th-foot"><kbd>Ctrl</kbd><kbd>T</kbd> more modes</div>' : '');
+  const r = tfHintEl.getBoundingClientRect(), x = h.x + 18 + r.width > innerWidth - 8 ? h.x - 14 - r.width : h.x + 18, y = Math.min(h.y + 14, innerHeight - r.height - 8);
+  tfHintEl.style.left = x + 'px'; tfHintEl.style.top = y + 'px';
+}
+function tfHintHide() { clearTimeout(tfHintT); tfHintAt = null; tfHintEl.hidden = true; tfHintEl.classList.remove('in'); }
+function tfHintKind(p) {
+  const s = selMedia();
+  if (!s || s.locked || !s.visible) return null;
+  const mode = tfModeOf(s);
+  if (mode === 'warp') return meshPointAt(p, s) >= 0 ? 'point' : null;
+  if (rotAt(p, s) || cornerRotAt(p, s)) return 'turn';
+  const c = cornerAt(p, s);
+  return c < 0 ? null : c >= 4 ? (s.kind === 'text' && s.bw && mode === 'free' ? null : 'side') : 'corner';      // (a text box's sides just move that side)
+}
+cv.addEventListener('pointermove', e => {
+  if (drag || e.buttons || !designing() || tool !== 'move') return tfHintHide();
+  const p = gpos(e), kind = tfHintKind(p), mode = tfModeOf(selMedia());
+  if (!kind) return tfHintHide();
+  if (tfHintAt && tfHintAt.kind === kind && tfHintAt.mode === mode) { tfHintAt.x = e.clientX; tfHintAt.y = e.clientY; tfHintAt.held = tfHeld(e); if (!tfHintEl.hidden) tfHintPaint(tfHintAt.held); return; }
+  tfHintHide();
+  tfHintAt = { kind, mode, x: e.clientX, y: e.clientY, held: tfHeld(e) };
+  tfHintT = setTimeout(() => { if (!tfHintAt) return; tfHintEl.hidden = false; tfHintPaint(tfHintAt.held); requestAnimationFrame(() => tfHintEl.classList.add('in')); }, 250);
+});
+cv.addEventListener('pointerdown', tfHintHide);
+cv.addEventListener('pointerleave', tfHintHide);
+cv.addEventListener('wheel', tfHintHide, { passive: true });
+for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (tfHintAt && !tfHintEl.hidden && ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) tfHintPaint(tfHeld(e)); });
