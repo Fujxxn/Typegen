@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'depthMask'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'depthMask', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -205,6 +205,8 @@ function cleanLook(l, out) {
   }
   const dm = l.depthMask;                // a picture's depth mask (app-depth.js)
   if (dm && typeof dm === 'object') out.depthMask = { near: n(dm.near, 0, 1, 1), far: n(dm.far, 0, 1, 0.5), feather: n(dm.feather, 0, 0.5, 0.05) };
+  const st = l.seeThru;                 // a see-through result: its original picture and settings (app-seethru.js)
+  if (st && typeof st === 'object' && typeof st.src === 'string' && /^[\w-]{1,60}$/.test(st.src)) out.seeThru = { src: st.src, tol: n(st.tol, 0, 60, 6), solid: n(st.solid, 0, 1, 0) };
   const a = l.adj;
   if (a && typeof a === 'object') out.adj = { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
     hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };

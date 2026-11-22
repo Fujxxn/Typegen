@@ -75,6 +75,7 @@ function svgInk(l, defs, id) {
 }
 
 // The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
+// only: an artboard id (its layers), or a test on a group's base layer (Copy as SVG), or null for every layer.
 function svgDesignBody(area, only, defs) {
   const ls = font.design.layers, body = [], room = [area[0] - 4, area[1] - 4, area[2] + 4, area[3] + 4];
   let n = 0, lost = 0;
@@ -91,7 +92,7 @@ function svgDesignBody(area, only, defs) {
     while (j < ls.length && ls[j].clip) j++;
     const clips = ls.slice(i + 1, j).filter(l => l.visible);
     i = j;
-    if (!base.visible || (only && base.board !== only)) continue;
+    if (!base.visible || (only && !(typeof only === 'function' ? only(base) : base.board === only))) continue;
     let out;
     if (!clips.length) out = one(base);
     else if (svgVector(base) && base.opacity >= 1 && !layerOutline(base).on) {
@@ -132,6 +133,46 @@ function exportBoardSVG(bd) {
   const { body, lost } = svgDesignBody(area, bd.id, defs);
   const name = fileBase() + '-' + bd.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.svg';
   svgSave(svgDoc(bd.x, bd.y, bd.w, bd.h, body, defs, '#ffffff'), name, `“${bd.name}”` + svgLostNote(lost));
+}
+
+/* ----- Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard ----- */
+// Illustrator, Figma and Inkscape take SVG markup pasted as text, as editable shapes. No background: it lands on theirs.
+function svgLayerBox(l) {
+  if (isBox(l)) return quadBounds(l);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+    if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i]; if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
+  }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+function svgGroupBase(l) {
+  const ls = font.design.layers;
+  let i = ls.indexOf(l);
+  while (i > 0 && ls[i].clip) i--;
+  return ls[i];
+}
+async function copySVG(l) {
+  let b, pick = null, what;
+  if (l) {
+    const base = svgGroupBase(l);
+    b = svgLayerBox(base);
+    if (!b || !base.visible) return toast(base.visible ? 'This layer is empty' : 'Show the layer to copy it');
+    pick = x => x === base; what = `“${base.name}”`;
+  } else {
+    b = designBox();
+    if (!b) return toast('Draw something before copying');
+    what = 'the drawing';
+  }
+  const pad = 0.5, area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
+  const { body, lost } = svgDesignBody(area, pick, defs);
+  if (!body.length) return toast('Nothing to copy there');
+  const svg = svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, null);
+  try {
+    if (window.ClipboardItem && ClipboardItem.supports && ClipboardItem.supports('image/svg+xml'))
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([svg], { type: 'text/plain' }), 'image/svg+xml': new Blob([svg], { type: 'image/svg+xml' }) })]);
+    else await navigator.clipboard.writeText(svg);
+  } catch (err) { return toast('The clipboard is not available here: use Export SVG'); }
+  toast(`Copied ${what} as SVG: paste it into Illustrator, Figma or Inkscape` + svgLostNote(lost), 3500);
 }
 
 /* ----- lettering mode: the word ----- */

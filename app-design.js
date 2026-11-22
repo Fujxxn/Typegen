@@ -773,7 +773,7 @@ function designMenu(e) {
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => { setTool('move'); selectLayer(l.id); depthOpen(l, e.clientX, e.clientY); } },
-    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: 'Remove backdrop (see-through)', run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
+    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
@@ -789,6 +789,8 @@ function designMenu(e) {
     'sep',
     { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
     { label: 'Export SVG', disabled: empty, run: exportDesignSVG },
+    { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', disabled: empty, run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
+    { label: 'Copy drawing as SVG', disabled: empty, run: () => copySVG(null) },
     { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
   ].filter(Boolean), e.clientX, e.clientY);
 }

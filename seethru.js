@@ -16,7 +16,8 @@
       faint parts toward solid, for prints and labels close to the backdrop's colour.
 */
 'use strict';
-const TGSeeThru = (() => {
+// (a named factory, so app-seethru.js can start a worker from its source: new Worker from a Blob works under file:// too)
+function TGSeeThruFactory() {
   const GRID = 192;
 
   // the picture as a small grid of average colours (sums of whole source pixels per cell)
@@ -215,5 +216,6 @@ const TGSeeThru = (() => {
   }
 
   return { backdrop, apply, defaultTol, GRID };
-})();
+}
+const TGSeeThru = TGSeeThruFactory();
 if (typeof module !== 'undefined') module.exports = TGSeeThru;
