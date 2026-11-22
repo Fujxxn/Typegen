@@ -191,20 +191,22 @@ function skewDragMove(p, e, l) {
   drawSoon();
 }
 
-/* ----- turning from just outside a corner: a small round turn icon sits there, out along the corner's diagonal ----- */
-const ROT_BADGE = { out: 17, r: 8 };    // screen px: how far out from the corner, and the icon's radius
+/* ----- turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal ----- */
+// (the box's own top-right corner, so the icon stays on its corner as the box turns; the other corners still turn from just outside, unmarked)
+const ROT_BADGE = { out: 17, r: 8, corner: 1 };      // screen px: how far out from the corner, the icon's radius; which corner (0 top-left, 1 top-right, ...)
 let rotBadgeHover = -1;                 // the corner whose turn icon the pointer is over (drawn lit)
-// the four icons' centres on the screen: from the outline's middle out through each corner
+// where an icon would sit out from each corner (screen): from the outline's middle out through the corner
 function rotBadges(l) {
   const k = mediaCorners(l), mx = k.reduce((s, q) => s + q[0], 0) / 4, my = k.reduce((s, q) => s + q[1], 0) / 4;
   return k.map(([x, y]) => { const dx = x - mx, dy = y - my, d = Math.hypot(dx, dy) || 1; return [x + dx / d * ROT_BADGE.out, y + dy / d * ROT_BADGE.out]; });
 }
-const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y]) => Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
+const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y], i) => i === ROT_BADGE.corner && Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
 function drawRotBadges(l) {
   if (tfModeOf(l) === 'warp') return;
   ctx.save();
   const B = rotBadges(l);
   B.forEach(([x, y], i) => {
+    if (i !== ROT_BADGE.corner) return;
     const on = i === rotBadgeHover, a = Math.atan2(y - B[(i + 2) % 4][1], x - B[(i + 2) % 4][0]);      // (outwards, away from the opposite corner)
     ctx.beginPath(); ctx.arc(x, y, ROT_BADGE.r, 0, Math.PI * 2);
     ctx.fillStyle = on ? '#0d99ff' : 'rgba(255, 255, 255, 0.92)'; ctx.fill();

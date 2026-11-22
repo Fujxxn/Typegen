@@ -470,7 +470,7 @@ function drawSelLabel(l, k, mode) {
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
   const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
-  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : '') + (mode !== 'free' ? `  · ${tfModeName(mode)}` : ''), Math.min(...k.map(q => q[0])) + 16, low[1] + 16);      // (clear of the corner's turn icon)
+  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : '') + (mode !== 'free' ? `  · ${tfModeName(mode)}` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
