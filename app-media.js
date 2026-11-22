@@ -219,7 +219,7 @@ async function mediaPrepareEmbed() {
     if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
     bytes += e.blob.size;
   }
-  await depthPrepareEmbed(font.design.layers.filter(depthIsPic).map(l => l.media.id));      // (each picture's depth map, app-depth.js)
+  await visionPrepareEmbed(font.design.layers);      // (each picture's depth map, cutout, selections: app-vision.js)
   if (bytes > 50e6) toast(`This project carries ${Math.round(bytes / 1e6)} MB of pictures and videos: the file will be large`, 5000);
 }
 function mediaEmbed(design) {
@@ -227,7 +227,7 @@ function mediaEmbed(design) {
   let any = false;
   for (const l of design.layers) {
     const e = l.kind === 'media' && MEDIA.get(l.media.id);
-    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name }; any = true; const d = depthEmbedUrl(l.media.id); if (d) o[l.media.id].depth = d; }
+    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name, ...o[l.media.id], ...visionEmbedFor(l) }; any = true; }
   }
   return any ? o : null;
 }
@@ -240,7 +240,7 @@ async function mediaImport(map) {
       const blob = await (await fetch(m.url)).blob();
       await mediaPut(id, { blob, name: String(m.name || 'media').slice(0, 40), kind: blob.type.startsWith('video/') ? 'video' : 'image' });
       MEDIA.delete(id);                 // loaded again from the store on the next draw
-      if (m.depth) await depthImport(id, m.depth);
+      await visionImport(id, m);         // (its depth map, cutout, selections: app-vision.js)
     } catch (err) { /* left as missing */ }
   }
   draw();

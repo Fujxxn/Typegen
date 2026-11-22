@@ -209,3 +209,130 @@ function depthMenu(l, x, y) {
     { label: 'Show depth map', hint: 'View only: light is near, dark is far. Never exported', checked: !!l._depthView, run: () => { if (l._depthView) delete l._depthView; else l._depthView = true; draw(); renderLayers(); } },
   ], x, y, false, 'picMenu');
 }
+
+/* ---------------- background removal ---------------- */
+// One cutout per picture file (media id): the subject's alpha from the cutout model, worked out once, kept in IndexedDB
+// 'typegen-media' as 'cut:<id>' ({ w, h, data: Uint8Array }) and carried inside saved project files.
+const CUT = new Map();                   // media id -> { status: 'none' | 'busy' | 'ready', map, p, ctrl, url, loading, checked }
+const cutEntry = id => CUT.get(id) || (CUT.set(id, { status: 'none' }), CUT.get(id));
+// the stored cutout of a picture file, or null when it has none; loaded from IndexedDB the first time
+async function cutoutOf(id) {
+  const e = cutEntry(id);
+  if (e.map) return e.map;
+  if (!e.loading) e.loading = mediaGet('cut:' + id).then(rec => {
+    if (rec && rec.data && !e.map) { e.map = { w: rec.w, h: rec.h, data: new Uint8ClampedArray(rec.data) }; e.status = 'ready'; }
+    e.checked = true;
+    return e.map || null;
+  }).catch(() => null);
+  return e.loading;
+}
+// remove the background of a layer's picture with the model; true when it has a cutout afterwards
+async function detectCutout(l) {
+  if (!depthIsPic(l)) return false;
+  const id = l.media.id, e = cutEntry(id);
+  if (await cutoutOf(id)) return true;
+  if (e.status === 'busy') return false;
+  const m = MEDIA.get(id);
+  if (!m || m.status !== 'ready') { toast('The picture is still loading'); return false; }
+  e.status = 'busy'; e.p = 0; e.ctrl = new AbortController();
+  const signal = e.ctrl.signal;
+  layersSoon();
+  try {
+    const small = await TGVision.run('cutout', m.img, { signal, onProgress: p => { e.p = p; layersSoon(); } });
+    if (signal.aborted) throw Object.assign(new Error('vision: cancelled'), { name: 'AbortError' });
+    const map = maskUpsample(small, m.img);
+    await mediaPut('cut:' + id, { w: map.w, h: map.h, data: new Uint8Array(map.data) });
+    Object.assign(e, { status: 'ready', map, url: null });
+    maskVer++;
+    announce('Background removed');
+    return true;
+  } catch (err) {
+    e.status = 'none';
+    if (err && err.name === 'AbortError') announce('Background removal cancelled');
+    else toast('Background removal failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
+    return false;
+  } finally { delete e.ctrl; draw(); layersSoon(); }
+}
+// a model's small mask brought up to the picture's size (at most MASK_MAX on the long side), its edges following the
+// photo's own edges (the same joint-bilateral upsample depth uses)
+function maskUpsample(small, img, max = MASK_MAX) {
+  const pw = img.naturalWidth || img.width, ph = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(pw, ph));
+  const W = Math.max(1, Math.round(pw * k)), H = Math.max(1, Math.round(ph * k));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+  const f = new Float32Array(small.w * small.h);
+  for (let i = 0; i < f.length; i++) f[i] = small.data[i] / 255;
+  const up = TGDepth.upsample({ w: small.w, h: small.h, data: f }, { data: g.getImageData(0, 0, W, H).data, w: W, h: H }, W, H);
+  const data = new Uint8ClampedArray(W * H);
+  for (let i = 0; i < data.length; i++) data[i] = up.data[i] * 255;
+  return { w: W, h: H, data };
+}
+function cutoutCancel(l) { const e = depthIsPic(l) && CUT.get(l.media.id); if (e && e.ctrl) e.ctrl.abort(); }
+MASK_PART_KINDS.cutout = {
+  alpha(l) {
+    const id = l.media.id, e = CUT.get(id);
+    if (!e || e.status !== 'ready') {
+      if (!e || !e.loading) cutoutOf(id).then(m => { if (m) maskBump(); });
+      return e && e.checked ? false : null;
+    }
+    return e.map;
+  },
+};
+VI.cutout = '<path d="M8 3.2a2 2 0 110 4 2 2 0 010-4zM4.5 13c0-2.4 1.6-4.2 3.5-4.2s3.5 1.8 3.5 4.2"/><rect x="1.5" y="1.5" width="13" height="13" rx="1.5" stroke-dasharray="1.6 1.4"/>';
+PIC_BUSY.push(l => { const e = CUT.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: 'Removing the background', cancel: () => cutoutCancel(l) } : null; });
+picAddRow(20, l => ({ svg: picSvg('cutout'), label: 'Remove background', hint: CUT.get(l.media.id)?.status === 'ready' ? 'Keep only the subject: mask, cut out, or put text behind it' : 'Find the subject and drop the background (the first time downloads a ' + TGVision.MODELS.cutout.sizeMB + ' MB model)', run: () => cutoutOpen(l) }));
+async function cutoutOpen(l) {
+  if (!(await detectCutout(l))) return;
+  if (currentLayer() !== l) return;      // (another layer was picked while it worked)
+  const [x, y] = picAt(0, 0);
+  openPop(endingRows(l, () => ({ kind: 'cutout' }), x, y), x, y, false, 'picMenu');
+}
+
+/* ---------------- project files ---------------- */
+// A project file carries, per picture file, what was worked out for it, so it opens anywhere without the models:
+// depth (16-bit PNG, app-depth.js) and the cutout (8-bit grey PNG).
+function maskToPng(m) {
+  const c = document.createElement('canvas'); c.width = m.w; c.height = m.h;
+  const g = c.getContext('2d'), im = g.createImageData(m.w, m.h);
+  for (let i = 0; i < m.data.length; i++) { const k = i * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = m.data[i]; im.data[k + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  return c.toDataURL('image/png');
+}
+async function maskFromPng(url) {
+  const bmp = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height).data, data = new Uint8ClampedArray(c.width * c.height);
+  for (let i = 0; i < data.length; i++) data[i] = px[i * 4];
+  return { w: c.width, h: c.height, data };
+}
+// before a save: each picture's maps as PNG data URLs, kept for the next save
+async function visionPrepareEmbed(layers) {
+  const ids = [...new Set(layers.filter(depthIsPic).map(l => l.media.id))];
+  await depthPrepareEmbed(ids);
+  for (const id of ids) {
+    const e = cutEntry(id);
+    if (e.url) continue;
+    const m = await cutoutOf(id);
+    if (m) e.url = maskToPng(m);
+  }
+}
+// what a picture layer's file entry carries besides the picture itself
+function visionEmbedFor(l) {
+  const o = {}, id = l.media.id, d = depthEmbedUrl(id), c = CUT.get(id)?.url;
+  if (d) o.depth = d;
+  if (c) o.cut = c;
+  return o;
+}
+// after an open: store what a project carries for a picture file
+async function visionImport(id, m) {
+  if (m.depth) await depthImport(id, m.depth);
+  if (typeof m.cut === 'string' && m.cut.startsWith('data:image/png')) {
+    try {
+      const map = await maskFromPng(m.cut);
+      await mediaPut('cut:' + id, { w: map.w, h: map.h, data: new Uint8Array(map.data) });
+      CUT.delete(id);                    // read again from the store on the next draw
+      maskVer++;
+    } catch (err) { /* left without a cutout: Remove background works it out again */ }
+  }
+}

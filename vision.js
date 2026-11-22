@@ -25,7 +25,9 @@ const MODELS = {
   depth: { id: 'onnx-community/depth-anything-v2-small', licence: 'Apache-2.0', sizeMB: 25, dtype: { webgpu: 'fp16', wasm: 'q8' } },
   selectEmbed: { id: 'Xenova/slimsam-77-uniform', licence: 'Apache-2.0', sizeMB: 15, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
   selectMask: { id: 'Xenova/slimsam-77-uniform', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
-  cutout: { id: 'onnx-community/BiRefNet_lite-ONNX', licence: 'MIT', sizeMB: 100, dtype: { webgpu: 'fp16', wasm: 'fp32' } },
+  // (BiRefNet lite at 512²: the 1024² export fails on WebGPU here and runs out of memory on WASM; on the processor, in the
+  // runtime's worker; its mask is brought up to the picture's size along the photo's own edges by the app)
+  cutout: { id: 'studioludens/birefnet-lite-512', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
   erase: { id: 'Carve/LaMa-ONNX', licence: 'Apache-2.0', sizeMB: 200, dtype: { webgpu: 'fp32', wasm: 'fp32' }, worker: true },
 };
 const RUNS = {};               // task → async (input, ctx) → output, with the real model (registered below and by later work)
@@ -69,6 +71,7 @@ function lib() {
     env.useBrowserCache = false;
     env.useCustomCache = true;
     env.customCache = cache;
+    env.backends.onnx.wasm.proxy = true;          // (models on the processor run in a worker: the page keeps drawing)
     return m;
   }).catch(err => { libP = null; throw err; }));
 }
@@ -89,11 +92,11 @@ function progressOver(onProgress) {
   };
 }
 // load something once per task, on the graphics card when it can, else on the processor; make(device, dtype) loads it
-const loads = {};
+const loads = {}, noGpu = {};             // noGpu: tasks whose model failed while running on the graphics card
 function loadOnce(task, make) {
   if (loads[task]) return loads[task];
   const p = (async () => {
-    const row = MODELS[task], gpu = await hasGpu();
+    const row = MODELS[task], gpu = row.gpu !== false && !noGpu[task] && await hasGpu();
     if (gpu) {
       try { const r = await make('webgpu', row.dtype.webgpu); device[task] = 'webgpu'; return r; }
       catch (err) { /* (a graphics card that cannot run it: the processor can) */ }
@@ -103,6 +106,16 @@ function loadOnce(task, make) {
   loads[task] = p;
   p.catch(() => { if (loads[task] === p) delete loads[task]; });    // (a failed download is tried again next time)
   return p;
+}
+// run a loaded model; when the run itself fails on the graphics card (a model can load there and still not run, e.g.
+// out of memory), load it again on the processor and run once more
+async function onDevice(task, make, exec) {
+  try { return await exec(await loadOnce(task, make)); }
+  catch (err) {
+    if (device[task] !== 'webgpu' || (err && err.name === 'AbortError')) throw err;
+    noGpu[task] = true; delete loads[task]; delete device[task];
+    return exec(await loadOnce(task, make));
+  }
 }
 const aborted = signal => { if (signal && signal.aborted) { const e = new Error('vision: cancelled'); e.name = 'AbortError'; throw e; } };
 
@@ -196,6 +209,32 @@ RUNS.depth = async (source, { onProgress, signal }) => {
   const out = await pipe(m.RawImage.fromCanvas(shrink(source, 1024)));     // (the model looks at ~518 px: a smaller copy is plenty and quicker)
   const t = out.predicted_depth, dims = t.dims;
   return { w: dims[dims.length - 1], h: dims[dims.length - 2], data: t.data };
+};
+
+/* ----- cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²) ----- */
+// The model's session is run directly: the library would turn the input into fp16 for an fp16 model whose input is fp32.
+RUNS.cutout = async (source, { onProgress, signal }) => {
+  const m = await lib(), row = MODELS.cutout, prog = progressOver(onProgress);
+  const make = async (dev, dtype) => ({
+    model: await m.AutoModel.from_pretrained(row.id, { device: dev, dtype, progress_callback: prog }),
+    processor: await m.AutoProcessor.from_pretrained(row.id, { progress_callback: prog }),
+  });
+  const image = m.RawImage.fromCanvas(shrink(source, 1024));
+  const t = await onDevice('cutout', make, async ({ model, processor }) => {
+    aborted(signal);
+    const { pixel_values } = await processor(image);
+    const sess = model.sessions.model;
+    const o = await sess.run({ [sess.inputNames[0]]: new m.Tensor('float32', pixel_values.data, pixel_values.dims).ort_tensor });
+    const r = o[sess.outputNames[0]];
+    return { dims: r.dims, data: r.getData ? await r.getData() : r.data };
+  });
+  const dims = t.dims, w = dims[dims.length - 1], h = dims[dims.length - 2];
+  const raw = t.data, data = new Uint8ClampedArray(w * h);
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < data.length; i++) { const v = raw[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const squash = lo < 0 || hi > 1;                       // (logits: through a sigmoid; already 0..1: as it is)
+  for (let i = 0; i < data.length; i++) { const v = raw[i]; data[i] = 255 * (squash ? 1 / (1 + Math.exp(-v)) : v); }
+  return { w, h, data };
 };
 
 const ready = task => MODE === 'stub' || !!device[task];

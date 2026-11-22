@@ -1845,6 +1845,85 @@
       need(px(T.mediaFrame(m1), 0.5, 0.05)[3] === 0 && px(T.mediaFrame(m1), 0.5, 0.95)[3] === 255, 'the migrated mask does not draw');
       T.selectLayer(m1.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'cutout' || scene === 'cutout-fail') {
+      // background removal (app-vision.js) with the stub model (?vision=stub: an ellipse in the middle; ?vision=fail): Picture tools >
+      // Remove background works (the button shows how far, a click cancels), then offers the three endings; the cutout is kept per
+      // picture file and travels inside a project file, so a reopened project draws it without the model
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const btn = () => $('#tfBar .pic-btn');
+      const start = () => { closePop(); btn().click(); const r = item('Remove background'); if (!r) throw new Error(scene + ': no Remove background row'); r.click(); };
+      await T.addMediaFiles([await pic(1200, 900, '#16a085', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const txt = newTextLayer('Hello', 100, 100);
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      window.__visionCalls = 0;
+      start();
+      if (scene === 'cutout-fail') {
+        await until(() => /Background removal failed/.test(document.body.textContent), 15000, 'no toast after a failed background removal');
+        need(!(await mediaGet('cut:' + l.media.id)), 'a failed run stored a cutout');
+        await wait(200);
+        need(btn() && /Picture tools/.test(btn().title) && !popOpen(), 'the button cannot try again after a failure');
+        res.ok = true; done(); return;
+      }
+      // cancel while it works: nothing stored, no error
+      await until(() => btn() && /click to cancel/.test(btn().title) && /%/.test(btn().textContent), 15000, 'the button does not show the work');
+      btn().click();
+      await until(() => CUT.get(l.media.id)?.status === 'none' && btn() && /Picture tools/.test(btn().title), 15000, 'Cancel did not stop the work');
+      await wait(400);
+      need(!/failed/.test(document.body.textContent), 'Cancel showed an error');
+      need(!(await mediaGet('cut:' + l.media.id)), 'a cancelled run stored a cutout');
+      // again, to the end: the endings open by themselves
+      window.__visionCalls = 0;
+      start();
+      await until(() => CUT.get(l.media.id)?.status === 'ready' && popOpen() && item('Mask this layer'), 15000, 'the endings did not open after the run');
+      need(await mediaGet('cut:' + l.media.id), 'the cutout was not stored');
+      need(item('Cut out to a new layer') && item('Put text behind it'), 'not all three endings');
+      const n0 = hist.length;
+      item('Mask this layer').click(); await wait(100);
+      need(hist.length === n0 + 1, 'Mask this layer was not one undo step');
+      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'cutout', 'no cutout part: ' + JSON.stringify(l.mask));
+      let f = T.mediaFrame(l);
+      need(f.width === 1200 && px(f, 0.5, 0.5)[3] === 255 && px(f, 0.02, 0.02)[3] === 0, 'the cutout mask does not keep the middle only');
+      // put behind: a copy above with the cutout, the text moved between the two; one undo step brings the old order back
+      undo(); await wait(150);
+      const l2 = T.design.layers.find(x => x.id === l.id);
+      need(!l2.mask, 'undo did not take the mask off');
+      T.selectLayer(l2.id); T.refresh(); await wait(100);
+      const order0 = T.design.layers.map(x => x.id).join();
+      closePop(); btn().click(); item('Remove background').click();
+      await until(() => popOpen() && item('Put text behind it'), 15000, 'a second click did not open the endings straight away');
+      need(window.__visionCalls === 1, 'the model ran again for a picture it already did: ' + window.__visionCalls);
+      item('Put text behind it').click(); await wait(150);
+      const names = T.design.layers.map(x => x.name), ip = T.design.layers.findIndex(x => x.id === l.id);
+      need(T.design.layers[ip + 1].kind === 'text' && /\(cut out\)$/.test(T.design.layers[ip + 2].name), 'the text is not between the picture and its cut-out: ' + names.join(' | '));
+      need(T.design.layers[ip + 2].mask.parts[0].kind === 'cutout', 'the cut-out copy has no cutout mask');
+      undo(); await wait(150);
+      need(T.design.layers.map(x => x.id).join() === order0, 'one undo did not bring the layers back as they were');
+      // the cutout travels in a project file: an emptied store and a cleared cache still draw it, with no model run
+      const l3 = T.design.layers.find(x => x.id === l.id);
+      checkpoint(); maskAddPart(l3, { kind: 'cutout' }); draw();
+      await T.mediaPrepareEmbed();
+      const text = T.projectJSON();
+      need(JSON.parse(text).media[l.media.id].cut, 'the project file does not carry the cutout');
+      await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
+      CUT.clear(); DEPTH.clear(); T.MEDIA.clear();
+      await T.openProject(text); await wait(300);
+      const l4 = T.design.layers.find(x => x.id === l.id);
+      T.mediaFrame(l4);
+      await until(() => T.MEDIA.get(l4.media.id)?.status === 'ready' && T.mediaFrame(l4) && T.mediaFrame(l4).tagName !== 'IMG', 15000, 'the reopened cutout does not draw');
+      f = T.mediaFrame(l4);
+      need(px(f, 0.5, 0.5)[3] === 255 && px(f, 0.02, 0.02)[3] === 0, 'the reopened cutout is wrong');
+      need(window.__visionCalls === 1, 'opening the project ran the model again');
+      T.selectLayer(l4.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }
