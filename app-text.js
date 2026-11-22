@@ -43,9 +43,10 @@
 //
 // 'warp' stretches the letters themselves so the text fills an outline (warp: 'lens' | 'disc' | 'pinch' | 'rise' |
 // 'fall' | 'flag' | 'dome' | 'bridge'; warpAmt 0..1, how far the outline departs from the box): see textWarpLayout.
-// warp: 'stack' is the poster stack: every line a band of its own across the whole box, short lines tall and long ones
-// low, the seams between them tilted one way then the other (some bowed), so each line is a wedge that locks into the
-// next. warpAmt is how far the seams tilt, warpSeed which way each goes.
+// warp: 'stack' is the poster stack: every line a wedge across the whole box, its letters growing evenly to one end (as
+// wide as they are tall, so the big letters are much the largest), the big end on the right for one line and on the left
+// for the next, so the lines lock together. warpAmt is how much larger the big end is (three times at most), warpSeed
+// which side starts and how strong each line's wedge is.
 //
 // mix: [family, ...] deals every letter a font from the layer's and these (mixSeed: another deal): see textMix.
 // LETTERS, on any text: jitRot (degrees), jitShift (em), jitSize (0..1) move each letter by chance, a different way
@@ -389,36 +390,42 @@ function textWarpLayout(l, key) {
   const em = asc + desc, gap = clamp(l.leading + (l.lineGap || 0) - 1, 0, 3), total = n + (n - 1) * gap;
   // two edges (fn: u across the box -> [top, bottom] as parts of its height) as a table: edge reads it, across says
   // where a part v (0..1) of a line's length lands across the box: more of the box where the edges are far apart
-  const N = 240, table = fn => {
+  const N = 240, table = (fn, even) => {
     const edges = [], acc = [0];
     for (let i = 0; i <= N; i++) edges.push(fn(i / N));
     let mean = 0;
-    for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + 1 / Math.sqrt(h)); }
+    for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + (even ? 1 / h : 1 / Math.sqrt(h))); }      // (even: a letter as wide as it is tall, a stack's)
     const edge = u => { const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), k = f - i; return [edges[i][0] + (edges[i + 1][0] - edges[i][0]) * k, edges[i][1] + (edges[i + 1][1] - edges[i][1]) * k]; };
     const across = v => { const a = clamp(v, 0, 1) * acc[N]; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (acc[mid] <= a) lo = mid; else hi = mid; } return (lo + (a - acc[lo]) / (acc[lo + 1] - acc[lo])) / N; };
     return { edge, across, mean };
   };
   let bands;                            // each line's band: its two edges and its across
   if (stack) {
-    // a line's share of the height: short lines tall, long ones low (none over three times another), then the gaps
-    let wts = rows.map(r => (1 / r.T) ** 0.6);
+    // a line's share of the height: short lines taller, long ones lower (none over three times another), then the gaps
+    let wts = rows.map(r => (1 / r.T) ** 0.5);
     const top = Math.max(...wts);
     wts = wts.map(w => Math.max(w, top / 3));
-    const S = wts.reduce((a, b) => a + b, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
-    // the seams: seam i runs between line i - 1 and line i, at cs[i] in the middle of their gap, and leaves that level
-    // by at most 0.4 of the lower of its two lines (so a line keeps a fifth of its height at its thin end)
-    const cs = [0];
-    for (let i = 1; i < n; i++) cs.push(cs[i - 1] + hs[i - 1] + (i === 1 ? gp / 2 : gp));
-    cs.push(1);
-    let seed = ((l.warpSeed | 0) + 1) * 2654435761 >>> 0;
+    const S = wts.reduce((x, y) => x + y, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
+    // Every line is a wedge: its letters grow evenly from one end to the other, R times as tall at the big end (its
+    // top and bottom edges straight, so the seams between the lines are straight slants). The big end is on the
+    // right for one line and on the left for the next, so a line's big end sits against its neighbours' small ends and
+    // the lines pack with no room between them: the seams come from the packing. Where the lines together are lower
+    // than the box (the side with fewer big ends), the room is left above the first line and below the last.
+    const R = 1 + 2 * amt, sd = l.warpSeed | 0;
+    let seed = (sd + 1) * 2654435761 >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    const flip = (l.warpSeed | 0) & 1, seams = cs.map((c, i) => {
-      if (!i || i === n) return () => c;
-      const D = amt * 0.4 * Math.min(hs[i - 1], hs[i]) * (0.55 + 0.45 * rnd()) * ((i + flip) & 1 ? 1 : -1);
-      const k = rnd() < 0.3 ? 0.4 + 0.3 * rnd() : 1, bow = rnd() < 0.5 ? -1 : 1;      // (three seams in ten are bowed)
-      return u => c + D * (k * (2 * u - 1) + (1 - k) * bow * (2 * Math.sin(Math.PI * u) - 1));
+    const prof = rows.map((r, j) => {   // (another seed: the first big end on the other side, and each line's own R)
+      const lg = Math.log(sd ? 1 + (R - 1) * (0.55 + 0.45 * rnd()) : R), right = !((j + sd) & 1);
+      const k = Math.exp(lg) - 1, mean = 1 + k / 2;      // (straight growth: a line's top and bottom are straight, so are the seams)
+      return u => hs[j] * (1 + k * (right ? u : 1 - u)) / mean;
     });
-    bands = rows.map((r, j) => table(u => [seams[j](u) + (j ? gp / 2 : 0), seams[j + 1](u) - (j < n - 1 ? gp / 2 : 0)]));
+    const tall = u => prof.reduce((x, f) => x + f(u), 0) + (n - 1) * gp;
+    let M = 0;
+    for (let i = 0; i <= N; i++) M = Math.max(M, tall(i / N));
+    const edgesAt = u => { let y = (M - tall(u)) * 0.3; return prof.map(f => { const t = y, h = f(u); y += h + gp; return [t / M, (t + h) / M]; }); };
+    const cols = [];
+    for (let i = 0; i <= N; i++) cols.push(edgesAt(i / N));
+    bands = rows.map((r, j) => table(u => cols[Math.round(u * N)][j], 1));
   } else {
     const out = table(u => textWarpEdges(kind, amt, u));
     bands = rows.map((r, j) => { const f0 = j * (1 + gap) / total, f1 = f0 + 1 / total; return { across: out.across, mean: out.mean / total, edge: u => { const [t, b] = out.edge(u); return [t + (b - t) * f0, t + (b - t) * f1]; } }; });
@@ -1066,8 +1073,11 @@ function dynPreviewEnd() {              // the layer as it was before a shape wa
 }
 // The bar is three buttons, each naming what it holds and opening a small panel (dynPop) beside it:
 //   Shape     the ten shapes as named tiles; resting on one tries it on
-//   Options   what belongs to the shape (named after it): Block's fill, emphasis and sides; a curve's position, waves, turns
-//   Spacing   line height, letter spacing, word gap, line gap, as sliders that redraw the text as they move
+//   Options   the shape's main settings only (named after it): Block's fill and sides; Warp's outline and amount; a
+//             curve's position, waves, turns
+//   Spacing   line height and letter spacing, as sliders that redraw the text as they move
+// Only the essentials are here: everything else (emphasis, line and word gaps, Stack's shuffle, background, mixed
+// fonts...) is in Properties.
 const dynPop = document.createElement('div');
 dynPop.id = 'dynPop'; dynPop.hidden = true;
 document.body.append(dynPop);
@@ -1116,14 +1126,12 @@ function dynPopBuild(l) {
   } else if (dynOpen === 'opts') {
     if (dyn === 'block') {
       rows.push(seg('Fill', [['', 'Size', 0, 'Size each line: every line at the size that fills the box'], ['stretch', 'Stretch', 0, 'Stretch each line to the box (lines of one height)'], ['letters', 'Letters', 0, 'Widen a few letters of each line to fill the box; the rest keep their shape'], ['space', 'Spacing', 0, 'Open the gaps between the letters to fill the box']], l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }));
-      rows.push(seg('Weight', [[false, 'Even', 0, 'Every line in the same weight'], [true, 'By size', 0, 'Weight by emphasis: a larger line is heavier too']], !!l.emph, v => { if (v) l.emph = true; else delete l.emph; }));
       rows.push(seg('Sides', TEXT_BENDS.map(([v, name]) => [v, name, 'bend-' + v, name]), l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } }));
       if (l.bend) rows.push(slide('Bend', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pc, 50));
     }
     if (dyn === 'warp') {
       rows.push(seg('Outline', TEXT_WARPS.map(([v, name]) => [v, name, 'warp-' + v, name]), l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; }));
       rows.push(slide('Amount', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pc, 80));
-      if (l.warp === 'stack') rows.push(seg('Seams', [['next', 'Shuffle', 0, 'Shuffle: tilt the seams between the lines another way']], '', () => { l.warpSeed = ((l.warpSeed | 0) + 1) % 99999; }));
     }
     if (textCurve(l)) {
       rows.push(seg('Letters', [['above', 'Above', 'above', 'Letters above the curve'], ['center', 'Centre', 'center', 'Letters centred on the curve'], ['below', 'Below', 'below', 'Letters below the curve']], l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }));
@@ -1132,9 +1140,7 @@ function dynPopBuild(l) {
     }
   } else if (dynOpen === 'space') {
     rows.push(slide('Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pc, 120));
-    if (dyn && dyn !== 'fit') rows.push(slide('Line gap', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), opt('lineGap', 100), pc, 0));
     rows.push(slide('Letters', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pc, 0));
-    rows.push(slide('Words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), opt('wordGap', 100), pc, 0));
   }
   dynPop.replaceChildren(...rows);
 }
@@ -1148,8 +1154,8 @@ function dynBarBuild(l) {
   };
   const kids = [menu('shape', dyn, dyn ? name : 'Dynamic text', 'Shape: how the text fills its box (rest on one to try it)')];
   if (dyn === 'warp') kids.push(menu('opts', 'warp-' + (l.warp || 'lens'), 'Warp options', 'The outline the letters stretch to, and how far'));
-  if (dyn === 'block' || textCurve(l)) kids.push(menu('opts', dyn === 'block' ? 'bend-' + (l.bend || '') : (l.pathPos || 'above'), dyn === 'block' ? 'Block options' : name + ' options', dyn === 'block' ? 'Fill, weight and sides of the block' : 'Where the letters sit on the curve'));
-  kids.push(menu('space', 'linegap', 'Spacing', 'Line height, line gap, letter and word spacing'));
+  if (dyn === 'block' || textCurve(l)) kids.push(menu('opts', dyn === 'block' ? 'bend-' + (l.bend || '') : (l.pathPos || 'above'), dyn === 'block' ? 'Block options' : name + ' options', dyn === 'block' ? 'Fill and sides of the block' : 'Where the letters sit on the curve'));
+  kids.push(menu('space', 'linegap', 'Spacing', 'Line height and letter spacing'));
   if (dynOpen && !kids.some(b => b.dataset.menu === dynOpen)) dynPopClose();
   dynBar.replaceChildren(...kids);
   if (dynOpen) dynPopBuild(l);          // (the open panel shows the layer as it is now)

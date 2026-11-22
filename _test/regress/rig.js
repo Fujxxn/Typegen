@@ -1256,11 +1256,12 @@
       pop.querySelector('button[title^="Stretch"]').click(); await wait(80);
       need(box.blockFill === 'stretch' && !pop.hidden && pop.querySelector('button[title^="Stretch"]').classList.contains('on'), 'the options panel did not turn Stretch on and stay open');
       pop = await menu('space');
-      const gap = [...pop.querySelectorAll('input[type=range]')].find(i => i.title === 'Line gap');
-      need(gap && pop.querySelectorAll('input[type=range]').length === 4, 'the Spacing panel does not hold the four spacings');
-      gap.value = 40; gap.dispatchEvent(new Event('input', { bubbles: true })); gap.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
-      need(box.lineGap === 0.4, 'the Line gap slider did not set the line gap: ' + box.lineGap);
-      delete box.lineGap;
+      // (only the essentials on the canvas: line height and letter spacing; the gaps are in Properties)
+      const lead0 = box.leading, gap = [...pop.querySelectorAll('input[type=range]')].find(i => i.title === 'Line height');
+      need(gap && pop.querySelectorAll('input[type=range]').length === 2, 'the Spacing panel does not hold just line height and letter spacing');
+      gap.value = 140; gap.dispatchEvent(new Event('input', { bubbles: true })); gap.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
+      need(box.leading === 1.4, 'the Line height slider did not set the line height: ' + box.leading);
+      box.leading = lead0;
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(40);
       need(pop.hidden, 'Escape did not close the panel');
       pop = await menu('shape'); pop.querySelector('button[title="Dynamic text off"]').click(); await wait(80);
