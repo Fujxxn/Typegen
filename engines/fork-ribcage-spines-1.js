@@ -19,6 +19,11 @@ const RIBWORK = {"profiles":[{"path":[[174,312],[172.714,308.64],[171.497,305.25
 // (Ribwork's single ribs, stamped in a chain along a stroke, are left out: next to the reference they came out too
 // narrow and crowded.)
 // Scale: a stroke as thick as the reference loop (B = 137 reference px in Ribwork's units) draws it at its own size.
+// Each point of the line is tied to the stations of the centre line near it (every RW_STEP px), with weights that fall
+// off smoothly with distance (narrow for a point on the line, wide for a claw tip far out). Tied to one nearest piece
+// only, two neighbouring points could land on far apart parts of a curled centre line and tear apart once the line
+// is bent another way (black wedges, angular hooks); blended, neighbours always stay neighbours.
+const RW_STEP = 5, RW_TIES = 12;
 let rwCache = null;
 function rwData() {
   if (rwCache) return rwCache;
@@ -34,18 +39,21 @@ function rwData() {
     const inside = (x, y, c) => { let r = false; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) { const xi = c[i], yi = c[i + 1], xj = c[j], yj = c[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; };
     const area = b => (b[2] - b[0]) * (b[3] - b[1]);
     const info = cs.map((c, i) => {
-      // (test from the middle of the loop's first edge: a vertex can sit exactly on a neighbour's edge)
-      const x = (c[0] + c[2]) / 2, y = (c[1] + c[3]) / 2;
+      // (tested from the middles of three of its edges, the majority deciding: a point can sit exactly on a
+      // neighbour's edge)
+      const v = c.length >> 1, sx = [], sy = [];
+      for (let s = 0; s < 3; s++) { const a = Math.floor(v * s / 3), b = (a + 1) % v; sx.push((c[2 * a] + c[2 * b]) / 2); sy.push((c[2 * a + 1] + c[2 * b + 1]) / 2); }
       let d = 0, parent = -1;
       for (let j = 0; j < cs.length; j++) {
         if (j === i) continue; const b = bb[j];
-        if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
         if (b[2] - b[0] <= bb[i][2] - bb[i][0] && b[3] - b[1] <= bb[i][3] - bb[i][1]) continue;
-        if (inside(x, y, cs[j])) { d++; if (parent < 0 || area(b) < area(bb[parent])) parent = j; }
+        let k = 0;
+        for (let s = 0; s < 3; s++) if (sx[s] >= b[0] && sx[s] <= b[2] && sy[s] >= b[1] && sy[s] <= b[3] && inside(sx[s], sy[s], cs[j])) k++;
+        if (k >= 2) { d++; if (parent < 0 || area(b) < area(bb[parent])) parent = j; }
       }
       return { hole: d % 2 === 1, size: Math.max(bb[i][2] - bb[i][0], bb[i][3] - bb[i][1]), parent };
     });
-    // the outermost loop each one sits in: a loop and the holes cut out of it are kept or left out together
+    // the outermost loop each one sits in: a loop and the holes cut out of it are kept or cut together
     info.forEach(f => { let r = f, g = 0; while (r.parent >= 0 && g++ < 64) r = info[r.parent]; f.root = info.indexOf(r); });
     return info;
   };
@@ -53,54 +61,67 @@ function rwData() {
     const P = r.path.filter((q, j, all) => !j || Math.hypot(q[0] - all[j - 1][0], q[1] - all[j - 1][1]) > 0.01), m = P.length;
     const Sl = [0];
     for (let i = 1; i < m; i++) Sl.push(Sl[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const len = Sl[m - 1];
+    // the stations: a point and its direction every RW_STEP px along the centre line
+    const ns = Math.max(2, Math.round(len / RW_STEP) + 1), SX = new Float64Array(ns), SY = new Float64Array(ns), SU = new Float64Array(ns), TX = new Float64Array(ns), TY = new Float64Array(ns);
+    for (let j = 0, k = 0; j < ns; j++) {
+      const u = len * j / (ns - 1);
+      while (k < m - 2 && Sl[k + 1] < u) k++;
+      const f = (u - Sl[k]) / ((Sl[k + 1] - Sl[k]) || 1);
+      SX[j] = P[k][0] + (P[k + 1][0] - P[k][0]) * f; SY[j] = P[k][1] + (P[k + 1][1] - P[k][1]) * f; SU[j] = u;
+    }
+    for (let j = 0; j < ns; j++) {
+      const a = Math.max(0, j - 2), b = Math.min(ns - 1, j + 2), dx = SX[b] - SX[a], dy = SY[b] - SY[a], l = Math.hypot(dx, dy) || 1;
+      TX[j] = dx / l; TY[j] = dy / l;
+    }
     const cs = loops(r.layers[0]), hf = holes(cs);
-    const all = [];
+    const nAll = [], cand = new Float64Array(ns);
     const out = cs.map((c, ci) => {
-      const v = c.length >> 1, K = new Int32Array(v), Tt = new Float64Array(v), A = new Float64Array(v), N = new Float64Array(v);
-      // nearest piece of the centre line, optionally only among pieces within W of arc length u0
-      const near = (x, y, u0, W) => {
-        let best = Infinity, at = 0, k0 = 0;
-        for (let k = 0; k < m - 1; k++) {
-          if (W && (Sl[k + 1] < u0 - W || Sl[k] > u0 + W)) continue;
-          const a = P[k], z = P[k + 1], dx = z[0] - a[0], dy = z[1] - a[1], ll = (Sl[k + 1] - Sl[k]) || 1e-9;
-          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (ll * ll))), dd = (x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2;
-          if (dd < best) { best = dd; at = t; k0 = k; }
-        }
-        return [k0, at, best];
-      };
-      // Tied point by point along the loop, from its point closest to the centre line: each point only to pieces near
-      // where the one before it was tied. (Tied each on its own, two neighbours on a curled claw can land on far
-      // apart pieces of a bending centre line, and once the line is bent the other way they fly apart as a streak.)
-      let j0 = 0, d0 = Infinity;
-      for (let j = 0; j < v; j++) { const r = near(c[2 * j], c[2 * j + 1], 0, 0); if (r[2] < d0) { d0 = r[2]; j0 = j; } }
-      let u = null;
+      const v = c.length >> 1, idx = new Uint16Array(v * RW_TIES), wt = new Float32Array(v * RW_TIES), U = new Float64Array(v);
       for (let q = 0; q < v; q++) {
-        const j = (j0 + q) % v, x = c[2 * j], y = c[2 * j + 1];
-        const [k0, at] = near(x, y, u, u === null ? 0 : 24);
-        u = Sl[k0] + (Sl[k0 + 1] - Sl[k0]) * at;
-        const a = P[k0], z = P[k0 + 1], ll = (Sl[k0 + 1] - Sl[k0]) || 1e-9, tx = (z[0] - a[0]) / ll, ty = (z[1] - a[1]) / ll;
-        const rx = x - a[0] - (z[0] - a[0]) * at, ry = y - a[1] - (z[1] - a[1]) * at;
-        K[j] = k0; Tt[j] = at; A[j] = rx * tx + ry * ty; N[j] = -rx * ty + ry * tx;     // N: toward (-ty, tx)
-        all.push(N[j]);
+        const x = c[2 * q], y = c[2 * q + 1];
+        let dmin = Infinity, jn = 0;
+        for (let j = 0; j < ns; j++) { const dx = x - SX[j], dy = y - SY[j], d = Math.sqrt(dx * dx + dy * dy); cand[j] = d; if (d < dmin) { dmin = d; jn = j; } }
+        // the RW_TIES nearest stations within reach, kept sorted by weight (insertion into a short list)
+        const sg = 2.5 + 0.3 * dmin, lim = dmin + 2.8 * sg, o = q * RW_TIES;
+        let cnt = 0;
+        for (let j = 0; j < ns; j++) {
+          const d = cand[j]; if (d > lim) continue;
+          const e = (d - dmin) / sg, w = Math.exp(-e * e);
+          if (cnt === RW_TIES && w <= wt[o + cnt - 1]) continue;
+          let z = cnt < RW_TIES ? cnt++ : RW_TIES - 1;
+          while (z > 0 && wt[o + z - 1] < w) { wt[o + z] = wt[o + z - 1]; idx[o + z] = idx[o + z - 1]; z--; }
+          wt[o + z] = w; idx[o + z] = j;
+        }
+        let sum = 0; for (let z = 0; z < cnt; z++) sum += wt[o + z];
+        let u = 0;
+        for (let z = 0; z < cnt; z++) { wt[o + z] /= sum; u += SU[idx[o + z]] * wt[o + z]; }
+        U[q] = u;
+        nAll.push(-(x - SX[jn]) * TY[jn] + (y - SY[jn]) * TX[jn]);      // across the line, toward (-ty, tx)
       }
-      let mid = 0;
-      for (let j = 0; j < v; j++) mid += Sl[K[j]] + (Sl[K[j] + 1] - Sl[K[j]]) * Tt[j];
-      return { K, T: Tt, A, N, v, hole: hf[ci].hole, size: hf[ci].size, mid: mid / v, root: hf[ci].root };
+      let u0 = Infinity, u1 = -Infinity; for (let q = 0; q < v; q++) { if (U[q] < u0) u0 = U[q]; if (U[q] > u1) u1 = U[q]; }
+      let a0 = 0; for (let q = 0; q < v; q++) { const z = (q + 1) % v; a0 += c[2 * q] * c[2 * z + 1] - c[2 * z] * c[2 * q + 1]; }
+      return { xy: c, v, idx, wt, U, u0, u1, cw: a0 > 0, hole: hf[ci].hole, size: hf[ci].size, root: hf[ci].root };
     });
-    // a loop goes where its outermost loop goes (its middle decides which stretch; its size whether it is drawn)
-    out.forEach(lp => { lp.gmid = out[lp.root].mid; lp.gsize = out[lp.root].size; });
+    // a loop goes where its outermost loop goes: the stretch of centre line it spans, and whether it is drawn at all
+    out.forEach(lp => { const r0 = out[lp.root]; lp.ru0 = r0.u0; lp.ru1 = r0.u1; lp.gsize = r0.size; });
+    // what cutting the strand at a station costs: how much connected line crosses it there (a cut where little does
+    // is a clean seam between two stretches)
+    const cost = new Float64Array(ns);
+    out.forEach((lp, i) => { if (lp.root !== i) return; for (let j = 0; j < ns; j++) if (SU[j] > lp.u0 && SU[j] < lp.u1) cost[j] += lp.size; });
     // which side its claws hang: the side the line reaches farthest from the centre line
-    all.sort((a, b) => a - b);
-    const lo = -all[Math.floor(all.length * 0.02)], hi = all[Math.floor(all.length * 0.98)];
-    return { P, S: Sl, len: Sl[m - 1], m, loops: out, side: hi >= lo ? 1 : -1 };
+    nAll.sort((a, b) => a - b);
+    const lo = -nAll[Math.floor(nAll.length * 0.02)], hi = nAll[Math.floor(nAll.length * 0.98)];
+    return { len, ns, SX, SY, SU, TX, TY, cost, loops: out, side: hi >= lo ? 1 : -1 };
   });
   rwCache = { strands };
   return rwCache;
 }
 const RW_UNIT = 137;                                           // reference px per body width (the loop piece is drawn 135 wide)
 // The stroke as a run of strand stretches, end to end: each stretch is bent along its part of the stroke, at the
-// reference's own scale (stretched at most a little to come out even). A loop of the strand's line belongs to the
-// stretch its middle falls in, and is laid whole, so a join is a ragged seam of whole ribs, not a straight cut.
+// reference's own scale (stretched at most a little to come out even). Stretches are cut where little connected line
+// crosses the strand, and what still crosses is cut off along the cut, so a seam is a row of line ends, the way the
+// reference's own lines end, not a tangle of whole ribs from both sides.
 // The first stretch starts at a strand's own start (its head); the last may be the thin comb strand (its tail).
 function rwLay(pts, S, T, PR, B, p, seed) {
   const D = rwData(), n = pts.length, L = S[n - 1], k = B / RW_UNIT, Lr = L / k;
@@ -127,59 +148,110 @@ function rwLay(pts, S, T, PR, B, p, seed) {
     return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f, tx / tl, ty / tl, PR[lo] + (PR[hi] - PR[lo]) * f, K[lo] + (K[hi] - K[lo]) * f];
   };
   // ---- the stretches
+  // the cheapest place to cut a strand between lo and hi (reference px along it): where the least line crosses
+  const cutAt = (st, lo, hi) => {
+    let best = Infinity, u = hi;
+    for (let j = 0; j < st.ns; j++) { const s = st.SU[j]; if (s < lo || s > hi) continue; const c = st.cost[j] + 0.02 * (hi - s); if (c < best) { best = c; u = s; } }
+    return u;
+  };
   const body = [0, 1, 2, 3], TAIL = 4, pieces = [];
   const useTail = !plain && (p.tail ?? 1) > 0 && Lr > D.strands[TAIL].len * 1.6 && rnd(5) < 0.6;
   const tailLen = useTail ? D.strands[TAIL].len : 0;
   let pos = 0, guard = 0;
   while (pos < Lr - tailLen - 1e-6 && guard++ < 40) {
-    const left = Lr - tailLen - pos;
+    const left = Lr - tailLen - pos, first = pieces.length === 0;
     const st = D.strands[plain ? body[pieces.length % body.length] : body[Math.floor(rnd(10 + pieces.length) * body.length) % body.length]];
-    let len = Math.min(st.len, left), stretch = 1;
-    // (a short leftover is not a stretch of its own: this one is drawn out to cover it)
-    if (left - len < RW_UNIT * 0.8 && left > len) { stretch = Math.min(1.35, left / len); len = Math.min(st.len, left / stretch); }
-    const room = st.len - len;
-    const x0 = pieces.length === 0 || plain ? 0 : rnd(20 + pieces.length) * room;
-    pieces.push({ st, x0, len, base: pos, stretch });
-    pos += len * stretch;
+    let ua = 0;
+    if (!first && !plain) { const lo = rnd(20 + pieces.length) * Math.max(0, st.len - 200); ua = cutAt(st, lo, lo + 60); }
+    const avail = st.len - ua;
+    let ub, stretch = 1;
+    if (left <= avail) { if (!first && !plain) ua = st.len - left; ub = ua + left; }      // (a later stretch that finishes the stroke ends where its strand does)
+    else if (left - avail < RW_UNIT * 0.8 && left / avail <= 1.35) { ub = st.len; stretch = left / avail; }
+    else { const hiL = Math.min(st.len, ua + left - RW_UNIT * 0.8); ub = cutAt(st, Math.max(ua + 20, ua + 0.5 * (hiL - ua)), hiL); }
+    pieces.push({ st, ua, ub, base: pos, stretch });
+    pos += (ub - ua) * stretch;
   }
   if (useTail) {                                                // the comb tail, its own length, filling what is left exactly
     const st = D.strands[TAIL], left = Lr - pos;
-    pieces.push({ st, x0: 0, len: st.len, base: pos, stretch: left / st.len });
+    pieces.push({ st, ua: 0, ub: st.len, base: pos, stretch: left / st.len });
   }
   // detail no one can see is left out, and the rest drawn with fewer points, on a thin stroke
   const step = clamp(Math.round(0.25 / B), 1, 8), minSize = 0.006 / k;
   const out = [];
-  const wind = (xy, hole) => {                                // contour, wound the engine's way (outer clockwise on screen)
-    const m = xy.length >> 1;
-    if (m < 3) return null;
-    let a = 0;
-    for (let i = 0; i < m; i++) { const j = (i + 1) % m; a += xy[2 * i] * xy[2 * j + 1] - xy[2 * j] * xy[2 * i + 1]; }
-    const c = [], rev = (a > 0) === hole;
-    for (let i = 0; i < m; i++) { const q = rev ? m - 1 - i : i; c.push([i ? 'L' : 'M', xy[2 * q], xy[2 * q + 1]]); }
-    return c;
-  };
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  // A loop cut off at a seam: h > 0 is kept. h is the distance past the straight line across the stroke at the seam, so
+  // the edges that close a cut loop all lie on that one line and cancel out; far along the strand (where a tight
+  // bend could bring the line round again) its place along the strand decides instead.
+  const clipH = (xy, us, hs) => {
+    const m = hs.length, o = [], ou = [];
+    for (let i = 0; i < m; i++) {
+      const j = (i + 1) % m, ai = hs[i] > 0, aj = hs[j] > 0;
+      if (ai) { o.push(xy[2 * i], xy[2 * i + 1]); ou.push(us[i]); }
+      if (ai !== aj) { const f = hs[i] / ((hs[i] - hs[j]) || 1e-9); o.push(xy[2 * i] + (xy[2 * j] - xy[2 * i]) * f, xy[2 * i + 1] + (xy[2 * j + 1] - xy[2 * i + 1]) * f); ou.push(us[i] + (us[j] - us[i]) * f); }
+    }
+    return [o, ou];
+  };
+  const seam = (s, uc, dir) => { const f = at(s); return { x: f[0], y: f[1], tx: f[2] * dir, ty: f[3] * dir, uc, dir }; };
+  const hOf = (sm2, x, y, u) => Math.abs(u - sm2.uc) < 90 ? (x - sm2.x) * sm2.tx + (y - sm2.y) * sm2.ty : (u - sm2.uc) * sm2.dir;
   pieces.forEach((q, qi) => {
-    const st = q.st, flip = side * st.side, first = qi === 0, last = qi === pieces.length - 1;
-    const a0 = first ? -Infinity : q.x0, a1 = last ? Infinity : q.x0 + q.len;
+    const st = q.st, flip = side * st.side, first = qi === 0, last = qi === pieces.length - 1, ns = st.ns;
+    // where each station of the strand lands on the stroke
+    const QX = new Float64Array(ns), QY = new Float64Array(ns), QTX = new Float64Array(ns), QTY = new Float64Array(ns), GA = new Float64Array(ns), GN = new Float64Array(ns), QK = new Float64Array(ns);
+    for (let j = 0; j < ns; j++) {
+      const s = (q.base + (st.SU[j] - q.ua) * q.stretch) * k, f = at(s);
+      QX[j] = f[0]; QY[j] = f[1]; QTX[j] = f[2]; QTY[j] = f[3]; QK[j] = f[5];
+      GA[j] = k * f[4];
+      // a stroke drawn with less pressure is narrower; its free start comes in over the first half body width
+      GN[j] = k * f[4] * (first && !(p.jn && p.jn[0]) ? 0.35 + 0.65 * sm(s / (0.5 * B)) : 1) * flip;
+    }
+    // a free end of the stroke is a free end of the strand: drawn whole, and its last RW_END px (and whatever curls out
+    // past them) move stiffly with the station RW_END px from the end, so a hook keeps its own curl instead of being
+    // unbent along the straight run on (eased in over the RW_END px before that)
+    const open0 = first && q.ua < 1, open1 = last && q.ub > st.len - 1, RW_END = 80;
+    const jEnd0 = Math.min(ns - 1, Math.round(RW_END / st.len * (ns - 1))), jEnd1 = Math.max(0, ns - 1 - Math.round(RW_END / st.len * (ns - 1)));
+    const cutA = open0 ? null : seam(q.base * k, q.ua, 1), cutB = open1 ? null : seam((q.base + (q.ub - q.ua) * q.stretch) * k, q.ub, -1);
     for (const lp of st.loops) {
-      if (lp.gsize < minSize || lp.gmid < a0 || lp.gmid >= a1 || (lp.hole && lp.size < minSize * 0.3)) continue;
-      const v = lp.v, s1 = step > 1 && v > 12 ? step : 1, xy = [];
-      for (let j = 0; j < v; j += s1) {
-        const kk = lp.K[j], u = st.S[kk] + (st.S[kk + 1] - st.S[kk]) * lp.T[j];
-        const s = (q.base + (u - q.x0) * q.stretch) * k, f = at(s);
-        // a stroke drawn with less pressure is narrower; its free start comes in over the first half body width
-        const g = k * f[4] * (first && !(p.jn && p.jn[0]) ? 0.35 + 0.65 * sm(s / (0.5 * B)) : 1);
-        const al = lp.A[j] * k * f[4];
-        let ac = lp.N[j] * g * flip;
-        if (ac * f[5] > 0) {                                    // the inside of a bend: drawn in, so nothing folds over the centre of the turn
-          const r = 1 / Math.abs(f[5]), reach = (Math.sign(ac) === side ? 1.3 : 0.6) * B;
-          ac *= Math.min(1, 0.85 * r / reach);
+      if (lp.gsize < minSize || (lp.hole && lp.size < minSize * 0.3)) continue;
+      // a small piece (a claw, a rib) goes whole to the stretch its middle falls in; only the big connected networks
+      // that run along the strand are cut at a seam
+      const whole = lp.gsize < RW_UNIT * 0.6, mid = (lp.ru0 + lp.ru1) / 2;
+      if (whole ? (!open0 && mid < q.ua) || (!open1 && mid >= q.ub) : (!open0 && lp.ru1 <= q.ua) || (!open1 && lp.ru0 >= q.ub)) continue;
+      const v = lp.v, s1 = step > 1 && v > 12 ? step : 1, xy = [], us = [], c = lp.xy;
+      for (let i = 0; i < v; i += s1) {
+        const x = c[2 * i], y = c[2 * i + 1];
+        let ox = 0, oy = 0;
+        const tie = (j, w) => {
+          const rx = x - st.SX[j], ry = y - st.SY[j];
+          const al = (rx * st.TX[j] + ry * st.TY[j]) * GA[j];
+          let ac = (-rx * st.TY[j] + ry * st.TX[j]) * GN[j];
+          if (ac * QK[j] > 0) {                                  // the inside of a bend: drawn in, so nothing folds over the centre of the turn
+            const r = 1 / Math.abs(QK[j]), reach = (Math.sign(ac) === side ? 1.3 : 0.6) * B;
+            ac *= Math.min(1, 0.85 * r / reach);
+          }
+          ox += w * (QX[j] + QTX[j] * al - QTY[j] * ac); oy += w * (QY[j] + QTY[j] * al + QTX[j] * ac);
+        };
+        const u = lp.U[i], e1 = open1 ? sm((u - (st.len - 2 * RW_END)) / RW_END) : 0, e0 = open0 ? sm((2 * RW_END - u) / RW_END) : 0, stiff = Math.max(e0, e1);
+        if (stiff < 1) for (let t = 0; t < RW_TIES; t++) {
+          const w = lp.wt[i * RW_TIES + t]; if (!w) break;
+          tie(lp.idx[i * RW_TIES + t], w * (1 - stiff));
         }
-        xy.push(f[0] + f[2] * al - f[3] * ac, f[1] + f[3] * al + f[2] * ac);
+        if (stiff > 0) tie(e1 >= e0 ? jEnd1 : jEnd0, stiff);
+        xy.push(ox, oy); us.push(lp.U[i]);
       }
-      const c = wind(xy, lp.hole);
-      if (c) { c.pen = 1; c.band = 1; out.push(c); }
+      let P2 = xy, U2 = us;
+      if (!whole) for (const sx of [cutA, cutB]) {
+        if (!sx || (sx.dir > 0 ? lp.u0 >= sx.uc + 90 : lp.u1 <= sx.uc - 90)) continue;
+        const hs = U2.map((u, i) => hOf(sx, P2[2 * i], P2[2 * i + 1], u));
+        if (hs.every(h => h > 0)) continue;
+        [P2, U2] = clipH(P2, U2, hs);
+      }
+      const m = P2.length >> 1;
+      if (m < 3) continue;
+      // wound the engine's way (outer clockwise on screen), from the loop's own turn in the reference: a loop folded
+      // by a tight bend keeps the right way round
+      const rev = (lp.cw === (flip > 0)) === lp.hole, cc = [];
+      for (let i = 0; i < m; i++) { const z = rev ? m - 1 - i : i; cc.push([i ? 'L' : 'M', P2[2 * z], P2[2 * z + 1]]); }
+      cc.pen = 1; cc.band = 1; out.push(cc);
     }
   });
   // what the body hides (for weaving over and under other strokes): a band along the stroke, without the claws
@@ -187,7 +259,13 @@ function rwLay(pts, S, T, PR, B, p, seed) {
   for (let i = 0; i < n; i++) { const e = E * PR[i]; l.push(pts[i][0] - T[i][1] * e, pts[i][1] + T[i][0] * e); r.push(pts[i][0] + T[i][1] * e, pts[i][1] - T[i][0] * e); }
   const ring = l.slice();
   for (let i = n - 1; i >= 0; i--) ring.push(r[2 * i], r[2 * i + 1]);
-  { const c = wind(ring, false); if (c) { c.outer = 1; cover.push(c); } }
+  {
+    let a = 0; const m = ring.length >> 1;
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; a += ring[2 * i] * ring[2 * j + 1] - ring[2 * j] * ring[2 * i + 1]; }
+    const c = [];
+    for (let i = 0; i < m; i++) { const z = a > 0 ? i : m - 1 - i; c.push([i ? 'L' : 'M', ring[2 * z], ring[2 * z + 1]]); }
+    if (m >= 3) { c.outer = 1; cover.push(c); }
+  }
   if (out.length) { out[0].cover = cover; out[0].spine = pts; }
   return out;
 }
@@ -9012,10 +9090,12 @@ function rimContours(rims, out, budget) {
       } else if (bd.r.pen) {
         // ink that already is the pen line (the spine): put down as it is, never thinner than the pen can draw
         // (where the line is under a cell and a half wide it is fattened to stay whole)
-        const boost = clamp(1.5 / wl, 1.3, 2.4), b = a.slice();
+        // (the Ribwork line already has the reference's own width: it is thickened, and its edge taken lower, only where it
+        //  is under about a cell and a half wide; drawn at full size it is put down as it is)
+        const boost = clamp(1.5 / wl, 1, 2.4), thr = 0.3 + 0.15 * clamp((wl - 0.8) / 0.6, 0, 1), b = a.slice();
         if (boost > 1.05) boxBlur(b, Rm.w, Rm.h, 1);
         pen = new Float32Array(a.length);
-        for (let i = 0; i < a.length; i++) { const v = boost > 1.05 ? Math.max(a[i], b[i] * boost) : a[i]; pen[i] = v < 0.02 ? -9 : (v - 0.3) * 4; }
+        for (let i = 0; i < a.length; i++) { const v = boost > 1.05 ? Math.max(a[i], b[i] * boost) : a[i]; pen[i] = v < 0.02 ? -9 : (v - thr) * 4; }
         // where it is tucked under another band its lines would just stop: the cut is closed with a line of its own
         if (under && Rc) {
           const full = new Float32Array(Rc.w * Rc.h), cutA = new Float32Array(Rc.w * Rc.h);
