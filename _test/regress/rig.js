@@ -1206,6 +1206,18 @@
       for (const k of ['repeat', 'echoN', 'echoX', 'echoY', 'echoLine']) delete box[k];
       T.selectLayer(box.id); await wait(80);
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Letters'), 'no Letters section in Properties');
+      // the Dynamic Text bar: beside the selected text on the canvas; a press sets the shape, with what belongs to it
+      T.setTool('move'); T.refresh(); await wait(80);
+      const bar = $('#dynBar'), bb = () => bar.getBoundingClientRect();
+      need(bar && !bar.hidden && bar.querySelector('button[title="Block"]'), 'no Dynamic Text bar beside the selected text');
+      need(bb().left >= cr.left && bb().right <= cr.right + 1 && bb().top >= cr.top && bb().bottom <= cr.bottom + 1, 'the Dynamic Text bar is not on the canvas');
+      bar.querySelector('button[title="Block"]').click(); await wait(80);
+      need(box.shape === 'block' && bar.querySelector('button[title="Block"]').classList.contains('on') && bar.querySelector('button[title^="Stretch"]'), 'the bar did not set Block and show its settings');
+      bar.querySelector('button[title^="Stretch"]').click(); await wait(80);
+      need(box.blockFill === 'stretch', 'the bar did not turn Stretch on');
+      bar.querySelector('button[title="Dynamic text off"]').click(); await wait(80);
+      need(!box.shape && !box.fit && !bar.querySelector('button[title^="Stretch"]'), 'the bar did not turn dynamic text off');
+      delete box.blockFill;
       // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
       await setDyn('');
       Object.assign(box, { text: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen', size: 1, bw: 12, bh: 40, align: 'justify' });

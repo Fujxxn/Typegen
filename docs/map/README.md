@@ -36,7 +36,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 710 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 754 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 235 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 860 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 861 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 678 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
@@ -44,10 +44,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 782 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 783 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-layers.js` | 613 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 729 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 838 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 86 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -207,21 +207,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–860  UI wiring  _(855 lines)_
+- 6–861  UI wiring  _(856 lines)_
   - 20–78  tools  _(59 lines)_
   - 79–180  one shared popup: main menu, right-click menu, tool flyouts  _(102 lines)_
   - 181–251  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
   - 252–338  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
   - 339–367  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
   - 368–396  main menu  _(29 lines)_
-  - 397–489  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(93 lines)_
-  - 490–505  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 506–555  style panel  _(50 lines)_
-  - 556–596  project files  _(41 lines)_
-  - 597–615  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
-  - 616–691  import an existing font as editable outlines  _(76 lines)_
-  - 692–720  add character dialog  _(29 lines)_
-  - 721–860  keyboard  _(140 lines)_
+  - 397–490  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(94 lines)_
+  - 491–506  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 507–556  style panel  _(50 lines)_
+  - 557–597  project files  _(41 lines)_
+  - 598–616  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(19 lines)_
+  - 617–692  import an existing font as editable outlines  _(76 lines)_
+  - 693–721  add character dialog  _(29 lines)_
+  - 722–861  keyboard  _(140 lines)_
 
 ### app-dock.js
 
@@ -280,16 +280,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–782  design mode  _(776 lines)_
+- 7–783  design mode  _(777 lines)_
   - 114–163  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(50 lines)_
   - 164–311  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(148 lines)_
   - 312–363  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
-  - 364–442  drawing the layers  _(79 lines)_
-  - 443–495  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 496–520  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
-  - 521–642  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(122 lines)_
-  - 643–726  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
-  - 727–782  File > New design canvas, right-click menu, PNG export  _(56 lines)_
+  - 364–443  drawing the layers  _(80 lines)_
+  - 444–496  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 497–521  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
+  - 522–643  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(122 lines)_
+  - 644–727  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
+  - 728–783  File > New design canvas, right-click menu, PNG export  _(56 lines)_
 
 ### app-layers.js
 
@@ -306,9 +306,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–729  text layers  _(720 lines)_
+- 10–838  text layers  _(829 lines)_
   - 591–691  typing on the canvas  _(101 lines)_
-  - 692–729  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
+  - 692–731  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
+  - 732–838  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(107 lines)_
 
 ### app-colours.js
 

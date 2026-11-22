@@ -15,10 +15,10 @@ let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours 
 let designSel = null;
 // design-mode view settings, kept in this browser: rulers and snapping (ui.rulers, ui.snap)
 const DESIGN_UI_KEY = 'typegen.designui.v1';
-try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; } catch (e) { ui.rulers = true; ui.snap = true; }
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; }
 function setDesignUI(o) {
   Object.assign(ui, o);
-  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap })); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar })); } catch (e) { /* storage off */ }
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
@@ -414,6 +414,7 @@ function drawDesignOverlay() {
   drawSelection();
   drawRulers();
   placeTextEditor();
+  placeDynBar();
 }
 function drawSelection() {
   const l = selMedia();
