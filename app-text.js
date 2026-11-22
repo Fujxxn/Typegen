@@ -23,7 +23,8 @@
 //   valign       'top' | 'middle' | 'bottom'
 //   pv: 1        the box has a height of its own. A box from before this (no pv) takes its text's height the first time
 //                it is laid out, so nothing that showed is hidden.
-// A corner dragged with the Move tool changes the box and the text flows again (point text is scaled by its corners).
+// A corner or a side handle dragged (Move tool or Text tool, also while typing) changes the box and the text flows
+// again (point text is scaled by its corners).
 //
 // DYNAMIC text (a box whose size is worked out, never set): type more and the letters shrink, drag a corner and they
 // follow. shape: 'block' gives every line a size of its own, so each fills the box's width, and breaks the lines so that
@@ -753,7 +754,16 @@ function editText(l, isNew) {
     ev.stopPropagation();
     if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); commitText(); }
   });
-  ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && document.activeElement !== ta) commitText(); }, 0));
+  // (a press on one of the box's handles resizes it and the typing goes on: mediaDragEnd gives the focus back)
+  ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && document.activeElement !== ta && !(drag && drag.k === 'media' && drag.typing && drag.corner >= 0)) commitText(); }, 0));
+  // the typing box covers the inner half of the handles: a press there is the handle's
+  ta.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || designSel !== l.id || cornerAt(gpos(ev), l) < 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { cv.setPointerCapture(ev.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
+    mediaDown(gpos(ev), ev);
+  });
+  ta.addEventListener('pointermove', ev => { ta.style.cursor = !drag && designSel === l.id && cornerAt(gpos(ev), l) >= 0 ? designCursor(gpos(ev)) : ''; });
   placeTextEditor();
   draw();
   setTimeout(() => { ta.focus(); if (!isNew) ta.select(); });
@@ -907,12 +917,13 @@ function dynPopBuild(l) {
   const seg = (label, opts, cur, set) => el('div', { className: 'dyn-row' }, el('span', { className: 'dyn-lab', textContent: label }),
     el('div', { className: 'dyn-seg' }, ...opts.map(([v, name, icon, title]) => { const b = el('button', { type: 'button', className: v === cur ? 'on' : '', title: title || name, innerHTML: icon ? dynSvg(icon) : '' }, icon ? null : name); b.onclick = () => commit(() => set(v)); return b; })));
   // a slider: the text follows it as it moves, and the whole move is one undo step
-  const slide = (label, min, max, step, get, set, fmt) => {
+  const slide = (label, min, max, step, get, set, fmt, def) => {
     const input = el('input', { type: 'range', min, max, step, value: get(), title: label }), out = el('output', { textContent: fmt(get()) });
     input.setAttribute('aria-label', label);
-    input.addEventListener('input', () => { propStart(); set(+input.value); out.textContent = fmt(+input.value); if (textEd && textEd.l === l) placeTextEditor(); draw(); });
+    input.addEventListener('input', () => { propStart(); set(+input.value); dynSig = dynSigOf(l); out.textContent = fmt(+input.value); if (textEd && textEd.l === l) placeTextEditor(); draw(); });
     input.addEventListener('change', propEnd);
-    input.addEventListener('dblclick', () => { propStart(); input.value = input.defaultValue; set(+input.value); out.textContent = fmt(+input.value); draw(); propEnd(); });
+    input.addEventListener('pointerup', () => input.blur());      // (slid with the pointer: the keys are the app's again, Ctrl Z undoes the slide)
+    input.addEventListener('dblclick', () => { propStart(); input.value = def; set(+input.value); out.textContent = fmt(+input.value); draw(); propEnd(); });
     input.addEventListener('keydown', ev => ev.stopPropagation());
     return el('label', { className: 'dyn-row' }, el('span', { className: 'dyn-lab', textContent: label }), input, out);
   };
@@ -939,22 +950,22 @@ function dynPopBuild(l) {
       rows.push(seg('Fill', [['', 'Size', 0, 'Size each line: every line at the size that fills the box'], ['stretch', 'Stretch', 0, 'Stretch each line to the box (lines of one height)'], ['letters', 'Letters', 0, 'Widen a few letters of each line to fill the box; the rest keep their shape'], ['space', 'Spacing', 0, 'Open the gaps between the letters to fill the box']], l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }));
       rows.push(seg('Weight', [[false, 'Even', 0, 'Every line in the same weight'], [true, 'By size', 0, 'Weight by emphasis: a larger line is heavier too']], !!l.emph, v => { if (v) l.emph = true; else delete l.emph; }));
       rows.push(seg('Sides', TEXT_BENDS.map(([v, name]) => [v, name, 'bend-' + v, name]), l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } }));
-      if (l.bend) rows.push(slide('Bend', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pc));
+      if (l.bend) rows.push(slide('Bend', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pc, 50));
     }
     if (dyn === 'warp') {
       rows.push(seg('Outline', TEXT_WARPS.map(([v, name]) => [v, name, 'warp-' + v, name]), l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; }));
-      rows.push(slide('Amount', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pc));
+      rows.push(slide('Amount', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pc, 80));
     }
     if (textCurve(l)) {
       rows.push(seg('Letters', [['above', 'Above', 'above', 'Letters above the curve'], ['center', 'Centre', 'center', 'Letters centred on the curve'], ['below', 'Below', 'below', 'Letters below the curve']], l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }));
-      if (dyn === 'wave') rows.push(slide('Waves', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1)));
-      if (dyn === 'spiral') rows.push(slide('Turns', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1)));
+      if (dyn === 'wave') rows.push(slide('Waves', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1), 10));
+      if (dyn === 'spiral') rows.push(slide('Turns', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1), 30));
     }
   } else if (dynOpen === 'space') {
-    rows.push(slide('Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pc));
-    if (dyn && dyn !== 'fit') rows.push(slide('Line gap', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), opt('lineGap', 100), pc));
-    rows.push(slide('Letters', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pc));
-    rows.push(slide('Words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), opt('wordGap', 100), pc));
+    rows.push(slide('Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pc, 120));
+    if (dyn && dyn !== 'fit') rows.push(slide('Line gap', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), opt('lineGap', 100), pc, 0));
+    rows.push(slide('Letters', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pc, 0));
+    rows.push(slide('Words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), opt('wordGap', 100), pc, 0));
   }
   dynPop.replaceChildren(...rows);
 }
@@ -975,22 +986,28 @@ function dynBarBuild(l) {
   if (dynOpen) dynPopBuild(l);          // (the open panel shows the layer as it is now)
 }
 // shown, built and placed (drawDesignOverlay calls this every paint; syncTextBar when the mode, tool or selection changes)
+// what the bar and its open panel show of a layer: they are built again when this changes
+const dynSigOf = l => [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.warp || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0, l.leading, l.tracking, l.bendAmt == null ? '' : l.bendAmt, l.warpAmt == null ? '' : l.warpAmt].join('|');
 function placeDynBar() {
   const l = designing() && ui.textBar !== false && (tool === 'move' || tool === 'text') ? textTarget() : null;
   const show = !!l && !l.locked && l.visible && !drag;
   if (dynPreview && (!show || dynPreview.l !== l)) dynPreviewEnd();
   dynBar.hidden = !show;
   if (!show) { dynSig = ''; dynPopClose(); return; }
-  const sig = [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.warp || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0].join('|');
+  const sig = dynSigOf(l);
   if (sig !== dynSig && !dynPreview && !dynPop.contains(document.activeElement)) { dynSig = sig; dynBarBuild(l); }
   const z = view.z, r = cv.getBoundingClientRect(), b = quadBounds(l), pad = (textLayout(l).pad || 0) * z;
   const x0 = r.left + view.x + b[0] * z, x1 = r.left + view.x + b[2] * z, y0 = r.top + view.y + b[1] * z - pad, y1 = r.top + view.y + b[3] * z + pad;
+  // the part of the canvas that shows: clear of the options bar, the rulers, the tools and the docked columns. Text
+  // scrolled out of it takes its bar with it.
+  const ins = insets(), cl = r.left + ins.l - 6, cr = r.right - ins.r + 6, ct = r.top + ins.t - 10, cb = r.bottom - ins.b + 10;
+  if (x1 < cl || x0 > cr || y1 < ct || y0 > cb) { dynBar.hidden = true; dynPopClose(); return; }
   const w = dynBar.offsetWidth, h = dynBar.offsetHeight;
   const strip = textEd && textEd.l === l && textLive(l) ? textEd.ta.offsetHeight + 4 : 0;      // (the typing strip sits under the box: the bar goes under that)
   let top = y1 + (strip ? 8 : 20) + strip;
-  if (top + h > r.bottom - 6) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)
-  top = clamp(top, r.top + 6, Math.max(r.top + 6, r.bottom - h - 6));
-  const left = clamp((x0 + x1) / 2 - w / 2, r.left + 6, Math.max(r.left + 6, r.right - w - 6));
+  if (top + h > cb) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)
+  top = clamp(top, ct, Math.max(ct, cb - h));
+  const left = clamp((x0 + x1) / 2 - w / 2, cl, Math.max(cl, cr - w));
   Object.assign(dynBar.style, { left: left + 'px', top: top + 'px' });
   if (dynOpen) {                        // the open panel: under its button, or over the bar when there is no room under
     const btn = [...dynBar.children].find(q => q.dataset.menu === dynOpen), br = btn ? btn.getBoundingClientRect() : { left, width: 0 };

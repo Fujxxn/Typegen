@@ -397,6 +397,8 @@ function drawDesignLayers(c, forExport) {
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
 const mediaCorners = l => worldQuad(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
+// a text box has a handle in the middle of each side too (top, right, bottom, left): it moves that side alone
+const mediaSides = l => { if (l.kind !== 'text' || !l.bw) return []; const k = mediaCorners(l); return k.map((q, i) => [(q[0] + k[(i + 1) % 4][0]) / 2, (q[1] + k[(i + 1) % 4][1]) / 2]); };
 // the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
 const ROT_REACH = 22;
 const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y - ROT_REACH / view.z), t = tfPoint(l, b.x + b.w / 2, b.y); return { at: [view.x + q[0] * view.z, view.y + q[1] * view.z], from: [view.x + t[0] * view.z, view.y + t[1] * view.z] }; };
@@ -427,7 +429,7 @@ function drawSelection() {
   const rh = rotHandle(l);
   ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
   ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  for (const [x, y] of [...k, ...mediaSides(l)]) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   if (l.kind === 'text' && textLayout(l).over) {      // text that does not fit its box: a red mark on the bottom-right corner
     const [ox, oy] = k[2];
     ctx.save(); ctx.fillStyle = '#f24822'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -520,6 +522,8 @@ function snapOne(edges, targets, tol) {
 }
 
 /* ----- the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect) ----- */
+// A text box is resized by its corners and by the handle on each side, with the Move tool or the Text tool, and while
+// it is being typed in (the typing goes on afterwards).
 function mediaAt(p) {                   // the top visible media layer under p (units)
   const ls = font.design.layers;
   for (let i = ls.length - 1; i >= 0; i--) {
@@ -531,11 +535,16 @@ function mediaAt(p) {                   // the top visible media layer under p (
 }
 function cornerAt(p, l) {
   if (!l || l.locked || !l.visible) return -1;
-  return mediaCorners(l).findIndex(([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3);
+  const on = ([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3;
+  const c = mediaCorners(l).findIndex(on);
+  if (c >= 0) return c;
+  const s = mediaSides(l).findIndex(on);      // 4 top, 5 right, 6 bottom, 7 left: a text box's sides
+  return s >= 0 ? s + 4 : -1;
 }
 function designCursor(p) {
   if (rotAt(p, selMedia())) return 'grab';
   const c = cornerAt(p, selMedia());
+  if (c >= 4) return c % 2 ? 'ew-resize' : 'ns-resize';
   if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
   const l = mediaAt(p);
   return l && !l.locked ? 'move' : 'default';
@@ -556,9 +565,10 @@ function mediaDown(p, e) {
   if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
-  checkpoint();
-  drag = { k: 'media', id: l.id, corner: c, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
-    distort: c >= 0 && e && (e.ctrlKey || e.metaKey) ? (e.altKey ? 'persp' : 'free') : null, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
+  const typing = !!(textEd && textEd.l === l);      // (resized while typed in: the edit's own undo step covers it)
+  if (!typing) checkpoint();
+  drag = { k: 'media', id: l.id, corner: c, typing, at: [p.x, p.y], r0: { ...boxOf(l), size: l.size, bw: l.bw, bh: l.bh, rot: l.rot || 0, c: tfCentre(l), warp: warpOf(l) ? l.warp.slice() : null, bb: quadBounds(l) }, snap: snapTargets(l.id), guides: [],
+    distort: c >= 0 && c < 4 && e && (e.ctrlKey || e.metaKey) ? (e.altKey ? 'persp' : 'free') : null, w0: (warpOf(l) || [0, 0, 0, 0, 0, 0, 0, 0]).slice() };
   draw();
   return true;
 }
@@ -600,12 +610,13 @@ function mediaDragMove(p, e) {
       if (sx) { px += sx.d; drag.guides.push({ x: sx.t }); }
       if (sy) { py += sy.d; drag.guides.push({ y: sy.t }); }
     }
-    const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
+    const side = drag.corner >= 4 ? drag.corner : 0;      // (a text box's side handle: 4 top, 5 right, 6 bottom, 7 left)
+    const left = side ? side === 7 : drag.corner === 0 || drag.corner === 3, top = side ? side === 4 : drag.corner < 2;
     const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
     if (l.kind === 'text' && r.bw) {      // a text box: the corner sets its width and height and the text flows again
-      // (dynamic text: the letters follow the box; Shift keeps a circle's box square)
-      let bw = Math.max(Math.abs(px - ax), 0.3), bh = Math.max(Math.abs(py - ay), 0.3);
-      if (e.shiftKey && l.shape === 'circle') bw = bh = Math.max(bw, bh);
+      // (dynamic text: the letters follow the box; Shift keeps a circle's box square; a side handle moves its side alone)
+      let bw = side === 4 || side === 6 ? r.bw : Math.max(Math.abs(px - ax), 0.3), bh = side === 5 || side === 7 ? r.bh : Math.max(Math.abs(py - ay), 0.3);
+      if (e.shiftKey && l.shape === 'circle') bw = bh = side ? (side % 2 ? bw : bh) : Math.max(bw, bh);
       l.bw = bw; l.bh = bh; l.pv = 1; l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay;
       keepAnchor(ax, ay);
       return drawSoon();
@@ -621,6 +632,7 @@ function mediaDragMove(p, e) {
 }
 function mediaDragEnd(d) {
   const l = layerById(d.id), r = d.r0;
+  if (d.typing) { if (textEd && textEd.l === l) { placeTextEditor(); textEd.ta.focus(); } draw(); layersSoon(); scheduleSave(); return; }
   if (!l || (l.x === r.x && l.y === r.y && (l.rot || 0) === (r.rot || 0) && JSON.stringify(warpOf(l)) === JSON.stringify(r.warp) && (l.kind === 'text' ? l.size === r.size && l.bw === r.bw && l.bh === r.bh : l.w === r.w && l.h === r.h))) { hist.pop(); syncUndo(); }     // a click only: no history step
   draw(); layersSoon(); scheduleSave();
 }

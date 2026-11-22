@@ -1263,6 +1263,24 @@
       need(T.textLayout(box).over && T.textLayout(box).lines.length === 2, 'a box too small does not leave lines out');
       const para = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.indentL);
       need(para && para.align === 'justify' && para.indentFirst === 1 && para.pv === 1, 'paragraph settings are not saved');
+      // resizing the box: a side handle moves its side alone; the Text tool resizes by a handle too, and so does a
+      // handle pressed while the box is typed in (the typing goes on)
+      T.selectLayer(box.id); T.setTool('move'); await wait(60);
+      const zz = T.view.z, spt = (ux, uy) => [cr.left + T.view.x + ux * zz, cr.top + T.view.y + uy * zz];
+      const pull = async (a, dx, dy) => { pe(cv, 'pointerdown', a[0], a[1]); pe(cv, 'pointermove', a[0] + dx, a[1] + dy); pe(cv, 'pointerup', a[0] + dx, a[1] + dy); await wait(60); };
+      const bw1 = box.bw, bh1 = box.bh;
+      await pull(spt(box.x + box.bw, box.y + box.bh / 2), 40, 25);
+      need(box.bw - bw1 > 20 / zz && box.bh === bh1, 'the right side handle did not widen the box alone: ' + bw1 + ' x ' + bh1 + ' -> ' + box.bw + ' x ' + box.bh);
+      T.setTool('text'); await wait(40);
+      const nL = ls().length, bw2 = box.bw;
+      await pull(spt(box.x + box.bw, box.y + box.bh), -40, 40);
+      need(ls().length === nL && !$('.text-edit') && bw2 - box.bw > 20 / zz && box.bh - bh1 > 20 / zz, 'the Text tool did not resize the box by its corner');
+      const inb = spt(box.x + 1, box.y + 0.5); pe(cv, 'pointerdown', inb[0], inb[1]); pe(window, 'pointerup', inb[0], inb[1]); await wait(150);
+      need($('.text-edit'), 'a click with the Text tool did not start typing');
+      const bh2 = box.bh;
+      await pull(spt(box.x + box.bw / 2, box.y + box.bh + 3 / zz), 0, 40); await wait(80);
+      need($('.text-edit') && box.bh - bh2 > 20 / zz && ls().length === nL, 'a handle pressed while typing did not resize the box, or ended the typing');
+      $('.text-edit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(60);
       res.fit = { s1, s2, s3, sizes }; T.refresh(); res.ok = true;
       done();
     } else if (scene === 'layer-ink') {

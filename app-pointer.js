@@ -441,7 +441,11 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.button !== 0) return;
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
-  if (designing() && tool === 'text') return textDown(p);                           // place or edit text
+  if (designing() && tool === 'text') {                                             // place or edit text; a handle of the selected text box resizes it
+    const s = selMedia();
+    if (s && s.kind === 'text' && cornerAt(p, s) >= 0 && mediaDown(p, e)) return;
+    return textDown(p);
+  }
   if (designing() && !['move', 'eraser', 'node'].includes(tool)) { inkForDrawing(); g = G(); }   // with a picture selected: the drawing layer above it
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
@@ -573,7 +577,7 @@ cv.addEventListener('pointermove', e => {
   hover = p;
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
-    cv.style.cursor = zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
+    cv.style.cursor = zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'text' && designing() && textTarget() && cornerAt(p, selMedia()) >= 0 ? designCursor(p) : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
     drawSoon();
     return;
