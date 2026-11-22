@@ -114,23 +114,13 @@ function fitDesign() {
 
 /* ----- the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin ----- */
 // The grid: minor lines 1 unit apart, doubled or halved to stay 10-40 px apart on screen; every 8th is a major line.
-// kind 'dots': a dot on each crossing instead (outside the artboards), a larger one on the major crossings.
+// kind 'outside': the same lines, drawn light on the darker pasteboard round the artboards (inside them they stay dark
+// on white), so the grid runs on everywhere but the frame and the endless canvas never look alike.
 function designGrid(c, dark, kind) {
-  const z = view.z, dots = kind === 'dots';
+  const z = view.z, out = kind === 'outside';
   let step = 1;
-  while (step * z < (dots ? 14 : 10)) step *= 2;
-  while (step > 1 / 16 && step * z >= (dots ? 56 : 40)) step /= 2;
-  const along = (s, fn) => {
-    const x0 = Math.floor(-view.x / z / s) * s, y0 = Math.floor(-view.y / z / s) * s;
-    for (let u = x0; view.x + u * z <= cw; u += s) for (let v = y0; view.y + v * z <= chh; v += s) fn(Math.round(view.x + u * z), Math.round(view.y + v * z));
-  };
-  if (dots) {
-    c.fillStyle = dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)';
-    along(step, (x, y) => c.fillRect(x, y, 1, 1));
-    c.fillStyle = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.28)';
-    along(step * 8, (x, y) => c.fillRect(x - 1, y - 1, 2, 2));
-    return;
-  }
+  while (step * z < 10) step *= 2;
+  while (step > 1 / 16 && step * z >= 40) step /= 2;
   const lines = (every, color) => {
     const s = step * every, x0 = Math.floor(-view.x / z / s) * s, y0 = Math.floor(-view.y / z / s) * s;
     c.beginPath();
@@ -140,6 +130,11 @@ function designGrid(c, dark, kind) {
     c.lineWidth = 1;
     c.stroke();
   };
+  if (out) {
+    lines(1, dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.55)');
+    lines(8, dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.95)');
+    return;
+  }
   lines(1, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)');
   lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
 }

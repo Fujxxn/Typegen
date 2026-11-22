@@ -36,11 +36,11 @@ function boardScreen(b) {
   return [x0, y0, Math.round(view.x + (b.x + b.w) * view.z) - x0, Math.round(view.y + (b.y + b.h) * view.z) - y0];
 }
 
-/* ----- background: tinted pasteboard with a dot grid outside, white boards with the line grid inside ----- */
+/* ----- background: darker pasteboard with the grid drawn light outside, white boards with the line grid inside ----- */
 function boardsBackground(c, dark) {
-  c.fillStyle = dark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.085)';
+  c.fillStyle = dark ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.16)';
   c.fillRect(0, 0, cw, chh);
-  if (ui.showGrid) designGrid(c, dark, 'dots');
+  if (ui.showGrid) designGrid(c, dark, 'outside');
   for (const b of boardList()) {
     const [x, y, w, h] = boardScreen(b);
     if (x > cw || y > chh || x + w < 0 || y + h < 0) continue;
@@ -50,6 +50,8 @@ function boardsBackground(c, dark) {
     c.fillRect(x, y, w, h);
     c.restore();
     if (ui.showGrid) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); designGrid(c, false, 'lines'); c.restore(); }
+    c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1;      // a crisp edge: where the frame ends, grid on or off
+    c.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
   }
 }
 

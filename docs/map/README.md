@@ -45,7 +45,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 549 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 818 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 813 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-layers.js` | 680 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -53,7 +53,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 323 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 168 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-boards.js` | 290 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
+| `app-boards.js` | 292 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-boot.js` | 27 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
@@ -292,16 +292,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–818  design mode  _(812 lines)_
-  - 115–179  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(65 lines)_
-  - 180–328  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(149 lines)_
-  - 329–380  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
-  - 381–463  drawing the layers  _(83 lines)_
-  - 464–516  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 517–541  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
-  - 542–673  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(132 lines)_
-  - 674–757  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
-  - 758–818  File > New design canvas, right-click menu, PNG export  _(61 lines)_
+- 7–813  design mode  _(807 lines)_
+  - 115–174  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(60 lines)_
+  - 175–323  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(149 lines)_
+  - 324–375  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(52 lines)_
+  - 376–458  drawing the layers  _(83 lines)_
+  - 459–511  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 512–536  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(25 lines)_
+  - 537–668  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(132 lines)_
+  - 669–752  layer operations (the Layers panel, menus and keys call these)  _(84 lines)_
+  - 753–813  File > New design canvas, right-click menu, PNG export  _(61 lines)_
 
 ### app-layers.js
 
@@ -354,13 +354,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-boards.js
 
-- 11–290  artboards  _(280 lines)_
-  - 39–55  background: tinted pasteboard with a dot grid outside, white boards with the line grid inside  _(17 lines)_
-  - 56–106  overlay: names above the boards, the selected one's outline, handles and size  _(51 lines)_
-  - 107–132  hit tests  _(26 lines)_
-  - 133–208  pointer: create, move, resize  _(76 lines)_
-  - 209–224  export: one board at its own pixel size, white, with every visible layer cut to it  _(16 lines)_
-  - 225–290  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(66 lines)_
+- 11–292  artboards  _(282 lines)_
+  - 39–57  background: darker pasteboard with the grid drawn light outside, white boards with the line grid inside  _(19 lines)_
+  - 58–108  overlay: names above the boards, the selected one's outline, handles and size  _(51 lines)_
+  - 109–134  hit tests  _(26 lines)_
+  - 135–210  pointer: create, move, resize  _(76 lines)_
+  - 211–226  export: one board at its own pixel size, white, with every visible layer cut to it  _(16 lines)_
+  - 227–292  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(66 lines)_
 
 ### app-commands.js
 
