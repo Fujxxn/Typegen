@@ -2337,3 +2337,9 @@ User: "Spine: 21 to 24". Its fork; rib-gpu.js follows the channel, cord and inne
 - 23, big vertebrae near the head: unchanged in size; clearer only in that rib roots stay out of the channel.
 Seen on the tiles (passes/ribcage/mixed-spine2-tiles.png, reference left): under a bend the spine now reads as a line with a row of small cells between the inner strip and the rib roots. On the upright arm there is a wavy seam with long cells beside it - NOT the reference's dense column of small rounded blobs; 22 is still open. 23 not checked on a tile.
 Card: 0.027 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-spine2.png.
+
+## Change: Ribcage Mixed, item 22 again: the bead column on upright runs — 2026-11-22
+User: "Redo 22: bead column". Its fork; rib-gpu.js follows the channel, zigzag and cord.
+The round before drew a zigzag cord threading the beads there: cord and beads ran into one wavy seam with long cells beside it. Now on an upright run (flat over 0.6) there is no cord, the zigzag is slight (0.03), and each rib pair has one round bead (0.175 half widths, hardly longer than wide) standing by itself in a channel of 0.25 either side: a column of separate small blobs down the middle of the arm. The cord and the slim swellings stay on bends.
+Arm close-up, reference left: passes/ribcage/mixed-beads-arm.png. Still unlike: the reference's blobs are larger, lumpier and closer together, with a second column of smaller ones beside; ribs on my arm are sparser.
+Card: 0.042 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-beads.png.

@@ -1527,8 +1527,8 @@ function ribInk(path, p, w, seed) {
     const headF = fiM >= 0 ? (1 - sm(at(S, fiM) / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) : 0, bigV = headF > 0.4;
     if (fiM >= 0 && hwM > hw0 * 0.62 && (bigV ? ((kp % 3) + 3) % 3 === 0 : kp % 2 === 0 || roll < 0.3)) {       // (one bone to two rib pairs, so there is a clear gap between bones)
       const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the inside
-      const flatK = 1 - sm(roll / 0.3), v0 = -0.45 * roll + 0.07 * flatK * (((kp % 2) + 2) % 2 === 0 ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
-      const bead = roll < 0.3, hl = p.spacing * 2 * hwM * (bigV ? 0.38 : bead ? 0.08 : 0.3), W = hwM * (bigV ? 0.3 : bead ? 0.16 : 0.09) * (0.85 + 0.3 * rnd(kp, 75));
+      const flatK = 1 - sm(roll / 0.3), v0 = -0.45 * roll + 0.03 * flatK * (((kp % 2) + 2) % 2 === 0 ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
+      const bead = roll < 0.3, hl = p.spacing * 2 * hwM * (bigV ? 0.38 : bead ? 0.025 : 0.3), W = hwM * (bigV ? 0.3 : bead ? 0.175 : 0.09) * (0.85 + 0.3 * rnd(kp, 75));
       const P = cellPolys.length ? cellPolys[dealSeed(cellPolys, 'rib.cells', kp * 3 + 1)] : null, pr = x => P ? clamp(halfAt(P, x) * 1.25, 0.5, 1.2) : 1;
       const proc = roll > 0.3 && rnd(kp, 70) < 0.85 && rnd(Math.floor(kp / 8), 74) < 0.9;
       C = { n: 5, px: [], py: [], hw: [] };
@@ -1629,7 +1629,7 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the lattice is the inner half - out to its lumpy edge on the inside, stopping raggedly about the middle on the claw side)
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
-    const flatH = 1 - sm(rollH / 0.3), zg = 0.07 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
+    const flatH = 1 - sm(rollH / 0.3), zg = 0.03 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
     const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * p.organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
@@ -1659,7 +1659,7 @@ function ribInk(path, p, w, seed) {
       //  on the user's drawing in the app.)
       // (items 21 to 24: on a bend too there is a channel, a thin one, so the spinal cord shows as a line with white
       //  either side; the inner strip is wider now, so it does not break into dashes as the first channel's did)
-      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - Math.max(0.15, 0.26 * flatH)) * hw);
+      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - Math.max(0.15, 0.25 * flatH)) * hw);
     }
     // ---- spray: a dot or dash flicked off the end of a rib, on its own line
     let dropSd = -Infinity;
@@ -1672,7 +1672,7 @@ function ribInk(path, p, w, seed) {
     // Mixed: a claw lies over the lattice it starts in, a pen-wide gap round it, so its root shows as a rib across the body
     if (MX) {                                                // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
       // the spinal cord: a thin line down the middle of the channel, threading the vertebrae
-      let knobInk = narrow > 0 && thinB < 0.5 ? (0.03 - Math.abs(vS - v0H)) * hw : -Infinity;   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
+      let knobInk = narrow > 0 && thinB < 0.5 && flatH < 0.6 ? (0.03 - Math.abs(vS - v0H)) * hw : -Infinity;   // (no cord on an upright run: there the beads stand apart, a column of small round blobs as on the reference's arm)   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
       if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
       // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
       //  gap opens where the webbing ends)
