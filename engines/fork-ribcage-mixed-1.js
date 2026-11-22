@@ -1277,10 +1277,15 @@ function ribInk(path, p, w, seed) {
       if (k8 & 1) {
         // a rung: a short bridge from near rib kp to the next one, so the roots of the ribs close into ladder cells (in the
         // reference the webbing between ribs is rungs, not a sponge)
-        const a = clawOf((k8 - 1) / 8), b = clawOf((k8 + 3) / 8), fr = (k8 & 3) === 1 ? 0.25 : 0.75;
-        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.45 : 0.16)) {
-          const ta = fr === 0.25 ? 0.17 + 0.2 * rnd(kr, 45) : 0.42 + 0.2 * rnd(kr, 45), ia = clamp(Math.round(ta * (a.n - 1)), 3, a.n - 5), ib = clamp(ia + Math.round((rnd(kr, 46) - 0.5) * 3), 3, b.n - 5);
-          const w = Math.max(0.006 * B, (0.45 + 0.5 * rnd(kr, 48)) * Math.min(Math.abs(a.hw[ia]), Math.abs(b.hw[ib]))), bl = (rnd(kr, 47) - 0.5) * 0.7, wm = rnd(kr, 56) < 0.35 ? 1.5 : 0.6;
+        // (a straight run: the ribs stand a whole period apart, so a rung reaches on to the next rib there is, and there
+        //  are two rows of them on each side - between the rib roots they close a column of rounded cells, as on the
+        //  reference's straight arm)
+        const fR = phiAt(k8 / 8), flatR = fR >= 0 ? 1 - sm(at(RM, fR) / 0.3) : 0, inner = (k8 & 4) === 0, fr = (k8 & 3) === 1 ? 0.25 : 0.75;
+        let a = clawOf((k8 - 1) / 8), b = clawOf((k8 + 3) / 8);
+        if (flatR > 0.5) { if (!a) a = clawOf((k8 - 5) / 8); if (!b) b = clawOf((k8 + 7) / 8); }
+        if (a && b && rnd(kr, 44) < (fr === 0.25 ? 0.45 : 0.16) + flatR * (inner ? 0.5 : 0.62)) {
+          const ta = flatR > 0.5 ? (inner ? 0.2 + 0.1 * rnd(kr, 45) : 0.5 + 0.14 * rnd(kr, 45)) : fr === 0.25 ? 0.17 + 0.2 * rnd(kr, 45) : 0.42 + 0.2 * rnd(kr, 45), ia = clamp(Math.round(ta * (a.n - 1)), 3, a.n - 5), ib = clamp(ia + Math.round((rnd(kr, 46) - 0.5) * 3), 3, b.n - 5);
+          const w = Math.max(0.006 * B, (0.45 + 0.5 * rnd(kr, 48)) * (1 + 0.4 * flatR) * Math.min(Math.abs(a.hw[ia]), Math.abs(b.hw[ib]))), bl = (rnd(kr, 47) - 0.5) * 0.7, wm = rnd(kr, 56) < 0.35 ? 1.5 : 0.6;
           const mx = (a.px[ia] + b.px[ib]) / 2 + (b.py[ib] - a.py[ia]) * bl, my = (a.py[ia] + b.py[ib]) / 2 - (b.px[ib] - a.px[ia]) * bl, mg = 0.03 * B;
           if (Math.hypot(b.px[ib] - a.px[ia], b.py[ib] - a.py[ia]) < 0.28 * B) {      // (never across a gap in the row: ribs that swapped sides, or the comb)
           C = { n: 3, px: [a.px[ia], mx, b.px[ib]], py: [a.py[ia], my, b.py[ib]], hw: [w * 1.15, w * wm, w * 0.85], far: false };

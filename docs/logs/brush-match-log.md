@@ -2246,3 +2246,7 @@ User: "Yes, straight runs". Against the reference's straight arm (crop: passes/r
 Before: long ribs on one side, a few stubs on the other, a blob column for a spine.
 Still unlike the reference arm: its ribs are lumpier and one side is a column of rounded cells (the lattice between rib roots), mine has no cells there; my left ribs lie flatter than my right ones (not found why); the tail's capsule comb is not done.
 Reference stretch (a bend) unchanged: 0.217 / 0.213. Card: rib-mixed 0 % of ink differs, CPU 3300 ms, card 535 ms. as-locked: only rib-mixed changed; check.js ok bar the map (rewritten by the commit hook). Sheet: passes/ribcage/mixed-straight-2.png.
+
+## Change: Ribcage Mixed, cells on straight runs — 2026-11-22
+User: "Yes, the cells". Its fork only, geometry only (no shader change). On a straight run (flat over 0.5) a rung reaches on to the next rib there is (the in-between rib is mostly gone there), there are two rows of rungs on each side (at 0.2 to 0.3 and 0.5 to 0.64 of the rib), nearly always present and 1.4 times fatter: between the rib roots they close two columns of cells either side of the spine, as on the reference's straight arm. Bends unchanged (0.217 / 0.209).
+Still unlike: my cells are neat rectangles, the reference's are rounded and lumpy. Card: 0.007 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-cells-1.png.
