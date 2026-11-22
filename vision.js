@@ -237,6 +237,70 @@ RUNS.cutout = async (source, { onProgress, signal }) => {
   return { w, h, data };
 };
 
+/* ----- select: SlimSAM. selectEmbed reads the picture once (about a second); selectMask is quick for every click ----- */
+// selectEmbed → { w, h, ... } (the picture's size as the model saw it, at most 1024 on the long side, and what selectMask
+// needs). selectMask({ embed, points: [{ x, y, on }], box: [x0, y0, x1, y1] }) (0..1 picture coordinates) → the best of
+// the model's three masks { w, h, data } at that size.
+RUNS.selectEmbed = async (source, { onProgress, signal }) => {
+  const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress);
+  const make = async (dev, dtype) => ({
+    model: await m.SamModel.from_pretrained(row.id, { device: dev, dtype, progress_callback: prog }),
+    processor: await m.AutoProcessor.from_pretrained(row.id, { progress_callback: prog }),
+  });
+  const c = shrink(source, 1024), image = m.RawImage.fromCanvas(c);
+  return onDevice('selectEmbed', make, async k => {
+    aborted(signal);
+    const inputs = await k.processor(image);
+    const emb = await k.model.get_image_embeddings(inputs);
+    return { w: c.width, h: c.height, inputs, emb, k };
+  });
+};
+// This SAM export takes points only (no box input, and its prompt encoder ignores SAM's box-corner labels). A box is
+// therefore asked as a few points inside it (with the user's own points), the mask that best fills the box wins, and it
+// is clipped to the box.
+async function samMasks(m, embed, pts) {
+  const { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], n = pts.length;
+  const out = await k.model({ ...emb,
+    input_points: new m.Tensor('float32', Float32Array.from(pts.flatMap(p => [p.x * rw, p.y * rh])), [1, 1, n, 2]),
+    input_labels: new m.Tensor('int64', BigInt64Array.from(pts.map(p => BigInt(p.on ? 1 : 0))), [1, 1, n]) });
+  const masks = await k.processor.post_process_masks(out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes);
+  const t = masks[0], H = t.dims[t.dims.length - 2], W = t.dims[t.dims.length - 1], scores = out.iou_scores.data, list = [];
+  for (let j = 0; j < scores.length; j++) {
+    const data = new Uint8ClampedArray(W * H), off = j * W * H;
+    for (let i = 0; i < data.length; i++) data[i] = t.data[off + i] ? 255 : 0;
+    list.push({ w: W, h: H, data, score: scores[j] });
+  }
+  return list;
+}
+// how well a mask fills a box: overlap of the mask's bounds with the box over their union (0..1)
+function boxFit(mk, box) {
+  let x0 = mk.w, y0 = mk.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < mk.h; y++) for (let x = 0; x < mk.w; x++) if (mk.data[y * mk.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return 0;
+  const a = [x0 / mk.w, y0 / mk.h, (x1 + 1) / mk.w, (y1 + 1) / mk.h];
+  const ix = Math.max(0, Math.min(a[2], box[2]) - Math.max(a[0], box[0])), iy = Math.max(0, Math.min(a[3], box[3]) - Math.max(a[1], box[1]));
+  const inter = ix * iy, uni = (a[2] - a[0]) * (a[3] - a[1]) + (box[2] - box[0]) * (box[3] - box[1]) - inter;
+  return uni > 0 ? inter / uni : 0;
+}
+RUNS.selectMask = async ({ embed, points = [], box }) => {
+  const m = await lib(), { w, h } = embed;
+  if (!points.length && !box) return { w, h, data: new Uint8ClampedArray(w * h) };
+  if (!box) {
+    const list = await samMasks(m, embed, points);
+    return list.reduce((a, b) => (b.score > a.score ? b : a));
+  }
+  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, bw = box[2] - box[0], bh = box[3] - box[1];
+  const tries = [[cx, cy], bw >= bh ? [box[0] + bw * 0.3, cy] : [cx, box[1] + bh * 0.3], bw >= bh ? [box[0] + bw * 0.7, cy] : [cx, box[1] + bh * 0.7]];
+  let best = null, bestS = -1;
+  for (const [x, y] of tries) for (const mk of await samMasks(m, embed, [...points, { x, y, on: true }])) {
+    const s = boxFit(mk, box) * (0.5 + 0.5 * mk.score);
+    if (s > bestS) { bestS = s; best = mk; }
+  }
+  const pad = 0.02, X0 = Math.floor((box[0] - pad) * best.w), X1 = Math.ceil((box[2] + pad) * best.w), Y0 = Math.floor((box[1] - pad) * best.h), Y1 = Math.ceil((box[3] + pad) * best.h);
+  for (let y = 0; y < best.h; y++) for (let x = 0; x < best.w; x++) if (x < X0 || x > X1 || y < Y0 || y > Y1) best.data[y * best.w + x] = 0;
+  return { w: best.w, h: best.h, data: best.data };
+};
+
 const ready = task => MODE === 'stub' || !!device[task];
 const backend = task => MODE === 'model' ? (device[task] || 'model') : MODE;
 

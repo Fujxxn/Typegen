@@ -1924,6 +1924,84 @@
       need(window.__visionCalls === 1, 'opening the project ran the model again');
       T.selectLayer(l4.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'select') {
+      // Select object (app-vision.js) with the stub model (?vision=stub: a disc round each point, a hole round each Alt point, a box
+      // alone fills the box): Picture tools > Select object starts a picking step on the canvas; click adds, Alt+click removes, drag
+      // draws a box; Undo point; Enter masks the layer, Esc cancels; the endings are on the step's bar; a flipped picture picks
+      // what is drawn under the pointer; the selection travels inside a project file
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const at = (m, u, v) => m.data[Math.min(m.h - 1, Math.floor(v * m.h)) * m.w + Math.min(m.w - 1, Math.floor(u * m.w))];
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      // a point on the screen where the box of layer l is at (bu, bv) (box coordinates: 0..1 across its drawn box, before any flip)
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const click = async (l, bu, bv, alt) => { const p = scr(l, bu, bv); pe('pointerdown', p, alt); pe('pointerup', p, alt); await until(() => SEL && !SEL.busy, 15000, 'the mask did not update'); await wait(30); };
+      const drag = async (l, a, b) => { const p0 = scr(l, ...a), p1 = scr(l, ...b); pe('pointerdown', p0); pe('pointermove', [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]); pe('pointermove', p1); pe('pointerup', p1); await until(() => SEL && !SEL.busy, 15000, 'the box mask did not update'); await wait(30); };
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      const startSel = async l => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(50); $('#tfBar .pic-btn').click(); const r = item('Select object'); if (!r) throw new Error(scene + ': no Select object row'); r.click(); await until(() => SEL && SEL.embed && $('#visBar') && !$('#visBar').hidden, 15000, 'the picking step did not start'); };
+      await T.addMediaFiles([await pic(1000, 500, '#8e44ad', 'Photo')], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const txt = newTextLayer('Hello', 100, 100);
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      // click, Alt+click, Undo point, Enter
+      await startSel(l);
+      await click(l, 0.3, 0.5);
+      need(SEL.points.length === 1 && Math.abs(SEL.points[0].x - 0.3) < 0.02 && SEL.points[0].on, 'the click was not a point at 0.3: ' + JSON.stringify(SEL.points));
+      need(at(SEL.alpha, 0.3, 0.5) === 255 && at(SEL.alpha, 0.8, 0.5) === 0, 'the mask is not a disc round the point');
+      await click(l, 0.3, 0.5, true);
+      need(SEL.points.length === 2 && !SEL.points[1].on && at(SEL.alpha, 0.3, 0.5) === 0, 'Alt+click did not cut a hole');
+      bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 1, 15000, 'Undo point did not drop the last point'); await wait(30);
+      need(at(SEL.alpha, 0.3, 0.5) === 255, 'Undo point did not bring the disc back');
+      const n0 = hist.length;
+      key('Enter'); await wait(150);
+      need(!SEL && $('#visBar').hidden, 'Enter did not end the step');
+      need(hist.length === n0 + 1, 'Enter was not one undo step');
+      const part = l.mask && l.mask.parts[0];
+      need(part && part.kind === 'select' && part.points.length === 1 && part.op === 'add' && /^[\w-]+$/.test(part.id), 'Enter did not add a select part: ' + JSON.stringify(l.mask));
+      need(await mediaGet('sel:' + part.id), 'the selection was not stored');
+      let f = T.mediaFrame(l);
+      need(f.width === 1000 && px(f, 0.3, 0.5)[3] === 255 && px(f, 0.8, 0.5)[3] === 0, 'the select mask does not draw');
+      // Esc: nothing changes
+      await startSel(l);
+      await click(l, 0.7, 0.5);
+      const n1 = hist.length;
+      key('Escape'); await wait(150);
+      need(!SEL && $('#visBar').hidden && l.mask.parts.length === 1 && hist.length === n1, 'Esc changed something');
+      // a flipped picture: the click picks what is drawn under the pointer
+      checkpoint(); l.flipX = true; delete l.mask; T.refresh(); await wait(80);
+      await startSel(l);
+      await click(l, 0.2, 0.5);
+      need(Math.abs(SEL.points[0].x - 0.8) < 0.02, 'on a flipped picture the point is not where it is drawn: ' + SEL.points[0].x);
+      bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 0, 15000, 'Undo point failed');
+      // a box, then Put text behind it from the bar
+      await drag(l, [0.6, 0.2], [0.9, 0.8]);
+      need(SEL.box && Math.abs(SEL.box[0] - 0.1) < 0.02 && Math.abs(SEL.box[2] - 0.4) < 0.02, 'the box is not in picture coordinates: ' + JSON.stringify(SEL.box));
+      need(at(SEL.alpha, 0.25, 0.5) === 255 && at(SEL.alpha, 0.7, 0.5) === 0, 'the box mask is wrong');
+      bar('Put text behind').click(); await wait(150);
+      const ip = T.design.layers.findIndex(x => x.id === l.id), top = T.design.layers[ip + 2];
+      need(T.design.layers[ip + 1].kind === 'text' && top && top.mask && top.mask.parts[0].kind === 'select' && top.mask.parts[0].box, 'Put text behind did not cut out with the box: ' + T.design.layers.map(x => x.name).join(' | '));
+      // the selection travels inside a project file
+      await T.mediaPrepareEmbed();
+      const text = T.projectJSON(), sid = top.mask.parts[0].id;
+      need(JSON.parse(text).media[l.media.id].sel && JSON.parse(text).media[l.media.id].sel[sid], 'the project file does not carry the selection');
+      await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
+      SELMAP.clear(); T.MEDIA.clear();
+      await T.openProject(text); await wait(300);
+      const top2 = T.design.layers.find(x => x.id === top.id);
+      T.mediaFrame(top2);
+      await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2) && T.mediaFrame(top2).tagName !== 'IMG', 15000, 'the reopened selection does not draw');
+      f = T.mediaFrame(top2);
+      need(px(f, 0.25, 0.5)[3] === 255 && px(f, 0.7, 0.5)[3] === 0, 'the reopened selection is wrong');
+      T.selectLayer(top2.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

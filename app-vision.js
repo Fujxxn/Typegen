@@ -288,6 +288,214 @@ async function cutoutOpen(l) {
   openPop(endingRows(l, () => ({ kind: 'cutout' }), x, y), x, y, false, 'picMenu');
 }
 
+/* ---------------- select object ---------------- */
+// Picture tools > Select object starts a short picking step on the canvas: click adds a point, Alt+click a minus point,
+// a drag draws a box; the mask shows live as a tint. Enter masks the layer, Esc cancels, the bar at the top of the canvas
+// has the three endings and Undo point. Each finished selection is a mask part { kind: 'select', id, points, box } whose
+// pixels are kept in 'typegen-media' as 'sel:<id>' and inside project files.
+const SELMAP = new Map();                // part id -> mask
+const EMBED = new Map();                 // media id -> Promise of the model's reading of that picture (this session only)
+const selLoading = new Set(), selMissing = new Set();
+let SEL = null;                          // the picking step: { layer, embed, points, box, alpha, busy, seq, ctrl, p, drag, overlay }
+const selId = () => 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function selOf(id) {
+  if (SELMAP.has(id)) return SELMAP.get(id);
+  const rec = await mediaGet('sel:' + id).catch(() => null);
+  const m = rec && rec.data ? { w: rec.w, h: rec.h, data: new Uint8ClampedArray(rec.data) } : null;
+  if (m) SELMAP.set(id, m);
+  return m;
+}
+MASK_PART_KINDS.select = {
+  alpha(l, p) {
+    const m = SELMAP.get(p.id);
+    if (m) return m;
+    if (selMissing.has(p.id)) return false;
+    if (!selLoading.has(p.id)) { selLoading.add(p.id); selOf(p.id).then(r => { selLoading.delete(p.id); if (!r) selMissing.add(p.id); maskBump(); }); }
+    return null;
+  },
+};
+// a canvas point (design units) → where it is on the picture itself (0..1, before flips), or null off the picture;
+// clamp: always a point, held to the picture's edge. A distorted picture uses its box before the distortion.
+function picPoint(l, x, y, clamp) {
+  const [ux, uy] = tfBack(l, x, y);
+  let u = (ux - l.x) / l.w, v = (uy - l.y) / l.h;
+  if (!clamp && (u < 0 || u > 1 || v < 0 || v > 1)) return null;
+  u = Math.max(0, Math.min(1, u)); v = Math.max(0, Math.min(1, v));
+  if (l.flipX) u = 1 - u;
+  if (l.flipY) v = 1 - v;
+  return { u, v };
+}
+// the other way: a point on the picture (0..1) → on the screen canvas, and the picture's own frame there
+function picFrame(l) {
+  const k = mediaCorners(l), fx = !!l.flipX, fy = !!l.flipY;
+  const a = [k[1][0] - k[0][0], k[1][1] - k[0][1]], b = [k[3][0] - k[0][0], k[3][1] - k[0][1]];
+  const o = [k[0][0] + (fx ? a[0] : 0) + (fy ? b[0] : 0), k[0][1] + (fx ? a[1] : 0) + (fy ? b[1] : 0)];
+  const ex = fx ? [-a[0], -a[1]] : a, ey = fy ? [-b[0], -b[1]] : b;
+  return { o, ex, ey, at: (u, v) => [o[0] + ex[0] * u + ey[0] * v, o[1] + ex[1] * u + ey[1] * v] };
+}
+
+async function selStart(l) {
+  if (SEL) selEnd(null);
+  const id = l.media.id, m = MEDIA.get(id);
+  if (!m || m.status !== 'ready') { toast('The picture is still loading'); return; }
+  const st = { layer: l, points: [], box: null, alpha: null, busy: true, seq: 0, ctrl: new AbortController(), p: 0 };
+  SEL = st; selBar(); draw(); layersSoon();
+  try {
+    if (!EMBED.has(id)) {
+      const job = TGVision.run('selectEmbed', m.img, { signal: st.ctrl.signal, onProgress: v => { st.p = v; selBar(); layersSoon(); } });
+      EMBED.set(id, job);
+      job.catch(() => { if (EMBED.get(id) === job) EMBED.delete(id); });
+    }
+    st.embed = await EMBED.get(id);
+  } catch (err) {
+    if (SEL === st) selEnd(null);
+    if (!(err && err.name === 'AbortError')) toast('Select object failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
+    return;
+  }
+  if (SEL !== st) return;
+  st.busy = false; selBar(); draw(); layersSoon();
+  if (warpOf(l)) toast('This picture is distorted: points go on its box before the distortion', 4000);
+}
+// the mask for the points and box so far (only the newest answer counts)
+async function selUpdate() {
+  const st = SEL;
+  if (!st || !st.embed) return;
+  const seq = ++st.seq;
+  st.busy = true; selBar();
+  try {
+    const a = st.points.length || st.box ? await TGVision.run('selectMask', { embed: st.embed, points: st.points, box: st.box || undefined }) : null;
+    if (SEL !== st || seq !== st.seq) return;
+    st.alpha = a; st.overlay = null;
+  } catch (err) {
+    if (SEL === st) toast('Select object failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
+  } finally {
+    if (SEL === st && seq === st.seq) { st.busy = false; selBar(); draw(); }
+  }
+}
+function selUndoPoint() {
+  const st = SEL;
+  if (!st) return;
+  if (st.points.length) st.points.pop(); else st.box = null;
+  selUpdate();
+}
+// end the step: ending 'mask' | 'layer' | 'behind' (see maskEnding), or null to cancel. Returns the layer with the mask.
+function selEnd(ending) {
+  const st = SEL;
+  if (!st) return null;
+  SEL = null;
+  if (!st.embed && st.ctrl) st.ctrl.abort();
+  selBar(); draw(); layersSoon();
+  if (!ending || !st.alpha || !font.design.layers.includes(st.layer)) return null;
+  const id = selId();
+  SELMAP.set(id, st.alpha);
+  mediaPut('sel:' + id, { w: st.alpha.w, h: st.alpha.h, data: new Uint8Array(st.alpha.data) });
+  const part = { kind: 'select', id, points: st.points.map(p => ({ ...p })), ...(st.box ? { box: [...st.box] } : {}) };
+  return maskEnding(st.layer, part, ending);
+}
+
+/* ----- the step's bar and what it draws ----- */
+let visBar = null;
+function selBar() {
+  if (!visBar) {
+    visBar = mk('div', { id: 'visBar', className: 'vis-bar', hidden: true });
+    visBar.addEventListener('pointerdown', e => e.stopPropagation());
+    document.body.append(visBar);
+  }
+  const st = SEL;
+  visBar.hidden = !st;
+  if (!st) return;
+  const r = cv.getBoundingClientRect();
+  visBar.style.left = Math.round(r.left + r.width / 2) + 'px';
+  visBar.style.top = Math.round(r.top + 8) + 'px';
+  const ready = !!st.embed, any = !!st.alpha;
+  const btn = (svg, label, title, run, off) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
+  const msg = mk('span', { className: 'vis-msg', textContent: !ready ? 'Reading the picture… ' + Math.round((st.p || 0) * 100) + '%' : st.busy ? 'Working…' : 'Click the object · Alt+click to take away · drag a box' });
+  visBar.replaceChildren(msg,
+    btn('mask', '', 'Mask this layer (Enter)', () => selEnd('mask'), !any),
+    btn('split', '', 'Cut out to a new layer', () => selEnd('layer'), !any),
+    btn('behind', '', 'Put text behind it', () => selEnd('behind'), !any),
+    btn('undo', '', 'Undo point (Backspace)', selUndoPoint, !(st.points.length || st.box)),
+    btn('cancel', '', 'Cancel (Esc)', () => selEnd(null)));
+}
+// drawn over the canvas while the step is on: the mask as a tint, the points, the box
+function visionOverlay() {
+  const st = SEL;
+  if (!st) return;
+  if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer) { setTimeout(() => { if (SEL === st) selEnd(null); }); return; }
+  const l = st.layer, F = picFrame(l);
+  ctx.save();
+  if (st.alpha) {
+    const a = st.alpha;
+    if (!st.overlay) {
+      const c = document.createElement('canvas'); c.width = a.w; c.height = a.h;
+      const g = c.getContext('2d'), im = g.createImageData(a.w, a.h);
+      for (let i = 0; i < a.data.length; i++) { const k = i * 4; im.data[k] = 13; im.data[k + 1] = 153; im.data[k + 2] = 255; im.data[k + 3] = a.data[i] * 0.45; }
+      g.putImageData(im, 0, 0); st.overlay = c;
+    }
+    ctx.save();
+    ctx.transform(F.ex[0] / a.w, F.ex[1] / a.w, F.ey[0] / a.h, F.ey[1] / a.h, F.o[0], F.o[1]);
+    ctx.drawImage(st.overlay, 0, 0);
+    ctx.restore();
+  }
+  const box = st.drag && st.drag.moved ? st.drag.box : st.box;
+  if (box) {
+    ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]].forEach(([u, v], i) => { const [x, y] = F.at(u, v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  for (const p of st.points) {
+    const [x, y] = F.at(p.x, p.y);
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = p.on ? '#2ecc71' : '#e74c3c'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+}
+// the canvas belongs to the step while it is on: points, boxes, and its keys
+addEventListener('pointerdown', e => {
+  const st = SEL;
+  if (!st || e.target !== cv) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (!st.embed || e.button !== 0) return;
+  const g = gpos(e), p = picPoint(st.layer, g.x, g.y);
+  if (!p) { selEnd(null); return; }      // (a click off the picture ends the step, keeping nothing)
+  st.drag = { x0: e.clientX, y0: e.clientY, p0: p, alt: e.altKey, moved: false, box: null };
+}, true);
+addEventListener('pointermove', e => {
+  const st = SEL;
+  if (!st || !st.drag) return;
+  e.stopImmediatePropagation();
+  const d = st.drag;
+  if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+  const g = gpos(e), q = picPoint(st.layer, g.x, g.y, true);
+  d.moved = true;
+  d.box = [Math.min(d.p0.u, q.u), Math.min(d.p0.v, q.v), Math.max(d.p0.u, q.u), Math.max(d.p0.v, q.v)];
+  draw();
+}, true);
+addEventListener('pointerup', e => {
+  const st = SEL;
+  if (!st || !st.drag) return;
+  e.stopImmediatePropagation();
+  const d = st.drag;
+  st.drag = null;
+  if (d.moved && d.box && d.box[2] - d.box[0] > 0.005 && d.box[3] - d.box[1] > 0.005) st.box = d.box;
+  else st.points.push({ x: d.p0.u, y: d.p0.v, on: !d.alt });
+  selUpdate(); draw();
+}, true);
+addEventListener('keydown', e => {
+  if (!SEL) return;
+  const k = e.key;
+  if (k === 'Enter') selEnd('mask');
+  else if (k === 'Escape') selEnd(null);
+  else if (k === 'Backspace' || k === 'Delete' || ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z')) selUndoPoint();
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+VI.select = '<path d="M3 2.5l9 4-3.8 1.3L6.8 12z"/><path d="M9.2 8.8l3.3 3.3" stroke-width="1.6"/>';
+VI.undo = '<path d="M5.5 4L2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 010 8H7"/>';
+PIC_BUSY.push(l => SEL && SEL.layer === l && !SEL.embed ? { p: SEL.p, what: 'Reading the picture', cancel: () => selEnd(null) } : null);
+picAddRow(10, l => ({ svg: picSvg('select'), label: 'Select object…', hint: 'Click the thing you want in the picture; Alt+click takes away, drag a box (the first time downloads a ' + TGVision.MODELS.selectEmbed.sizeMB + ' MB model)', run: () => selStart(l) }));
+
 /* ---------------- project files ---------------- */
 // A project file carries, per picture file, what was worked out for it, so it opens anywhere without the models:
 // depth (16-bit PNG, app-depth.js) and the cutout (8-bit grey PNG).
@@ -316,12 +524,22 @@ async function visionPrepareEmbed(layers) {
     const m = await cutoutOf(id);
     if (m) e.url = maskToPng(m);
   }
+  for (const l of layers) for (const p of (l.mask && l.mask.parts) || []) {
+    if (p.kind !== 'select' || SELURL.has(p.id)) continue;
+    const m = await selOf(p.id);
+    if (m) SELURL.set(p.id, maskToPng(m));
+  }
 }
-// what a picture layer's file entry carries besides the picture itself
-function visionEmbedFor(l) {
+const SELURL = new Map();                // select part id -> PNG data URL (a selection never changes once made)
+// what a picture layer's file entry carries besides the picture itself (prev: what an earlier layer of the same file
+// already put there, so every layer's selections are kept)
+function visionEmbedFor(l, prev) {
   const o = {}, id = l.media.id, d = depthEmbedUrl(id), c = CUT.get(id)?.url;
   if (d) o.depth = d;
   if (c) o.cut = c;
+  const sel = { ...(prev && prev.sel) };
+  for (const p of (l.mask && l.mask.parts) || []) if (p.kind === 'select' && SELURL.has(p.id)) sel[p.id] = SELURL.get(p.id);
+  if (Object.keys(sel).length) o.sel = sel;
   return o;
 }
 // after an open: store what a project carries for a picture file
@@ -334,5 +552,15 @@ async function visionImport(id, m) {
       CUT.delete(id);                    // read again from the store on the next draw
       maskVer++;
     } catch (err) { /* left without a cutout: Remove background works it out again */ }
+  }
+  if (m.sel && typeof m.sel === 'object') for (const sid in m.sel) {
+    const url = m.sel[sid];
+    if (!/^[\w-]{1,40}$/.test(sid) || typeof url !== 'string' || !url.startsWith('data:image/png')) continue;
+    try {
+      const map = await maskFromPng(url);
+      await mediaPut('sel:' + sid, { w: map.w, h: map.h, data: new Uint8Array(map.data) });
+      SELMAP.delete(sid); selMissing.delete(sid); SELURL.set(sid, url);
+      maskVer++;
+    } catch (err) { /* that part is left out */ }
   }
 }

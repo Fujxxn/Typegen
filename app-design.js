@@ -425,6 +425,7 @@ function drawDesignOverlay() {
     ctx.stroke();
   }
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
+  if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
   drawRulers();
   placeTextEditor();

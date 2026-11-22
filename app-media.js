@@ -227,7 +227,7 @@ function mediaEmbed(design) {
   let any = false;
   for (const l of design.layers) {
     const e = l.kind === 'media' && MEDIA.get(l.media.id);
-    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name, ...o[l.media.id], ...visionEmbedFor(l) }; any = true; }
+    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name, ...o[l.media.id], ...visionEmbedFor(l, o[l.media.id]) }; any = true; }
   }
   return any ? o : null;
 }
