@@ -387,6 +387,10 @@ function textWarpLayout(l, key) {
   const m = g.measureText(texts.join(' '));
   let asc = m.actualBoundingBoxAscent / TS, desc = m.actualBoundingBoxDescent / TS;      // the ink of this text: what is stretched from edge to edge
   if (!(asc + desc > 0.05)) { asc = TEXT_ASC; desc = 0; }
+  // a Stack line's own ink (its tallest letter to its lowest), so a line of small letters still fills its band
+  const inkOf = t => { const q = g.measureText(t), a = q.actualBoundingBoxAscent / TS, d = q.actualBoundingBoxDescent / TS; return a + d > 0.05 ? [a, d] : [TEXT_ASC, 0]; };
+  if (stack) rows.forEach((r, j) => { [r.asc, r.desc] = inkOf(texts[j]); r.em = r.asc + r.desc; });
+  else rows.forEach(r => { r.asc = asc; r.desc = desc; r.em = asc + desc; });
   const em = asc + desc, gap = clamp(l.leading + (l.lineGap || 0) - 1, 0, 3), total = n + (n - 1) * gap;
   // two edges (fn: u across the box -> [top, bottom] as parts of its height) as a table: edge reads it, across says
   // where a part v (0..1) of a line's length lands across the box: more of the box where the edges are far apart
@@ -402,9 +406,10 @@ function textWarpLayout(l, key) {
   let bands;                            // each line's band: its two edges and its across
   if (stack) {
     // a line's share of the height: short lines taller, long ones lower (none over three times another), then the gaps
-    let wts = rows.map(r => (1 / r.T) ** 0.5);
+    // (in proportion to a line's own shape: a line half as long, or with taller letters, is that much taller)
+    let wts = rows.map(r => r.em / r.T);
     const top = Math.max(...wts);
-    wts = wts.map(w => Math.max(w, top / 3));
+    wts = wts.map(w => Math.max(w, top / 5));
     const S = wts.reduce((x, y) => x + y, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
     // Every line is a wedge: its letters grow evenly from one end to the other, R times as tall at the big end (its
     // top and bottom edges straight, so the seams between the lines are straight slants). The big end is on the
@@ -430,25 +435,32 @@ function textWarpLayout(l, key) {
     const out = table(u => textWarpEdges(kind, amt, u));
     bands = rows.map((r, j) => { const f0 = j * (1 + gap) / total, f1 = f0 + 1 / total; return { across: out.across, mean: out.mean / total, edge: u => { const [t, b] = out.edge(u); return [t + (b - t) * f0, t + (b - t) * f1]; } }; });
   }
-  const size = clamp(Math.floor(H * bands.reduce((a, q) => a + q.mean, 0) / n / em * 1000) / 1000, 0.02, 400);
+  const size = clamp(Math.floor(H * bands.reduce((a, q, j) => a + q.mean / rows[j].em, 0) / n * 1000) / 1000, 0.02, 400);
   l.size = size;                        // (worked out, not set: about the letters' mean height)
   const glyphs = [];
   let gi = 0;
   rows.forEach((r, j) => {
     const { edge, across } = bands[j];
-    const band = u => { const [top, bot] = edge(u); return { h: (bot - top) * H, base: (bot - (bot - top) * desc / em) * H, mid: (top + bot) / 2 * H }; };
-    for (const q of r.gs) {
-      if (!q.ch.trim()) continue;
-      const K = clamp(Math.ceil(q.hw * 2 / r.T * 240), 4, 40), t0 = q.c - q.hw, mid = band(across(q.c / r.T));
+    const rem = r.em, band = u => { const [top, bot] = edge(u); return { h: (bot - top) * H, base: (bot - (bot - top) * r.desc / rem) * H, mid: (top + bot) / 2 * H }; };
+    // A letter is cut across its own ink, from where it starts to where it ends, not across the room the spacing
+    // leaves it: with tight letter spacing a letter is wider than its room, and strips cut from the room alone miss
+    // its right side. The line runs across the box from the first letter's ink to the last one's.
+    textSetFont(g, l, TS); g.letterSpacing = '0px'; g.textBaseline = 'alphabetic';
+    const inks = r.gs.map(q => { if (!q.ch.trim()) return null; const m = g.measureText(q.ch), t0 = q.c - q.hw; return [t0 - m.actualBoundingBoxLeft / TS, t0 + Math.max(m.actualBoundingBoxRight, 1) / TS]; });
+    textSetFont(g, l, TS);
+    const lo = Math.min(0, ...inks.filter(Boolean).map(v => v[0])), hi = Math.max(r.T, ...inks.filter(Boolean).map(v => v[1])), at01 = t => across((t - lo) / (hi - lo));
+    r.gs.forEach((q, qi) => {
+      if (!inks[qi]) return;
+      const [i0, i1] = inks[qi], t0 = q.c - q.hw, K = clamp(Math.ceil((i1 - i0) / (hi - lo) * 240), 4, 40), mid = band(at01(q.c));
       gi++;
       for (let k = 0; k < K; k++) {
-        const ta = t0 + q.hw * 2 * k / K, tb = t0 + q.hw * 2 * (k + 1) / K, tm = (ta + tb) / 2;
-        const ua = across(ta / r.T), ub = across(tb / r.T), x0 = W * ua, x1 = W * ub, at = band(across(tm / r.T));
+        const ta = i0 + (i1 - i0) * k / K, tb = i0 + (i1 - i0) * (k + 1) / K, tm = (ta + tb) / 2;
+        const ua = at01(ta), ub = at01(tb), x0 = W * ua, x1 = W * ub, at = band(at01(tm));
         const sx = (x1 - x0) / ((tb - ta) * size);
-        glyphs.push({ ch: q.ch, x: (x0 + x1) / 2, y: at.base, a: 0, hw: (tm - t0) * size, sx, sy: at.h / (em * size), sh: (band(ub).mid - band(ua).mid) / Math.max(x1 - x0, 1e-9) * sx,
-          cw: (tb - ta) / 2 * size, gi, gx: W * across(q.c / r.T), gy: mid.base - mid.h * (asc - desc) / em / 2 });
+        glyphs.push({ ch: q.ch, x: (x0 + x1) / 2, y: at.base, a: 0, hw: (tm - t0) * size, sx, sy: at.h / (rem * size), sh: (band(ub).mid - band(ua).mid) / Math.max(x1 - x0, 1e-9) * sx,
+          cw: (tb - ta) / 2 * size, gi, gx: W * at01(q.c), gy: mid.base - mid.h * (r.asc - r.desc) / rem / 2 });
       }
-    }
+    });
   });
   return { key, lines: [], glyphs, w: W, h: H, lh: size * l.leading, top: 0, pad: 0, over: false };
 }
