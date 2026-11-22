@@ -137,7 +137,82 @@ const PRESETS = {
   liquid:  { metal: 0, rough: 0.05, tint: '#2f7cf6' },
   polycarbon: { metal: 0, rough: 0.07, tint: '#ff7a1c' },
   pencil:  { tint: '#e8380d', halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 },
+  gel:     { metal: 0, rough: 0.05, tint: '#1ed82a', glow: 0.5 },
+  bone:    { metal: 0, rough: 0.55, tint: '#d8d2c4' },
 };
+
+/* ----- Growth surfaces: part heights and creases (growth.js parts), glow, stipple ----- */
+// Height of a part at distance d from its axis, t along it (0 root .. 1 tip), in px. Each kind tapers its own way.
+function profileAt(pr, d, t) {
+  const taper = pr.type === 'blade' ? 1 - t : pr.type === 'knob' ? 1 - t * 0.85 : pr.type === 'ridge' ? Math.sqrt(Math.max(0, 1 - t)) : 1;
+  const hw = (pr.w / 2) * Math.max(0.05, taper);
+  if (d >= hw) return 0;
+  return pr.h * Math.sqrt(1 - (d / hw) * (d / hw)) * (pr.type === 'knob' ? 1 - 0.5 * t : pr.type === 'blade' ? 0.4 + 0.6 * (1 - t) : 1);
+}
+// The letter's soap-film height (scaled by `base`) with every part raised on it. Where two surfaces are about equally
+// high (a seam: parts crossing, a part sunk into the letter) a narrow crease is carved. Heights in px, 0 outside the ink.
+function heightWithParts(alpha, w, h, ppu, ops, opts = {}) {
+  const base = heightField(alpha, w, h), k = opts.base ?? 0.3, n = w * h;
+  const t1 = new Float32Array(n), t2 = new Float32Array(n);
+  for (let i = 0; i < n; i++) t1[i] = base[i] * k;
+  const put = (i, v) => { if (v > t1[i]) { t2[i] = t1[i]; t1[i] = v; } else if (v > t2[i]) t2[i] = v; };
+  const seg = (pr, ax, ay, bx, by, t0, t1s) => {
+    const L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, pad = pr.w / 2 + 1;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - pad)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + pad));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by) - pad)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by) + pad));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * w + x;
+      if (alpha[i] <= 127) continue;
+      const px = x + 0.5, py = y + 0.5, u = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2));
+      const v = profileAt(pr, Math.hypot(px - ax - u * (bx - ax), py - ay - u * (by - ay)), t0 + (t1s - t0) * u);
+      if (v > 0) put(i, v);
+    }
+  };
+  for (const op of ops || []) {
+    const pr = op.profile;
+    if (!pr || pr.type === 'hole') continue;
+    if (pr.along) seg(pr, pr.along[0], pr.along[1], pr.along[2], pr.along[3], 0, 1);
+    else if (pr.line) {                                  // a band (the rim cord): the same tube all the way round
+      const L = pr.line, m = L.length / 2;
+      for (let j = 0; j < m; j++) { const q = (j + 1) % m; seg(pr, L[2 * j], L[2 * j + 1], L[2 * q], L[2 * q + 1], 0, 0); }
+    }
+  }
+  const out = new Float32Array(n), det = opts.detail;
+  for (let i = 0; i < n; i++) {
+    if (alpha[i] <= 127) continue;
+    const a = t1[i], b = t2[i];
+    let v = a;
+    if (b > 0) v -= 0.45 * b * Math.exp(-(((a - b) / (0.12 * a + 0.5)) ** 2));      // the crease along a seam
+    if (det) {
+      const x = i % w, y = (i / w) | 0, s = ppu * 0.06;
+      if (det.pits) v -= det.pits * 0.18 * ppu * 0.05 * Math.max(0, vnoise(x / s, y / s) - 0.62) * 4;
+      if (det.wrinkles) v += det.wrinkles * 0.02 * ppu * (vnoise(x / (s * 0.5), y / (s * 3)) - 0.5);
+      if (det.scratches) v -= det.scratches * 0.03 * ppu * (vnoise(x / (s * 0.15), y / (s * 6)) > 0.93 ? 1 : 0);
+    }
+    out[i] = Math.max(0, v);
+  }
+  return out;
+}
+// how much margin (units) a render needs round the ink: the old materials 1.2 (Pencil's halo), more for glow and parts
+function padFor(m, reach = 0) {
+  const glow = m && m.type === 'gel' ? 0.75 * (0.5 + (m.glow ?? PRESETS.gel.glow)) : 0;
+  return 1.2 + Math.max(0, reach) + glow;
+}
+
+// the lit picture turned into dots: ink where it is dark, nothing where it is light
+function stippleOver(out, w, h, st) {
+  const cell = 1 + Math.round((st.dot ?? 0.6) * 2), con = st.contrast ?? 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y * w + x) * 4;
+    if (out[o + 3] < 128) { out[o + 3] = 0; continue; }
+    const L = (0.299 * out[o] + 0.587 * out[o + 1] + 0.114 * out[o + 2]) / 255;
+    // (levels first: a pale material's light range is spread over the whole ink-to-paper range, so form reads in dots)
+    const dark = Math.pow(sat((0.98 - L) / 0.5), 1 / Math.max(0.2, con));
+    const ink = dark > hash(Math.floor(x / cell) + 0.37, Math.floor(y / cell) + 0.61);      // (white noise: no stripes)
+    out[o] = out[o + 1] = out[o + 2] = 20; out[o + 3] = ink ? 255 : 0;
+  }
+  return out;
+}
 
 /* ----- Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything -----
    Not lit at all. From the ink mask and how far every pixel is from its edge:
@@ -224,17 +299,30 @@ function shadePencil(alpha, w, h, ppu, material) {
 //   a roughness-blurred environment for reflections, hemisphere light for diffuse.
 // Chrome and plastic are just settings of it. Liquid adds what a clear body does: ink pools together, light is
 // absorbed with thickness and focused onto the side away from the light.
-function shade(alpha, w, h, pxPerUnit, material) {
-  const n = w * h, out = new Uint8ClampedArray(n * 4), type = material.type;
+// extra (Growth): { heightOps: parts from growth.grow, in px of this raster; fromPaths: baked parts (paths with a `grow`
+// tag, profiles in px of this raster); detail: { pits, wrinkles, scratches } }. Without extra, gel and bone, the old
+// materials render exactly as before.
+function shade(alpha, w, h, pxPerUnit, material, extra) {
+  const n = w * h, type = material.type;
+  let out;
   if (type === 'none' || !type) {
+    out = new Uint8ClampedArray(n * 4);
     for (let i = 0; i < n; i++) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 17; out[i * 4 + 3] = alpha[i]; }
-    return out;
-  }
-  if (type === 'pencil') return shadePencil(alpha, w, h, pxPerUnit, material);
-  const liquid = type === 'liquid', poly = type === 'polycarbon', preset = PRESETS[type] || PRESETS.plastic;
+  } else if (type === 'pencil') out = shadePencil(alpha, w, h, pxPerUnit, material);
+  else out = shadeLit(alpha, w, h, pxPerUnit, material, extra);
+  return material.stipple && material.stipple.on ? stippleOver(out, w, h, material.stipple) : out;
+}
+function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
+  const n = w * h, out = new Uint8ClampedArray(n * 4), type = material.type;
+  const gel = type === 'gel', bone = type === 'bone';
+  const liquid = type === 'liquid' || gel, poly = type === 'polycarbon', preset = PRESETS[type] || PRESETS.plastic;
   const metal = sat(material.metal ?? preset.metal), rough = Math.max(0.03, sat(material.rough ?? preset.rough));
+  const ops = extra ? [...(extra.heightOps || []), ...(extra.fromPaths || []).map(p => ({ kind: p.grow.kind, profile: p.grow.profile }))] : null;
   let cover = null, height;
-  if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
+  if (ops || gel || bone) {
+    height = heightWithParts(alpha, w, h, pxPerUnit, ops || [], { base: ops && ops.length ? (bone ? 0.3 : 0.75) : 1, detail: extra && extra.detail });
+    if (liquid) { cover = new Float32Array(n); for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255; }
+  } else if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
   else height = heightField(alpha, w, h);
   height = blur(height, w, h, Math.max(1, pxPerUnit * (0.03 + 0.03 * (1 - rough))));   // takes the stair-steps off the pixel edge
 
@@ -265,7 +353,8 @@ function shade(alpha, w, h, pxPerUnit, material) {
       // reflections: the room, blurred by roughness, weighted by fresnel at this angle
       environment(rx, ry, rz, sx, sy, rough, env);
       const fe = Math.pow(1 - ndv, 5) * (1 - rough * 0.6);
-      const hgt = height[i], ao = 0.7 + 0.3 * sat(hgt / (0.18 * pxPerUnit));           // creases and edges sit a little darker
+      const hgt = height[i], ao = bone ? 0.4 + 0.6 * sat(hgt / (0.22 * pxPerUnit))      // dried bone: deep creases go dark
+        : 0.7 + 0.3 * sat(hgt / (0.18 * pxPerUnit));                                   // creases and edges sit a little darker
       const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;                                    // sky light from above, bounce from below
       const o = i * 4;
       for (let c = 0; c < 3; c++) {
@@ -273,7 +362,7 @@ function shade(alpha, w, h, pxPerUnit, material) {
         let diffuse = (1 - metal) * tint[c] * (ndl * LIGHT / Math.PI + hemi) * ao;
         if (liquid) {
           const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
-          let body = tint[c] * mix(1.0, 0.28, deep * 0.85) * (0.55 + 0.45 * hemi);     // light is absorbed on its way through
+          let body = tint[c] * mix(1.0, gel ? 0.2 : 0.28, deep * (gel ? 0.95 : 0.85)) * (0.55 + 0.45 * hemi);     // light is absorbed on its way through (gel: deeper, darker)
           body *= 1 - 0.5 * Math.max(0, toward);                                       // the side the light enters is dark...
           body += Math.pow(Math.max(0, -toward), 1.5) * 0.9 * mix(tint[c], 1, 0.35);   // ...and it is focused onto the far side
           diffuse = body;
@@ -295,9 +384,21 @@ function shade(alpha, w, h, pxPerUnit, material) {
       } else out[o + 3] = a;
     }
   }
+  if (gel) {                                                                           // glow: the tint, soft, round the shape
+    const g = sat(material.glow ?? preset.glow), m = new Float32Array(n);
+    for (let i = 0; i < n; i++) m[i] = alpha[i] / 255;
+    const b = blur(m, w, h, Math.max(1, 0.25 * pxPerUnit * (0.5 + g))), col = hex(material.tint || preset.tint);
+    for (let i = 0; i < n; i++) {
+      if (alpha[i] > 0) continue;
+      const v = sat(b[i] * g * 1.6);
+      if (v <= 0.004) continue;
+      const o = i * 4;
+      out[o] = Math.round(255 * col[0]); out[o + 1] = Math.round(255 * col[1]); out[o + 2] = Math.round(255 * col[2]); out[o + 3] = Math.round(255 * v);
+    }
+  }
   return out;
 }
 
-const TGMaterial = { shade, heightField, pool, blur, PRESETS, PENCIL_REACH };
+const TGMaterial = { shade, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH };
 if (typeof module !== 'undefined') module.exports = TGMaterial; else window.TGMaterial = TGMaterial;
 })();

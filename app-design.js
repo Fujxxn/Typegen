@@ -273,16 +273,17 @@ function paintLayer(c, l, forExport, plain) {
   let moving = false;
   if (l.kind === 'ink') {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
-    const p = layerPath(l).p, ol = layerOutline(l);
+    const p = layerPath(l).p, ol = layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
     if (sh.on) shadowOn();
     if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
       c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ol.color;
       c.stroke(p);
+      if (gr && gr.add) { c.stroke(gr.add); if (gr.cut) c.stroke(gr.cut); }
       shadowOff();                      // (one shadow, under the outline)
     }
     const mi = matImage(l);
     if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
-    else { c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
+    else { c.fillStyle = l.color || '#111111'; growFill(c, gr, () => { c.fill(p, 'nonzero'); if (gr && gr.add) c.fill(gr.add, 'nonzero'); }); }
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
@@ -290,11 +291,19 @@ function paintLayer(c, l, forExport, plain) {
       textEcho(c, l, lined => textPaint(c, l, lined
         ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
         : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
+      const gr = growResult(l);
       if (sh.on) shadowOn();
-      if (ol.on) { textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); }); shadowOff(); }
+      if (ol.on) {
+        textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); });
+        if (gr && gr.add) { c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(gr.add); if (gr.cut) c.stroke(gr.cut); }
+        shadowOff();
+      }
       const mi = matImage(l);
       if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
-      else textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
+      else growFill(c, gr, () => {
+        textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
+        if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
+      });
     }
   } else {
     const src = mediaFrame(l, forExport);
@@ -335,7 +344,9 @@ function paintWarped(c, l, forExport, k) {
     fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
-    const m = textPad(l);      // room for an outline, for letters that overhang and for the background (app-transform.js)
+    const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
+    const m = textPad(l) + Math.max(0, reach + 0.05 - l.size * 0.15);      // room for an outline, for letters that overhang and for the background (app-transform.js), and for grown parts (app-growth.js)
+
     const ppu = Math.min(Math.max(k, 8) * 1.5, 3000 / Math.max(b.w + 2 * m, b.h + 2 * m));
     tw = Math.max(2, Math.ceil((b.w + 2 * m) * ppu)); th = Math.max(2, Math.ceil((b.h + 2 * m) * ppu));
     if (warpTex.width !== tw || warpTex.height !== th) { warpTex.width = tw; warpTex.height = th; }
@@ -395,11 +406,14 @@ const matCache = new WeakMap(), matQueue = new Set(), objTokens = new WeakMap();
 let matTimerD = 0, objTokenN = 0;
 const tokenOf = o => { if (!objTokens.has(o)) objTokens.set(o, ++objTokenN); return objTokens.get(o); };
 const matOn = l => l.kind !== 'media' && l.material && l.material.type !== 'none' && !l.material.off;
-const matKeyOf = l => (l.kind === 'ink' ? tokenOf(layerPath(l)) : textLayout(l).key + '|' + l.x + ',' + l.y) + '#' + JSON.stringify(l.material);
+const matKeyOf = l => (l.kind === 'ink' ? tokenOf(layerPath(l)) : textLayout(l).key + '|' + l.x + ',' + l.y) + '#' + JSON.stringify(l.material)
+  + (growOn(l) ? '#g' + ((growResult(l) || {}).key || '') : '');      // (grown parts change the mask: app-growth.js)
 function matImage(l) {
   if (!matOn(l)) return null;
   const want = Math.min(view.z * dpr, 90), key = matKeyOf(l), e = matCache.get(l);
-  if (!e || e.key !== key || Math.abs(e.want - want) / want > 0.25) { matQueue.add(l); clearTimeout(matTimerD); matTimerD = setTimeout(runDesignMat, 80); }
+  // (the wait starts when the layer joins the queue: asking again on every redraw, as a playing video's redraws do, must
+  // not push the render back forever)
+  if ((!e || e.key !== key || Math.abs(e.want - want) / want > 0.25) && !matQueue.has(l)) { matQueue.add(l); clearTimeout(matTimerD); matTimerD = setTimeout(runDesignMat, 80); }
   return e && e.key === key && e.canvas ? e : null;
 }
 function runDesignMat() {
@@ -411,19 +425,16 @@ function runDesignMat() {
 function renderLayerMat(l) {
   const key = matKeyOf(l), want = Math.min(view.z * dpr, 90), b = layerBox(l);
   if (!b) return { key, want, canvas: null };
-  const pad = 1.2 + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
+  // (padFor: 1.2 units for the old materials, more for a glow; grown parts are already inside b)
+  const pad = TGMaterial.padFor(l.material, 0) + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   const ppu = Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
-  const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu);
-  g.fillStyle = '#000';
-  if (l.kind === 'ink') g.fill(layerPath(l).p, 'nonzero'); else textPaint(g, l, (t, x, y) => g.fillText(t, x, y));
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  const src = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
-  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, l.material), w, h), 0, 0);
-  return { key, want, canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu };
+  const m = layerMask(l, b, pad, ppu, true), gr = growResult(l), det = gr && l.growth.parts && l.growth.parts.detail;
+  // (live parts from Growth, or parts baked into the ink: their tags carry the height profiles; app-growth.js)
+  const baked = !gr && l.kind === 'ink' && l.paths.some(p => p.grow) ? l.paths.filter(p => p.grow) : null;
+  const extra = gr ? { heightOps: growOpsPx(gr.paths, m.x0, m.y0, ppu), detail: det && det.on ? det : null }
+    : baked ? { heightOps: growOpsPx(baked, m.x0, m.y0, ppu), detail: l.material.detail || null } : undefined;
+  m.g.putImageData(new ImageData(TGMaterial.shade(m.alpha, m.w, m.h, ppu, l.material, extra), m.w, m.h), 0, 0);
+  return { key, want, canvas: m.canvas, x0: m.x0, y0: m.y0, ppu };
 }
 // a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
 const scratchOf = new WeakMap();
@@ -621,10 +632,11 @@ function drawRulers() {
 /* ----- smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin ----- */
 // Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
 function layerBox(l) {
-  if (isBox(l)) return quadBounds(l);
+  if (isBox(l)) return growOn(l) ? growBox(l, quadBounds(l)) : quadBounds(l);      // (grown parts reach past the layer: app-growth.js)
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
-  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+  const b = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  return growOn(l) ? growBox(l, b) : b;
 }
 function snapTargets(skipId) {
   const xs = [0], ys = [0];

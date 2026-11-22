@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'shadow', 'outline', 'bg', 'adj', 'material', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'shadow', 'outline', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const designing = () => font.mode === 'design';
@@ -135,12 +135,25 @@ function cleanStrokes(arr) {
           return o;
         });
 }
+// a baked Growth part's tag: { kind, profile: { type, h, w, along: [4 numbers] | line: [even count of numbers] } }
+function cleanGrowTag(g) {
+  if (!g || typeof g !== 'object' || !['blade', 'thorn', 'bone', 'rib', 'rim', 'hole'].includes(g.kind)) return null;
+  const p = g.profile;
+  if (!p || typeof p !== 'object' || !['tube', 'ridge', 'blade', 'knob', 'hole'].includes(p.type) || !Number.isFinite(+p.h) || !Number.isFinite(+p.w)) return null;
+  const nums = a => Array.isArray(a) && a.every(v => Number.isFinite(+v)) ? a.map(Number) : null;
+  const out = { kind: g.kind, profile: { type: p.type, h: +p.h, w: +p.w } };
+  if (nums(p.along) && p.along.length === 4) out.profile.along = nums(p.along);
+  else if (nums(p.line) && p.line.length >= 4 && p.line.length % 2 === 0) out.profile.line = nums(p.line).slice(0, 20000);
+  else return null;
+  return out;
+}
 function cleanPaths(arr) {
   return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.length >= 2).map(pt => ({
         closed: pt.closed !== false,
         ...(pt.cut ? { cut: true } : {}),
         ...(pt.guide ? { guide: true, ext: Number.isFinite(+pt.ext) ? +pt.ext : 0.3 } : {}),
         ...(pt.fill ? { fill: true } : {}),
+        ...(cleanGrowTag(pt.grow) ? { grow: cleanGrowTag(pt.grow) } : {}),      // (a part baked from Growth: its kind and height profile)
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
         ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(0.01, +v || 0.01)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
         ...(pt.fill && Array.isArray(pt.seed) && pt.seed.length === 2 ? { seed: [+pt.seed[0] || 0, +pt.seed[1] || 0] } : {}),
@@ -197,8 +210,21 @@ function cleanMask(m, oldDepth, n) {
   if (!parts.length) return null;
   const s = m && typeof m === 'object' ? m : {};
   return { parts, grow: n(s.grow, -50, 50, 0), feather: n(s.feather, 0, 50, 0), invert: !!s.invert };
+
 }
 // a layer's look read from a file: unknown keys dropped, numbers clamped
+// a saved growth (growth.js): a known look, an integer seed, each known part's settings as finite numbers; unknown parts dropped
+function cleanGrowth(g, n) {
+  if (!g || typeof g !== 'object' || typeof TGGrowth === 'undefined') return null;
+  const out = { preset: TGGrowth.PRESETS[g.preset] ? g.preset : 'bone', seed: Number.isFinite(+g.seed) ? (+g.seed | 0) : 1, off: !!g.off, parts: {} };
+  const ps = g.parts && typeof g.parts === 'object' ? g.parts : {};
+  for (const k in TGGrowth.DEFAULTS) {
+    const d = TGGrowth.DEFAULTS[k], p = ps[k] && typeof ps[k] === 'object' ? ps[k] : null;
+    out.parts[k] = { on: !!(p && p.on) };
+    for (const s in d) if (s !== 'on') out.parts[k][s] = p ? n(p[s], -100, 100, d[s]) : d[s];
+  }
+  return out;
+}
 function cleanLook(l, out) {
   const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
   if (isHex(l.color)) out.color = l.color;
@@ -218,11 +244,16 @@ function cleanLook(l, out) {
     shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
     line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' };
   const m = l.material;
-  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil'].includes(m.type)) {
+  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil', 'gel', 'bone'].includes(m.type)) {
     const d = LT.newMaterial();
     out.material = { type: m.type, off: !!m.off };
     for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
+    if (m.glow !== undefined) out.material.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
+    if (m.stipple && typeof m.stipple === 'object') out.material.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
+    if (m.detail && typeof m.detail === 'object') out.material.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
   }
+  const gw = cleanGrowth(l.growth, n);   // parts grown from the layer's skeleton (growth.js)
+  if (gw) out.growth = gw;
   const mk = cleanMask(l.mask, l.depthMask, n);      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
   if (mk) out.mask = mk;
   const rl = l.relight;                  // a picture's light (app-vision.js)
@@ -389,6 +420,11 @@ function deserialize(str) {
   if (o.design) f.design = cleanDesign(o.design);
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
+  if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)
+    const pw = {}; cleanLook({ growth: o.piece.growth, material: o.piece.material }, pw);
+    if (pw.growth) f.piece.growth = pw.growth;
+    if (pw.material) for (const k of ['glow', 'stipple', 'detail']) if (pw.material[k] !== undefined) f.piece.material[k] = pw.material[k];
+  }
   return f;
 }
 
@@ -626,8 +662,25 @@ function inPoly(pts, x, y) {
   return inside;
 }
 const reversedNodes = nodes => nodes.slice().reverse().map(n => ({ ...n, ix: n.ox, iy: n.oy, ox: n.ix, oy: n.iy }));
+// a baked Growth part's tag through a point mapping f(x, y) -> [x, y]: its axis or band moves with the part, its height
+// and width scale with the area the mapping gives a unit square (app-growth.js)
+function growTagMap(grow, f) {
+  if (!grow || !grow.profile) return grow;
+  const pr = grow.profile, o = { ...pr }, [ax, ay] = f(0, 0), [bx, by] = f(1, 0), [cx, cy] = f(0, 1);
+  const s = Math.sqrt(Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))) || 1;
+  o.h = pr.h * s; o.w = pr.w * s;
+  if (pr.along) o.along = [...f(pr.along[0], pr.along[1]), ...f(pr.along[2], pr.along[3])];
+  if (pr.line) { o.line = []; for (let i = 0; i + 1 < pr.line.length; i += 2) o.line.push(...f(pr.line[i], pr.line[i + 1])); }
+  return { kind: grow.kind, profile: o };
+}
+// a part dragged by (dx, dy): its tag moves with it (the pen's path move, app-pointer.js)
+function growShiftPath(path, dx, dy) {
+  for (const n of path.nodes) { n.x += dx; n.ix += dx; n.ox += dx; n.y += dy; n.iy += dy; n.oy += dy; }
+  if (path.grow) path.grow = growTagMap(path.grow, (x, y) => [x + dx, y + dy]);
+}
 const mapPath = (path, fx, fy) => ({
   ...path,
+  ...(path.grow ? { grow: growTagMap(path.grow, (x, y) => [fx(x), fy(y)]) } : {}),
   ...(path.seed ? { seed: [fx(path.seed[0]), fy(path.seed[1])] } : {}),
   ...(path.paint ? { paint: path.paint.map(st => ({ ...st, pts: st.pts.map(q => [fx(q[0]), fy(q[1])]) })) } : {}),
   nodes: path.nodes.map(n => ({ ...n, x: fx(n.x), ix: fx(n.ix), ox: fx(n.ox), y: fy(n.y), iy: fy(n.iy), oy: fy(n.oy) })),
@@ -674,8 +727,8 @@ function vectorContours(g, out) {
     }
     flushCuts();
     const i = adds.indexOf(p), [x, y] = polys[i][0];
-    let depth = 0;
-    polys.forEach((q, j) => { if (j !== i && inPoly(q, x, y)) depth++; });
+    let depth = 0;      // (a part baked from Growth is always ink, and never makes another path a hole: it overlaps on purpose)
+    if (!p.grow) polys.forEach((q, j) => { if (j !== i && !adds[j].grow && inPoly(q, x, y)) depth++; });
     const clockwise = polyArea(polys[i]) > 0;
     out.push(pathContour(clockwise === (depth % 2 === 0) ? p.nodes : reversedNodes(p.nodes)));
   }

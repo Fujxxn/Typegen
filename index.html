@@ -168,6 +168,8 @@
       <button data-mat="plastic" title="Plastic: Glossy plastic" aria-label="Plastic" data-label="Plastic"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="currentColor" opacity=".35"/><circle cx="8" cy="8" r="5.5"/><circle cx="6" cy="6" r="1.1" fill="currentColor"/></svg></button>
       <button data-mat="polycarbon" title="Polycarbon: Clear tinted hard plastic, see-through where thin" aria-label="Polycarbon" data-label="Polycarbon"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.5"/><path d="M5.5 10.5l5-5"/></svg></button>
       <button data-mat="pencil" title="Pencil: Flat colour, a scribbled pencil line and a halo, like a hand-drawn sticker" aria-label="Pencil" data-label="Pencil"><svg viewBox="0 0 16 16"><path d="M3 13l1-3.5 7-7 2.5 2.5-7 7z"/><path d="M9.5 4l2.5 2.5"/></svg></button>
+      <button data-mat="gel" title="Gel: Glossy tinted gel with a glow" aria-label="Gel" data-label="Gel"></button>
+      <button data-mat="bone" title="Bone: Dried bone, dark in its creases" aria-label="Bone" data-label="Bone"></button>
     </div>
     <label class="row" title="Colour"><span class="row-ico" title="Colour" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/></svg></span><span class="sr">Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
     <label class="row" data-mat-for="lit" title="Roughness"><span class="row-ico" title="Roughness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11l2-3 2 2 2-4 2 3 2-2 2 2"/></svg></span><span class="sr">Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
@@ -179,6 +181,7 @@
     <label class="row" data-mat-for="pencil" title="Pencil line"><span class="row-ico" title="Pencil line" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11c2-3 4-5 6-5s3 3 6 0"/></svg></span><span class="sr">Pencil line</span><input data-mat-k="line" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="pencil" title="Grain"><span class="row-ico" title="Grain" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 4h.01M8 5h.01M12 4h.01M5 8h.01M10 9h.01M4 12h.01M8 12h.01M12 11h.01" stroke-width="1.9"/></svg></span><span class="sr">Grain</span><input data-mat-k="grain" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row check" title="Shadow underneath"><input data-mat-k="shadow" type="checkbox"><span class="row-ico" title="Shadow underneath" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M13 5.5v7a.5.5 0 01-.5.5h-7" stroke-width="2.2" opacity=".5"/></svg></span><span class="sr">Shadow underneath</span></label>
+    <div id="matGrowth" class="mat-growth" hidden></div>
   </div>
 </section>
 
@@ -422,8 +425,9 @@
 <script src="a11y.js?v=20261122-r7is15"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
 <script src="processor.js?v=20261120-task10"></script>
-<script src="lettering.js?v=20261123-sdrxo4"></script>
-<script src="material.js?v=20261123-sehamj"></script>
+<script src="lettering.js?v=20261123-sh5scs"></script>
+<script src="material.js?v=20261123-sh5s9w"></script>
+<script src="growth.js?v=20261123-sh5sbf"></script>
 <script src="shapetool.js?v=20261119e"></script>
 <script src="sweepfill.js?v=20261119e"></script>
 <script src="paintshape.js?v=20261119e"></script>
@@ -436,22 +440,24 @@
 <script src="seethru.js?v=20261123-sbcx2w"></script>
 <script src="layout-grid.js?v=20261123-sfne79"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261123-sg5zwv"></script>
+<script src="app.js?v=20261123-sh5rx3"></script>
 <script src="app-canvas.js?v=20261122-qudwsy"></script>
-<script src="app-pointer.js?v=20261123-sfne7a"></script>
+<script src="app-pointer.js?v=20261123-sh5rzt"></script>
 <script src="app-finish.js?v=20261123-sfne7a"></script>
+
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
 <script src="app-ui.js?v=20261123-sfne7a"></script>
 <script src="app-dock.js?v=20261122-s3jj9c"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-ql3jkk"></script>
-<script src="app-lettering.js?v=20261123-sdrxo4"></script>
+<script src="app-lettering.js?v=20261123-sh5s8o"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
-<script src="app-design.js?v=20261123-sgfhct"></script>
+<script src="app-design.js?v=20261123-sh5ryh"></script>
 <script src="app-transform.js?v=20261123-sgfhcu"></script>
-<script src="app-layers.js?v=20261123-sg5zzs"></script>
+<script src="app-layers.js?v=20261123-sh5s16"></script>
+
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261122-s1q3le"></script>
 <script src="app-colours.js?v=20261122-r90jnh"></script>
@@ -461,10 +467,12 @@
 <script src="app-vision.js?v=20261123-seh2x5"></script>
 <script src="app-guides.js?v=20261123-sfne79"></script>
 <script src="app-boards.js?v=20261123-sg601a"></script>
-<script src="app-svg.js?v=20261123-sbdv9r"></script>
+<script src="app-svg.js?v=20261123-sh5s3a"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
 <script src="app-commands.js?v=20261121-cmd1"></script>
-<script src="app-boot.js?v=20261123-sgdfbh"></script>
+<script src="app-growth.js?v=20261123-sh5s76"></script>
+<script src="app-boot.js?v=20261123-sh5s5n"></script>
+
 <script src="autoupdate.js?v=20261121-qjaijz"></script>
 <script>if (/regress/.test(location.search)) { const t = Date.now(); document.write('<script src="_test/regress/cases.js?t=' + t + '"><'+'/script><script src="_test/regress/rig.js?t=' + t + '"><'+'/script>'); }      // (test mode only: always the scripts on disk, never a cached copy)</script>
 </body>

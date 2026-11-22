@@ -580,6 +580,303 @@
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
+    } else if (scene === 'growth') {
+      // Growth (growth.js, app-growth.js): parts grown from an ink layer's and a text layer's skeleton join the layer's shape
+      // in its bounds, its outline and its material mask; a poster-size text layer grows without freezing the page
+      const need = (ok, msg) => { if (!ok) throw new Error('growth: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const cvAt = (ux, uy) => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x + ux * v.z) * devicePixelRatio), Math.round((v.y + uy * v.z) * devicePixelRatio), 1, 1).data; return [d[0], d[1], d[2], d[3]]; };
+      const settled = l => T.growthShown(l) && T.growthShown(l) === T.growthWant(l);
+      const ink = T.G(); ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      const plain = T.layerBox(il);
+      T.setLayer(il.id, { growth: TGGrowth.newGrowth('bone', 3) }); T.refresh();
+      await until(() => settled(il), 4000, 'the ink layer\'s growth never rendered');
+      const grown = T.layerBox(il), parts = T.growthPaths(il);
+      need(parts.length > 10, 'too few parts: ' + parts.length);
+      need(grown[0] < plain[0] - 0.05 || grown[1] < plain[1] - 0.05 || grown[2] > plain[2] + 0.05 || grown[3] > plain[3] + 0.05, 'the layer\'s bounds did not grow with its parts');
+      // a thorn's point outside the plain ink: drawn in the ink colour, then in the outline colour with an outline on
+      // (a point inside some thorn's outline that is blank with the growth switched off)
+      const g2 = document.createElement('canvas').getContext('2d'), cands = [];
+      for (const th of parts.filter(p => p.grow.kind === 'thorn')) {
+        const poly = new Path2D(); th.nodes.forEach((n, i) => (i ? poly.lineTo(n.x, n.y) : poly.moveTo(n.x, n.y))); poly.closePath();
+        const [rx, ry, tx, ty] = th.grow.profile.along;
+        for (let k = 0.15; k < 0.7; k += 0.05) { const x = rx + (tx - rx) * k, y = ry + (ty - ry) * k; if (g2.isPointInPath(poly, x, y)) cands.push([x, y]); }
+      }
+      T.setLayer(il.id, { color: '#222222' }); il.growth.off = true; T.refresh(); await wait(30);
+      const blank = cands.filter(([x, y]) => cvAt(x, y)[0] > 200);
+      il.growth.off = false; T.refresh();
+      await until(() => settled(il), 4000, 'growth did not come back after switching it on');
+      T.refresh(); await wait(30);
+      need(blank.length > 3, 'no thorn reaches past the plain ink');
+      const painted = blank.filter(([x, y]) => cvAt(x, y)[0] < 120);
+      need(painted.length >= blank.length * 0.8, `thorns are not painted: ${painted.length} of ${blank.length}`);
+      const [px, py] = painted[0];
+      // with a material: the material picture covers the thorn (the mask has the parts in it)
+      T.setLayer(il.id, { material: { type: 'gel', tint: '#1ed82a', glow: 0.5, depth: 0.6 } }); T.refresh();
+      for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+      need(T.matImage(il) && T.matImage(il).canvas, 'no material picture');
+      const mi = T.matImage(il), mx = Math.floor((px - mi.x0) * mi.ppu), my = Math.floor((py - mi.y0) * mi.ppu);
+      need(mi.canvas.getContext('2d').getImageData(mx, my, 1, 1).data[3] > 200, 'the material picture leaves the thorn out');
+      res.ink = { parts: parts.length, kinds: [...new Set(parts.map(p => p.grow.kind))].sort(), plain: plain.map(n => +n.toFixed(2)), grown: grown.map(n => +n.toFixed(2)) };
+      // a text layer grows too
+      const tl = T.newTextLayer('S', 10, -4); tl.size = 6; T.insertLayer(tl); tl.growth = TGGrowth.newGrowth('gelBlades', 5); T.refresh();
+      await until(() => settled(tl), 4000, 'the text layer\'s growth never rendered');
+      need(T.growthPaths(tl).some(p => p.grow.kind === 'blade'), 'no blades on the text layer');
+      // distorted (perspective corners): the blades are drawn whole, not cut off at the letters' own margin
+      tl.color = '#111111'; Object.assign(tl.growth.parts.blades, { length: 6, sweep: 0, sweepAmt: 1 }); T.refresh();      // (long blades swept sideways: past the letters' own margin)
+      await until(() => settled(tl), 4000, 'long blades never grew');
+      tl.warp = [0.3, 0, -0.3, 0, 0, 0, 0, 0]; T.refresh(); await wait(60);
+      const tips = T.growthPaths(tl).filter(p => p.grow.kind === 'blade').map(p => { const [rx, ry, tx, ty] = p.grow.profile.along; return [rx + (tx - rx) * 0.8, ry + (ty - ry) * 0.8]; });
+      const g3 = document.createElement('canvas').getContext('2d'), far = [];
+      for (const p of T.growthPaths(tl).filter(q => q.grow.kind === 'blade')) {
+        const poly = new Path2D(); p.nodes.forEach((n, i) => (i ? poly.lineTo(n.x, n.y) : poly.moveTo(n.x, n.y))); poly.closePath();
+        const [rx, ry, tx, ty] = p.grow.profile.along;
+        for (let k = 0.95; k > 0.6; k -= 0.03) { const x = rx + (tx - rx) * k, y = ry + (ty - ry) * k; if (g3.isPointInPath(poly, x, y)) { far.push([x, y]); break; } }      // (as near the point as the blade still has body)
+      }
+      const shown = far.filter(([x, y]) => { const [wx, wy] = window.localToWorld(tl, x, y), q = cvAt(wx, wy); return q[0] < 160; });
+      const lay = T.textLayout(tl), out = ([x, y]) => Math.max(tl.x - x, x - (tl.x + lay.w), tl.y - y, y - (tl.y + lay.h));
+      const beyond = far.filter(q => out(q) > tl.size * 0.15 + 0.02);      // (past the letters' own margin: where the cut was)
+      res.warp = { far: far.length, beyond: beyond.length, shown: shown.length };
+      need(beyond.length >= 1, 'too few blades past the margin: ' + beyond.length + ' max out ' + Math.max(...far.map(out)).toFixed(2) + ' box ' + [tl.x, tl.y, lay.w, lay.h].map(v => (+v).toFixed(2)) + ' far ' + far.length);
+      need(beyond.every(q => shown.includes(q)), `blades cut off on distorted text: ${beyond.filter(q => shown.includes(q)).length} of ${beyond.length} far points drawn`);
+      tl.warp = undefined; delete tl.warp; T.refresh();
+      // a poster-size text layer: growth reads a small mask, so it is quick, and the page keeps answering
+      const big = T.newTextLayer('S', -2000, -2000); big.size = 4000; T.insertLayer(big); T.refresh();
+      let maxGap = 0, last = performance.now();
+      const tick = setInterval(() => { const n = performance.now(); maxGap = Math.max(maxGap, n - last); last = n; }, 10);
+      const t0 = performance.now(); big.growth = TGGrowth.newGrowth('bone', 1); T.refresh();
+      await until(() => settled(big), 6000, 'the poster-size layer never grew');
+      clearInterval(tick);
+      const took = performance.now() - t0;
+      res.big = { ms: Math.round(took), maxGapMs: Math.round(maxGap) };
+      need(took < 2000, 'a poster-size layer took ' + Math.round(took) + ' ms to grow');
+      need(maxGap < 300, 'the page froze for ' + Math.round(maxGap) + ' ms while growing');
+      T.deleteLayer(big.id);
+      v.z = 30; v.x = 520; v.y = 420; T.refresh();
+      res.ok = true;
+    } else if (scene === 'growth-ui') {
+      // the Growth effect in the Processor: added from the menu (with its look's material), a look picked by thumbnail,
+      // re-rolled, a part switched off, a slider moved, undone; switched off the layer draws plain
+      const need = (ok, msg) => { if (!ok) throw new Error('growth-ui: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const settled = l => T.growthShown(l) && T.growthShown(l) === T.growthWant(l);
+      const tl = T.newTextLayer('S', -3, -4); tl.size = 7; T.insertLayer(tl);
+      T.setTool('move'); T.selectLayer(tl.id); T.refresh(); await wait(60);
+      $$('#lyProps .ly-add')[0].click();
+      const add = $$('#pop button').find(x => x.textContent.includes('Growth'));
+      need(add, 'the Processor has no Growth to add'); add.click(); await wait(60);
+      need(tl.growth && tl.growth.preset === 'bone' && tl.material && tl.material.type === 'bone' && tl.material.stipple && tl.material.stipple.on, 'adding Growth did not give the Bone look and its material: ' + JSON.stringify(tl.material));
+      await until(() => settled(tl), 4000, 'growth never rendered');
+      // the look thumbnails
+      const thumb = name => $$('#lyProps button').find(b => b.getAttribute('aria-label') === name);
+      need(thumb('Bone') && thumb('Gel blades'), 'no look thumbnails');
+      thumb('Gel blades').click(); await wait(40);
+      need(tl.growth.preset === 'gelBlades' && tl.material.type === 'gel', 'the Gel blades thumbnail did not switch the look');
+      await until(() => settled(tl), 4000, 'gel blades never rendered');
+      need(T.growthPaths(tl).some(p => p.grow.kind === 'blade'), 'no blades after picking Gel blades');
+      // re-roll twice quickly, then undo once: the parts shown are the first re-roll's
+      const reroll = () => $$('#lyProps button').find(b => /^Re-roll/.test(b.getAttribute('aria-label') || '')).click();
+      // (the app folds quick changes into one undo step, so undo may land on the seed before both)
+      const s0 = tl.growth.seed; reroll(); const s1 = tl.growth.seed; reroll(); const s2 = tl.growth.seed;
+      need(s0 !== s1 && s1 !== s2, 're-roll did not change the seed');
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'z', code: 'KeyZ', ctrlKey: true })); await wait(40);
+      const tl2 = T.design.layers.find(l => l.id === tl.id);
+      need(tl2.growth.seed === s1 || tl2.growth.seed === s0, 'undo did not bring back an earlier seed: ' + tl2.growth.seed + ' vs ' + [s0, s1, s2]);
+      await until(() => settled(tl2), 4000, 'after undo the parts never matched the restored seed');
+      // a part's switch
+      const sw = $$('#lyProps button').find(b => b.getAttribute('aria-label') === 'Thorns');
+      const was = T.design.layers.find(l => l.id === tl.id).growth.parts.thorns.on;
+      need(sw, 'no Thorns switch'); sw.click(); await wait(30);
+      const tl3 = T.design.layers.find(l => l.id === tl.id);
+      need(tl3.growth.parts.thorns.on === !was, 'the Thorns switch did not flip thorns');
+      await until(() => settled(tl3), 4000, 'parts never regrew after the Thorns switch');
+      need(T.growthPaths(tl3).some(p => p.grow.kind === 'thorn') === !was, 'thorns grown: ' + !was + ' expected');
+      // a slider: blade length
+      const row = $$('#lyProps .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths');
+      need(row, 'no blade length slider');
+      const inp = row.querySelector('input[type=range]'); inp.value = 4.5; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(T.design.layers.find(l => l.id === tl.id).growth.parts.blades.length - 4.5) < 1e-9, 'the slider did not set blade length');
+      // a slider pressed and let go without moving: growth goes back to full quality (a range input sends no change then)
+      const inp2 = $$('#lyProps .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths').querySelector('input[type=range]');
+      inp2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 })); await wait(20);
+      need(T.growthQuickMode(), 'pressing a Growth slider did not switch to the quick pass');
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 5 })); await wait(20);
+      need(!T.growthQuickMode(), 'letting go of a Growth slider without moving it left growth coarse');
+      // switched off: the layer's bounds are its own again
+      const tl4 = T.design.layers.find(l => l.id === tl.id), grownBox = T.layerBox(tl4);
+      tl4.growth.off = true; T.refresh(); await wait(30);
+      const plainBox = T.layerBox(tl4);
+      need(plainBox[2] - plainBox[0] < grownBox[2] - grownBox[0] || plainBox[3] - plainBox[1] < grownBox[3] - grownBox[1], 'switched off, the layer still has its grown bounds');
+      // saved and loaded (a project file, undo): the growth and the look's material come back
+      const back = JSON.parse(T.serialize()).design.layers.find(l => l.id === tl.id);
+      need(back.growth && back.growth.parts.blades && back.material.type === 'gel' && back.material.glow !== undefined, 'growth or gel glow not saved');
+      tl4.growth.off = false; T.refresh();
+      res.ok = true; res.seed = tl4.growth.seed;
+    } else if (scene === 'growth-bake') {
+      // Bake: an ink layer's grown parts become its own paths (tagged, so they stay ink and keep their shading); a text
+      // layer bakes to a new drawing layer above (its letters traced, the parts added), the text hidden; undo brings both back
+      const need = (ok, msg) => { if (!ok) throw new Error('growth-bake: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const settled = l => T.growthShown(l) && T.growthShown(l) === T.growthWant(l);
+      const cvAt = (ux, uy) => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x + ux * v.z) * devicePixelRatio), Math.round((v.y + uy * v.z) * devicePixelRatio), 1, 1).data; return [d[0], d[1], d[2], d[3]]; };
+      const region = () => { const c = $('#cv'), d = devicePixelRatio, x0 = Math.round((v.x - 10 * v.z) * d), y0 = Math.round((v.y - 6 * v.z) * d); return c.getContext('2d').getImageData(x0, y0, Math.round(20 * v.z * d), Math.round(12 * v.z * d)).data; };
+      const ink = T.G(); ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      T.setLayer(il.id, { color: '#222222', growth: TGGrowth.newGrowth('bone', 3) }); T.refresh();
+      await until(() => settled(il), 4000, 'growth never rendered');
+      // thorn points that are blank without growth
+      const g2 = document.createElement('canvas').getContext('2d'), cands = [];
+      for (const th of T.growthPaths(il).filter(p => p.grow.kind === 'thorn')) {
+        const poly = new Path2D(); th.nodes.forEach((n, i) => (i ? poly.lineTo(n.x, n.y) : poly.moveTo(n.x, n.y))); poly.closePath();
+        const [rx, ry, tx, ty] = th.grow.profile.along;
+        for (let k = 0.15; k < 0.7; k += 0.05) { const x = rx + (tx - rx) * k, y = ry + (ty - ry) * k; if (g2.isPointInPath(poly, x, y)) cands.push([x, y]); }
+      }
+      il.growth.off = true; T.refresh(); await wait(30);
+      const blank = cands.filter(([x, y]) => cvAt(x, y)[0] > 200);
+      il.growth.off = false; T.refresh(); await until(() => settled(il), 4000, 'growth did not come back');
+      T.refresh(); await wait(30);
+      // compared under a lit material, where bones and ribs (inside the outline) show only through their heights
+      const matReady = async l => { for (let t = 0; t < 4000 && !(T.matImage(l) && T.matImage(l).canvas); t += 25) await wait(25); need(T.matImage(l) && T.matImage(l).canvas, 'no material picture'); await wait(30); };      // (no refresh here: it rebuilds the ink and the picture goes stale)
+      T.setLayer(il.id, { material: { type: 'bone', depth: 0.6, light: -0.8 } }); T.refresh(); await matReady(il);
+      const live = region(), nPaths = il.paths.length, nParts = T.growthPaths(il).length;
+      // the Bake button is in the Growth settings
+      T.setTool('move'); T.selectLayer(il.id); T.refresh(); await wait(40);
+      const fold = $$('#lyProps .proc-fold').find(b => b.getAttribute('aria-label') === 'Growth');
+      need(fold, 'no Growth effect in Properties');
+      if (fold.getAttribute('aria-expanded') !== 'true') { fold.click(); await wait(40); }
+      need($$('#lyProps button').some(b => /^Bake/.test(b.getAttribute('aria-label') || '')), 'no Bake button in the Growth settings');
+      T.growBake(il); T.refresh(); await wait(60);
+      const il2 = T.design.layers.find(l => l.id === il.id);
+      need(!il2.growth, 'the layer still has its growth after baking');
+      need(il2.paths.length === nPaths + nParts && il2.paths.filter(p => p.grow).length === nParts, `baked paths: ${il2.paths.length} (was ${nPaths} + ${nParts} parts)`);
+      need(il2.paths.filter(p => p.cut).every(p => p.grow && p.grow.kind === 'hole'), 'a baked cut is not a hole');
+      await matReady(il2);
+      const stillInk = blank.filter(([x, y]) => cvAt(x, y)[3] > 200 && cvAt(x, y)[0] < 245);
+      need(blank.length > 3 && stillInk.length >= blank.length * 0.8, `baked thorns are not ink: ${stillInk.length} of ${blank.length}`);
+      const baked = region();
+      let diff = 0; for (let i = 0; i < live.length; i += 4) diff += Math.abs(live[i] - baked[i]);
+      const mean = diff / (live.length / 4) / 255;
+      // (the material is really on: the ink is the bone's warm grey, not the flat #222)
+      // (the material is really on: lit bone has mid-tones everywhere; flat #222 ink has almost none)
+      let mid = 0; for (let i = 0; i < baked.length; i += 4) if (baked[i] > 100 && baked[i] < 222) mid++;
+      res.ink = { parts: nParts, meanDiff: +mean.toFixed(4), midShare: +(mid / (baked.length / 4)).toFixed(3) };
+      const hist = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < baked.length; i += 4) hist[baked[i] >> 5]++;
+      need(mid > baked.length / 4 * 0.05, 'the compared render is not lit by the material: ' + hist + ' mat ' + JSON.stringify(il2.material) + ' img ' + !!T.matImage(il2));
+      need(mean < 0.02, 'baked looks different from live: mean difference ' + mean.toFixed(4));
+      // saved and loaded: the tags survive
+      const back = JSON.parse(T.serialize()).design.layers.find(l => l.id === il.id);
+      need(back.paths.filter(p => p.grow).length === nParts, 'the grow tags were not saved');
+      // the shading data follows the part when the ink is moved, turned or a part is dragged
+      const bone = il2.paths.find(p => p.grow && p.grow.profile.along && p.grow.kind === 'bone'), a0 = bone.grow.profile.along.slice();
+      const moved = T.mapPath(bone, x => x + 1, y => y - 2);
+      need(Math.abs(moved.grow.profile.along[0] - (a0[0] + 1)) < 1e-9 && Math.abs(moved.grow.profile.along[3] - (a0[3] - 2)) < 1e-9, 'mapPath left the bone\'s profile behind');
+      const rim = il2.paths.find(p => p.grow && p.grow.profile.line), l0 = rim.grow.profile.line.slice();
+      T.turnInk(il2, 90, 0);
+      const b1 = il2.paths.find(p => p.grow && p.grow.kind === 'bone' && p.nodes.length === bone.nodes.length && p.grow.profile.along), rim1 = il2.paths.find(p => p.grow && p.grow.profile.line);
+      const bn0 = bone.nodes[0], bn1 = b1.nodes[0];
+      need(JSON.stringify(rim1.grow.profile.line) !== JSON.stringify(l0), 'turning the ink left the rim\'s profile behind');
+      need(Math.abs(Math.hypot(b1.grow.profile.along[0] - bn1.x, b1.grow.profile.along[1] - bn1.y) - Math.hypot(a0[0] - bn0.x, a0[1] - bn0.y)) < 1e-3, 'turning the ink moved the profile away from its part');
+      T.turnInk(il2, 0, 0);
+      const before = il2.paths.find(p => p.grow && p.grow.profile.along).grow.profile.along.slice(), pt = il2.paths.find(p => p.grow && p.grow.profile.along);
+      T.growShiftPath(pt, 0.5, 0.25);
+      need(Math.abs(pt.grow.profile.along[0] - before[0] - 0.5) < 1e-9 && Math.abs(pt.grow.profile.along[1] - before[1] - 0.25) < 1e-9, 'dragging a part left its profile behind');
+      // a text layer
+      const tl = T.newTextLayer('S', 10, -4); tl.size = 6; T.insertLayer(tl); tl.growth = TGGrowth.newGrowth('gelBlades', 5); T.refresh();
+      await until(() => settled(tl), 4000, 'text growth never rendered');
+      const n0 = T.design.layers.length;
+      T.growBake(tl); T.refresh(); await wait(60);
+      const ls = T.design.layers, ti = ls.findIndex(l => l.id === tl.id), above = ls[ti + 1];
+      need(ls.length === n0 + 1 && above && above.kind === 'ink', 'no drawing layer above the text after baking');
+      need(!ls[ti].visible, 'the text layer is still showing');
+      need(above.paths.filter(p => !p.grow).length >= 1 && above.paths.some(p => p.grow && p.grow.kind === 'blade'), 'the baked layer lacks the letter or its blades');
+      res.text = { paths: above.paths.length, letter: above.paths.filter(p => !p.grow).length };
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'z', code: 'KeyZ', ctrlKey: true })); await wait(60);
+      const ls2 = T.design.layers, t2 = ls2.find(l => l.id === tl.id);
+      need(ls2.length === n0 && t2.visible && t2.growth, 'undo did not bring the text and its growth back');
+      res.ok = true;
+    } else if (scene === 'growth-look' || scene === 'growth-look-gel') {
+      // look review (Task 9): a heavy S large on the canvas, grown with Bone (stippled) or a word with Gel blades, panels
+      // closed, for comparing with references/growth/ (screenshots: node _test/regress/ui.js growth-look --shots)
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      for (const id of Object.keys(T.layout)) { try { T.togglePanel(id, false); } catch (e) { /* ok */ } }
+      const gel = scene === 'growth-look-gel', v = T.view;
+      const tl = T.newTextLayer(gel ? 'OLA' : 'S', 0, 0); tl.size = gel ? 9 : 22; tl.weight = 900; T.insertLayer(tl);
+      tl.growth = TGGrowth.newGrowth(gel ? 'gelBlades' : 'bone', 11);
+      const pm = JSON.parse(JSON.stringify(TGGrowth.PRESET_MATERIAL[gel ? 'gelBlades' : 'bone']));
+      tl.material = { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS[pm.type], ...pm };
+      T.refresh();
+      await until(() => T.growthShown(tl) && T.growthShown(tl) === T.growthWant(tl), 6000, 'never grew');
+      const b = T.layerBox(tl), cv = $('#cv').getBoundingClientRect();
+      v.z = Math.min(cv.width / (b[2] - b[0]), cv.height / (b[3] - b[1])) * 0.9;
+      v.x = cv.width / 2 - (b[0] + b[2]) / 2 * v.z; v.y = cv.height / 2 - (b[1] + b[3]) / 2 * v.z; T.refresh();
+      for (let t = 0; t < 8000 && !(T.matImage(tl) && T.matImage(tl).canvas); t += 25) await wait(25);
+      need(T.matImage(tl) && T.matImage(tl).canvas, 'no material picture');
+      await wait(100);
+      res.parts = T.growthPaths(tl).reduce((o, p) => (o[p.grow.kind] = (o[p.grow.kind] || 0) + 1, o), {});
+      res.ok = true;
+    } else if (scene === 'growth-letter') {
+      // Growth in lettering mode: one growth for the whole word (saved with it), regrown when a letter moves, its controls in
+      // the Material window only there, baked into the letters it roots in; and SVG export of a grown design layer
+      const need = (ok, msg) => { if (!ok) throw new Error('growth-letter: ' + msg); };
+      T.setMode('lettering'); await wait(300);
+      const LTL = window.TGLettering, p = T.piece;
+      LTL.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      need(p.letters.length === 2, 'the word did not make two letters');
+      for (const L of p.letters) L.strokes.push({ w: 1.4, pts: [1, -1, 2.5, -6, 4, -1] });
+      T.pieceChanged();
+      // an old project (no growth, no material): the PNG export keeps the margin it asks for
+      const e11 = T.renderPiece(30, 1.1, 16e6), e10 = T.renderPiece(30, 1.0, 16e6);
+      need(e11 && e10 && Math.abs((e10.x0 - e11.x0) - 0.1) < 1e-9, 'the export margin changed for a word without growth: ' + (e10 && e11 && (e10.x0 - e11.x0)));
+      p.growth = TGGrowth.newGrowth('gelBlades', 2); p.material = { ...LTL.newMaterial(), ...TGMaterial.PRESETS.gel, type: 'gel', glow: 0.5 };
+      T.pieceChanged();
+      await until(() => T.pieceGrowthShown() && T.pieceGrowthShown() === T.pieceGrowthWant(), 4000, 'the word never grew');
+      const parts0 = T.pieceGrowthPaths();
+      need(parts0.some(q => q.grow.kind === 'blade'), 'no blades on the word');
+      const inLetter = (L, q) => { const [x, y] = LTL.toLocal(L, q.grow.profile.along[0], q.grow.profile.along[1]); return x > -1 && x < 6 && y > -8 && y < 1; };
+      need(p.letters.every(L => parts0.some(q => q.grow.profile.along && inLetter(L, q))), 'not every letter grew parts');
+      // a letter moved: the word regrows
+      const k0 = T.pieceGrowthShown();
+      p.letters[1].x += 3; p.letters[1].placed = true; T.pieceChanged(p.letters[1]);
+      await until(() => T.pieceGrowthShown() !== k0 && T.pieceGrowthShown() === T.pieceGrowthWant(), 4000, 'moving a letter did not regrow the word');
+      // saved with the word
+      const saved = JSON.parse(T.serialize()).piece;
+      need(saved.growth && saved.growth.parts.blades.on, 'the word\'s growth is not saved');
+      need(saved.material.type === 'gel', 'the gel material is not saved with the word');
+      // the Material window: Growth rows in lettering mode only
+      T.togglePanel('material', true); await wait(80);
+      window.syncMaterial(); await wait(30);      // (the growth was set from here, not through the window's own button, which refreshes it)
+      need($$('#matGrowth button').some(b => /^Re-roll/.test(b.getAttribute('aria-label') || '')), 'no Growth settings in the Material window in lettering mode');
+      // bake: every part goes into a letter
+      const n = T.pieceGrowthPaths().length, before = p.letters.reduce((s, L) => s + L.paths.length, 0);
+      T.growBakePiece(); await wait(60);
+      need(!T.piece.growth, 'the word still has its growth after baking');
+      const after = T.piece.letters.reduce((s, L) => s + L.paths.filter(q => q.grow).length, 0);
+      need(after === n && T.piece.letters.reduce((s, L) => s + L.paths.length, 0) === before + n, `baked ${after} of ${n} parts into the letters`);
+      res.letter = { parts: n };
+      // design mode: no Growth rows in the Material window
+      T.setMode('design'); await wait(200); T.togglePanel('material', true); await wait(80);
+      need(!$$('#matGrowth button').length || $('#matGrowth').hidden, 'Growth settings show in the Material window in design mode');
+      // SVG of a grown design layer: the picture, and above it a hidden group with the grown outline as paths
+      const ink = T.G(); ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      T.setLayer(il.id, { growth: TGGrowth.newGrowth('bone', 3), material: { ...LTL.newMaterial(), ...TGMaterial.PRESETS.bone, type: 'bone' } }); T.refresh();
+      await until(() => T.growthShown(il) && T.growthShown(il) === T.growthWant(il), 4000, 'design growth never rendered');
+      for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+      let svg = '';
+      const dl = window.download; window.download = text => { svg = String(text); };
+      try { T.exportSVG(); } finally { window.download = dl; }
+      need(svg.includes('<image'), 'the SVG has no picture of the shaded layer');
+      const grp = svg.match(new RegExp(`<g id="${il.id}-paths" visibility="hidden">([\\s\\S]*?)</g>`));
+      need(grp, 'the SVG has no hidden group of grown paths');
+      const nPaths = (grp[1].match(/<path /g) || []).length;
+      need(nPaths >= 3, 'the hidden group has too few paths: ' + nPaths);
+      res.svg = { paths: nPaths, bytes: svg.length };
+      res.ok = true;
     } else if (scene === 'looks') {
       // a layer's look: colour, outline and shadow on ink, a picture clipped into the ink, blend, adjustments, the canvas
       // background, rulers. Checked on the canvas pixels; the screenshot shows the result with the properties open.

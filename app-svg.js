@@ -84,7 +84,9 @@ function svgDesignBody(area, only, defs) {
     if (img === null) { lost++; return ''; }
     return blendOf ? img.replace('<image ', `<image${svgBlend(blendOf)} `) : img;
   };
-  const one = l => (svgVector(l) ? svgInk(l, defs, ++n) : raster(g => paintLayer(g, l, true), l));
+  // (a grown layer goes in as its picture, with its grown outline as paths in a hidden group above it: app-growth.js)
+  const one = l => (growOn(l) ? [raster(g => paintLayer(g, l, true), l), growSvgGroup(l)].filter(Boolean).join('\n')
+    : svgVector(l) ? svgInk(l, defs, ++n) : raster(g => paintLayer(g, l, true), l));
   adoptLayers();
   for (let i = 0; i < ls.length;) {
     const base = ls[i];
@@ -183,6 +185,16 @@ function exportLetteringSVG() {
   for (const L of piece().letters) {
     const d = toD(lpath(L).cs);
     if (d) body.push(`<path transform="matrix(${LT.matrix(L).map(svgN).join(' ')})" d="${d}" fill="#111111" fill-rule="nonzero"/>`);
+  }
+  const gr = typeof pieceGrowth === 'function' ? pieceGrowth() : null;      // the word's grown parts (app-growth.js): ink too, holes as a mask
+  if (gr && gr.paths.length) {
+    const adds = gr.paths.filter(p => !p.cut), cuts = gr.paths.filter(p => p.cut), dd = ps => toD(ps.map(p => pathContour(p.nodes)));
+    body.push(`<path d="${dd(adds)}" fill="#111111" fill-rule="nonzero"/>`);
+    if (cuts.length) {
+      const all = body.splice(0);
+      body.push(`<mask id="growHoles" maskUnits="userSpaceOnUse" x="${svgN(b[0] - pad)}" y="${svgN(b[1] - pad)}" width="${svgN(b[2] - b[0] + 2 * pad)}" height="${svgN(b[3] - b[1] + 2 * pad)}"><rect x="${svgN(b[0] - pad)}" y="${svgN(b[1] - pad)}" width="${svgN(b[2] - b[0] + 2 * pad)}" height="${svgN(b[3] - b[1] + 2 * pad)}" fill="#fff"/><path d="${dd(cuts)}" fill="#000"/></mask>`,
+        '<g mask="url(#growHoles)">', ...all, '</g>');
+    }
   }
   svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), fileBase() + '.svg', 'the word');
 }
