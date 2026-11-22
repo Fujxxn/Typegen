@@ -34,11 +34,12 @@ const ICONS = {
   paint: '<path d="M2 13.5c3-1 4.5-3.5 6-6.5S11.5 2 14 1.5"/><path d="M3.5 13c2.5-.2 4.6-2 6.4-4.6" stroke-width="3"/>',
   hand: '<path d="M5 8.5V4a1 1 0 012 0v3.5V3a1 1 0 012 0v4.5V4a1 1 0 012 0v5.5c0 2.8-1.8 4.5-4 4.5-1.6 0-2.6-.7-3.4-2L2.4 9.3a1 1 0 011.6-1.1L5 9.5"/>',
   text: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
+  board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'F'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
@@ -57,6 +58,8 @@ function setTool(t) {
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
   if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
   if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
+  if (t === 'board' && !designing()) t = 'brush';                                               // (artboards too)
+  if (t !== 'board' && t !== 'move' && typeof clearBoardSel === 'function') clearBoardSel();
   if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();
   if (t !== 'node') sel = null;
@@ -751,7 +754,7 @@ function holdKind(kind) {
 }
 window.addEventListener('blur', () => { holdKind(''); zoomKey = false; });
 
-const TOOL_KEYS = { v: 'move', p: 'pen', k: 'shape', j: 'shape', u: 'shape', a: 'node', c: 'pencil', r: 'rect', g: 'fill', b: 'brush', l: 'line', w: 'width', e: 'eraser', h: 'hand' };
+const TOOL_KEYS = { f: 'board', v: 'move', p: 'pen', k: 'shape', j: 'shape', u: 'shape', a: 'node', c: 'pencil', r: 'rect', g: 'fill', b: 'brush', l: 'line', w: 'width', e: 'eraser', h: 'hand' };
 let tabDownAt = 0, tabOpened = false;
 
 document.addEventListener('keydown', e => {
@@ -813,12 +816,14 @@ document.addEventListener('keydown', e => {
   if (k === 'delete' || k === 'backspace') {
     if (tool === 'node' || tool === 'pen') { deleteSelection(); return; }   // never wipe the glyph mid-edit
     if (designing() && selMedia()) return deleteLayer(designSel);         // the selected picture, not the drawing
+    if (designing() && selBoard()) return deleteBoard(boardSel);          // the selected artboard
     return runAct('clear');
   }
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
   if (arrows[k]) {
     e.preventDefault();
     if (designing() && nudgeMedia(...arrows[k], e.shiftKey)) return;
+    if (designing() && nudgeBoard(...arrows[k], e.shiftKey)) return;
     if (isEmpty(G())) return;
     finishPen();
     sel = null;

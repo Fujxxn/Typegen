@@ -1573,3 +1573,19 @@ body #lyProps .ly-prow.ly-mix { display: flex; flex-wrap: nowrap; align-items: c
 body #lyProps .ly-prow.ly-mix > .ly-ico { display: none; }
 body #lyProps .ly-prow.ly-mix .font-pick { flex: 1; width: auto; }
 body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
+
+/* the options bar while the Artboard tool is in hand (app-boards.js): name, resolution, size, lock, export, delete */
+#boardBar { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+#boardBar[hidden] { display: none; }
+#boardBar .tb-num { display: flex; align-items: center; position: relative; }
+#boardBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }
+#boardBar input, #boardBar select { height: 24px; background: var(--field); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; user-select: text; }
+#boardBar .tb-num input { width: 70px; padding: 0 6px 0 20px; text-align: right; font-variant-numeric: tabular-nums; }
+#boardBar .bb-name { width: 96px; padding: 0 6px; }
+#boardBar select { padding: 0 4px; max-width: 150px; }
+#boardBar input:hover, #boardBar select:hover { border-color: var(--line-2); }
+#boardBar input:focus, #boardBar select:focus { border-color: var(--accent); outline: none; }
+#boardBar input:disabled, #boardBar select:disabled { opacity: 0.45; }
+#boardBar .ly-tog { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; border-radius: 6px; }
+#boardBar .ly-tog > svg { display: block; width: 15px; height: 15px; }
+#boardBar .ly-tog[data-label]::after { content: none; }

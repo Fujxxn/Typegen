@@ -582,6 +582,7 @@ function syncOptBar() {
   $('#optTool').title = name;
   if (typeof syncTextBar === 'function') syncTextBar();
   if (typeof syncTfBar === 'function') syncTfBar();
+  if (typeof syncBoardBar === 'function') syncBoardBar();
   syncOptRoom();
 }
 // An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.

@@ -62,7 +62,7 @@ function squareToQuad(q) {
   const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
   return (u, v) => { const k = g * u + h * v + 1; return [(a * u + b * v + x0) / k, (d * u + e * v + y0) / k]; };
 }
-const designEmpty = () => font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
+const designEmpty = () => !(font.design.boards || []).length && font.design.layers.every(l => l.kind === 'ink' && isEmpty(l));
 
 function layerPath(l) {
   let e = designCache.get(l);
@@ -87,6 +87,7 @@ function designChanged(save = true, all = false) {
 function designBox() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (ax, ay, bx, by) => { if (ax < x0) x0 = ax; if (ay < y0) y0 = ay; if (bx > x1) x1 = bx; if (by > y1) y1 = by; };
+  for (const b of font.design.boards || []) add(b.x, b.y, b.x + b.w, b.y + b.h);      // (artboards count as drawing: Fit shows them)
   for (const l of font.design.layers) {
     if (!l.visible) continue;
     if (isBox(l)) { const b = quadBounds(l); add(b[0], b[1], b[2], b[3]); continue; }      // (as it sits on the canvas: turned, slanted, distorted)
@@ -112,9 +113,39 @@ function fitDesign() {
 }
 
 /* ----- the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin ----- */
+// The grid: minor lines 1 unit apart, doubled or halved to stay 10-40 px apart on screen; every 8th is a major line.
+// kind 'dots': a dot on each crossing instead (outside the artboards), a larger one on the major crossings.
+function designGrid(c, dark, kind) {
+  const z = view.z, dots = kind === 'dots';
+  let step = 1;
+  while (step * z < (dots ? 14 : 10)) step *= 2;
+  while (step > 1 / 16 && step * z >= (dots ? 56 : 40)) step /= 2;
+  const along = (s, fn) => {
+    const x0 = Math.floor(-view.x / z / s) * s, y0 = Math.floor(-view.y / z / s) * s;
+    for (let u = x0; view.x + u * z <= cw; u += s) for (let v = y0; view.y + v * z <= chh; v += s) fn(Math.round(view.x + u * z), Math.round(view.y + v * z));
+  };
+  if (dots) {
+    c.fillStyle = dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)';
+    along(step, (x, y) => c.fillRect(x, y, 1, 1));
+    c.fillStyle = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.28)';
+    along(step * 8, (x, y) => c.fillRect(x - 1, y - 1, 2, 2));
+    return;
+  }
+  const lines = (every, color) => {
+    const s = step * every, x0 = Math.floor(-view.x / z / s) * s, y0 = Math.floor(-view.y / z / s) * s;
+    c.beginPath();
+    for (let u = x0; view.x + u * z <= cw; u += s) { const x = Math.round(view.x + u * z) + 0.5; c.moveTo(x, 0); c.lineTo(x, chh); }
+    for (let u = y0; view.y + u * z <= chh; u += s) { const y = Math.round(view.y + u * z) + 0.5; c.moveTo(0, y); c.lineTo(cw, y); }
+    c.strokeStyle = color;
+    c.lineWidth = 1;
+    c.stroke();
+  };
+  lines(1, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)');
+  lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
+}
 // Painted into bgCvs (app-canvas.js) when the view changes, like the font frame's background.
 function paintDesignBackground() {
-  const z = view.z, bg = font.design.bg || '#ffffff', key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, bg].join('|');
+  const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, bg, JSON.stringify(boards)].join('|');
   if (key !== bgKey) {
     bgKey = key; bgTrace = ui.traceImg;
     if (bgCvs.width !== cv.width || bgCvs.height !== cv.height) { bgCvs.width = cv.width; bgCvs.height = cv.height; }
@@ -128,23 +159,8 @@ function paintDesignBackground() {
       for (let y = 0, r = 0; y < chh; y += 10, r++) for (let x = r % 2 * 10; x < cw; x += 20) c.fillRect(x, y, 10, 10);
     } else { c.fillStyle = bg; c.fillRect(0, 0, cw, chh); }
     const dark = bg !== 'transparent' && (parseInt(bg.slice(1, 3), 16) * 0.3 + parseInt(bg.slice(3, 5), 16) * 0.59 + parseInt(bg.slice(5, 7), 16) * 0.11) < 128;
-    if (ui.showGrid) {
-      // minor lines: 1 unit, doubled or halved to stay 10-40 px apart; every 8th is a major line
-      let step = 1;
-      while (step * z < 10) step *= 2;
-      while (step > 1 / 16 && step * z >= 40) step /= 2;
-      const lines = (every, color) => {
-        const s = step * every, x0 = Math.floor(-view.x / z / s) * s, y0 = Math.floor(-view.y / z / s) * s;
-        c.beginPath();
-        for (let u = x0; view.x + u * z <= cw; u += s) { const x = Math.round(view.x + u * z) + 0.5; c.moveTo(x, 0); c.lineTo(x, chh); }
-        for (let u = y0; view.y + u * z <= chh; u += s) { const y = Math.round(view.y + u * z) + 0.5; c.moveTo(0, y); c.lineTo(cw, y); }
-        c.strokeStyle = color;
-        c.lineWidth = 1;
-        c.stroke();
-      };
-      lines(1, dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.055)');
-      lines(8, dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.11)');
-    }
+    if (boards.length && typeof boardsBackground === 'function') boardsBackground(c, dark);      // artboards (app-boards.js): white frames, a different grid outside
+    else if (ui.showGrid) designGrid(c, dark, 'lines');
     // the origin: where a new canvas starts
     const ox = Math.round(view.x) + 0.5, oy = Math.round(view.y) + 0.5;
     c.beginPath();
@@ -414,6 +430,7 @@ function drawDesignOverlay() {
     }
     ctx.stroke();
   }
+  if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
   drawSelection();
   drawRulers();
   placeTextEditor();
@@ -749,8 +766,12 @@ function newDesignCanvas() {
 }
 
 function designMenu(e) {
-  const empty = designEmpty(), l = mediaAt(gpos(e)), ink = designInk();
+  const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
   openPop([
+    bd && { label: `Export “${bd.name}” PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
+    bd && { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
+    bd && { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
+    bd && 'sep',
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
@@ -758,6 +779,7 @@ function designMenu(e) {
     l && 'sep',
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },
+    { label: 'New artboard', kbd: 'F', run: () => setTool('board') },
     { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
     'sep',
     { label: selMedia() ? `Copy “${selMedia().name}”` : 'Copy layer drawing', kbd: 'Ctrl C', disabled: !selMedia() && isEmpty(ink), run: copyAny },

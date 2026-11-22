@@ -69,7 +69,7 @@ const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [],
 let layerSeq = 0;
 const layerId = p => p + Date.now().toString(36) + (layerSeq++).toString(36);
 const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: true, locked: false, opacity: 1, adv: 24, cells: new Set(), strokes: [], paths: [] });
-const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff' }; };
+const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
 const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'shadow', 'outline', 'bg', 'adj', 'material', 'depthMask'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
@@ -93,7 +93,7 @@ function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; return o; };
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
@@ -246,6 +246,9 @@ function cleanDesign(od) {
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
+  if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 200).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
+    id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
+    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked }));
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   for (const l of od.layers.slice(0, 200)) {

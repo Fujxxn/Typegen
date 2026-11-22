@@ -563,6 +563,7 @@ function endDrag() {
   flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)
   if (d.k === 'zoom') return zoomDragEnd(d);
   if (d.k === 'media') return mediaDragEnd(d);
+  if (d.k === 'board') return boardDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {

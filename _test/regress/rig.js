@@ -941,6 +941,59 @@
       res.checked = 'design, font, lettering x 180/220/272/400 px columns x 800/520 px tall';
       need(!Object.keys(found).length, JSON.stringify(found).slice(0, 600));
       res.ok = true;
+    } else if (scene === 'artboard') {
+      // artboards: the Artboard tool draws one (white, behind the layers), a click places one at the options bar's size,
+      // a handle resizes it, the lock keeps its size, it is saved with the project, and the grid differs outside
+      const need = (ok, msg) => { if (!ok) throw new Error('artboard: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z, bs = () => T.design.boards || [];
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 5, pointerType: 'mouse', ...more }));
+      T.setTool('board'); await wait(30);
+      need(!$('#boardBar').hidden, 'no options bar with the Artboard tool');
+      need($('#boardBar select'), 'no resolution menu in the options bar');
+      // drag: a board from corner to corner, whole pixels
+      const x0 = cr.left + cr.width * 0.3, y0 = cr.top + cr.height * 0.3;
+      pe('pointerdown', x0, y0); pe('pointermove', x0 + 100, y0 + 60); pe('pointermove', x0 + 200, y0 + 120); pe('pointerup', x0 + 200, y0 + 120); await wait(40);
+      need(bs().length === 1, 'a drag did not make an artboard: ' + bs().length);
+      const b = bs()[0], px = v => Math.round(v * 30);
+      need(Math.abs(b.w * z() - 200) < 2 && Math.abs(b.h * z() - 120) < 2, 'the board is not the size dragged: ' + b.w * z() + ' x ' + b.h * z());
+      need(Math.abs(b.w * 30 - px(b.w)) < 1e-6, 'the board size is not whole pixels');
+      res.drawn = [px(b.w), px(b.h)];
+      // the background: white inside the board, tinted outside
+      T.refresh(); await wait(30);
+      const g = cv.getContext('2d'), dpr = cv.width / cr.width, at = (sx, sy) => [...g.getImageData(Math.round((sx - cr.left) * dpr), Math.round((sy - cr.top) * dpr), 1, 1).data];
+      const inside = at(x0 + 103, y0 + 63), outside = at(x0 - 40, y0 + 63);
+      res.px = { inside, outside };
+      need(inside[0] >= 250 && inside[1] >= 250 && inside[2] >= 250, 'inside the board is not white: ' + inside);
+      need(outside[0] < inside[0] - 8, 'outside the board looks the same as inside: ' + outside);
+      // a click on empty canvas: a board at the bar's size
+      pe('pointerdown', x0 + 400, y0); pe('pointerup', x0 + 400, y0); await wait(40);
+      need(bs().length === 2, 'a click did not place an artboard');
+      res.clicked = [px(bs()[1].w), px(bs()[1].h)];
+      need(res.clicked[0] === 1080 && res.clicked[1] === 1080, 'the clicked board is not 1080 x 1080: ' + res.clicked);
+      // the options bar: a preset sets the size
+      const sel = $('#boardBar select'), opt = [...sel.options].findIndex(o => /Story/.test(o.textContent));
+      sel.value = sel.options[opt].value; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(px(bs()[1].w) === 1080 && px(bs()[1].h) === 1920, 'the Story preset did not size the board: ' + px(bs()[1].w) + ' x ' + px(bs()[1].h));
+      // the first board's bottom-right handle widens it
+      const [nx, ny] = scr(b.x + b.w / 2, b.y + b.h / 2); pe('pointerdown', nx, ny); pe('pointerup', nx, ny); await wait(30);
+      const [hx, hy] = scr(b.x + b.w, b.y + b.h);
+      pe('pointerdown', hx, hy); need(T.drag && T.drag.k === 'board' && T.drag.handle === 2, 'no resize handle on the selected board');
+      pe('pointermove', hx + 60, hy); pe('pointerup', hx + 60, hy); await wait(30);
+      need(Math.abs(b.w * z() - 260) < 2, 'the handle did not widen the board by 60 px: ' + b.w * z());
+      // locked: no handle, the size stays
+      [...document.querySelectorAll('#boardBar button')].find(x => /Lock size/.test(x.title)).click(); await wait(30);
+      need(b.locked, 'the lock button did not lock the board');
+      const w0 = b.w, [lx, ly] = scr(b.x + b.w, b.y + b.h);
+      pe('pointerdown', lx - 2, ly - 2); pe('pointermove', lx + 58, ly + 28); pe('pointerup', lx + 58, ly + 28); await wait(30);
+      need(bs().length === 2 && selBoard() === b, 'a press inside a locked board did not select it');
+      need(b.w === w0, 'a locked board was resized');
+      need([...document.querySelectorAll('#boardBar input[type=number]')].every(i => i.disabled), 'the size fields of a locked board can be typed in ');
+      // saved with the project
+      const saved = JSON.parse(T.serialize()).design.boards;
+      need(saved && saved.length === 2 && saved[0].locked, 'the boards are not saved');
+      res.ok = true;
     } else if (scene === 'transform') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // pictures and text turn and slant: the round handle turns, the options bar has the numbers, hit tests and corners follow
@@ -1607,6 +1660,17 @@
       need(btn('Detect depth'), 'no Detect depth button');
       window.__depthCalls = 0;
       btn('Detect depth').click();
+      if (scene === 'depth') {
+        // Cancel while it works (the stub takes 300 ms): back to Detect, no error, nothing stored; then detect for real
+        await until(() => btn('Cancel'), 15000, 'no Cancel while detecting');
+        btn('Cancel').click();
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && btn('Detect depth'), 15000, 'Cancel did not stop the detection');
+        await wait(400);
+        need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
+        need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
+        window.__depthCalls = 0;
+        btn('Detect depth').click();
+      }
       if (scene === 'depth-fail') {
         await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
@@ -1624,11 +1688,14 @@
       const grey = T.mediaFrame(l);
       need(px(grey, 0.5, 0.02)[0] < 30 && px(grey, 0.5, 0.98)[0] > 225, 'the depth view is not dark at the top and light at the bottom');
       need(T.mediaFrame(l, true).tagName === 'IMG', 'the depth view reaches an export');
+      T.selectLayer(l.id); copyAny();
+      need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
       btn('Show depth').click(); await wait(100);
       need(!l._depthView, 'Show depth did not switch back');
       need(!('_depthView' in JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id)), 'the depth view is saved with the project');
       // Split by depth: a copy above with the near part only
       const n0 = T.design.layers.length;
+      l.shadow = { on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
       btn('Split by depth').click(); await wait(150);
       need(T.design.layers.length === n0 + 1, 'Split did not add a layer');
       const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
@@ -1636,6 +1703,9 @@
       need(top.x === l.x && top.y === l.y, 'the split layer moved');
       const cut = T.mediaFrame(top);
       need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the split layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
+      need(cut.width === 2400 && cut.height === 1800, 'the split copy lost resolution: ' + cut.width + ' x ' + cut.height);
+      top.shadow.on = false;
+      need(l.shadow.on, 'switching the split copy\'s shadow off switched the original\'s off too');
       // the Far slider narrows the kept part, on the split layer only
       await wait(150);
       const far = $$('#lyProps .vfield').find(f => /^Far/.test(f.title));
@@ -1660,17 +1730,6 @@
       const top2 = T.design.layers.find(x => x.depthMask);
       need(top2, 'the depth mask was not saved');
       T.mediaFrame(top2);
-      if (scene === 'depth') {
-        // Cancel while it works (the stub takes 300 ms): back to Detect, no error, nothing stored; then detect for real
-        await until(() => btn('Cancel'), 15000, 'no Cancel while detecting');
-        btn('Cancel').click();
-        await until(() => DEPTH.get(l.media.id)?.status === 'none' && btn('Detect depth'), 15000, 'Cancel did not stop the detection');
-        await wait(400);
-        need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
-        need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
-        window.__depthCalls = 0;
-        btn('Detect depth').click();
-      }
       await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 15000, 'the reopened split layer does not draw');
       need(px(T.mediaFrame(top2), 0.5, 0.05)[3] === 0, 'the reopened mask is wrong');
       need(window.__depthCalls === 1, 'opening the project ran the model again');
@@ -1688,14 +1747,8 @@
     if (new URLSearchParams(location.search).has('locks')) { locksMode().catch(e => out('ERROR ' + (e && e.message || e))); return; }
     try {
       const q = new URLSearchParams(location.search).get('only'), ids = q ? q.split(',') : undefined;
-      T.selectLayer(l.id); copyAny();
-      need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
       const first = pass(ids, true), second = pass(ids, false);      // the whole run twice in one load
       for (const k in first) if (!CASES.find(c => c.id === k).coldOnly && (first[k].hash !== second[k].hash || first[k].n !== second[k].n)) throw new Error('nondeterministic: ' + k);
     } catch (e) { out('ERROR ' + (e && e.message || e)); }
   });
 })();
-      l.shadow = { on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
-      need(cut.width === 2400 && cut.height === 1800, 'the split copy lost resolution: ' + cut.width + ' x ' + cut.height);
-      top.shadow.on = false;
-      need(l.shadow.on, 'switching the split copy\'s shadow off switched the original\'s off too');
