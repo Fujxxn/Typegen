@@ -223,7 +223,7 @@ function paintLayer(c, l, forExport, plain) {
       else textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
     }
   } else {
-    const src = mediaFrame(l);
+    const src = mediaFrame(l, forExport);
     if (src) {
       if (sh.on) shadowOn();
       c.translate(l.x + l.w / 2, l.y + l.h / 2);
@@ -255,7 +255,7 @@ function paintWarped(c, l, forExport, k) {
   if (!map) return null;
   let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
   if (l.kind === 'media') {
-    tex = mediaFrame(l);
+    tex = mediaFrame(l, forExport);
     if (!tex) return null;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
     fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
@@ -712,7 +712,7 @@ function duplicateLayer(id) {
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
-    : { ...l, id: layerId('M'), media: { ...l.media }, x: l.x + 1, y: l.y + 1 };
+    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.depthMask ? { depthMask: { ...l.depthMask } } : {}), x: l.x + 1, y: l.y + 1 };
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

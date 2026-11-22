@@ -106,11 +106,11 @@ async function mediaLoad(id) {
 
 /* ----- what the canvas draws ----- */
 // the picture to draw for a media layer now (a GIF's frame for this moment, the video element), or null while loading
-function mediaFrame(l) {
+function mediaFrame(l, forExport) {
   const e = MEDIA.get(l.media.id);
   if (!e) { mediaLoad(l.media.id); return null; }
   if (e.status !== 'ready') return null;
-  if (e.type === 'image') return e.img;
+  if (e.type === 'image') return depthSource(l, e.img, forExport);      // (through its depth mask or as its depth view: app-depth.js)
   if (e.type === 'video') return e.video.readyState >= 2 ? e.video : null;
   const t = (l.paused ? (l._pt || 0) : performance.now()) % e.total, fs = e.frames;
   let lo = 0, hi = fs.length - 1;
@@ -219,6 +219,7 @@ async function mediaPrepareEmbed() {
     if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
     bytes += e.blob.size;
   }
+  await depthPrepareEmbed(font.design.layers.filter(depthIsPic).map(l => l.media.id));      // (each picture's depth map, app-depth.js)
   if (bytes > 50e6) toast(`This project carries ${Math.round(bytes / 1e6)} MB of pictures and videos: the file will be large`, 5000);
 }
 function mediaEmbed(design) {
@@ -226,7 +227,7 @@ function mediaEmbed(design) {
   let any = false;
   for (const l of design.layers) {
     const e = l.kind === 'media' && MEDIA.get(l.media.id);
-    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name }; any = true; }
+    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name }; any = true; const d = depthEmbedUrl(l.media.id); if (d) o[l.media.id].depth = d; }
   }
   return any ? o : null;
 }
@@ -239,6 +240,7 @@ async function mediaImport(map) {
       const blob = await (await fetch(m.url)).blob();
       await mediaPut(id, { blob, name: String(m.name || 'media').slice(0, 40), kind: blob.type.startsWith('video/') ? 'video' : 'image' });
       MEDIA.delete(id);                 // loaded again from the store on the next draw
+      if (m.depth) await depthImport(id, m.depth);
     } catch (err) { /* left as missing */ }
   }
   draw();
