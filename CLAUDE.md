@@ -114,7 +114,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `node _test/regress/run.js --locks` / `--fork` | lock routing, isolation, forks | ~2 min |
 | `node _test/regress/run.js --as-locked [--write]` | the user's REAL locks/forks from `engines/` vs `baseline-locked.json` | ~1 min |
 | `node _test/regress/ui.js <scene>` | headless UI scenes (menubar, prefs, nopadlocks, toast, …), screenshots in `_test/regress/ui-shots/` | ~30 s each |
-| `node _test/tools/perf.js [ui|switcher|nodeopen|jobs] [--profile]` | real-clock timings in headless Edge over DevTools, each scenario three ways (first session, after idle, second session): `ui` startup + every panel's first/second open, `switcher` open / scroll steps, `jobs` each background picture job, `--profile` adds the functions that took the most time. `--root <dir>` measures another copy, e.g. an old commit | ~1–2 min |
+| `node _test/tools/perf.js [ui|switcher|nodeopen|jobs|many] [--profile]` | real-clock timings in headless Edge over DevTools, each scenario three ways (first session, after idle, second session): `ui` startup + every panel's first/second open, `switcher` open / scroll steps, `jobs` each background picture job, `many` a 3000-layer, 150-artboard design (paint, pan, Layers panel, undo), `--profile` adds the functions that took the most time. `--root <dir>` measures another copy, e.g. an old commit | ~1–2 min |
 | `node _test/tools/map.js --check` | `docs/map/` matches the code (exit 1 if stale; plain run rewrites it) | <1 s |
 
 ## Brush locks: how to change a brush

@@ -24,7 +24,7 @@ function setDesignUI(o) {
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
 const isBox = l => l.kind === 'media' || l.kind === 'text';
-const boxOf = l => l.kind === 'text' ? { x: l.x, y: l.y, w: textLayout(l).w, h: textLayout(l).h } : { x: l.x, y: l.y, w: l.w, h: l.h };
+const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
 // box's centre. The box itself (x, y, w, h) stays upright; drawing, hit tests and handles go through this matrix.
@@ -80,6 +80,66 @@ function layerPath(l) {
   }
   return e;
 }
+// [x0, y0, x1, y1] round a drawing layer's ink (curve handles included, so never too small), or null when empty.
+// Kept with its contours, so it is worked out once per change, not once per frame.
+function inkBounds(l) {
+  const e = layerPath(l);
+  if (e.bb === undefined) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const c of e.cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
+      const x = s[i], y = s[i + 1];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    e.bb = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  }
+  return e.bb;
+}
+
+/* ----- many layers: only what is on screen is painted ----- */
+// Photoshop slows down with many layers because it composites, thumbnails and keeps history for all of them. Here a
+// layer whose bounds (plus what it paints outside them: shadow, outline, blur, a material's rim, a text panel) lie
+// outside the view is skipped, so a canvas of thousands of layers costs only what is in view.
+function layerReach(l) {
+  let r = 0;
+  if (l.shadow && l.shadow.on) { const s = layerShadow(l); r += Math.abs(s.x) + Math.abs(s.y) + s.blur * 2; }
+  if (l.outline && l.outline.on) r += layerOutline(l).width * 2;
+  if (l.adj && !l.adj.off && l.adj.blur > 0) r += l.adj.blur * 3;
+  if (l.material && l.material.type !== 'none') r += 2;
+  return r;
+}
+// the part of canvas c that is visible, in units, or null when it cannot be told (a turned transform)
+function visibleRect(c) {
+  const t = c.getTransform();
+  if (t.b || t.c || !t.a || !t.d) return null;
+  return [-t.e / t.a, -t.f / t.d, (c.canvas.width - t.e) / t.a, (c.canvas.height - t.f) / t.d];
+}
+function layerInView(l, vr) {
+  if (!isBox(l) && !designCache.has(l)) return true;      // (ink not worked out yet, e.g. the stroke being drawn: paintLayer builds it once)
+  // (plain upright text: its last layout's size, without working out the layout's key again - a changed size shows
+  // when it is next painted, and the padding below allows for twice the box)
+  const tl = l.kind === 'text' && !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l)) ? textCache.get(l) : null;
+  const bb = tl ? [l.x, l.y, l.x + tl.w, l.y + tl.h] : isBox(l) ? quadBounds(l) : inkBounds(l);
+  if (!bb) return false;                                   // (an empty drawing layer paints nothing)
+  let pad = layerReach(l);
+  if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + l.size;      // (echoes, overhangs and a background panel reach past the box)
+  return bb[2] + pad >= vr[0] && bb[0] - pad <= vr[2] && bb[3] + pad >= vr[1] && bb[1] - pad <= vr[3];
+}
+
+// Undo and redo load the drawing anew, so every layer is a new object and its ink would be built again by the brush
+// engine: slow with many layers. A drawing layer whose saved form, brushes, style and metrics are unchanged keeps its
+// worked-out ink instead (designKeep before the load, designReuse after it).
+const inkJSON = l => JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v));
+const inkWorld = () => JSON.stringify([font.style, font.brushes, font.metrics, font.locks]);
+function designKeep() {
+  if (!font.design) return null;
+  const map = new Map();
+  for (const l of font.design.layers) if (l.kind === 'ink') { const e = designCache.get(l); if (e) map.set(inkJSON(l), e); }
+  return map.size ? { world: inkWorld(), map } : null;
+}
+function designReuse(keep) {
+  if (!keep || !font.design || inkWorld() !== keep.world) return;
+  for (const l of font.design.layers) if (l.kind === 'ink') { const e = keep.map.get(inkJSON(l)); if (e) designCache.set(l, e); }
+}
 // all: every layer's ink is stale (a brush or the style changed), not just the layer being drawn on
 function designChanged(save = true, all = false) {
   if (all) designCache = new WeakMap(); else designCache.delete(designInk());
@@ -98,7 +158,8 @@ function designBox() {
   for (const l of font.design.layers) {
     if (!l.visible) continue;
     if (isBox(l)) { const b = quadBounds(l); add(b[0], b[1], b[2], b[3]); continue; }      // (as it sits on the canvas: turned, slanted, distorted)
-    for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) add(s[i], s[i + 1], s[i], s[i + 1]);
+    const b = inkBounds(l);
+    if (b) add(b[0], b[1], b[2], b[3]);
   }
   return x0 <= x1 ? [x0, y0, x1, y1] : null;
 }
@@ -386,6 +447,8 @@ function scratchFor(c) {
 function drawDesignLayers(c, forExport, only) {
   if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
   const ls = font.design.layers;
+  // (off-screen layers skipped; not for an export, nor while an artboard drags its drawing layers along un-moved)
+  const vr = !forExport && !(drag && drag.k === 'board') ? visibleRect(c) : null;
   let moving = false;
   for (let i = 0; i < ls.length;) {
     const base = ls[i];
@@ -394,6 +457,7 @@ function drawDesignLayers(c, forExport, only) {
     const clips = ls.slice(i + 1, j).filter(l => l.visible);
     i = j;
     if (!base.visible || (only && base.board !== only)) continue;
+    if (vr && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
     const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } };
     if (!clips.length) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';

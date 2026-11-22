@@ -21,27 +21,47 @@ let lyTimer = 0;
 
 function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers, 120); }
 
-// a small picture of the layer: its media frame, or its ink fitted in
-function layerThumb(l) {
+/* ----- many layers: rows kept, thumbnails painted only when they scroll into view ----- */
+// Photoshop slows down with many layers partly because it draws and updates a thumbnail for every one. Here a row is
+// built once and kept while its layer looks the same, and its thumbnail is painted the first time it is on screen.
+const rowOf = new WeakMap();           // layer -> its row in the panel
+let inkStamp = 0;
+const stampOf = e => e._n || (e._n = ++inkStamp);      // (an id for one worked-out ink: a new one when the ink changes)
+const lyHasFx = l => !!((l.shadow && l.shadow.on) || (l.outline && l.outline.on) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
+// what the row shows apart from the ink: name, eye, lock, play, opacity, fx, and (text, pictures) the layer itself
+const rowKey = l => [l.name, l.visible, l.locked, l.paused, l.opacity, lyHasFx(l), l.kind === 'ink' ? l.color || '' : inkJSON(l)].join('\u0001');
+function rowFresh(row, l) {
+  if (!row) return false;
+  if (row.querySelector('.ly-rename')) return true;          // (being renamed: left alone)
+  if (row._key !== rowKey(l)) return false;
+  if (row._thumb === undefined) return true;                // (thumbnail not painted yet: it will be, from the layer as it is then)
+  if (l.kind === 'ink') { const e = designCache.get(l); return !!e && row._thumb === stampOf(e); }
+  return row._thumb !== 'missing';                           // (a picture still loading when painted: paint it again)
+}
+const thumbIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => {
+  for (const en of es) if (en.isIntersecting) { thumbIO.unobserve(en.target); if (en.target._paint) en.target._paint(); }
+}, { root: lyList, rootMargin: '200px 0px' }) : null;
+// a small picture of the layer: its media frame, or its ink fitted in. Painted when first on screen.
+function layerThumb(l, row) {
   const c = document.createElement('canvas'), W = 34, H = 24, d = window.devicePixelRatio || 1;
   c.width = W * d; c.height = H * d; c.className = 'ly-thumb';
+  c._paint = () => { c._paint = null; paintThumb(c, l, row, W, H, d); };
+  if (thumbIO) thumbIO.observe(c); else c._paint();
+  return c;
+}
+function paintThumb(c, l, row, W, H, d) {
   const g = c.getContext('2d');
-  g.scale(d, d);
+  g.setTransform(d, 0, 0, d, 0, 0);
   let bx;
   if (isBox(l)) bx = boxOf(l) && [l.x, l.y, l.x + boxOf(l).w, l.y + boxOf(l).h];      // (the thumbnail shows the layer upright)
-  else {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const ct of layerPath(l).cs) for (const s of ct) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
-    if (x0 > x1) return c;
-    bx = [x0, y0, x1, y1];
-  }
+  else { bx = inkBounds(l); row._thumb = stampOf(layerPath(l)); if (!bx) return; }
+  if (!bx) { row._thumb = 'ok'; return; }
   const w = Math.max(bx[2] - bx[0], 0.01), h = Math.max(bx[3] - bx[1], 0.01), k = Math.min((W - 4) / w, (H - 4) / h);
   g.translate((W - w * k) / 2 - bx[0] * k, (H - h * k) / 2 - bx[1] * k);
   g.scale(k, k);
-  if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); }
-  else if (l.kind === 'text') textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); });
+  if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = src ? 'ok' : 'missing'; }
+  else if (l.kind === 'text') { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); row._thumb = 'ok'; }
   else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
-  return c;
 }
 
 function renderLayers() {
@@ -52,93 +72,14 @@ function renderLayers() {
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;
   const rows = [], shown = new Set();
+  boardRowsUsed.clear();
   let inBoard = null;
   for (let i = ls.length - 1; i >= 0; i--) {
-    const l = ls[i], row = document.createElement('div');
+    const l = ls[i];
+    let row = rowOf.get(l);
+    if (!rowFresh(row, l)) { row = layerRow(l); rowOf.set(l, row); }      // (a row whose layer did not change is kept, thumbnail and all)
     row.className = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
-    row.dataset.id = l.id;
-    row.draggable = true;
-    const eye = document.createElement('button');
-    eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = l.visible ? 'Hide' : 'Show';
-    // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step)
-    eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); eyeSweep(l); });
-    eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
-    const name = document.createElement('span');
-    name.className = 'ly-name'; name.textContent = l.name;
-    name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
-    name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
-    // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
-    name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
-    name.setAttribute('aria-label', l.name + ', ' + name.title.split(' (')[0].toLowerCase() + (l.visible ? '' : ', hidden') + (l.locked ? ', locked' : ''));
-    name.addEventListener('keydown', ev => {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); row.click(); }
-      else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); renameLayer(l, name); }
-      else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
-        const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)];
-        ev.preventDefault(); ev.stopPropagation();
-        if (to) to.focus();
-      }
-    });
-    row.append(eye, layerThumb(l), name);
-    if (l.kind === 'media' && l.media.type !== 'image') {
-      const play = document.createElement('button');
-      play.className = 'ly-btn'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
-      play.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { paused: !l.paused }, false); };
-      row.append(play);
-    }
-    // on the row itself: fx when the layer has effects (a click shows them), and its opacity (drag it sideways)
-    if ((l.shadow && l.shadow.on) || (l.outline && l.outline.on) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off)) {
-      const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to see them in Properties' });
-      fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); lyFolded.delete('proc'); togglePanel('props', true); const at = slotOf('props'); if (at) { at.slot.active = 'props'; relayout(); } renderLayers(); };
-      row.append(fx);
-    }
-    const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
-    op.addEventListener('click', ev => ev.stopPropagation());
-    op.addEventListener('pointerdown', ev => {
-      if (ev.button) return;
-      ev.preventDefault(); ev.stopPropagation();
-      const x0 = ev.clientX, o0 = l.opacity;
-      const move = e2 => { propStart(); l.opacity = clamp(Math.round((o0 + (e2.clientX - x0) / 120) * 100) / 100, 0, 1); op.textContent = Math.round(l.opacity * 100) + '%'; op.classList.toggle('set', l.opacity < 0.995); draw(); };
-      const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); document.body.classList.remove('scrubbing'); if (l.opacity !== o0) propEnd(); };
-      document.body.classList.add('scrubbing');
-      addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
-    });
-    row.append(op);
-    // on every row: duplicate and delete (the same as the layer menu's; Ctrl Z brings a deleted layer back)
-    for (const [icon, title, run] of [['dup', 'Duplicate', duplicateLayer], ['trash', 'Delete', deleteLayer]]) {
-      const b = mk('button', { className: 'ly-btn ly-act', type: 'button', innerHTML: lyIcon(icon), title });
-      b.onclick = ev => { ev.stopPropagation(); run(l.id); };
-      row.append(b);
-    }
-    const lock = document.createElement('button');
-    lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
-    lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
-    row.append(lock);
-    row.onclick = () => {
-      if (isBox(l)) moveToolFor();
-      else if (tool === 'move' && toolBeforeMove) setTool(toolBeforeMove);      // back to drawing on a drawing layer
-      selectLayer(l.id);
-    };
-    row.oncontextmenu = ev => { ev.preventDefault(); selectLayer(l.id); layerMenu(ev.clientX, ev.clientY); };
-    row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', l.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
-    row.addEventListener('dragend', () => row.classList.remove('dragging'));
-    row.addEventListener('dragover', ev => {
-      if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return;
-      ev.preventDefault();
-      const r = row.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
-      row.classList.toggle('drop-above', above); row.classList.toggle('drop-below', !above);
-    });
-    row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
-    row.addEventListener('drop', ev => {
-      const id = ev.dataTransfer.getData('text/x-typegen-layer');
-      if (!id) return;
-      ev.preventDefault(); ev.stopPropagation();
-      const r = row.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
-      const from = layerIndex(id);
-      let to = layerIndex(l.id) + (above ? 1 : 0);      // (higher in the panel = higher in the stack)
-      if (from < to) to--;
-      moveLayer(id, to);
-    });
+    row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
     if (bd && bd.id !== inBoard) rows.push(boardRow(bd));
     if (bd) { row.classList.add('ly-in'); shown.add(bd.id); }
@@ -146,7 +87,12 @@ function renderLayers() {
     rows.push(row);
   }
   for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
-  lyList.replaceChildren(...rows);
+  const now = lyList.children;
+  if (now.length !== rows.length || rows.some((r, k) => now[k] !== r)) {      // (nothing moved: the rows stay put)
+    const keep = new Set(rows);
+    if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
+    lyList.replaceChildren(...rows);
+  }
   renderLyTop();
   const i = layerIndex(cur.id);
   $('#lyUp').disabled = i >= ls.length - 1;
@@ -156,8 +102,107 @@ function renderLayers() {
   if (layout.material.open) syncMaterial();
 }
 
+// one layer's row, built once and kept while the layer shows the same (rowFresh)
+function layerRow(l) {
+  const row = document.createElement('div'), cur = currentLayer();
+  row.dataset.id = l.id;
+  row.draggable = true;
+  const eye = document.createElement('button');
+  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = l.visible ? 'Hide' : 'Show';
+  // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step)
+  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); eyeSweep(l); });
+  eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
+  const name = document.createElement('span');
+  name.className = 'ly-name'; name.textContent = l.name;
+  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+  name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
+  // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
+  name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
+  name.setAttribute('aria-label', l.name + ', ' + name.title.split(' (')[0].toLowerCase() + (l.visible ? '' : ', hidden') + (l.locked ? ', locked' : ''));
+  name.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); row.click(); }
+    else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); renameLayer(l, name); }
+    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)];
+      ev.preventDefault(); ev.stopPropagation();
+      if (to) to.focus();
+    }
+  });
+  row.append(eye, layerThumb(l, row), name);
+  if (l.kind === 'media' && l.media.type !== 'image') {
+    const play = document.createElement('button');
+    play.className = 'ly-btn'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
+    play.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { paused: !l.paused }, false); };
+    row.append(play);
+  }
+  // on the row itself: fx when the layer has effects (a click shows them), and its opacity (drag it sideways)
+  if (lyHasFx(l)) {
+    const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to see them in Properties' });
+    fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); lyFolded.delete('proc'); togglePanel('props', true); const at = slotOf('props'); if (at) { at.slot.active = 'props'; relayout(); } renderLayers(); };
+    row.append(fx);
+  }
+  const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
+  op.addEventListener('click', ev => ev.stopPropagation());
+  op.addEventListener('pointerdown', ev => {
+    if (ev.button) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const x0 = ev.clientX, o0 = l.opacity;
+    const move = e2 => { propStart(); l.opacity = clamp(Math.round((o0 + (e2.clientX - x0) / 120) * 100) / 100, 0, 1); op.textContent = Math.round(l.opacity * 100) + '%'; op.classList.toggle('set', l.opacity < 0.995); draw(); };
+    const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); document.body.classList.remove('scrubbing'); if (l.opacity !== o0) propEnd(); };
+    document.body.classList.add('scrubbing');
+    addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
+  });
+  row.append(op);
+  // on every row: duplicate and delete (the same as the layer menu's; Ctrl Z brings a deleted layer back)
+  for (const [icon, title, run] of [['dup', 'Duplicate', duplicateLayer], ['trash', 'Delete', deleteLayer]]) {
+    const b = mk('button', { className: 'ly-btn ly-act', type: 'button', innerHTML: lyIcon(icon), title });
+    b.onclick = ev => { ev.stopPropagation(); run(l.id); };
+    row.append(b);
+  }
+  const lock = document.createElement('button');
+  lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
+  lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
+  row.append(lock);
+  row.onclick = () => {
+    if (isBox(l)) moveToolFor();
+    else if (tool === 'move' && toolBeforeMove) setTool(toolBeforeMove);      // back to drawing on a drawing layer
+    selectLayer(l.id);
+  };
+  row.oncontextmenu = ev => { ev.preventDefault(); selectLayer(l.id); layerMenu(ev.clientX, ev.clientY); };
+  row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', l.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
+  row.addEventListener('dragend', () => row.classList.remove('dragging'));
+  row.addEventListener('dragover', ev => {
+    if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return;
+    ev.preventDefault();
+    const r = row.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
+    row.classList.toggle('drop-above', above); row.classList.toggle('drop-below', !above);
+  });
+  row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
+  row.addEventListener('drop', ev => {
+    const id = ev.dataTransfer.getData('text/x-typegen-layer');
+    if (!id) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const r = row.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
+    const from = layerIndex(id);
+    let to = layerIndex(l.id) + (above ? 1 : 0);      // (higher in the panel = higher in the stack)
+    if (from < to) to--;
+    moveLayer(id, to);
+  });
+  row._key = rowKey(l);
+  return row;
+}
+
 // an artboard's row in the Layers panel: its name and size; a click (or Enter) selects the board
+const boardRowsUsed = new Set();      // (rows handed out in this render)
+const boardRowOf = new WeakMap();      // artboard -> its row, kept while its name, size and selection stay
 function boardRow(b) {
+  const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b].join(''), had = boardRowOf.get(b);
+  if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a board shown twice, its layers apart: a second row)
+  const row = boardRowBuild(b);
+  row._key = key; boardRowOf.set(b, row); boardRowsUsed.add(row);
+  return row;
+}
+function boardRowBuild(b) {
   const [pw, ph] = boardPx(b), row = mk('div', { className: 'ly-frame' + (selBoard() === b ? ' on' : ''), title: b.name + ': artboard (click to select it)', tabIndex: 0 });
   row.dataset.board = b.id; row.setAttribute('role', 'button');
   row.append(mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),

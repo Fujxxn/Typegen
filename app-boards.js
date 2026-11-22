@@ -149,12 +149,7 @@ const boardOf = l => (l && l.board && boardById(l.board)) || null;
 const boardKids = id => font.design.layers.filter(l => l.board === id);
 // [x0, y0, x1, y1] round a layer as it sits on the canvas, or null (an empty drawing layer)
 function layerBounds(l) {
-  if (isBox(l)) return quadBounds(l);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {
-    if (s[i] < x0) x0 = s[i]; if (s[i] > x1) x1 = s[i]; if (s[i + 1] < y0) y0 = s[i + 1]; if (s[i + 1] > y1) y1 = s[i + 1];
-  }
-  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+  return isBox(l) ? quadBounds(l) : inkBounds(l);      // (ink bounds are kept with the ink: app-design.js)
 }
 // every layer joins the top board under the middle of its bounds, or none; an empty drawing layer keeps its board
 // (it is where the next stroke on that board goes). true: something changed

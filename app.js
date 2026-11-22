@@ -441,23 +441,34 @@ const cpLabel = cp => 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
 
 /* ---------------- history & persistence ---------------- */
 
+// Undo keeps up to 80 steps, but never more than HIST_BUDGET characters in all (Photoshop's history states fill memory
+// on a big file; here the oldest steps go first).
+const HIST_BUDGET = 120e6;
+function histTrim() {
+  let n = 0;
+  for (const s of hist) n += s.length;
+  for (const s of fut) n += s.length;
+  while (hist.length > 1 && (hist.length > 80 || n > HIST_BUDGET)) n -= hist.shift().length;
+}
 function checkpoint() {
   hist.push(serialize());
-  if (hist.length > 80) hist.shift();
   fut.length = 0;
+  histTrim();
   syncUndo();
 }
 function undo() {
   if (!hist.length) return;
   fut.push(serialize());
+  const keep = typeof designKeep === 'function' ? designKeep() : null;      // (unchanged drawing layers keep their ink: app-design.js)
   font = keepState(deserialize(hist.pop()));
-  afterLoad(false);
+  afterLoad(false, keep);
 }
 function redo() {
   if (!fut.length) return;
   hist.push(serialize());
+  const keep = typeof designKeep === 'function' ? designKeep() : null;
   font = keepState(deserialize(fut.pop()));
-  afterLoad(false);
+  afterLoad(false, keep);
 }
 
 let saveTimer = 0;
@@ -833,12 +844,13 @@ function fontChanged() {
   drawPreview();
   scheduleSave();
 }
-function afterLoad(refit = true) {
+function afterLoad(refit = true, keep = null) {
   Locks.warnings.clear();               // (a new project: the last one's padlock warnings go; its draws add its own)
   Locks.lockAll(font);
   Locks.preload(font);
   cache.clear();
   designCache = new WeakMap();          // (designSel stays: undo keeps the picture selected; selMedia() checks it is still there)
+  if (keep) designReuse(keep);          // (undo / redo: drawing layers that did not change keep their ink)
   pieceLoaded();
   if (!font.glyphs[curCp] && !SET_CPS.has(curCp)) curCp = 65;
   sel = null;
