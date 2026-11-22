@@ -152,12 +152,14 @@ async function addMediaFiles(files, at) {
     // files keep the converted file
     const slow = setTimeout(() => toast('Converting ' + orig.name + '…', 8000), 400);
     try { f = await TGIos.prepare(orig); } catch (err) { clearTimeout(slow); bad.push([orig.name, String(err && err.message || err)]); continue; }
+    const photoDepth = kind === 'image' ? await TGIos.photoDepth(orig).catch(() => null) : null;      // (an iPhone Portrait photo's own depth map)
     clearTimeout(slow);
     try { e = await decodeMedia(f, kind, f.name); } catch (err) { bad.push([orig.name, kind === 'video' ? await TGIos.videoProblem(orig).catch(() => '') : '']); continue; }
     const id = layerId('m');
     Object.assign(e, { status: 'ready', blob: f });
     MEDIA.set(id, e);
     mediaPut(id, { blob: f, name: f.name, kind }).catch(() => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
+    if (photoDepth) depthAdopt(id, photoDepth, 'iphone');
     // 1:1 at 100% zoom, shrunk to fit in 70% of the view
     let w = e.pw / Z100, h = e.ph / Z100;
     const k = Math.min(1, 0.7 * cw / view.z / w, 0.7 * chh / view.z / h);

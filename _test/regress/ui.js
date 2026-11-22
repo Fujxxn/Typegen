@@ -5,12 +5,12 @@ const fs = require('fs'), path = require('path'), cp = require('child_process'),
 const root = path.resolve(__dirname, '..', '..'), EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const args = process.argv.slice(2), shots = args.includes('--shots'), pick = args.find(a => !a.startsWith('--'));
 const SCENES = [
-  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['artboard', ''], ['distort', ''], ['reach', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''], ['depth', ''], ['depth-fail', ''], ['ios', ''],
+  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['artboard', ''], ['distort', ''], ['reach', ''], ['design', ''], ['layers', ''], ['looks', ''], ['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''], ['depth', ''], ['depth-fail', ''], ['ios', ''], ['ios-depth', ''],
 ];
 const run = (scene, unlock, extra) => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));
   const url = 'file:///' + path.join(root, 'index.html').split(path.sep).join('/') + '?regress&ui=' + scene + (scene.startsWith('depth') ? '&depth=' + (scene === 'depth-fail' ? 'fail' : 'stub') : '') + (unlock ? '&unlock=' + encodeURIComponent(unlock) : '');
-  const r = cp.spawnSync(EDGE, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=60000', ...extra, url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 });
+  const r = cp.spawnSync(EDGE, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=' + (scene === 'ios-depth' ? 600000 : 60000), ...extra, url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 });
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* edge may still hold it */ }
   return r;
 };

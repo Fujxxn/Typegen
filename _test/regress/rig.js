@@ -1838,6 +1838,43 @@
       // 5. a HEIC traced over in font mode goes through the same converter
       need(typeof TGIos.prepare === 'function', 'no converter');
       res.ok = true; res.layers = medias().map(x => x.name + ' ' + T.MEDIA.get(x.media.id).pw + 'x' + T.MEDIA.get(x.media.id).ph);
+    } else if (scene === 'ios-depth') {
+      // an iPhone Portrait photo brings its own depth (ios-media.js photoDepth, app-depth.js depthAdopt): ready the moment
+      // it is placed, the same as pillow-heif's decode of that depth picture (fixtures/portrait-pug-depth.png), kept in
+      // storage, and the Depth menu opens with no model run
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const bytesOf = url => new Promise((r2, j2) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => r2(new Uint8Array(x.response)); x.onerror = () => j2(new Error('cannot read ' + url)); x.send(); });
+      window.__depthCalls = 0;
+      await T.addMediaFiles([new File([await bytesOf('_test/regress/fixtures/portrait-pug.heic')], 'IMG_0420.HEIC')], [0, 0]);
+      const l = T.design.layers.find(x => x.name === 'IMG_0420');
+      need(l, 'the Portrait photo was not placed: ' + $('#toast').textContent);
+      const e = DEPTH.get(l.media.id);
+      need(e && e.status === 'ready' && e.source === 'iphone' && e.map, 'the photo\'s own depth was not taken: ' + (e && e.status));
+      need(e.map.w === 768 && e.map.h === 576, 'the depth map has the wrong size: ' + e.map.w + ' x ' + e.map.h);
+      // the same picture as pillow-heif decodes it: correlation of the two (ours is stretched to 0..1)
+      const ref = await new Promise((r2, j2) => { const im = new Image(); im.onload = () => r2(im); im.onerror = j2; im.src = '_test/regress/fixtures/portrait-pug-depth.png'; });
+      const c = document.createElement('canvas'); c.width = 768; c.height = 576; const g = c.getContext('2d'); g.drawImage(ref, 0, 0);
+      const rd = g.getImageData(0, 0, 768, 576).data, n = 768 * 576;
+      let sa = 0, sb = 0, sab = 0, saa = 0, sbb = 0;
+      for (let i = 0; i < n; i++) { const a = e.map.data[i], b2 = rd[i * 4]; sa += a; sb += b2; sab += a * b2; saa += a * a; sbb += b2 * b2; }
+      const corr = (sab - sa * sb / n) / Math.sqrt((saa - sa * sa / n) * (sbb - sb * sb / n));
+      need(corr > 0.99, 'the depth map does not match pillow-heif\'s decode: correlation ' + corr.toFixed(4));
+      // the dog (middle) is nearer than the top corners
+      const at = (fx, fy) => e.map.data[Math.floor(fy * 575) * 768 + Math.floor(fx * 767)];
+      need(at(0.5, 0.6) > at(0.05, 0.05) + 0.2, 'near and far are the wrong way round: middle ' + at(0.5, 0.6).toFixed(2) + ', corner ' + at(0.05, 0.05).toFixed(2));
+      await until(async () => !!(await mediaGet('depth:' + l.media.id)), 15000, 'the photo\'s depth was not stored');
+      const rec = await mediaGet('depth:' + l.media.id);
+      need(rec.source === 'iphone' && rec.w === 768, 'the stored record lost its source');
+      // the Depth icon says where it came from and opens its menu at once
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const b = $('#tfBar .depth-btn');
+      need(b && /iPhone Portrait/.test(b.title), 'the Depth icon does not say the depth came with the photo: ' + (b && b.title));
+      b.click();
+      await until(() => !$('#pop').hidden && /Cut out/.test($('#pop').textContent), 5000, 'the Depth menu did not open');
+      need(window.__depthCalls === 0, 'the model ran for a photo that has its own depth');
+      closePop();
+      res.ok = true; res.corr = +corr.toFixed(4); res.map = e.map.w + 'x' + e.map.h;
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

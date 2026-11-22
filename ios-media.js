@@ -6,6 +6,8 @@
    - DNG (ProRAW): the largest JPEG preview the file carries, turned the way the photo was taken;
    - TIFF (uncompressed, PackBits, or with JPEG inside): decoded here;
    - MOV (QuickTime) from the camera plays as it is; HEVC video needs the computer's own HEVC decoder (isHevc says so);
+   - a Portrait photo's own depth map (its HEIF depth / disparity item, read by heif + heifDepth, decoded by the same
+     reader: photoDepth) becomes the picture's depth at import, so the depth model never runs for it;
    - .AAE (the Photos app's edit notes) are skipped, and a Live Photo's .MOV next to its photo is left out (pairs()).
    The byte work (sniff, tiff, pairs, isHevc) also runs in Node for the tests (_test/ios-media.test.js).
 */
@@ -34,6 +36,161 @@
       return t && t.dng ? 'dng' : 'tiff';
     }
     return null;
+  }
+
+  /* ---------------- inside a HEIF file: items, their properties and bytes ---------------- */
+  // ISO 23008-12 / 14496-12. { primary, items: Map(id -> { id, type, props: [index], refs: { auxl, dimg, ... }, extents,
+  // method }), ipco: [{ type, start, end }], idat: [start, end] | null }. Only the boxes needed to find and copy an item.
+  function heif(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const u16 = o => dv.getUint16(o), u32 = o => dv.getUint32(o);
+    const uN = (o, n) => n === 0 ? 0 : n === 2 ? u16(o) : n === 4 ? u32(o) : n === 8 ? u32(o) * 4294967296 + u32(o + 4) : b[o];
+    const s4 = o => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+    const boxes = (start, end) => {
+      const out = [];
+      for (let o = start; o + 8 <= end;) {
+        let size = u32(o), hdr = 8;
+        if (size === 1) { size = uN(o + 8, 8); hdr = 16; } else if (size === 0) size = end - o;
+        if (size < hdr || o + size > end) break;
+        out.push({ type: s4(o + 4), start: o, body: o + hdr, end: o + size });
+        o += size;
+      }
+      return out;
+    };
+    const meta = boxes(0, b.length).find(x => x.type === 'meta');
+    if (!meta) return null;
+    const kids = boxes(meta.body + 4, meta.end), kid = t => kids.find(x => x.type === t);
+    const out = { primary: 0, items: new Map(), ipco: [], idat: null };
+    const item = id => out.items.get(id) || (out.items.set(id, { id, type: '', props: [], refs: {}, extents: [], method: 0 }), out.items.get(id));
+    const pitm = kid('pitm');
+    if (pitm) out.primary = b[pitm.body] === 0 ? u16(pitm.body + 4) : u32(pitm.body + 4);
+    const iinf = kid('iinf');
+    if (iinf) {
+      const v = b[iinf.body];
+      for (const e of boxes(iinf.body + 4 + (v === 0 ? 2 : 4), iinf.end).filter(x => x.type === 'infe')) {
+        const ev = b[e.body];
+        if (ev < 2) continue;
+        const id = ev === 2 ? u16(e.body + 4) : u32(e.body + 4), at = e.body + 4 + (ev === 2 ? 2 : 4) + 2;
+        item(id).type = s4(at);
+      }
+    }
+    const iref = kid('iref');
+    if (iref) {
+      const v = b[iref.body], w = v === 0 ? 2 : 4;
+      for (const r of boxes(iref.body + 4, iref.end)) {
+        const from = uN(r.body, w), n = u16(r.body + w), to = [];
+        for (let i = 0; i < n; i++) to.push(uN(r.body + w + 2 + i * w, w));
+        (item(from).refs[r.type] = item(from).refs[r.type] || []).push(...to);
+      }
+    }
+    const iprp = kid('iprp');
+    if (iprp) {
+      const pk = boxes(iprp.body, iprp.end), ipco = pk.find(x => x.type === 'ipco');
+      if (ipco) out.ipco = boxes(ipco.body, ipco.end);
+      for (const ipma of pk.filter(x => x.type === 'ipma')) {
+        const v = b[ipma.body], wide = b[ipma.body + 3] & 1;
+        let o = ipma.body + 4;
+        const n = u32(o); o += 4;
+        for (let i = 0; i < n && o < ipma.end; i++) {
+          const id = v < 1 ? u16(o) : u32(o); o += v < 1 ? 2 : 4;
+          const k = b[o++];
+          for (let j = 0; j < k; j++) {
+            const raw = wide ? u16(o) : b[o]; o += wide ? 2 : 1;
+            item(id).props.push({ index: raw & (wide ? 0x7fff : 0x7f), essential: !!(raw & (wide ? 0x8000 : 0x80)) });
+          }
+        }
+      }
+    }
+    const idat = kid('idat');
+    if (idat) out.idat = [idat.body, idat.end];
+    const iloc = kid('iloc');
+    if (iloc) {
+      const v = b[iloc.body];
+      let o = iloc.body + 4;
+      const offS = b[o] >> 4, lenS = b[o] & 15, baseS = b[o + 1] >> 4, idxS = v >= 1 ? b[o + 1] & 15 : 0;
+      o += 2;
+      const n = v < 2 ? u16(o) : u32(o); o += v < 2 ? 2 : 4;
+      for (let i = 0; i < n && o < iloc.end; i++) {
+        const id = v < 2 ? u16(o) : u32(o); o += v < 2 ? 2 : 4;
+        const it = item(id);
+        if (v >= 1) { it.method = u16(o) & 15; o += 2; }
+        o += 2;                                       // (data_reference_index)
+        const base = uN(o, baseS); o += baseS;
+        const ec = u16(o); o += 2;
+        for (let j = 0; j < ec; j++) {
+          o += idxS;
+          const off = uN(o, offS); o += offS;
+          const len = uN(o, lenS); o += lenS;
+          it.extents.push([base + off, len]);
+        }
+      }
+    }
+    // the bytes of an item, its extents joined
+    out.data = id => {
+      const it = out.items.get(id);
+      if (!it) return null;
+      const from = it.method === 1 && out.idat ? out.idat[0] : 0, parts = it.extents.map(([o, n]) => b.subarray(from + o, from + o + (n || (b.length - from - o))));
+      const all = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+      let at = 0;
+      for (const p of parts) { all.set(p, at); at += p.length; }
+      return all;
+    };
+    // a property's type and payload (after the box header)
+    out.prop = index => { const p = out.ipco[index - 1]; return p ? { type: p.type, body: b.subarray(p.body, p.end), box: b.subarray(p.start, p.end) } : null; };
+    return out;
+  }
+  // the auxiliary type an item declares (its auxC property), or ''
+  function auxType(h, it) {
+    for (const p of it.props) {
+      const q = h.prop(p.index);
+      if (q && q.type === 'auxC') { const s = q.body.subarray(4), z = s.indexOf(0); return String.fromCharCode(...s.subarray(0, z < 0 ? s.length : z)); }
+    }
+    return '';
+  }
+
+  /* ----- the depth an iPhone Portrait photo carries ----- */
+  const DEPTH_AUX = /^urn:(mpeg:hevc:2015:auxid:2|mpeg:mpegB:cicp:systems:auxiliary:depth)$|depth|disparity/i;
+  // The depth (or disparity) picture of a HEIF, as a small HEIF file of its own whose primary picture it is, so a plain
+  // HEIC reader decodes it: { file: Uint8Array, near: 'bright' | 'dark' } or null when the photo has none. A grid picture
+  // takes its tiles along. near: Apple stores disparity (bright = near) unless its notes say 'depth' (bright = far).
+  function heifDepth(bytes) {
+    const h = heif(bytes);
+    if (!h) return null;
+    const aux = [...h.items.values()].find(it => (it.refs.auxl || []).includes(h.primary) && DEPTH_AUX.test(auxType(h, it)) && (it.type === 'hvc1' || it.type === 'grid' || it.type === 'av01'));
+    if (!aux) return null;
+    const notes = [...h.items.values()].find(it => (it.refs.cdsc || []).includes(aux.id) && it.type === 'mime');
+    const xmp = notes ? String.fromCharCode(...h.data(notes.id).subarray(0, 8192)) : '';
+    const near = /AuxiliaryImageType>\s*depth\s*</i.test(xmp) ? 'dark' : 'bright';
+    const ids = [aux.id, ...(aux.type === 'grid' ? aux.refs.dimg || [] : [])];
+    const datas = ids.map(id => h.data(id));
+    // boxes
+    const enc = s => [...s].map(c => c.charCodeAt(0));
+    const be = (n, k) => { const a = []; for (let i = k - 1; i >= 0; i--) a.push(Math.floor(n / 2 ** (8 * i)) & 255); return a; };
+    const box = (type, ...parts) => { const body = parts.flat(); return [...be(body.length + 8, 4), ...enc(type), ...body]; };
+    const full = (type, v, flags, ...parts) => box(type, [v, ...be(flags, 3)], ...parts);
+    const NEW = id => ids.indexOf(id) + 1;            // (items numbered 1.. in the new file)
+    const ftyp = box('ftyp', enc('heic'), be(0, 4), enc('mif1'), enc('heic'));
+    const hdlr = full('hdlr', 0, 0, be(0, 4), enc('pict'), be(0, 12), [0]);
+    const pitm = full('pitm', 0, 0, be(1, 2));
+    const iinf = full('iinf', 0, 0, be(ids.length, 2), ...ids.map(id => full('infe', 2, 0, be(NEW(id), 2), be(0, 2), enc(h.items.get(id).type), [0])));
+    const iref = aux.type === 'grid' ? [full('iref', 0, 0, box('dimg', be(1, 2), be(ids.length - 1, 2), ...ids.slice(1).map(id => be(NEW(id), 2))))] : [];
+    const ipco = box('ipco', ...h.ipco.map((_, i) => [...h.prop(i + 1).box]));
+    const keep = id => h.items.get(id).props.filter(p => h.prop(p.index) && h.prop(p.index).type !== 'auxC');      // (as a primary picture it is no longer auxiliary)
+    const ipma = full('ipma', 0, 1, be(ids.length, 4), ...ids.map(id => [...be(NEW(id), 2), keep(id).length, ...keep(id).flatMap(p => be(p.index | (p.essential ? 0x8000 : 0), 2))]));
+    const iprp = box('iprp', ipco, ipma);
+    const ilocFor = base => full('iloc', 0, 0, [0x44, 0x00], be(ids.length, 2), ...ids.map((id, i) => {
+      const off = base + datas.slice(0, i).reduce((s, d) => s + d.length, 0);
+      return [...be(NEW(id), 2), ...be(0, 2), ...be(1, 2), ...be(off, 4), ...be(datas[i].length, 4)];
+    }));
+    const metaFor = base => full('meta', 0, 0, hdlr, pitm, iinf, ...iref, iprp, ilocFor(base));
+    const size = ftyp.length + metaFor(0).length + 8;                                       // (where the picture bytes start: after the mdat header)
+    const head = [...ftyp, ...metaFor(size)], total = datas.reduce((s, d) => s + d.length, 0);
+    const out = new Uint8Array(head.length + 8 + total);
+    out.set(head); out.set([...be(total + 8, 4), ...enc('mdat')], head.length);
+    let at = head.length + 8;
+    for (const d of datas) { out.set(d, at); at += d.length; }
+    return { file: out, near };
   }
 
   /* ---------------- TIFF / DNG ---------------- */
@@ -189,12 +346,29 @@
     return file;
   }
   // why a video would not play: HEVC needs the computer's own decoder
+  // The depth map a Portrait photo (HEIC) carries, as Typegen keeps depth: { w, h, data: Float32Array 0..1, 1 = nearest },
+  // turned like the photo; null when it has none. Read once at import, so the model never has to guess it.
+  async function photoDepth(file) {
+    const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+    if (sniff(head) !== 'heic') return null;
+    const d = heifDepth(new Uint8Array(await file.arrayBuffer()));
+    if (!d) return null;
+    const lib = await loadHeic(), bmp = await lib({ blob: new Blob([d.file], { type: 'image/heic' }), type: 'bitmap' });
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    const px = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height, data = new Float32Array(n);
+    let lo = 255, hi = 0;
+    for (let i = 0; i < n; i++) { const v = px[i * 4]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const span = hi - lo || 1;
+    for (let i = 0; i < n; i++) { const v = (px[i * 4] - lo) / span; data[i] = d.near === 'bright' ? v : 1 - v; }
+    return { w: c.width, h: c.height, data };
+  }
   async function videoProblem(file) {
     const head = new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer());
     return isHevc(head) ? 'it is HEVC video, which this computer cannot decode (on the iPhone: Settings › Camera › Formats › Most Compatible)' : '';
   }
 
-  const api = { sniff, tiff, jpegPreviews, tiffRGBA, isHevc, pairs, prepare, videoProblem, loadHeic };
+  const api = { sniff, heif, auxType, heifDepth, photoDepth, tiff, jpegPreviews, tiffRGBA, isHevc, pairs, prepare, videoProblem, loadHeic };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TGIos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

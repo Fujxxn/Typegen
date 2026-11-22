@@ -100,3 +100,19 @@ test('pairs: no .AAE, a Live Photo gives its photo', () => {
   assert.deepEqual(r.keep.map(x => x.name), ['IMG_0001.HEIC', 'IMG_0002.MOV', 'IMG_0003.JPG']);
   assert.equal(r.live, 2);
 });
+
+test('heifDepth: a Portrait photo\'s depth picture becomes a HEIC of its own; a photo without one gives null', () => {
+  const fx = n => fs.readFileSync(path.join(__dirname, 'regress', 'fixtures', n));
+  const pug = io.heif(fx('portrait-pug.heic'));
+  const aux = [...pug.items.values()].find(it => io.auxType(pug, it) === 'urn:mpeg:hevc:2015:auxid:2');
+  assert.ok(aux && aux.refs.auxl.includes(pug.primary), 'no depth item tied to the main picture');
+  const d = io.heifDepth(fx('portrait-pug.heic'));
+  assert.equal(d.near, 'bright');                                  // (Apple: disparity)
+  assert.equal(io.sniff(d.file), 'heic');
+  const h = io.heif(d.file), it = h.items.get(h.primary);
+  assert.equal(it.type, 'hvc1');
+  assert.deepEqual(it.props.map(p => h.prop(p.index).type).sort(), ['hvcC', 'irot', 'ispe', 'pixi']);      // (its own rotation kept, auxC dropped)
+  assert.deepEqual(h.data(h.primary), pug.data(aux.id));          // (the coded picture copied byte for byte)
+  assert.equal(io.heifDepth(fx('example.heic')), null);
+  assert.equal(io.heifDepth(new Uint8Array(64)), null);
+});

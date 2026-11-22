@@ -17,11 +17,17 @@ async function depthOf(id) {
   const e = depthEntry(id);
   if (e.map) return e.map;
   if (!e.loading) e.loading = mediaGet('depth:' + id).then(rec => {
-    if (rec && rec.data && !e.map) { e.map = TGDepth.unpack(rec); e.status = 'ready'; }
+    if (rec && rec.data && !e.map) { e.map = TGDepth.unpack(rec); e.status = 'ready'; if (rec.source) e.source = rec.source; }
     e.checked = true;
     return e.map || null;
   }).catch(() => null);
   return e.loading;
+}
+// a map that came with the picture file itself (an iPhone Portrait photo: source 'iphone'): kept like a detected one
+function depthAdopt(id, map, source) {
+  const e = depthEntry(id);
+  Object.assign(e, { status: 'ready', map, source, checked: true, full: null, gray: null, url: null });
+  mediaPut('depth:' + id, { ...TGDepth.pack(map), source }).catch(() => { /* kept for this session only */ });
 }
 const depthReady = l => depthIsPic(l) && DEPTH.get(l.media.id)?.status === 'ready';
 
@@ -147,7 +153,7 @@ function depthButton(l) {
   const e = DEPTH.get(l.media.id), busy = !!(e && e.status === 'busy');
   if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
   const title = busy ? 'Detecting depth: click to cancel'
-    : depthReady(l) ? 'Depth: cut out the subject, keep the near part, show the depth map'
+    : depthReady(l) ? 'Depth' + (e.source === 'iphone' ? ' (from the iPhone Portrait photo)' : '') + ': cut out the subject, keep the near part, show the depth map'
     : 'Depth: find what is near and far in the picture (the first time downloads a 25 MB model)';
   const b = mk('button', { className: 'ly-tog depth-btn', title, innerHTML: depthSvg(busy ? 'cancel' : 'depth') + (busy ? `<span class="depth-p">${Math.round((e.p || 0) * 100)}%</span>` : '') });
   b.setAttribute('aria-label', title);
