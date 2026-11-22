@@ -299,14 +299,17 @@ void main() {
   }
   float sd = max(min(max(max(ribSd, coreSd), max(dropSd, clawInk)), moatSd), layerSd);
   if (uMix == 1) {                                             // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
-    float knobInk = -INF;   // (the spinal cord: a thin line threading the vertebrae)
+    float knobInk = -INF, frontInk = -INF;   // (frontInk: the vertebrae that stand in front of the mass)
     if (thinB < 0.5 && vS < 0.4) for (int j = -3; j <= 3; j++) {
       int ki = krM + j - uKrA;
       if (ki < 0 || ki >= uNKnob) continue;
-      knobInk = max(knobInk, clawSd(X0, Y0, uKnobBase + ki));
+      float dK = clawSd(X0, Y0, uKnobBase + ki);
+      if (dK == -INF) continue;
+      if (clawFar(uKnobBase + ki)) frontInk = max(frontInk, dK); else knobInk = max(knobInk, dK);
     }
     float gM = 0.006 * B * (1.0 - sm(bodySd / (0.1 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
+    if (frontInk > -INF) { float gF = 0.006 * B; sd = max(min(sd, abs(-frontInk - gF) - gF), frontInk); }
   }
   sd = min(sd, min(s + B * 0.08 * (1.0 + nB), L - s + B * 0.1 * (1.0 + nA)));
   if (tailP > 0.0) sd = min(sd, (hw / hw0 - 0.3) * B * 0.6);

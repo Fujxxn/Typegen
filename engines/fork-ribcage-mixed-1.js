@@ -1554,15 +1554,19 @@ function ribInk(path, p, w, seed) {
         // (every second place the tall lobe; between two of them, six times in ten, a low one - the reference has small
         //  bumps standing in front of and between its fingers)
         const low = !even;
-        if (even || rnd(kp, 78) < 0.6) {
-          const V = VERT_SEEDS[dealSeed(VERT_SEEDS, 'rib.vertebrae', kp)], bwL = 2 * hwM, k = (0.88 + 0.26 * rnd(kp, 75)) * (low ? 0.6 : 1), mir = rnd(kp, 77) < 0.5 ? -1 : 1, lean = (rnd(kp, 72) - 0.5) * 0.1;
-          const cx = at(PX, fiM), cy = at(PY, fiM);
-          C = { n: V.length, px: [], py: [], hw: [] };
+        if (even || rnd(kp, 78) < 0.85) {
+          // (made to look better, against the reference crop: heights differ lobe to lobe - a tall one, a middling one - where
+          //  they all stood alike; each has a neck under a rounder head, the keyhole; and the low lobe between two tall
+          //  ones stands IN FRONT of the mass with its own outline, as the reference's small ones do)
+          const V = VERT_SEEDS[dealSeed(VERT_SEEDS, 'rib.vertebrae', kp)], bwL = 2 * hwM, tallK = 0.78 + 0.5 * rnd(kp, 75) * rnd(Math.floor(kp / 2) * 2 + 1, 79) + 0.22 * rnd(kp, 74);
+          const k = low ? 0.58 + 0.22 * rnd(kp, 75) : tallK, mir = rnd(kp, 77) < 0.5 ? -1 : 1, lean = (rnd(kp, 72) - 0.5) * 0.12, cx = at(PX, fiM), cy = at(PY, fiM), nV = V.length;
+          C = { n: nV, px: [], py: [], hw: [], far: low };      // (for a vertebra `far` marks the ones in front: see the field's frontInk)
           let top = 0;
-          for (const [a, o, r] of V) {
-            const ou = o * (0.35 + 0.65 * rs) * k * 1.15 * bwL, al = (a * mir + lean * o) * k * bwL, w = Math.max(0.01 * B, r * k * bwL * 0.88 * (0.8 + 0.2 * rs));
+          V.forEach(([a, o, r], j) => {
+            const t = j / (nV - 1), neck = 1 - 0.3 * Math.max(0, 1 - Math.abs(t - 0.5) / 0.28), head = 1 + 0.18 * sm((t - 0.68) / 0.2), foot = 1 + 0.25 * Math.max(0, 1 - t / 0.2);
+            const ou = (o * (0.35 + 0.65 * rs) * k * 1.15 - (low ? 0.015 : 0)) * bwL, al = (a * mir + lean * o) * k * bwL, w = Math.max(0.01 * B, r * (low ? 0.75 + 0.25 * k : k) * bwL * 0.76 * (0.8 + 0.2 * rs) * neck * head * foot);
             C.px.push(cx + tx * al + ix * ou); C.py.push(cy + ty * al + iy * ou); C.hw.push(w); top = Math.max(top, w);
-          }
+          });
           const mg = top + 0.03 * B;
           C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
         }
@@ -1714,13 +1718,15 @@ function ribInk(path, p, w, seed) {
     // Mixed: a claw lies over the lattice it starts in, a pen-wide gap round it, so its root shows as a rib across the body
     if (MX) {                                                // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
       // the spinal cord: a thin line down the middle of the channel, threading the vertebrae
+      let frontInk = -Infinity;   // (the vertebrae that stand in front of the mass: drawn last, a pen-wide gap round each)
       let knobInk = -Infinity;   // (no drawn cord: the reference's spine is the row of vertebra lobes on its lumpy mass)   // (no cord on an upright run: there the beads stand apart, a column of small round blobs as on the reference's arm)   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
-      if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) knobInk = Math.max(knobInk, clawSd(X0, Y0, C)); } }
+      if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) { const d = clawSd(X0, Y0, C); if (C.far) frontInk = Math.max(frontInk, d); else knobInk = Math.max(knobInk, d); } } }
       // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
       //  gap opens where the webbing ends)
       // (item 18: inside the band a rib has no gap round it, so its root grows out of the body's mass as the reference's
       //  do; the gap opens where the band ends and the rib hangs free. The band is narrow now, so the hoops still show.)
       const g = 0.006 * B * (1 - sm(bodySd / (0.1 * hw))); sd = Math.max(Math.min(Math.max(ribSd, coreSd, dropSd, farInk, knobInk), moatSd, Math.abs(-clawInk - g) - g), layerSd, clawInk);
+      { const gF = 0.006 * B; sd = Math.max(Math.min(sd, Math.abs(-frontInk - gF) - gF), frontInk); }
     }
     // the ends: the head is cut off lumpily, the tail stops where the stroke stops
     sd = Math.min(sd, s + B * 0.08 * (1 + nB), L - s + B * 0.1 * (1 + nA));

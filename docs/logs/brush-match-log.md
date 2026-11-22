@@ -2395,3 +2395,13 @@ Card: 0.021 % of ink differs, all 17 strokes on the card. as-locked: only rib-mi
 User: "Yes, add them". brushes.js (after `python autoupdate.py --snapshot`, engine a23fc123fb673fe1 kept): RIB_VERT_SEEDS, the four vertebra lobes in the Seed library's claw form (middle line foot to head, width along it, length, in body widths; same lobes and order as VERT_SEEDS in Mixed's fork), and one SEED_LIBS row: Ribcage > Mixed > Vertebrae, dealt as rib.vertebrae. The live engine's own Mixed does not draw them (its code is the old one); the row is there so the window lists them and counts what the locked fork deals.
 Seen in the window (rig page, after one Mixed stroke): Ribcage 3 styles, 10 libraries; Mixed > Vertebrae 4 / 4, each "dealt this session". The thumbnails could not be looked at (the pane was hidden, so nothing painted); their outlines were worked out by hand from the same formula and are sound.
 run.js 35 live cases identical; as-locked 35 identical; check.js ok bar the map.
+
+## Change: Ribcage Mixed, better vertebrae: keyholes, uneven heights, small ones in front — 2026-11-22
+User: "can you make the vertebrae columns look better ?" Against the same crop of the reference's spine. Its fork; rib-gpu.js follows the new layer.
+- Keyhole: along each dealt lobe the radius is narrowed at the middle (a neck, down to 0.7), widened at the top (a head, 1.18) and at the foot (1.25); the whole lobe is slimmer (0.76 of the seed's radius, was 0.88).
+- Heights differ: a tall lobe is 0.78 to 1.5 of its seed (was 0.88 to 1.14), mostly near the low end with a tall one now and then.
+- In front: the low lobe between two tall ones (0.58 to 0.8, present 85 % of the time) is drawn in a new last layer, frontInk, with a pen-wide gap round it, so it stands in front of the mass with its own outline as the reference's small lobes do. In the knob table a vertebra's `far` flag marks the ones in front (clawFar in the shader).
+Loop: pass 1 - keyholes and heights right, lobes too fat; pass 2 - slimmer, but the front ones sat so deep in the mass only an arc of their outline showed; pass 3 - raised so the whole small lobe shows.
+The crop, reference above render: passes/ribcage/vert2-cmp-3.png; whole strokes (before, two seeds after): vert2-whole.png.
+Still unlike: four seeds only; the reference's mass has creases and small enclosed shapes mine lacks.
+Card: 0.021 % of ink differs, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
