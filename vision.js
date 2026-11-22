@@ -21,15 +21,16 @@ const STUB = wanted && wanted.startsWith('stub-') ? wanted.slice(5) : '';      /
 /* ---------------- the model table ---------------- */
 // One row per task. sizeMB is what the first use downloads (shown in its tooltip). The model runs are filled in where
 // each feature is built; a task without one fails in model mode with a plain message.
+// Each model is pinned to one commit of its repository (rev), so a change upstream can never change what runs here.
 const MODELS = {
-  depth: { id: 'onnx-community/depth-anything-v2-small', licence: 'Apache-2.0', sizeMB: 25, dtype: { webgpu: 'fp16', wasm: 'q8' } },
-  selectEmbed: { id: 'Xenova/slimsam-77-uniform', licence: 'Apache-2.0', sizeMB: 15, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
-  selectMask: { id: 'Xenova/slimsam-77-uniform', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
+  depth: { id: 'onnx-community/depth-anything-v2-small', rev: '4472b7362082ad9968fee890ca0f1e5aca36b93d', licence: 'Apache-2.0', sizeMB: 25, dtype: { webgpu: 'fp16', wasm: 'q8' } },
+  selectEmbed: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 15, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
+  selectMask: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
   // (BiRefNet lite at 512²: the 1024² export fails on WebGPU here and runs out of memory on WASM; on the processor, in the
   // runtime's worker; its mask is brought up to the picture's size along the photo's own edges by the app)
-  cutout: { id: 'studioludens/birefnet-lite-512', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
+  cutout: { id: 'studioludens/birefnet-lite-512', rev: '962e67969ec6acec9c19fab76acee4f5e22e990c', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
   // (LaMa has no transformers.js config: its one file is run by onnxruntime-web itself, on the processor, in its worker)
-  erase: { id: 'Carve/LaMa-ONNX', file: 'lama_fp32.onnx', licence: 'Apache-2.0', sizeMB: 208, dtype: { webgpu: 'fp32', wasm: 'fp32' }, gpu: false },
+  erase: { id: 'Carve/LaMa-ONNX', rev: 'c3c0c9e468934d62e79c329e35d82dd09ff8c444', file: 'lama_fp32.onnx', licence: 'Apache-2.0', sizeMB: 208, dtype: { webgpu: 'fp32', wasm: 'fp32' }, gpu: false },
 };
 const RUNS = {};               // task → async (input, ctx) → output, with the real model (registered below and by later work)
 
@@ -57,7 +58,7 @@ const cache = {                // what transformers.js wants of a custom cache: 
     return rec ? new Response(rec.body, { headers: { 'content-type': rec.type || 'application/octet-stream', 'content-length': String(rec.body.byteLength) } }) : undefined;
   },
   async put(req, resp) {
-    const body = await resp.arrayBuffer();
+    const body = resp instanceof ArrayBuffer ? resp : await resp.arrayBuffer();      // (raw bytes too: no extra copy of a large file)
     await modelStore('readwrite', s => s.put({ body, type: resp.headers.get('content-type') || '' }, keyOf(req))).catch(() => {});
   },
 };
@@ -205,7 +206,7 @@ function shrink(source, max) {
 /* ----- depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size ----- */
 RUNS.depth = async (source, { onProgress, signal }) => {
   const m = await lib(), row = MODELS.depth;
-  const pipe = await loadOnce('depth', (dev, dtype) => m.pipeline('depth-estimation', row.id, { device: dev, dtype, progress_callback: progressOver(onProgress) }));
+  const pipe = await loadOnce('depth', (dev, dtype) => m.pipeline('depth-estimation', row.id, { revision: row.rev, device: dev, dtype, progress_callback: progressOver(onProgress) }));
   aborted(signal);
   const out = await pipe(m.RawImage.fromCanvas(shrink(source, 1024)));     // (the model looks at ~518 px: a smaller copy is plenty and quicker)
   const t = out.predicted_depth, dims = t.dims;
@@ -217,8 +218,8 @@ RUNS.depth = async (source, { onProgress, signal }) => {
 RUNS.cutout = async (source, { onProgress, signal }) => {
   const m = await lib(), row = MODELS.cutout, prog = progressOver(onProgress);
   const make = async (dev, dtype) => ({
-    model: await m.AutoModel.from_pretrained(row.id, { device: dev, dtype, progress_callback: prog }),
-    processor: await m.AutoProcessor.from_pretrained(row.id, { progress_callback: prog }),
+    model: await m.AutoModel.from_pretrained(row.id, { revision: row.rev, device: dev, dtype, progress_callback: prog }),
+    processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
   });
   const image = m.RawImage.fromCanvas(shrink(source, 1024));
   const t = await onDevice('cutout', make, async ({ model, processor }) => {
@@ -245,8 +246,8 @@ RUNS.cutout = async (source, { onProgress, signal }) => {
 RUNS.selectEmbed = async (source, { onProgress, signal }) => {
   const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress);
   const make = async (dev, dtype) => ({
-    model: await m.SamModel.from_pretrained(row.id, { device: dev, dtype, progress_callback: prog }),
-    processor: await m.AutoProcessor.from_pretrained(row.id, { progress_callback: prog }),
+    model: await m.SamModel.from_pretrained(row.id, { revision: row.rev, device: dev, dtype, progress_callback: prog }),
+    processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
   });
   const c = shrink(source, 1024), image = m.RawImage.fromCanvas(c);
   return onDevice('selectEmbed', make, async k => {
@@ -315,25 +316,31 @@ async function modelFile(url, onProgress, minBytes = 1e6) {
   if (hit) { const b = new Uint8Array(await hit.arrayBuffer()); if (b.length >= minBytes) return b; }      // (a cut-short copy is fetched again)
   const r = await fetch(url);
   if (!r.ok) throw new Error('vision: could not download the model (' + r.status + ')');
+  // read straight into one buffer when the size is known (no second copy of a 200 MB file while it arrives)
   const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
-  let got = 0, shown = -1;
+  let buf = total ? new Uint8Array(total) : null, got = 0, shown = -1;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    parts.push(value); got += value.length;
+    if (buf && got + value.length <= buf.length) buf.set(value, got); else parts.push(value);
+    got += value.length;
     const p = total ? Math.min(0.99, got / total) : 0;
     if (onProgress && p - shown >= 0.01) { shown = p; onProgress(p); }      // (each whole per cent once)
   }
-  const buf = new Uint8Array(got);
-  let o = 0;
-  for (const p of parts) { buf.set(p, o); o += p.length; }
-  // kept in the background, not waited for (storing a file this size can take long); a copy, because the runtime hands
-  // the buffer itself to its worker
-  if (got >= minBytes) cache.put(url, new Response(buf.slice())).catch(() => {});
+  if (!buf || parts.length || got !== buf.length) {      // (no size given, or not the size given: put the pieces together)
+    const all = new Uint8Array(got);
+    let o = 0;
+    if (buf) { const head = Math.min(buf.length, got - parts.reduce((s, p) => s + p.length, 0)); all.set(buf.subarray(0, head)); o = head; }
+    for (const p of parts) { all.set(p, o); o += p.length; }
+    buf = all;
+  }
+  // kept in the background, not waited for (storing a file this size can take long); one copy, because the runtime
+  // hands the buffer itself to its worker
+  if (got >= minBytes) cache.put(url, buf.slice().buffer).catch(() => {});
   return buf;
 }
 RUNS.erase = async ({ image, mask }, { onProgress, signal }) => {
-  const o = await ort(), row = MODELS.erase, url = 'https://huggingface.co/' + row.id + '/resolve/main/' + row.file;
+  const o = await ort(), row = MODELS.erase, url = 'https://huggingface.co/' + row.id + '/resolve/' + row.rev + '/' + row.file;
   const sess = await loadOnce('erase', async () => o.InferenceSession.create(await modelFile(url, onProgress), { executionProviders: ['wasm'] }));
   aborted(signal);
   const N = 512 * 512, src = image.data, img = new Float32Array(3 * N), mk = new Float32Array(N);

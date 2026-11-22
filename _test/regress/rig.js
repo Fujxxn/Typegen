@@ -1963,6 +1963,11 @@
       need(at(SEL.alpha, 0.3, 0.5) === 255 && at(SEL.alpha, 0.8, 0.5) === 0, 'the mask is not a disc round the point');
       { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); inp.remove();
         need(SEL && SEL.points.length === 1, 'Backspace typed in a field removed a point'); }
+      { const p = scr(l, 0.6, 0.5); cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: p[0], clientY: p[1], button: 1, buttons: 4, bubbles: true, pointerId: 1, isPrimary: true }));
+        const panned = T.drag && T.drag.k === 'pan';
+        cv.dispatchEvent(new PointerEvent('pointerup', { clientX: p[0], clientY: p[1], button: 1, buttons: 0, bubbles: true, pointerId: 1, isPrimary: true })); await wait(30);
+        need(panned, 'a middle-button press during the step did not pan');
+        need(SEL && SEL.points.length === 1 && !SEL.busy, 'a middle-button press added a point'); }
       await click(l, 0.3, 0.5, true);
       need(SEL.points.length === 2 && !SEL.points[1].on && at(SEL.alpha, 0.3, 0.5) === 0, 'Alt+click did not cut a hole');
       bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 1, 15000, 'Undo point did not drop the last point'); await wait(30);
@@ -2059,6 +2064,9 @@
       need(l.relight.x > x0 + 0.01 && l.relight.y > y0 + 0.005, 'dragging the handle did not move the point light: ' + x0 + ',' + y0 + ' -> ' + l.relight.x + ',' + l.relight.y);
       need(hist.length === n0 + 1, 'dragging the handle was not one undo step');
       need(T.design.layers.find(x => x.id === l.id) === l && T.drag === null, 'the handle drag moved the picture instead');
+      { const [hx2, hy2] = picFrame(l).at(l.relight.x, l.relight.y), n2 = hist.length;
+        pe('pointerdown', [r.left + hx2, r.top + hy2]); pe('pointerup', [r.left + hx2, r.top + hy2]); await wait(30);
+        need(hist.length === n2, 'a click on the light handle without moving it made an undo step'); }
       // Light from picture: the text takes the picture's light, live
       checkpoint(); l.relight.type = 'sun'; l.relight.angle = 0.5; l.relight.height = 0.6; draw();
       const lf = PROC_ITEMS.find(k => k.key === 'lightFrom');
@@ -2076,6 +2084,16 @@
       const lm1 = px(T.mediaFrame(l), 0.65, 0.35)[0]; l.relight.angle = 2.0 + Math.PI; const lm2 = px(T.mediaFrame(l), 0.65, 0.35)[0];
       need(Math.abs(lm1 - lm2) > 15, 'a masked picture did not follow a change of its light: ' + lm1 + ' / ' + lm2);
       delete l.mask; l.relight.angle = 2.0; draw();
+      { T.duplicateLayer(l.id); await wait(50);
+        const dup = T.design.layers.find(x => x.kind === 'media' && x !== l);
+        need(dup && dup.relight && dup.relight !== l.relight, 'Duplicate shares the light with the original');
+        font.design.layers.splice(font.design.layers.indexOf(dup), 1);
+        const tdup = (T.duplicateLayer(txt.id), T.design.layers.find(x => x.kind === 'text' && x !== txt && x.text === txt.text));
+        need(tdup && tdup.lightFrom !== txt.lightFrom, 'Duplicate shares Light from picture with the original');
+        font.design.layers.splice(font.design.layers.indexOf(tdup), 1);
+        txt.lightFrom.on = false; draw();
+        need(!('lightH' in txt.material), 'switching Light from picture off left its light height on the material');
+        txt.lightFrom.on = true; draw(); }
       // without a material or a drop shadow it says so
       const bare = newTextLayer('Bare', 300, 300);
       font.design.layers.push(bare);
@@ -2113,6 +2131,14 @@
       const before = JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null });
       const startSurface = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Put text on a surface'); if (!r) throw new Error(scene + ': no Put text on a surface row'); r.click(); await until(() => SURF && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'the surface step did not start'); };
       await startSurface();
+      if (scene === 'surface') {
+        const p0 = scr(l, 0.5, 0.5), keep = font.design.layers.slice();
+        font.design.layers.splice(font.design.layers.indexOf(l), 1);
+        pe('pointerdown', p0); pe('pointerup', p0); await wait(150);
+        need(font.design.layers.length === keep.length - 1 && !font.design.layers.some(x => x.kind === 'text' && x !== t), 'a click after the picture was deleted placed a text');
+        font.design.layers.splice(0, font.design.layers.length, ...keep); T.refresh();
+        await startSurface();
+      }
       const n0 = hist.length;
       const p = scr(l, 0.5, 0.5);
       pe('pointerdown', p); pe('pointerup', p); await wait(150);
@@ -2214,6 +2240,13 @@
       undo(); await wait(150);
       l = T.design.layers.find(x => x.kind === 'media');
       need(l.media.id === id0, 'undo did not bring the old file back');
+      { await startErase();
+        stroke(l, [0.08, 0.1], [0.12, 0.1]); stroke(l, [0.88, 0.9], [0.92, 0.9]);
+        const c0 = window.__visionCalls || 0;
+        key('Enter');
+        await until(() => !ERASE && l.media.id !== id0, 15000, 'two spots did not erase');
+        need((window.__visionCalls || 0) - c0 === 2, 'two far-apart spots were not filled one crop each: ' + ((window.__visionCalls || 0) - c0) + ' runs');
+        undo(); await wait(150); l = T.design.layers.find(x => x.kind === 'media'); }
       // Esc during the work keeps nothing
       await startErase();
       for (const v of [0.46, 0.5, 0.54]) stroke(l, [0.4, v], [0.6, v]);

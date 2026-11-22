@@ -224,7 +224,7 @@ async function cutoutOf(id) {
     if (rec && rec.data && !e.map) { e.map = { w: rec.w, h: rec.h, data: new Uint8ClampedArray(rec.data) }; e.status = 'ready'; }
     e.checked = true;
     return e.map || null;
-  }).catch(() => null);
+  }).catch(() => { e.checked = true; return null; });      // (a failed read: left without one, never waiting forever)
   return e.loading;
 }
 // remove the background of a layer's picture with the model; true when it has a cutout afterwards. force: work it out
@@ -297,6 +297,8 @@ async function cutoutOpen(l) {
 // pixels are kept in 'typegen-media' as 'sel:<id>' and inside project files.
 const SELMAP = new Map();                // part id -> mask
 const EMBED = new Map();                 // media id -> Promise of the model's reading of that picture (this session only)
+const EMBED_KEEP = 3;                    // (about 16 MB each: only the last few pictures are kept)
+function embedKeep(id, job) { EMBED.delete(id); EMBED.set(id, job); while (EMBED.size > EMBED_KEEP) EMBED.delete(EMBED.keys().next().value); }
 const selLoading = new Set(), selMissing = new Set();
 let SEL = null;                          // the picking step: { layer, embed, points, box, alpha, busy, seq, ctrl, p, drag, overlay }
 const selId = () => 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -347,7 +349,7 @@ async function selStart(l) {
   try {
     if (!EMBED.has(id)) {
       const job = TGVision.run('selectEmbed', m.img, { signal: st.ctrl.signal, onProgress: v => { st.p = v; selBar(); layersSoon(); } });
-      EMBED.set(id, job);
+      embedKeep(id, job);
       job.catch(() => { if (EMBED.get(id) === job) EMBED.delete(id); });
     }
     st.embed = await EMBED.get(id);
@@ -461,7 +463,7 @@ function visionOverlay() {
 // the canvas belongs to the step while it is on: points, boxes, and its keys
 addEventListener('pointerdown', e => {
   const st = SEL;
-  if (!st || e.target !== cv) return;
+  if (!st || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
   e.stopImmediatePropagation(); e.preventDefault();
   if (!st.embed || e.button !== 0) return;
   const g = gpos(e), p = picPoint(st.layer, g.x, g.y);
@@ -556,16 +558,18 @@ function relightSource(l, src) {
     dark.data[i * 4 + 3] = bright.data[i * 4 + 3] = 255;
   }
   const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
-  const small = document.createElement('canvas'); small.width = w; small.height = h;
+  // (the working canvases are kept with the layer and used again; only the result is new each time, because the mask's
+  // cache knows it by identity)
+  const small = (kept && kept.small) || document.createElement('canvas'); small.width = w; small.height = h;
   const sg = small.getContext('2d');
-  const out = document.createElement('canvas'); out.width = W; out.height = H;      // (a new canvas each time: the mask's cache knows it by identity)
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
   const g = out.getContext('2d');
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   // out = picture × min(F, 1) + picture × max(F − 1, 0), keeping the picture's own transparency
   g.drawImage(src, 0, 0, W, H);
   sg.putImageData(dark, 0, 0);
   g.globalCompositeOperation = 'multiply'; g.drawImage(small, 0, 0, W, H);
-  const lit = document.createElement('canvas'); lit.width = W; lit.height = H;
+  const lit = (kept && kept.lit) || document.createElement('canvas'); lit.width = W; lit.height = H;      // (setting the size clears it)
   const lg = lit.getContext('2d');
   lg.imageSmoothingEnabled = true; lg.imageSmoothingQuality = 'high';
   lg.drawImage(src, 0, 0, W, H);
@@ -575,7 +579,7 @@ function relightSource(l, src) {
   g.globalCompositeOperation = 'lighter'; g.drawImage(lit, 0, 0);
   g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
-  relightKept.set(l, { key, src, n, canvas: out });
+  relightKept.set(l, { key, src, n, canvas: out, small, lit });
   return out;
 }
 // the photo's own light, from how bright it is where its surfaces face each way (TGVisionMath.estimateLight)
@@ -613,7 +617,7 @@ function seenLight(p, dx, dy, height) {
 // before every draw: each layer with Light from picture takes that light into its material and its drop shadow
 function visionLightSync() {
   for (const l of font.design.layers) {
-    if (!l.lightFrom || !l.lightFrom.on) continue;
+    if (!l.lightFrom || !l.lightFrom.on) { if (l.material && 'lightH' in l.material) delete l.material.lightH; continue; }      // (off or removed: back to the usual light height)
     const L = pictureLightBelow(l);
     if (!L) continue;
     const m = l.material;
@@ -675,12 +679,12 @@ addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect();
   if (Math.hypot(e.clientX - r.left - p[0], e.clientY - r.top - p[1]) > HANDLE_R + 3) return;
   e.stopImmediatePropagation(); e.preventDefault();
-  checkpoint();
-  relightDrag = { l };
+  relightDrag = { l, moved: false };     // (the undo step comes with the first move: a click alone changes nothing)
 }, true);
 addEventListener('pointermove', e => {
   if (!relightDrag) return;
   e.stopImmediatePropagation();
+  if (!relightDrag.moved) { relightDrag.moved = true; checkpoint(); }
   const l = relightDrag.l, g = gpos(e), q = picPoint(l, g.x, g.y, true);
   l.relight.x = q.u; l.relight.y = q.v;
   draw();
@@ -717,16 +721,12 @@ function surfacePlace(pic, u, v, text) {
   if (!f) return false;
   const k = Math.min(1, 512 / Math.max(f.w, f.h)), d = k < 1 ? TGDepth.resize(f, Math.max(1, Math.round(f.w * k)), Math.max(1, Math.round(f.h * k))) : f;
   const p = TGVisionMath.fitPlane(d, u, v);
-  if (!p || p.confidence < 0.5) { toast('No flat surface there: try a wall, a floor or a sign', 4000); return false; }
-  checkpoint();
-  let t = text;
-  if (!t) {
-    t = newTextLayer('Text', pic.x + u * pic.w, pic.y + v * pic.h);
-    font.design.layers.splice(font.design.layers.indexOf(pic) + 1, 0, t);
-  }
+  const t = text || newTextLayer('Text', pic.x + u * pic.w, pic.y + v * pic.h);
+  const b0 = boxOf(t), q = p && p.confidence >= 0.5 && TGVisionMath.planeQuad(p, u, v, b0.w / pic.w, b0.h / pic.w, 1, pic.h / pic.w);
+  if (!q) { toast(p && p.confidence >= 0.5 ? 'The text does not fit on that surface: make it smaller or click nearer' : 'No flat surface there: try a wall, a floor or a sign', 4000); return false; }
+  checkpoint();                          // (only now: a placement that cannot happen leaves no undo step)
+  if (!text) font.design.layers.splice(font.design.layers.indexOf(pic) + 1, 0, t);
   delete t.rot; delete t.skx; delete t.sky; delete t.warp;      // (on a surface its four corners say it all)
-  const b0 = boxOf(t), q = TGVisionMath.planeQuad(p, u, v, b0.w / pic.w, b0.h / pic.w, 1, pic.h / pic.w);
-  if (!q) { undo(); toast('No flat surface there: try a wall, a floor or a sign', 4000); return false; }
   const Q = q.map(([qu, qv]) => picToDesign(pic, qu, qv));
   const cx = Q.reduce((s, c) => s + c[0], 0) / 4, cy = Q.reduce((s, c) => s + c[1], 0) / 4;
   t.x += cx - (b0.x + b0.w / 2); t.y += cy - (b0.y + b0.h / 2);
@@ -749,12 +749,13 @@ function occludeMenu(t, x, y) {
     run: () => { checkpoint(); if (t.occlude) delete t.occlude; else t.occlude = { layer: s.layer, plane: { ...s.plane } }; propDone(); occludeMenu(t, x, y); } }], x, y, false, 'surfMenu');
 }
 // where the photo is nearer than the surface: a mask in the picture's frame (255 = nearer), kept per picture and plane
-const nearKept = new Map();              // picture layer id -> { key, f, canvas }
+const nearKept = new Map();              // picture layer id + plane -> { f, canvas } (a few at most: two signs on one photo each keep theirs)
 function nearMask(pic, plane) {
   const f = depthReady(pic) ? depthFull(pic.media.id) : (depthOf(pic.media.id).then(m => { if (m) draw(); }), null);
   if (!f) return null;
-  const key = JSON.stringify(plane), kept = nearKept.get(pic.id);
-  if (kept && kept.key === key && kept.f === f) return kept.canvas;
+  const key = pic.id + ':' + JSON.stringify(plane), kept = nearKept.get(key);
+  if (kept && kept.f === f) return kept.canvas;
+  if (nearKept.size >= 8) nearKept.delete(nearKept.keys().next().value);
   const k = Math.min(1, MASK_MAX / Math.max(f.w, f.h)), d = k < 1 ? TGDepth.resize(f, Math.max(1, Math.round(f.w * k)), Math.max(1, Math.round(f.h * k))) : f;
   const c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
   const g = c.getContext('2d'), im = g.createImageData(d.w, d.h), E0 = 0.02, E1 = 0.05;
@@ -764,7 +765,7 @@ function nearMask(pic, plane) {
     im.data[i * 4 + 3] = t * t * (3 - 2 * t) * 255;
   }
   g.putImageData(im, 0, 0);
-  nearKept.set(pic.id, { key, f, canvas: c });
+  nearKept.set(key, { f, canvas: c });
   return c;
 }
 // called by paintWarped (app-design.js) on the text drawn through its corners, before it goes on the canvas: g has the
@@ -801,9 +802,11 @@ function surfaceOverlay() {
 addEventListener('pointerdown', e => {
   const st = SURF;
   if (!st || e.target !== cv) return;
+  if (e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
   e.stopImmediatePropagation(); e.preventDefault();
   SURF = null;
   const g = gpos(e), ls = font.design.layers;
+  if (st.pic && !ls.includes(st.pic)) { toast('That picture is gone'); draw(); return; }      // (deleted or undone during the step)
   let pic = st.pic, uv = pic ? picPoint(pic, g.x, g.y) : null;
   if (!pic) for (let i = ls.length - 1; i >= 0 && !uv; i--) { const x = ls[i]; if (depthIsPic(x) && x.visible) { uv = picPoint(x, g.x, g.y); if (uv) pic = x; } }
   if (!pic || !uv) { toast('That is not on a picture'); draw(); return; }
@@ -869,14 +872,17 @@ function erasePainted(st) {
   return { w: pm.width, h: pm.height, data: a };
 }
 // a dab or a line of the brush on the paint, at a picture point (0..1)
+// (the brush is round on the screen: on a picture stretched unevenly that is an ellipse on the picture itself)
 function eraseDab(st, q, from, back) {
-  const pm = st.paint, g = pm.getContext('2d'), F = picFrame(st.layer), r = st.size * pm.width / (Math.hypot(F.ex[0], F.ex[1]) || 1);
+  const pm = st.paint, g = pm.getContext('2d'), F = picFrame(st.layer);
+  const rx = st.size * pm.width / (Math.hypot(F.ex[0], F.ex[1]) || 1), ry = st.size * pm.height / (Math.hypot(F.ey[0], F.ey[1]) || 1), k = ry / rx;
   g.save();
   g.globalCompositeOperation = back ? 'destination-out' : 'source-over';
-  g.strokeStyle = g.fillStyle = '#ff2d55'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = r * 2;
+  g.scale(1, k);                         // (drawn as a circle of radius rx in a frame squashed by k)
+  g.strokeStyle = g.fillStyle = '#ff2d55'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = rx * 2;
   g.beginPath();
-  if (from) { g.moveTo(from.u * pm.width, from.v * pm.height); g.lineTo(q.u * pm.width, q.v * pm.height); g.stroke(); }
-  else { g.arc(q.u * pm.width, q.v * pm.height, r, 0, Math.PI * 2); g.fill(); }
+  if (from) { g.moveTo(from.u * pm.width, from.v * pm.height / k); g.lineTo(q.u * pm.width, q.v * pm.height / k); g.stroke(); }
+  else { g.arc(q.u * pm.width, q.v * pm.height / k, rx, 0, Math.PI * 2); g.fill(); }
   g.restore();
 }
 // Object: the select model's mask of the clicked thing, a little bigger, added to the paint
@@ -884,7 +890,7 @@ async function eraseObject(st, q) {
   const id = st.layer.media.id, m = MEDIA.get(id);
   st.busy = true; eraseBar();
   try {
-    if (!EMBED.has(id)) { const job = TGVision.run('selectEmbed', m.img); EMBED.set(id, job); job.catch(() => { if (EMBED.get(id) === job) EMBED.delete(id); }); }
+    if (!EMBED.has(id)) { const job = TGVision.run('selectEmbed', m.img); embedKeep(id, job); job.catch(() => { if (EMBED.get(id) === job) EMBED.delete(id); }); }
     const embed = await EMBED.get(id);
     if (ERASE !== st) return;
     let a = await TGVision.run('selectMask', { embed, points: [{ x: q.u, y: q.v, on: true }] });
@@ -899,51 +905,99 @@ async function eraseObject(st, q) {
     if (ERASE === st) toast('Could not find that thing: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 4000);
   } finally { if (ERASE === st) { st.busy = false; eraseBar(); draw(); } }
 }
-async function eraseRun() {
-  const st = ERASE;
-  if (!st || st.busy) return;
-  const pm = st.paint, bb = TGVisionMath.bbox(erasePainted(st));
-  if (!bb) { toast('Paint over what should go first'); return; }
-  const l = st.layer, m = MEDIA.get(l.media.id), img = m.img, W = img.naturalWidth || m.pw, H = img.naturalHeight || m.ph, s = W / pm.width;
-  // the crop: the paint's box grown by half (at least 64 px), square where the picture allows
-  const bx0 = bb.x0 * s, by0 = bb.y0 * s, bx1 = (bb.x1 + 1) * s, by1 = (bb.y1 + 1) * s;
+// The painted spots, each as a box in the paint's pixels: parts of the paint that touch are one spot, and spots whose
+// crops (below) would overlap are filled together. Far-apart spots each get their own crop, so each is filled at the
+// best resolution the model has.
+function eraseSpots(st, s) {
+  const m = erasePainted(st), { w, h } = m, k = Math.min(1, 128 / Math.max(w, h));
+  const gw = Math.max(1, Math.ceil(w * k)), gh = Math.max(1, Math.ceil(h * k)), grid = new Uint8Array(gw * gh);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m.data[y * w + x] >= 64) grid[Math.min(gh - 1, Math.floor(y * k)) * gw + Math.min(gw - 1, Math.floor(x * k))] = 1;
+  const seen = new Uint8Array(gw * gh), boxes = [];
+  for (let i = 0; i < grid.length; i++) {
+    if (!grid[i] || seen[i]) continue;
+    let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
+    const stack = [i]; seen[i] = 1;
+    while (stack.length) {
+      const j = stack.pop(), x = j % gw, y = (j - x) / gw;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy, n = yy * gw + xx;
+        if (xx >= 0 && yy >= 0 && xx < gw && yy < gh && grid[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+      }
+    }
+    boxes.push({ x0: x0 / k, y0: y0 / k, x1: Math.min(w, (x1 + 1) / k), y1: Math.min(h, (y1 + 1) / k) });
+  }
+  // the crop round a box, in the picture's pixels: grown by half (at least 64 px)
+  const crop = b => { const side = Math.max(64, (b.x1 - b.x0) * s, (b.y1 - b.y0) * s) * 1.5, cx = (b.x0 + b.x1) / 2 * s, cy = (b.y0 + b.y1) / 2 * s; return [cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2]; };
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < boxes.length && !merged; i++) for (let j = i + 1; j < boxes.length && !merged; j++) {
+      const a = crop(boxes[i]), b = crop(boxes[j]);
+      if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) {
+        const A = boxes[i], B = boxes[j];
+        boxes[i] = { x0: Math.min(A.x0, B.x0), y0: Math.min(A.y0, B.y0), x1: Math.max(A.x1, B.x1), y1: Math.max(A.y1, B.y1) };
+        boxes.splice(j, 1); merged = true;
+      }
+    }
+  }
+  return boxes;
+}
+// one crop filled in: from the full-size canvas (so spots filled before are part of the surroundings), through the model
+// at 512 × 512, back into the canvas through a soft edge
+async function eraseCrop(st, full, bb, s, onProgress) {
+  const pm = st.paint, W = full.width, H = full.height;
+  const bx0 = bb.x0 * s, by0 = bb.y0 * s, bx1 = bb.x1 * s, by1 = bb.y1 * s;
   const side = Math.max(64, bx1 - bx0, by1 - by0) * 1.5, Wc = Math.round(Math.min(side, W)), Hc = Math.round(Math.min(side, H));
   const X0 = Math.round(Math.max(0, Math.min(W - Wc, (bx0 + bx1) / 2 - Wc / 2))), Y0 = Math.round(Math.max(0, Math.min(H - Hc, (by0 + by1) / 2 - Hc / 2)));
   const S = 512, ic = document.createElement('canvas'); ic.width = ic.height = S;
-  const ig = ic.getContext('2d', { willReadFrequently: true }); ig.drawImage(img, X0, Y0, Wc, Hc, 0, 0, S, S);
+  const ig = ic.getContext('2d', { willReadFrequently: true }); ig.drawImage(full, X0, Y0, Wc, Hc, 0, 0, S, S);
   const mc = document.createElement('canvas'); mc.width = mc.height = S;
   const mg = mc.getContext('2d', { willReadFrequently: true }); mg.drawImage(pm, X0 / s, Y0 / s, Wc / s, Hc / s, 0, 0, S, S);
   const md = mg.getImageData(0, 0, S, S).data;
   let mask = { w: S, h: S, data: new Uint8ClampedArray(S * S) };
   for (let i = 0; i < S * S; i++) mask.data[i] = md[i * 4 + 3] >= 64 ? 255 : 0;
   mask = TGVisionMath.grow(mask, 3);     // (a little past the paint: LaMa fills best from clean surroundings)
+  const out = await TGVision.run('erase', { image: ig.getImageData(0, 0, S, S), mask: mask.data }, { signal: st.ctrl.signal, onProgress });
+  if (ERASE !== st) return false;
+  const oc = document.createElement('canvas'); oc.width = oc.height = S; oc.getContext('2d').putImageData(out, 0, 0);
+  const soft = document.createElement('canvas'); soft.width = Wc; soft.height = Hc;
+  const sg = soft.getContext('2d'), mm = document.createElement('canvas'); mm.width = mm.height = S;
+  const mmg = mm.getContext('2d'), mim = mmg.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) mim.data[i * 4 + 3] = mask.data[i];
+  mmg.putImageData(mim, 0, 0);
+  sg.filter = `blur(${Math.max(1, 3 * Wc / S).toFixed(1)}px)`; sg.drawImage(mm, 0, 0, Wc, Hc); sg.filter = 'none';
+  const tmp = document.createElement('canvas'); tmp.width = Wc; tmp.height = Hc;
+  const tg = tmp.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(oc, 0, 0, Wc, Hc);
+  tg.globalCompositeOperation = 'destination-in'; tg.drawImage(soft, 0, 0);
+  full.getContext('2d').drawImage(tmp, X0, Y0);
+  return true;
+}
+async function eraseRun() {
+  const st = ERASE;
+  if (!st || st.busy) return;
+  const pm = st.paint, l = st.layer, m = MEDIA.get(l.media.id), img = m.img, W = img.naturalWidth || m.pw, H = img.naturalHeight || m.ph, s = W / pm.width;
+  const spots = eraseSpots(st, s);
+  if (!spots.length) { toast('Paint over what should go first'); return; }
   st.busy = true; st.p = 0; st.ctrl = new AbortController(); eraseBar();
+  let id = null;
+  const forget = () => { if (!id) return; MEDIA.delete(id); for (const k of ['', 'depth:', 'cut:']) mediaPut(k + id, null).catch(() => {}); };
   try {
-    const out = await TGVision.run('erase', { image: ig.getImageData(0, 0, S, S), mask: mask.data }, { signal: st.ctrl.signal, onProgress: p => { st.p = p; eraseBar(); } });
-    if (ERASE !== st) return;
-    // back into a full-size copy through a soft edge
     const full = document.createElement('canvas'); full.width = W; full.height = H;
-    const fg = full.getContext('2d'); fg.drawImage(img, 0, 0);
-    const oc = document.createElement('canvas'); oc.width = oc.height = S; oc.getContext('2d').putImageData(out, 0, 0);
-    const soft = document.createElement('canvas'); soft.width = Wc; soft.height = Hc;
-    const sg = soft.getContext('2d'), mm = document.createElement('canvas'); mm.width = mm.height = S;
-    const mmg = mm.getContext('2d'), mim = mmg.createImageData(S, S);
-    for (let i = 0; i < S * S; i++) mim.data[i * 4 + 3] = mask.data[i];
-    mmg.putImageData(mim, 0, 0);
-    sg.filter = `blur(${Math.max(1, 3 * Wc / S).toFixed(1)}px)`; sg.drawImage(mm, 0, 0, Wc, Hc); sg.filter = 'none';
-    const tmp = document.createElement('canvas'); tmp.width = Wc; tmp.height = Hc;
-    const tg = tmp.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(oc, 0, 0, Wc, Hc);
-    tg.globalCompositeOperation = 'destination-in'; tg.drawImage(soft, 0, 0);
-    fg.drawImage(tmp, X0, Y0);
+    full.getContext('2d').drawImage(img, 0, 0);
+    for (let i = 0; i < spots.length; i++) {
+      if (!(await eraseCrop(st, full, spots[i], s, p => { st.p = (i + p) / spots.length; eraseBar(); }))) return;
+    }
     const blob = await new Promise(r => full.toBlob(r, 'image/png'));
     if (ERASE !== st || !blob) return;
-    const id = layerId('m'), name = (l.media.name.replace(/\.[^.]+$/, '').replace(/ erased$/, '') + ' erased').slice(0, 34) + '.png';
+    id = layerId('m');
+    const name = (l.media.name.replace(/\.[^.]+$/, '').replace(/ erased$/, '') + ' erased').slice(0, 34) + '.png';
     const e = await decodeMedia(blob, 'image', name);
     Object.assign(e, { status: 'ready', blob });
+    if (ERASE !== st) { id = null; return; }
     MEDIA.set(id, e);
     await mediaPut(id, { blob, name, kind: 'image' });
     for (const k of ['depth:', 'cut:']) { const rec = await mediaGet(k + l.media.id).catch(() => null); if (rec && rec.data) await mediaPut(k + id, rec); }
-    if (ERASE !== st) return;
+    if (ERASE !== st || !font.design.layers.includes(l)) { forget(); return; }      // (stopped, or the picture deleted, while it was being kept: nothing left behind)
     ERASE = null; visBar.hidden = true;
     checkpoint();
     l.media = { ...l.media, id, name, pw: e.pw, ph: e.ph };
@@ -951,6 +1005,7 @@ async function eraseRun() {
     propDone();
     announce('Erased');
   } catch (err) {
+    forget();
     if (ERASE === st && !(err && err.name === 'AbortError')) toast('Erase failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
   } finally {
     if (ERASE === st) { st.busy = false; delete st.ctrl; eraseBar(); draw(); }
@@ -976,7 +1031,7 @@ function eraseOverlay() {
 }
 addEventListener('pointerdown', e => {
   const st = ERASE;
-  if (!st || e.target !== cv) return;
+  if (!st || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
   e.stopImmediatePropagation(); e.preventDefault();
   if (st.busy || e.button !== 0) return;
   const g = gpos(e), q = picPoint(st.layer, g.x, g.y);

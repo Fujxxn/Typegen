@@ -78,6 +78,13 @@ test('fitPlane: a grainy flat surface (a photo\'s depth) still fits; a smooth cu
   assert.ok(!s || s.confidence < 0.5, 'a smooth dome looked flat ' + (s && s.confidence));
 });
 
+test('planeQuad: a rectangle that reaches past the horizon is null; fitPlane on a 1-pixel picture is null', () => {
+  assert.equal(M.planeQuad({ a: 0, b: 0.6, c: -0.25 }, 0.5, 0.95, 0.3, 3), null, 'a long rectangle on a floor reaching behind the viewer');
+  assert.ok(M.planeQuad({ a: 0, b: 0.6, c: -0.25 }, 0.5, 0.9, 0.1, 0.05), 'a small one well below the horizon should fit');
+  assert.equal(M.fitPlane(depth(1, 40, () => 0.5), 0, 0.5), null);
+  assert.equal(M.fitPlane(depth(40, 1, () => 0.5), 0.5, 0), null);
+});
+
 test('planeQuad: frontal plane gives a rectangle; a floor receding upward narrows at the top', () => {
   const q = M.planeQuad({ a: 0, b: 0, c: 0.5 }, 0.5, 0.5, 0.4, 0.2);
   const [tl, tr, br, bl] = q;

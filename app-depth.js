@@ -20,7 +20,7 @@ async function depthOf(id) {
     if (rec && rec.data && !e.map) { e.map = TGDepth.unpack(rec); e.status = 'ready'; }
     e.checked = true;
     return e.map || null;
-  }).catch(() => null);
+  }).catch(() => { e.checked = true; return null; });      // (a failed read: left without one, never waiting forever)
   return e.loading;
 }
 const depthReady = l => depthIsPic(l) && DEPTH.get(l.media.id)?.status === 'ready';

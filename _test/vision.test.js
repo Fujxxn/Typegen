@@ -15,6 +15,7 @@ test('model table: four tasks, commercial-use licences only', () => {
     assert.ok(['Apache-2.0', 'MIT'].includes(V.MODELS[k].licence), k + ' licence ' + V.MODELS[k].licence);
     assert.ok(!/rmbg/i.test(V.MODELS[k].id), k + ' uses RMBG');
     assert.ok(V.MODELS[k].sizeMB > 0, k + ' has no download size');
+    assert.match(String(V.MODELS[k].rev), /^[0-9a-f]{40}$/, k + ' is not pinned to a commit');
   }
 });
 

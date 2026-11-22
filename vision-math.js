@@ -201,6 +201,7 @@ function estimateLight(n, lum, mask) {
 // fits the curve far better, and then it is not called flat.
 function fitPlane(dm, u, v, opts = {}) {
   const { w, h } = dm, half = opts.window ?? 0.15;
+  if (w < 2 || h < 2) return null;       // (a line of pixels has no surface)
   const cx = Math.round(clamp01(u) * (w - 1)), cy = Math.round(clamp01(v) * (h - 1));
   const rx = Math.max(2, Math.round(half * (w - 1))), ry = Math.max(2, Math.round(half * (h - 1)));
   const pts = [];
@@ -293,9 +294,10 @@ function planeQuad(p, cx, cy, w, h, focal = 1, aspect = 1) {
   const s = C[2] / f, W = w * s / 2, H = h * s / 2;                           // (sizes at the centre's distance)
   const at = (kr, ku) => {
     const P = [C[0] + right[0] * kr + up[0] * ku, C[1] + right[1] * kr + up[1] * ku, C[2] + right[2] * kr + up[2] * ku];
-    return [f * P[0] / P[2] + 0.5, f * P[1] / P[2] / aspect + 0.5];
+    return P[2] > C[2] * 0.02 ? [f * P[0] / P[2] + 0.5, f * P[1] / P[2] / aspect + 0.5] : null;      // (a corner at or past the horizon)
   };
-  return [at(-W, H), at(W, H), at(W, -H), at(-W, -H)];
+  const q = [at(-W, H), at(W, H), at(W, -H), at(-W, -H)];
+  return q.every(Boolean) ? q : null;
 }
 
 const TGVisionMath = { resizeMask, combine, grow, feather, fillHoles, invert, bbox, normals, lightDir, shadeLambert, estimateLight, fitPlane, planeDepthAt, planeQuad, solve };
