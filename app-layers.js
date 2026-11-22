@@ -257,7 +257,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, weight, spacing'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
 const lyFolded = new Set(['canvas']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
@@ -335,23 +335,39 @@ function renderProps() {
 function sectionRows(key, l, ink) {
   const body = [];
   if (key === 'type') {
-    const sel = (icon, title, opts, k, num) => pSelect(icon, title, opts, () => String(l[k]), v => { l[k] = num ? +v : v; if (textEd && textEd.l === l) placeTextEditor(); });
-    // Photoshop's Character panel: the font on a row of its own, then two fields a row, each named by its icon (the name
-    // is the tooltip), then italic and alignment as one strip
+    // Photoshop's Character and Paragraph panels in one: the font on a row of its own, then two fields a row, each named
+    // by its icon (the name is the tooltip), then switches as strips. What a row needs decides whether it shows: paragraph
+    // settings want a box, the curve's settings a curve, and a size is not set where Dynamic Text works it out.
+    const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const bare = row => { row.classList.add('ly-bare'); return row; };
-    body.push(bare(sel('font', 'Font', TEXT_FONTS.map(([v, n]) => [v, v === 'own' ? (font.name || 'This font') + ' (yours)' : n]), 'family')));
-    body.push(mk('div', { className: 'ly-pair' }, bare(sel('weight', 'Weight', TEXT_WEIGHTS.map(([v, n]) => [String(v), n]), 'weight', true)), pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px')));
-    body.push(mk('div', { className: 'ly-pair' }, pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
-    body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; }),
-      ...['left', 'center', 'right'].map(a => pToggle('align' + a, 'Align ' + a, () => l.align === a, () => { l.align = a; })),
-      // dynamic text: the size follows the box (plain text becomes a box of the size it has now)
-      pToggle('fit', 'Fit to box: the text size follows its box, so the text always fills it (drag a corner with the Move tool)', () => !!l.fit, v => {
-        if (!v) { delete l.fit; return; }
-        const lay = textLayout(l);
-        if (!l.bw) l.bw = lay.w;
-        if (!l.bh || l.bh < lay.h) l.bh = lay.h;
-        l.fit = true;
-      })));
+    const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
+    const dyn = textDyn(l), curve = textCurve(l), box = !!l.bw;
+    const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
+    const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
+    const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
+    body.push(bare(pRow('font', 'Font', fontPicker(() => l.family, v => { checkpoint(); l.family = v; delete l.style; live(); propDone(); }))));
+    body.push(pair(bare(pSelect('weight', 'Style', textStyleOpts(l), () => textStyleValue(l), v => { Object.assign(l, textStyleProps(l, v)); live(); })),
+      dyn ? wordGap : pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px')));
+    body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
+    const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
+    body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; delete l.style; live(); }),
+      align('left', 'Align left'), align('center', 'Align center'), align('right', 'Align right'),
+      ...(curve ? [align('justify', 'Justify: spread every line over its whole curve')]
+        : box ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
+    if (box && !curve) {
+      body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
+      body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), dyn ? null : wordGap));
+      body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
+    }
+    const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
+    body.push(tools(
+      ...(box && !curve ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
+      ...(box && !dyn ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
+      pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
+    // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it
+    body.push(bare(pSelect('fit', 'Dynamic text: the text sizes itself to fill its box (Block) or a curve in it (Circle, Arch, Bow); drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
+    if (curve) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines on the curve', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct),
+      bare(pSelect('pathpos', 'Position: where the letters sit against the curve', [['above', 'Above'], ['center', 'Centre'], ['below', 'Below']], () => l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
   } else body.push(...processorRows(l, ink));
   return body;
 }
@@ -454,6 +470,17 @@ Object.assign(PI, {
   italic: '<path d="M7 3h5M4 13h5M10 3L6 13"/>',
   fit: '<rect x="2" y="3" width="12" height="10" rx="1.5" stroke-dasharray="2 1.5"/><path d="M5 10.5L7.2 5.5h1.6L11 10.5M6 8.8h4"/>',
   alignleft: '<path d="M2.5 4h11M2.5 8h7M2.5 12h9"/>', aligncenter: '<path d="M2.5 4h11M4.5 8h7M3.5 12h9"/>', alignright: '<path d="M2.5 4h11M6.5 8h7M4.5 12h9"/>',
+  justify: '<path d="M2.5 4h11M2.5 8h11M2.5 12h7"/>', justifycenter: '<path d="M2.5 4h11M2.5 8h11M4.5 12h7"/>', justifyright: '<path d="M2.5 4h11M2.5 8h11M6.5 12h7"/>', justifyall: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  indentl: '<path d="M7 4h6.5M7 8h6.5M7 12h6.5M2.5 6l2.5 2-2.5 2"/>', indentr: '<path d="M2.5 4H9M2.5 8H9M2.5 12H9M13.5 6L11 8l2.5 2"/>',
+  indentf: '<path d="M7 4h6.5M2.5 8h11M2.5 12h11M2.5 2.5L5 4 2.5 5.5"/>',
+  spaceb: '<path d="M2.5 8h11M2.5 11h11M2.5 14h7M8 1.5v4M6.5 3L8 1.5 9.5 3"/>', spacea: '<path d="M2.5 2h11M2.5 5h11M2.5 8h7M8 10.5v4M6.5 13L8 14.5 9.5 13"/>',
+  hyph: '<path d="M2.5 4.5h8M2.5 11.5h11M12 4.5h1.5"/><path d="M5.5 8h5" stroke-width="1.8"/>',
+  hang: '<path d="M5 2.5v11" stroke-dasharray="1.5 1.5"/><path d="M7 5h6.5M7 8h6.5M7 11h4.5"/><path d="M2.5 4.2v1.6M3.9 4.2v1.6"/>',
+  vtop: '<path d="M2.5 2.5h11M5 6h6M5 9h6"/>', vmiddle: '<path d="M5 6.5h6M5 9.5h6M2.5 3h11M2.5 13h11"/>', vbottom: '<path d="M2.5 13.5h11M5 7h6M5 10h6"/>',
+  convert: '<rect x="2" y="3" width="7" height="10" rx="1" stroke-dasharray="2 1.5"/><path d="M11 6h3.5M13 4.5L14.5 6 13 7.5M14.5 10H11M12.5 8.5L11 10l1.5 1.5"/>',
+  wordgap: '<path d="M2.5 5v6M5 5v6M11 5v6M13.5 5v6M6.5 8h3M7.5 7L6.5 8l1 1M8.5 7l1 1-1 1"/>',
+  linegap: '<path d="M2.5 3h7M2.5 13h7M12 5v6M10.8 6.2L12 5l1.2 1.2M10.8 9.8L12 11l1.2-1.2"/>',
+  pathpos: '<path d="M2 11c2.5-6 9.5-6 12 0"/><path d="M6.8 5.2L8 2.8l1.2 2.4"/>',
   plus: '<path d="M8 3v10M3 8h10"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>', eyeon: LY_ICONS.eye, eyeoff: LY_ICONS.eyeOff,
 });
 // Effect modules fold: a folded one is a single row (name, eye, remove), its settings out of the way until wanted.

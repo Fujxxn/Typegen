@@ -12,7 +12,8 @@ Brush locks (locks.js) also use this watcher as a disk mirror, so a locked brush
     from each file like Function.prototype.toString does: from `function` to the closing `}`).
   * A small HTTP endpoint on 127.0.0.1:47321 (daemon thread) lets the app mirror its lock table and its engines/data:
         GET  /ping    -> "ok"                       GET /have -> {"engines": [ids], "data": [ids]} already on disk
-        POST /locks   {locks, forksApplied}         -> engines/locks.json (the cleaned lock table, as the app draws it: no
+        GET  /fonts, /fontfile                      -> the installed fonts and their bytes (see "installed fonts" below)
+        POST /locks   {locks, forksApplied}       -> engines/locks.json (the cleaned lock table, as the app draws it: no
                                                        forks applied) and engines/forks-applied.json (forksApplied, if sent)
         POST /engine  {id, src, helpersSrc, dataId, json} -> engines/<id>.js and/or engines/<dataId>.data.js, only if missing
     CORS: Access-Control-Allow-Origin: * and Access-Control-Allow-Private-Network: true (OPTIONS preflight answered).
@@ -427,6 +428,205 @@ def store_engine(root, body):
     return {'ok': True, 'wrote': wrote, 'exists': exists}
 
 
+# ---------------- installed fonts: the list and the bytes, for the app's font menu ----------------
+# GET /fonts?rev=<n>           -> {"rev": n} when nothing changed, else {"rev": n, "fonts": [{f, s, w, i, v, z, id}]}
+#                                 (family, style, weight, italic, variable, file size, id for /fontfile)
+# GET /fontfile?rev=<n>&id=<i> -> that font's bytes (one face of a .ttc comes out as a font file of its own)
+# The font folders are looked at again every second while the app keeps asking, so a font installed while Typegen is
+# open is in its menu a moment later. Names come from each file's own name table (no third-party library).
+def font_dirs():
+    if os.name == 'nt':
+        return [os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts'),
+                os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Microsoft', 'Windows', 'Fonts')]
+    home = os.path.expanduser('~')
+    return ['/Library/Fonts', '/System/Library/Fonts', os.path.join(home, 'Library', 'Fonts'),
+            '/usr/share/fonts', '/usr/local/share/fonts', os.path.join(home, '.fonts'), os.path.join(home, '.local', 'share', 'fonts')]
+
+
+def font_files():
+    out = []
+    for d in font_dirs():
+        try:
+            for base, _dirs, names in os.walk(d):
+                for n in names:
+                    if n.lower().endswith(('.ttf', '.otf', '.ttc', '.otc')):
+                        p = os.path.join(base, n)
+                        try:
+                            st = os.stat(p)
+                            out.append((p, st.st_mtime_ns, st.st_size))
+                        except OSError:
+                            pass
+        except OSError:
+            pass
+    return sorted(out)
+
+
+def _font_names(nm):
+    """nameID -> text for the family / style names of one name table: Windows English first, then any Windows, then Mac."""
+    best = {}
+    try:
+        _fmt, count, str_off = struct.unpack('>HHH', nm[:6])
+        for j in range(count):
+            pid, eid, lid, nid, ln, off = struct.unpack('>6H', nm[6 + 12 * j:18 + 12 * j])
+            if nid not in (1, 2, 16, 17):
+                continue
+            raw = nm[str_off + off:str_off + off + ln]
+            if pid == 3 or pid == 0:
+                score, text = (3 if lid == 0x409 else 2), raw.decode('utf-16-be', 'ignore')
+            elif pid == 1 and eid == 0:
+                score, text = 1, raw.decode('mac_roman', 'ignore')
+            else:
+                continue
+            text = text.replace('\x00', '').strip()
+            if text and score > best.get(nid, (0, ''))[0]:
+                best[nid] = (score, text)
+    except struct.error:
+        pass
+    return {k: v[1] for k, v in best.items()}
+
+
+def font_faces(path):
+    """Every face in one font file: [{f, s, w, i, v, k}] (k: its number inside a collection, -1 for a plain font file)."""
+    out = []
+    try:
+        with open(path, 'rb') as fh:
+            tag = fh.read(4)
+            if tag == b'ttcf':
+                fh.read(4)
+                n = struct.unpack('>I', fh.read(4))[0]
+                offs = struct.unpack('>%dI' % n, fh.read(4 * n)) if 0 < n <= 64 else ()
+            elif tag in (b'\x00\x01\x00\x00', b'OTTO', b'true'):
+                offs = (0,)
+            else:
+                return out
+            for k, off in enumerate(offs):
+                fh.seek(off + 4)
+                nt = struct.unpack('>H', fh.read(2))[0]
+                fh.seek(off + 12)
+                recs, tabs = fh.read(16 * nt), {}
+                for j in range(nt):
+                    t, _c, o, ln = struct.unpack('>4sIII', recs[16 * j:16 * j + 16])
+                    tabs[t] = (o, ln)
+                if b'name' not in tabs:
+                    continue
+                fh.seek(tabs[b'name'][0])
+                names = _font_names(fh.read(min(tabs[b'name'][1], 1 << 20)))
+                fam, sty = names.get(16) or names.get(1), names.get(17) or names.get(2) or 'Regular'
+                if not fam or fam.startswith('.'):
+                    continue
+                w, it = 400, 0
+                if b'OS/2' in tabs:
+                    fh.seek(tabs[b'OS/2'][0])
+                    os2 = fh.read(64)
+                    if len(os2) >= 64:
+                        w = min(1000, max(1, struct.unpack('>H', os2[4:6])[0]))
+                        it = struct.unpack('>H', os2[62:64])[0] & 1
+                out.append({'f': fam[:100], 's': sty[:60], 'w': w, 'i': it, 'v': 1 if b'fvar' in tabs else 0, 'k': k if tag == b'ttcf' else -1})
+    except (OSError, struct.error, ValueError):
+        pass
+    return out
+
+
+def font_bytes(path, k):
+    """The file's bytes; for face k of a collection, a font file made of that face's tables alone."""
+    with open(path, 'rb') as fh:
+        data = fh.read()
+    if k < 0:
+        return data
+    off = struct.unpack('>I', data[12 + 4 * k:16 + 4 * k])[0]
+    nt = struct.unpack('>H', data[off + 4:off + 6])[0]
+    pos, dirs, body = 12 + 16 * nt, [], []
+    for j in range(nt):
+        t, c, o, ln = struct.unpack('>4sIII', data[off + 12 + 16 * j:off + 28 + 16 * j])
+        pad = (-ln) % 4
+        dirs.append(struct.pack('>4sIII', t, c, pos, ln))
+        body.append(data[o:o + ln] + b'\x00' * pad)
+        pos += ln + pad
+    return data[off:off + 12] + b''.join(dirs) + b''.join(body)
+
+
+class FontLibrary:
+    """The installed fonts, read again whenever the font folders change. Scans only while someone keeps asking."""
+
+    def __init__(self, files=font_files, cache=None):
+        self.files, self.lock = files, threading.Lock()
+        self.sig, self.rev, self.fonts, self.where = None, 0, [], []
+        self.parsed, self.asked, self.thread = {}, 0, None
+        # what each file held, kept between runs: reading 2,000 name tables takes many seconds the first time
+        self.cache = os.path.join(tempfile.gettempdir(), 'typegen-fonts.json') if cache is None else cache
+
+    def _load(self):
+        try:
+            with open(self.cache, encoding='utf-8') as fh:
+                for path, mt, size, faces in json.load(fh):
+                    if isinstance(faces, list) and all(isinstance(f, dict) and isinstance(f.get('f'), str) and isinstance(f.get('s'), str) for f in faces):
+                        self.parsed[(path, mt, size)] = faces
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def _save(self):
+        try:
+            tmp = self.cache + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                json.dump([[k[0], k[1], k[2], v] for k, v in self.parsed.items()], fh)
+            os.replace(tmp, self.cache)
+        except OSError:
+            pass
+
+    def scan(self):
+        sig = self.files()
+        if sig == self.sig:
+            return
+        if self.sig is None and self.cache:
+            self._load()
+        fonts, where, seen, parsed, fresh = [], [], set(), {}, False
+        for ent in sig:
+            faces = self.parsed.get(ent)
+            if faces is None:
+                faces, fresh = font_faces(ent[0]), True
+            parsed[ent] = faces
+            for f in faces:
+                key = (f['f'].lower(), f['s'].lower())
+                if key in seen:
+                    continue
+                seen.add(key)
+                fonts.append({'f': f['f'], 's': f['s'], 'w': f['w'], 'i': f['i'], 'v': f['v'], 'z': ent[2], 'id': len(where)})
+                where.append((ent[0], f['k']))
+        with self.lock:
+            self.sig, self.parsed, self.fonts, self.where = sig, parsed, fonts, where
+            self.rev = max(self.rev + 1, int(time.time() * 1000))
+        if fresh and self.cache:
+            self._save()
+
+    def _loop(self):
+        while time.time() - self.asked < 30:
+            try:
+                self.scan()
+            except Exception:
+                pass
+            time.sleep(1.0)
+        with self.lock:
+            self.thread = None
+
+    def get(self):
+        """(rev, fonts). rev 0 with no fonts while the first read is still going: ask again in a moment."""
+        self.asked = time.time()
+        with self.lock:
+            if self.thread is None:
+                self.thread = threading.Thread(target=self._loop, daemon=True)
+                self.thread.start()
+            return self.rev, self.fonts
+
+    def file(self, rev, i):
+        with self.lock:
+            if rev != self.rev or not 0 <= i < len(self.where):
+                return None
+            return self.where[i]
+
+
+FONTS = FontLibrary()
+
+
 def have(root):
     e, d = [], []
     try:
@@ -474,6 +674,14 @@ def make_handler(root, port_of, token):
                 return False
             return True
 
+        def _query(self):
+            q = {}
+            for part in self.path.partition('?')[2].split('&'):
+                k, _eq, v = part.partition('=')
+                if k:
+                    q[k] = v
+            return q
+
         def _authed(self):
             # every route but OPTIONS and /ping needs this run's token (engines/token.js, which only a page opened from this
             # folder can read): a web page, even one sending Origin null, does not have it
@@ -495,6 +703,20 @@ def make_handler(root, port_of, token):
             elif path == '/have':
                 if self._authed():
                     self._json(200, have(root))
+            elif path == '/fonts':
+                if self._authed():
+                    rev, fonts = FONTS.get()
+                    self._json(200, {'rev': rev} if self._query().get('rev') == str(rev) else {'rev': rev, 'fonts': fonts})
+            elif path == '/fontfile':
+                if self._authed():
+                    q = self._query()
+                    try:
+                        at = FONTS.file(int(q.get('rev', '')), int(q.get('id', '')))
+                        if at is None:
+                            return self._json(409, {'ok': False, 'error': 'the font list changed: ask for /fonts again'})
+                        self._send(200, font_bytes(at[0], at[1]), 'font/sfnt')
+                    except (ValueError, OSError, struct.error):
+                        self._json(404, {'ok': False, 'error': 'no such font'})
             else:
                 self._json(404, {'ok': False, 'error': 'not found'})
 

@@ -210,7 +210,7 @@ function paintLayer(c, l, forExport, plain) {
     if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
     else { c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
   } else if (l.kind === 'text') {
-    if (!l._editing) {                  // (while typed in, the editor shows it)
+    if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
       const ol = layerOutline(l);
       if (sh.on) shadowOn();
       if (ol.on) { textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); }); shadowOff(); }
@@ -329,7 +329,7 @@ function runDesignMat() {
 function renderLayerMat(l) {
   const key = matKeyOf(l), want = Math.min(view.z * dpr, 90), b = layerBox(l);
   if (!b) return { key, want, canvas: null };
-  const pad = 1.2, wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
+  const pad = 1.2 + (l.kind === 'text' ? textLayout(l).pad || 0 : 0), wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   const ppu = Math.min(want, Math.sqrt(5e6 / (wu * hu)), 16000 / Math.max(wu, hu));
   const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -424,6 +424,13 @@ function drawSelection() {
   ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
   ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   for (const [x, y] of k) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  if (l.kind === 'text' && textLayout(l).over) {      // text that does not fit its box: a red mark on the bottom-right corner
+    const [ox, oy] = k[2];
+    ctx.save(); ctx.fillStyle = '#f24822'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.fillRect(ox - HANDLE - 1, oy - HANDLE - 1, HANDLE * 2 + 2, HANDLE * 2 + 2);
+    ctx.beginPath(); ctx.moveTo(ox - 3, oy); ctx.lineTo(ox + 3, oy); ctx.moveTo(ox, oy - 3); ctx.lineTo(ox, oy + 3); ctx.stroke();
+    ctx.restore();
+  }
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
   const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
@@ -591,16 +598,12 @@ function mediaDragMove(p, e) {
     }
     const left = drag.corner === 0 || drag.corner === 3, top = drag.corner < 2;
     const ax = left ? r.x + r.w : r.x, ay = top ? r.y + r.h : r.y;
-    if (l.kind === 'text' && r.bw) {      // a text box: the corner sets its width and the text flows again (its top stays put)
-      if (l.fit) {                        // dynamic text: the box is free both ways and the letters follow it
-        const bw = Math.max(Math.abs(px - ax), 0.3), bh = Math.max(Math.abs(py - ay), 0.3);
-        l.bw = bw; l.bh = bh; l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay;
-        keepAnchor(ax, ay);
-        return drawSoon();
-      }
-      const bw = Math.max(Math.abs(px - ax), l.size * 0.6);
-      l.bw = bw; l.x = left ? ax - bw : ax; l.y = r.y;
-      keepAnchor(ax, r.y);
+    if (l.kind === 'text' && r.bw) {      // a text box: the corner sets its width and height and the text flows again
+      // (dynamic text: the letters follow the box; Shift keeps a circle's box square)
+      let bw = Math.max(Math.abs(px - ax), 0.3), bh = Math.max(Math.abs(py - ay), 0.3);
+      if (e.shiftKey && l.shape === 'circle') bw = bh = Math.max(bw, bh);
+      l.bw = bw; l.bh = bh; l.pv = 1; l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay;
+      keepAnchor(ax, ay);
       return drawSoon();
     }
     let w = Math.max(Math.abs(px - ax), 0.1), h = Math.max(Math.abs(py - ay), 0.1);

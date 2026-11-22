@@ -1,20 +1,35 @@
 /* Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in
-   place; a double-click on text with the Move tool edits it too. Font (system fonts or the font you are designing),
-   size, weight, italic, letter spacing, line height, alignment and colour are set in the options bar and in Properties.
+   place; a double-click on text with the Move tool edits it too. Font (every installed font, see app-fonts.js, or the
+   font you are designing), style, size, letter spacing, line height, alignment and colour are set in the options bar and
+   in Properties; paragraph settings and Dynamic Text in Properties > Type.
    Text takes every layer look (blend, clipping, shadow, outline, adjustments, materials) like ink.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
 'use strict';
 
 /* ---------------- text layers ---------------- */
-// A text layer: { kind: 'text', text, family, size, weight, italic, tracking (em), leading (x size), align, color, x, y }
-// A text BOX also has bw, its width: lines wrap inside it and its height follows the text. Made by dragging with the Text
-// tool (a click still makes plain text, one line per Enter); a corner dragged with the Move tool changes bw, and the text
-// flows again (plain text is scaled by its corners instead).
-// Dynamic text: a box with fit on (and bh, its height) works its size out from the box, so the text always fills it: type
-// more and the letters shrink, drag a corner and they grow or shrink with the box. Switched in Properties > Type.
+// A text layer: { kind: 'text', text, family, style, size, weight, italic, tracking (em), leading (x size), align, color, x, y }
 // in canvas units (size 2.4 = 72 px at 100%); x, y is the top-left of its box. Lines are drawn at TS times their size
 // and scaled down, so small text stays crisp at any zoom.
+//
+// POINT text has no box: one line per Enter, as wide as its longest line. Made by a click with the Text tool.
+// PARAGRAPH text has a box (bw x bh, made by dragging with the Text tool): lines wrap inside it, and lines that do not
+// fit below its bottom edge are not drawn (the selection shows a red mark). Its settings, all optional:
+//   align        'left' | 'center' | 'right', or 'justify' (last line left) | 'justify-center' | 'justify-right' | 'justify-all'
+//   indentL, indentR, indentFirst    units; the first line's indent may be negative (a hanging indent)
+//   spaceBefore, spaceAfter          units, between paragraphs (a paragraph ends at Enter)
+//   hyphenate    long words may break at a syllable, with a hyphen
+//   hang         punctuation at a line's ends hangs outside the box, so the letters line up
+//   valign       'top' | 'middle' | 'bottom'
+//   pv: 1        the box has a height of its own. A box from before this (no pv) takes its text's height the first time
+//                it is laid out, so nothing that showed is hidden.
+// A corner dragged with the Move tool changes the box and the text flows again (point text is scaled by its corners).
+//
+// DYNAMIC text (a box whose size is worked out, never set): type more and the letters shrink, drag a corner and they
+// follow. fit: true is Block (the text wrapped to fill the box). shape: 'circle' | 'arch' | 'bow' runs each line along a
+// curve inscribed in the box, whole letters turned to the curve (none distorted), sized so the longest line fills the
+// curve's length. wordGap (em, extra space between words), lineGap (x size, extra space between lines) and pathPos
+// ('above' | 'center' | 'below': where the letters sit against the curve) are its controls.
 const TEXT_FONTS = [
   ['Inter, system-ui, sans-serif', 'Inter'], ['Arial, Helvetica, sans-serif', 'Arial'], ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica'],
   ['"Segoe UI", system-ui, sans-serif', 'Segoe UI'], ['Verdana, sans-serif', 'Verdana'], ['"Trebuchet MS", sans-serif', 'Trebuchet'],
@@ -22,9 +37,17 @@ const TEXT_FONTS = [
   ['Impact, "Arial Narrow", sans-serif', 'Impact'], ['own', 'This font (the one you are designing)'],
 ];
 const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [900, 'Black']];
+const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
+const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
 const newTextLayer = (text, x, y) => ({ id: layerId('T'), kind: 'text', name: 'Text', autoName: true, visible: true, locked: false, opacity: 1, text, ...TEXT_DEF, x, y });
+// 'block' | 'circle' | 'arch' | 'bow' when the layer is dynamic text, else null; textCurve: the curve alone
+const textDyn = l => (l.bw && l.bh ? (l.shape || (l.fit ? 'block' : null)) : null);
+const textCurve = l => { const d = textDyn(l); return d && d !== 'block' ? d : null; };
+// Text that the typing box cannot show as it will be drawn (a curve, hyphens, paragraph spacing, hanging punctuation):
+// it stays drawn on the canvas while it is typed, and the typing box sits under it.
+const textLive = l => !!(textCurve(l) || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
 
 // the font you are designing, as a web font ("This font"): built from the glyphs when a text layer asks for it
 let ownFace = null, ownBuilding = false, ownToken = 0;
@@ -46,75 +69,215 @@ function ensureOwnFont() {
   }, 300);
 }
 const familyCss = l => l.family === 'own' ? '"TG Own", Inter, sans-serif' : l.family;
-const textFont = (l, px) => `${l.italic ? 'italic ' : ''}${l.weight} ${px}px ${familyCss(l)}`;
+const textFont = (l, px) => isSysFont(l.family) ? sysFontCss(l, px) : `${l.italic ? 'italic ' : ''}${l.weight} ${px}px ${familyCss(l)}`;
+
+// the styles a text layer's font offers, for one menu: an installed family's own faces (a variable face adds the
+// weights), else the seven weights. A value is a style name, or 'w:<weight>'.
+function textStyleOpts(t) {
+  if (!isSysFont(t.family) || !sysFonts.fams.has(t.family.slice(4))) return TEXT_WEIGHTS.map(([v, n]) => ['w:' + v, n]);
+  const faces = sysFonts.fams.get(t.family.slice(4)), e = sysFaceOf(t.family, t.style, t.weight, t.italic);
+  return [...faces.map(f => [f.s, f.s]), ...(e && e.v ? TEXT_WEIGHTS.map(([v, n]) => ['w:' + v, 'Weight ' + v + ' ' + n]) : [])];
+}
+function textStyleValue(t) {
+  if (!isSysFont(t.family) || !sysFonts.fams.has(t.family.slice(4))) return 'w:' + t.weight;
+  const e = sysFaceOf(t.family, t.style, t.weight, t.italic);
+  return e.v && t.weight !== e.w && TEXT_WEIGHTS.some(([v]) => v === t.weight) ? 'w:' + t.weight : e.s;
+}
+function textStyleProps(t, v) {
+  if (v.startsWith('w:')) return { weight: +v.slice(2) };
+  const e = (sysFonts.fams.get(t.family.slice(4)) || []).find(f => f.s === v);
+  return e ? { style: e.s, weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].reduce((a, b) => (Math.abs(b - e.w) < Math.abs(a - e.w) ? b : a)), italic: !!e.i } : {};
+}
 
 const textMeasure = document.createElement('canvas').getContext('2d');
 const textCache = new WeakMap();
-// lines, each with its width and x offset (alignment), the box size and the line height, in units
+function textSetFont(g, l, px) {
+  g.font = textFont(l, px);
+  g.letterSpacing = (l.tracking * px) + 'px';
+  g.wordSpacing = ((l.wordGap || 0) * px) + 'px';
+}
+// punctuation that may hang outside the box at a line's start / end (Photoshop's Roman Hanging Punctuation)
+const HANG_L = /^['"‘“(]+/, HANG_R = /[.,;:!?'"’”)–—-]+$/;
+// Where a word may be broken with a hyphen, as a count of letters kept on the line: between two consonants that stand
+// between vowels (let-ter, win-dow) or before a consonant between vowels (pa-per), never inside ch, sh, th and the like,
+// and never leaving fewer than two letters before or three after. The largest such count that fits(count), else 0.
+const HYPH_PAIRS = new Set(['ch', 'sh', 'th', 'ph', 'wh', 'ck', 'gh', 'ng', 'qu', 'st', 'tr', 'pr', 'br', 'cr', 'dr', 'fr', 'gr', 'pl', 'bl', 'cl', 'fl', 'gl', 'sl']);
+function hyphenAt(word, fits) {
+  const m = /^([^A-Za-zÀ-ɏ]*)([A-Za-zÀ-ɏ]{6,})[^A-Za-zÀ-ɏ]*$/.exec(word);
+  if (!m) return 0;
+  const w = m[2].toLowerCase(), off = m[1].length, V = c => !!c && 'aeiouyàáâäèéêëìíîïòóôöùúûü'.includes(c);
+  for (let n = w.length - 3; n >= 2; n--) {
+    const a = w[n - 1], b = w[n], c = w[n + 1];
+    const ok = !V(b) && V(c) && (V(a) || (V(w[n - 2]) && !HYPH_PAIRS.has(a + b)));
+    if (ok && fits(off + n)) return off + n;
+  }
+  return 0;
+}
 // The lines of a text layer at one size: wrapped inside its box when it has one (bw), else one line per Enter.
+// Each line: t (its text), w (its width), vw (its width without hanging punctuation), hl (the width hanging at its
+// start), y (its top), left / avail (the stretch of the box it may use), last (it ends a paragraph).
+// cut: a word wider than the box had to be cut by letters.
 function textLines(l, size) {
   const g = textMeasure;
-  g.font = textFont(l, size * TS);
-  g.letterSpacing = (l.tracking * size * TS) + 'px';
+  textSetFont(g, l, size * TS);
   const wide = t => g.measureText(t).width / TS;
-  let lines;
-  if (l.bw) {                           // a box: each paragraph wrapped at word ends (a word longer than the box is cut by letters)
-    lines = [];
-    for (const para of String(l.text || '').split('\n')) {
+  const boxed = !!l.bw, hang = boxed && !!l.hang;
+  const hangL = t => { const m = hang && HANG_L.exec(t); return m && m[0].length < t.length ? wide(m[0]) : 0; };
+  const hangR = t => { const m = hang && HANG_R.exec(t); return m && m[0].length < t.length ? wide(m[0]) : 0; };
+  const vis = t => wide(t) - hangL(t) - hangR(t);
+  const lh = size * l.leading, iL = boxed ? l.indentL || 0 : 0, iR = boxed ? l.indentR || 0 : 0, iF = boxed ? l.indentFirst || 0 : 0;
+  const lines = [], paras = String(l.text || '').split('\n');
+  let y = 0, cut = false;
+  paras.forEach((para, pi) => {
+    if (pi) y += (l.spaceBefore || 0) + (l.spaceAfter || 0);
+    const rows = [];
+    if (boxed) {                        // each paragraph wrapped at word ends
+      const availOf = k => Math.max(l.bw - iL - iR - (k ? 0 : iF), size * 0.25);
       let cur = '';
-      for (const word of para.split(/(?<= )/)) {
-        if (cur && wide((cur + word).trimEnd()) > l.bw) { lines.push(cur.trimEnd()); cur = ''; }
-        if (wide(word.trimEnd()) > l.bw) { for (const ch of word) { if (cur && wide(cur + ch) > l.bw) { lines.push(cur); cur = ''; } cur += ch; } }
-        else cur += word;
+      const push = () => { rows.push(cur.trimEnd()); cur = ''; };
+      for (let word of para.split(/(?<= )/)) {
+        for (;;) {
+          const A = availOf(rows.length), bare = word.trimEnd();
+          if (vis(cur + bare) <= A) { cur += word; break; }
+          if (l.hyphenate) {            // as much of the word as fits, with a hyphen
+            const at = hyphenAt(bare, n => vis(cur + bare.slice(0, n) + '-') <= A);
+            if (at) { cur += bare.slice(0, at) + '-'; push(); word = word.slice(at); continue; }
+          }
+          if (cur) { push(); continue; }
+          cut = true;                   // alone on its line and still too wide: cut by letters
+          let n = 1;
+          while (n < bare.length && vis(bare.slice(0, n + 1)) <= A) n++;
+          cur = bare.slice(0, n); push(); word = word.slice(n);
+        }
       }
-      lines.push(cur.trimEnd());
-    }
-    lines = lines.map(t => ({ t, w: wide(t) }));
-  } else lines = String(l.text || '').split('\n').map(t => ({ t, w: wide(t) }));
-  const lh = size * l.leading;
-  return { lines, lh, h: Math.max(lh, lines.length * lh), widest: Math.max(0, ...lines.map(x => x.w)) };
+      if (cur || !rows.length) push();
+    } else rows.push(para);
+    rows.forEach((t, k) => {
+      const left = iL + (k ? 0 : iF), w = wide(t), hl = hangL(t);
+      lines.push({ t, w, vw: w - hl - hangR(t), hl, y, left, avail: boxed ? Math.max(l.bw - left - iR, 0) : 0, last: k === rows.length - 1 });
+      y += lh;
+    });
+  });
+  return { lines, lh, h: Math.max(lh, y), cut, widest: Math.max(0, ...lines.map(x => x.w)) };
 }
-// Dynamic text (fit): the largest size at which the text, wrapped, still fits inside its box (bw x bh). No word is cut
-// to make it fit: a size is only good when every word fits the box's width whole.
+// Block: the largest size at which the text, wrapped, still fits inside its box (bw x bh). No word is cut by letters
+// to make it fit (a hyphenated break is allowed when hyphenation is on).
 function fitSize(l) {
-  const words = String(l.text || '').split(/\s+/).filter(Boolean);
-  if (!words.length) return l.size;
-  const fits = size => {
-    const g = textMeasure;
-    g.font = textFont(l, size * TS); g.letterSpacing = (l.tracking * size * TS) + 'px';
-    if (words.some(w => g.measureText(w).width / TS > l.bw)) return false;
-    return textLines(l, size).h <= l.bh + 1e-6;
-  };
+  if (!String(l.text || '').trim()) return l.size;
+  const fits = size => { const L = textLines(l, size); return !L.cut && L.h <= l.bh + 1e-6; };
   let lo = 0.02, hi = Math.max(l.bh, 0.05);      // (a line is never taller than the box)
   for (let k = 0; k < 22; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
   return Math.floor(lo * 1000) / 1000;      // (rounded down: never a hair too big for the box)
 }
-// lines, each with its width and x offset (alignment), the box size and the line height, in units
+const textSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const TEXT_ASC = 0.72;                  // about a capital's height, in em: how far "centre" and "below" drop the letters
+// Circle, Arch, Bow: each line of the text along a curve inscribed in the box, one glyph at a time.
+//   circle  the largest circle that fits, the text centred on its top, running clockwise
+//   arch    an arc from the box's left edge over to its right (a half circle at most), its top on the box's top
+//   bow     the same arc hanging down, its lowest point on the box's bottom
+// A point of the curve is at(u, d): u along it (0..1), d below it (towards the centre for circle and arch, away for bow).
+// Widths are measured once at size 1 (they grow in proportion), so the size that fills the curve is worked out directly.
+function textCurveLayout(l, shape, key) {
+  const g = textMeasure, W = l.bw, H = l.bh;
+  textSetFont(g, l, TS);
+  const rows = String(l.text || '').split('\n').filter(t => t.trim()).map(t => {
+    const gs = [];
+    let pre = '', x0 = 0;
+    for (const ch of textSeg ? Array.from(textSeg.segment(t), s => s.segment) : Array.from(t)) {
+      pre += ch;
+      const x1 = g.measureText(pre).width / TS;
+      gs.push({ ch, c: (x0 + x1) / 2, hw: (x1 - x0) / 2 });
+      x0 = x1;
+    }
+    return { gs, T: x0 };
+  });
+  let R, sweep, sgn, at;
+  if (shape === 'circle') {
+    R = Math.min(W, H) / 2; sweep = Math.PI * 2; sgn = 1;
+    at = (u, d) => { const r = Math.max(R - d, 0.01), f = -Math.PI + sweep * u; return { x: W / 2 + r * Math.sin(f), y: H / 2 - r * Math.cos(f), a: f }; };
+    const gap = g.measureText('n').width / TS;      // (so the last letter does not touch the first)
+    for (const r of rows) r.T += gap;
+  } else {
+    const h = Math.max(Math.min(H, W / 2), 0.02), half = Math.atan2(W / 2, (W * W / 4 - h * h) / (2 * h));
+    R = (W * W / 4 + h * h) / (2 * h); sweep = half * 2;
+    if (shape === 'arch') { sgn = 1; at = (u, d) => { const r = Math.max(R - d, 0.01), f = -half + sweep * u; return { x: W / 2 + r * Math.sin(f), y: R - r * Math.cos(f), a: f }; }; }
+    else { sgn = -1; at = (u, d) => { const r = R + d, f = -half + sweep * u; return { x: W / 2 + r * Math.sin(f), y: H - R + r * Math.cos(f), a: -f }; }; }
+  }
+  const L0 = sweep * R, lead = l.leading + (l.lineGap || 0), drop = { above: 0, center: TEXT_ASC / 2, below: TEXT_ASC }[l.pathPos] || 0;
+  // line j sits (drop + j * lead) sizes below the curve, where the curve is sweep * that much shorter (longer for a bow)
+  let size = Infinity;
+  rows.forEach((r, j) => { const den = r.T + sgn * sweep * (drop + j * lead); if (r.T > 0 && den > 1e-6) size = Math.min(size, L0 / den); });
+  size = Number.isFinite(size) ? clamp(Math.floor(size * 1000) / 1000, 0.02, 400) : l.size;
+  l.size = size;                        // (the size is worked out, not set: everything that reads l.size sees the fitted one)
+  const glyphs = [], al = l.align || 'left';
+  rows.forEach((r, j) => {
+    const d = (drop + j * lead) * size, len = Math.max(sweep * (R - sgn * d), 1e-6), used = r.T * size;
+    const spread = al.startsWith('justify') && used > 0 ? len / used : 1;      // (justified: a shorter line is spread over its whole curve)
+    const a0 = spread !== 1 ? 0 : (len - used) * (al === 'right' ? 1 : al === 'left' && shape !== 'circle' ? 0 : 0.5);
+    for (const q of r.gs) { const p = at(clamp((a0 + q.c * size * spread) / len, 0, 1), d); glyphs.push({ ch: q.ch, x: p.x, y: p.y, a: p.a, hw: q.hw * size }); }
+  });
+  return { key, lines: [], glyphs, w: W, h: H, lh: size * lead, top: 0, pad: size * 1.3, over: false };
+}
+// The layout of a text layer: its box (w, h), its lines, each with where it starts (x, y in the box) and the extra word
+// space that justifies it (ws), or for a curve its glyphs. over: lines were left out below the box. pad: how far ink may
+// reach outside the box (letters above a curve).
 function textLayout(l) {
   if (l.family === 'own') ensureOwnFont();
-  const fit = !!(l.fit && l.bw && l.bh);
-  const key = [l.text, l.family, fit ? 'fit' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, l.bw || 0, fit ? l.bh : 0].join('|');
+  const dyn = textDyn(l);
+  const key = [l.text, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
+    l.wordGap || 0, l.lineGap || 0, l.pathPos || '', l.indentL || 0, l.indentR || 0, l.indentFirst || 0, l.spaceBefore || 0, l.spaceAfter || 0, !!l.hyphenate, !!l.hang, l.valign || ''].join('|');
   let e = textCache.get(l);
   if (e && e.key === key) return e;
-  if (fit) l.size = fitSize(l);         // (the size is worked out, not set: everything that reads l.size sees the fitted one)
-  const { lines, lh, h: th, widest } = textLines(l, l.size);
-  const w = l.bw || Math.max(l.size * 0.3, widest), h = fit ? l.bh : th;
-  const top = fit ? (l.bh - th) / 2 : 0;      // (fitted text sits in the middle of its box, top to bottom)
-  for (const ln of lines) ln.x = l.align === 'center' ? (w - ln.w) / 2 : l.align === 'right' ? w - ln.w : 0;
-  e = { key, lines, w, h, lh, top };
+  if (dyn && dyn !== 'block') e = textCurveLayout(l, dyn, key);
+  else {
+    if (dyn) l.size = fitSize(l);       // (the size is worked out, not set: everything that reads l.size sees the fitted one)
+    const { lines: all, lh, h: full, widest } = textLines(l, l.size);
+    if (l.bw && !l.pv) { l.bh = Math.max(l.bh || 0, full); l.pv = 1; }      // (a box from before boxes had a height: nothing is hidden)
+    const boxed = !!(l.bw && l.bh);
+    let lines = all, th = full, over = false;
+    if (boxed && !dyn) {                // lines that do not fit below the box's bottom edge are left out (the first always shows)
+      lines = all.filter((ln, i) => !i || ln.y + lh <= l.bh + 1e-6);
+      over = lines.length < all.length;
+      th = lines[lines.length - 1].y + lh;
+    }
+    const w = l.bw || Math.max(l.size * 0.3, widest), h = boxed ? l.bh : th;
+    const top = boxed ? (h - th) * (dyn ? 0.5 : l.valign === 'middle' ? 0.5 : l.valign === 'bottom' ? 1 : 0) : 0;      // (Block sits in the middle of its box)
+    const al = l.align || 'left', just = al.startsWith('justify'), lastAl = { justify: 'left', 'justify-center': 'center', 'justify-right': 'right' }[al];
+    for (const ln of lines) {
+      const avail = l.bw ? ln.avail : w, left = l.bw ? ln.left : 0;
+      let mode = al;
+      ln.ws = 0;
+      if (just) {
+        const gaps = (ln.t.match(/ /g) || []).length;
+        if (l.bw && gaps && (!ln.last || al === 'justify-all') && ln.vw <= avail) { ln.ws = (avail - ln.vw) / gaps; mode = 'left'; }
+        else mode = lastAl || 'left';
+      }
+      ln.x = left + (mode === 'center' ? (avail - ln.vw) / 2 : mode === 'right' ? avail - ln.vw : 0) - ln.hl;
+    }
+    e = { key, lines, w, h, lh, top, over, pad: 0 };
+  }
   textCache.set(l, e);
   return e;
 }
-// every line through how(text, x, y) on c (in units), with the font set: fillText / strokeText
+// every piece of the text through how(text, x, y) on c, with the font set: fillText / strokeText. A piece is a line, or
+// on a curve one glyph, drawn at its own place and angle.
 function textPaint(c, l, how) {
-  const lay = textLayout(l);
+  const lay = textLayout(l), px = l.size * TS;
   c.save();
   c.translate(l.x, l.y);
   c.scale(1 / TS, 1 / TS);
-  c.font = textFont(l, l.size * TS);
-  c.letterSpacing = (l.tracking * l.size * TS) + 'px';
-  c.textBaseline = 'top'; c.textAlign = 'left';
-  lay.lines.forEach((ln, i) => how(ln.t, ln.x * TS, (lay.top + i * lay.lh + (lay.lh - l.size) / 2) * TS));
+  textSetFont(c, l, px);
+  c.textAlign = 'left';
+  if (lay.glyphs) {
+    c.textBaseline = 'alphabetic';
+    for (const q of lay.glyphs) { c.save(); c.translate(q.x * TS, q.y * TS); c.rotate(q.a); how(q.ch, -q.hw * TS, 0); c.restore(); }
+  } else {
+    c.textBaseline = 'top';
+    for (const ln of lay.lines) {
+      c.wordSpacing = (((l.wordGap || 0) * l.size + ln.ws) * TS) + 'px';
+      how(ln.t, ln.x * TS, (lay.top + ln.y + (lay.lh - l.size) / 2) * TS);
+    }
+  }
   c.restore();
 }
 function textAt(p) {
@@ -127,6 +290,29 @@ function textAt(p) {
   }
   return null;
 }
+// point text <-> paragraph text, looking the same: a box the size the text has now, or its wrapped lines kept by Enters
+function textConvert(l) {
+  const lay = textLayout(l);
+  if (l.bw) {
+    if (!textCurve(l) && lay.lines.length) l.text = lay.lines.map(ln => ln.t).join('\n');
+    for (const k of ['bw', 'bh', 'fit', 'shape', 'pv', 'valign', 'indentL', 'indentR', 'indentFirst', 'hyphenate', 'hang']) delete l[k];
+    if (l.align.startsWith('justify')) l.align = 'left';
+  } else Object.assign(l, { bw: lay.w + l.size * 0.05, bh: lay.h, pv: 1 });
+}
+// Dynamic Text: '' (off), 'block', 'circle', 'arch', 'bow'. Point text becomes a box of the size it has now.
+function textSetShape(l, shape) {
+  delete l.fit; delete l.shape;
+  if (!shape) return;
+  const lay = textLayout(l);
+  if (!l.bw) { l.bw = lay.w; l.bh = lay.h; }
+  l.pv = 1;
+  if (shape === 'block') { l.fit = true; return; }
+  // a curve wants room: a square for a circle, a wide box for an arch or a bow (kept when the box is already a sensible one)
+  const side = Math.max(l.bw, l.bh, l.size * 4);
+  if (shape === 'circle') { if (Math.min(l.bw, l.bh) < side * 0.6) l.bw = l.bh = side; }
+  else if (l.bh < l.bw * 0.2 || l.bh > l.bw) l.bh = l.bw * 0.4;
+  l.shape = shape;
+}
 
 /* ----- typing on the canvas ----- */
 let textEd = null;                      // { l, ta, isNew, before }: the text layer being typed in
@@ -138,7 +324,7 @@ function textDown(p) {
     designSel = hit.id; renderLayers();
     return editText(hit, false);
   }
-  // a click makes plain text there; a drag makes a text box of that width (a dashed outline follows the drag)
+  // a click makes point text there; a drag makes a paragraph box of that size (a dashed outline follows the drag)
   const r = cv.getBoundingClientRect(), z = view.z, sx = r.left + view.x + p.x * z, sy = r.top + view.y + p.y * z;
   const ghost = Object.assign(document.createElement('div'), { className: 'text-drag' });
   let box = null;
@@ -153,7 +339,7 @@ function textDown(p) {
     ghost.remove();
     if (ev.type === 'pointercancel') return;
     checkpoint();
-    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading) })
+    const l = box && box.w > 12 ? Object.assign(newTextLayer('', (box.x - r.left - view.x) / z, (box.y - r.top - view.y) / z), { bw: box.w / z, bh: Math.max(box.h / z, TEXT_DEF.size * TEXT_DEF.leading), pv: 1 })
       : newTextLayer('', p.x, p.y - TEXT_DEF.size * TEXT_DEF.leading / 2);
     insertLayer(l);
     designSel = l.id;
@@ -181,18 +367,34 @@ function editText(l, isNew) {
   draw();
   setTimeout(() => { ta.focus(); if (!isNew) ta.select(); });
 }
-// the editor sits exactly over the layer, in its font at the current zoom (drawDesignOverlay calls this every paint)
+// the editor sits exactly over the layer, in its font at the current zoom (drawDesignOverlay calls this every paint).
+// Text the typing box cannot show as drawn (textLive) stays on the canvas, and the box is a plain strip under it.
 function placeTextEditor() {
   if (!textEd) return;
   const { l, ta } = textEd, lay = textLayout(l), z = view.z, r = cv.getBoundingClientRect();
+  const live = textLive(l);
+  ta.classList.toggle('strip', live);
+  if (live) {
+    const b = quadBounds(l), rows = clamp(String(l.text).split('\n').length, 1, 6);
+    Object.assign(ta.style, {
+      left: (r.left + view.x + b[0] * z) + 'px', top: (r.top + view.y + b[3] * z + 10) + 'px',
+      width: Math.max((b[2] - b[0]) * z, 220) + 'px', height: (rows * 18 + 10) + 'px',
+      whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', transform: 'none', font: '', letterSpacing: '', lineHeight: '', color: '', textAlign: 'left',
+      textIndent: '', paddingLeft: '', paddingRight: '', textAlignLast: '',
+    });
+    return;
+  }
+  const al = l.align || 'left', just = al.startsWith('justify');
   Object.assign(ta.style, {
-    left: (r.left + view.x + l.x * z) + 'px', top: (r.top + view.y + l.y * z) + 'px',
-    width: (l.bw ? l.bw * z : Math.max(lay.w * z + l.size * z, 48)) + 'px', height: (lay.h * z + 6) + 'px',
+    left: (r.left + view.x + l.x * z) + 'px', top: (r.top + view.y + (l.y + lay.top) * z) + 'px',
+    width: (l.bw ? l.bw * z : Math.max(lay.w * z + l.size * z, 48)) + 'px', height: ((lay.h - lay.top) * z + 6) + 'px',
     whiteSpace: l.bw ? 'pre-wrap' : 'pre', overflowWrap: l.bw ? 'anywhere' : 'normal',
     // (turned or slanted text is typed in at its own angle, about the same centre)
-    transformOrigin: (lay.w * z / 2) + 'px ' + (lay.h * z / 2) + 'px', transform: tfOn(l) ? 'matrix(' + tfMat(l).join(',') + ',0,0)' : 'none',
+    transformOrigin: (lay.w * z / 2) + 'px ' + (lay.h * z / 2 - lay.top * z) + 'px', transform: tfOn(l) ? 'matrix(' + tfMat(l).join(',') + ',0,0)' : 'none',
     font: textFont(l, l.size * z), letterSpacing: (l.tracking * l.size * z) + 'px', lineHeight: (lay.lh * z) + 'px',
-    color: l.color || '#111111', textAlign: l.align,
+    color: l.color || '#111111', textAlign: just ? 'justify' : al,
+    textAlignLast: just ? ({ 'justify-center': 'center', 'justify-right': 'right', 'justify-all': 'justify' }[al] || 'left') : '',
+    textIndent: l.bw && l.indentFirst ? (l.indentFirst * z) + 'px' : '', paddingLeft: l.bw && l.indentL ? (l.indentL * z) + 'px' : '', paddingRight: l.bw && l.indentR ? (l.indentR * z) + 'px' : '',
   });
 }
 function commitText() {
@@ -220,27 +422,27 @@ textBar.id = 'textBar'; textBar.hidden = true;
 $('#optBar').append(textBar);
 function textTarget() { const l = designing() && selMedia(); return l && l.kind === 'text' ? l : null; }
 function setText(props) {
-  const l = textTarget();
-  if (l) { checkpoint(); Object.assign(l, props); if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }
-  else Object.assign(TEXT_DEF, props);
+  const l = textTarget(), t = l || TEXT_DEF;
+  if (l) checkpoint();
+  for (const [k, v] of Object.entries(props)) { if (v === undefined) delete t[k]; else t[k] = v; }
+  if (l) { if (textEd && textEd.l === l) placeTextEditor(); draw(); renderLayers(); scheduleSave(); }
   syncTextBar();
 }
 function syncTextBar() {
   const l = textTarget(), on = designing() && (tool === 'text' || !!l);
   textBar.hidden = !on;
   if (!on) return;
+  if (fontPop && textBar.contains(fontPop.owner)) return;      // (its font menu is open: the bar is left as it is)
   const t = l || TEXT_DEF, mk2 = (tag, props) => Object.assign(document.createElement(tag), props);
-  const fam = mk2('select', { title: 'Font' });
-  for (const [v, n] of TEXT_FONTS) fam.append(mk2('option', { value: v, textContent: n === TEXT_FONTS[TEXT_FONTS.length - 1][1] ? (font.name || 'This font') + ' (yours)' : n }));
-  fam.value = t.family; fam.onchange = () => setText({ family: fam.value });
-  const wt = mk2('select', { title: 'Weight' });
-  for (const [v, n] of TEXT_WEIGHTS) wt.append(mk2('option', { value: v, textContent: n }));
-  wt.value = t.weight; wt.onchange = () => setText({ weight: +wt.value });
-  const size = mk2('input', { type: 'number', min: 4, max: 2000, step: 1, value: Math.round(t.size * Z100), title: 'Size (px)' });
+  const fam = fontPicker(() => (textTarget() || TEXT_DEF).family, v => setText({ family: v, style: undefined }));
+  const wt = mk2('select', { title: 'Style' });
+  for (const [v, n] of textStyleOpts(t)) wt.append(mk2('option', { value: v, textContent: n }));
+  wt.value = textStyleValue(t); wt.onchange = () => setText(textStyleProps(textTarget() || TEXT_DEF, wt.value));
+  const size = mk2('input', { type: 'number', min: 4, max: 2000, step: 1, value: Math.round(t.size * Z100), title: 'Size (px)', disabled: !!(l && textDyn(l)) });
   size.onchange = () => { const v = +size.value; if (v > 0) setText({ size: v / Z100 }); };
   const sizeBox = mk2('label', { className: 'tb-num', title: 'Size (px)' }); sizeBox.append(mk2('span', { textContent: 'Size' }), size);
   const it = mk2('button', { className: 'tb-tog' + (t.italic ? ' on' : ''), textContent: 'I', title: 'Italic' }); it.style.fontStyle = 'italic';
-  it.onclick = () => setText({ italic: !t.italic });
+  it.onclick = () => setText({ italic: !t.italic, style: undefined });
   const al = ['left', 'center', 'right'].map(a => {
     const b = mk2('button', { className: 'tb-tog' + (t.align === a ? ' on' : ''), title: 'Align ' + a, innerHTML: `<svg viewBox="0 0 16 16"><path d="${a === 'left' ? 'M2.5 4h11M2.5 8h7M2.5 12h9' : a === 'center' ? 'M2.5 4h11M4.5 8h7M3.5 12h9' : 'M2.5 4h11M6.5 8h7M4.5 12h9'}"/></svg>` });
     b.onclick = () => setText({ align: a });

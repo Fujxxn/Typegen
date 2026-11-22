@@ -57,6 +57,8 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `app-lettering.js` | ~530 | lettering mode |
 | `app-hud.js` | ~770 | switchers: wing tooltips, hold Tab / Shift+Tab, hold B brush picker |
 | `app-commands.js` | ~230 | command palette (Ctrl P), tool pie (hold `` ` ``, flick to pick), Shift \ maximize, keys scoped by pointer (Ctrl D, Del over Layers), glyph tile menu. Check: `node _test/regress/ui.js reach` |
+| `app-fonts.js` | ~190 | installed fonts for text layers: the list (from the watcher's `GET /fonts`, re-read every second, so a newly installed font shows without a restart; `queryLocalFonts()` when the watcher is off), faces loaded from their bytes, the searchable font menu (`fontPicker`). A layer names one as `family: 'sys:<Family>'` + optional `style`. Checks: `?regress` turns it off, `?fontsrv=<port>` points it at a test copy of the endpoint |
+| `app-text.js` | ~420 | text layers: point text, paragraph boxes (justify, indents, paragraph spacing, hyphenation, hanging punctuation, vertical align, overflow mark), Dynamic Text (`fit` = Block, `shape` = circle / arch / bow), typing on the canvas, the text options bar. Controls are in Properties › Type (`sectionRows` in `app-layers.js`). Check: `node _test/regress/ui.js textbox` |
 | `app-boot.js` | ~30 | boot + `window.typegen` (test hook). Always last |
 | `a11y.js` | | Accessibility: keyboard reach (F6 parts, `kbdNav(e)`, arrows in a group, focus kept after a redraw), `announce()`, and names / states kept in step by a MutationObserver (`.on` → `aria-pressed`, tooltip → `aria-label`). A new control needs only a `title` and the `on` class. Check: `node _test/regress/ui.js a11y` |
 | `nodes-ui.js` | | Node/brush editor UI |

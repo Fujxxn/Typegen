@@ -1115,10 +1115,11 @@
       const size0 = box.size, bw0 = box.bw, z = T.view.z;
       const bx = cr.left + T.view.x + (box.x + box.bw) * z, rowH = box.size * box.leading * z;
       res.before = { bw: Math.round(bw0 * z) };
-      // find the corner by probing just inside the bottom-right of its box at a few heights
+      // the box has a height of its own (bh): its bottom-right corner is where the box ends, not where the text does
+      need(box.bh > 0 && box.pv === 1, 'a dragged text box has no height of its own');
       let done2 = false;
-      for (let n = 1; n <= 60 && !done2; n++) {
-        const by = cr.top + T.view.y + box.y * z + rowH * n;
+      {
+        const by = cr.top + T.view.y + (box.y + box.bh) * z;
         pe(cv, 'pointerdown', bx - 2, by - 2);      // (just inside the corner: a press outside the box would deselect it)
         if (T.drag && T.drag.k === 'media' && T.drag.corner >= 0) { pe(cv, 'pointermove', bx - 62, by - 2); pe(cv, 'pointerup', bx - 62, by - 2); done2 = true; }
         else pe(cv, 'pointerup', bx - 2, by - 2);
@@ -1129,9 +1130,10 @@
       res.after = { bw: Math.round(box.bw * z) };
       // dynamic text: with Fit on, the size is worked out from the box; more text or a smaller box makes the letters smaller
       T.selectLayer(box.id); await wait(80);
-      const fitBtn = $$('#lyProps .ly-tog').find(b => /^Fit to box/.test(b.title));
-      need(fitBtn, 'no Fit to box switch in Properties > Type');
-      box.bw = 12; box.bh = 6; box.text = 'Fit me'; fitBtn.click(); await wait(80);
+      const dynSel = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title));
+      need(dynSel, 'no Dynamic text menu in Properties > Type');
+      const setDyn = async v => { const el = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title)); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(80); };
+      box.bw = 12; box.bh = 6; box.text = 'Fit me'; await setDyn('block');
       const lay1 = T.textLayout(box), s1 = box.size;
       need(box.fit && lay1.h === 6 && lay1.w === 12 && s1 > 0.5 && s1 <= 6, 'Fit did not size the text to its box: size ' + s1);
       need(lay1.lines.every(ln => ln.w <= 12.001) && lay1.lines.length * lay1.lh <= 6.001, 'fitted text runs out of its box');
@@ -1141,7 +1143,33 @@
       need(s3 > s2 * 1.5, 'a larger box did not make the letters larger: ' + s2 + ' -> ' + s3);
       const saved = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.fit);
       need(saved && saved.bw === 24 && saved.bh === 12, 'the fitted box is not saved');
-      res.fit = { s1, s2, s3 }; T.refresh(); res.ok = true;
+      // Circle, Arch, Bow: whole glyphs along a curve in the box, sized to fill it; a longer text makes them smaller
+      const sizes = {};
+      for (const shape of ['circle', 'arch', 'bow']) {
+        box.text = 'Round and round'; await setDyn(shape);
+        const lay = T.textLayout(box), a = box.size;
+        need(box.shape === shape && !box.fit && lay.glyphs && lay.glyphs.length === 15, shape + ': the text is not laid out glyph by glyph');
+        need(lay.glyphs.every(q => q.x > -box.size && q.x < box.bw + box.size && q.y > -box.size && q.y < box.bh + box.size), shape + ': glyphs far outside the box');
+        box.text = 'Round and round and round and round again'; const b2 = (T.textLayout(box), box.size);
+        need(b2 < a * 0.7, shape + ': more text did not make the letters smaller: ' + a + ' -> ' + b2);
+        sizes[shape] = [a, b2];
+      }
+      const curved = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape);
+      need(curved && curved.shape === 'bow' && curved.bw && curved.bh, 'the curve is not saved');
+      // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
+      await setDyn('');
+      Object.assign(box, { text: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen', size: 1, bw: 12, bh: 40, align: 'justify' });
+      const jl = T.textLayout(box);
+      need(jl.lines.length > 2 && !jl.over, 'the paragraph did not wrap in its box');
+      need(jl.lines.slice(0, -1).every(ln => { const gaps = (ln.t.match(/ /g) || []).length; return Math.abs(ln.vw + ln.ws * gaps - 12) < 0.01; }) && jl.lines[jl.lines.length - 1].ws === 0, 'justify does not fill each line to the box');
+      box.indentL = 2; box.indentFirst = 1;
+      const il = T.textLayout(box);
+      need(Math.abs(il.lines[0].x - 3) < 0.01 && Math.abs(il.lines[1].x - 2) < 0.01, 'indents are not applied: ' + il.lines[0].x + ', ' + il.lines[1].x);
+      box.bh = 2.5;
+      need(T.textLayout(box).over && T.textLayout(box).lines.length === 2, 'a box too small does not leave lines out');
+      const para = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.indentL);
+      need(para && para.align === 'justify' && para.indentFirst === 1 && para.pv === 1, 'paragraph settings are not saved');
+      res.fit = { s1, s2, s3, sizes }; T.refresh(); res.ok = true;
       done();
     } else if (scene === 'layer-ink') {
       // drawing after pictures are placed: the drawing tool comes back with a drawing layer, and ink never lands under a picture

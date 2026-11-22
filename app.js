@@ -96,7 +96,7 @@ function serialize(embed) {
   o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
-    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}) }
+    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
     : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
@@ -205,6 +205,20 @@ function cleanLook(l, out) {
 }
 // Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
 // becomes one ink layer.
+// A text layer's optional settings (an installed font's style, paragraph, Dynamic Text), each checked; only those set.
+function textExtras(l, box = l) {
+  const o = {}, n = (k, a, b) => { const v = +l[k]; if (Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
+  if (typeof l.style === 'string' && l.style) o.style = l.style.slice(0, 60);
+  n('wordGap', -0.5, 4);
+  if (!box.bw) return o;
+  n('indentL', 0, 2000); n('indentR', 0, 2000); n('indentFirst', -2000, 2000); n('spaceBefore', 0, 2000); n('spaceAfter', 0, 2000);
+  if (l.hyphenate) o.hyphenate = true;
+  if (l.hang) o.hang = true;
+  if (l.valign === 'middle' || l.valign === 'bottom') o.valign = l.valign;
+  if (l.pv) o.pv = 1;
+  if (box.bh && ['circle', 'arch', 'bow'].includes(l.shape)) { o.shape = l.shape; n('lineGap', -1, 4); if (l.pathPos === 'center' || l.pathPos === 'below') o.pathPos = l.pathPos; }
+  return o;
+}
 function cleanDesign(od) {
   const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
   const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
@@ -225,11 +239,12 @@ function cleanDesign(od) {
       out = { kind: 'text', text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
         family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
         size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
-        tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right'].includes(l.align) ? l.align : 'left',
+        tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'].includes(l.align) ? l.align : 'left',
         x: num(l.x, 0), y: num(l.y, 0) };
       if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)
       if (num(l.bh, 0) > 0) out.bh = clamp(num(l.bh, 0), 0.2, 4000);
       if (l.fit && out.bw && out.bh) out.fit = true;                        // (dynamic text: the size follows the box)
+      Object.assign(out, textExtras(l, out));
     } else out = ink(l, 'Layer');
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
       name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });

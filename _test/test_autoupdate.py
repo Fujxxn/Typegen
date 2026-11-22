@@ -3,7 +3,7 @@
 Everything runs on a temp copy of the app folder with an in-process server on a free port: the real watcher (its mutex,
 port 47321, the real engines/ folder) is never touched.
 """
-import http.client, json, os, shutil, subprocess, sys, tempfile, threading, unittest, importlib.util
+import http.client, json, struct, os, shutil, subprocess, sys, tempfile, threading, unittest, importlib.util
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location('autoupdate', os.path.join(ROOT, 'autoupdate.py'))
@@ -141,7 +141,84 @@ class Snapshot(unittest.TestCase):
         self.assertEqual(au.stamp(root), before + 1000, 'engines/forks.js (hand edited) does')
 
 
+def tiny_font(family, style='Regular', weight=400):
+    """A font file with only what the font list reads: a name table and an OS/2 table."""
+    recs, strings = [], b''
+    for nid, text in ((1, family), (2, style)):
+        raw = text.encode('utf-16-be')
+        recs.append(struct.pack('>6H', 3, 1, 0x409, nid, len(raw), len(strings)))
+        strings += raw
+    name = struct.pack('>HHH', 0, len(recs), 6 + 12 * len(recs)) + b''.join(recs) + strings
+    os2 = bytearray(96)
+    os2[4:6] = struct.pack('>H', weight)
+    tables, pos, dirs, body = [(b'OS/2', bytes(os2)), (b'name', name)], 12 + 16 * 2, b'', b''
+    for tag, data in tables:
+        pad = (-len(data)) % 4
+        dirs += struct.pack('>4sIII', tag, 0, pos, len(data))
+        body += data + b'\x00' * pad
+        pos += len(data) + pad
+    return struct.pack('>IHHHH', 0x00010000, 2, 32, 1, 0) + dirs + body
+
+
+class Fonts(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix='tg-fonts-')
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+        def files():
+            out = []
+            for n in sorted(os.listdir(self.dir)):
+                st = os.stat(os.path.join(self.dir, n))
+                out.append((os.path.join(self.dir, n), st.st_mtime_ns, st.st_size))
+            return out
+        self.lib = au.FontLibrary(files=files, cache='')
+
+    def put(self, name, data):
+        with open(os.path.join(self.dir, name), 'wb') as fh:
+            fh.write(data)
+
+    def test_names_weight_and_a_font_added_later(self):
+        self.put('a.ttf', tiny_font('Alpha Sans', 'Bold', 700))
+        self.put('junk.ttf', b'not a font at all')
+        self.lib.scan()
+        rev1 = self.lib.rev
+        self.assertEqual([(f['f'], f['s'], f['w'], f['i'], f['v']) for f in self.lib.fonts], [('Alpha Sans', 'Bold', 700, 0, 0)])
+        self.lib.scan()
+        self.assertEqual(self.lib.rev, rev1, 'nothing changed: the same list, the same number')
+        self.put('b.otf', tiny_font('Beta Serif'))
+        self.lib.scan()
+        self.assertGreater(self.lib.rev, rev1)
+        self.assertEqual(sorted(f['f'] for f in self.lib.fonts), ['Alpha Sans', 'Beta Serif'])
+        at = self.lib.file(self.lib.rev, [f['id'] for f in self.lib.fonts if f['f'] == 'Beta Serif'][0])
+        self.assertEqual(au.font_bytes(*at), tiny_font('Beta Serif'))
+        self.assertIsNone(self.lib.file(rev1, 0), 'an id from an older list is refused')
+
+    def test_one_face_out_of_a_collection(self):
+        one, two = tiny_font('Gamma', 'Light', 300), tiny_font('Gamma', 'Black', 900)
+        head = struct.pack('>4sII2I', b'ttcf', 0x00010000, 2, 20, 20 + len(one))
+        # (table offsets inside a collection are from the start of the file)
+        def moved(font, by):
+            out = bytearray(font)
+            for j in range(2):
+                o = struct.unpack('>I', out[12 + 16 * j + 8:12 + 16 * j + 12])[0]
+                out[12 + 16 * j + 8:12 + 16 * j + 12] = struct.pack('>I', o + by)
+            return bytes(out)
+        self.put('g.ttc', head + moved(one, 20) + moved(two, 20 + len(one)))
+        self.lib.scan()
+        self.assertEqual(sorted((f['s'], f['w']) for f in self.lib.fonts), [('Black', 900), ('Light', 300)])
+        black = [f['id'] for f in self.lib.fonts if f['s'] == 'Black'][0]
+        self.assertEqual(au.font_bytes(*self.lib.file(self.lib.rev, black)), two)
+
+
 class Endpoint(Base):
+    def test_fonts_need_the_token(self):
+        self.assertEqual(self.s.request('GET', '/fonts', token=False)[0], 403)
+        self.assertEqual(self.s.request('GET', '/fontfile?rev=1&id=0', token=False)[0], 403)
+        st, _h, body = self.s.request('GET', '/fonts')
+        self.assertEqual(st, 200)
+        self.assertIn('rev', json.loads(body))
+        self.assertIn(self.s.request('GET', '/fontfile?rev=1&id=0')[0], (404, 409))
+
     def test_ping_and_cors_and_preflight(self):
         st, h, body = self.s.request('GET', '/ping')
         self.assertEqual((st, body), (200, 'ok'))
