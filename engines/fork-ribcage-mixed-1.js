@@ -1361,7 +1361,7 @@ function ribInk(path, p, w, seed) {
       }
       const hwM = fiM >= 0 ? at(HW, fiM) : 0;
       const flat0 = fiM >= 0 ? 1 - sm(at(RM, fiM) / 0.3) : 0, hz0 = 0;   // (the rib pair at the very head: see hz below)   // 1 on a straight run: the cage seen from the back, both sides alike
-      if (fiM >= 0 && hwM > hw0 * (at(S, fiM) < 0.3 * L ? 0.3 : 0.62) && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? Math.max(0.28 + 0.67 * flat0, hz0 > 0.4 ? 1.1 : 0) : (0.08 + 0.1 * flat0) * (1 - hz0)) : (k8 & 7) === 0 ? 1.1 : 0.4 * (1 - 0.8 * flat0) * (1 - hz0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
+      if (fiM >= 0 && hwM > hw0 * (at(S, fiM) < 0.3 * L ? 0.3 : 0.62) && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? Math.max(0.28 + 0.9 * flat0, hz0 > 0.4 ? 1.1 : 0) : (0.08 + 0.1 * flat0) * (1 - hz0)) : (k8 & 7) === 0 ? 1.1 : 0.4 * (1 - 0.8 * flat0) * (1 - hz0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
         const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], nx = -ty, ny = tx;
         const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), hz = hz0, rho = (0.2 * sm(roll / 0.3) + 1.1 * Math.pow(roll, 2.5)) * (1 - hz) + 1.5708 * hz, cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? (roll < 0.25 ? -1 : sm((roll - 0.25) / 0.25)) : 1;   // (far rib: the other side seen from the back; with the near ribs once the cage rolls - half rolled it used to swing out and back as a loop)
         // (rib length swells and falls smoothly along the body and runs down toward both ends of the stroke: the fringe of
@@ -1375,7 +1375,7 @@ function ribInk(path, p, w, seed) {
         const flat = 1 - sm(roll / 0.3), half = !far && (k8 & 7) === 4, midR = 4 * roll * (1 - roll);
         const lf = kq / 9, l0 = Math.floor(lf), lu = sm(lf - l0), lngE = rnd(l0, 38) * (1 - lu) + rnd(l0 + 1, 38) * lu, lng = sm((lngE - 0.5) / 0.22) * (1 - flat);   // (a stretch of long ribs now and then, as under the reference's low right)
         const sc = seedClaws ? seedClaws[dealSeed(seedClaws, 'rib.claws', Math.round(kr * 4))] : null, lenS = sc ? clamp(Math.pow(sc.len / 0.3, 0.35), 0.8, 1.35) : 1;
-        let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (1.45 + 0.3 * envN) * (1 + 0.3 * (1 - sm(sA / (0.25 * L)))) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 1 : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 + 0.22 * hz : 1) * (1 + 0.12 * hz) * (1 + 0.5 * (rnd(kq, 43) - 0.45) * (1 - flat));
+        let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (1.2 + 0.15 * envN) * (1 + 0.3 * (1 - sm(sA / (0.25 * L)))) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 1 : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 + 0.22 * Math.max(hz, flat) : 1) * (1 + 0.12 * hz) * (1 + 0.5 * (rnd(kq, 43) - 0.45) * (1 - flat));
         // (ribs that hang to the INSIDE of a bend - under a hump - all aim at the bend's centre: longer than the bend is
         //  wide they run into one point, a fan. There a rib is kept shorter than the bend's radius.)
         { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / (Math.abs(kk) * Math.max(0.12, 1 - 0.7 * roll)))); }   // (eased by the turn toward page-down: parallel ribs do not meet)
@@ -1385,7 +1385,7 @@ function ribInk(path, p, w, seed) {
         //  face on - the tube's open end: both ribs of a pair hang from the spine and bow apart along the body, one each
         //  way, coming round to all but meet below: a ring. hz is 1 for that one pair, the first of the stroke, and 0 for every other rib - turned on over a stretch it
         //  stripped the head of its ribs and left stray arcs.)
-        const thB = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0.15 * flat, curl = 0.28 * flat, thMax = thB * (1 - hz) + Math.PI * 0.93 * hz;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
+        const thB0 = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), thB = thB0 * (1 - flat) + Math.PI * (0.6 + 0.08 * rnd(kq, 41)) * flat, sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0, curl = 0.28 * flat, thMax = thB * (1 - hz) + Math.PI * 0.93 * hz;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
         const v0 = -0.1 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
         let wob = null;
@@ -1421,7 +1421,7 @@ function ribInk(path, p, w, seed) {
           // (its tip turns a little the way the stroke runs: the ribs of the reference end in a small foot)
           const foot = 0;
           const jit = m > 1 && m < NS - 2 ? (rnd(kr, 140 + m) - 0.5) * 0.006 * R : 0;      // (a small unsteadiness of the hand, point by point)
-          const un = R * (sig * s1 * cr + c1 * sr) + wv * R + jit, z = R * (sig * s1 * sr - c1 * cr), ut = (1 - hz) * (-0.5 * (1 - Math.min(1, Math.abs(ty) * 1.5)) * (1 - flat) * R * c1 + sdir * ((0.2 * sw + 0.85 * flat) * R * c1 + chev * R * s1) + upS * bowA * R * Math.sin(Math.PI * Math.min(1, tt * 1.08)) - sdir * kz * z + foot) + hz * (far ? -1 : 1) * 0.92 * R * s1;
+          const un = R * (sig * s1 * cr + c1 * sr) + wv * R + jit, z = R * (sig * s1 * sr - c1 * cr), ut = (1 - hz) * (-0.5 * (1 - Math.min(1, Math.abs(ty) * 1.5)) * (1 - flat) * R * c1 + sdir * ((0.2 * sw + 0.7 * flat) * R * c1 + chev * R * s1) + upS * bowA * R * Math.sin(Math.PI * Math.min(1, tt * 1.08)) - sdir * kz * z + foot) + hz * (far ? -1 : 1) * 0.92 * R * s1;
           C.px.push(sx + hx * un + ax * ut); C.py.push(sy0 + hy * un + ay * ut);
           // a sickle: slim where it leaves the spine, fullest a third of the way, easing down, blunt at the tip
           let prof = tt < 0.3 ? 0.7 + 0.3 * sm(tt / 0.3) : tt < 0.85 ? 1 - 0.22 * (tt - 0.3) / 0.55 : 0.78 * (0.5 + 0.5 * Math.pow((1 - tt) / 0.15, 0.6));
@@ -1452,7 +1452,7 @@ function ribInk(path, p, w, seed) {
           if (roll < 0.45 && rnd(kr, 54) < 0.3) C.hw[2] = gap;
         }
         if (hwWhole) C.hw = hwWhole;
-        else { const g0 = roll < 0.5 ? 4 : 2;      // (b: seen from the back a rib starts outside the middle column, which shows between the two ribs of a pair)      // (the arch of a main pair runs unbroken over the spine)
+        else { const g0 = roll < 0.5 ? (flat > 0.5 && (k8 & 7) !== 4 ? 0 : 4) : 2;      // (b: seen from the back a rib starts outside the middle column, which shows between the two ribs of a pair)      // (the arch of a main pair runs unbroken over the spine)
           for (let m = 0; m < g0; m++) C.hw[m] = gap;      // (near and far: a rib starts outside the spine's channel)
         }
         const mg = 0.05 * B;

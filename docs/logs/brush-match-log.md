@@ -2470,3 +2470,8 @@ Source: user's screenshot beside the reference, then "tail looked fucked instead
 - Tail: comb teeth are pills (0.8 frequency, full width to a round end), long on the hanging side only; the second tail has detached pills on its first 72 %, then a clean line.
 - Upright runs: ribs 1.45 body half-widths long and whole (tip dashes and far-rib gaps mostly off): a herringbone.
 - Sheet: `passes/ribcage/sickle-1-whole.png` (reference, before, after). Card vs CPU 0.015 % of ink on rib-mixed.
+
+## Ribcage Mixed: a rib pair is one round arch on upright runs — 2026-11-22
+Source: the user's marking of the reference's arm (three red arcs, each over a rib pair): "i want the ribs to make almost a full circle with its pair". This had been read as a ring at the head; it is the pair on the arm. Fork only, no field change (the ribs are table rows, so `rib-gpu.js` is untouched).
+- Seen from the back a rib is now a round arc: it leaves the spine square to it and comes round to 0.6-0.68 of a half turn, so its tip heads back in; the far partner is the same length at the same station, no chevron kink, no gap at the root. The two draw as one arch over the column.
+- Sheet: `passes/ribcage/arch-1-whole.png` (before, after, an upright stroke). Card vs CPU 0.004 % of ink on rib-mixed.
