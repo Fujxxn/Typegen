@@ -156,3 +156,45 @@
     }
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'title'], attributeOldValue: true });
 })();
+
+/* ---------------- tooltips ---------------- */
+// The app draws its own tooltip from each control's title. The system's tooltip is placed by Windows' display scaling,
+// which the desktop program overrides (desktop/settings.json), so there it landed well away from the pointer.
+// While the pointer is over a control its title (and its ancestors' titles: the system would show those next) is held
+// aside, which keeps the system tooltip away, and is put back when the pointer leaves, so code that reads .title is not
+// disturbed. The tip appears after a rest of 0.55 s (at once just after another one), under the control or above it
+// when there is no room, and any press, key or scroll takes it away. It is a popover, so it also shows over a dialog.
+(function () {
+  let tip = null, held = [], wait = 0, seen = -1e9, anchor = null;
+  const hide = () => { clearTimeout(wait); if (tip && !tip.hidden) { tip.hidden = true; if (tip.hidePopover) try { tip.hidePopover(); } catch (e) { /* not open */ } seen = performance.now(); } };
+  const restore = keep => { held = held.filter(([el, text]) => { if (keep.includes(el)) return true; if (el.isConnected && !el.hasAttribute('title')) el.setAttribute('title', text); return false; }); };
+  function show() {
+    const a = anchor, rec = held.find(h => h[0] === a);
+    if (!a || !rec || !a.isConnected || !a.matches(':hover')) return;
+    if (!tip) { tip = document.createElement('div'); tip.id = 'tip'; tip.setAttribute('role', 'tooltip'); if (tip.showPopover) tip.setAttribute('popover', 'manual'); document.body.append(tip); }
+    tip.textContent = rec[1]; tip.hidden = false;
+    if (tip.showPopover) { try { tip.hidePopover(); } catch (e) { /* not open */ } tip.showPopover(); }      // (opened again: on top of a dialog opened since)
+    const r = a.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const below = r.bottom + 6 + h <= innerHeight - 4;
+    tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (below ? r.bottom + 6 : Math.max(4, r.top - 6 - h)) + 'px';
+  }
+  function over(e) {
+    if (e.pointerType === 'touch') return;
+    const chain = [];
+    for (let el = e.target instanceof Element ? e.target : null; el && el !== document.body; el = el.parentElement) {
+      if (el.hasAttribute('title')) { const text = el.getAttribute('title'); el.removeAttribute('title'); const was = held.find(h => h[0] === el); if (was) was[1] = text; else held.push([el, text]); }
+      if (held.some(h => h[0] === el)) chain.push(el);
+    }
+    restore(chain);
+    const next = chain.find(el => held.find(h => h[0] === el)[1]) || null;      // (the innermost one with words)
+    if (next === anchor) return;
+    anchor = next; hide();
+    if (anchor && !e.buttons) wait = setTimeout(show, performance.now() - seen < 400 ? 60 : 550);
+  }
+  document.addEventListener('pointerover', over, true);
+  document.addEventListener('pointermove', e => { if (e.target instanceof Element && e.target.closest('[title]')) over(e); }, true);      // (a title set again while the pointer is on it)
+  document.documentElement.addEventListener('pointerleave', () => { restore([]); anchor = null; hide(); });
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'scroll']) addEventListener(ev, hide, true);
+  addEventListener('blur', () => { restore([]); anchor = null; hide(); });
+})();

@@ -1546,3 +1546,7 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #colourBody .col-targets svg { width: 14px; height: 14px; }
 .col-pal { margin-bottom: 6px; }
 .col-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+/* the app's own tooltip (a11y.js): one small dark label, under the control it names */
+#tip { position: fixed; inset: auto; margin: 0; z-index: 1000; max-width: 260px; padding: 3px 7px; background: #1b1b1b; border: 1px solid var(--line-2); border-radius: 4px; color: var(--text);
+  font: var(--fs-small)/1.35 Inter, "Segoe UI", system-ui, sans-serif; white-space: normal; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); overflow: visible; }
+#tip[hidden] { display: none; }

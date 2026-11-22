@@ -21,7 +21,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `brushes.js` | 9472 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 704 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
-| `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
+| `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 121 | [processor.md](processor.md) | Typegen processor A docked side panel that stacks extra nodes onto the brush in hand, for this workspace only. The stack lives in memory (B… |
 | `lettering.js` | 107 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
@@ -129,7 +129,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 35–55  F6: the parts of the interface, in reading order  _(21 lines)_
   - 56–86  arrows inside one group of buttons  _(31 lines)_
   - 87–110  a control pressed from the keyboard keeps focus, even when its row is drawn again  _(24 lines)_
-  - 111–158  names and states  _(48 lines)_
+  - 111–159  names and states  _(49 lines)_
+- 160–200  tooltips  _(41 lines)_
 
 ### nodes-ui.js
 
