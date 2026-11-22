@@ -424,6 +424,7 @@ function menuItems(name) {
       { label: 'Undo', kbd: 'Ctrl Z', disabled: !hist.length, run: undo },
       { label: 'Redo', kbd: 'Ctrl Shift Z', disabled: !fut.length, run: redo },
       'sep',
+      designing() && { label: selMedia() && tfModeOf(selMedia()) !== 'free' ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Transform mode', kbd: 'Ctrl T', disabled: !selMedia() || selMedia().locked, run: () => stepTfMode(1) },
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
     ],
     view: () => [
@@ -767,7 +768,7 @@ document.addEventListener('keydown', e => {
   if (menuName && !['control', 'shift', 'alt', 'meta', 'escape'].includes(k)) closeMenu();      // a shortcut pressed with a menu open runs, and the menu goes
   if (mod && k === 's') { e.preventDefault(); return saveProject(); }
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
-  if (k === 'escape') { closePop(); setPeek(false); toggleHelp(false); finishPen(); return; }
+  if (k === 'escape') { closePop(); setPeek(false); toggleHelp(false); finishPen(); if (designing() && tfModeOf(selMedia()) !== 'free' && !textEd) setTfMode('free'); return; }
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)
   if (kbdNav(e)) return;                // a control has focus: Tab, arrows, Enter and Space are its own (a11y.js)
   if (lettering() && letteringKey(e, k)) return;
@@ -782,6 +783,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && k === 'c') { e.preventDefault(); return copyAny(); }
+  if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }      // Ctrl T: the next transform mode (app-transform.js)
   if (mod && k === 'v') return pasteKey();      // (not prevented: the paste event that follows carries the clipboard, app-media.js)
   if (mod && (k === '=' || k === '+' || k === '-' || k === '_' || k === '0')) {      // Ctrl + / - / 0: the canvas zooms, not the page
     e.preventDefault();
@@ -789,6 +791,7 @@ document.addEventListener('keydown', e => {
   }
   if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in'; } return; }
   if (mod || e.altKey) return;
+  if (k === 'enter' && designing() && tfModeOf(selMedia()) !== 'free') return setTfMode('free');
   if (k === 'enter') return finishPen();
   if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }
   if (k === 'b' && (ui.latch || ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); }      // B: back to the plain blade

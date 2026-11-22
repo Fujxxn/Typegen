@@ -1105,6 +1105,73 @@
       need(Math.abs(len1 - len0) < 0.01 && Math.abs(dot) < 0.05, 'Turn 90 did not turn the stroke a quarter (same length, at right angles): ' + JSON.stringify(after));
       res.warp = l.warp; res.ok = true;
       done();
+    } else if (scene === 'tfmodes') {
+      // transform modes on a picture (app-transform.js): Alt corner = from the centre, side = one way, Ctrl + side = skew,
+      // just outside a corner = turn, Ctrl T steps the modes, Warp bends the picture through a 4 x 4 grid, Enter goes back
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('tfmodes: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(300, 200, '#1abc9c', 'Photo')], [0, 0]); await wait(150);
+      const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
+      T.setTool('move'); T.selectLayer(l.id); await wait(60);
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...more }));
+      const dragBy = (x, y, dx, dy, more = {}) => { pe('pointerdown', x, y, more); pe('pointermove', x + dx / 2, y + dy / 2, more); pe('pointermove', x + dx, y + dy, more); pe('pointerup', x + dx, y + dy, more); };
+      const key = (k, more = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }));
+      const near = (a, b, tol = 0.02) => Math.abs(a - b) < tol;
+      // Alt + corner: from the centre, centre stays put
+      let cx = l.x + l.w / 2, cy = l.y + l.h / 2, w0 = l.w, h0 = l.h;
+      let [bx, by] = scr(l.x + l.w, l.y + l.h);
+      dragBy(bx, by, 30, 20, { altKey: true }); await wait(60);
+      need(near(l.x + l.w / 2, cx) && near(l.y + l.h / 2, cy) && l.w > w0 + 1 / z() * 40 && near(l.w / l.h, w0 / h0, 0.01), 'Alt + corner did not resize from the centre in proportion: ' + JSON.stringify([l.x, l.y, l.w, l.h]));
+      // right side: wider only, the left edge stays
+      w0 = l.w; h0 = l.h; const x0 = l.x;
+      let [rx, ry] = scr(l.x + l.w, l.y + l.h / 2);
+      dragBy(rx, ry, 40, 0); await wait(60);
+      need(near(l.x, x0) && near(l.h, h0) && near(l.w, w0 + 40 / z(), 0.05), 'the right side did not stretch one way: ' + JSON.stringify([l.x, l.w, l.h]));
+      // Ctrl + bottom side: skew along x, the top edge stays where it was
+      const topMid = () => tfPoint(l, l.x + l.w / 2, l.y);
+      const t0 = topMid();
+      [bx, by] = scr(l.x + l.w / 2, l.y + l.h);
+      dragBy(bx, by, 30, 0, { ctrlKey: true }); await wait(60);
+      const t1 = topMid();
+      need(l.skx > 5 && !l.sky && near(t0[0], t1[0]) && near(t0[1], t1[1]), 'Ctrl + side did not skew about the far edge: ' + JSON.stringify([l.skx, t0, t1]));
+      delete l.skx; T.refresh();
+      // just outside the top-right corner: turn
+      const [ox, oy] = scr(l.x + l.w, l.y);
+      dragBy(ox + 10, oy - 10, 0, 60); await wait(60);
+      need(l.rot > 10, 'dragging just outside a corner did not turn it: ' + l.rot);
+      delete l.rot; T.refresh(); await wait(40);
+      // Ctrl T: Rotate, Skew, Distort, Perspective, Warp; Enter: back to Free transform
+      const modes = [];
+      for (let i = 0; i < 5; i++) { key('t', { ctrlKey: true }); modes.push(tfModeOf(l)); }
+      need(modes.join() === 'rotate,skew,distort,persp,warp', 'Ctrl T did not step the modes: ' + modes);
+      // Warp: drag the middle of the picture down 40 px; the middle follows, the corners stay
+      const c0 = worldQuad(l).map(q => q.slice());
+      const [mx, my] = scr(l.x + l.w / 2, l.y + l.h / 2);
+      dragBy(mx, my, 0, 40); await wait(80);
+      need(meshOf(l), 'a drag in Warp made no grid');
+      const f = boxMap(l), mid = tfPoint(l, ...f(0.5, 0.5));
+      need(near(mid[1], l.y + l.h / 2 + 40 / z(), 0.1), 'the pressed spot did not follow the pointer: ' + JSON.stringify(mid));
+      const c1 = worldQuad(l);
+      T.refresh(); await wait(60);
+      res.cornersMoved = c1.map((q, i) => Math.hypot(q[0] - c0[i][0], q[1] - c0[i][1]) * z());
+      // a grid point: the top-left corner pulled out 30 px
+      const P = meshScreenPts(l);
+      pe('pointerdown', cr.left + P[0][0], cr.top + P[0][1]); pe('pointermove', cr.left + P[0][0] - 30, cr.top + P[0][1] - 30); pe('pointerup', cr.left + P[0][0] - 30, cr.top + P[0][1] - 30); await wait(60);
+      const tl = worldQuad(l)[0], tlS = scr(tl[0], tl[1]);
+      need(Math.hypot(tlS[0] - (cr.left + P[0][0] - 30), tlS[1] - (cr.top + P[0][1] - 30)) < 2, 'the warp corner did not follow the pointer: ' + JSON.stringify([tlS, P[0]]));
+      need(JSON.parse(T.serialize()).design.layers.find(x => x.kind === 'media').mesh.length === 32, 'the warp is not saved with the project');
+      T.refresh(); await wait(60);
+      res.shot = true;
+      need(res.cornersMoved.every(d => d < 0.5), 'a drag inside the warp moved its corners: ' + res.cornersMoved);
+      undo(); undo(); need(!meshOf(T.design.layers.find(x => x.kind === 'media')), 'undo did not take the warp back');
+      redo(); redo(); const l2 = T.design.layers.find(x => x.kind === 'media'); need(meshOf(l2), 'redo did not bring the warp back');
+      T.selectLayer(l2.id); setTfMode('warp', l2);      // (left in Warp for the screenshot)
+      key('Enter'); need(tfModeOf(l2) === 'free', 'Enter did not go back to Free transform');
+      setTfMode('warp', l2); T.refresh(); await wait(60);
+      res.ok = true;
+      done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };

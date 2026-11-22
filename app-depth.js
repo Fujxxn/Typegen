@@ -74,7 +74,7 @@ function depthFull(id) {
 
 // how near the picture is at a canvas point (0..1), or null off the picture, without a map, or on a distorted picture
 function depthAt(l, x, y) {
-  if (!depthReady(l) || warpOf(l)) return null;
+  if (!depthReady(l) || warpOf(l) || meshOf(l)) return null;
   const f = depthFull(l.media.id);
   if (!f) return null;
   const [ux, uy] = tfBack(l, x, y);

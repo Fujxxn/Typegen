@@ -521,7 +521,7 @@ function syncTfBar() {
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
   if (pic) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
     num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }));
-  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective', 'rot'),
+  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective; Ctrl + drag a side skews; Ctrl T steps through the transform modes (Warp: a grid)', 'rot'),
     deg('▱', 'Slant sideways (degrees)', 'skx', -80, 80), deg('◿', 'Slant up and down (degrees)', 'sky', -80, 80));
   if (pic) parts.push(
     pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
@@ -530,7 +530,7 @@ function syncTfBar() {
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }),
     depthIsPic(l) ? depthButton(l) : null,
     seeThruPic(l) ? seeThruButton(l) : null);
-  if (tfOn(l) || warpOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant or distortion', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; propDone(); }));
+  if (tfOn(l) || warpOf(l) || meshOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant, distortion or warp', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; delete l.mesh; propDone(); }));
   tfBar.replaceChildren(...parts.filter(Boolean));
 }
 

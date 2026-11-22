@@ -322,7 +322,7 @@
       <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
       <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
       <div><kbd>F</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
-      <div>Move tool on a picture or text</div><div>Drag to move, a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
+      <div>Move tool on a picture or text</div><div>Drag to move, a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). Corner: proportional (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: from the centre); side: one way; just outside a corner: turn. <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective; <kbd>Ctrl</kbd> + drag a side skews. <kbd>Ctrl</kbd> <kbd>T</kbd> (or right-click › Transform) steps through Rotate, Skew, Distort, Perspective and Warp (a grid to bend it); <kbd>Enter</kbd> goes back. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
       <div><kbd>Y</kbd> · drop files</div><div>Design: Layers panel · drop pictures, GIFs or videos anywhere to place them (Move tool: drag to move, corners to resize, Shift: free shape; Del removes the selected one)</div>
       <div><kbd>Shift</kbd> <kbd>R</kbd> · <kbd>Alt</kbd> drag</div><div>Design: rulers on / off · move a picture without snapping to the pink guides. The Layers panel sets each layer's colour, blend, clipping (Clip to the layer below), shadow, outline, adjustments, position and size, and the canvas background</div>
       <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
@@ -432,12 +432,12 @@
 <script src="ios-media.js?v=20261123-sar55o"></script>
 <script src="seethru.js?v=20261123-sbcx2w"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261123-sdrxo4"></script>
+<script src="app.js?v=20261123-se1dd8"></script>
 <script src="app-canvas.js?v=20261122-qudwsy"></script>
 <script src="app-pointer.js?v=20261122-s7jvci"></script>
 <script src="app-finish.js?v=20261122-s3jj9c"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261123-saw57f"></script>
+<script src="app-ui.js?v=20261123-sdtsqq"></script>
 <script src="app-dock.js?v=20261122-s3jj9c"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
@@ -445,14 +445,15 @@
 <script src="app-lettering.js?v=20261123-sdrxo4"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
-<script src="app-design.js?v=20261123-sbcx0r"></script>
-<script src="app-layers.js?v=20261123-sdrxo4"></script>
+<script src="app-design.js?v=20261123-se1dd8"></script>
+<script src="app-transform.js?v=20261123-se1dd8"></script>
+<script src="app-layers.js?v=20261123-se1dd8"></script>
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261122-s1q3le"></script>
 <script src="app-colours.js?v=20261122-r90jnh"></script>
 <script src="app-status.js?v=20261121-ql3jkk"></script>
 <script src="app-media.js?v=20261123-sardfr"></script>
-<script src="app-depth.js?v=20261123-sarj5u"></script>
+<script src="app-depth.js?v=20261123-sdtsqq"></script>
 <script src="app-boards.js?v=20261122-s7gvbx"></script>
 <script src="app-svg.js?v=20261123-sbdv9r"></script>
 <script src="app-seethru.js?v=20261123-sbg5us"></script>
