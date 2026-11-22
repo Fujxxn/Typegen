@@ -1022,7 +1022,7 @@ function setRibField(fn) { RIB_FIELD = typeof fn === 'function' ? fn : null; }
 //   - "Up" for the creature is the top of the page, leaning toward the viewer (UPZ). At every station the spine sits
 //     on the tube where up is: along the top edge where the body runs sideways (seen from the side), in the middle
 //     where it runs up or down the page (seen from the back). Nothing switches; it is one cross product.
-//   - A rib is half a hoop: it leaves the spine, goes round the tube to about 115 degrees, then hangs free as a claw
+//   - A rib is half a hoop: it leaves the spine, goes round the tube to about 100 degrees, then hangs free as a claw
 //     that turns toward the bottom of the page (HANG). It also sags along the body by how far the body points up or
 //     down the page, so on an upright run the ribs sweep down as chevrons. The two ribs of a pair share one hoop.
 //   - The body is a saddle of mass over the spine (the strip of the tube's surface either side of it), with the
@@ -1030,10 +1030,12 @@ function setRibField(fn) { RIB_FIELD = typeof fn === 'function' ? fn : null; }
 //   - Painted back to front on a canvas: far ribs, near ribs (a pen-wide gap round each, so a rib shows across the ones
 //     behind it), the saddle over the rib roots (no gap: ribs grow out of it), the vertebrae. Then traced.
 // Proportions, read off the reference at a stroke width of 120 px (body width B): tube radius 0.74 B at the head,
-// about 0.6 B half way, 0.5 B where the tail starts; a rib pair every 0.15 B at the head (closer as the tube slims); a rib 0.05 B wide; claws hang 0.5 to 1.4
+// about 0.6 B half way, 0.5 B where the tail starts; a rib pair every 0.17 B at the head (closer as the tube slims); a rib 0.05 B wide; claws hang 0.5 to 1.4
 // radii past the hoop; vertebra lobes 0.2 B apart.
-//   - Every rib also leans toward the head and bows as it goes (LEAN, BOW), so side on it reads as a sickle, not a straight bar.
-const TUBE = { UPZ: 0.9, HANG: [-0.2, 0.98], R0: 0.74, TAPER: 0.34, PITCH: 0.75, HOOP: 2.0, SAG: 1.3, LEAN: 0.3, BOW: 0.22, SADDLE: 0.6, MOAT: 0.012 };
+//   - A rib bulges UPHILL (toward the end of the body that is higher on the page) and its tip comes back under: the
+//     bulge is BULGE plus the dealt claw seed's own curve, scaled by how steeply the body climbs, so it is straight
+//     only where the body is level and switches side at a low point, as the reference's ribs do. Each rib fans a little.
+const TUBE = { UPZ: 0.9, HANG: [-0.2, 0.98], R0: 0.74, TAPER: 0.34, PITCH: 0.85, HOOP: 1.7, SAG: 1.6, BULGE: 0.4, SADDLE: 0.6, MOAT: 0.012 };
 // the reference's spine lobes as skeletons [along, out, radius] in body widths (training-data/ribseeds/extract_vertebrae.py)
 const VERT_LOBES = [[[0, 0.0479, 0.0667], [0.001, 0.0854, 0.0656], [0.0375, 0.1208, 0.0292], [0.0167, 0.1583, 0.0458], [0.0021, 0.1938, 0.05], [-0.0073, 0.2313, 0.049], [-0.0104, 0.2667, 0.0437], [-0.0167, 0.2844, 0.0262]], [[0, 0.0187, 0.0792], [0, 0.0604, 0.0792], [0.0115, 0.1, 0.049], [0.0073, 0.1396, 0.0427], [0.0021, 0.1812, 0.05], [0.0031, 0.2208, 0.0573], [0.0063, 0.2604, 0.0542], [0.0042, 0.2802, 0.0325]], [[0, -0.0021, 0.0667], [0.0219, 0.0437, 0.0885], [-0.0187, 0.0896, 0.0479], [-0.0104, 0.1333, 0.0479], [0.0021, 0.1792, 0.0375], [0.0021, 0.2229, 0.0688], [0.0115, 0.2687, 0.076], [0.0229, 0.2906, 0.0456]], [[0, 0.0729, 0.0542], [-0.0198, 0.0979, 0.074], [-0.0615, 0.1229, 0.0635], [-0.0865, 0.1479, 0.0635], [-0.1073, 0.1729, 0.0677], [-0.1167, 0.1979, 0.0583], [-0.1313, 0.2229, 0.0437], [-0.1281, 0.2354, 0.0262]]];
 function mixedTube(path, p, w, seed) {
@@ -1076,27 +1078,44 @@ function mixedTube(path, p, w, seed) {
       const kk = k * 2 + (side > 0 ? 0 : 1), sd = claws.length ? claws[dealSeed(claws, 'rib.claws', kk)] : null;
       const thH = TUBE.HOOP + 0.3 * (rnd(k, 3) - 0.5) + 0.12 * (rnd(kk, 4) - 0.5);          // the pair shares its hoop
       const far = side * F[7] < 0, long = rnd(kk, 5) < 0.2, lenC = rT * grp * (far ? 0.4 : 1) * p.claws / 0.72 * (sd ? clamp(sd.len / medLen, 0.45, 2.1) * 0.8 : long ? 1.1 + 0.4 * rnd(kk, 6) : 0.4 + 0.5 * rnd(kk, 6));
+      if (far && (k & 1)) continue;                          // (behind the body only every second rib shows: the reference's far layer is sparse)
       const nH = quick ? 8 : 12, nC = quick ? 5 : 8, P = [], hoopShare = thH * r / (thH * r + lenC);
       for (let j = 0; j <= nH; j++) {
-        const a = j / nH, th = side * thH * a, c = Math.cos(th), sn = Math.sin(th), aa = a * hoopShare, sag = r * (TUBE.SAG * F[8] * Math.pow(a, 1.5) - TUBE.LEAN * aa - TUBE.BOW * Math.sin(Math.PI * Math.min(1, aa * 1.15)));
+        const a = j / nH, th = side * thH * a, c = Math.cos(th), sn = Math.sin(th), sag = r * TUBE.SAG * F[8] * Math.pow(Math.abs(F[8]), 0.8) * Math.pow(a, 1.2);   // (the sweep down the page belongs to steep runs; on a gentle slope it would only cancel the bulge and leave a straight bar)
         P.push([cx + r * (c * F[2] + sn * F[5]) + F[0] * sag, cy + r * (c * F[3] + sn * F[6]) + F[1] * sag, r * (c * F[4] + sn * F[7])]);
       }
       let a0 = P[nH - 1], b0 = P[nH], dx = b0[0] - a0[0], dy = b0[1] - a0[1], dz = b0[2] - a0[2], dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
       const step = lenC / nC;
       for (let j = 1; j <= nC; j++) {                           // the free claw: on from the hoop's end, turning toward the hang
-        dx += 0.3 * HX + 0.1 * F[0]; dy += 0.3 * HY + 0.1 * F[1]; dz *= 0.8; dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+        dx += 0.3 * HX; dy += 0.3 * HY; dz *= 0.8; dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
         const q = P[P.length - 1]; P.push([q[0] + dx * step, q[1] + dy * step, q[2] + dz * step]);
       }
+      // the bulge, the seed's own sickle curve and the fan: all along the body's axis
+      { const m0 = P.length, tot = thH * r + lenC, bd = clamp(-F[8] * 4, -1, 1) * (1 - 0.65 * Math.abs(F[8])),   // (on an upright run the sweep down the page leads; the bulge is only a shoulder)
+           jit = 0.14 * (rnd(kk, 7) - 0.5) + 0.12 * vn(s / (0.5 * B), 61);
+        for (let j = 1; j < m0; j++) {
+          const f = j / (m0 - 1); let dv = 0;
+          if (sd) { const x = f * (sd.pts.length - 1), i0 = Math.min(sd.pts.length - 2, Math.floor(x)); dv = sd.pts[i0][1] + (sd.pts[i0 + 1][1] - sd.pts[i0][1]) * (x - i0); }
+          const o = bd * (TUBE.BULGE * r * Math.sin(Math.PI * Math.pow(f, 0.8)) + Math.abs(dv) * tot * 0.9) + jit * r * f;
+          P[j][0] += F[0] * o; P[j][1] += F[1] * o;
+        } }
       // width along it: the dealt claw's own (round root, long even middle, a point), at the reference's weight
       const m = P.length, wS = (p.rib / 0.4) * B * (0.55 + 0.45 * r / R0), HWs = [];
       for (let j = 0; j < m; j++) {
         const a = j / (m - 1); let hwj;
-        if (sd) { const x = a * (sd.w.length - 1), i0 = Math.min(sd.w.length - 2, Math.floor(x)); hwj = (sd.w[i0] + (sd.w[i0 + 1] - sd.w[i0]) * (x - i0)) * 0.95; if (a < 0.3) hwj = Math.max(hwj, 0.024); hwj *= 1.35; }
+        if (sd) { const x = a * (sd.w.length - 1), i0 = Math.min(sd.w.length - 2, Math.floor(x)); hwj = (sd.w[i0] + (sd.w[i0 + 1] - sd.w[i0]) * (x - i0)) * 0.95; if (a < 0.3) hwj = Math.max(hwj, 0.024); hwj *= 1.3; }
         else hwj = 0.024 * (a > 0.75 ? Math.pow((1 - a) / 0.25, 0.8) : 1);
         HWs.push(Math.max(hwj * wS, 0.004 * B));
       }
       let z = 0; for (const q of P) z += q[2];
-      ribs.push({ P, HWs, z: z / m / (r || 1) });
+      // the small barb at the tip (user, marking the reference: a short tick kicking off the tip, not a curl): near ribs only
+      let barb = null;
+      if (!far && rT > 0.25 * B && rnd(kk, 8) < 0.6) {
+        const e = P[m - 2], q = P[m - 4], l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, ux = (e[0] - q[0]) / l, uy = (e[1] - q[1]) / l;
+        const sense = (ux * F[1] - uy * F[0] >= 0 ? 1 : -1), an = sense * (2.25 + 0.3 * rnd(kk, 9)), ca = Math.cos(an), sa = Math.sin(an), bx = ux * ca - uy * sa, by = ux * sa + uy * ca, bl = (0.13 + 0.08 * rnd(kk, 10)) * rT;
+        barb = { P: [[e[0], e[1]], [e[0] + bx * bl * 0.5, e[1] + by * bl * 0.5], [e[0] + bx * bl, e[1] + by * bl]], HWs: [HWs[m - 2] * 1.1, 0.011 * B, 0.003 * B] };
+      }
+      ribs.push({ P, HWs, z: z / m / (r || 1), barb });
     }
     s += pitch0 * (0.45 + 0.55 * r / R0);
   }
@@ -1131,11 +1150,11 @@ function mixedTube(path, p, w, seed) {
     const pa = new Path2D(); Lf.concat(Rt.reverse()).forEach((q, i) => i ? pa.lineTo(q[0], q[1]) : pa.moveTo(q[0], q[1])); pa.closePath(); return pa;
   };
   const over = pa => { g.globalCompositeOperation = 'destination-out'; g.lineWidth = 2 * moat; g.stroke(pa); g.fill(pa, 'nonzero'); g.globalCompositeOperation = 'source-over'; g.fill(pa, 'nonzero'); };
-  for (const rb of ribs) over(blade(rb.P, rb.HWs));
+  for (const rb of ribs) { over(blade(rb.P, rb.HWs)); if (rb.barb) g.fill(blade(rb.barb.P, rb.barb.HWs), 'nonzero'); }
 
   // ---- the saddle: the strip of surface either side of the spine, lumpy along both edges
   const stepS = B * (quick ? 0.08 : 0.05), M = quick ? 6 : 9;
-  const edge = (s, side) => (TUBE.SADDLE + 0.22 * vn(s / (0.33 * B), 20 + side) + 0.1 * vn(s / (0.12 * B), 30 + side)) * (0.75 + 0.25 * sm(s / (0.25 * B)));
+  const edge = (s, side) => (TUBE.SADDLE + 0.22 * vn(s / (0.33 * B), 20 + side) + 0.1 * vn(s / (0.12 * B), 30 + side)) * (0.3 + 0.7 * sm((s + 0.05 * B) / (0.45 * B)));   // (the head end is rounded off, not cut straight across)
   let prev = null;
   g.lineWidth = 1.2 / res;
   for (let s = -0.06 * B; s <= L + 1e-6; s += stepS) {
