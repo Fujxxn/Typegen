@@ -47,7 +47,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-design.js` | 782 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-layers.js` | 613 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 714 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 729 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 86 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -306,9 +306,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–714  text layers  _(705 lines)_
-  - 576–676  typing on the canvas  _(101 lines)_
-  - 677–714  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
+- 10–729  text layers  _(720 lines)_
+  - 591–691  typing on the canvas  _(101 lines)_
+  - 692–729  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
 
 ### app-colours.js
 

@@ -32,6 +32,17 @@
 // curve inscribed in the box, whole letters turned to the curve (none distorted), sized so the longest line fills the
 // curve's length. wordGap (em, extra space between words), lineGap (x size, extra space between lines) and pathPos
 // ('above' | 'center' | 'below': where the letters sit against the curve) are its controls.
+// Block has three more: blockFill: 'stretch' (every line the same height, widened or narrowed to the box, where the
+// default gives each line a size), emph (a larger line is heavier too), and bend + bendAmt ('taper' | 'taper-down' |
+// 'bulge' | 'pinch': the lines' widths follow a slanted or curved side instead of a straight one).
+// More shapes: 'wave' (a sine across the box, waves of them), 'spiral' (from the box's edge in to its middle, turns
+// times round, the letters shrinking as they go), 'stair' (each word or Enter-line on a row of its own, stepping from
+// the left edge to the right).
+//
+// LETTERS, on any text: jitRot (degrees), jitShift (em), jitSize (0..1) move each letter by chance, a different way
+// for each jitSeed. echoN copies of the text behind it, each echoX / echoY further off and echoFade as opaque as the
+// one before, drawn as outlines with echoLine. repeat: a paragraph box is filled to its bottom with the text over and
+// over (a texture: clip it to a shape with the layer's Clip switch).
 const TEXT_FONTS = [
   ['Inter, system-ui, sans-serif', 'Inter'], ['Arial, Helvetica, sans-serif', 'Arial'], ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica'],
   ['"Segoe UI", system-ui, sans-serif', 'Segoe UI'], ['Verdana, sans-serif', 'Verdana'], ['"Trebuchet MS", sans-serif', 'Trebuchet'],
@@ -40,16 +51,17 @@ const TEXT_FONTS = [
 ];
 const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [900, 'Black']];
 const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
-const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow']];
+const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow'], ['wave', 'Wave'], ['spiral', 'Spiral'], ['stair', 'Stair']];
+const TEXT_BENDS = [['', 'Straight sides'], ['taper', 'Taper to the top'], ['taper-down', 'Taper to the bottom'], ['bulge', 'Bulge'], ['pinch', 'Pinch']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
 const newTextLayer = (text, x, y) => ({ id: layerId('T'), kind: 'text', name: 'Text', autoName: true, visible: true, locked: false, opacity: 1, text, ...TEXT_DEF, x, y });
 // 'block' | 'fit' | 'circle' | 'arch' | 'bow' when the layer is dynamic text, else null; textCurve: the curve alone
 const textDyn = l => (l.bw && l.bh ? (l.shape || (l.fit ? 'fit' : null)) : null);
-const textCurve = l => { const d = textDyn(l); return d && d !== 'block' && d !== 'fit' ? d : null; };
+const textCurve = l => { const d = textDyn(l); return d && d !== 'block' && d !== 'fit' && d !== 'stair' ? d : null; };
 // Text that the typing box cannot show as it will be drawn (a curve, hyphens, paragraph spacing, hanging punctuation):
 // it stays drawn on the canvas while it is typed, and the typing box sits under it.
-const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
+const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || textDyn(l) === 'stair' || textJit(l) || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
 
 // the font you are designing, as a web font ("This font"): built from the glyphs when a text layer asks for it
 let ownFace = null, ownBuilding = false, ownToken = 0;
@@ -181,6 +193,25 @@ function textBlockLayout(l, key) {
   const g = textMeasure, W = l.bw, H = l.bh, lead = l.leading + (l.lineGap || 0), raw = String(l.text || '');
   textSetFont(g, l, TS);
   const wide = t => Math.max(g.measureText(t).width / TS, 1e-6);
+  const stretch = l.blockFill === 'stretch';
+  // the width each line should have: the box's, or less where a bent side comes in (t: how far down the box the line is)
+  const amt = l.bend ? clamp(l.bendAmt == null ? 0.5 : l.bendAmt, 0, 0.9) : 0;
+  const side = t => 1 - amt * (l.bend === 'taper' ? 1 - t : l.bend === 'taper-down' ? t : l.bend === 'bulge' ? (2 * t - 1) ** 2 : l.bend === 'pinch' ? 1 - (2 * t - 1) ** 2 : 0);
+  // the size of each line, from the lines' widths at size 1: each as wide as the box where it lands, and all of them
+  // made smaller together when they come out taller than the box. With a bent side a line's width depends on where it
+  // lands, which depends on the sizes, so that is gone round a few times.
+  const sizesOf = ws => {
+    let want = ws.map(() => W), sizes = [];
+    for (let pass = 0; pass < (amt ? 5 : 1); pass++) {
+      sizes = ws.map((w, i) => want[i] / w);
+      const tall = sizes.reduce((a, b) => a + b, 0) * lead, k = tall > H ? H / tall : 1;
+      sizes = sizes.map(v => v * k);
+      const all = sizes.reduce((a, b) => a + b, 0) || 1;
+      let at = 0;
+      want = sizes.map(v => { const t = (at + v / 2) / all; at += v; return W * side(t); });
+    }
+    return sizes;
+  };
   let rows = [];
   if (raw.includes('\n')) rows = raw.split('\n').map(t => t.trim()).filter(Boolean).map(t => ({ t, w: wide(t) }));
   else {
@@ -201,34 +232,82 @@ function textBlockLayout(l, key) {
         if (f[k][n] < Infinity) { const cuts = [n]; for (let q = k, j = n; q > 0; q--) { j = from[q][j]; cuts.unshift(j); } tries.push(cuts); }
       }
     }
-    // How much of the box a break covers: its lines' height over the box's when it fits, and when it is too tall (so
-    // all of it is made smaller, and no longer reaches the sides) the box's height over its own. Breaks within a tenth
-    // of the best cover are as good as each other for filling the box: among them the one whose lines differ least in
-    // size wins (one huge word over a line of tiny ones fills the box and reads badly).
-    const scored = tries.map(cuts => {
-      let lo = Infinity, hi = 0;
-      for (let i = 0; i + 1 < cuts.length; i++) { const w = span(cuts[i], cuts[i + 1]).w; lo = Math.min(lo, w); hi = Math.max(hi, w); }
-      const t = total(cuts);
-      return { cuts, cover: t <= cap ? t / cap : cap / t, spread: hi / lo };
-    });
-    const top = Math.max(0, ...scored.map(q => q.cover));
-    const best = scored.length ? scored.filter(q => q.cover >= top * 0.9).reduce((x, q) => (q.spread < x.spread - 1e-9 || (Math.abs(q.spread - x.spread) <= 1e-9 && q.cover > x.cover) ? q : x)).cuts : null;
-    if (best) for (let i = 0; i + 1 < best.length; i++) rows.push(span(best[i], best[i + 1]));
+    let best = null;
+    if (stretch) {                      // every line H / lines tall: the break whose lines need the least widening or narrowing
+      let low = Infinity;
+      for (const cuts of tries) {
+        const k = cuts.length - 1, size = H / (k * lead);
+        let cost = 0;
+        for (let i = 0; i < k; i++) cost += Math.abs(Math.log(W / (span(cuts[i], cuts[i + 1]).w * size)));
+        if (cost / k < low) { low = cost / k; best = cuts; }
+      }
+    } else {
+      // How much of the box a break covers: its lines' height over the box's when it fits, and when it is too tall (so
+      // all of it is made smaller, and no longer reaches the sides) the box's height over its own. Breaks within a tenth
+      // of the best cover are as good as each other for filling the box: among them the one whose lines differ least in
+      // size wins (one huge word over a line of tiny ones fills the box and reads badly).
+      const scored = tries.map(cuts => {
+        let lo = Infinity, hi = 0;
+        const ws = [];
+        for (let i = 0; i + 1 < cuts.length; i++) { const w = span(cuts[i], cuts[i + 1]).w; ws.push(w); lo = Math.min(lo, w); hi = Math.max(hi, w); }
+        if (amt) {                      // a bent side: covered is the lines' area over the area inside the sides
+          const sz = sizesOf(ws), ink = sz.reduce((a, v, i) => a + v * lead * v * ws[i], 0);
+          return { cuts, cover: ink / (W * H * (1 - amt * (l.bend === 'bulge' ? 1 / 3 : l.bend === 'pinch' ? 2 / 3 : 0.5))), spread: Math.max(...sz) / Math.min(...sz) };
+        }
+        const t = total(cuts);
+        return { cuts, cover: t <= cap ? t / cap : cap / t, spread: hi / lo };
+      });
+      const top = Math.max(0, ...scored.map(q => q.cover));
+      best = scored.length ? scored.filter(q => q.cover >= top * 0.9).reduce((x, q) => (q.spread < x.spread - 1e-9 || (Math.abs(q.spread - x.spread) <= 1e-9 && q.cover > x.cover) ? q : x)).cuts : null;
+    }
+    if (best) for (let i = 0; i + 1 < best.length; i++) rows.push({ ...span(best[i], best[i + 1]) });
   }
-  let tall = 0;
-  for (const r of rows) tall += lead * W / r.w;
-  const k = tall > H ? H / tall : 1, al = l.align || 'left';
-  const lines = [];
+  if (l.emph && rows.length > 1) {      // weight by emphasis: the shortest line (the largest) is the heaviest
+    const lo = Math.min(...rows.map(r => r.w)), hi = Math.max(...rows.map(r => r.w));
+    if (hi > lo * 1.02) for (const r of rows) {
+      r.wt = clamp(Math.round((300 + 600 * (hi - r.w) / (hi - lo)) / 100) * 100, 100, 900);
+      textSetFont(g, textLineFont(l, r.wt), TS);
+      r.w = wide(r.t);                  // (a heavier line is wider: measured again in its own weight)
+    }
+  }
+  const n = rows.length, lines = [], al = amt ? 'center' : l.align || 'left';
   let y = 0, big = 0;
-  for (const r of rows) {
-    const size = Math.floor(W / r.w * k * 1000) / 1000, w = r.w * size;
-    lines.push({ t: r.t, w, vw: w, hl: 0, ws: 0, size, lh: size * lead, y, x: al === 'right' ? W - w : al === 'left' ? 0 : (W - w) / 2, last: true });
-    y += size * lead; big = Math.max(big, size);
+  if (stretch && n) {
+    const size = Math.floor(H / (n * lead) * 1000) / 1000;
+    rows.forEach((r, i) => {
+      const w = W * side((i + 0.5) / n);
+      lines.push({ t: r.t, w, vw: w, hl: 0, ws: 0, size, sx: w / (r.w * size), wt: r.wt, lh: size * lead, y, x: al === 'right' ? W - w : al === 'left' ? 0 : (W - w) / 2, last: true });
+      y += size * lead;
+    });
+    big = size;
+  } else if (n) {
+    const sizes = sizesOf(rows.map(r => r.w));
+    rows.forEach((r, i) => {
+      const size = Math.floor(sizes[i] * 1000) / 1000, w = r.w * size;
+      lines.push({ t: r.t, w, vw: w, hl: 0, ws: 0, size, wt: r.wt, lh: size * lead, y, x: al === 'right' ? W - w : al === 'left' ? 0 : (W - w) / 2, last: true });
+      y += size * lead; big = Math.max(big, size);
+    });
   }
   if (big) l.size = big;                // (the size is worked out, not set: l.size is the largest line's)
   const top = (H - y) * (l.valign === 'top' ? 0 : l.valign === 'bottom' ? 1 : 0.5);
   return { key, lines, w: W, h: H, lh: lines.length ? y / lines.length : l.size * lead, top, over: false, pad: 0 };
 }
+// Stair: each word (or each line broken with Enter) on a row of its own, at one size, the rows stepping from the box's
+// left edge to its right.
+function textStairLayout(l, key) {
+  const g = textMeasure, W = l.bw, H = l.bh, lead = l.leading + (l.lineGap || 0), raw = String(l.text || '');
+  textSetFont(g, l, TS);
+  const rows = (raw.includes('\n') ? raw.split('\n') : raw.split(/\s+/)).map(t => t.trim()).filter(Boolean).map(t => ({ t, w: Math.max(g.measureText(t).width / TS, 1e-6) }));
+  const n = rows.length, widest = Math.max(1e-6, ...rows.map(r => r.w));
+  const size = n ? Math.floor(Math.min(H / (n * lead), (n > 1 ? 0.62 : 1) * W / widest) * 1000) / 1000 : l.size;
+  l.size = size;
+  // the rows' left ends on one slanted line: the widest step at which every row still ends inside the box
+  const step = Math.max(0, Math.min(...rows.map((r, i) => (i ? (W - r.w * size) / i : Infinity))));
+  const lines = rows.map((r, i) => ({ t: r.t, w: r.w * size, vw: r.w * size, hl: 0, ws: 0, y: i * size * lead, x: n > 1 ? i * step : (W - r.w * size) / 2, last: true }));
+  return { key, lines, w: W, h: H, lh: size * lead, top: (H - n * size * lead) / 2, over: false, pad: 0 };
+}
+// the layer as one of its lines draws it: in that line's weight (Block's weight by emphasis)
+const textLineFont = (l, wt) => (wt ? Object.assign(Object.create(l), { weight: wt, style: undefined }) : l);
 const textSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const TEXT_ASC = 0.72;                  // about a capital's height, in em: how far "centre" and "below" drop the letters
 // Circle, Arch, Bow: each line of the text along a curve inscribed in the box, one glyph at a time.
@@ -278,6 +357,111 @@ function textCurveLayout(l, shape, key) {
   });
   return { key, lines: [], glyphs, w: W, h: H, lh: size * lead, top: 0, pad: size * 1.3, over: false };
 }
+// the glyphs of one line of text at size 1: each with its centre along the line (c) and half its width (hw); T, the line's length
+function textGlyphRun(l, t) {
+  const g = textMeasure, gs = [];
+  textSetFont(g, l, TS);
+  let pre = '', x0 = 0;
+  for (const ch of textSeg ? Array.from(textSeg.segment(t), q => q.segment) : Array.from(t)) {
+    pre += ch;
+    const x1 = g.measureText(pre).width / TS;
+    gs.push({ ch, c: (x0 + x1) / 2, hw: (x1 - x0) / 2 });
+    x0 = x1;
+  }
+  return { gs, T: x0 };
+}
+// Wave and Spiral: the text along a path given as points, each glyph at its distance along it.
+//   wave    a sine from the box's left edge to its right, as tall as the box, l.waves of them (1 when not set)
+//   spiral  from the top of the largest circle in the box inwards, clockwise, l.turns times round (3 when not set);
+//           the letters shrink with the radius, so the text gets smaller towards the middle
+// The size is the one at which the text is as long as the path. More lines sit under the first (a wave), or follow it
+// along the same path (a spiral is one line).
+function textPathLayout(l, shape, key) {
+  const W = l.bw, H = l.bh, lead = l.leading + (l.lineGap || 0), drop = { above: 0, center: TEXT_ASC / 2, below: TEXT_ASC }[l.pathPos] || 0;
+  const texts = String(l.text || '').split('\n').filter(t => t.trim());
+  const rows = (shape === 'spiral' ? [texts.join(' ')] : texts).filter(Boolean).map(t => textGlyphRun(l, t));
+  const pts = [], N = 400;
+  if (shape === 'wave') {
+    const waves = clamp(l.waves || 1, 0.25, 12);
+    for (let i = 0; i <= N; i++) { const u = i / N; pts.push({ x: W * u, y: H / 2 - H / 2 * Math.sin(Math.PI * 2 * waves * u), k: 1 }); }
+  } else {
+    const R = Math.min(W, H) / 2, turns = clamp(l.turns || 3, 1, 12), end = 0.18, M = Math.ceil(N * turns / 2);
+    for (let i = 0; i <= M; i++) { const u = i / M, r = R * (1 - (1 - end) * u), f = Math.PI * 2 * turns * u; pts.push({ x: W / 2 + r * Math.sin(f), y: H / 2 - r * Math.cos(f), k: r / R }); }
+  }
+  const acc = [0];
+  for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const L = acc[acc.length - 1];
+  let seg = 0;
+  const at = d => {                     // the path's point, direction and letter scale at distance d along it (d only ever grows, or starts again at 0)
+    if (d < acc[seg]) seg = 0;
+    while (seg < pts.length - 2 && acc[seg + 1] < d) seg++;
+    const p = pts[seg], q = pts[seg + 1], t = clamp((d - acc[seg]) / Math.max(acc[seg + 1] - acc[seg], 1e-9), 0, 1);
+    return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, a: Math.atan2(q.y - p.y, q.x - p.x), k: p.k + (q.k - p.k) * t };
+  };
+  // where a line's glyphs land at one size: each takes its width times the letter scale where it starts
+  const walk = (r, size, from) => { let d = from; const out = []; for (const q of r.gs) { const k = at(d).k, adv = q.hw * 2 * size * k; out.push({ q, d: d + adv / 2, k }); d += adv; } return { out, end: d }; };
+  const longest = rows.reduce((a, b) => (b.T > a.T ? b : a), { T: 0, gs: [] });
+  let size = l.size;
+  if (longest.T > 0) {
+    let lo = 0.02, hi = Math.max(L / longest.T * 6, 0.05);
+    for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (walk(longest, mid, 0).end <= L) lo = mid; else hi = mid; }
+    size = clamp(Math.floor(lo * 1000) / 1000, 0.02, 400);
+  }
+  l.size = size;
+  const glyphs = [], al = l.align || 'left';
+  rows.forEach((r, j) => {
+    const free = Math.max(L - walk(r, size, 0).end, 0), from = free * (al === 'right' ? 1 : al === 'center' ? 0.5 : 0);
+    for (const { q, d, k } of walk(r, size, from).out) {
+      const p = at(Math.min(d, L)), down = (drop + j * lead) * size * k;
+      glyphs.push({ ch: q.ch, x: p.x - Math.sin(p.a) * down, y: p.y + Math.cos(p.a) * down, a: p.a, hw: q.hw * size, k: k === 1 ? 0 : k });
+    }
+  });
+  return { key, lines: [], glyphs, w: W, h: H, lh: size * lead, top: 0, pad: size * 1.3, over: false };
+}
+// Scatter: every letter turned, moved off its line and resized by chance (jitRot degrees, jitShift em, jitSize 0..1),
+// the same way every time for one jitSeed. Lines become glyphs first, each drawn about its own middle.
+const textJit = l => !!(l.jitRot || l.jitShift || l.jitSize);
+function textJitter(l, lay) {
+  let glyphs = lay.glyphs;
+  if (!glyphs) {
+    const g = textMeasure;
+    glyphs = [];
+    for (const ln of lay.lines) {
+      const size = ln.size || l.size, lh = ln.lh || lay.lh, sx = ln.sx || 1;
+      textSetFont(g, textLineFont(l, ln.wt), size * TS);
+      g.wordSpacing = (((l.wordGap || 0) * size + (ln.ws || 0)) * TS) + 'px';
+      let pre = '', x0 = 0;
+      for (const ch of textSeg ? Array.from(textSeg.segment(ln.t), q => q.segment) : Array.from(ln.t)) {
+        pre += ch;
+        const x1 = g.measureText(pre).width / TS;
+        if (ch.trim()) glyphs.push({ ch, x: ln.x + (x0 + x1) / 2 * sx, y: lay.top + ln.y + lh / 2, a: 0, hw: (x1 - x0) / 2, mid: true, size, wt: ln.wt, sx: sx === 1 ? 0 : sx });
+        x0 = x1;
+      }
+    }
+  } else glyphs = glyphs.map(q => ({ ...q }));
+  let seed = ((l.jitSeed | 0) + 1) * 2654435761 >>> 0;
+  const rnd = () => { seed = seed + 0x6D2B79F5 >>> 0; let t = seed; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 * 2 - 1; };
+  for (const q of glyphs) {
+    const size = (q.size || l.size) * (q.k || 1), turn = rnd() * (l.jitRot || 0) * Math.PI / 180, off = rnd() * (l.jitShift || 0) * size, grow = 1 + rnd() * clamp(l.jitSize || 0, 0, 0.95);
+    q.x += Math.sin(q.a) * off; q.y -= Math.cos(q.a) * off;      // (off its line: along the letter's own up and down)
+    q.a += turn; q.k = (q.k || 1) * grow;
+  }
+  return { ...lay, glyphs, pad: (lay.pad || 0) + l.size * (0.6 + (l.jitShift || 0) + (l.jitSize || 0)) };
+}
+// Echo: the text again behind itself, echoN times, each copy echoX / echoY further off and echoFade as opaque as the
+// one before (the furthest is drawn first). paint(outlined) draws one copy.
+function textEcho(c, l, paint) {
+  const n = clamp(l.echoN | 0, 0, 40);
+  if (!n) return;
+  const fade = l.echoFade == null ? 0.75 : clamp(l.echoFade, 0, 1), alpha = c.globalAlpha;
+  for (let i = n; i >= 1; i--) {
+    c.save();
+    c.translate(i * (l.echoX || 0), i * (l.echoY || 0));
+    c.globalAlpha = alpha * Math.pow(fade, i);
+    paint(!!l.echoLine);
+    c.restore();
+  }
+}
 // The layout of a text layer: its box (w, h), its lines, each with where it starts (x, y in the box) and the extra word
 // space that justifies it (ws), or for a curve its glyphs. over: lines were left out below the box. pad: how far ink may
 // reach outside the box (letters above a curve).
@@ -285,21 +469,31 @@ function textLayout(l) {
   if (l.family === 'own') ensureOwnFont();
   const dyn = textDyn(l);
   const key = [l.text, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
+    l.waves || 0, l.turns || 0, l.blockFill || '', !!l.emph, l.bend || '', l.bendAmt == null ? '' : l.bendAmt, l.jitRot || 0, l.jitShift || 0, l.jitSize || 0, l.jitSeed || 0, !!l.repeat,
     l.wordGap || 0, l.lineGap || 0, l.pathPos || '', l.indentL || 0, l.indentR || 0, l.indentFirst || 0, l.spaceBefore || 0, l.spaceAfter || 0, !!l.hyphenate, !!l.hang, l.valign || ''].join('|');
   let e = textCache.get(l);
   if (e && e.key === key) return e;
   if (dyn === 'block') e = textBlockLayout(l, key);
-  else if (dyn) { if (dyn !== 'fit') e = textCurveLayout(l, dyn, key); }
-  if (e && e.key === key) { textCache.set(l, e); return e; }
-  {
+  else if (dyn === 'stair') e = textStairLayout(l, key);
+  else if (dyn === 'wave' || dyn === 'spiral') e = textPathLayout(l, dyn, key);
+  else if (dyn && dyn !== 'fit') e = textCurveLayout(l, dyn, key);
+  else {
     if (dyn) l.size = fitSize(l);       // (the size is worked out, not set: everything that reads l.size sees the fitted one)
-    const { lines: all, lh, h: full, widest } = textLines(l, l.size);
+    let src = l;
+    if (l.repeat && l.bw && l.bh && !dyn && String(l.text || '').trim()) {      // a texture: the text over and over until the box is full
+      const one = String(l.text).replace(/\s+/g, ' ').trim();
+      for (let reps = 2; reps <= 1024; reps *= 2) {
+        src = Object.assign(Object.create(l), { text: (one + ' ').repeat(reps).trim() });
+        if (textLines(src, l.size).h >= l.bh + l.size * l.leading || one.length * reps > 40000) break;
+      }
+    }
+    const { lines: all, lh, h: full, widest } = textLines(src, l.size);
     if (l.bw && !l.pv) { l.bh = Math.max(l.bh || 0, full); l.pv = 1; }      // (a box from before boxes had a height: nothing is hidden)
     const boxed = !!(l.bw && l.bh);
     let lines = all, th = full, over = false;
     if (boxed && !dyn) {                // lines that do not fit below the box's bottom edge are left out (the first always shows)
       lines = all.filter((ln, i) => !i || ln.y + lh <= l.bh + 1e-6);
-      over = lines.length < all.length;
+      over = lines.length < all.length && src === l;
       th = lines[lines.length - 1].y + lh;
     }
     const w = l.bw || Math.max(l.size * 0.3, widest), h = boxed ? l.bh : th;
@@ -318,6 +512,7 @@ function textLayout(l) {
     }
     e = { key, lines, w, h, lh, top, over, pad: 0 };
   }
+  if (textJit(l)) e = textJitter(l, e);
   textCache.set(l, e);
   return e;
 }
@@ -331,15 +526,28 @@ function textPaint(c, l, how) {
   textSetFont(c, l, px);
   c.textAlign = 'left';
   if (lay.glyphs) {
-    c.textBaseline = 'alphabetic';
-    for (const q of lay.glyphs) { c.save(); c.translate(q.x * TS, q.y * TS); c.rotate(q.a); how(q.ch, -q.hw * TS, 0); c.restore(); }
+    // a glyph: at its own place and angle, in its own size and weight when it has them (scattered Block lines), scaled
+    // (k: a spiral's shrinking, scatter's sizes; sx: a stretched line). mid: drawn about its middle, else on its baseline.
+    let fontNow = '';
+    for (const q of lay.glyphs) {
+      const size = q.size || l.size, f = size + '|' + (q.wt || '');
+      if (f !== fontNow) { textSetFont(c, textLineFont(l, q.wt), size * TS); fontNow = f; }
+      c.save();
+      c.translate(q.x * TS, q.y * TS); c.rotate(q.a);
+      if (q.k || q.sx) c.scale((q.k || 1) * (q.sx || 1), q.k || 1);
+      c.textBaseline = q.mid ? 'top' : 'alphabetic';
+      how(q.ch, -q.hw * TS, q.mid ? -size / 2 * TS : 0);
+      c.restore();
+    }
   } else {
     c.textBaseline = 'top';
     for (const ln of lay.lines) {
-      const size = ln.size || l.size, lh = ln.lh || lay.lh;      // (Block: a size for each line)
-      if (ln.size) textSetFont(c, l, size * TS);
+      const size = ln.size || l.size, lh = ln.lh || lay.lh;      // (Block: a size, and with emphasis a weight, for each line)
+      if (ln.size || ln.wt) textSetFont(c, textLineFont(l, ln.wt), size * TS);
       c.wordSpacing = (((l.wordGap || 0) * size + ln.ws) * TS) + 'px';
-      how(ln.t, ln.x * TS, (lay.top + ln.y + (lh - size) / 2) * TS);
+      const x = ln.x * TS, y = (lay.top + ln.y + (lh - size) / 2) * TS;
+      if (ln.sx) { c.save(); c.translate(x, y); c.scale(ln.sx, 1); how(ln.t, 0, 0); c.restore(); }      // (a stretched line)
+      else how(ln.t, x, y);
     }
   }
   c.restore();
@@ -359,7 +567,7 @@ function textConvert(l) {
   const lay = textLayout(l);
   if (l.bw) {
     if (!textCurve(l) && lay.lines.length) l.text = lay.lines.map(ln => ln.t).join('\n');
-    for (const k of ['bw', 'bh', 'fit', 'shape', 'lineGap', 'pathPos', 'pv', 'valign', 'indentL', 'indentR', 'indentFirst', 'hyphenate', 'hang']) delete l[k];
+    for (const k of ['bw', 'bh', 'fit', 'shape', 'lineGap', 'pathPos', 'waves', 'turns', 'blockFill', 'emph', 'bend', 'bendAmt', 'repeat', 'pv', 'valign', 'indentL', 'indentR', 'indentFirst', 'hyphenate', 'hang']) delete l[k];
     if (l.align.startsWith('justify')) l.align = 'left';
   } else Object.assign(l, { bw: lay.w + l.size * 0.05, bh: lay.h, pv: 1 });
 }
@@ -371,10 +579,11 @@ function textSetShape(l, shape) {
   if (!l.bw) { l.bw = lay.w; l.bh = lay.h; }
   l.pv = 1;
   if (shape === 'fit') { l.fit = true; return; }
-  if (shape === 'block') { l.shape = shape; return; }
+  if (shape === 'block' || shape === 'stair') { l.shape = shape; return; }
   // a curve wants room: a square for a circle, a wide box for an arch or a bow (kept when the box is already a sensible one)
   const side = Math.max(l.bw, l.bh, l.size * 4);
-  if (shape === 'circle') { if (Math.min(l.bw, l.bh) < side * 0.6) l.bw = l.bh = side; }
+  if (shape === 'circle' || shape === 'spiral') { if (Math.min(l.bw, l.bh) < side * 0.6) l.bw = l.bh = side; }
+  else if (shape === 'wave') { if (l.bh > l.bw * 0.3) l.bh = l.bw * 0.22; }
   else if (l.bh < l.bw * 0.2 || l.bh > l.bw) l.bh = l.bw * 0.4;
   l.shape = shape;
 }

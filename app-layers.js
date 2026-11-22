@@ -257,8 +257,8 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
-const lyFolded = new Set(['canvas']);   // folded sections (this session): the canvas settings are a step away
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['proc', 'Effects: drop shadow, outline, colour & blur, material, stacked on this layer']];
+const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
 const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
@@ -320,7 +320,7 @@ function renderProps() {
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {
-    if ((k === 'tf' && l.kind !== 'media') || (k === 'type' && l.kind !== 'text')) continue;
+    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text')) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -366,9 +366,44 @@ function sectionRows(key, l, ink) {
       pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
     // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it
     body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
-    if (block) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct)));
+    const lineGap = title => pSlider('linegap', title, -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct);
+    if (block) {
+      body.push(pair(lineGap('Line gap: extra space between lines'),
+        bare(pSelect('blockfill', 'Fill: how a line is made to fill the box', [['', 'Size each line'], ['stretch', 'Stretch each line']], () => l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }))));
+      body.push(pair(bare(pSelect('bend', 'Sides: the lines follow a slanted or curved side', TEXT_BENDS, () => l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } })),
+        l.bend ? pSlider('bendamt', 'Bend: how far the side comes in', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pct) : null));
+      body.push(tools(flag('emph', 'Weight by emphasis: a larger line is heavier too', 'emph')));
+    }
+    if (dyn === 'stair') body.push(pair(lineGap('Line gap: extra space between the steps')));
+    if (dyn === 'wave') body.push(pair(pSlider('waves', 'Waves: how many across the box', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1))));
+    if (dyn === 'spiral') body.push(pair(pSlider('turns', 'Turns: how many times round', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1))));
     if (curve) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines on the curve', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct),
       bare(pSelect('pathpos', 'Position: where the letters sit against the curve', [['above', 'Above'], ['center', 'Centre'], ['below', 'Below']], () => l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
+  } else if (key === 'letters') {
+    // on any text: each letter moved by chance (scatter), copies of the text behind it (echo), a box filled with the
+    // text over and over (texture), and the layer above shown only inside the letters (mask)
+    const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
+    const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
+    const val = (icon, title, k, min, max, mul, fmt, def = 0) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] == null ? def : l[k]) * mul), v => { if (v || def) l[k] = v / mul; else delete l[k]; }, fmt);
+    body.push(pair(val('jitrot', 'Scatter turn: each letter turned by chance, up to this many degrees', 'jitRot', 0, 90, 1, v => v + '°'), val('jitshift', 'Scatter shift: each letter moved off its line by chance', 'jitShift', 0, 100, 100, pct)));
+    body.push(pair(val('jitsize', 'Scatter size: each letter larger or smaller by chance', 'jitSize', 0, 90, 100, pct),
+      textJit(l) ? tools(pAction('shuffle', 'Shuffle: scatter the letters another way', () => { checkpoint(); l.jitSeed = ((l.jitSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
+    body.push(pair(pSlider('echon', 'Echo: copies of the text behind it', 0, 30, 1, () => l.echoN | 0, v => {
+      if (!v) { delete l.echoN; return; }
+      if (!l.echoN && l.echoX == null && l.echoY == null) { l.echoX = 0; l.echoY = Math.round(l.size * 0.35 * 100) / 100; }      // (the first time: a step down the page)
+      l.echoN = v;
+    }), l.echoN ? val('echofade', 'Echo fade: how opaque each copy is against the one before', 'echoFade', 0, 100, 100, pct, 0.75) : null));
+    if (l.echoN) {
+      body.push(pair(pSlider('echox', 'Echo step across', -300, 300, 1, () => Math.round((l.echoX || 0) * Z100), v => { l.echoX = v / Z100; }, v => v + 'px'), pSlider('echoy', 'Echo step down', -300, 300, 1, () => Math.round((l.echoY || 0) * Z100), v => { l.echoY = v / Z100; }, v => v + 'px')));
+    }
+    const above = font.design.layers[layerIndex(l.id) + 1];
+    body.push(tools(
+      l.echoN ? pToggle('echoline', 'Echo as outlines: the copies are drawn as outlines only', () => !!l.echoLine, v => { if (v) l.echoLine = true; else delete l.echoLine; }) : null,
+      l.bw && !textDyn(l) ? pToggle('repeat', 'Texture: fill the box with the text, over and over', () => !!l.repeat, v => { if (v) l.repeat = true; else delete l.repeat; live(); }) : null,
+      pToggle('mask', 'Mask: the layer above shows only inside these letters (a picture or drawing in the text)', () => !!(above && above.clip), v => {
+        if (!above) return toast('Put a picture or a drawing layer above this text first');
+        if (v) above.clip = true; else delete above.clip;
+      })));
   } else body.push(...processorRows(l, ink));
   return body;
 }
@@ -461,6 +496,22 @@ const PROC_ITEMS = [
 ];
 Object.assign(PI, {
   type: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
+  letters: '<path d="M2.5 11L4.5 5h1L7.5 11M3.2 9h3.6" transform="rotate(-12 5 8)"/><path d="M9.5 12l2-6h1l2 6M10.2 10h3.6" transform="rotate(10 12 9)"/>',
+  blockfill: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M4.5 6.2h7M4.5 9.8h7" stroke-width="2"/>',
+  bend: '<path d="M5 2.5h6L14 13.5H2z"/>', bendamt: '<path d="M5 2.5h6L14 13.5H2z" stroke-dasharray="2 1.5"/><path d="M6.5 8h3M7.5 7L6.5 8l1 1M8.5 7l1 1-1 1"/>',
+  emph: '<path d="M3 5.5h10" stroke-width="2.6"/><path d="M3 9.5h10" stroke-width="1.6"/><path d="M3 12.5h10" stroke-width="0.8"/>',
+  waves: '<path d="M1.5 8c1.6-5 3.3-5 5 0s3.3 5 5 0 2-3.5 3-3.5"/>',
+  turns: '<path d="M8 8a1.2 1.2 0 102.2 1 3 3 0 10-5 1.6A5 5 0 1013 6"/>',
+  jitrot: '<path d="M4 12L7.2 4h1.6L12 12M5.4 9.2h5.2" transform="rotate(-18 8 8)"/><path d="M12.5 3.2a6 6 0 011.6 3.3M14.3 5l-.2 1.6-1.5-.5"/>',
+  jitshift: '<path d="M2 10.5h3M6.5 6.5h3M11 11.5h3"/><path d="M8 2.5v2M7 3.5l1-1 1 1M12.5 14.5v-1.5M3.5 13.5v-1.5"/>',
+  jitsize: '<path d="M1.8 12L3.4 7.5h.8L5.8 12M2.5 10.6h2.6"/><path d="M7.5 12L10.6 3h1L14.7 12M8.9 9h4.4"/>',
+  shuffle: '<path d="M2 5h2.5c2.5 0 4 6 6.500 6H14M2 11h2.500c1 0 1.800-1 2.500-2M9 7c.600-1 1.200-2 2-2H14M12.500 3.500L14 5l-1.500 1.500M12.500 9.500L14 11l-1.500 1.500"/>',
+  echon: '<rect x="2" y="2" width="8" height="8" rx="1"/><path d="M12 5v7H5M14 7v7H7" opacity=".7"/>',
+  echofade: '<rect x="2" y="2.500" width="5" height="5" rx="1"/><rect x="5.500" y="6" width="5" height="5" rx="1" opacity=".6"/><rect x="9" y="9.500" width="5" height="5" rx="1" opacity=".3"/>',
+  echox: '<path d="M2 8h12M11.500 5.500L14 8l-2.500 2.500M4.500 5.500L2 8l2.500 2.500"/>', echoy: '<path d="M8 2v12M5.500 11.500L8 14l2.500-2.500M5.500 4.500L8 2l2.500 2.500"/>',
+  echoline: '<path d="M4 12L7.200 4h1.600L12 12M5.400 9.200h5.200" stroke-dasharray="1.600 1.200"/>',
+  repeat: '<path d="M2.500 3.500h11M2.500 6.500h11M2.500 9.500h11M2.500 12.500h11" stroke-dasharray="3 1.200"/>',
+  mask: '<rect x="2" y="2.500" width="12" height="11" rx="1.500"/><path d="M5 11L7.400 5h1.200L11 11M6 9h4" stroke-width="1.800"/>',
   proc: '<rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/>',
   material: '<circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.6a3 3 0 012.4-2.4"/>',
   font: '<path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M12 6v7M10.5 6h3"/>',

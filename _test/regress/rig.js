@@ -1167,6 +1167,45 @@
       }
       const curved = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape);
       need(curved && curved.shape === 'bow' && curved.bw && curved.bh, 'the curve is not saved');
+      // Block's other ways: stretch (lines of one height, widened to the box), bent sides, weight by emphasis
+      box.text = 'BIG SALE on everything in the whole shop today only'; box.bw = 12; box.bh = 12; await setDyn('block');
+      box.blockFill = 'stretch';
+      const st = T.textLayout(box);
+      need(st.lines.length >= 2 && st.lines.every(ln => ln.size === st.lines[0].size && Math.abs(ln.w - 12) < 0.01 && ln.sx > 0), 'Stretch: the lines are not one height and the box wide');
+      delete box.blockFill; box.bend = 'taper'; box.bendAmt = 0.6;
+      const tp = T.textLayout(box);
+      need(tp.lines[0].w < tp.lines[tp.lines.length - 1].w * 0.75 && tp.lines.every(ln => Math.abs(ln.x + ln.w / 2 - 6) < 0.01), 'Taper: the top line is not narrower, or the lines are not centred');
+      delete box.bend; delete box.bendAmt; box.emph = true;
+      const em = T.textLayout(box), wts = em.lines.map(ln => ln.wt);
+      need(new Set(wts).size > 1 && em.lines.reduce((a, ln) => (ln.size > a.size ? ln : a)).wt === Math.max(...wts), 'Emphasis: the largest line is not the heaviest: ' + wts);
+      delete box.emph;
+      // Wave, Spiral (glyphs along a path, a spiral's shrinking inwards), Stair (a row a word, stepping right)
+      box.text = 'along the wave it goes'; await setDyn('wave');
+      const wv = T.textLayout(box);
+      need(box.shape === 'wave' && wv.glyphs.length === 22 && new Set(wv.glyphs.map(q => q.a.toFixed(1))).size > 3, 'Wave: the glyphs do not follow a curve');
+      await setDyn('spiral');
+      const sp = T.textLayout(box), ks = sp.glyphs.map(q => q.k || 1);
+      need(box.shape === 'spiral' && ks[ks.length - 1] < ks[0] * 0.6, 'Spiral: the letters do not shrink inwards: ' + ks[0] + ' -> ' + ks[ks.length - 1]);
+      await setDyn('stair');
+      const sr = T.textLayout(box);
+      need(sr.lines.length === 5 && sr.lines.every((ln, i) => !i || (ln.x > sr.lines[i - 1].x - 0.01 && ln.y > sr.lines[i - 1].y)) && sr.lines.every(ln => ln.x + ln.w <= box.bw + 0.01), 'Stair: the rows do not step right inside the box');
+      // Letters: scatter turns lines into glyphs, each moved; the same seed gives the same scatter; a texture fills the box
+      await setDyn('');
+      Object.assign(box, { text: 'scatter me', size: 1, bw: 12, bh: 6, jitRot: 20, jitShift: 0.2, jitSize: 0.3 });
+      const j1 = T.textLayout(box), sig = y => y.glyphs.map(q => q.a.toFixed(3) + q.x.toFixed(3)).join();
+      need(j1.glyphs && j1.glyphs.length === 9 && j1.glyphs.some(q => Math.abs(q.a) > 0.02), 'Scatter did not move the letters');
+      box.jitSeed = 7; const j2 = sig(T.textLayout(box)); box.jitSeed = 0; delete box.jitSeed;
+      need(j2 !== sig(j1) && sig(T.textLayout(box)) === sig(j1), 'Scatter: a seed does not give its own scatter, the same every time');
+      delete box.jitRot; delete box.jitShift; delete box.jitSize;
+      box.repeat = true; box.text = 'tile';
+      const rp = T.textLayout(box);
+      need(rp.lines.length >= 4 && !rp.over && rp.lines[rp.lines.length - 1].y + rp.lh > box.bh - rp.lh - 0.01, 'Texture: the box is not filled with the text');
+      Object.assign(box, { echoN: 4, echoX: 0.1, echoY: 0.2, echoLine: true });
+      const fx = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.repeat);
+      need(fx && fx.echoN === 4 && fx.echoY === 0.2 && fx.echoLine === true, 'echo and texture are not saved');
+      for (const k of ['repeat', 'echoN', 'echoX', 'echoY', 'echoLine']) delete box[k];
+      T.selectLayer(box.id); await wait(80);
+      need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Letters'), 'no Letters section in Properties');
       // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
       await setDyn('');
       Object.assign(box, { text: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen', size: 1, bw: 12, bh: 40, align: 'justify' });

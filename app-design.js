@@ -212,6 +212,9 @@ function paintLayer(c, l, forExport, plain) {
   } else if (l.kind === 'text') {
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
       const ol = layerOutline(l);
+      textEcho(c, l, lined => textPaint(c, l, lined
+        ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
+        : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
       if (sh.on) shadowOn();
       if (ol.on) { textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); }); shadowOff(); }
       const mi = matImage(l);

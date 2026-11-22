@@ -210,13 +210,26 @@ function textExtras(l, box = l) {
   const o = {}, n = (k, a, b) => { const v = +l[k]; if (Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
   if (typeof l.style === 'string' && l.style) o.style = l.style.slice(0, 60);
   n('wordGap', -0.5, 4);
+  n('jitRot', 0, 180); n('jitShift', 0, 2); n('jitSize', 0, 0.95); n('jitSeed', 0, 99999);
+  if (l.echoN >= 1) { o.echoN = Math.min(40, Math.round(+l.echoN) || 1); n('echoX', -2000, 2000); n('echoY', -2000, 2000); if (Number.isFinite(+l.echoFade) && l.echoFade != null) o.echoFade = Math.min(1, Math.max(0, +l.echoFade)); if (l.echoLine) o.echoLine = true; }
   if (!box.bw) return o;
   n('indentL', 0, 2000); n('indentR', 0, 2000); n('indentFirst', -2000, 2000); n('spaceBefore', 0, 2000); n('spaceAfter', 0, 2000);
   if (l.hyphenate) o.hyphenate = true;
   if (l.hang) o.hang = true;
   if (l.valign === 'middle' || l.valign === 'bottom') o.valign = l.valign;
   if (l.pv) o.pv = 1;
-  if (box.bh && ['block', 'circle', 'arch', 'bow'].includes(l.shape)) { o.shape = l.shape; n('lineGap', -1, 4); if (l.shape !== 'block' && (l.pathPos === 'center' || l.pathPos === 'below')) o.pathPos = l.pathPos; }
+  if (box.bh && ['block', 'circle', 'arch', 'bow', 'wave', 'spiral', 'stair'].includes(l.shape)) {
+    o.shape = l.shape; n('lineGap', -1, 4);
+    if (l.pathPos === 'center' || l.pathPos === 'below') o.pathPos = l.pathPos;
+    if (l.shape === 'wave') n('waves', 0.25, 12);
+    if (l.shape === 'spiral') n('turns', 1, 12);
+    if (l.shape === 'block') {
+      if (l.blockFill === 'stretch') o.blockFill = 'stretch';
+      if (l.emph) o.emph = true;
+      if (['taper', 'taper-down', 'bulge', 'pinch'].includes(l.bend)) { o.bend = l.bend; n('bendAmt', 0.01, 0.9); }
+    }
+  }
+  if (l.repeat) o.repeat = true;
   return o;
 }
 function cleanDesign(od) {
