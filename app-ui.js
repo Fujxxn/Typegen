@@ -433,7 +433,7 @@ function menuItems(name) {
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
       designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); } },
       designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
-      designing() && { label: 'Snap to layers', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
+      ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)
       'sep',
       { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
       { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
@@ -782,6 +782,7 @@ document.addEventListener('keydown', e => {
   }
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
+  if (mod && e.code === 'Semicolon' && guideKey(e)) return;      // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift ; snap (app-guides.js)
   if (mod && k === 'c') { e.preventDefault(); return copyAny(); }
   if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }      // Ctrl T: the next transform mode (app-transform.js)
   if (mod && k === 'v') return pasteKey();      // (not prevented: the paste event that follows carries the clipboard, app-media.js)

@@ -13,12 +13,12 @@
 
 let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours and their Path2D
 let designSel = null;
-// design-mode view settings, kept in this browser: rulers and snapping (ui.rulers, ui.snap)
+// design-mode view settings, kept in this browser: rulers, snapping and guides (ui.rulers, ui.snap, ui.snapGrid, ui.showGuides, ui.lockGuides)
 const DESIGN_UI_KEY = 'typegen.designui.v1';
-try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; }
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; ui.snapGrid = !!o.snapGrid; ui.showGuides = o.showGuides !== false; ui.lockGuides = !!o.lockGuides; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; ui.snapGrid = false; ui.showGuides = true; ui.lockGuides = false; }
 function setDesignUI(o) {
   Object.assign(ui, o);
-  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid })); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid, snapGrid: !!ui.snapGrid, showGuides: ui.showGuides !== false, lockGuides: !!ui.lockGuides })); } catch (e) { /* storage off */ }
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
@@ -436,6 +436,7 @@ function drawDesignOverlay() {
     }
     ctx.stroke();
   }
+  drawGuides();                         // layout grids, guides, what a drag snapped to (app-guides.js)
   sizePillBegin();                      // (the size pill under the selection is a field at rest: app-status.js)
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
@@ -569,12 +570,17 @@ function snapTargets(skipId) {
     if (!b) continue;
     xs.push(b[0], (b[0] + b[2]) / 2, b[2]); ys.push(b[1], (b[1] + b[3]) / 2, b[3]);
   }
+  guideTargets(xs, ys, null);           // guides, layout grids, artboards, the grid (app-guides.js)
   return { xs, ys };
 }
 // the shift that brings one of `edges` onto a target within tol, and the target, or null
 function snapOne(edges, targets, tol) {
   let best = null;
   for (const e of edges) for (const t of targets) { const d = t - e; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t }; }
+  if (targets.step > 0) for (const e of edges) {      // (the grid: its nearest line; a real target at the same distance wins)
+    const t = Math.round(e / targets.step) * targets.step, d = t - e;
+    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, t };
+  }
   return best;
 }
 
@@ -836,6 +842,12 @@ function newDesignCanvas() {
 }
 
 function designMenu(e) {
+  const ga = guideAt(gpos(e));      // a guide: its own menu
+  if (ga) return openPop([
+    { label: `Move ${ga.axis === 'x' ? 'vertical' : 'horizontal'} guide to…`, run: () => promptGuide(ga) },
+    { label: 'Delete guide', run: () => deleteGuide(ga.id) },
+    'sep', ...guideMenuItems(),
+  ], e.clientX, e.clientY);
   const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
   openPop([
     bd && { label: `Export “${bd.name}” PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
@@ -847,6 +859,7 @@ function designMenu(e) {
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { setTool('move'); selectLayer(l.id); picMenu(l, e.clientX, e.clientY); } },
+    depthIsPic(l) && { label: 'Extract layout grid…', run: () => { setTool('move'); selectLayer(l.id); extractLayout(l); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
@@ -854,6 +867,8 @@ function designMenu(e) {
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },
     { label: 'New artboard', kbd: 'F', run: () => setTool('board') },
+    { label: 'New guide…', run: () => promptGuide(null) },
+    (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
     { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
     'sep',
     { label: selMedia() ? `Copy “${selMedia().name}”` : 'Copy layer drawing', kbd: 'Ctrl C', disabled: !selMedia() && isEmpty(ink), run: copyAny },

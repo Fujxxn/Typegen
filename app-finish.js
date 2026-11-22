@@ -555,8 +555,9 @@ function snapLiveFin(d, now, quiet) {
   if (f) d.st.fin = f; else delete d.st.fin;
   if (!quiet) glyphChanged();      // (on a pointer move the glyph is redrawn anyway)
 }
-function endDrag() {
+function endDrag(ev) {
   if (!drag) return;
+  snapShow = [];                         // (what the drag snapped to: app-guides.js)
   if (drag.snapLive) clearInterval(drag.snapLive);
   const g = G(), d = drag;
   drag = null;
@@ -564,10 +565,21 @@ function endDrag() {
   if (d.k === 'zoom') return zoomDragEnd(d);
   if (d.k === 'media') return mediaDragEnd(d);
   if (d.k === 'board') return boardDragEnd(d);
+  if (d.k === 'guide') return guideDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }
   if (d.k === 'brush') {
     strokeCatchUp(d);
+    if (designing() && d.st.pts.length >= 4) {      // the stroke's end lands on a guide, edge or grid line near it
+      // (tested where the pointer let go, not where the steadied line got to, which lags behind it)
+      const q = d.st.pts, n = q.length, tip = d.tip || { x: q[n - 2], y: q[n - 1] }, s = designSnapPt({ x: tip.x, y: tip.y }, ev);
+      const r = d.raw[d.raw.length - 1];
+      for (const h of snapShow) {           // (finishStroke builds the stroke again from the raw points: the last one moves too)
+        if (h.x !== undefined) { q[n - 2] = s.x; if (r) r.x = s.x; }
+        else { q[n - 1] = s.y; if (r) r.y = s.y; }
+      }
+      snapShow = [];
+    }
     finishStroke(d.st, d.raw, performance.now());
     circuitFinish(d.st);
     for (const made of ironFinish(d.st, d.ironKeep)) ironMirror(made);

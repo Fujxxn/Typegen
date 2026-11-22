@@ -440,6 +440,7 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (e.button !== 0) return;
+  if (designing() && guideDown(p, e)) return;                                       // a ruler: a new guide; the Move tool on a guide: move it
   if (designing() && (tool === 'board' || tool === 'move') && boardDown(p, e)) return;        // an artboard: draw, select, move, resize
   if (designing() && tool === 'board') return;
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
@@ -454,6 +455,7 @@ cv.addEventListener('pointerdown', e => {
     g = G();
   }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
+  if (designing() && (tool === 'brush' || tool === 'pen')) { const q = designSnapPt(p, e); p.x = q.x; p.y = q.y; }      // the stroke starts on a guide, edge or grid line near it (app-guides.js)
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
@@ -534,7 +536,7 @@ cv.addEventListener('pointerdown', e => {
       sel = null;
       break;
     }
-    case 'line': drag = { k: 'line', a: snapHalf(p), b: snapHalf(p) }; break;
+    case 'line': { const a = designing() ? designSnapPt(p, e, snapHalf) : snapHalf(p); drag = { k: 'line', a, b: { ...a } }; break; }
     case 'shape': {     // the one Shape tool: a line's dot bends it; Shift-drag draws a construction line; a drag paints
       const cut = e.altKey || ui.shapeCut, h = sweepHandleAt(p);
       if (h) {
@@ -574,6 +576,7 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'zoom') return zoomDragMove(e);
   if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (drag && drag.k === 'board') return boardDragMove(gpos(e), e);
+  if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
@@ -584,7 +587,7 @@ cv.addEventListener('pointermove', e => {
   hover = p;
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
-    const bc = !zoomKey && !spaceDown && designing() ? boardCursor(p) : null;
+    const bc = !zoomKey && !spaceDown && designing() ? guideCursor(p) || boardCursor(p) : null;
     cv.style.cursor = bc ? bc : zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'text' && designing() && textTarget() && cornerAt(p, selMedia()) >= 0 ? designCursor(p) : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
     drawSoon();
@@ -705,7 +708,7 @@ cv.addEventListener('pointermove', e => {
       break;
     }
     case 'line': {
-      drag.b = snapHalf(p);
+      drag.b = designing() ? designSnapPt(p, e, snapHalf, drag.T || (drag.T = snapTargets(null))) : snapHalf(p);
       if (e.shiftKey) {              // constrain to 45° steps
         const dx = drag.b.x - drag.a.x, dy = drag.b.y - drag.a.y;
         if (Math.abs(dx) > 2 * Math.abs(dy)) drag.b.y = drag.a.y;

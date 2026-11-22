@@ -238,6 +238,7 @@ function boardDown(p, e) {
 function boardDragMove(p, e) {
   const b = boardById(drag.id), r = drag.r0;
   if (!b) return;
+  if (drag.create || drag.handle >= 0) p = boardSnapPt(p, e, b.id);      // a corner or side drawn onto a guide or another board's edge (app-guides.js)
   if (drag.create) {
     let x1 = snapPx(p.x), y1 = snapPx(p.y);
     if (e.shiftKey) { const d = Math.max(Math.abs(x1 - r.x), Math.abs(y1 - r.y)); x1 = r.x + Math.sign(x1 - r.x || 1) * d; y1 = r.y + Math.sign(y1 - r.y || 1) * d; }
@@ -246,6 +247,7 @@ function boardDragMove(p, e) {
     let dx = snapPx(r.x + p.x - drag.at[0]) - r.x, dy = snapPx(r.y + p.y - drag.at[1]) - r.y;
     if (drag.cargo.whole) { dx = Math.round(dx); dy = Math.round(dy); }
     b.x = r.x + dx; b.y = r.y + dy;
+    if (!drag.cargo.whole) { const s = boardSnapShift(b, e); dx += s[0]; dy += s[1]; b.x = r.x + dx; b.y = r.y + dy; }      // an edge or its middle onto a guide
     cargoShift(drag.cargo, dx, dy);
     drag.inkOff = [dx, dy];             // (its drawing layers are painted shifted until the pen lifts)
   } else {

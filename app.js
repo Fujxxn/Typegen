@@ -93,7 +93,7 @@ function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
@@ -272,6 +272,15 @@ function textExtras(l, box = l) {
   if (l.repeat) o.repeat = true;
   return o;
 }
+// an artboard's layout grid read from a file (app-guides.js), or null
+function cleanLayout(L) {
+  if (!L || typeof L !== 'object') return null;
+  const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : 0));
+  const m = Array.isArray(L.m) && L.m.length === 4 ? L.m.map(v => n(v, 0, 4000)) : [0, 0, 0, 0];
+  const o = { cols: Math.round(n(L.cols, 1, 200)), colGut: n(L.colGut, 0, 4000), rows: Math.round(n(L.rows, 1, 200)), rowGut: n(L.rowGut, 0, 4000), m };
+  if (+L.base > 0) { o.base = n(L.base, 0.01, 4000); o.baseOff = n(L.baseOff, 0, 4000); }
+  return o;
+}
 function cleanDesign(od) {
   const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
   const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
@@ -280,7 +289,9 @@ function cleanDesign(od) {
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
   if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 200).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
-    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(b.clip === false ? { clip: false } : {}) }));
+    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}) }));
+  if (Array.isArray(od.guides)) d.guides = od.guides.slice(0, 1000).filter(g => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(+g.at))      // guides (app-guides.js)
+    .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: +g.at }));
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   for (const l of od.layers.slice(0, 200)) {

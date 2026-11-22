@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261123-sf2mea">
+<link rel="stylesheet" href="styles.css?v=20261123-sfne7a">
 </head>
 <body>
 
@@ -325,6 +325,7 @@
       <div>Move tool on a picture or text</div><div>Drag to move, a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). Corner: proportional (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: from the centre); side: one way; just outside a corner: turn. <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective; <kbd>Ctrl</kbd> + drag a side skews. <kbd>Ctrl</kbd> <kbd>T</kbd> (or right-click › Transform) steps through Rotate, Skew, Distort, Perspective and Warp (a grid to bend it); <kbd>Enter</kbd> goes back. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
       <div><kbd>Y</kbd> · drop files</div><div>Design: Layers panel · drop pictures, GIFs or videos anywhere to place them (Move tool: drag to move, corners to resize, Shift: free shape; Del removes the selected one)</div>
       <div><kbd>Shift</kbd> <kbd>R</kbd> · <kbd>Alt</kbd> drag</div><div>Design: rulers on / off · move a picture without snapping to the pink guides. The Layers panel sets each layer's colour, blend, clipping (Clip to the layer below), shadow, outline, adjustments, position and size, and the canvas background</div>
+      <div>Drag out of a ruler · <kbd>Ctrl</kbd> <kbd>;</kbd></div><div>Design: a guide (top ruler: horizontal, left: vertical); with Move drag it, drop it on its ruler to delete it, right-click to type its place · guides on / off (<kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>;</kbd> locks them, <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>;</kbd> snapping on / off). Strokes, pen points, pictures, text and artboards snap to guides, layout grids (View › Layout grid…), artboard and layer edges; <kbd>Alt</kbd>: no snapping. Right-click a picture › Extract layout grid: its columns, margins and text placed as guides, a layout grid and text boxes</div>
       <div><kbd>Z</kbd> + drag · <kbd>Z</kbd> + click</div><div>Zoom smoothly (drag right in, left out) · zoom in a step there (Alt: out)</div>
       <div><kbd>Ctrl</kbd> <kbd>P</kbd></div><div>Search commands: type a few letters of any menu item, tool, window, mode or brush; <kbd>Enter</kbd> runs it</div>
       <div><kbd>`</kbd> hold</div><div>The tool pie: the tools in a ring round the pointer; let go over one to take it. A quick flick in a tool's direction takes it without the ring showing</div>
@@ -433,13 +434,14 @@
 <script src="depth.js?v=20261122-s95k82"></script>
 <script src="ios-media.js?v=20261123-sar55o"></script>
 <script src="seethru.js?v=20261123-sbcx2w"></script>
+<script src="layout-grid.js?v=20261123-sfne79"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261123-sexczm"></script>
+<script src="app.js?v=20261123-sfne7a"></script>
 <script src="app-canvas.js?v=20261122-qudwsy"></script>
-<script src="app-pointer.js?v=20261122-s7jvci"></script>
-<script src="app-finish.js?v=20261122-s3jj9c"></script>
+<script src="app-pointer.js?v=20261123-sfne7a"></script>
+<script src="app-finish.js?v=20261123-sfne7a"></script>
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261123-sdtsqq"></script>
+<script src="app-ui.js?v=20261123-sfne7a"></script>
 <script src="app-dock.js?v=20261122-s3jj9c"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
@@ -447,7 +449,7 @@
 <script src="app-lettering.js?v=20261123-sdrxo4"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
-<script src="app-design.js?v=20261123-sfjb4q"></script>
+<script src="app-design.js?v=20261123-sfne79"></script>
 <script src="app-transform.js?v=20261123-sfjb4r"></script>
 <script src="app-layers.js?v=20261123-sexczm"></script>
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
@@ -457,7 +459,8 @@
 <script src="app-media.js?v=20261123-sal8nn"></script>
 <script src="app-depth.js?v=20261123-se11hi"></script>
 <script src="app-vision.js?v=20261123-seh2x5"></script>
-<script src="app-boards.js?v=20261123-sf2887"></script>
+<script src="app-guides.js?v=20261123-sfne79"></script>
+<script src="app-boards.js?v=20261123-sfne79"></script>
 <script src="app-svg.js?v=20261123-sbdv9r"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
 <script src="app-commands.js?v=20261121-cmd1"></script>

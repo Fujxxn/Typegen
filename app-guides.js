@@ -1,0 +1,411 @@
+/* Typegen app: guides, snapping and layout grids in design mode.
+   Shares one scope with the other app files (classic scripts, loaded in order by index.html; see app.js).
+   font.design.guides = [{ id, axis: 'x' | 'y', at }] in canvas units: 'x' is a vertical line at x = at, 'y' a
+   horizontal one. Drag one out of a ruler (top ruler: horizontal, left ruler: vertical); with the Move tool drag a
+   guide to move it, drag it back onto its ruler to delete it; right-click it to delete it or type its position.
+   board.layout = { cols, colGut, rows, rowGut, m: [top, right, bottom, left], base, baseOff } (units): a layout grid
+   drawn on that artboard (columns as tinted bands, the baseline as faint lines). View › Layout grid… sets it.
+   Snapping (View › Snap, Alt held: off): pictures and text boxes (snapTargets, app-design.js), brush and line ends,
+   pen points, artboards and guides snap to guides, layouts, artboard edges and centres, other layers and the origin;
+   to the grid as well with View › Snap to grid (when the grid shows). The magenta lines show what was snapped to.
+   Extract layout (a picture's right-click menu): its text read by text recognition (Tesseract.js, pinned, from
+   jsDelivr; off under ?regress unless ?ocr=on, and with ?ocr=off; then the picture's own ink is read: layout-grid.js), turned into the
+   grid it was set on, and mapped onto the picture itself, an artboard or a new artboard beside it: guides, the
+   artboard's layout grid, and text boxes holding the words where they stood. */
+'use strict';
+
+/* ---------------- guides ---------------- */
+const GUIDE_C = '#00b4ff', SNAP_C = '#ff3d9a';
+const guideList = () => font.design.guides || (font.design.guides = []);
+let snapShow = [];                      // [{ x } | { y }] in units: what the drag in progress snapped to (cleared by endDrag)
+let extractShow = null;                 // { l, g }: the blocks found in a picture, outlined on it while the Extract dialog is open
+
+// where the rulers are on the canvas (CSS px): 'y' = the top ruler (makes horizontal guides), 'x' = the left one
+function rulerAt(p) {
+  if (!designing() || !ui.rulers) return null;
+  const left0 = insets().l - 12;
+  if (p.sy >= TOP_H && p.sy <= TOP_H + RULER && p.sx >= left0 + RULER) return 'y';
+  if (p.sx >= left0 && p.sx <= left0 + RULER && p.sy >= TOP_H + RULER) return 'x';
+  return null;
+}
+function guideAt(p) {
+  if (!designing() || ui.showGuides === false) return null;
+  let best = null, bd = 5;
+  for (const g of guideList()) {
+    const d = g.axis === 'x' ? Math.abs(view.x + g.at * view.z - p.sx) : Math.abs(view.y + g.at * view.z - p.sy);
+    if (d < bd) { bd = d; best = g; }
+  }
+  return best;
+}
+const guideCursor = p => (rulerAt(p) ? (rulerAt(p) === 'x' ? 'col-resize' : 'row-resize') : tool === 'move' && !ui.lockGuides ? (g => g ? (g.axis === 'x' ? 'col-resize' : 'row-resize') : null)(guideAt(p)) : null);
+
+// pointer down: a ruler makes a new guide; the Move tool on a guide moves it. true: the press was taken
+function guideDown(p, e) {
+  if (!designing()) return false;
+  const r = rulerAt(p);
+  if (r) {
+    checkpoint();
+    if (ui.showGuides === false) setDesignUI({ showGuides: true });
+    const g = { id: layerId('G'), axis: r, at: r === 'x' ? p.x : p.y };
+    guideList().push(g);
+    drag = { k: 'guide', id: g.id, isNew: true, at0: null, T: snapTargets(null) };
+    return true;
+  }
+  if (tool !== 'move' || ui.lockGuides) return false;
+  const g = guideAt(p);
+  if (!g) return false;
+  checkpoint();
+  drag = { k: 'guide', id: g.id, at0: g.at, T: snapTargets(null) };
+  return true;
+}
+function guideDragMove(p, e) {
+  const g = guideList().find(x => x.id === drag.id);
+  if (!g) return;
+  drag.del = !!rulerAt(p) || p.sx < 0 || p.sy < 0 || p.sx > cw || p.sy > chh;      // (back onto the ruler: it goes)
+  let v = g.axis === 'x' ? p.x : p.y;
+  snapShow = [];
+  if (snapOn(e)) {
+    const s = snapOne([v], g.axis === 'x' ? drag.T.xs : drag.T.ys, 6 / view.z);
+    if (s) { v += s.d; snapShow.push(g.axis === 'x' ? { x: s.t } : { y: s.t }); }
+  }
+  g.at = snapPx(v);                     // (guides sit on whole design pixels)
+  drawSoon();
+}
+function guideDragEnd(d) {
+  snapShow = [];
+  const gs = guideList(), g = gs.find(x => x.id === d.id);
+  if (g && d.del) { gs.splice(gs.indexOf(g), 1); if (d.isNew) { hist.pop(); syncUndo(); } }      // (pulled out and put back: nothing happened)
+  else if (g && !d.isNew && g.at === d.at0) { hist.pop(); syncUndo(); }      // a click only: no history step
+  draw(); scheduleSave();
+}
+function deleteGuide(id) { checkpoint(); font.design.guides = guideList().filter(g => g.id !== id); draw(); scheduleSave(); }
+function clearGuides() { if (!guideList().length) return; checkpoint(); font.design.guides = []; draw(); scheduleSave(); }
+// a guide typed in: "x 120" / "y 80" (design px), or the position of the guide given
+function promptGuide(g) {
+  const px = v => Math.round(v * Z100 * 10) / 10;
+  const s = prompt(g ? `${g.axis === 'x' ? 'Vertical' : 'Horizontal'} guide position (px)` : 'New guide: x 120 (vertical) or y 80 (horizontal), in px', g ? String(px(g.at)) : 'x ' + px((cw / 2 - view.x) / view.z));
+  if (s == null) return;
+  const m = /^\s*([xy])?\s*(-?\d+(?:\.\d+)?)\s*$/i.exec(s);
+  if (!m) return toast('Type x or y and a position, e.g. x 120');
+  checkpoint();
+  if (g) g.at = +m[2] / Z100;
+  else guideList().push({ id: layerId('G'), axis: (m[1] || 'x').toLowerCase(), at: +m[2] / Z100 });
+  if (ui.showGuides === false) setDesignUI({ showGuides: true });
+  draw(); scheduleSave();
+}
+
+/* ---------------- snapping ---------------- */
+const snapOn = e => designing() && ui.snap !== false && !(e && e.altKey);
+// the guides', layouts' and artboards' lines, added to the layers' edges by snapTargets (app-design.js)
+function guideTargets(xs, ys, skipBoard) {
+  if (ui.showGuides !== false) for (const g of guideList()) (g.axis === 'x' ? xs : ys).push(g.at);
+  for (const b of font.design.boards || []) {
+    if (b.id === skipBoard) continue;
+    xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+    if (b.layout && ui.showGuides !== false) { const L = TGLayout.layoutLines([b.x, b.y, b.w, b.h], b.layout); xs.push(...L.xs); ys.push(...L.ys, ...L.base); }
+  }
+  if (ui.snapGrid && ui.showGrid) xs.step = ys.step = gridStep();      // (the grid: snapOne rounds to its step)
+}
+function gridStep() { let s = 1; while (s * view.z < 10) s *= 2; while (s > 1 / 16 && s * view.z >= 40) s /= 2; return s; }      // (designGrid's minor step)
+// p snapped to what is near (within 6 screen px), with the lines it met shown. fallback(p): the point when nothing is near
+function designSnapPt(p, e, fallback = q => q, T) {
+  snapShow = [];
+  if (!snapOn(e)) return fallback(p);
+  T = T || snapTargets(null);
+  const tol = 6 / view.z, sx = snapOne([p.x], T.xs, tol), sy = snapOne([p.y], T.ys, tol);
+  if (!sx && !sy) return fallback(p);
+  const q = fallback(p), out = { ...p, x: sx ? sx.t : q.x, y: sy ? sy.t : q.y };
+  if (sx) snapShow.push({ x: sx.t }); if (sy) snapShow.push({ y: sy.t });
+  return out;
+}
+// an artboard being moved: the shift that puts one of its edges or its centre on a line
+function boardSnapShift(b, e) {
+  snapShow = [];
+  if (!snapOn(e)) return [0, 0];
+  const xs = [0], ys = [0];
+  guideTargets(xs, ys, b.id);
+  const tol = 6 / view.z, sx = snapOne([b.x, b.x + b.w / 2, b.x + b.w], xs, tol), sy = snapOne([b.y, b.y + b.h / 2, b.y + b.h], ys, tol);
+  if (sx) snapShow.push({ x: sx.t }); if (sy) snapShow.push({ y: sy.t });
+  return [sx ? sx.d : 0, sy ? sy.d : 0];
+}
+function boardSnapPt(p, e, skip) {
+  const xs = [0], ys = [0];
+  guideTargets(xs, ys, skip);
+  return designSnapPt(p, e, q => q, { xs, ys });
+}
+
+/* ---------------- drawing: layouts, guides, what was snapped to ---------------- */
+function drawGuides() {
+  const z = view.z, X = u => Math.round(view.x + u * z) + 0.5, Y = u => Math.round(view.y + u * z) + 0.5;
+  if (ui.showGuides !== false) {
+    for (const b of font.design.boards || []) {
+      if (!b.layout) continue;
+      const L = TGLayout.layoutLines([b.x, b.y, b.w, b.h], b.layout), [bx, by, bw, bh] = boardScreen(b);
+      if (bx > cw || by > chh || bx + bw < 0 || by + bh < 0) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(bx, by, bw, bh); ctx.clip();
+      const [ix0, iy0, ix1, iy1] = L.inner;
+      ctx.fillStyle = 'rgba(255,61,154,0.08)';
+      if (L.cols.length > 1 || L.rows.length > 1) for (const c of L.cols) for (const r of L.rows) ctx.fillRect(view.x + c[0] * z, view.y + r[0] * z, (c[1] - c[0]) * z, (r[1] - r[0]) * z);
+      if (L.base.length && L.base.length * 3 < bh) {        // (the baseline only while its lines stand 3 px or more apart)
+        ctx.strokeStyle = 'rgba(0,180,255,0.28)'; ctx.lineWidth = 1; ctx.beginPath();
+        for (const y of L.base) { ctx.moveTo(X(ix0), Y(y)); ctx.lineTo(X(ix1), Y(y)); }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255,61,154,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.strokeRect(X(ix0), Y(iy0), Math.round((ix1 - ix0) * z), Math.round((iy1 - iy0) * z));
+      ctx.restore();
+    }
+    ctx.strokeStyle = GUIDE_C; ctx.lineWidth = 1; ctx.beginPath();
+    for (const g of guideList()) {
+      if (drag && drag.k === 'guide' && drag.id === g.id && drag.del) continue;
+      if (g.axis === 'x') { ctx.moveTo(X(g.at), 0); ctx.lineTo(X(g.at), chh); } else { ctx.moveTo(0, Y(g.at)); ctx.lineTo(cw, Y(g.at)); }
+    }
+    ctx.stroke();
+  }
+  if (extractShow) drawExtractShow();
+  if (snapShow.length) {
+    ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1; ctx.beginPath();
+    for (const s of snapShow) if (s.x !== undefined) { ctx.moveTo(X(s.x), 0); ctx.lineTo(X(s.x), chh); } else { ctx.moveTo(0, Y(s.y)); ctx.lineTo(cw, Y(s.y)); }
+    ctx.stroke();
+  }
+  if (drag && drag.k === 'guide') {     // the dragged guide's position, beside the pointer
+    const g = guideList().find(x => x.id === drag.id);
+    if (g && !drag.del && mouseAt) {
+      const t = `${g.axis === 'x' ? 'X' : 'Y'} ${Math.round(g.at * Z100 * 10) / 10}`;
+      ctx.font = '11px Inter, system-ui, sans-serif';
+      const w = ctx.measureText(t).width + 10, x = mouseAt[0] + 12, y = mouseAt[1] + 14;
+      ctx.fillStyle = 'rgba(30,30,30,0.92)'; ctx.fillRect(x, y, w, 18);
+      ctx.fillStyle = '#fff'; ctx.fillText(t, x + 5, y + 13);
+    }
+  }
+}
+
+/* ---------------- layout grid on an artboard ---------------- */
+// the artboard a layout command works on: the selected one, else the one in the middle of the view, else the first
+function layoutBoard() {
+  const bs = font.design.boards || [];
+  if (selBoard()) return selBoard();
+  const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z;
+  return bs.find(b => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h) || bs[0] || null;
+}
+let layoutDlg = null;
+function openLayoutDlg(b) {
+  b = b || layoutBoard();
+  if (!b) return toast('Make an artboard first (F), then give it a layout grid');
+  const px = 1 / Z100, was = b.layout ? JSON.parse(JSON.stringify(b.layout)) : null;
+  checkpoint();
+  if (!layoutDlg) {
+    layoutDlg = document.createElement('dialog');
+    layoutDlg.id = 'layoutDlg';
+    layoutDlg.setAttribute('aria-labelledby', 'lgTitle');
+    const num = (id, title) => `<input id="${id}" type="number" min="0" step="1" title="${title}" aria-label="${title}">`;
+    layoutDlg.innerHTML = `<form method="dialog">
+      <h3 id="lgTitle">Layout grid</h3>
+      <select id="lgPreset" title="Ready-made layouts" aria-label="Ready-made layouts">
+        <option value="">Custom</option><option value="cols12">12 columns</option><option value="cols6">6 columns</option><option value="cols4">4 columns</option>
+        <option value="modular">Modular 6 × 6</option><option value="thirds">Rule of thirds</option><option value="baseline">Baseline 8 px</option></select>
+      <div class="lg-grid">
+        <span>Columns</span>${num('lgCols', 'Columns')}<span>Gutter</span>${num('lgColGut', 'Column gutter (px)')}
+        <span>Rows</span>${num('lgRows', 'Rows')}<span>Gutter</span>${num('lgRowGut', 'Row gutter (px)')}
+        <span>Top</span>${num('lgMt', 'Top margin (px)')}<span>Bottom</span>${num('lgMb', 'Bottom margin (px)')}
+        <span>Left</span>${num('lgMl', 'Left margin (px)')}<span>Right</span>${num('lgMr', 'Right margin (px)')}
+        <span>Baseline</span>${num('lgBase', 'Baseline step (px), 0: none')}<span></span><span></span>
+      </div>
+      <div class="dlg-actions"><button value="remove" id="lgRemove">Remove</button><span style="flex:1"></span><button value="cancel">Cancel</button><button value="ok" class="primary">OK</button></div>
+    </form>`;
+    document.body.append(layoutDlg);
+  }
+  const $l = id => layoutDlg.querySelector('#' + id), P = v => Math.round(v / px * 10) / 10;
+  const show = L => {
+    L = L || { cols: 1, colGut: 0, rows: 1, rowGut: 0, m: [0, 0, 0, 0], base: 0 };
+    $l('lgCols').value = L.cols || 1; $l('lgColGut').value = P(L.colGut || 0); $l('lgRows').value = L.rows || 1; $l('lgRowGut').value = P(L.rowGut || 0);
+    $l('lgMt').value = P(L.m[0]); $l('lgMr').value = P(L.m[1]); $l('lgMb').value = P(L.m[2]); $l('lgMl').value = P(L.m[3]); $l('lgBase').value = P(L.base || 0);
+  };
+  const read = () => {
+    const n = id => Math.max(0, +$l(id).value || 0);
+    const L = { cols: Math.max(1, Math.round(n('lgCols'))), colGut: n('lgColGut') * px, rows: Math.max(1, Math.round(n('lgRows'))), rowGut: n('lgRowGut') * px, m: [n('lgMt') * px, n('lgMr') * px, n('lgMb') * px, n('lgMl') * px] };
+    if (n('lgBase') > 0) { L.base = n('lgBase') * px; if (b.layout && b.layout.baseOff) L.baseOff = b.layout.baseOff; }
+    return L;
+  };
+  layoutDlg.querySelector('#lgTitle').textContent = `Layout grid: ${b.name}`;
+  $l('lgPreset').value = '';
+  show(b.layout);
+  $l('lgRemove').disabled = !was;
+  const live = () => { b.layout = read(); if (ui.showGuides === false) ui.showGuides = true; draw(); };
+  layoutDlg.oninput = e => { if (e.target.id === 'lgPreset') { if (!e.target.value) return; show(TGLayout.PRESETS[e.target.value](b.w, b.h, px)); } else $l('lgPreset').value = ''; live(); };
+  layoutDlg.onclose = () => {
+    const v = layoutDlg.returnValue;
+    if (v === 'ok') { b.layout = read(); setDesignUI({ showGuides: true }); }
+    else if (v === 'remove') delete b.layout;
+    else { if (was) b.layout = was; else delete b.layout; hist.pop(); syncUndo(); }
+    draw(); scheduleSave();
+  };
+  layoutDlg.returnValue = '';
+  layoutDlg.showModal();
+  live();
+}
+
+/* ---------------- extract a layout grid from a picture ---------------- */
+const OCR_VER = '5.1.1', OCR_LIB = `https://cdn.jsdelivr.net/npm/tesseract.js@${OCR_VER}/dist/tesseract.min.js`;
+const ocrAllowed = () => /[?&]ocr=on/.test(location.search) || !/[?&](regress|ocr=off)/.test(location.search);      // (?ocr=on: on in a test page too)
+let ocrWorker = null;
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => no(new Error('could not load ' + src)); document.head.append(s); });
+}
+// the picture's text lines as read by Tesseract: [{ x, y, w, h, text }] in the canvas's pixels
+async function ocrLines(canvas, progress) {
+  if (!window.Tesseract) await loadScript(OCR_LIB);
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker('eng', 1, {
+    workerPath: `https://cdn.jsdelivr.net/npm/tesseract.js@${OCR_VER}/dist/worker.min.js`, corePath: `https://cdn.jsdelivr.net/npm/tesseract.js-core@${OCR_VER}`,
+    logger: m => { if (progress && m && typeof m.progress === 'number') progress(m.status || '', m.progress); },
+  });
+  const { data } = await ocrWorker.recognize(canvas);
+  const lines = data.lines || (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => p.lines || []));
+  // (Tesseract reads across columns: a line is cut where the gap between two words is wider than the line is tall)
+  const out = [];
+  for (const l of lines) {
+    if (!l || !l.bbox || (l.confidence ?? 100) < 55 || !/[\p{L}\p{N}]/u.test(l.text || '')) continue;
+    const h = l.bbox.y1 - l.bbox.y0, ws = (l.words || []).filter(w => w.bbox && (w.text || '').trim()).sort((a, b) => a.bbox.x0 - b.bbox.x0);
+    const runs = [];
+    for (const w of ws) { const r = runs[runs.length - 1]; if (r && w.bbox.x0 - r[r.length - 1].bbox.x1 <= h * 1.1) r.push(w); else runs.push([w]); }
+    if (runs.length < 2) { out.push({ x: l.bbox.x0, y: l.bbox.y0, w: l.bbox.x1 - l.bbox.x0, h, text: (l.text || '').trim() }); continue; }
+    for (const r of runs) {
+      const x0 = Math.min(...r.map(w => w.bbox.x0)), y0 = Math.min(...r.map(w => w.bbox.y0)), x1 = Math.max(...r.map(w => w.bbox.x1)), y1 = Math.max(...r.map(w => w.bbox.y1));
+      out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, text: r.map(w => w.text.trim()).join(' ') });
+    }
+  }
+  return out;
+}
+async function extractLayout(l) {
+  const e = MEDIA.get(l.media.id);
+  if (!e || e.status !== 'ready' || !e.img) return toast('The picture is still loading');
+  const img = e.img, W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, k = Math.min(1, 1400 / Math.max(W0, H0));
+  const W = Math.max(1, Math.round(W0 * k)), H = Math.max(1, Math.round(H0 * k));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g2 = c.getContext('2d', { willReadFrequently: true });
+  g2.drawImage(img, 0, 0, W, H);
+  const data = g2.getImageData(0, 0, W, H).data;
+  let lines = null;
+  if (ocrAllowed()) {
+    toast('Reading the text…', 120000);
+    try { lines = await ocrLines(c, (s, v) => { if (/recogniz/i.test(s)) toast(`Reading the text… ${Math.round(v * 100)}%`, 120000); }); $('#toast').hidden = true; }
+    catch (err) { console.warn('text recognition', err); toast('Text recognition is not available: reading the layout from the picture alone'); }
+  }
+  const g = TGLayout.readPicture(data, W, H, lines ? { lines } : {});
+  g.ocr = !!lines; g.scale = W0 / W;
+  openExtractDlg(l, g);
+}
+// image pixel (x, y) -> canvas units on the picture as it stands (turned, slanted, distorted)
+function picMap(l, g) { const f = squareToQuad(worldQuad(l)); return f ? (x, y) => f(x / g.W, y / g.H) : (x, y) => [l.x + x / g.W * l.w, l.y + y / g.H * l.h]; }
+function drawExtractShow() {
+  const { l, g } = extractShow, f = picMap(l, g), S = ([x, y]) => [view.x + x * view.z, view.y + y * view.z];
+  ctx.save(); ctx.lineWidth = 1.5;
+  for (const b of g.blocks) {
+    const q = [f(b.x, b.y), f(b.x + b.w, b.y), f(b.x + b.w, b.y + b.h), f(b.x, b.y + b.h)].map(S);
+    ctx.strokeStyle = b.kind === 'text' ? GUIDE_C : SNAP_C; ctx.fillStyle = b.kind === 'text' ? 'rgba(0,180,255,0.12)' : 'rgba(255,61,154,0.08)';
+    ctx.beginPath(); q.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,61,154,0.7)'; ctx.setLineDash([4, 3]); ctx.beginPath();
+  for (const x of g.vGuides) { const a = S(f(x, 0)), b = S(f(x, g.H)); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+  ctx.stroke(); ctx.restore();
+}
+let extractDlg = null;
+function openExtractDlg(l, g) {
+  if (!extractDlg) {
+    extractDlg = document.createElement('dialog');
+    extractDlg.id = 'extractDlg';
+    extractDlg.setAttribute('aria-labelledby', 'exTitle');
+    extractDlg.innerHTML = `<form method="dialog">
+      <h3 id="exTitle">Layout found</h3>
+      <p id="exSum" class="muted"></p>
+      <label class="row" title="Where the layout goes"><span>Map onto</span><select id="exTo"></select></label>
+      <label class="ex-chk"><input type="checkbox" id="exGuides" checked> Guides</label>
+      <label class="ex-chk"><input type="checkbox" id="exLayout" checked> Layout grid (artboards)</label>
+      <label class="ex-chk"><input type="checkbox" id="exText" checked> Text boxes</label>
+      <div class="dlg-actions"><button value="cancel">Cancel</button><button value="ok" class="primary">Apply</button></div>
+    </form>`;
+    document.body.append(extractDlg);
+  }
+  const $x = id => extractDlg.querySelector('#' + id), px = v => Math.round(v * g.scale);      // (sizes in the picture's own pixels)
+  const text = g.blocks.filter(b => b.kind === 'text'), words = text.filter(b => b.text).length;
+  $x('exSum').textContent = `${g.cols} column${g.cols > 1 ? 's' : ''}${g.cols > 1 ? ` · gutter ${px(g.colGut)} px` : ''} · margins ${g.m.map(px).join(' / ')} px · ${text.length} text block${text.length === 1 ? '' : 's'}${g.base ? ` · baseline ${px(g.base)} px` : ''}` +
+    (g.ocr ? (words ? ' · words read' : ' · no words read') : ' · shapes only (no text recognition)');
+  const to = $x('exTo');
+  to.replaceChildren(...[['pic', 'This picture'], ['new', 'New artboard beside it'], ...(font.design.boards || []).map(b => ['b:' + b.id, b.name])].map(([v, t]) => Object.assign(document.createElement('option'), { value: v, textContent: t })));
+  to.value = (font.design.boards || []).length ? 'b:' + (layoutBoard() || font.design.boards[0]).id : 'new';
+  const sync = () => { $x('exLayout').disabled = to.value === 'pic'; $x('exText').disabled = !text.length; };
+  to.onchange = sync; sync();
+  extractShow = { l, g }; draw();
+  extractDlg.onclose = () => {
+    extractShow = null;
+    if (extractDlg.returnValue === 'ok') applyExtract(l, g, to.value, { guides: $x('exGuides').checked, layout: !$x('exLayout').disabled && $x('exLayout').checked, text: !$x('exText').disabled && $x('exText').checked });
+    else draw();
+  };
+  extractDlg.returnValue = '';
+  extractDlg.showModal();
+}
+// the layout g (picture pixels) placed onto the picture, an artboard ('b:<id>') or a new artboard beside the picture
+function applyExtract(l, g, where, o) {
+  checkpoint();
+  let map, sx, sy, board = null;
+  if (where === 'pic') { map = picMap(l, g); const bb = quadBounds(l); sx = (bb[2] - bb[0]) / g.W; sy = (bb[3] - bb[1]) / g.H; }
+  else {
+    if (where === 'new') {
+      const bb = quadBounds(l), gap = 80 / Z100;
+      board = { id: layerId('B'), name: `Layout of ${l.name}`.slice(0, 40), x: snapPx(bb[2] + gap), y: snapPx(bb[1]), w: snapPx(bb[2] - bb[0]), h: snapPx(bb[3] - bb[1]), locked: false };
+      boardList().push(board);
+    } else board = boardById(where.slice(2));
+    if (!board) return;
+    sx = board.w / g.W; sy = board.h / g.H;
+    map = (x, y) => [board.x + x * sx, board.y + y * sy];
+  }
+  const s = Math.sqrt(sx * sy);
+  if (o.layout && board) board.layout = { cols: g.cols, colGut: g.colGut * sx, rows: 1, rowGut: 0, m: [g.m[0] * sy, g.m[1] * sx, g.m[2] * sy, g.m[3] * sx], ...(g.base ? { base: g.base * sy, baseOff: g.baseOff * sy } : {}) };
+  let nG = 0;
+  if (o.guides) {
+    const gs = guideList(), add = (axis, at) => { at = snapPx(at); if (gs.some(q => q.axis === axis && Math.abs(q.at - at) < 0.5 / Z100)) return; gs.push({ id: layerId('G'), axis, at }); nG++; };
+    // (columns are drawn by the layout grid when the artboard gets one; otherwise they become guides)
+    const xs = o.layout && board ? [g.m[3], g.W - g.m[1]] : [...g.vGuides, g.m[3], g.W - g.m[1]];
+    for (const x of xs) add('x', map(x, g.H / 2)[0]);
+    for (const y of [...g.hGuides, g.m[0]]) add('y', map(g.W / 2, y)[1]);
+  }
+  let nT = 0;
+  if (o.text) {
+    const blocks = g.blocks.filter(b => b.kind === 'text').sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const b of blocks) {
+      const [x, y] = map(b.x, b.y), lines = b.lines.length;
+      const size = Math.max(0.2, b.lineH * s / 0.85), leading = lines > 1 ? Math.min(3, Math.max(0.8, b.pitch * s / size)) : 1.2;
+      const text = b.text || Array.from({ length: lines }, () => 'Text').join('\n');
+      const t = Object.assign(newTextLayer(text, x, y), { size, leading, align: b.align, color: b.color || '#111111', weight: lines >= 3 ? 400 : 600, bw: b.w * sx * 1.15, bh: Math.max(b.h * sy, size * leading), pv: 1, autoName: true });
+      if (b.text) { t.name = b.text.split('\n')[0].slice(0, 28); t.autoName = false; }
+      insertLayer(t); nT++;
+    }
+  }
+  if (o.guides || o.layout) setDesignUI({ showGuides: true });
+  if (typeof adoptLayers === 'function') adoptLayers();
+  if (board) selectBoard(board.id);
+  renderLayers(); draw(); scheduleSave();
+  toast([nG && `${nG} guide${nG > 1 ? 's' : ''}`, o.layout && board && `${g.cols}-column layout on “${board.name}”`, nT && `${nT} text box${nT > 1 ? 'es' : ''}`].filter(Boolean).join(' · ') || 'Nothing new to add');
+}
+
+/* ---------------- menus ---------------- */
+function guideMenuItems() {
+  return [
+    { label: 'Show guides', kbd: 'Ctrl ;', checked: ui.showGuides !== false, run: () => setDesignUI({ showGuides: ui.showGuides === false }) },
+    { label: 'Lock guides', kbd: 'Ctrl Alt ;', checked: !!ui.lockGuides, run: () => setDesignUI({ lockGuides: !ui.lockGuides }) },
+    { label: 'Snap', kbd: 'Ctrl Shift ;', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
+    { label: 'Snap to grid', checked: !!ui.snapGrid, disabled: !ui.showGrid || ui.snap === false, run: () => setDesignUI({ snapGrid: !ui.snapGrid }) },
+    { label: 'New guide…', run: () => promptGuide(null) },
+    { label: 'Layout grid…', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
+    { label: 'Clear guides', disabled: !guideList().length, run: clearGuides },
+  ];
+}
+// keys: Ctrl ; guides on / off, Ctrl Alt ; lock them, Ctrl Shift ; snapping. true: the key was taken
+function guideKey(e) {
+  if (!designing() || e.code !== 'Semicolon' || !(e.ctrlKey || e.metaKey)) return false;
+  e.preventDefault();
+  if (e.shiftKey) { setDesignUI({ snap: ui.snap === false }); toast(ui.snap !== false ? 'Snap on' : 'Snap off'); }
+  else if (e.altKey) { setDesignUI({ lockGuides: !ui.lockGuides }); toast(ui.lockGuides ? 'Guides locked' : 'Guides unlocked'); }
+  else setDesignUI({ showGuides: ui.showGuides === false });
+  return true;
+}
