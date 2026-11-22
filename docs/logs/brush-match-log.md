@@ -2285,3 +2285,14 @@ From the user's wave drawn in the app (Mixed): under the top of a hump the ribs 
 - Over a hump the bow toward the uphill end is mostly let go (it leaned both sides in on each other).
 - The stand-out long rib is 1.18 to 1.32 times (was 1.25 to 1.45) and never on a seed that is already long.
 Reference stretch 0.224 / 0.199 (was 0.206 / 0.209). Card: 0.039 % of ink differs. as-locked: only rib-mixed changed. Test wave: passes/renders/w3-21.png.
+
+## Change: Ribcage Mixed, close-up match against chopped reference tiles — 2026-11-22
+User: "chop the reference image and do close up match fix". Four 230 px tiles cut at the same page coordinates from the reference and from the render drawn along the reference's own centre line (ribmatch 'centre'): A left-bottom (290, 650), B bottom (470, 800), C right arm (600, 540), D tail (630, 250); 3x, side by side: passes/ribcage/t1-tile-*.png before, t3-tile-*.png after.
+Seen (tile B, the bottom): the reference's body is a NARROW, mostly solid lumpy band with keyhole lumps standing up from its inner edge; below it the ribs hang free as long separate outlines a rib's width apart, most with the tip barb. Mine was a wide lattice of big rectangular cells with half as many ribs across it. (Tile C, the upright arm): a narrow body with a middle column of small rounded cells and short thin ribs swept down on both sides; mine had cells three times too big and hardly a rib showing. The two rounds that widened the body went the wrong way.
+Changed (its fork; rib-gpu.js follows the band and cord):
+- Body: on a bend the webbing reaches only 0.45 + 0.35 x roll past the spine (was 1.3), on an upright run 0.5 either side (was 0.75); pore 1.05 x (was 1.75), so the band is mostly solid with small holes. Rungs on bends 14 % / 5 % (were 45 / 16).
+- Ribs on a bend: the rib between two pairs is a full rib in the top layer (present 90 %, same hoop as its neighbours, starting just outside the band), so ribs stand a rib's width apart.
+- Upright run: ribs 0.62 to 0.82 half widths long (first tried 1.1: twice the reference's), chevron lean 0.8, the in-between rib kept (68 %), hardly fatter than on a bend.
+- Spine: on an upright run a small bead to every rib pair (0.15 wide) and no cord; on a bend the lump on the inner edge on nine bones in ten.
+Score 0.277 / 0.245 (was 0.224 / 0.199): worse - the score counts lattice lines inside the body, which the reference has less of than the score's rows suggest at this spot; this round was judged on the tiles. Card: 0.022 % of ink differs. as-locked: only rib-mixed changed.
+Still unlike on the tiles: B - the reference has about ten ribs across the tile to my eight, thinner, all leaning one way where mine fan; C - my arm is narrower and sparser, its ribs fused with the edge; A - the reference's column of big rounded vertebra cells is not there; D (the tail comb) not looked at.
