@@ -408,6 +408,11 @@ function deserialize(str) {
   if (o.design) f.design = cleanDesign(o.design);
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
+  if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)
+    const pw = {}; cleanLook({ growth: o.piece.growth, material: o.piece.material }, pw);
+    if (pw.growth) f.piece.growth = pw.growth;
+    if (pw.material) for (const k of ['glow', 'stipple', 'detail']) if (pw.material[k] !== undefined) f.piece.material[k] = pw.material[k];
+  }
   return f;
 }
 

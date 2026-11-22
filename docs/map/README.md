@@ -36,7 +36,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `ios-media.js` | 374 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `seethru.js` | 221 | [seethru.md](seethru.md) | TGSeeThru: take the backdrop out of a photo of a see-through thing (glass, a plastic bag, cling film, smoke, ice) and keep the thing at its… |
-| `app.js` | 893 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 898 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 722 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 755 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -46,7 +46,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
 | `app-prefs.js` | 330 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
-| `app-lettering.js` | 575 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
+| `app-lettering.js` | 600 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 876 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
@@ -60,11 +60,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1151 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-boards.js` | 381 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
-| `app-svg.js` | 225 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-svg.js` | 237 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 199 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
-| `app-growth.js` | 244 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-boot.js` | 28 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
+| `app-growth.js` | 361 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
+| `app-boot.js` | 29 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
@@ -216,12 +216,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–471  state  _(423 lines)_
-- 472–500  history & persistence  _(29 lines)_
-- 501–802  geometry: glyph -> contours  _(302 lines)_
-  - 606–802  vector outlines: paths of nodes with bezier handles  _(197 lines)_
-- 803–893  change notifications  _(91 lines)_
-  - 805–893  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
+- 49–476  state  _(428 lines)_
+- 477–505  history & persistence  _(29 lines)_
+- 506–807  geometry: glyph -> contours  _(302 lines)_
+  - 611–807  vector outlines: paths of nodes with bezier handles  _(197 lines)_
+- 808–898  change notifications  _(91 lines)_
+  - 810–898  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(89 lines)_
 
 ### app-canvas.js
 
@@ -314,15 +314,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-lettering.js
 
-- 6–575  lettering mode  _(570 lines)_
-  - 81–141  material image: rendered when the ink settles, never while a stroke is being drawn  _(61 lines)_
-  - 142–275  drawing the piece  _(134 lines)_
-  - 276–334  pointer: choosing the letter, and the Move tool  _(59 lines)_
-  - 335–385  keys and menus  _(51 lines)_
-  - 386–425  the word field  _(40 lines)_
-  - 426–500  material panel  _(75 lines)_
-  - 501–520  PNG export  _(20 lines)_
-  - 521–575  switching modes, loading  _(55 lines)_
+- 6–600  lettering mode  _(595 lines)_
+  - 81–159  material image: rendered when the ink settles, never while a stroke is being drawn  _(79 lines)_
+  - 160–299  drawing the piece  _(140 lines)_
+  - 300–358  pointer: choosing the letter, and the Move tool  _(59 lines)_
+  - 359–409  keys and menus  _(51 lines)_
+  - 410–449  the word field  _(40 lines)_
+  - 450–525  material panel  _(76 lines)_
+  - 526–545  PNG export  _(20 lines)_
+  - 546–600  switching modes, loading  _(55 lines)_
 
 ### app-hud.js
 
@@ -433,11 +433,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-svg.js
 
-- 14–225  SVG export  _(212 lines)_
-  - 31–137  design mode  _(107 lines)_
-  - 138–177  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
-  - 178–189  lettering mode: the word  _(12 lines)_
-  - 190–225  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+- 14–237  SVG export  _(224 lines)_
+  - 31–139  design mode  _(109 lines)_
+  - 140–179  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
+  - 180–201  lettering mode: the word  _(22 lines)_
+  - 202–237  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
 
 ### app-seethru.js
 
@@ -456,10 +456,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-growth.js
 
-- 11–244  growth: parts on a layer  _(234 lines)_
-  - 112–183  the Growth effect's settings (the Processor, app-layers.js)  _(72 lines)_
-  - 184–244  Bake: the grown parts become ordinary paths  _(61 lines)_
+- 11–361  growth: parts on a layer  _(351 lines)_
+  - 106–183  the Growth effect's settings (the Processor, app-layers.js)  _(78 lines)_
+  - 184–267  the lettering word: one growth over all its letters as placed  _(84 lines)_
+  - 268–300  SVG: a grown layer's outline as real paths  _(33 lines)_
+  - 301–361  Bake: the grown parts become ordinary paths  _(61 lines)_
 
 ### app-boot.js
 
-- 6–28  boot  _(23 lines)_
+- 6–29  boot  _(24 lines)_

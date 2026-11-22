@@ -81,13 +81,7 @@ function renderGrow(l, quick) {
   const m = layerMask(l, b, pad, ppu, false);
   const r = TGGrowth.grow(m.alpha, m.w, m.h, { x0: m.x0, y0: m.y0, ppu: m.ppu }, l.growth);
   if (!r.paths.length) return none;
-  const add = new Path2D(), cut = new Path2D();
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of r.paths) {
-    (p.cut ? cut : add).addPath(new Path2D(toD([pathContour(p.nodes)])));
-    if (!p.cut) for (const n of p.nodes) for (const [x, y] of [[n.x, n.y], [n.ix, n.iy], [n.ox, n.oy]]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
-  return { key, base, quick, paths: r.paths, add, cut: r.paths.some(p => p.cut) ? cut : null, reach: r.reach, box: x0 <= x1 ? [x0, y0, x1, y1] : null };
+  return growPack(key, base, r, quick);
 }
 // paint with the grown holes cut out (a clip, so nothing already on c is touched)
 function growFill(c, gr, paint) {
@@ -160,25 +154,148 @@ function growSlider(row) {
   if (inp) { inp.addEventListener('pointerdown', () => growHold(true)); inp.addEventListener('change', () => growHold(false)); }
   return row;
 }
-function growthSettings(l) {
-  const gw = l.growth, rows = [];
+// The settings rows for a layer's growth (Properties) or the lettering word's (the Material window: piece() is `l`,
+// and `done` redraws that window after a change).
+function growthSettings(l, done = propDone) {
+  const gw = l.growth, rows = [], word = l === font.piece;
+  const after = word ? () => setTimeout(done) : () => {};      // (a switch's own redraw is the Properties one: the word's window redraws too)
   const looks = mk('div', { className: 'seg ly-matseg' }, ...GROW_LOOKS.map(([v, t]) => {
     const im = new Image(MAT_THUMB_PX, MAT_THUMB_PX); im.className = 'mat-thumb'; im.alt = ''; im.src = growthThumb(v);
     const b = mk('button', { type: 'button', title: t, className: gw.preset === v ? 'on' : '' }, im);
     b.setAttribute('aria-label', t);
-    b.addEventListener('click', () => { if (gw.preset === v) return; checkpoint(); l.growth = TGGrowth.newGrowth(v, gw.seed); growthMaterial(l, v); propDone(); });
+    b.addEventListener('click', () => { if (gw.preset === v) return; checkpoint(); l.growth = TGGrowth.newGrowth(v, gw.seed); growthMaterial(l, v); done(); });
     return b;
   }));
   rows.push(looks);
-  rows.push(tools(pAction('shuffle', 'Re-roll: grow the parts again from a new seed', () => { checkpoint(); l.growth.seed = (Math.random() * 1e9) | 0; propDone(); }),
-    pAction('convert', l.kind === 'text' ? 'Bake: the letters and their parts become a drawing layer you can edit point by point (the text is kept, hidden)' : 'Bake: the parts become paths of this layer you can edit point by point', () => { growBake(l); })));
+  const bakeTitle = word ? 'Bake: the parts become paths of the letters they grow from, editable point by point'
+    : l.kind === 'text' ? 'Bake: the letters and their parts become a drawing layer you can edit point by point (the text is kept, hidden)' : 'Bake: the parts become paths of this layer you can edit point by point';
+  rows.push(tools(pAction('shuffle', 'Re-roll: grow the parts again from a new seed', () => { checkpoint(); l.growth.seed = (Math.random() * 1e9) | 0; done(); }),
+    pAction('convert', bakeTitle, () => { if (word ? growBakePiece() : growBake(l)) done(); }),
+    word ? pAction('remove', 'Remove growth from the word', () => { checkpoint(); delete l.growth; done(); }) : null));
   for (const [key, name, icon, sliders] of GROW_PARTS) {
     const part = gw.parts[key] || (gw.parts[key] = { ...TGGrowth.DEFAULTS[key] });
-    rows.push(pRow(icon, name, pToggle(icon, name, () => !!part.on, v => { part.on = v; })));
+    rows.push(pRow(icon, name, pToggle(icon, name, () => !!part.on, v => { part.on = v; after(); })));
     if (part.on) for (const [k, title, min, max, step, fmt] of sliders)
       rows.push(growSlider(pSlider(icon, title, min, max, step, () => part[k] ?? TGGrowth.DEFAULTS[key][k], v => { part[k] = v; }, fmt)));
   }
   return rows;
+}
+
+/* ----- the lettering word: one growth over all its letters as placed ----- */
+let pieceGr = null, pieceGrTimer = 0;
+const pieceGrowOn = () => !!font.piece && !!font.piece.growth && !font.piece.growth.off;
+const shapeHash = cs => { let h = 2166136261, n = 0; for (const c of cs) for (const seg of c) for (let i = 1; i < seg.length; i++) { h = Math.imul(h ^ Math.round(seg[i] * 1000), 16777619); n++; } return (h >>> 0).toString(36) + '.' + n; };
+const pieceGrowBase = () => font.piece.letters.map(L => [L.x, L.y, L.rot, L.sx, L.sy, L.px || 0, L.py || 0, shapeHash(lpath(L).cs)].join(',')).join('|');
+const pieceGrowKey = () => pieceGrowBase() + '#' + JSON.stringify(font.piece.growth);
+// the word's grown parts (piece units), or null; queues a regrow when stale (never mid-drag)
+function pieceGrowth() {
+  if (!pieceGrowOn()) return null;
+  const key = pieceGrowKey(), e = pieceGr;
+  if ((!e || e.key !== key) && !pieceGrTimer) pieceGrTimer = setTimeout(runPieceGrow, 80);
+  if (e && e.key === key) return e;
+  return e && e.base === pieceGrowBase() ? e : null;
+}
+function runPieceGrow() {
+  pieceGrTimer = 0;
+  if (drag) { pieceGrTimer = setTimeout(runPieceGrow, 200); return; }
+  if (!pieceGrowOn()) return;
+  const key = pieceGrowKey(), base = pieceGrowBase(), b = pieceBounds(true), none = { key, base, paths: [], add: null, cut: null, reach: 0, box: null };
+  pieceGr = none;
+  if (b) {
+    const pad = 0.3, ppu = Math.min(60, GROW_PX / Math.max(b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad));
+    const w = Math.max(1, Math.ceil((b[2] - b[0] + 2 * pad) * ppu)), h = Math.max(1, Math.ceil((b[3] - b[1] + 2 * pad) * ppu));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    for (const L of font.piece.letters) { g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu); g.transform(...LT.matrix(L)); g.fill(lpath(L).p, 'nonzero'); }
+    const src = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
+    const r = TGGrowth.grow(alpha, w, h, { x0: b[0] - pad, y0: b[1] - pad, ppu }, font.piece.growth);
+    if (r.paths.length) pieceGr = growPack(key, base, r);
+  }
+  matImg = null; scheduleMaterial(0);      // (the material picture has the parts in its mask)
+  draw();
+}
+// a grow() result with its Path2Ds and box, for drawing
+function growPack(key, base, r, quick) {
+  const add = new Path2D(), cut = new Path2D();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of r.paths) {
+    (p.cut ? cut : add).addPath(new Path2D(toD([pathContour(p.nodes)])));
+    if (!p.cut) for (const n of p.nodes) for (const [x, y] of [[n.x, n.y], [n.ix, n.iy], [n.ox, n.oy]]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  return { key, base, quick, paths: r.paths, add, cut: r.paths.some(p => p.cut) ? cut : null, reach: r.reach, box: x0 <= x1 ? [x0, y0, x1, y1] : null };
+}
+// Bake the word: each part goes into the letter whose ink its root sits in (the nearest letter otherwise), in that
+// letter's own coordinates; holes likewise by their centre. One undo step.
+function growBakePiece() {
+  const gr = pieceGrowth();
+  if (!gr || gr.key !== pieceGrowKey() || !gr.paths.length) { toast('Still growing: try again in a moment'); return false; }
+  checkpoint();
+  const p = font.piece, g2 = document.createElement('canvas').getContext('2d');
+  const det = p.growth.parts && p.growth.parts.detail;
+  if (det && det.on) p.material.detail = { pits: det.pits, wrinkles: det.wrinkles, scratches: det.scratches };
+  const home = q => {
+    const pr = q.grow.profile, [x, y] = pr.along ? [pr.along[0], pr.along[1]] : [pr.line[0], pr.line[1]];
+    let best = null, bd = Infinity;
+    for (const L of p.letters) {
+      const [lx, ly] = LT.toLocal(L, x, y);
+      if (g2.isPointInPath(lpath(L).p, lx, ly)) return L;
+      const bb = lpath(L).bb; if (!bb) continue;
+      const [cx, cy] = LT.toPiece(L, (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2), d = Math.hypot(cx - x, cy - y);
+      if (d < bd) { bd = d; best = L; }
+    }
+    return best;
+  };
+  const toLetter = (L, q) => {
+    const M = (x, y) => LT.toLocal(L, x, y), s = 1 / Math.sqrt(Math.abs(L.sx * L.sy) || 1), pr = q.grow.profile, o = { ...pr, h: pr.h * s, w: pr.w * s };
+    if (pr.along) o.along = [...M(pr.along[0], pr.along[1]), ...M(pr.along[2], pr.along[3])];
+    if (pr.line) { o.line = []; for (let i = 0; i < pr.line.length; i += 2) o.line.push(...M(pr.line[i], pr.line[i + 1])); }
+    return { ...q, nodes: q.nodes.map(n => { const [x, y] = M(n.x, n.y), [ix, iy] = M(n.ix, n.iy), [ox, oy] = M(n.ox, n.oy); return { x, y, ix, iy, ox, oy, c: n.c }; }), grow: { kind: q.grow.kind, profile: o } };
+  };
+  const parts = JSON.parse(JSON.stringify(gr.paths));
+  for (const q of [...parts.filter(q => !q.cut), ...parts.filter(q => q.cut)]) { const L = home(q); if (L) L.paths.push(toLetter(L, q)); }
+  delete p.growth; pieceGr = null;
+  pieceChanged();
+  return true;
+}
+// a part baked into letter L (its own units) -> the word's units, for shading
+function growMapLetter(L, q) {
+  const M = (x, y) => LT.toPiece(L, x, y), s = Math.sqrt(Math.abs(L.sx * L.sy) || 1), pr = q.grow.profile, o = { ...pr, h: pr.h * s, w: pr.w * s };
+  if (pr.along) o.along = [...M(pr.along[0], pr.along[1]), ...M(pr.along[2], pr.along[3])];
+  if (pr.line) { o.line = []; for (let i = 0; i < pr.line.length; i += 2) o.line.push(...M(pr.line[i], pr.line[i + 1])); }
+  return { grow: { kind: q.grow.kind, profile: o }, nodes: [] };
+}
+/* ----- SVG: a grown layer's outline as real paths ----- */
+// A hidden group, named after the layer, with the grown outline as vector paths: the layer's own shape (ink: its paths;
+// text: its letters traced), the parts, and the holes (data-cut). The visible layer stays the picture the canvas shows.
+function growSvgGroup(l) {
+  const gr = growResult(l);
+  if (!gr || !gr.paths.length) return '';
+  const d = ps => toD(ps.map(p => pathContour(p.nodes))), f3s = v => +v.toFixed(3);
+  let own = '';
+  if (l.kind === 'ink') own = toD(layerPath(l).cs);
+  else {
+    const b = ownBounds(l), ppu = Math.min(200, 1600 / Math.max(b[2] - b[0] + 0.4, b[3] - b[1] + 0.4)), m = layerMask(l, b, 0.2, ppu, false);
+    own = d(TGGrowth.outline(m.alpha, m.w, m.h, { x0: m.x0, y0: m.y0, ppu: m.ppu }).map(p => growMapPath(l, p)));
+  }
+  const parts = gr.paths.map(p => (l.kind === 'text' ? growMapPath(l, p) : p)), col = l.color || '#111111';
+  const out = [`<g id="${l.id}-paths" visibility="hidden">`];
+  if (own) out.push(`<path d="${own}" fill="${col}" fill-rule="nonzero"/>`);
+  for (const p of parts.filter(p => !p.cut)) out.push(`<path d="${d([p])}" fill="${col}" data-part="${p.grow.kind}"/>`);
+  for (const p of parts.filter(p => p.cut)) out.push(`<path d="${d([p])}" fill="none" stroke="${col}" stroke-width="${f3s(0.02)}" data-cut="1"/>`);
+  out.push('</g>');
+  return out.join('\n');
+}
+// the Material window's Growth rows: lettering mode only (design layers have theirs in Properties)
+function syncMatGrowth() {
+  const box = document.getElementById('matGrowth');
+  if (!box) return;
+  box.hidden = !lettering();
+  if (box.hidden) { box.replaceChildren(); return; }
+  const done = () => { pieceChanged(); syncMatGrowth(); syncMaterial(); };
+  box.replaceChildren(...(font.piece.growth
+    ? growthSettings(font.piece, done)
+    : [tools(pAction('grow', 'Growth: grow blades, thorns, bones and more from the word\'s strokes', () => { checkpoint(); font.piece.growth = TGGrowth.newGrowth('bone'); growthMaterial(font.piece, 'bone'); done(); }))]));
 }
 
 /* ----- Bake: the grown parts become ordinary paths ----- */

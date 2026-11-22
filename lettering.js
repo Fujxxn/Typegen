@@ -6,7 +6,7 @@
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
-const FAMILIES = ['sans', 'serif', 'mono', 'narrow'], TYPES = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil'];
+const FAMILIES = ['sans', 'serif', 'mono', 'narrow'], TYPES = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil', 'gel', 'bone'];
 const chars = text => [...text].filter(c => c.trim() !== '');
 
 const newMaterial = () => ({ type: 'none', depth: 0.6, rough: 0.06, metal: 1, light: -0.8, tint: '#dfe5ea', shadow: false, halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 });

@@ -80,7 +80,13 @@ function pickLetter(x, y, loose) {
 
 /* ----- material image: rendered when the ink settles, never while a stroke is being drawn ----- */
 let matImg = null, matKey = '', matTimer = 0, matLow = false;
-function pieceBounds() {
+// raw: the letters only (the word's grown parts, app-growth.js, are included otherwise)
+function pieceBounds(raw) {
+  if (!raw && typeof pieceGrowth === 'function') {
+    const gr = pieceGrowth(), b = pieceBounds(true);
+    if (gr && gr.box) return b ? [Math.min(b[0], gr.box[0]), Math.min(b[1], gr.box[1]), Math.max(b[2], gr.box[2]), Math.max(b[3], gr.box[3])] : gr.box.slice();
+    return b;
+  }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const L of piece().letters) {
     const bb = lpath(L).bb;
@@ -97,20 +103,32 @@ function pieceBounds() {
 function renderPiece(ppu, pad, maxPx) {
   const b = pieceBounds();
   if (!b) return null;
+  pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow needs more room)
   const wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   ppu = Math.min(ppu, Math.sqrt(maxPx / (wu * hu)), 16000 / Math.max(wu, hu));
   const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
-  for (const L of piece().letters) {
-    g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu);
-    g.transform(...LT.matrix(L));
-    g.fill(lpath(L).p, 'nonzero');
-  }
+  const gr = typeof pieceGrowth === 'function' ? pieceGrowth() : null;      // the word's grown parts (app-growth.js)
+  g.setTransform(ppu, 0, 0, ppu, -(b[0] - pad) * ppu, -(b[1] - pad) * ppu);
+  growFill(g, gr, () => {
+    for (const L of piece().letters) { g.save(); g.transform(...LT.matrix(L)); g.fill(lpath(L).p, 'nonzero'); g.restore(); }
+    if (gr && gr.add) g.fill(gr.add, 'nonzero');
+  });
   g.setTransform(1, 0, 0, 1, 0, 0);
   const src = g.getImageData(0, 0, w, h).data, alpha = new Uint8ClampedArray(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
-  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, piece().material), w, h), 0, 0);
+  // part heights: live from the word's growth, or baked into the letters (their tags, in each letter's own units)
+  let ops = null;
+  if (gr) ops = growOpsPx(gr.paths, b[0] - pad, b[1] - pad, ppu);
+  else {
+    const baked = [];
+    for (const L of piece().letters) for (const q of L.paths) if (q.grow) baked.push(growMapLetter(L, q));
+    if (baked.length) ops = growOpsPx(baked, b[0] - pad, b[1] - pad, ppu);
+  }
+  const det = gr && piece().growth.parts && piece().growth.parts.detail;
+  const extra = ops ? { heightOps: ops, detail: det ? (det.on ? det : null) : piece().material.detail || null } : undefined;
+  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, piece().material, extra), w, h), 0, 0);
   return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu };
 }
 function scheduleMaterial(delay = 40) {
@@ -151,13 +169,19 @@ function drawGuide(g, L) {
   g.restore();
 }
 function drawPiece(g, opts) {
+  const gr = opts.ink && typeof pieceGrowth === 'function' ? pieceGrowth() : null;      // the word's grown parts (app-growth.js)
   for (const L of piece().letters) {
     g.save();
     g.transform(...LT.matrix(L));
     if (opts.guides) drawGuide(g, L);
-    if (opts.ink) { g.fillStyle = opts.ink; g.fill(lpath(L).p, 'nonzero'); }
+    if (opts.ink && !gr) { g.fillStyle = opts.ink; g.fill(lpath(L).p, 'nonzero'); }
     g.restore();
   }
+  if (gr) growFill(g, gr, () => {        // (holes cut letters and parts alike)
+    g.fillStyle = opts.ink;
+    for (const L of piece().letters) { g.save(); g.transform(...LT.matrix(L)); g.fill(lpath(L).p, 'nonzero'); g.restore(); }
+    if (gr.add) g.fill(gr.add, 'nonzero');
+  });
 }
 // the gaps that can be kerned: between neighbours that still follow the line
 function kernGaps() {
@@ -473,6 +497,7 @@ function syncMaterial() {
   });
   $$('[data-mat-for]').forEach(r => { r.hidden = (r.dataset.matFor === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
   $('#matBtn').classList.toggle('on', layout.material.open);
+  if (typeof syncMatGrowth === 'function') syncMatGrowth();      // (the word's Growth rows: app-growth.js)
 }
 $$('#matSeg button').forEach(b => b.onclick = () => {
   if (!matTarget(false)) return toast('Materials work on drawing and text layers');
@@ -570,6 +595,6 @@ $$('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
 function pieceOut() {                  // what is saved: no run-time fields
   const p = font.piece;
-  return { text: p.text, family: p.family, spacing: p.spacing, showGuides: p.showGuides, material: p.material,
+  return { text: p.text, family: p.family, spacing: p.spacing, showGuides: p.showGuides, material: p.material, ...(p.growth ? { growth: p.growth } : {}),
     letters: p.letters.map(L => ({ ch: L.ch, x: L.x, y: L.y, rot: L.rot, sx: L.sx, sy: L.sy, kern: L.kern, w: L.w, placed: L.placed, strokes: L.strokes, paths: L.paths })) };
 }

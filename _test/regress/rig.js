@@ -759,6 +759,60 @@
       const ls2 = T.design.layers, t2 = ls2.find(l => l.id === tl.id);
       need(ls2.length === n0 && t2.visible && t2.growth, 'undo did not bring the text and its growth back');
       res.ok = true;
+    } else if (scene === 'growth-letter') {
+      // Growth in lettering mode: one growth for the whole word (saved with it), regrown when a letter moves, its controls in
+      // the Material window only there, baked into the letters it roots in; and SVG export of a grown design layer
+      const need = (ok, msg) => { if (!ok) throw new Error('growth-letter: ' + msg); };
+      T.setMode('lettering'); await wait(300);
+      const LTL = window.TGLettering, p = T.piece;
+      LTL.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      need(p.letters.length === 2, 'the word did not make two letters');
+      for (const L of p.letters) L.strokes.push({ w: 1.4, pts: [1, -1, 2.5, -6, 4, -1] });
+      p.growth = TGGrowth.newGrowth('gelBlades', 2); p.material = { ...LTL.newMaterial(), ...TGMaterial.PRESETS.gel, type: 'gel', glow: 0.5 };
+      T.pieceChanged();
+      await until(() => T.pieceGrowthShown() && T.pieceGrowthShown() === T.pieceGrowthWant(), 4000, 'the word never grew');
+      const parts0 = T.pieceGrowthPaths();
+      need(parts0.some(q => q.grow.kind === 'blade'), 'no blades on the word');
+      const inLetter = (L, q) => { const [x, y] = LTL.toLocal(L, q.grow.profile.along[0], q.grow.profile.along[1]); return x > -1 && x < 6 && y > -8 && y < 1; };
+      need(p.letters.every(L => parts0.some(q => q.grow.profile.along && inLetter(L, q))), 'not every letter grew parts');
+      // a letter moved: the word regrows
+      const k0 = T.pieceGrowthShown();
+      p.letters[1].x += 3; p.letters[1].placed = true; T.pieceChanged(p.letters[1]);
+      await until(() => T.pieceGrowthShown() !== k0 && T.pieceGrowthShown() === T.pieceGrowthWant(), 4000, 'moving a letter did not regrow the word');
+      // saved with the word
+      const saved = JSON.parse(T.serialize()).piece;
+      need(saved.growth && saved.growth.parts.blades.on, 'the word\'s growth is not saved');
+      need(saved.material.type === 'gel', 'the gel material is not saved with the word');
+      // the Material window: Growth rows in lettering mode only
+      T.togglePanel('material', true); await wait(80);
+      window.syncMaterial(); await wait(30);      // (the growth was set from here, not through the window's own button, which refreshes it)
+      need($$('#matGrowth button').some(b => /^Re-roll/.test(b.getAttribute('aria-label') || '')), 'no Growth settings in the Material window in lettering mode');
+      // bake: every part goes into a letter
+      const n = T.pieceGrowthPaths().length, before = p.letters.reduce((s, L) => s + L.paths.length, 0);
+      T.growBakePiece(); await wait(60);
+      need(!T.piece.growth, 'the word still has its growth after baking');
+      const after = T.piece.letters.reduce((s, L) => s + L.paths.filter(q => q.grow).length, 0);
+      need(after === n && T.piece.letters.reduce((s, L) => s + L.paths.length, 0) === before + n, `baked ${after} of ${n} parts into the letters`);
+      res.letter = { parts: n };
+      // design mode: no Growth rows in the Material window
+      T.setMode('design'); await wait(200); T.togglePanel('material', true); await wait(80);
+      need(!$$('#matGrowth button').length || $('#matGrowth').hidden, 'Growth settings show in the Material window in design mode');
+      // SVG of a grown design layer: the picture, and above it a hidden group with the grown outline as paths
+      const ink = T.G(); ink.strokes.push({ w: 2.4, pts: [-7, 2, -3, -3, 0, 2, 3, -3, 7, 2] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      T.setLayer(il.id, { growth: TGGrowth.newGrowth('bone', 3), material: { ...LTL.newMaterial(), ...TGMaterial.PRESETS.bone, type: 'bone' } }); T.refresh();
+      await until(() => T.growthShown(il) && T.growthShown(il) === T.growthWant(il), 4000, 'design growth never rendered');
+      for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+      let svg = '';
+      const dl = window.download; window.download = text => { svg = String(text); };
+      try { T.exportSVG(); } finally { window.download = dl; }
+      need(svg.includes('<image'), 'the SVG has no picture of the shaded layer');
+      const grp = svg.match(new RegExp(`<g id="${il.id}-paths" visibility="hidden">([\\s\\S]*?)</g>`));
+      need(grp, 'the SVG has no hidden group of grown paths');
+      const nPaths = (grp[1].match(/<path /g) || []).length;
+      need(nPaths >= 3, 'the hidden group has too few paths: ' + nPaths);
+      res.svg = { paths: nPaths, bytes: svg.length };
+      res.ok = true;
     } else if (scene === 'looks') {
       // a layer's look: colour, outline and shadow on ink, a picture clipped into the ink, blend, adjustments, the canvas
       // background, rulers. Checked on the canvas pixels; the screenshot shows the result with the properties open.
