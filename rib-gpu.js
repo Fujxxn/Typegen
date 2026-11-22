@@ -192,7 +192,7 @@ void main() {
   float bq = beyond * beyond / (beyond + 0.35);
   if (beyond > 0.0) { float slope = (slant + 2.0 * bow * ue) * sg; off += beyond * slope + drape * (1.4 * down - slope) * bq + hookP * down * beyond * bq; }
   float q = phi - off / (2.0 * spacing) + 0.05 * organic * nB;
-  float krf = floor(q + 0.5), e = abs(q - krf), eC = uMix == 1 ? abs(q * 1.15 - floor(q * 1.15 + 0.5)) / 1.15 : e;
+  float krf = floor(q + 0.5), e = abs(q - krf), eC = uMix == 1 ? abs(q * 0.8 - floor(q * 0.8 + 0.5)) / 0.8 : e;
   int kr = int(krf);
   bool outer = sg * a > 0.0;
   float oa = outer ? abs(a) : 0.0;
@@ -201,12 +201,13 @@ void main() {
   float thinB = sm(((uMix == 1 ? 0.75 : 0.55) - hw / hw0) / 0.25) * (uMix == 1 ? sm((s - 0.2 * L) / (0.12 * L)) : 1.0);   // (Mixed: the comb takes over sooner)
   float clawL = r1 < 0.2 ? 0.95 + 0.3 * k2r.z : 0.2 + 0.6 * r1;
   float uEnd = outer ? 1.0 + 2.0 * clawsP * (0.15 + 0.85 * oa) * clawL : (r3 < 0.8 ? 0.3 + 0.5 * r2 : 0.85 + fringe * 0.35 * r2);
-  if (thinB > 0.0) uEnd = uEnd * (1.0 - thinB) + (uMix == 1 ? 0.62 + 0.2 * r2 : 1.3 + 0.25 * r2) * thinB;
+  if (thinB > 0.0) uEnd = uEnd * (1.0 - thinB) + (uMix == 1 ? (outer ? 1.0 + 0.3 * r2 : 0.2) : 1.3 + 0.25 * r2) * thinB;
   float th0 = ribP / 2.0 * (0.8 + 0.4 * r3) * (1.0 + 0.4 * thinB);
   float f = 1.0;
   float fMin = min(1.0, 0.024 * B / (th0 * spW));
   if (outer || thinB > 0.0) { float taperFrom = 1.0 + (uEnd - 1.0) * 0.2; f = au < taperFrom ? 1.0 : fMin + (1.0 - fMin) * pow(clamp((uEnd - au) / (uEnd - taperFrom), 0.0, 1.0), 0.8); }
-  float cmbT = uMix == 1 ? 0.7 : 1.0;
+  if (uMix == 1 && thinB > 0.0) f += (1.0 - f) * thinB;
+  float cmbT = uMix == 1 ? 0.7 + 0.35 * thinB : 1.0;
   float ribSd = max(th0 * cmbT * f * spW, (uMix == 1 ? 0.0155 : 0.018) * B) - eC * spW;
   float layerSd = -INF, moatSd = INF;
   if (layerP > 0.0 && thinB < 0.5 && uMix == 0) {
@@ -221,7 +222,7 @@ void main() {
   }
   if (k1.w < mesh * 0.3) { float c0 = (k2r.x - 0.5) * coreW, hl = 0.15 + 0.3 * k2r.y; ribSd = min(ribSd, (abs(uu - c0) - hl) * hw); }
   if (outer && r2 > 0.6 && uEnd > 1.3) { float gu = 1.0 + (uEnd - 1.0) * (0.25 + 0.4 * k2r.w); ribSd = min(ribSd, (abs(au - gu) - 0.07) * hw); }
-  if (au > uEnd) ribSd = th0 * cmbT * (outer || thinB > 0.0 ? fMin : 1.0) * spW - length(vec2(eC * spW, (au - uEnd) * hw));
+  if (au > uEnd) ribSd = th0 * cmbT * (outer || thinB > 0.0 ? fMin + (uMix == 1 ? (1.0 - fMin) * thinB : 0.0) : 1.0) * spW - length(vec2(eC * spW, (au - uEnd) * hw));
   float clawInk = -INF, farInk = -INF;
   // Mixed (job.v 2; ribInk's MX): the hoops are the ribs - near ribs and rungs into clawInk, far ribs into farInk
   float vS = uu * (a >= 0.0 ? 1.0 : -1.0), rollH = uMix == 1 ? st.w : 0.0;
@@ -293,13 +294,13 @@ void main() {
       float uL = spacing * 2.0 / 1.2, halfL = (one ? 1.0 : 2.0) * uL / 2.0, vv = vS - v0HM, da = (phi - float(kv)) * uL + (vv > 0.0 ? 0.03 : -0.03) * (V.z - 0.5);
       float endSd = halfL - abs(da) - 0.04, seamSd = 9.0, hA, hV, hcA, hcV; bool on;
       if (one) { float s1 = vv >= 0.0 ? 1.0 : -1.0, r = s1 > 0.0 ? V.x : V.y; seamSd = abs(vv) - 0.3; hcV = s1 * (0.27 + 0.05 * r); hcA = (V.z - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0.0 ? V.y : V.x); on = false; }
-      else { float sa = da >= 0.0 ? 1.0 : -1.0, r = sa > 0.0 ? V.x : V.y; hcA = sa * halfL * 0.5; hcV = 0.1 + 0.12 * r; hA = halfL * 0.26; hV = 0.085 + 0.04 * (sa > 0.0 ? V.y : V.x); on = r < 0.9; }
+      else { float sa = da >= 0.0 ? 1.0 : -1.0, r = sa > 0.0 ? V.x : V.y; float hz2 = 1.0 - 0.55 * sm((rollH - 0.6) / 0.3); hcA = sa * halfL * 0.5; hcV = 0.07 + 0.1 * r; hA = halfL * 0.46 * hz2; hV = (0.24 + 0.08 * (sa > 0.0 ? V.y : V.x)) * hz2; on = r < 0.97; }
       float sh = (V.z - 0.5) * 0.9, ha = abs(da - hcA - sh * (vv - hcV)) / hA, hb = abs(vv - hcV) / hV, holeSd = on ? (max(ha, hb) - 1.0) * min(hA, hV) : 9.0;
       if (on && uHasCells == 1 && uQuick == 0) {                // the hole is one of the reference's own spine cells
-        vec4 Hc = krRow(kv, 5); bool hF = one ? vv >= 0.0 : da >= 0.0; float rr = min(hA, hV) * 1.3;
+        vec4 Hc = krRow(kv, 5); bool hF = one ? vv >= 0.0 : da >= 0.0; float rr = min(hA, hV) * 1.9;
         holeSd = -shapeSd(int(hF ? Hc.x : Hc.z), hF ? Hc.y : Hc.w, 1.0, da - hcA, vv - hcV, rr);
       }
-      coreSd = min(min(bodySd, (one ? 9.0 : endSd) * hw), min(seamSd * hw, holeSd * hw));
+      coreSd = min(bodySd, min(seamSd * hw, holeSd * hw));
       if (one) {                                               // the middle column: one cell to two rib periods, a dealt spine cell
         int kI = 2 * int(floor(phi / 2.0 + 0.5)); float daI = (phi - float(kI)) * uL;
         float iSd = 0.18 - (max(abs(daI), abs(vv)) * 0.65 + (abs(daI) + abs(vv)) * 0.35);

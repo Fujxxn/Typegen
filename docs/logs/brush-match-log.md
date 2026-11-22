@@ -2461,3 +2461,12 @@ Changed (its fork; rib-gpu.js follows the field changes):
 Tried and taken out: the head's rib pair as an almost full circle. Turned on over the head's first sixth it stripped the head of its ribs and left stray arcs; turned on for the first pair alone it drew one long half arc. NOT done.
 Seen (passes/ribcage/clean-1-bottom.png, clean-1-whole.png): slim round-headed fingers of different heights with a small one in front of several, clean lines. Still unlike: the mass under them is flatter and more slab-like than the reference's lumpy one; the front lobes read as rings more than as small fingers.
 Card: 0 % of ink differs on the test letter, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
+
+## Ribcage Mixed: sickle ribs, cells for the box ladder, tail of pills, herringbone arm — 2026-11-22
+Source: user's screenshot beside the reference, then "tail looked fucked instead of having a certain type of pattern" and a marked upright arm ("please compare this part with reference"). Fork only (`engines/fork-ribcage-mixed-1.js`), `rib-gpu.js` mirrors the field changes.
+- Ribs on rolled runs: slimmer, tapering to a point, lengths differ, fewer between-ribs; on level runs all lean one way along the body (a sign that followed the slope made them meet in a fan).
+- Vertebra lobes: even-sided thumbs (stem never thinner than 0.85 of its middle), no ball on a neck.
+- Part-rolled body: the straight cuts between blocks are gone (a ladder of boxes); two large dealt cells a block instead.
+- Tail: comb teeth are pills (0.8 frequency, full width to a round end), long on the hanging side only; the second tail has detached pills on its first 72 %, then a clean line.
+- Upright runs: ribs 1.45 body half-widths long and whole (tip dashes and far-rib gaps mostly off): a herringbone.
+- Sheet: `passes/ribcage/sickle-1-whole.png` (reference, before, after). Card vs CPU 0.015 % of ink on rib-mixed.
