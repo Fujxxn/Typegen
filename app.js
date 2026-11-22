@@ -216,7 +216,7 @@ function textExtras(l, box = l) {
   if (l.hang) o.hang = true;
   if (l.valign === 'middle' || l.valign === 'bottom') o.valign = l.valign;
   if (l.pv) o.pv = 1;
-  if (box.bh && ['circle', 'arch', 'bow'].includes(l.shape)) { o.shape = l.shape; n('lineGap', -1, 4); if (l.pathPos === 'center' || l.pathPos === 'below') o.pathPos = l.pathPos; }
+  if (box.bh && ['block', 'circle', 'arch', 'bow'].includes(l.shape)) { o.shape = l.shape; n('lineGap', -1, 4); if (l.shape !== 'block' && (l.pathPos === 'center' || l.pathPos === 'below')) o.pathPos = l.pathPos; }
   return o;
 }
 function cleanDesign(od) {

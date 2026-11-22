@@ -341,7 +341,7 @@ function sectionRows(key, l, ink) {
     const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const bare = row => { row.classList.add('ly-bare'); return row; };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
-    const dyn = textDyn(l), curve = textCurve(l), box = !!l.bw;
+    const dyn = textDyn(l), curve = textCurve(l), block = dyn === 'block', box = !!l.bw;
     const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
     const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
     const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
@@ -353,19 +353,20 @@ function sectionRows(key, l, ink) {
     body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; delete l.style; live(); }),
       align('left', 'Align left'), align('center', 'Align center'), align('right', 'Align right'),
       ...(curve ? [align('justify', 'Justify: spread every line over its whole curve')]
-        : box ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
-    if (box && !curve) {
+        : box && !block ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
+    if (box && !curve && !block) {
       body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
       body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), dyn ? null : wordGap));
       body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
     }
     const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
     body.push(tools(
-      ...(box && !curve ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
-      ...(box && !dyn ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
+      ...(box && !curve && !block ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
+      ...(box && (!dyn || block) ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
       pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
     // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it
-    body.push(bare(pSelect('fit', 'Dynamic text: the text sizes itself to fill its box (Block) or a curve in it (Circle, Arch, Bow); drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
+    body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
+    if (block) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct)));
     if (curve) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines on the curve', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct),
       bare(pSelect('pathpos', 'Position: where the letters sit against the curve', [['above', 'Above'], ['center', 'Centre'], ['below', 'Below']], () => l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
   } else body.push(...processorRows(l, ink));

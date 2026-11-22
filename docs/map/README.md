@@ -19,7 +19,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `seedlib.js` | 478 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 9472 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
-| `rib-gpu.js` | 703 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
+| `rib-gpu.js` | 704 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `a11y.js` | 158 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
@@ -45,9 +45,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 779 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-layers.js` | 561 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 562 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 455 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 520 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 86 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour picker and a hex field for what it colours (the selected layer's fill, its outline… |
 | `app-status.js` | 89 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 245 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -111,8 +111,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### rib-gpu.js
 
-  - 349–470  the context  _(122 lines)_
-  - 471–703  the tables  _(233 lines)_
+  - 350–471  the context  _(122 lines)_
+  - 472–704  the tables  _(233 lines)_
 
 ### locks.js
 
@@ -293,11 +293,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–561  layers panel  _(555 lines)_
-  - 219–374  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(156 lines)_
-  - 375–385  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 386–450  position, size, flip: in the options bar while a picture is selected with the Move tool  _(65 lines)_
-  - 451–561  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(111 lines)_
+- 7–562  layers panel  _(556 lines)_
+  - 219–375  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(157 lines)_
+  - 376–386  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 387–451  position, size, flip: in the options bar while a picture is selected with the Move tool  _(65 lines)_
+  - 452–562  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(111 lines)_
 
 ### app-fonts.js
 
@@ -306,9 +306,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–455  text layers  _(446 lines)_
-  - 317–417  typing on the canvas  _(101 lines)_
-  - 418–455  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
+- 10–520  text layers  _(511 lines)_
+  - 382–482  typing on the canvas  _(101 lines)_
+  - 483–520  the options bar while the Text tool is in hand or a text layer is selected  _(38 lines)_
 
 ### app-colours.js
 

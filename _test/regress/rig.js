@@ -1133,7 +1133,7 @@
       const dynSel = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title));
       need(dynSel, 'no Dynamic text menu in Properties > Type');
       const setDyn = async v => { const el = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title)); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(80); };
-      box.bw = 12; box.bh = 6; box.text = 'Fit me'; await setDyn('block');
+      box.bw = 12; box.bh = 6; box.text = 'Fit me'; await setDyn('fit');
       const lay1 = T.textLayout(box), s1 = box.size;
       need(box.fit && lay1.h === 6 && lay1.w === 12 && s1 > 0.5 && s1 <= 6, 'Fit did not size the text to its box: size ' + s1);
       need(lay1.lines.every(ln => ln.w <= 12.001) && lay1.lines.length * lay1.lh <= 6.001, 'fitted text runs out of its box');
@@ -1143,6 +1143,17 @@
       need(s3 > s2 * 1.5, 'a larger box did not make the letters larger: ' + s2 + ' -> ' + s3);
       const saved = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.fit);
       need(saved && saved.bw === 24 && saved.bh === 12, 'the fitted box is not saved');
+      // Block: a size for each line, every line as wide as the box, together no taller than it; a short line is larger
+      box.text = 'BIG SALE on everything in the whole shop today only'; box.bw = 12; box.bh = 12; await setDyn('block');
+      const bl = T.textLayout(box), bs = bl.lines.map(ln => ln.size);
+      need(box.shape === 'block' && !box.fit && bl.lines.length >= 2, 'Block did not break the text into lines');
+      const blW = bl.lines[0].w, blH = bl.lines.reduce((s, ln) => s + ln.lh, 0);
+      need(blW <= 12.001 && bl.lines.every(ln => Math.abs(ln.w - blW) < 0.2), 'Block: the lines are not all one width: ' + bl.lines.map(ln => ln.w.toFixed(2)));
+      need(blH <= 12.001 && (blW / 12) * (blH / 12) > 0.75, 'Block does not fill its box: ' + blW.toFixed(2) + ' x ' + blH.toFixed(2) + ' of 12 x 12');
+      need(Math.max(...bs) > Math.min(...bs) * 1.15, 'Block: every line has the same size: ' + bs);
+      need(bl.lines.map(ln => ln.t).join(' ') === box.text, 'Block lost or reordered words');
+      const blk = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text' && l.shape === 'block');
+      need(blk && blk.bw === 12, 'Block is not saved');
       // Circle, Arch, Bow: whole glyphs along a curve in the box, sized to fill it; a longer text makes them smaller
       const sizes = {};
       for (const shape of ['circle', 'arch', 'bow']) {
