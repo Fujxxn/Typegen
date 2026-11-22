@@ -272,6 +272,123 @@ function edgeLoops(alpha, w, h) {
   });
 }
 
-const TGGrowth = { distanceField, skeleton };
+/* ---------------- parts ---------------- */
+// one seeded stream of 0..1 (mulberry32): the same seed always grows the same parts
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+// the stroke's half width near an edge point: the largest distance-to-edge met walking inward
+function radiusAt(g, x, y, nx, ny) {
+  let best = 1;
+  for (let k = 1; k <= 60; k++) {
+    const px = Math.floor(x - nx * k), py = Math.floor(y - ny * k);
+    if (px < 0 || py < 0 || px >= g.w || py >= g.h) break;
+    const d = g.dist[py * g.w + px];
+    if (d < best - 1) break;
+    best = Math.max(best, d);
+  }
+  return best;
+}
+// cubic handles through points (Catmull-Rom); corners keep their handles on the node
+function toNodes(pts) {
+  const n = pts.length;
+  return pts.map((p, i) => {
+    if (p.c) return { x: p.x, y: p.y, ix: p.x, iy: p.y, ox: p.x, oy: p.y, c: true };
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    const tx = (b.x - a.x) / 6, ty = (b.y - a.y) / 6;
+    return { x: p.x, y: p.y, ix: p.x - tx, iy: p.y - ty, ox: p.x + tx, oy: p.y + ty, c: false };
+  });
+}
+// a tapered spike from root along angle a0, bending by `bend` radians over its length; width w at the root
+function spike(rx, ry, a0, len, w, taper, bend) {
+  const N = 7, spine = [];
+  let x = rx, y = ry;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, a = a0 + bend * t;
+    if (i) { x += Math.cos(a) * len / N; y += Math.sin(a) * len / N; }
+    spine.push({ x, y, a, half: (w / 2) * Math.pow(1 - t, taper) });
+  }
+  const left = [], right = [];
+  for (let i = 0; i < N; i++) {
+    const s = spine[i], px = -Math.sin(s.a), py = Math.cos(s.a);
+    left.push({ x: s.x + px * s.half, y: s.y + py * s.half, c: i === 0 });
+    right.push({ x: s.x - px * s.half, y: s.y - py * s.half, c: i === 0 });
+  }
+  const tip = spine[N];
+  return { path: { closed: true, nodes: toNodes([...left, { x: tip.x, y: tip.y, c: true }, ...right.reverse()]) }, tip };
+}
+// edge points spaced `step(p)` apart along every loop (holes too unless outerOnly), with jitter 0..1 of a step
+function edgeStops(g, step, rnd, jitter, outerOnly) {
+  const out = [];
+  for (const e of g.edge) {
+    if (outerOnly && e.hole) continue;
+    const pts = e.pts, n = pts.length;
+    let acc = rnd() * step(pts[0]), i = 0, travelled = 0, total = 0;
+    for (let k = 0; k < n; k++) total += Math.hypot(pts[(k + 1) % n].x - pts[k].x, pts[(k + 1) % n].y - pts[k].y);
+    while (travelled < total && i < n * 2) {
+      const p = pts[i % n], q = pts[(i + 1) % n], l = Math.hypot(q.x - p.x, q.y - p.y);
+      if (acc <= l) {
+        const t = l ? acc / l : 0, s = { x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t), nx: p.nx, ny: p.ny, tx: q.x - p.x, ty: q.y - p.y };
+        out.push(s);
+        acc += step(s) * (1 + (rnd() - 0.5) * jitter);
+      }
+      acc -= l; travelled += l; i++;
+      if (acc < 0) acc = 0;
+    }
+  }
+  return out;
+}
+const parts = {
+  // Blades: long tapered blades leaving the edge, leaning with the sweep; longest where the stroke runs with it
+  blades(g, s, rnd) {
+    if (!g.branches.length) return [];
+    const out = [], sv = [Math.cos(s.sweep), Math.sin(s.sweep)];
+    let rSum = 0, rN = 0;
+    for (const br of g.branches) for (const p of br.pts) { rSum += p.r; rN++; }
+    const rMean = rSum / rN;
+    for (let layer = 0; layer < Math.max(1, s.layers | 0); layer++) {
+      const scale = Math.pow(0.62, layer);
+      const stops = edgeStops(g, () => (6 * rMean) / Math.max(0.05, s.count), rnd, 0.8, true);
+      for (const p of stops) {
+        const r = radiusAt(g, p.x, p.y, p.nx, p.ny);
+        let [tx, ty] = norm(p.tx, p.ty);
+        if (tx * sv[0] + ty * sv[1] < 0) { tx = -tx; ty = -ty; }               // the edge's way that runs with the sweep
+        const [bx, by] = norm(p.nx * 0.6 + tx * 0.8, p.ny * 0.6 + ty * 0.8);
+        const facing = p.nx * sv[0] + p.ny * sv[1];
+        if (s.sweepAmt > 0.5 && facing < -0.2) continue;                        // (a strong sweep only grows from edges that face it)
+        const [dx, dy] = norm(lerp(bx, sv[0], s.sweepAmt), lerp(by, sv[1], s.sweepAmt));
+        const align = Math.max(0, bx * sv[0] + by * sv[1]);
+        const len = s.length * r * scale * (0.6 + 0.8 * align) * (0.75 + 0.5 * rnd());
+        const sink = 0.6 * r, rx = p.x - p.nx * sink, ry = p.y - p.ny * sink;
+        const turn = Math.sign(dx * sv[1] - dy * sv[0]) || 1;
+        const bend = -turn * s.curve * (0.6 + 0.8 * rnd());
+        const { path, tip } = spike(rx, ry, Math.atan2(dy, dx), len + sink, 1.1 * r * (0.8 + 0.4 * scale), s.taper, bend);
+        out.push({ kind: 'blade', path, profile: { type: 'blade', h: 0.9 * r, w: 1.1 * r, along: [rx, ry, tip.x, tip.y] } });
+      }
+    }
+    return out;
+  },
+  // Thorns: short spikes all round the edge (counters too), pointing out, curled by hook
+  thorns(g, s, rnd) {
+    if (!g.branches.length) return [];
+    const out = [];
+    const stops = edgeStops(g, p => Math.max(3, s.spacing * radiusAt(g, p.x, p.y, p.nx, p.ny)), rnd, s.jitter, false);
+    for (const p of stops) {
+      const r = radiusAt(g, p.x, p.y, p.nx, p.ny);
+      const a0 = Math.atan2(p.ny, p.nx) + (rnd() - 0.5) * 0.6 * s.jitter;
+      const sink = 0.3 * r, rx = p.x - p.nx * sink, ry = p.y - p.ny * sink;
+      const len = s.length * r * (0.7 + 0.6 * rnd()) + sink;
+      const bend = (rnd() < 0.5 ? -1 : 1) * s.hook * 1.2;
+      const { path, tip } = spike(rx, ry, a0, len, 0.5 * r, s.taper, bend);
+      out.push({ kind: 'thorn', path, profile: { type: 'knob', h: 0.7 * r, w: 0.5 * r, along: [rx, ry, tip.x, tip.y] } });
+    }
+    return out;
+  },
+};
+
+const TGGrowth = { distanceField, skeleton, rng, parts };
 if (typeof module !== 'undefined') module.exports = TGGrowth; else window.TGGrowth = TGGrowth;
 })();
