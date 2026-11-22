@@ -2481,3 +2481,9 @@ Source: user, "Arches need work"; compared at 3x with the reference's arm (`pass
 - Differences found: ours were hairline ribs of differing sizes that crossed, tied by rungs into ladder cells, with extra ribs between pairs.
 - Now on upright runs: every arch the same size (1.25 half-widths), one pair a period, no rungs, no between-ribs, rib width 1.56x, tips tapered, the arc stops short of upright (0.46 of a half turn; 0.38 on the far side).
 - Left open: on a wide upright stroke the far side's tips still read as one continuous edge.
+
+## Ribcage Mixed: the joined edge on one side of an upright run — 2026-11-22
+Source: user, "Fix fused side". Fork only, table rows only.
+- Cause (measured with a probe of the rib points, since removed): drawn to 0.46 of a half turn, a rib ran about 1.4 units down the body where ribs stand 0.4 apart, so its tail lay beside three neighbours'. On the side the stroke leans away from, the tails ran almost straight down and lay on each other as one edge. Switching each side off in turn showed it was the ribs themselves, not a layer under them.
+- Fix: a bigger hoop with less of it drawn (1.45 half-widths, 0.36 of a half turn), the same both sides, so every tip still heads outward. No barb on upright runs (it reached the next rib).
+- Sheet: `passes/ribcage/arch-3-close.png` (reference, upright test stroke, the arm of the user's stroke).

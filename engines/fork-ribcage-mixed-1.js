@@ -1378,7 +1378,7 @@ function ribInk(path, p, w, seed) {
         let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (1.2 + 0.15 * envN) * (1 + 0.3 * (1 - sm(sA / (0.25 * L)))) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 1 : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 + 0.22 * Math.max(hz, flat) : 1) * (1 + 0.12 * hz) * (1 + 0.5 * (rnd(kq, 43) - 0.45) * (1 - flat));
         // (ribs that hang to the INSIDE of a bend - under a hump - all aim at the bend's centre: longer than the bend is
         //  wide they run into one point, a fan. There a rib is kept shorter than the bend's radius.)
-        R = R * (1 - flat) + flat * hwM * 1.25 * (p.claws / 0.72);
+        R = R * (1 - flat) + flat * hwM * 1.45 * (p.claws / 0.72);   // (measured: drawn to 0.46 of a half turn a rib's tail ran down the body past three neighbours, and the tails lay on each other as one edge. A bigger hoop, less of it drawn: the tip still heads outward)
         { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / (Math.abs(kk) * Math.max(0.12, 1 - 0.7 * roll)))); }   // (eased by the turn toward page-down: parallel ribs do not meet)
         // (a hoop seen partly from the back comes round and heads home again: drawn that far it is a closed loop standing
         //  off the body. A rib stops where its distance from the spine stops growing, a touch past it.)
@@ -1386,7 +1386,7 @@ function ribInk(path, p, w, seed) {
         //  face on - the tube's open end: both ribs of a pair hang from the spine and bow apart along the body, one each
         //  way, coming round to all but meet below: a ring. hz is 1 for that one pair, the first of the stroke, and 0 for every other rib - turned on over a stretch it
         //  stripped the head of its ribs and left stray arcs.)
-        const thB0 = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), thB = thB0 * (1 - flat) + Math.PI * (far ? 0.38 : 0.46) * flat, sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0, curl = 0.28 * flat, thMax = thB * (1 - hz) + Math.PI * 0.93 * hz;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
+        const thB0 = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), thB = thB0 * (1 - flat) + Math.PI * 0.36 * flat, sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0, curl = 0.28 * flat, thMax = thB * (1 - hz) + Math.PI * 0.93 * hz;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
         const v0 = -0.1 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
         let wob = null;
@@ -1435,7 +1435,7 @@ function ribInk(path, p, w, seed) {
         // the small hook at the tip (user, with a marked-up crop of the reference: "i meant these hooks"): the rib does not
         // curl - it runs to its end and a short barb kicks off the tip at a sharp angle, back up beside the rib, on the
         // side the stroke runs toward: a small foot, a tick mark. The rib keeps its width to the tip; the barb comes to a point.
-        if (!far && rnd(kr, 49) < 0.9 * (1 - 0.8 * flat) * (1 - hz)) {
+        if (!far && rnd(kr, 49) < 0.9 * (1 - flat) * (1 - hz)) {   // (no barb on an upright run: the arches nest close there, and each barb reached the next rib - the tips joined into one edge)
           const e = NS - 2, dx0 = C.px[e] - C.px[e - 2], dy0 = C.py[e] - C.py[e - 2], dl = Math.hypot(dx0, dy0) || 1, dx = dx0 / dl, dy = dy0 / dl;
           const sense = dx * ty - dy * tx >= 0 ? 1 : -1, an = sense * (2.2 + 0.3 * rnd(kr, 58)), ca = Math.cos(an), sa = Math.sin(an);
           const bl = Math.max(0.09 * B, (0.2 + 0.09 * rnd(kr, 59)) * R);
