@@ -651,8 +651,8 @@ function placeTextEditor() {
   if (live) {
     const b = quadBounds(l), rows = clamp(String(l.text).split('\n').length, 1, 6);
     Object.assign(ta.style, {
-      left: (r.left + view.x + b[0] * z) + 'px', top: (r.top + view.y + b[3] * z + 10) + 'px',
-      width: Math.max((b[2] - b[0]) * z, 220) + 'px', height: (rows * 18 + 10) + 'px',
+      left: (r.left + view.x + b[0] * z) + 'px', top: (r.top + view.y + b[3] * z + 6) + 'px',
+      width: Math.max((b[2] - b[0]) * z, 160) + 'px', height: (rows * 14 + 6) + 'px',
       whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', transform: 'none', font: '', letterSpacing: '', lineHeight: '', color: '', textAlign: 'left',
       textIndent: '', paddingLeft: '', paddingRight: '', textAlignLast: '',
     });
@@ -749,6 +749,8 @@ const DYN_ICONS = {
   above: '<path d="M2 12c2.5-5 9.5-5 12 0"/><path d="M6.5 5.5h3" stroke-width="2"/>',
   center: '<path d="M2 11c2.5-5 9.5-5 12 0"/><path d="M6.5 7.3h3" stroke-width="2"/>',
   below: '<path d="M2 8c2.5-5 9.5-5 12 0"/><path d="M6.5 10.5h3" stroke-width="2"/>',
+  'bend-': '<rect x="3" y="3" width="10" height="10" rx="0.5"/>', 'bend-taper': '<path d="M6 3h4l3 10H3z"/>', 'bend-taper-down': '<path d="M3 3h10l-3 10H6z"/>',
+  'bend-bulge': '<path d="M5 3h6M5 13h6M5 3c-3 3-3 7 0 10M11 3c3 3 3 7 0 10"/>', 'bend-pinch': '<path d="M3 3h10M3 13h10M3 3c3 3 3 7 0 10M13 3c-3 3-3 7 0 10"/>',
   linegap: '<path d="M2.5 3h7M2.5 13h7M12 5v6M10.8 6.2L12 5l1.2 1.2M10.8 9.8L12 11l1.2-1.2"/>',
   wordgap: '<path d="M2.5 5v6M5 5v6M11 5v6M13.5 5v6M6.5 8h3"/>',
 };
@@ -802,11 +804,9 @@ function dynBarBuild(l) {
   if (dyn === 'block') {
     kids.push(sep(), mkB('stretch', 'Stretch each line to the box (lines of one height)', l.blockFill === 'stretch', flip('blockFill', 'stretch')),
       mkB('emph', 'Weight by emphasis: a larger line is heavier too', !!l.emph, flip('emph', true)));
-    const sides = Object.assign(document.createElement('select'), { title: 'Sides: the lines follow a slanted or curved side' });
-    for (const [v, n] of TEXT_BENDS) sides.append(Object.assign(document.createElement('option'), { value: v, textContent: n }));
-    sides.value = l.bend || '';
-    sides.onchange = () => commit(() => { if (sides.value) l.bend = sides.value; else { delete l.bend; delete l.bendAmt; } });
-    kids.push(sides);
+    // the sides: one button that steps through them (straight, taper up, taper down, bulge, pinch), drawn as the shape it gives
+    const at = Math.max(0, TEXT_BENDS.findIndex(([v]) => v === (l.bend || ''))), next = TEXT_BENDS[(at + 1) % TEXT_BENDS.length];
+    kids.push(mkB('bend-' + (l.bend || ''), 'Sides: ' + TEXT_BENDS[at][1] + ' (press for ' + next[1].toLowerCase() + ')', !!l.bend, () => commit(() => { if (next[0]) l.bend = next[0]; else { delete l.bend; delete l.bendAmt; } })));
   }
   if (textCurve(l)) {
     kids.push(sep(), ...[['above', 'Letters above the curve'], ['center', 'Letters centred on the curve'], ['below', 'Letters below the curve']].map(([v, t]) =>
@@ -830,9 +830,9 @@ function placeDynBar() {
   const z = view.z, r = cv.getBoundingClientRect(), b = quadBounds(l), pad = (textLayout(l).pad || 0) * z;
   const x0 = r.left + view.x + b[0] * z, x1 = r.left + view.x + b[2] * z, y0 = r.top + view.y + b[1] * z - pad, y1 = r.top + view.y + b[3] * z + pad;
   const w = dynBar.offsetWidth, h = dynBar.offsetHeight;
-  const strip = textEd && textEd.l === l && textLive(l) ? textEd.ta.offsetHeight + 12 : 0;      // (the typing strip sits under the box: the bar goes under that)
-  let top = y1 + 24 + strip;
-  if (top + h > r.bottom - 6) top = y0 - h - 34;      // (no room below: above the box, clear of its turning handle)
+  const strip = textEd && textEd.l === l && textLive(l) ? textEd.ta.offsetHeight + 4 : 0;      // (the typing strip sits under the box: the bar goes under that)
+  let top = y1 + (strip ? 8 : 20) + strip;
+  if (top + h > r.bottom - 6) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)
   top = clamp(top, r.top + 6, Math.max(r.top + 6, r.bottom - h - 6));
   Object.assign(dynBar.style, { left: clamp((x0 + x1) / 2 - w / 2, r.left + 6, Math.max(r.left + 6, r.right - w - 6)) + 'px', top: top + 'px' });
 }

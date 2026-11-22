@@ -62,7 +62,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-text.j
 ### the Dynamic Text bar: its settings beside the selected text, on the canvas  (732–838)
 
 - `DYN_ICONS` :739 [table] — A small bar under the selected text layer (above it when there is no room below), where the eye already is. It follows the box as…
-- `DYN_KEYS` :761 [table]
-- `dynPreviewEnd` :762 — the layer as it was before a shape was tried on
-- `dynBarBuild` :769
+- `DYN_KEYS` :763 [table]
+- `dynPreviewEnd` :764 — the layer as it was before a shape was tried on
+- `dynBarBuild` :771
 - `placeDynBar` :822 — shown, built and placed (drawDesignOverlay calls this every paint; syncTextBar when the mode, tool or selection changes)
