@@ -198,7 +198,7 @@ void main() {
   float oa = outer ? abs(a) : 0.0;
   vec4 k0 = krRow(kr, 0), k1 = krRow(kr, 1), k2r = krRow(kr, 2);
   float r1 = k0.x, r2 = k0.y, r3 = k0.z;
-  float thinB = sm(((uMix == 1 ? 0.75 : 0.55) - hw / hw0) / 0.25);   // (Mixed: the comb takes over sooner)
+  float thinB = sm(((uMix == 1 ? 0.75 : 0.55) - hw / hw0) / 0.25) * (uMix == 1 ? sm((s - 0.2 * L) / (0.12 * L)) : 1.0);   // (Mixed: the comb takes over sooner)
   float clawL = r1 < 0.2 ? 0.95 + 0.3 * k2r.z : 0.2 + 0.6 * r1;
   float uEnd = outer ? 1.0 + 2.0 * clawsP * (0.15 + 0.85 * oa) * clawL : (r3 < 0.8 ? 0.3 + 0.5 * r2 : 0.85 + fringe * 0.35 * r2);
   if (thinB > 0.0) uEnd = uEnd * (1.0 - thinB) + (1.3 + 0.25 * r2) * thinB;
@@ -257,7 +257,7 @@ void main() {
   if (uMix == 1) {
     float flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.45 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.22 * max(0.0, -nD) * rollH), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {

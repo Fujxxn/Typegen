@@ -2350,3 +2350,14 @@ User: "18 and 19". Its fork; rib-gpu.js follows the gap and the band's edge.
 - 19, webbing: the band's rib-side edge runs down between the roots in lumps and drips (fine noise, up to 0.24 half widths, with the roll); rungs near the roots on a bend are back to 36 %, set at 0.12 to 0.28 of the rib, fatter and lumpier, and drawn in the layer under the ribs so they join the body with no outline of their own (as a ladder of outlined rectangles they had been cut to 14 %).
 Bottom close-up, reference left: passes/ribcage/mixed-roots-bottom.png. Seen: roots now run out of a lumpy mass with drips between them, as in the reference; my band shows more closed cells along the spine channel than the reference's does.
 Card: 0.047 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-roots.png.
+
+## Change: Ribcage Mixed, a batch: items 27, 15, 20, 25, 26 — 2026-11-22
+User: "do multiple". Its fork; rib-gpu.js follows the comb gate and the free edge.
+- 27, the head end: no comb in the first fifth of a stroke (the thin start drew as a tangle of short bars; thinB is gated by s / L, on both sides of the calculation); ribs stand right up to the start (allowed down to 0.3 of full width in the first 0.3 of the stroke) and are not shrunk below 0.72 there.
+- 15, barbs: in a rung place left empty on a bend, 13 % of the time a short spur leaves the rib at a slant toward its tip (0.07 to 0.14 B long, to a point). Forked ribs: not done as such.
+- 20, lobes on the free edge: the band's free edge grows lobes (fine noise, up to 0.22 half widths, with the roll). No pinholes of their own: only where the band's small pores fall inside a lobe.
+- 25, herringbone: upright ribs longer (0.82 to 1.07 half widths, were 0.62 to 0.82), the second far rib present more often (85 %).
+- 26, beads at rib ends: on an upright run 65 % of ribs end in a loose bead (the last three points), and few have the barb.
+Not done from the list: 30 (near pass over far pass where a stroke crosses itself: needs the strokes of a letter drawn in depth order, outside this fork), 28 (finer tail comb), 23 (big vertebrae not rechecked), 6 (rib count).
+Seen (passes/ribcage/mixed-batch.png): the head is a clean tapering end with ribs; the arm has its bead column with ribs both sides. A few stray arcs from far ribs remain where the body turns.
+Card: 0.014 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
