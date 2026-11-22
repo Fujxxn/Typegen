@@ -2321,3 +2321,11 @@ User, picking from the list of partly done features: "do 1 , 4 , 9 and 11". Its 
 - 11, the tip barb: 0.2 to 0.29 of the hoop long, at least 0.09 B (was 0.13 to 0.19, 0.06 B), kicked at 2.2 to 2.5 rad.
 Tried and toned down: a far-rib splay of 0.7 and a roll range of 0.3 to 1.0 - big stray loops where the body turns, and steep slants too thin.
 Left: a few stray arcs from far ribs where the body turns from level to upright. Card: 0.072 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-items-2.png.
+
+## Change: Ribcage Mixed, items 12, 13 and 14 of the remaining list — 2026-11-22
+User: "12, 13 and 14". Its fork only, geometry only.
+- 12, neighbours parallel: the direction a rib hangs is turned from the stroke's normal toward straight down the page by 0.7 x roll (and the axis along the body is taken square to it), so round a rolled bend all ribs point much the same way; hung square to the stroke they fanned apart on the outside of the bend.
+- 13, drawn by hand: the sideways wander taken from the seed is a third larger (0.11); the width wanders more point by point (0.86 to 1.14) with a notch (6 %) or a bump (7 %); a small jitter of the centre line (0.022 of the hoop) at each point.
+- 14, breaks: three near ribs in ten have the tip lying loose as a dash (with its barb), one in six a break in the middle; four far ribs in ten are broken (were two).
+Bottom close-up, reference beside render: passes/ribcage/mixed-items12-14-bottom.png; overview: mixed-items12-14.png. Seen: under the bottom the ribs now hang side by side with breaks and loose dashes, as the reference's do; mine are a little wider and more ragged than the reference's.
+Card: 0.04 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
