@@ -1519,3 +1519,52 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #dynPop .dyn-seg button.on { color: #fff; background: var(--accent-fill); }
 #dynPop input[type="range"] { flex: 1; min-width: 0; height: 16px; accent-color: var(--accent); }
 #dynPop output { flex: none; width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+/* Colours: the colour area (saturation across, brightness up), the hue strip, H S B / R G B, a picture to pick from */
+.col-area { position: relative; height: 96px; margin-bottom: 6px; border-radius: 5px; cursor: crosshair; touch-action: none; forced-color-adjust: none;
+  background: linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #fff, var(--hue, #f00)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.col-hue { position: relative; height: 10px; margin: 0 0 6px; border-radius: 5px; cursor: ew-resize; touch-action: none; forced-color-adjust: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.col-knob { position: absolute; box-sizing: border-box; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.col-hue .col-knob { top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.col-area:focus-visible, .col-hue:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.col-cur { flex: none; width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line-2); box-sizing: border-box; forced-color-adjust: none; }
+.col-now .icon-btn { flex: none; width: 22px; height: 22px; }
+.col-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 6px; }
+.col-nums label { position: relative; min-width: 0; }
+.col-nums span { position: absolute; left: 6px; top: 0; line-height: 22px; font-size: var(--fs-small); color: var(--muted); pointer-events: none; }
+.col-nums input { box-sizing: border-box; width: 100%; height: 22px; padding: 0 5px 0 18px; background: var(--field); border: 1px solid var(--line); border-radius: 5px; color: var(--text);
+  font: inherit; font-size: var(--fs-small); font-variant-numeric: tabular-nums; text-align: right; user-select: text; appearance: textfield; -moz-appearance: textfield; }
+.col-nums input:hover { border-color: var(--line-2); }
+.col-nums input:focus { border-color: var(--accent); outline: none; }
+.col-off .col-area, .col-off .col-hue, .col-off .col-nums, .col-off .col-cur { opacity: 0.35; pointer-events: none; }
+.col-img { position: relative; margin-bottom: 6px; border-radius: 5px; overflow: hidden; background: var(--canvas); line-height: 0; text-align: center; }
+.col-img canvas { max-width: 100%; max-height: 140px; cursor: crosshair; touch-action: none; }
+.col-img-bar { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; }
+.col-img-bar .icon-btn { width: 18px; height: 18px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; }
+.col-img-bar .icon-btn svg { width: 10px; height: 10px; }
+
+/* Layers: duplicate and delete on every row, small and quiet until the row is pointed at */
+#p-layers .ly-row .ly-act { width: 16px; opacity: 0.35; }
+#p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
+#p-layers .ly-row:hover .ly-act, #p-layers .ly-row:focus-within .ly-act { opacity: 1; }
+#p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
+/* Colours: what is coloured as four small icons; the picture's main colours; the recent row under a hairline */
+#colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
+#colourBody .col-targets button { flex: none; width: 26px; min-width: 0; height: 22px; min-height: 0; padding: 0; display: grid; place-items: center; }
+#colourBody .col-targets svg { width: 14px; height: 14px; }
+.col-pal { margin-bottom: 6px; }
+.col-recent { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+/* the app's own tooltip (a11y.js): one small dark label, under the control it names */
+#tip { position: fixed; inset: auto; margin: 0; z-index: 1000; max-width: 260px; padding: 3px 7px; background: #1b1b1b; border: 1px solid var(--line-2); border-radius: 4px; color: var(--text);
+  font: var(--fs-small)/1.35 Inter, "Segoe UI", system-ui, sans-serif; white-space: normal; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); overflow: visible; }
+#tip[hidden] { display: none; }
+
+/* Colours: swatches small and close together (one tight row that wraps), a thin ring on the one in use, a bare + */
+.col-grid { display: flex; flex-wrap: wrap; gap: 2px; }
+.col-grid .col-sw { width: 14px; height: 14px; max-width: none; max-height: none; border-radius: 3px; border-color: rgba(255, 255, 255, 0.1); }
+.col-grid .col-sw:hover { transform: none; filter: brightness(1.2); }
+.col-grid .col-sw.on { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.col-grid .col-add { background: none; border-color: transparent; color: var(--muted); font-size: 12px; line-height: 12px; }
+.col-grid .col-add:hover { color: var(--text); filter: none; }
+.col-pal { margin-bottom: 4px; }
+.col-recent { margin-top: 4px; padding-top: 4px; }

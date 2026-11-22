@@ -9,7 +9,7 @@
 'use strict';
 
 /* ---------------- colours ---------------- */
-const DEFAULT_SWATCHES = ['#111111', '#ffffff', '#8a8f98', '#e01e5a', '#ff7262', '#f5a623', '#ffd400', '#1abc9c', '#2eb67d', '#0d99ff', '#5b5bf0', '#a259ff', '#ff6bd6', '#6d4c41', '#203040', '#fff8ee'];
+const DEFAULT_SWATCHES = ['#111111', '#ffffff', '#e01e5a', '#0d99ff', '#ffd400'];
 const COLOUR_TARGETS = [
   ['fill', 'Fill', '<rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/>'],
   ['outline', 'Outline', '<rect x="3.5" y="3.5" width="9" height="9" rx="2" stroke-width="1.8"/>'],
