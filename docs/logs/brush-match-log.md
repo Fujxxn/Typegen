@@ -2427,3 +2427,15 @@ Loop on the tail: pass 1 - the tail too short to show two ends; pass 2 - longer,
 Seen: the marked crop region (passes/ribcage/ang1-bottom.png: pairs read, facets mild); the tail, reference / on the reference's path / on the user's stroke (tail2-3.png): two tapering combs, the main one ending in the two hooks.
 Still unlike: the reference's second tail carries a row of dots beside its teeth and both its tails are nearly the same length; mine has no dots and the branch is the shorter. At small brush sizes the facets are finer than the pen and hardly show.
 Card: 0.033 % of ink differs, all 17 strokes on the card. as-locked: only rib-mixed changed; check.js ok bar the map.
+
+## Change: Ribcage Mixed as a tube: taper, rib pairs as arches, seeded vertebra holes, an open head — 2026-11-22
+User, with the reference's outline traced and arcs drawn across its arm: the structure is a tube, rib pairs properly visible, the head bigger tapering to the tail; segment the reference, seed what is missing, sample every vertebra column.
+Segmented (crops in passes/ribcage: seg-head-top.png, seg-head-mouth.png, refz-arm.png, refz-left.png): head = the tube's open end, an arch with claws showing inside, and concentric lumpy hoops over the head as the tube turns; body = hoops (a rib pair is one arch over the tube); spine = seam, paired blocks, lobes; tail = two combs.
+Done this round (its fork; rib-gpu.js mirrors the field and table changes):
+- Taper: the body is 1.22 of the set width at the head and 0.8 where the tail's own taper begins; the head starts at 0.8 of full, not 0.45.
+- Arches: seen from the back the far rib leaves the spine at the same place as its near partner and both are drawn on top, level at the spine and curving down either side (the straight chevron lean is 0.15, the curve 0.85), unbroken over the spine column and keeping their outline over it. The upright arm now shows hoop after hoop across the body.
+- Vertebra holes from seeds: each block's hole is one of the reference's 64 spine cells (rib.cells), dealt and turned. On the card the per-rib table has a sixth row (which cell, how turned, for the two holes of a block).
+- Head: a rim arcs round behind the stroke's start, edge to edge, with six claws hanging into the opening, each the shape of a dealt claw seed; drawn with the end hooks.
+NOT done: the concentric hoops over the head (the tube turning toward the eye needs foreshortening along the stroke, which this engine does not have); vertebra lobes from the head's crest (they are lumps with holes there, no clean lobes to trace); near pass over far pass where the tube crosses itself.
+Seen (passes/ribcage/tube-1.png: reference, on the reference's path, an upright stroke, the user's stroke shape; tube-1-arch.png): the taper and the arches read; the head's rim is small and reads as a cap more than as a mouth.
+Card: 0.039 % of ink differs, all 17 strokes on the card; rib-claws and the default unchanged (0.048 %), so the table change did not touch the old path. as-locked: only rib-mixed changed; run.js 35 live cases identical; check.js ok bar the map.

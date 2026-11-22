@@ -93,7 +93,7 @@ float nz(sampler2D T, ivec4 bx, float x, float y) {
   return (a * (1.0 - su) + b * su) * (1.0 - sv) + (c * (1.0 - su) + d * su) * sv;
 }
 // the random numbers of rib kr (rows of four; see SALTS in rib-gpu.js)
-vec4 krRow(int kr, int row) { int i = clamp(kr - uKr0, 0, uNKr - 1); return texelFetch(uKr, ivec2(i % KW, (i / KW) * 5 + row), 0); }
+vec4 krRow(int kr, int row) { int i = clamp(kr - uKr0, 0, uNKr - 1); return texelFetch(uKr, ivec2(i % KW, (i / KW) * 6 + row), 0); }
 vec4 vorRow(int ix, int iy, int row) {
   int i = clamp(iy - uIy0, 0, uNIy - 1) * uNIx + clamp(ix - uIx0, 0, uNIx - 1);
   return texelFetch(uVor, ivec2(i % VW, (i / VW) * 3 + row), 0);
@@ -295,6 +295,10 @@ void main() {
       if (one) { float s1 = vv >= 0.0 ? 1.0 : -1.0, r = s1 > 0.0 ? V.x : V.y; seamSd = abs(vv - 0.04 * (abs(fract(phi * 2.0) * 2.0 - 1.0) * 2.0 - 1.0)) - 0.055; hcV = s1 * (0.27 + 0.05 * r); hcA = (V.z - 0.5) * 0.05; hA = halfL * 0.5; hV = 0.1 + 0.05 * (s1 > 0.0 ? V.y : V.x); on = r < 0.9; }
       else { float sa = da >= 0.0 ? 1.0 : -1.0, r = sa > 0.0 ? V.x : V.y; hcA = sa * halfL * 0.5; hcV = 0.1 + 0.12 * r; hA = halfL * 0.26; hV = 0.085 + 0.04 * (sa > 0.0 ? V.y : V.x); on = r < 0.9; }
       float sh = (V.z - 0.5) * 0.9, ha = abs(da - hcA - sh * (vv - hcV)) / hA, hb = abs(vv - hcV) / hV, holeSd = on ? (max(ha, hb) - 1.0) * min(hA, hV) : 9.0;
+      if (on && uHasCells == 1 && uQuick == 0) {                // the hole is one of the reference's own spine cells
+        vec4 Hc = krRow(kv, 5); bool hF = one ? vv >= 0.0 : da >= 0.0; float rr = min(hA, hV) * 1.3;
+        holeSd = -shapeSd(int(hF ? Hc.x : Hc.z), hF ? Hc.y : Hc.w, 1.0, da - hcA, vv - hcV, rr);
+      }
       coreSd = min(min(bodySd, endSd * hw), min(seamSd * hw, holeSd * hw));
     }
   }
@@ -322,7 +326,7 @@ void main() {
       if (knobInk > -INF) knobInk += jag;
       if (frontInk > -INF) frontInk += jag;
     }
-    float gM = 0.006 * B * (1.0 - sm(bodySd / (0.1 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
+    float gM = 0.006 * B * (1.0 - sm(bodySd / (0.1 * hw)) * sm(rollH / 0.3));   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
     if (frontInk > -INF) { float gF = 0.006 * B; sd = max(min(sd, abs(-frontInk - gF) - gF), frontInk); }
   }
@@ -561,9 +565,13 @@ void main() {
     if (!Number.isFinite(phiLo) || !Number.isFinite(phiHi) || !Number.isFinite(offB)) return false;
     const kr0 = Math.floor(phiLo - offB), nKr = Math.ceil(phiHi + offB) - kr0 + 1;
     if (nKr > KW * 64) return false;
-    const kw = Math.min(nKr, KW), kh = Math.ceil(nKr / KW) * 5, KR = new Float32Array(kw * kh * 4), rnd = job.rnd, rand01 = job.rand01, deal = job.deal;
+    const kw = Math.min(nKr, KW), kh = Math.ceil(nKr / KW) * 6, KR = new Float32Array(kw * kh * 4), rnd = job.rnd, rand01 = job.rand01, deal = job.deal;
     for (let i = 0; i < nKr; i++) {
-      const kr = kr0 + i, col = i % KW, blk = Math.floor(i / KW) * 5;
+      const kr = kr0 + i, col = i % KW, blk = Math.floor(i / KW) * 6;
+      if (mix && cells.length) {                                // Mixed: the two holes of vertebra block kr - which spine cell, how turned
+        const o = ((blk + 5) * kw + col) * 4, h0 = kr * 3.1 + 0.2, h1 = kr * 3.1 + 0.6;
+        KR[o] = deal(cells, 'rib.cells', Math.round(h0 * 7) + 91); KR[o + 1] = rand01(h0, seed + 92) * 6.283; KR[o + 2] = deal(cells, 'rib.cells', Math.round(h1 * 7) + 91); KR[o + 3] = rand01(h1, seed + 92) * 6.283;
+      }
       for (let j = 0; j < SALTS.length; j++) KR[((blk + (j >> 2)) * kw + col) * 4 + (j & 3)] = rnd(kr, SALTS[j]);
       if (p.spray > 0 && dots.length && rnd(kr, 8) < p.spray) {
         const h = kr * 3.1 + 0.7, o = ((blk + 4) * kw + col) * 4;
