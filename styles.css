@@ -1534,3 +1534,9 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .col-img-bar { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; }
 .col-img-bar .icon-btn { width: 18px; height: 18px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; }
 .col-img-bar .icon-btn svg { width: 10px; height: 10px; }
+
+/* Layers: duplicate and delete on every row, small and quiet until the row is pointed at */
+#p-layers .ly-row .ly-act { width: 16px; opacity: 0.35; }
+#p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
+#p-layers .ly-row:hover .ly-act, #p-layers .ly-row:focus-within .ly-act { opacity: 1; }
+#p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }

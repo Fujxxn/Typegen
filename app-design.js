@@ -438,7 +438,7 @@ function drawSelection() {
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
   const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
-  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} Ã— ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}Â°` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
+  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
@@ -636,8 +636,8 @@ function nudgeMedia(dx, dy, big) {
 // a drawing tool pressed on a layer that cannot take ink
 function designCanDraw() {
   const l = designInk();
-  if (l.locked) { toast(`â€œ${l.name}â€ is locked: unlock it in Layers (Y) to draw on it`); return false; }
-  if (!l.visible) { toast(`â€œ${l.name}â€ is hidden: show it in Layers (Y) to draw on it`); return false; }
+  if (l.locked) { toast(`“${l.name}” is locked: unlock it in Layers (Y) to draw on it`); return false; }
+  if (!l.visible) { toast(`“${l.name}” is hidden: show it in Layers (Y) to draw on it`); return false; }
   return true;
 }
 
@@ -689,7 +689,7 @@ function deleteLayer(id) {
   if (!ls.some(l => l.kind === 'ink')) ls.splice(Math.min(i, ls.length), 0, newInkLayer(layerName('ink')));     // a canvas keeps one ink layer to draw on
   if (designSel === id) designSel = null;
   if (font.design.active === id) { const below = ls.slice(0, i).reverse().find(l => l.kind === 'ink'); font.design.active = (below || ls.find(l => l.kind === 'ink')).id; }
-  toast(`Deleted â€œ${gone.name}â€ (Ctrl Z brings it back)`);
+  toast(`Deleted “${gone.name}” (Ctrl Z brings it back)`);
   renderLayers(); draw(); scheduleSave();
 }
 function duplicateLayer(id) {
@@ -738,23 +738,23 @@ function newDesignCanvas() {
 function designMenu(e) {
   const empty = designEmpty(), l = mediaAt(gpos(e)), ink = designInk();
   openPop([
-    l && { label: `Select â€œ${l.name}â€`, run: () => { setTool('move'); selectLayer(l.id); } },
+    l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    l && { label: `Delete â€œ${l.name}â€`, run: () => deleteLayer(l.id) },
+    l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
-    { label: 'Place image, GIF or videoâ€¦', run: () => $('#mediaIn').click() },
+    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },
-    { label: 'Layersâ€¦', kbd: 'Y', run: () => togglePanel('layers', true) },
+    { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
     'sep',
-    { label: 'Copy layer drawing', kbd: 'Ctrl C', disabled: isEmpty(ink), run: () => runAct('copy') },
-    { label: 'Paste glyph here', kbd: 'Ctrl V', disabled: !clipboard, run: () => runAct('paste') },
+    { label: selMedia() ? `Copy “${selMedia().name}”` : 'Copy layer drawing', kbd: 'Ctrl C', disabled: !selMedia() && isEmpty(ink), run: copyAny },
+    { label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
     'sep',
     { label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
     { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
     'sep',
-    { label: 'Export PNG at 2Ã—', disabled: empty, run: () => exportDesignPNG(2) },
-    { label: `Clear â€œ${ink.name}â€`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+    { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
+    { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
   ].filter(Boolean), e.clientX, e.clientY);
 }
 
@@ -778,6 +778,6 @@ function exportDesignPNG(scale) {
   out.toBlob(blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
     download(blob, fileBase() + '.png', 'image/png');
-    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}Ã— to stay within size limits` : `Exported ${out.width} Ã— ${out.height} px to ${fileBase()}.png`);
+    toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
   }, 'image/png');
 }

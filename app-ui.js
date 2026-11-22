@@ -773,7 +773,8 @@ document.addEventListener('keydown', e => {
   }
   if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
-  if (mod && (k === 'c' || k === 'v')) { e.preventDefault(); return runAct(k === 'c' ? 'copy' : 'paste'); }
+  if (mod && k === 'c') { e.preventDefault(); return copyAny(); }
+  if (mod && k === 'v') return pasteKey();      // (not prevented: the paste event that follows carries the clipboard, app-media.js)
   if (mod && (k === '=' || k === '+' || k === '-' || k === '_' || k === '0')) {      // Ctrl + / - / 0: the canvas zooms, not the page
     e.preventDefault();
     return k === '0' ? zoomToPct(100) : zoomStep(k === '-' || k === '_' ? -1 : 1);

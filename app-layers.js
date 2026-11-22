@@ -12,6 +12,8 @@ const LY_ICONS = {
   unlock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 014.8-1"/>',
   play: '<path d="M5 3.5l7.5 4.5L5 12.5z"/>',
   pause: '<path d="M5 3.5v9M11 3.5v9"/>',
+  dup: '<rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 10.5V3.5a1 1 0 011-1h6.5"/>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/>',
 };
 const lyIcon = n => `<svg viewBox="0 0 16 16">${LY_ICONS[n]}</svg>`;
 const lyList = $('#layerList');
@@ -100,6 +102,12 @@ function renderLayers() {
       addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
     });
     row.append(op);
+    // on every row: duplicate and delete (the same as the layer menu's; Ctrl Z brings a deleted layer back)
+    for (const [icon, title, run] of [['dup', 'Duplicate', duplicateLayer], ['trash', 'Delete', deleteLayer]]) {
+      const b = mk('button', { className: 'ly-btn ly-act', type: 'button', innerHTML: lyIcon(icon), title });
+      b.onclick = ev => { ev.stopPropagation(); run(l.id); };
+      row.append(b);
+    }
     const lock = document.createElement('button');
     lock.className = 'ly-btn' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
     lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };

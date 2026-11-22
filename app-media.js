@@ -243,3 +243,79 @@ async function mediaImport(map) {
   }
   draw();
 }
+
+/* ----- copy and paste ----- */
+// Ctrl C on a selected picture (or text) layer remembers the layer, and a picture also goes to the computer's clipboard
+// as a PNG, for other programs. Ctrl V: a picture copied in another program (a screenshot, an image from a web page, a
+// file from a folder) is placed on the canvas; a layer copied here comes back as a copy of itself (a GIF still moves,
+// its size and effects are kept). With an ink layer in hand both keys do what they always did (the drawing).
+let layerClip = null;       // { layer: its JSON, n: copies pasted so far }
+let clipOurs = false;       // the last copy was made here, and the window has not been left since
+let pasteArmed = 0;         // when Ctrl V was pressed on the canvas (the keyboard handler in app-ui.js sets it)
+window.addEventListener('blur', () => { clipOurs = false; });
+document.addEventListener('copy', () => { clipOurs = false; });      // (text copied from a field of the app)
+
+function copyAny() {
+  const l = designing() && selMedia();
+  clipOurs = true;
+  if (!l) { layerClip = null; return runAct('copy'); }
+  layerClip = { layer: JSON.stringify(l), n: 0 };
+  const src = l.kind === 'media' && mediaFrame(l);
+  if (src && navigator.clipboard && window.ClipboardItem) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = l.media.pw; c.height = l.media.ph;
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(done => c.toBlob(done, 'image/png')) })]).catch(() => {});
+    } catch (err) { /* the copy inside the app still works */ }
+  }
+  toast(`Copied “${l.name}”`);
+}
+function pasteLayerClip() {
+  const l = JSON.parse(layerClip.layer), n = ++layerClip.n;
+  checkpoint();
+  Object.assign(l, { id: layerId(l.kind === 'text' ? 'T' : 'M'), name: (l.name + ' copy').slice(0, 40), x: l.x + n, y: l.y + n, visible: true, locked: false });
+  if (l.kind === 'text') l.autoName = false;
+  insertLayer(l);
+  designSel = l.id;
+  moveToolFor();
+  renderLayers(); draw(); scheduleSave();
+}
+// what was copied here: a layer, or a drawing
+function pasteOurs() { if (layerClip && designing()) pasteLayerClip(); else runAct('paste'); }
+// Paste from a menu: there is no paste event to read, so the clipboard is asked for (the browser may ask first)
+async function pasteMenu() {
+  if (clipOurs || !designing() || !navigator.clipboard || !navigator.clipboard.read) return pasteOurs();
+  let files = [];
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const t = it.types.find(x => x.startsWith('image/'));
+      if (t) files.push(new File([await it.getType(t)], 'Pasted.' + (t.split('/')[1] || 'png').replace('+xml', ''), { type: t }));
+    }
+  } catch (err) { files = []; }
+  pasteFiles(files);
+}
+async function pasteFiles(files) {
+  files = files.filter(f => mediaKindOf(f));
+  if (!files.length) return pasteOurs();
+  // our own picture, read back from the clipboard: paste the layer itself (it keeps its size, motion and effects)
+  const mine = layerClip && JSON.parse(layerClip.layer);
+  if (mine && mine.kind === 'media' && files.length === 1) {
+    try { const b = await createImageBitmap(files[0]); const same = b.width === mine.media.pw && b.height === mine.media.ph; b.close(); if (same) return pasteLayerClip(); } catch (err) { /* not a picture this can measure */ }
+  }
+  layerClip = null;
+  addMediaFiles(files.map(f => f.name === 'image.png' ? new File([f], 'Pasted.png', { type: f.type }) : f), null);
+}
+// Ctrl V on the canvas. The paste event that follows carries the clipboard; where none comes (some shells send the key
+// without it) the clipboard is asked for instead.
+function pasteKey() {
+  const at = pasteArmed = performance.now();
+  setTimeout(() => { if (pasteArmed === at) { pasteArmed = 0; pasteMenu(); } }, 150);
+}
+document.addEventListener('paste', e => {
+  if (performance.now() - pasteArmed > 1000) return;      // typed into a field, or not from the keyboard: not ours
+  pasteArmed = 0;
+  e.preventDefault();
+  if (clipOurs || !designing()) return pasteOurs();
+  pasteFiles([...(e.clipboardData?.files || [])]);
+});
