@@ -1035,7 +1035,8 @@ function ribInk(path, p, w, seed) {
   const T = pts.map((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
   // width: the hand's pressure, a short rounded head and a long narrowing tail (so the tail turns into a comb)
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-  const tailLen = Math.min(L * 0.4, B * 2.5) * p.tail, headLen = Math.min(L * 0.15, B * 0.6);
+  const tailLen = (p.style === 'mixed' ? Math.min(L * 0.45, B * 5) : Math.min(L * 0.4, B * 2.5)) * p.tail,   // (Mixed: a long tail - the reference's two combs run two to three body widths)
+    headLen = Math.min(L * 0.15, B * 0.6);
   const HW = pts.map((_, i) => hw0 * (R.pr[i] || 1) * (0.45 + 0.55 * sm(S[i] / (headLen || 1))) * (p.tail > 0 && !bands ? 0.14 + 0.86 * sm((L - S[i]) / (tailLen || 1)) : bands ? (bandMass() ? 1 : (0.75 + 0.25 * sm((L - S[i]) / (B * 0.8))) * (p.fray > 0 ? 0.3 + 0.7 * sm(S[i] / (B * p.fray * 1.4)) : 1)) : 1));   // a band keeps its width, rounding off at the end and narrowing to a point where it starts
   if (p.style === 'spines' && spineMass()) {                    // the spine is the reference's own pen line, laid along the stroke
     // A spine cannot turn a corner sharper than its own body: the line it is laid along is rounded over about a
@@ -1164,6 +1165,39 @@ function ribInk(path, p, w, seed) {
       const mg = B * 0.06;
       hooks.push({ pts: hp, hw: hwH, bx0: bx0 - mg, bx1: bx1 + mg, by0: by0 - mg, by1: by1 + mg });
     });
+  }
+  // Mixed: the tail has two ends (user, marking the reference: "the tail has two ends"). Where the body narrows to the
+  // comb a second, shorter tail leaves it toward the free side: the rest of the stroke's own path turned about that
+  // point by about 23 degrees and drawn at 0.8 of its length - a thin tapering spine with a row of teeth on the side
+  // that faces the main tail, shorter toward its tip. The pieces go in with the end hooks (plain tapered lines), so
+  // the card draws them with no change.
+  if (p.style === 'mixed' && !bands && p.tail > 0 && HW[n - 1] < hw0 * 0.5 && p.claws > 0) {
+    let ic = n - 1;
+    while (ic > 0 && HW[ic] < hw0 * 0.62) ic--;
+    const restL = L - S[ic];
+    if (restL > B * 0.6 && S[ic] > 0.2 * L && ic < n - 3) {
+      const O = pts[ic], sgE = A[ic] < 0 ? -1 : 1, an = -sgE * 0.32, ca = Math.cos(an), sa = Math.sin(an), sc = 0.8;
+      const bp = [];
+      for (let m = 0; m <= 16; m++) {
+        const f = ic + (n - 1 - ic) * m / 16, i0 = Math.min(n - 2, Math.floor(f)), u = f - i0, qx = pts[i0][0] + (pts[i0 + 1][0] - pts[i0][0]) * u - O[0], qy = pts[i0][1] + (pts[i0 + 1][1] - pts[i0][1]) * u - O[1];
+        bp.push([O[0] + (qx * ca - qy * sa) * sc, O[1] + (qx * sa + qy * ca) * sc]);
+      }
+      const addHook = (hp, hwH) => {
+        let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+        for (const [hx, hy] of hp) { bx0 = Math.min(bx0, hx); bx1 = Math.max(bx1, hx); by0 = Math.min(by0, hy); by1 = Math.max(by1, hy); }
+        const mg = B * 0.06;
+        hooks.push({ pts: hp, hw: hwH, bx0: bx0 - mg, bx1: bx1 + mg, by0: by0 - mg, by1: by1 + mg });
+      };
+      addHook(bp, bp.map((_, m) => B * (0.02 - 0.012 * m / 16)));                       // its spine
+      const lenB = restL * sc, nT = Math.min(26, Math.max(4, Math.round(lenB / (B * 0.055))));
+      for (let j = 1; j <= nT; j++) {                                                    // its teeth, on the side toward the main tail
+        const u = (j - 0.3 + 0.3 * rnd(j, 95)) / (nT + 1), f = u * 16, m0 = Math.min(15, Math.floor(f)), w = f - m0;
+        const bx = bp[m0][0] + (bp[m0 + 1][0] - bp[m0][0]) * w, by = bp[m0][1] + (bp[m0 + 1][1] - bp[m0][1]) * w;
+        const dx0 = bp[m0 + 1][0] - bp[m0][0], dy0 = bp[m0 + 1][1] - bp[m0][1], dl = Math.hypot(dx0, dy0) || 1, tx1 = dx0 / dl, ty1 = dy0 / dl;
+        const nx1 = -ty1 * sgE, ny1 = tx1 * sgE, len = B * 0.17 * (1 - 0.55 * u) * (0.8 + 0.4 * rnd(j, 96));
+        addHook([[bx + nx1 * B * 0.022, by + ny1 * B * 0.022], [bx + (nx1 * 0.92 - tx1 * 0.4) * len, by + (ny1 * 0.92 - ty1 * 0.4) * len]], [B * 0.014, B * 0.011]);
+      }
+    }
   }
   const hookSd = k => {                                        // the tail's long end hooks
     let best = -Infinity;
@@ -1546,7 +1580,10 @@ function ribInk(path, p, w, seed) {
   const knobOf = kp => {
     if (knobGeo.has(kp)) return knobGeo.get(kp);
     let C = null;
-    const fiM = phiAt(kp), hwM = fiM >= 0 ? at(HW, fiM) : 0, roll = fiM >= 0 ? at(RM, fiM) : 0;
+    // (user, marking the reference: "see how angular the lines are ? and also how it has pairs" - a tall lobe behind and a
+    //  shorter one in front of it, close beside it, on a blocky foot. So the front lobe of a pair is set half a rib period
+    //  on from its tall partner, where it used to stand midway to the next tall one.)
+    const evenK = ((kp % 2) + 2) % 2 === 0, fiM = phiAt(evenK ? kp : kp - 0.5), hwM = fiM >= 0 ? at(HW, fiM) : 0, roll = fiM >= 0 ? at(RM, fiM) : 0;
     if (fiM >= 0 && hwM > hw0 * 0.62) {
       const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the free side
       const rs = sm((roll - 0.3) / 0.35), even = ((kp % 2) + 2) % 2 === 0;
@@ -1554,17 +1591,17 @@ function ribInk(path, p, w, seed) {
         // (every second place the tall lobe; between two of them, six times in ten, a low one - the reference has small
         //  bumps standing in front of and between its fingers)
         const low = !even;
-        if (even || rnd(kp, 78) < 0.85) {
+        if (even || rnd(kp, 78) < 0.9) {
           // (made to look better, against the reference crop: heights differ lobe to lobe - a tall one, a middling one - where
           //  they all stood alike; each has a neck under a rounder head, the keyhole; and the low lobe between two tall
           //  ones stands IN FRONT of the mass with its own outline, as the reference's small ones do)
           const V = VERT_SEEDS[dealSeed(VERT_SEEDS, 'rib.vertebrae', kp)], bwL = 2 * hwM, tallK = 0.78 + 0.5 * rnd(kp, 75) * rnd(Math.floor(kp / 2) * 2 + 1, 79) + 0.22 * rnd(kp, 74);
-          const k = low ? 0.58 + 0.22 * rnd(kp, 75) : tallK, mir = rnd(kp, 77) < 0.5 ? -1 : 1, lean = (rnd(kp, 72) - 0.5) * 0.12, cx = at(PX, fiM), cy = at(PY, fiM), nV = V.length;
+          const k = low ? 0.62 + 0.2 * rnd(kp, 75) : tallK, mir = rnd(kp, 77) < 0.5 ? -1 : 1, lean = (rnd(kp, 72) - 0.5) * 0.12, cx = at(PX, fiM), cy = at(PY, fiM), nV = V.length;
           C = { n: nV, px: [], py: [], hw: [], far: low };      // (for a vertebra `far` marks the ones in front: see the field's frontInk)
           let top = 0;
           V.forEach(([a, o, r], j) => {
-            const t = j / (nV - 1), neck = 1 - 0.3 * Math.max(0, 1 - Math.abs(t - 0.5) / 0.28), head = 1 + 0.18 * sm((t - 0.68) / 0.2), foot = 1 + 0.25 * Math.max(0, 1 - t / 0.2);
-            const ou = (o * (0.35 + 0.65 * rs) * k * 1.15 - (low ? 0.015 : 0)) * bwL, al = (a * mir + lean * o) * k * bwL, w = Math.max(0.01 * B, r * (low ? 0.75 + 0.25 * k : k) * bwL * 0.76 * (0.8 + 0.2 * rs) * neck * head * foot);
+            const t = j / (nV - 1), neck = 1 - 0.3 * Math.max(0, 1 - Math.abs(t - 0.5) / 0.28), head = 1 + 0.18 * sm((t - 0.68) / 0.2), foot = 1 + (low ? 0.9 : 0.25) * Math.max(0, 1 - t / (low ? 0.3 : 0.2));      // (the front one stands on a broad blocky foot)
+            const ou = (o * (0.35 + 0.65 * rs) * k * 1.15 - (low ? 0.035 : 0)) * bwL, al = (a * mir + lean * o) * k * bwL, w = Math.max(0.01 * B, r * (low ? 0.75 + 0.25 * k : k) * bwL * 0.76 * (0.8 + 0.2 * rs) * neck * head * foot);
             C.px.push(cx + tx * al + ix * ou); C.py.push(cy + ty * al + iy * ou); C.hw.push(w); top = Math.max(top, w);
           });
           const mg = top + 0.03 * B;
@@ -1628,7 +1665,8 @@ function ribInk(path, p, w, seed) {
     const thinB = sm(((MX ? 0.75 : 0.55) - hw / hw0) / 0.25) * (MX ? sm((s - 0.2 * L) / (0.12 * L)) : 1);   // (item 27: no comb at the head - the thin start of a stroke drew as a tangle of short bars; the comb is the tail's)   // (Mixed: the comb takes over sooner, so the tail is a long double comb as in the reference, with no bare stretch before it)              // 1 where the body has narrowed to a comb
     const clawL = r1 < 0.2 ? 0.95 + 0.3 * rnd(kr, 16) : 0.2 + 0.6 * r1;  // a few very long claws among shorter ones
     let uEnd = outer ? 1 + 2 * p.claws * (0.15 + 0.85 * oa) * clawL : (r3 < 0.8 ? 0.3 + 0.5 * r2 : 0.85 + p.fringe * 0.35 * r2);
-    if (thinB > 0) uEnd = uEnd * (1 - thinB) + (1.3 + 0.25 * r2) * thinB;   // a comb: short even bars on both sides
+    if (thinB > 0) uEnd = uEnd * (1 - thinB) + (p.style === 'mixed' ? 0.62 + 0.2 * r2 : 1.3 + 0.25 * r2) * thinB;   // (Mixed: short teeth - its tail is two slender combs, not one feather)
+      // a comb: short even bars on both sides
     const th0 = p.rib / 2 * (0.8 + 0.4 * r3) * (1 + 0.4 * thinB);
     // a claw keeps its full thickness most of the way and comes to a point over its last part (so the pen can still
     // go round it); a rib ending on the inner side just stops, with a round end
@@ -1737,7 +1775,11 @@ function ribInk(path, p, w, seed) {
       // the spinal cord: a thin line down the middle of the channel, threading the vertebrae
       let frontInk = -Infinity;   // (the vertebrae that stand in front of the mass: drawn last, a pen-wide gap round each)
       let knobInk = -Infinity;   // (no drawn cord: the reference's spine is the row of vertebra lobes on its lumpy mass)   // (no cord on an upright run: there the beads stand apart, a column of small round blobs as on the reference's arm)   // (on an upright run it follows the zigzag: the seam, with a bead at every corner)
-      if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) { const d = clawSd(X0, Y0, C); if (C.far) frontInk = Math.max(frontInk, d); else knobInk = Math.max(knobInk, d); } } }
+      if (thinB < 0.5 && vS < 0.4) { const X0 = x0 + (k % GW) * cs, Y0 = y0 + Math.floor(k / GW) * cs; for (let j = -3; j <= 3; j++) { const C = knobOf(krM + j); if (C) { const d = clawSd(X0, Y0, C); if (C.far) frontInk = Math.max(frontInk, d); else knobInk = Math.max(knobInk, d); } }
+        // (angular lines: the vertebrae's outlines are shifted in and out by a faceted pattern - two crossed triangle waves
+        //  over the page - so an edge runs in short straight pieces with corners and small steps, as the reference's is drawn)
+        const fa = (X0 + Y0) / (0.062 * B), fb = (X0 - Y0) / (0.047 * B), jag = 0.015 * B * ((Math.abs(fa - Math.floor(fa) - 0.5) + Math.abs(fb - Math.floor(fb) - 0.5)) * 2 - 1);
+        knobInk += jag; frontInk += jag; }
       // (inside the webbing a rib has no gap round it: its root runs into the lattice, as the reference's do; the pen-wide
       //  gap opens where the webbing ends)
       // (item 18: inside the band a rib has no gap round it, so its root grows out of the body's mass as the reference's

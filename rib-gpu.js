@@ -201,7 +201,7 @@ void main() {
   float thinB = sm(((uMix == 1 ? 0.75 : 0.55) - hw / hw0) / 0.25) * (uMix == 1 ? sm((s - 0.2 * L) / (0.12 * L)) : 1.0);   // (Mixed: the comb takes over sooner)
   float clawL = r1 < 0.2 ? 0.95 + 0.3 * k2r.z : 0.2 + 0.6 * r1;
   float uEnd = outer ? 1.0 + 2.0 * clawsP * (0.15 + 0.85 * oa) * clawL : (r3 < 0.8 ? 0.3 + 0.5 * r2 : 0.85 + fringe * 0.35 * r2);
-  if (thinB > 0.0) uEnd = uEnd * (1.0 - thinB) + (1.3 + 0.25 * r2) * thinB;
+  if (thinB > 0.0) uEnd = uEnd * (1.0 - thinB) + (uMix == 1 ? 0.62 + 0.2 * r2 : 1.3 + 0.25 * r2) * thinB;
   float th0 = ribP / 2.0 * (0.8 + 0.4 * r3) * (1.0 + 0.4 * thinB);
   float f = 1.0;
   float fMin = min(1.0, 0.024 * B / (th0 * spW));
@@ -316,6 +316,11 @@ void main() {
       float dK = clawSd(X0, Y0, uKnobBase + ki);
       if (dK == -INF) continue;
       if (clawFar(uKnobBase + ki)) frontInk = max(frontInk, dK); else knobInk = max(knobInk, dK);
+    }
+    if (thinB < 0.5 && vS < 0.4) {                             // angular lines: a faceted wobble on the vertebrae's edges (see ribInk)
+      float jag = 0.015 * B * ((abs(fract((X0 + Y0) / (0.062 * B)) - 0.5) + abs(fract((X0 - Y0) / (0.047 * B)) - 0.5)) * 2.0 - 1.0);
+      if (knobInk > -INF) knobInk += jag;
+      if (frontInk > -INF) frontInk += jag;
     }
     float gM = 0.006 * B * (1.0 - sm(bodySd / (0.1 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
