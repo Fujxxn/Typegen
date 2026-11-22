@@ -489,7 +489,7 @@ function exportPNG(scale) {
 }
 function exportMenu(anchor) {
   const r = anchor.getBoundingClientRect();
-  openPop([1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), r.left, r.bottom + 6, false, 'export');
+  openPop([...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }], r.left, r.bottom + 6, false, 'export');
 }
 
 /* ----- switching modes, loading ----- */

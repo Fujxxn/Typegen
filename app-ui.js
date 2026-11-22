@@ -417,6 +417,8 @@ function menuItems(name) {
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       'sep',
       font.mode !== 'font' ? { label: 'Export PNG', run: () => exportPNG(2) } : { label: 'Export font (.otf)', run: exportFont },
+      { label: font.mode === 'font' ? 'Export preview text as SVG' : 'Export SVG', run: exportSVG },
+      font.mode === 'font' && { label: 'Export this glyph as SVG', run: exportGlyphSVG },
     ],
     edit: () => [
       { label: 'Undo', kbd: 'Ctrl Z', disabled: !hist.length, run: undo },

@@ -237,6 +237,7 @@ function layerMenu(x, y) {
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
     { label: 'Duplicate', run: () => duplicateLayer(l.id) },
     depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => depthOpen(l, x, y) },
+    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: 'Remove backdrop (see-through)', run: () => seeThru(l, x, y) },
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
     { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',
@@ -526,7 +527,8 @@ function syncTfBar() {
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
     pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }),
-    depthIsPic(l) ? depthButton(l) : null);
+    depthIsPic(l) ? depthButton(l) : null,
+    seeThruPic(l) ? seeThruButton(l) : null);
   if (tfOn(l) || warpOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant or distortion', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; propDone(); }));
   tfBar.replaceChildren(...parts.filter(Boolean));
 }

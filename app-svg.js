@@ -1,0 +1,184 @@
+/* Typegen app: SVG export, in every mode.
+   Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, through toD), so an
+   SVG opens in Illustrator, Figma or a cutter as clean shapes. What is not an outline goes in as a PNG picture in its
+   place: text layers, pictures, and ink with a material or adjustments on it (each layer drawn alone with paintLayer,
+   cropped to its own pixels). 1 unit = 30 px, as at 100% zoom; the viewBox is in units.
+   - design mode: every visible layer, bottom to top, with opacity, blend (mix-blend-mode), outline, shadow
+     (feDropShadow), clipping (a clipPath of the base's ink) and artboard cuts; or one artboard at its own size
+   - lettering mode: the word, each letter placed by its own matrix (flat ink: the material is in the PNG export)
+   - font mode: the preview text, or the glyph being edited
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+*/
+'use strict';
+
+/* ---------------- SVG export ---------------- */
+
+const svgEsc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const svgN = v => String(Math.round(v * 1000) / 1000);
+function svgDoc(x0, y0, w, h, body, defs, bg) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${svgN(w * Z100)}" height="${svgN(h * Z100)}" viewBox="${svgN(x0)} ${svgN(y0)} ${svgN(w)} ${svgN(h)}">\n` +
+    `<title>${svgEsc(font.name.trim() || 'Typegen')}</title>\n` +
+    (defs.length ? `<defs>\n${defs.join('\n')}\n</defs>\n` : '') +
+    (bg ? `<rect x="${svgN(x0)}" y="${svgN(y0)}" width="${svgN(w)}" height="${svgN(h)}" fill="${svgEsc(bg)}"/>\n` : '') +
+    body.join('\n') + '\n</svg>\n';
+}
+function svgSave(text, name, what) {
+  download(text, name, 'image/svg+xml');
+  toast(`Exported ${what} to ${name}`);
+}
+
+/* ----- design mode ----- */
+const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none';
+const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
+
+// One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
+// area: [x0, y0, x1, y1] in units that surely holds it. null: nothing showed (or the canvas was blocked by a picture).
+function svgRaster(area, paint, ppu) {
+  const w = area[2] - area[0], h = area[3] - area[1];
+  ppu = Math.min(ppu, Math.sqrt(16e6 / Math.max(w * h, 1e-6)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * ppu)); c.height = Math.max(1, Math.ceil(h * ppu));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -area[0] * ppu, -area[1] * ppu);
+  paint(g);
+  let px;
+  try { px = g.getImageData(0, 0, c.width, c.height).data; } catch (e) { return null; }
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) {
+    const row = y * c.width * 4;
+    for (let x = 0; x < c.width; x++) if (px[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, out = document.createElement('canvas');
+  out.width = cw; out.height = ch;
+  out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+  return `<image x="${svgN(area[0] + x0 / ppu)}" y="${svgN(area[1] + y0 / ppu)}" width="${svgN(cw / ppu)}" height="${svgN(ch / ppu)}" preserveAspectRatio="none" xlink:href="${out.toDataURL('image/png')}"/>`;
+}
+
+// An ink layer as paths: outline under the fill, shadow as a filter on the group, opacity on the group.
+function svgInk(l, defs, id) {
+  const d = toD(layerPath(l).cs);
+  if (!d) return '';
+  const ol = layerOutline(l), sh = layerShadow(l), parts = [];
+  let filt = '';
+  if (sh.on) {
+    const fid = `sh${id}`;
+    defs.push(`<filter id="${fid}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">` +
+      `<feDropShadow dx="${svgN(sh.x)}" dy="${svgN(sh.y)}" stdDeviation="${svgN(sh.blur / 2)}" flood-color="${svgEsc(sh.color)}" flood-opacity="${svgN(sh.opacity)}"/></filter>`);
+    filt = ` filter="url(#${fid})"`;
+  }
+  if (ol.on) parts.push(`<path d="${d}" fill="none" stroke="${svgEsc(ol.color)}" stroke-width="${svgN(ol.width * 2)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  parts.push(`<path d="${d}" fill="${svgEsc(l.color || '#111111')}" fill-rule="nonzero"/>`);
+  const op = l.opacity < 1 ? ` opacity="${svgN(l.opacity)}"` : '';
+  return `<g id="ink${id}" data-name="${svgEsc(l.name || 'Layer')}"${op}${filt}${svgBlend(l)}>\n${parts.join('\n')}\n</g>`;
+}
+
+// The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
+function svgDesignBody(area, only, defs) {
+  const ls = font.design.layers, body = [], room = [area[0] - 4, area[1] - 4, area[2] + 4, area[3] + 4];
+  let n = 0, lost = 0;
+  const raster = (paint, blendOf) => {
+    const img = svgRaster(room, paint, Z100 * 2);
+    if (img === null) { lost++; return ''; }
+    return blendOf ? img.replace('<image ', `<image${svgBlend(blendOf)} `) : img;
+  };
+  const one = l => (svgVector(l) ? svgInk(l, defs, ++n) : raster(g => paintLayer(g, l, true), l));
+  adoptLayers();
+  for (let i = 0; i < ls.length;) {
+    const base = ls[i];
+    let j = i + 1;
+    while (j < ls.length && ls[j].clip) j++;
+    const clips = ls.slice(i + 1, j).filter(l => l.visible);
+    i = j;
+    if (!base.visible || (only && base.board !== only)) continue;
+    let out;
+    if (!clips.length) out = one(base);
+    else if (svgVector(base) && base.opacity >= 1 && !layerOutline(base).on) {
+      // clipped layers show only on the base's ink: a clipPath of that ink (each clipped layer keeps its own look)
+      const cid = `clip${++n}`;
+      defs.push(`<clipPath id="${cid}"><path d="${toD(layerPath(base).cs)}" clip-rule="nonzero"/></clipPath>`);
+      out = [svgInk(base, defs, ++n), `<g clip-path="url(#${cid})">`, ...clips.map(one), '</g>'].join('\n');
+    } else {                            // a picture or text base: the group as one picture, as the canvas draws it
+      out = raster(g => {
+        paintLayer(g, base, true);
+        g.globalCompositeOperation = 'source-atop';
+        for (const l of clips) paintLayer(g, l, true);
+      }, base);
+    }
+    if (!out) continue;
+    const bd = typeof boardOf === 'function' ? boardOf(base) : null;
+    if (bd && bd.clip !== false) {      // cut at its artboard's edge
+      const cid = `board${++n}`;
+      defs.push(`<clipPath id="${cid}"><rect x="${svgN(bd.x)}" y="${svgN(bd.y)}" width="${svgN(bd.w)}" height="${svgN(bd.h)}"/></clipPath>`);
+      out = `<g clip-path="url(#${cid})">\n${out}\n</g>`;
+    }
+    body.push(out);
+  }
+  return { body, lost };
+}
+const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left out: a picture there blocks reading it)` : '');
+
+function exportDesignSVG() {
+  const b = designBox();
+  if (!b) return toast('Draw something before exporting');
+  const pad = 1, area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
+  const { body, lost } = svgDesignBody(area, null, defs);
+  const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
+  svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));
+}
+function exportBoardSVG(bd) {
+  const defs = [], area = [bd.x, bd.y, bd.x + bd.w, bd.y + bd.h];
+  const { body, lost } = svgDesignBody(area, bd.id, defs);
+  const name = fileBase() + '-' + bd.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.svg';
+  svgSave(svgDoc(bd.x, bd.y, bd.w, bd.h, body, defs, '#ffffff'), name, `“${bd.name}”` + svgLostNote(lost));
+}
+
+/* ----- lettering mode: the word ----- */
+function exportLetteringSVG() {
+  const b = pieceBounds();
+  if (!b) return toast('Draw something before exporting');
+  const pad = 1, body = [];
+  for (const L of piece().letters) {
+    const d = toD(lpath(L).cs);
+    if (d) body.push(`<path transform="matrix(${LT.matrix(L).map(svgN).join(' ')})" d="${d}" fill="#111111" fill-rule="nonzero"/>`);
+  }
+  svgSave(svgDoc(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, body, [], null), fileBase() + '.svg', 'the word');
+}
+
+/* ----- font mode: the preview text (one line per line of text), or one glyph ----- */
+const svgGlyphTf = () => `matrix(${svgN(font.style.width)} 0 ${svgN(-slantTan())} 1 0 0)`;
+function exportFontSVG() {
+  const s = font.style, m = font.metrics, lh = rows() * 1.12, body = [];
+  let x1 = 0, y = m.ascent, any = false;
+  for (const line of $('#pvText').value.split('\n')) {
+    let x = 0;
+    for (const ch of line) {
+      const cp = ch.codePointAt(0), g = font.glyphs[cp], has = g && !isEmpty(g);
+      if (has && cp !== 32) {
+        const d = gpath(cp).d;
+        if (d) { body.push(`<path transform="translate(${svgN(x)} ${svgN(y)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`); any = true; }
+      }
+      x += ((g && (has || cp === 32) ? g.adv : cp === 32 ? 4 : 6) * s.width + s.tracking);
+    }
+    x1 = Math.max(x1, x);
+    y += lh;
+  }
+  if (!any) return toast('Type text the font has glyphs for in the preview before exporting');
+  const pad = 1, h = y - lh + m.descent;
+  svgSave(svgDoc(-pad, -pad, x1 + 2 * pad, h + 2 * pad, body, [], null), fileBase() + '.svg', 'the preview text');
+}
+function exportGlyphSVG() {
+  const g = font.glyphs[curCp], m = font.metrics;
+  if (!g || isEmpty(g)) return toast('Draw this glyph before exporting it');
+  const d = gpath(curCp).d, w = g.adv * font.style.width + font.style.tracking, pad = 1;
+  const body = [`<path transform="translate(0 ${svgN(m.ascent)}) ${svgGlyphTf()}" d="${d}" fill="#111111" fill-rule="nonzero"/>`];
+  const name = fileBase() + '-' + (String.fromCodePoint(curCp).match(/[\w]/) ? String.fromCodePoint(curCp) : 'U+' + curCp.toString(16).toUpperCase().padStart(4, '0')) + '.svg';
+  svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph');
+}
+
+function exportSVG() {
+  if (designing()) return exportDesignSVG();
+  if (lettering()) return exportLetteringSVG();
+  return exportFontSVG();
+}
