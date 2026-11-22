@@ -255,8 +255,9 @@ void main() {
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw;
   if (uMix == 1) {
-    float v0H = -0.25 * rollH;
-    bodySd = min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 0.95 * rollH + 0.25 * organic * nA + 0.18 * nB - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    float flatH = 1.0 - sm(rollH / 0.3), zg = 0.13 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.7 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
+    float v0H = -0.25 * rollH + zg;
+    bodySd = min(vS - (v0H - 0.4 + 0.27 * flatH - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 - 0.32 * flatH + 0.95 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {

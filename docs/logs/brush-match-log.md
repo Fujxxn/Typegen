@@ -2237,3 +2237,12 @@ User: "Yes, the body". Its fork only; rib-gpu.js follows the two field changes.
 Tried and dropped: a wider band (0.55 + 1.15 x roll) with the in-between ribs starting further out: the body swallowed the fringe (ribs showed as short dashes) and the pockets came out twice the reference's size.
 Score on the reference stretch, two seeds: 0.218 / 0.210 (was 0.251 / 0.219). Lines a body width: outer body 11.5 / 12.2 against 13.4 (was 20), mid outer 10.9 / 10.7 against 11.8, claw roots 12.7 / 13.2 against 11.8, claws 7.9 / 8.0 against 8.2. Still off: mid inner 6.1 against 10.3 (too empty between the spine and the rib roots), paper in pockets 0.18 against 0.14 (was 0.07), long claws 1.5 to 2 against 4.
 Card (ribgpu.js --aslocked): rib-mixed 0.036 % of ink differs, CPU 3857 ms, card 678 ms in this run (256 ms before; upload and read-back were slow, the shader itself 0). as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-body-3.png.
+
+## Change: Ribcage Mixed, straight runs (a herringbone off a thin spine) — 2026-11-22
+User: "Yes, straight runs". Against the reference's straight arm (crop: passes/ribcage/ref-straight-arm.png). Its fork only; rib-gpu.js follows the webbing change. All of it scales with flat = 1 - sm(roll / 0.3), so bends are as they were.
+- Both sides alike: the hoop is not rolled at all on a straight run (rho = 0.2 x sm(roll / 0.3) + 1.1 x roll), the partner rib is always there, whole and as wide as the near one.
+- Ribs: half as many (the in-between rib mostly dropped), 1.55 times fatter, so a rib's width apart; a stronger chevron lean (0.58); half of both sides end in a loose bead.
+- Spine: the webbing narrows to a thin cord (0.13 either side) that wanders in a zigzag, one turn a rib pair, with little of the lumpy noise.
+Before: long ribs on one side, a few stubs on the other, a blob column for a spine.
+Still unlike the reference arm: its ribs are lumpier and one side is a column of rounded cells (the lattice between rib roots), mine has no cells there; my left ribs lie flatter than my right ones (not found why); the tail's capsule comb is not done.
+Reference stretch (a bend) unchanged: 0.217 / 0.213. Card: rib-mixed 0 % of ink differs, CPU 3300 ms, card 535 ms. as-locked: only rib-mixed changed; check.js ok bar the map (rewritten by the commit hook). Sheet: passes/ribcage/mixed-straight-2.png.

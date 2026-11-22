@@ -1291,9 +1291,10 @@ function ribInk(path, p, w, seed) {
         return C;
       }
       const hwM = fiM >= 0 ? at(HW, fiM) : 0;
-      if (fiM >= 0 && hwM > hw0 * 0.55 && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.55 : 0.15) : (k8 & 7) === 0 ? 1 : 0.86)) {
+      const flat0 = fiM >= 0 ? 1 - sm(at(RM, fiM) / 0.3) : 0;   // 1 on a straight run: the cage seen from the back, both sides alike
+      if (fiM >= 0 && hwM > hw0 * 0.55 && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.55 + 0.45 * flat0 : 0.15) : (k8 & 7) === 0 ? 1 : 0.86 * (1 - 0.8 * flat0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
         const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], nx = -ty, ny = tx;
-        const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), rho = 0.2 + 1.1 * roll, cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? -1 : 1;
+        const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), rho = 0.2 * sm(roll / 0.3) + 1.1 * roll, cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? -1 : 1;
         // (rib length swells and falls smoothly along the body and runs down toward both ends of the stroke: the fringe of
         //  the reference has a smooth outline, neighbours differ only a little; now and then one stands out)
         const ef = kq / 5, e0 = Math.floor(ef), eu = sm(ef - e0), envN = rnd(e0, 61) * (1 - eu) + rnd(e0 + 1, 61) * eu, sA = at(S, fiM);
@@ -1301,7 +1302,7 @@ function ribInk(path, p, w, seed) {
         //  ribs are short capsules at a chevron angle; on a bend they hang long, and about one in five much longer)
         const flat = 1 - sm(roll / 0.3), lng = rnd(kq, 38) < 0.2 * (1 - flat);
         const R = hwM * (1.6 + 0.6 * envN + 0.14 * (rnd(kq, 40) - 0.5)) * (0.55 + 0.45 * sm(Math.min(sA, L - sA) / (B * 1.6))) * (p.claws / 0.72) * (lng ? 1.2 + 0.25 * rnd(kq, 39) : 1) * (1 - 0.5 * flat);
-        const thMax = Math.PI * (0.4 + 0.16 * rnd(kr, 41)) * (far ? 0.94 : 1), sw = 0.36 + 0.08 * envN, kz = 0.14, chev = 0.08 + 0.3 * flat, curl = (0.62 + 0.1 * envN + 0.06 * rnd(kq, 57)) * (1 - 0.6 * flat);   // (neighbours lean and bend alike, so they lie side by side and do not cross)   // (the sickle's own bend, in the page: every rib bows back along the body the same way)
+        const thMax = Math.PI * (0.4 + 0.16 * rnd(kr, 41)) * (far ? 0.94 : 1), sw = 0.36 + 0.08 * envN, kz = 0.14, chev = 0.08 + 0.5 * flat, curl = (0.62 + 0.1 * envN + 0.06 * rnd(kq, 57)) * (1 - 0.6 * flat);   // (neighbours lean and bend alike, so they lie side by side and do not cross)   // (the sickle's own bend, in the page: every rib bows back along the body the same way)
         const v0 = -0.25 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
         let wob = null;
@@ -1312,7 +1313,7 @@ function ribInk(path, p, w, seed) {
           let top = 0; for (const v of wob) top = Math.max(top, Math.abs(v));
           const k = top > 1e-4 ? 0.085 / top : 0; wob = wob.map(v => v * k);
         }
-        const NS = 20, w0 = (0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 : 1);
+        const NS = 20, w0 = (0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.55 * flat);
         C = { n: NS, px: [], py: [], hw: [], far };
         for (let m = 0; m < NS; m++) {
           const tt = m / (NS - 1), th = thMax * tt, s1 = Math.sin(th), c1 = 1 - Math.cos(th);
@@ -1330,11 +1331,11 @@ function ribInk(path, p, w, seed) {
         // breaks (a width below zero is a gap): the far rib is seen in pieces; the tip of a near rib often lies loose as a
         // dash; seen from the back a rib may float clear of the spine as a capsule
         const gap = -0.013 * B;
-        if (far) { if (rnd(kr, 50) < 0.6) C.hw[8 + Math.floor(rnd(kr, 51) * 7)] = gap; if (flat > 0.5 && rnd(kr, 54) < 0.5) C.hw[2] = gap; }
+        if (far) { if (rnd(kr, 50) < 0.6 * (1 - flat)) C.hw[8 + Math.floor(rnd(kr, 51) * 7)] = gap; if (flat > 0.5 && rnd(kr, 54) < 0.3) C.hw[2] = gap; if (flat > 0.5 && rnd(kr, 52) < 0.5) C.hw[NS - 4 - Math.floor(rnd(kr, 53) * 2)] = gap; }
         else {
           if ((k8 & 7) === 4) for (let m = 0; m < 5; m++) C.hw[m] = gap;   // (the rib between two rib pairs starts outside the webbing: a shorter claw between two ribs)
           if (rnd(kr, 52) < 0.36 + 0.3 * flat) C.hw[NS - 4 - Math.floor(rnd(kr, 53) * 2)] = gap;
-          if (roll < 0.45 && rnd(kr, 54) < 0.5) C.hw[2] = gap;
+          if (roll < 0.45 && rnd(kr, 54) < 0.3) C.hw[2] = gap;
         }
         const mg = 0.05 * B;
         C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
@@ -1557,7 +1558,8 @@ function ribInk(path, p, w, seed) {
     // (Mixed: the lattice is the inner half - out to its lumpy edge on the inside, stopping raggedly about the middle on the claw side)
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
-    const v0H = -0.25 * rollH, bodySd = MX ? Math.min(vS - (v0H - 0.4 - 0.08 * rollH - 0.1 * nB - 0.06 * nC), v0H + 0.45 + 0.95 * rollH + 0.25 * p.organic * nA + 0.18 * nB - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const flatH = 1 - sm(rollH / 0.3), zg = 0.13 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.7 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
+    const v0H = -0.25 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.4 + 0.27 * flatH - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 - 0.32 * flatH + 0.95 * rollH + (0.25 * p.organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
       const pore = MX ? p.pore * 1.75 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
