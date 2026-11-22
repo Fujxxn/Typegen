@@ -192,7 +192,7 @@ void main() {
   float bq = beyond * beyond / (beyond + 0.35);
   if (beyond > 0.0) { float slope = (slant + 2.0 * bow * ue) * sg; off += beyond * slope + drape * (1.4 * down - slope) * bq + hookP * down * beyond * bq; }
   float q = phi - off / (2.0 * spacing) + 0.05 * organic * nB;
-  float krf = floor(q + 0.5), e = abs(q - krf);
+  float krf = floor(q + 0.5), e = abs(q - krf), eC = uMix == 1 ? abs(q * 1.15 - floor(q * 1.15 + 0.5)) / 1.15 : e;
   int kr = int(krf);
   bool outer = sg * a > 0.0;
   float oa = outer ? abs(a) : 0.0;
@@ -206,7 +206,8 @@ void main() {
   float f = 1.0;
   float fMin = min(1.0, 0.024 * B / (th0 * spW));
   if (outer || thinB > 0.0) { float taperFrom = 1.0 + (uEnd - 1.0) * 0.2; f = au < taperFrom ? 1.0 : fMin + (1.0 - fMin) * pow(clamp((uEnd - au) / (uEnd - taperFrom), 0.0, 1.0), 0.8); }
-  float ribSd = max(th0 * f * spW, 0.018 * B) - e * spW;
+  float cmbT = uMix == 1 ? 0.7 : 1.0;
+  float ribSd = max(th0 * cmbT * f * spW, (uMix == 1 ? 0.0155 : 0.018) * B) - eC * spW;
   float layerSd = -INF, moatSd = INF;
   if (layerP > 0.0 && thinB < 0.5 && uMix == 0) {
     float off2 = (slant + 0.55) * ue + bow * 2.4 * ue * ue, q2 = phi + 0.5 - off2 / (2.0 * spacing) + 0.025 * organic * nA;
@@ -220,7 +221,7 @@ void main() {
   }
   if (k1.w < mesh * 0.3) { float c0 = (k2r.x - 0.5) * coreW, hl = 0.15 + 0.3 * k2r.y; ribSd = min(ribSd, (abs(uu - c0) - hl) * hw); }
   if (outer && r2 > 0.6 && uEnd > 1.3) { float gu = 1.0 + (uEnd - 1.0) * (0.25 + 0.4 * k2r.w); ribSd = min(ribSd, (abs(au - gu) - 0.07) * hw); }
-  if (au > uEnd) ribSd = th0 * (outer || thinB > 0.0 ? fMin : 1.0) * spW - length(vec2(e * spW, (au - uEnd) * hw));
+  if (au > uEnd) ribSd = th0 * cmbT * (outer || thinB > 0.0 ? fMin : 1.0) * spW - length(vec2(eC * spW, (au - uEnd) * hw));
   float clawInk = -INF, farInk = -INF;
   // Mixed (job.v 2; ribInk's MX): the hoops are the ribs - near ribs and rungs into clawInk, far ribs into farInk
   float vS = uu * (a >= 0.0 ? 1.0 : -1.0), rollH = uMix == 1 ? st.w : 0.0;
@@ -255,9 +256,9 @@ void main() {
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
-    float flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
+    float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.45 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.22 * max(0.0, -nD) * rollH), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.22 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -284,7 +285,7 @@ void main() {
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
     float flatC = 1.0 - sm(rollH / 0.3);
-    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - max(0.15, 0.25 * flatC)) * hw);   // (the channel the spinal column lies in)
+    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - max(max(0.15, 0.25 * flatC), 0.5 * sm(((1.0 - sm(s / (L * 0.5))) * (1.0 - sm((rollH - 0.3) / 0.4)) - 0.3) / 0.2))) * hw);   // (the channel the spinal column lies in)
   }
   // ---- spray
   float dropSd = -INF;

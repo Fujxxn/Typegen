@@ -2361,3 +2361,11 @@ User: "do multiple". Its fork; rib-gpu.js follows the comb gate and the free edg
 Not done from the list: 30 (near pass over far pass where a stroke crosses itself: needs the strokes of a letter drawn in depth order, outside this fork), 28 (finer tail comb), 23 (big vertebrae not rechecked), 6 (rib count).
 Seen (passes/ribcage/mixed-batch.png): the head is a clean tapering end with ribs; the arm has its bead column with ribs both sides. A few stray arcs from far ribs remain where the body turns.
 Card: 0.014 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
+
+## Change: Ribcage Mixed, items 6, 28 and 23 — 2026-11-22
+User: "Do 28, 23 and 6". Its fork; rib-gpu.js follows the comb, the band and the channel.
+- 6, rib count: Mixed's rib phase is 1.2 times denser (PH scaled in Mixed's own setup), so a fifth more ribs along the body, and with them rungs, beads and bones; the rib search reaches 7 periods (was 6).
+- 28, the tail comb: teeth 1.15 times closer again than the ribs, 0.7 of the thickness (no thinner than 0.0155 B, so the pen keeps paper inside), on a slim spine (the band shrinks to 0.3 of its width where the comb is). First tried 1.3 times closer and half as thick: the teeth closed into solid bars.
+- 23, big vertebrae near the head: the channel is wide there (0.5 half widths, on both sides of the calculation, where the stroke is in its first half and not rolled), the bones 0.36 wide and ribs start outside it (6 points), so each bone stands as a large cell.
+Close-ups before / after, reference left (head on top, tail below): passes/ribcage/mixed-headtail-before.png, mixed-headtail-after.png. Seen: the comb has about 11 open teeth a side where it had 9 fat ones; the reference has about 22 thin capsules, and my teeth on one side still run together. The head shows two rounded-rectangle cells in a clear field; the reference stacks three larger rounded ones tightly.
+Card: 0.013 % of ink differs. as-locked: only rib-mixed changed; check.js ok bar the map. Overview: passes/ribcage/mixed-comb.png.
