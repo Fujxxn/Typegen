@@ -1672,7 +1672,7 @@
       }
     } else if (scene === 'depth' || scene === 'depth-fail') {
       // depth for pictures (app-depth.js) with the stub model (?depth=stub: near at the bottom; ?depth=fail: always fails):
-      // Properties > Depth detects, Show depth shows the grey map, Split copies the near part above; one map per picture
+      // the Depth icon on the options bar detects and opens its menu: Show depth map, Cut out subject (near part above); one map per picture
       // file; the map travels inside a saved project
       T.view.user = true; await wait(250);
       const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
@@ -1682,65 +1682,75 @@
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'no Depth section in Properties for a picture');
-      const btn = label => $$('#lyProps button').find(b => (b.getAttribute('aria-label') || '').startsWith(label));
-      need(btn('Detect depth'), 'no Detect depth button');
+      need(!$$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'Properties still has a Depth section (the options bar has it now)');
+      // the one Depth icon on the options bar; its menu items (#pop) by their words
+      const dbtn = () => $('#tfBar .depth-btn');
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const menu = async () => { closePop(); dbtn().click(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
+      need(dbtn() && /find what is near and far/.test(dbtn().title), 'no Depth icon on the options bar of a picture');
       window.__depthCalls = 0;
-      btn('Detect depth').click();
+      dbtn().click();
       if (scene === 'depth') {
-        // Cancel while it works (the stub takes 300 ms): back to Detect, no error, nothing stored; then detect for real
-        await until(() => btn('Cancel'), 15000, 'no Cancel while detecting');
-        btn('Cancel').click();
-        await until(() => DEPTH.get(l.media.id)?.status === 'none' && btn('Detect depth'), 15000, 'Cancel did not stop the detection');
+        // Cancel while it works (the stub takes 300 ms): the icon shows the share done and cancels; nothing stored
+        await until(() => dbtn() && /click to cancel/.test(dbtn().title) && /%/.test(dbtn().textContent), 15000, 'the Depth icon does not show the detection');
+        dbtn().click();
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /find what is near/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
         await wait(400);
         need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
+        need(!popOpen(), 'a cancelled detection opened the menu');
         need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
         window.__depthCalls = 0;
-        btn('Detect depth').click();
+        dbtn().click();
       }
       if (scene === 'depth-fail') {
         await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
         await wait(200);
-        need(btn('Detect depth'), 'the Detect button is gone after a failure (no retry)');
+        need(dbtn() && /find what is near/.test(dbtn().title) && !popOpen(), 'the Depth icon cannot try again after a failure');
         res.ok = true; done(); return;
       }
-      await until(() => DEPTH.get(l.media.id)?.status === 'ready', 15000, 'detection did not finish (the stored map is written to IndexedDB: real I/O while headless time runs ahead)');
+      // when it is done the menu opens by itself
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && popOpen() && item('Cut out'), 15000, 'detection did not finish with the menu open (the stored map is written to IndexedDB: real I/O while headless time runs ahead)');
       await wait(200);
       need(await mediaGet('depth:' + l.media.id), 'the map was not stored');
-      // Show depth: the picture draws as its grey map (top far = dark, bottom near = light), never in an export
-      btn('Show depth').click(); await wait(100);
-      need(l._depthView, 'Show depth did not switch the view');
+      // Show depth map: the picture draws as its grey map (top far = dark, bottom near = light), never in an export
+      item('Show depth map').click(); await wait(100);
+      need(l._depthView, 'Show depth map did not switch the view');
       const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
       const grey = T.mediaFrame(l);
       need(px(grey, 0.5, 0.02)[0] < 30 && px(grey, 0.5, 0.98)[0] > 225, 'the depth view is not dark at the top and light at the bottom');
       need(T.mediaFrame(l, true).tagName === 'IMG', 'the depth view reaches an export');
       T.selectLayer(l.id); copyAny();
       need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
-      btn('Show depth').click(); await wait(100);
-      need(!l._depthView, 'Show depth did not switch back');
+      await menu();
+      need(/\u2713/.test(item('Show depth map').textContent), 'the menu does not tick Show depth map');
+      item('Show depth map').click(); await wait(100);
+      need(!l._depthView, 'Show depth map did not switch back');
       need(!('_depthView' in JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id)), 'the depth view is saved with the project');
-      // Split by depth: a copy above with the near part only
+      // Cut out subject: a copy above with the near part only; the menu comes back for it with its sliders
       const n0 = T.design.layers.length;
       l.shadow = { on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
-      btn('Split by depth').click(); await wait(150);
-      need(T.design.layers.length === n0 + 1, 'Split did not add a layer');
+      await menu();
+      item('Cut out').click(); await wait(150);
+      need(T.design.layers.length === n0 + 1, 'Cut out did not add a layer');
       const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
-      need(top && top.kind === 'media' && top.depthMask && top.media.id === l.media.id && /\(near\)$/.test(top.name), 'the split layer is not right above with a depth mask');
-      need(top.x === l.x && top.y === l.y, 'the split layer moved');
+      need(top && top.kind === 'media' && top.depthMask && top.media.id === l.media.id && /\(near\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
+      need(top.x === l.x && top.y === l.y, 'the cut-out layer moved');
       const cut = T.mediaFrame(top);
-      need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the split layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
-      need(cut.width === 2400 && cut.height === 1800, 'the split copy lost resolution: ' + cut.width + ' x ' + cut.height);
+      need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the cut-out layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
+      need(cut.width === 2400 && cut.height === 1800, 'the cut-out copy lost resolution: ' + cut.width + ' x ' + cut.height);
       top.shadow.on = false;
-      need(l.shadow.on, 'switching the split copy\'s shadow off switched the original\'s off too');
-      // the Far slider narrows the kept part, on the split layer only
-      await wait(150);
-      const far = $$('#lyProps .vfield').find(f => /^Far/.test(f.title));
-      need(far && $$('#lyProps .vfield').some(f => /^Near/.test(f.title)), 'no Near / Far sliders on the split layer');
-      const fin = far.querySelector('input');
+      need(l.shadow.on, 'switching the cut-out copy\'s shadow off switched the original\'s off too');
+      // the Farthest slider (in the menu that came back) narrows the kept part, on the cut-out layer only
+      need(popOpen() && /\u2713/.test(item('Keep only the near part').textContent), 'the menu did not come back for the cut-out layer');
+      const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
+      const fin = slider('Farthest');
+      need(fin && slider('Nearest') && slider('Soft edge'), 'no Nearest / Farthest / Soft edge sliders for the cut-out layer');
       fin.value = 90; fin.dispatchEvent(new Event('input', { bubbles: true })); fin.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
-      need(Math.abs(top.depthMask.far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Far slider did not narrow the kept part');
+      need(Math.abs(top.depthMask.far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
       need(!l.depthMask, 'the slider changed the original layer too');
+      closePop();
       // the mask follows a flipped, turned picture (it is part of the picture itself)
       top.flipX = true; top.rot = 30; T.refresh(); await wait(80);
       need(px(T.mediaFrame(top), 0.5, 0.05)[3] === 0, 'flip and turn changed the mask');

@@ -139,6 +139,47 @@ function depthSplit(l) {
   return copy;
 }
 
+/* ----- the Depth menu: one icon on the picture's options bar, and an item in the right-click menus ----- */
+// First click: detect (the icon shows how far it is; clicking it again cancels), then the menu opens by itself.
+// The menu: cut the subject out to a layer above, keep only the near part of this layer (with its sliders), show the map.
+const depthSvg = k => `<svg viewBox="0 0 16 16">${PI[k]}</svg>`;
+function depthButton(l) {
+  const e = DEPTH.get(l.media.id), busy = !!(e && e.status === 'busy');
+  if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
+  const title = busy ? 'Detecting depth: click to cancel'
+    : depthReady(l) ? 'Depth: cut out the subject, keep the near part, show the depth map'
+    : 'Depth: find what is near and far in the picture (the first time downloads a 25 MB model)';
+  const b = mk('button', { className: 'ly-tog depth-btn', title, innerHTML: depthSvg(busy ? 'cancel' : 'depth') + (busy ? `<span class="depth-p">${Math.round((e.p || 0) * 100)}%</span>` : '') });
+  b.setAttribute('aria-label', title);
+  b.onclick = () => {
+    if (justClosed('depthMenu')) return;
+    if (busy) return depthCancel(l);
+    const r = b.getBoundingClientRect();
+    depthOpen(l, r.left, r.bottom + 4);
+  };
+  return b;
+}
+// open the menu for a picture layer at a screen point, detecting its depth first when it has none
+async function depthOpen(l, x, y) {
+  if (!depthReady(l) && !(await detectDepth(l))) return;
+  if (currentLayer() !== l) return;     // (another layer was picked while it worked)
+  const btn = $('#tfBar .depth-btn');      // (the bar may have moved while it worked)
+  if (btn) { const r = btn.getBoundingClientRect(); x = r.left; y = r.bottom + 4; }
+  depthMenu(l, x, y);
+}
+function depthMenu(l, x, y) {
+  const dm = l.depthMask, again = k => depthMenu(k, x, y);
+  const band = (label, k, max) => ({ slider: true, label, min: 0, max, step: 1, fmt: v => v + '%',
+    get: () => Math.round(l.depthMask[k] * 100), set: v => { propStart(); l.depthMask = { ...l.depthMask, [k]: v / 100 }; draw(); }, end: propEnd });
+  openPop([
+    { svg: depthSvg('split'), label: 'Cut out subject to a new layer', hint: 'A copy above keeps only the near part: put text between the two and it goes behind the subject', run: () => { const c = depthSplit(l); if (c) again(c); } },
+    { label: 'Keep only the near part', checked: !!dm, run: () => { checkpoint(); if (dm) delete l.depthMask; else l.depthMask = { near: 1, far: 0.5, feather: 0.05 }; propDone(); if (!dm) again(l); } },
+    ...(dm ? [band('Nearest', 'near', 100), band('Farthest', 'far', 100), band('Soft edge', 'feather', 50)] : []),
+    'sep',
+    { label: 'Show depth map', hint: 'View only: light is near, dark is far. Never exported', checked: !!l._depthView, run: () => { if (l._depthView) delete l._depthView; else l._depthView = true; draw(); renderLayers(); } },
+  ], x, y, false, 'depthMenu');
+}
+
 /* ----- project files ----- */
 // before a save: each picture's stored map as a PNG data URL (16 bits in red and green), kept for the next save
 async function depthPrepareEmbed(ids) {

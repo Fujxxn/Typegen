@@ -103,6 +103,7 @@ function openPop(items, x, y, above = false, owner = null) {
       out.textContent = it.fmt(it.get());
       input.setAttribute('aria-valuetext', it.fmt(it.get()));
       input.addEventListener('input', () => { it.set(+input.value); out.textContent = it.fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); });
+      if (it.end) input.addEventListener('change', it.end);      // (one undo step and a save per drag)
       row.append(name, input, out);
       pop.append(row);
       continue;
@@ -125,7 +126,7 @@ function openPop(items, x, y, above = false, owner = null) {
     }
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
     mark.className = 'mi';
-    if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
+    if (it.svg) mark.innerHTML = it.svg; else if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
     mark.setAttribute('aria-hidden', 'true');
     b.setAttribute('role', 'checked' in it ? 'menuitemcheckbox' : 'menuitem');
     if ('checked' in it) b.setAttribute('aria-checked', it.checked ? 'true' : 'false');

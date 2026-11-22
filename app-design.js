@@ -771,6 +771,7 @@ function designMenu(e) {
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
+    depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => { setTool('move'); selectLayer(l.id); depthOpen(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
