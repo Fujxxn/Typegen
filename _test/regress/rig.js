@@ -1211,6 +1211,34 @@
       hover(cr.left + B3[0], cr.top + B3[1]); await wait(400);      // (the screenshot: the icon lit, its card up)
       res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
       done();
+    } else if (scene === 'tflabel') {
+      // the size / angle pill (drawSelLabel): under the outline at rest; while turning it rides beside the pointer (same offset at
+      // every angle, so it does not hop between corners) and leads with the angle; pushed back into view when the layer is off screen
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('tflabel: ' + msg); };
+      const pic = (w, h, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ff3d9a'); gr.addColorStop(1, '#1abc9c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(300, 200, 'Photo')], [0, 0]); await wait(150);
+      const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect();
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(60);
+      const at = () => drawSelLabel.at.slice();
+      const rest = at(), mid = (T.view.x + (l.x + l.w / 2) * T.view.z);
+      need(Math.abs(rest[0] + rest[2] / 2 - mid) < 2 && rest[3].startsWith('300 × 200'), 'at rest the pill is not centred under the picture: ' + JSON.stringify(rest));
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse' }));
+      const B = rotBadges(l)[1], sx = cr.left + B[0], sy = cr.top + B[1];
+      const ccx = cr.left + T.view.x + (l.x + l.w / 2) * T.view.z, ccy = cr.top + T.view.y + (l.y + l.h / 2) * T.view.z, R = Math.hypot(sx - ccx, sy - ccy), a0 = Math.atan2(sy - ccy, sx - ccx);
+      pe('pointerdown', sx, sy);
+      const offs = [];
+      for (let k = 1; k <= 8; k++) {
+        const a = a0 + k * 0.35, px = ccx + R * Math.cos(a), py = ccy + R * Math.sin(a);
+        pe('pointermove', px, py); T.refresh(); await wait(30);
+        const q = at(); offs.push([Math.round(q[0] - (px - cr.left)), Math.round(q[1] - (py - cr.top))]);
+        need(/^\d+(\.\d)?° {2}· {2}300 × 200/.test(q[3]), 'while turning the pill does not lead with the angle: ' + q[3]);
+      }
+      res.offsets = offs;
+      need(offs.filter(o => o.join() !== '16,18').length <= 1, 'the pill does not keep one place beside the pointer while turning (one step may be pushed back into a short view): ' + JSON.stringify(offs));
+      res.rot = l.rot;      // (pointer still held: the screenshot shows the pill mid-turn)
+      res.ok = true;
+      done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };

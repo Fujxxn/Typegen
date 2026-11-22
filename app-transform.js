@@ -208,16 +208,16 @@ function drawRotBadges(l) {
   B.forEach(([x, y], i) => {
     if (i !== ROT_BADGE.corner) return;
     const on = i === rotBadgeHover, a = Math.atan2(y - B[(i + 2) % 4][1], x - B[(i + 2) % 4][0]);      // (outwards, away from the opposite corner)
-    ctx.beginPath(); ctx.arc(x, y, ROT_BADGE.r, 0, Math.PI * 2);
-    ctx.fillStyle = on ? '#0d99ff' : 'rgba(255, 255, 255, 0.92)'; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = '#0d99ff'; ctx.stroke();
-    ctx.strokeStyle = on ? '#fff' : '#0d99ff'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const r = 4, a0 = a - Math.PI * 0.75, a1 = a + Math.PI * 0.75;      // three quarters of a circle round the outer side, an arrowhead at its end
-    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
-    const ex = x + r * Math.cos(a1), ey = y + r * Math.sin(a1), t = a1 + Math.PI / 2;      // (the tangent at the arc's end)
-    ctx.beginPath();
-    ctx.moveTo(ex + 2.6 * Math.cos(t - 2.4), ey + 2.6 * Math.sin(t - 2.4)); ctx.lineTo(ex, ey); ctx.lineTo(ex + 2.6 * Math.cos(t + 2.4), ey + 2.6 * Math.sin(t + 2.4));
-    ctx.stroke();
+    // a bare curled arrow (↻): most of a circle, its gap towards the box, a solid arrowhead; a white halo under it reads on any picture
+    const r = 5.5, a0 = a + Math.PI + 0.6, a1 = a + Math.PI - 0.6 + Math.PI * 2, t = a1 + Math.PI / 2;
+    const ex = x + r * Math.cos(a1), ey = y + r * Math.sin(a1), rx = Math.cos(a1), ry = Math.sin(a1), tx = Math.cos(t), ty = Math.sin(t);
+    const head = () => { ctx.beginPath(); ctx.moveTo(ex + tx * 3.4, ey + ty * 3.4); ctx.lineTo(ex + rx * 3, ey + ry * 3); ctx.lineTo(ex - rx * 3, ey - ry * 3); ctx.closePath(); };
+    if (on) { ctx.beginPath(); ctx.arc(x, y, ROT_BADGE.r + 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(13, 153, 255, 0.16)'; ctx.fill(); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke(); head(); ctx.stroke();
+    ctx.strokeStyle = ctx.fillStyle = on ? '#0a7fd6' : '#0d99ff'; ctx.lineWidth = 1.75;
+    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke(); head(); ctx.fill();
   });
   ctx.restore();
 }

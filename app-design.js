@@ -466,11 +466,31 @@ function drawSelection() {
   }
   drawSelLabel(l, k, mode);
 }
+// The size (and turn, slant, mode) in a blue pill. At rest it sits centred under the layer's outline; while the layer is
+// dragged (moved, resized, turned, skewed, warped) it rides beside the pointer instead, so it holds still relative to the
+// hand rather than hopping from corner to corner as the box turns. Either way it is kept inside the canvas view.
 function drawSelLabel(l, k, mode) {
-  ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
-  const bx = boxOf(l);
-  const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
-  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : '') + (mode !== 'free' ? `  · ${tfModeName(mode)}` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
+  const bx = boxOf(l), deg = v => `${Math.round(v * 10) / 10}°`;
+  const size = l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`;
+  const turning = drag && drag.k === 'media' && drag.id === l.id && drag.turn;
+  const parts = turning ? [deg(l.rot || 0), size] : [size, l.rot ? deg(l.rot) : ''];
+  if (l.skx || l.sky) parts.push('slant ' + [l.skx, l.sky].filter(Boolean).map(deg).join(' / '));
+  if (mode !== 'free') parts.push(tfModeName(mode));
+  const text = parts.filter(Boolean).join('  ·  ');
+  ctx.save();
+  ctx.font = '600 11px Inter, system-ui, sans-serif';
+  const w = Math.ceil(ctx.measureText(text).width) + 12, h = 18, ptr = drag && drag.k === 'media' && drag.id === l.id && drag.ptr;
+  let x, y;
+  if (ptr) { x = ptr[0] + 16; y = ptr[1] + 18; }      // (beside the pointer, below-right, clear of the cursor)
+  else { const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), xs = ol.map(q => q[0]); x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2; y = Math.max(...ol.map(q => q[1])) + 10; }
+  const lo = ui.rulers ? RULER + 4 : 4;
+  x = Math.round(clamp(x, lo, Math.max(lo, cw - w - 4))); y = Math.round(clamp(y, lo, Math.max(lo, chh - h - 4)));
+  ctx.fillStyle = '#0d99ff';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 6, y + h / 2 + 0.5);
+  ctx.restore();
+  drawSelLabel.at = [x, y, w, text];      // (where it went: the tflabel UI scene reads it)
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
@@ -613,6 +633,7 @@ function mediaDown(p, e) {
 function mediaDragMove(p, e) {
   const l = layerById(drag.id), r = drag.r0;
   if (!l) return;
+  drag.ptr = [p.sx, p.sy];               // (the size label rides beside the pointer while dragging)
   const snapping = ui.snap !== false && !e.altKey && !(drag.corner >= 0 && tfOn(l)), tol = 6 / view.z, T = drag.snap;
   drag.guides = [];
   if (drag.turn) {
