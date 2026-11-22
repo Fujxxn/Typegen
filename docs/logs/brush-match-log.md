@@ -2475,3 +2475,9 @@ Source: user's screenshot beside the reference, then "tail looked fucked instead
 Source: the user's marking of the reference's arm (three red arcs, each over a rib pair): "i want the ribs to make almost a full circle with its pair". This had been read as a ring at the head; it is the pair on the arm. Fork only, no field change (the ribs are table rows, so `rib-gpu.js` is untouched).
 - Seen from the back a rib is now a round arc: it leaves the spine square to it and comes round to 0.6-0.68 of a half turn, so its tip heads back in; the far partner is the same length at the same station, no chevron kink, no gap at the root. The two draw as one arch over the column.
 - Sheet: `passes/ribcage/arch-1-whole.png` (before, after, an upright stroke). Card vs CPU 0.004 % of ink on rib-mixed.
+
+## Ribcage Mixed: the arches on upright runs, second pass — 2026-11-22
+Source: user, "Arches need work"; compared at 3x with the reference's arm (`passes/ribcage/arch-2-close.png`: reference, upright test stroke, the arm of the user's stroke). Fork only, table rows only.
+- Differences found: ours were hairline ribs of differing sizes that crossed, tied by rungs into ladder cells, with extra ribs between pairs.
+- Now on upright runs: every arch the same size (1.25 half-widths), one pair a period, no rungs, no between-ribs, rib width 1.56x, tips tapered, the arc stops short of upright (0.46 of a half turn; 0.38 on the far side).
+- Left open: on a wide upright stroke the far side's tips still read as one continuous edge.
