@@ -2439,3 +2439,9 @@ Done this round (its fork; rib-gpu.js mirrors the field and table changes):
 NOT done: the concentric hoops over the head (the tube turning toward the eye needs foreshortening along the stroke, which this engine does not have); vertebra lobes from the head's crest (they are lumps with holes there, no clean lobes to trace); near pass over far pass where the tube crosses itself.
 Seen (passes/ribcage/tube-1.png: reference, on the reference's path, an upright stroke, the user's stroke shape; tube-1-arch.png): the taper and the arches read; the head's rim is small and reads as a cap more than as a mouth.
 Card: 0.039 % of ink differs, all 17 strokes on the card; rib-claws and the default unchanged (0.048 %), so the table change did not touch the old path. as-locked: only rib-mixed changed; run.js 35 live cases identical; check.js ok bar the map.
+
+## Change: Ribcage Mixed, the head: the cap taken off, no taper at the start — 2026-11-22
+User, on the tube round: "why is there a thing on its head ?" and "yoou made the head taper too which is wrong".
+- The rim with claws added for the tube's open end is removed: it read as a cap stuck on the head.
+- The head is at full size right to the start of the stroke: no start ramp on the width (it was 0.8 rising to 1; before that 0.45), the pen's light start is ignored over the first third (the width takes max(pressure, 1 - sm(s / 0.35 L))), ribs at the head are full length (they ramped up from 0.72), and where the head is seen from the back its ribs are up to 1.6 times longer over the first quarter of the stroke. The taper from 1.22 at the head to 0.8 before the tail stays.
+Seen (passes/ribcage/tube-2.png): a wide blunt head with full hoops, narrowing toward the tail. Card: 0.014 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.

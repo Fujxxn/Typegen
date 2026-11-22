@@ -1037,7 +1037,7 @@ function ribInk(path, p, w, seed) {
   const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const tailLen = (p.style === 'mixed' ? Math.min(L * 0.45, B * 5) : Math.min(L * 0.4, B * 2.5)) * p.tail,   // (Mixed: a long tail - the reference's two combs run two to three body widths)
     headLen = Math.min(L * 0.15, B * 0.6);
-  const HW = pts.map((_, i) => hw0 * (R.pr[i] || 1) * (p.style === 'mixed' ? (1.22 - 0.42 * S[i] / L) * (0.8 + 0.2 * sm(S[i] / (headLen || 1))) : 0.45 + 0.55 * sm(S[i] / (headLen || 1))) * (p.tail > 0 && !bands ? 0.14 + 0.86 * sm((L - S[i]) / (tailLen || 1)) : bands ? (bandMass() ? 1 : (0.75 + 0.25 * sm((L - S[i]) / (B * 0.8))) * (p.fray > 0 ? 0.3 + 0.7 * sm(S[i] / (B * p.fray * 1.4)) : 1)) : 1));   // a band keeps its width, rounding off at the end and narrowing to a point where it starts
+  const HW = pts.map((_, i) => hw0 * (p.style === 'mixed' ? Math.max(R.pr[i] || 1, 1 - sm(S[i] / (0.35 * L))) * (1.22 - 0.42 * S[i] / L) : (R.pr[i] || 1) * (0.45 + 0.55 * sm(S[i] / (headLen || 1)))) * (p.tail > 0 && !bands ? 0.14 + 0.86 * sm((L - S[i]) / (tailLen || 1)) : bands ? (bandMass() ? 1 : (0.75 + 0.25 * sm((L - S[i]) / (B * 0.8))) * (p.fray > 0 ? 0.3 + 0.7 * sm(S[i] / (B * p.fray * 1.4)) : 1)) : 1));   // a band keeps its width, rounding off at the end and narrowing to a point where it starts
   if (p.style === 'spines' && spineMass()) {                    // the spine is the reference's own pen line, laid along the stroke
     // A spine cannot turn a corner sharper than its own body: the line it is laid along is rounded over about a
     // third of a body width (ends stay put), so a zigzag becomes a wave instead of folding the body over itself.
@@ -1199,35 +1199,9 @@ function ribInk(path, p, w, seed) {
       }
     }
   }
-  // Mixed: the head is the tube's open end (the reference's head: an arch - the first hoop - with ribs showing inside
-  // the opening as hanging claws). A rim arcs round behind the stroke's start from one edge of the body to the other,
-  // and from it claws hang into the opening, each the shape of a dealt claw seed. They go in with the hooks.
-  if (p.style === 'mixed' && !bands && p.claws > 0 && n > 6 && L > B * 2) {
-    const C0 = pts[0], t0 = T[Math.min(n - 1, 2)], n0x = -t0[1], n0y = t0[0], hS = HW[Math.min(n - 1, Math.round(n * 0.03))];
-    const addH = (hp, hwH) => {
-      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-      for (const [hx, hy] of hp) { bx0 = Math.min(bx0, hx); bx1 = Math.max(bx1, hx); by0 = Math.min(by0, hy); by1 = Math.max(by1, hy); }
-      const mg = B * 0.06;
-      hooks.push({ pts: hp, hw: hwH, bx0: bx0 - mg, bx1: bx1 + mg, by0: by0 - mg, by1: by1 + mg });
-    };
-    const headClaws = RSEEDS().claws || [];
-    const rim = [], rimAt = a => [C0[0] + n0x * Math.cos(a) * hS * 0.88 - t0[0] * Math.sin(a) * hS * 0.6 + t0[0] * hS * 0.12, C0[1] + n0y * Math.cos(a) * hS * 0.88 - t0[1] * Math.sin(a) * hS * 0.6 + t0[1] * hS * 0.12];
-    for (let m = 0; m <= 18; m++) rim.push(rimAt(Math.PI * m / 18));
-    addH(rim, rim.map((_, m) => B * (0.011 + 0.012 * Math.sin(Math.PI * m / 18))));
-    for (let j = 0; j < 6; j++) {
-      const a = Math.PI * (0.16 + 0.68 * (j + 0.2 + 0.6 * rnd(j, 97)) / 6), P0 = rimAt(a);
-      let dx = (C0[0] + t0[0] * hS * 0.25 - P0[0]) * 0.55, dy = (C0[1] + t0[1] * hS * 0.25 - P0[1]) * 0.55 + hS * 0.8;      // into the opening, and down the page
-      const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-      const len = hS * (0.55 + 0.5 * rnd(j, 98)), sd = headClaws.length ? headClaws[dealSeed(headClaws, 'rib.claws', 900 + j)] : null, bs = rnd(j, 99) < 0.5 ? 1 : -1;
-      const hp = [], hwH = [], nP = sd ? sd.pts.length : 8;
-      for (let m = 0; m < nP; m++) {
-        const u = sd ? sd.pts[m][0] : m / (nP - 1), v = sd ? sd.pts[m][1] * bs : 0.12 * Math.sin(Math.PI * u) * bs, tt = m / (nP - 1);
-        hp.push([P0[0] + (dx * u - dy * v) * len, P0[1] + (dy * u + dx * v) * len]);
-        hwH.push(Math.max(0.007 * B, B * 0.016 * (tt > 0.75 ? Math.pow((1 - tt) / 0.25, 0.7) : 1)));
-      }
-      addH(hp, hwH);
-    }
-  }
+  // (A rim with claws hanging inside it was tried here for the head, as the tube's open end. It read as a cap stuck
+  //  on the head - user: "why is there a thing on its head ?" - and was taken out. The open end needs the tube turning
+  //  toward the eye, which this engine cannot draw yet.)
   const hookSd = k => {                                        // the tail's long end hooks
     let best = -Infinity;
     if (!hooks.length) return best;
@@ -1401,7 +1375,7 @@ function ribInk(path, p, w, seed) {
         const flat = 1 - sm(roll / 0.3), half = !far && (k8 & 7) === 4, midR = 4 * roll * (1 - roll);
         const lf = kq / 9, l0 = Math.floor(lf), lu = sm(lf - l0), lngE = rnd(l0, 38) * (1 - lu) + rnd(l0 + 1, 38) * lu, lng = sm((lngE - 0.5) / 0.22) * (1 - flat);   // (a stretch of long ribs now and then, as under the reference's low right)
         const sc = seedClaws ? seedClaws[dealSeed(seedClaws, 'rib.claws', Math.round(kr * 4))] : null, lenS = sc ? clamp(Math.pow(sc.len / 0.3, 0.35), 0.8, 1.35) : 1;
-        let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (0.82 + 0.25 * envN) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 0.72 + 0.28 * sm(sA / (B * 1.2)) : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 : 1);
+        let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (0.82 + 0.25 * envN) * (1 + 0.6 * (1 - sm(sA / (0.25 * L)))) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 1 : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 : 1);
         // (ribs that hang to the INSIDE of a bend - under a hump - all aim at the bend's centre: longer than the bend is
         //  wide they run into one point, a fan. There a rib is kept shorter than the bend's radius.)
         { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / (Math.abs(kk) * Math.max(0.12, 1 - 0.7 * roll)))); }   // (eased by the turn toward page-down: parallel ribs do not meet)
