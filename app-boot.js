@@ -4,6 +4,8 @@
 'use strict';
 
 /* ---------------- boot ---------------- */
+// headless checks screenshot at once: no entrance motion there (styles.css › motion)
+if (/[?&]regress/.test(location.search)) document.documentElement.classList.add('no-motion');
 (function boot() {
   let restored = false;
   try {
