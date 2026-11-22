@@ -237,8 +237,10 @@ function layerMenu(x, y) {
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
     { label: 'Duplicate', run: () => duplicateLayer(l.id) },
     { label: 'Copy as SVG', run: () => copySVG(l) },
-    depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => depthOpen(l, x, y) },
+    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => picMenu(l, x, y) },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
+    l.kind === 'text' && { svg: picSvg('surface'), label: 'Put on a surface…', hint: 'Click a wall, a floor or a sign in a picture: the text lies on it in perspective', run: () => surfaceStart(null, l) },
+    l.kind === 'text' && (l.occlude || l._surf) && { label: 'Hide behind nearer things', checked: !!l.occlude, run: () => { checkpoint(); if (l.occlude) delete l.occlude; else { const s = l._surf; l.occlude = { layer: s.layer, plane: { ...s.plane } }; } propDone(); } },
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
     { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',
@@ -276,6 +278,7 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   reset: '<path d="M3 8a5 5 0 105-5H5.5"/><path d="M7 1.5L5.2 3 7 4.5"/>',
   depth: '<path d="M2.5 11.5L8 14l5.5-2.5M2.5 8L8 10.5 13.5 8"/><path d="M2.5 4.5L8 2l5.5 2.5L8 7z"/>',
   cancel: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  light: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/>',
   split: '<path d="M2.5 10L8 12.5l5.5-2.5L8 7.5z"/><path d="M2.5 5.5L8 8l5.5-2.5L8 3z" stroke-dasharray="1.6 1.4"/>',
   link: '<path d="M6.5 9.5l3-3"/><path d="M7 4.8l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.2l-1 1a2.5 2.5 0 01-3.5-3.5l1-1"/>',
   flipx: '<path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/>',
@@ -528,7 +531,7 @@ function syncTfBar() {
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
     pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }),
-    depthIsPic(l) ? depthButton(l) : null,
+    depthIsPic(l) ? picButton(l) : null,
     seeThruPic(l) ? seeThruButton(l) : null);
   if (tfOn(l) || warpOf(l) || meshOf(l)) parts.push(pAction('reset', 'Reset shape: no turn, slant, distortion or warp', () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; delete l.mesh; propDone(); }));
   tfBar.replaceChildren(...parts.filter(Boolean));
@@ -540,6 +543,9 @@ function syncTfBar() {
 const PROC_ITEMS = [
   { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!l.shadow, add: l => { l.shadow = { ...SHADOW_DEF, on: true }; }, on: l => l.shadow.on, set: (l, v) => { l.shadow.on = v; } },
   { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!l.outline, add: l => { l.outline = { ...OUTLINE_DEF, on: true }; }, on: l => l.outline.on, set: (l, v) => { l.outline.on = v; } },
+  { key: 'lightFrom', name: 'Light from picture', icon: 'light', only: l => l.kind !== 'media', has: l => !!l.lightFrom,
+    add: l => { l.lightFrom = { on: true }; if (!(l.material && l.material.type && l.material.type !== 'none') && !(l.shadow && l.shadow.on)) toast('Light from picture lights a material or a drop shadow: add one of them too', 4000); },
+    on: l => l.lightFrom.on, set: (l, v) => { l.lightFrom.on = v; } },
   { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
   { key: 'material', name: 'Material', icon: 'material', only: l => l.kind !== 'media', has: l => !!l.material && l.material.type !== 'none',

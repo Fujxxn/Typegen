@@ -1196,7 +1196,20 @@
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', ctrlKey: true, altKey: true, bubbles: true })); await wait(40);
       need(/Perspective/.test(lit()), 'Ctrl Alt did not light Perspective: ' + lit());
       document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', ctrlKey: true, bubbles: true })); await wait(40);
-      res.lit = lit(); res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
+      document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', bubbles: true })); await wait(40);
+      // the turn icon out from the top-right corner: lit under the pointer, a drag on it turns the picture
+      const B = rotBadges(l)[1], bx2 = cr.left + B[0], by2 = cr.top + B[1];
+      hover(bx2, by2); await wait(400);
+      need(rotBadgeHover === 1, 'the pointer over the turn icon did not light it');
+      need(/Turn/.test(card().textContent) && !card().hidden, 'the turn icon has no shortcut card');
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse' }));
+      pe('pointerdown', bx2, by2); pe('pointermove', bx2, by2 + 30); pe('pointermove', bx2, by2 + 60); pe('pointerup', bx2, by2 + 60); await wait(60);
+      need(l.rot > 10, 'dragging the turn icon did not turn the picture: ' + l.rot);
+      res.rot = l.rot;
+      undo(); T.selectLayer(T.design.layers.find(x => x.kind === 'media').id); T.refresh(); await wait(60);
+      const l3 = T.design.layers.find(x => x.kind === 'media'), B3 = rotBadges(l3)[1];
+      hover(cr.left + B3[0], cr.top + B3[1]); await wait(400);      // (the screenshot: the icon lit, its card up)
+      res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
       done();
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
@@ -1777,30 +1790,32 @@
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       need(!$$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'Properties still has a Depth section (the options bar has it now)');
       // the one Depth icon on the options bar; its menu items (#pop) by their words
-      const dbtn = () => $('#tfBar .depth-btn');
+      const dbtn = () => $('#tfBar .pic-btn');
       const item = label => $$('#pop button').find(b => b.textContent.includes(label));
       const popOpen = () => !$('#pop').hidden;
-      const menu = async () => { closePop(); dbtn().click(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
-      need(dbtn() && /find what is near and far/.test(dbtn().title), 'no Depth icon on the options bar of a picture');
+      const startDepth = () => { closePop(); dbtn().click(); const d = item('Depth'); if (!d) throw new Error(scene + ': no Depth row in the Picture tools menu'); d.click(); };
+      const menu = async () => { startDepth(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
+      const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
+      need(dbtn() && /Picture tools/.test(dbtn().title), 'no Picture tools icon on the options bar of a picture');
       window.__depthCalls = 0;
-      dbtn().click();
+      startDepth();
       if (scene === 'depth') {
         // Cancel while it works (the stub takes 300 ms): the icon shows the share done and cancels; nothing stored
         await until(() => dbtn() && /click to cancel/.test(dbtn().title) && /%/.test(dbtn().textContent), 15000, 'the Depth icon does not show the detection');
         dbtn().click();
-        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /find what is near/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /Picture tools/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
         await wait(400);
         need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
         need(!popOpen(), 'a cancelled detection opened the menu');
         need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
         window.__depthCalls = 0;
-        dbtn().click();
+        startDepth();
       }
       if (scene === 'depth-fail') {
         await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
         await wait(200);
-        need(dbtn() && /find what is near/.test(dbtn().title) && !popOpen(), 'the Depth icon cannot try again after a failure');
+        need(dbtn() && /Picture tools/.test(dbtn().title) && !popOpen(), 'the Picture tools icon cannot try again after a failure');
         res.ok = true; done(); return;
       }
       // when it is done the menu opens by itself
@@ -1828,7 +1843,7 @@
       item('Cut out').click(); await wait(150);
       need(T.design.layers.length === n0 + 1, 'Cut out did not add a layer');
       const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
-      need(top && top.kind === 'media' && top.depthMask && top.media.id === l.media.id && /\(near\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
+      need(top && top.kind === 'media' && dpart(top) && top.media.id === l.media.id && /\(cut out\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
       need(top.x === l.x && top.y === l.y, 'the cut-out layer moved');
       const cut = T.mediaFrame(top);
       need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the cut-out layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
@@ -1841,8 +1856,8 @@
       const fin = slider('Farthest');
       need(fin && slider('Nearest') && slider('Soft edge'), 'no Nearest / Farthest / Soft edge sliders for the cut-out layer');
       fin.value = 90; fin.dispatchEvent(new Event('input', { bubbles: true })); fin.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
-      need(Math.abs(top.depthMask.far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
-      need(!l.depthMask, 'the slider changed the original layer too');
+      need(Math.abs(dpart(top).far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
+      need(!l.mask, 'the slider changed the original layer too');
       closePop();
       // the mask follows a flipped, turned picture (it is part of the picture itself)
       top.flipX = true; top.rot = 30; T.refresh(); await wait(80);
@@ -1857,7 +1872,7 @@
       await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
       DEPTH.clear(); T.MEDIA.clear();
       await T.openProject(text); await wait(300);
-      const top2 = T.design.layers.find(x => x.depthMask);
+      const top2 = T.design.layers.find(x => x.mask);
       need(top2, 'the depth mask was not saved');
       T.mediaFrame(top2);
       await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2), 15000, 'the reopened split layer does not draw');
@@ -1959,15 +1974,516 @@
       await until(async () => !!(await mediaGet('depth:' + l.media.id)), 15000, 'the photo\'s depth was not stored');
       const rec = await mediaGet('depth:' + l.media.id);
       need(rec.source === 'iphone' && rec.w === 768, 'the stored record lost its source');
-      // the Depth icon says where it came from and opens its menu at once
+      // the Depth row of Picture tools says where it came from and opens its menu at once
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      const b = $('#tfBar .depth-btn');
-      need(b && /iPhone Portrait/.test(b.title), 'the Depth icon does not say the depth came with the photo: ' + (b && b.title));
+      $('#tfBar .pic-btn').click(); await wait(50);
+      const b = $$('#pop button').find(x => x.textContent.includes('Depth'));
+      need(b && /iPhone Portrait/.test(b.title), 'the Depth row does not say the depth came with the photo: ' + (b && b.title));
       b.click();
       await until(() => !$('#pop').hidden && /Cut out/.test($('#pop').textContent), 5000, 'the Depth menu did not open');
       need(window.__depthCalls === 0, 'the model ran for a photo that has its own depth');
       closePop();
       res.ok = true; res.corr = +corr.toFixed(4); res.map = e.map.w + 'x' + e.map.h;
+    } else if (scene === 'mask') {
+      // layer masks on pictures (app-vision.js), with the stub models: Picture tools > Depth > Keep only the near part adds a depth
+      // part to l.mask; the menu lists the parts with Grow, Soft edge, Invert, Clear; one undo step each; a tiny picture works;
+      // an old project's depthMask opens as a mask part, bad values clamped, unknown parts dropped
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
+      const popOpen = () => !$('#pop').hidden;
+      const picMenu = async () => { closePop(); $('#tfBar .pic-btn').click(); await until(() => popOpen() && item('Depth'), 15000, 'the Picture tools menu did not open'); };
+      const slide = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      await T.addMediaFiles([await pic(2400, 1800, '#3498db', 'Photo')], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      await picMenu();
+      item('Depth').click();
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && popOpen() && item('Keep only the near part'), 15000, 'Depth did not open its menu');
+      item('Keep only the near part').click(); await wait(100);
+      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'depth' && l.mask.parts[0].op === 'add' && !('depthMask' in l), 'Keep only the near part did not add a depth part: ' + JSON.stringify(l.mask));
+      let f = T.mediaFrame(l);
+      need(f && f.width === 2400 && f.height === 1800, 'the masked picture lost resolution');
+      need(px(f, 0.5, 0.05)[3] === 0 && px(f, 0.5, 0.95)[3] === 255, 'the depth part does not keep the near (bottom) part');
+      // the mask rows: the part, Grow, Soft edge, Invert, Clear
+      await picMenu();
+      need(item('Depth band'), 'the menu does not list the depth part');
+      const g = slider('Grow');
+      need(g && slider('Soft edge'), 'no Grow / Soft edge sliders');
+      need(px(T.mediaFrame(l), 0.5, 0.46)[3] < 128, 'the kept part reaches too far before Grow');
+      slide(g, 50); await wait(100);
+      need(l.mask.grow === 50, 'Grow did not set the mask: ' + l.mask.grow);
+      need(px(T.mediaFrame(l), 0.5, 0.46)[3] > 200, 'Grow 50 px did not widen the kept part');
+      await picMenu();
+      item('Invert mask').click(); await wait(100);
+      need(l.mask.invert === true, 'Invert did not set the mask');
+      f = T.mediaFrame(l);
+      need(px(f, 0.5, 0.05)[3] === 255 && px(f, 0.5, 0.95)[3] === 0, 'Invert did not swap the kept part');
+      await picMenu();
+      item('Clear mask').click(); await wait(100);
+      need(!l.mask && T.mediaFrame(l).tagName === 'IMG', 'Clear did not take the mask off');
+      undo(); await wait(150);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.mask && l.mask.invert === true && l.mask.grow === 50, 'one undo did not bring back the mask as it was: ' + JSON.stringify(l.mask));
+      // a tiny picture: a mask with grow and soft edge
+      await T.addMediaFiles([await pic(40, 30, '#e74c3c', 'Tiny')], [3000, 0]);
+      const tl = T.design.layers.find(x => x.kind === 'media' && x.media.name === 'Tiny.png');
+      T.mediaFrame(tl);
+      await until(() => T.MEDIA.get(tl.media.id)?.status === 'ready', 15000, 'the tiny picture did not load');
+      need(await detectDepth(tl), 'no depth for the tiny picture');
+      tl.mask = { parts: [{ kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'add' }], grow: 2, feather: 1, invert: false };
+      const tf = T.mediaFrame(tl);
+      need(tf && tf.width === 40 && tf.height === 30 && px(tf, 0.5, 0.95)[3] > 200 && px(tf, 0.5, 0.05)[3] < 60, 'the tiny picture does not mask');
+      // a part with no data: the whole mask is left off, never a wrong picture
+      tl.mask = { parts: [{ kind: 'cutout', op: 'add' }, { kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'subtract' }], grow: 0, feather: 0, invert: false };
+      T.mediaFrame(tl); await until(() => CUT.get(tl.media.id)?.checked, 15000, 'the cutout record was not looked up'); await wait(50);
+      need(T.mediaFrame(tl) && T.mediaFrame(tl).tagName === 'IMG', 'a mask with a missing first part drew something other than the plain picture');
+      tl.mask = { parts: [{ kind: 'depth', near: 1, far: 0.5, feather: 0.05, op: 'add' }], grow: 2, feather: 1, invert: false };
+      // old projects and bad values
+      await T.mediaPrepareEmbed();
+      const proj = JSON.parse(T.projectJSON());
+      const ml = proj.design.layers.find(x => x.id === l.id), mt = proj.design.layers.find(x => x.id === tl.id);
+      ml.mask = undefined; ml.depthMask = { near: 1, far: 0.4, feather: 0.1 };
+      mt.mask = { parts: [{ kind: 'nope' }, { kind: 'depth', near: 5, far: -1, feather: 3, op: 'xor' }, { kind: 'depth', op: 'subtract' }], grow: 999, feather: -4, invert: 'yes' };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const m1 = T.design.layers.find(x => x.id === l.id), m2 = T.design.layers.find(x => x.id === tl.id);
+      need(m1 && !('depthMask' in m1) && JSON.stringify(m1.mask.parts) === JSON.stringify([{ kind: 'depth', near: 1, far: 0.4, feather: 0.1, op: 'add' }]), 'an old depthMask did not open as a mask part: ' + JSON.stringify(m1 && m1.mask));
+      need(m2 && m2.mask.parts.length === 2 && m2.mask.parts[0].near === 1 && m2.mask.parts[0].far === 0 && m2.mask.parts[0].feather === 0.5 && m2.mask.parts[0].op === 'add' && m2.mask.parts[1].op === 'subtract', 'bad mask parts were not cleaned: ' + JSON.stringify(m2 && m2.mask.parts));
+      need(m2.mask.grow === 50 && m2.mask.feather === 0 && m2.mask.invert === true, 'bad mask settings were not clamped: ' + JSON.stringify(m2.mask));
+      T.mediaFrame(m1);
+      await until(() => T.MEDIA.get(m1.media.id)?.status === 'ready' && T.mediaFrame(m1), 15000, 'the reopened picture does not draw');
+      need(px(T.mediaFrame(m1), 0.5, 0.05)[3] === 0 && px(T.mediaFrame(m1), 0.5, 0.95)[3] === 255, 'the migrated mask does not draw');
+      T.selectLayer(m1.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'cutout' || scene === 'cutout-fail') {
+      // background removal (app-vision.js) with the stub model (?vision=stub: an ellipse in the middle; ?vision=fail): Picture tools >
+      // Remove background works (the button shows how far, a click cancels), then offers the three endings; the cutout is kept per
+      // picture file and travels inside a project file, so a reopened project draws it without the model
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const btn = () => $('#tfBar .pic-btn');
+      const start = () => { closePop(); btn().click(); const r = item('Remove background'); if (!r) throw new Error(scene + ': no Remove background row'); r.click(); };
+      await T.addMediaFiles([await pic(1200, 900, '#16a085', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const txt = newTextLayer('Hello', 100, 100);
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      window.__visionCalls = 0;
+      start();
+      if (scene === 'cutout-fail') {
+        await until(() => /Background removal failed/.test(document.body.textContent), 15000, 'no toast after a failed background removal');
+        need(!(await mediaGet('cut:' + l.media.id)), 'a failed run stored a cutout');
+        await wait(200);
+        need(btn() && /Picture tools/.test(btn().title) && !popOpen(), 'the button cannot try again after a failure');
+        res.ok = true; done(); return;
+      }
+      // cancel while it works: nothing stored, no error
+      await until(() => btn() && /click to cancel/.test(btn().title) && /%/.test(btn().textContent), 15000, 'the button does not show the work');
+      btn().click();
+      await until(() => CUT.get(l.media.id)?.status === 'none' && btn() && /Picture tools/.test(btn().title), 15000, 'Cancel did not stop the work');
+      await wait(400);
+      need(!/failed/.test(document.body.textContent), 'Cancel showed an error');
+      need(!(await mediaGet('cut:' + l.media.id)), 'a cancelled run stored a cutout');
+      // again, to the end: the endings open by themselves
+      window.__visionCalls = 0;
+      start();
+      await until(() => CUT.get(l.media.id)?.status === 'ready' && popOpen() && item('Mask this layer'), 15000, 'the endings did not open after the run');
+      need(await mediaGet('cut:' + l.media.id), 'the cutout was not stored');
+      need(item('Cut out to a new layer') && item('Put text behind it'), 'not all three endings');
+      const n0 = hist.length;
+      item('Mask this layer').click(); await wait(100);
+      need(hist.length === n0 + 1, 'Mask this layer was not one undo step');
+      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'cutout', 'no cutout part: ' + JSON.stringify(l.mask));
+      let f = T.mediaFrame(l);
+      need(f.width === 1200 && px(f, 0.5, 0.5)[3] === 255 && px(f, 0.02, 0.02)[3] === 0, 'the cutout mask does not keep the middle only');
+      // put behind: a copy above with the cutout, the text moved between the two; one undo step brings the old order back
+      undo(); await wait(150);
+      const l2 = T.design.layers.find(x => x.id === l.id);
+      need(!l2.mask, 'undo did not take the mask off');
+      T.selectLayer(l2.id); T.refresh(); await wait(100);
+      const order0 = T.design.layers.map(x => x.id).join();
+      closePop(); btn().click(); item('Remove background').click();
+      await until(() => popOpen() && item('Put text behind it'), 15000, 'a second click did not open the endings straight away');
+      need(window.__visionCalls === 1, 'the model ran again for a picture it already did: ' + window.__visionCalls);
+      item('Put text behind it').click(); await wait(150);
+      const names = T.design.layers.map(x => x.name), ip = T.design.layers.findIndex(x => x.id === l.id);
+      need(T.design.layers[ip + 1].kind === 'text' && /\(cut out\)$/.test(T.design.layers[ip + 2].name), 'the text is not between the picture and its cut-out: ' + names.join(' | '));
+      need(T.design.layers[ip + 2].mask.parts[0].kind === 'cutout', 'the cut-out copy has no cutout mask');
+      undo(); await wait(150);
+      need(T.design.layers.map(x => x.id).join() === order0, 'one undo did not bring the layers back as they were');
+      // the cutout travels in a project file: an emptied store and a cleared cache still draw it, with no model run
+      const l3 = T.design.layers.find(x => x.id === l.id);
+      checkpoint(); maskAddPart(l3, { kind: 'cutout' }); draw();
+      await T.mediaPrepareEmbed();
+      const text = T.projectJSON();
+      need(JSON.parse(text).media[l.media.id].cut, 'the project file does not carry the cutout');
+      await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
+      CUT.clear(); DEPTH.clear(); T.MEDIA.clear();
+      await T.openProject(text); await wait(300);
+      const l4 = T.design.layers.find(x => x.id === l.id);
+      T.mediaFrame(l4);
+      await until(() => T.MEDIA.get(l4.media.id)?.status === 'ready' && T.mediaFrame(l4) && T.mediaFrame(l4).tagName !== 'IMG', 15000, 'the reopened cutout does not draw');
+      f = T.mediaFrame(l4);
+      need(px(f, 0.5, 0.5)[3] === 255 && px(f, 0.02, 0.02)[3] === 0, 'the reopened cutout is wrong');
+      need(window.__visionCalls === 1, 'opening the project ran the model again');
+      T.selectLayer(l4.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'select') {
+      // Select object (app-vision.js) with the stub model (?vision=stub: a disc round each point, a hole round each Alt point, a box
+      // alone fills the box): Picture tools > Select object starts a picking step on the canvas; click adds, Alt+click removes, drag
+      // draws a box; Undo point; Enter masks the layer, Esc cancels; the endings are on the step's bar; a flipped picture picks
+      // what is drawn under the pointer; the selection travels inside a project file
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const at = (m, u, v) => m.data[Math.min(m.h - 1, Math.floor(v * m.h)) * m.w + Math.min(m.w - 1, Math.floor(u * m.w))];
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      // a point on the screen where the box of layer l is at (bu, bv) (box coordinates: 0..1 across its drawn box, before any flip)
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const click = async (l, bu, bv, alt) => { const p = scr(l, bu, bv); pe('pointerdown', p, alt); pe('pointerup', p, alt); await until(() => SEL && !SEL.busy, 15000, 'the mask did not update'); await wait(30); };
+      const drag = async (l, a, b) => { const p0 = scr(l, ...a), p1 = scr(l, ...b); pe('pointerdown', p0); pe('pointermove', [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]); pe('pointermove', p1); pe('pointerup', p1); await until(() => SEL && !SEL.busy, 15000, 'the box mask did not update'); await wait(30); };
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      const startSel = async l => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(50); $('#tfBar .pic-btn').click(); const r = item('Select object'); if (!r) throw new Error(scene + ': no Select object row'); r.click(); await until(() => SEL && SEL.embed && $('#visBar') && !$('#visBar').hidden, 15000, 'the picking step did not start'); };
+      await T.addMediaFiles([await pic(1000, 500, '#8e44ad', 'Photo')], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const txt = newTextLayer('Hello', 100, 100);
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      // click, Alt+click, Undo point, Enter
+      await startSel(l);
+      await click(l, 0.3, 0.5);
+      need(SEL.points.length === 1 && Math.abs(SEL.points[0].x - 0.3) < 0.02 && SEL.points[0].on, 'the click was not a point at 0.3: ' + JSON.stringify(SEL.points));
+      need(at(SEL.alpha, 0.3, 0.5) === 255 && at(SEL.alpha, 0.8, 0.5) === 0, 'the mask is not a disc round the point');
+      { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); inp.remove();
+        need(SEL && SEL.points.length === 1, 'Backspace typed in a field removed a point'); }
+      { const p = scr(l, 0.6, 0.5); cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: p[0], clientY: p[1], button: 1, buttons: 4, bubbles: true, pointerId: 1, isPrimary: true }));
+        const panned = T.drag && T.drag.k === 'pan';
+        cv.dispatchEvent(new PointerEvent('pointerup', { clientX: p[0], clientY: p[1], button: 1, buttons: 0, bubbles: true, pointerId: 1, isPrimary: true })); await wait(30);
+        need(panned, 'a middle-button press during the step did not pan');
+        need(SEL && SEL.points.length === 1 && !SEL.busy, 'a middle-button press added a point'); }
+      await click(l, 0.3, 0.5, true);
+      need(SEL.points.length === 2 && !SEL.points[1].on && at(SEL.alpha, 0.3, 0.5) === 0, 'Alt+click did not cut a hole');
+      bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 1, 15000, 'Undo point did not drop the last point'); await wait(30);
+      need(at(SEL.alpha, 0.3, 0.5) === 255, 'Undo point did not bring the disc back');
+      const n0 = hist.length;
+      key('Enter'); await wait(150);
+      need(!SEL && $('#visBar').hidden, 'Enter did not end the step');
+      need(hist.length === n0 + 1, 'Enter was not one undo step');
+      const part = l.mask && l.mask.parts[0];
+      need(part && part.kind === 'select' && part.points.length === 1 && part.op === 'add' && /^[\w-]+$/.test(part.id), 'Enter did not add a select part: ' + JSON.stringify(l.mask));
+      need(await mediaGet('sel:' + part.id), 'the selection was not stored');
+      let f = T.mediaFrame(l);
+      need(f.width === 1000 && px(f, 0.3, 0.5)[3] === 255 && px(f, 0.8, 0.5)[3] === 0, 'the select mask does not draw');
+      // Esc: nothing changes
+      await startSel(l);
+      await click(l, 0.7, 0.5);
+      const n1 = hist.length;
+      key('Escape'); await wait(150);
+      need(!SEL && $('#visBar').hidden && l.mask.parts.length === 1 && hist.length === n1, 'Esc changed something');
+      // a flipped picture: the click picks what is drawn under the pointer
+      checkpoint(); l.flipX = true; delete l.mask; T.refresh(); await wait(80);
+      await startSel(l);
+      await click(l, 0.2, 0.5);
+      need(Math.abs(SEL.points[0].x - 0.8) < 0.02, 'on a flipped picture the point is not where it is drawn: ' + SEL.points[0].x);
+      bar('Undo point').click(); await until(() => SEL && !SEL.busy && SEL.points.length === 0, 15000, 'Undo point failed');
+      // a box, then Put text behind it from the bar
+      await drag(l, [0.6, 0.2], [0.9, 0.8]);
+      need(SEL.box && Math.abs(SEL.box[0] - 0.1) < 0.02 && Math.abs(SEL.box[2] - 0.4) < 0.02, 'the box is not in picture coordinates: ' + JSON.stringify(SEL.box));
+      need(at(SEL.alpha, 0.25, 0.5) === 255 && at(SEL.alpha, 0.7, 0.5) === 0, 'the box mask is wrong');
+      bar('Put text behind').click(); await wait(150);
+      const ip = T.design.layers.findIndex(x => x.id === l.id), top = T.design.layers[ip + 2];
+      need(T.design.layers[ip + 1].kind === 'text' && top && top.mask && top.mask.parts[0].kind === 'select' && top.mask.parts[0].box, 'Put text behind did not cut out with the box: ' + T.design.layers.map(x => x.name).join(' | '));
+      { checkpoint(); l.warp = [0.5, 0.3, -0.4, 0.2, 0.6, -0.5, -0.2, 0.4];
+        const F = picFrame(l), [ax, ay] = tfPoint(l, l.x, l.y), k0 = [view.x + ax * view.z, view.y + ay * view.z];
+        need(Math.hypot(F.at(1, 0)[0] - k0[0], F.at(1, 0)[1] - k0[1]) < 0.5, 'the overlay frame of a distorted picture is not its box before the distortion');
+        delete l.warp; T.refresh(); }
+      // the selection travels inside a project file
+      await T.mediaPrepareEmbed();
+      const text = T.projectJSON(), sid = top.mask.parts[0].id;
+      need(JSON.parse(text).media[l.media.id].sel && JSON.parse(text).media[l.media.id].sel[sid], 'the project file does not carry the selection');
+      await new Promise(r2 => { const t = indexedDB.open('typegen-media'); t.onsuccess = () => { const tx = t.result.transaction('files', 'readwrite'); tx.objectStore('files').clear(); tx.oncomplete = r2; }; });
+      SELMAP.clear(); T.MEDIA.clear();
+      await T.openProject(text); await wait(300);
+      const top2 = T.design.layers.find(x => x.id === top.id);
+      T.mediaFrame(top2);
+      await until(() => T.MEDIA.get(top2.media.id)?.status === 'ready' && T.mediaFrame(top2) && T.mediaFrame(top2).tagName !== 'IMG', 15000, 'the reopened selection does not draw');
+      f = T.mediaFrame(top2);
+      need(px(f, 0.25, 0.5)[3] === 255 && px(f, 0.7, 0.5)[3] === 0, 'the reopened selection is wrong');
+      T.selectLayer(top2.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'relight') {
+      // Relight (app-vision.js) with the stub sphere depth (?vision=stub-sphere): Picture tools > Relight works out depth and opens its
+      // menu; Light on lights the picture from its normals (one side of the sphere brighter than the other); Find light; a point light's
+      // handle drags on the canvas; a text layer with a material and a drop shadow above the picture takes the picture's light (Light
+      // from picture, live); without either it says so; the picture file never changes; relight and lightFrom are saved
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const pe = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, pointerId: 1, isPrimary: true }));
+      await T.addMediaFiles([await pic(800, 600, '#808080', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const blob0 = T.MEDIA.get(l.media.id).blob;
+      const txt = newTextLayer('Hi', 100, 100);
+      txt.material = { ...LT.newMaterial(), type: 'plastic' };
+      txt.shadow = { ...SHADOW_DEF, on: true, x: 0.2, y: 0.3 };
+      font.design.layers.push(txt);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const relightMenu = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Relight'); if (!r) throw new Error(scene + ': no Relight row'); r.click(); await until(() => popOpen() && item('Light on'), 15000, 'the Relight menu did not open'); };
+      await relightMenu();
+      need(DEPTH.get(l.media.id)?.status === 'ready', 'Relight did not work out the depth first');
+      item('Light on').click(); await wait(150);
+      need(l.relight && l.relight.on && l.relight.type === 'sun', 'Light on did not switch the light on: ' + JSON.stringify(l.relight));
+      let f = T.mediaFrame(l);
+      need(f && f.tagName !== 'IMG' && f.width === 800 && f.height === 600, 'the relit picture is not drawn at full size');
+      const a = px(f, 0.65, 0.35)[0], b = px(f, 0.35, 0.65)[0];
+      need(Math.abs(a - b) > 20, 'one side of the sphere is not lit more than the other: ' + a + ' / ' + b);
+      // Find light
+      await relightMenu();
+      item('Find light').click(); await wait(150);
+      need(l.relight.found && Number.isFinite(l.relight.found.angle) && Number.isFinite(l.relight.found.height), 'Find light did not find a light: ' + JSON.stringify(l.relight));
+      // a point light: its handle drags on the canvas
+      await relightMenu();
+      item('Point light').click(); await wait(150);
+      need(l.relight.type === 'point', 'Point light did not switch the type');
+      closePop(); T.refresh(); await wait(50);
+      const x0 = l.relight.x, y0 = l.relight.y, r = cv.getBoundingClientRect(), [hx, hy] = picFrame(l).at(x0, y0);
+      const n0 = hist.length;
+      pe('pointerdown', [r.left + hx, r.top + hy]); pe('pointermove', [r.left + hx + 40, r.top + hy + 20]); pe('pointerup', [r.left + hx + 40, r.top + hy + 20]); await wait(80);
+      need(l.relight.x > x0 + 0.01 && l.relight.y > y0 + 0.005, 'dragging the handle did not move the point light: ' + x0 + ',' + y0 + ' -> ' + l.relight.x + ',' + l.relight.y);
+      need(hist.length === n0 + 1, 'dragging the handle was not one undo step');
+      need(T.design.layers.find(x => x.id === l.id) === l && T.drag === null, 'the handle drag moved the picture instead');
+      { const [hx2, hy2] = picFrame(l).at(l.relight.x, l.relight.y), n2 = hist.length;
+        pe('pointerdown', [r.left + hx2, r.top + hy2]); pe('pointerup', [r.left + hx2, r.top + hy2]); await wait(30);
+        need(hist.length === n2, 'a click on the light handle without moving it made an undo step'); }
+      // Light from picture: the text takes the picture's light, live
+      checkpoint(); l.relight.type = 'sun'; l.relight.angle = 0.5; l.relight.height = 0.6; draw();
+      const lf = PROC_ITEMS.find(k => k.key === 'lightFrom');
+      need(lf && lf.only(txt) && !lf.only(l), 'no Light from picture effect for text (or it is offered on a picture)');
+      checkpoint(); lf.add(txt); draw(); await wait(50);
+      need(Math.abs(txt.material.light - 0.5) < 1e-9 && Math.abs(txt.material.lightH - 0.6) < 1e-9, 'the text material did not take the light: ' + txt.material.light + ' / ' + txt.material.lightH);
+      const d0 = Math.hypot(0.2, 0.3), d1 = Math.hypot(txt.shadow.x, txt.shadow.y);
+      need(Math.abs(d1 - d0) < 1e-6 && txt.shadow.x * Math.cos(0.5) + txt.shadow.y * Math.sin(0.5) < -0.9 * d0, 'the drop shadow does not fall away from the light: ' + txt.shadow.x + ',' + txt.shadow.y);
+      l.relight.angle = 2.0; draw();
+      need(Math.abs(txt.material.light - 2.0) < 1e-9, 'the text did not follow a change of the picture light');
+      l.flipX = true; draw();
+      need(Math.abs(Math.cos(txt.material.light) - Math.cos(Math.PI - 2.0)) < 1e-6 && Math.abs(Math.sin(txt.material.light) - Math.sin(Math.PI - 2.0)) < 1e-6, 'a flipped picture did not flip the text light: ' + txt.material.light);
+      l.flipX = false; draw();
+      l.mask = { parts: [{ kind: 'depth', near: 1, far: 0, feather: 0.05, op: 'add' }], grow: 0, feather: 0, invert: false };
+      const lm1 = px(T.mediaFrame(l), 0.65, 0.35)[0]; l.relight.angle = 2.0 + Math.PI; const lm2 = px(T.mediaFrame(l), 0.65, 0.35)[0];
+      need(Math.abs(lm1 - lm2) > 15, 'a masked picture did not follow a change of its light: ' + lm1 + ' / ' + lm2);
+      delete l.mask; l.relight.angle = 2.0; draw();
+      { T.duplicateLayer(l.id); await wait(50);
+        const dup = T.design.layers.find(x => x.kind === 'media' && x !== l);
+        need(dup && dup.relight && dup.relight !== l.relight, 'Duplicate shares the light with the original');
+        font.design.layers.splice(font.design.layers.indexOf(dup), 1);
+        const tdup = (T.duplicateLayer(txt.id), T.design.layers.find(x => x.kind === 'text' && x !== txt && x.text === txt.text));
+        need(tdup && tdup.lightFrom !== txt.lightFrom, 'Duplicate shares Light from picture with the original');
+        font.design.layers.splice(font.design.layers.indexOf(tdup), 1);
+        txt.lightFrom.on = false; draw();
+        need(!('lightH' in txt.material), 'switching Light from picture off left its light height on the material');
+        txt.lightFrom.on = true; draw(); }
+      // without a material or a drop shadow it says so
+      const bare = newTextLayer('Bare', 300, 300);
+      font.design.layers.push(bare);
+      lf.add(bare); await wait(50);
+      need(/material or a drop shadow/.test(document.body.textContent), 'no word that Light from picture needs a material or a drop shadow');
+      // the picture file never changes; the light is saved
+      need(T.MEDIA.get(l.media.id).blob === blob0 && (await mediaGet(l.media.id)).blob.size === blob0.size, 'relighting changed the picture file');
+      const proj = JSON.parse(T.serialize()), pl = proj.design.layers.find(x => x.id === l.id), pt = proj.design.layers.find(x => x.id === txt.id);
+      need(pl.relight && pl.relight.on && pl.relight.type === 'sun' && Math.abs(pl.relight.angle - 2.0) < 1e-6 && pl.relight.found, 'the light was not saved: ' + JSON.stringify(pl.relight));
+      need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
+      T.selectLayer(l.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'surface' || scene === 'surface-curved') {
+      // Text on a surface (app-vision.js). surface: stub depth = a floor (near at the bottom) with a near disc at (0.75, 0.5); a click on
+      // the floor sets the text's perspective corners (narrower at the top, centred on the click), one undo step; Hide behind nearer
+      // things hides the text over the disc only, follows the picture when it moves, and switches off when the picture goes; saved.
+      // surface-curved: stub depth = a sphere: no flat surface, the text is left as it was.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const popOpen = () => !$('#pop').hidden;
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y]) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, pointerId: 1, isPrimary: true }));
+      await T.addMediaFiles([await pic(1000, 750, '#95a5a6', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const t = newTextLayer('MMMMMMMM', l.x + l.w * 0.1, l.y - l.h * 0.3);
+      t.color = '#000000';
+      font.design.layers.push(t);
+      T.refresh(); await wait(50);
+      t.size *= 0.7 * l.w / boxOf(t).w; T.refresh(); await wait(50);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const before = JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null });
+      const startSurface = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Put text on a surface'); if (!r) throw new Error(scene + ': no Put text on a surface row'); r.click(); await until(() => SURF && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'the surface step did not start'); };
+      await startSurface();
+      if (scene === 'surface') {
+        const p0 = scr(l, 0.5, 0.5), keep = font.design.layers.slice();
+        font.design.layers.splice(font.design.layers.indexOf(l), 1);
+        pe('pointerdown', p0); pe('pointerup', p0); await wait(150);
+        need(font.design.layers.length === keep.length - 1 && !font.design.layers.some(x => x.kind === 'text' && x !== t), 'a click after the picture was deleted placed a text');
+        font.design.layers.splice(0, font.design.layers.length, ...keep); T.refresh();
+        await startSurface();
+      }
+      const n0 = hist.length;
+      const p = scr(l, 0.5, 0.5);
+      pe('pointerdown', p); pe('pointerup', p); await wait(150);
+      need(!SURF, 'the click did not end the step');
+      if (scene === 'surface-curved') {
+        need(/No flat surface/.test(document.body.textContent), 'no word that there is no flat surface there');
+        need(JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null }) === before && hist.length === n0, 'the text changed on a curved surface');
+        res.ok = true; done(); return;
+      }
+      need(Array.isArray(t.warp) && t.warp.length === 8, 'the text has no perspective corners');
+      need(hist.length === n0 + 1, 'placing was not one undo step');
+      const q = worldQuad(t), top = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), bottom = Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]);
+      need(top < bottom * 0.97, 'the text does not narrow towards the far edge: top ' + top + ' bottom ' + bottom);
+      const cx = q.reduce((s, c) => s + c[0], 0) / 4, cy = q.reduce((s, c) => s + c[1], 0) / 4, at = [l.x + l.w * 0.5, l.y + l.h * 0.5];
+      need(Math.abs(cx - at[0]) < l.w * 0.03 && Math.abs(cy - at[1]) < l.h * 0.05, 'the text is not centred on the click: ' + [cx, cy] + ' vs ' + at);
+      need(popOpen() && item('Hide behind nearer things'), 'no Hide behind nearer things after placing');
+      // ink of the text over a picture point (bu, bv), drawn on its own: the largest alpha in a small window there
+      const inkAt = (bu, bv) => {
+        const s = 1000 / l.w, c = document.createElement('canvas'); c.width = 1000; c.height = 750;
+        const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -l.x * s, -l.y * s);
+        paintLayer(g, t, true);
+        const d = g.getImageData(Math.round(bu * 1000) - 12, Math.round(bv * 750) - 6, 24, 12).data;
+        let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m;
+      };
+      need(inkAt(0.75, 0.5) > 100 && inkAt(0.4, 0.5) > 100, 'the text does not cover both test points before hiding');
+      item('Hide behind nearer things').click(); await wait(100);
+      need(t.occlude && t.occlude.layer === l.id && t.occlude.plane && Number.isFinite(t.occlude.plane.a), 'Hide behind nearer things did not set the occlusion: ' + JSON.stringify(t.occlude));
+      need(inkAt(0.75, 0.5) === 0, 'the text still shows over the nearer disc');
+      need(inkAt(0.4, 0.5) > 100, 'the text is hidden on the floor too');
+      // the hidden area follows the picture
+      l.x += l.w * 0.1; T.refresh(); await wait(50);
+      need(inkAt(0.75, 0.5) === 0, 'the hidden area did not move with the picture (sampled where the disc is now)');
+      // saved
+      const proj = JSON.parse(T.serialize()), pt = proj.design.layers.find(x => x.id === t.id);
+      need(pt.occlude && pt.occlude.layer === l.id && Array.isArray(pt.warp), 'the occlusion or the corners were not saved: ' + JSON.stringify(pt.occlude));
+      // the picture goes: the occlusion switches off quietly
+      font.design.layers.splice(font.design.layers.indexOf(l), 1); T.refresh(); await wait(50);
+      need(inkAt(0.85, 0.5) > 100 || inkAt(0.75, 0.5) > 100, 'with the picture gone the text is still hidden');
+      // undo all the way back: the text as it was
+      while (hist.length > n0) undo();
+      await wait(100);
+      const t2 = T.design.layers.find(x => x.id === t.id);
+      need(JSON.stringify({ x: t2.x, y: t2.y, warp: t2.warp || null }) === before, 'undo did not bring the text back as it was');
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'erase') {
+      // Erase (app-vision.js) with the stub model (?vision=stub: the painted part takes the mean colour of the rest): Picture tools >
+      // Erase starts painting on the picture ([ ] size, Alt paints back); Enter fills it in: a new picture file, pixels far from the
+      // paint unchanged, its depth map carried over, the mask kept, one undo step back to the old file; Esc during the work keeps
+      // nothing; nothing painted = nothing done; Object mode erases a clicked object; Detect again works the maps out afresh
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const mkPic = () => new Promise(r2 => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#ff0000'; g.fillRect(340, 270, 120, 60); c.toBlob(b => r2(new File([b], 'Photo.png', { type: 'image/png' })), 'image/png'); });
+      const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.naturalWidth || src.width; c.height = src.naturalHeight || src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const stroke = (l, a, b, alt) => { const n = 8; pe('pointerdown', scr(l, ...a), alt); for (let i = 1; i <= n; i++) pe('pointermove', scr(l, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n), alt); pe('pointerup', scr(l, ...b), alt); };
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      const painted = () => { const m = ERASE && ERASE.paint; if (!m) return 0; const d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; };
+      await T.addMediaFiles([await mkPic()], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      need(await detectDepth(l), 'no depth before erasing');
+      l.mask = { parts: [{ kind: 'depth', near: 1, far: 0, feather: 0.05, op: 'add' }], grow: 0, feather: 0, invert: false };
+      const mask0 = JSON.stringify(l.mask), id0 = l.media.id;
+      const startErase = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Erase'); if (!r) throw new Error(scene + ': no Erase row'); r.click(); await until(() => ERASE && $('#visBar') && !$('#visBar').hidden, 15000, 'the erase step did not start'); };
+      await startErase();
+      const s0 = ERASE.size;
+      { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true })); inp.remove();
+        need(ERASE.size === s0, '] typed in a field changed the brush'); }
+      for (let i = 0; i < 6; i++) key(']');
+      need(ERASE.size > s0 * 2, '] did not make the brush bigger: ' + s0 + ' -> ' + ERASE.size);
+      key('['); need(ERASE.size < s0 * 4, '[ did not make the brush smaller');
+      // nothing painted: Enter does nothing
+      key('Enter'); await wait(150);
+      need(l.media.id === id0 && /Paint over/.test(document.body.textContent), 'Enter with nothing painted did something');
+      // Alt paints back
+      stroke(l, [0.42, 0.5], [0.58, 0.5]);
+      need(painted() > 0, 'painting left no mark');
+      stroke(l, [0.42, 0.5], [0.58, 0.5], true);
+      need(painted() === 0, 'Alt did not paint back: ' + painted());
+      // paint over the red square and erase it
+      for (const v of [0.46, 0.5, 0.54]) stroke(l, [0.4, v], [0.6, v]);
+      const n0 = hist.length;
+      key('Enter');
+      await until(() => !ERASE && l.media.id !== id0, 15000, 'Enter did not erase');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the erased picture did not load');
+      need(hist.length === n0 + 1, 'erasing was not one undo step');
+      const img = T.MEDIA.get(l.media.id).img, c = px(img, 0.5, 0.5), far = px(img, 0.05, 0.05);
+      need(c[1] > 150 && c[2] > 150, 'the red square is still there: ' + [...c]);
+      need(far[0] === 255 && far[1] === 255 && far[2] === 255, 'a pixel far from the paint changed: ' + [...far]);
+      need((img.naturalWidth || img.width) === 800, 'the erased picture lost its size');
+      need(await mediaGet('depth:' + l.media.id), 'the depth map was not carried over to the new file');
+      need(JSON.stringify(l.mask) === mask0, 'the mask changed');
+      need(await mediaGet(id0), 'the old file is gone');
+      undo(); await wait(150);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.media.id === id0, 'undo did not bring the old file back');
+      { await startErase();
+        stroke(l, [0.08, 0.1], [0.12, 0.1]); stroke(l, [0.88, 0.9], [0.92, 0.9]);
+        const c0 = window.__visionCalls || 0;
+        key('Enter');
+        await until(() => !ERASE && l.media.id !== id0, 15000, 'two spots did not erase');
+        need((window.__visionCalls || 0) - c0 === 2, 'two far-apart spots were not filled one crop each: ' + ((window.__visionCalls || 0) - c0) + ' runs');
+        undo(); await wait(150); l = T.design.layers.find(x => x.kind === 'media'); }
+      // Esc during the work keeps nothing
+      await startErase();
+      for (const v of [0.46, 0.5, 0.54]) stroke(l, [0.4, v], [0.6, v]);
+      key('Enter'); await wait(20); key('Escape');
+      await wait(600);
+      need(l.media.id === id0 && !ERASE && $('#visBar').hidden, 'Esc during the work did not stop it');
+      // Object mode: a click picks what to erase
+      await startErase();
+      bar('Object').click(); await wait(30);
+      const p = scr(l, 0.5, 0.5); pe('pointerdown', p); pe('pointerup', p);
+      await until(() => ERASE && !ERASE.busy && painted() > 0, 15000, 'Object mode did not mark the object');
+      key('Enter');
+      await until(() => !ERASE && l.media.id !== id0, 15000, 'Object mode did not erase');
+      // Detect again
+      closePop(); T.selectLayer(l.id); T.refresh(); await wait(30);
+      $('#tfBar .pic-btn').click();
+      need(item('Detect again'), 'no Detect again row');
+      item('Detect again').click();
+      await until(() => DEPTH.get(l.media.id)?.status === 'busy', 15000, 'Detect again did not start');
+      depthCancel(l); await wait(500);
+      need((await mediaGet('depth:' + l.media.id))?.data && DEPTH.get(l.media.id)?.status === 'ready', 'a cancelled Detect again lost the depth map');
+      closePop(); $('#tfBar .pic-btn').click(); await wait(30);
+      const calls = window.__visionCalls || 0;
+      item('Detect again').click();
+      await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
+      T.selectLayer(l.id); T.refresh();
+      res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

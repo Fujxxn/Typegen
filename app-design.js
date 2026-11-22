@@ -311,6 +311,7 @@ function paintWarped(c, l, forExport, k) {
     const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
+  if (l.occlude && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha *= l.opacity;
@@ -383,6 +384,7 @@ function scratchFor(c) {
 // A layer on an artboard (app-boards.js) is cut at the board's edge unless the board's clip is off. only: draw just the
 // layers of that board (its PNG export).
 function drawDesignLayers(c, forExport, only) {
+  if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
   const ls = font.design.layers;
   let moving = false;
   for (let i = 0; i < ls.length;) {
@@ -432,6 +434,7 @@ function drawDesignOverlay() {
     ctx.stroke();
   }
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
+  if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
   drawRulers();
   placeTextEditor();
@@ -452,6 +455,8 @@ function drawSelection() {
   ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
   ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   for (const [x, y] of [...k, ...mediaSides(l)]) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  drawRotBadges(l);                     // a turn icon out from each corner (app-transform.js)
+  ctx.lineWidth = 1; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0d99ff';
   if (l.kind === 'text' && textLayout(l).over) {      // text that does not fit its box: a red mark on the bottom-right corner
     const [ox, oy] = k[2];
     ctx.save(); ctx.fillStyle = '#f24822'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
@@ -465,7 +470,7 @@ function drawSelLabel(l, k, mode) {
   ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   const bx = boxOf(l);
   const low = k.reduce((m, q) => (q[1] > m[1] ? q : m), k[0]);      // (under the lowest corner, wherever the turn put it)
-  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : '') + (mode !== 'free' ? `  · ${tfModeName(mode)}` : ''), Math.min(...k.map(q => q[0])), low[1] + 16);
+  ctx.fillText((l.kind === 'text' ? `${Math.round(l.size * Z100)} px` : `${Math.round(bx.w * Z100)} × ${Math.round(bx.h * Z100)}`) + (l.rot ? `  ${Math.round(l.rot * 10) / 10}°` : '') + (mode !== 'free' ? `  · ${tfModeName(mode)}` : ''), Math.min(...k.map(q => q[0])) + 16, low[1] + 16);      // (clear of the corner's turn icon)
 }
 
 /* ----- rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked ----- */
@@ -764,7 +769,8 @@ function duplicateLayer(id) {
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
-    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.depthMask ? { depthMask: { ...l.depthMask } } : {}), x: l.x + 1, y: l.y + 1 };
+    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
+  for (const k of ['relight', 'lightFrom', 'occlude', 'shadow', 'adj', 'outline', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;
@@ -811,7 +817,7 @@ function designMenu(e) {
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    depthIsPic(l) && { svg: depthSvg('depth'), label: 'Depth…', run: () => { setTool('move'); selectLayer(l.id); depthOpen(l, e.clientX, e.clientY); } },
+    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { setTool('move'); selectLayer(l.id); picMenu(l, e.clientX, e.clientY); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
     l && 'sep',

@@ -170,7 +170,7 @@ async function seeThru(l, x, y) {
     const id = layerId('m'), name = (l.media.name.replace(/\.[^.]+$/, '') || 'picture').slice(0, 30) + ' see-through.png';
     MEDIA.set(id, { status: 'ready', type: 'image', img: r.img, pw: r.w, ph: r.h, blob: null });
     checkpoint();
-    const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') || k === 'depthMask' ? undefined : v)));
+    const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') || k === 'depthMask' || k === 'mask' ? undefined : v)));
     Object.assign(copy, { id: layerId('M'), name: l.name.slice(0, 30) + ' (see-through)', visible: true, seeThru: st,
       media: { id, type: 'image', name, pw: r.w, ph: r.h } });
     l.visible = false;

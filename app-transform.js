@@ -191,13 +191,47 @@ function skewDragMove(p, e, l) {
   drawSoon();
 }
 
-/* ----- turning from just outside a corner ----- */
+/* ----- turning from just outside a corner: a small round turn icon sits there, out along the corner's diagonal ----- */
+const ROT_BADGE = { out: 17, r: 8 };    // screen px: how far out from the corner, and the icon's radius
+let rotBadgeHover = -1;                 // the corner whose turn icon the pointer is over (drawn lit)
+// the four icons' centres on the screen: from the outline's middle out through each corner
+function rotBadges(l) {
+  const k = mediaCorners(l), mx = k.reduce((s, q) => s + q[0], 0) / 4, my = k.reduce((s, q) => s + q[1], 0) / 4;
+  return k.map(([x, y]) => { const dx = x - mx, dy = y - my, d = Math.hypot(dx, dy) || 1; return [x + dx / d * ROT_BADGE.out, y + dy / d * ROT_BADGE.out]; });
+}
+const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y]) => Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
+function drawRotBadges(l) {
+  if (tfModeOf(l) === 'warp') return;
+  ctx.save();
+  const B = rotBadges(l);
+  B.forEach(([x, y], i) => {
+    const on = i === rotBadgeHover, a = Math.atan2(y - B[(i + 2) % 4][1], x - B[(i + 2) % 4][0]);      // (outwards, away from the opposite corner)
+    ctx.beginPath(); ctx.arc(x, y, ROT_BADGE.r, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#0d99ff' : 'rgba(255, 255, 255, 0.92)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#0d99ff'; ctx.stroke();
+    ctx.strokeStyle = on ? '#fff' : '#0d99ff'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const r = 4, a0 = a - Math.PI * 0.75, a1 = a + Math.PI * 0.75;      // three quarters of a circle round the outer side, an arrowhead at its end
+    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+    const ex = x + r * Math.cos(a1), ey = y + r * Math.sin(a1), t = a1 + Math.PI / 2;      // (the tangent at the arc's end)
+    ctx.beginPath();
+    ctx.moveTo(ex + 2.6 * Math.cos(t - 2.4), ey + 2.6 * Math.sin(t - 2.4)); ctx.lineTo(ex, ey); ctx.lineTo(ex + 2.6 * Math.cos(t + 2.4), ey + 2.6 * Math.sin(t + 2.4));
+    ctx.stroke();
+  });
+  ctx.restore();
+}
 function cornerRotAt(p, l) {
   if (!l || l.locked || !l.visible) return false;
+  if (rotBadgeAt(p, l) >= 0) return true;
   const u = { x: (p.sx - view.x) / view.z, y: (p.sy - view.y) / view.z };
   if (inOutline(l, u.x, u.y)) return false;
   return mediaCorners(l).some(([x, y]) => { const d = Math.hypot(p.sx - x, p.sy - y); return d > HANDLE + 3 && d <= HANDLE + 18; });
 }
+// the pointer over a turn icon lights it
+cv.addEventListener('pointermove', e => {
+  const i = !drag && designing() && tool === 'move' ? rotBadgeAt(gpos(e), selMedia()) : -1;
+  if (i !== rotBadgeHover) { rotBadgeHover = i; draw(); }
+});
+cv.addEventListener('pointerleave', () => { if (rotBadgeHover >= 0) { rotBadgeHover = -1; draw(); } });
 
 /* ----- the shortcut card: hover a handle a moment and it lists what each key does there ----- */
 // A frosted-glass card beside the pointer, 250 ms after it settles on a handle (corner, side, round handle, just outside

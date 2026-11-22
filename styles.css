@@ -1601,8 +1601,13 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .ly-tog > svg { display: block; width: 15px; height: 15px; }
 #boardBar .ly-tog[data-label]::after { content: none; }
 /* the Depth icon on a picture's options bar: while it detects, the share done beside a cancel cross */
-#tfBar .depth-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
-#tfBar .depth-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+#tfBar .pic-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
+.vis-bar { position: fixed; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-size: var(--fs-body); }
+.vis-bar[hidden] { display: none; }
+.vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; }
+.vis-bar button:disabled { opacity: .35; }
+#tfBar .pic-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+
 
 /* ---------- the transform shortcut card (app-transform.js): frosted glass beside a hovered handle ---------- */
 .tf-hint { position: fixed; z-index: 40; pointer-events: none; min-width: 176px; padding: 6px; border-radius: 10px;

@@ -240,7 +240,7 @@ function shade(alpha, w, h, pxPerUnit, material) {
 
   const tint = hex(material.tint || preset.tint).map(toLin);
   const k = mix(0.22, 1.25, sat(material.depth ?? 0.6));                               // how steep the form is
-  const ang = material.light ?? -0.8, el = 50 * Math.PI / 180;
+  const ang = material.light ?? -0.8, el = material.lightH ?? 50 * Math.PI / 180;      // (lightH: the light's height, radians; set from a picture's light, app-vision.js)
   const lx = Math.cos(ang) * Math.cos(el), ly = Math.sin(ang) * Math.cos(el), lz = Math.sin(el);
   const hl = Math.hypot(lx, ly, lz + 1), hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl;   // half vector (viewer straight on)
   const l2 = Math.hypot(lx, ly) || 1, sx = lx / l2, sy = ly / l2;
