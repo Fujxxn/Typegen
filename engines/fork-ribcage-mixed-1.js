@@ -1073,6 +1073,19 @@ function ribInk(path, p, w, seed) {
   if (p.side === 'left') A = A.map(() => -1); else if (p.side === 'right') A = A.map(() => 1);
   else A = A.map(a => { if (Math.abs(a) > 0.2) last = Math.sign(a); return Math.abs(a) > 0.2 ? a : last * Math.max(0.6, Math.abs(a)); });
   for (let pass = 0; pass < 2; pass++) { const a2 = A.slice(); for (let i = 1; i < n - 1; i++) a2[i] = (A[i - 1] + 2 * A[i] + A[i + 1]) / 4; A = a2; }
+  // Mixed: which way the ribs arc (user: "rib arc direction is still wrong"). Measured on the reference's own traced
+  // claws (rib-seeds.js `line`, 47 of them): every one points within about 45 degrees of straight down the page, wherever
+  // on the loop it sits - at the top they come down over the body, on the upright arms they sweep down as chevrons. So
+  // the cage is seen from one fixed place and its ribs hang toward the bottom of the page: the rib side is the side of
+  // the stroke that faces down (normal (-ty, tx) . down = tx), and the roll is how far the stroke runs sideways
+  // (sideways: seen from the side, spine on top, ribs hanging under it; up or down the page: seen from the back, ribs
+  // both sides, swept down). Both replace the bend-driven values above, for Mixed only.
+  if (p.style === 'mixed') {
+    let TXs = T.map(t => t[0]);
+    for (let pass = 0; pass < 6; pass++) { const r2 = TXs.slice(); for (let i = 1; i < n - 1; i++) r2[i] = (TXs[i - 1] + 2 * TXs[i] + TXs[i + 1]) / 4; TXs = r2; }
+    if (p.side !== 'left' && p.side !== 'right') A = TXs.map(x => (x >= 0 ? 1 : -1) * Math.max(0.6, Math.min(1, Math.abs(x) * 4)));
+    RM = TXs.map(x => sm((Math.abs(x) - 0.15) / 0.55));
+  }
   // the grid: fine enough for a rib to be several cells across, bounded so a long stroke stays quick
   // how far out from the centre line the ink can reach, in half widths: the reference's claws (Claw, Mixed) hang about
   // two body widths past the edge, so the field reaches twice as far for them as for the sharp arcs
@@ -1323,6 +1336,8 @@ function ribInk(path, p, w, seed) {
           let top = 0; for (const v of wob) top = Math.max(top, Math.abs(v));
           const k = top > 1e-4 ? 0.085 / top : 0; wob = wob.map(v => v * k);
         }
+        // (the sweep along the body goes the way that is down the page; on a level run, a little back along the stroke)
+        const sdir = clamp(ty * 3 - 0.5 * (1 - Math.min(1, Math.abs(ty) * 3)), -1, 1);
         const NS = 20, w0 = (wTop > 0 ? clamp(wTop / 2, 0.012, 0.024) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.55 * flat);
         C = { n: NS, px: [], py: [], hw: [], far: far || (half && flat < 0.5) };   // (far: the layer under the main ribs - the far ribs and the short ribs between two pairs)
         for (let m = 0; m < NS; m++) {
@@ -1330,7 +1345,7 @@ function ribInk(path, p, w, seed) {
           const wf = wob ? tt * (wob.length - 1) : 0, wi = wob ? Math.min(wob.length - 2, Math.floor(wf)) : 0, wv = wob ? wob[wi] + (wob[wi + 1] - wob[wi]) * (wf - wi) : 0;
           // (its tip turns a little the way the stroke runs: the ribs of the reference end in a small foot)
           const foot = 0;
-          const un = R * (sig * s1 * cr + c1 * sr) + wv * R, z = R * (sig * s1 * sr - c1 * cr), ut = -sw * R * c1 * 0.7 - chev * R * s1 - curl * R * tt * tt * tt + kz * z + foot;
+          const un = R * (sig * s1 * cr + c1 * sr) + wv * R, z = R * (sig * s1 * sr - c1 * cr), ut = sdir * (sw * R * c1 * 0.7 + chev * R * s1 + curl * R * tt * tt * tt) - sdir * kz * z + foot;
           C.px.push(sx + nx * sgn * un + tx * ut); C.py.push(sy0 + ny * sgn * un + ty * ut);
           // a sickle: slim where it leaves the spine, fullest a third of the way, easing down, blunt at the tip
           let prof = tt < 0.3 ? 0.7 + 0.3 * sm(tt / 0.3) : tt < 0.85 ? 1 - 0.22 * (tt - 0.3) / 0.55 : 0.78 * (0.5 + 0.5 * Math.pow((1 - tt) / 0.15, 0.6));
