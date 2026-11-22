@@ -253,12 +253,13 @@ void main() {
   }
   // ---- the spine
   float narrow = sm((hw / hw0 - 0.3) / 0.35);
+  if (uMix == 1) narrow = max(narrow, 1.0 - sm(s / (0.25 * L)));   // (Mixed: the body is there right up to the head)
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
     float cbM = 1.0 - 0.7 * thinB, flatH = 1.0 - sm(rollH / 0.3), zg = 0.03 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.45 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.22 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.25 * organic * nA + 0.18 * nB) * nzS + (0.24 * max(0.0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * max(0.0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.13 * organic * nA + 0.1 * nB) * nzS + (0.13 * max(0.0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -276,7 +277,7 @@ void main() {
     float net = (wall * B / cz * (0.6 + 0.8 * (nB * 0.5 + 0.5)) - (d2 - d1)) * 0.5 * cz + 0.012 * B * organic * nD;
     if (nD > 0.35 && d2 - d1 < 0.45) net = max(net, (wall * B / cz * 0.5 - (d2 - d1) * 0.35) * cz * 0.5 * (nD - 0.35) / 0.3);
     if (uHasCells == 1 && uQuick == 0) {
-      float hr = (uMix == 1 ? 0.7 : 0.6) + 0.25 * v1.x;
+      float hr = (uMix == 1 ? 0.4 : 0.6) + 0.25 * v1.x;
       net = max(net, -shapeSd(int(v1.y), v1.z, v1.w, (wx - c1x) * cz, (wy - c1y) * cz, hr * cz));
     }
     float lr = v0.z;
@@ -285,7 +286,7 @@ void main() {
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
     float flatC = 1.0 - sm(rollH / 0.3);
-    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - max(max(0.15, 0.25 * flatC), 0.5 * sm(((1.0 - sm(s / (L * 0.5))) * (1.0 - sm((rollH - 0.3) / 0.4)) - 0.3) / 0.2))) * hw);   // (the channel the spinal column lies in)
+    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - max(max(0.15, 0.25 * flatC), 0.0)) * hw);   // (the channel the spinal column lies in)
   }
   // ---- spray
   float dropSd = -INF;

@@ -1324,9 +1324,9 @@ function ribInk(path, p, w, seed) {
       }
       const hwM = fiM >= 0 ? at(HW, fiM) : 0;
       const flat0 = fiM >= 0 ? 1 - sm(at(RM, fiM) / 0.3) : 0;   // 1 on a straight run: the cage seen from the back, both sides alike
-      if (fiM >= 0 && hwM > hw0 * (at(S, fiM) < 0.3 * L ? 0.3 : 0.62) && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.92 : 0.4 + 0.45 * flat0) : (k8 & 7) === 0 ? 1 : 0.9 * (1 - 0.25 * flat0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
+      if (fiM >= 0 && hwM > hw0 * (at(S, fiM) < 0.3 * L ? 0.3 : 0.62) && rnd(kr, 22) < (far ? ((k8 & 7) === 2 ? 0.5 + 0.45 * flat0 : 0.08 + 0.77 * flat0) : (k8 & 7) === 0 ? 1 : 0.9 * (1 - 0.25 * flat0))) {   // (a straight run: half as many ribs, fatter, a rib's width apart)
         const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], nx = -ty, ny = tx;
-        const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), rho = 0.2 * sm(roll / 0.3) + 1.1 * Math.pow(roll, 2.5), cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? -1 : 1;
+        const sgn = at(A, fiM) < 0 ? -1 : 1, roll = at(RM, fiM), rho = 0.2 * sm(roll / 0.3) + 1.1 * Math.pow(roll, 2.5), cr = Math.cos(rho), sr = Math.sin(rho), sig = far ? (roll < 0.25 ? -1 : sm((roll - 0.25) / 0.25)) : 1;   // (far rib: the other side seen from the back; with the near ribs once the cage rolls - half rolled it used to swing out and back as a loop)
         // (rib length swells and falls smoothly along the body and runs down toward both ends of the stroke: the fringe of
         //  the reference has a smooth outline, neighbours differ only a little; now and then one stands out)
         const ef = kq / 5, e0 = Math.floor(ef), eu = sm(ef - e0), envN = rnd(e0, 61) * (1 - eu) + rnd(e0 + 1, 61) * eu, sA = at(S, fiM);
@@ -1341,8 +1341,10 @@ function ribInk(path, p, w, seed) {
         let R = hwM * ((1.05 + 0.45 * envN) * (1 - flat) + (0.82 + 0.25 * envN) * flat + 0.1 * (rnd(kq, 40) - 0.5) * (1 - 0.5 * flat)) * lenS * (sA < L - sA ? 0.72 + 0.28 * sm(sA / (B * 1.2)) : 0.55 + 0.45 * sm((L - sA) / (B * 1.6))) * (p.claws / 0.72) * Math.min(1.7 / lenS, 1 + lng * (0.3 + 0.2 * rnd(kq, 39))) * (far ? 0.78 : 1);
         // (ribs that hang to the INSIDE of a bend - under a hump - all aim at the bend's centre: longer than the bend is
         //  wide they run into one point, a fan. There a rib is kept shorter than the bend's radius.)
-        { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / Math.abs(kk))); }
-        const thMax = Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat), sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0.8 * flat, curl = 0.28 * flat;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
+        { const kk = at(K, fiM), inside = (kk > 0 ? -1 : 1) !== sgn; if (inside && Math.abs(kk) > 1e-6) R = Math.max(0.3 * hwM, Math.min(R, 0.4 / (Math.abs(kk) * Math.max(0.12, 1 - 0.7 * roll)))); }   // (eased by the turn toward page-down: parallel ribs do not meet)
+        // (a hoop seen partly from the back comes round and heads home again: drawn that far it is a closed loop standing
+        //  off the body. A rib stops where its distance from the spine stops growing, a touch past it.)
+        const thMax = Math.min(sig >= 0 ? Math.PI - Math.atan2(sig * cr, sr) + (roll > 0.8 ? 0.12 : -0.12) : Math.atan2(-sig * cr, sr) - 0.05, Math.PI * ((far ? 0.6 + 0.16 * rnd(kr, 41) : half ? 0.7 + 0.16 * rnd(kr, 41) : 0.74 + 0.2 * rnd(kr, 41)) * (1 - flat) + (0.4 + 0.16 * rnd(kr, 41)) * flat)), sw = 0.5 + 0.1 * envN - 0.14 * flat, kz = 0.24, chev = 0.8 * flat, curl = 0.28 * flat;   // (neighbours lean and bend alike, so they lie side by side and do not cross)
         const v0 = -0.45 * roll, sx = at(PX, fiM) + nx * sgn * v0 * hwM, sy0 = at(PY, fiM) + ny * sgn * v0 * hwM;   // the spine: toward the inside as the cage rolls
         // its own unevenness: one of the reference's claws, as a small sideways wander (every seed in turn)
         let wob = null;
@@ -1364,7 +1366,7 @@ function ribInk(path, p, w, seed) {
         // (over the top of a hump the uphill end is on both sides toward the crest, so the bows would lean in on each
         //  other and the ribs pinch into a fan - seen on the user's wave drawn in the app. There the bow is mostly let go.)
         const fA = phiAt(kq - 2), fB = phiAt(kq + 2), hump = fA >= 0 && fB >= 0 ? clamp((T[clamp(Math.floor(fB), 0, n - 1)][1] - T[clamp(Math.floor(fA), 0, n - 1)][1]) * 2.5, 0, 1) : 0;
-        const upS = -clamp(ty * 3, -1, 1), bowA = (0.3 - 0.1 * flat) * (1 - 0.8 * hump);
+        const upS = -clamp(ty * 3, -1, 1), bowA = (0.3 - 0.1 * flat) * (1 - 0.8 * hump) * (0.2 + 0.8 * sm((roll - 0.3) / 0.4));   // (a part-rolled rib is short across the body: the same bow along it bulged out and came back as a bubble, so the bow grows with the roll)
         const NS = 20, w0 = (wTop > 0 ? clamp(wTop * 0.6, 0.0145, 0.028) : 0.0145 + 0.008 * rnd(kr, 37)) * B * Math.sqrt(hwM / hw0) * (far ? 0.9 + 0.1 * flat : 1) * (1 + 0.1 * flat);
         // (item 12, neighbours parallel: hung square to the stroke, ribs round the outside of a bend fan apart, where the
         //  reference's lie side by side. The direction a rib hangs is turned from the stroke's normal toward straight down
@@ -1378,7 +1380,7 @@ function ribInk(path, p, w, seed) {
           // (its tip turns a little the way the stroke runs: the ribs of the reference end in a small foot)
           const foot = 0;
           const jit = m > 1 && m < NS - 2 ? (rnd(kr, 140 + m) - 0.5) * 0.022 * R : 0;      // (a small unsteadiness of the hand, point by point)
-          const un = R * (sig * s1 * cr * (far ? 1 + 0.3 * midR : 1) + c1 * sr) + wv * R + jit, z = R * (sig * s1 * sr - c1 * cr), ut = sdir * (0.2 * sw * R * c1 + chev * R * s1) + upS * bowA * R * Math.sin(Math.PI * Math.min(1, tt * 1.08)) - sdir * kz * z + foot;
+          const un = R * (sig * s1 * cr + c1 * sr) + wv * R + jit, z = R * (sig * s1 * sr - c1 * cr), ut = sdir * (0.2 * sw * R * c1 + chev * R * s1) + upS * bowA * R * Math.sin(Math.PI * Math.min(1, tt * 1.08)) - sdir * kz * z + foot;
           C.px.push(sx + hx * un + ax * ut); C.py.push(sy0 + hy * un + ay * ut);
           // a sickle: slim where it leaves the spine, fullest a third of the way, easing down, blunt at the tip
           let prof = tt < 0.3 ? 0.7 + 0.3 * sm(tt / 0.3) : tt < 0.85 ? 1 - 0.22 * (tt - 0.3) / 0.55 : 0.78 * (0.5 + 0.5 * Math.pow((1 - tt) / 0.15, 0.6));
@@ -1400,14 +1402,14 @@ function ribInk(path, p, w, seed) {
         // breaks (a width below zero is a gap): the far rib is seen in pieces; the tip of a near rib often lies loose as a
         // dash; seen from the back a rib may float clear of the spine as a capsule
         const gap = -0.013 * B;
-        if (far) { if (rnd(kr, 50) < 0.42 * (1 - flat)) C.hw[8 + Math.floor(rnd(kr, 51) * 7)] = gap; if (flat > 0.5 && rnd(kr, 54) < 0.3) C.hw[2] = gap; if (flat > 0.5 && rnd(kr, 52) < 0.5) C.hw[NS - 4 - Math.floor(rnd(kr, 53) * 2)] = gap; }
+        if (far) { if (rnd(kr, 50) < 0.2 * (1 - flat)) C.hw[8 + Math.floor(rnd(kr, 51) * 7)] = gap; if (flat > 0.5 && rnd(kr, 54) < 0.3) C.hw[2] = gap; if (flat > 0.5 && rnd(kr, 52) < 0.5) C.hw[NS - 4 - Math.floor(rnd(kr, 53) * 2)] = gap; }
         else {
           if ((k8 & 7) === 4) for (let m = 0; m < 3; m++) C.hw[m] = gap;   // (the rib between two rib pairs starts outside the webbing: a shorter claw between two ribs)
-          if (rnd(kr, 52) < 0.3 + 0.35 * flat) C.hw[flat > 0.5 ? NS - 4 : NS - 7 - Math.floor(rnd(kr, 53) * 2)] = gap;      // the tip lies loose as a dash (with its barb)
-          if (rnd(kr, 55) < 0.16 * (1 - flat)) C.hw[6 + Math.floor(rnd(kr, 56) * 5)] = gap;      // a break in the middle of the rib
+          if (rnd(kr, 52) < 0.18 + 0.47 * flat) C.hw[flat > 0.5 ? NS - 4 : NS - 7 - Math.floor(rnd(kr, 53) * 2)] = gap;      // the tip lies loose as a dash (with its barb)
+          if (rnd(kr, 55) < 0.07 * (1 - flat)) C.hw[6 + Math.floor(rnd(kr, 56) * 5)] = gap;      // a break in the middle of the rib
           if (roll < 0.45 && rnd(kr, 54) < 0.3) C.hw[2] = gap;
         }
-        { const g0 = (1 - sm(sA / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) > 0.4 ? 6 : roll < 0.5 ? 4 : 2; for (let m = 0; m < g0; m++) C.hw[m] = gap;      // (near and far: a rib starts outside the spine's channel)
+        { const g0 = roll < 0.5 ? 4 : 2; for (let m = 0; m < g0; m++) C.hw[m] = gap;      // (near and far: a rib starts outside the spine's channel)
         }
         const mg = 0.05 * B;
         C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
@@ -1538,11 +1540,11 @@ function ribInk(path, p, w, seed) {
     const fiM = phiAt(kp), hwM = fiM >= 0 ? at(HW, fiM) : 0, roll = fiM >= 0 ? at(RM, fiM) : 0;
     // (toward the head of an upright run the vertebrae are seen face-on and big: a column of large rounded cells, one
     //  to three rib pairs - the reference's left side)
-    const headF = fiM >= 0 ? (1 - sm(at(S, fiM) / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) : 0, bigV = headF > 0.4;
+    const headF = fiM >= 0 ? (1 - sm(at(S, fiM) / (L * 0.5))) * (1 - sm((roll - 0.3) / 0.4)) : 0, bigV = false;   // (taken out: an outlined solid that size reads as a stamped box however uneven; the reference's are holes in a mass. headF kept for a later try.)
     if (fiM >= 0 && hwM > hw0 * 0.62 && (bigV ? ((kp % 3) + 3) % 3 === 0 : kp % 2 === 0 || roll < 0.3)) {       // (one bone to two rib pairs, so there is a clear gap between bones)
       const i = clamp(Math.floor(fiM), 0, n - 1), tx = T[i][0], ty = T[i][1], sgn = at(A, fiM) < 0 ? -1 : 1, ix = ty * sgn, iy = -tx * sgn;   // toward the inside
       const flatK = 1 - sm(roll / 0.3), v0 = -0.45 * roll + 0.03 * flatK * (((kp % 2) + 2) % 2 === 0 ? 1 : -1), cx = at(PX, fiM) - ix * v0 * hwM, cy = at(PY, fiM) - iy * v0 * hwM;
-      const bead = roll < 0.3, hl = p.spacing * 2 * hwM * (bigV ? 0.3 : bead ? 0.025 : 0.3), W = hwM * (bigV ? 0.36 : bead ? 0.175 : 0.09) * (0.85 + 0.3 * rnd(kp, 75));
+      const bead = roll < 0.3, hl = p.spacing * 2 * hwM * (bigV ? 0.45 : bead ? 0.025 : 0.3), W = hwM * (bigV ? 0.27 : bead ? 0.145 : 0.09) * (0.85 + 0.3 * rnd(kp, 75));
       const P = cellPolys.length ? cellPolys[dealSeed(cellPolys, 'rib.cells', kp * 3 + 1)] : null, pr = x => P ? clamp(halfAt(P, x) * 1.25, 0.5, 1.2) : 1;
       const proc = roll > 0.3 && rnd(kp, 70) < 0.85 && rnd(Math.floor(kp / 8), 74) < 0.9;
       C = { n: 5, px: [], py: [], hw: [] };
@@ -1550,7 +1552,15 @@ function ribInk(path, p, w, seed) {
         const Lk = hwM * (0.5 + 0.28 * rnd(kp, 71)) * (0.4 + 0.6 * roll), lean = -0.25 + 0.2 * (rnd(kp, 72) - 0.5), sc = Math.sqrt(hwM / hw0) * (0.8 + 0.4 * rnd(kp, 73)) * B;
         [[-hl, 0, W * pr(-0.6)], [0, 0, W * pr(0)], [hl, 0, W * pr(0.6)], [hl, 0.55, 0.013 * sc], [hl, 1, 0.042 * sc]].forEach(([al, ou, w]) => {
           C.px.push(cx + tx * (al + lean * ou * Lk) + ix * ou * Lk); C.py.push(cy + ty * (al + lean * ou * Lk) + iy * ou * Lk); C.hw.push(w); });
-      } else [-1, -0.5, 0, 0.5, 1].forEach(u => { C.px.push(cx + tx * hl * u); C.py.push(cy + ty * hl * u); C.hw.push(W * pr(u * 0.7)); });
+      } else if (bead || bigV) [0, 1, 2, 3, 4].forEach(j => {
+        // a blob, not a box: five uneven discs set ROUND a middle (not in a row - a row of discs is a capsule, and a
+        // capsule reads as a stamped rounded rectangle), a little longer along the body, each sized off the dealt seed
+        const ang = j * 1.2566 + (rnd(kp, 81 + j) - 0.5) * 1.1, rr = W * 0.4 * (0.55 + 0.9 * rnd(kp, 86 + j)), el = bigV ? 1.45 : 1.15;
+        C.px.push(cx + tx * Math.cos(ang) * rr * el + ix * Math.sin(ang) * rr); C.py.push(cy + ty * Math.cos(ang) * rr * el + iy * Math.sin(ang) * rr);
+        C.hw.push(W * (0.5 + 0.32 * rnd(kp, 76 + j)) * (0.8 + 0.2 * pr(Math.cos(ang) * 0.7))); });
+      else [-1, -0.5, 0, 0.5, 1].forEach((u, j) => {      // (on a bend: a slim uneven swelling of the cord)
+        const off = j > 0 && j < 4 ? (rnd(kp, 81 + j) - 0.5) * 0.4 * W : 0, ell = [0.48, 0.86, 1, 0.82, 0.44][j] * (0.85 + 0.3 * rnd(kp, 76 + j));
+        C.px.push(cx + tx * hl * u + ix * off); C.py.push(cy + ty * hl * u + iy * off); C.hw.push(W * ell * (0.75 + 0.25 * pr(u * 0.7))); });
       const mg = 0.05 * B;
       C.bx0 = Math.min(...C.px) - mg; C.bx1 = Math.max(...C.px) + mg; C.by0 = Math.min(...C.py) - mg; C.by1 = Math.max(...C.py) + mg;
     }
@@ -1638,13 +1648,14 @@ function ribInk(path, p, w, seed) {
     }
     // ---- the spine: a sponge of thin cell walls (a Voronoi network, shaken by the noise) between and across the ribs,
     // with a solid lump here and there; it stops at a lumpy line, leaving the outer cells open as ragged stubs
-    const narrow = sm((hw / hw0 - 0.3) / 0.35);                 // the spine dies out where the body narrows to a comb
+    const narrow = MX ? Math.max(sm((hw / hw0 - 0.3) / 0.35), 1 - sm(s / (0.25 * L))) : sm((hw / hw0 - 0.3) / 0.35);   // (Mixed: the body is there right up to the head - without it the head's ribs hung loose as a tangle)
+                    // the spine dies out where the body narrows to a comb
     const ce = (coreW * (1 + 0.2 * p.organic * nA) + (outer ? 0 : p.fringe * (0.18 * (nB + 0.6) + 0.22 * Math.max(0, nD)))) * narrow;
     // (Mixed: the lattice is the inner half - out to its lumpy edge on the inside, stopping raggedly about the middle on the claw side)
     // (Mixed: the webbing round the spine, which lies toward the inside as the cage rolls: a lumpy edge on the far side
     //  of the spine, thinning raggedly into the ribs on the near side)
     const cbM = 1 - 0.7 * thinB, flatH = 1 - sm(rollH / 0.3), zg = 0.03 * flatH * (Math.abs(((phi / 2) % 1 + 1) % 1 * 2 - 1) * 2 - 1), nzS = 1 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag, a rib pair a turn)
-    const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.22 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.25 * p.organic * nA + 0.18 * nB) * nzS + (0.24 * Math.max(0, nD) + 0.1 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
+    const v0H = -0.45 * rollH + zg, bodySd = MX ? Math.min(vS - (v0H - 0.5 * cbM - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS - 0.1 * Math.max(0, -nD) * rollH), v0H + (0.45 + 0.05 * flatH + 0.35 * rollH) * cbM + (0.13 * p.organic * nA + 0.1 * nB) * nzS + (0.13 * Math.max(0, nD) + 0.05 * nC) * rollH - vS) * hw * (narrow > 0 ? 1 : -1) : (ce - au) * hw;
     let coreSd = -Infinity;
     if (narrow > 0 && bodySd > -hw * 0.2) {
       const pore = MX ? p.pore * 1.05 : p.pore, cz = pore * 2 * hw, wx = phi * p.spacing / pore + 0.35 * p.organic * nA, uw = u + 0.07 * p.organic * nC, wy = uw * (1 + 1.1 * uw * uw) / (2 * pore);
@@ -1659,7 +1670,7 @@ function ribInk(path, p, w, seed) {
       let net = (p.wall * B / cz * (0.6 + 0.8 * (nB * 0.5 + 0.5)) - (d2 - d1)) * 0.5 * cz + 0.012 * B * p.organic * nD;
       if (nD > 0.35 && d2 - d1 < 0.45) net = Math.max(net, (p.wall * B / cz * 0.5 - (d2 - d1) * 0.35) * cz * 0.5 * (nD - 0.35) / 0.3);
       if (cellPolys.length && !quick) {                        // the hole itself has the shape of one of the reference's cells
-        const hr = (MX ? 0.7 : 0.6) + 0.25 * rand01(c1, seed + 51);
+        const hr = (MX ? 0.4 : 0.6) + 0.25 * rand01(c1, seed + 51);   // (Mixed: small holes - the band is a lumpy mass, not a net)
         net = Math.max(net, -seededShape(cellPolys, c1, (wx - c1x) * cz, (wy - c1y) * cz, hr * cz, 61));
       }
       // a loose island floating in the cell, or (less often) the cell filled solid
@@ -1673,7 +1684,7 @@ function ribInk(path, p, w, seed) {
       //  on the user's drawing in the app.)
       // (items 21 to 24: on a bend too there is a channel, a thin one, so the spinal cord shows as a line with white
       //  either side; the inner strip is wider now, so it does not break into dashes as the first channel's did)
-      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - Math.max(0.15, 0.25 * flatH, 0.5 * sm(((1 - sm(s / (L * 0.5))) * (1 - sm((rollH - 0.3) / 0.4)) - 0.3) / 0.2))) * hw);
+      if (MX) coreSd = Math.min(coreSd, (Math.abs(vS - v0H) - Math.max(0.15, 0.25 * flatH, 0)) * hw);
     }
     // ---- spray: a dot or dash flicked off the end of a rib, on its own line
     let dropSd = -Infinity;
