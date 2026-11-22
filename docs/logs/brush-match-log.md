@@ -2270,3 +2270,11 @@ Open: whether this is the direction the user meant; p.side left / right still fo
 User, with the same spot marked on our render and on the reference: "see how its curved wrong for us". Ours ran straight out and kicked sideways at the tip; the reference's rib leaves over a shoulder, bulges and comes back under.
 Its fork only, geometry only: the sweep that grew toward the tip is all but gone (0.2 of it) and a bow is added along the stroke, toward the end that is up the page: upS x (0.3 - 0.1 x flat) x R x sin(pi x 1.08 tt), nothing where the stroke is level. On the traced claws the bulge switches side at the body's low point (x about 250 to 260 in the reference), which this gives.
 Reference stretch 0.205 / 0.234 (was 0.226 / 0.236). Card: 0.051 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Side by side of the marked spot: passes/ribcage/mixed-bow-1.png.
+
+## Change: Ribcage Mixed, a fuller body and the spinal cord — 2026-11-22
+User, on their own Mixed drawing (after Mixed was made the default): "Yes, body and spine". Its fork; rib-gpu.js follows.
+- Lattice wider: on a bend out to 0.45 + 1.3 x roll on the rib side (was 1.15); on an upright run a band of 0.75 either side of the spine with most of its lumpy edge back (was a thin cord of 0.13), so the arms are a holed body again with the ribs and rung cells in it.
+- Spinal cord: a thin line (0.035 half widths) down the middle of the channel, threading the vertebrae, on both sides of the calculation.
+- Vertebrae: fatter and shorter (0.22 wide, 0.12 half long, in half widths), channel 0.34 either side.
+Reference stretch 0.206 / 0.209 (was 0.205 / 0.234). Card: 0.033 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Sheet: passes/ribcage/mixed-spine-1.png, arm close-up mixed-spine-1-closeup.png.
+Seen in the close-up: the cord joins bones, rib roots and lattice into one outline, so the spine reads as a wavy white channel with blocks either side rather than as separate bones on a cord. On upright arms the wider body hides most of the short chevron ribs.
