@@ -253,11 +253,11 @@ void main() {
   // ---- the spine
   float narrow = sm((hw / hw0 - 0.3) / 0.35);
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
-  float bodySd = (ce - au) * hw;
+  float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
     float flatH = 1.0 - sm(rollH / 0.3), zg = 0.13 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.7 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
-    float v0H = -0.25 * rollH + zg;
-    bodySd = min(vS - (v0H - 0.4 + 0.27 * flatH - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 - 0.32 * flatH + 0.95 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    float v0H = -0.45 * rollH + zg; v0HM = v0H;
+    bodySd = min(vS - (v0H - 0.4 + 0.27 * flatH - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 - 0.32 * flatH + 1.15 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -283,6 +283,7 @@ void main() {
     else if (lr < lumps * 1.6) net = max(net, uHasDots == 1 ? shapeSd(uNCells + int(v2.x), v2.y, v2.z, (wx - c1x) * cz, (wy - c1y) * cz, (0.07 + 0.08 * v0.w) * cz)
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
+    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - 0.27) * hw);   // (the channel the spinal column lies in)
   }
   // ---- spray
   float dropSd = -INF;
@@ -296,12 +297,12 @@ void main() {
   float sd = max(min(max(max(ribSd, coreSd), max(dropSd, clawInk)), moatSd), layerSd);
   if (uMix == 1) {                                             // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
     float knobInk = -INF;
-    if (thinB < 0.5 && rollH > 0.25 && vS < 0.2) for (int j = -3; j <= 3; j++) {
+    if (thinB < 0.5 && vS < 0.4) for (int j = -3; j <= 3; j++) {
       int ki = krM + j - uKrA;
       if (ki < 0 || ki >= uNKnob) continue;
       knobInk = max(knobInk, clawSd(X0, Y0, uKnobBase + ki));
     }
-    float gM = 0.006 * B * (1.0 - sm(bodySd / (0.12 * hw)));   // (no gap round a rib inside the webbing: its root runs into the lattice)
+    float gM = 0.006 * B;   // (no gap round a rib inside the webbing: its root runs into the lattice)
     sd = max(max(min(min(max(max(ribSd, coreSd), max(dropSd, max(farInk, knobInk))), moatSd), abs(-clawInk - gM) - gM), layerSd), clawInk);
   }
   sd = min(sd, min(s + B * 0.08 * (1.0 + nB), L - s + B * 0.1 * (1.0 + nA)));

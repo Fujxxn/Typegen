@@ -206,7 +206,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Backspace` | app-hud.js:949 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
 | `Tab` | app-hud.js:950 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:963 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
-| `tf` `type` | app-layers.js:323 | `if ((k === 'tf' && l.kind !== 'media') \|\| (k === 'type' && l.kind !== 'text')) continue;` |
+| `tf` `type` `letters` | app-layers.js:323 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
 | `proc` | app-layers.js:329 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
 | `Enter` | app-colours.js:56 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `ArrowDown` `ArrowUp` | app-commands.js:95 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
