@@ -255,9 +255,9 @@ void main() {
   float ce = (coreW * (1.0 + 0.2 * organic * nA) + (outer ? 0.0 : fringe * (0.18 * (nB + 0.6) + 0.22 * max(0.0, nD)))) * narrow;
   float bodySd = (ce - au) * hw, v0HM = 0.0;
   if (uMix == 1) {
-    float flatH = 1.0 - sm(rollH / 0.3), zg = 0.13 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
+    float flatH = 1.0 - sm(rollH / 0.3), zg = 0.07 * flatH * (abs(fract(phi / 2.0) * 2.0 - 1.0) * 2.0 - 1.0), nzS = 1.0 - 0.3 * flatH;   // (a straight run: the spine is a thin cord in a zigzag)
     float v0H = -0.45 * rollH + zg; v0HM = v0H;
-    bodySd = min(vS - (v0H - 0.4 - 0.1 * flatH - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
+    bodySd = min(vS - (v0H - 0.5 - 0.08 * rollH - (0.1 * nB + 0.06 * nC) * nzS), v0H + 0.45 + 0.05 * flatH + 0.35 * rollH + (0.25 * organic * nA + 0.18 * nB) * nzS - vS) * hw * (narrow > 0.0 ? 1.0 : -1.0);
   }
   float coreSd = -INF;
   if (narrow > 0.0 && bodySd > -hw * 0.2) {
@@ -284,7 +284,7 @@ void main() {
       : (0.05 + 0.08 * v0.w - d1 * (1.0 + 0.6 * nC)) * cz);
     coreSd = min(bodySd, net);
     float flatC = 1.0 - sm(rollH / 0.3);
-    if (uMix == 1 && flatC > 0.15) coreSd = min(coreSd, (abs(vS - v0HM) - 0.34 * flatC) * hw);   // (the channel the spinal column lies in)
+    if (uMix == 1) coreSd = min(coreSd, (abs(vS - v0HM) - max(0.15, 0.26 * flatC)) * hw);   // (the channel the spinal column lies in)
   }
   // ---- spray
   float dropSd = -INF;
@@ -297,7 +297,7 @@ void main() {
   }
   float sd = max(min(max(max(ribSd, coreSd), max(dropSd, clawInk)), moatSd), layerSd);
   if (uMix == 1) {                                             // near ribs (and rungs) over the far ribs, the webbing and the vertebra knobs
-    float knobInk = narrow > 0.0 && thinB < 0.5 && rollH > 0.3 ? (0.035 - abs(vS - v0HM)) * hw : -INF;   // (the spinal cord: a thin line threading the vertebrae)
+    float knobInk = narrow > 0.0 && thinB < 0.5 ? (0.03 - abs(vS - v0HM)) * hw : -INF;   // (the spinal cord: a thin line threading the vertebrae)
     if (thinB < 0.5 && vS < 0.4) for (int j = -3; j <= 3; j++) {
       int ki = krM + j - uKrA;
       if (ki < 0 || ki >= uNKnob) continue;

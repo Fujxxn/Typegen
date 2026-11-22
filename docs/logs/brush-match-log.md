@@ -2329,3 +2329,11 @@ User: "12, 13 and 14". Its fork only, geometry only.
 - 14, breaks: three near ribs in ten have the tip lying loose as a dash (with its barb), one in six a break in the middle; four far ribs in ten are broken (were two).
 Bottom close-up, reference beside render: passes/ribcage/mixed-items12-14-bottom.png; overview: mixed-items12-14.png. Seen: under the bottom the ribs now hang side by side with breaks and loose dashes, as the reference's do; mine are a little wider and more ragged than the reference's.
 Card: 0.04 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok.
+
+## Change: Ribcage Mixed, the spine: items 21 to 24 — 2026-11-22
+User: "Spine: 21 to 24". Its fork; rib-gpu.js follows the channel, cord and inner edge.
+- 21, the cord: there is a thin channel on bends too (0.15 half widths either side of the spine line) with the cord in it (0.03), white either side; the inner strip of the band is wider (to 0.5), so it holds together where the first channel's strip broke into dashes. On a bend the vertebrae are slim swellings of the cord (0.09). Ribs, near and far, start outside the channel (their first 2 points a gap; 4 where the roll is under 0.5), so rib roots no longer cross the cord.
+- 22 / 24, upright runs: the cord is drawn there too and follows the zigzag (the seam), with a bead (0.16) at every corner, one a rib pair, wherever the roll is under 0.3 (was 0.15). Zigzag 0.07 either side and channel 0.26 (first tried 0.13 and 0.34: big cells, unlike the reference's small blobs).
+- 23, big vertebrae near the head: unchanged in size; clearer only in that rib roots stay out of the channel.
+Seen on the tiles (passes/ribcage/mixed-spine2-tiles.png, reference left): under a bend the spine now reads as a line with a row of small cells between the inner strip and the rib roots. On the upright arm there is a wavy seam with long cells beside it - NOT the reference's dense column of small rounded blobs; 22 is still open. 23 not checked on a tile.
+Card: 0.027 % of ink differs. as-locked: only rib-mixed changed; check.js 7 ok. Overview: passes/ribcage/mixed-spine2.png.
