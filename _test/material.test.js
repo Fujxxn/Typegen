@@ -75,3 +75,56 @@ test('light height: unset is the old 50 degrees exactly; a higher light brighten
   const high = M.shade(a, W, H, 30, mat('plastic', { lightH: 80 * Math.PI / 180 })), low = M.shade(a, W, H, 30, mat('plastic', { lightH: 20 * Math.PI / 180 }));
   assert.ok(lum(high) > lum(low) + 10, 'top face: high ' + lum(high) + ' low ' + lum(low));
 });
+
+/* ----- Growth surfaces: part heights and creases, Gel (glow), Bone, stipple ----- */
+const crypto = require('node:crypto');
+const ringBar = () => { const W2 = 140, H2 = 90, a = new Uint8ClampedArray(W2 * H2); for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const r = Math.hypot(x - 70, y - 45); if (Math.abs(r - 30) <= 9 || (y > 40 && y < 50 && x > 20 && x < 120)) a[y * W2 + x] = 255; } return a; };
+const sha = px => crypto.createHash('sha1').update(Buffer.from(px)).digest('hex').slice(0, 16);
+// recorded from material.js before the Growth surfaces were added
+const GOLDEN = { chrome: 'e3e12871173382ce', liquid: '5d751ed5e8d4478a', plastic: 'a65b716f4f434195', polycarbon: '3763574137564f41', pencil: '3ab5d5505fd1eb44' };
+test('no extra, no stipple: every existing material renders as before', () => {
+  for (const t of Object.keys(GOLDEN)) assert.equal(sha(M.shade(ringBar(), 140, 90, 20, { ...M.PRESETS[t], type: t })), GOLDEN[t], t);
+});
+// two tubes crossing at right angles in 120 x 120; the mask is their union
+const crossMask = () => { const a = new Uint8ClampedArray(120 * 120); for (let y = 0; y < 120; y++) for (let x = 0; x < 120; x++) if (Math.abs(y - 60) <= 12 || Math.abs(x - 60) <= 12) a[y * 120 + x] = 255; return a; };
+const crossOps = () => [{ kind: 'bone', profile: { type: 'tube', h: 12, w: 24, along: [0, 60, 120, 60] } }, { kind: 'bone', profile: { type: 'tube', h: 12, w: 24, along: [60, 0, 60, 120] } }];
+test('crossing parts leave a crease along the seam', () => {
+  const H2 = M.heightWithParts(crossMask(), 120, 120, 20, crossOps());
+  // on the diagonal through the crossing the two tubes are equally high: a valley there, compared with just off it
+  const seam = H2[(60 + 8) * 120 + 60 + 8], off = H2[(60 + 8) * 120 + 60 + 2];
+  assert.ok(seam < off - 0.5, `${seam} vs ${off}`);
+});
+test('part heights stay inside the ink', () => {
+  const m = crossMask(), H2 = M.heightWithParts(m, 120, 120, 20, crossOps());
+  for (let i = 0; i < m.length; i++) if (!m[i]) assert.equal(H2[i], 0);
+});
+test('gel glows outside the shape, in its own colour', () => {
+  const a = new Uint8ClampedArray(120 * 80); for (let y = 30; y < 50; y++) for (let x = 30; x < 90; x++) a[y * 120 + x] = 255;
+  const px = M.shade(a, 120, 80, 20, { ...M.PRESETS.gel, type: 'gel', glow: 0.6 }), o = (52 * 120 + 60) * 4;
+  assert.ok(px[o + 3] > 0 && px[o + 1] > px[o], 'green glow just under the bar');
+  assert.equal(px[(2 * 120 + 2) * 4 + 3], 0, 'nothing far away');
+});
+test('stipple gives only ink or nothing, more ink in shadow', () => {
+  const px = M.shade(ringBar(), 140, 90, 20, { ...M.PRESETS.bone, type: 'bone', stipple: { on: true, dot: 0.6, contrast: 1 } });
+  let ok = true; for (let i = 3; i < px.length; i += 4) if (px[i] !== 0 && px[i] !== 255) ok = false;
+  assert.ok(ok);
+  const lit = M.shade(ringBar(), 140, 90, 20, { ...M.PRESETS.bone, type: 'bone' });
+  // (bone is pale: compare its darkest quarter with its brightest quarter, not fixed levels)
+  const Ls = []; for (let i = 0; i < lit.length; i += 4) if (lit[i + 3] >= 128) Ls.push(lit[i]);
+  Ls.sort((a, b) => a - b);
+  const q1 = Ls[Ls.length >> 2], q3 = Ls[(Ls.length * 3) >> 2];
+  let darkInk = 0, darkN = 0, brightInk = 0, brightN = 0;
+  for (let i = 0; i < px.length; i += 4) { if (lit[i + 3] < 128) continue; const L = lit[i]; if (L <= q1) { darkN++; darkInk += px[i + 3] > 0; } else if (L >= q3) { brightN++; brightInk += px[i + 3] > 0; } }
+  assert.ok(darkN && brightN && darkInk / darkN > brightInk / brightN + 0.2, `${darkInk}/${darkN} ${brightInk}/${brightN}`);
+});
+test('gel and bone follow the light height', () => {
+  for (const t of ['gel', 'bone']) {
+    const lo = M.shade(bars(), W, H, 30, mat(t, { lightH: 20 * Math.PI / 180 })), hi = M.shade(bars(), W, H, 30, mat(t, { lightH: 80 * Math.PI / 180 }));
+    assert.notEqual(sha(lo), sha(hi), t);
+  }
+});
+test('padFor: 1.2 for the old materials, more for glow and reach', () => {
+  assert.equal(M.padFor({ type: 'chrome' }, 0), 1.2);
+  assert.ok(M.padFor({ type: 'gel', glow: 0.6 }, 0) > 1.2);
+  assert.ok(M.padFor({ type: 'chrome' }, 3) >= 3);
+});
