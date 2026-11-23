@@ -137,6 +137,7 @@ function f3dImage(l, k, forExport) {
   return cv2;
 }
 function f3dPaint(c, l, forExport, k, shadowOn) {
+  if (!forExport && F3D && F3D.id === l.id && F3D.fit) { f3dFullDraw(l); return false; }      // (full screen: the viewport over the canvas draws it)
   const src = f3dImage(l, Math.max(k, 1), forExport);
   if (src) {
     if (shadowOn) shadowOn();
@@ -178,10 +179,13 @@ function f3dEnter(l) {
   fit.addEventListener('pointerdown', e => e.stopPropagation());
   fit.addEventListener('click', e => { e.stopPropagation(); f3dFitToggle(); });
   tag.append(chip, text);
+  const vp = document.createElement('canvas');      // the full-screen viewport (shown only while fitted)
+  Object.assign(vp.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', display: 'none', zIndex: -1 });      // (under every plugin overlay)
+  el.append(vp);
   cv.parentElement.append(el, tag, fit);
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (F3D && F3D.noMenu) { F3D.noMenu = false; return; } if (F3D && !F3D.modal) f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
-  F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
+  F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, vp, vpKey: '', sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
   f3dPlace();
   const cam = TGCam3D.create({ ...f3dViewState(l), w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
   F3D.cam = cam;
@@ -213,23 +217,94 @@ function f3dLeave() {
 function f3dPlace() {
   const l = f3dLayer();
   if (!l) return;
-  const b = boxOf(l), x = cv.offsetLeft + view.x + b.x * view.z, y = cv.offsetTop + view.y + b.y * view.z, w = b.w * view.z, h = b.h * view.z;
-  const key = [x, y, w, h].map(v => Math.round(v * 10)).join(',');
+  let x, y, w, h;
+  if (F3D.fit) { const F = f3dFullBox(); x = cv.offsetLeft + F.x; y = cv.offsetTop + F.y; w = F.w; h = F.h; }
+  else { const b = boxOf(l); x = cv.offsetLeft + view.x + b.x * view.z; y = cv.offsetTop + view.y + b.y * view.z; w = b.w * view.z; h = b.h * view.z; }
+  f3dZoomSync(l);
+  const key = [x, y, w, h, F3D.fit ? 1 : 0].map(v => Math.round(v * 10)).join(',');
   if (key === F3D.place) return;
   F3D.place = key;
   Object.assign(F3D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-  Object.assign(F3D.tag.style, { left: x + 'px', top: (y - 20) + 'px' });
-  Object.assign(F3D.fitBtn.style, { left: (x + w - 18) + 'px', top: (y - 21) + 'px' });
+  F3D.vp.style.display = F3D.fit ? '' : 'none';
+  if (F3D.fit) {      // label and icon inside the viewport, along its top (as Blender's), clear of the floating tools
+    const pad = f3dToolPad(), lx = x + Math.max(10, pad.l + 10);
+    Object.assign(F3D.tag.style, { left: lx + 'px', top: (y + 8) + 'px' });
+    Object.assign(F3D.fitBtn.style, { left: (x + w - 28) + 'px', top: (y + 7) + 'px' });
+  } else {
+    Object.assign(F3D.tag.style, { left: x + 'px', top: (y - 20) + 'px' });
+    Object.assign(F3D.fitBtn.style, { left: (x + w - 18) + 'px', top: (y - 21) + 'px' });
+  }
+  F3D.vpKey = '';
+  if (F3D.fit) draw();
 }
 /* ----- fit to view, locked ----- */
-// The full-screen icon above the frame's top-right corner, or the right-click menu: the design view
-// zooms so the frame fills the canvas (less the docked panels and room for its label) and stays fitted while locked:
-// a window resize, a panel opened or closed, the frame moved or resized, or a pan / zoom of the design snaps back to it.
-// Unlocking or leaving the frame puts the view back where it was. No undo step: only the view changes.
+// The full-screen icon above the frame's top-right corner, or the right-click menu: the 3D viewport fills the whole canvas
+// (less the rulers and the docked panels; the tools float over it, as Blender's), and the frame's shot is the largest
+// rectangle of its shape that fits inside, clear of the tools. The design view zooms so the frame sits exactly under that
+// rectangle and stays fitted while locked: a window resize, a panel opened or closed, the frame moved or resized, or a
+// pan / zoom of the design snaps back to it. Looking through the camera, the shot is that rectangle (the view zoomed out
+// by cam.zoom, the lens untouched) with the rest darkened. Unlocking or leaving the frame puts the view back where it
+// was. No undo step: only the view changes.
+// the free canvas area, in canvas px
+function f3dFullBox() {
+  const ins = insets(), rl = designing() && ui.rulers ? RULER : 0, x = ins.l - 12 + rl, y = TOP_H + rl;
+  return { x, y, w: Math.max(1, cw - (ins.r - 12) - x), h: Math.max(1, chh - STATUS_H - y) };
+}
+// room the floating tools take inside the full box (left, or along the bottom)
+function f3dToolPad() {
+  const tb = $('#toolbar'), r = tb && tb.getBoundingClientRect(), c = cv.getBoundingClientRect(), F = f3dFullBox(), out = { l: 0, b: 0 };
+  if (!r || !r.width || !r.height) return out;
+  if (toolsAt === 'bottom') out.b = Math.max(0, F.y + F.h - (r.top - c.top));
+  else out.l = Math.max(0, r.right - c.left - F.x);
+  return out;
+}
+// the shot's rectangle in the viewport's px (the whole viewport while not full screen)
+function f3dShot() {
+  const l = f3dLayer();
+  if (!F3D || !F3D.fit || !l) return { x: 0, y: 0, w: F3D ? F3D.el.clientWidth : 1, h: F3D ? F3D.el.clientHeight : 1 };
+  const F = f3dFullBox(), b = boxOf(l);
+  return { x: view.x + b.x * view.z - F.x, y: view.y + b.y * view.z - F.y, w: b.w * view.z, h: b.h * view.z };
+}
+// looking through the camera at full screen, the view widens so the shot fills just its rectangle
+function f3dZoomSync(l) {
+  const cam = F3D.cam;
+  if (!cam) return;
+  let z = 1;
+  if (F3D.fit && l.scene.inCam) { const s = f3dShot(); z = Math.max(s.w, s.h) / Math.max(cam.w, cam.h, 1); }
+  if (!(z > 0) || Math.abs(z - (cam.zoom || 1)) < 1e-6) return;
+  cam.zoom = z; TGCam3D.update(cam); F3D.vpKey = ''; draw();
+}
 function f3dFitView(l) {
-  const b = boxOf(l), ins = insets(), aw = cw - ins.l - ins.r - 16, ah = chh - ins.t - ins.b - 24;
+  const b = boxOf(l), F = f3dFullBox(), pad = f3dToolPad();
+  const px = Math.max(24, pad.l + 16), py = Math.max(36, pad.b + 16), aw = Math.max(1, F.w - 2 * px), ah = Math.max(1, F.h - 2 * py);
   const z = clamp(Math.min(aw / Math.max(b.w, 1e-6), ah / Math.max(b.h, 1e-6)), zoomMin(), zoomMax());
-  return { z, x: ins.l + 8 + aw / 2 - (b.x + b.w / 2) * z, y: ins.t + 24 + ah / 2 - (b.y + b.h / 2) * z };
+  return { z, x: F.x + F.w / 2 - (b.x + b.w / 2) * z, y: F.y + F.h / 2 - (b.y + b.h / 2) * z };
+}
+// the full-screen viewport: the scene at the viewport's size, the shot's rectangle marked
+function f3dFullDraw(l) {
+  const vp = F3D.vp, W = F3D.el.clientWidth, H = F3D.el.clientHeight, d = dpr || 1;
+  if (!W || !H) return;
+  let pw = W * d, ph = H * d;
+  const cap = 4096 / Math.max(pw, ph, 1);
+  if (cap < 1) { pw *= cap; ph *= cap; }
+  pw = Math.max(1, Math.round(pw)); ph = Math.max(1, Math.round(ph));
+  const s = f3dShot(), cam = { ...f3dViewState(l), zoom: F3D.cam.zoom || 1 }, opts = { selected: F3D.sel, active: F3D.active, editing: true, scale: pw / W, backdrop: '#3d3d3d', ...f3dEditOpts() };
+  const key = [pw, ph, JSON.stringify(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
+  if (key === F3D.vpKey) return;
+  F3D.vpKey = key;
+  const gcv = TGGL3D.render(l.scene, cam, pw, ph, opts);
+  if (vp.width !== pw || vp.height !== ph) { vp.width = pw; vp.height = ph; }
+  const g = vp.getContext('2d'), k = pw / W, rx = s.x * k, ry = s.y * k, rw = s.w * k, rh = s.h * k;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph);
+  if (!gcv) return;
+  g.drawImage(gcv, 0, 0);
+  const outside = () => { g.beginPath(); g.rect(0, 0, pw, ph); g.rect(rx + rw, ry, -rw, rh); };      // (the viewport less the shot, by winding)
+  if (!opts.backdrop) { g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#3d3d3d'; outside(); g.fill(); g.restore(); }      // (a see-through shot shows the design under it only)
+  if (l.scene.inCam) {      // Blender's passepartout and camera frame
+    g.fillStyle = 'rgba(0,0,0,0.5)'; outside(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = Math.max(1, k);
+    g.strokeRect(Math.round(rx) - 0.5 * g.lineWidth, Math.round(ry) - 0.5 * g.lineWidth, Math.round(rw) + g.lineWidth, Math.round(rh) + g.lineWidth);
+  }
 }
 function f3dFitApply() {
   const l = f3dLayer();

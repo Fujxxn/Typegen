@@ -88,7 +88,9 @@ function create(o = {}) {
   update(cam);
   return cam;
 }
-const spanTan = cam => VIEW_SPAN / cam.lens;
+// cam.zoom (default 1) widens the view without touching the lens, like Blender's camera-view zoom: a 3D frame shown
+// full screen draws its camera's shot as a rectangle inside a bigger viewport
+const spanTan = cam => VIEW_SPAN / cam.lens / (cam.zoom > 0 ? cam.zoom : 1);
 const wide = cam => Math.max(cam.w, cam.h);
 const right = cam => qApply(qInv(cam.rot), [1, 0, 0]);
 const up = cam => qApply(qInv(cam.rot), [0, 1, 0]);

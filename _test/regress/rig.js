@@ -2495,9 +2495,18 @@
       need(fb.width > 0 && fb.bottom <= er.top + 1 && fb.right > er.right - 30, 'the full-screen icon is not above the frame’s top-right corner');
       F3D.fitBtn.click(); await wait(60);
       need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'the full-screen icon did not lock the frame to the view');
-      const fitted = () => { const q = F3D.el.getBoundingClientRect(), w = cv.getBoundingClientRect(), ins = insets(); return Math.max(q.width / (w.width - ins.l - ins.r - 16), q.height / (w.height - ins.t - ins.b - 24)); };
+      const fitted = () => { const q = F3D.el.getBoundingClientRect(), c = cv.getBoundingClientRect(), F = f3dFullBox(), s = f3dShot(), v = f3dFitView(fr());
+        if (Math.abs(q.left - c.left - F.x) > 1 || Math.abs(q.top - c.top - F.y) > 1 || Math.abs(q.width - F.w) > 1 || Math.abs(q.height - F.h) > 1) return -1;
+        return s.w / (fr().w * v.z); };
       need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
-      T.view.z *= 0.5; T.view.x += 200; await wait(80);
+      const tb = $('#toolbar').getBoundingClientRect(), er2 = F3D.el.getBoundingClientRect(), s2 = f3dShot();
+      need(toolsAt !== 'left' || er2.left + s2.x >= tb.right, 'the shot sits under the floating tools');
+      if (!fr().scene.inCam) { k('0', { code: 'Numpad0', location: 3 }); await wait(500); }
+      const step = () => { cancelAnimationFrame(F3D.raf); f3dLoop(); };      // (one turn of the frame's loop: animation frames hardly run on the harness's virtual time)
+      step();
+      need(fr().scene.inCam && Math.abs(F3D.cam.zoom - Math.max(s2.w, s2.h) / Math.max(F3D.cam.w, F3D.cam.h)) < 1e-3, 'the camera view is not zoomed to the shot: ' + F3D.cam.zoom);
+      { const vd = F3D.vp.getContext('2d').getImageData(2, Math.round(F3D.vp.height / 2), 1, 1).data; need(vd[3] === 255 && vd[0] < 40, 'no passepartout outside the shot: ' + [...vd]); }
+      T.view.z *= 0.5; T.view.x += 200; step(); await wait(30);
       need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
       need(T.hist.length === hf, 'fitting made undo steps');
       F3D.fitBtn.click(); await wait(30);
