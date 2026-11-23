@@ -52,7 +52,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `wildstyle.js` | 514 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
-| `app.js` | 998 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 999 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 339 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 732 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 793 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -83,8 +83,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 631 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 474 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-stack.js` | 478 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 101 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
+| `app-layermods.js` | 180 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-essentials.js` | 376 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 541 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
@@ -357,12 +358,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–542  state  _(494 lines)_
-- 543–586  history & persistence  _(44 lines)_
-- 587–905  geometry: glyph -> contours  _(319 lines)_
-  - 692–905  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 906–998  change notifications  _(93 lines)_
-  - 908–998  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
+- 49–543  state  _(495 lines)_
+- 544–587  history & persistence  _(44 lines)_
+- 588–906  geometry: glyph -> contours  _(319 lines)_
+  - 693–906  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 907–999  change notifications  _(93 lines)_
+  - 909–999  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
@@ -644,15 +645,24 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack.js
 
-- 13–474  the modifier stack  _(462 lines)_
-  - 162–304  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(143 lines)_
-  - 305–383  a modifier's controls: a small window beside Properties  _(79 lines)_
-  - 384–474  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
+- 13–478  the modifier stack  _(466 lines)_
+  - 163–308  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(146 lines)_
+  - 309–387  a modifier's controls: a small window beside Properties  _(79 lines)_
+  - 388–478  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
 
 ### app-volume.js
 
 - 13–81  the Volume modifier  _(69 lines)_
 - 82–101  the typeface's Volume  _(20 lines)_
+
+### app-layermods.js
+
+- 10–147  the three modifiers  _(138 lines)_
+  - 33–52  shared  _(20 lines)_
+  - 53–66  Array: copies stepped by the shape's size and / or a distance; the first copy in front  _(14 lines)_
+  - 67–89  Mirror: a flipped copy across X, then Y; the line through the middle of the shape or along an edge  _(23 lines)_
+  - 90–147  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 148–180  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(33 lines)_
 
 ### app-essentials.js
 
