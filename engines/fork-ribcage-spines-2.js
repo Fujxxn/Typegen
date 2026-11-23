@@ -10,7 +10,7 @@ const { clamp, circleContour, roundStroke, polyArea, smoothLoop } = h;
 const DATA = h.data || (typeof window !== 'undefined' ? window : {});
 
 /* ----- Ribwork procedural (prototype): the ribcage built joint by joint along the stroke ----- */
-// Ribwork.html's freehand generator, unchanged inside (see Reference-to-Freehand-Brush.txt): joints laid by distance
+// Ribwork.html's freehand generator (Typegen's changes are marked) (see Reference-to-Freehand-Brush.txt): joints laid by distance
 // along the stroke, each a scalloped plate with windows, two ribs grown from its shoulder sockets with hooks, chips and
 // splinters, ligaments to the previous joint, and one forked, toothed tail. Its numbers are relative to the joint
 // radius; its few fixed sizes are in the loop reference's own pixels, which is the scale it is run at here.
@@ -313,6 +313,30 @@ pairBook.push(
  ['Pierced fan · fine comb',14,2,76847,42043],['Ring joint · deep hooks',12,5,46867,28663],
  ['Narrow column · fishhook',6,10,30259,66137],['Stepped crown · split tip',2,11,91331,58403]
 );
+// Typegen additions. Column: width, window size, crest height, crest count, shoulders, rim lobing, pitch.
+columnFamilies.push(
+ ['Sponge',1.30,.80,.70,1,1.15,1.10,1.00],['Lobed knuckle',1.20,.90,.95,2,1.30,1.45,1.02],
+ ['Hourglass',1.10,.95,.80,1,1.05,.90,1.04],['Crown spikes',.95,.80,1.55,4,.95,1.20,1.08],
+ ['Shield ring',1.28,1.25,.70,1,1.00,.75,1.10],['Tri-window',1.32,1.00,.85,1,1.12,.95,1.06],
+ ['Fused pair',1.48,.95,.72,2,1.25,.88,1.12],['Thorn keel',1.00,.86,1.20,2,.92,1.10,1.00]
+);
+// Rib: reach, angular sweep, axial rake, blade width, side branch, detached splinter.
+ribFamilies.push(
+ ['Reference claw',1.30,1.05,.95,.90,.10,.15],['Bristle',.62,.80,.70,.45,.03,.10],
+ ['Scythe',1.45,1.22,1.30,1.15,.05,.12],['Serrated',1.10,1.08,1.02,.85,.08,.10],
+ ['Twin hook',1.05,1.25,1.00,.80,.06,.12],['Broken comb',.85,.95,.88,.60,.10,.80],
+ ['Webbed',1.05,1.02,.98,.78,.85,.05],['Knotted',1.12,1.10,1.04,.82,.12,.14]
+);
+pairBook.push(
+ ['Sponge · reference claw',20,16,40961,77213],['Lobed knuckle · serrated',21,19,18839,52361],
+ ['Hourglass · scythe',22,18,63017,29437],['Crown spikes · bristle',23,17,35159,84011],
+ ['Shield ring · twin hook',24,20,71633,13859],['Tri-window · knotted',25,23,26893,60527],
+ ['Fused pair · webbed',26,22,88741,47123],['Thorn keel · broken comb',27,21,52807,31963],
+ ['Knuckled · reference claw',0,16,55248,39056],['Sponge · split quill',20,8,61471,39056],
+ ['Wide windows · serrated',1,19,95471,72931],['Tri-window · twin hook',25,20,41203,58889],
+ ['Hourglass · knotted',22,23,30137,65231],['Shield ring · scythe',24,18,77351,21599],
+ ['Lobed knuckle · reference claw',21,16,13597,90821],['Crown spikes · serrated',23,19,84467,36097]
+);
 function genes(a){return {column:a.column,rib:a.rib,columnFamily:a.columnFamily,ribFamily:a.ribFamily}}
 function bookGenes(index){const [,columnFamily,ribFamily,column,rib]=pairBook[index];return {columnFamily,ribFamily,column,rib}}
 function compareGenes(a,b){for(const k of ['columnFamily','column','ribFamily','rib'])if(a[k]!==b[k])return a[k]-b[k];return 0}
@@ -388,6 +412,7 @@ function developedBone(stroke,f,d,i,r,pitch,hybrid=null,traits=null){
   if(v.columnFamily===11)y+=.72*Math.exp(-(((t-.72)/.10)**2))-.28*Math.exp(-(((t-.30)/.10)**2));
   if(v.columnFamily===13)y-=.93*Math.exp(-(((t-.50)/.075)**2));
   if(v.columnFamily===15)y+=.42*(t*6-Math.floor(t*6))*env;
+  if(v.columnFamily===22)y-=.50*Math.exp(-(((t-.50)/.11)**2));
   knots.push([x,h*y]);
  }
  for(let j=19;j>=1;j--){const t=j/20,env=Math.sin(t*Math.PI)**.5;
@@ -404,7 +429,20 @@ function developedBone(stroke,f,d,i,r,pitch,hybrid=null,traits=null){
   }polygons.push(winding(ring,false))
  }
  const opening=.83+.34*cn(111);
- if(v.columnFamily===16){
+ if(v.columnFamily===20){
+  // a sponge of small pores on a jittered 4 x 2 grid (never touching each other)
+  for(let q=0;q<8;q++){const gx=[-.45,-.15,.15,.45][q&3],gy=q<4?-.22:.22;
+   aperture((gx+.05*(col(160+q)-.5))*half,(gy+.06*(col(170+q)-.5))*h,half*(.06+.045*col(180+q)),h*(.10+.06*col(190+q)),160+q)}
+ }else if(v.columnFamily===22){
+  for(const side of [-1,1])aperture(side*.30*half,-.06*h,.17*half*opening,.42*h,side+200)
+ }else if(v.columnFamily===24){
+  aperture(0,0,half*.55,h*.66,210)
+ }else if(v.columnFamily===25){
+  for(const [x,y,rx,ry,k] of [[-.30,-.18,.17,.30,220],[.30,-.18,.17,.30,221],[0,.32,.12,.22,222]])aperture(x*half,y*h,rx*half*opening,ry*h,k)
+ }else if(v.columnFamily===26){
+  for(const side of [-1,1])aperture(side*.40*half,-.05*h,.22*half,.50*h,side+230);
+  aperture(0,.20*h,.05*half,.20*h,233)
+ }else if(v.columnFamily===16){
   const keyhole=[[-.24,-.18],[-.24,.10],[-.17,.36],[-.08,.42],[-.08,.72],[.10,.72],[.09,.40],[.21,.28],[.25,.04],[.20,-.24],[.0,-.39]];
   polygons.push(winding(roundLoop(keyhole).map(([x,y])=>{const px=x*half*opening,py=y*h;return project(px,py,plateZ(px,py))}),false))
  }else if(v.columnFamily===17){
@@ -418,6 +456,9 @@ function developedBone(stroke,f,d,i,r,pitch,hybrid=null,traits=null){
   for(const j of [-1,0,1])aperture(j*.31*half,0,.10*half,.50*h,39+j)
  }else if(v.columnFamily===12)aperture(0,-.02*h,half*.50,h*.64,19);
  else aperture(-half*.074,-h*.035,half*Math.min(.49,.39*C[2]*opening),h*Math.min(.74,.58*C[2]*opening),0);
+ if(v.columnFamily===27){
+  for(const side of [-1,1])for(const q of [0,1])sweep(t=>[side*half*(.12+.20*q+.18*t),h*(.55+1.0*t)-(.35+.20*q)*t*t,plateZ(side*half*.22,h)+.10*t],t=>.026*(1-t)+.002,12)
+ }
  if(v.columnFamily===18){
   for(const side of [-1,1])sweep(t=>[side*half*(.16+.24*t),h*(.58+1.32*t),plateZ(side*half*.22,h)+.12*t],t=>.030*(1-t)+.002,12)
  }
@@ -444,7 +485,7 @@ function developedBone(stroke,f,d,i,r,pitch,hybrid=null,traits=null){
   };
   // A thick, fenestrated neck falls away quickly into a hairline hook.
   const rootMass=(.061+.026*rn(k+5))*C[5];
-  const thickness=t=>(v.ribFamily===12?1-.62*Math.exp(-(((t-.27)/.038)**2)):1)*(.0018+.006*(1-t)+rootMass*(1-t)**4+.024*Math.exp(-(((t-.17)/.066)**2)))*R[4];
+  const thickness=t=>(v.ribFamily===12?1-.62*Math.exp(-(((t-.27)/.038)**2)):1)*(v.ribFamily===23?1+.9*Math.exp(-(((t-.34)/.035)**2))+.7*Math.exp(-(((t-.58)/.03)**2)):1)*(.0018+.006*(1-t)+rootMass*(1-t)**4+.024*Math.exp(-(((t-.17)/.066)**2)))*R[4];
   if(v.detail===2){
    distalRib(polygons,t=>project(...shape(t)),thickness,r,j=>rib(250+k*11+j),v.ribFamily,side)
   }else if(rib(k+15)<(v.ribFamily===7?.57:.12)){
@@ -458,6 +499,12 @@ function developedBone(stroke,f,d,i,r,pitch,hybrid=null,traits=null){
    const bases=v.ribFamily===15?[.69,.87]:[.78];
    for(const u of bases){const start=shape(u);sweep(t=>[start[0]+side*.064*t,start[1]+.089*t+.018*Math.sin(Math.PI*t),start[2]-.054*t,start[3]-.028*t],t=>.012*(1-t)+.0008,8)}
   }
+  if(v.ribFamily===19){
+   for(let q=0;q<4;q++){const s0=shape(.38+.12*q+.03*(rib(k+40+q)-.5));
+    sweep(t=>[s0[0]+side*(.035+.01*q)*t,s0[1]+.045*t-.01*Math.sin(Math.PI*t),s0[2]-.02*t,s0[3]],t=>.010*(1-t)+.0008,6)}
+  }
+  if(v.ribFamily===20){const s0=shape(.93);
+   sweep(t=>[s0[0]-side*.07*t,s0[1]+.06*t+.02*Math.sin(Math.PI*t),s0[2]-.03*t,s0[3]],t=>.011*(1-t)+.0008,8)}
   if(rib(k+7)<R[5]){
    const start=v.ribFamily===6?.08:.41+.28*rn(k+8),length=v.ribFamily===6?.78:.20+.19*rib(k+9);
    sweep(t=>{const p=shape(Math.min(1,start+length*t)),lift=Math.sin(t*Math.PI*.73)*t**.55;
@@ -538,48 +585,86 @@ function demo(anatomy=referencePair){
 const PR_UNIT = 137;
 // fitted to the loop reference (rib-ref-loop.webp): width 1.7 body units is the width Ribwork's own reference demo is
 // drawn at; roll leans the joints so the ribs fan out on the stroke's outside; ink gives the reference's ink cover
-// (10.0% of the picture on the loop test stroke against the reference's 10.0%)
-const PR_TUNE = { width: 1.7, ink: 0.8, cell: 0.42, maxPx: 5e6, twist: 60, roll: -0.3, spacing: 0.9, curl: 78, plate: 1.35 };
+// (10.0% of the picture on the loop test stroke against the reference's 8.9%)
+const PR_TUNE = { width: 1.7, ink: 0.8, cell: 0.42, maxPx: 5e6, twist: 60, roll: -0.3, spacing: 0.9, curl: 78, plate: 1.35, pair: -1 };
 let PR_SIDE = 1;
+const PR_TIME = {};
 let prCanvas = null;
 function prSeed(seed, ch) { return Math.floor(random(Math.round(seed * 7919) | 0, 17, ch) * 4294967296) >>> 0; }
-// Marching squares on the alpha raster, each loop wound so ink is on one side: outer loops come out one way round,
-// holes the other, so the engine's nonzero fill gives back exactly the drawn line.
-function prTrace(A, W, H, cell, ox, oy, k) {
-  const get = (i, j) => i < 0 || j < 0 || i >= W || j >= H ? 0 : A[j * W + i];
-  const T = 127.5, W2 = W + 2, next = new Map(), pos = new Map();
-  const hId = (i, j) => ((j + 1) * W2 + (i + 1)) * 2, vId = (i, j) => ((j + 1) * W2 + (i + 1)) * 2 + 1;
-  const put = (id, x, y) => { if (!pos.has(id)) pos.set(id, [x, y]); };
-  for (let j = -1; j < H; j++) for (let i = -1; i < W; i++) {
-    const a = get(i, j), b = get(i + 1, j), c = get(i + 1, j + 1), d = get(i, j + 1);
-    const ia = a > T, ib = b > T, ic = c > T, id = d > T;
-    if (ia === ib && ib === ic && ic === id) continue;
-    // corners clockwise on screen: TL, TR, BR, BL; edge e runs from corner e to corner e+1
-    const ins = [ia, ib, ic, id], val = [a, b, c, d];
-    const E = [hId(i, j), vId(i + 1, j), hId(i, j + 1), vId(i, j)];
-    const cx = [i, i + 1, i + 1, i], cy = [j, j, j + 1, j + 1];
-    const into = [], outof = [];
+
+/* ----- anatomy deck: which column and rib families a letter is built from ----- */
+// Every saved pair (Ribwork's pairBook, and the pairs added here) is a card; the strokes of one letter share a card
+// (their own seeds still differ), and the letters of a font are dealt round the deck so each pair comes up in turn.
+// The reference pair is in the deck twice, so the reference look stays the most common one.
+const PR_DECK = pairBook.map((r, i) => ({ id: r[0], i, wt: 1 })).concat([{ id: pairBook[0][0] + ' (again)', i: 0, wt: 1 }]);
+function prPair(seed) {
+  if (PR_TUNE.pair >= 0 && pairBook[PR_TUNE.pair]) return pairBook[PR_TUNE.pair];      // (a test sheet's choice)
+  const at = typeof CUR !== 'undefined' && CUR && Number.isFinite(+CUR.deal) ? Math.floor(Math.abs(+CUR.deal) / 1000) * 1000 : null;
+  const k = typeof dealSeed === 'function' && at !== null ? dealSeed(PR_DECK, 'rib.pairs', 0, null, at) : Math.floor(random(Math.round(seed * 7919) | 0, 23, 5) * PR_DECK.length);
+  return pairBook[PR_DECK[Math.max(0, k)].i];
+}
+
+/* ----- tracing: the drawn raster back to pen-line outlines ----- */
+// Marching squares on the coverage raster (the border is kept clear, so every loop closes inside it). Each loop is
+// wound so the ink is on one side: outer loops come out one way round, holes the other, and the engine's nonzero fill
+// gives back exactly the drawn line. Typed arrays throughout: an edge is a number (cell * 2 + 0 top / 1 left), its
+// successor is kept in one reused array, and its point is worked out from the raster when the loop is walked.
+const PR_JOIN = (() => {
+  // per corner pattern (TL 1, TR 2, BR 4, BL 8; corners clockwise on screen, edge e from corner e to e+1): each edge
+  // entering the ink joined to the next edge leaving it, clockwise
+  const t = [];
+  for (let c = 0; c < 16; c++) {
+    const ins = [c & 1, c & 2, c & 4, c & 8].map(Boolean), pairs = [];
     for (let e = 0; e < 4; e++) {
-      const f = (e + 1) & 3;
-      if (ins[e] === ins[f]) continue;
-      const t = (T - val[e]) / (val[f] - val[e]);
-      put(E[e], ox + (cx[e] + (cx[f] - cx[e]) * t + 0.5) * cell, oy + (cy[e] + (cy[f] - cy[e]) * t + 0.5) * cell);
-      (ins[f] ? into : outof).push(e);
+      if (ins[e] || !ins[(e + 1) & 3]) continue;
+      let f = (e + 1) & 3; while (!(ins[f] && !ins[(f + 1) & 3])) f = (f + 1) & 3;
+      pairs.push(e, f);
     }
-    // each edge entering the ink is joined to the next edge leaving it, clockwise
-    for (const e of into) { let f = (e + 1) & 3; while (!outof.includes(f)) f = (f + 1) & 3; next.set(E[e], E[f]); }
+    t.push(pairs);
   }
-  const loops = [], eps = 0.3 * cell;
-  for (const [start] of next) {
-    if (!next.has(start)) continue;
-    const xy = []; let e = start, g = 0;
-    while (e !== undefined && next.has(e) && g++ < 1e6) { const q = pos.get(e); xy.push(q[0], q[1]); const n2 = next.get(e); next.delete(e); e = n2; }
+  return t;
+})();
+let prNext = new Int32Array(0), prStarts = new Int32Array(0);
+function prTrace(A, W, H, cell, ox, oy, k) {
+  for (let i = 0; i < W; i++) { A[i] = 0; A[(H - 1) * W + i] = 0; }
+  for (let j = 0; j < H; j++) { A[j * W] = 0; A[j * W + W - 1] = 0; }
+  if (prNext.length < 2 * W * H) prNext = new Int32Array(2 * W * H);
+  const next = prNext, T = 128;
+  let ns = 0;
+  const eid = [0, 0, 0, 0];
+  for (let j = 0; j < H - 1; j++) {
+    let p = j * W;
+    for (let i = 0; i < W - 1; i++, p++) {
+      const c = (A[p] >= T ? 1 : 0) | (A[p + 1] >= T ? 2 : 0) | (A[p + W + 1] >= T ? 4 : 0) | (A[p + W] >= T ? 8 : 0);
+      if (c === 0 || c === 15) continue;
+      eid[0] = 2 * p; eid[1] = 2 * (p + 1) + 1; eid[2] = 2 * (p + W); eid[3] = 2 * p + 1;
+      const pr = PR_JOIN[c];
+      for (let q = 0; q < pr.length; q += 2) {
+        const from = eid[pr[q]];
+        next[from] = eid[pr[q + 1]];
+        if (ns >= prStarts.length) { const g = new Int32Array(Math.max(4096, prStarts.length * 2)); g.set(prStarts); prStarts = g; }
+        prStarts[ns++] = from;
+      }
+    }
+  }
+  const loops = [], eps = 0.3 * cell, xy = [];
+  for (let s = 0; s < ns; s++) {
+    const start = prStarts[s];
+    if (next[start] < 0) continue;
+    xy.length = 0;
+    let e = start, g = 0;
+    do {
+      const p = e >> 1, i = p % W, j = (p - i) / W, va = A[p];
+      if (e & 1) { const vb = A[p + W]; xy.push(ox + (i + 0.5) * cell, oy + (j + (127.5 - va) / (vb - va) + 0.5) * cell); }
+      else { const vb = A[p + 1]; xy.push(ox + (i + (127.5 - va) / (vb - va) + 0.5) * cell, oy + (j + 0.5) * cell); }
+      const n2 = next[e]; next[e] = -1; e = n2;
+    } while (e >= 0 && e !== start && g++ < 4e6);
     if (xy.length < 6) continue;
-    const s = prSimplify(xy, eps);
-    let ar = 0; const m = s.length >> 1;
-    for (let q = 0; q < m; q++) { const z = (q + 1) % m; ar += s[2 * q] * s[2 * z + 1] - s[2 * z] * s[2 * q + 1]; }
+    const sp = prSimplify(xy, eps);
+    let ar = 0; const m = sp.length >> 1;
+    for (let q = 0; q < m; q++) { const z = (q + 1) % m; ar += sp[2 * q] * sp[2 * z + 1] - sp[2 * z] * sp[2 * q + 1]; }
     if (m < 3 || Math.abs(ar) < 0.6 * cell * cell) continue;
-    loops.push({ s, ar });
+    loops.push({ s: sp, ar });
   }
   // the engine's way round: the outermost loops with a positive turn
   let big = null; for (const l of loops) if (!big || Math.abs(l.ar) > Math.abs(big.ar)) big = l;
@@ -591,34 +676,197 @@ function prTrace(A, W, H, cell, ox, oy, k) {
   });
 }
 function prSimplify(xy, eps) {
-  const m = xy.length >> 1; if (m < 8) return xy;
+  const m = xy.length >> 1; if (m < 8) return xy.slice();
   const keep = new Uint8Array(m); keep[0] = 1;
   let far = 0, fd = -1; for (let q = 1; q < m; q++) { const d = (xy[2 * q] - xy[0]) ** 2 + (xy[2 * q + 1] - xy[1]) ** 2; if (d > fd) { fd = d; far = q; } }
   keep[far] = 1;
-  const st = [[0, far], [far, m]];
+  const st = [0, far, far, m];
   while (st.length) {
-    const [a, b] = st.pop(), bb = b % m, ax = xy[2 * a], ay = xy[2 * a + 1], bx = xy[2 * bb], by = xy[2 * bb + 1], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1e-9;
+    const b = st.pop(), a = st.pop(), bb = b % m, ax = xy[2 * a], ay = xy[2 * a + 1], bx = xy[2 * bb], by = xy[2 * bb + 1], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1e-9;
     let best = -1, bd = eps;
     for (let q = a + 1; q < b; q++) { const d = Math.abs((xy[2 * q] - ax) * dy - (xy[2 * q + 1] - ay) * dx) / l; if (d > bd) { bd = d; best = q; } }
-    if (best >= 0) { keep[best] = 1; st.push([a, best], [best, b]); }
+    if (best >= 0) { keep[best] = 1; st.push(a, best, best, b); }
   }
   const o = []; for (let q = 0; q < m; q++) if (keep[q]) o.push(xy[2 * q], xy[2 * q + 1]);
   return o;
 }
+
+/* ----- drawing on the graphics card (WebGL2) ----- */
+// Ribwork's painter, on the card (at twice the size, see prGpuRaster): each part's outline as thick lines (quads, with a round disc where the line turns),
+// then its inside cleared by a stencil (winding counted up for front-facing fan triangles, down for back-facing: the
+// nonzero rule) and a cover pass that writes paper where the count is not 0 and resets it. Multisampled for smooth
+// edges, resolved, and read back one byte per pixel. Off under ?regress (pixel-exact baselines come from the canvas
+// path), with ?ribgpu=off or localStorage['typegen.rib.gpu'] = 'off', and after any failure; the canvas path then draws.
+let prGL = null, prGLdead = false;
+function prGpuOn() {
+  if (prGLdead || typeof document === 'undefined') return false;
+  const q = typeof location !== 'undefined' ? location.search || '' : '';
+  if (/[?&]ribgpu=off/.test(q)) return false;
+  if (/[?&]regress/.test(q) && !/[?&]ribgpu=on/.test(q)) return false;
+  try { if (localStorage.getItem('typegen.rib.gpu') === 'off') return false; } catch (e) { /* no storage */ }
+  return true;
+}
+function prGpuInit() {
+  if (prGL) return prGL;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 4;
+  const gl = cv.getContext('webgl2', { antialias: false, depth: false, stencil: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('no webgl2');
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 p; uniform vec4 m; void main(){ gl_Position = vec4(p * m.xy + m.zw, 0.0, 1.0); }'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float; uniform float v; out vec4 o; void main(){ o = vec4(v, 0.0, 0.0, 1.0); }'));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  // the 2 x 2 average: drawn into the read-back texture, each pixel sampling the double-size picture between its four texels
+  const avg = gl.createProgram();
+  gl.attachShader(avg, sh(gl.VERTEX_SHADER, '#version 300 es\nconst vec2 q[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0)); void main(){ gl_Position = vec4(q[gl_VertexID], 0.0, 1.0); }'));
+  gl.attachShader(avg, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D t; uniform vec2 s; out vec4 o; void main(){ o = vec4(texture(t, gl_FragCoord.xy / s).r, 0.0, 0.0, 1.0); }'));
+  gl.linkProgram(avg);
+  if (!gl.getProgramParameter(avg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(avg));
+  cv.addEventListener('webglcontextlost', () => { prGL = null; prGLdead = true; });
+  prGL = { gl, prog, uM: gl.getUniformLocation(prog, 'm'), uV: gl.getUniformLocation(prog, 'v'), aP: gl.getAttribLocation(prog, 'p'),
+    vbo: gl.createBuffer(), vao: gl.createVertexArray(), fbo: gl.createFramebuffer(), rfbo: gl.createFramebuffer(), cRb: gl.createRenderbuffer(), sRb: gl.createRenderbuffer(), tex: gl.createTexture(), W: 0, H: 0,
+    avg, uT: gl.getUniformLocation(avg, 't'), uS: gl.getUniformLocation(avg, 's'), ofbo: gl.createFramebuffer(), otex: gl.createTexture(), evao: gl.createVertexArray(),
+    samples: Math.max(1, ...Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R8, gl.SAMPLES) || [4]).filter(n => n <= 8)), maxSize: Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_TEXTURE_SIZE)) };
+  gl.bindVertexArray(prGL.vao); gl.bindBuffer(gl.ARRAY_BUFFER, prGL.vbo);
+  gl.enableVertexAttribArray(prGL.aP); gl.vertexAttribPointer(prGL.aP, 2, gl.FLOAT, false, 0, 0);
+  return prGL;
+}
+// the triangles of one part: its outline (lineWidth wide) and the fans of its rings
+function prPartTris(b, half, S, F) {
+  for (const poly of b.polygons) {
+    const m = poly.length;
+    if (m < 2) continue;
+    for (let q = 0; q < m; q++) {
+      const a = poly[q], c = poly[(q + 1) % m], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy);
+      if (l > 1e-9) {
+        const nx = -dy / l * half, ny = dx / l * half;
+        S.push(a[0] + nx, a[1] + ny, a[0] - nx, a[1] - ny, c[0] + nx, c[1] + ny, c[0] + nx, c[1] + ny, a[0] - nx, a[1] - ny, c[0] - nx, c[1] - ny);
+      }
+      // a round disc where the line turns (a straight run needs none: its quads already meet)
+      const z = poly[(q + m - 1) % m], ux = a[0] - z[0], uy = a[1] - z[1], lu = Math.hypot(ux, uy);
+      if (lu > 1e-9 && l > 1e-9 && (ux * dx + uy * dy) / (lu * l) < 0.97) {
+        for (let s = 0; s < 8; s++) {
+          const t0 = s / 8 * 6.2831853, t1 = (s + 1) / 8 * 6.2831853;
+          S.push(a[0], a[1], a[0] + Math.cos(t0) * half, a[1] + Math.sin(t0) * half, a[0] + Math.cos(t1) * half, a[1] + Math.sin(t1) * half);
+        }
+      }
+    }
+    for (let q = 1; q + 1 < m; q++) F.push(poly[0][0], poly[0][1], poly[q][0], poly[q][1], poly[q + 1][0], poly[q + 1][1]);
+  }
+}
+function prGpuRaster(parts, W, H, cell, x0, y0) {
+  const P = prGpuInit(), gl = P.gl;
+  // drawn at twice the size, multisampled, then averaged 2 x 2: 16 or more samples a pixel, so a thin line's coverage
+  // is smooth (four samples alone give five levels, and a line sitting on the threshold breaks into dashes)
+  const W2 = W * 2, H2 = H * 2;
+  if (W2 > P.maxSize || H2 > P.maxSize) return null;
+  if (P.W !== W || P.H !== H) {
+    gl.bindRenderbuffer(gl.RENDERBUFFER, P.cRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, P.samples, gl.R8, W2, H2);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, P.sRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, P.samples, gl.DEPTH24_STENCIL8, W2, H2);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.fbo);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, P.cRb);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, P.sRb);
+    gl.bindTexture(gl.TEXTURE_2D, P.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W2, H2, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, P.otex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.ofbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, P.otex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('read-back target incomplete');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.rfbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, P.tex, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('resolve target incomplete');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, P.fbo);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('draw target incomplete');
+    P.W = W; P.H = H;
+  }
+  // all parts in one buffer: per part its outline triangles, then its fan triangles
+  const tb = performance.now();
+  const S = [], F = [], ranges = [];
+  for (const b of parts) {
+    const half = b.ink * PR_TUNE.ink, s0 = S.length, f0 = F.length;
+    S.length = s0; prPartTris(b, half, S, F);
+    ranges.push([s0, S.length - s0, f0, F.length - f0]);
+  }
+  const data = new Float32Array(S.length + F.length); data.set(S, 0); data.set(F, S.length);
+  const fBase = S.length / 2;
+  PR_TIME.build = performance.now() - tb; PR_TIME.verts = data.length / 2; const tg = performance.now();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, P.fbo); gl.viewport(0, 0, W2, H2);
+  gl.useProgram(P.prog); gl.bindVertexArray(P.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, P.vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+  // page -> clip, rows kept top-down in the read-back (GL row 0 = page y0)
+  gl.uniform4f(P.uM, 2 / (W * cell), 2 / (H * cell), -1 - 2 * x0 / (W * cell), -1 - 2 * y0 / (H * cell));
+  gl.clearColor(0, 0, 0, 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.STENCIL_TEST);
+  for (const [s0, sn, f0, fn] of ranges) {
+    // the outline: ink
+    gl.colorMask(true, true, true, true); gl.stencilFunc(gl.ALWAYS, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.uniform1f(P.uV, 1); if (sn) gl.drawArrays(gl.TRIANGLES, s0 / 2, sn / 2);
+    if (!fn) continue;
+    // the inside: winding counted in the stencil
+    gl.colorMask(false, false, false, false);
+    gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP); gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP);
+    gl.drawArrays(gl.TRIANGLES, fBase + f0 / 2, fn / 2);
+    // ... cleared to paper where the count is not 0, and the count reset
+    gl.colorMask(true, true, true, true); gl.stencilFunc(gl.NOTEQUAL, 0, 0xff); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
+    gl.uniform1f(P.uV, 0); gl.drawArrays(gl.TRIANGLES, fBase + f0 / 2, fn / 2);
+  }
+  gl.disable(gl.STENCIL_TEST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.rfbo);
+  gl.blitFramebuffer(0, 0, W2, H2, 0, 0, W2, H2, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, P.ofbo); gl.viewport(0, 0, W, H);
+  gl.useProgram(P.avg); gl.bindVertexArray(P.evao);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, P.tex); gl.uniform1i(P.uT, 0); gl.uniform2f(P.uS, W, H);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const fmt = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), typ = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE);
+  let A;
+  if (fmt === gl.RED && typ === gl.UNSIGNED_BYTE) {
+    gl.pixelStorei(gl.PACK_ALIGNMENT, 1); A = new Uint8Array(W * H); gl.readPixels(0, 0, W, H, gl.RED, gl.UNSIGNED_BYTE, A);
+  } else {
+    const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    A = new Uint8Array(W * H); for (let q = 0; q < A.length; q++) A[q] = px[q * 4];
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  PR_TIME.gl = performance.now() - tg;
+  return A;
+}
+// the same on a 2D canvas (the fallback, and the pixel-exact path the regression baselines come from)
+function prCpuRaster(parts, W, H, cell, x0, y0) {
+  const cv = prCanvas || (prCanvas = document.createElement('canvas'));
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.setTransform(1 / cell, 0, 0, 1 / cell, -x0 / cell, -y0 / cell);
+  g.lineJoin = 'round'; g.strokeStyle = '#000'; g.fillStyle = '#000';
+  // drawn in travel order, as Ribwork paints: each part's outline, then its inside cleared, so a later bone hides
+  // the ink behind it and its windows show what is behind
+  for (const b of parts) {
+    const path = new Path2D();
+    for (const poly of b.polygons) { path.moveTo(poly[0][0], poly[0][1]); for (let q = 1; q < poly.length; q++) path.lineTo(poly[q][0], poly[q][1]); path.closePath(); }
+    g.globalCompositeOperation = 'source-over'; g.lineWidth = b.ink * 2 * PR_TUNE.ink; g.stroke(path);
+    g.globalCompositeOperation = 'destination-out'; g.fill(path, 'nonzero');
+  }
+  g.globalCompositeOperation = 'source-over';
+  const px = g.getImageData(0, 0, W, H).data, A = new Uint8Array(W * H);
+  for (let q = 0; q < A.length; q++) A[q] = px[q * 4 + 3];
+  return A;
+}
+
 function procLay(pts, S, T, PRs, B, p, seed) {
   const k = B / PR_UNIT, n = pts.length;
-  const column = prSeed(seed, 1), ribS = prSeed(seed, 2);
+  const column = prSeed(seed, 1), ribS = prSeed(seed, 2), pair = prPair(seed);
   const stroke = {
     points: pts.map((q, i) => [q[0] / k, q[1] / k, clamp(PRs[i] ?? 1, 0.04, 1)]), seed: column, tailAtStart: false,
-    anatomy: { ...referencePair, column, rib: ribS, tail: p.tail > 0 ? 'twin' : 'plain' },
+    anatomy: { ...referencePair, columnFamily: pair[1], ribFamily: pair[2], column: (pair[3] ^ column) >>> 0, rib: (pair[4] ^ ribS) >>> 0, tail: p.tail > 0 ? 'twin' : 'plain' },
     settings: { width: PR_TUNE.width * PR_UNIT, spacing: clamp(100 * PR_TUNE.spacing * (p.spacing ?? 0.2) / 0.2, 40, 250), curl: clamp(PR_TUNE.curl * (p.hook ?? 0.9) / 0.9, 0, 100),
       twist: PR_TUNE.twist, taper: clamp(53 * (p.tail ?? 1), 0, 95) }
   };
+  PR_TIME.pair = pair[0];
   // the outside of the stroke: the way it turns overall (a straight stroke hangs its ribs down the page)
   { let turn = 0, down = 0; for (let i = 1; i < n; i++) { turn += T[i - 1][0] * T[i][1] - T[i - 1][1] * T[i][0]; down += T[i][0]; }
     PR_SIDE = Math.abs(turn) > 0.25 ? (turn < 0 ? 1 : -1) : down >= 0 ? 1 : -1; }
-  const parts = [];
+  const parts = [], t0 = performance.now();
   geometry(stroke, part => parts.push(part));
+  PR_TIME.geo = performance.now() - t0;
   const out = [];
   if (parts.length) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, inkMax = 0;
@@ -627,24 +875,14 @@ function procLay(pts, S, T, PRs, B, p, seed) {
     x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
     let cell = PR_TUNE.cell;
     while ((x1 - x0) * (y1 - y0) / (cell * cell) > PR_TUNE.maxPx) cell *= 1.1;
-    const W = Math.ceil((x1 - x0) / cell), H = Math.ceil((y1 - y0) / cell);
-    const cv = prCanvas || (prCanvas = document.createElement('canvas'));
-    cv.width = W; cv.height = H;
-    const g = cv.getContext('2d', { willReadFrequently: true });
-    g.setTransform(1 / cell, 0, 0, 1 / cell, -x0 / cell, -y0 / cell);
-    g.lineJoin = 'round'; g.strokeStyle = '#000'; g.fillStyle = '#000';
-    // drawn in travel order, as Ribwork paints: each part's outline, then its inside cleared, so a later bone hides
-    // the ink behind it and its windows show what is behind
-    for (const b of parts) {
-      const path = new Path2D();
-      for (const poly of b.polygons) { path.moveTo(poly[0][0], poly[0][1]); for (let q = 1; q < poly.length; q++) path.lineTo(poly[q][0], poly[q][1]); path.closePath(); }
-      g.globalCompositeOperation = 'source-over'; g.lineWidth = b.ink * 2 * PR_TUNE.ink; g.stroke(path);
-      g.globalCompositeOperation = 'destination-out'; g.fill(path, 'nonzero');
-    }
-    g.globalCompositeOperation = 'source-over';
-    const px = g.getImageData(0, 0, W, H).data, A = new Uint8Array(W * H);
-    for (let q = 0; q < A.length; q++) A[q] = px[q * 4 + 3];
+    const W = Math.ceil((x1 - x0) / cell) + 2, H = Math.ceil((y1 - y0) / cell) + 2;
+    const t1 = performance.now();
+    let A = null;
+    if (prGpuOn()) { try { A = prGpuRaster(parts, W, H, cell, x0, y0); PR_TIME.gpu = !!A; } catch (e) { prGLdead = true; PR_TIME.gpuError = String(e && e.message || e); } }
+    if (!A) { A = prCpuRaster(parts, W, H, cell, x0, y0); PR_TIME.gpu = false; }
+    PR_TIME.raster = performance.now() - t1; const t2 = performance.now();
     for (const c of prTrace(A, W, H, cell, x0, y0, k)) { c.pen = 1; c.band = 1; out.push(c); }
+    PR_TIME.trace = performance.now() - t2; PR_TIME.px = W * H;
   }
   // what the body hides (for weaving over and under other strokes): a band along the stroke, without the ribs
   const cover = [], l = [], r = [], Eb = 0.42 * B;
@@ -661,7 +899,7 @@ function procLay(pts, S, T, PRs, B, p, seed) {
   if (out.length) { out[0].cover = cover; out[0].spine = pts; }
   return out;
 }
-return { lay: procLay, tune: PR_TUNE };
+return { lay: procLay, tune: PR_TUNE, time: PR_TIME, pairs: pairBook, families: { columnFamilies, ribFamilies } };
 })();
 
 // What the stroke being drawn knows about its surroundings; set by run() for the nodes to read.
