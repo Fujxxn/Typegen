@@ -207,7 +207,9 @@ function draw() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   ctx.fillStyle = '#111';
-  if (des) drawDesignLayers(ctx); else ctx.fill(gpath(curCp).p, 'nonzero');
+  if (des) drawDesignLayers(ctx);
+  else if (ui.fxEdit !== false && fontFxOn()) typefaceFxPaint(ctx, g => { g.fillStyle = '#111'; g.fill(gpath(curCp).p, 'nonzero'); }, false, 'ed|' + curCp + '|' + tokenOf(gpath(curCp)));      // (the typeface's styles, app-fx.js; View › Show effects while editing)
+  else ctx.fill(gpath(curCp).p, 'nonzero');
   if (drag?.k === 'line') {
     const tmp = [];
     strokeContours({ w: ui.brushW, pts: [drag.a.x, drag.a.y, drag.b.x, drag.b.y] }, tmp);

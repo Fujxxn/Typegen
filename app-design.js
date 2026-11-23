@@ -275,8 +275,8 @@ function filterOf(l, k) {
 // renderer and fxPaint apply them); fxScope: the style scopes paintLayer applies (a clip group's base: element only).
 let fxNoFx = false, fxScope = null;
 function paintLayer(c, l, forExport, plain) {
-  if (!plain && !fxNoFx && fxWants(l, fxScope || ['element', 'layer'])) {
-    const scopes = fxScope || ['element', 'layer'];
+  if (!plain && !fxNoFx && fxWants(l, fxScope || ['typeface', 'element', 'layer'])) {
+    const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
   }
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
@@ -498,7 +498,7 @@ function drawDesignLayers(c, forExport, only) {
       continue;
     }
     const g = scratchFor(c), groupFx = fxWants(base, ['layer']) && !fxFast(base);      // (Layer Style: the base's layer styles go over the whole group)
-    if (groupFx) fxScope = ['element'];
+    if (groupFx) fxScope = ['typeface', 'element'];
     try { if (paintLayer(g, base, forExport)) moving = true; } finally { fxScope = null; }
     g.globalCompositeOperation = 'source-atop';
     for (const l of clips) if (paintLayer(g, l, forExport)) moving = true;

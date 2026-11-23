@@ -1713,6 +1713,37 @@
       const st = T.G().strokes[T.G().strokes.length - 1];
       need(T.G().strokes.length === n0 + 1 && st.kind === 'body', 'the held-F stroke is not a Body stroke: ' + JSON.stringify(st && { kind: st.kind }));
       res.ok = true;
+    } else if (scene === 'fxtype') {
+      // typeface styles (font.fx, app-fx.js): every glyph wherever it is drawn as type: the preview strip, the glyph editor (with
+      // View › Show effects while editing to turn them off there), Lettering's word, and text layers set in this font ('own')
+      const need = (ok, msg) => { if (!ok) throw new Error('fxtype: ' + msg); };
+      const reds = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60 && d[i + 3] > 200) n++; return n; };
+      T.setMode('font'); await wait(200);
+      const cp = 'A'.codePointAt(0); T.selectGlyph(cp); await wait(50);
+      T.G().strokes.push({ w: 1.6, pts: [1, -1, 3, -9, 5, -1] }); T.refresh(); await wait(50);
+      T.font.fx = [{ ...TGLayerFx.make('colorOverlay'), color: '#ff0000', opacity: 1, blend: 'normal' }];
+      T.togglePanel('preview', true); $('#pvText').value = 'AAA'; $('#pvText').dispatchEvent(new Event('input', { bubbles: true })); T.refresh(); await wait(150);
+      need(reds($('#pvCanvas')) > 50, 'the preview strip shows no typeface style');
+      T.refresh(); await wait(80);
+      const ed = reds($('#cv'));
+      need(ed > 100, 'the glyph editor shows no typeface style (' + ed + ')');
+      const item = T.menuItems('view').find(it => it && it.label === 'Show effects while editing');
+      need(item, 'View has no "Show effects while editing"');
+      item.run(); T.refresh(); await wait(80);
+      need(reds($('#cv')) < ed / 10, 'turning the effects off while editing left them on');
+      item.run(); T.refresh(); await wait(50);
+      T.setMode('lettering'); await wait(300);
+      const p = T.piece; window.TGLettering.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      for (const L of p.letters) L.strokes.push({ w: 1.4, pts: [1, -1, 2.5, -6, 4, -1] });
+      T.pieceChanged(); T.refresh(); await wait(150);
+      need(reds($('#cv')) > 50, 'Lettering\'s word shows no typeface style');
+      T.setMode('design'); await wait(200);
+      const own = { ...T.newTextLayer('AA', 0, 0), family: 'own', size: 6 }, inter = { ...T.newTextLayer('AA', 0, 10), size: 6 };
+      T.design.layers.push(own, inter); T.refresh(); await wait(400);
+      const shot = l => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.setTransform(30, 0, 0, 30, 100, 100 - l.y * 30); T.paintLayer(g, l, true); return c; };
+      need(reds(shot(own)) > 50, 'a text layer in this font shows no typeface style');
+      need(reds(shot(inter)) === 0, 'a text layer in Inter took the typeface style');
+      res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };

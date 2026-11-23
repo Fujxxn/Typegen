@@ -12,16 +12,20 @@ const FX_CACHE = new Map(), FX_CACHE_PX = 48e6;      // key -> { cv, x, y, px }:
 let fxCachePx = 0;
 const fxScratch = document.createElement('canvas');
 const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
-const fxLists = (l, scopes) => scopes.map(s => layerFx(l)[s].filter(x => x.on !== false));
+// the typeface's styles reach a layer only when it is the typeface itself (FX_TYPEFACE) or text set in this font ('own')
+const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
+const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false));
+const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family === 'own')) && font.fx ? font.fx.filter(s => s.on !== false) : []);
+const fxLists = (l, scopes) => scopes.map(s => (s === 'typeface' ? fxTypefaceOf(l) : layerFx(l)[s].filter(x => x.on !== false)));
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat outside stroke
 function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
-  return !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
+  return !fxTypefaceOf(l).length && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }
 // does this layer need the Layer Style renderer for these scopes?
-function fxWants(l, scopes = ['element', 'layer']) {
-  if (!l.fx) return false;
-  if (scopes.length === 2 && fxFast(l)) return false;
+function fxWants(l, scopes = ['typeface', 'element', 'layer']) {
+  if (!l.fx && !(scopes.includes('typeface') && fxTypefaceOf(l).length)) return false;
+  if (scopes.includes('layer') && fxFast(l)) return false;
   return fxLists(l, scopes).some(a => a.length);
 }
 const fxZoom = k => Math.round(Math.log2(Math.max(k, 1e-3)) * 4);
@@ -30,7 +34,7 @@ const FX_SKIP = new Set(['strokes', 'paths', 'cells', 'fx']);
 const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : v)) + (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '');
 function fxCacheKey(l, scope, k, t) {
   const m = t ? [t.a, t.b, t.c, t.d, t.e, t.f].map(v => Math.round(v * 100) / 100).join(',') : '';
-  return [l.id, scope, fxRev, fxContentKey(l), fxZoom(k), m, JSON.stringify(scope === 'group' ? layerFx(l).layer : scope === 'element' ? layerFx(l).element : layerFx(l)), l.fill, JSON.stringify(fxLight())].join('|');
+  return [l.id, scope, fxRev, fxContentKey(l), fxZoom(k), m, JSON.stringify(layerFx(l)), JSON.stringify(font.fx || null), l.fill, JSON.stringify(fxLight())].join('|');
 }
 function fxCachePut(key, v) {
   FX_CACHE.set(key, v); fxCachePx += v.px;
@@ -418,3 +422,10 @@ addEventListener('pointermove', e => {
   Object.assign(fxHoverBox.style, { left: r.left + view.x + bb[0] * view.z + 'px', top: r.top + view.y + bb[1] * view.z + 'px', width: (bb[2] - bb[0]) * view.z + 'px', height: (bb[3] - bb[1]) * view.z + 'px' });
   fxHoverBox.hidden = false;
 }, { passive: true });
+
+/* ----- the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word ----- */
+// paintRun(g) draws the run (with c's transform); key: what the run is (text, glyph), so a kept result is used only for the same run
+function typefaceFxPaint(c, paintRun, forExport, key = '') {
+  if (!fontFxOn()) { paintRun(c); return; }
+  fxPaint(c, FX_TYPEFACE, forExport, ['typeface'], g => { paintRun(g); }, 1, 1, '|' + key);
+}

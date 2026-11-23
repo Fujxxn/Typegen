@@ -163,7 +163,7 @@ function drawPreview() {
   pv.width = Math.round(W * dpr); pv.height = Math.round(H * dpr);
   pv.style.width = W + 'px'; pv.style.height = H + 'px';
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const it of items) {
+  typefaceFxPaint(pctx, pctx => { for (const it of items) {      // (the typeface's styles over the whole strip, app-fx.js)
     pctx.save();
     pctx.translate(it.x, pad + it.line * lh + m.ascent * k);
     pctx.scale(k, k);
@@ -177,7 +177,7 @@ function drawPreview() {
       pctx.strokeRect(0.5, -m.cap, 4.5, m.cap);
     }
     pctx.restore();
-  }
+  } }, false, 'pv|' + W + '|' + size + '|' + $('#pvText').value + '|' + items.map(it => it.has ? tokenOf(gpath(it.cp)) : 0).join(','));
 }
 
 /* ---------------- export ---------------- */

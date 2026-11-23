@@ -218,8 +218,11 @@ function drawLettering() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   const shaded = mat.type !== 'none' && matImg && !(drag && drag.k !== 'pan');
-  drawPiece(ctx, { guides: p.showGuides, ink: shaded ? null : '#111' });
-  if (shaded) {
+  if (fontFxOn()) {      // the typeface's styles over the word (app-fx.js): the guides stay plain
+    drawPiece(ctx, { guides: p.showGuides, ink: null });
+    typefaceFxPaint(ctx, g => { if (shaded) g.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu); else drawPiece(g, { guides: false, ink: '#111' }); }, false, 'lt|' + JSON.stringify(p.letters.map(L => L.strokes.length)) + '|' + p.text + '|' + !!shaded);
+  } else drawPiece(ctx, { guides: p.showGuides, ink: shaded ? null : '#111' });
+  if (shaded && !fontFxOn()) {
     ctx.save();
     shadowOf(ctx, z * dpr);
     ctx.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu);
