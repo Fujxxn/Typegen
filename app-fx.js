@@ -76,6 +76,7 @@ function fxLateKey(l) {
   const out = [];
   if (l.kind === 'text') out.push(ownToken, sysFonts.token);
   if (l.kind === 'media') { const f = mediaFrame(l, false); out.push(f ? tokenOf(f) : 'none'); }
+  if (l.kind === 'frame3d') out.push(f3dStateKey(l));
   if (l.kind !== 'media' && typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
   if (l.growth && typeof growResult === 'function') { const g = growResult(l); out.push(g ? tokenOf(g) : 'none'); }
   return out.join(',');

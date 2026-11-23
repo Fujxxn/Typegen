@@ -2146,6 +2146,75 @@
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
       need(document.querySelectorAll('.stk-lib .stk-shelf').length === 7 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+    } else if (scene === 'frame3d') {
+      // 3D frames (app-frame3d.js, gl3d.js, cam3d.js): File › New 3D frame, drawn by WebGL into its box, working inside it
+      // (Shift A, G / R / S with an axis and a typed number, X, undo), its keys kept from the design, the camera saved, Esc
+      // leaves, double-click enters, the project keeps it, PNG export draws it
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'frame3d', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lf1', bg: '#ffffff', layers: [
+        { id: 'Lf1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      const h0 = T.hist.length;
+      const item = T.menuItems('file').find(i => i && i.label === 'New 3D frame');
+      need(item, 'File has no New 3D frame'); item.run(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), objs = () => fr().scene.objects;
+      need(fr() && objs().length === 1 && objs()[0].type === 'cube', 'the new frame does not hold the default cube');
+      need(T.hist.length === h0 + 1, 'a new frame made ' + (T.hist.length - h0) + ' undo steps');
+      need(F3D && F3D.id === fr().id && document.activeElement === F3D.el, 'the new frame did not open for work');
+      const el = F3D.el, r = el.getBoundingClientRect();
+      need(r.width > 100 && r.height > 60, 'the frame overlay has no size: ' + r.width + 'x' + r.height);
+      const k = (key, more = {}) => { el.dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || (key.length === 1 ? (/[0-9]/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key), bubbles: true, cancelable: true, ...more })); };
+      const toolBefore = T.tool;
+      k('b'); k('v'); k('p'); await wait(20);
+      need(T.tool === toolBefore, 'a design key reached the design from inside the frame: ' + T.tool);
+      k('A', { shiftKey: true, code: 'KeyA' }); await wait(30);
+      const sph = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].find(b => /UV Sphere/.test(b.textContent));
+      need(sph, 'Shift A did not open the add menu'); sph.click(); await wait(40);
+      need(objs().length === 2 && objs()[1].type === 'sphere' && F3D.sel.has(objs()[1].id), 'the sphere was not added and selected');
+      need(T.hist.length === h0 + 2, 'adding made more than one undo step');
+      el.focus();
+      k('g'); k('x'); k('2'); k('Enter'); await wait(20);
+      const sp = () => objs().find(o => o.type === 'sphere');
+      need(Math.abs(sp().pos[0] - 2) < 1e-9 && Math.abs(sp().pos[1]) < 1e-9 && Math.abs(sp().pos[2]) < 1e-9, 'G X 2 put the sphere at ' + sp().pos);
+      need(T.hist.length === h0 + 3, 'the move made ' + (T.hist.length - h0 - 2) + ' undo steps');
+      k('z', { ctrlKey: true }); await wait(40);
+      need(F3D && Math.abs(sp().pos[0]) < 1e-9, 'Ctrl Z inside the frame did not undo the move');
+      k('r'); k('z'); k('9'); k('0'); k('Enter'); await wait(20);
+      const q = sp().rot, ang = 2 * Math.acos(Math.min(1, Math.abs(q[3]))) * 180 / Math.PI;
+      need(Math.abs(ang - 90) < 1e-6 && Math.abs(q[0]) < 1e-9 && Math.abs(q[1]) < 1e-9, 'R Z 90 gave ' + q);
+      k('s'); k('3'); k('Enter'); await wait(20);
+      need(sp().scale.every(v => Math.abs(v - 3) < 1e-9), 'S 3 gave ' + sp().scale);
+      k('s'); k('5'); k('Escape'); await wait(20);
+      need(F3D && sp().scale.every(v => Math.abs(v - 3) < 1e-9), 'Esc during a scale did not put it back, or left the frame');
+      const hc = T.hist.length, d0 = fr().scene.camera.dist;
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, clientX: r.left + 50, clientY: r.top + 50 }));
+      await wait(20);
+      need(Math.abs(fr().scene.camera.dist / d0 - 1.2) < 1e-9, 'the wheel did not zoom the frame camera');
+      k('7', { code: 'Numpad7', location: 3 }); await wait(400);
+      need(T.hist.length === hc, 'navigating made undo steps');
+      k('x'); await wait(20);
+      need(objs().length === 1, 'X did not delete the sphere');
+      k('Escape'); await wait(30);
+      need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame');
+      const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 60 && d[i] < 245 && Math.abs(d[i] - d[i + 2]) < 30) lit++;
+      need(lit > 500, 'the frame draws no cube into the picture: ' + lit + ' grey pixels');
+      res.pixels = lit;
+      const b = fr(), sx = T.view.x + (b.x + b.w / 2) * T.view.z, sy = T.view.y + (b.y + b.h / 2) * T.view.z, cr = $('#cv').getBoundingClientRect();
+      $('#cv').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: cr.left + sx, clientY: cr.top + sy }));
+      await wait(40);
+      need(F3D && F3D.id === fr().id, 'double-click on the frame did not enter it');
+      f3dLeave();
+      const again = JSON.parse(T.serialize()), lf = again.design.layers.find(l => l.kind === 'frame3d');
+      need(lf && lf.scene.objects.length === 1 && lf.scene.camera && Math.abs(lf.scene.camera.dist / d0 - 1.2) < 1e-9, 'the project does not keep the frame and its camera');
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      need(fr() && objs()[0].type === 'cube' && fr().scene.camera.dist > 0, 'loading lost the frame');
+      res.objects = objs().length; res.view = fr().scene.camera.ortho ? 'ortho' : 'persp';
+      f3dEnter(fr()); await wait(30);
+      for (const t of ['sphere', 'torus', 'cone']) f3dAdd(t);
+      const os = objs(); os[1].pos = [3, 0, 0]; os[2].pos = [-3, 0, 0]; os[3].pos = [0, 3, 0]; os[3].color = '#ff7a3d'; T.refresh(); await wait(60);
+      res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding
@@ -2930,7 +2999,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

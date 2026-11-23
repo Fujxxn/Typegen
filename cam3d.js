@@ -312,7 +312,7 @@ function toggleOrtho(cam) { stopAnim(cam, true); cam.ortho = !cam.ortho; update(
 /* ---------------- a frame on the page ---------------- */
 const FRAMES = new Set();
 function attach(el, cam, opts = {}) {
-  const o = { onChange() {}, bounds: null, selected: null, selectionCentre: null, threeButtonAlt: false, ...opts };
+  const o = { onChange() {}, bounds: null, selected: null, selectionCentre: null, threeButtonAlt: false, onKey: null, onKeyUp: null, onPointer: null, busy: null, ...opts };
   let g = null, gBtn = -1, gId = null, raf = 0, last = null;
   const changed = () => o.onChange(cam);
   const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -327,6 +327,7 @@ function attach(el, cam, opts = {}) {
 
   function onDown(e) {
     e.stopPropagation();
+    if (!g && o.onPointer && o.onPointer('down', e, local(e))) { e.preventDefault(); return; }
     const mid = e.button === 1 || (o.threeButtonAlt && e.button === 0 && e.altKey);
     if (!mid || g) return;
     e.preventDefault();
@@ -342,13 +343,14 @@ function attach(el, cam, opts = {}) {
   }
   function onMove(e) {
     e.stopPropagation();
-    if (!g || e.pointerId !== gId) return;
+    if (!g) { if (o.onPointer) o.onPointer('move', e, local(e)); return; }
+    if (e.pointerId !== gId) return;
     if (!(e.buttons & btnMask(gBtn))) { g = null; changed(); return; }
     last = local(e);
     drag(cam, g, last[0], last[1]);
     changed();
   }
-  function onUp(e) { e.stopPropagation(); if (g && e.button === gBtn) { g = null; changed(); } }
+  function onUp(e) { e.stopPropagation(); if (g && e.button === gBtn) { g = null; changed(); } else if (!g && o.onPointer) o.onPointer('up', e, local(e)); }
   function onWheel(e) {
     e.preventDefault();
     if (g) return;
@@ -362,6 +364,7 @@ function attach(el, cam, opts = {}) {
       else if (e.key === 'Alt' && g.kind === 'orbit' && !g.snap) { e.preventDefault(); setSnap(cam, g, true); changed(); }
       return;
     }
+    if (o.onKey && o.onKey(e)) { e.preventDefault(); return; }
     const views = { Numpad1: ['front', 'back'], Numpad3: ['right', 'left'], Numpad7: ['top', 'bottom'] }[e.code];
     const turn = { Numpad4: 'left', Numpad6: 'right', Numpad8: 'up', Numpad2: 'down' }[e.code];
     let started = false;
@@ -379,14 +382,14 @@ function attach(el, cam, opts = {}) {
     e.preventDefault();
     animate(started);
   }
-  function onKeyUp(e) { if (g && e.key === 'Alt' && g.kind === 'orbit' && g.snap) { e.preventDefault(); setSnap(cam, g, false); changed(); } }
+  function onKeyUp(e) { if (!g && o.onKeyUp) o.onKeyUp(e); if (g && e.key === 'Alt' && g.kind === 'orbit' && g.snap) { e.preventDefault(); setSnap(cam, g, false); changed(); } }
   const onAux = e => { e.stopPropagation(); if (e.button === 1) e.preventDefault(); };
   const fit = () => { const r = el.getBoundingClientRect(); if (r.width && r.height) { cam.w = r.width; cam.h = r.height; update(cam); changed(); } };
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
   ro?.observe(el); fit();
   if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('auxclick', onAux);
-  const frame = { el, key: onKey, keyup: onKeyUp, wheel: onWheel, busy: () => !!g, drop: () => { if (g) { cancel(cam, g); g = null; changed(); } } };
+  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } } };
   FRAMES.add(frame);
   return {
     frame(b) { if (b) animate(frameBox(cam, b[0], b[1])); },
@@ -402,7 +405,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     const f = frameOf(kind === 'wheel' ? e.target : document.activeElement);
     if (!f) return;
     e.stopImmediatePropagation();
-    if (kind === 'key' && e.key === 'Escape' && !f.busy()) { f.el.blur(); e.preventDefault(); return; }
+    if (kind === 'key' && e.key === 'Escape' && !f.busy()) { f.el.blur(); f.left?.(); e.preventDefault(); return; }
     f[kind](e);
   };
   window.addEventListener('keydown', route('key'), true);

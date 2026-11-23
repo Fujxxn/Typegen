@@ -23,7 +23,7 @@ function setDesignUI(o) {
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
-const isBox = l => l.kind === 'media' || l.kind === 'text';
+const isBox = l => l.kind === 'media' || l.kind === 'text' || l.kind === 'frame3d';
 const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
@@ -324,6 +324,8 @@ function paintLayer(c, l, forExport, plain) {
         if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
       });
     }
+  } else if (l.kind === 'frame3d') {
+    moving = f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null);      // (a 3D frame: app-frame3d.js)
   } else {
     const src = mediaFrame(l, forExport);
     if (src) {
@@ -356,11 +358,11 @@ function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
   if (!map) return null;
   let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
-  if (l.kind === 'media') {
-    tex = mediaFrame(l, forExport);
+  if (l.kind === 'media' || l.kind === 'frame3d') {
+    tex = l.kind === 'media' ? mediaFrame(l, forExport) : f3dImage(l, Math.max(k, 1), forExport);
     if (!tex) return null;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
-    fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
+    fx = !!l.flipX; fy = !!l.flipY; moving = l.kind === 'media' && mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
@@ -953,6 +955,7 @@ function duplicateLayer(id) {
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
+    : l.kind === 'frame3d' ? { ...l, id: layerId('F'), scene: JSON.parse(JSON.stringify(l.scene)), x: l.x + 1, y: l.y + 1 }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
   for (const k of ['relight', 'lightFrom', 'occlude', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
@@ -1035,6 +1038,8 @@ function designMenu(e) {
     ] },
     l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
+    l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
+    l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { pick(); picMenu(l, x, y); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },

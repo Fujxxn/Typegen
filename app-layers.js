@@ -61,6 +61,7 @@ function paintThumb(c, l, row, W, H, d) {
   g.scale(k, k);
   if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = src ? 'ok' : 'missing'; }
   else if (l.kind === 'text') { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); row._thumb = 'ok'; }
+  else if (l.kind === 'frame3d') { const src = f3dImage(l, k * d, true); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = 'ok'; }
   else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
 }
 
@@ -114,7 +115,7 @@ function layerRow(l) {
   eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
-  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
