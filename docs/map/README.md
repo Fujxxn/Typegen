@@ -99,7 +99,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
-| `geonodes.js` | 251 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… _(not in index.html)_ |
+| `geonodes.js` | 502 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -728,4 +728,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### geonodes.js
 
-  - 128–251  Bend & tidy: line in, line out  _(124 lines)_
+  - 128–348  Bend & tidy: line in, line out  _(221 lines)_
+  - 349–427  Make points: line in, points out  _(79 lines)_
+  - 428–473  Shapes on points: a shape on every dot (a closed line, drawn by any "Draw the line" node)  _(46 lines)_
+  - 474–487  Draw the line: line in, shape out  _(14 lines)_
+  - 488–502  Shape effects: shape in, shape out  _(15 lines)_
