@@ -113,7 +113,105 @@ function isPlain(list) {
     || (s.type === 'stroke' && s.position === 'outside' && s.fill === 'color' && s.blend === 'normal' && s.opacity === 1));
 }
 
-return { TYPES, MULTI, BLENDS, DEFAULTS, make, clean, cleanLight, fromOld, ORDER, reach, isPlain };
+/* ----- the maths: distance field, blur, blend modes ----- */
+// Exact Euclidean distance (px) from every pixel to the nearest "set" pixel: alpha >= 0.5 (inside = false), or alpha < 0.5
+// (inside = true: how deep a pixel sits in the shape). Felzenszwalb & Huttenlocher's lower envelope of parabolas, rows then columns.
+const INF = 1e20;
+function edt1(f, n, d, v, z) {
+  let k = 0;
+  v[0] = 0; z[0] = -INF; z[1] = INF;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+    k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+}
+function edt(alpha, w, h, inside) {
+  const g = new Float64Array(w * h), n = Math.max(w, h);
+  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  for (let i = 0; i < w * h; i++) g[i] = (inside ? alpha[i] < 0.5 : alpha[i] >= 0.5) ? 0 : INF;
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = g[y * w + x];
+    edt1(f, h, d, v, z);
+    for (let y = 0; y < h; y++) g[y * w + x] = d[y];
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) f[x] = g[y * w + x];
+    edt1(f, w, d, v, z);
+    for (let x = 0; x < w; x++) g[y * w + x] = d[x];
+  }
+  const out = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) out[i] = g[i] >= INF / 2 ? 1e6 : Math.sqrt(g[i]);
+  return out;
+}
+// Gaussian blur (sigma in px) as three box passes per axis, edges clamped
+function boxSizes(sigma) {
+  const n = 3, wIdeal = Math.sqrt(12 * sigma * sigma / n + 1);
+  let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const wu = wl + 2, m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+  return [0, 1, 2].map(i => (i < m ? wl : wu));
+}
+function boxPass(src, dst, w, h, r, horiz) {
+  const len = horiz ? w : h, lines = horiz ? h : w, inv = 1 / (2 * r + 1);
+  for (let l = 0; l < lines; l++) {
+    const at = i => (horiz ? l * w + clamp(i, 0, w - 1) : clamp(i, 0, h - 1) * w + l);
+    let acc = 0;
+    for (let i = -r; i <= r; i++) acc += src[at(i)];
+    for (let i = 0; i < len; i++) {
+      dst[horiz ? l * w + i : i * w + l] = acc * inv;
+      acc += src[at(i + r + 1)] - src[at(i - r)];
+    }
+  }
+}
+function blur(a, w, h, sigma) {
+  const out = Float32Array.from(a);
+  if (!(sigma > 0)) return out;
+  const tmp = new Float32Array(w * h);
+  for (const b of boxSizes(sigma)) {
+    const r = (b - 1) / 2;
+    if (r < 1) continue;
+    boxPass(out, tmp, w, h, r, true);
+    boxPass(tmp, out, w, h, r, false);
+  }
+  return out;
+}
+// one pixel blended (0..1 rgb), W3C compositing formulas
+const lumOf = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+function clipColor(c) {
+  const l = lumOf(c), n = Math.min(c[0], c[1], c[2]), x = Math.max(c[0], c[1], c[2]);
+  let o = c;
+  if (n < 0) o = o.map(v => l + (v - l) * l / (l - n));
+  if (x > 1) o = o.map(v => l + (v - l) * (1 - l) / (x - l));
+  return o.map(v => clamp(v, 0, 1));
+}
+const setLum = (c, l) => { const d = l - lumOf(c); return clipColor(c.map(v => v + d)); };
+const satOf = c => Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
+function setSat(c, s) {
+  const idx = [0, 1, 2].sort((a, b) => c[a] - c[b]), o = [0, 0, 0], [mn, md, mx] = idx;
+  if (c[mx] > c[mn]) { o[md] = (c[md] - c[mn]) * s / (c[mx] - c[mn]); o[mx] = s; }
+  return o;
+}
+const SEP = {
+  normal: (b, s) => s, multiply: (b, s) => b * s, screen: (b, s) => b + s - b * s,
+  overlay: (b, s) => SEP['hard-light'](s, b), darken: Math.min, lighten: Math.max,
+  'color-dodge': (b, s) => (b === 0 ? 0 : s >= 1 ? 1 : Math.min(1, b / (1 - s))),
+  'color-burn': (b, s) => (b >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s)),
+  'hard-light': (b, s) => (s <= 0.5 ? b * 2 * s : SEP.screen(b, 2 * s - 1)),
+  'soft-light': (b, s) => { if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b); const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b); return b + (2 * s - 1) * (d - b); },
+  difference: (b, s) => Math.abs(b - s), exclusion: (b, s) => b + s - 2 * b * s,
+};
+function blendPx(mode, base, top) {
+  if (SEP[mode]) return [0, 1, 2].map(i => clamp(SEP[mode](base[i], top[i]), 0, 1));
+  if (mode === 'hue') return setLum(setSat(top, satOf(base)), lumOf(base));
+  if (mode === 'saturation') return setLum(setSat(base, satOf(top)), lumOf(base));
+  if (mode === 'color') return setLum(top, lumOf(base));
+  if (mode === 'luminosity') return setLum(base, lumOf(top));
+  return top.slice();
+}
+
+return { TYPES, MULTI, BLENDS, DEFAULTS, make, clean, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx };
 }
 const TGLayerFx = TGLayerFxFactory();
 if (typeof module !== 'undefined') module.exports = TGLayerFx;
