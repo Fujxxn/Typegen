@@ -1340,6 +1340,7 @@ function placeDynBar() {
   const w = dynBar.offsetWidth, h = dynBar.offsetHeight;
   const strip = textEd && textEd.l === l && textLive(l) ? textEd.ta.offsetHeight + 4 : 0;      // (the typing strip sits under the box: the bar goes under that)
   let top = y1 + (strip ? 8 : 20) + strip;
+  if (!szEl.hidden) top = Math.max(top, y1 + 10 + szEl.offsetHeight + 6);      // (the size pill sits 10 px under the box: the bar goes under it)
   if (top + h > cb) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)
   top = clamp(top, ct, Math.max(ct, cb - h));
   const left = clamp((x0 + x1) / 2 - w / 2, cl, Math.max(cl, cr - w));
