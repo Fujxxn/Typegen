@@ -834,10 +834,12 @@ body.tools-bottom #toolbar button.g-a.g-z { border-radius: 5px; }
 #toolbar #glyphChip { width: 30px; padding: 0; gap: 0; justify-content: center; font-size: var(--fs-xl); }
 #toolbar #glyphChip svg { display: none; }
 /* the corner grip at the end of the tools: drag it to the bottom edge, or back to the left edge */
-#toolGrip { flex: none; align-self: flex-end; width: 10px; height: 10px; margin: 4px 0 0; pointer-events: auto; cursor: grab; touch-action: none; opacity: 0.5;
-  background: linear-gradient(135deg, transparent 38%, var(--muted) 38% 48%, transparent 48% 62%, var(--muted) 62% 72%, transparent 72% 86%, var(--muted) 86%); }
+/* (on the tools' own dark chip, so it shows on a white artboard as well as the dark canvas) */
+#toolGrip { flex: none; align-self: flex-end; box-sizing: border-box; width: 14px; height: 14px; margin: 4px 0 0; pointer-events: auto; cursor: grab; touch-action: none;
+  border: 1px solid rgba(0, 0, 0, 0.55); border-radius: 4px; color: #9a9a9a;
+  background: linear-gradient(135deg, transparent 38%, currentColor 38% 48%, transparent 48% 62%, currentColor 62% 72%, transparent 72% 86%, currentColor 86%) center / 8px 8px no-repeat, rgba(48, 48, 48, 0.92); }
 body.tools-bottom #toolGrip { margin: 0 0 0 4px; }
-#toolGrip:hover, body.tools-dragging #toolGrip { opacity: 1; }
+#toolGrip:hover, body.tools-dragging #toolGrip { color: #fff; background-color: rgba(72, 72, 72, 0.95); }
 body.tools-dragging, body.tools-dragging * { cursor: grabbing !important; user-select: none; }
 body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
 .tool-drop { position: fixed; z-index: 24; pointer-events: none; border: 1px dashed var(--accent); border-radius: 5px; background: rgba(13, 153, 255, 0.08); opacity: 0.55; }
