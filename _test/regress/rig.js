@@ -2314,6 +2314,19 @@
       T.setMode('design'); fitView(); await wait(20);
       const sp = p => [T.view.x + p[0] * T.view.z, T.view.y + p[1] * T.view.z];
       const a = sp([0, 0]), b = sp([90002, 40000]);
+      // fit to view, locked (Ctrl Alt Space / the Fit chip): the frame fills the view and stays fitted; unlock or leave restores the view
+      const v0 = { x: T.view.x, y: T.view.y, z: T.view.z }, hf = T.hist.length;
+      k(' ', { code: 'Space', ctrlKey: true, altKey: true }); await wait(60);
+      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'Ctrl Alt Space did not lock the frame to the view');
+      const fitted = () => { const q = F3D.el.getBoundingClientRect(), w = cv.getBoundingClientRect(), ins = insets(); return Math.max(q.width / (w.width - ins.l - ins.r - 16), q.height / (w.height - ins.t - ins.b - 24)); };
+      need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
+      T.view.z *= 0.5; T.view.x += 200; await wait(80);
+      need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
+      need(T.hist.length === hf, 'fitting made undo steps');
+      F3D.fitBtn.click(); await wait(30);
+      need(!F3D.fit && Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.x - v0.x) < 1e-6, 'unlocking did not put the view back');
+      F3D.fitBtn.click(); await wait(30);
+      need(F3D.fit, 'the Fit chip did not lock');
       need(a[0] > 0 && a[0] < cw && b[0] > 0 && b[0] < cw && a[1] > 0 && a[1] < chh && b[1] > 0 && b[1] < chh, 'Fit does not show both ends: ' + a + ' / ' + b);
       res.fitPct = +pct().toPrecision(3);
       // Ctrl + click on the far layer's eye

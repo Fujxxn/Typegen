@@ -43,12 +43,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layerfx.js` | 397 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
-| `app.js` | 987 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `liveshape.js` | 147 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
+| `app.js` | 991 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 339 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-pointer.js` | 727 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
-| `app-finish.js` | 791 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
+| `app-pointer.js` | 732 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-finish.js` | 793 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 915 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 917 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 681 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 629 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -56,9 +57,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 614 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1109 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1113 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 736 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 737 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1352 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
@@ -68,7 +69,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vision.js` | 1152 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 446 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
-| `app-svg.js` | 237 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-svg.js` | 238 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-retouch.js` | 676 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill and Conten… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
@@ -77,7 +78,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 455 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 498 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-shapes.js` | 392 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
@@ -275,12 +277,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–531  state  _(483 lines)_
-- 532–575  history & persistence  _(44 lines)_
-- 576–894  geometry: glyph -> contours  _(319 lines)_
-  - 681–894  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 895–987  change notifications  _(93 lines)_
-  - 897–987  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
+- 49–535  state  _(487 lines)_
+- 536–579  history & persistence  _(44 lines)_
+- 580–898  geometry: glyph -> contours  _(319 lines)_
+  - 685–898  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 899–991  change notifications  _(93 lines)_
+  - 901–991  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
@@ -290,7 +292,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–727  pointer tools  _(722 lines)_
+- 6–732  pointer tools  _(727 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
@@ -299,12 +301,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 197–231  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 232–320  finishing a stroke: smooth, thin out, split at corners  _(89 lines)_
   - 321–424  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 425–574  canvas pointer down: what a press starts, per tool  _(150 lines)_
-  - 575–727  canvas pointer move: dragging, per tool  _(153 lines)_
+  - 425–576  canvas pointer down: what a press starts, per tool  _(152 lines)_
+  - 577–732  canvas pointer move: dragging, per tool  _(156 lines)_
 
 ### app-finish.js
 
-- 6–791  stroke finishing and the shape tools  _(786 lines)_
+- 6–793  stroke finishing and the shape tools  _(788 lines)_
   - 8–111  circuit: tidy a stroke onto the board grid  _(104 lines)_
   - 112–178  ironwork: fit a stroke to the ironwork already there, Mirror  _(67 lines)_
   - 179–283  wing blade: what a stroke turns into when let go, the ghost while drawing  _(105 lines)_
@@ -312,8 +314,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 313–410  Sweep & fill tool (sweepfill.js)  _(98 lines)_
   - 411–461  Paint & sharpen tool (paintshape.js)  _(51 lines)_
   - 462–546  tool guides drawn on the canvas (paint, sweep, shape)  _(85 lines)_
-  - 547–664  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(118 lines)_
-  - 665–791  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(127 lines)_
+  - 547–666  end of a drag: pointer up commits the stroke; canvas extras; zoom  _(120 lines)_
+  - 667–793  zoom: wheel, pinch, keys, levels, the zoom menu, Z + drag  _(127 lines)_
 
 ### app-glyph.js
 
@@ -323,21 +325,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–915  UI wiring  _(910 lines)_
-  - 20–83  tools  _(64 lines)_
-  - 84–202  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
-  - 203–273  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
-  - 274–360  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
-  - 361–389  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
-  - 390–418  main menu  _(29 lines)_
-  - 419–528  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(110 lines)_
-  - 529–544  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 545–594  style panel  _(50 lines)_
-  - 595–635  project files  _(41 lines)_
-  - 636–655  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 656–731  import an existing font as editable outlines  _(76 lines)_
-  - 732–760  add character dialog  _(29 lines)_
-  - 761–915  keyboard  _(155 lines)_
+- 6–917  UI wiring  _(912 lines)_
+  - 20–84  tools  _(65 lines)_
+  - 85–203  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
+  - 204–274  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
+  - 275–361  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
+  - 362–390  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
+  - 391–419  main menu  _(29 lines)_
+  - 420–529  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(110 lines)_
+  - 530–545  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 546–595  style panel  _(50 lines)_
+  - 596–636  project files  _(41 lines)_
+  - 637–656  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 657–732  import an existing font as editable outlines  _(76 lines)_
+  - 733–761  add character dialog  _(29 lines)_
+  - 762–917  keyboard  _(156 lines)_
 
 ### app-dock.js
 
@@ -396,17 +398,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1109  design mode  _(1103 lines)_
+- 7–1113  design mode  _(1107 lines)_
   - 98–181  many layers: only what is on screen is painted  _(84 lines)_
   - 182–235  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
-  - 236–422  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(187 lines)_
-  - 423–516  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(94 lines)_
-  - 517–657  drawing the layers  _(141 lines)_
-  - 658–710  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 711–741  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
-  - 742–900  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
-  - 901–986  layer operations (the Layers panel, menus and keys call these)  _(86 lines)_
-  - 987–1109  File > New design canvas, right-click menu, PNG export  _(123 lines)_
+  - 236–424  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(189 lines)_
+  - 425–518  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(94 lines)_
+  - 519–660  drawing the layers  _(142 lines)_
+  - 661–713  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 714–744  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
+  - 745–903  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
+  - 904–990  layer operations (the Layers panel, menus and keys call these)  _(87 lines)_
+  - 991–1113  File > New design canvas, right-click menu, PNG export  _(123 lines)_
 
 ### app-transform.js
 
@@ -420,12 +422,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–736  layers panel  _(730 lines)_
-  - 24–306  many layers: rows kept, thumbnails painted only when they scroll into view  _(283 lines)_
-  - 307–519  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(213 lines)_
-  - 520–530  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 531–598  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
-  - 599–736  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
+- 7–737  layers panel  _(731 lines)_
+  - 24–307  many layers: rows kept, thumbnails painted only when they scroll into view  _(284 lines)_
+  - 308–520  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(213 lines)_
+  - 521–531  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 532–599  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
+  - 600–737  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
 
 ### app-fonts.js
 
@@ -507,11 +509,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-svg.js
 
-- 14–237  SVG export  _(224 lines)_
-  - 31–139  design mode  _(109 lines)_
-  - 140–179  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
-  - 180–201  lettering mode: the word  _(22 lines)_
-  - 202–237  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+- 14–238  SVG export  _(225 lines)_
+  - 31–140  design mode  _(110 lines)_
+  - 141–180  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
+  - 181–202  lettering mode: the word  _(22 lines)_
+  - 203–238  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
 
 ### app-retouch.js
 
@@ -592,11 +594,22 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–68  the layer  _(62 lines)_
 - 69–109  drawing  _(41 lines)_
-- 110–455  working inside a frame  _(346 lines)_
-  - 216–236  selecting  _(21 lines)_
-  - 237–268  keys  _(32 lines)_
-  - 269–334  adding, duplicating, deleting  _(66 lines)_
-  - 335–455  Move, Rotate, Scale  _(121 lines)_
+- 110–498  working inside a frame  _(389 lines)_
+  - 175–256  fit to view, locked  _(82 lines)_
+  - 257–277  selecting  _(21 lines)_
+  - 278–310  keys  _(33 lines)_
+  - 311–377  adding, duplicating, deleting  _(67 lines)_
+  - 378–498  Move, Rotate, Scale  _(121 lines)_
+
+### app-shapes.js
+
+- 16–36  the layer  _(21 lines)_
+- 37–73  geometry, kept per layer  _(37 lines)_
+- 74–184  the dot  _(111 lines)_
+  - 174–184  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
+- 185–281  on screen: the dot, its hints, the drag's guides and readout  _(97 lines)_
+- 282–392  the panel: every setting, opened by a held key or a held dot  _(111 lines)_
+  - 363–392  the keys: held Ctrl / Alt near the selected shape show their job, and after a moment the panel on its row  _(30 lines)_
 
 ### app-boot.js
 
