@@ -35,19 +35,20 @@ const STK_SHELVES = [
   ['Shadows', ['dropShadow', 'innerShadow']],
   ['Glow & sheen', ['outerGlow', 'innerGlow', 'satin']],
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
+  ['Generate', ['array', 'mirror', 'solidify']],
   ['Surface', ['material', 'growth', 'volume']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
 ];
 const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume' };
 const STK_LOOK_ICONS = { adj: 'adj', material: 'material', growth: 'grow' };
-const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
+const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
 const stkKind = l => l && (l.kind === 'ink' || l.kind === 'text' || l.kind === 'media');
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
 const stkChanged = () => { fxRev++; propDone(); };
-const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || type;
-const stkNew = type => (type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
+const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
+const stkNew = type => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
     : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: TGVolume.clean() } : TGLayerFx.make(type));
 // a modifier's name: its type, numbered when the stack holds more than one of it
@@ -59,7 +60,7 @@ function stkName(l, s) {
 function stkSwatch(l, s) {
   if (s.type === 'material') return s.m && s.m.tint;
   if (s.type === 'growth') return s.color || l.color || '#111111';
-  if (s.type === 'adj' || s.type === 'volume') return null;
+  if (s.type === 'adj' || s.type === 'volume' || lmodOf(s.type)) return null;
   const g = (s.fill === 'gradient' || s.type === 'gradientOverlay' || (s.gradient && s.type !== 'stroke')) && s.gradient;
   if (g) return `linear-gradient(90deg, ${g.stops.map(([p, c]) => c + ' ' + Math.round(p * 100) + '%').join(', ')})`;
   return s.color || s.hiColor || null;
@@ -165,6 +166,7 @@ function stkLookReach(s, l) {
   if (s.type === 'adj') return Math.max(0, (s.a && s.a.blur) || 0) * 3;
   if (s.type === 'material') return Math.max(0, TGMaterial.padFor(s.m || {}, 0) - 1.2);
   if (s.type === 'volume') return volReach(s, l);
+  if (lmodOf(s.type)) return lmodReach(s, l);
   return 3;
 }
 // Material and Growth are slow: kept by what they were given (settings, size, zoom and a sample of the pixels), so a
@@ -197,6 +199,7 @@ function stkLookPass(data, w, h, s, k, l, forExport) {
     return { canvas: c, ox: pad, oy: pad };
   }
   if (s.type === 'volume') return volPass(data, w, h, s, k, l);
+  if (lmodOf(s.type)) return lmodPass(data, w, h, s, k);
   if (s.type !== 'material' && s.type !== 'growth') return null;
   const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
   if (s.type === 'material' && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {
@@ -292,6 +295,7 @@ function stkGrowth(data, w, h, s, k, l) {
 // adj / material / growth are the modifier's); Bake and the Material window are for a layer's own effect only
 function stkLookRows(l, s) {
   if (s.type === 'volume') return volStackRows(l, s);
+  if (lmodOf(s.type)) return lmodRows(l, s);
   const proxy = { kind: l.kind, id: l.id, color: l.color,
     get adj() { return s.a; }, set adj(v) { if (s.type === 'adj') s.a = v; },
     get material() { return s.type === 'material' ? s.m : undefined; }, set material(v) { if (s.type === 'material') s.m = v; },

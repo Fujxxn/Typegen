@@ -2131,6 +2131,68 @@
       need(stk(1)[1].type === 'dropShadow', 'Drop Shadow did not go after Volume');
       T.refresh(); await wait(50);
       res.shadowed = count();
+    } else if (scene === 'layermods') {
+      // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
+      // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,
+      // Solidify makes it a wall along its edge (offset -1 inside it, 1 outside); saved and loaded; a Volume under an Array extrudes the row
+      const need = (ok, msg) => { if (!ok) throw new Error('layermods: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'layermods', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lm1', bg: '#ffffff', layers: [
+        { id: 'Lm1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.4, pts: [-14, -3, -10, 3] }, { w: 2.4, pts: [-14, 3, -12, 0] }], paths: [] },
+        { id: 'Lm2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 4, y: -2 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { document.querySelector('#lyProps .stk-add').click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name + ': ' + [...lib.querySelectorAll('.stk-tile')].map(b => b.textContent)); t.click(); await wait(60); };
+      // one layer drawn alone: its ink pixels and their box (device px)
+      const look = i => { const keep = T.design.layers.map(l => l.visible); T.design.layers.forEach((l, j) => { l.visible = j === i; }); T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; T.design.layers.forEach((l, j) => { l.visible = keep[j]; }); T.refresh();
+        let n = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (d[k + 3] > 128 && d[k] + d[k + 1] + d[k + 2] < 650) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        return { n, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
+      const ink0 = look(0), word0 = look(1);
+      // Array on the drawing
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      let h0 = T.hist.length;
+      await pick('Array');
+      need(stk(0).length === 1 && stk(0)[0].type === 'array' && T.hist.length === h0 + 1, 'Array was not added in one step: ' + JSON.stringify(stk(0)));
+      const cnt = pop() && pop().querySelector('input[title^="Count"]');
+      need(cnt, 'the Array card has no Count field');
+      esc(); await wait(10); T.refresh(); await wait(40);
+      const ink2 = look(0);
+      need(Math.abs(ink2.w / ink0.w - 2) < 0.12 && Math.abs(ink2.n / ink0.n - 2) < 0.15, 'Array (2) did not make a row twice as wide: ' + JSON.stringify([ink0, ink2]));
+      stk(0)[0].v.count = 3; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
+      const ink3 = look(0);
+      need(Math.abs(ink3.w / ink0.w - 3) < 0.15, 'Count 3 did not make it three times as wide: ' + JSON.stringify([ink0, ink3]));
+      // Mirror on the word, folded over its right edge
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      h0 = T.hist.length; await pick('Mirror'); esc(); await wait(10);
+      need(stk(1)[0] && stk(1)[0].type === 'mirror' && T.hist.length === h0 + 1, 'Mirror was not added in one step');
+      stk(1)[0].v.line = 'end'; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
+      const word2 = look(1);
+      need(Math.abs(word2.w / word0.w - 2) < 0.12 && Math.abs(word2.n / word0.n - 2) < 0.12 && Math.abs(word2.h - word0.h) <= 2, 'Mirror over the right edge did not double the word: ' + JSON.stringify([word0, word2]));
+      // Solidify on the drawing, after the Array: a wall inside the edge (offset -1), then outside it (offset 1)
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      await pick('Solidify'); esc(); await wait(10);
+      need(stk(0).map(s => s.type).join() === 'array,solidify', 'Solidify did not go after Array: ' + stk(0).map(s => s.type));
+      stk(0)[1].v.thickness = 6; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      const hollow = look(0);
+      need(hollow.n < ink3.n * 0.85 && hollow.n > ink3.n * 0.2 && Math.abs(hollow.w - ink3.w) <= 3, 'Solidify inward did not hollow the row: ' + JSON.stringify([ink3, hollow]));
+      stk(0)[1].v.offset = 1; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      const thick = look(0);
+      need(thick.n < ink3.n && thick.w > ink3.w + 4 && thick.h > ink3.h + 4, 'Solidify outward (offset 1) did not put the wall outside the edge: ' + JSON.stringify([ink3, thick]));
+      res.sizes = { ink0, ink2, ink3, word0, word2, hollow, thick };
+      // saved and loaded back
+      await T.openProject(T.projectJSON()); await wait(150);
+      need(stk(0).map(s => s.type).join() === 'array,solidify' && stk(0)[0].v.count === 3 && stk(0)[1].v.offset === 1 && stk(1)[0].v.line === 'end', 'the modifiers did not load back: ' + JSON.stringify([stk(0), stk(1)]));
+      // a Volume under the Array extrudes the whole row
+      stk(0).splice(1, 1); T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      await pick('Volume'); esc(); await wait(10);
+      stk(0)[1].v = TGVolume.clean({ depth: 30, tilt: 15, turn: -25, persp: 30 }); T.fxBump && T.fxBump(); T.refresh(); await wait(80);
+      const solid = look(0);
+      need(solid.w > ink3.w * 0.8 && solid.n > ink3.n * 0.9, 'a Volume under the Array did not extrude the row: ' + JSON.stringify([ink3, solid]));
+      res.solid = solid;
+      res.ok = true;
     } else if (scene === 'volume-type') {
       // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
       // Volume), it gives every glyph depth wherever it is drawn as type: the glyph editor, the preview strip, Lettering's word
@@ -2287,7 +2349,7 @@
       // for the screenshot: the Add modifier menu open over the stack
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
-      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 7 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 8 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
     } else if (scene === 'wild') {
       // wildstyle pieces (app-wild.js, wildstyle.js): File › New wildstyle piece makes a box layer that paints; its settings
       // survive a save and reopen; colours / parts / variation change it as one undo step each; a copy is its own; SVG out

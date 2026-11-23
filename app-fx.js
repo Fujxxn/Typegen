@@ -143,7 +143,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + fxListReach(a, l), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
-  const whole = lists.some(a => a.length === 1 && (a[0].type === 'growth' || a[0].type === 'volume'));
+  const whole = lists.some(a => a.length === 1 && (a[0].type === 'growth' || a[0].type === 'volume' || lmodOf(a[0].type)));      // (Array, Mirror: the whole shape)
   // The box must not move with the view, or every pan step is a new cache key and the styles are worked out again each
   // frame: a layer whose whole box fits the budget is worked out whole; a bigger one is cut to the view grown to a
   // 512 px grid (counted from the layer's origin, t.e / t.f), so its key changes once per 512 px of panning

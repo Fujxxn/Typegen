@@ -1,0 +1,180 @@
+/* Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier ›
+   Generate), outside 3D frames: each works on everything above it in the stack, as Blender's work on the mesh above
+   them, and the ones below get its result (a Volume below an Array extrudes the whole row). Settings use Blender's names:
+   Array (count, relative offset in sizes of the shape, constant offset in px at 100 %), Mirror (X / Y; the line through
+   the middle of the shape, Blender's origin, or along an edge), Solidify (thickness in px at 100 %, offset: -1 inward,
+   0 centred, 1 outward; the shape becomes a wall of that thickness along its edge, the outside part coloured as the
+   nearest edge). Data: a stack entry { type, on, v } (cleanStackList in app.js). Shares one scope with the other app
+   files: classic scripts, loaded in order by index.html (see app.js). */
+
+/* ---------------- the three modifiers ---------------- */
+const lmB = v => !!v, lmN = (v, d, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
+const lmV2 = (v, d, lo, hi) => (Array.isArray(v) && v.length === 2 ? v.map((x, i) => lmN(x, d[i], lo, hi)) : d.slice());
+const LMOD = {
+  array: {
+    name: 'Array', icon: '<rect x="1.5" y="5" width="4" height="6" rx=".8"/><rect x="6" y="5" width="4" height="6" rx=".8"/><rect x="10.5" y="5" width="4" height="6" rx=".8"/>',
+    clean: v => (v = v || {}, { count: Math.round(lmN(v.count, 2, 1, 100)), use_relative_offset: v.use_relative_offset === undefined ? true : lmB(v.use_relative_offset),
+      relative_offset_displace: lmV2(v.relative_offset_displace, [1, 0], -20, 20), use_constant_offset: lmB(v.use_constant_offset),
+      constant_offset_displace: lmV2(v.constant_offset_displace, [30, 0], -5000, 5000) }),
+  },
+  mirror: {
+    name: 'Mirror', icon: '<path d="M8 1.5v13" stroke-dasharray="1.6 1.4"/><path d="M6 4 2 8l4 4zM10 4l4 4-4 4z"/>',
+    clean: v => (v = v || {}, { use_axis: Array.isArray(v.use_axis) && v.use_axis.length === 2 ? v.use_axis.map(lmB) : [true, false],
+      line: ['centre', 'start', 'end'].includes(v.line) ? v.line : 'centre' }),
+  },
+  solidify: {
+    name: 'Solidify', icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/>',
+    clean: v => (v = v || {}, { thickness: lmN(v.thickness, 8, 0.25, 2000), offset: lmN(v.offset, -1, -1, 1) }),
+  },
+};
+const lmodOf = type => (Object.prototype.hasOwnProperty.call(LMOD, type) ? LMOD[type] : null);
+const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
+
+/* ----- shared ----- */
+// the box of the visible pixels of an RGBA crop, or null
+function lmBox(data, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+}
+const LM_MOST = 36e6;      // (device pixels a pass may make)
+// how far a modifier reaches past what it is given (units), from the layer's own size
+function lmodReach(s, l) {
+  let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* a guess */ }
+  const W = b ? b[2] - b[0] : 10, H = b ? b[3] - b[1] : 10, v = LMOD[s.type].clean(s.v);
+  if (s.type === 'array') {
+    const n = v.count - 1, r = v.use_relative_offset ? v.relative_offset_displace : [0, 0], c = v.use_constant_offset ? v.constant_offset_displace.map(p => p / Z100) : [0, 0];
+    return n * Math.max(Math.abs(r[0] * W + c[0]), Math.abs(r[1] * H + c[1]));
+  }
+  if (s.type === 'mirror') return (v.line === 'centre' ? 0.5 : 1) * Math.max(W, H);
+  return v.thickness / Z100 * (1 + v.offset) / 2 + 0.2;
+}
+
+/* ----- Array: copies stepped by the shape's size and / or a distance; the first copy in front ----- */
+function lmArray(data, w, h, v, k) {
+  const b = lmBox(data, w, h);
+  if (!b || v.count < 2) return null;
+  const bw = b[2] - b[0], bh = b[3] - b[1], st = [0, 1].map(i => (v.use_relative_offset ? v.relative_offset_displace[i] * (i ? bh : bw) : 0) + (v.use_constant_offset ? v.constant_offset_displace[i] / Z100 * k : 0));
+  let n = v.count;
+  const size = m => [w + Math.abs(st[0]) * (m - 1), h + Math.abs(st[1]) * (m - 1)];
+  while (n > 2 && size(n)[0] * size(n)[1] > LM_MOST) n--;
+  const [W, H] = size(n), ox = st[0] < 0 ? -st[0] * (n - 1) : 0, oy = st[1] < 0 ? -st[1] * (n - 1) : 0;
+  const c = stkCanvas(W, H), g = c.getContext('2d'), src = stkFrom(data, w, h);
+  for (let i = n - 1; i >= 0; i--) g.drawImage(src, ox + st[0] * i, oy + st[1] * i);
+  return { canvas: c, ox, oy };
+}
+
+/* ----- Mirror: a flipped copy across X, then Y; the line through the middle of the shape or along an edge ----- */
+function lmMirror(data, w, h, v) {
+  const b = lmBox(data, w, h);
+  if (!b || (!v.use_axis[0] && !v.use_axis[1])) return null;
+  let cur = stkFrom(data, w, h), ox = 0, oy = 0, box = b.slice();
+  for (const ax of [0, 1]) {
+    if (!v.use_axis[ax]) continue;
+    const lo = box[ax], hi = box[ax + 2], L = v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
+    const size = ax ? cur.height : cur.width, a0 = Math.min(0, 2 * L - size), a1 = Math.max(size, 2 * L), shift = -a0;
+    const c = ax ? stkCanvas(cur.width, a1 - a0) : stkCanvas(a1 - a0, cur.height), g = c.getContext('2d');
+    g.drawImage(cur, ax ? 0 : shift, ax ? shift : 0);
+    g.save();
+    if (ax) { g.translate(0, shift + 2 * L); g.scale(1, -1); } else { g.translate(shift + 2 * L, 0); g.scale(-1, 1); }
+    g.drawImage(cur, 0, 0);
+    g.restore();
+    const lo2 = Math.min(lo, 2 * L - hi) + shift, hi2 = Math.max(hi, 2 * L - lo) + shift;
+    box[ax] = lo2; box[ax + 2] = hi2;
+    if (ax) oy += shift; else ox += shift;
+    cur = c;
+  }
+  return { canvas: cur, ox, oy };
+}
+
+/* ----- Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside) ----- */
+// exact distance to the nearest site (Felzenszwalb's lower envelope, rows then columns), with the nearest site's index
+function lmEdt(site, W, H) {
+  const INF = 1e20, N = Math.max(W, H), f = new Float64Array(N), d = new Float64Array(N), arg = new Int32Array(N), v = new Int32Array(N), z = new Float64Array(N + 1);
+  const d2 = new Float64Array(W * H), col = new Int32Array(W * H), near = new Int32Array(W * H);
+  const line = n => {
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) {
+      if (f[q] >= INF) continue;
+      if (f[v[0]] >= INF) { v[0] = q; continue; }
+      let s;
+      while (true) { const p = v[k]; s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p); if (s <= z[k] && k > 0) k--; else break; }
+      if (s <= z[k]) { v[k] = q; z[k + 1] = INF; continue; }
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    if (f[v[0]] >= INF) { for (let q = 0; q < n; q++) { d[q] = INF; arg[q] = -1; } return; }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; arg[q] = p; }
+  };
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) f[y] = site[y * W + x] ? 0 : INF;
+    line(H);
+    for (let y = 0; y < H; y++) { d2[y * W + x] = d[y]; col[y * W + x] = arg[y]; }
+  }
+  const out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) f[x] = d2[y * W + x];
+    line(W);
+    for (let x = 0; x < W; x++) { const i = y * W + x, ax = arg[x]; out[i] = Math.sqrt(d[x]); near[i] = ax < 0 || col[y * W + ax] < 0 ? -1 : col[y * W + ax] * W + ax; }
+  }
+  return { d: out, near };
+}
+function lmSolidify(data, w, h, v, k) {
+  const t = v.thickness / Z100 * k, tOut = t * (1 + v.offset) / 2, tIn = t * (1 - v.offset) / 2, p = Math.ceil(tOut) + 2, W = w + 2 * p, H = h + 2 * p;
+  if (W * H > LM_MOST) return null;
+  const src = new Uint8ClampedArray(W * H * 4), inside = new Uint8Array(W * H), outside = new Uint8Array(W * H);
+  for (let y = 0; y < h; y++) src.set(data.subarray(y * w * 4, (y + 1) * w * 4), ((y + p) * W + p) * 4);
+  let any = false;
+  for (let i = 0; i < W * H; i++) { const a = src[i * 4 + 3] >= 128; inside[i] = a ? 1 : 0; outside[i] = a ? 0 : 1; any = any || a; }
+  if (!any) return null;
+  const toIn = lmEdt(inside, W, H), toOut = lmEdt(outside, W, H), out = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    if (inside[i]) {
+      const cov = Math.max(0, Math.min(1, tIn - toOut.d[i] + 1));
+      out[i * 4] = src[i * 4]; out[i * 4 + 1] = src[i * 4 + 1]; out[i * 4 + 2] = src[i * 4 + 2]; out[i * 4 + 3] = src[i * 4 + 3] * cov;
+    } else {
+      const cov = Math.max(0, Math.min(1, tOut - toIn.d[i] + 1)), j = toIn.near[i];
+      const band = j >= 0 ? 255 * cov : 0, a = Math.max(band, tIn > 0.5 ? src[i * 4 + 3] : 0);      // (an inward wall keeps the shape's soft outer edge)
+      if (a <= 0) continue;
+      const c = band >= src[i * 4 + 3] && j >= 0 ? j : i;
+      out[i * 4] = src[c * 4]; out[i * 4 + 1] = src[c * 4 + 1]; out[i * 4 + 2] = src[c * 4 + 2]; out[i * 4 + 3] = a;
+    }
+  }
+  const c = stkCanvas(W, H);
+  c.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  return { canvas: c, ox: p, oy: p };
+}
+
+/* ---------------- the stack's hooks (app-stack.js, app-fx.js, app.js) ---------------- */
+function lmodPass(data, w, h, s, k) {
+  const v = LMOD[s.type].clean(s.v);
+  if (s.type === 'array') return lmArray(data, w, h, v, k);
+  if (s.type === 'mirror') return lmMirror(data, w, h, v);
+  return stkMemo('solidify|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data), () => lmSolidify(data, w, h, v, k));
+}
+// the card's controls
+function lmodRows(l, s) {
+  s.v = LMOD[s.type].clean(s.v);
+  const v = s.v, live = () => { fxRev++; }, redo = () => { stkChanged(); stkFill(); };
+  const tog = (icon, title, get, set) => pToggle(icon, title, get, x => { set(x); fxRev++; redo(); });
+  const XY = ['X: across', 'Y: down'];
+  if (s.type === 'array') return [
+    pSlider('leading', 'Count: how many copies, the shape included', 1, 50, 1, () => v.count, x => { v.count = Math.round(x); live(); }, x => String(Math.round(x))),
+    pRow('size', 'Relative offset: each copy steps by the shape\'s own size',
+      tog('size', 'Relative offset: steps in sizes of the shape', () => v.use_relative_offset, x => { v.use_relative_offset = x; })),
+    ...(v.use_relative_offset ? [0, 1].map(i => pSlider('size', 'Relative offset ' + XY[i] + ' (sizes of the shape)', -3, 3, 0.05, () => v.relative_offset_displace[i], x => { v.relative_offset_displace[i] = x; live(); }, x => (+x).toFixed(2) + '×')) : []),
+    pRow('width', 'Constant offset: each copy steps by a distance',
+      tog('width', 'Constant offset: steps by a distance (px at 100 %)', () => v.use_constant_offset, x => { v.use_constant_offset = x; })),
+    ...(v.use_constant_offset ? [0, 1].map(i => pSlider('width', 'Constant offset ' + XY[i] + ' (px at 100 %)', -500, 500, 1, () => v.constant_offset_displace[i], x => { v.constant_offset_displace[i] = x; live(); }, x => Math.round(x) + ' px')) : []),
+  ];
+  if (s.type === 'mirror') return [
+    pRow('turns', 'Mirror across: X makes a flipped copy beside it, Y one below or above',
+      tog('turns', 'Mirror across X (left and right)', () => v.use_axis[0], x => { v.use_axis[0] = x; }),
+      tog('turns', 'Mirror across Y (up and down)', () => v.use_axis[1], x => { v.use_axis[1] = x; })),
+    pSelect('width', 'Mirror line: where the shape is folded over', [['centre', 'Middle of the shape'], ['start', 'Left / top edge'], ['end', 'Right / bottom edge']], () => v.line, x => { v.line = x; fxRev++; }),
+  ];
+  return [
+    pSlider('width', 'Thickness: how thick the wall is (px at 100 %)', 1, 200, 1, () => v.thickness, x => { v.thickness = x; live(); }, x => Math.round(x) + ' px'),
+    pSlider('size', 'Offset: -1 the wall inside the edge, 0 centred on it, 1 outside', -1, 1, 0.05, () => v.offset, x => { v.offset = x; live(); }, x => (+x).toFixed(2)),
+  ];
+}
