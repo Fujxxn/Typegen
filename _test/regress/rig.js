@@ -1588,6 +1588,14 @@
       T.design.bg = '#202020'; T.refresh(); await wait(30);
       res.dark = at(...out);
       need(res.dark.join() === res.on.out.join(), 'on a dark canvas the pasteboard is not the same dark colour: ' + res.dark + ' vs ' + res.on.out);
+      // a selected board: the toggle sits on the options bar (lit while on) and the bottom bar's button steps aside
+      T.setTool('move'); await wait(20); selectBoard(b.id); await wait(30);
+      const fb = () => [...$('#boardBar').querySelectorAll('button')].find(x => x.title.startsWith('Focus artboards'));
+      need(fb() && fb().classList.contains('on') && $('#dFocus').hidden, 'no Focus button on the artboard bar, or the bottom one still shows');
+      fb().click(); await wait(30);
+      need(!ui.boardFocus && fb() && !fb().classList.contains('on'), 'the artboard bar Focus button did not turn it off');
+      clearBoardSel(); await wait(30);
+      need(!$('#dFocus').hidden, 'the bottom bar Focus button did not come back once the board was let go');
       res.ok = true;
     } else if (scene === 'pickstack') {
       // the Move tool picks by pixels: a picture's see-through half lets the press through to the one below; clicks on one
