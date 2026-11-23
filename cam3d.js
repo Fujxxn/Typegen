@@ -421,6 +421,7 @@ function setKeyMode(mode, frame = KEYS.frame) {
 const keyMode = () => KEYS.frame ? KEYS.mode : null;
 const toggleKeyMode = () => setKeyMode(KEYS.mode === '3d' ? 'design' : '3d');
 const isToggle = e => e.code === 'Space' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+const menuOpen = () => { const p = typeof document !== 'undefined' && document.getElementById('pop'); return !!(p && !p.hidden) || !!(typeof document !== 'undefined' && document.querySelector('dialog[open]')); };
 const typing = () => { const a = typeof document !== 'undefined' && document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')); };
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', e => {
@@ -428,7 +429,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (!f) return;
     if (isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggleKeyMode(); return; }
     if (KEYS.mode !== '3d' && !f.busy()) return;
-    if (typing()) return;
+    if (typing() || menuOpen()) return;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' && !f.busy()) { e.preventDefault(); f.left?.(); return; }
     f.key(e);

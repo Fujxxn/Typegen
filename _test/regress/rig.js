@@ -2849,6 +2849,48 @@
         need(f3dGzParts().some(p => p.kind === 'move') && f3dGzParts().some(p => p.kind === 'rotate') && f3dGzParts().some(p => p.kind === 'scale'), 'All does not show every gizmo');
         res.gizmoX = +x1.toFixed(3);
       }
+      // the Blender interface in the frame (app-frame3d-ui.js): header menus, tool shelf, navigation gizmo; off and on
+      {
+        f3dLeave(); try { localStorage.removeItem('typegen.f3d.ui'); } catch (e) { } newFrame3d(); await wait(80);
+        const fu = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), U = F3D.ui;
+        need(U && U.hdr.isConnected && U.shelf.isConnected && U.nav.isConnected, 'the Blender interface is not shown in a new frame');
+        { const L = fu(), cr = $('#cv').getBoundingClientRect(), er = F3D.el.getBoundingClientRect(), want = [cr.left + T.view.x + L.x * T.view.z, cr.top + T.view.y + L.y * T.view.z, L.w * T.view.z, L.h * T.view.z];
+          need([er.left, er.top, er.width, er.height].every((v, i) => Math.abs(v - want[i]) < 1.5), 'the work overlay is not on its frame: ' + [er.left, er.top, er.width, er.height].map(Math.round) + ' vs ' + want.map(Math.round)); }
+        const names = [...U.hdr.querySelectorAll('button')].slice(0, 4).map(b => b.textContent);
+        need(names.join() === 'View,Select,Add,Object', 'header menus: ' + names);
+        U.hdr.querySelector('button').click(); await wait(20);
+        const items = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].map(b => b.textContent);
+        need(items.some(t => /Frame All/.test(t)) && items.some(t => /Set Camera from View/.test(t)), 'the View menu lacks its items: ' + items.slice(0, 6));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        const tool = k => U.toolBtns.find(b => b.dataset.tool === k);
+        need(tool('move').classList.contains('on'), 'the Move tool is not on in a new frame');
+        tool('rotate').click(); need(fu().scene.gizmo === 'rotate' && tool('rotate').classList.contains('on'), 'the Rotate tool did not take the rotate gizmo');
+        tool('select').click(); need(fu().scene.gizmo === 'none', 'the Select tool did not hide the gizmo');
+        tool('cursor').click();
+        const eu = F3D.el, ru = eu.getBoundingClientRect();
+        eu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: ru.left + 30, clientY: ru.top + ru.height - 30, pointerId: 15 }));
+        eu.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: ru.left + 30, clientY: ru.top + ru.height - 30, pointerId: 15 }));
+        need(fu().scene.cursor && fu().scene.cursor.some(v => Math.abs(v) > 0.01), 'the Cursor tool did not place the 3D cursor');
+        tool('move').click();
+        fu().scene.camLock = true;
+        const z = f3dBallSpots().find(s => s.axis === 'z' && s.s > 0), br = U.ball.getBoundingClientRect(), at = [br.left + z.x * br.width / 84, br.top + z.y * br.height / 84];
+        U.ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: at[0], clientY: at[1], pointerId: 16 }));
+        U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, buttons: 0, clientX: at[0], clientY: at[1], pointerId: 16 }));
+        await until(() => F3D.cam.axis === 'top' && !F3D.cam.anim, 5000, 'clicking Z on the navigation ball did not give the top view: ' + F3D.cam.axis);
+        const d0u = F3D.cam.dist, zb = U.nav.querySelectorAll('button')[0], zr = zb.getBoundingClientRect();
+        zb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: zr.left + 10, clientY: zr.top + 10, pointerId: 17 }));
+        window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: zr.left + 10, clientY: zr.top - 60, pointerId: 17 }));
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: zr.left + 10, clientY: zr.top - 60, pointerId: 17 }));
+        need(F3D.cam.dist < d0u, 'dragging the zoom button up did not zoom in');
+        const r0 = parseFloat(U.nav.style.right);
+        f3dSideToggle(); await wait(30);
+        need(parseFloat(U.nav.style.right) > r0 + 150, 'the navigation gizmo did not make room for the sidebar');
+        f3dSideToggle();
+        f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
+        f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
+      }
+      // a clean canvas for the screenshot: only the first frame
+      f3dLeave(); T.font.design.layers = T.font.design.layers.filter(l => l.kind !== 'frame3d' || l === fr()); T.refresh(); await wait(30);
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
       // for the screenshot: a Move locked to X, its glowing axis line
