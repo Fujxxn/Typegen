@@ -2146,10 +2146,51 @@
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
       need(document.querySelectorAll('.stk-lib .stk-shelf').length === 7 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+    } else if (scene === 'wild') {
+      // wildstyle pieces (app-wild.js, wildstyle.js): File › New wildstyle piece makes a box layer that paints; its settings
+      // survive a save and reopen; colours / parts / variation change it as one undo step each; a copy is its own; SVG out
+      const need = (ok, msg) => { if (!ok) throw new Error('wild: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'wild', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lw1', bg: '#ffffff', layers: [
+        { id: 'Lw1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(typeof menuItems === 'function' && menuItems('file').some(i => i && /wildstyle/i.test(i.label)), 'File has no New wildstyle piece');
+      const h0 = T.hist.length;
+      newWildLayer('NOSAK'); await wait(60);
+      const wl = () => T.font.design.layers.find(l => l.kind === 'wild');
+      need(wl() && wl().wild.text === 'NOSAK' && T.hist.length === h0 + 1, 'no wildstyle layer, or not one undo step');
+      const ink = () => { const g = $('#cv').getContext('2d'), d = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) n++; return n; };
+      T.refresh(); await wait(30);
+      res.inked = ink();
+      need(res.inked > 2000, 'the piece did not paint: ' + res.inked);
+      const id = wl().id;
+      wildSet(id, { palette: 'chrome' }); wildSet(id, { off: ['halo', 'swoosh'] }); wildSet(id, { seed: 42 });
+      need(wl().wild.palette === 'chrome' && wl().wild.off.length === 2 && wl().wild.seed === 42 && T.hist.length === h0 + 4, 'settings did not change as one undo step each');
+      const saved = T.serialize ? T.serialize() : null;
+      if (saved) {
+        await T.openProject(typeof saved === 'string' ? saved : JSON.stringify(saved)); await wait(100);
+        need(wl() && wl().wild.palette === 'chrome' && wl().wild.seed === 42 && wl().wild.off.includes('halo'), 'the project did not keep the piece: ' + JSON.stringify(wl() && wl().wild));
+      }
+      { // the painted piece stays inside its box (painted alone, offscreen, 1000 px wide, the box at (100, 100))
+        const l = wl(), K = 1000 / l.w, cv = document.createElement('canvas'); cv.width = 1200; cv.height = Math.ceil(l.h * K + 200);
+        const g = cv.getContext('2d'); g.setTransform(K, 0, 0, K, 100 - l.x * K, 100 - l.y * K); wildPaint(g, l);
+        const d = g.getImageData(0, 0, cv.width, cv.height).data;
+        let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+        for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        res.fit = { ink: [x0 - 100, y0 - 100, x1 - 100, y1 - 100], box: [0, 0, 1000, Math.round(l.h * K)] };
+        need(x0 >= 97 && y0 >= 97 && x1 <= 103 + 1000 && y1 <= 103 + l.h * K, 'the piece spills out of its box: ' + JSON.stringify(res.fit));
+      }
+      if (window.__early !== false) { T.refresh(); await wait(50); res.ok = true; res.early = [wl().x, wl().y, wl().w, wl().h, T.view.x, T.view.y, T.view.z]; } else {
+      duplicateLayer(wl().id); await wait(20);
+      const both = T.font.design.layers.filter(l => l.kind === 'wild');
+      need(both.length === 2 && both[0].wild !== both[1].wild, 'the copy shares its settings');
+      const svg = wildSvg(both[0]);
+      need(/^<svg /.test(svg) && svg.length > 2000, 'no SVG');
+      }
+      res.ok = true;
     } else if (scene === 'shapes') {
-      // shape layers (app-shapes.js, liveshape.js): the Shape layer tool drags a box; the one dot: in = rounder (a stop), around =
-      // sides, Alt = tail, Ctrl = hole, Ctrl Alt = notch, each one undo step; a held Ctrl near the shape opens the panel on Hole and
-      // letting go closes it; a held dot keeps the whole panel, whose chips work; the project keeps it; SVG has it as a path; U
+      // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one
+      // undo step: Corners in = rounder (a stop, then a circle), Sides right = more, Tail out = speech bubble (back in: none), Hole out;
+      // a click on a handle opens the panel on its row, whose chips work; Esc closes; the project keeps it; SVG has it as a path
       const need = (ok, msg) => { if (!ok) throw new Error('shapes: ' + msg); };
       const proj = { app: 'typegen', version: 1, name: 'shapes', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
         { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
@@ -2170,50 +2211,49 @@
       need(sh(), 'dragging a box made no shape layer');
       need(Math.abs(sh().w - sh().h) < 1e-6 && Math.abs(sh().w * T.view.z - 130) < 2, 'Shift did not make a 130 px square: ' + sh().w * T.view.z + ' x ' + sh().h * T.view.z);
       need(T.hist.length === h0 + 1 && shpTarget() === sh(), 'a new shape is not one undo step, or not selected with its dot');
-      const dot = () => shpDotAt(sh()), cen = () => { const l = sh(); return [T.view.x + (l.x + l.w / 2) * T.view.z, T.view.y + (l.y + l.h / 2) * T.view.z]; };
-      const R = () => Math.max(shpGeom(sh()).dot.r * T.view.z, 30), toward = (k, px) => { const d = dot(), c = cen(), l = Math.hypot(d[0] - c[0], d[1] - c[1]); return [d[0] + (c[0] - d[0]) / l * px * k, d[1] + (c[1] - d[1]) / l * px * k]; };
-      // in: rounder, into a stop; one undo step
+      const hs = () => shpHandles(sh()), cen = () => { const l = sh(); return [T.view.x + (l.x + l.w / 2) * T.view.z, T.view.y + (l.y + l.h / 2) * T.view.z]; };
+      need(['corners', 'sides', 'tail', 'hole'].every(id => hs()[id]), 'a shape does not have its four handles');
+      const R = () => Math.max(shpGeom(sh()).dot.r * T.view.z, 30), inward = px => { const d = hs().corners, c = cen(), l = Math.hypot(d[0] - c[0], d[1] - c[1]); return [d[0] + (c[0] - d[0]) / l * px, d[1] + (c[1] - d[1]) / l * px]; };
+      // Corners: in = rounder, into a stop, one undo step; all the way in: a circle
       let h = T.hist.length;
-      await dragOn(line(dot(), toward(1, 0.7 * 0.5 * R())));
+      await dragOn(line(hs().corners, inward(0.7 * 0.5 * R())));
       res.round = sh().shape.v;
-      need(TGLiveShape.STOPS.v.includes(sh().shape.v) && sh().shape.v < 0, 'dragging in did not stop at a rounder stop: ' + sh().shape.v);
+      need(TGLiveShape.STOPS.v.includes(sh().shape.v) && sh().shape.v < 0, 'Corners in did not stop at a rounder stop: ' + sh().shape.v);
       need(T.hist.length === h + 1, 'the drag made ' + (T.hist.length - h) + ' undo steps');
-      await dragOn(line(dot(), toward(1, 200)));
-      need(sh().shape.v === -1.3 && shpName(sh()) === 'Circle', 'all the way in is not a circle: ' + sh().shape.v + ' ' + shpName(sh()));
-      // around: more sides
-      { const c = cen(), d = dot(), r = Math.hypot(d[0] - c[0], d[1] - c[1]), a0 = Math.atan2(d[1] - c[1], d[0] - c[0]);
-        await dragOn(Array.from({ length: 14 }, (_, i) => [c[0] + Math.cos(a0 + i * 0.05) * r, c[1] + Math.sin(a0 + i * 0.05) * r])); }
-      need(sh().shape.n === 6, 'dragging around 37° did not give 6 sides: ' + sh().shape.n);
-      // Alt: a tail under the pointer; Ctrl: a hole; Ctrl Alt: a notch
+      await dragOn(line(hs().corners, inward(200)));
+      need(sh().shape.v === -1.3 && shpName(sh()) === 'Circle', 'Corners all the way in is not a circle: ' + sh().shape.v + ' ' + shpName(sh()));
+      // Sides: two steps right = two more sides
+      { const q = hs().sides; await dragOn(line(q, [q[0] + 2 * SHP_STEP, q[1]])); }
+      need(sh().shape.n === 6, 'Sides two steps right did not give 6: ' + sh().shape.n);
+      // Tail: drag out = a speech bubble; dragged back inside = none
       sh().shape = { ...sh().shape, n: 4, v: -0.5 };
-      { const c = cen(); await dragOn(line(dot(), [c[0] - 30, c[1] + 140]), { altKey: true }); }
-      need(sh().shape.tail && shpName(sh()) === 'Speech bubble', 'Alt + drag gave no speech bubble: ' + shpName(sh()));
-      { const c = cen(); await dragOn(line(dot(), [c[0] + 5, c[1] + 10]), { altKey: true }); }
+      { const c = cen(); await dragOn(line(hs().tail, [c[0] - 30, c[1] + 140])); }
+      need(sh().shape.tail && shpName(sh()) === 'Speech bubble', 'the Tail handle gave no speech bubble: ' + shpName(sh()));
+      { const c = cen(); await dragOn(line(hs().tail, [c[0] + 5, c[1] + 10])); }
       need(!sh().shape.tail, 'letting go of the tail inside the shape kept it');
-      await dragOn(line(dot(), toward(1, 0.35 * R())), { ctrlKey: true });
-      need(sh().shape.hole === 0.35, 'Ctrl + drag in did not make a thick hole: ' + sh().shape.hole);
-      sh().shape = { ...sh().shape, hole: 0, v: 0 };
-      await dragOn(line(dot(), toward(1, 0.4 * R())), { ctrlKey: true, altKey: true });
-      need(sh().shape.notch === 0.4, 'Ctrl Alt + drag in did not notch it: ' + sh().shape.notch);
-      // a held Ctrl near the shape: the panel on Hole; let go: closed
-      { const c = cen(); ev('pointermove', c[0], c[1], { buttons: 0 }); }
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true, bubbles: true })); await wait(420);
+      // Hole: from the middle out a third of the way: a thick hole
+      { const c = cen(), d = hs().corners, a = Math.atan2(d[1] - c[1], d[0] - c[0]), g = shpGeom(sh()), rr = TGLiveShape.rayHit(g.cs.body, [g.b.cx, g.b.cy], a) * T.view.z;
+        await dragOn(line(hs().hole, [c[0] + Math.cos(a) * rr * 0.36, c[1] + Math.sin(a) * rr * 0.36])); }
+      need(sh().shape.hole === 0.35, 'the Hole handle did not make a thick hole: ' + sh().shape.hole);
+      // a click on a handle: the panel on its row; its chips work; Esc closes
+      { const q = hs().hole; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
       const P = $('#shpPanel');
-      need(P && P.classList.contains('show') && P.querySelector('.row.hot').dataset.c === 'hole', 'holding Ctrl did not open the panel on Hole');
-      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true })); await wait(20);
-      need(!P.classList.contains('show'), 'letting go of Ctrl did not close the panel');
-      // a held dot: the whole panel, kept; a chip; Esc closes
-      { const d = dot(); ev('pointerdown', d[0], d[1]); await wait(480); ev('pointerup', d[0], d[1]); await wait(20); }
-      need(P.classList.contains('show') && shpPanel.pinned && !P.querySelector('.row.hot'), 'holding the dot did not keep the whole panel open');
+      need(P && P.classList.contains('show') && P.querySelector('.sp-row.hot').dataset.c === 'hole', 'a click on the Hole handle did not open the panel on Hole');
+      need(P.querySelectorAll('.sp-row .sp-ic svg').length === 6, 'the panel rows have no icons');
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="cH"] button')].find(b => b.textContent === 'None').click();
+      [...P.querySelectorAll('[data-r="cO"] button')].find(b => b.textContent === 'Medium').click(); await wait(20);
+      need(sh().shape.hole === 0 && sh().shape.notch === 0.4 && T.hist.length === h + 2, 'the Hole None / Notch Medium chips did not work, one undo step each');
+      { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
+      need(P.classList.contains('show') && P.querySelector('.sp-row.hot').dataset.c === 'corners', 'a click on Corners did not move the panel to its row');
       h = T.hist.length;
       [...P.querySelectorAll('[data-r="cV"] button')].find(b => b.textContent === 'Star').click(); await wait(20);
       need(sh().shape.v === 0.38 && T.hist.length === h + 1, 'the Star chip did not make a star in one undo step');
       need(P.querySelector('[data-r="name"]').textContent === shpName(sh()), 'the panel does not name the shape');
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
-      need(!P.classList.contains('show'), 'Esc did not close the kept panel');
-      // undo walks back; the project keeps the shape; SVG has it as a vector path
+      need(!P.classList.contains('show'), 'Esc did not close the panel');
       T.undo(); await wait(20);
-      need(sh().shape.v === 0, 'Ctrl Z did not take the star back: ' + sh().shape.v);
+      need(sh().shape.v === -0.5, 'Ctrl Z did not take the star back: ' + sh().shape.v);
       res.name = shpName(sh());
       const again = JSON.parse(T.serialize()), ls = again.design.layers.find(l => l.kind === 'shape');
       need(ls && ls.shape && ls.shape.notch === 0.4 && ls.color, 'the project does not keep the shape');
@@ -2223,6 +2263,9 @@
       const png = T.designPNG(1), px = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
       let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] < 140) ink++;
       need(ink > 2000, 'the shape is not in the picture: ' + ink + ' orange pixels');
+      // for the screenshot: a hole back on, the panel open on Corners, the Sides handle hovered
+      T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5] }; await wait(20);
+      { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); const r = hs().sides; ev('pointermove', r[0], r[1], { buttons: 0 }); await wait(40); }
       res.pixels = ink;
     } else if (scene === 'frame3d') {
       // 3D frames (app-frame3d.js, gl3d.js, cam3d.js): File › New 3D frame, drawn by WebGL into its box, working inside it

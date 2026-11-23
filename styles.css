@@ -1826,3 +1826,25 @@ body:not(.lbl-icons) .stk-pop-body > .ly-prow > .ly-ico[data-label] { width: aut
 .stk-pop-body > .ly-prow > select { height: 24px; }
 .stk-pop-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
 .stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
+
+/* ---------------- shape layer panel (app-shapes.js): every setting, each row with its handle's icon ---------------- */
+#shpPanel { position: fixed; z-index: 60; width: 216px; padding: 6px 8px 8px; display: none; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--fs-small); }
+#shpPanel.show { display: block; }
+#shpPanel .sp-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 22px; font-size: var(--fs-main); }
+#shpPanel .sp-hd b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#shpPanel .sp-hd button { width: 20px; height: 20px; padding: 0; color: var(--muted); font-size: 15px; line-height: 1; }
+#shpPanel .sp-row { margin: 0 -5px; padding: 4px 5px; border-radius: 4px; transition: background 140ms var(--ease); }
+#shpPanel .sp-row.hot { background: rgba(13, 153, 255, 0.16); box-shadow: inset 0 0 0 1px var(--accent); }
+#shpPanel .sp-row.flash { animation: sp-flash 600ms var(--ease); }
+@keyframes sp-flash { 0% { background: rgba(13, 153, 255, 0.45); } }
+#shpPanel .sp-t { display: flex; align-items: center; gap: 6px; height: 18px; margin-bottom: 2px; }
+#shpPanel .sp-t b { font-weight: 600; margin-right: auto; }
+#shpPanel .sp-t i { font-style: normal; color: var(--accent); }
+#shpPanel .sp-ic { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: var(--accent); }
+#shpPanel input[type=range] { display: block; width: 100%; height: 16px; min-height: 0; margin: 2px 0 0; padding: 0; accent-color: var(--accent); }
+#shpPanel input[type=color] { width: 28px; height: 16px; padding: 0; border: 0; background: none; }
+#shpPanel .sp-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+#shpPanel .sp-chips button, #shpPanel .sp-step button { height: 18px; padding: 0 6px; border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-size: var(--fs-tiny); }
+#shpPanel .sp-chips button.on { background: var(--accent-fill); border-color: var(--accent-fill); }
+#shpPanel .sp-step { display: flex; align-items: center; gap: 4px; }
+#shpPanel .sp-step span { min-width: 22px; text-align: center; font-weight: 600; }

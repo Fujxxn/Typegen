@@ -18,22 +18,21 @@ A box layer, `kind: 'shape'` (like text and pictures, so Move, Ctrl T, snapping,
 - `tail` null or `[fx, fy]`: the tail's tip, relative to the box centre in half-sizes (speech bubble).
 The geometry is pure maths in `liveshape.js` (`TGLiveShape`: `contours`, `dot`, `name`, `clean`).
 
-## The dot
-One dot on the selected shape (Move tool or the Shape layer tool, upright shapes only):
-| Hold | Drag | Does |
+## The handles (revised the same day: four handles replace one dot + keys)
+Four handles on the selected upright shape, each with one job and its own icon (the same icon marks its row in the panel):
+| Handle | Sits | Drag |
 |---|---|---|
-| nothing | in / out / around | rounder / spikier / more or fewer sides (drag locks to one axis after 5 px) |
-| Alt | pull out | tail, its tip under the pointer; let go inside the shape: no tail |
-| Ctrl | in / out | bigger / smaller hole |
-| Ctrl Alt | in / out | deeper / no notch |
-| Shift | | no stops |
-Stops: corners oval, round, soft, rounded, sharp, star, sparkle; hole thick / medium / thin; notch small / medium / deep. A stop shows a blue ✓. Wheel on the dot: sides. Hovering the dot shows arrows for what each direction does; holding Ctrl / Alt near the shape shows that combo's arrows.
+| Corners (rounded corner) | just inside the top-right corner | in: rounder, out: pointier; a track of named stops (oval, round, soft, rounded, sharp, star, sparkle) |
+| Sides (hexagon) | above the top edge | left / right: fewer / more sides, a row of numbers |
+| Tail (speech bubble) | beside the bottom-left corner, then on the tip | out: a tail under the pointer; let go inside: none |
+| Hole (ring) | in the middle, then on the hole's edge | out: a hole, its edge under the pointer; back to the middle: none |
+Shift: no stops. Wheel on Corners or Sides: sides. Hovering a handle shows its name, what it does, and arrows.
 
 ## The panel
-Hold Ctrl or Alt for 350 ms while pointing at the selected shape: the panel opens with that combo's row lit; letting go closes it (unless the pointer is on it). Press and hold the dot without moving: the whole panel opens and stays (Esc or a click elsewhere closes it). Rows: Corners (slider, stop chips), Sides (− / +), Tail (none and five directions), Hole, Notch, Colour.
+A click on a handle opens the panel beside the shape on that handle's row (Esc, x or a click away closes it): Corners (slider, stop chips), Sides (- / +), Tail (none and five directions), Hole, Notch, Colour. Notch lives only in the panel.
 
 ## Making one
-Shape layer tool (U in design mode, in the artboard button's group): drag a box (Shift: square) or click for a 160 px square. A new shape is selected, so the dot is there at once.
+Shape layer tool (its own toolbar button; U in design mode): drag a box (Shift: square) or click for a 160 px square. A new shape is selected, so its handles are there at once.
 
 ## Out of scope for now
-UI polish, the "do this" suggestion strip, Edit points / SVG drop, the dot on rotated or warped shapes (the panel still works through the dot's hold only when upright).
+The "do this" suggestion strip, Edit points / SVG drop, handles on rotated or warped shapes.
