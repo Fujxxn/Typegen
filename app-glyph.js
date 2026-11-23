@@ -5,7 +5,10 @@
 
 /* ---------------- glyph actions ---------------- */
 
-function inkBounds(g) {
+// { x0, x1 }: how far a glyph's ink reaches across, from its own cells, strokes and paths (null when empty). Not called
+// inkBounds: app-design.js has a function of that name ([x0, y0, x1, y1] of a design layer) that loads later and would
+// replace this one.
+function glyphInkBounds(g) {
   let x0 = Infinity, x1 = -Infinity;
   for (const k of g.cells) { const c = +k.slice(0, k.indexOf(',')); x0 = Math.min(x0, c); x1 = Math.max(x1, c + 1); }
   for (const st of g.strokes) for (let i = 0; i < st.pts.length; i += 2) {
@@ -62,7 +65,7 @@ function traceAll(onlyEmpty) {
 
 const glyphActions = {
   fit() {
-    const g = G(), b = inkBounds(g);
+    const g = G(), b = glyphInkBounds(g);
     if (!b) return;
     checkpoint();
     shiftGlyph(g, -Math.floor(b.x0), 0);

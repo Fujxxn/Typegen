@@ -207,10 +207,9 @@ function essDuplicateGlyph() {
 }
 function essCentreGlyph() {
   if (designing() || lettering()) return;
-  const g = G(), b = inkBounds(g);
+  const g = G(), b = glyphInkBounds(g);
   if (!b) return toast('This glyph is empty');
-  const x0 = Array.isArray(b) ? b[0] : b.x0, x1 = Array.isArray(b) ? b[2] : b.x1;      // (inkBounds: [x0, y0, x1, y1], or { x0, x1 } in older code)
-  const dc = Math.round((g.adv - (x1 - x0)) / 2 - x0);
+  const dc = Math.round((g.adv - (b.x1 - b.x0)) / 2 - b.x0);
   if (!dc) return toast('Already centred');
   finishPen(); sel = null;
   checkpoint();
