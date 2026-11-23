@@ -128,11 +128,11 @@ function f3dEnter(l) {
   chip.addEventListener('click', e => { e.stopPropagation(); TGCam3D.toggleKeyMode(); });
   const fit = document.createElement('button');
   fit.type = 'button'; fit.className = 'f3d-fit';
-  Object.assign(fit.style, { pointerEvents: 'auto', font: 'inherit', padding: '0 6px', height: '16px', borderRadius: '8px', border: '0', cursor: 'pointer' });
+  Object.assign(fit.style, { position: 'absolute', zIndex: 5, width: '18px', height: '18px', padding: '0', display: 'grid', placeItems: 'center', borderRadius: '4px', border: '0', cursor: 'pointer' });
   fit.addEventListener('pointerdown', e => e.stopPropagation());
   fit.addEventListener('click', e => { e.stopPropagation(); f3dFitToggle(); });
-  tag.append(chip, fit, text);
-  cv.parentElement.append(el, tag);
+  tag.append(chip, text);
+  cv.parentElement.append(el, tag, fit);
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
   F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
@@ -157,7 +157,7 @@ function f3dLeave() {
   if (f.modal) f3dModalEnd(false);
   F3D = null;
   if (f.fit) f3dFitRestore(f.fit);
-  f.nav.detach(); f.el.remove(); f.tag.remove();
+  f.nav.detach(); f.el.remove(); f.tag.remove(); f.fitBtn.remove();
   cancelAnimationFrame(f.raf);
   for (const k of [...f3dCache.keys()]) if (k.startsWith(f.id + ':')) f3dCache.delete(k);
   draw();
@@ -171,9 +171,10 @@ function f3dPlace() {
   F3D.place = key;
   Object.assign(F3D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   Object.assign(F3D.tag.style, { left: x + 'px', top: (y - 20) + 'px' });
+  Object.assign(F3D.fitBtn.style, { left: (x + w - 18) + 'px', top: (y - 21) + 'px' });
 }
 /* ----- fit to view, locked ----- */
-// Ctrl Alt Space (Blender's full-screen area), the Fit chip on the frame's label or the right-click menu: the design view
+// The full-screen icon above the frame's top-right corner, or the right-click menu: the design view
 // zooms so the frame fills the canvas (less the docked panels and room for its label) and stays fitted while locked:
 // a window resize, a panel opened or closed, the frame moved or resized, or a pan / zoom of the design snaps back to it.
 // Unlocking or leaving the frame puts the view back where it was. No undo step: only the view changes.
@@ -238,8 +239,10 @@ function f3dTag() {
   F3D.chip.setAttribute('aria-pressed', on3d ? 'true' : 'false');
   Object.assign(F3D.chip.style, { background: on3d ? '#ffa133' : '#5a5a5a', color: on3d ? '#1e1e1e' : '#e6e6e6' });
   const fit = !!F3D.fit;
-  F3D.fitBtn.textContent = fit ? '🔒 Fit' : 'Fit';
-  F3D.fitBtn.title = (fit ? 'Fitted to the view and locked: click to unlock' : 'Fit the frame to the view and lock it there') + ' (Ctrl Alt Space)';
+  // four corners pointing out (full screen) / in (back to the design); the lit icon is the lock
+  const ico = fit ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4';
+  F3D.fitBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ico}"/></svg>`;
+  F3D.fitBtn.title = fit ? 'Full screen, locked: click to go back' : 'Full screen: fit the frame to the view and lock it there';
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
   Object.assign(F3D.fitBtn.style, { background: fit ? '#ffa133' : '#5a5a5a', color: fit ? '#1e1e1e' : '#e6e6e6' });
   F3D.el.style.outline = on3d ? '1px solid #ffa133' : '1px dashed #8a8a8a';
@@ -283,7 +286,6 @@ function f3dKey(e) {
   if (ctrl && k === 'z') { f3dHistory(e.shiftKey ? redo : undo); return true; }
   if (ctrl && k === 'y') { f3dHistory(redo); return true; }
   if (ctrl && k === 's') { saveProject(); return true; }
-  if (ctrl && e.altKey && e.code === 'Space') { f3dFitToggle(); return true; }
   if (ctrl) return false;
   if (e.shiftKey && k === 'a') { f3dAddMenu(); return true; }
   if (e.shiftKey && k === 'd') { if (f3dDuplicate()) f3dModalStart('move'); return true; }
@@ -355,7 +357,7 @@ function f3dMenu(x, y) {
     { label: 'Delete', kbd: 'X', disabled: !has, run: f3dDelete },
     'sep',
     { label: 'Colour…', disabled: !has, run: () => f3dColour() },
-    { label: 'Fit to view (locked)', kbd: 'Ctrl Alt Space', checked: !!F3D.fit, run: () => f3dFitToggle() },
+    { label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() },
     { label: 'Frame all', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },
     { label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave },
   ], x, y);

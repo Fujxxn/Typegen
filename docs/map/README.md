@@ -22,7 +22,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 452 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
-| `gl3d.js` | 278 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `gl3d.js` | 401 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
@@ -78,12 +78,12 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 498 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 500 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-shapes.js` | 392 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… _(not in index.html)_ |
-| `model-io.js` | 405 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… _(not in index.html)_ |
+| `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -169,9 +169,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### gl3d.js
 
-- 7–78  shapes  _(72 lines)_
-- 79–136  objects  _(58 lines)_
-- 137–278  WebGL2  _(142 lines)_
+- 7–143  shapes  _(137 lines)_
+- 144–207  objects  _(64 lines)_
+- 208–401  WebGL2  _(194 lines)_
 
 ### a11y.js
 
@@ -596,12 +596,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–68  the layer  _(62 lines)_
 - 69–109  drawing  _(41 lines)_
-- 110–498  working inside a frame  _(389 lines)_
-  - 175–256  fit to view, locked  _(82 lines)_
-  - 257–277  selecting  _(21 lines)_
-  - 278–310  keys  _(33 lines)_
-  - 311–377  adding, duplicating, deleting  _(67 lines)_
-  - 378–498  Move, Rotate, Scale  _(121 lines)_
+- 110–500  working inside a frame  _(391 lines)_
+  - 176–259  fit to view, locked  _(84 lines)_
+  - 260–280  selecting  _(21 lines)_
+  - 281–312  keys  _(32 lines)_
+  - 313–379  adding, duplicating, deleting  _(67 lines)_
+  - 380–500  Move, Rotate, Scale  _(121 lines)_
 
 ### app-shapes.js
 
@@ -633,6 +633,6 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 19–22  axes  _(4 lines)_
 - 23–78  matrices (column-major, as glTF)  _(56 lines)_
 - 79–120  mesh helpers  _(42 lines)_
-- 121–198  OBJ + MTL  _(78 lines)_
-- 199–342  glTF / GLB reading  _(144 lines)_
-- 343–405  GLB writing  _(63 lines)_
+- 121–200  OBJ + MTL  _(80 lines)_
+- 201–344  glTF / GLB reading  _(144 lines)_
+- 345–407  GLB writing  _(63 lines)_

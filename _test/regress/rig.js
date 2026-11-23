@@ -2314,10 +2314,12 @@
       need(T.hist.length === hc, 'navigating made undo steps');
       k('x'); await wait(20);
       need(objs().length === 1, 'X did not delete the sphere');
-      // fit to view, locked (Ctrl Alt Space / the Fit chip): the frame fills the view and stays fitted; unlock or leave restores the view
+      // full screen, locked (the icon above the frame): the frame fills the view and stays fitted; unlock or leave restores the view
       const v0 = { x: T.view.x, y: T.view.y, z: T.view.z }, hf = T.hist.length;
-      k(' ', { code: 'Space', ctrlKey: true, altKey: true }); await wait(60);
-      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'Ctrl Alt Space did not lock the frame to the view');
+      const fb = F3D.fitBtn.getBoundingClientRect(), er = F3D.el.getBoundingClientRect();
+      need(fb.width > 0 && fb.bottom <= er.top + 1 && fb.right > er.right - 30, 'the full-screen icon is not above the frame’s top-right corner');
+      F3D.fitBtn.click(); await wait(60);
+      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'the full-screen icon did not lock the frame to the view');
       const fitted = () => { const q = F3D.el.getBoundingClientRect(), w = cv.getBoundingClientRect(), ins = insets(); return Math.max(q.width / (w.width - ins.l - ins.r - 16), q.height / (w.height - ins.t - ins.b - 24)); };
       need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
       T.view.z *= 0.5; T.view.x += 200; await wait(80);
@@ -2326,7 +2328,7 @@
       F3D.fitBtn.click(); await wait(30);
       need(!F3D.fit && Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.x - v0.x) < 1e-6, 'unlocking did not put the view back');
       F3D.fitBtn.click(); await wait(30);
-      need(F3D.fit, 'the Fit chip did not lock');
+      need(F3D.fit, 'the icon did not lock again');
       k('Escape'); await wait(30);
       need(Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.y - v0.y) < 1e-6, 'leaving a locked frame did not put the view back');
       need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame');
