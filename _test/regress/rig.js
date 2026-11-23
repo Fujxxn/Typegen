@@ -1744,6 +1744,35 @@
       need(reds(shot(own)) > 50, 'a text layer in this font shows no typeface style');
       need(reds(shot(inter)) === 0, 'a text layer in Inter took the typeface style');
       res.ok = true;
+    } else if (scene === 'fxsvg') {
+      // exports with Layer Style: an old project's plain shadow and outline stay vector in SVG (feDropShadow + outline path); a layer
+      // with a glow goes in as a picture; the PNG export leaves room for the glow (nothing cut at its edges)
+      const need = (ok, msg) => { if (!ok) throw new Error('fxsvg: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'fx svg', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
+        { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [],
+          shadow: { on: true, color: '#112233', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 }, outline: { on: true, color: '#0d99ff', width: 0.3 } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const l = T.design.layers[0], area = [-12, -12, 12, 12];
+      let defs = [], out = T.svgDesignBody(area, null, defs);
+      need(/feDropShadow/.test(defs.join('')) && /stroke="#0d99ff"/.test(out.body) && !/<image/.test(out.body), 'the plain shadow and outline did not stay vector: ' + out.body.slice(0, 200));
+      l.fx.layer.push({ ...TGLayerFx.make('outerGlow'), color: '#ff0000', blend: 'normal', opacity: 1, size: 1.5 });
+      defs = []; out = T.svgDesignBody(area, null, defs);
+      need((String(out.body).match(/<image/g) || []).length === 1 && !/feDropShadow/.test(defs.join('')), 'a layer with a glow did not go in as one picture');
+      const c = T.designPNG(1), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+      let edge = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (x === 0 || y === 0 || x === c.width - 1 || y === c.height - 1) { const i = (y * c.width + x) * 4; if (d[i] > 200 && d[i + 1] < 200 && d[i + 2] < 200) edge++; }
+      need(edge === 0, 'the PNG export cut the glow at its edge (' + edge + ' red edge pixels)');
+      let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 120 && d[i + 2] < 120) red++;
+      need(red > 500, 'the PNG export has no glow (' + red + ')');
+      // Lettering's PNG carries the typeface's styles
+      T.font.fx = [{ ...TGLayerFx.make('colorOverlay'), color: '#ff0000', opacity: 1, blend: 'normal' }];
+      T.setMode('lettering'); await wait(300);
+      const p = T.piece; window.TGLettering.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      for (const L of p.letters) L.strokes.push({ w: 1.4, pts: [1, -1, 2.5, -6, 4, -1] });
+      T.pieceChanged(); await wait(100);
+      const lc = T.letteringPNG(1), ld = lc.getContext('2d').getImageData(0, 0, lc.width, lc.height).data;
+      let lr = 0; for (let i = 0; i < ld.length; i += 4) if (ld[i] > 200 && ld[i + 1] < 60 && ld[i + 2] < 60 && ld[i + 3] > 200) lr++;
+      need(lr > 200, "Lettering's PNG has no typeface style (" + lr + ')');
+      res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };

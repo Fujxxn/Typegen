@@ -15,7 +15,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-svg.js
 
 ### design mode  (31–139)
 
-- `svgVector` :32
+- `svgVector` :32 — (Layer Style beyond a plain shadow and outline: a picture)
 - `svgBlend` :33
 - `svgRaster` :37 — One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>. area: [x0, y0…
 - `svgInk` :60 — An ink layer as paths: outline under the fill, shadow as a filter on the group, opacity on the group.

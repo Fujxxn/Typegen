@@ -991,10 +991,11 @@ function designMenu(e) {
 // Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent
 // when the background is set so), cropped to
 // the drawing with a small margin. scale 1 = 100% zoom.
-function exportDesignPNG(scale) {
+// the canvas as a PNG-ready picture at scale (null: nothing drawn); room is left for styles that reach out (Layer Style)
+function designPNG(scale) {
   const b = designBox();
-  if (!b) return toast('Draw something before exporting');
-  const pad = 1, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+  if (!b) return null;
+  const pad = 1 + fxReachAll(), w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
   let ppu = Z100 * scale;
   const maxPx = 16e6;
   if (w * h * ppu * ppu > maxPx) ppu = Math.sqrt(maxPx / (w * h));
@@ -1004,7 +1005,13 @@ function exportDesignPNG(scale) {
   if (font.design.bg && font.design.bg !== 'transparent') { g.fillStyle = font.design.bg; g.fillRect(0, 0, out.width, out.height); }
   g.setTransform(ppu, 0, 0, ppu, (pad - b[0]) * ppu, (pad - b[1]) * ppu);
   drawDesignLayers(g, true);
-  const got = ppu / Z100;
+  out.ppu = ppu;
+  return out;
+}
+function exportDesignPNG(scale) {
+  const out = designPNG(scale);
+  if (!out) return toast('Draw something before exporting');
+  const got = out.ppu / Z100;
   out.toBlob(blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
     download(blob, fileBase() + '.png', 'image/png');

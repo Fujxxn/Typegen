@@ -29,7 +29,7 @@ function svgSave(text, name, what) {
 }
 
 /* ----- design mode ----- */
-const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none';
+const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none' && !fxWants(l);      // (Layer Style beyond a plain shadow and outline: a picture)
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
 
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
@@ -77,7 +77,7 @@ function svgInk(l, defs, id) {
 // The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
 // only: an artboard id (its layers), or a test on a group's base layer (Copy as SVG), or null for every layer.
 function svgDesignBody(area, only, defs) {
-  const ls = font.design.layers, body = [], room = [area[0] - 4, area[1] - 4, area[2] + 4, area[3] + 4];
+  const ls = font.design.layers, body = [], rm = 4 + fxReachAll(), room = [area[0] - rm, area[1] - rm, area[2] + rm, area[3] + rm];      // (room for styles that reach out: glows, shadows)
   let n = 0, lost = 0;
   const raster = (paint, blendOf) => {
     const img = svgRaster(room, paint, Z100 * 2);
@@ -125,7 +125,7 @@ const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left 
 function exportDesignSVG() {
   const b = designBox();
   if (!b) return toast('Draw something before exporting');
-  const pad = 1, area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
+  const pad = 1 + fxReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
   const { body, lost } = svgDesignBody(area, null, defs);
   const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
   svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));

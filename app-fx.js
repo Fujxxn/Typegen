@@ -429,3 +429,10 @@ function typefaceFxPaint(c, paintRun, forExport, key = '') {
   if (!fontFxOn()) { paintRun(c); return; }
   fxPaint(c, FX_TYPEFACE, forExport, ['typeface'], g => { paintRun(g); }, 1, 1, '|' + key);
 }
+
+/* ----- exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them ----- */
+function fxReachAll() {
+  let r = 0;
+  for (const l of font.design.layers) if (l.visible) for (const a of fxLists(l, ['typeface', 'element', 'layer'])) r = Math.max(r, TGLayerFx.reach(a));
+  return r * 2;      // (element and layer styles can both reach out, one after the other)
+}

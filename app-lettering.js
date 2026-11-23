@@ -527,15 +527,22 @@ $$('[data-mat-k]').forEach(el => {
 $('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
 
 /* ----- PNG export ----- */
+// the word as a PNG-ready picture at scale (null: nothing drawn), with the typeface's styles (Layer Style) and room for them
+function letteringPNG(scale) {
+  const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
+  if (!r) return null;
+  const pad = fontFxOn() ? Math.ceil(TGLayerFx.reach(font.fx.filter(s => s.on !== false)) * 2 * r.ppu) + 2 : 0;
+  const out = document.createElement('canvas'); out.width = r.canvas.width + 2 * pad; out.height = r.canvas.height + 2 * pad;
+  const g = out.getContext('2d');
+  typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev);
+  out.ppu = r.ppu;
+  return out;
+}
 function exportPNG(scale) {
   if (designing()) return exportDesignPNG(scale);
-  const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
-  if (!r) return toast('Draw something before exporting');
-  const out = document.createElement('canvas'); out.width = r.canvas.width; out.height = r.canvas.height;
-  const g = out.getContext('2d');
-  shadowOf(g, r.ppu);
-  g.drawImage(r.canvas, 0, 0);
-  const got = r.ppu / 30;
+  const out = letteringPNG(scale);
+  if (!out) return toast('Draw something before exporting');
+  const got = out.ppu / 30;
   out.toBlob(blob => {
     download(blob, fileBase() + '.png', 'image/png');
     toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
