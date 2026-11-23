@@ -22,7 +22,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 454 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
-| `gl3d.js` | 585 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `gl3d.js` | 587 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
@@ -87,7 +87,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 55 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a bright glowing line i… |
 | `app-frame3d-link.js` | 65 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
-| `app-frame3d-match.js` | 298 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
+| `app-frame3d-ops.js` | 145 | [app-frame3d-ops.md](app-frame3d-ops.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected objects into the acti… |
+| `app-frame3d-match.js` | 419 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -179,8 +180,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–143  shapes  _(137 lines)_
 - 144–207  objects  _(64 lines)_
-- 208–585  WebGL2  _(378 lines)_
-  - 430–585  shadows  _(156 lines)_
+- 208–587  WebGL2  _(380 lines)_
+  - 431–587  shadows  _(157 lines)_
 
 ### mesh3d.js
 
@@ -660,13 +661,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 48–93  the pivot point  _(46 lines)_
 
+### app-frame3d-ops.js
+
+- 7–39  affine maths (column-major 4 x 4, as TGGL3D.modelMatrix)  _(33 lines)_
+- 40–145  Join, Apply, Set Origin, Convert  _(106 lines)_
+
 ### app-frame3d-match.js
 
 - 9–49  data  _(41 lines)_
-- 50–96  start, stop  _(47 lines)_
-- 97–208  the pins  _(112 lines)_
-- 209–261  the sidebar's Photo tab  _(53 lines)_
-- 262–298  the plugin  _(37 lines)_
+- 50–97  start, stop  _(48 lines)_
+- 98–291  the pins  _(194 lines)_
+  - 167–188  the magnifier: the canvas under the pointer, four times, while a pin is dragged  _(22 lines)_
+  - 189–291  the sun from a shadow in the picture: three clicks (an upright thing's foot, its top, the tip of its shadow)  _(103 lines)_
+- 292–380  the sidebar's Photo tab  _(89 lines)_
+- 381–419  the plugin  _(39 lines)_
 
 ### app-shapes.js
 

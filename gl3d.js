@@ -245,7 +245,7 @@ float sunShadow(vec3 wp, float bias) {
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun; uniform float uSunOn, uPower;
+in vec3 vN; in vec3 vW; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
 out vec4 o;
 ${SHADOW_GLSL}
 void main() {
@@ -262,10 +262,11 @@ void main() {
     float nl = max(dot(n, L[i]), 0.0);
     vec3 h = normalize(L[i] + V);
     vec3 fres = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, V), 0.0), 5.0);
-    c += w[i] * (dif * nl + fres * specK * pow(max(dot(n, h), 0.0), shin) * nl * (1.0 - rough * 0.6));
+    vec3 lc = i == 0 && uSunOn > 0.5 ? uSunCol : vec3(1.0);      // (the sun's colour; the sky's tints the ambient below)
+    c += w[i] * lc * (dif * nl + fres * specK * pow(max(dot(n, h), 0.0), shin) * nl * (1.0 - rough * 0.6));
   }
   float sky = 0.5 + 0.5 * n.y;
-  c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower;
+  c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower * uSky;
   o = vec4(c * uColor.a, uColor.a);
 }`;
 // shadow passes: depth only
@@ -327,7 +328,7 @@ function setup() {
     const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
-    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', ...SH]), lu: loc(line, ['uVP']),
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', ...SH]), lu: loc(line, ['uVP']),
       du: loc(depth, ['uVP', 'uModel']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
@@ -503,7 +504,7 @@ function shadowUniforms(U, S, soft) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.sun.map.tex);
   gl.uniformMatrix4fv(U.uSVP, false, S.sun.VP); gl.uniform1f(U.uSExt, S.sun.ext); gl.uniform1f(U.uSDepth, S.sun.depth); gl.uniform1f(U.uSoft, soft);
 }
-// scene: { objects, background, light: { type, strength, azimuth, elevation, soft }, ground: { shadow, contact } }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
+// scene: { objects, background, light: { type, strength, azimuth, elevation, soft, color (the sun's), sky (the ambient's) }, ground: { shadow, contact } }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
 function render(scene, camState, w, h, opts = {}) {
   if (!setup()) return null;
   const { cv, gl, u } = G;
@@ -537,6 +538,7 @@ function render(scene, camState, w, h, opts = {}) {
     gl.uniform3f(u.uSun, V[0] * d[0] + V[4] * d[1] + V[8] * d[2], V[1] * d[0] + V[5] * d[1] + V[9] * d[2], V[2] * d[0] + V[6] * d[1] + V[10] * d[2]);
   }
   gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
+  gl.uniform3fv(u.uSunCol, hex(light.color || '#ffffff').slice(0, 3)); gl.uniform3fv(u.uSky, hex(light.sky || '#ffffff').slice(0, 3));
   const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
   for (const o of scene.objects) {
     if (o.hidden) continue;

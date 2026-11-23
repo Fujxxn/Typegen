@@ -84,6 +84,7 @@ function pmFromPicture(pic) {
   const cube = l.scene.objects[0];
   if (cube) cube.scale = [0.5, 0.5, 0.5];
   pmStart();
+  pmLightFromPicture();      // (a picture's own light colours, when it has loaded)
 }
 const pmPicItem = l => l && l.kind === 'media' && l.media && l.media.type === 'image' && !l.locked && designing()
   && { label: 'Photo match: 3D ground…', hint: 'Pin a rectangle on the floor: 3D objects stand on it, with shadows', run: () => pmFromPicture(l) };
@@ -96,6 +97,8 @@ function pmToGround(o, only) {
 
 /* ---------------- the pins ---------------- */
 const PM_LINE_COL = ['#ff7a7a', '#ff7a7a', '#62b0ff', '#62b0ff'];
+// the shot's rectangle in the frame's px (the full-screen view draws it inside a larger viewport: app-frame3d.js f3dShot)
+const pmShot = () => typeof f3dShot === 'function' ? f3dShot() : { x: 0, y: 0, w: F3D.el.clientWidth, h: F3D.el.clientHeight };
 const pmPinning = () => !!(F3D && F3D.side && F3D.sideTab === 'photo' && pmOn(f3dLayer()) && f3dLayer().scene.inCam !== false);
 function pmHandles(m) {
   if (m.mode === 'lines') return (m.lines || []).flatMap((L, i) => L.map((p, j) => ({ p, li: i, ei: j })));
@@ -105,7 +108,8 @@ function pmEnsureLines(m) { if (!m.lines) m.lines = TGPhotoMatch.linesFromCorner
 // redrawn when anything it shows changes (pins, size, the sidebar's tab, the frame's size), checked every frame while inside
 function pmLoop() {
   if (!F3D) return;
-  const l = f3dLayer(), key = pmPinning() ? [JSON.stringify(l.scene.match), l.w / l.h, F3D.el.clientWidth, F3D.el.clientHeight, JSON.stringify(F3D.pmHot || null)].join('|') : '';
+  const l = f3dLayer(), S = pmShot(), key = pmPinning() ? [JSON.stringify(l.scene.match), l.w / l.h, F3D.el.clientWidth, F3D.el.clientHeight, S.x, S.y, S.w, S.h, F3D.side ? F3D.side.offsetWidth : 0,
+    JSON.stringify(F3D.pmHot || null), JSON.stringify(F3D.pmSun || null), JSON.stringify(l.scene.camera)].join('|') : '';
   if (key !== F3D.pmKey) { F3D.pmKey = key; pmOverlay(); }
   F3D.pmRaf = requestAnimationFrame(pmLoop);
 }
@@ -115,12 +119,15 @@ function pmOverlay() {
   if (!on) { if (F3D.pmSvg) { F3D.pmSvg.remove(); F3D.pmSvg = null; } return; }
   if (!F3D.pmSvg) {
     F3D.pmSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    Object.assign(F3D.pmSvg.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' });
-    F3D.el.insertBefore(F3D.pmSvg, F3D.el.firstChild);
+    Object.assign(F3D.pmSvg.style, { position: 'absolute', pointerEvents: 'none', overflow: 'visible', zIndex: 2 });      // (above the sidebar: pins under it stay in reach)
+    F3D.el.appendChild(F3D.pmSvg);
   }
-  const l = f3dLayer(), m = l.scene.match, W = F3D.el.clientWidth, H = F3D.el.clientHeight, s = pmSolve(l), r = s && s.r;
+  const l = f3dLayer(), m = l.scene.match, S = pmShot(), W = S.w, H = S.h, s = pmSolve(l), r = s && s.r;      // (drawn over the shot: the whole frame, or its rectangle at full screen)
+  Object.assign(F3D.pmSvg.style, { left: S.x + 'px', top: S.y + 'px', width: W + 'px', height: H + 'px' });
   const P = p => [p[0] * W, p[1] * H], kx = W / l.w, ky = H / l.h, PX = p => [p[0] * kx, p[1] * ky];
-  let g = '';
+  // lines and labels stop at the sidebar; the pins (drawn last, unclipped) show and take presses over it
+  const sideW = F3D.side ? F3D.side.offsetWidth : 0, clipW = Math.max(0, F3D.el.clientWidth - sideW - S.x);
+  let g = `<defs><clipPath id="pmClip"><rect x="${-S.x}" y="${-S.y}" width="${clipW + S.x}" height="${F3D.el.clientHeight}"/></clipPath></defs><g clip-path="url(#pmClip)">`;
   if (r) {
     const hz = TGPhotoMatch.horizon(r);
     if (hz) { const [a, b] = hz.map(PX); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ffb547" stroke-opacity=".8" stroke-dasharray="8 6"/>`; }
@@ -138,10 +145,11 @@ function pmOverlay() {
       g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${PM_LINE_COL[i]}" stroke-width="2.4" stroke-linecap="round"/>`;
     });
   }
+  g += pmSunMarks(S) + '</g>';
   const hot = F3D.pmHot;
-  for (const h of pmHandles(m)) {
+  if (!F3D.pmSun) for (const h of pmHandles(m)) {
     const [x, y] = P(h.p), on2 = hot && hot.li === h.li && hot.ei === h.ei && hot.ci === h.ci;
-    g += `<circle cx="${x}" cy="${y}" r="7" fill="${on2 ? 'rgba(255,161,51,.45)' : 'rgba(20,20,20,.45)'}" stroke="${h.li != null ? PM_LINE_COL[h.li] : '#ffa133'}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="1.5" fill="#fff"/>`;
+    g += `<circle cx="${x}" cy="${y}" r="7" style="pointer-events:all;cursor:crosshair" fill="${on2 ? 'rgba(255,161,51,.45)' : 'rgba(20,20,20,.45)'}" stroke="${h.li != null ? PM_LINE_COL[h.li] : '#ffa133'}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="1.5" fill="#fff"/>`;
     if (h.ci != null) g += lbl([x + 11, y - 11], String(h.ci + 1));
   }
   F3D.pmSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -149,16 +157,96 @@ function pmOverlay() {
 }
 const pmSegDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
 function pmHit(xy) {
-  const l = f3dLayer(), m = l.scene.match, W = F3D.el.clientWidth, H = F3D.el.clientHeight, P = p => [p[0] * W, p[1] * H];
+  const l = f3dLayer(), m = l.scene.match, S = pmShot(), W = S.w, H = S.h, P = p => [S.x + p[0] * W, S.y + p[1] * H];
   let best = null, bd = 12;
   for (const h of pmHandles(m)) { const q = P(h.p), d = Math.hypot(q[0] - xy[0], q[1] - xy[1]); if (d < bd) { bd = d; best = h; } }
   if (best) return best;
   if (m.mode === 'lines' && m.lines) for (let i = 0; i < 4; i++) { const [a, b] = m.lines[i].map(P); if (pmSegDist(xy, a, b) < 6) return { li: i, whole: true }; }
   return null;
 }
+/* ----- the magnifier: the canvas under the pointer, four times, while a pin is dragged ----- */
+function pmLoupe(e) {
+  if (!F3D) return;
+  if (!e) { if (F3D.pmLoupe) F3D.pmLoupe.style.display = 'none'; return; }
+  let lp = F3D.pmLoupe;
+  if (!lp) {
+    lp = F3D.pmLoupe = document.createElement('canvas');
+    lp.width = lp.height = 240;
+    Object.assign(lp.style, { position: 'absolute', width: '120px', height: '120px', borderRadius: '50%', border: '2px solid #ffa133', boxShadow: '0 6px 20px rgba(0,0,0,.5)', pointerEvents: 'none', zIndex: 6, background: '#000' });
+    cv.parentElement.appendChild(lp);
+  }
+  const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width), sx = (e.clientX - r.left) * k, sy = (e.clientY - r.top) * k, half = 15 * k;
+  const g = lp.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#000'; g.fillRect(0, 0, 240, 240);
+  g.drawImage(cv, sx - half, sy - half, half * 2, half * 2, 0, 0, 240, 240);
+  if (F3D.vp && F3D.fit) g.drawImage(F3D.vp, sx - half - (F3D.el.offsetLeft - cv.offsetLeft) * k, sy - half - (F3D.el.offsetTop - cv.offsetTop) * k, half * 2, half * 2, 0, 0, 240, 240);
+  g.strokeStyle = '#ffa133'; g.lineWidth = 2; g.beginPath(); g.moveTo(120, 96); g.lineTo(120, 144); g.moveTo(96, 120); g.lineTo(144, 120); g.stroke();
+  const px = cv.offsetLeft + e.clientX - r.left, py = cv.offsetTop + e.clientY - r.top, up = py - 150 > cv.offsetTop;
+  Object.assign(lp.style, { display: 'block', left: (px - 60) + 'px', top: (up ? py - 150 : py + 30) + 'px' });
+}
+
+/* ----- the sun from a shadow in the picture: three clicks (an upright thing's foot, its top, the tip of its shadow) ----- */
+// the sun is where the shadow's tip sees the top: its direction and height are set so 3D shadows fall like the picture's
+function pmSunStart() {
+  if (!pmOn(f3dLayer())) return;
+  if (!F3D.side) f3dSideToggle();
+  F3D.sideTab = 'photo'; f3dSideSync();
+  F3D.pmSun = { pts: [], hover: null };
+  f3dHint('Sun from a shadow: click the foot of something upright in the picture (right-click: cancel)');
+}
+function pmFloorAt(xy) {
+  const ray = TGCam3D.rayAt(F3D.cam, xy[0], xy[1]);
+  if (ray.dir[2] > -1e-6) return null;
+  const t = -ray.from[2] / ray.dir[2];
+  return [ray.from[0] + ray.dir[0] * t, ray.from[1] + ray.dir[1] * t, 0];
+}
+// the point straight above the foot b nearest the pointer's ray
+function pmAbove(b, xy) {
+  const ray = TGCam3D.rayAt(F3D.cam, xy[0], xy[1]), d = ray.dir, w0 = [ray.from[0] - b[0], ray.from[1] - b[1], ray.from[2] - b[2]];
+  const B = d[2], C = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], D = w0[2], E = d[0] * w0[0] + d[1] * w0[1] + d[2] * w0[2], den = C - B * B;
+  if (Math.abs(den) < 1e-12) return null;
+  const s = (C * D - B * E) / den;
+  return s > 1e-6 ? [b[0], b[1], s] : null;
+}
+function pmSunPoint(xy) { const P = F3D.pmSun.pts; return P.length === 1 ? pmAbove(P[0], xy) : pmFloorAt(xy); }
+const PM_SUN_HINTS = ['Click the foot of something upright in the picture (a post, a corner, a person’s feet)', 'Click its top, straight above', 'Click the tip of its shadow on the floor'];
+function pmSunPointer(type, e, xy) {
+  const st = F3D.pmSun;
+  if (type === 'down' && e.button === 2) { F3D.pmSun = null; F3D.noMenu = true; f3dHint('Sun from a shadow: cancelled'); return true; }
+  if (type === 'move') { st.hover = pmSunPoint(xy); return true; }
+  if (type !== 'down' || e.button !== 0) return type === 'up';
+  const p = pmSunPoint(xy);
+  if (!p) { f3dHint(st.pts.length === 1 ? 'Click above the foot' : 'Click on the floor, below the horizon'); return true; }
+  st.pts.push(p); st.hover = null;
+  if (st.pts.length < 3) { f3dHint(PM_SUN_HINTS[st.pts.length]); return true; }
+  const [, top, tip] = st.pts, d = [top[0] - tip[0], top[1] - tip[1], top[2] - tip[2]], n = Math.hypot(...d);
+  F3D.pmSun = null;
+  if (n < 1e-9 || d[2] <= 0) { f3dHint('That shadow can’t come from a sun above the floor'); return true; }
+  checkpoint();
+  const sc = f3dLayer().scene, az = Math.atan2(d[1], d[0]) * 180 / Math.PI, el = Math.asin(d[2] / n) * 180 / Math.PI;
+  sc.light = { ...(sc.light || {}), type: 'sun', azimuth: +az.toFixed(1), elevation: +Math.max(1, el).toFixed(1) };
+  f3dChanged(); f3dSideSync();
+  f3dHint(`Sun set: ${az.toFixed(0)}° around, ${el.toFixed(0)}° high`);
+  return true;
+}
+function pmSunMarks(S) {
+  const st = F3D.pmSun;
+  if (!st) return '';
+  const pts = [...st.pts, ...(st.hover ? [st.hover] : [])], at = p => { const s = TGCam3D.toScreen(F3D.cam, p); return s ? [s[0] - S.x, s[1] - S.y] : null; };
+  const q = pts.map(at);
+  let g = '';
+  const line = (a, b, col, dash) => a && b ? `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="6 4"' : ''}/>` : '';
+  if (q.length > 1) g += line(q[0], q[1], '#62b0ff');                 // upright
+  if (q.length > 2) g += line(q[0], q[2], '#333', true) + line(q[2], q[1], '#ffd54a', true);      // shadow, sun ray
+  q.forEach((p, i) => { if (p) g += `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="${['#62b0ff', '#62b0ff', '#ffd54a'][i]}" stroke="#000" stroke-width="1"/>`; });
+  return g;
+}
+
 function pmPointer(type, e, xy) {
-  if (!pmPinning()) { if (F3D && F3D.pmDrag) F3D.pmDrag = null; return false; }
-  const W = F3D.el.clientWidth, H = F3D.el.clientHeight, f = [xy[0] / W, xy[1] / H];
+  if (!pmPinning()) { if (F3D && F3D.pmDrag) { F3D.pmDrag = null; pmLoupe(null); } if (F3D) F3D.pmSun = null; return false; }
+  if (F3D.pmSun) return pmSunPointer(type, e, xy);
+  const S = pmShot(), W = S.w, H = S.h, f = [(xy[0] - S.x) / W, (xy[1] - S.y) / H];
   if (type === 'down') {
     if (e.button !== 0) return false;
     const h = pmHit(xy);
@@ -189,11 +277,11 @@ function pmPointer(type, e, xy) {
       const c = d.orig[d.h.ci];
       m.corners[d.h.ci] = [cl(c[0] + dx), cl(c[1] + dy)];
     }
-    pmApply(); f3dChanged(false); pmOverlay();
+    pmApply(); f3dChanged(false); pmOverlay(); pmLoupe(e);
     return true;
   }
   if (type === 'up' && F3D.pmDrag) {
-    F3D.pmDrag = null;
+    F3D.pmDrag = null; pmLoupe(null);
     try { F3D.el.releasePointerCapture(e.pointerId); } catch (err) { }
     scheduleSave(); renderLayers(); f3dSideSync();
     return true;
@@ -212,7 +300,7 @@ function pmSide(tab, kit) {
     return;
   }
   const m = l.scene.match, s = pmSolve(l), r = s && s.r;
-  const btn = (t, fn) => el('button', { type: 'button', textContent: t, onclick: fn, style: 'height:20px;background:#3a3a3a;color:#e6e6e6;border:1px solid #4a4a4a;border-radius:3px;font:inherit;cursor:pointer' });
+  const btn = (t, fn) => el('button', { type: 'button', textContent: t, onclick: fn, title: t, style: 'height:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#3a3a3a;color:#e6e6e6;border:1px solid #4a4a4a;border-radius:3px;font:inherit;cursor:pointer' });
   const setM = (k, after) => v => { const M = f3dLayer().scene.match; M[k] = v; if (after) after(M); pmApply(); };
   const sel = (opts, value, onPick) => { const x = el('select', {}, opts.map(([v, t]) => el('option', { value: v, textContent: t }))); x.value = value; x.addEventListener('change', () => { checkpoint(); onPick(x.value); pmApply(); f3dChanged(); f3dSideSync(); pmOverlay(); }); return x; };
   const chk = (value, onSet, title = '') => { const x = el('input', { type: 'checkbox', checked: !!value, title, style: 'width:14px;height:14px;margin:0;justify-self:start' }); x.addEventListener('change', () => { checkpoint(); onSet(x.checked); pmApply(); f3dChanged(); f3dSideSync(); pmOverlay(); }); return x; };
@@ -237,7 +325,10 @@ function pmSide(tab, kit) {
   const setG = (k, lo, hi) => v => { const sc = f3dLayer().scene; sc.ground = { ...(sc.ground || {}), [k]: Math.max(lo, Math.min(hi, v)) }; };
   out.push(el('h4', { textContent: 'Sun and shadows' }));
   out.push(row('Sun', [num(lt.azimuth ?? 35, setL('azimuth'), 5, 'around (degrees)'), num(lt.elevation ?? 50, v => setL('elevation')(Math.max(1, Math.min(90, v))), 2, 'height (degrees)')]));
+  out.push(row('', [btn('Sun from a shadow…', pmSunStart)]));
   out.push(row('Strength', [num(lt.strength ?? 1, setL('strength'), 0.05)]));
+  const colIn = (k, title) => { const x = el('input', { type: 'color', value: lt[k] || '#ffffff', title }); let st = false; x.addEventListener('input', () => { if (!st) { checkpoint(); st = true; } setL(k)(x.value); f3dChanged(false); }); x.addEventListener('change', () => { scheduleSave(); renderLayers(); }); return x; };
+  out.push(row('Colours', [colIn('color', 'the sun’s light'), colIn('sky', 'the light from the sky and the room (shadowed sides)'), Object.assign(btn('Read', pmLightFromPicture), { title: 'Read both colours from the picture' })]));
   out.push(row('Softness', [num(lt.soft ?? 0.3, v => setL('soft')(Math.max(0, Math.min(1, v))), 0.05, '0 sharp .. 1 overcast')]));
   out.push(row('Shadow', [num(gr.shadow ?? 0.6, setG('shadow', 0, 1), 0.05, 'how dark the sun’s shadow falls on the floor')]));
   out.push(row('Contact', [num(gr.contact ?? 0.6, setG('contact', 0, 1), 0.05, 'the soft dark right under things')]));
@@ -247,6 +338,39 @@ function pmSide(tab, kit) {
   out.push(row('', [btn('Turn photo match off', pmStop)]));
 }
 const PM_view = r => TGPhotoMatch.view(r);
+// the picture the frame is matched to: the topmost visible still picture under it that overlaps it most
+function pmPicture(l) {
+  const ls = font.design.layers, i = ls.indexOf(l), b = boxOf(l);
+  let best = null, area = 0;
+  for (let j = i - 1; j >= 0; j--) {
+    const p = ls[j];
+    if (!p.visible || p.kind !== 'media' || !p.media || p.media.type !== 'image') continue;
+    const q = boxOf(p), a = Math.max(0, Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x)) * Math.max(0, Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y));
+    if (a > area * 1.01) { area = a; best = p; }
+  }
+  return best;
+}
+// the sun's colour from the picture's brightest parts, the sky's from all of it (each kept at full brightness: Strength sets that)
+function pmLightFromPicture() {
+  const l = f3dLayer(), pic = l && pmPicture(l), src = pic && mediaFrame(pic, true);
+  if (!src) return f3dHint('No picture under the frame to read');
+  const c = document.createElement('canvas'), w = 64, h = Math.max(1, Math.round(64 * (pic.h / pic.w)));
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, px = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) px.push([d[i], d[i + 1], d[i + 2]]);
+  if (!px.length) return;
+  const mean = a => [0, 1, 2].map(k => a.reduce((s, p) => s + p[k], 0) / a.length);
+  const lum = p => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+  const bright = px.slice().sort((a, b) => lum(b) - lum(a)).slice(0, Math.max(1, Math.round(px.length * 0.08)));
+  const tint = (m, k) => { const mx = Math.max(...m, 1); return '#' + m.map(v => Math.round(255 * (1 - k + k * v / mx)).toString(16).padStart(2, '0')).join(''); };
+  checkpoint();
+  const sc = f3dLayer().scene;
+  sc.light = { ...(sc.light || {}), type: 'sun', color: tint(mean(bright), 0.6), sky: tint(mean(px), 0.7) };
+  f3dChanged(); f3dSideSync();
+  f3dHint('Light colours read from the picture');
+}
 function pmDropSelected() {
   if (!f3dSelObjs().length) return f3dHint();
   checkpoint();
@@ -263,10 +387,11 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
     const g = raw.ground;
     if (g && typeof g === 'object') { const n = (v, d) => Number.isFinite(+v) ? Math.max(0, Math.min(1, +v)) : d; out.ground = { shadow: n(g.shadow, 0.6), contact: n(g.contact, 0.6) }; }
     if (out.light && raw.light && Number.isFinite(+raw.light.soft)) out.light.soft = Math.max(0, Math.min(1, +raw.light.soft));
+    for (const k of ['color', 'sky']) if (out.light && raw.light && typeof raw.light[k] === 'string' && /^#[0-9a-f]{6}$/i.test(raw.light[k])) out.light[k] = raw.light[k];
   },
   camera(l) { const s = pmSolve(l); return s && s.cam ? { ...s.cam } : null; },
   enter(l) { if (pmOn(l)) pmApply(l); pmLoop(); },
-  leave(f) { cancelAnimationFrame(f.pmRaf); if (f.pmSvg) f.pmSvg.remove(); },
+  leave(f) { cancelAnimationFrame(f.pmRaf); if (f.pmSvg) f.pmSvg.remove(); if (f.pmLoupe) f.pmLoupe.remove(); },
   // looking through the matched camera, navigation can't move it (it belongs to the picture): Numpad 0 looks around
   camLock(cam) {
     const l = f3dLayer();
@@ -283,7 +408,8 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
   menu() {
     const l = f3dLayer(), on = pmOn(l);
     return ['sep', { label: on ? 'Photo match…' : 'Photo match: fit to the picture under it…', checked: on, run: () => { if (on) { if (!F3D.side) f3dSideToggle(); F3D.sideTab = 'photo'; f3dSideSync(); pmOverlay(); } else pmStart(); } },
-      on && { label: 'Selected onto the floor', disabled: !f3dSelObjs().length, run: pmDropSelected }].filter(Boolean);
+      on && { label: 'Selected onto the floor', disabled: !f3dSelObjs().length, run: pmDropSelected },
+      on && { label: 'Sun from a shadow in the picture…', run: pmSunStart }].filter(Boolean);
   },
   added(o) { if (pmOn(f3dLayer())) pmToGround(o, true); },
   moveCon(kind) { return kind === 'move' && pmOn(f3dLayer()) ? { axis: 'z', plane: true, local: false } : null; },

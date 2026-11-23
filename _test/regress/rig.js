@@ -2276,6 +2276,30 @@
       let sh2 = 0; for (let i = 0; i < px2.length; i += 4) if (px2[i + 3] > 25 && px2[i + 3] < 250) sh2++;
       need(sh2 < shadow / 4, 'with no ground the shadow stayed: ' + sh2);
       fr().scene.ground = { shadow: 0.6, contact: 0.6 }; T.refresh();
+      // a pin under the sidebar is still in reach: the topmost thing at it is the pin
+      const M = fr().scene.match, keep = M.corners.map(p => p.slice());
+      M.corners[1] = [(W - F3D.side.offsetWidth / 2) / W, M.corners[1][1]]; pmApply(fr()); f3dChanged(false); await wait(60);
+      const top = document.elementFromPoint(r.left + M.corners[1][0] * W, r.top + M.corners[1][1] * H);
+      need(top && top.tagName === 'circle' && F3D.pmSvg.contains(top), 'a pin under the sidebar is covered by it: ' + (top && top.tagName));
+      M.corners = keep; pmApply(fr()); f3dChanged(false);
+      // the light colours came from the picture (blue-grey sky, beige floor): not white
+      need(fr().scene.light.sky && fr().scene.light.sky !== '#ffffff' && fr().scene.light.color, 'the light colours were not read from the picture: ' + JSON.stringify(fr().scene.light));
+      // sun from a shadow: a 1 m post at (0.6, -0.4) whose shadow the sun at 120° around, 40° high would cast; three clicks
+      const sunD = [Math.cos(40 * d) * Math.cos(120 * d), Math.cos(40 * d) * Math.sin(120 * d), Math.sin(40 * d)], foot = [0.6, -0.4, 0], top3 = [0.6, -0.4, 1];
+      const tip = [top3[0] - sunD[0] / sunD[2], top3[1] - sunD[1] / sunD[2], 0];
+      pmSunStart();
+      need(F3D.pmSun, 'Sun from a shadow did not start');
+      for (const p of [foot, top3, tip]) { const q = TGCam3D.toScreen(F3D.cam, p); pe('pointermove', q[0], q[1]); pe('pointerdown', q[0], q[1]); pe('pointerup', q[0], q[1]); await wait(10); }
+      const LT = fr().scene.light;
+      res.sun = { az: LT.azimuth, el: LT.elevation };
+      need(!F3D.pmSun && Math.abs(LT.azimuth - 120) < 1 && Math.abs(LT.elevation - 40) < 1, 'the sun from a shadow is off: ' + JSON.stringify(res.sun));
+      // the magnifier shows while a pin is dragged, and goes on release
+      const c1 = fr().scene.match.corners[0];
+      pe('pointerdown', c1[0] * W, c1[1] * H); pe('pointermove', c1[0] * W + 2, c1[1] * H + 1);
+      need(F3D.pmLoupe && F3D.pmLoupe.style.display === 'block', 'no magnifier while dragging a pin');
+      pe('pointermove', c1[0] * W, c1[1] * H); pe('pointerup', c1[0] * W, c1[1] * H); await wait(20);
+      need(F3D.pmLoupe.style.display === 'none', 'the magnifier stayed after the drag');
+      kk('z', { ctrlKey: true }); await wait(20);
       // the project keeps it
       const json = T.projectJSON();
       await T.openProject(json); await wait(200);
