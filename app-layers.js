@@ -254,6 +254,8 @@ function eyeSweep(first) {
 function renameLayer(l, el) {
   const input = document.createElement('input');
   input.className = 'ly-rename'; input.value = l.name; input.maxLength = 40; input.setAttribute('aria-label', 'Layer name');
+  const row = el.closest('.ly-row'), canDrag = row && row.draggable;
+  if (row) row.draggable = false;                            // (a drag in the box selects text, not the row)
   el.replaceWith(input);
   input.focus(); input.select();
   let done = false;
@@ -261,6 +263,9 @@ function renameLayer(l, el) {
     if (done) return;
     done = true;
     const v = input.value.trim();
+    // the name goes back before the panel redraws: a row that still holds the box counts as fresh and would be kept as it is
+    if (input.isConnected) input.replaceWith(el);
+    if (row) row.draggable = canDrag;
     if (keep && v && v !== l.name) setLayer(l.id, { name: v }); else renderLayers();
   };
   input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });

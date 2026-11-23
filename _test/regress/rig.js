@@ -624,6 +624,28 @@
       res.embedded = Object.keys(o.media || {}).length;
       need(res.embedded === 2, 'the project file carries ' + res.embedded + ' pictures, wanted 2');
       need(o.design.layers.length === 4, 'the project file has ' + o.design.layers.length + ' layers');
+      // rename: double-click the name, type, Enter / Escape / blur; the row shows the name again (no box left behind)
+      const rowOfL = l => $$('#layerList .ly-row').find(r => r.dataset.id === l.id);
+      const rename = (l, text, key) => {
+        rowOfL(l).querySelector('.ly-name').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        const box = rowOfL(l).querySelector('.ly-rename');
+        need(box && document.activeElement === box, 'double-click did not open the rename box');
+        need(!rowOfL(l).draggable, 'the row stays draggable while renamed');
+        box.value = text;
+        if (key) box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); else box.blur();
+      };
+      const shown = l => { const r = rowOfL(l); return !r.querySelector('.ly-rename') && r.draggable && r.querySelector('.ly-name')?.textContent; };
+      const rl = T.design.layers[2];
+      rename(rl, 'Hero shot', 'Enter');
+      need(rl.name === 'Hero shot' && shown(rl) === 'Hero shot', 'Enter: row shows ' + shown(rl) + ', layer is ' + rl.name);
+      rename(rl, 'Nope', 'Escape');
+      need(rl.name === 'Hero shot' && shown(rl) === 'Hero shot', 'Escape: row shows ' + shown(rl) + ', layer is ' + rl.name);
+      rename(rl, 'Hero shot', 'Enter');
+      need(shown(rl) === 'Hero shot', 'unchanged name: row shows ' + shown(rl));
+      rename(rl, 'Blurred', null);
+      need(rl.name === 'Blurred' && shown(rl) === 'Blurred', 'blur: row shows ' + shown(rl) + ', layer is ' + rl.name);
+      $('#dUndo').click();
+      need(T.design.layers[2].name === 'Hero shot' && shown(T.design.layers[2]) === 'Hero shot', 'undo did not bring the old name back');
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
