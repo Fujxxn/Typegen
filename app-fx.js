@@ -170,6 +170,17 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
 // hand's Processor nodes (the Brush group). Opened on demand (F, Shift+F, Shift+N, a layer row's menu); OK keeps the
 // changes as one undo step, Cancel puts back everything as it was when the window opened.
 const FX_NAMES = { bevel: 'Bevel & Emboss', stroke: 'Stroke', innerShadow: 'Inner Shadow', innerGlow: 'Inner Glow', satin: 'Satin', colorOverlay: 'Colour Overlay', gradientOverlay: 'Gradient Overlay', patternOverlay: 'Pattern Overlay', outerGlow: 'Outer Glow', dropShadow: 'Drop Shadow' };
+// the list is split into categories (folded ones are remembered) and filtered by the search box; words a search also finds
+const FX_CATS = [['edges', 'Edges & depth', ['bevel', 'stroke']], ['shadows', 'Shadows', ['dropShadow', 'innerShadow']],
+  ['glow', 'Glow & sheen', ['outerGlow', 'innerGlow', 'satin']], ['overlays', 'Overlays', ['colorOverlay', 'gradientOverlay', 'patternOverlay']]];
+const FX_ITEM_CATS = [['surface', 'Surface', ['material', 'growth']], ['look', 'Colour & light', ['adj', 'lightFrom', 'bg']]];
+const FX_WORDS = { blend: 'blending options opacity fill mode', bevel: 'emboss 3d depth chisel pillow highlight relief', contour: 'curve gloss shape', texture: 'pattern noise grain',
+  stroke: 'outline border edge line', innerShadow: 'shadow inset', innerGlow: 'glow light inside', satin: 'sheen silk gloss', colorOverlay: 'fill tint colour color',
+  gradientOverlay: 'gradient ramp fade', patternOverlay: 'pattern texture tile', outerGlow: 'glow halo neon light', dropShadow: 'shadow drop cast',
+  material: 'metal chrome gel surface shading texture', growth: 'thorns blades bones grow spikes', adj: 'colour color blur hue saturation brightness contrast adjust',
+  lightFrom: 'light picture photo relight', bg: 'background box highlight plate', brush: 'brush processor nodes' };
+const fxCatsShut = (() => { try { return new Set(JSON.parse(localStorage.getItem('typegen.fxcats')) || []); } catch (e) { return new Set(); } })();
+const fxFold = (id, shut) => { if (shut) fxCatsShut.add(id); else fxCatsShut.delete(id); try { localStorage.setItem('typegen.fxcats', JSON.stringify([...fxCatsShut])); } catch (e) { /* storage off */ } };
 const FX_BLENDS = TGLayerFx.BLENDS.map(b => [b, b === 'normal' ? 'Normal' : b.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())]);
 const FX_CURVES = ['linear', 'Linear', 'cone', 'Cone', 'cove', 'Cove', 'ring', 'Ring', 'gaussian', 'Gaussian', 'halfround', 'Half round'];
 // what each style's settings pane shows: [key, kind, label]
@@ -226,13 +237,14 @@ function openFx(target, focus) {
   closePop();
   checkpoint();                                   // (the window's one undo step: dropped again on Cancel, or on OK with nothing changed)
   fxHold = true;
-  fxWin = { target, scope: target.kind === 'element' ? 'element' : 'layer', shown: null, preview: true, live: null };
+  fxWin = { target, scope: target.kind === 'element' ? 'element' : 'layer', shown: null, preview: true, live: null, q: '' };
   fxWin.snap = fxSnapshot();
   if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
   else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
   else fxWin.shown = target.layer ? { kind: 'blend' } : null;
   const p = fxPos();
-  if (p) Object.assign(fxDlg.style, { left: p.x + 'px', top: p.y + 'px', margin: '0' });
+  if (p) Object.assign(fxDlg.style, { left: clamp(p.x, 0, innerWidth - 120) + 'px', top: clamp(p.y, 0, innerHeight - 60) + 'px', margin: '0' });
+  if (p && p.w) Object.assign(fxDlg.style, { width: Math.min(p.w, innerWidth - 8) + 'px', height: Math.min(p.h, innerHeight - 8) + 'px' });
   fxRender();
   if (!fxDlg.open) fxDlg.show();
   draw();
@@ -292,46 +304,77 @@ function fxRender() {
   head.append(x);
   fxDragHeader(head);
   const nav = fxEl('div', { className: 'fxdlg-nav' });
+  let box = nav;
+  // a category: a header that folds its rows away (the count: how many of them are on)
+  const cat = (id, name) => {
+    const c = fxEl('div', { className: 'fxdlg-cat' + (fxCatsShut.has(id) ? ' shut' : '') });
+    const h = fxEl('button', { type: 'button', className: 'fxdlg-group', title: 'Fold / unfold ' + name }, fxEl('span', { className: 'fxdlg-caret' }), fxEl('span', { className: 'fxdlg-cname', textContent: name }), fxEl('span', { className: 'fxdlg-count' }));
+    h.onclick = () => { const shut = !c.classList.contains('shut'); c.classList.toggle('shut', shut); fxFold(id, shut); };
+    c.append(h, box = fxEl('div', { className: 'fxdlg-cat-rows' }));
+    nav.append(c);
+    return c;
+  };
   const row = (label, o) => {
     const r = fxEl('div', { className: 'fxdlg-row' + (o.on ? ' on' : '') + (o.shown ? ' shown' : '') + (o.sub ? ' sub' : '') });
+    r.dataset.q = (label + ' ' + (FX_WORDS[o.word] || '')).toLowerCase();
     if (o.check !== undefined) { const c = fxEl('input', { type: 'checkbox', checked: !!o.check, title: 'Switch ' + label + (o.check ? ' off' : ' on') }); c.onchange = e => { e.stopPropagation(); fxTouch(); o.toggle(c.checked); fxRender(); draw(); }; r.append(c); }
     else r.append(fxEl('span', { className: 'fxdlg-nocheck' }));
     const n = fxEl('button', { type: 'button', className: 'fxdlg-name', textContent: label }); n.onclick = o.show; r.append(n);
     if (o.plus) { const p = fxEl('button', { type: 'button', className: 'fxdlg-plus', textContent: '+', title: 'Add another ' + label.replace(/ \d+$/, '') }); p.onclick = () => { fxTouch(); fxWin.shown = { kind: 'style', s: fxAdd(o.plus) }; fxRender(); draw(); }; r.append(p); }
     if (o.menu) r.oncontextmenu = ev => { ev.preventDefault(); const m = o.menu(); if (m.length) openPop(m, ev.clientX, ev.clientY, false, 'fxRowMenu'); };
-    nav.append(r);
+    box.append(r);
     return r;
   };
   const sh = fxWin.shown || {};
   if (t.kind !== 'brush') {
-    nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Styles' }));
-    if (l) row('Blending Options', { shown: sh.kind === 'blend', show: () => { fxWin.shown = { kind: 'blend' }; fxRender(); } });
-    for (const type of TGLayerFx.TYPES) {
-      const all = list.filter(s => s.type === type), rows = all.length ? all : [null];
-      rows.forEach((s, i) => {
-        const label = FX_NAMES[type] + (all.length > 1 ? ' ' + (i + 1) : '');
-        row(label, { check: !!(s && s.on !== false), on: !!(s && s.on !== false), shown: sh.kind === 'style' && !!s && sh.s === s, plus: TGLayerFx.MULTI.has(type) && s && i === rows.length - 1 ? type : null,
-          toggle: v => { if (s) s.on = v; else fxWin.shown = { kind: 'style', s: fxAdd(type) }; },
-          show: () => { fxWin.shown = { kind: 'style', s: s || fxAdd(type) }; fxTouch(); fxRender(); draw(); },
-          menu: () => (s ? [{ label: 'Remove ' + label, run: () => { fxTouch(); const a = fxList(true); a.splice(a.indexOf(s), 1); fxWin.shown = l ? { kind: 'blend' } : null; fxRender(); draw(); } }] : []) });
-        if (type === 'bevel' && s) for (const sub of ['contour', 'texture']) {
-          const make = () => (sub === 'contour' ? { curve: 'cone', range: 0.5 } : { pattern: 'noise', scale: 1, depth: 1, invert: false });
-          row(sub === 'contour' ? 'Contour' : 'Texture', { sub: true, check: !!s[sub], on: !!s[sub], shown: sh.kind === 'sub' && sh.key === sub,
-            toggle: v => { s[sub] = v ? make() : null; fxWin.shown = v ? { kind: 'sub', s, key: sub } : { kind: 'style', s }; },
-            show: () => { if (!s[sub]) s[sub] = make(); fxWin.shown = { kind: 'sub', s, key: sub }; fxTouch(); fxRender(); draw(); } });
-        }
-      });
+    if (l) { cat('blend', 'Blending'); row('Blending Options', { word: 'blend', shown: sh.kind === 'blend', show: () => { fxWin.shown = { kind: 'blend' }; fxRender(); } }); }
+    for (const [cid, cname, types] of FX_CATS) {
+      cat(cid, cname);
+      for (const type of types) {
+        const all = list.filter(s => s.type === type), rows = all.length ? all : [null];
+        rows.forEach((s, i) => {
+          const label = FX_NAMES[type] + (all.length > 1 ? ' ' + (i + 1) : '');
+          row(label, { word: type, check: !!(s && s.on !== false), on: !!(s && s.on !== false), shown: sh.kind === 'style' && !!s && sh.s === s, plus: TGLayerFx.MULTI.has(type) && s && i === rows.length - 1 ? type : null,
+            toggle: v => { if (s) s.on = v; else fxWin.shown = { kind: 'style', s: fxAdd(type) }; },
+            show: () => { fxWin.shown = { kind: 'style', s: s || fxAdd(type) }; fxTouch(); fxRender(); draw(); },
+            menu: () => (s ? [{ label: 'Remove ' + label, run: () => { fxTouch(); const a = fxList(true); a.splice(a.indexOf(s), 1); fxWin.shown = l ? { kind: 'blend' } : null; fxRender(); draw(); } }] : []) });
+          if (type === 'bevel' && s) for (const sub of ['contour', 'texture']) {
+            const make = () => (sub === 'contour' ? { curve: 'cone', range: 0.5 } : { pattern: 'noise', scale: 1, depth: 1, invert: false });
+            row(sub === 'contour' ? 'Contour' : 'Texture', { word: sub, sub: true, check: !!s[sub], on: !!s[sub], shown: sh.kind === 'sub' && sh.key === sub,
+              toggle: v => { s[sub] = v ? make() : null; fxWin.shown = v ? { kind: 'sub', s, key: sub } : { kind: 'style', s }; },
+              show: () => { if (!s[sub]) s[sub] = make(); fxWin.shown = { kind: 'sub', s, key: sub }; fxTouch(); fxRender(); draw(); } });
+          }
+        });
+      }
     }
     if (l && fxWin.scope === 'layer') {
       const items = PROC_ITEMS.filter(it => !it.only || it.only(l));
-      if (items.length) nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Typegen' }));
-      for (const it of items) row(it.name, { check: it.has(l) && it.on(l), on: it.has(l) && it.on(l), shown: sh.kind === 'item' && sh.key === it.key,
-        toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.shown = { kind: 'item', key: it.key }; },
-        show: () => { if (!it.has(l)) it.add(l); fxWin.shown = { kind: 'item', key: it.key }; fxTouch(); fxRender(); draw(); },
-        menu: () => (it.has(l) ? [{ label: 'Remove ' + it.name, run: () => { fxTouch(); if (it.drop) it.drop(l); else delete l[it.key]; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); } }] : []) });
+      const groups = FX_ITEM_CATS.map(([cid, cname, keys]) => [cid, cname, items.filter(it => keys.includes(it.key))]);
+      const rest = items.filter(it => !FX_ITEM_CATS.some(g => g[2].includes(it.key)));
+      if (rest.length) groups.push(['typegen', 'Typegen', rest]);
+      for (const [cid, cname, its] of groups) {
+        if (!its.length) continue;
+        cat(cid, cname);
+        for (const it of its) row(it.name, { word: it.key, check: it.has(l) && it.on(l), on: it.has(l) && it.on(l), shown: sh.kind === 'item' && sh.key === it.key,
+          toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.shown = { kind: 'item', key: it.key }; },
+          show: () => { if (!it.has(l)) it.add(l); fxWin.shown = { kind: 'item', key: it.key }; fxTouch(); fxRender(); draw(); },
+          menu: () => (it.has(l) ? [{ label: 'Remove ' + it.name, run: () => { fxTouch(); if (it.drop) it.drop(l); else delete l[it.key]; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); } }] : []) });
+      }
     }
   }
-  if (typeof fxBrushRow === 'function') fxBrushRow(nav, row, sh);
+  if (typeof fxBrushRow === 'function') fxBrushRow(cat, row, sh);
+  for (const c of nav.querySelectorAll('.fxdlg-cat')) { const n = c.querySelectorAll('.fxdlg-row.on').length; c.querySelector('.fxdlg-count').textContent = n ? String(n) : ''; }
+  // the search box: filters the rows as you type (categories open while a search is on); Enter shows the first match, Esc clears
+  const q = fxEl('input', { type: 'search', className: 'fxdlg-search', placeholder: 'Search effects', value: fxWin.q, spellcheck: false, title: 'Find an effect by name or by what it does (Ctrl F)' });
+  q.setAttribute('aria-label', 'Search effects');
+  q.oninput = () => { fxWin.q = q.value; fxFilter(nav); };
+  q.onkeydown = e => {
+    if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = fxWin.q = ''; fxFilter(nav); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(x => !x.hidden); if (r) r.querySelector('.fxdlg-name').click(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(x => !x.hidden); if (r) r.querySelector('.fxdlg-name').focus(); }
+  };
+  const hadFocus = !!(document.activeElement && document.activeElement.classList.contains('fxdlg-search'));
+  const side = fxEl('div', { className: 'fxdlg-side' }, fxEl('div', { className: 'fxdlg-find' }, q), nav);
   const pane = fxEl('div', { className: 'fxdlg-pane' });
   if (sh.kind === 'blend' && l) pane.append(fxEl('h4', { textContent: 'Blending Options' }), ...fxBlendRows(l));
   else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
@@ -342,7 +385,26 @@ function fxRender() {
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
   const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
   const foot = fxEl('div', { className: 'fxdlg-foot' }, ok, cancel, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'));
-  fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' + (fxWin.preview ? '' : ' pvoff') }, nav, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
+  const old = fxDlg.querySelector('.fxdlg-nav'), navTop = old ? old.scrollTop : 0;
+  fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' + (fxWin.preview ? '' : ' pvoff') }, side, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
+  fxFilter(nav); nav.scrollTop = navTop;
+  if (hadFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+// every word typed must be found in a row's name or its words; Contour / Texture show with their Bevel, and bring it along
+function fxFilter(nav) {
+  const words = (fxWin.q || '').toLowerCase().split(/\s+/).filter(Boolean), rows = [...nav.querySelectorAll('.fxdlg-row')];
+  nav.classList.toggle('searching', words.length > 0);
+  let main = null;
+  for (const r of rows) {
+    const hit = words.every(w => r.dataset.q.includes(w));
+    if (!r.classList.contains('sub')) { main = r; r.hidden = !hit; continue; }
+    if (hit && main) main.hidden = false;
+    r.hidden = !(hit || (main && !main.hidden));
+  }
+  for (const c of nav.querySelectorAll('.fxdlg-cat')) c.hidden = words.length > 0 && !c.querySelector('.fxdlg-row:not([hidden])');
+  const none = nav.querySelector('.fxdlg-none'), empty = words.length > 0 && !rows.some(r => !r.hidden);
+  if (empty && !none) nav.append(fxEl('div', { className: 'fxdlg-none', textContent: 'No effect matches' }));
+  else if (!empty && none) none.remove();
 }
 // one control row per field; s: the object edited; owner: the style a sub-object (contour, texture) belongs to
 function fxRows(s, fields, owner) {
@@ -395,14 +457,21 @@ function fxDragHeader(head) {
     const r = fxDlg.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     head.setPointerCapture(e.pointerId);
     head.onpointermove = m => Object.assign(fxDlg.style, { left: clamp(m.clientX - dx, 0, innerWidth - 80) + 'px', top: clamp(m.clientY - dy, 0, innerHeight - 40) + 'px', margin: '0' });
-    head.onpointerup = () => { head.onpointermove = head.onpointerup = null; const b = fxDlg.getBoundingClientRect(); try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) })); } catch (er) { /* storage off */ } };
+    head.onpointerup = () => { head.onpointermove = head.onpointerup = null; const b = fxDlg.getBoundingClientRect(); try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ ...(fxPos() || {}), x: Math.round(b.left), y: Math.round(b.top) })); } catch (er) { /* storage off */ } };
   };
 }
 fxDlg.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); e.stopPropagation(); const q = fxDlg.querySelector('.fxdlg-search'); if (q) { q.focus(); q.select(); } return; }
   if (e.target.matches('input[type=text], input[type=number], textarea')) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }
   else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }
 });
+// the corner grip resizes the window; its size is kept with its place
+new ResizeObserver(() => {
+  if (!fxWin || !fxDlg.open || !fxDlg.style.width) return;
+  const b = fxDlg.getBoundingClientRect();
+  try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top), ...(fxPos() || {}), w: Math.round(b.width), h: Math.round(b.height) })); } catch (er) { /* storage off */ }
+}).observe(fxDlg);
 fxDlg.addEventListener('cancel', e => { e.preventDefault(); closeFx(false); });
 // a select or a switch in the pane changed what it should show: draw it again (sliders redraw the canvas themselves)
 fxDlg.addEventListener('change', e => { if (e.target.closest('.fxdlg-pane') && e.target.matches('select, input[type=checkbox]')) { fxTouch(); setTimeout(() => { fxRender(); draw(); }); } });
@@ -424,10 +493,10 @@ function fxBrushRestore(s) {
   if (o) BR.setProcessor(o.id, o.list);
   processor.render(); cache.clear(); fontChanged();
 }
-function fxBrushRow(nav, row, sh) {
+function fxBrushRow(cat, row, sh) {
   const id = brushId(), b = id && font.brushes.find(x => x.id === id), n = id ? BR.processorOf(id).length : 0;
-  nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Brush · this session' }));
-  row('Brush processor' + (n ? ' (' + n + ')' : ''), { on: n > 0, shown: sh.kind === 'brush', show: () => { fxWin.shown = { kind: 'brush' }; fxRender(); } }).title = b ? 'Temporary nodes on "' + b.name + '": never saved, the brush itself never changes' : 'Pick a node brush first (hold B)';
+  cat('brush', 'Brush · this session');
+  row('Brush processor' + (n ? ' (' + n + ')' : ''), { word: 'brush', on: n > 0, shown: sh.kind === 'brush', show: () => { fxWin.shown = { kind: 'brush' }; fxRender(); } }).title = b ? 'Temporary nodes on "' + b.name + '": never saved, the brush itself never changes' : 'Pick a node brush first (hold B)';
 }
 function fxBrushPane(pane) {
   pane.append(fxEl('h4', { textContent: 'Brush processor' }), processor.host);

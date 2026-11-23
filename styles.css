@@ -1677,7 +1677,7 @@ dialog[open]::backdrop { animation: tg-fade 0.14s var(--ease); }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after, html.no-motion ::backdrop { animation: none !important; transition: none !important; }
 
 /* ----- Layer Style window (app-fx.js): Photoshop's fx dialog, compact ----- */
-dialog.fxdlg { position: fixed; inset: auto; left: calc(50vw - 300px); top: 12vh; margin: 0; width: 600px; max-width: 96vw; height: min(560px, 82vh); padding: 0; overflow: hidden; z-index: 60; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+dialog.fxdlg { position: fixed; inset: auto; left: calc(50vw - 430px); top: 7vh; margin: 0; width: 860px; max-width: calc(100vw - 8px); height: min(760px, 86vh); max-height: calc(100vh - 8px); min-width: 520px; min-height: 360px; padding: 0; overflow: hidden; resize: both; z-index: 60; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
 dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; flex: none; }
 .fxdlg-head b { font-size: 11px; }
@@ -1685,10 +1685,26 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-head .seg { grid-template-columns: auto auto; margin: 0 0 0 auto; }
 .fxdlg-head .seg button { padding: 2px 8px; font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .fxdlg-x { width: 22px; height: 22px; padding: 0; font-size: 15px; line-height: 1; }
-.fxdlg-body { display: grid; grid-template-columns: 172px 1fr; flex: 1; min-height: 0; }
-.fxdlg-nav { overflow-y: auto; padding: 4px 0; border-right: 1px solid var(--border); background: var(--canvas); }
-.fxdlg-group { padding: 6px 10px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.fxdlg-row { display: flex; align-items: center; height: 22px; padding: 0 4px 0 8px; gap: 4px; }
+.fxdlg-body { display: grid; grid-template-columns: 232px 1fr; flex: 1; min-height: 0; }
+.fxdlg-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--canvas); }
+.fxdlg-find { padding: 6px 6px 4px; flex: none; }
+.fxdlg-search { width: 100%; box-sizing: border-box; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; font-size: 11px; }
+.fxdlg-search:focus { outline: none; border-color: var(--accent); }
+.fxdlg-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0 6px; }
+.fxdlg-group { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; margin-top: 4px; padding: 0 8px; background: none; border: 0; border-radius: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-align: left; cursor: pointer; }
+.fxdlg-group:hover { color: var(--text); }
+.fxdlg-caret { width: 0; height: 0; border-left: 3px solid transparent; border-right: 3px solid transparent; border-top: 4px solid currentColor; flex: none; transition: transform .1s; }
+.fxdlg-cat.shut .fxdlg-caret { transform: rotate(-90deg); }
+.fxdlg-cname { flex: 1; }
+.fxdlg-count { min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center; letter-spacing: 0; }
+.fxdlg-count:empty { display: none; }
+.fxdlg-cat.shut .fxdlg-cat-rows { display: none; }
+.fxdlg-nav.searching .fxdlg-cat .fxdlg-cat-rows { display: block; }
+.fxdlg-nav.searching .fxdlg-caret { visibility: hidden; }
+.fxdlg-cat[hidden], .fxdlg-row[hidden] { display: none; }
+.fxdlg-none { padding: 10px; font-size: 11px; color: var(--muted); }
+.fxdlg-row { display: flex; align-items: center; height: 24px; padding: 0 4px 0 12px; gap: 6px; }
+.fxdlg-row:hover { background: var(--panel); }
 .fxdlg-row.sub { padding-left: 22px; }
 .fxdlg-row.shown { background: var(--panel-2); }
 .fxdlg-row input[type=checkbox] { margin: 0; width: 12px; height: 12px; flex: none; }
@@ -1697,8 +1713,20 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-row.on .fxdlg-name, .fxdlg-row.shown .fxdlg-name { color: var(--text); }
 .fxdlg-plus { width: 18px; height: 18px; padding: 0; font-size: 13px; line-height: 1; flex: none; }
 .fxdlg-right { display: flex; flex-direction: column; min-height: 0; }
-.fxdlg-pane { flex: 1; overflow-y: auto; padding: 6px 10px; }
-.fxdlg-pane h4 { margin: 2px 0 6px; font-size: 11px; }
+.fxdlg-pane { flex: 1; overflow-y: auto; padding: 10px 16px; }
+.fxdlg-pane h4 { margin: 0 0 10px; font-size: 12px; }
+/* the settings use the window's width: a label column, then the control across the rest */
+.fxdlg-pane > .ly-prow { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 28px; margin: 1px 0; }
+body.lbl-icons .fxdlg-pane > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) .fxdlg-pane > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fxdlg-pane > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 10px; height: 24px; cursor: default; }
+.fxdlg-pane > .ly-prow > .vfield[data-name]::before { content: none; }
+.fxdlg-pane > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
+.fxdlg-pane > .ly-prow > .vfield > output { flex: none; width: 58px; max-width: none; }
+.fxdlg-pane > .ly-prow > select { height: 24px; }
+.fxdlg-pane > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+.fxdlg-pane > .ly-tog { margin: 4px 0 4px 144px; }
+body.lbl-icons .fxdlg-pane > .ly-tog { margin-left: 30px; }
 .fxdlg-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); flex: none; }
 .fxdlg-pv { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; }
 .fx-hover { position: fixed; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.55); border-radius: 2px; z-index: 5; }

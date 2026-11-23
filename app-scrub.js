@@ -17,7 +17,7 @@ let scrub = null;
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const grip = e.target.closest(SCRUB_GRIP);
-  if (!grip) return;
+  if (!grip || grip.matches('.fxdlg-pane .vfield > input[type="range"]')) return;      // (the Layer Style window shows real sliders: they drag as sliders)
   const input = scrubInput(grip);
   if (!input) return;
   e.preventDefault();                   // (no text selection, no label click toggling a box)
