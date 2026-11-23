@@ -40,7 +40,7 @@ async function detectDepth(l, force) {
   if (e.status === 'busy') return false;
   const m = MEDIA.get(id);
   if (!m || m.status !== 'ready') { toast('The picture is still loading'); return false; }
-  e.status = 'busy'; e.p = 0; e.ctrl = new AbortController();
+  e.status = 'busy'; e.p = 0; e.ctrl = new AbortController(); delete e.error;
   const signal = e.ctrl.signal;
   layersSoon();
   try {
@@ -53,7 +53,7 @@ async function detectDepth(l, force) {
   } catch (err) {
     e.status = e.map ? 'ready' : 'none';
     if (err && err.name === 'AbortError') announce('Depth detection cancelled');
-    else toast('Depth detection failed: ' + String(err && err.message || err).replace(/^depth:\s*/, ''), 5000);
+    else { e.error = String(err && err.message || err).replace(/^depth:\s*/, ''); toast('Depth detection failed: ' + e.error, 5000); }      // (kept: the Layer Style window's Depth Map says it)
     return false;
   } finally { delete e.ctrl; draw(); layersSoon(); }
 }

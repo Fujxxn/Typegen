@@ -108,3 +108,145 @@ function behindPaint(c, l, paint) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(sc, 0, 0); c.restore();
   return r === undefined ? false : r;
 }
+
+/* ---------------- the Layer Style window: Depth Map and Picture ---------------- */
+// Called by fxRender (app-fx.js) with its cat(id, name, open, shown) and row(label, o) helpers. Depth Map shows for a photo and
+// for any layer with a picture below it; its NAME opens the main settings (Nearest / Farthest / Soft edge: on a photo its own
+// depth band, on anything else its Behind Subject band), its caret folds it. Picture shows for photos.
+const fxPicBelow = l => { const ls = font.design.layers; for (let i = ls.indexOf(l) - 1; i >= 0; i--) if (ls[i].kind === 'media') return ls[i]; return null; };
+// the photo whose depth the Depth Map pane works with
+const fxDepthSrc = l => (depthIsPic(l) ? l : behindPic(l) || fxPicBelow(l));
+const dfBtn = (label, run, title) => { const b = fxEl('button', { type: 'button', className: 'fxdlg-act', textContent: label, title: title || label }); b.onclick = run; return b; };
+const dfCheck = (label, get, set, title) => {
+  const c = fxEl('input', { type: 'checkbox', checked: !!get(), title: title || label });
+  c.onchange = () => { fxTouch(); set(c.checked); fxRender(); draw(); };
+  return pRow('', title || label, fxEl('label', { className: 'fxdlg-chk' }, c, ' ' + label));
+};
+const dfNote = text => fxEl('p', { className: 'fxdlg-note', textContent: text });
+function fxDepthRows(cat, row, sh, l) {
+  const isPic = depthIsPic(l);
+  if (!isPic && !fxPicBelow(l)) return;
+  const dp = (key, kind = 'dpane') => () => { fxWin.shown = { kind, key }; fxTouch(); fxRender(); draw(); };
+  cat('depthmap', 'Depth Map', dp(null, 'depth'), sh.kind === 'depth');
+  if (isPic) {
+    const on = !!(l.relight && l.relight.on);
+    row('Relight', { word: 'relight', check: on, on, shown: sh.kind === 'dpane' && sh.key === 'relight', show: dp('relight'),
+      toggle: v => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: v }; else l.relight.on = v; fxWin.shown = { kind: 'dpane', key: 'relight' }; } });
+    row('Plane Projection', { word: 'plane', shown: sh.kind === 'dpane' && sh.key === 'plane', show: dp('plane') });
+    return;
+  }
+  row('Plane Projection', { word: 'plane', check: !!l.plane, on: !!l.plane, shown: sh.kind === 'dpane' && sh.key === 'plane', show: dp('plane'),
+    toggle: v => { if (!v) planeDetach(l); fxWin.shown = { kind: 'dpane', key: 'plane' }; } });
+  const bon = !!(l.behind && l.behind.on);
+  row('Behind Subject', { word: 'behind', check: bon, on: bon, shown: false, show: dp(null, 'depth'),
+    toggle: v => { if (v) behindAdd(l); else if (l.behind) l.behind.on = false; fxWin.shown = { kind: 'depth' }; } });
+  const it = PROC_ITEMS.find(x => x.key === 'lightFrom');
+  if (it && (!it.only || it.only(l))) {
+    const lon = it.has(l) && it.on(l);
+    row('Light from Picture', { word: 'lightFrom', check: lon, on: lon, shown: sh.kind === 'item' && sh.key === 'lightFrom',
+      toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.scope = 'layer'; fxWin.shown = { kind: 'item', key: 'lightFrom' }; },
+      show: () => { if (!it.has(l)) it.add(l); fxWin.scope = 'layer'; fxWin.shown = { kind: 'item', key: 'lightFrom' }; fxTouch(); fxRender(); draw(); } });
+  }
+}
+// the Picture category: the photo's own tools (what is not depth): select object, remove background, erase, detect again, its mask
+const PIC_TOOL_ORDERS = [10, 20, 60, 65];        // (PIC_ROWS orders: select, remove background, erase, detect again)
+function fxPicRows(cat, row, sh, l) {
+  if (!depthIsPic(l)) return;
+  cat('picture', 'Picture');
+  for (const { order, row: mkRow } of PIC_ROWS) {
+    if (!PIC_TOOL_ORDERS.includes(order)) continue;
+    const it = mkRow(l, 0, 0);
+    if (!it) continue;
+    const r = row(it.label.replace(/…$/, ''), { word: 'pic', show: () => { const b = r.getBoundingClientRect(); it.run(b.right + 4, b.top); } });
+    r.title = it.hint || it.label;
+  }
+  if (l.mask && l.mask.parts.length) row('Mask', { word: 'mask', check: true, on: true, shown: sh.kind === 'dpane' && sh.key === 'mask', show: () => { fxWin.shown = { kind: 'dpane', key: 'mask' }; fxRender(); },
+    toggle: () => { delete l.mask; fxWin.shown = { kind: 'blend' }; } });
+}
+// the panes
+function fxDepthPane(pane, l, sh) {
+  if (sh.kind === 'dpane' && sh.key === 'relight') return fxRelightPane(pane, l);
+  if (sh.kind === 'dpane' && sh.key === 'plane') return fxPlanePane(pane, l);
+  if (sh.kind === 'dpane' && sh.key === 'mask') return fxMaskPane(pane, l);
+  pane.append(fxEl('h4', { textContent: 'Depth Map' }));
+  const src = fxDepthSrc(l);
+  if (!src) { pane.append(dfNote('Put a photo below this layer to use its depth.')); return; }
+  if (!depthReady(src)) {
+    const e = DEPTH.get(src.media.id);
+    const again = () => setTimeout(() => { if (fxWin && fxWin.shown === sh) fxRender(); }, 250);
+    if (e && e.status === 'busy') {
+      pane.append(dfNote('Finding what is near and far… ' + Math.round((e.p || 0) * 100) + '%'), dfBtn('Cancel detection', () => depthCancel(src)));
+      again();
+    } else if (e && e.error) {
+      pane.append(dfNote('Depth detection failed: ' + e.error), dfBtn('Try again', () => { delete e.error; detectDepth(src).then(() => { if (fxWin) fxRender(); }); fxRender(); }));
+    } else {
+      detectDepth(src).then(() => { if (fxWin) fxRender(); });
+      pane.append(dfNote('Finding what is near and far…'));
+      again();
+    }
+    return;
+  }
+  const isPic = src === l;
+  // the band edited: the photo's own depth part, or this layer's Behind Subject (made on the first move)
+  const band = () => (isPic ? l.mask && l.mask.parts.find(p => p.kind === 'depth') : l.behind) || null;
+  const make = () => { if (isPic) { if (!band()) maskAddPart(l, { ...DEPTH_PART_DEF }); } else behindAdd(l); fxRev++; return band(); };
+  const def = isPic ? DEPTH_PART_DEF : BEHIND_DEF;
+  const slider = (title, k, max) => pSlider('', title, 0, max, 1, () => Math.round((band() ? band()[k] : def[k]) * 100), v => { make()[k] = v / 100; fxRev++; }, v => v + '%');
+  pane.append(dfNote(isPic ? 'Keep only the part of the photo between these depths (100% is nearest).' : 'Hide this layer where the photo is between these depths, in front of it (100% is nearest).'),
+    slider('Nearest', 'near', 100), slider('Farthest', 'far', 100), slider('Soft edge', 'feather', 50));
+  if (!isPic) {
+    const pics = font.design.layers.slice(0, font.design.layers.indexOf(l)).filter(x => x.kind === 'media').reverse();
+    if (pics.length > 1) pane.append(pSelect('', 'Picture', pics.map(p => [p.id, p.name]), () => (behindPic(l) || pics[0]).id, v => { make().layer = v; fxRev++; }));
+  }
+  pane.append(dfCheck('Show depth map', () => !!src._depthView, v => { if (v) src._depthView = true; else delete src._depthView; }, 'View only: light is near, dark is far. Never exported'),
+    pRow('', 'Detect again', dfBtn('Detect again', () => detectAgain(src).then(() => { if (fxWin) fxRender(); }), 'Work the depth out afresh, e.g. after an erase')),
+    dfNote(DEPTH.get(src.media.id)?.source === 'iphone' ? 'Depth: from the iPhone Portrait photo' : 'Depth: worked out from the picture'));
+}
+function fxRelightPane(pane, l) {
+  pane.append(fxEl('h4', { textContent: 'Relight' }));
+  const r = () => l.relight, make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
+  const sl = (title, k, min, max, fmt, toV, fromV) => pSlider('', title, min, max, 1, () => toV(r() ? r()[k] : RELIGHT_DEF[k]), v => { make()[k] = fromV(v); }, fmt);
+  const deg = v => v + '°', rad = v => v * Math.PI / 180, toDeg = v => Math.round(v * 180 / Math.PI), pct = v => v + '%';
+  const type = r() ? r().type : 'sun';
+  const find = async () => {
+    const f = await findLight(l);
+    if (!f) return;
+    fxTouch(); const rr = make(); rr.found = f; rr.angle = f.angle; rr.height = f.height; fxRender(); draw(); announce('Light found');
+  };
+  pane.append(...[dfCheck('Light on', () => !!(r() && r().on), v => { make().on = v; }),
+    pSelect('', 'Light', [['sun', 'Sun: far away, one direction'], ['point', 'Point light: drag its handle on the canvas']], () => type, v => { make().type = v; fxRender(); }),
+    type === 'sun' ? sl('Direction', 'angle', -180, 180, deg, toDeg, rad) : null,
+    sl('Height', 'height', 5, 90, deg, toDeg, rad),
+    sl('Strength', 'strength', 0, 200, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Ambient', 'ambient', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    pRow('', 'Find light from the photo', dfBtn('Find light from the photo', find, 'Work out where the photo’s own light comes from and set the light there'))].filter(Boolean));
+}
+function fxPlanePane(pane, l) {
+  pane.append(fxEl('h4', { textContent: 'Plane Projection' }));
+  if (depthIsPic(l)) {
+    const t = textAbove(l);
+    pane.append(dfNote('Click a wall, a floor or a sign in this photo: ' + (t ? '“' + t.name + '”' : 'a new text') + ' lies on it in perspective and stays on it.'),
+      pRow('', 'Click a surface', dfBtn('Click a surface…', () => surfaceStart(l, t))));
+    return;
+  }
+  if (l.plane) {
+    pane.append(dfNote('On a surface of “' + ((planePic(l) || {}).name || 'the photo') + '”: typing, resizing and moving keep it there.'),
+      dfCheck('Hide behind nearer things', () => !!l.plane.occlude, v => { l.plane.occlude = v; }, 'Leave it out where the photo is nearer than the surface (a pole, a person in front)'),
+      pRow('', 'Click a surface again', dfBtn('Click a surface again…', () => surfaceStart(planePic(l), l))),
+      pRow('', 'Take it off the surface', dfBtn('Take off the surface', () => { fxTouch(); planeDetach(l); fxRender(); draw(); }, 'Keep its corners as a plain distortion')));
+  } else {
+    pane.append(dfNote('Click a wall, a floor or a sign in the photo below: this layer lies on it in perspective and stays on it.'),
+      pRow('', 'Click a surface', dfBtn('Click a surface…', () => surfaceStart(fxPicBelow(l), l))));
+  }
+}
+function fxMaskPane(pane, l) {
+  pane.append(fxEl('h4', { textContent: 'Mask' }));
+  const m = l.mask;
+  if (!m || !m.parts.length) { pane.append(dfNote('No mask.')); return; }
+  m.parts.forEach((p, i) => pane.append(i ? pSelect('', MASK_NAMES[p.kind] || p.kind, [['add', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect']], () => p.op || 'add', v => { p.op = v; fxRev++; })
+    : pRow('', MASK_NAMES[p.kind] || p.kind, dfNote('First part'))));
+  const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] = v; fxRev++; }, v => v + ' px');
+  pane.append(sl('Grow', 'grow'), sl('Soft edge', 'feather'),
+    dfCheck('Invert mask', () => !!l.mask.invert, v => { l.mask.invert = v; }),
+    pRow('', 'Clear mask', dfBtn('Clear mask', () => { fxTouch(); delete l.mask; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); }, 'Show the whole picture again')));
+}

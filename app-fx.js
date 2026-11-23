@@ -173,12 +173,15 @@ const FX_NAMES = { bevel: 'Bevel & Emboss', stroke: 'Stroke', innerShadow: 'Inne
 // the list is split into categories (folded ones are remembered) and filtered by the search box; words a search also finds
 const FX_CATS = [['edges', 'Edges & depth', ['bevel', 'stroke']], ['shadows', 'Shadows', ['dropShadow', 'innerShadow']],
   ['glow', 'Glow & sheen', ['outerGlow', 'innerGlow', 'satin']], ['overlays', 'Overlays', ['colorOverlay', 'gradientOverlay', 'patternOverlay']]];
-const FX_ITEM_CATS = [['surface', 'Surface', ['material', 'growth']], ['look', 'Colour & light', ['adj', 'lightFrom', 'bg']]];
+const FX_ITEM_CATS = [['surface', 'Surface', ['material', 'growth']], ['look', 'Colour & light', ['adj', 'bg']]];
+const FX_ITEM_ELSEWHERE = ['lightFrom'];          // (in Depth Map, app-depthfx.js)
 const FX_WORDS = { blend: 'blending options opacity fill mode', bevel: 'emboss 3d depth chisel pillow highlight relief', contour: 'curve gloss shape', texture: 'pattern noise grain',
   stroke: 'outline border edge line', innerShadow: 'shadow inset', innerGlow: 'glow light inside', satin: 'sheen silk gloss', colorOverlay: 'fill tint colour color',
   gradientOverlay: 'gradient ramp fade', patternOverlay: 'pattern texture tile', outerGlow: 'glow halo neon light', dropShadow: 'shadow drop cast',
   material: 'metal chrome gel surface shading texture', growth: 'thorns blades bones grow spikes', adj: 'colour color blur hue saturation brightness contrast adjust',
-  lightFrom: 'light picture photo relight', bg: 'background box highlight plate', brush: 'brush processor nodes' };
+  lightFrom: 'light picture photo relight depth', bg: 'background box highlight plate', brush: 'brush processor nodes',
+  relight: 'light lamp sun picture photo depth', plane: 'surface perspective wall floor sign projection depth vanishing',
+  behind: 'depth subject behind occlude person front near far', mask: 'mask cutout hide', pic: 'picture photo image' };
 const fxCatsShut = (() => { try { return new Set(JSON.parse(localStorage.getItem('typegen.fxcats')) || []); } catch (e) { return new Set(); } })();
 const fxFold = (id, shut) => { if (shut) fxCatsShut.add(id); else fxCatsShut.delete(id); try { localStorage.setItem('typegen.fxcats', JSON.stringify([...fxCatsShut])); } catch (e) { /* storage off */ } };
 const FX_BLENDS = TGLayerFx.BLENDS.map(b => [b, b === 'normal' ? 'Normal' : b.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())]);
@@ -215,7 +218,7 @@ function fxList(make) {
   if (make) t.layer.fx = layerFx(t.layer);
   return layerFx(t.layer)[fxWin.scope];
 }
-const FX_SNAP_KEYS = ['fx', 'fill', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth'];
+const FX_SNAP_KEYS = ['fx', 'fill', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth', 'mask', 'relight', 'behind', 'plane', 'warp'];
 function fxSnapshot() {
   const t = fxWin.target, s = { typeface: JSON.stringify(font.fx || null), light: JSON.stringify(font.design.light || null) };
   if (t.layer) s.layer = JSON.stringify(Object.fromEntries(FX_SNAP_KEYS.map(k => [k, t.layer[k] === undefined ? null : t.layer[k]])));
@@ -306,10 +309,15 @@ function fxRender() {
   const nav = fxEl('div', { className: 'fxdlg-nav' });
   let box = nav;
   // a category: a header that folds its rows away (the count: how many of them are on)
-  const cat = (id, name) => {
-    const c = fxEl('div', { className: 'fxdlg-cat' + (fxCatsShut.has(id) ? ' shut' : '') });
-    const h = fxEl('button', { type: 'button', className: 'fxdlg-group', title: 'Fold / unfold ' + name }, fxEl('span', { className: 'fxdlg-caret' }), fxEl('span', { className: 'fxdlg-cname', textContent: name }), fxEl('span', { className: 'fxdlg-count' }));
-    h.onclick = () => { const shut = !c.classList.contains('shut'); c.classList.toggle('shut', shut); fxFold(id, shut); };
+  // open: a category whose name opens its own settings (Depth Map); then only the caret folds it
+  const cat = (id, name, open, shown) => {
+    const c = fxEl('div', { className: 'fxdlg-cat' + (fxCatsShut.has(id) ? ' shut' : '') + (open ? ' opens' : '') + (shown ? ' shown' : '') });
+    const caret = fxEl('span', { className: 'fxdlg-caret-hit', title: 'Fold / unfold ' + name }, fxEl('span', { className: 'fxdlg-caret' }));
+    const h = fxEl('button', { type: 'button', className: 'fxdlg-group', title: open ? name + ': its settings (the arrow folds it)' : 'Fold / unfold ' + name }, caret, fxEl('span', { className: 'fxdlg-cname', textContent: name }), fxEl('span', { className: 'fxdlg-count' }));
+    h.onclick = e => {
+      if (open && !caret.contains(e.target)) { if (c.classList.contains('shut')) { c.classList.remove('shut'); fxFold(id, false); } open(); return; }
+      const shut = !c.classList.contains('shut'); c.classList.toggle('shut', shut); fxFold(id, shut);
+    };
     c.append(h, box = fxEl('div', { className: 'fxdlg-cat-rows' }));
     nav.append(c);
     return c;
@@ -347,8 +355,9 @@ function fxRender() {
         });
       }
     }
-    if (l && fxWin.scope === 'layer') {
-      const items = PROC_ITEMS.filter(it => !it.only || it.only(l));
+    if (l && typeof fxDepthRows === 'function') { fxDepthRows(cat, row, sh, l); fxPicRows(cat, row, sh, l); }      // (Depth Map, Picture: app-depthfx.js)
+    if (l) {                                          // (on both tabs: picking one shows the Layer tab, where they belong)
+      const items = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !FX_ITEM_ELSEWHERE.includes(it.key));
       const groups = FX_ITEM_CATS.map(([cid, cname, keys]) => [cid, cname, items.filter(it => keys.includes(it.key))]);
       const rest = items.filter(it => !FX_ITEM_CATS.some(g => g[2].includes(it.key)));
       if (rest.length) groups.push(['typegen', 'Typegen', rest]);
@@ -356,8 +365,8 @@ function fxRender() {
         if (!its.length) continue;
         cat(cid, cname);
         for (const it of its) row(it.name, { word: it.key, check: it.has(l) && it.on(l), on: it.has(l) && it.on(l), shown: sh.kind === 'item' && sh.key === it.key,
-          toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.shown = { kind: 'item', key: it.key }; },
-          show: () => { if (!it.has(l)) it.add(l); fxWin.shown = { kind: 'item', key: it.key }; fxTouch(); fxRender(); draw(); },
+          toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.scope = 'layer'; fxWin.shown = { kind: 'item', key: it.key }; },
+          show: () => { if (!it.has(l)) it.add(l); fxWin.scope = 'layer'; fxWin.shown = { kind: 'item', key: it.key }; fxTouch(); fxRender(); draw(); },
           menu: () => (it.has(l) ? [{ label: 'Remove ' + it.name, run: () => { fxTouch(); if (it.drop) it.drop(l); else delete l[it.key]; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); } }] : []) });
       }
     }
@@ -380,6 +389,7 @@ function fxRender() {
   else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
   else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...procSettings(it.key, l)); }
+  else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);

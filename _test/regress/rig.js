@@ -3452,6 +3452,77 @@
       need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'fxdepth' || scene === 'fxdepth-fail') {
+      // The Layer Style window's Depth Map and Picture categories (app-depthfx.js, app-fx.js). fxdepth: on a text above a photo, both
+      // tabs list Plane Projection, Behind Subject and Light from Picture (no Relight: that is the photo's); the category's NAME opens
+      // Nearest / Farthest / Soft edge; moving Farthest makes l.behind; Cancel puts it back with no undo step, OK makes one; a search
+      // for "depth" finds the rows; on the photo the sliders edit its mask's depth part and Relight and the Picture category show.
+      // fxdepth-fail: detection fails: the pane says so (no sliders) and offers Try again.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(1000, 750, '#95a5a6', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const t = newTextLayer('Text', l.x + l.w * 0.3, l.y + l.h * 0.4);
+      font.design.layers.push(t); T.refresh(); await wait(50);
+      const dlg = $('#fxDlg');
+      const names = () => [...dlg.querySelectorAll('.fxdlg-row .fxdlg-name')].map(b => b.textContent);
+      const rowOf = name => [...dlg.querySelectorAll('.fxdlg-row')].find(r => r.querySelector('.fxdlg-name').textContent === name);
+      const btn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent === text);
+      const head = () => [...dlg.querySelectorAll('.fxdlg-cname')].find(b => b.textContent === 'Depth Map');
+      const ranges = () => [...dlg.querySelectorAll('.fxdlg-pane input[type=range]')];
+      const slide = (i, v) => { const r = ranges()[i]; r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); };
+      const h0 = hist.length;
+      T.openFx({ kind: 'layer', layer: t }); await wait(50);
+      need(head(), 'no Depth Map category');
+      if (scene === 'fxdepth-fail') {
+        head().click(); await wait(50);
+        await until(() => /failed|could not/i.test(dlg.querySelector('.fxdlg-pane').textContent), 15000, 'the pane did not say detection failed');
+        need(!ranges().length, 'sliders shown without depth');
+        need(btn('Try again'), 'no Try again');
+        btn('Cancel').click(); await wait(30);
+        res.ok = true; done(); return;
+      }
+      for (const tab of ['Layer', 'Element · Text']) {
+        btn(tab).click(); await wait(30);
+        const n = names();
+        need(['Plane Projection', 'Behind Subject', 'Light from Picture'].every(x => n.includes(x)), tab + ' tab misses depth rows: ' + n.join('|'));
+        need(!n.includes('Relight'), 'Relight shown on a text');
+        need(n.includes('Material'), tab + ' tab hides the Typegen items: ' + n.join('|'));
+      }
+      need(![...dlg.querySelectorAll('.fxdlg-cat')].find(c => c.querySelector('.fxdlg-cname').textContent === 'Colour & light' && [...c.querySelectorAll('.fxdlg-name')].some(b => b.textContent === 'Light from Picture')), 'Light from Picture still in Colour & light');
+      head().click(); await wait(50);
+      await until(() => ranges().length === 3, 15000, 'the Depth Map pane has no three sliders');
+      need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Depth Map', 'the pane is not Depth Map');
+      need(![...dlg.querySelectorAll('.fxdlg-cat.shut .fxdlg-cname')].some(b => b.textContent === 'Depth Map'), 'clicking the name folded the category');
+      slide(1, 80); await wait(30);
+      need(t.behind && t.behind.on && Math.abs(t.behind.far - 0.8) < 1e-9 && t.behind.layer === l.id, 'Farthest did not make Behind Subject: ' + JSON.stringify(t.behind));
+      btn('Cancel').click(); await wait(50);
+      need(!t.behind, 'Cancel left Behind Subject: ' + JSON.stringify(t.behind));
+      need(hist.length === h0, 'Cancel left an undo step');
+      T.openFx({ kind: 'layer', layer: t }); await wait(50);
+      head().click(); await until(() => ranges().length === 3, 15000, 'no sliders the second time');
+      slide(1, 70); await wait(30);
+      btn('OK').click(); await wait(50);
+      need(t.behind && Math.abs(t.behind.far - 0.7) < 1e-9, 'OK did not keep it');
+      need(hist.length === h0 + 1, 'OK did not make one undo step: ' + (hist.length - h0));
+      T.openFx({ kind: 'layer', layer: t }); await wait(50);
+      const q = dlg.querySelector('.fxdlg-search'); q.value = 'depth'; q.dispatchEvent(new Event('input')); await wait(30);
+      const shown = [...dlg.querySelectorAll('.fxdlg-row')].filter(r => !r.hidden).map(r => r.querySelector('.fxdlg-name').textContent);
+      need(shown.includes('Behind Subject') && shown.includes('Plane Projection'), 'search "depth" did not find the rows: ' + shown.join('|'));
+      btn('Cancel').click(); await wait(30);
+      T.openFx({ kind: 'layer', layer: l }); await wait(50);
+      need(names().includes('Relight'), 'no Relight on the photo');
+      need([...dlg.querySelectorAll('.fxdlg-cname')].some(b => b.textContent === 'Picture'), 'no Picture category on the photo');
+      head().click(); await until(() => ranges().length === 3, 15000, 'no sliders on the photo');
+      slide(1, 60); await wait(30);
+      need(l.mask && l.mask.parts.some(p => p.kind === 'depth' && Math.abs(p.far - 0.6) < 1e-9), 'the photo sliders did not edit its depth band: ' + JSON.stringify(l.mask));
+      rowOf('Relight').querySelector('.fxdlg-name').click(); await wait(50);
+      need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Relight' && ranges().length >= 3, 'no Relight pane');
+      btn('OK').click(); await wait(30);
+      res.ok = true;
     } else if (scene === 'behind') {
       // Behind Subject (app-depthfx.js): a layer's l.behind = { layer, near, far, feather, on } hides it where the photo below is
       // within that depth band: stub depth = a floor (0.2 at the top .. 0.8 at the bottom) with a near disc (0.98) at (0.75, 0.5).
