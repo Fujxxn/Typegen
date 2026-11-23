@@ -375,3 +375,46 @@ function fxBrushPane(pane) {
 // the window shows what the Processor changed (its list and the count beside "Brush processor")
 processor.host.addEventListener('click', () => setTimeout(() => { if (fxWin && fxWin.shown && fxWin.shown.kind === 'brush') { const r = [...fxDlg.querySelectorAll('.fxdlg-name')].find(e => /^Brush processor/.test(e.textContent)); const n = brushId() ? BR.processorOf(brushId()).length : 0; if (r) r.textContent = 'Brush processor' + (n ? ' (' + n + ')' : ''); } }));
 processor.host.addEventListener('change', () => setTimeout(() => { if (fxWin) fxRender(); }));
+
+/* ----- what the keys open: the thing under the pointer ----- */
+const fxHitCtx = document.createElement('canvas').getContext('2d');
+// the top visible layer whose own pixels are at p (units): a box layer by its outline, a drawing by its ink
+function fxLayerAt(p) {
+  const ls = font.design.layers;
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const l = ls[i];
+    if (!l.visible) continue;
+    if (isBox(l)) { if (inOutline(l, p.x, p.y)) return l; continue; }
+    const bb = inkBounds(l);
+    if (bb && p.x >= bb[0] && p.x <= bb[2] && p.y >= bb[1] && p.y <= bb[3] && fxHitCtx.isPointInPath(layerPath(l).p, p.x, p.y)) return l;
+  }
+  return null;
+}
+// x, y: client px. shift: Shift F (a layer's styles). -> a target for openFx, or null
+function fxTargetAt(x, y, shift) {
+  const el = (cmdOver && cmdOver.isConnected ? cmdOver : null) || document.elementFromPoint(x, y);
+  const near = sel => !!(el && el.closest && el.closest(sel));
+  const row = el && el.closest && el.closest('#layerList .ly-row');
+  if (row) { const l = layerById(row.dataset.id); return l ? { kind: 'layer', layer: l } : null; }
+  if (near('#glyphList, #strip, #previewStrip, #p-preview')) return shift ? null : { kind: 'typeface' };
+  if (!designing()) return shift ? null : { kind: 'typeface' };      // (Font and Lettering: the typeface)
+  if (near('#cv')) {
+    const r = $('#cv').getBoundingClientRect(), l = fxLayerAt({ x: (x - r.left - view.x) / view.z, y: (y - r.top - view.y) / view.z });
+    if (l) return { kind: shift || l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
+  }
+  return shift ? null : { kind: 'layer', layer: currentLayer() };
+}
+// an element with styles of its own shows a faint outline under the pointer (design mode)
+const fxHoverBox = Object.assign(document.createElement('div'), { className: 'fx-hover' });
+document.body.append(fxHoverBox);
+fxHoverBox.hidden = true;
+addEventListener('pointermove', e => {
+  if (!designing() || e.target !== $('#cv') || e.buttons) { fxHoverBox.hidden = true; return; }
+  const r = $('#cv').getBoundingClientRect(), p = { x: (e.clientX - r.left - view.x) / view.z, y: (e.clientY - r.top - view.y) / view.z };
+  const l = fxLayerAt(p), on = l && layerFx(l).element.some(s => s.on !== false);
+  if (!on) { fxHoverBox.hidden = true; return; }
+  const bb = isBox(l) ? quadBounds(l) : inkBounds(l);
+  if (!bb) { fxHoverBox.hidden = true; return; }
+  Object.assign(fxHoverBox.style, { left: r.left + view.x + bb[0] * view.z + 'px', top: r.top + view.y + bb[1] * view.z + 'px', width: (bb[2] - bb[0]) * view.z + 'px', height: (bb[3] - bb[1]) * view.z + 'px' });
+  fxHoverBox.hidden = false;
+}, { passive: true });

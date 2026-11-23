@@ -39,6 +39,9 @@ function cmdGather() {
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
   add('Preferences', 'Brush locks', () => openPrefs('locks'), 'Ctrl K'); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
   if (designing()) { add('Layer', 'New layer', addInkLayer); add('Layer', 'Duplicate layer', () => duplicateLayer(currentLayer().id), 'Ctrl D'); add('Layer', 'Delete layer', () => deleteLayer(currentLayer().id)); }
+  if (designing()) { add('Layer Style', 'Layer Style…', () => openFx({ kind: 'layer' }), 'Shift F'); for (const t of TGLayerFx.TYPES) add('Layer Style', FX_NAMES[t] + '…', () => openFx({ kind: 'layer' }, t)); }
+  else add('Layer Style', 'Typeface styles…', () => openFx({ kind: 'typeface' }), 'F');
+  add('Layer Style', 'Brush processor', () => openFx({ kind: 'brush' }), 'Shift N');
   add('Window', 'Maximize the window in use', () => cmdMaximize(), 'Shift \\');
   return out;
 }

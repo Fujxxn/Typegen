@@ -969,7 +969,7 @@ function designMenu(e) {
     ...(l && l === selMedia() ? tfMenuItems(l) : []),
     { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
     { label: 'New layer', run: addInkLayer },
-    { label: 'New artboard', kbd: 'F', run: () => setTool('board') },
+    { label: 'New artboard', kbd: 'Shift V', run: () => setTool('board') },
     { label: 'New guide…', run: () => promptGuide(null) },
     (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
     { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },

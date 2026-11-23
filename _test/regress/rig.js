@@ -1663,6 +1663,56 @@
       T.applyPreset('Font'); T.applyPreset('Lettering'); T.applyPreset('Photoshop'); T.applyPreset('Design');
       T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
       res.ok = true;
+    } else if (scene === 'fxkeys') {
+      // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
+      // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding
+      // F and drawing still draws a Body stroke with no window; the command palette lists the styles
+      const need = (ok, msg) => { if (!ok) throw new Error('fxkeys: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'fx keys', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lk1', bg: '#ffffff', layers: [
+        { id: 'Lk1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-12, 6, -6, 8] }], paths: [] },
+        { id: 'Tk2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'Hello', family: 'Inter, system-ui, sans-serif', size: 3, weight: 800, x: 0, y: -2 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(250);
+      T.setTool('move'); T.refresh(); await wait(50);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), V = T.view;
+      const at = (ux, uy) => [cr.left + V.x + ux * V.z, cr.top + V.y + uy * V.z];
+      const hover = (x, y, el) => (el || document.elementFromPoint(x, y) || cv).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }));
+      const key = (type, k, more = {}) => document.dispatchEvent(new KeyboardEvent(type, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true, cancelable: true, ...more }));
+      const tap = (k, more) => { key('keydown', k, more); key('keyup', k, more); };
+      const win = () => T.fxWin && T.fxWin.target, word = T.design.layers.find(l => l.id === 'Tk2'), ink = T.design.layers.find(l => l.id === 'Lk1');
+      const lay = T.textLayout(word), [wx, wy] = at(word.x + lay.w / 2, word.y + lay.h / 2);
+      hover(wx, wy, cv); tap('f'); await wait(30);
+      need(win() && win().kind === 'element' && win().layer === word, 'F over the word did not open its element styles: ' + JSON.stringify(win() && { k: win().kind, l: win().layer && win().layer.name }));
+      T.closeFx(false); await wait(20);
+      tap('F', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === word, 'Shift+F over the word did not open its layer styles');
+      T.closeFx(false); await wait(20);
+      T.togglePanel('layers', true); T.refresh(); await wait(80);
+      const row = [...document.querySelectorAll('#layerList .ly-row')].find(r => r.dataset.id === 'Lk1');
+      need(row, 'no Layers row for the ink');
+      const rr = row.getBoundingClientRect(); hover(rr.left + rr.width / 2, rr.top + rr.height / 2, row); tap('f'); await wait(30);
+      need(win() && win().kind === 'layer' && win().layer === ink, 'F over a Layers row did not open that layer');
+      T.closeFx(false); await wait(20);
+      const [ex, ey] = at(40, 40); hover(ex, ey, cv); tap('f'); await wait(30);
+      need(win() && win().kind === 'layer', 'F over empty canvas did not open the current layer');
+      T.closeFx(false); await wait(20);
+      tap('N', { shiftKey: true }); await wait(30);
+      need(win() && win().kind === 'brush', 'Shift+N did not open the Brush group');
+      T.closeFx(false); await wait(20);
+      tap('V', { shiftKey: true }); await wait(20);
+      need(T.tool === 'board', 'Shift+V did not pick the Artboard tool: ' + T.tool);
+      const names = T.cmdGather().map(c => c.group + ': ' + c.label);
+      need(names.includes('Layer Style: Outer Glow…') && names.includes('Layer Style: Layer Style…'), 'the palette does not list the styles');
+      // Font mode: hold F and draw = a Body stroke, no window
+      T.setMode('font'); await wait(100); T.setTool('brush'); await wait(30);
+      const n0 = T.G().strokes.length, c2 = cv.getBoundingClientRect(), x0 = c2.left + c2.width * 0.4, y0 = c2.top + c2.height * 0.5;
+      key('keydown', 'f'); await wait(20);
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 2, pointerType: 'mouse' }));
+      pe('pointerdown', x0, y0); for (let i = 1; i <= 12; i++) pe('pointermove', x0 + i * 8, y0 - i * 3); pe('pointerup', x0 + 96, y0 - 36); await wait(120);
+      key('keyup', 'f'); await wait(30);
+      need(!T.fxWin, 'holding F to draw opened the window');
+      const st = T.G().strokes[T.G().strokes.length - 1];
+      need(T.G().strokes.length === n0 + 1 && st.kind === 'body', 'the held-F stroke is not a Body stroke: ' + JSON.stringify(st && { kind: st.kind }));
+      res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };

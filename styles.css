@@ -1701,3 +1701,4 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-pane h4 { margin: 2px 0 6px; font-size: 11px; }
 .fxdlg-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); flex: none; }
 .fxdlg-pv { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.fx-hover { position: fixed; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.55); border-radius: 2px; z-index: 5; }

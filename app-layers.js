@@ -281,6 +281,7 @@ function layerMenu(x, y) {
     { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
     { label: 'Duplicate', run: () => duplicateLayer(l.id) },
+    { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
     { label: 'Copy as SVG', run: () => copySVG(l) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => picMenu(l, x, y) },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },

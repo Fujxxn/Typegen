@@ -39,7 +39,7 @@ const ICONS = {
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'F'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
@@ -760,7 +760,7 @@ function holdKind(kind) {
 }
 window.addEventListener('blur', () => { holdKind(''); zoomKey = false; });
 
-const TOOL_KEYS = { f: 'board', v: 'move', p: 'pen', k: 'shape', j: 'shape', u: 'shape', a: 'node', c: 'pencil', r: 'rect', g: 'fill', b: 'brush', l: 'line', w: 'width', e: 'eraser', h: 'hand' };
+const TOOL_KEYS = { v: 'move', p: 'pen', k: 'shape', j: 'shape', u: 'shape', a: 'node', c: 'pencil', r: 'rect', g: 'fill', b: 'brush', l: 'line', w: 'width', e: 'eraser', h: 'hand' };
 let tabDownAt = 0, tabOpened = false;
 
 document.addEventListener('keydown', e => {
@@ -798,6 +798,11 @@ document.addEventListener('keydown', e => {
   if (k === 'b' && (ui.latch || ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); }      // B: back to the plain blade
   if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
   if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
+  if (k === 'v' && e.shiftKey) return setTool('board');      // Artboard: Shift V (Photoshop's place, with Move)
+  // F: Layer Style (app-fx.js). Shift F: the styles of the layer under the pointer. A tap of F opens the styles of the thing under
+  // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
+  if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
+  if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');
@@ -842,11 +847,15 @@ document.addEventListener('keydown', e => {
   }
 });
 
+let fxTapAt = 0;                        // F went down with no brush in hand: on key-up it opens Layer Style
 document.addEventListener('keyup', e => {
   const kk = e.key.toLowerCase();
+  if (kk === 'f' && fxTapAt) { fxTapAt = 0; const t = fxTargetAt(cmdAt[0], cmdAt[1]); if (t) openFx(t); return; }
   if (HOLD_KEYS[kk] && kindKey && kindKey.k === kk) {
     // let go quickly without drawing = a tap: keep this kind on (or turn it off if it was on). Otherwise it was a hold.
-    if (!kindKey.drew && performance.now() - kindKey.t < 350) ui.latch = ui.latch === HOLD_KEYS[kk] ? '' : HOLD_KEYS[kk];
+    const tapped = !kindKey.drew && performance.now() - kindKey.t < 350;
+    if (tapped && kk === 'f') { kindKey = null; ui.kind = ui.latch || ''; draw(); const t = fxTargetAt(cmdAt[0], cmdAt[1]); if (t) openFx(t); return; }      // (a tap of F: Layer Style)
+    if (tapped) ui.latch = ui.latch === HOLD_KEYS[kk] ? '' : HOLD_KEYS[kk];
     kindKey = null;
     ui.kind = ui.latch || '';
     draw();

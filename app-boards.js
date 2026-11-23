@@ -2,7 +2,7 @@
    Shares one scope with the other app files (classic scripts, loaded in order by index.html; see app.js).
    font.design.boards = [{ id, name, x, y, w, h, locked }] in canvas units (1 unit = Z100 px at 100%), drawn behind
    every layer: app-design.js paintDesignBackground calls boardsBackground, drawDesignOverlay calls drawBoardsOverlay.
-   The Artboard tool (F): drag on empty canvas to draw one, click to place one at the size in the options bar, drag a
+   The Artboard tool (Shift V): drag on empty canvas to draw one, click to place one at the size in the options bar, drag a
    board's body or name to move it, its handles to resize it (Shift: keep its shape). With the Move tool a board's
    name moves it. A locked board keeps its size (it can still be moved).
    The canvas round the boards looks as it always does: a board stands out by itself (white sheet, soft shadow, its

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261123-sjkr0h">
+<link rel="stylesheet" href="styles.css?v=20261123-sjwg7u">
 </head>
 <body>
 
@@ -50,7 +50,7 @@
   <button data-tool="move" data-g="1" title="Move glyph (V)"></button>
   <button data-slot="vector" data-g="2" class="has-more" title="Pen — hold or right-click for more"></button>
   <button data-tool="text" data-g="2" class="design-only" title="Text (T)"></button>
-  <button data-tool="board" data-g="2" class="design-only" title="Artboard (F)"></button>
+  <button data-tool="board" data-g="2" class="design-only" title="Artboard (Shift V)"></button>
   <button data-slot="draw" data-g="3" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
   <button data-slot="grid" data-g="3" class="has-more" title="Grid tools — hold or right-click for more"></button>
   <button data-tool="eraser" data-g="3" title="Eraser (E)"></button>
@@ -311,7 +311,8 @@
       <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
       <div><kbd>Space</kbd> drag · scroll</div><div>Pan</div>
       <div><kbd>Ctrl</kbd> + scroll · <kbd>+</kbd> <kbd>-</kbd> · <kbd>Shift</kbd> <kbd>0</kbd> <kbd>1</kbd> <kbd>2</kbd></div><div>Zoom about the pointer (Shift: finer) · step through levels · 100%, fit, zoom to drawing. Click the % in the bar to type an exact zoom</div>
-      <div><kbd>F</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
+      <div><kbd>F</kbd> Layer Style</div><div>Tap over a text, picture or drawing: its own styles (drop shadow, stroke, bevel, glows, overlays…). <kbd>Shift</kbd> <kbd>F</kbd>: the styles of its layer. Over a glyph: the typeface's styles. <kbd>Shift</kbd> <kbd>N</kbd>: the Brush group (the brush's temporary nodes).</div>
+      <div><kbd>Shift</kbd> <kbd>V</kbd> Artboard</div><div>Design mode: drag on the canvas to draw a white artboard, click to place one at the size in the options bar (pick a resolution there). Drag an artboard or its name to move it, a handle to resize it (<kbd>Shift</kbd>: keep its shape). The lock in the options bar keeps its size. Right-click it to export it as a PNG at its own size</div>
       <div>Move tool on a picture or text</div><div>Drag to move, a corner to resize, the round handle above it to turn (<kbd>Shift</kbd>: steps of 15°). Corner: proportional (<kbd>Shift</kbd>: free, <kbd>Alt</kbd>: from the centre); side: one way; just outside a corner: turn. <kbd>Ctrl</kbd> + drag a corner pulls that corner alone (free distort); <kbd>Ctrl</kbd> <kbd>Alt</kbd> + drag a corner is perspective; <kbd>Ctrl</kbd> + drag a side skews. <kbd>Ctrl</kbd> <kbd>T</kbd> (or right-click › Transform) steps through Rotate, Skew, Distort, Perspective and Warp (a grid to bend it); <kbd>Enter</kbd> goes back. Turn and slant are also numbers in the options bar, where Reset shape puts it back. A drawing layer has Turn and Slant there too. With the Text tool, drag to make a text box; Fit to box (Properties › Type) makes the text fill it</div>
       <div><kbd>Y</kbd> · drop files</div><div>Design: Layers panel · drop pictures, GIFs or videos anywhere to place them (Move tool: drag to move, corners to resize, Shift: free shape; Del removes the selected one)</div>
       <div><kbd>Shift</kbd> <kbd>R</kbd> · <kbd>Alt</kbd> drag</div><div>Design: rulers on / off · move a picture without snapping to the pink guides. The Layers panel sets each layer's colour, blend, clipping (Clip to the layer below), shadow, outline, adjustments, position and size, and the canvas background</div>
@@ -436,7 +437,7 @@
 <script src="app-finish.js?v=20261123-sfne7a"></script>
 
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261123-sjr6gz"></script>
+<script src="app-ui.js?v=20261123-sjwg7u"></script>
 <script src="app-dock.js?v=20261123-sjr6gz"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
@@ -444,9 +445,9 @@
 <script src="app-lettering.js?v=20261123-sh5s8o"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
-<script src="app-design.js?v=20261123-sj3y34"></script>
+<script src="app-design.js?v=20261123-sjwg7u"></script>
 <script src="app-transform.js?v=20261123-sildvq"></script>
-<script src="app-layers.js?v=20261123-sjkr0h"></script>
+<script src="app-layers.js?v=20261123-sjwg7u"></script>
 
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261122-s1q3le"></script>
@@ -456,13 +457,13 @@
 <script src="app-depth.js?v=20261123-se11hi"></script>
 <script src="app-vision.js?v=20261123-sildvq"></script>
 <script src="app-guides.js?v=20261123-sfne79"></script>
-<script src="app-boards.js?v=20261123-sg601a"></script>
+<script src="app-boards.js?v=20261123-sjwg7t"></script>
 <script src="app-svg.js?v=20261123-sh5s3a"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261121-cmd1"></script>
+<script src="app-commands.js?v=20261123-sjwg7t"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
-<script src="app-fx.js?v=20261123-sjr6h0"></script>
-<script src="app-boot.js?v=20261123-sjlzjx"></script>
+<script src="app-fx.js?v=20261123-sjwg7u"></script>
+<script src="app-boot.js?v=20261123-sjv8wg"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>
 <script>if (/regress/.test(location.search)) { const t = Date.now(); document.write('<script src="_test/regress/cases.js?t=' + t + '"><'+'/script><script src="_test/regress/rig.js?t=' + t + '"><'+'/script>'); }      // (test mode only: always the scripts on disk, never a cached copy)</script>
