@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>3D frame navigation rig</title>
+<!-- view3d.js in a frame on a page: Blender's viewport keys inside the frame, a stand-in "design" key listener outside. Open /_test/rigs/view3d.html -->
+<style>
+body{margin:0;background:#e9e9e9;font:12px system-ui;color:#222}
+#frame{position:absolute;left:120px;top:80px;width:720px;height:460px;background:#3d3d3d;outline:1px solid #888}
+#frame:focus{outline:2px solid #0d99ff}
+#frame canvas{display:block;width:100%;height:100%}
+#bar{position:absolute;left:120px;top:548px;display:flex;gap:16px}
+#log{position:absolute;left:120px;top:572px;color:#555}
+</style>
+<div id="frame"><canvas></canvas></div>
+<div id="bar"><span id="st"></span></div>
+<div id="log">design keys: <b id="dk">none yet</b></div>
+<script src="../../view3d.js"></script>
+<script>
+addEventListener('keydown', e => { document.getElementById('dk').textContent = e.code; }, true);
+addEventListener('wheel', () => { document.getElementById('dk').textContent = 'wheel'; }, true);
+const V = TGView3D, el = document.getElementById('frame'), cv = el.querySelector('canvas'), g = cv.getContext('2d');
+const view = V.create();
+const cubes = [{ min: [-1, -1, 0], max: [1, 1, 2] }, { min: [3, -0.5, 0], max: [4, 0.5, 1] }, { min: [-4, 2, 0], max: [-2.5, 3.5, 3] }];
+let sel = 0;
+function seg(a, b, col, w = 1) {
+  const P = view.rv3d.persmat, h = p => V.math.mul_m4_v4(P, [p[0], p[1], p[2], 1]);
+  let A = h(a), B = h(b);
+  const e = 1e-6;
+  if (A[3] < e && B[3] < e) return;
+  if (A[3] < e || B[3] < e) { const t = (e - A[3]) / (B[3] - A[3]), C = A.map((v, i) => v + (B[i] - v) * t); if (A[3] < e) A = C; else B = C; }
+  const W = view.region.winx, H = view.region.winy, sx = c => W / 2 + W / 2 * c[0] / c[3], sy = c => H - (H / 2 + H / 2 * c[1] / c[3]);
+  g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(sx(A), sy(A)); g.lineTo(sx(B), sy(B)); g.stroke();
+}
+function box(b, col, w) {
+  const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([i, j]) => seg(c[i], c[j], col, w));
+}
+function draw() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = view.region.winx * dpr; cv.height = view.region.winy * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#3d3d3d'; g.fillRect(0, 0, view.region.winx, view.region.winy);
+  for (let i = -20; i <= 20; i++) { seg([i, -20, 0], [i, 20, 0], i ? '#555' : '#6b8f2a'); seg([-20, i, 0], [20, i, 0], i ? '#555' : '#a33c4a'); }
+  seg([0, 0, 0], [0, 0, 3], '#3f6cc4', 2);
+  cubes.forEach((b, i) => box(b, i === sel ? '#ffa133' : '#ddd', i === sel ? 2 : 1));
+  const r = view.rv3d, names = ['User', 'Front', 'Back', 'Left', 'Right', 'Top', 'Bottom'];
+  document.getElementById('st').textContent = `${names[r.view]} ${r.persp === 'ORTHO' ? 'Orthographic' : 'Perspective'} · dist ${r.dist.toFixed(3)} · ofs ${r.ofs.map(v => v.toFixed(2)).join(', ')}`;
+}
+const all = () => { const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; cubes.forEach(b => { for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], b.min[k]); mx[k] = Math.max(mx[k], b.max[k]); } }); return [mn, mx]; };
+const nav = V.attach(el, view, { onChange: draw, bounds: all, selected: () => [cubes[sel].min, cubes[sel].max], orbit_center: () => cubes[sel].min.map((v, k) => (v + cubes[sel].max[k]) / 2) });
+el.addEventListener('dblclick', () => { sel = (sel + 1) % cubes.length; draw(); });
+window.typegenView3d = { view, nav, V };
+draw();
+</script>

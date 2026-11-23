@@ -78,6 +78,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
+| `view3d.js` | 784 | [view3d.md](view3d.md) | TGView3D: Blender 3D viewport navigation (source/blender/editors/space_view3d/view3d_navigate*.cc and the code they call), ported to JavaSc… _(not in index.html)_ |
 
 ## Sections
 
@@ -568,3 +569,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
+
+### view3d.js
+
+- 6–184  blenlib maths  _(179 lines)_
+- 185–230  the view's data (DNA_view3d_types.h) and Blender's factory defaults  _(46 lines)_
+- 231–273  matrices: view3d_winmatrix_set, view3d_viewmatrix_set  _(43 lines)_
+- 274–297  projection helpers  _(24 lines)_
+- 298–336  distance helpers  _(39 lines)_
+- 337–368  orbit helpers  _(32 lines)_
+- 369–402  ViewOpsData: one navigation gesture  _(34 lines)_
+- 403–472  rotate  _(70 lines)_
+- 473–481  move  _(9 lines)_
+- 482–537  zoom  _(56 lines)_
+- 538–587  smooth view  _(50 lines)_
+- 588–662  operators: frame, axis views, numpad orbit and pan, perspective toggle  _(75 lines)_
+- 663–756  the keymap, for a browser element  _(94 lines)_
+- 757–784  keeping 3D keys apart from the design keys  _(28 lines)_
