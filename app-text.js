@@ -43,10 +43,11 @@
 //
 // 'warp' stretches the letters themselves so the text fills an outline (warp: 'lens' | 'disc' | 'pinch' | 'rise' |
 // 'fall' | 'flag' | 'dome' | 'bridge'; warpAmt 0..1, how far the outline departs from the box): see textWarpLayout.
-// warp: 'stack' is the poster stack: every line a wedge across the whole box, its letters growing evenly to one end (as
-// wide as they are tall, so the big letters are much the largest), the big end on the right for one line and on the left
-// for the next, so the lines lock together. warpAmt is how much larger the big end is (three times at most), warpSeed
-// which side starts and how strong each line's wedge is.
+// warp: 'stack' is the poster stack (references/type/stack-poster.webp): every line a wedge across the whole box, its
+// letters growing to one end, most of the growth in the last letter or two (and widening faster than they grow, so the
+// small letters are condensed and the giants broad), the big end on the right for one line and on the left for the next,
+// so the lines lock together. warpAmt is how much larger the big end is (four times at most), warpSeed which side starts
+// and how strong each line's wedge is.
 //
 // mix: [family, ...] deals every letter a font from the layer's and these (mixSeed: another deal): see textMix.
 // LETTERS, on any text: jitRot (degrees), jitShift (em), jitSize (0..1) move each letter by chance, a different way
@@ -63,6 +64,9 @@ const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Me
 const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
 const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow'], ['wave', 'Wave'], ['spiral', 'Spiral'], ['stair', 'Stair'], ['warp', 'Warp']];
 const TEXT_WARPS = [['lens', 'Lens'], ['disc', 'Disc'], ['pinch', 'Pinch'], ['rise', 'Rise'], ['fall', 'Fall'], ['flag', 'Flag'], ['dome', 'Dome'], ['bridge', 'Bridge'], ['stack', 'Stack']];
+// Stack: how the growth gathers at a line's big end (1 straight, 2 the last letters the giants), and how much faster a
+// letter widens than it grows (1 as wide as tall; above 1 the small letters narrow, the giants broad, as in the poster)
+const STACK_P = 1.25, STACK_W = 1.6;
 const TEXT_BENDS = [['', 'Straight sides'], ['taper', 'Taper to the top'], ['taper-down', 'Taper to the bottom'], ['bulge', 'Bulge'], ['pinch', 'Pinch']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
@@ -398,7 +402,7 @@ function textWarpLayout(l, key) {
     const edges = [], acc = [0];
     for (let i = 0; i <= N; i++) edges.push(fn(i / N));
     let mean = 0;
-    for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + (even ? 1 / h : 1 / Math.sqrt(h))); }      // (even: a letter as wide as it is tall, a stack's)
+    for (let i = 1; i <= N; i++) { const h = (edges[i][1] - edges[i][0] + edges[i - 1][1] - edges[i - 1][0]) / 2; mean += h / N; acc.push(acc[i - 1] + (even ? Math.pow(h, -even) : 1 / Math.sqrt(h))); }      // (even: a letter's width grows as its height to that power, a stack's)
     const edge = u => { const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), k = f - i; return [edges[i][0] + (edges[i + 1][0] - edges[i][0]) * k, edges[i][1] + (edges[i + 1][1] - edges[i][1]) * k]; };
     const across = v => { const a = clamp(v, 0, 1) * acc[N]; let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (acc[mid] <= a) lo = mid; else hi = mid; } return (lo + (a - acc[lo]) / (acc[lo + 1] - acc[lo])) / N; };
     return { edge, across, mean };
@@ -411,18 +415,19 @@ function textWarpLayout(l, key) {
     const top = Math.max(...wts);
     wts = wts.map(w => Math.max(w, top / 5));
     const S = wts.reduce((x, y) => x + y, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
-    // Every line is a wedge: its letters grow evenly from one end to the other, R times as tall at the big end (its
-    // top and bottom edges straight, so the seams between the lines are straight slants). The big end is on the
-    // right for one line and on the left for the next, so a line's big end sits against its neighbours' small ends and
-    // the lines pack with no room between them: the seams come from the packing. Where the lines together are lower
+    // Every line is a wedge whose letters grow towards one end, R times as tall there as at the other, the growth
+    // gathered at the big end as in the poster (the last letter or two the giants, the rest climbing gently: height
+    // along the line as 1 + k u^STACK_P). The big end is on the right for one line and on the left for the next, so a
+    // line's big end sits against its neighbours' small ends, and the lines are packed with no room between them: each
+    // line's top is the line above's bottom, so the seams come from the packing. Where the lines together are lower
     // than the box (the side with fewer big ends), the room is left above the first line and below the last.
-    const R = 1 + 2 * amt, sd = l.warpSeed | 0;
+    const R = 1 + 3 * amt, sd = l.warpSeed | 0;
     let seed = (sd + 1) * 2654435761 >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const prof = rows.map((r, j) => {   // (another seed: the first big end on the other side, and each line's own R)
       const lg = Math.log(sd ? 1 + (R - 1) * (0.55 + 0.45 * rnd()) : R), right = !((j + sd) & 1);
-      const k = Math.exp(lg) - 1, mean = 1 + k / 2;      // (straight growth: a line's top and bottom are straight, so are the seams)
-      return u => hs[j] * (1 + k * (right ? u : 1 - u)) / mean;
+      const k = Math.exp(lg) - 1, mean = 1 + k / (STACK_P + 1);
+      return u => hs[j] * (1 + k * Math.pow(right ? u : 1 - u, STACK_P)) / mean;
     });
     const tall = u => prof.reduce((x, f) => x + f(u), 0) + (n - 1) * gp;
     let M = 0;
@@ -430,7 +435,7 @@ function textWarpLayout(l, key) {
     const edgesAt = u => { let y = (M - tall(u)) * 0.3; return prof.map(f => { const t = y, h = f(u); y += h + gp; return [t / M, (t + h) / M]; }); };
     const cols = [];
     for (let i = 0; i <= N; i++) cols.push(edgesAt(i / N));
-    bands = rows.map((r, j) => table(u => cols[Math.round(u * N)][j], 1));
+    bands = rows.map((r, j) => table(u => cols[Math.round(u * N)][j], STACK_W));
   } else {
     const out = table(u => textWarpEdges(kind, amt, u));
     bands = rows.map((r, j) => { const f0 = j * (1 + gap) / total, f1 = f0 + 1 / total; return { across: out.across, mean: out.mean / total, edge: u => { const [t, b] = out.edge(u); return [t + (b - t) * f0, t + (b - t) * f1]; } }; });
@@ -448,10 +453,10 @@ function textWarpLayout(l, key) {
     textSetFont(g, l, TS); g.letterSpacing = '0px'; g.textBaseline = 'alphabetic';
     const inks = r.gs.map(q => { if (!q.ch.trim()) return null; const m = g.measureText(q.ch), t0 = q.c - q.hw; return [t0 - m.actualBoundingBoxLeft / TS, t0 + Math.max(m.actualBoundingBoxRight, 1) / TS]; });
     textSetFont(g, l, TS);
-    const lo = Math.min(0, ...inks.filter(Boolean).map(v => v[0])), hi = Math.max(r.T, ...inks.filter(Boolean).map(v => v[1])), at01 = t => across((t - lo) / (hi - lo));
+    const ink = inks.filter(Boolean), lo = Math.min(...ink.map(v => v[0])), hi = Math.max(lo + 1e-6, ...ink.map(v => v[1])), at01 = t => across((t - lo) / (hi - lo));      // (not the room after the last letter: the big end reaches the box's edge)
     r.gs.forEach((q, qi) => {
       if (!inks[qi]) return;
-      const [i0, i1] = inks[qi], t0 = q.c - q.hw, K = clamp(Math.ceil((i1 - i0) / (hi - lo) * 240), 4, 40), mid = band(at01(q.c));
+      const [i0, i1] = inks[qi], t0 = q.c - q.hw, K = clamp(Math.ceil((i1 - i0) / (hi - lo) * 120), 3, 24), mid = band(at01(q.c));
       gi++;
       for (let k = 0; k < K; k++) {
         const ta = i0 + (i1 - i0) * k / K, tb = i0 + (i1 - i0) * (k + 1) / K, tm = (ta + tb) / 2;
@@ -733,8 +738,104 @@ function textLayout(l) {
 }
 // every piece of the text through how(text, x, y) on c, with the font set: fillText / strokeText. A piece is a line, or
 // on a curve one glyph, drawn at its own place and angle.
+/* ----- warped letters: drawn once, laid down in slices ----- */
+// A warped letter (Warp, Stack) is a run of strips (textWarpLayout). Each strip says where the middle of its part of the
+// letter goes and how that part is scaled and slanted there. Rather than drawing the whole letter once a strip through a
+// clip (hundreds of text draws a layer, and the strips' straight tops step where the outline bends), the letter is drawn
+// once into a picture and laid onto the canvas in slices a couple of screen pixels wide, each slice's place, height and
+// slant read between the two strip middles on either side of it: the letter's edges follow the outline smoothly.
+// how(t, x, y) draws with the context textPaint was given (callers close over it); while the letter is drawn into the
+// picture, that context's fillText / strokeText are lent to the picture, with the colour and line it was given.
+const warpPic = document.createElement('canvas'), warpPg = warpPic.getContext('2d');
+let warpPage = null;                    // (the text with a shadow: all of it drawn here first, then laid down once)
+function warpDrawLetter(c, how, ch, x, y) {
+  const g = warpPg, own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k));
+  const lend = k => (t, a, b) => { g.fillStyle = c.fillStyle; g.strokeStyle = c.strokeStyle; g.lineWidth = c.lineWidth; g.lineJoin = c.lineJoin; g.miterLimit = c.miterLimit; g[k](t, a, b); };
+  const keep = [c.fillText, c.strokeText];
+  c.fillText = lend('fillText'); c.strokeText = lend('strokeText');
+  const lw = c.lineWidth;
+  c.lineWidth = 1.2345;                 // (how far a stroke reaches: read back after)
+  try { how(ch, x, y); } finally {
+    if (own[0]) c.fillText = keep[0]; else delete c.fillText;
+    if (own[1]) c.strokeText = keep[1]; else delete c.strokeText;
+  }
+  const used = c.lineWidth;
+  c.lineWidth = lw;
+  return used === 1.2345 ? 0 : used / 2;
+}
+// gl[i0..i1): the strips of one letter. st: { B, half } shared by a textPaint call (B: its space to the screen; half:
+// how far a stroke reaches past the letter, learnt from the first letter).
+function textWarpRun(c, l, how, gl, i0, i1, st) {
+  const q0 = gl[i0], size = q0.size || l.size, fx = q0.fx || 1, B = st.B;
+  const scr = (x, y) => Math.hypot(B.a * x + B.c * y, B.b * x + B.d * y);      // a length of this space on the screen
+  // samples along the letter: U across it (before fx), O where its baseline is, X and Y its across and up there
+  const sm = [];
+  for (let i = i0; i < i1; i++) {
+    const q = gl[i], kk = q.k || 1, co = Math.cos(q.a) * kk, si = Math.sin(q.a) * kk;
+    sm.push({ U: q.hw * TS, O: [q.x * TS, q.y * TS], X: [co * q.sx - si * q.sh, si * q.sx + co * q.sh], Y: [-si * q.sy, co * q.sy], cw: q.cw * TS });
+  }
+  const g = warpPg, font = textGlyphFont(l, q0), yo = q0.mid ? -size / 2 * TS : 0;
+  textSetFont(g, font, size * TS); g.letterSpacing = '0px'; g.textBaseline = q0.mid ? 'top' : 'alphabetic';
+  const m = g.measureText(q0.ch), M = Math.max(st.half, size * TS * 0.03) + 2;
+  // the two ends: the first and last strips carried on as they are, past the letter's ink by the margin (a stroke's room)
+  const ext = (s, U) => ({ U, O: [s.O[0] + (U - s.U) * s.X[0], s.O[1] + (U - s.U) * s.X[1]], X: s.X, Y: s.Y });
+  const a0 = sm[0], a1 = sm[sm.length - 1], pts = [ext(a0, a0.U - a0.cw - M), ...sm, ext(a1, a1.U + a1.cw + M)];
+  const U0 = pts[0].U, U1 = pts[pts.length - 1].U, V0 = yo - m.actualBoundingBoxAscent - M, V1 = yo + m.actualBoundingBoxDescent + M;
+  let S = 1e-3;
+  for (const p of pts) S = Math.max(S, scr(p.X[0], p.X[1]), scr(p.Y[0], p.Y[1]));
+  S = Math.min(S, 4096 / Math.max(U1 - U0, 1e-6), 4096 / Math.max(V1 - V0, 1e-6));
+  const bw = Math.ceil((U1 - U0) * S) + 2, bh = Math.ceil((V1 - V0) * S) + 2;
+  if (warpPic.width < bw || warpPic.height < bh) {
+    warpPic.width = Math.max(warpPic.width, bw); warpPic.height = Math.max(warpPic.height, bh);
+    textSetFont(g, font, size * TS); g.letterSpacing = '0px'; g.textBaseline = q0.mid ? 'top' : 'alphabetic';
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw + 4, bh + 4);      // (and a border: smoothing reads a pixel past a slice's edge)
+  g.setTransform(S * fx, 0, 0, S, -U0 * S, -V0 * S);      // (a letter in another font: as wide as the one its strips were cut for)
+  const half = warpDrawLetter(c, how, q0.ch, 0, yo);
+  if (half + 2 > M && half > st.half) { st.half = half; return textWarpRun(c, l, how, gl, i0, i1, st); }      // (a wide stroke: more room)
+  // the slices: between two samples the letter's middle line runs straight and its up column turns evenly. A slice is
+  // put down true along that middle line, so a slice's top and bottom step from the next one's by the change of the up
+  // column across it times half the letter's height: as many slices as keep that step under a pixel and a half (an
+  // edge never more than three quarters of a pixel off the true one).
+  const Vr = (V0 + V1) / 2, Hh = (V1 - V0) / 2;
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const a = pts[k], b = pts[k + 1], dU = b.U - a.U;
+    if (!(dU > 1e-9)) continue;
+    const Qa = [a.O[0] + Vr * a.Y[0], a.O[1] + Vr * a.Y[1]], dQ = [b.O[0] + Vr * b.Y[0] - Qa[0], b.O[1] + Vr * b.Y[1] - Qa[1]];
+    const Xs = [dQ[0] / dU, dQ[1] / dU], dY = [b.Y[0] - a.Y[0], b.Y[1] - a.Y[1]];
+    const n = Math.min(32, Math.max(1, Math.ceil(scr(dY[0], dY[1]) * Hh / 1.5)));
+    const ov = Math.min(4, 0.5 * S / Math.max(scr(Xs[0], Xs[1]), 1e-9));      // (slices overlap by half a screen pixel: no seams)
+    for (let t = 0; t < n; t++) {
+      const f0 = t / n, f1 = (t + 1) / n, fm = (f0 + f1) / 2, Ua = a.U + dU * f0, Ub = a.U + dU * f1;
+      const Y0 = a.Y[0] + dY[0] * fm, Y1 = a.Y[1] + dY[1] * fm;
+      // a picture pixel (px, py) lands at Q(Ua) + (U0 + px / S - Ua) X + (V0 + py / S - Vr) Y
+      const la = Xs[0] / S, lb = Xs[1] / S, lc = Y0 / S, ld = Y1 / S;
+      const le = Qa[0] + dQ[0] * f0 + (U0 - Ua) * Xs[0] + (V0 - Vr) * Y0, lf = Qa[1] + dQ[1] * f0 + (U0 - Ua) * Xs[1] + (V0 - Vr) * Y1;
+      c.setTransform(B.a * la + B.c * lb, B.b * la + B.d * lb, B.a * lc + B.c * ld, B.b * lc + B.d * ld, B.a * le + B.c * lf + B.e, B.b * le + B.d * lf + B.f);
+      const s0 = Math.max(0, (Ua - U0) * S - ov), s1 = Math.min(bw, (Ub - U0) * S + ov);
+      if (s1 > s0) c.drawImage(warpPic, s0, 0, s1 - s0, bh, s0, 0, s1 - s0, bh);
+    }
+  }
+  c.setTransform(B);
+}
+const ctxShadowed = c => (c.shadowBlur > 0 || c.shadowOffsetX || c.shadowOffsetY) && !/^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(c.shadowColor);
 function textPaint(c, l, how) {
   const lay = textLayout(l), px = l.size * TS;
+  if (lay.glyphs && lay.glyphs.some(q => q.cw) && ctxShadowed(c) && c.canvas && c.canvas.width * c.canvas.height <= 64e6) {
+    // a shadow under slices would fall on the slices before it: the text is drawn whole on a page first, then laid down once
+    const cv = c.canvas;
+    if (!warpPage) warpPage = document.createElement('canvas');
+    if (warpPage.width !== cv.width || warpPage.height !== cv.height) { warpPage.width = cv.width; warpPage.height = cv.height; }
+    const pc = warpPage.getContext('2d');
+    pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, cv.width, cv.height); pc.setTransform(c.getTransform());
+    textPaint(pc, l, (t, x, y) => { const keep = [c.fillText, c.strokeText], own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k));
+      c.fillText = (s, a, b) => { pc.fillStyle = c.fillStyle; pc.fillText(s, a, b); };
+      c.strokeText = (s, a, b) => { pc.strokeStyle = c.strokeStyle; pc.lineWidth = c.lineWidth; pc.lineJoin = c.lineJoin; pc.strokeText(s, a, b); };
+      const lw = c.lineWidth; c.lineWidth = pc.lineWidth;
+      try { how(t, x, y); } finally { if (own[0]) c.fillText = keep[0]; else delete c.fillText; if (own[1]) c.strokeText = keep[1]; else delete c.strokeText; pc.lineWidth = c.lineWidth; c.lineWidth = lw; } });
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(warpPage, 0, 0); c.restore();
+    return;
+  }
   c.save();
   c.translate(l.x, l.y);
   c.scale(1 / TS, 1 / TS);
@@ -744,18 +845,21 @@ function textPaint(c, l, how) {
     // a glyph: at its own place and angle, in its own size and weight when it has them (scattered Block lines), scaled
     // (k: a spiral's shrinking, scatter's sizes; sx: a stretched line). mid: drawn about its middle, else on its baseline.
     let fontNow = '';
-    for (const q of lay.glyphs) {
-      const size = q.size || l.size, f = size + '|' + (q.wt || '') + '|' + (q.fam || ''), fx = q.sy && q.fx ? q.fx : 1;
+    const gl = lay.glyphs, st = { B: c.getTransform(), half: 0 };
+    for (let i = 0; i < gl.length; i++) {
+      const q = gl[i];
+      if (q.sy && q.cw) {               // a warped letter's strips: drawn together (textWarpRun)
+        let j = i + 1;
+        while (j < gl.length && gl[j].cw && gl[j].gi === q.gi && gl[j].ch === q.ch) j++;
+        textWarpRun(c, l, how, gl, i, j, st);
+        i = j - 1;
+        continue;
+      }
+      const size = q.size || l.size, f = size + '|' + (q.wt || '') + '|' + (q.fam || ''), fx = 1;
       if (f !== fontNow) { textSetFont(c, textGlyphFont(l, q), size * TS); fontNow = f; }
       c.save();
       c.translate(q.x * TS, q.y * TS); c.rotate(q.a);
-      if (q.sy) {                       // a strip of a warped letter: scaled, slanted, and only its own width of the letter drawn
-        if (q.k) c.scale(q.k, q.k);
-        c.transform(q.sx, q.sh, 0, q.sy, 0, 0);
-        const m = c.getTransform(), ov = 0.6 / Math.max(Math.hypot(m.a, m.b), 1e-6);      // (strips overlap by half a screen pixel: no seams)
-        c.beginPath(); c.rect(-q.cw * TS - ov, -size * TS * 4, q.cw * 2 * TS + ov * 2, size * TS * 8); c.clip();
-        if (fx !== 1) c.scale(fx, 1);   // (a letter in another font: as wide as the one its strips were cut for)
-      } else if (q.k || q.sx) c.scale((q.k || 1) * (q.sx || 1), q.k || 1);
+      if (q.k || q.sx) c.scale((q.k || 1) * (q.sx || 1), q.k || 1);
       c.textBaseline = q.mid ? 'top' : 'alphabetic';
       how(q.ch, -q.hw * TS / fx, q.mid ? -size / 2 * TS : 0);
       c.restore();
