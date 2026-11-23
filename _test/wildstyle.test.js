@@ -26,6 +26,13 @@ test('turning a stage off removes only its part', () => {
   assert.deepStrictEqual(a.flares, b.flares);
 });
 
+test('features are keyed, not one long stream: a letter added at the end leaves every earlier shard exactly as it was', () => {
+  const a = W.build('NOSA', { seed: 9 }), b = W.build('NOSAK', { seed: 9 });
+  assert.ok(b.blades.length > a.blades.length);
+  assert.deepStrictEqual(b.blades.slice(0, a.blades.length).map(x => x.poly), a.blades.map(x => x.poly));
+  assert.deepStrictEqual(b.letters.slice(0, 4), a.letters);
+});
+
 test('a stage can be added after another', () => {
   const pipe = W.PIPELINE.slice();
   W.stage('mark', pc => { pc.mark = pc.blades.length; }, { after: 'blades' });

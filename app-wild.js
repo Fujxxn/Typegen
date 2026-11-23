@@ -7,10 +7,10 @@
 /* ---------------- the layer ---------------- */
 const WILD_PARTS = [['flares', 'Spikes and arrows'], ['slabs', 'Bars behind'], ['extrude', '3D block'], ['hatch', 'Hatch lines'], ['cuts', 'Cut lines'], ['halo', 'Halo'], ['swoosh', 'Ground strokes']];
 const WILD_COLOURS = [['ink', 'Ink: black, white rim'], ['acid', 'Acid: gradient, navy block'], ['chrome', 'Chrome: white, black block']];
-const WILD_DIALS = {      // each: the TGWild stage and option it sets, its steps, its default
-  lean: ['skeleton', 'lean', [0, 0.2, 0.42, 0.6], 0.42, 'Lean'],
-  width: ['blades', 'width', [0.18, 0.27, 0.36], 0.27, 'Thickness'],
-  depth: ['extrude', 'depth', [0.06, 0.13, 0.2], 0.13, 'Block depth'],
+const WILD_DIALS = {      // each: the TGWild stage and option it sets, its steps, its default (the default = wildstyle.js's fitted one)
+  lean: ['skeleton', 'lean', [0, 0.2, 0.42, 0.6], 0.2, 'Lean'],
+  width: ['blades', 'width', [0.3, 0.42, 0.54], 0.42, 'Thickness'],
+  depth: ['extrude', 'depth', [0.1, 0.18, 0.26], 0.18, 'Block depth'],
   angle: ['extrude', 'angle', [60, 90, 108, 130], 108, 'Block direction'],
 };
 function wildClean(w) {

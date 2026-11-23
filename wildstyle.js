@@ -26,7 +26,19 @@
   'use strict';
 
   /* ---------------- small maths ---------------- */
-  const rng = seed => { let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  // Random numbers are keyed, never one long stream (the Ribwork rule): random(seed, index, channel) is a fixed value for
+  // that item and that feature, so adding a feature, a branch or a letter never moves anything else. Each stage gets its
+  // own seed; item(r, …keys) gives one item (a letter, a segment, a bar) its own short stream for its own features;
+  // coherent(seed, u, channel) drifts slowly from item to item (letter size and bounce).
+  const random = (seed, index, channel) => {
+    let h = (seed | 0) ^ Math.imul(index + 29, 0x45d9f3b) ^ Math.imul(channel + 13, 0x27d4eb2d);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const ease = t => t * t * (3 - 2 * t);
+  const coherent = (seed, u, channel) => { const i = Math.floor(u); return random(seed, i, channel) + (random(seed, i + 1, channel) - random(seed, i, channel)) * ease(u - i); };
+  const rng = seed => { let k = 0; const r = () => random(seed, k++, 7); r.seed = seed >>> 0; return r; };
+  const item = (r, ...keys) => { let h = r.seed; for (const k of keys) h = Math.imul(h ^ (typeof k === 'number' ? k + 0x9e37 : hash(String(k))), 0x01000193) >>> 0; return rng(h); };
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
   const len = a => Math.hypot(a[0], a[1]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
@@ -87,14 +99,15 @@
 
   // skeleton: letters placed, leaned (shear), squeezed together, bounced up and down. piece.letters = [{ ch, lines }]
   STAGES.skeleton = (pc, o, r) => {
-    const { lean = 0.42, overlap = 0.42, bounce = 0.08, stretch = 1.1, space = 0.45 } = o;
+    const { lean = 0.2, overlap = 0.3, bounce = 0.08, stretch = 1.5, space = 0.45 } = o;      // (lean, overlap, stretch: fitted to the reference)
     let x = 0;
     pc.letters = [];
+    let li = 0;
     for (const ch of pc.text.toUpperCase()) {
       if (ch === ' ') { x += space; continue; }
       const g = GLYPHS[ch];
       if (!g) continue;
-      const w = glyphWidth(g) * stretch, dy = range(r, -bounce, bounce), sc = range(r, 0.92, 1.1);
+      const u = li++ / 1.7, dy = (coherent(r.seed, u, 1) * 2 - 1) * bounce, sc = 0.92 + coherent(r.seed, u, 2) * 0.18, w = glyphWidth(g) * stretch;
       const lines = g.map(line => line.map(([gx, gy]) => {
         const yy = (gy - 0.5) * sc + 0.5 + dy;
         return [x + gx * stretch * sc + (1 - yy) * lean, yy];
@@ -132,11 +145,19 @@
   }
 
   // blades: every segment of every stroke line becomes a shard. piece.blades = [{ poly, P, Q, u, n, hs, he, free }]
-  STAGES.blades = (pc, o, r) => {
-    const { width = 0.27, taper = 0.5, spike = [0.14, 0.5], joint = 0.5, belly = 0.7, barbs = 0.22 } = o;
+  STAGES.blades = (pc, o, rs) => {
+    const { width = 0.42, taper = 0.5, spike = [0.14, 0.5], joint = 0.5, belly = 0.7, barbs = 0.22, dirs = [0, 20, 155], pull = 0.4 } = o;      // (width, pull: fitted; dirs: the reference's measured edge directions)
     pc.blades = []; pc.barbs = [];
-    for (const L of pc.letters) for (const line of L.lines) for (let i = 0; i < line.length - 1; i++) {
-      const P = line[i], Q = line[i + 1], first = i === 0, last = i === line.length - 2;
+    pc.letters.forEach((L, li) => L.lines.forEach((line, ln) => { for (let i = 0; i < line.length - 1; i++) {
+      const r = item(rs, li, ln, i), first = i === 0, last = i === line.length - 2;
+      let P = line[i], Q = line[i + 1];
+      if (pull) {      // turned about its middle toward the nearest measured direction (degrees, y down; mod 180)
+        const m = lerp(P, Q, 0.5), half = len(sub(Q, P)) / 2, a = Math.atan2(Q[1] - P[1], Q[0] - P[0]) * 180 / Math.PI;
+        let best = 0, bd = 1e9;
+        for (const d of dirs) { const k = ((d - a) % 180 + 270) % 180 - 90; if (Math.abs(k) < bd) { bd = Math.abs(k); best = k; } }
+        const t = (a + best * pull) * Math.PI / 180, v = [Math.cos(t) * half, Math.sin(t) * half];
+        P = sub(m, v); Q = add(m, v);
+      }
       const W = width * range(r, 0.75, 1.25) * Math.min(1.15, 0.6 + len(sub(Q, P)) * 0.6);
       const hs = W / 2 * (first ? range(r, 1 - taper, 1) : 1), he = W / 2 * (last ? range(r, 1 - taper, 1) : range(r, 0.8, 1.05));
       const free = e => ({ kind: r() < 0.6 ? 'point' : 'slash', ext: range(r, spike[0], spike[1]) });
@@ -149,18 +170,18 @@
         const s = r() < 0.5 ? 1 : -1, base = sub(C, mul(b.u, dir * h * 1.6)), side = mul(b.n, s * h);
         pc.barbs.push([add(base, mul(side, 0.5)), add(add(base, mul(side, 2.2)), mul(b.u, -dir * h * 2.6)), add(add(base, mul(side, 0.5)), mul(b.u, dir * h * 2.2))]);
       }
-    }
+    } }));
   };
 
   // lobes: half-round plates hung under a few shards that reach the baseline. piece.lobes = [poly]
-  STAGES.lobes = (pc, o, r) => {
+  STAGES.lobes = (pc, o, rs) => {
     const { count = 3, size = [0.15, 0.24] } = o;
     pc.lobes = [];
     const low = (pc.blades || []).map(b => ({ b, p: b.poly.reduce((m, q) => (q[1] > m[1] ? q : m)) })).filter(x => x.p[1] > 0.8).sort((x, y) => x.p[0] - y.p[0]);
     if (!low.length) return;
     const used = new Set();
     for (let i = 0; i < count; i++) {
-      const pick = low[Math.min(low.length - 1, Math.floor((i + range(r, 0.1, 0.9)) / count * low.length))];
+      const r = item(rs, i), pick = low[Math.min(low.length - 1, Math.floor((i + range(r, 0.1, 0.9)) / count * low.length))];
       if (used.has(pick)) continue;
       used.add(pick);
       const R = range(r, size[0], size[1]), tilt = range(r, -0.35, -0.1), c = [pick.p[0] - R * range(r, 0.2, 0.8), pick.p[1] - R * range(r, 0.15, 0.4)], poly = [];
@@ -170,7 +191,7 @@
   };
 
   // flares: long spikes from the outer letters (left and right), arrows off the top. piece.flares = [poly]
-  STAGES.flares = (pc, o, r) => {
+  STAGES.flares = (pc, o, rs) => {
     const { reach = [0.9, 1.6], arrows = 2, thick = 0.06, twins = 0.8 } = o;
     pc.flares = [];
     if (!pc.blades || !pc.blades.length) return;
@@ -180,26 +201,29 @@
       const u = unit(dir), n = [-u[1], u[0]], root = sub(from, mul(u, h * 3));
       return [add(root, mul(n, h)), add(add(from, mul(u, L * 0.55)), mul(n, h * 0.7)), add(from, mul(u, L)), sub(add(from, mul(u, L * 0.4)), mul(n, h * 0.8)), sub(root, mul(n, h))];
     };
+    let r = item(rs, 'sides');
     const left = near(b[0], b[1] + (b[3] - b[1]) * range(r, 0.3, 0.6)), right = near(b[2], b[1] + (b[3] - b[1]) * range(r, 0.2, 0.5));
     for (const [from, dir] of [[left, [-1, range(r, -0.2, 0.08)]], [right, [1, range(r, -0.35, -0.08)]]]) {
       const L = range(r, reach[0], reach[1]);
       pc.flares.push(spear(from, dir, L, thick));
       if (r() < twins) { const u = unit(dir), off = mul([-u[1], u[0]], thick * range(r, 2.6, 3.6) * (r() < 0.5 ? 1 : -1)); pc.flares.push(spear(add(from, off), dir, L * range(r, 0.55, 0.8), thick * 0.7)); }      // a twin needle beside it
     }
+    r = item(rs, 'low');
     if (r() < 0.7) pc.flares.push(spear(near(b[0] + 0.2, b[3]), [-1, range(r, 0, 0.12)], range(r, 0.4, 0.8), thick * 0.7));      // a low one on the left
     for (let i = 0; i < arrows; i++) {
+      r = item(rs, 'arrow', i);
       const top = near(b[0] + (b[2] - b[0]) * range(r, 0.2, 0.8), b[1]);
       pc.flares.push(spear(top, [range(r, 0.6, 1.4), -1], range(r, 0.25, 0.55), thick * 0.8));
     }
   };
 
   // slabs: long thin bars behind the letters, leaned like them; some with a step. piece.slabs = [poly]
-  STAGES.slabs = (pc, o, r) => {
-    const { count = 9, height = [0.025, 0.065], lean = 0.42 } = o;
+  STAGES.slabs = (pc, o, rs) => {
+    const { count = 13, height = [0.025, 0.065], lean = 0.42 } = o;      // (count: fitted)
     pc.slabs = [];
     const all = [...(pc.blades || []).map(b => b.poly)], b = boundsOf(all.length ? all : [[[0, 0], [1, 1]]]);
     for (let i = 0; i < count; i++) {
-      const y = range(r, 0.12, 0.92), h = range(r, height[0], height[1]), x0 = range(r, b[0] - 0.35, b[2] - 0.8), x1 = Math.min(b[2] - 0.15, x0 + range(r, 0.45, 1.3));
+      const r = item(rs, i), y = range(r, 0.12, 0.92), h = range(r, height[0], height[1]), x0 = range(r, b[0] - 0.35, b[2] - 0.8), x1 = Math.min(b[2] - 0.15, x0 + range(r, 0.45, 1.3));
       const sh = yy => (1 - yy) * lean * 0.35;
       const poly = [[x0 + sh(y), y], [x1 + sh(y), y], [x1 + sh(y + h) - h * 0.6, y + h], [x0 + sh(y + h), y + h]];
       if (r() < 0.6) poly.push([x0 + sh(y + h / 2) - h * range(r, 3, 7), y + h * range(r, 0.3, 0.7)]);      // the outer end runs to a point
@@ -215,7 +239,7 @@
   // edge to the edge moved by d); a copy of the polygon moved by d closes the back. piece.extrude = { d, groups: { slab, body } }
   // each group: { caps: [poly], sides: [{ quad, face: 'bottom' | 'side' }], items: per polygon, in order: { cap, sides } }
   STAGES.extrude = (pc, o) => {
-    const { angle = 108, depth = 0.13 } = o;      // degrees, 90 = straight down; depth in em
+    const { angle = 108, depth = 0.18 } = o;      // degrees, 90 = straight down; depth in em (fitted)
     const a = angle * Math.PI / 180, d = [Math.cos(a) * depth, Math.sin(a) * depth];
     const group = polys => {
       const g = { caps: [], sides: [], items: [] };
@@ -240,14 +264,14 @@
   };
 
   // hatch: barcode clusters of thin lines across some side faces. piece.hatch = [{ clip: quad, segs: [[p, q]] }]
-  STAGES.hatch = (pc, o, r) => {
+  STAGES.hatch = (pc, o, rs) => {
     const { clusters = 18, lines = [8, 22] } = o;
     pc.hatch = [];
     const sides = pc.extrude ? [...pc.extrude.groups.body.sides, ...pc.extrude.groups.slab.sides].filter(s => len(sub(s.quad[1], s.quad[0])) > 0.08) : [];
     if (!sides.length) return;
     const d = pc.extrude.d;
     for (let i = 0; i < clusters; i++) {
-      const s = sides[Math.floor(r() * sides.length)], [A, B] = s.quad, e = sub(B, A), L = len(e), n = Math.round(range(r, lines[0], lines[1]));
+      const r = item(rs, i), s = sides[Math.floor(r() * sides.length)], [A, B] = s.quad, e = sub(B, A), L = len(e), n = Math.round(range(r, lines[0], lines[1]));
       let t = range(r, 0.05, 0.7);
       const segs = [];
       for (let j = 0; j < n && t < 1; j++) {
@@ -260,10 +284,11 @@
   };
 
   // cuts: thin lines inside some shards, along their length, off-centre. piece.cuts = [{ clip: poly, segs }]
-  STAGES.cuts = (pc, o, r) => {
+  STAGES.cuts = (pc, o, rs) => {
     const { chance = 0.45 } = o;
     pc.cuts = [];
-    for (const b of pc.blades || []) {
+    for (const [bi, b] of (pc.blades || []).entries()) {
+      const r = item(rs, bi);
       if (r() > chance) continue;
       const s = r() < 0.5 ? 1 : -1, off = mul(b.n, s * Math.min(b.hs, b.he) * range(r, 0.25, 0.6));
       const t0 = range(r, 0.05, 0.35), t1 = range(r, 0.55, 0.95);
