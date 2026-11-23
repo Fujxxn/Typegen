@@ -403,20 +403,6 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .el-grid button:hover { color: var(--text); }
 .el-grid button.on { background: var(--accent-fill); color: #fff; }
 .el-grid svg { width: 30px; height: 30px; stroke-width: 1.8; }
-#circuitHint { margin: 8px 0 6px; min-height: 32px; }
-#p-circuit .row > span { width: 70px; }
-#ironHint { margin: 8px 0 6px; min-height: 44px; }
-#p-wing { width: 264px; max-height: calc(100vh - 150px); }
-#wingHint { margin: 8px 0 6px; min-height: 44px; }
-#p-wing .el-grid.sub { margin: 0 0 8px; padding-top: 8px; border-top: 1px solid rgba(128, 128, 128, 0.25); }
-#p-wing .el-grid[hidden], #p-wing .row[hidden] { display: none; }
-#p-wing .el-grid span { font-size: var(--fs-small); }
-#p-wing .p-sub { margin: 10px 0 5px; font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-#wingChecks { display: grid; grid-template-columns: 1fr 1fr; }
-#wingChecks .row > span, #p-wing .row.check > span { width: auto; }
-#p-iron .row:not(.check) > span { width: 86px; }
-#ironMotifs, #ironGates { margin: 0 0 8px; padding-top: 8px; border-top: 1px solid rgba(128, 128, 128, 0.25); }
-#ironMotifs[hidden], #ironGates[hidden] { display: none; }
 
 /* ---------- help, dialog, toast ---------- */
 #help { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, 0.5); }
@@ -1061,11 +1047,9 @@ body:not(.lbl-icons) .ly-tools > :only-child { grid-column: 1 / -1; justify-self
 .seg button { padding: 3px 0; }
 body:not(.lbl-icons) .seg button[data-label] { font-size: var(--fs-body); }
 .muted { line-height: 14px; }
-#circuitHint, #ironHint, #wingHint { display: none; }
 .el-grid { gap: 3px; margin-bottom: 4px; }
 .el-grid button { padding: 4px 0 2px; gap: 1px; }
 .el-grid svg { width: 24px; height: 24px; }
-#p-wing .p-sub { margin: 6px 0 3px; }
 /* glyphs: smaller tiles, more per row */
 .set-title { padding: 6px 10px 3px; font-size: var(--fs-small); }
 .tiles { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; padding: 0 8px; }
@@ -1286,8 +1270,7 @@ body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.c
 .panel-body.pad { padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .panel-body.pad > .seg, .panel-body.pad > .el-grid { margin-bottom: 6px; }
 .panel-body.pad > .p-sub { margin: 10px 0 2px; }
-#p-wing .p-sub, .p-sub { font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
-#wingRows, #circuitRows, #wingChecks { display: flex; flex-direction: column; gap: 4px; }
+.p-sub { font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
 #lyProps { padding: 4px 10px 12px; }
 .ly-sec2 { border-bottom: 0; padding: 0 0 10px; }
 .ly-sechead { height: 26px; margin-top: 2px; padding: 0; }
@@ -1460,13 +1443,12 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 /* ---------- scrubbable fields: half width, tiny names ----------
    A value field takes half a row, so two settings sit side by side; an odd one out takes the whole row. The name inside
    is a short form (Opac, Blur, X, Y, ...); the full name is the tooltip. Dropdowns, colours and ticks keep a row each. */
-.panel-body.pad, .ly-pbody, .proc-card.open, #wingRows, #circuitRows { flex-flow: row wrap; align-content: flex-start; }
-.panel-body.pad > *, .ly-pbody > *, .proc-card > *, #wingRows > *, #circuitRows > * { flex: 1 1 100%; min-width: 0; }
-.panel-body.pad > .row.vf, #wingRows > .row.vf, #circuitRows > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
-#wingRows, #circuitRows { flex-direction: row; }
+.panel-body.pad, .ly-pbody, .proc-card.open { flex-flow: row wrap; align-content: flex-start; }
+.panel-body.pad > *, .ly-pbody > *, .proc-card > * { flex: 1 1 100%; min-width: 0; }
+.panel-body.pad > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
 .ly-name { line-height: 22px; }
 /* a long name (Brightness, Saturation) gets a whole row, so no word is ever cut; in a field too narrow for name and value the name is left out (it is the tooltip) */
-.panel-body.pad > .row.vf:has(.vfield[data-long]), #wingRows > .row.vf:has(.vfield[data-long]), #circuitRows > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
+.panel-body.pad > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
 .vfield { container-type: inline-size; }
 @container (max-width: 80px) { .vfield[data-name]::before { content: none; } }
 /* the top of Layers, as in Photoshop: the blend mode takes the room, then "Opacity" and its small box at their own width */
@@ -1474,6 +1456,11 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .ly-top .vfield { container-type: normal; }
 .ly-top .vfield[data-name]::before { flex: none; }
 .ly-top > .ly-prow select { padding: 0 16px 0 6px; }
+/* a narrow Layers column: the blend mode keeps room for its whole name ("Multiply", "Overlay"), and Opacity drops its
+   word (the field still drags; the name is its tooltip) */
+.ly-top { container-type: inline-size; }
+.ly-top > .ly-prow:has(select) { min-width: 84px; }
+@container (max-width: 270px) { .ly-top .vfield[data-name]::before { content: none; } }
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
@@ -1579,10 +1566,13 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .col-img-bar .icon-btn { width: 18px; height: 18px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; }
 .col-img-bar .icon-btn svg { width: 10px; height: 10px; }
 
-/* Layers: duplicate and delete on every row, small and quiet until the row is pointed at */
-#p-layers .ly-row .ly-act { width: 16px; opacity: 0.35; }
+/* Layers: duplicate, delete, lock and opacity take room only while the row is pointed at (or has the keys): the
+   rest of the time the name has the row. A locked layer keeps its lock, a layer below 100% its opacity. */
+#p-layers .ly-row .ly-act { width: 16px; }
 #p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
-#p-layers .ly-row:hover .ly-act, #p-layers .ly-row:focus-within .ly-act { opacity: 1; }
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-act,
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
 /* Colours: what is coloured as four small icons; the picture's main colours; the recent row under a hairline */
 #colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
@@ -1753,3 +1743,6 @@ body.lbl-icons .fxdlg-pane > .ly-tog { margin-left: 30px; }
 .pick-pop svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .pick-pop .pp-row { height: 27px; }
 .pick-pop .pp-thumb { width: 30px; height: 21px; flex: none; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
+/* density: Comfortable draws what is inside every window 12% larger (rows, fields, icons, type). The header keeps its
+   size: the docks lay out by it. (Edit > Preferences > Interface; app-prefs.js setDensity) */
+body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }

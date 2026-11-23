@@ -1,9 +1,9 @@
-/* Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails.
+/* Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
 'use strict';
 
-/* ----- circuit elements panel: shown while a circuit brush is in hand ----- */
+/* ----- circuit elements: picked on the brush status strip ----- */
 
 const CIRCUIT_ELS = [
   ['', 'Trace', 'Draw a trace. Each free end gets a drilled pad; an end let go on another trace joins it.', '<path d="M6 22h8l8-8h4"/><circle cx="5" cy="22" r="3"/><circle cx="27" cy="14" r="3"/>'],
@@ -16,59 +16,17 @@ const CIRCUIT_ELS = [
 ];
 const CIRCUIT_SLIDERS = [['grid', 'Grid', 0, 1, 0.125], ['pad', 'Pad size', 1, 5, 0.1], ['hole', 'Hole', 0, 0.8, 0.02], ['bend', 'Bend', 0, 3, 0.05], ['lanes', 'Lanes', 2, 8, 1], ['gap', 'Lane gap', 0.3, 4, 0.1]];
 
-(function buildCircuitPanel() {
-  const grid = $('#circuitEls'), body = $('#circuitRows');
-  for (const [id, name, hint, svg] of CIRCUIT_ELS) {
-    const b = document.createElement('button');
-    b.dataset.el = id; b.title = hint;
-    b.innerHTML = `<svg viewBox="0 0 32 32">${svg}</svg><span>${name}</span>`;
-    b.onclick = () => { ui.element = id; syncCircuit(); draw(); };
-    grid.append(b);
-  }
-  const row = (label, min, max, step, get, set, done) => {
-    const el = document.createElement('label'), name = document.createElement('span'), input = document.createElement('input'), out = document.createElement('output');
-    el.className = 'row'; name.textContent = label;
-    Object.assign(input, { type: 'range', min, max, step });
-    const show = () => { input.value = get(); out.textContent = (+get()).toFixed(step < 0.1 || step === 0.125 ? 2 : step < 1 ? 1 : 0); };
-    input.addEventListener('input', () => { set(+input.value); show(); });
-    if (done) input.addEventListener('change', done);
-    el.append(name, input, out); el.show = show;
-    body.append(el);
-  };
-  row('Trace width', 0.05, 2, 0.05, () => ui.brushW, v => { ui.brushW = v; nodeUI.preview(); draw(); });
-  const node = () => BR.circuitNode(circuitBrush());
-  let armed = false;                               // one undo step per slider drag
-  for (const [k, label, min, max, step] of CIRCUIT_SLIDERS)
-    row(label, min, max, step, () => { const n = node(); return n ? BR.paramsOf(n)[k] : min; }, v => {
-      const n = node();
-      if (!n) return;
-      if (!armed) { checkpoint(); armed = true; }
-      n.params[k] = v; cache.clear(); draw(); drawPreview(); scheduleSave();
-    }, () => { armed = false; fontChanged(); nodeUI.refresh(); });
-  $('#circuitVia').addEventListener('change', e => {
-    const n = node();
-    if (!n) return;
-    checkpoint(); n.params.joints = e.target.checked ? 'via' : 'plain'; fontChanged(); nodeUI.refresh();
-  });
-})();
-
-// Open the panel while a circuit brush is in hand, close it otherwise, and show the current choices.
+// A circuit brush picked up: a thin trace to start with.
 let circuitOn = false;
 function syncCircuit() {
-  const b = circuitBrush(), on = !!b && (tool === 'brush' || tool === 'line');
-  if (layout.circuit.open) { layout.circuit.open = false; applyPanels(); saveUI(); }   // its controls live on the brush strip now; the panel no longer opens by itself
+  const on = !!circuitBrush() && (tool === 'brush' || tool === 'line');
   if (circuitOn !== on) {
     circuitOn = on;
     if (on && ui.brushW > 0.6) { ui.brushW = 0.2; nodeUI.preview(); }          // a trace is a thin thing: don't start with a marker-sized one
   }
-  if (!on) return;
-  $$('#circuitEls button').forEach(x => x.classList.toggle('on', x.dataset.el === ui.element));
-  $('#circuitHint').textContent = CIRCUIT_ELS.find(x => x[0] === ui.element)[2];
-  $$('#circuitRows .row').forEach(r => r.show && r.show());
-  $('#circuitVia').checked = BR.paramsOf(BR.circuitNode(b)).joints === 'via';
 }
 
-/* ----- ironwork elements panel: shown while an ironwork brush is in hand ----- */
+/* ----- ironwork elements: picked on the brush status strip ----- */
 
 const IRON_ELS = [
   ['', 'Bar', 'A straight bar, turned level, upright or onto 45° when drawn close to it. An end let go near another piece runs onto it, and beside a row of bars it takes their spacing. Click for a rivet.', '<path d="M16 4v24"/>'],
@@ -87,7 +45,7 @@ const IRON_ELS = [
   ['husk', 'Husk', 'Click on a bar for a pair of pointed leaves round it, or drag along the bar to size it. Near the free end of a bar it caps the end. Drag across several bars for one on each.', '<path d="M16 29V5M16 22c-1-6-4-9-8-11M16 22c1-6 4-9 8-11M13 23h6"/>'],
   ['basket', 'Basket', 'Click on a bar to open it into a cage with small curls inside, or drag along the bar to size it. Drag across several bars for one on each.', '<path d="M16 3v26M16 7c-7 5-7 13 0 18M16 7c7 5 7 13 0 18M13 7h6M13 25h6"/>'],
 ];
-// What Fill composes, as pictures to pick from (shown while Fill is the element in hand).
+// What Fill composes, as pictures to pick from (while Fill is the element in hand).
 const IRON_MOTIFS = [
   ['auto', 'Auto', 'A heart, or an S scroll in a tall gap.', '<path d="M6 6h20v20H6z" stroke-dasharray="3 3"/><path d="M12 20l4-8 4 8"/>'],
   ['heart', 'Heart', 'Two scrolls rising from the floor of the gap.', '<path d="M16 27c-4-2-9-6-9-12 0-5 6-6 6-1M16 27c4-2 9-6 9-12 0-5-6-6-6-1"/>'],
@@ -98,7 +56,7 @@ const IRON_MOTIFS = [
   ['rings', 'Rings', 'Rings touching each other and the sides, as many as fit.', '<circle cx="9.5" cy="16" r="5.5"/><circle cx="22.5" cy="16" r="5.5"/>'],
 ];
 
-// What a Gate drag lays out, as pictures to pick from (shown while Gate is the element in hand).
+// What a Gate drag lays out, as pictures to pick from (while Gate is the element in hand).
 const IRON_GATES = [
   ['railing', 'Railing', 'Bars under an arch, a row of knots and of husks, rings along the bottom.', '<path d="M6 28V13a10 10 0 0120 0v15zM6 23h20M11 23V9M16 23V5M21 23V9M9 14h14"/><circle cx="11" cy="25.5" r="1.6"/><circle cx="16" cy="25.5" r="1.6"/><circle cx="21" cy="25.5" r="1.6"/>'],
   ['grid', 'Scroll grid', 'Bars and rails under an arch with every cell filled: a rosette, rings, two tiers of scrolls leaning alternate ways, rings.', '<path d="M6 28V13a10 10 0 0120 0v15zM6 13h20M6 16h20M6 25h20M6 20.5h20M11 13v15M16 13v15M21 13v15M9 20l1-3M13 17l1 3M19 20l1-3M23 17l1 3"/><circle cx="16" cy="8.5" r="2.5"/>'],
@@ -107,53 +65,17 @@ const IRON_GATES = [
   ['panels', 'Panels', 'A flat-topped gate in three bands: quatrefoils, bars with knots, hearts.', '<path d="M6 5h20v23H6zM6 11h20M6 22h20M11 11v11M16 11v11M21 11v11"/><circle cx="11" cy="8" r="1.6"/><circle cx="21" cy="8" r="1.6"/><path d="M13 27c-3-2-2-4 0-3M19 27c3-2 2-4 0-3"/>'],
 ];
 
-// The panel has no sliders. Sizes come from the drawing itself: a ring, finial, knot, husk or basket is as large as it
-// is dragged, a curl as large as its scroll and its room allow, a row of pales as close as the bars already standing.
-// Bar width is the size control of the brush strip. (Every number is still there in the node editor.)
-(function buildIronPanel() {
-  const fill = (grid, list, pick) => {
-    for (const [id, name, hint, svg] of list) {
-      const b = document.createElement('button');
-      b.dataset.el = id; b.title = hint;
-      b.innerHTML = `<svg viewBox="0 0 32 32">${svg}</svg><span>${name}</span>`;
-      b.onclick = () => pick(id);
-      grid.append(b);
-    }
-  };
-  const node = () => BR.ironNode(ironBrush());
-  const set = (k, v) => { const n = node(); if (!n) return; checkpoint(); n.params[k] = v; fontChanged(); nodeUI.refresh(); syncIron(); };
-  fill($('#ironEls'), IRON_ELS, id => { ui.iron = id; syncIron(); draw(); });
-  fill($('#ironMotifs'), IRON_MOTIFS, id => { set('motif', id); ui.iron = 'fill'; syncIron(); });
-  fill($('#ironGates'), IRON_GATES, id => { set('gate', id); ui.iron = 'gate'; syncIron(); });
-  $('#ironMirror').addEventListener('change', e => { ui.mirror = e.target.checked; });
-  $('#ironCurl').addEventListener('change', e => set('ends', e.target.checked ? 'curl' : 'taper'));
-  $('#ironTops').addEventListener('change', e => set('tops', e.target.checked ? 'husk' : 'none'));
-  $('#ironCollars').addEventListener('change', e => set('collars', e.target.checked ? 'on' : 'off'));
-})();
-
-// Open the panel while an ironwork brush is in hand, close it otherwise, and show the current choices.
+// Sizes come from the drawing itself: a ring, finial, knot, husk or basket is as large as it is dragged, a curl as large
+// as its scroll and its room allow. An ironwork brush picked up: thin bars to start with.
 let ironOn = false;
 function syncIron() {
-  const b = ironBrush(), on = !!b && !circuitBrush() && (tool === 'brush' || tool === 'line');
-  if (layout.iron.open) { layout.iron.open = false; applyPanels(); saveUI(); }   // its controls live on the brush strip now; the panel no longer opens by itself
+  const on = !!ironBrush() && !circuitBrush() && (tool === 'brush' || tool === 'line');
   if (ironOn !== on) {
     ironOn = on;
     if (on && ui.brushW > 0.3) { ui.brushW = 0.12; nodeUI.preview(); }         // iron bars are thin: don't start with a marker-sized one
   }
-  if (!on) return;
-  const p = BR.paramsOf(BR.ironNode(b));
-  $$('#ironEls button').forEach(x => x.classList.toggle('on', x.dataset.el === ui.iron));
-  $('#ironHint').textContent = IRON_ELS.find(x => x[0] === ui.iron)[2];
-  $('#ironMotifs').hidden = ui.iron !== 'fill';                                // the motif pictures belong to Fill
-  $$('#ironMotifs button').forEach(x => x.classList.toggle('on', x.dataset.el === p.motif));
-  $('#ironGates').hidden = ui.iron !== 'gate';                                 // and the designs to Gate
-  $$('#ironGates button').forEach(x => x.classList.toggle('on', x.dataset.el === p.gate));
-  $('#ironCollars').checked = p.collars === 'on';
-  $('#ironMirror').checked = ui.mirror;
-  $('#ironCurl').checked = p.ends === 'curl';
-  $('#ironTops').checked = p.tops !== 'none';
 }
-/* ----- Wing blade panel: pieces, one-drag wings, armour cuts, looks ----- */
+/* ----- Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher) ----- */
 // [id, name, hint, picture]
 // Pictures for the strip's switches and chips (defined up here: the strip is first drawn while the file is still loading).
 const WING_ICONS = {
@@ -251,70 +173,12 @@ function wingSet(vals) {
   if (!n) return;
   checkpoint(); Object.assign(n.params, vals); fontChanged(); nodeUI.refresh(); syncWing(); draw();
 }
-(function buildWingPanel() {
-  const fill = (grid, list, pick) => {
-    for (const [id, name, hint, svg] of list) {
-      const b = document.createElement('button');
-      b.dataset.el = id; b.title = hint;
-      b.innerHTML = `<svg viewBox="0 0 32 32">${svg}</svg><span>${name}</span>`;
-      b.onclick = () => pick(id);
-      grid.append(b);
-    }
-  };
-  fill($('#wingEls'), WING_ELS, id => { ui.wing = id; syncWing(); draw(); });
-  fill($('#wingDesigns'), WING_DESIGNS, id => { ui.wing = 'wing'; wingSet({ wing: id }); });
-  fill($('#wingPanels'), WING_PANELS, id => { ui.wing = 'panel'; wingSet({ panel: id }); });
-  fill($('#wingLooks'), WING_LOOKS, id => wingSet(WING_LOOKS.find(x => x[0] === id)[4]));
-  fill($('#wingTips'), WING_TIPS, id => wingSet({ tipStyle: id }));
-  fill($('#wingEdges'), WING_EDGES, id => wingSet({ edge: id }));
-  for (const [key, label, min, max, step, when] of WING_ROWS) {
-    const row = document.createElement('label');
-    row.className = 'row'; row.dataset.when = when; row.dataset.key = key;
-    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
-    const inp = row.querySelector('input');
-    inp.addEventListener('pointerdown', () => checkpoint());
-    inp.addEventListener('input', () => { const n = BR.wingNode(wingBrush()); if (!n) return; n.params[key] = +inp.value; row.querySelector('output').textContent = inp.value; fontChanged(); nodeUI.refresh(); });
-    $('#wingRows').append(row);
-  }
-  for (const [key, label, on, hint] of WING_SWITCHES) {
-    const row = document.createElement('label');
-    row.className = 'row check'; row.title = hint;
-    row.innerHTML = `<input type="checkbox" data-key="${key}"><span>${label}</span>`;
-    row.querySelector('input').addEventListener('change', e => wingSet({ [key]: e.target.checked ? on : 0 }));
-    $('#wingChecks').append(row);
-  }
-  $('#wingMirror').addEventListener('change', e => { ui.mirror = e.target.checked; draw(); });
-  $('#wingNeg').addEventListener('change', e => { ui.neg = e.target.checked; draw(); });
-})();
-
-// Open the panel while a wing blade brush is in hand, close it otherwise, and show the current choices.
 // Wing blades are slender: picking the brush with a marker-sized tip in hand brings the size down once.
 let wingOn = false;
 function syncWing() {
   const on = !!wingBrush() && (tool === 'brush' || tool === 'line');
   if (on && !wingOn && ui.brushW > 0.7) { ui.brushW = 0.45; nodeUI.preview(); }
   wingOn = on;
-  if (layout.wing.open) { layout.wing.open = false; applyPanels(); saveUI(); }   // its controls live on the brush strip now; the panel no longer opens by itself
-  if (!on) return;
-  const p = wingP(), piece = ui.wing === 'wing' ? 'wing' : ui.wing === 'panel' ? 'panel' : ['strut', 'joint'].includes(ui.wing) ? '' : 'blade';
-  const mark = (sel, cur) => $$(sel + ' button').forEach(x => x.classList.toggle('on', x.dataset.el === cur));
-  mark('#wingEls', ui.wing);
-  $('#wingHint').textContent = (WING_ELS.find(x => x[0] === ui.wing) || WING_ELS[0])[2];
-  $('#wingDesigns').hidden = ui.wing !== 'wing'; mark('#wingDesigns', p.wing);
-  $('#wingPanels').hidden = ui.wing !== 'panel'; mark('#wingPanels', p.panel);
-  mark('#wingTips', p.tipStyle); mark('#wingEdges', p.edge);
-  const look = WING_LOOKS.find(l => Object.entries(l[4]).every(([k, v]) => p[k] === v));
-  mark('#wingLooks', look ? look[0] : null);
-  $$('#wingRows .row').forEach(r => {
-    const w = r.dataset.when, key = r.dataset.key;
-    r.hidden = w !== piece || (key === 'spread' && !['fan', 'crest'].includes(p.wing)) || (key === 'sweep' && !['comb', 'tier'].includes(p.wing)) || (key === 'falloff' && ['comb', 'tier'].includes(p.wing));
-    const inp = r.querySelector('input');
-    if (document.activeElement !== inp) inp.value = p[key];
-    r.querySelector('output').textContent = +(+p[key]).toFixed(3);
-  });
-  $$('#wingChecks input').forEach(c => { c.checked = p[c.dataset.key] > 0; });
-  $('#wingMirror').checked = ui.mirror;
-  $('#wingNeg').checked = ui.neg;
 }
 function syncElements() { syncCircuit(); syncIron(); syncWing(); }
 

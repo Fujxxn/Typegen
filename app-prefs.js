@@ -251,6 +251,19 @@ function setLabels(mode, keep = true) {
 }
 setLabels(labelsMode, false);
 $$('#pfLabels button').forEach(b => { b.onclick = () => setLabels(b.dataset.labels); });
+// Density: Compact (the default, Photoshop's sizes) or Comfortable (what is inside the windows drawn 12% larger;
+// styles.css, "density"). Kept in this browser.
+const DENSITY_KEY = 'typegen.density.v1';
+let densityMode = 'compact';
+try { if (localStorage.getItem(DENSITY_KEY) === 'comfy') densityMode = 'comfy'; } catch (e) { /* storage off */ }
+function setDensity(mode, keep = true) {
+  densityMode = mode;
+  document.body.classList.toggle('dens-comfy', mode === 'comfy');
+  $$('#pfDensity button').forEach(b => { const on = b.dataset.density === mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  if (keep) { try { localStorage.setItem(DENSITY_KEY, mode); } catch (e) { /* storage off */ } applyPanels(); }
+}
+setDensity(densityMode, false);
+$$('#pfDensity button').forEach(b => { b.onclick = () => setDensity(b.dataset.density); });
 $$('#prefsDlg .pf-nav button').forEach(b => { b.onclick = () => openPrefs(b.dataset.page); });
 
 function openPrefs(page = 'locks') {

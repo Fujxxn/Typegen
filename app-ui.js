@@ -77,6 +77,7 @@ function setTool(t) {
   syncElements();
   draw();
   if (typeof syncOptBar === 'function') syncOptBar();
+  if (designing() && layout.props && layout.props.open && typeof renderProps === 'function') renderProps();      // (Type shows what the Dynamic text bar does not, and that bar goes with the tool)
 }
 
 /* ----- one shared popup: main menu, right-click menu, tool flyouts ----- */
@@ -437,7 +438,7 @@ function menuItems(name) {
       !designing() && { label: 'Show effects while editing', checked: ui.fxEdit !== false, run: () => { ui.fxEdit = ui.fxEdit === false; draw(); } },      // (the typeface's Layer Style in the glyph editor)
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
-      designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); } },
+      designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); renderLayers(); } },
       designing() && { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus },
       designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)

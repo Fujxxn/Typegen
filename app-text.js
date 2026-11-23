@@ -1045,7 +1045,7 @@ function syncTextBar() {
 /* ----- the Dynamic Text bar: its settings beside the selected text, on the canvas ----- */
 // A small bar under the selected text layer (above it when there is no room below), where the eye already is. It
 // follows the box as the view moves and steps out of the way during a drag. Settings of one kind are behind one button.
-// View > Dynamic text bar turns it off (ui.textBar). Everything here is also in Properties > Type.
+// View > Dynamic text bar turns it off (ui.textBar); then Properties > Type shows its settings instead (dynBarOn).
 const DYN_ICONS = {
   '': '<path d="M4 4.5h8M8 4.5V12"/>',
   block: '<path d="M3 4.5h10" stroke-width="2.4"/><path d="M3 8h10" stroke-width="1.3"/><path d="M3 11.5h10" stroke-width="2"/>',
@@ -1175,8 +1175,10 @@ function dynBarBuild(l) {
 // shown, built and placed (drawDesignOverlay calls this every paint; syncTextBar when the mode, tool or selection changes)
 // what the bar and its open panel show of a layer: they are built again when this changes
 const dynSigOf = l => [l.id, dynPreview ? dynSig.split('|')[1] : textDyn(l) || '', l.blockFill || '', !!l.emph, l.bend || '', l.warp || '', l.pathPos || '', l.waves || 0, l.turns || 0, l.lineGap || 0, l.wordGap || 0, l.leading, l.tracking, l.bendAmt == null ? '' : l.bendAmt, l.warpAmt == null ? '' : l.warpAmt, l.warpSeed || 0].join('|');
+// the bar is on for the tool in hand: Properties > Type then leaves out what the bar holds (shape, its settings, spacing)
+function dynBarOn() { return designing() && ui.textBar !== false && (tool === 'move' || tool === 'text'); }
 function placeDynBar() {
-  const l = designing() && ui.textBar !== false && (tool === 'move' || tool === 'text') ? textTarget() : null;
+  const l = dynBarOn() ? textTarget() : null;
   const show = !!l && !l.locked && l.visible && !drag;
   if (dynPreview && (!show || dynPreview.l !== l)) dynPreviewEnd();
   dynBar.hidden = !show;

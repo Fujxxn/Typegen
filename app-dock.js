@@ -65,8 +65,12 @@ const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.ac
 const fitsAlone = c => c.slot.ids.length === 1 && PANEL_FIT.has(c.slot.ids[0]);
 // Every open place gets its minimum first; only the room left over is shared by the places' weights (f), so no window
 // is squeezed below its content and the column still adds up exactly.
+// A window with nothing to show (Properties of a layer that has no settings there) folds to its header, and its
+// height goes to the places round it; it opens again by itself when there is something (emptyPanels, renderProps).
+const emptyPanels = new Set();
+const slotEmpty = c => emptyPanels.has(c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]);
 function slotHeights(cols, total, w = 0) {
-  const open = cols.map(c => !c.slot.folded);
+  const open = cols.map(c => !c.slot.folded && !slotEmpty(c));
   const mins = () => cols.map((c, k) => open[k] ? slotMin(c, w) : SLOT_HEAD);
   const sum = a => a.reduce((x, y) => x + y, 0);
   // when they do not all fit, the least needed fold first (Colours before Layers and Properties), lowest first among
@@ -87,8 +91,7 @@ function slotHeights(cols, total, w = 0) {
 }
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: false, x: 16, y: -1 },
-  brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
-  wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 },
+  brush: { open: false, x: 70, y: 70 }, material: { open: false, x: 16, y: 110 },
   layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
@@ -555,10 +558,10 @@ function deleteLayout(name) {
 const WINDOW_KEYS = { layers: 'Y', brush: 'N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
 const windowKey = id => (id === 'preview' && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool in Design; M opens Material in Lettering)
 function windowMenuItems() {
-  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
+  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours' };
   const saved = Object.keys(savedLayouts());
   return [
-    ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
+    ...PANEL_IDS.filter(available).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
     'sep',
     ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
     ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),

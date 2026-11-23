@@ -1194,9 +1194,12 @@
       need(after > before + 400, 'the text does not show on the canvas (' + before + ' -> ' + after + ' dark px)');
       // Properties: Type section; the Processor: add a drop shadow and a material
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Type'), 'no Type section in Properties');
-      const sizeRow = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Size"]'));
-      sizeRow.querySelector('input[type=range]').value = 120; sizeRow.querySelector('input[type=range]').dispatchEvent(new Event('input', { bubbles: true }));
-      need(Math.abs(tl.size * 30 - 120) < 0.6, 'the Size slider did not size the text: ' + tl.size * 30);
+      // font, style and size are on the options bar only (Properties > Type does not repeat them)
+      need(!$$('#lyProps .ly-prow').some(r => r.querySelector('.ly-ico[data-label="Size"], .ly-ico[data-label="Font"]')), 'Properties > Type repeats the options bar (font / size)');
+      const sizeIn = $('#textBar input[type=number]');
+      need(sizeIn, 'no Size field on the text options bar');
+      sizeIn.value = 120; sizeIn.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(tl.size * 30 - 120) < 0.6, 'the options bar Size did not size the text: ' + tl.size * 30);
       T.openFx({ kind: 'layer', layer: tl }); await wait(30);      // (effects: the Layer Style window, app-fx.js)
       const tickFx = name => { const r = [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name); need(r, 'the Layer Style window has no "' + name + '"'); r.querySelector('input[type=checkbox]').click(); };
       tickFx('Drop Shadow'); tickFx('Material');
@@ -2460,8 +2463,14 @@
       res.after = { bw: Math.round(box.bw * z) };
       // dynamic text: with Fit on, the size is worked out from the box; more text or a smaller box makes the letters smaller
       T.selectLayer(box.id); await wait(80);
+      // with the Dynamic text bar on, Type leaves out what the bars hold (the font is on the options bar, the shape on
+      // the Dynamic text bar); with it off, the shape menu is back in Type
+      const barOn = T.ui.textBar !== false;
+      T.ui.textBar = true; T.renderProps();
+      need(!$$('#lyProps select').some(b => /^Dynamic text/.test(b.title)) && !$('#lyProps .ly-prow .font-pick, #lyProps [title="Font"]'), 'Properties > Type repeats the options bar or the Dynamic text bar');
+      T.ui.textBar = false; T.renderProps();
       const dynSel = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title));
-      need(dynSel, 'no Dynamic text menu in Properties > Type');
+      need(dynSel, 'no Dynamic text menu in Properties > Type (Dynamic text bar off)');
       const setDyn = async v => { const el = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title)); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(80); };
       box.bw = 12; box.bh = 6; box.text = 'Fit me'; await setDyn('fit');
       const lay1 = T.textLayout(box), s1 = box.size;
@@ -2573,6 +2582,7 @@
       T.selectLayer(box.id); await wait(80);
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Letters'), 'no Letters section in Properties');
       // the Dynamic Text bar: beside the selected text on the canvas; a press sets the shape, with what belongs to it
+      T.ui.textBar = barOn !== false;
       T.setTool('move'); T.refresh(); await wait(80);
       const bar = $('#dynBar'), bb = () => bar.getBoundingClientRect();
       const menu = async id => { const m = bar.querySelector('button[data-menu="' + id + '"]'); need(m, 'the Dynamic Text bar has no ' + id + ' button'); m.click(); await wait(80); return $('#dynPop'); };
@@ -2598,7 +2608,7 @@
       need(!box.shape && !box.fit && !bar.querySelector('button[data-menu="opts"]'), 'the bar did not turn dynamic text off');
       delete box.blockFill;
       // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
-      await setDyn('');
+      delete box.shape; delete box.fit;      // (already off by the bar; Properties shows no shape menu while the bar is on)
       Object.assign(box, { text: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen', size: 1, bw: 12, bh: 40, align: 'justify' });
       const jl = T.textLayout(box);
       need(jl.lines.length > 2 && !jl.over, 'the paragraph did not wrap in its box');
