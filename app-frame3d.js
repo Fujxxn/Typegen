@@ -490,6 +490,7 @@ function f3dDelete() {
   f3dChanged();
 }
 function f3dMenu(x, y) {
+  if (f3dPlug('ctxMenu', x, y)) return;      // (a plugin's own menu: Edit Mode's)
   const has = f3dSelObjs().length > 0;
   openPop([
     { label: 'Add', kbd: 'Shift A', more: true, run: () => f3dAddMenu(x, y) },

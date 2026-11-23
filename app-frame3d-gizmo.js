@@ -21,9 +21,9 @@ function f3dGzCanvas() {
 }
 // the handles on screen: { kind, axis, plane, ... } with what is needed to draw and hit them
 function f3dGzParts() {
-  const os = f3dSelObjs();
+  const os = f3dModalSel();
   if (!os.length || f3dGzMode() === 'none') return [];
-  const cam = F3D.cam, c = (typeof f3dPivotCentre === 'function' && f3dPivotCentre(os)) || f3dCentre(), s0 = TGCam3D.toScreen(cam, c);
+  const cam = F3D.cam, c = f3dPlug('pivot', os) || f3dMedian(os), s0 = TGCam3D.toScreen(cam, c);
   if (!s0) return [];
   const o = [s0[0], s0[1]], depth = s0[2], k = TGCam3D.pxSize(cam, depth), out = [];
   const dir2 = a => { const p = TGCam3D.toScreen(cam, c.map((v, i) => v + a[i] * k * F3D_GZ_LEN)); return p ? [p[0] - o[0], p[1] - o[1]] : [0, 0]; };

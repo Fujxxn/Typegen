@@ -24,13 +24,17 @@ function f3dViewDir(cam, p) {
   const e = v3add(cam.target, v3mul(TGGL3D.qApply(TGCam3D.math.qInv(cam.rot), [0, 0, 1]), cam.dist));
   return v3unit(v3sub(p, e));
 }
+// what Move / Rotate / Scale works on: the selected objects, or what a plugin hands over instead (Edit Mode: one
+// stand-in { id, pos, rot, scale } per selected vertex, in world space; its modalSync(m) writes them back)
+function f3dModalSel() { return f3dPlug('modalItems') || f3dSelObjs(); }
+const f3dMedian = os => os.length ? [0, 1, 2].map(k => os.reduce((s, o) => s + o.pos[k], 0) / os.length) : null;
 function f3dModalStart(kind) {
   if (!F3D || F3D.modal) return;
-  const os = f3dSelObjs();
+  const os = f3dModalSel();
   if (!os.length) return f3dHint();
-  const centre = f3dPlug('pivot', os) || f3dCentre(), at = TGCam3D.toScreen(F3D.cam, centre);      // (a plugin may pick the pivot point)
+  const centre = f3dPlug('pivot', os) || f3dMedian(os), at = TGCam3D.toScreen(F3D.cam, centre);      // (a plugin may pick the pivot point)
   F3D.modal = {
-    kind, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
+    kind, items: os, localRot: f3dPlug('localRot') || null, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
     centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
     orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])),
     con: f3dPlug('moveCon', kind), indiv: !!f3dPlug('indiv'), precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: TGGL3D.gridStep(F3D.cam),
@@ -63,7 +67,7 @@ function f3dModalMouse(xy, e) {
 function f3dConAxes(m) {
   if (!m.con) return null;
   const a = f3dLayer().scene.objects.find(o => o.id === F3D.active) || f3dSelObjs()[0];
-  const R = m.con.local && a ? m.orig.get(a.id)?.rot || a.rot : [0, 0, 0, 1];
+  const R = m.con.local ? m.localRot || (a ? m.orig.get(a.id)?.rot || a.rot : [0, 0, 0, 1]) : [0, 0, 0, 1];
   return { x: TGGL3D.qApply(R, F3D_AXES.x), y: TGGL3D.qApply(R, F3D_AXES.y), z: TGGL3D.qApply(R, F3D_AXES.z) };
 }
 function f3dTyped(m) {
@@ -79,8 +83,9 @@ function f3dNearestOnAxis(cam, c, a, v) {
 function f3dModalUpdate() {
   const m = F3D.modal, l = f3dLayer(), cam = F3D.cam, Q = TGCam3D.math;
   if (!m || !l) return;
-  for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) { o.pos = or.pos.slice(); o.rot = or.rot.slice(); o.scale = or.scale.slice(); } }
-  const each = fn => { for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) fn(o, or); } };
+  const list = m.items || l.scene.objects;
+  for (const o of list) { const or = m.orig.get(o.id); if (or) { o.pos = or.pos.slice(); o.rot = or.rot.slice(); o.scale = or.scale.slice(); } }
+  const each = fn => { for (const o of list) { const or = m.orig.get(o.id); if (or) fn(o, or); } };
   const axes = f3dConAxes(m), typed = f3dTyped(m), con = m.con;
   const conAxis = con && !con.plane ? axes[con.axis] : null, planeN = con && con.plane ? axes[con.axis] : null;
   const planeAxes = con && con.plane ? ['x', 'y', 'z'].filter(k => k !== con.axis).map(k => axes[k]) : null;
@@ -161,6 +166,7 @@ function f3dModalUpdate() {
       o.scale = sc; o.pos = v3add(pc, off);
     });
   }
+  f3dPlug('modalSync', m);
   f3dTag(); draw();
 }
 function f3dModalLines() {
@@ -216,6 +222,7 @@ function f3dModalEnd(keep) {
   F3D.modal = null;
   F3D.el.style.cursor = 'default';
   if (!l) return;
+  if (f3dPlug('modalEnd', m, keep)) { f3dChanged(keep); f3dSideSync(); return; }      // (a plugin's own stand-ins)
   const now = new Map(l.scene.objects.filter(o => m.orig.has(o.id)).map(o => [o.id, { pos: o.pos, rot: o.rot, scale: o.scale }]));
   for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) Object.assign(o, { pos: or.pos.slice(), rot: or.rot.slice(), scale: or.scale.slice() }); }
   if (keep) {

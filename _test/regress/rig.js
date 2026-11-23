@@ -3074,9 +3074,9 @@
         need(U && U.hdr.isConnected && U.shelf.isConnected && U.nav.isConnected, 'the Blender interface is not shown in a new frame');
         { const L = fu(), cr = $('#cv').getBoundingClientRect(), er = F3D.el.getBoundingClientRect(), want = [cr.left + T.view.x + L.x * T.view.z, cr.top + T.view.y + L.y * T.view.z, L.w * T.view.z, L.h * T.view.z];
           need([er.left, er.top, er.width, er.height].every((v, i) => Math.abs(v - want[i]) < 1.5), 'the work overlay is not on its frame: ' + [er.left, er.top, er.width, er.height].map(Math.round) + ' vs ' + want.map(Math.round)); }
-        const names = [...U.hdr.querySelectorAll('button')].slice(0, 4).map(b => b.textContent);
-        need(names.join() === 'View,Select,Add,Object', 'header menus: ' + names);
-        U.hdr.querySelector('button').click(); await wait(20);
+        const names = [...U.hdr.children].filter(b => b.tagName === 'BUTTON').slice(0, 5).map(b => b.textContent);      // (the mode button first: app-frame3d-mesh.js)
+        need(names.join() === 'Object Mode ▾,View,Select,Add,Object', 'header menus: ' + names);
+        [...U.hdr.children].find(b => b.textContent === 'View').click(); await wait(20);
         const items = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].map(b => b.textContent);
         need(items.some(t => /Frame All/.test(t)) && items.some(t => /Set Camera from View/.test(t)), 'the View menu lacks its items: ' + items.slice(0, 6));
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -3100,7 +3100,7 @@
         U.ball.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
         U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
         need(F3D.cam.rot.some((v, i) => Math.abs(v - q0[i]) > 1e-3), 'dragging the axis ball did not orbit');
-        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && U.hdr.querySelectorAll('button').length === 4, 'the interface is not the streamlined set: menus, five tools, the ball');
+        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && U.hdr.querySelectorAll(':scope > button:not(.f3d-mode)').length === 4, 'the interface is not the streamlined set: menus, five tools, the ball');
         f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
         f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
       }
@@ -3189,6 +3189,66 @@
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
       // for the screenshot: a Move locked to X, its glowing axis line
       { const sc = TGCam3D.toScreen(F3D.cam, lw.pos); F3D.last = sc.slice(0, 2); key('g'); key('x'); F3D.el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: F3D.el.getBoundingClientRect().left + sc[0] + 40, clientY: F3D.el.getBoundingClientRect().top + sc[1], pointerId: 9 })); need(F3D.glow && F3D.modal && F3D.modal.con, 'the axis line layer is missing'); }
+      res.ok = true;
+    } else if (scene === 'frame3d-mesh') {
+      // Object / Edit Mode (app-frame3d-mesh.js): Tab turns the cube into a welded mesh (8 vertices, 6 faces, all
+      // selected); face select, a click picks the face under the pointer; E extrudes along its normal (one undo step
+      // with the move), G Z on vertices, X › Faces, M merges, the header's mode button, saved and loaded, Tab back
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-mesh: ' + msg); };
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'mesh', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: null, bg: '#ffffff', layers: [] } })); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      newFrame3d(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), ob = () => fr().scene.objects[0], el = F3D.el, r = el.getBoundingClientRect();
+      const key = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? (/[0-9]/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()) : k), bubbles: true, cancelable: true, ...more }));
+      const ptr = (type, x, y, more = {}) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y, pointerId: 7, ...more }));
+      const click = (x, y, more) => { ptr('pointerdown', x, y, more); ptr('pointerup', x, y, more); };
+      F3D.sel = new Set([ob().id]); F3D.active = ob().id;
+      const h0 = T.hist.length;
+      key('Tab', { code: 'Tab' });
+      need(F3D.me && ob().type === 'mesh' && ob().mesh.pos.length === 24 && new Set(ob().mesh.fg).size === 6, 'Tab did not make an 8-vertex, 6-face mesh: ' + ob().type);
+      need(F3D.me.sel.size === 8 && T.hist.length === h0 + 1, 'Edit Mode did not start with everything selected, as one undo step');
+      need(/Edit Mode/.test(F3D.text.textContent) && /Faces 6\/6/.test(F3D.text.textContent), 'the tag does not say Edit Mode: ' + F3D.text.textContent);
+      const modeBtn = F3D.ui && F3D.ui.hdr.querySelector('.f3d-mode');
+      need(!F3D.ui || (modeBtn && /Edit Mode/.test(modeBtn.textContent)), 'the header has no mode button');
+      need(F3D.meCv && F3D.meCv.isConnected, 'no vertex / edge layer over the frame');
+      // face select; click the top face (seen from above: the default view looks down on the cube)
+      fr().scene.gizmo = 'none';      // (the gizmo sits on the selection's centre and would take the click)
+      key('3', { code: 'Digit3' });
+      const top = TGCam3D.toScreen(F3D.cam, [0, 0, 1]);
+      click(top[0], top[1]);
+      const tv = [...F3D.me.sel].map(i => ob().mesh.pos[i * 3 + 2]);
+      need(F3D.me.sel.size === 4 && tv.every(z => Math.abs(z - 1) < 1e-6), 'the click did not pick the top face: ' + tv);
+      // E: extrude, moving along the face's normal; typed 1, Enter
+      const h1 = T.hist.length;
+      key('e'); need(F3D.modal && F3D.modal.con && F3D.modal.con.axis === 'z', 'E did not start a move along the normal');
+      key('1'); key('Enter');
+      const zs = ob().mesh.pos.filter((v, i) => i % 3 === 2);
+      need(ob().mesh.pos.length === 36 && Math.max(...zs) > 1.999 && Math.max(...zs) < 2.001 && new Set(ob().mesh.fg).size === 10, 'E 1 did not make a box twice as tall: top ' + Math.max(...zs));
+      need(T.hist.length === h1 + 1, 'extrude and its move are not one undo step: ' + (T.hist.length - h1));
+      // G Z on the selected vertices
+      key('g'); key('z'); key('0'); key('.'); key('5'); key('Enter');
+      need(Math.abs(Math.max(...ob().mesh.pos.filter((v, i) => i % 3 === 2)) - 2.5) < 1e-6, 'G Z .5 did not lift the face');
+      // undo goes back through them, Edit Mode stays
+      key('z', { ctrlKey: true }); need(F3D.me && Math.abs(Math.max(...ob().mesh.pos.filter((v, i) => i % 3 === 2)) - 2) < 1e-6, 'Ctrl Z did not undo the move');
+      key('y', { ctrlKey: true });
+      // M › At Center on the top face: a pyramid
+      key('m'); await wait(20);
+      const merge = [...document.querySelectorAll('#pop button, #pop [role="menuitem"], #pop .item')].find(b => /At Center/.test(b.textContent));
+      need(merge, 'M did not open the merge menu'); merge.click(); await wait(20);
+      need(ob().mesh.pos.length === 27 && F3D.me.sel.size === 1, 'merge at centre did not make one tip: ' + ob().mesh.pos.length / 3);
+      // X › Faces on vertex select: the tip and its faces go
+      key('1', { code: 'Digit1' }); key('x'); await wait(20);
+      const vb = [...document.querySelectorAll('#pop button, #pop [role="menuitem"], #pop .item')].find(b => /^\s*Vertices/.test(b.textContent));
+      need(vb, 'X did not open the delete menu'); vb.click(); await wait(20);
+      need(ob().mesh.pos.length === 24, 'deleting the tip left ' + ob().mesh.pos.length / 3 + ' vertices');
+      // saved and loaded: the faces stay
+      const back = f3dClean(JSON.parse(JSON.stringify(fr().scene))).objects[0];
+      need(back.mesh.fg && back.mesh.fg.length === back.mesh.idx.length / 3, 'saving lost the faces');
+      // A, Tab back to Object Mode; G moves the object again
+      key('a'); need(F3D.me.sel.size === 8, 'A did not select all');
+      key('Tab', { code: 'Tab' }); need(!F3D.me && F3D.sel.has(ob().id), 'Tab did not go back to Object Mode');
+      key('g'); key('x'); key('1'); key('Enter'); need(ob().pos[0] === 1, 'G in Object Mode did not move the object');
+      key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
