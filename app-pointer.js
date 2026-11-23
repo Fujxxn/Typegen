@@ -444,6 +444,8 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && (tool === 'board' || tool === 'move') && boardDown(p, e)) return;        // an artboard: draw, select, move, resize
   if (designing() && tool === 'board') return;
   if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)
+  if (designing() && shpDotDown(p, e)) return;                                      // the selected shape's dot (app-shapes.js)
+  if (designing() && tool === 'shapes') { const s = selMedia(); if (!(s && s.kind === 'shape' && cornerAt(p, s) >= 0 && mediaDown(p, e))) shpNewDown(p, e); return; }      // a shape layer: drag its box; the selected one's frame handles resize it
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') {                                             // place or edit text; a handle of the selected text box resizes it
     const s = selMedia();
@@ -578,6 +580,8 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (drag && drag.k === 'board') return boardDragMove(gpos(e), e);
   if (drag && drag.k === 'f3dnew') return f3dNewMove(gpos(e), e);
+  if (drag && drag.k === 'shpdot') return shpDotMove(gpos(e), e);
+  if (drag && drag.k === 'shpnew') return shpNewMove(gpos(e), e);
   if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
@@ -592,6 +596,7 @@ cv.addEventListener('pointermove', e => {
     const bc = !zoomKey && !spaceDown && designing() ? guideCursor(p) || boardCursor(p) : null;
     cv.style.cursor = bc ? bc : zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'text' && designing() && textTarget() && cornerAt(p, selMedia()) >= 0 ? designCursor(p) : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
+    if (designing() && shpHover(p)) cv.style.cursor = 'grab';      // the selected shape's dot (app-shapes.js)
     drawSoon();
     return;
   }

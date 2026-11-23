@@ -23,7 +23,7 @@ function setDesignUI(o) {
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
-const isBox = l => l.kind === 'media' || l.kind === 'text' || l.kind === 'frame3d';
+const isBox = l => l.kind === 'media' || l.kind === 'text' || l.kind === 'frame3d' || l.kind === 'shape';
 const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
@@ -326,6 +326,8 @@ function paintLayer(c, l, forExport, plain) {
     }
   } else if (l.kind === 'frame3d') {
     moving = f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null);      // (a 3D frame: app-frame3d.js)
+  } else if (l.kind === 'shape') {
+    shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null);      // (a live shape: app-shapes.js)
   } else {
     const src = mediaFrame(l, forExport);
     if (src) {
@@ -358,8 +360,8 @@ function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
   if (!map) return null;
   let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
-  if (l.kind === 'media' || l.kind === 'frame3d') {
-    tex = l.kind === 'media' ? mediaFrame(l, forExport) : f3dImage(l, Math.max(k, 1), forExport);
+  if (l.kind === 'media' || l.kind === 'frame3d' || l.kind === 'shape') {
+    tex = l.kind === 'media' ? mediaFrame(l, forExport) : l.kind === 'shape' ? shpImage(l, Math.max(k, 1)) : f3dImage(l, Math.max(k, 1), forExport);
     if (!tex) return null;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
     fx = !!l.flipX; fy = !!l.flipY; moving = l.kind === 'media' && mediaMoves(l);
@@ -591,6 +593,7 @@ function drawDesignOverlay() {
   if (drag && drag.k === 'f3dnew') f3dNewOverlay();                     // a 3D frame being drawn (app-frame3d.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
+  shpOverlay();                         // a shape's dot, its hints and the drag's guides; a shape being drawn (app-shapes.js)
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
   sizePillEnd();
   drawRulers();
@@ -957,6 +960,7 @@ function duplicateLayer(id) {
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
     : l.kind === 'frame3d' ? { ...l, id: layerId('F'), scene: JSON.parse(JSON.stringify(l.scene)), x: l.x + 1, y: l.y + 1 }
+    : l.kind === 'shape' ? { ...l, id: layerId('S'), shape: JSON.parse(JSON.stringify(l.shape)), x: l.x + 1, y: l.y + 1 }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
   for (const k of ['relight', 'lightFrom', 'occlude', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';

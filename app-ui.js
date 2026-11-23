@@ -36,17 +36,18 @@ const ICONS = {
   text: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
   frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
+  shapes: '<rect x="2" y="2" width="12" height="12" rx="4"/><circle cx="11.2" cy="4.8" r="1.4"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box; drag its dot (Alt tail, Ctrl hole, Ctrl Alt notch)', 'U'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d'] };
+const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'shapes'] };
 const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
@@ -59,7 +60,7 @@ function setTool(t) {
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
   if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
   if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
-  if ((t === 'board' || t === 'frame3d') && !designing()) t = 'brush';                          // (artboards and 3D frames too)
+  if ((t === 'board' || t === 'frame3d' || t === 'shapes') && !designing()) t = 'brush';                          // (artboards and 3D frames too)
   if (t !== 'board' && t !== 'move' && typeof clearBoardSel === 'function') clearBoardSel();
   if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();
@@ -833,6 +834,7 @@ document.addEventListener('keydown', e => {
   // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
+  if (k === 'u' && designing()) return setTool('shapes');      // (design mode: U makes shape layers, as in Photoshop; elsewhere the Shape brush)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');

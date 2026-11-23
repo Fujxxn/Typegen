@@ -2146,6 +2146,81 @@
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
       need(document.querySelectorAll('.stk-lib .stk-shelf').length === 7 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+    } else if (scene === 'shapes') {
+      // shape layers (app-shapes.js, liveshape.js): the Shape layer tool drags a box; the one dot: in = rounder (a stop), around =
+      // sides, Alt = tail, Ctrl = hole, Ctrl Alt = notch, each one undo step; a held Ctrl near the shape opens the panel on Hole and
+      // letting go closes it; a held dot keeps the whole panel, whose chips work; the project keeps it; SVG has it as a path; U
+      const need = (ok, msg) => { if (!ok) throw new Error('shapes: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'shapes', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
+        { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const cvs = $('#cv'), cr = cvs.getBoundingClientRect();
+      const ev = (type, x, y, more = {}) => cvs.dispatchEvent(new PointerEvent(type, { clientX: cr.left + x, clientY: cr.top + y, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 4, bubbles: true, cancelable: true, ...more }));
+      const dragOn = async (pts, more = {}) => { ev('pointerdown', pts[0][0], pts[0][1], more); for (const p of pts.slice(1)) { ev('pointermove', p[0], p[1], more); await wait(5); } const z = pts[pts.length - 1]; ev('pointerup', z[0], z[1], more); await wait(30); };
+      const line = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+      // the tool: U in design mode; a dragged box with Shift is square
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', bubbles: true })); await wait(20);
+      need(T.tool === 'shapes', 'U did not pick the Shape layer tool: ' + T.tool);
+      const h0 = T.hist.length;
+      await dragOn(line([300, 250], [430, 360]), { shiftKey: true });
+      const sh = () => T.font.design.layers.find(l => l.kind === 'shape');
+      need(sh(), 'dragging a box made no shape layer');
+      need(Math.abs(sh().w - sh().h) < 1e-6 && Math.abs(sh().w * T.view.z - 130) < 2, 'Shift did not make a 130 px square: ' + sh().w * T.view.z + ' x ' + sh().h * T.view.z);
+      need(T.hist.length === h0 + 1 && shpTarget() === sh(), 'a new shape is not one undo step, or not selected with its dot');
+      const dot = () => shpDotAt(sh()), cen = () => { const l = sh(); return [T.view.x + (l.x + l.w / 2) * T.view.z, T.view.y + (l.y + l.h / 2) * T.view.z]; };
+      const R = () => Math.max(shpGeom(sh()).dot.r * T.view.z, 30), toward = (k, px) => { const d = dot(), c = cen(), l = Math.hypot(d[0] - c[0], d[1] - c[1]); return [d[0] + (c[0] - d[0]) / l * px * k, d[1] + (c[1] - d[1]) / l * px * k]; };
+      // in: rounder, into a stop; one undo step
+      let h = T.hist.length;
+      await dragOn(line(dot(), toward(1, 0.7 * 0.5 * R())));
+      res.round = sh().shape.v;
+      need(TGLiveShape.STOPS.v.includes(sh().shape.v) && sh().shape.v < 0, 'dragging in did not stop at a rounder stop: ' + sh().shape.v);
+      need(T.hist.length === h + 1, 'the drag made ' + (T.hist.length - h) + ' undo steps');
+      await dragOn(line(dot(), toward(1, 200)));
+      need(sh().shape.v === -1.3 && shpName(sh()) === 'Circle', 'all the way in is not a circle: ' + sh().shape.v + ' ' + shpName(sh()));
+      // around: more sides
+      { const c = cen(), d = dot(), r = Math.hypot(d[0] - c[0], d[1] - c[1]), a0 = Math.atan2(d[1] - c[1], d[0] - c[0]);
+        await dragOn(Array.from({ length: 14 }, (_, i) => [c[0] + Math.cos(a0 + i * 0.05) * r, c[1] + Math.sin(a0 + i * 0.05) * r])); }
+      need(sh().shape.n === 6, 'dragging around 37° did not give 6 sides: ' + sh().shape.n);
+      // Alt: a tail under the pointer; Ctrl: a hole; Ctrl Alt: a notch
+      sh().shape = { ...sh().shape, n: 4, v: -0.5 };
+      { const c = cen(); await dragOn(line(dot(), [c[0] - 30, c[1] + 140]), { altKey: true }); }
+      need(sh().shape.tail && shpName(sh()) === 'Speech bubble', 'Alt + drag gave no speech bubble: ' + shpName(sh()));
+      { const c = cen(); await dragOn(line(dot(), [c[0] + 5, c[1] + 10]), { altKey: true }); }
+      need(!sh().shape.tail, 'letting go of the tail inside the shape kept it');
+      await dragOn(line(dot(), toward(1, 0.35 * R())), { ctrlKey: true });
+      need(sh().shape.hole === 0.35, 'Ctrl + drag in did not make a thick hole: ' + sh().shape.hole);
+      sh().shape = { ...sh().shape, hole: 0, v: 0 };
+      await dragOn(line(dot(), toward(1, 0.4 * R())), { ctrlKey: true, altKey: true });
+      need(sh().shape.notch === 0.4, 'Ctrl Alt + drag in did not notch it: ' + sh().shape.notch);
+      // a held Ctrl near the shape: the panel on Hole; let go: closed
+      { const c = cen(); ev('pointermove', c[0], c[1], { buttons: 0 }); }
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true, bubbles: true })); await wait(420);
+      const P = $('#shpPanel');
+      need(P && P.classList.contains('show') && P.querySelector('.row.hot').dataset.c === 'hole', 'holding Ctrl did not open the panel on Hole');
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true })); await wait(20);
+      need(!P.classList.contains('show'), 'letting go of Ctrl did not close the panel');
+      // a held dot: the whole panel, kept; a chip; Esc closes
+      { const d = dot(); ev('pointerdown', d[0], d[1]); await wait(480); ev('pointerup', d[0], d[1]); await wait(20); }
+      need(P.classList.contains('show') && shpPanel.pinned && !P.querySelector('.row.hot'), 'holding the dot did not keep the whole panel open');
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="cV"] button')].find(b => b.textContent === 'Star').click(); await wait(20);
+      need(sh().shape.v === 0.38 && T.hist.length === h + 1, 'the Star chip did not make a star in one undo step');
+      need(P.querySelector('[data-r="name"]').textContent === shpName(sh()), 'the panel does not name the shape');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
+      need(!P.classList.contains('show'), 'Esc did not close the kept panel');
+      // undo walks back; the project keeps the shape; SVG has it as a vector path
+      T.undo(); await wait(20);
+      need(sh().shape.v === 0, 'Ctrl Z did not take the star back: ' + sh().shape.v);
+      res.name = shpName(sh());
+      const again = JSON.parse(T.serialize()), ls = again.design.layers.find(l => l.kind === 'shape');
+      need(ls && ls.shape && ls.shape.notch === 0.4 && ls.color, 'the project does not keep the shape');
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      need(sh() && sh().shape.notch === 0.4, 'loading lost the shape');
+      need(svgVector(sh()) && /^M[\d.\- L]+Z$/.test(svgD(sh())), 'SVG does not write the shape as a path');
+      const png = T.designPNG(1), px = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] < 140) ink++;
+      need(ink > 2000, 'the shape is not in the picture: ' + ink + ' orange pixels');
+      res.pixels = ink;
     } else if (scene === 'frame3d') {
       // 3D frames (app-frame3d.js, gl3d.js, cam3d.js): File › New 3D frame, drawn by WebGL into its box, working inside it
       // (Shift A, G / R / S with an axis and a typed number, X, undo), its keys kept from the design, the camera saved, Esc
@@ -2239,7 +2314,21 @@
       need(T.hist.length === hc, 'navigating made undo steps');
       k('x'); await wait(20);
       need(objs().length === 1, 'X did not delete the sphere');
+      // fit to view, locked (Ctrl Alt Space / the Fit chip): the frame fills the view and stays fitted; unlock or leave restores the view
+      const v0 = { x: T.view.x, y: T.view.y, z: T.view.z }, hf = T.hist.length;
+      k(' ', { code: 'Space', ctrlKey: true, altKey: true }); await wait(60);
+      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'Ctrl Alt Space did not lock the frame to the view');
+      const fitted = () => { const q = F3D.el.getBoundingClientRect(), w = cv.getBoundingClientRect(), ins = insets(); return Math.max(q.width / (w.width - ins.l - ins.r - 16), q.height / (w.height - ins.t - ins.b - 24)); };
+      need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
+      T.view.z *= 0.5; T.view.x += 200; await wait(80);
+      need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
+      need(T.hist.length === hf, 'fitting made undo steps');
+      F3D.fitBtn.click(); await wait(30);
+      need(!F3D.fit && Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.x - v0.x) < 1e-6, 'unlocking did not put the view back');
+      F3D.fitBtn.click(); await wait(30);
+      need(F3D.fit, 'the Fit chip did not lock');
       k('Escape'); await wait(30);
+      need(Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.y - v0.y) < 1e-6, 'leaving a locked frame did not put the view back');
       need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame');
       const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
       let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 60 && d[i] < 245 && Math.abs(d[i] - d[i + 2]) < 30) lit++;
@@ -2314,19 +2403,6 @@
       T.setMode('design'); fitView(); await wait(20);
       const sp = p => [T.view.x + p[0] * T.view.z, T.view.y + p[1] * T.view.z];
       const a = sp([0, 0]), b = sp([90002, 40000]);
-      // fit to view, locked (Ctrl Alt Space / the Fit chip): the frame fills the view and stays fitted; unlock or leave restores the view
-      const v0 = { x: T.view.x, y: T.view.y, z: T.view.z }, hf = T.hist.length;
-      k(' ', { code: 'Space', ctrlKey: true, altKey: true }); await wait(60);
-      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'Ctrl Alt Space did not lock the frame to the view');
-      const fitted = () => { const q = F3D.el.getBoundingClientRect(), w = cv.getBoundingClientRect(), ins = insets(); return Math.max(q.width / (w.width - ins.l - ins.r - 16), q.height / (w.height - ins.t - ins.b - 24)); };
-      need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
-      T.view.z *= 0.5; T.view.x += 200; await wait(80);
-      need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
-      need(T.hist.length === hf, 'fitting made undo steps');
-      F3D.fitBtn.click(); await wait(30);
-      need(!F3D.fit && Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.x - v0.x) < 1e-6, 'unlocking did not put the view back');
-      F3D.fitBtn.click(); await wait(30);
-      need(F3D.fit, 'the Fit chip did not lock');
       need(a[0] > 0 && a[0] < cw && b[0] > 0 && b[0] < cw && a[1] > 0 && a[1] < chh && b[1] > 0 && b[1] < chh, 'Fit does not show both ends: ' + a + ' / ' + b);
       res.fitPct = +pct().toPrecision(3);
       // Ctrl + click on the far layer's eye

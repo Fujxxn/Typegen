@@ -567,6 +567,8 @@ function endDrag(ev) {
   if (d.k === 'media') return mediaDragEnd(d);
   if (d.k === 'board') return boardDragEnd(d);
   if (d.k === 'f3dnew') return f3dNewEnd(d);
+  if (d.k === 'shpdot') return shpDotEnd(d);
+  if (d.k === 'shpnew') return shpNewEnd(d);
   if (d.k === 'guide') return guideDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }

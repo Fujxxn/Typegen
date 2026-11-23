@@ -82,6 +82,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapes.js` | 392 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… _(not in index.html)_ |
+| `model-io.js` | 405 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -614,3 +616,23 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
+
+### mesh3d.js
+
+- 5–72  rings  _(68 lines)_
+- 73–210  ear clipping with holes  _(138 lines)_
+- 211–242  offset and bevel profile  _(32 lines)_
+- 243–296  extrude  _(54 lines)_
+  - 263–287  sides: a quad grid per ring, shaded smooth like Blender  _(25 lines)_
+  - 288–296  caps  _(9 lines)_
+- 297–327  Typegen paths to rings  _(31 lines)_
+
+### model-io.js
+
+- 7–18  colour  _(12 lines)_
+- 19–22  axes  _(4 lines)_
+- 23–78  matrices (column-major, as glTF)  _(56 lines)_
+- 79–120  mesh helpers  _(42 lines)_
+- 121–198  OBJ + MTL  _(78 lines)_
+- 199–342  glTF / GLB reading  _(144 lines)_
+- 343–405  GLB writing  _(63 lines)_

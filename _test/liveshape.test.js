@@ -1,0 +1,49 @@
+// liveshape.js: live shape geometry, names, the dot, cleaning
+const test = require('node:test'), assert = require('node:assert');
+const L = require('../liveshape.js');
+const B = { cx: 0, cy: 0, w: 1, h: 1 };
+const area = c => { let a = 0; for (let i = 0; i < c.length; i++) { const p = c[i], q = c[(i + 1) % c.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+const bounds = c => c.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+
+test('a square fills its box; fully round it is a circle', () => {
+  const sq = L.contours(B, { n: 4, v: 0 });
+  assert.ok(Math.abs(area(sq.outer) - 4) < 1e-6);
+  assert.deepStrictEqual(bounds(sq.outer).map(v => +v.toFixed(6)), [-1, -1, 1, 1]);
+  const ci = L.contours(B, { n: 4, v: -1 });
+  assert.ok(Math.abs(area(ci.outer) - Math.PI) < 0.02, 'area ' + area(ci.outer));
+  assert.strictEqual(L.name(B, { n: 4, v: -1 }), 'Circle');
+  assert.strictEqual(L.name({ cx: 0, cy: 0, w: 2, h: 1 }, { n: 4, v: -1 }), 'Pill');
+  assert.strictEqual(L.name({ cx: 0, cy: 0, w: 2, h: 1 }, { n: 4, v: -1.3 }), 'Oval');
+});
+test('stars, polygons, rings, banners, bubbles have names', () => {
+  assert.strictEqual(L.name(B, { n: 5, v: 0.38 }), '5-point star');
+  assert.strictEqual(L.name(B, { n: 6, v: 0 }), 'Hexagon');
+  assert.strictEqual(L.name(B, { n: 12, v: 0.2 }), 'Badge burst');
+  assert.strictEqual(L.name(B, { n: 4, v: -1.3, hole: 0.6 }), 'Ring');
+  assert.strictEqual(L.name({ cx: 0, cy: 0, w: 3, h: 1 }, { n: 4, v: 0, notch: 0.4 }), 'Banner');
+  assert.strictEqual(L.name(B, { n: 4, v: -0.5, tail: [-0.4, 1.6] }), 'Speech bubble');
+});
+test('a star is smaller than its polygon; a hole is an inner contour', () => {
+  assert.ok(area(L.contours(B, { n: 5, v: 0.5 }).outer) < area(L.contours(B, { n: 5, v: 0 }).outer));
+  const r = L.contours(B, { n: 4, v: -1.3, hole: 0.5 });
+  assert.ok(r.inner && Math.abs(area(r.inner) - area(r.outer) * 0.25) < 1e-6);
+});
+test('a tail reaches its tip only when the tip is outside', () => {
+  const out = L.contours(B, { tail: [0, 2] }).outer;
+  assert.ok(out.some(p => Math.abs(p[0]) < 1e-9 && Math.abs(p[1] - 2) < 1e-9));
+  const inside = L.contours(B, { tail: [0, 0.5] });
+  assert.strictEqual(inside.outer, inside.body);
+  assert.strictEqual(L.tailOutside(B, {}, [0, 2]), true);
+  assert.strictEqual(L.tailOutside(B, {}, [0.2, 0.2]), false);
+});
+test('the dot sits on the top-right corner and moves in as the corners round', () => {
+  const d = L.dot(B, { n: 4, v: 0 });
+  assert.ok(Math.abs(d.at[0] - 1) < 1e-6 && Math.abs(d.at[1] + 1) < 1e-6);
+  const r = L.dot(B, { n: 4, v: -1 });
+  assert.ok(Math.abs(Math.hypot(...r.at) - 1) < 1e-3);
+});
+test('clean keeps values in range and drops junk', () => {
+  assert.deepStrictEqual(L.clean({ n: 40, v: -9, hole: 2, notch: -1, tail: ['x', 1] }), { n: 12, v: -1.3, hole: 0.92, notch: 0, tail: null });
+  assert.deepStrictEqual(L.clean(null), { n: 4, v: 0, hole: 0, notch: 0, tail: null });
+  assert.ok(/^M.*Z$/.test(L.svgPath(L.contours(B, {}))));
+});
