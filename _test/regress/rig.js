@@ -3555,6 +3555,15 @@
       await type('plain');
       const plain = ls().filter(l => l.kind === 'text').find(l => l !== box);
       need(plain && !plain.bw, 'a click made a text box');
+      // a click on a text layer's thumbnail in Layers: typing in it, all its text selected
+      T.setTool('move'); await wait(60);
+      const th = $(`#layerList .ly-row[data-id="${plain.id}"] .ly-thumb`);
+      need(th, 'no thumbnail on the text layer\'s row');
+      th.click(); await wait(80);
+      const ta2 = $('.text-edit');
+      need(ta2 && document.activeElement === ta2, 'a click on the text thumbnail did not start typing');
+      need(ta2.selectionStart === 0 && ta2.selectionEnd === 'plain'.length, 'the text is not all selected: ' + ta2.selectionStart + '..' + ta2.selectionEnd);
+      ta2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
       // Move tool: the right-bottom corner dragged left narrows the box; the size of the letters stays
       T.selectLayer(box.id); T.setTool('move'); await wait(60); await ctrlT();
       const size0 = box.size, bw0 = box.bw, z = T.view.z;

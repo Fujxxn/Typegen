@@ -132,7 +132,21 @@ function layerRow(l) {
       if (to) to.focus();
     }
   });
-  row.append(eye, layerThumb(l, row), name);
+  const thumb = layerThumb(l, row);
+  row.append(eye, thumb, name);
+  // a text layer's thumbnail (Photoshop's T): a click starts typing in it with all its text selected
+  if (l.kind === 'text') {
+    thumb.title = 'Click to select all its text';
+    thumb.onclick = ev => {
+      ev.stopPropagation();
+      const t = layerById(l.id);
+      if (!t) return;
+      if (t.locked) return toast(`“${t.name}” is locked: unlock it in Layers to edit it`);
+      if (tool !== 'text') setTool('text');
+      selectLayer(t.id);
+      if (textEd && textEd.l === t) { textEd.ta.focus(); textEd.ta.select(); } else editText(t, false);
+    };
+  }
   if (l.kind === 'media' && l.media.type !== 'image') {
     const play = document.createElement('button');
     play.className = 'ly-btn'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
