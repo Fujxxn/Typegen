@@ -38,7 +38,7 @@ function fxCachePut(key, v) {
 }
 // one renderer pass over an RGBA crop: the graphics card first (screen only), else the CPU. -> canvas + its offset, or null
 function fxRun(data, w, h, styles, k, fill, forExport) {
-  const job = { data, w, h, k, styles, light: fxLight(), fill, patterns: fxPatterns(), maxPx: 24e6 };
+  const job = { data, w, h, k, styles, light: fxLight(), fill, patterns: styles.some(s => /^media:/.test(s.pattern || (s.texture && s.texture.pattern) || '')) ? fxPatterns() : {}, maxPx: 24e6 };
   if (!forExport && typeof TGLayerFxGpu !== 'undefined') {
     const g = TGLayerFxGpu.render(job);
     if (g) return g;
@@ -49,8 +49,23 @@ function fxRun(data, w, h, styles, k, fill, forExport) {
   cv.getContext('2d').putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
   return { canvas: cv, ox: r.ox, oy: r.oy };
 }
-let fxPatternCache = null;
-const fxPatterns = () => fxPatternCache || {};      // (pictures as patterns: filled by the window, Task 7)
+// pictures as patterns (Pattern Overlay, Bevel Texture): each picture's frame, at most 256 px, as RGBA; made again when the pictures change
+let fxPatternCache = null, fxPatternIds = '';
+function fxPatterns() {
+  const pics = font.design.layers.filter(l => l.kind === 'media' && l.media), ids = pics.map(l => l.media.id).join(',');
+  if (fxPatternCache && ids === fxPatternIds) return fxPatternCache;
+  const out = {};
+  for (const l of pics) {
+    if (out['media:' + l.media.id]) continue;
+    const src = mediaFrame(l, true);
+    if (!src || !src.width) continue;
+    const sc = Math.min(1, 256 / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * sc)), h = Math.max(1, Math.round(src.height * sc));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h);
+    out['media:' + l.media.id] = { data: g.getImageData(0, 0, w, h).data, w, h };
+  }
+  fxPatternIds = ids;
+  return (fxPatternCache = out);
+}
 // Paint `paintPlain` (onto a context with c's transform, padded) through the styles of `scopes`, onto c. opacity: the layer's
 // opacity, applied to the whole result (Photoshop's: fill fades only the content). Returns whatever paintPlain returned (moving).
 function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = l.fill == null ? 1 : l.fill, extraKey = '') {
@@ -93,3 +108,249 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = l.fill
   put(entry);
   return moving;
 }
+
+/* ---------------- the Layer Style window ---------------- */
+// One window for every effect (Photoshop's Layer Style): the styles of a layer (Element / Layer scope) or of the typeface,
+// Typegen's own effects (PROC_ITEMS: material, colour & blur, background, light from picture, growth) and the brush in
+// hand's Processor nodes (the Brush group). Opened on demand (F, Shift+F, Shift+N, a layer row's menu); OK keeps the
+// changes as one undo step, Cancel puts back everything as it was when the window opened.
+const FX_NAMES = { bevel: 'Bevel & Emboss', stroke: 'Stroke', innerShadow: 'Inner Shadow', innerGlow: 'Inner Glow', satin: 'Satin', colorOverlay: 'Colour Overlay', gradientOverlay: 'Gradient Overlay', patternOverlay: 'Pattern Overlay', outerGlow: 'Outer Glow', dropShadow: 'Drop Shadow' };
+const FX_BLENDS = TGLayerFx.BLENDS.map(b => [b, b === 'normal' ? 'Normal' : b.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())]);
+const FX_CURVES = ['linear', 'Linear', 'cone', 'Cone', 'cove', 'Cove', 'ring', 'Ring', 'gaussian', 'Gaussian', 'halfround', 'Half round'];
+// what each style's settings pane shows: [key, kind, label]
+const FX_FIELDS = {
+  bevel: [['style', ['inner', 'Inner bevel', 'outer', 'Outer bevel', 'emboss', 'Emboss', 'pillow', 'Pillow emboss', 'stroke', 'Stroke emboss'], 'Style'], ['technique', ['smooth', 'Smooth', 'hard', 'Chisel hard', 'soft', 'Chisel soft'], 'Technique'],
+    ['depth', 'pct10', 'Depth'], ['dir', ['up', 'Up', 'down', 'Down'], 'Direction'], ['size', 'len', 'Size'], ['soften', 'pct', 'Soften'], ['light', 'light'],
+    ['gloss', FX_CURVES, 'Gloss contour'], ['hiBlend', 'blend', 'Highlight mode'], ['hiColor', 'color', 'Highlight colour'], ['hiOpacity', 'pct', 'Highlight opacity'],
+    ['shBlend', 'blend', 'Shadow mode'], ['shColor', 'color', 'Shadow colour'], ['shOpacity', 'pct', 'Shadow opacity']],
+  contour: [['curve', FX_CURVES, 'Contour'], ['range', 'pct', 'Range']],
+  texture: [['pattern', 'pattern', 'Pattern'], ['scale', 'scale', 'Scale'], ['depth', 'pct10s', 'Depth'], ['invert', 'bool', 'Invert']],
+  stroke: [['size', 'len', 'Size'], ['position', ['outside', 'Outside', 'inside', 'Inside', 'center', 'Centre'], 'Position'], ['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'],
+    ['fill', ['color', 'Colour', 'gradient', 'Gradient'], 'Fill type'], ['color', 'color', 'Colour'], ['gradient', 'gradient', 'Gradient']],
+  innerShadow: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity'], ['light', 'angle'], ['distance', 'len', 'Distance'], ['choke', 'pct', 'Choke'], ['size', 'len', 'Size']],
+  innerGlow: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['color', 'color', 'Colour'], ['gradient', 'gradient', 'Gradient'], ['source', ['edge', 'Edge', 'center', 'Centre'], 'Source'], ['choke', 'pct', 'Choke'], ['size', 'len', 'Size']],
+  satin: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity'], ['angle', 'deg', 'Angle'], ['distance', 'len', 'Distance'], ['size', 'len', 'Size'], ['invert', 'bool', 'Invert']],
+  colorOverlay: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity']],
+  gradientOverlay: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['gradient', 'gradient', 'Gradient'], ['style', ['linear', 'Linear', 'radial', 'Radial', 'angle', 'Angle', 'reflected', 'Reflected', 'diamond', 'Diamond'], 'Style'],
+    ['angle', 'deg', 'Angle'], ['scale', 'scale', 'Scale'], ['reverse', 'bool', 'Reverse']],
+  patternOverlay: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['pattern', 'pattern', 'Pattern'], ['scale', 'scale', 'Scale']],
+  outerGlow: [['blend', 'blend', 'Blend mode'], ['opacity', 'pct', 'Opacity'], ['color', 'color', 'Colour'], ['gradient', 'gradient', 'Gradient'], ['spread', 'pct', 'Spread'], ['size', 'len', 'Size']],
+  dropShadow: [['blend', 'blend', 'Blend mode'], ['color', 'color', 'Colour'], ['opacity', 'pct', 'Opacity'], ['light', 'angle'], ['distance', 'len', 'Distance'], ['spread', 'pct', 'Spread'], ['size', 'len', 'Size']],
+};
+const fxDlg = $('#fxDlg');
+// fxWin: the open window: { target: { kind, layer }, scope, shown: { kind: 'blend'|'style'|'sub'|'item'|'brush', s, key }, snap, preview, live }
+let fxWin = null;
+const fxPos = () => { try { return JSON.parse(localStorage.getItem('typegen.fxdlg')) || null; } catch (e) { return null; } };
+// the list this window edits: a layer's element / layer styles, or the typeface's
+function fxList(make) {
+  const t = fxWin.target;
+  if (t.kind === 'typeface') { if (make && !font.fx) font.fx = []; return font.fx || []; }
+  if (!t.layer) return [];
+  if (make) t.layer.fx = layerFx(t.layer);
+  return layerFx(t.layer)[fxWin.scope];
+}
+const FX_SNAP_KEYS = ['fx', 'fill', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth'];
+function fxSnapshot() {
+  const t = fxWin.target, s = { typeface: JSON.stringify(font.fx || null), light: JSON.stringify(font.design.light || null) };
+  if (t.layer) s.layer = JSON.stringify(Object.fromEntries(FX_SNAP_KEYS.map(k => [k, t.layer[k] === undefined ? null : t.layer[k]])));
+  if (typeof fxBrushSnap === 'function') s.brush = fxBrushSnap();
+  return s;
+}
+function fxRestore(s) {
+  const t = fxWin.target;
+  const tf = JSON.parse(s.typeface); if (tf) font.fx = tf; else delete font.fx;
+  const li = JSON.parse(s.light); if (li) font.design.light = li; else delete font.design.light;
+  if (t.layer && s.layer) { const o = JSON.parse(s.layer); for (const k of FX_SNAP_KEYS) { if (o[k] === null) delete t.layer[k]; else t.layer[k] = o[k]; } }
+  if (s.brush !== undefined && typeof fxBrushRestore === 'function') fxBrushRestore(s.brush);
+  fxRev++;
+}
+// target: { kind: 'element' | 'layer' | 'typeface' | 'brush', layer }; focus: a style type (or 'brush') to show first
+function openFx(target, focus) {
+  if (fxWin) closeFx(true);
+  if ((target.kind === 'element' || target.kind === 'layer') && !target.layer) target = { ...target, layer: designing() ? currentLayer() : null };
+  closePop();
+  checkpoint();                                   // (the window's one undo step: dropped again on Cancel, or on OK with nothing changed)
+  fxHold = true;
+  fxWin = { target, scope: target.kind === 'element' ? 'element' : 'layer', shown: null, preview: true, live: null };
+  fxWin.snap = fxSnapshot();
+  if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
+  else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
+  else fxWin.shown = target.layer ? { kind: 'blend' } : null;
+  const p = fxPos();
+  if (p) Object.assign(fxDlg.style, { left: p.x + 'px', top: p.y + 'px', margin: '0' });
+  fxRender();
+  if (!fxDlg.open) fxDlg.show();
+  draw();
+}
+function fxAdd(type) {
+  const s = TGLayerFx.make(type);
+  fxList(true).push(s);
+  return s;
+}
+function closeFx(keep) {
+  if (!fxWin) return;
+  if (!fxWin.preview) fxPreview(true);
+  const changed = JSON.stringify(fxSnapshot()) !== JSON.stringify(fxWin.snap);
+  if (!keep) fxRestore(fxWin.snap);
+  fxHold = false;
+  if (!keep || !changed) hist.pop();             // (nothing kept: the undo step taken at open goes again)
+  const t = fxWin.target;
+  if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length) delete t.layer.fx;
+  if (font.fx && !font.fx.length) delete font.fx;
+  fxWin = null;
+  if (fxDlg.open) fxDlg.close();
+  fxRev++; draw(); scheduleSave(); if (designing()) renderLayers();
+}
+// Preview off: the canvas shows things as they were when the window opened; any edit turns it back on
+function fxPreview(on) {
+  if (!fxWin || fxWin.preview === on) return;
+  if (!on) { fxWin.live = fxSnapshot(); fxRestore(fxWin.snap); }
+  else { fxRestore(fxWin.live); fxWin.live = null; }
+  fxWin.preview = on;
+  draw();
+}
+const fxTouch = () => { if (fxWin && !fxWin.preview) fxPreview(true); fxRev++; };
+const fxEl = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+function fxRender() {
+  if (!fxWin) return;
+  const t = fxWin.target, list = t.kind === 'brush' ? [] : fxList(), l = t.layer;
+  const head = fxEl('div', { className: 'fxdlg-head' }, fxEl('b', { id: 'fxTitle', textContent: 'Layer Style' }));
+  if (t.kind === 'typeface') head.append(fxEl('span', { className: 'fxdlg-scope', textContent: 'Typeface · ' + (font.name || 'This font') }));
+  else if (l) {
+    const seg = fxEl('div', { className: 'seg fxdlg-scope' });
+    for (const [v, label] of [['element', 'Element · ' + l.name], ['layer', 'Layer']]) {
+      const b = fxEl('button', { type: 'button', textContent: label, className: fxWin.scope === v ? 'on' : '', title: v === 'element' ? 'Styles of this element: they go wherever it goes' : 'Styles of the layer: over everything on it, after the element\'s own' });
+      b.onclick = () => { fxWin.scope = v; fxWin.shown = { kind: 'blend' }; fxRender(); };
+      seg.append(b);
+    }
+    head.append(seg);
+  }
+  const x = fxEl('button', { type: 'button', className: 'fxdlg-x', title: 'Cancel (Esc)', textContent: '×' }); x.onclick = () => closeFx(false);
+  head.append(x);
+  fxDragHeader(head);
+  const nav = fxEl('div', { className: 'fxdlg-nav' });
+  const row = (label, o) => {
+    const r = fxEl('div', { className: 'fxdlg-row' + (o.on ? ' on' : '') + (o.shown ? ' shown' : '') + (o.sub ? ' sub' : '') });
+    if (o.check !== undefined) { const c = fxEl('input', { type: 'checkbox', checked: !!o.check, title: 'Switch ' + label + (o.check ? ' off' : ' on') }); c.onchange = e => { e.stopPropagation(); fxTouch(); o.toggle(c.checked); fxRender(); draw(); }; r.append(c); }
+    else r.append(fxEl('span', { className: 'fxdlg-nocheck' }));
+    const n = fxEl('button', { type: 'button', className: 'fxdlg-name', textContent: label }); n.onclick = o.show; r.append(n);
+    if (o.plus) { const p = fxEl('button', { type: 'button', className: 'fxdlg-plus', textContent: '+', title: 'Add another ' + label.replace(/ \d+$/, '') }); p.onclick = () => { fxTouch(); fxWin.shown = { kind: 'style', s: fxAdd(o.plus) }; fxRender(); draw(); }; r.append(p); }
+    if (o.menu) r.oncontextmenu = ev => { ev.preventDefault(); const m = o.menu(); if (m.length) openPop(m, ev.clientX, ev.clientY, false, 'fxRowMenu'); };
+    nav.append(r);
+    return r;
+  };
+  const sh = fxWin.shown || {};
+  if (t.kind !== 'brush') {
+    nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Styles' }));
+    if (l) row('Blending Options', { shown: sh.kind === 'blend', show: () => { fxWin.shown = { kind: 'blend' }; fxRender(); } });
+    for (const type of TGLayerFx.TYPES) {
+      const all = list.filter(s => s.type === type), rows = all.length ? all : [null];
+      rows.forEach((s, i) => {
+        const label = FX_NAMES[type] + (all.length > 1 ? ' ' + (i + 1) : '');
+        row(label, { check: !!(s && s.on !== false), on: !!(s && s.on !== false), shown: sh.kind === 'style' && !!s && sh.s === s, plus: TGLayerFx.MULTI.has(type) && s && i === rows.length - 1 ? type : null,
+          toggle: v => { if (s) s.on = v; else fxWin.shown = { kind: 'style', s: fxAdd(type) }; },
+          show: () => { fxWin.shown = { kind: 'style', s: s || fxAdd(type) }; fxTouch(); fxRender(); draw(); },
+          menu: () => (s ? [{ label: 'Remove ' + label, run: () => { fxTouch(); const a = fxList(true); a.splice(a.indexOf(s), 1); fxWin.shown = l ? { kind: 'blend' } : null; fxRender(); draw(); } }] : []) });
+        if (type === 'bevel' && s) for (const sub of ['contour', 'texture']) {
+          const make = () => (sub === 'contour' ? { curve: 'cone', range: 0.5 } : { pattern: 'noise', scale: 1, depth: 1, invert: false });
+          row(sub === 'contour' ? 'Contour' : 'Texture', { sub: true, check: !!s[sub], on: !!s[sub], shown: sh.kind === 'sub' && sh.key === sub,
+            toggle: v => { s[sub] = v ? make() : null; fxWin.shown = v ? { kind: 'sub', s, key: sub } : { kind: 'style', s }; },
+            show: () => { if (!s[sub]) s[sub] = make(); fxWin.shown = { kind: 'sub', s, key: sub }; fxTouch(); fxRender(); draw(); } });
+        }
+      });
+    }
+    if (l && fxWin.scope === 'layer') {
+      const items = PROC_ITEMS.filter(it => !it.only || it.only(l));
+      if (items.length) nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Typegen' }));
+      for (const it of items) row(it.name, { check: it.has(l) && it.on(l), on: it.has(l) && it.on(l), shown: sh.kind === 'item' && sh.key === it.key,
+        toggle: v => { if (!it.has(l)) it.add(l); else it.set(l, v); fxWin.shown = { kind: 'item', key: it.key }; },
+        show: () => { if (!it.has(l)) it.add(l); fxWin.shown = { kind: 'item', key: it.key }; fxTouch(); fxRender(); draw(); },
+        menu: () => (it.has(l) ? [{ label: 'Remove ' + it.name, run: () => { fxTouch(); if (it.drop) it.drop(l); else delete l[it.key]; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); } }] : []) });
+    }
+  }
+  if (typeof fxBrushRow === 'function') fxBrushRow(nav, row, sh);
+  const pane = fxEl('div', { className: 'fxdlg-pane' });
+  if (sh.kind === 'blend' && l) pane.append(fxEl('h4', { textContent: 'Blending Options' }), ...fxBlendRows(l));
+  else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
+  else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
+  else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...procSettings(it.key, l)); }
+  else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
+  const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
+  const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
+  const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
+  const foot = fxEl('div', { className: 'fxdlg-foot' }, ok, cancel, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'));
+  fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' }, nav, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
+}
+// one control row per field; s: the object edited; owner: the style a sub-object (contour, texture) belongs to
+function fxRows(s, fields, owner) {
+  const out = [], live = () => { fxRev++; draw(); }, st = owner || s;
+  const light = () => (st.global ? (font.design.light = TGLayerFx.cleanLight(font.design.light)) : st);
+  for (const [k, kind, label] of fields) {
+    if (kind === 'light' || kind === 'angle') {      // angle (and altitude): the project's global light when ticked
+      if ('global' in st) out.push(pToggle('light', 'Use global light: one angle for every style that ticks this', () => !!st.global, v => { st.global = v; }));
+      out.push(pSlider('turns', 'Angle', -180, 180, 1, () => Math.round(light().angle), v => { light().angle = v; live(); }, v => v + '°'));
+      if (kind === 'light') out.push(pSlider('leading', 'Altitude', 0, 90, 1, () => Math.round(light().altitude), v => { light().altitude = v; live(); }, v => v + '°'));
+    } else if (Array.isArray(kind)) {
+      const opts = []; for (let i = 0; i < kind.length; i += 2) opts.push([kind[i], kind[i + 1]]);
+      out.push(pSelect('look', label, opts, () => s[k], v => { s[k] = v; }));
+    } else if (kind === 'blend') out.push(pSelect('blend', label, FX_BLENDS, () => s[k], v => { s[k] = v; }));
+    else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' || (s.gradient && s.type !== 'stroke')))) out.push(pRow('colour', label, pColor(() => s[k], v => { s[k] = v; live(); }, label))); }
+    else if (kind === 'bool') out.push(pToggle('fx', label, () => !!s[k], v => { s[k] = v; }));
+    else if (kind === 'pct') out.push(pSlider('opacity', label, 0, 100, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
+    else if (kind === 'pct10' || kind === 'pct10s') out.push(pSlider('opacity', label, kind === 'pct10s' ? -1000 : 1, 1000, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
+    else if (kind === 'len') out.push(pSlider('width', label, 0, 5, 0.01, () => s[k], v => { s[k] = v; live(); }, pxOf));
+    else if (kind === 'deg') out.push(pSlider('turns', label, -180, 180, 1, () => Math.round(s[k]), v => { s[k] = v; live(); }, v => v + '°'));
+    else if (kind === 'scale') out.push(pSlider('size', label, 10, 1000, 1, () => Math.round(s[k] * 100), v => { s[k] = v / 100; live(); }, v => v + '%'));
+    else if (kind === 'pattern') out.push(pSelect('repeat', label, fxPatternChoices(), () => s[k], v => { s[k] = v; }));
+    else if (kind === 'gradient') {
+      if (s.type === 'stroke' && s.fill !== 'gradient') continue;
+      const optional = s.type !== 'gradientOverlay' && s.type !== 'stroke';      // (glows: a colour or a gradient)
+      if (optional) out.push(pToggle('fx', 'Gradient instead of a colour', () => !!s.gradient, v => { s.gradient = v ? { stops: [[0, s.color || '#ffffff'], [1, '#000000']] } : null; }));
+      if (!s.gradient) { if (optional) continue; s.gradient = { stops: [[0, '#000000'], [1, '#ffffff']] }; }
+      const g = s.gradient, a = g.stops[0], b = g.stops[g.stops.length - 1];
+      out.push(pRow('fx', label, pColor(() => a[1], v => { a[1] = v; live(); }, 'Gradient start'), pColor(() => b[1], v => { b[1] = v; live(); }, 'Gradient end')));
+    }
+  }
+  return out.filter(Boolean);
+}
+function fxBlendRows(l) {
+  const live = () => { fxRev++; draw(); };
+  return [pSelect('blend', 'Blend mode', BLEND_IDS.map((b, i) => [b, FX_BLENDS[i][1]]), () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
+    pSlider('opacity', 'Opacity: the layer and its styles', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; live(); }, v => v + '%'),
+    pSlider('opacity', 'Fill: the content only, not its styles', 0, 100, 1, () => Math.round((l.fill == null ? 1 : l.fill) * 100), v => { if (v >= 100) delete l.fill; else l.fill = v / 100; live(); }, v => v + '%')];
+}
+// patterns to pick: the built-in ones and every picture in the project
+function fxPatternChoices() {
+  const out = Object.keys(TGLayerFx.PATTERNS).map(k => [k, k[0].toUpperCase() + k.slice(1)]);
+  for (const l of font.design.layers) if (l.kind === 'media' && l.media && !out.some(o => o[0] === 'media:' + l.media.id)) out.push(['media:' + l.media.id, l.media.name || 'Picture']);
+  return out;
+}
+// the header moves the window; its place is kept
+function fxDragHeader(head) {
+  head.onpointerdown = e => {
+    if (e.target.closest('button')) return;
+    const r = fxDlg.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    head.onpointermove = m => Object.assign(fxDlg.style, { left: clamp(m.clientX - dx, 0, innerWidth - 80) + 'px', top: clamp(m.clientY - dy, 0, innerHeight - 40) + 'px', margin: '0' });
+    head.onpointerup = () => { head.onpointermove = head.onpointerup = null; const b = fxDlg.getBoundingClientRect(); try { localStorage.setItem('typegen.fxdlg', JSON.stringify({ x: Math.round(b.left), y: Math.round(b.top) })); } catch (er) { /* storage off */ } };
+  };
+}
+fxDlg.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], input[type=number], textarea')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }
+  else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }
+});
+fxDlg.addEventListener('cancel', e => { e.preventDefault(); closeFx(false); });
+// a select or a switch in the pane changed what it should show: draw it again (sliders redraw the canvas themselves)
+fxDlg.addEventListener('change', e => { if (e.target.closest('.fxdlg-pane') && e.target.matches('select, input[type=checkbox]')) { fxTouch(); setTimeout(() => { fxRender(); draw(); }); } });
+fxDlg.addEventListener('click', e => { if (e.target.closest('.fxdlg-pane .ly-tog')) { fxTouch(); setTimeout(() => { fxRender(); draw(); }); } });
+fxDlg.addEventListener('input', () => fxTouch(), true);
+// On the canvas, while a Drop Shadow or Inner Shadow is shown: drag to set its angle and distance (Photoshop's)
+addEventListener('pointerdown', e => {
+  if (!fxWin || !fxWin.shown || fxWin.shown.kind !== 'style' || !['dropShadow', 'innerShadow'].includes(fxWin.shown.s.type) || e.target !== $('#cv')) return;
+  e.preventDefault(); e.stopPropagation();
+  const s = fxWin.shown.s, x0 = e.clientX, y0 = e.clientY, [sx, sy] = fxShadowXY(s);
+  const move = m => { fxTouch(); fxSetShadowXY(s, sx + (m.clientX - x0) / view.z, sy + (m.clientY - y0) / view.z); draw(); };
+  const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); fxRender(); };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
+}, true);

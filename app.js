@@ -509,8 +509,10 @@ function histTrim() {
   for (const s of fut) n += s.length;
   while (hist.length > 1 && (hist.length > 80 || n > HIST_BUDGET)) n -= hist.shift().length;
 }
+let fxHold = false;                      // the Layer Style window is open: its OK / Cancel make the one undo step (app-fx.js)
 function checkpoint() {
   fxRev++;
+  if (fxHold) return;
   hist.push(serialize());
   fut.length = 0;
   histTrim();

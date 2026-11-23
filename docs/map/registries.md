@@ -127,7 +127,7 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | help | Shortcuts and gestures | ? | 454 |
 | help | Typegen  |  | 456 |
 
-## Keyboard — every key test in the app files (104 lines)
+## Keyboard — every key test in the app files (106 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -213,7 +213,6 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Tab` | app-hud.js:950 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:963 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
 | `tf` `type` `letters` | app-layers.js:405 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
-| `proc` | app-layers.js:411 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
 | `Escape` | app-text.js:1100 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:132 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:138 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
@@ -237,3 +236,6 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `d` | app-commands.js:176 | `if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush')) { e.preventDefault…` |
 | `delete` `backspace` | app-commands.js:177 | `if ((k === 'delete' \|\| k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefaul…` |
 | `Backquote` | app-commands.js:179 | `addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);` |
+| `color` | app-fx.js:297 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
+| `Escape` | app-fx.js:340 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:341 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |

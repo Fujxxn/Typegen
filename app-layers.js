@@ -137,8 +137,8 @@ function layerRow(l) {
   }
   // on the row itself: fx when the layer has effects (a click shows them), and its opacity (drag it sideways)
   if (lyHasFx(l)) {
-    const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to see them in Properties' });
-    fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); lyFolded.delete('proc'); togglePanel('props', true); const at = slotOf('props'); if (at) { at.slot.active = 'props'; relayout(); } renderLayers(); };
+    const fx = mk('button', { className: 'ly-fx', type: 'button', textContent: 'fx', title: 'This layer has effects: click to open its Layer Style (F)' });
+    fx.onclick = ev => { ev.stopPropagation(); selectLayer(l.id); openFx({ kind: 'layer', layer: l }); };
     row.append(fx);
   }
   const op = mk('span', { className: 'ly-op' + (l.opacity < 0.995 ? ' set' : ''), textContent: Math.round(l.opacity * 100) + '%', title: 'Opacity: drag left or right' });
@@ -339,7 +339,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['proc', 'Effects: drop shadow, outline, colour & blur, growth, material, stacked on this layer']];
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask']];      // (effects: the Layer Style window, app-fx.js)
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
@@ -407,10 +407,7 @@ function renderProps() {
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
-    // the Processor's "add" is a small + beside its name, not a row of its own
-    const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;
-    if (top !== head) top.onclick = e => { if (e.target === top) head.click(); };      // (the empty part of the row folds too)
-    out.push(mk('section', { className: 'ly-sec2' }, top, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
+    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
   }
   lyProps.replaceChildren(...out);
 }
@@ -500,7 +497,7 @@ function sectionRows(key, l, ink) {
         if (!above) return toast('Put a picture or a drawing layer above this text first');
         if (v) above.clip = true; else delete above.clip;
       })));
-  } else body.push(...processorRows(l, ink));
+  }
   return body;
 }
 
@@ -587,8 +584,6 @@ function syncTfBar() {
 // Items: Drop shadow, Outline (ink, text), Background (text: a panel behind it), Colour & blur (adjustments), Material (ink, text). An item is on the layer
 // while its object is (l.shadow, l.outline, l.adj, l.material); its switch is .on (shadow, outline) or .off (the others).
 const PROC_ITEMS = [
-  { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!fxFirst(l, 'dropShadow'), add: l => { const s = fxFirst(l, 'dropShadow', 'layer', { color: SHADOW_DEF.color, opacity: SHADOW_DEF.opacity, blend: 'normal', size: SHADOW_DEF.blur }); fxSetShadowXY(s, SHADOW_DEF.x, SHADOW_DEF.y); }, on: l => fxFirst(l, 'dropShadow').on !== false, set: (l, v) => { fxFirst(l, 'dropShadow').on = v; }, drop: l => { l.fx.layer = l.fx.layer.filter(s => s.type !== 'dropShadow'); } },
-  { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!fxFirst(l, 'stroke'), add: l => { fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); }, on: l => fxFirst(l, 'stroke').on !== false, set: (l, v) => { fxFirst(l, 'stroke').on = v; }, drop: l => { l.fx.layer = l.fx.layer.filter(s => s.type !== 'stroke'); } },
   { key: 'lightFrom', name: 'Light from picture', icon: 'light', only: l => l.kind !== 'media', has: l => !!l.lightFrom,
     add: l => { l.lightFrom = { on: true }; if (!(l.material && l.material.type && l.material.type !== 'none') && !layerShadow(l).on) toast('Light from picture lights a material or a drop shadow: add one of them too', 4000); },
     on: l => l.lightFrom.on, set: (l, v) => { l.lightFrom.on = v; } },
@@ -657,48 +652,6 @@ Object.assign(PI, {
   pathpos: '<path d="M2 11c2.5-6 9.5-6 12 0"/><path d="M6.8 5.2L8 2.8l1.2 2.4"/>',
   plus: '<path d="M8 3v10M3 8h10"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>', eyeon: LY_ICONS.eye, eyeoff: LY_ICONS.eyeOff,
 });
-// Effect modules fold: a folded one is a single row (name, eye, remove), its settings out of the way until wanted.
-// procOpen: the modules shown open (this session); one just added opens, the rest stay as they were left.
-const procOpen = new Set();
-function procAddButton(l) {
-  const avail = PROC_ITEMS.filter(it => (!it.only || it.only(l)) && !it.has(l));
-  const add = mk('button', { className: 'ly-add', type: 'button', title: 'Add an effect: drop shadow, outline, background, colour & blur, growth, material', innerHTML: `<svg viewBox="0 0 16 16">${PI.plus}</svg>` });
-  add.setAttribute('aria-label', 'Add an effect');
-  add.disabled = !avail.length;
-  add.onclick = () => {
-    const r = add.getBoundingClientRect();
-    openPop(avail.map(it => ({ label: it.name, run: () => { checkpoint(); it.add(l); procOpen.add(it.key); lyFolded.delete('proc'); propDone(); } })), r.left, r.bottom + 4, false, 'procAdd');
-  };
-  return add;
-}
-function processorRows(l, ink) {
-  const rows = [];
-  for (const it of PROC_ITEMS) {
-    if ((it.only && !it.only(l)) || !it.has(l)) continue;
-    const on = it.on(l);
-    const sw = mk('button', { className: 'ly-btn', type: 'button', title: on ? 'Switch off' : 'Switch on', innerHTML: `<svg viewBox="0 0 16 16">${on ? PI.eyeon : PI.eyeoff}</svg>` });
-    sw.onclick = () => { checkpoint(); it.set(l, !on); propDone(); };
-    const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove this effect', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
-    rm.onclick = () => { checkpoint(); if (it.drop) it.drop(l); else delete l[it.key]; propDone(); };
-    const open = procOpen.has(it.key);
-    const fold = mk('button', { className: 'proc-fold', type: 'button', title: (open ? 'Hide' : 'Show') + ' the settings of ' + it.name }, pIcon(it.icon, it.name));
-    fold.setAttribute('aria-expanded', open ? 'true' : 'false'); fold.setAttribute('aria-label', it.name);
-    fold.onclick = () => { if (open) procOpen.delete(it.key); else procOpen.add(it.key); renderProps(); };
-    const head = mk('div', { className: 'proc-head' }, fold, sw, rm);
-    const card = mk('div', { className: 'proc-card' + (on ? '' : ' off') + (open ? ' open' : '') }, head, ...(open ? procSettings(it.key, l) : []));
-    card.oncontextmenu = ev => {          // right-click an effect: what its buttons do, by name
-      ev.preventDefault(); ev.stopPropagation();
-      openPop([
-        { label: open ? 'Hide its settings' : 'Show its settings', run: () => fold.click() },
-        { label: on ? 'Switch off' : 'Switch on', run: () => sw.click() },
-        'sep',
-        { label: 'Remove ' + it.name, run: () => rm.click() },
-      ], ev.clientX, ev.clientY, false, 'fxMenu');
-    };
-    rows.push(card);
-  }
-  return rows;
-}
 function procSettings(key, l) {
   if (key === 'shadow') {
     const sh = fxFirst(l, 'dropShadow'), xy = () => fxShadowXY(sh);

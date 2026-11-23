@@ -1675,3 +1675,29 @@ dialog[open]::backdrop { animation: tg-fade 0.14s var(--ease); }
 .pie-item:nth-child(5) { animation-delay: 48ms; } .pie-item:nth-child(n+6) { animation-delay: 60ms; }
 .cmd-row.on, .menu button { transition: background 0.06s var(--ease); }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after, html.no-motion ::backdrop { animation: none !important; transition: none !important; }
+
+/* ----- Layer Style window (app-fx.js): Photoshop's fx dialog, compact ----- */
+dialog.fxdlg { position: fixed; inset: auto; left: calc(50vw - 300px); top: 12vh; margin: 0; width: 600px; max-width: 96vw; height: min(560px, 82vh); padding: 0; overflow: hidden; z-index: 60; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+dialog.fxdlg[open] { display: flex; flex-direction: column; }
+.fxdlg-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; flex: none; }
+.fxdlg-head b { font-size: 11px; }
+.fxdlg-scope { margin: 0 0 0 auto; font-size: 11px; color: var(--muted); }
+.fxdlg-head .seg { grid-template-columns: auto auto; margin: 0 0 0 auto; }
+.fxdlg-head .seg button { padding: 2px 8px; font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.fxdlg-x { width: 22px; height: 22px; padding: 0; font-size: 15px; line-height: 1; }
+.fxdlg-body { display: grid; grid-template-columns: 172px 1fr; flex: 1; min-height: 0; }
+.fxdlg-nav { overflow-y: auto; padding: 4px 0; border-right: 1px solid var(--border); background: var(--canvas); }
+.fxdlg-group { padding: 6px 10px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.fxdlg-row { display: flex; align-items: center; height: 22px; padding: 0 4px 0 8px; gap: 4px; }
+.fxdlg-row.sub { padding-left: 22px; }
+.fxdlg-row.shown { background: var(--panel-2); }
+.fxdlg-row input[type=checkbox] { margin: 0; width: 12px; height: 12px; flex: none; }
+.fxdlg-nocheck { width: 12px; flex: none; }
+.fxdlg-name { flex: 1; text-align: left; padding: 0 2px; font-size: 11px; height: 20px; background: none; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fxdlg-row.on .fxdlg-name, .fxdlg-row.shown .fxdlg-name { color: var(--text); }
+.fxdlg-plus { width: 18px; height: 18px; padding: 0; font-size: 13px; line-height: 1; flex: none; }
+.fxdlg-right { display: flex; flex-direction: column; min-height: 0; }
+.fxdlg-pane { flex: 1; overflow-y: auto; padding: 6px 10px; }
+.fxdlg-pane h4 { margin: 2px 0 6px; font-size: 11px; }
+.fxdlg-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); flex: none; }
+.fxdlg-pv { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; }

@@ -917,8 +917,10 @@
       const json = JSON.parse(T.serialize());
       need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].fx.layer.some(s => s.type === 'stroke' && s.on), 'the look is not saved');
       T.setTool('move'); T.selectLayer(ink.id);
-      const cards = $$('#lyProps .proc-card:not(.off) .proc-head .ly-ico').map(e => e.dataset.label);
-      need(cards.includes('Drop shadow') && cards.includes('Outline'), 'the Processor does not show the drop shadow and the outline: ' + cards);
+      T.openFx({ kind: 'layer', layer: ink }); await wait(30);
+      const cards = [...document.querySelectorAll('#fxDlg .fxdlg-row.on .fxdlg-name')].map(e => e.textContent);
+      need(cards.includes('Drop Shadow') && cards.includes('Stroke'), 'the Layer Style window does not show the drop shadow and the outline: ' + cards);
+      T.closeFx(false);
       T.refresh();
       res.ok = true;
     } else if (scene === 'icons-font' || scene === 'icons-lettering') {
@@ -1033,11 +1035,11 @@
       const sizeRow = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Size"]'));
       sizeRow.querySelector('input[type=range]').value = 120; sizeRow.querySelector('input[type=range]').dispatchEvent(new Event('input', { bubbles: true }));
       need(Math.abs(tl.size * 30 - 120) < 0.6, 'the Size slider did not size the text: ' + tl.size * 30);
-      $$('#lyProps .ly-add')[0].click();
-      const add = name => { const b = $$('#pop button').find(x => x.textContent.includes(name)); need(b, 'the Processor has no "' + name + '" to add'); b.click(); };
-      add('Drop shadow');
-      $$('#lyProps .ly-add')[0].click(); add('Material');
-      need(T.layerShadow(tl).on && tl.material && tl.material.type === 'chrome', 'the Processor did not add a shadow and a material');
+      T.openFx({ kind: 'layer', layer: tl }); await wait(30);      // (effects: the Layer Style window, app-fx.js)
+      const tickFx = name => { const r = [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name); need(r, 'the Layer Style window has no "' + name + '"'); r.querySelector('input[type=checkbox]').click(); };
+      tickFx('Drop Shadow'); tickFx('Material');
+      [...document.querySelectorAll('#fxDlg button')].find(b => b.textContent === 'OK').click(); await wait(30);
+      need(T.layerShadow(tl).on && tl.material && tl.material.type === 'chrome', 'the Layer Style window did not add a shadow and a material');
       T.refresh(); await wait(400); T.refresh();
       res.materialRendered = !!document.querySelector('canvas') && tl.material.type;
       // Colours: the fill of the selected text
@@ -1604,6 +1606,50 @@
       need(G.render({ ...disc(), k: 30, styles: [S('stroke')], light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6 }) === null, 'lost context still renders');
       need(G.info().state === 'lost', 'state after a lost context: ' + G.info().state);
       res.renderer = G.info().renderer; res.ok = true;
+    } else if (scene === 'fxwin') {
+      // the Layer Style window (app-fx.js): opened on a layer, a style ticked on, the Element scope, Cancel puts it all back with no
+      // undo step, OK makes exactly one, Preview off shows the canvas as before; Properties has no Effects section any more
+      const need = (ok, msg) => { if (!ok) throw new Error('fxwin: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'fx win', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lw1', bg: '#ffffff', layers: [
+        { id: 'Lw1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const l = T.design.layers[0], dlg = $('#fxDlg'), fx = () => JSON.stringify(T.layerFx(l));
+      const rowOf = name => [...dlg.querySelectorAll('.fxdlg-row')].find(r => r.querySelector('.fxdlg-name').textContent === name);
+      const tick = name => { const c = rowOf(name).querySelector('input[type=checkbox]'); c.click(); };
+      const btn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent === text);
+      const before = fx(), h0 = T.hist.length;
+      T.openFx({ kind: 'layer', layer: l }); await wait(50);
+      need(dlg.open && T.fxWin, 'the window did not open');
+      need(rowOf('Drop Shadow') && rowOf('Bevel & Emboss') && rowOf('Blending Options') && rowOf('Material'), 'the style list is incomplete');
+      tick('Outer Glow'); await wait(30);
+      need(T.layerFx(l).layer.some(s => s.type === 'outerGlow' && s.on), 'ticking Outer Glow did not add it');
+      need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Outer Glow', 'its settings are not shown');
+      btn('Element · Ink').click(); await wait(30);
+      tick('Stroke'); await wait(30);
+      need(T.layerFx(l).element.some(s => s.type === 'stroke'), 'Stroke did not go into Element scope');
+      btn('Cancel').click(); await wait(50);
+      need(!dlg.open && !T.fxWin, 'Cancel did not close the window');
+      need(fx() === before, 'Cancel did not put the styles back: ' + fx());
+      need(T.hist.length === h0, 'Cancel left an undo step: ' + h0 + ' -> ' + T.hist.length);
+      T.openFx({ kind: 'layer', layer: l }); await wait(30);
+      tick('Drop Shadow'); await wait(30);
+      btn('OK').click(); await wait(50);
+      need(T.layerFx(l).layer.some(s => s.type === 'dropShadow'), 'OK did not keep the drop shadow');
+      need(T.hist.length === h0 + 1, 'OK did not make exactly one undo step: ' + h0 + ' -> ' + T.hist.length);
+      T.undo(); await wait(50);
+      const l2 = T.design.layers[0];
+      need(!T.layerFx(l2).layer.some(s => s.type === 'dropShadow'), 'undo did not take the drop shadow away');
+      T.openFx({ kind: 'layer', layer: l2 }); await wait(30);
+      tick('Colour Overlay'); await wait(30);
+      const pv = dlg.querySelector('.fxdlg-pv input'); pv.click(); await wait(30);
+      need(!T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview off still shows the new style');
+      pv.click(); await wait(30);
+      need(T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview on lost the new style');
+      btn('Cancel').click(); await wait(30);
+      T.renderProps();
+      need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title)), 'Properties still has an Effects section');
+      T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
+      res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };
