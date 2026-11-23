@@ -1569,6 +1569,41 @@
       const n30 = res.Lfa, n60 = tinted(shot(60, g => T.paintLayer(g, L('Lfa'), true)), plainOf(L('Lfa'), 60), 0);
       need(n60 > n30 * 2.8 && n60 < n30 * 5.5, 'the glow is not re-made at the new zoom: ' + n30 + ' -> ' + n60);
       res.blue = blue; res.n60 = n60; res.ok = true;
+    } else if (scene === 'fxgpu') {
+      // Layer Style on the graphics card (layerfx-gpu.js) against the CPU (layerfx.js): every style, and a stack, on a disc and on
+      // a word, compared pixel by pixel (the software renderer here: ?fxgpu=on); a job bigger than the card takes and a lost
+      // context both give null (the caller then draws on the CPU)
+      const need = (ok, msg) => { if (!ok) throw new Error('fxgpu: ' + msg); };
+      const G = window.TGLayerFxGpu, F = TGLayerFx;
+      need(G, 'TGLayerFxGpu missing');
+      const disc = () => { const d = new Uint8ClampedArray(80 * 80 * 4); for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) { const r = Math.hypot(x - 40, y - 40); if (r <= 26) { const i = (y * 80 + x) * 4; d[i] = 40; d[i + 1] = 90; d[i + 2] = 200; d[i + 3] = 255; } } return { data: d, w: 80, h: 80 }; };
+      const word = () => { const c = document.createElement('canvas'); c.width = 220; c.height = 90; const g = c.getContext('2d'); g.font = '800 70px Inter, sans-serif'; g.fillStyle = '#c03020'; g.fillText('Fx', 20, 72); return { data: g.getImageData(0, 0, 220, 90).data, w: 220, h: 90 }; };
+      const S = (t, o = {}) => ({ ...F.make(t), ...o });
+      const cases = F.TYPES.map(t => [t, [S(t, t === 'bevel' ? { size: 0.3 } : t === 'stroke' ? { size: 0.12 } : {})]]);
+      cases.push(['gradient-radial', [S('gradientOverlay', { style: 'radial' })]], ['pattern', [S('patternOverlay', { pattern: 'checker' })]],
+        ['stack', [S('dropShadow'), S('outerGlow', { size: 0.3 }), S('colorOverlay', { blend: 'multiply', color: '#80ff80' }), S('innerShadow'), S('stroke', { position: 'center', size: 0.1 }), S('bevel', { style: 'emboss', technique: 'hard' })]],
+        ['blends', [S('colorOverlay', { blend: 'luminosity', color: '#ffcc00' }), S('satin', { blend: 'soft-light' })]]);
+      const toPx = r => { if (r.canvas) return r.canvas.getContext('2d').getImageData(0, 0, r.canvas.width, r.canvas.height).data;
+        const c = document.createElement('canvas'); c.width = r.w; c.height = r.h; const g = c.getContext('2d'); g.putImageData(new ImageData(r.data, r.w, r.h), 0, 0); return g.getImageData(0, 0, r.w, r.h).data; };
+      res.cases = {};
+      for (const [src, mk] of [['disc', disc], ['word', word]]) for (const [name, styles] of cases) {
+        const j = { ...mk(), k: 30, styles, light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6 };
+        const cpu = F.render(j), gpu = G.render(j);
+        need(gpu, src + '/' + name + ': the card gave null: ' + JSON.stringify(G.info()));
+        const a = toPx(cpu), b = toPx(gpu);
+        need(a.length === b.length, src + '/' + name + ': sizes differ');
+        const d = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) d[i] = Math.abs(a[i] - b[i]);
+        const sorted = Array.from(d).sort((x, y) => x - y), p999 = sorted[Math.floor(sorted.length * 0.999)];
+        res.cases[src + '/' + name] = p999;
+        need(p999 <= 4, src + '/' + name + ': 99.9th percentile difference ' + p999 + '/255');
+      }
+      const big = { data: new Uint8ClampedArray(4), w: 1, h: 1, k: 30, styles: [S('outerGlow', { size: 5 })], light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6 };
+      big.w = 20000; big.h = 2; big.data = new Uint8ClampedArray(20000 * 2 * 4);
+      need(G.render(big) === null, 'gpu: oversize job returns null');
+      G.loseForTest(); await wait(50);
+      need(G.render({ ...disc(), k: 30, styles: [S('stroke')], light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6 }) === null, 'lost context still renders');
+      need(G.info().state === 'lost', 'state after a lost context: ' + G.info().state);
+      res.renderer = G.info().renderer; res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };
