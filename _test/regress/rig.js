@@ -2500,12 +2500,13 @@
         return s.w / (fr().w * v.z); };
       need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
       const tb = $('#toolbar').getBoundingClientRect(), er2 = F3D.el.getBoundingClientRect(), s2 = f3dShot();
-      need(toolsAt !== 'left' || er2.left + s2.x >= tb.right, 'the shot sits under the floating tools');
+      need(s2.x <= 0.5 && s2.y <= 0.5 && s2.x + s2.w >= er2.width - 0.5 && s2.y + s2.h >= er2.height - 0.5, 'the shot does not cover the viewport: ' + JSON.stringify(s2));
+      need(getComputedStyle($('#toolbar')).visibility === 'hidden', 'the design tools still float over the full-screen viewport');
       if (!fr().scene.inCam) { k('0', { code: 'Numpad0', location: 3 }); await wait(500); }
       const step = () => { cancelAnimationFrame(F3D.raf); f3dLoop(); };      // (one turn of the frame's loop: animation frames hardly run on the harness's virtual time)
       step();
       need(fr().scene.inCam && Math.abs(F3D.cam.zoom - Math.max(s2.w, s2.h) / Math.max(F3D.cam.w, F3D.cam.h)) < 1e-3, 'the camera view is not zoomed to the shot: ' + F3D.cam.zoom);
-      { const vd = F3D.vp.getContext('2d').getImageData(2, Math.round(F3D.vp.height / 2), 1, 1).data; need(vd[3] === 255 && vd[0] < 40, 'no passepartout outside the shot: ' + [...vd]); }
+      { const vd = F3D.vp.getContext('2d').getImageData(2, Math.round(F3D.vp.height / 2), 1, 1).data; need(vd[3] === 255, 'the viewport does not reach its left edge: ' + [...vd]); }
       T.view.z *= 0.5; T.view.x += 200; step(); await wait(30);
       need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
       need(T.hist.length === hf, 'fitting made undo steps');
@@ -2515,7 +2516,7 @@
       need(F3D.fit, 'the icon did not lock again');
       k('Escape'); await wait(30);
       need(Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.y - v0.y) < 1e-6, 'leaving a locked frame did not put the view back');
-      need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame');
+      need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame'); need(getComputedStyle($('#toolbar')).visibility !== 'hidden', 'the tools did not come back after leaving');
       const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
       let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 60 && d[i] < 245 && Math.abs(d[i] - d[i + 2]) < 30) lit++;
       need(lit > 500, 'the frame draws no cube into the picture: ' + lit + ' grey pixels');

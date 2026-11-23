@@ -606,6 +606,7 @@ function drawSelection() {
   tfCheck();                            // (a transform whose layer is no longer selected has ended: app-transform.js)
   const l = selMedia();
   if (!l || !l.visible) return;
+  if (typeof F3D !== 'undefined' && F3D && F3D.fit && F3D.id === l.id) return;      // (a 3D frame at full screen: no outline or size over its viewport)
   const k = mediaCorners(l);
   ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
   const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);

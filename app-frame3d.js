@@ -208,6 +208,7 @@ function f3dLeave() {
   if (f.modal) f3dModalEnd(false);
   F3D = null;
   if (f.fit) f3dFitRestore(f.fit);
+  f3dToolsShown(true);
   f.nav.detach(); f.el.remove(); f.tag.remove(); f.fitBtn.remove();
   cancelAnimationFrame(f.raf);
   for (const p of F3D_PLUGINS) if (p.leave) p.leave(f);
@@ -222,41 +223,47 @@ function f3dPlace() {
   else { const b = boxOf(l); x = cv.offsetLeft + view.x + b.x * view.z; y = cv.offsetTop + view.y + b.y * view.z; w = b.w * view.z; h = b.h * view.z; }
   f3dZoomSync(l);
   const key = [x, y, w, h, F3D.fit ? 1 : 0].map(v => Math.round(v * 10)).join(',');
-  if (key === F3D.place) return;
+  if (key === F3D.place) return f3dTagPlace();
   F3D.place = key;
   Object.assign(F3D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  f3dTagPlace();
   F3D.vp.style.display = F3D.fit ? '' : 'none';
-  if (F3D.fit) {      // label and icon inside the viewport, along its top (as Blender's), clear of the floating tools
-    const pad = f3dToolPad(), lx = x + Math.max(10, pad.l + 10);
-    Object.assign(F3D.tag.style, { left: lx + 'px', top: (y + 8) + 'px' });
-    Object.assign(F3D.fitBtn.style, { left: (x + w - 28) + 'px', top: (y + 7) + 'px' });
-  } else {
-    Object.assign(F3D.tag.style, { left: x + 'px', top: (y - 20) + 'px' });
-    Object.assign(F3D.fitBtn.style, { left: (x + w - 18) + 'px', top: (y - 21) + 'px' });
-  }
+  f3dToolsShown(!F3D.fit);
   F3D.vpKey = '';
   if (F3D.fit) draw();
 }
+// the label and the full-screen icon: above the frame; at full screen inside the viewport, under the 3D header and right
+// of its tool shelf (app-frame3d-ui.js) when they show, as Blender's view name
+function f3dTagPlace() {
+  const r = F3D.el.style, x = parseFloat(r.left) || 0, y = parseFloat(r.top) || 0, w = parseFloat(r.width) || 0;
+  let tx = x, ty = y - 20, fx = x + w - 18, fy = y - 21;
+  if (F3D.fit) {
+    const u = F3D.ui, shown = n => n && n.style.display !== 'none' && n.offsetWidth;
+    tx = x + (u && shown(u.shelf) ? u.shelf.offsetLeft + u.shelf.offsetWidth + 10 : 10);
+    ty = y + (u && shown(u.hdr) ? u.hdr.offsetTop + u.hdr.offsetHeight + 8 : 8);
+    fy = y + (u && shown(u.hdr) ? u.hdr.offsetTop + (u.hdr.offsetHeight - 18) / 2 : 8);
+    fx = x + w - 18 - (u && shown(u.nav) ? 14 : 10);
+  }
+  const key = [tx, ty, fx, fy].map(Math.round).join(',');
+  if (key === F3D.tagAt) return;
+  F3D.tagAt = key;
+  Object.assign(F3D.tag.style, { left: tx + 'px', top: ty + 'px' });
+  Object.assign(F3D.fitBtn.style, { left: fx + 'px', top: fy + 'px' });
+}
+// Typegen's own floating tools step aside at full screen: the frame's tool shelf takes their place
+function f3dToolsShown(on) { const tb = $('#toolbar'); if (tb) tb.style.visibility = on ? '' : 'hidden'; }
 /* ----- fit to view, locked ----- */
-// The full-screen icon above the frame's top-right corner, or the right-click menu: the 3D viewport fills the whole canvas
-// (less the rulers and the docked panels; the tools float over it, as Blender's), and the frame's shot is the largest
-// rectangle of its shape that fits inside, clear of the tools. The design view zooms so the frame sits exactly under that
-// rectangle and stays fitted while locked: a window resize, a panel opened or closed, the frame moved or resized, or a
-// pan / zoom of the design snaps back to it. Looking through the camera, the shot is that rectangle (the view zoomed out
-// by cam.zoom, the lens untouched) with the rest darkened. Unlocking or leaving the frame puts the view back where it
-// was. No undo step: only the view changes.
+// The full-screen icon above the frame's top-right corner, or the right-click menu: the 3D viewport fills the whole free
+// canvas edge to edge (under the rulers, from the left dock column to the right one, down to the status bar), as Blender's
+// viewport fills its area. Typegen's floating tools step aside for the frame's own shelf. The frame's shot covers the
+// viewport (a shot of another shape runs past two edges), and the design view is zoomed so the frame sits exactly under it
+// and stays there while locked: a window resize, a panel opened or closed, the frame moved or resized, or a pan / zoom of
+// the design snaps back. Looking through the camera, the view is zoomed by cam.zoom (the lens untouched) to match.
+// Unlocking or leaving the frame puts the view back where it was. No undo step: only the view changes.
 // the free canvas area, in canvas px
 function f3dFullBox() {
   const ins = insets(), rl = designing() && ui.rulers ? RULER : 0, x = ins.l - 12 + rl, y = TOP_H + rl;
   return { x, y, w: Math.max(1, cw - (ins.r - 12) - x), h: Math.max(1, chh - STATUS_H - y) };
-}
-// room the floating tools take inside the full box (left, or along the bottom)
-function f3dToolPad() {
-  const tb = $('#toolbar'), r = tb && tb.getBoundingClientRect(), c = cv.getBoundingClientRect(), F = f3dFullBox(), out = { l: 0, b: 0 };
-  if (!r || !r.width || !r.height) return out;
-  if (toolsAt === 'bottom') out.b = Math.max(0, F.y + F.h - (r.top - c.top));
-  else out.l = Math.max(0, r.right - c.left - F.x);
-  return out;
 }
 // the shot's rectangle in the viewport's px (the whole viewport while not full screen)
 function f3dShot() {
@@ -265,7 +272,7 @@ function f3dShot() {
   const F = f3dFullBox(), b = boxOf(l);
   return { x: view.x + b.x * view.z - F.x, y: view.y + b.y * view.z - F.y, w: b.w * view.z, h: b.h * view.z };
 }
-// looking through the camera at full screen, the view widens so the shot fills just its rectangle
+// looking through the camera at full screen, the view is zoomed so the shot matches its rectangle
 function f3dZoomSync(l) {
   const cam = F3D.cam;
   if (!cam) return;
@@ -275,9 +282,8 @@ function f3dZoomSync(l) {
   cam.zoom = z; TGCam3D.update(cam); F3D.vpKey = ''; draw();
 }
 function f3dFitView(l) {
-  const b = boxOf(l), F = f3dFullBox(), pad = f3dToolPad();
-  const px = Math.max(24, pad.l + 16), py = Math.max(36, pad.b + 16), aw = Math.max(1, F.w - 2 * px), ah = Math.max(1, F.h - 2 * py);
-  const z = clamp(Math.min(aw / Math.max(b.w, 1e-6), ah / Math.max(b.h, 1e-6)), zoomMin(), zoomMax());
+  const b = boxOf(l), F = f3dFullBox();
+  const z = clamp(Math.max(F.w / Math.max(b.w, 1e-6), F.h / Math.max(b.h, 1e-6)), zoomMin(), zoomMax());      // (covers the viewport)
   return { z, x: F.x + F.w / 2 - (b.x + b.w / 2) * z, y: F.y + F.h / 2 - (b.y + b.h / 2) * z };
 }
 // the full-screen viewport: the scene at the viewport's size, the shot's rectangle marked
