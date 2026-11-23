@@ -29,7 +29,7 @@ function svgSave(text, name, what) {
 }
 
 /* ----- design mode ----- */
-const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none' && !fxWants(l);      // (Layer Style beyond a plain shadow and outline: a picture)
+const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);      // (Layer Style beyond a plain shadow and outline: a picture)
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
 
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.

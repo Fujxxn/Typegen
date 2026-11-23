@@ -52,6 +52,7 @@ function behindPic(l) {
 }
 // switch it on (or make it) on the nearest picture below; -> l.behind, or null with no picture below
 function behindAdd(l) {
+  if (l.behind && !behindPic(l)) { const below = fxPicBelow(l); if (below) l.behind.layer = below.id; }      // (its photo is gone: the one below now)
   if (l.behind) { l.behind.on = true; return l.behind; }
   const pic = behindPic(l);
   if (!pic) return null;
@@ -88,15 +89,15 @@ function picMaskCut(g, pic, mask) {
 // paint l through its band: paint() draws it plain onto a scratch canvas with c's transform, the band is cut, the rest goes on c.
 // -> what paint() returned, or undefined when nothing is cut (the caller then paints as usual)
 let behindBusy = null;
-const behindScratch = document.createElement('canvas');
-function behindPaint(c, l, paint) {
+const behindScratch = document.createElement('canvas'), behindSmall = document.createElement('canvas');
+function behindPaint(c, l, paint, forExport) {
   const bh = l.behind;
   if (!bh || !bh.on || behindBusy === l) return undefined;
   const pic = behindPic(l);
   if (!pic || !pic.visible || pic === l) return undefined;
   const mask = behindMask(pic, bh);
   if (!mask) return undefined;
-  const W = c.canvas.width, H = c.canvas.height, sc = W * H > 4e6 ? document.createElement('canvas') : behindScratch;      // (an export gets its own)
+  const W = c.canvas.width, H = c.canvas.height, sc = forExport ? document.createElement('canvas') : W * H <= 4096 ? behindSmall : behindScratch;
   if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
   const g = sc.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
@@ -128,18 +129,22 @@ function fxDepthRows(cat, row, sh, l) {
   if (!isPic && !fxPicBelow(l)) return;
   const dp = (key, kind = 'dpane') => () => { fxWin.shown = { kind, key }; fxTouch(); fxRender(); draw(); };
   cat('depthmap', 'Depth Map', dp(null, 'depth'), sh.kind === 'depth');
+  const above = !isPic || !!fxPicBelow(l);           // (a text, a drawing, or a picture with a photo below it)
   if (isPic) {
     const on = !!(l.relight && l.relight.on);
     row('Relight', { word: 'relight', check: on, on, shown: sh.kind === 'dpane' && sh.key === 'relight', show: dp('relight'),
       toggle: v => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: v }; else l.relight.on = v; fxWin.shown = { kind: 'dpane', key: 'relight' }; } });
+  }
+  if (isPic && !above) {
     row('Plane Projection', { word: 'plane', shown: sh.kind === 'dpane' && sh.key === 'plane', show: dp('plane') });
     return;
   }
   row('Plane Projection', { word: 'plane', check: !!l.plane, on: !!l.plane, shown: sh.kind === 'dpane' && sh.key === 'plane', show: dp('plane'),
     toggle: v => { if (!v) planeDetach(l); fxWin.shown = { kind: 'dpane', key: 'plane' }; } });
   const bon = !!(l.behind && l.behind.on);
-  row('Behind Subject', { word: 'behind', check: bon, on: bon, shown: false, show: dp(null, 'depth'),
-    toggle: v => { if (v) behindAdd(l); else if (l.behind) l.behind.on = false; fxWin.shown = { kind: 'depth' }; } });
+  const bshow = isPic ? { kind: 'dpane', key: 'behind' } : { kind: 'depth' };      // (a picture's own band is the header's: its Behind Subject has a pane of its own)
+  row('Behind Subject', { word: 'behind', check: bon, on: bon, shown: isPic && sh.kind === 'dpane' && sh.key === 'behind', show: () => { fxWin.shown = bshow; fxTouch(); fxRender(); draw(); },
+    toggle: v => { if (v) behindAdd(l); else if (l.behind) l.behind.on = false; fxWin.shown = bshow; } });
   const it = PROC_ITEMS.find(x => x.key === 'lightFrom');
   if (it && (!it.only || it.only(l))) {
     const lon = it.has(l) && it.on(l);
@@ -168,9 +173,11 @@ function fxPicRows(cat, row, sh, l) {
 function fxDepthPane(pane, l, sh) {
   if (sh.kind === 'dpane' && sh.key === 'relight') return fxRelightPane(pane, l);
   if (sh.kind === 'dpane' && sh.key === 'plane') return fxPlanePane(pane, l);
+  if (sh.kind === 'dpane' && sh.key === 'behind' && !fxPicBelow(l)) { pane.append(dfNote('Put this picture above a photo to hide it behind the photo’s subject.')); return; }
   if (sh.kind === 'dpane' && sh.key === 'mask') return fxMaskPane(pane, l);
-  pane.append(fxEl('h4', { textContent: 'Depth Map' }));
-  const src = fxDepthSrc(l);
+  const behindMode = !depthIsPic(l) || (sh.kind === 'dpane' && sh.key === 'behind');      // (a picture above a photo: its own band is the header's, Behind Subject its own pane)
+  pane.append(fxEl('h4', { textContent: sh.kind === 'dpane' && sh.key === 'behind' ? 'Behind Subject' : 'Depth Map' }));
+  const src = behindMode ? behindPic(l) || fxPicBelow(l) : l;
   if (!src) { pane.append(dfNote('Put a photo below this layer to use its depth.')); return; }
   if (!depthReady(src)) {
     const e = DEPTH.get(src.media.id);
@@ -179,15 +186,16 @@ function fxDepthPane(pane, l, sh) {
       pane.append(dfNote('Finding what is near and far… ' + Math.round((e.p || 0) * 100) + '%'), dfBtn('Cancel detection', () => depthCancel(src)));
       again();
     } else {
-      const tried = fxWin.tried || (fxWin.tried = new Set()), id = src.media.id;
-      const go = () => { tried.add(id); detectDepth(src).then(() => { if (fxWin) fxRender(); }); fxRender(); };
-      if (!tried.has(id) && !sh.idle) { go(); return; }    // (asked for, by the category's name: start at once, once; opened by the Picture button: wait for Find depth)
+      const tried = fxWin.tried || (fxWin.tried = new Map()), id = src.media.id;      // (media id -> 'on' while a detection asked for here starts, 'done' after)
+      const go = inRender => { tried.set(id, 'on'); detectDepth(src).finally(() => { tried.set(id, 'done'); if (fxWin) fxRender(); }); if (!inRender) fxRender(); };
+      if (!tried.has(id) && !sh.idle) go(true);    // (asked for, by the category's name: start at once, once; opened by the Picture button: wait for Find depth)
+      if (tried.get(id) === 'on') { pane.append(dfNote('Finding what is near and far… starting')); again(); return; }
       pane.append(dfNote(e && e.error ? 'Depth detection failed: ' + e.error : 'Find what is near and far in the photo' + (e && e.stopped ? ' (cancelled)' : '') + '.'),
         dfBtn(e && e.error ? 'Try again' : 'Find depth', go, 'Find what is near and far (the first time downloads a ' + TGVision.MODELS.depth.sizeMB + ' MB model)'));
     }
     return;
   }
-  const isPic = src === l;
+  const isPic = !behindMode;
   // the band edited: the photo's own depth part, or this layer's Behind Subject (made on the first move)
   const band = () => (isPic ? l.mask && l.mask.parts.find(p => p.kind === 'depth') : l.behind) || null;
   const make = () => { if (isPic) { if (!band()) maskAddPart(l, { ...DEPTH_PART_DEF }); } else behindAdd(l); fxRev++; return band(); };
@@ -232,7 +240,7 @@ function fxRelightPane(pane, l) {
 }
 function fxPlanePane(pane, l) {
   pane.append(fxEl('h4', { textContent: 'Plane Projection' }));
-  if (depthIsPic(l)) {
+  if (depthIsPic(l) && !fxPicBelow(l)) {
     const t = textAbove(l);
     pane.append(dfNote('Click a wall, a floor or a sign in this photo: ' + (t ? '“' + t.name + '”' : 'a new text') + ' lies on it in perspective and stays on it.'),
       pRow('', 'Click a surface', dfBtn('Click a surface…', () => fxStepRun(() => surfaceStart(l, t)))));

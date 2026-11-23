@@ -280,7 +280,7 @@ function paintLayer(c, l, forExport, plain) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
   }
-  if (!plain && l.behind && l.behind.on && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport)); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
+  if (!plain && l.behind && l.behind.on && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport), forExport); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   if (!plain && isBox(l) && (warpOf(l) || meshOf(l))) { const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
   c.save();

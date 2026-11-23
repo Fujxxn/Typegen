@@ -3515,7 +3515,8 @@
         need(n.includes('Material'), tab + ' tab hides the Typegen items: ' + n.join('|'));
       }
       need(![...dlg.querySelectorAll('.fxdlg-cat')].find(c => c.querySelector('.fxdlg-cname').textContent === 'Colour & light' && [...c.querySelectorAll('.fxdlg-name')].some(b => b.textContent === 'Light from Picture')), 'Light from Picture still in Colour & light');
-      head().click(); await wait(50);
+      head().click();
+      need(!btn('Find depth') && /Finding|Starting/.test(dlg.querySelector('.fxdlg-pane').textContent), 'the pane offers Find depth while the detection it just started is on its way');
       await until(() => ranges().length === 3, 15000, 'the Depth Map pane has no three sliders');
       need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Depth Map', 'the pane is not Depth Map');
       need(![...dlg.querySelectorAll('.fxdlg-cat.shut .fxdlg-cname')].some(b => b.textContent === 'Depth Map'), 'clicking the name folded the category');
@@ -3543,6 +3544,20 @@
       need(l.mask && l.mask.parts.some(p => p.kind === 'depth' && Math.abs(p.far - 0.6) < 1e-9), 'the photo sliders did not edit its depth band: ' + JSON.stringify(l.mask));
       rowOf('Relight').querySelector('.fxdlg-name').click(); await wait(50);
       need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Relight' && ranges().length >= 3, 'no Relight pane');
+      btn('OK').click(); await wait(30);
+      // (review 8) a picture above the photo: Plane Projection and Behind Subject for itself, its own band in Behind Subject
+      await T.addMediaFiles([await pic(200, 100, '#c0392b', 'Sign')], [0, 0]);
+      const p2 = T.design.layers.find(x => x.kind === 'media' && x !== l);
+      await until(() => T.MEDIA.get(p2.media.id)?.status === 'ready', 15000, 'the sign did not load');
+      need(T.design.layers.indexOf(p2) > T.design.layers.indexOf(l), 'the sign is not above the photo');
+      T.openFx({ kind: 'layer', layer: p2 }); await wait(50);
+      const n2 = names();
+      need(n2.includes('Behind Subject') && n2.includes('Plane Projection'), 'a picture above the photo has no Behind Subject / Plane Projection: ' + n2.join('|'));
+      rowOf('Behind Subject').querySelector('input[type=checkbox]').click(); await wait(50);
+      need(p2.behind && p2.behind.on && p2.behind.layer === l.id, 'Behind Subject on the sign did not take the photo below: ' + JSON.stringify(p2.behind));
+      need(dlg.querySelector('.fxdlg-pane h4').textContent === 'Behind Subject' && ranges().length === 3, 'no Behind Subject sliders for the sign');
+      slide(1, 75); await wait(30);
+      need(Math.abs(p2.behind.far - 0.75) < 1e-9 && !(p2.mask && p2.mask.parts.length), 'the sign\'s sliders edited the wrong band');
       btn('OK').click(); await wait(30);
       res.ok = true;
     } else if (scene === 'behind') {
@@ -3592,6 +3607,34 @@
       need(inkAt(0.75, 0.5) < 10, 'with a drop shadow the hidden letters came back: ' + inkAt(0.75, 0.5));
       const pt = JSON.parse(T.serialize()).design.layers.find(x => x.id === t.id);
       need(pt.behind && pt.behind.layer === l.id && pt.behind.far === 0.9 && pt.behind.on, 'not saved: ' + JSON.stringify(pt.behind));
+      // (review 3) a plain drop shadow (the fast canvas path) falls only from the letters still seen
+      t.fx = { element: [], layer: TGLayerFx.fromOld({ on: true, color: '#000000', opacity: 1, blur: 0, x: 0, y: l.h * 0.17 }, null) }; fxRev++; T.refresh(); await wait(100);
+      need(fxFast(t), 'the test shadow is not the fast kind');
+      need(inkAt(0.4, 0.67) > 50, 'the shadow of the letters still seen is missing');
+      need(inkAt(0.75, 0.67) < 10, 'the shadow of the hidden letters shows: ' + inkAt(0.75, 0.67));
+      // (review 2) a glow (drawn by the Layer Style renderer, whose results are kept): moving the photo moves the cut with it
+      t.fx = { element: [], layer: [Object.assign(TGLayerFx.make('outerGlow'), { size: 0.3 })] }; fxRev++; T.refresh(); await wait(100);
+      need(inkAt(0.75, 0.5) < 10, 'with a glow the hidden letters came back');
+      const lx = l.x; l.x += l.w * 0.1; T.refresh(); await wait(100);
+      need(inkAt(0.75, 0.5) < 10, 'the cut did not follow the moved photo (a kept Layer Style result): ' + inkAt(0.75, 0.5));
+      l.x = lx; delete t.fx; fxRev++; T.refresh(); await wait(50);
+      // (review 4) the screen's scratch canvas is kept between draws, whatever its size; a tiny draw (hover picking) has its own
+      { const big = document.createElement('canvas'); big.width = 3000; big.height = 1600; const gb = big.getContext('2d'); gb.setTransform(2, 0, 0, 2, -l.x * 2, -l.y * 2);
+        paintLayer(gb, t, false);
+        need(behindScratch.width === 3000 && behindScratch.height === 1600, 'a large screen draw did not keep its scratch: ' + behindScratch.width);
+        const small = document.createElement('canvas'); small.width = 9; small.height = 9; paintLayer(small.getContext('2d'), t, false);
+        need(behindScratch.width === 3000, 'a tiny draw resized the screen scratch'); }
+      // (review 5) a drawing behind the subject is not exported as a plain vector (it would sit in front)
+      const ink = { id: 'Lbk1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] };
+      font.design.layers.push(ink); T.refresh(); await wait(50);
+      need(svgVector(ink), 'a plain drawing is not a vector to start with');
+      ink.behind = { layer: l.id, ...BEHIND_DEF, on: true };
+      need(!svgVector(ink), 'a drawing behind the subject still goes to SVG as a plain vector');
+      // (review 7) Behind Subject whose photo is gone finds the photo below again
+      t.behind.layer = 'Lgone';
+      need(behindPic(t) === null, 'behindPic found a photo that is gone');
+      behindAdd(t);
+      need(t.behind.layer === l.id, 'behindAdd did not take the photo below: ' + t.behind.layer);
       res.ok = true;
     } else if (scene === 'plane') {
       // Plane Projection (app-depthfx.js): a layer placed on a surface stays attached to it (l.plane): retyping keeps its perspective,
@@ -3640,8 +3683,13 @@
       T.refresh(); await wait(50);
       need(p2.plane && p2.plane.layer === l.id && Array.isArray(p2.warp), 'the picture is not attached');
       // detaching: a perspective transform on the picture, a turn on the text
-      T.setTool('move'); T.selectLayer(p2.id); setTfMode('persp', p2); await wait(30);
+      T.setTool('move'); T.selectLayer(p2.id); setTfMode('rotate', p2); await wait(30);
+      need(p2.plane, 'Rotate mode took it off the surface before anything turned');
+      tfEnd(false);
+      const hb = hist.length;
+      setTfMode('persp', p2); await wait(30);
       need(!p2.plane && Array.isArray(p2.warp), 'Perspective did not detach the picture (corners kept)');
+      need(hist.length === hb + 1, 'taking it off the surface was not an undo step: ' + (hist.length - hb));
       tfEnd(false);
       const wk = JSON.stringify(t.warp);
       t.rot = 10; T.refresh(); await wait(50);

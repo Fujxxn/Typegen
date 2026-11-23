@@ -38,6 +38,7 @@ function fxWants(l, scopes = ['typeface', 'element', 'layer']) {
   if (l.kind === 'media' && (MEDIA.get(l.media.id) || {}).status !== 'ready') return false;
   if (scopes.includes('layer') && fxFill(l) < 1 && !fxFast(l)) return true;
   if (!l.fx && !(scopes.includes('typeface') && fxTypefaceOf(l).length)) return false;
+  if (scopes.includes('layer') && l.behind && l.behind.on && fxLists(l, scopes).some(a => a.length)) return true;      // (behind a subject: styles follow the letters still seen, app-depthfx.js)
   if (scopes.includes('layer') && fxFast(l)) return false;
   return fxLists(l, scopes).some(a => a.length);
 }
@@ -53,6 +54,8 @@ function fxLateKey(l) {
   if (l.kind === 'media') { const f = mediaFrame(l, false); out.push(f ? tokenOf(f) : 'none'); }
   if (l.kind !== 'media' && typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
   if (l.growth && typeof growResult === 'function') { const g = growResult(l); out.push(g ? tokenOf(g) : 'none'); }
+  const cutBy = (l.behind && l.behind.on && typeof behindPic === 'function' && behindPic(l)) || (((l.plane && l.plane.occlude) || l.occlude) && font.design.layers.find(x => x.id === (l.plane || l.occlude).layer));
+  if (cutBy) out.push([cutBy.x, cutBy.y, cutBy.w, cutBy.h, cutBy.rot || 0, cutBy.skx || 0, cutBy.sky || 0, !!cutBy.flipX, !!cutBy.flipY, !!cutBy.visible, depthReady(cutBy) ? 1 : 0].join(':'));
   return out.join(',');
 }
 const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : v)) + (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
