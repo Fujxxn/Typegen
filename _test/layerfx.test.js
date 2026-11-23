@@ -24,7 +24,7 @@ test('fromOld shadow', () => {
   const s = out[0];
   assert.strictEqual(s.type, 'dropShadow');
   assert.ok(near(s.distance, 0.3606), 'distance ' + s.distance);
-  assert.ok(near(s.angle, -56.31, 0.01), 'angle ' + s.angle);
+  assert.ok(near(s.angle, 123.69, 0.01), 'angle ' + s.angle);      // (light from the upper left, shadow down-right)
   assert.strictEqual(s.size, 0.5);
   assert.strictEqual(s.blend, 'normal');
   assert.strictEqual(s.global, false);
@@ -91,4 +91,78 @@ test('blendPx formulas', () => {
   const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], top = [0.8, 0.2, 0.4], base = [0.1, 0.6, 0.3];
   assert.ok(near(lum(F.blendPx('luminosity', base, top)), lum(top), 1e-6));
   for (const mode of F.BLENDS) { const r = F.blendPx(mode, base, top); assert.ok(r.every(v => v >= 0 && v <= 1), mode); }
+});
+
+/* ----- Task 3: the CPU renderer ----- */
+// a 40 x 40 job: an opaque black disc of radius 12 in the middle
+function disc(r = 12, size = 40) {
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (Math.hypot(x - 20, y - 20) <= r) data[(y * size + x) * 4 + 3] = 255;
+  return data;
+}
+const job = (styles, extra = {}) => ({ data: disc(), w: 40, h: 40, k: 30, styles, light: { angle: 120, altitude: 30 }, fill: 1, patterns: {}, maxPx: 16e6, ...extra });
+const px = (out, x, y) => { const i = ((y + out.oy) * out.w + x + out.ox) * 4; return [...out.data.slice(i, i + 4)]; };      // (x, y in content coordinates)
+const S = (type, o = {}) => ({ ...F.make(type), ...o });
+
+test('render pads by reach', () => {
+  const out = F.render(job([S('outerGlow', { size: 0.5, spread: 0 })]));
+  assert.strictEqual(out.ox, 17);
+  assert.strictEqual(out.oy, 17);
+  assert.strictEqual(out.w, 74);
+  assert.strictEqual(out.h, 74);
+});
+test('dropShadow falls away from the light', () => {
+  const out = F.render(job([S('dropShadow', { angle: 90, global: false, distance: 0.2, size: 0, color: '#ff0000', blend: 'normal', opacity: 0.75 })]));
+  const below = px(out, 20, 35), above = px(out, 20, 5);
+  assert.deepStrictEqual(below.slice(0, 3), [255, 0, 0]);
+  assert.ok(Math.abs(below[3] / 255 - 0.75) <= 0.02, 'alpha ' + below[3]);
+  assert.strictEqual(above[3], 0);
+});
+test('stroke outside covers a ring', () => {
+  const out = F.render(job([S('stroke', { size: 0.1, position: 'outside', color: '#000000' })]));
+  assert.strictEqual(px(out, 20, 34)[3], 255, '2 px out');
+  assert.strictEqual(px(out, 20, 37)[3], 0, '5 px out');
+  assert.strictEqual(px(out, 20, 20)[3], 255, 'content');
+});
+test('stroke inside stays inside', () => {
+  const out = F.render(job([S('stroke', { size: 0.1, position: 'inside', color: '#ff0000' })]));
+  const plain = F.render(job([]));
+  for (let y = -2; y < 42; y++) for (let x = -2; x < 42; x++) assert.strictEqual(px(out, x, y)[3] > 0, px(plain, x, y)[3] > 0, `at ${x},${y}`);
+  assert.deepStrictEqual(px(out, 20, 31).slice(0, 3), [255, 0, 0], 'red near the edge, inside');
+});
+test('colorOverlay recolours only the content', () => {
+  const out = F.render(job([S('colorOverlay', { color: '#00ff00', opacity: 1 })]));
+  assert.deepStrictEqual(px(out, 20, 20), [0, 255, 0, 255]);
+  assert.strictEqual(px(out, 0, 0)[3], 0);
+});
+test('innerShadow and innerGlow never paint outside', () => {
+  const plain = F.render(job([]));
+  for (const t of ['innerShadow', 'innerGlow']) {
+    const out = F.render(job([S(t, { size: 0.3 })]));
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) assert.strictEqual(px(out, x, y)[3], px(plain, x, y)[3], `${t} at ${x},${y}`);
+  }
+});
+test('bevel lights the side the light comes from', () => {
+  const out = F.render(job([S('bevel', { style: 'inner', angle: 135, altitude: 30, global: false })]));
+  const lum = p => p[0] + p[1] + p[2];
+  assert.ok(lum(px(out, 12, 12)) > lum(px(out, 28, 28)), 'upper left lighter than lower right');
+});
+test('fill 0 hides content but keeps stroke', () => {
+  const out = F.render(job([S('stroke', { size: 0.1, position: 'outside' })], { fill: 0 }));
+  assert.strictEqual(px(out, 20, 20)[3], 0);
+  assert.strictEqual(px(out, 20, 34)[3], 255);
+});
+test('render caps work size', () => {
+  assert.strictEqual(F.render(job([S('outerGlow')], { maxPx: 1000 })), null);
+});
+test('off styles are skipped', () => {
+  const out = F.render(job([S('outerGlow', { on: false }), S('stroke', { on: false })]));
+  assert.strictEqual(out.ox, 2);
+  const src = disc();
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) assert.strictEqual(px(out, x, y)[3], src[(y * 40 + x) * 4 + 3]);
+});
+test('every style renders without throwing', () => {
+  for (const t of F.TYPES) { const out = F.render(job([S(t)])); assert.ok(out && out.data.length === out.w * out.h * 4, t); }
+  const g = F.render(job([S('gradientOverlay', { style: 'radial' }), S('patternOverlay', { pattern: 'checker' }), S('bevel', { style: 'pillow', technique: 'hard', contour: { curve: 'cone', range: 0.5 }, texture: { pattern: 'noise', scale: 1, depth: 1, invert: false } })]));
+  assert.ok(g);
 });

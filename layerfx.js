@@ -85,7 +85,7 @@ function fromOld(shadow, outline) {
   if (shadow && typeof shadow === 'object') {
     const x = +shadow.x || 0, y = +shadow.y || 0;
     out.push({ ...make('dropShadow'), on: !!shadow.on, color: isHex(shadow.color) ? shadow.color : '#000000', opacity: Number.isFinite(+shadow.opacity) ? +shadow.opacity : 0.35,
-      blend: 'normal', angle: Math.atan2(-y, x) * 180 / Math.PI, global: false, distance: Math.hypot(x, y), spread: 0, size: Number.isFinite(+shadow.blur) ? +shadow.blur : 0.5 });
+      blend: 'normal', angle: Math.atan2(y, -x) * 180 / Math.PI /* (the shadow falls opposite the light: offset = (-cos a, sin a) on screen) */, global: false, distance: Math.hypot(x, y), spread: 0, size: Number.isFinite(+shadow.blur) ? +shadow.blur : 0.5 });
   }
   if (outline && typeof outline === 'object')
     out.push({ ...make('stroke'), on: !!outline.on, color: isHex(outline.color) ? outline.color : '#0d99ff', size: Number.isFinite(+outline.width) ? +outline.width : 0.3, position: 'outside', blend: 'normal', opacity: 1, fill: 'color' });
@@ -211,7 +211,185 @@ function blendPx(mode, base, top) {
   return top.slice();
 }
 
-return { TYPES, MULTI, BLENDS, DEFAULTS, make, clean, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx };
+/* ----- built-in patterns (64 x 64 RGBA, made by code) ----- */
+const PATTERNS = (() => {
+  const mk = f => { const n = 64, data = new Uint8ClampedArray(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = f(x, y), i = (y * n + x) * 4; data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255; } return { data, w: n, h: n }; };
+  let s = 9; const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  return {
+    grid: mk((x, y) => (x % 16 === 0 || y % 16 === 0 ? 60 : 220)),
+    dots: mk((x, y) => (Math.hypot((x % 16) - 8, (y % 16) - 8) < 4 ? 60 : 220)),
+    lines: mk((x, y) => ((x + y) % 12 < 3 ? 60 : 220)),
+    checker: mk((x, y) => (((x >> 4) + (y >> 4)) % 2 ? 70 : 210)),
+    noise: mk(() => 40 + rnd() * 180),
+  };
+})();
+
+/* ----- the CPU renderer ----- */
+const hexRgb = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+function sampleGradient(g, t) {
+  const st = (g && g.stops) || [[0, '#000000'], [1, '#ffffff']];
+  t = clamp(t, 0, 1);
+  if (t <= st[0][0]) return hexRgb(st[0][1]);
+  for (let i = 1; i < st.length; i++) if (t <= st[i][0]) {
+    const [t0, c0] = st[i - 1], [t1, c1] = st[i], f = t1 > t0 ? (t - t0) / (t1 - t0) : 0, a = hexRgb(c0), b = hexRgb(c1);
+    return a.map((v, k) => v + (b[k] - v) * f);
+  }
+  return hexRgb(st[st.length - 1][1]);
+}
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const CURVE = {
+  linear: t => t, cone: t => 1 - Math.abs(2 * t - 1), cove: t => t * t, ring: t => Math.sin(t * Math.PI * 2) * 0.5 + 0.5,
+  gaussian: t => Math.exp(-((t - 0.5) ** 2) / 0.05), halfround: t => Math.sqrt(Math.max(0, 1 - (1 - t) ** 2)),
+};
+// a mask moved by (dx, dy) px, bilinear
+function shift(m, w, h, dx, dy) {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sx = x - dx, sy = y - dy, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+    const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : m[yy * w + xx]);
+    out[y * w + x] = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  }
+  return out;
+}
+// where the shadow falls for a light angle (degrees): opposite the light, y down
+const away = (deg, d) => [-Math.cos(deg * Math.PI / 180) * d, Math.sin(deg * Math.PI / 180) * d];
+
+// job: { data (plain RGBA), w, h, k (device px per unit), styles, light {angle, altitude}, fill 0..1, patterns {id: {data,w,h}}, maxPx }
+// -> { data, w, h, ox, oy }: padded by the styles' reach; null when the padded picture is bigger than maxPx
+function render(job) {
+  const k = job.k || 1, styles = ORDER((job.styles || []).filter(s => s && s.on !== false));
+  const pad = Math.ceil(reach(styles) * k) + 2, W = job.w + 2 * pad, H = job.h + 2 * pad, N = W * H;
+  if (N > (job.maxPx || 16e6)) return null;
+  const light = job.light || { angle: 120, altitude: 30 }, fill = job.fill == null ? 1 : clamp(job.fill, 0, 1);
+  const patterns = { ...PATTERNS, ...(job.patterns || {}) };
+  // the content, padded: colour and shape alpha
+  const cr = new Float32Array(N), cg = new Float32Array(N), cb = new Float32Array(N), a = new Float32Array(N);
+  for (let y = 0; y < job.h; y++) for (let x = 0; x < job.w; x++) {
+    const i = (y * job.w + x) * 4, o = (y + pad) * W + x + pad;
+    cr[o] = job.data[i] / 255; cg[o] = job.data[i + 1] / 255; cb[o] = job.data[i + 2] / 255; a[o] = job.data[i + 3] / 255;
+  }
+  // the picture being built, straight (not premultiplied) colour
+  const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), A = new Float32Array(N);
+  // one layer laid over: colour fn(i) -> [r,g,b], alpha m[i] * opacity, blend mode against what is there
+  function over(m, colour, opacity, mode) {
+    for (let i = 0; i < N; i++) {
+      const s = m[i] * opacity;
+      if (s <= 0) continue;
+      const c = colour(i), ab = A[i];
+      const cs = mode === 'normal' || ab <= 0 ? c : (() => { const bl = blendPx(mode, [R[i], G[i], B[i]], c); return c.map((v, q) => (1 - ab) * v + ab * bl[q]); })();
+      const ao = s + ab * (1 - s);
+      R[i] = (s * cs[0] + ab * R[i] * (1 - s)) / ao; G[i] = (s * cs[1] + ab * G[i] * (1 - s)) / ao; B[i] = (s * cs[2] + ab * B[i] * (1 - s)) / ao; A[i] = ao;
+    }
+  }
+  const flat = hex => { const c = hexRgb(hex); return () => c; };
+  const glowColour = (s, m) => (s.gradient ? i => sampleGradient(s.gradient, m[i]) : flat(s.color));
+  let dOut = null, dIn = null;
+  const D_OUT = () => dOut || (dOut = edt(a, W, H, false)), D_IN = () => dIn || (dIn = edt(a, W, H, true));
+  const inside = m => { for (let i = 0; i < N; i++) m[i] *= a[i]; return m; };
+  let bbox = null;
+  const BBOX = () => {
+    if (bbox) return bbox;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[y * W + x] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return (bbox = x1 < 0 ? { x0: 0, y0: 0, x1: W - 1, y1: H - 1 } : { x0, y0, x1, y1 });
+  };
+  const angleOf = s => (s.global ? light.angle : s.angle), altOf = s => (s.global ? light.altitude : s.altitude);
+  let contentDone = false;
+  const drawContent = () => {
+    contentDone = true;
+    const m = new Float32Array(N);
+    for (let i = 0; i < N; i++) m[i] = a[i] * fill;
+    over(m, i => [cr[i], cg[i], cb[i]], 1, 'normal');
+  };
+  const before = new Set(['dropShadow', 'outerGlow']);
+  for (const s of styles) {
+    if (!contentDone && !before.has(s.type)) drawContent();
+    const size = (s.size || 0) * k;
+    if (s.type === 'dropShadow' || s.type === 'innerShadow') {
+      const inner = s.type === 'innerShadow', [dx, dy] = away(angleOf(s), (s.distance || 0) * k), sp = inner ? s.choke : s.spread;
+      const src = inner ? a.map(v => 1 - v) : a;
+      let m = blur(shift(src, W, H, dx, dy), W, H, size * (1 - sp) / 2);
+      if (sp > 0) m = m.map(v => clamp(v / (1 - sp), 0, 1));
+      if (inner) inside(m);
+      else if (fill < 1) for (let i = 0; i < N; i++) m[i] *= 1 - a[i];      // (the layer knocks out its own shadow)
+      over(m, flat(s.color), s.opacity, s.blend);
+    } else if (s.type === 'outerGlow' || s.type === 'innerGlow') {
+      const inner = s.type === 'innerGlow', d = inner ? D_IN() : D_OUT(), sp = inner ? s.choke : s.spread, m = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const t = size > 0 ? (d[i] - sp * size) / Math.max(1e-6, size * (1 - sp)) : (d[i] > 0 ? 1 : 0);
+        m[i] = 1 - smooth(t);
+        if (inner && s.source === 'center') m[i] = 1 - m[i];
+      }
+      if (inner) inside(m); else for (let i = 0; i < N; i++) m[i] *= 1 - a[i];
+      over(m, glowColour(s, m), s.opacity, s.blend);
+    } else if (s.type === 'stroke') {
+      const m = new Float32Array(N), dO = D_OUT(), dI = D_IN(), half = s.position === 'center' ? size / 2 : size;
+      for (let i = 0; i < N; i++) {
+        const o = s.position === 'inside' ? 0 : clamp(half - dO[i] + 0.5, 0, 1) * (1 - a[i]);
+        const n = s.position === 'outside' ? 0 : clamp(half - dI[i] + 0.5, 0, 1) * a[i];
+        m[i] = Math.max(o, n);
+      }
+      if (s.position === 'outside') for (let i = 0; i < N; i++) if (a[i] > 0 && dO[i] === 0) m[i] = Math.max(m[i], 1 - a[i]);      // (soft content edges: the stroke shows through)
+      const col = s.fill === 'gradient' && s.gradient ? i => sampleGradient(s.gradient, s.position === 'inside' ? dI[i] / Math.max(1, size) : dO[i] / Math.max(1, size)) : flat(s.color);
+      over(m, col, s.opacity, s.blend);
+    } else if (s.type === 'satin') {
+      const [dx, dy] = away(s.angle, (s.distance || 0) * k);
+      const m1 = blur(shift(a, W, H, dx, dy), W, H, size / 2), m2 = blur(shift(a, W, H, -dx, -dy), W, H, size / 2), m = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const v = Math.abs(m1[i] - m2[i]); m[i] = s.invert ? 1 - v : v; }
+      over(inside(m), flat(s.color), s.opacity, s.blend);
+    } else if (s.type === 'colorOverlay') {
+      over(Float32Array.from(a), flat(s.color), s.opacity, s.blend);
+    } else if (s.type === 'gradientOverlay') {
+      const b = BBOX(), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = Math.max(1, Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2) * (s.scale || 1);
+      const ca = Math.cos(s.angle * Math.PI / 180), sa = -Math.sin(s.angle * Math.PI / 180);
+      const tOf = i => {
+        const x = (i % W) - cx, y = Math.floor(i / W) - cy, along = (x * ca + y * sa) / r;
+        let t = s.style === 'radial' ? Math.hypot(x, y) / r : s.style === 'angle' ? ((Math.atan2(y, x) - Math.atan2(sa, ca)) / (2 * Math.PI) + 1) % 1
+          : s.style === 'reflected' ? Math.abs(along) : s.style === 'diamond' ? (Math.abs(x) + Math.abs(y)) / r : along * 0.5 + 0.5;
+        return s.reverse ? 1 - t : t;
+      };
+      over(Float32Array.from(a), i => sampleGradient(s.gradient, tOf(i)), s.opacity, s.blend);
+    } else if (s.type === 'patternOverlay') {
+      const p = patterns[s.pattern] || PATTERNS.grid, sc = s.scale || 1;
+      const col = i => { const x = Math.floor((i % W) / sc) % p.w, y = Math.floor(Math.floor(i / W) / sc) % p.h, j = (y * p.w + x) * 4; return [p.data[j] / 255, p.data[j + 1] / 255, p.data[j + 2] / 255]; };
+      over(Float32Array.from(a), col, s.opacity, s.blend);
+    } else if (s.type === 'bevel') {
+      const dI = D_IN(), dO = D_OUT(), sz = Math.max(1, size), hgt = new Float32Array(N), lin = s.technique !== 'smooth';
+      for (let i = 0; i < N; i++) {
+        const sd = dI[i] > 0 ? dI[i] : -dO[i];      // (signed: + inside, - outside)
+        let t = s.style === 'outer' || s.style === 'stroke' ? (sd + sz) / sz : s.style === 'emboss' ? (sd + sz / 2) / sz : s.style === 'pillow' ? Math.abs(sd) / (sz / 2) : sd / sz;
+        t = clamp(t, 0, 1);
+        if (!lin) t = smooth(t);
+        if (s.contour) { const r = s.contour.range == null ? 0.5 : s.contour.range; t = (CURVE[s.contour.curve] || CURVE.linear)(clamp((t - 0.5) / Math.max(0.05, r) + 0.5, 0, 1)); }
+        hgt[i] = s.dir === 'down' ? 1 - t : t;
+      }
+      if (s.texture) {
+        const p = patterns[s.texture.pattern] || PATTERNS.noise, sc = s.texture.scale || 1, dep = (s.texture.depth || 1) * (s.texture.invert ? -1 : 1);
+        for (let i = 0; i < N; i++) if (a[i] > 0) { const x = Math.floor((i % W) / sc) % p.w, y = Math.floor(Math.floor(i / W) / sc) % p.h; hgt[i] += (p.data[(y * p.w + x) * 4] / 255 - 0.5) * 0.15 * dep; }
+      }
+      const blurBy = s.technique === 'smooth' ? Math.max(s.soften * sz, sz / 4) : s.technique === 'soft' ? sz / 8 + s.soften * sz : s.soften * sz;
+      const hh = blurBy > 0 ? blur(hgt, W, H, blurBy / 2) : hgt;
+      const an = angleOf(s) * Math.PI / 180, al = altOf(s) * Math.PI / 180, lx = Math.cos(al) * Math.cos(an), ly = -Math.cos(al) * Math.sin(an), lz = Math.sin(al);
+      const amp = (s.depth || 1) * sz, hi = new Float32Array(N), lo = new Float32Array(N);
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x, gx = (hh[i + 1] - hh[i - 1]) / 2 * amp / sz * 4, gy = (hh[i + W] - hh[i - W]) / 2 * amp / sz * 4;
+        const nl = Math.hypot(gx, gy, 1), L = (-gx * lx - gy * ly + lz) / nl;
+        const reg = s.style === 'inner' ? a[i] : s.style === 'outer' || s.style === 'stroke' ? 1 - a[i] : 1;
+        let h1 = L > lz ? (L - lz) / Math.max(1e-6, 1 - lz) : 0, s1 = L < lz ? (lz - L) / Math.max(1e-6, 1 + lz) : 0;
+        if (s.gloss && s.gloss !== 'linear') h1 = (CURVE[s.gloss] || CURVE.linear)(h1);
+        hi[i] = clamp(h1 * reg, 0, 1); lo[i] = clamp(s1 * 2 * reg, 0, 1);
+      }
+      over(lo, flat(s.shColor), s.shOpacity, s.shBlend);
+      over(hi, flat(s.hiColor), s.hiOpacity, s.hiBlend);
+    }
+  }
+  if (!contentDone) drawContent();
+  const data = new Uint8ClampedArray(N * 4);
+  for (let i = 0; i < N; i++) { data[i * 4] = Math.round(R[i] * 255); data[i * 4 + 1] = Math.round(G[i] * 255); data[i * 4 + 2] = Math.round(B[i] * 255); data[i * 4 + 3] = Math.round(A[i] * 255); }
+  return { data, w: W, h: H, ox: pad, oy: pad };
+}
+
+return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx, sampleGradient, render };
 }
 const TGLayerFx = TGLayerFxFactory();
 if (typeof module !== 'undefined') module.exports = TGLayerFx;
