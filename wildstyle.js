@@ -87,7 +87,7 @@
 
   // skeleton: letters placed, leaned (shear), squeezed together, bounced up and down. piece.letters = [{ ch, lines }]
   STAGES.skeleton = (pc, o, r) => {
-    const { lean = 0.42, overlap = 0.34, bounce = 0.1, stretch = 1.2, space = 0.45 } = o;
+    const { lean = 0.42, overlap = 0.42, bounce = 0.08, stretch = 1.1, space = 0.45 } = o;
     let x = 0;
     pc.letters = [];
     for (const ch of pc.text.toUpperCase()) {
@@ -117,10 +117,16 @@
       return { L: add(add(C, mul(n, h)), mul(back, s > 0 ? k : k * 0.15)), R: add(sub(C, mul(n, h)), mul(back, s > 0 ? k * 0.15 : k)) };
     }
     const A = end(P, hs, a, -1), B = end(Q, he, b, 1);
+    // A belly bows one side out in a smooth curve (a quadratic through the far point), like a scimitar's edge.
+    const bow = (from, to, sgn) => {
+      const pts = [], swell = (Math.max(hs, he) * belly.k - (hs + he) / 2) * 2, c = add(lerp(from, to, belly.t), mul(n, sgn * swell));
+      for (let i = 1; i < 10; i++) { const t = i / 10; pts.push([(1 - t) * (1 - t) * from[0] + 2 * (1 - t) * t * c[0] + t * t * to[0], (1 - t) * (1 - t) * from[1] + 2 * (1 - t) * t * c[1] + t * t * to[1]]); }
+      return pts;
+    };
     const poly = [A.L];
-    if (belly) { const m = lerp(P, Q, belly.t), hm = Math.max(hs, he) * belly.k; poly.push(add(m, mul(n, hm * (belly.side > 0 ? 1 : 0.55)))); }
+    if (belly && belly.side > 0) poly.push(...bow(A.L, B.L, 1));
     poly.push(B.L); if (B.tip) poly.push(B.tip); poly.push(B.R);
-    if (belly) { const m = lerp(P, Q, belly.t), hm = Math.max(hs, he) * belly.k; poly.push(sub(m, mul(n, hm * (belly.side > 0 ? 0.55 : 1)))); }
+    if (belly && belly.side < 0) poly.push(...bow(B.R, A.R, -1));
     poly.push(A.R); if (A.tip) poly.push(A.tip);
     return { poly, P, Q, u, n, hs, he };
   }
@@ -146,9 +152,26 @@
     }
   };
 
+  // lobes: half-round plates hung under a few shards that reach the baseline. piece.lobes = [poly]
+  STAGES.lobes = (pc, o, r) => {
+    const { count = 3, size = [0.15, 0.24] } = o;
+    pc.lobes = [];
+    const low = (pc.blades || []).map(b => ({ b, p: b.poly.reduce((m, q) => (q[1] > m[1] ? q : m)) })).filter(x => x.p[1] > 0.8).sort((x, y) => x.p[0] - y.p[0]);
+    if (!low.length) return;
+    const used = new Set();
+    for (let i = 0; i < count; i++) {
+      const pick = low[Math.min(low.length - 1, Math.floor((i + range(r, 0.1, 0.9)) / count * low.length))];
+      if (used.has(pick)) continue;
+      used.add(pick);
+      const R = range(r, size[0], size[1]), tilt = range(r, -0.35, -0.1), c = [pick.p[0] - R * range(r, 0.2, 0.8), pick.p[1] - R * range(r, 0.15, 0.4)], poly = [];
+      for (let k = 0; k <= 16; k++) { const a = tilt + Math.PI * k / 16; poly.push([c[0] + Math.cos(a) * R * 1.15, c[1] + Math.sin(a) * R]); }      // the round underside, closed by its slanted chord
+      pc.lobes.push(poly);
+    }
+  };
+
   // flares: long spikes from the outer letters (left and right), arrows off the top. piece.flares = [poly]
   STAGES.flares = (pc, o, r) => {
-    const { reach = [0.7, 1.3], arrows = 2, thick = 0.09 } = o;
+    const { reach = [0.9, 1.6], arrows = 2, thick = 0.06, twins = 0.8 } = o;
     pc.flares = [];
     if (!pc.blades || !pc.blades.length) return;
     const pts = pc.blades.flatMap(b => b.poly), b = boundsOf([pts]);
@@ -158,8 +181,11 @@
       return [add(root, mul(n, h)), add(add(from, mul(u, L * 0.55)), mul(n, h * 0.7)), add(from, mul(u, L)), sub(add(from, mul(u, L * 0.4)), mul(n, h * 0.8)), sub(root, mul(n, h))];
     };
     const left = near(b[0], b[1] + (b[3] - b[1]) * range(r, 0.3, 0.6)), right = near(b[2], b[1] + (b[3] - b[1]) * range(r, 0.2, 0.5));
-    pc.flares.push(spear(left, [-1, range(r, -0.25, 0.1)], range(r, reach[0], reach[1]), thick));
-    pc.flares.push(spear(right, [1, range(r, -0.35, -0.05)], range(r, reach[0], reach[1]), thick));
+    for (const [from, dir] of [[left, [-1, range(r, -0.2, 0.08)]], [right, [1, range(r, -0.35, -0.08)]]]) {
+      const L = range(r, reach[0], reach[1]);
+      pc.flares.push(spear(from, dir, L, thick));
+      if (r() < twins) { const u = unit(dir), off = mul([-u[1], u[0]], thick * range(r, 2.6, 3.6) * (r() < 0.5 ? 1 : -1)); pc.flares.push(spear(add(from, off), dir, L * range(r, 0.55, 0.8), thick * 0.7)); }      // a twin needle beside it
+    }
     if (r() < 0.7) pc.flares.push(spear(near(b[0] + 0.2, b[3]), [-1, range(r, 0, 0.12)], range(r, 0.4, 0.8), thick * 0.7));      // a low one on the left
     for (let i = 0; i < arrows; i++) {
       const top = near(b[0] + (b[2] - b[0]) * range(r, 0.2, 0.8), b[1]);
@@ -169,13 +195,14 @@
 
   // slabs: long thin bars behind the letters, leaned like them; some with a step. piece.slabs = [poly]
   STAGES.slabs = (pc, o, r) => {
-    const { count = 9, height = [0.03, 0.08], lean = 0.42 } = o;
+    const { count = 9, height = [0.025, 0.065], lean = 0.42 } = o;
     pc.slabs = [];
     const all = [...(pc.blades || []).map(b => b.poly)], b = boundsOf(all.length ? all : [[[0, 0], [1, 1]]]);
     for (let i = 0; i < count; i++) {
-      const y = range(r, 0.1, 0.95), h = range(r, height[0], height[1]), x0 = range(r, b[0] - 0.15, b[2] - 0.5), x1 = Math.min(b[2] + 0.1, x0 + range(r, 0.4, 1.3));
+      const y = range(r, 0.12, 0.92), h = range(r, height[0], height[1]), x0 = range(r, b[0] - 0.35, b[2] - 0.8), x1 = Math.min(b[2] - 0.15, x0 + range(r, 0.45, 1.3));
       const sh = yy => (1 - yy) * lean * 0.35;
       const poly = [[x0 + sh(y), y], [x1 + sh(y), y], [x1 + sh(y + h) - h * 0.6, y + h], [x0 + sh(y + h), y + h]];
+      if (r() < 0.6) poly.push([x0 + sh(y + h / 2) - h * range(r, 3, 7), y + h * range(r, 0.3, 0.7)]);      // the outer end runs to a point
       if (r() < 0.45) {      // a step: the bar's end drops to a thinner bar
         const sx = x0 + (x1 - x0) * range(r, 0.55, 0.85), h2 = h * range(r, 0.35, 0.6);
         poly.splice(1, 2, [sx + sh(y), y], [sx + sh(y) + h * 0.3, y + h - h2], [x1 + sh(y), y + h - h2], [x1 + sh(y + h), y + h]);
@@ -203,7 +230,7 @@
           let nrm = ccw ? [e[1], -e[0]] : [-e[1], e[0]];      // the outward normal (y down)
           if (nrm[0] * d[0] + nrm[1] * d[1] <= 1e-9) continue;
           nrm = unit(nrm);
-          const sd = { quad: [A, B, add(B, d), add(A, d)], face: Math.abs(nrm[1]) >= Math.abs(nrm[0]) ? 'bottom' : 'side' };
+          const sd = { quad: [A, B, add(B, d), add(A, d)], face: Math.abs(nrm[1]) >= Math.abs(nrm[0]) ? 'bottom' : 'side', i, n: p.length };
           g.sides.push(sd); it.sides.push(sd);
         }
       }
@@ -214,7 +241,7 @@
 
   // hatch: barcode clusters of thin lines across some side faces. piece.hatch = [{ clip: quad, segs: [[p, q]] }]
   STAGES.hatch = (pc, o, r) => {
-    const { clusters = 14, lines = [5, 16] } = o;
+    const { clusters = 18, lines = [8, 22] } = o;
     pc.hatch = [];
     const sides = pc.extrude ? [...pc.extrude.groups.body.sides, ...pc.extrude.groups.slab.sides].filter(s => len(sub(s.quad[1], s.quad[0])) > 0.08) : [];
     if (!sides.length) return;
@@ -224,9 +251,9 @@
       let t = range(r, 0.05, 0.7);
       const segs = [];
       for (let j = 0; j < n && t < 1; j++) {
-        const p = lerp(A, B, t), k = range(r, 0.35, 1);
+        const p = lerp(A, B, t), k = range(r, 0.85, 1);
         segs.push([p, add(p, mul(d, k))]);
-        t += range(r, 0.004, 0.02) / L;
+        t += range(r, 0.005, 0.013) / L;
       }
       pc.hatch.push({ clip: s.quad, segs });
     }
@@ -246,22 +273,24 @@
 
   // halo: a ring floating over the piece. piece.halo = { cx, cy, rx, ry, rot }
   STAGES.halo = (pc, o, r) => {
-    const { size = 0.16 } = o, b = boundsOf(faces(pc));
+    const { size = 0.2 } = o, b = boundsOf(faces(pc));
     if (!isFinite(b[0])) return;
     pc.halo = { cx: b[0] + (b[2] - b[0]) * range(r, 0.38, 0.55), cy: b[1] - size * 0.2, rx: size, ry: size * 0.32, rot: range(r, -0.15, 0.05) };
   };
 
   // swoosh: two tapered ground strokes under the piece. piece.swoosh = [poly]
   STAGES.swoosh = (pc, o, r) => {
-    const { thick = 0.09 } = o, b = boundsOf(faces(pc));
+    const { thick = 0.075 } = o, b = boundsOf(faces(pc));
     if (!isFinite(b[0])) return;
     const W = b[2] - b[0], y = b[3] + 0.05;
     const stroke = (x0, y0, x1, y1, h) => {      // fat at the start, a point at the end, sagging slightly
-      const m = [(x0 + x1) / 2, (y0 + y1) / 2 + h * 0.6], pts = [];
-      for (let i = 0; i <= 16; i++) { const t = i / 16, q = [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * m[0] + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * m[1] + t * t * y1]; pts.push([q, h * (1 - t * 0.92) * (t < 0.06 ? 0.6 + t * 6 : 1)]); }
+      const m = [(x0 + x1) / 2, (y0 + y1) / 2 + h * 2.2], pts = [];
+      for (let i = 0; i <= 24; i++) { const t = i / 24, q = [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * m[0] + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * m[1] + t * t * y1]; pts.push([q, h * (1 - Math.pow(t, 1.6) * 0.96)]); }
       const up = [], dn = [];
       for (let i = 0; i < pts.length; i++) { const q = pts[i][0], nb = pts[Math.min(i + 1, pts.length - 1)][0], pb = pts[Math.max(i - 1, 0)][0], u = unit(sub(nb, pb)), n = [-u[1], u[0]]; up.push(add(q, mul(n, pts[i][1]))); dn.push(sub(q, mul(n, pts[i][1]))); }
-      return [...up, ...dn.reverse()];
+      const u0 = unit(sub(pts[1][0], pts[0][0])), head = [];      // a round head at the fat start
+      for (let k = 1; k < 10; k++) { const a = Math.PI * 1.5 - Math.PI * k / 10, ca = Math.cos(a), sa = Math.sin(a); head.push(add(pts[0][0], mul([u0[0] * ca - u0[1] * sa, u0[1] * ca + u0[0] * sa], h))); }
+      return [...up, ...dn.reverse(), ...head];
     };
     pc.swoosh = [
       stroke(b[0] + W * range(r, 0.22, 0.3), y + 0.02, b[0] + W * range(r, 0.55, 0.62), y - 0.04, thick),
@@ -269,10 +298,10 @@
     ];
   };
 
-  // The front faces of the letters: shards, barbs and flares.
-  const faces = pc => [...(pc.blades || []).map(b => b.poly), ...(pc.barbs || []), ...(pc.flares || [])];
+  // The front faces of the letters, back to front: lobes, shards, barbs and flares.
+  const faces = pc => [...(pc.lobes || []), ...(pc.blades || []).map(b => b.poly), ...(pc.barbs || []), ...(pc.flares || [])];
 
-  const PIPELINE = ['skeleton', 'blades', 'flares', 'slabs', 'extrude', 'hatch', 'cuts', 'halo', 'swoosh'];
+  const PIPELINE = ['skeleton', 'blades', 'lobes', 'flares', 'slabs', 'extrude', 'hatch', 'cuts', 'halo', 'swoosh'];
 
   // Add or replace a stage. fn(piece, opts, rng). after: the stage it runs after (a new one); none: at the end.
   function stage(name, fn, { after } = {}) {
@@ -297,9 +326,9 @@
   // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
   // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
   const PALETTES = {
-    ink: { fill: '#000000', slab: '#000000', bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.035, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.008 },
-    acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: '#1e2a66', bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.016, swoosh: '#000000' },
-    chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.009 },
+    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.035, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
+    acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.02, swoosh: '#000000' },
+    chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.014 },
   };
 
   /* ---------------- passes: piece + palette → draw ops ---------------- */
@@ -333,12 +362,24 @@
       if (it) {
         if (pal.bottom) out.push({ t: 'fill', polys: [it.cap], paint: pal.bottom });
         for (const face of ['bottom', 'side']) { const qs = it.sides.filter(s => s.face === face).map(s => s.quad); if (qs.length && pal[face]) out.push({ t: 'fill', polys: qs, paint: pal[face] }); }
-        if (pal.sideEdge && it.sides.length) out.push({ t: 'stroke', polys: it.sides.map(s => s.quad), w: pal.sideEdgeW || 0.004, color: pal.sideEdge, miter: 2 });
+        if (pal.sideEdge && it.sides.length) out.push({ t: 'lines', segs: blockLines(it.sides), w: pal.sideEdgeW || 0.004, color: pal.sideEdge });
         if (pal.hatch) for (const s of it.sides) { const h = hatchOf.get(s.quad); if (h) out.push({ t: 'lines', segs: h.segs, w: pal.hatchW || 0.003, color: pal.hatch, clip: h.clip }); }
       }
       if (fill) out.push({ t: 'fill', polys: [p], paint: fill });
       if (pal.edge) out.push({ t: 'stroke', polys: [p], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
     });
+  }
+  // The lines that draw a block: each side face's back edge, and an upright edge only where the run of side faces
+  // starts or stops (a curve's many small faces read as one smooth face).
+  function blockLines(sides) {
+    const on = new Set(sides.map(s => s.i)), segs = [];
+    for (const s of sides) {
+      const [A, B, B2, A2] = s.quad;
+      segs.push([A2, B2]);
+      if (!on.has((s.i - 1 + s.n) % s.n)) segs.push([A, A2]);
+      if (!on.has((s.i + 1) % s.n)) segs.push([B, B2]);
+    }
+    return segs;
   }
   // A palette gradient laid across the piece's bounds.
   function gradIn(paint, b) {
