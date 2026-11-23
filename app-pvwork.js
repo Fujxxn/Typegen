@@ -32,6 +32,7 @@ function pvWorkerBody() {
     self.TGHelpers = ev('(' + m.helpers + ')');
     self.TGBrush = ev('(' + m.brush + ')');
     if (m.ribgpu) { try { ev('(' + m.ribgpu + ')()'); self.TGRibGpu.setMode(m.ribMode); self.TGRibGpu.warm(); } catch (e) { self.TGRibGpu = undefined; } }
+    if (m.geonodes) { try { self.TGGeoNodes = ev('(' + m.geonodes + ')')(); } catch (e) { self.TGGeoNodes = undefined; } }
     self.TGLocks = ev('(' + m.locks + ')');
     self.Locks = self.TGLocks();
     self.Locks.setDisk(null);
@@ -120,6 +121,7 @@ function pvwStart() {
     for (const k of Locks.DATA_KEYS) data[k] = window[k] === undefined ? null : window[k];
     const rib = window.TGRibGpu && typeof window.TGRibGpu.make === 'function' ? window.TGRibGpu : null;
     pvwWorker.postMessage({ t: 'init', data, helpers: window.TGHelpers.toString(), brush: window.TGBrush.toString(), locks: window.TGLocks.toString(),
+      geonodes: typeof TGGeoNodesFactory === 'function' ? TGGeoNodesFactory.toString() : '',
       ribgpu: rib ? rib.make.toString() : '', ribMode: rib ? rib.mode() : 'off', ribDefault: RIB_KEY_DEFAULT,
       ironParams: ironParams.toString(), circuitParams: circuitParams.toString(), f3: f3.toString(), toD: toD.toString(), brainFrom: brainFrom.toString() });
     pvwState = 'on';

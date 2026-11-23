@@ -2393,6 +2393,33 @@
       T.deleteLayer(upf.id); T.deleteLayer(under.id); await wait(40);
       f3dEnter(back); await wait(60); F3D.sel = new Set([back.scene.objects[0].id]); F3D.active = back.scene.objects[0].id; f3dChanged(false); pmShowSection(); await wait(150);
       res.ok = true;
+    } else if (scene === 'geonodes') {
+      // geometry nodes (geonodes.js): every one is in the live engine, a frozen engine built from source and the Add menu;
+      // each node card pictures it (ink, not blank); a brush made of them draws in the app; all thumbnails laid out for --shots
+      const need = (ok, msg) => { if (!ok) throw new Error('geonodes: ' + msg); };
+      const G = window.TGGeoNodes, types = Object.keys(G.DEFS), menu = BR.NODE_MENU.flatMap(r => r[1]);
+      need(types.length === 35, 'not 35 nodes: ' + types.length);
+      for (const t of types) need(BR.NODE_DEFS[t] && menu.includes(t), t + ' missing from the live engine or its menu');
+      const c = Locks.current(), frozen = Locks.engineFor(c.engine.id, c.data.id);
+      need(frozen && frozen !== BR && frozen.NODE_DEFS.geoEven === G.DEFS.geoEven, 'a frozen engine did not get the nodes');
+      const sheet = document.createElement('div');
+      sheet.style.cssText = 'position:fixed;inset:40px;z-index:99999;background:#1d1d1f;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:10px;font:11px sans-serif;color:#ddd';
+      for (const t of types) {
+        const cv = nodeUI._test.thumbPaint(t, {}, null), g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++;
+        need(n > 0.01 * cv.width * cv.height, t + ' has a blank thumbnail');
+        const cell = document.createElement('div'); cv.style.cssText = 'width:84px;height:56px;display:block;background:#2c2c2e';
+        cell.append(cv, document.createTextNode(G.DEFS[t].name)); sheet.append(cell);
+      }
+      const b = { id: 'geotest', name: 'Geo test', nodes: [{ id: 's', type: 'stroke', x: 0, y: 0, params: {} }, { id: 'a', type: 'geoStar', x: 0, y: 0, params: {} },
+        { id: 'f', type: 'geoFill', x: 0, y: 0, params: {} }, { id: 'k', type: 'geoBlock', x: 0, y: 0, params: {} }, { id: 'o', type: 'output', x: 0, y: 0, params: {} }],
+        links: [{ from: 's', to: 'a' }, { from: 'a', to: 'f' }, { from: 'f', to: 'k' }, { from: 'k', to: 'o' }] };
+      need(BR.sanitizeBrush(b).nodes.length === 5, 'sanitizeBrush dropped a geometry node');
+      const pts = []; for (let i = 0; i <= 20; i++) pts.push(100 + i * 20, 400 - 120 * Math.sin(i / 20 * Math.PI));
+      const ink = previewInk([{ w: 30, pts, s: 1, brush: b.id, seed: 7 }], [b]);
+      need(ink.length > 10, 'a geometry-node brush drew too little: ' + ink.length);
+      document.body.append(sheet);
+      res.ok = true;
     } else if (scene === 'shapes') {
       // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one
       // undo step: Corners in = rounder (a stop, then a circle), Sides right = more, Tail out = speech bubble (back in: none), Hole out;
