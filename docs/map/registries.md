@@ -196,7 +196,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `m` | app-lettering.js:386 | `if (k === 'm') { togglePanel('material'); return true; }` |
 | `[` `]` | app-lettering.js:388 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
 | `Enter` | app-lettering.js:436 | `$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
-| `shadow` | app-lettering.js:520 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
+| `shadow` | app-lettering.js:522 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
 | `Backquote` `Tab` | app-hud.js:576 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
 | `Escape` `Enter` | app-hud.js:579 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
 | `Shift` | app-hud.js:580 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |

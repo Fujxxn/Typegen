@@ -80,8 +80,8 @@ test('light height: unset is the old 50 degrees exactly; a higher light brighten
 const crypto = require('node:crypto');
 const ringBar = () => { const W2 = 140, H2 = 90, a = new Uint8ClampedArray(W2 * H2); for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const r = Math.hypot(x - 70, y - 45); if (Math.abs(r - 30) <= 9 || (y > 40 && y < 50 && x > 20 && x < 120)) a[y * W2 + x] = 255; } return a; };
 const sha = px => crypto.createHash('sha1').update(Buffer.from(px)).digest('hex').slice(0, 16);
-// recorded from material.js before the Growth surfaces were added
-const GOLDEN = { chrome: 'e3e12871173382ce', liquid: '5d751ed5e8d4478a', plastic: 'a65b716f4f434195', polycarbon: '3763574137564f41', pencil: '3ab5d5505fd1eb44' };
+// recorded from material.js before the Growth surfaces were added (liquid left out: it became clear water on purpose)
+const GOLDEN = { chrome: 'e3e12871173382ce', plastic: 'a65b716f4f434195', polycarbon: '3763574137564f41', pencil: '3ab5d5505fd1eb44' };
 test('no extra, no stipple: every existing material renders as before', () => {
   for (const t of Object.keys(GOLDEN)) assert.equal(sha(M.shade(ringBar(), 140, 90, 20, { ...M.PRESETS[t], type: t })), GOLDEN[t], t);
 });
@@ -127,4 +127,23 @@ test('padFor: 1.2 for the old materials, more for glow and reach', () => {
   assert.equal(M.padFor({ type: 'chrome' }, 0), 1.2);
   assert.ok(M.padFor({ type: 'gel', glow: 0.6 }, 0) > 1.2);
   assert.ok(M.padFor({ type: 'chrome' }, 3) >= 3);
+});
+
+/* ----- Liquid (clear water), Gel (jelly), Acrylic ----- */
+test('liquid is clear water: see-through inside, dark at its edge; gel is nearly solid', () => {
+  const a = bars(), tint = { tint: '#1ed82a' }, water = M.shade(a, W, H, 30, mat('liquid', tint)), gel = M.shade(a, W, H, 30, mat('gel', tint));
+  const al = (o, x, y) => o[at(x, y) * 4 + 3];
+  assert.ok(al(water, 100, 80) < 120, 'water middle alpha ' + al(water, 100, 80));
+  assert.ok(al(gel, 100, 80) > 200, 'gel middle alpha ' + al(gel, 100, 80));
+  const lum = (o, x, y) => { const i = at(x, y) * 4; return o[i] + o[i + 1] + o[i + 2]; };
+  assert.ok(lum(water, 100, 49) < 200 && al(water, 100, 49) > 120, 'water edge dark ' + lum(water, 100, 49) + ' alpha ' + al(water, 100, 49));
+});
+test('acrylic: pale see-through face, walls past the ink away from the light, keeps hue', () => {
+  const a = bars(), o = M.shade(a, W, H, 30, mat('acrylic', { tint: '#86e01a', light: -Math.PI / 2 }));   // light from above: walls go down
+  const al = (x, y) => o[at(x, y) * 4 + 3];
+  assert.ok(al(100, 80) > 40 && al(100, 80) < 160, 'face alpha ' + al(100, 80));
+  assert.ok(al(100, 112) > 120, 'wall under the thick bar ' + al(100, 112));
+  assert.equal(al(100, 8), 0, 'nothing above (toward the light)');
+  const i = at(100, 112) * 4; assert.ok(o[i + 1] > o[i] && o[i + 1] > 1.5 * o[i + 2], 'green wall ' + [o[i], o[i + 1], o[i + 2]]);
+  assert.ok(M.padFor({ type: 'acrylic' }, 0) >= 1.2);
 });

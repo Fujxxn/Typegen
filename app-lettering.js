@@ -103,7 +103,7 @@ function pieceBounds(raw) {
 function renderPiece(ppu, pad, maxPx) {
   const b = pieceBounds();
   if (!b) return null;
-  if (piece().material.type === 'gel') pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow needs more room; every other word keeps the margin it asks for)
+  if (['gel', 'acrylic'].includes(piece().material.type)) pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow and acrylic's walls need more room; every other word keeps the margin it asks for)
   const wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   ppu = Math.min(ppu, Math.sqrt(maxPx / (wu * hu)), 16000 / Math.max(wu, hu));
   const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
@@ -456,7 +456,7 @@ function materialThumb(type) {
   if (MAT_THUMB[type]) return MAT_THUMB[type];
   const S = MAT_THUMB_PX * 3, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d', { willReadFrequently: true });
-  const pencil = type === 'pencil', k = pencil ? 0.62 : 0.86, o = S * (1 - k) / 2;   // (the pencil halo needs room round the ink)
+  const pencil = type === 'pencil', k = pencil ? 0.62 : type === 'acrylic' ? 0.72 : 0.86, o = S * (1 - k) / 2;   // (the pencil halo and acrylic's walls need room round the ink)
   g.setTransform(k, 0, 0, k, o, o);
   g.lineCap = 'round'; g.lineWidth = S * 0.2;
   g.beginPath(); g.moveTo(S * 0.78, S * 0.2); g.bezierCurveTo(S * 0.3, S * 0.02, S * 0.08, S * 0.42, S * 0.5, S * 0.5);
@@ -468,6 +468,7 @@ function materialThumb(type) {
   if (type === 'none') for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 215;   // flat ink, drawn light so it shows on the dark panel
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S);
   g.putImageData(new ImageData(px, S, S), 0, 0);
+  if (type === 'liquid') { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#d6dadc'; g.beginPath(); g.arc(S / 2, S / 2, S * 0.48, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }   // (clear water needs something behind it to show)
   return (MAT_THUMB[type] = c.toDataURL());
 }
 const matThumbImg = type => { const im = new Image(MAT_THUMB_PX, MAT_THUMB_PX); im.className = 'mat-thumb'; im.alt = ''; im.src = materialThumb(type); return im; };
@@ -496,6 +497,7 @@ function syncMaterial() {
     el.closest('.row').classList.toggle('dim', m.type === 'none');
   });
   $$('[data-mat-for]').forEach(r => { r.hidden = (r.dataset.matFor === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
+  if (m.type === 'acrylic') ['rough', 'metal'].forEach(k => { $(`[data-mat-k="${k}"]`).closest('.row').hidden = true; });      // (acrylic: depth and light only)
   $('#matBtn').classList.toggle('on', layout.material.open);
   if (typeof syncMatGrowth === 'function') syncMatGrowth();      // (the word's Growth rows: app-growth.js)
 }

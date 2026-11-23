@@ -2,8 +2,9 @@
    1. The mask is inflated into a height map: every stroke becomes a round tube as tall as half its own width,
       so thick and thin strokes both dome across their whole width (no flat top with a bevelled rim).
    2. The slope of the height map is the surface normal.
-   3. Each material lights that normal its own way: chrome mirrors a built-in sky and ground, liquid is a
-      tinted gel with a fresnel rim and hard highlights, plastic is a flat colour with one sharp highlight,
+   3. Each material lights that normal its own way: chrome mirrors a built-in sky and ground, liquid is
+      clear water (see-through, a dark outline, dark mirror necks where drops join, sharp highlights), gel is jelly
+      lit from inside with a glow, plastic is a flat colour with one sharp highlight,
       polycarbon is clear tinted hard plastic: see-through where thin, deeper in colour where thick, edges lit
       from inside (its alpha is below the ink's, so what is behind it shows through).
    Coordinates: x right, y down, z toward the viewer. */
@@ -134,10 +135,11 @@ const toneMap = v => { v = v < 0 ? 0 : v; return v < 0.6 ? v : 0.6 + (v - 0.6) /
 const PRESETS = {
   chrome:  { metal: 1, rough: 0.06, tint: '#dfe5ea' },
   plastic: { metal: 0, rough: 0.32, tint: '#ff3b6b' },
-  liquid:  { metal: 0, rough: 0.05, tint: '#2f7cf6' },
+  liquid:  { metal: 0, rough: 0.05, tint: '#f4f6f8' },
   polycarbon: { metal: 0, rough: 0.07, tint: '#ff7a1c' },
   pencil:  { tint: '#e8380d', halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 },
-  gel:     { metal: 0, rough: 0.05, tint: '#1ed82a', glow: 0.5 },
+  gel:     { metal: 0, rough: 0.2, tint: '#1ed82a', glow: 0.5 },
+  acrylic: { tint: '#86e01a' },
   bone:    { metal: 0, rough: 0.55, tint: '#d8d2c4' },
 };
 
@@ -294,6 +296,76 @@ function shadePencil(alpha, w, h, ppu, material) {
   return out;
 }
 
+/* ----- Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering) -----
+   Not a domed height map: a flat front face with a narrow bevel, and the letter pushed back away from the light,
+   so its side walls show. The face is pale and see-through (what is behind shows, tinted); the walls and bevel hold
+   the colour, bright where they face the light and deep where they don't; the back outline shows through the face.
+   The walls reach `ACRYLIC_REACH` units past the ink at most (inside padFor's 1.2). */
+const ACRYLIC_REACH = 0.42;
+function shadeAcrylic(alpha, w, h, ppu, material) {
+  const n = w * h, out = new Uint8ClampedArray(n * 4), tint = hex(material.tint || PRESETS.acrylic.tint);
+  const inside = new Uint8Array(n);
+  for (let i = 0; i < n; i++) inside[i] = alpha[i] > 127 ? 1 : 0;
+  const dIn = distanceTo(inside, w, h, 0);                                       // px to the paper
+  const sm = blur(Array.from(alpha, v => v / 255), w, h, Math.max(1, 0.025 * ppu));   // smooth mask: its slope is the edge's outward direction
+  const ang = material.light ?? -0.8, lx = Math.cos(ang), ly = Math.sin(ang);    // toward the light, on the page
+  const D = Math.max(2, Math.round((0.06 + 0.36 * sat(material.depth ?? 0.6)) * ppu)), ex = -lx, ey = -ly;   // the walls go away from the light
+  const bev = Math.max(1.5, 0.05 * ppu), soft = Math.max(0.6, 0.008 * ppu);
+  const tsat = tint.map(v => Math.pow(v, 1.15));                                 // the colour, a little deeper
+  const deepC = tint.map(v => Math.pow(v, 2) * 0.32), pale = tint.map(v => mix(v, 1, 0.6)), lit = tint.map(v => mix(Math.pow(v, 0.6), 1, 0.25));
+  const at = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= w || y >= h ? 0 : alpha[y * w + x] / 255; };
+  const sAt = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= w || y >= h ? 0 : sm[y * w + x]; };
+  const facing = (x, y) => {                                                     // how much the edge at (x, y) faces the light: -1..1
+    const gx = sAt(x - 1, y) - sAt(x + 1, y), gy = sAt(x, y - 1) - sAt(x, y + 1), g = Math.hypot(gx, gy);
+    return g > 1e-4 ? (gx * lx + gy * ly) / g : 0;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 4;
+    // the side wall behind this pixel: the nearest step back along the push that is inside the letter
+    let wr = 0, wg = 0, wb = 0, wa = 0;
+    for (let t = 1; t <= D; t++) {
+      const v = at(x - ex * t, y - ey * t);
+      if (v <= 0.5) continue;
+      const qx = x - ex * t, qy = y - ey * t, f = facing(qx + ex * 1.5, qy + ey * 1.5), back = t / D;
+      const c = f > 0 ? tint.map((v0, k) => mix(tsat[k], lit[k], f)) : tsat.map((v0, k) => mix(v0, deepC[k], -f * 0.65));
+      const fade = 1 - 0.35 * back;                                                // the far end of the wall a little darker
+      const front = 1 - smooth(1, 2.5 + 0.02 * ppu, t);                               // where the wall meets the face: a bright seam
+      wr = mix(c[0] * fade, lit[0], front * 0.7); wg = mix(c[1] * fade, lit[1], front * 0.7); wb = mix(c[2] * fade, lit[2], front * 0.7); wa = 0.66 + 0.25 * Math.abs(f) + 0.1 * front;
+      break;
+    }
+    // the back outline, seen through: an edge of the letter pushed all the way back
+    const bx = x - ex * D, by = y - ey * D, bv = at(bx, by);
+    if (bv > 0.5) {
+      const edge = 1 - Math.min(at(bx + 1, by), at(bx - 1, by), at(bx, by + 1), at(bx, by - 1));
+      if (edge > 0.4) { const k = 0.85; wr = mix(wr, tsat[0] * 0.55, k); wg = mix(wg, tsat[1] * 0.55, k); wb = mix(wb, tsat[2] * 0.55, k); wa = Math.max(wa, 0.8); }
+    }
+    const cov = alpha[i] / 255;
+    let r = wr, g = wg, b = wb, a = wa * (1 - 0.6 * cov);                         // behind the face the wall is seen through the body: fainter
+    // the front face over it
+    if (cov > 0) {
+      const d = dIn[i] - 0.5, f = facing(x, y), ux = x / ppu, uy = y / ppu;
+      let fr, fg, fb, fa;
+      if (d < bev) {                                                              // the bevel: lit like a wall, a white glint where it faces the light
+        const c = f > 0 ? tint.map((v0, k) => mix(tsat[k], 1, f * 0.8)) : tsat.map((v0, k) => mix(v0, deepC[k], -f * 0.9));
+        const glint = Math.pow(Math.max(0, f), 6) * smooth(bev, bev * 0.3, d);
+        fr = mix(c[0], 1, glint); fg = mix(c[1], 1, glint); fb = mix(c[2], 1, glint); fa = 0.85 + 0.15 * glint;
+      } else {                                                                    // the face: pale and clear, a faint sky sheen across it
+        const sheen = 0.5 + 0.5 * Math.sin((ux * 0.7 - uy * 1.1) * 2.2 + 0.6 * vnoise(ux * 1.5, uy * 1.5));
+        const inner = smooth(bev + 2 * soft + 0.012 * ppu, bev, d);              // a dark line just inside the bevel (the edge refracted)
+        fr = mix(pale[0], 1, 0.25 * sheen); fg = mix(pale[1], 1, 0.25 * sheen); fb = mix(pale[2], 1, 0.25 * sheen);
+        fr = mix(fr, deepC[0], inner * 0.7); fg = mix(fg, deepC[1], inner * 0.7); fb = mix(fb, deepC[2], inner * 0.7);
+        fa = 0.22 + 0.1 * sheen + 0.35 * inner;
+      }
+      fa *= cov;
+      const na = fa + a * (1 - fa);
+      if (na > 0) { r = (fr * fa + r * a * (1 - fa)) / na; g = (fg * fa + g * a * (1 - fa)) / na; b = (fb * fa + b * a * (1 - fa)) / na; }
+      a = na;
+    }
+    out[o] = Math.round(255 * sat(r)); out[o + 1] = Math.round(255 * sat(g)); out[o + 2] = Math.round(255 * sat(b)); out[o + 3] = Math.round(255 * sat(a));
+  }
+  return out;
+}
+
 // Physically based shading of the height map. One model for everything:
 //   base colour (tint), metalness, roughness -> Cook-Torrance (GGX, Smith, Schlick fresnel) for the key light,
 //   a roughness-blurred environment for reflections, hemisphere light for diffuse.
@@ -309,6 +381,7 @@ function shade(alpha, w, h, pxPerUnit, material, extra) {
     out = new Uint8ClampedArray(n * 4);
     for (let i = 0; i < n; i++) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 17; out[i * 4 + 3] = alpha[i]; }
   } else if (type === 'pencil') out = shadePencil(alpha, w, h, pxPerUnit, material);
+  else if (type === 'acrylic') out = shadeAcrylic(alpha, w, h, pxPerUnit, material);
   else out = shadeLit(alpha, w, h, pxPerUnit, material, extra);
   return material.stipple && material.stipple.on ? stippleOver(out, w, h, material.stipple) : out;
 }
@@ -323,6 +396,15 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
     height = heightWithParts(alpha, w, h, pxPerUnit, ops || [], { base: ops && ops.length ? (bone ? 0.3 : 0.75) : 1, detail: extra && extra.detail });
     if (liquid) { cover = new Float32Array(n); for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255; }
   } else if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
+  const water = liquid && !gel;
+  let neck = null, dEdge = null;
+  if (water) {                                                                         // where pooling joined ink: the necks between drops, inner corners
+    neck = new Float32Array(n);
+    for (let i = 0; i < n; i++) neck[i] = Math.max(0, cover[i] - alpha[i] / 255);
+    neck = blur(neck, w, h, Math.max(1, 0.1 * pxPerUnit));
+    const ins = new Uint8Array(n); for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
+    dEdge = distanceTo(ins, w, h, 0);
+  }
   else height = heightField(alpha, w, h);
   height = blur(height, w, h, Math.max(1, pxPerUnit * (0.03 + 0.03 * (1 - rough))));   // takes the stair-steps off the pixel edge
 
@@ -357,14 +439,32 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
         : 0.7 + 0.3 * sat(hgt / (0.18 * pxPerUnit));                                   // creases and edges sit a little darker
       const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;                                    // sky light from above, bounce from below
       const o = i * 4;
+      if (water) {                                                                     // clear water (the droplet reference): the backdrop shows through;
+        const P = pxPerUnit, al0 = a / 255;                                            // the edge, the necks and the highlights carry the form
+        const d = dEdge[i] - 0.5;                                                      // px to the water's edge (crisp: not the blurred height)
+        const line = 1 - smooth(0.3, 1.2 + 0.006 * P, d);                              // a thin dark outline
+        const shade = 1 - smooth(0, 0.09 * P, d);                                      // grey toward the edge (the room seen at a glancing angle)
+        const band = smooth(1.2, 2.4 + 0.006 * P, d) * (1 - smooth(Math.max(3.5, 0.022 * P), Math.max(4.5, 0.03 * P), d));   // the bright backdrop bent in just inside it
+        const mir = smooth(0.07, 0.15, neck[i]);                                       // where drops join, the thick neck mirrors the dark room
+        const e = Math.pow((env[0] + env[1] + env[2]) / 3, 8);                         // (the room without its colour: only its brightest part survives)
+        let r = tint.map(v => mix(v, 1, 0.5)), al = 0.1;
+        const over = (col, k) => { if (k <= 0) return; const na = k + al * (1 - k); for (let c = 0; c < 3; c++) r[c] = (col[c] * k + r[c] * al * (1 - k)) / na; al = na; };
+        over(tint.map(v => v * 0.3), shade * shade * 0.55);
+        over(tint.map(v => mix(v, 1, 0.8)), band * 0.45);
+        over(tint.map(v => v * (0.006 + 0.8 * e)), mir * 0.96);                       // white streaks in black
+        over(tint.map(v => v * v * 0.04), line * 0.7);
+        const sp = sat(spec * 0.5); over([1, 1, 1], sp);
+        for (let c = 0; c < 3; c++) out[o + c] = LUT[Math.min(4095, (toneMap(r[c]) * 4095) | 0)];
+        out[o + 3] = Math.round(255 * al0 * sat(al));
+        continue;
+      }
       for (let c = 0; c < 3; c++) {
         const F = f0[c] + (1 - f0[c]) * fe, Fl = f0[c] + (1 - f0[c]) * fh;
         let diffuse = (1 - metal) * tint[c] * (ndl * LIGHT / Math.PI + hemi) * ao;
-        if (liquid) {
-          const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
-          let body = tint[c] * mix(1.0, gel ? 0.2 : 0.28, deep * (gel ? 0.95 : 0.85)) * (0.55 + 0.45 * hemi);     // light is absorbed on its way through (gel: deeper, darker)
-          body *= 1 - 0.5 * Math.max(0, toward);                                       // the side the light enters is dark...
-          body += Math.pow(Math.max(0, -toward), 1.5) * 0.9 * mix(tint[c], 1, 0.35);   // ...and it is focused onto the far side
+        if (gel) {                                                                     // jelly: light scatters inside, so it glows from within
+          const deep = sat(hgt / thick), toward = nx * sx + ny * sy, wrap = sat((ndl + 0.6) / 1.6);
+          let body = Math.pow(tint[c], 1.7 - 0.9 * deep) * (0.35 + 0.9 * wrap) * (0.65 + 0.7 * deep);   // thin edges deep and saturated, the thick middle lit up
+          body += Math.pow(Math.max(0, -toward), 1.2) * 0.45 * tint[c];                // light coming out on the far side
           diffuse = body;
         }
         if (poly) {                                                                    // clear body: colour by thickness (Beer-Lambert)
@@ -374,10 +474,11 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
           body = mix(body, Math.pow(tint[c], 2.4) * 0.3, smooth(0.6, 0.12, nz) * 0.85);   // at the silhouette it bends the dark room in: a deep rim
           diffuse = body;
         }
-        const lin = diffuse * (1 - F) + env[c] * env[c] * F * (metal > 0.5 ? 1.45 : 1.2) + spec * Fl;   // env colours are display values: squared ~ linear
+        const lin = diffuse * (1 - F) + env[c] * env[c] * F * (metal > 0.5 ? 1.45 : gel ? 0.7 : 1.2) + spec * Fl;   // env colours are display values: squared ~ linear (gel: soft, half the mirror)
         out[o + c] = LUT[Math.min(4095, (toneMap(lin) * 4095) | 0)];
       }
-      if (poly) {                                                                      // see-through: thin parts let more through; reflections are opaque
+      if (gel) out[o + 3] = Math.round(a * sat(Math.max(0.8 + 0.2 * sat(hgt / thick), spec * 0.5)));   // jelly: nearly solid, a touch see-through at thin edges
+      else if (poly) {                                                                      // see-through: thin parts let more through; reflections are opaque
         const deep = sat(height[i] / thick), rim = smooth(0.6, 0.12, nz);
         const shine = sat(Math.max(spec * 0.35, (fe + 0.04) * 1.6));
         out[o + 3] = Math.round(a * sat(Math.max(0.6 + 0.3 * deep + 0.35 * rim, shine)));

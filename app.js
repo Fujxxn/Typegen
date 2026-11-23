@@ -244,7 +244,7 @@ function cleanLook(l, out) {
     shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
     line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' };
   const m = l.material;
-  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'pencil', 'gel', 'bone'].includes(m.type)) {
+  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone'].includes(m.type)) {
     const d = LT.newMaterial();
     out.material = { type: m.type, off: !!m.off };
     for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
