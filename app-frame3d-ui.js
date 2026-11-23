@@ -72,6 +72,7 @@ function f3dUiMenus() {
         { label: 'Set Origin', more: true, disabled: !has(), run: () => f3dOriginMenu() },
         { label: 'Convert to Mesh', disabled: !has(), run: f3dConvert },
         'sep'] : []),
+      ...(typeof f3mMenu === 'function' ? [{ label: 'Add Modifier', more: true, disabled: !has(), run: () => f3mMenu() }, 'sep'] : []),
       ...f3dMenuMore().filter(it => it === 'sep' || !/Sidebar/.test(it.label)),
       'sep',
       { label: 'Export scene as .glb…', run: f3dExportGLB },

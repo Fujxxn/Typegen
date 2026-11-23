@@ -23,9 +23,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 758 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 472 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
-| `mods3d.js` | 169 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
+| `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
+| `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 177 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
@@ -66,7 +67,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 219 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1119 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 740 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 754 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1352 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
@@ -86,8 +87,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-volume.js` | 101 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 540 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 477 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-frame3d.js` | 541 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d-edit.js` | 484 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
 | `app-frame3d-link.js` | 65 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
@@ -97,7 +98,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-planes.js` | 129 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-frame3d-match.js` | 460 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-frame3d-props.js` | 162 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
-| `app-frame3d-mods.js` | 120 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
+| `app-frame3d-mesh.js` | 482 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
+| `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -195,12 +197,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### mods3d.js
 
-- 15–32  cleaning settings  _(18 lines)_
-- 33–70  mesh helpers  _(38 lines)_
-- 71–93  Array  _(23 lines)_
-- 94–111  Mirror  _(18 lines)_
-- 112–153  Solidify  _(42 lines)_
-- 154–169  the stack  _(16 lines)_
+- 14–31  cleaning settings  _(18 lines)_
+- 32–69  mesh helpers  _(38 lines)_
+- 70–92  Array  _(23 lines)_
+- 93–110  Mirror  _(18 lines)_
+- 111–152  Solidify  _(42 lines)_
+- 153–171  the stack  _(19 lines)_
 
 ### gl3d.js
 
@@ -500,12 +502,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–740  layers panel  _(734 lines)_
-  - 24–309  many layers: rows kept, thumbnails painted only when they scroll into view  _(286 lines)_
-  - 310–523  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(214 lines)_
-  - 524–534  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 535–602  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
-  - 603–740  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
+- 7–754  layers panel  _(748 lines)_
+  - 24–323  many layers: rows kept, thumbnails painted only when they scroll into view  _(300 lines)_
+  - 324–537  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(214 lines)_
+  - 538–548  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 549–616  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
+  - 617–754  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
 
 ### app-fonts.js
 
@@ -678,20 +680,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 7–16  plugins  _(10 lines)_
 - 17–114  the layer  _(98 lines)_
 - 115–156  drawing  _(42 lines)_
-- 157–540  working inside a frame  _(384 lines)_
+- 157–541  working inside a frame  _(385 lines)_
   - 263–398  fit to view, locked  _(136 lines)_
   - 399–421  selecting  _(23 lines)_
   - 422–455  keys  _(34 lines)_
-  - 456–540  adding, duplicating, deleting  _(85 lines)_
+  - 456–541  adding, duplicating, deleting  _(86 lines)_
 
 ### app-frame3d-edit.js
 
-- 7–229  Move, Rotate, Scale  _(223 lines)_
-- 230–242  what the frame draws while you work in it  _(13 lines)_
-- 243–341  more keys and pointer  _(99 lines)_
-- 342–356  the sidebar (N)  _(15 lines)_
-- 357–414  from a layer, import, export  _(58 lines)_
-- 415–477  the camera shot  _(63 lines)_
+- 7–236  Move, Rotate, Scale  _(230 lines)_
+- 237–249  what the frame draws while you work in it  _(13 lines)_
+- 250–348  more keys and pointer  _(99 lines)_
+- 349–363  the sidebar (N)  _(15 lines)_
+- 364–421  from a layer, import, export  _(58 lines)_
+- 422–484  the camera shot  _(63 lines)_
 
 ### app-frame3d-select.js
 
@@ -728,10 +730,19 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 63–143  the sections  _(81 lines)_
 - 144–162  keeping it current  _(19 lines)_
 
+### app-frame3d-mesh.js
+
+- 31–67  going in and out  _(37 lines)_
+- 68–155  what is seen  _(88 lines)_
+- 156–244  selecting  _(89 lines)_
+- 245–323  changing the mesh  _(79 lines)_
+- 324–361  the header: mode button and select modes  _(38 lines)_
+- 362–482  the plugin  _(121 lines)_
+
 ### app-frame3d-mods.js
 
-- 24–58  adding, moving, removing, applying  _(35 lines)_
-- 59–120  Properties: the active object's stack  _(62 lines)_
+- 26–59  adding, moving, removing, applying  _(34 lines)_
+- 60–122  Properties: the active object's stack  _(63 lines)_
 
 ### app-shapes.js
 

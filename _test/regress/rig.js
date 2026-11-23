@@ -3133,6 +3133,56 @@
         need(emb && emb[po.image.id] && /^data:image\//.test(emb[po.image.id].url), 'a project file would not carry the plane\'s picture');
         res.planeDims = dims.map(v => +v.toFixed(3));
       }
+      // Modifiers (mods3d.js, app-frame3d-mods.js): Array, Mirror, Solidify on an object, edited in Properties, saved, applied
+      {
+        f3dLeave(); newFrame3d(); await wait(80);
+        const fm = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), sc = () => fm().scene;
+        sc().objects = [f3dShape('cube')]; const cid = sc().objects[0].id;
+        F3D.sel = new Set([cid]); F3D.active = cid; f3dChanged(false);
+        const cube = () => sc().objects.find(o => o.id === cid), dimsM = () => TGGL3D.dimensions(cube()).map(v => +v.toFixed(4));
+        const hm = T.hist.length;
+        f3mAdd('array');
+        need(cube().mods && cube().mods.length === 1 && cube().mods[0].type === 'array' && T.hist.length === hm + 1, 'Add Modifier > Array did not add one modifier in one step');
+        need(dimsM().join() === '4,2,2', 'a default Array (2 copies, one size apart) is not 4 m long: ' + dimsM());
+        need(f3dPlugAll('menu').some(it => it.label === 'Add Modifier'), 'the right-click menu has no Add Modifier');
+        if (!T.layout.props.open) T.togglePanel('props', true);
+        T.renderProps(); await wait(40);
+        const msec = document.querySelector('#lyProps .f3p-sec[data-key="f3d-mods"]');
+        need(msec && msec.querySelectorAll('.f3m-card').length === 1, 'Properties has no Modifiers section with the Array card');
+        const cnt = msec.querySelector('input[title="Count"]');
+        need(cnt, 'the Array card has no Count field');
+        cnt.value = '3'; cnt.dispatchEvent(new Event('input', { bubbles: true })); cnt.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+        need(cube().mods[0].count === 3 && dimsM()[0] === 6, 'Count 3 did not make the row 6 m long: ' + dimsM());
+        // picking follows the evaluated mesh: the third copy (x 3 .. 5) is hit
+        const hit = TGGL3D.rayHit(cube(), [4, 0, 10], [0, 0, -1]);
+        need(hit > 8.9 && hit < 9.1, 'clicking the third copy did not hit the object: ' + JSON.stringify(hit));
+        f3mAdd('mirror'); f3mAdd('solidify');
+        cube().mods[1].use_axis = [false, true, false]; cube().pos = [0, 0, 0]; cube().mods[2].thickness = 0.2;
+        need(dimsM().join() === '6,2,2', 'Mirror across Y of a centred row or a 0.2 inward Solidify changed its size: ' + dimsM());
+        // hide / show, move up, remove: the cards' buttons
+        T.renderProps(); await wait(30);
+        const card = i => document.querySelectorAll('#lyProps .f3m-card')[i], btn = (i, t) => [...card(i).querySelectorAll('.f3m-head button')].find(b => b.title.startsWith(t));
+        need(document.querySelectorAll('#lyProps .f3m-card').length === 3, 'Properties does not show three modifier cards');
+        btn(0, 'Shown').click(); await wait(20);
+        need(cube().mods[0].show === false && dimsM()[0] === 2, 'hiding the Array did not give the single cube back: ' + dimsM());
+        T.renderProps(); await wait(20); btn(0, 'Hidden').click(); await wait(20);
+        need(cube().mods[0].show !== false && dimsM()[0] === 6, 'showing the Array again did not bring the row back');
+        T.renderProps(); await wait(20); btn(2, 'Move up').click(); await wait(20);
+        need(cube().mods.map(m => m.type).join() === 'array,solidify,mirror', 'Move up did not reorder: ' + cube().mods.map(m => m.type));
+        // kept through save and load
+        const back = f3dClean(JSON.parse(JSON.stringify(sc()))).objects.find(o => o.id === cid);
+        need(back && back.mods && back.mods.map(m => m.type).join() === 'array,solidify,mirror' && back.mods[0].count === 3 && back.mods[1].thickness === 0.2, 'saving lost the modifiers: ' + JSON.stringify(back && back.mods));
+        T.renderProps(); await wait(20); btn(2, 'Remove').click(); await wait(20);
+        need(cube().mods.length === 2, 'Remove did not take the Mirror off');
+        // Apply the first: it becomes the shape, the rest stays live
+        const tris0 = TGGL3D.geometry(cube()).idx.length;
+        T.renderProps(); await wait(20); btn(0, 'Apply').click(); await wait(20);
+        need(cube().type === 'mesh' && cube().mods.length === 1 && cube().mods[0].type === 'solidify' && dimsM()[0] === 6 && TGGL3D.geometry(cube()).idx.length === tris0, 'Apply did not bake the Array and keep Solidify live: ' + JSON.stringify({ t: cube().type, m: cube().mods, d: dimsM() }));
+        // Convert to Mesh applies the rest
+        F3D.sel = new Set([cid]); f3dConvert();
+        need(!cube().mods && cube().type === 'mesh' && TGGL3D.geometry(cube()).idx.length === tris0 && dimsM()[0] === 6, 'Convert to Mesh did not apply the modifiers: ' + JSON.stringify({ m: cube().mods, n: TGGL3D.geometry(cube()).idx.length, tris0 }));
+        res.mods = dimsM();
+      }
       // a clean canvas for the screenshot: only the first frame
       f3dLeave(); T.font.design.layers = T.font.design.layers.filter(l => l.kind !== 'frame3d' || l === fr()); T.refresh(); await wait(30);
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();

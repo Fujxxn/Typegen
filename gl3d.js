@@ -88,7 +88,24 @@ function meshKey(o) {
   return 'mesh:' + P.length + ':' + (o.mesh.idx ? o.mesh.idx.length : 0) + ':' + (U ? 'u' : '') + (h >>> 0).toString(36);
 }
 const objMeshCache = new Map();
+// the mesh drawn, picked and measured: its modifiers (mods3d.js) applied, as Blender's evaluated mesh
+const modsOn = o => Array.isArray(o.mods) && o.mods.length && typeof TGMods3D !== 'undefined';
+const evalKey = o => modsOn(o) ? meshKey(o) + '|' + TGMods3D.key(o.mods) : meshKey(o);
 function geometry(o) {
+  if (modsOn(o)) {
+    const key = evalKey(o);
+    let m = objMeshCache.get(key);
+    if (!m) {
+      const e = TGMods3D.evaluate(baseGeometry(o), o.mods, { weld: o.type !== 'mesh' });
+      m = { pos: e.pos, idx: e.idx, uv: e.uv || null, nrm: smoothNormals(e.pos, e.idx) };
+      objMeshCache.set(key, m);
+      if (objMeshCache.size > 256) objMeshCache.delete(objMeshCache.keys().next().value);
+    }
+    return m;
+  }
+  return baseGeometry(o);
+}
+function baseGeometry(o) {
   if (o.type !== 'mesh') return mesh(o.type);
   const key = meshKey(o);
   let m = objMeshCache.get(key);
@@ -345,7 +362,7 @@ function setup() {
   return G;
 }
 function gpuMesh(o) {
-  const { gl, meshes } = G, key = meshKey(o) + (o.smooth ? ':s' : ':f');
+  const { gl, meshes } = G, key = evalKey(o) + (o.smooth ? ':s' : ':f');
   if (meshes.has(key)) { const m = meshes.get(key); meshes.delete(key); meshes.set(key, m); return m; }
   const src = geometry(o), m = o.smooth ? src : flatten(src), vao = gl.createVertexArray(), bufs = [];
   gl.bindVertexArray(vao);
@@ -618,6 +635,6 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
+const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();

@@ -1,7 +1,8 @@
 /* Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected
    objects into the active one; Ctrl A applies Location / Rotation / Scale / All transforms / Rotation & Scale (the shape
    is moved into the object's data and that part of its transform reset); Set Origin: Origin to Geometry, Origin to 3D
-   Cursor, Geometry to Origin; Convert to Mesh (an object made from a layer stops following it). Shares one scope with
+   Cursor, Geometry to Origin; Convert to Mesh (an object made from a layer stops following it; its modifiers are
+   applied). Join and the transform operations work on the shape before its modifiers, as Blender's. Shares one scope with
    the other app files (classic scripts, loaded in order by index.html). */
 
 /* ---------------- affine maths (column-major 4 x 4, as TGGL3D.modelMatrix) ---------------- */
@@ -17,8 +18,8 @@ function f3dAffInv(M) {
 const f3dAffMul = (A, B) => { const o = new Float64Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k]; o[c * 4 + r] = s; } return o; };
 const f3dAffPt = (M, p) => [0, 1, 2].map(r => M[r] * p[0] + M[4 + r] * p[1] + M[8 + r] * p[2] + M[12 + r]);
 // the shape of o carried through M (normals through M's inverse-transpose); flat-shaded shapes keep their flat look
-function f3dBake(o, M) {
-  const g0 = TGGL3D.geometry(o), g = o.smooth ? g0 : TGGL3D.flatten(g0), P = g.pos, N = g.nrm, inv = f3dAffInv(M);
+function f3dBake(o, M, evaluated) {
+  const g0 = evaluated ? TGGL3D.geometry(o) : TGGL3D.baseGeometry(o), g = o.smooth ? g0 : TGGL3D.flatten(g0), P = g.pos, N = g.nrm, inv = f3dAffInv(M);
   const pos = new Array(P.length), nrm = new Array(N.length), flip = inv && (M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])) < 0;
   for (let v = 0; v < P.length; v += 3) {
     const p = f3dAffPt(M, [P[v], P[v + 1], P[v + 2]]);
@@ -29,7 +30,7 @@ function f3dBake(o, M) {
   }
   const idx = Array.from(g.idx);
   if (flip) for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]];
-  return { pos, nrm, idx };
+  return g.uv ? { pos, nrm, idx, uv: Array.from(g.uv, v => +v.toFixed(5)) } : { pos, nrm, idx };
 }
 function f3dToMesh(o, mesh) {
   o.type = 'mesh'; o.mesh = mesh; o.smooth = true;
@@ -100,10 +101,11 @@ function f3dGeometryToOrigin() {
   f3dChanged();
 }
 function f3dConvert() {
-  const os = f3dSelObjs().filter(o => o.type !== 'mesh' || o.src);
+  const live = o => o.type !== 'mesh' || o.src || (o.mods && o.mods.length);
+  const os = f3dSelObjs().filter(live);
   if (!os.length) return f3dHint('The selection is already plain meshes');
   checkpoint();
-  for (const o of f3dLayer().scene.objects) if (F3D.sel.has(o.id) && (o.type !== 'mesh' || o.src)) f3dToMesh(o, f3dBake(o, f3dTRS([0, 0, 0], [0, 0, 0, 1], [1, 1, 1])));
+  for (const o of f3dLayer().scene.objects) if (F3D.sel.has(o.id) && live(o)) { f3dToMesh(o, f3dBake(o, f3dTRS([0, 0, 0], [0, 0, 0, 1], [1, 1, 1]), true)); delete o.mods; }
   f3dChanged();
 }
 function f3dApplyMenu() {
