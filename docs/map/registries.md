@@ -64,16 +64,16 @@ A node is one effect in a brush graph. Menu = its group in the node editor's Add
 
 | id | name | line | note |
 |---|---|---|---|
-| `liquid` | Liquid | 8999 | Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends. To change it: Swell 'amo… |
-| `cybersigil` | Cyber sigil | 9024 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
-| `signscript` | Sign script | 9041 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
-| `sigil` | Circuit lines | 9053 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
-| `ironwork` | Ironwork | 9060 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
-| `wingblade` | Wing blade | 9068 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
-| `outlinesketch` | Outline sketch | 9081 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
-| `ribcage` | Ribcage | 9100 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
-| `pencil` | Pencil | 9115 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
-| `dotmatrix` | Dot matrix | 9124 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
+| `liquid` | Liquid | 9022 | Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends. To change it: Swell 'amo… |
+| `cybersigil` | Cyber sigil | 9047 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
+| `signscript` | Sign script | 9064 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
+| `sigil` | Circuit lines | 9076 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
+| `ironwork` | Ironwork | 9083 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
+| `wingblade` | Wing blade | 9091 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
+| `outlinesketch` | Outline sketch | 9104 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
+| `ribcage` | Ribcage | 9123 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
+| `pencil` | Pencil | 9138 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
+| `dotmatrix` | Dot matrix | 9147 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
 
 ## Cyber sigil styles
 
@@ -83,11 +83,11 @@ A node is one effect in a brush graph. Menu = its group in the node editor's Add
 - UI list `RIB_STYLES` app-panels.js:201
 - UI list `RIB_LOOP_MODES` app-panels.js:192
 
-## TGBrush exports — the engine's API (return at brushes.js:9503)
+## TGBrush exports — the engine's API (return at brushes.js:9526)
 
 app.js and the other files reach the engine only through these (as `BR.name`).
 
-`ENGINE_API`:9201 · `drawGlyph`:9266 · `snapInk`:7332 · `isSnapInk`:8013 · `SNAP`:7212 · `snapBrainOut`:7302 · `marbleInk`:6649 · `isMarble`:7196 · `MARBLE`:6546 · `MARBLE_SEEDS`:6587 · `MARBLE_STRANDS`:6597 · `MARBLE_HOLES`:6629 · `MARBLE_THREADS`:6608 · `wingNode`:9160 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9159 · `ironPlansOf`:9240 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9158 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6361 · `NODE_DEFS`:2876 · `NODE_MENU`:4108 · `run`:4153 · `evalBrush`:4190 · `findJoins`:4219 · `linkStrokes`:4241 · `SIGIL_STYLES`:4202 · `SIGIL_MEASURED`:4758 · `SIGIL_MOTIFS`:4789 · `SPIRE_MOTIFS`:4816 · `sigilTemper`:4846 · `parseSigilSty`:4209 · `sigilGrowth`:4335 · `sigilShape`:4862 · `sigilRoles`:4621 · `GROW`:4332 · `meltContours`:6418 · `traceField`:6074 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6062 · `fitToInk`:6235 · `inkTaken`:6181 · `inkDepth`:6093 · `snapToInk`:6297 · `inkWidths`:6101 · `growToTips`:6135 · `metaContours`:6491 · `rimContours`:8355 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9463 · `SEED_REFS` · `defaultBrushes`:8993 · `blankBrush`:9133 · `sanitizeBrush`:9138 · `paramsOf`:4118 · `processorOf`:4132 · `setProcessor`:4133 · `clearProcessors`:4134 · `processed`:4135 · `procSlot`:4131
+`ENGINE_API`:9224 · `drawGlyph`:9289 · `snapInk`:7332 · `isSnapInk`:8013 · `SNAP`:7212 · `snapBrainOut`:7302 · `marbleInk`:6649 · `isMarble`:7196 · `MARBLE`:6546 · `MARBLE_SEEDS`:6587 · `MARBLE_STRANDS`:6597 · `MARBLE_HOLES`:6629 · `MARBLE_THREADS`:6608 · `wingNode`:9183 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9182 · `ironPlansOf`:9263 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9181 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6361 · `NODE_DEFS`:2876 · `NODE_MENU`:4108 · `run`:4153 · `evalBrush`:4190 · `findJoins`:4219 · `linkStrokes`:4241 · `SIGIL_STYLES`:4202 · `SIGIL_MEASURED`:4758 · `SIGIL_MOTIFS`:4789 · `SPIRE_MOTIFS`:4816 · `sigilTemper`:4846 · `parseSigilSty`:4209 · `sigilGrowth`:4335 · `sigilShape`:4862 · `sigilRoles`:4621 · `GROW`:4332 · `meltContours`:6418 · `traceField`:6074 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6062 · `fitToInk`:6235 · `inkTaken`:6181 · `inkDepth`:6093 · `snapToInk`:6297 · `inkWidths`:6101 · `growToTips`:6135 · `metaContours`:6491 · `rimContours`:8378 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9486 · `SEED_REFS` · `defaultBrushes`:9016 · `blankBrush`:9156 · `sanitizeBrush`:9161 · `paramsOf`:4118 · `processorOf`:4132 · `setProcessor`:4133 · `clearProcessors`:4134 · `processed`:4135 · `procSlot`:4131
 
 ## Menu bar — `menuItems()` in app-ui.js
 
@@ -273,4 +273,4 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `c` | app-essentials.js:317 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
 | `g` | app-essentials.js:318 | `if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);` |
 | `Escape` | app-pick.js:163 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
-| `Escape` | app-shapes.js:357 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
+| `Escape` | app-shapes.js:390 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |

@@ -29,6 +29,8 @@ Four handles on the selected upright shape, each with one job and its own icon (
 Shift: no stops. Wheel on Corners or Sides: sides. Hovering a handle shows its name, what it does, and arrows.
 
 ## The panel
+Frosted glass beside the shape, with room between rows. At the top, sixteen ready-made shapes drawn by the same maths (square, rounded, circle, triangle, hexagon, star, sparkle, burst, flower, wavy, seal, wavy box, bubble, ring, frame, banner). Then one row per setting: icon, name, value, one control; a row's extra choices (stops, patterns, directions) open only on the row in focus.
+Edge: `edge` 'none' | 'wave' | 'zigzag' | 'scallop', `ea` depth 0..1, `ec` waves 3..80; the outline is pushed along its normal by the pattern, whole periods round (a circle with scallops is a Flower, with zigzag a Seal).
 A click on a handle opens the panel beside the shape on that handle's row (Esc, x or a click away closes it): Corners (slider, stop chips), Sides (- / +), Tail (none and five directions), Hole, Notch, Colour. Notch lives only in the panel.
 
 ## Making one

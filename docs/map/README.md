@@ -18,11 +18,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9504 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9527 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 452 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
-| `gl3d.js` | 401 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `gl3d.js` | 556 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
@@ -45,7 +45,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layerfx.js` | 397 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
-| `liveshape.js` | 147 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
+| `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `wildstyle.js` | 418 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `app.js` | 995 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 339 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
@@ -81,12 +81,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 424 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 499 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
-| `app-shapes.js` | 362 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
+| `app-frame3d.js` | 425 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d-edit.js` | 571 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -133,14 +134,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 7887–8066  Snap: repair and loops *(map landmark)*  _(180 lines)_
 - 8067–8140  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
 - 8141–8221  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8222–8986  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
-  - 8227–8350  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
-  - 8351–8986  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 8987–9504  presets and loading  _(518 lines)_
-  - 8992–9157  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9158–9265  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9266–9462  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
-  - 9463–9504  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
+- 8222–9009  outline: all the rim ink in a letter, joined, drawn as its edge only  _(788 lines)_
+  - 8227–8373  outline: rim raster, noise, hole shapes *(map landmark)*  _(147 lines)_
+  - 8374–9009  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
+- 9010–9527  presets and loading  _(518 lines)_
+  - 9015–9180  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9181–9288  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9289–9485  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
+  - 9486–9527  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
 
 ### rib-gpu.js
 
@@ -174,7 +175,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–143  shapes  _(137 lines)_
 - 144–207  objects  _(64 lines)_
-- 208–401  WebGL2  _(194 lines)_
+- 208–556  WebGL2  _(349 lines)_
+  - 401–556  shadows  _(156 lines)_
 
 ### mesh3d.js
 
@@ -626,30 +628,31 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d.js
 
-- 7–102  the layer  _(96 lines)_
-- 103–143  drawing  _(41 lines)_
-- 144–424  working inside a frame  _(281 lines)_
-  - 210–293  fit to view, locked  _(84 lines)_
-  - 294–315  selecting  _(22 lines)_
-  - 316–348  keys  _(33 lines)_
-  - 349–424  adding, duplicating, deleting  _(76 lines)_
+- 7–103  the layer  _(97 lines)_
+- 104–144  drawing  _(41 lines)_
+- 145–425  working inside a frame  _(281 lines)_
+  - 211–294  fit to view, locked  _(84 lines)_
+  - 295–316  selecting  _(22 lines)_
+  - 317–349  keys  _(33 lines)_
+  - 350–425  adding, duplicating, deleting  _(76 lines)_
 
 ### app-frame3d-edit.js
 
 - 7–223  Move, Rotate, Scale  _(217 lines)_
-- 224–235  what the frame draws while you work in it  _(12 lines)_
-- 236–332  more keys and pointer  _(97 lines)_
-- 333–430  the sidebar (N)  _(98 lines)_
-- 431–499  from a layer, import, export  _(69 lines)_
+- 224–236  what the frame draws while you work in it  _(13 lines)_
+- 237–335  more keys and pointer  _(99 lines)_
+- 336–438  the sidebar (N)  _(103 lines)_
+- 439–508  from a layer, import, export  _(70 lines)_
+- 509–571  the camera shot  _(63 lines)_
 
 ### app-shapes.js
 
-- 11–31  the layer  _(21 lines)_
-- 32–68  geometry, kept per layer  _(37 lines)_
-- 69–201  the four handles  _(133 lines)_
-  - 191–201  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
-- 202–286  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(85 lines)_
-- 287–362  the panel: every setting, each row with its handle's icon  _(76 lines)_
+- 12–32  the layer  _(21 lines)_
+- 33–69  geometry, kept per layer  _(37 lines)_
+- 70–203  the four handles  _(134 lines)_
+  - 193–203  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
+- 204–297  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(94 lines)_
+- 298–395  the panel: ready-made shapes, then every setting, each row with its handle's icon  _(98 lines)_
 
 ### app-wild.js
 
@@ -659,3 +662,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
+
+### photomatch.js
+
+- 19–91  linear algebra  _(73 lines)_
+- 92–226  the solve  _(135 lines)_
+- 227–244  pins  _(18 lines)_

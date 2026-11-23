@@ -43,7 +43,21 @@ test('the dot sits on the top-right corner and moves in as the corners round', (
   assert.ok(Math.abs(Math.hypot(...r.at) - 1) < 1e-3);
 });
 test('clean keeps values in range and drops junk', () => {
-  assert.deepStrictEqual(L.clean({ n: 40, v: -9, hole: 2, notch: -1, tail: ['x', 1] }), { n: 12, v: -1.3, hole: 0.92, notch: 0, tail: null });
-  assert.deepStrictEqual(L.clean(null), { n: 4, v: 0, hole: 0, notch: 0, tail: null });
+  assert.deepStrictEqual(L.clean({ n: 40, v: -9, hole: 2, notch: -1, tail: ['x', 1], edge: 'spiky', ea: 3, ec: 1 }), { n: 12, v: -1.3, hole: 0.92, notch: 0, tail: null, edge: 'none', ea: 1, ec: 3 });
+  assert.deepStrictEqual(L.clean(null), { n: 4, v: 0, hole: 0, notch: 0, tail: null, edge: 'none', ea: 0.4, ec: 12 });
   assert.ok(/^M.*Z$/.test(L.svgPath(L.contours(B, {}))));
+});
+test('wavy, zigzag and scalloped edges: whole periods, in and out of the plain outline, named', () => {
+  const plain = L.contours(B, { v: -1.3 }), r = p => Math.hypot(p[0], p[1]);
+  for (const edge of ['wave', 'zigzag', 'scallop']) {
+    const c = L.contours(B, { v: -1.3, edge, ea: 1, ec: 10 }).outer, rs = c.map(r);
+    assert.ok(Math.max(...rs) > 1.1 && Math.min(...rs) < 0.9, edge + ' does not reach both ways: ' + Math.min(...rs) + '..' + Math.max(...rs));
+    let crossings = 0; for (let i = 0; i < c.length; i++) if ((rs[i] - 1) * (rs[(i + 1) % c.length] - 1) < 0) crossings++;
+    assert.ok(crossings >= 18 && crossings <= 22, edge + ' crosses the circle ' + crossings + ' times');
+  }
+  assert.strictEqual(L.contours(B, { v: -1.3, edge: 'wave', ea: 0 }).outer.length, plain.outer.length);
+  assert.strictEqual(L.name(B, { v: -1.3, edge: 'scallop', ea: 0.5 }), 'Flower');
+  assert.strictEqual(L.name(B, { v: -1.3, edge: 'zigzag', ea: 0.5 }), 'Seal');
+  assert.strictEqual(L.name(B, { n: 6, edge: 'wave', ea: 0.5 }), 'Wavy hexagon');
+  for (const [nm, st] of L.PRESETS) assert.ok(L.contours(B, st).outer.length > 8, nm);
 });

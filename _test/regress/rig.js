@@ -2237,7 +2237,15 @@
       { const q = hs().hole; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
       const P = $('#shpPanel');
       need(P && P.classList.contains('show') && P.querySelector('.sp-row.hot').dataset.c === 'hole', 'a click on the Hole handle did not open the panel on Hole');
-      need(P.querySelectorAll('.sp-row .sp-ic svg').length === 6, 'the panel rows have no icons');
+      need(P.querySelectorAll('.sp-row .sp-ic svg').length === 7, 'the panel rows have no icons');
+      need(P.querySelectorAll('[data-r="presets"] button canvas').length === TGLiveShape.PRESETS.length, 'the panel has no ready-made shapes');
+      need(getComputedStyle(P).backdropFilter.includes('blur'), 'the panel is not frosted glass');
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="presets"] button')].find(b => b.title === 'Flower').click(); await wait(20);
+      need(shpName(sh()) === 'Flower' && T.hist.length === h + 1, 'the Flower preset gave ' + shpName(sh()));
+      [...P.querySelectorAll('[data-r="cE"] button')].find(b => b.textContent === 'Zigzag').click(); await wait(20);
+      need(shpName(sh()) === 'Seal', 'Edge Zigzag on a circle is not a seal: ' + shpName(sh()));
+      T.undo(); T.undo(); await wait(20);
       h = T.hist.length;
       [...P.querySelectorAll('[data-r="cH"] button')].find(b => b.textContent === 'None').click();
       [...P.querySelectorAll('[data-r="cO"] button')].find(b => b.textContent === 'Medium').click(); await wait(20);
@@ -2262,7 +2270,7 @@
       let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] < 140) ink++;
       need(ink > 2000, 'the shape is not in the picture: ' + ink + ' orange pixels');
       // for the screenshot: a hole back on, the panel open on Corners, the Sides handle hovered
-      T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5] }; await wait(20);
+      T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5], edge: 'wave', ea: 0.45, ec: 14 }; await wait(20);
       { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); const r = hs().sides; ev('pointermove', r[0], r[1], { buttons: 0 }); await wait(40); }
       res.pixels = ink;
     } else if (scene === 'frame3d') {
@@ -2583,6 +2591,30 @@
       let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) lit++;
       need(lit > 2000, 'the frame draws little: ' + lit);
       res.objects = objs().length; res.wordTris = lw.mesh.idx.length / 3;
+      // the camera shot: a new frame looks through its camera with the lock on (navigating moves the camera); lock off,
+      // navigating leaves the camera view and the camera stays; Numpad 0 goes back through it; Ctrl Alt Numpad 0 sets it
+      // from the view; the canvas always shows the camera
+      f3dLeave(); newFrame3d(); await wait(60);
+      const f2 = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), el2 = F3D.el, r2 = el2.getBoundingClientRect();
+      need(f2().scene.inCam && f2().scene.camLock, 'a new frame is not in its camera view with the lock on');
+      const wheel = () => el2.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, clientX: r2.left + 40, clientY: r2.top + 40 }));
+      const camD = () => f2().scene.camera.dist, d0c = camD();
+      wheel(); need(Math.abs(camD() / d0c - 1.2) < 1e-9, 'with the lock on the wheel did not move the camera');
+      f2().scene.camLock = false;
+      const shot = JSON.stringify(f2().scene.camera);
+      wheel();
+      need(!f2().scene.inCam && JSON.stringify(f2().scene.camera) === shot && f2().scene.view, 'lock off: navigating did not leave the camera view, or moved the camera');
+      const img = () => { const c = f3dImage(f2(), 2, true), g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < g.length; i += 97) h = (h * 31 + g[i]) >>> 0; return h; };
+      const pic0 = img(); wheel(); wheel();
+      need(img() === pic0, 'the exported picture followed the view instead of the camera');
+      key('0', { code: 'Numpad0', location: 3 }); await until(() => !F3D.cam.anim && !F3D.camMoving, 5000, 'the camera move never ended');
+      need(f2().scene.inCam && Math.abs(F3D.cam.dist - f2().scene.camera.dist) < 1e-6, 'Numpad 0 did not look through the camera: ' + JSON.stringify({ inCam: f2().scene.inCam, view: F3D.cam.dist, cam: f2().scene.camera.dist, moving: F3D.camMoving, anim: !!F3D.cam.anim, mode: TGCam3D.keyMode() }));
+      key('0', { code: 'Numpad0', location: 3 }); await until(() => !F3D.cam.anim && !F3D.camMoving, 5000, 'the camera move never ended');
+      need(!f2().scene.inCam && Math.abs(F3D.cam.dist - f2().scene.camera.dist) > 0.1, 'Numpad 0 again did not go back to the view: ' + JSON.stringify({ inCam: f2().scene.inCam, view: F3D.cam.dist, cam: f2().scene.camera.dist, last: F3D.lastView && F3D.lastView.dist, moving: F3D.camMoving, anim: !!F3D.cam.anim }));
+      const hc = T.hist.length;
+      key('0', { code: 'Numpad0', location: 3, ctrlKey: true, altKey: true });
+      need(f2().scene.inCam && Math.abs(f2().scene.camera.dist - F3D.cam.dist) < 1e-9 && T.hist.length === hc + 1, 'Ctrl Alt Numpad 0 did not set the camera from the view as one undo step');
+      need(img() !== pic0, 'after setting the camera the picture did not change');
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
       res.ok = true;

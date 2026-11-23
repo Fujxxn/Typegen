@@ -1,5 +1,6 @@
 /* Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box)
    holding live settings, l.shape = { n, v, hole, notch, tail } (geometry and names: liveshape.js, TGLiveShape).
+   Edges can be wavy, zigzag or scalloped (Edge row of the panel), and the panel starts with sixteen ready-made shapes.
    Four handles steer the selected upright shape (Move tool or the Shape layer tool), each with one job and its own icon:
    Corners (inside the top-right corner: in rounder, out pointier), Sides (above the top edge: left / right), Tail (beside
    the bottom-left corner: drag out) and Hole (in the middle: drag out). Shift: no stops. A click on a handle opens the
@@ -81,13 +82,14 @@ const SHP_ICONS = {
   tail: 'M2.5 3h11v7.5H8l-3.5 3v-3h-2z',
   hole: 'M2.5 8a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0z',
   notch: 'M2 4h12l-3 4 3 4H2l3-4z',
+  edge: 'M1.5 8c1.1-2.4 2.1-2.4 3.2 0s2.1 2.4 3.3 0 2.1-2.4 3.2 0 2.1 2.4 3.3 0',
   colour: 'M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7z',
 };
 const SHP_JOBS = {
-  corners: { title: 'Corners', hint: 'drag in: rounder · out: pointier' },
-  sides: { title: 'Sides', hint: 'drag ← fewer · more →' },
-  tail: { title: 'Tail', hint: 'drag out: a speech tail' },
-  hole: { title: 'Hole', hint: 'drag out: punch a hole' },
+  corners: { title: 'Corners', hint: 'drag in / out' },
+  sides: { title: 'Sides', hint: 'drag left / right' },
+  tail: { title: 'Tail', hint: 'drag out' },
+  hole: { title: 'Hole', hint: 'drag out' },
 };
 const SHP_HANDLE_ORDER = ['corners', 'tail', 'sides', 'hole'];        // (which wins where two overlap)
 const SHP_INSET = 11, SHP_R = 9, SHP_STEP = 22;      // px: corner handle inside the corner; handle radius; sides per step
@@ -222,27 +224,36 @@ function shpOverlay() {
   }
   const ft = (performance.now() - shpFlash) / 280;
   if (ft < 1 && dragging) { const q = hs[drag.job]; ctx.strokeStyle = `rgba(13,153,255,${1 - ft})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], SHP_R + 2 + ft * 12, 0, Math.PI * 2); ctx.stroke(); drawSoon(); }
-  if (dragging && drag.moved && drag.read) { const q = hs[drag.job]; shpPill(drag.read + (drag.hit ? ' ✓' : ''), q[0], q[1] + 16, drag.hit); }
+  if (dragging && drag.moved && drag.read) { const q = hs[drag.job]; shpPill(drag.read + (drag.hit ? ' ✓' : ''), q[0], q[1] + 18, drag.hit); }
   else if (!dragging && shpHot) shpHint(l, hs, shpHot);
   ctx.restore();
 }
+// a white disc with a soft shadow and the job's icon; in hand or pointed at: blue
 function shpDrawHandle(q, id, on, idle) {
-  ctx.globalAlpha = idle && !on ? 0.8 : 1;
-  ctx.fillStyle = on ? '#0d99ff' : '#ffffff'; ctx.strokeStyle = on ? '#ffffff' : '#0d99ff'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(q[0], q[1], SHP_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha = idle && !on ? 0.85 : 1;
+  ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+  ctx.fillStyle = on ? '#0d99ff' : '#ffffff';
+  ctx.beginPath(); ctx.arc(q[0], q[1], SHP_R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = 'transparent';
   ctx.save(); ctx.translate(q[0] - 5.25, q[1] - 5.25); ctx.scale(0.656, 0.656);
-  ctx.strokeStyle = on ? '#ffffff' : '#0d99ff'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = on ? '#ffffff' : '#2a2a2e'; ctx.lineWidth = 1.7; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.stroke(shpIcon(id)); ctx.restore();
   ctx.globalAlpha = 1;
 }
-function shpPill(t, x, y, hot) {
+// a soft dark pill: a bold part, then a quiet part
+function shpPill(t, x, y, hot, quiet) {
   ctx.font = '600 11px Inter, system-ui, sans-serif';
-  const w = ctx.measureText(t).width + 12; x = Math.max(4, Math.min(cw - w - 4, x - w / 2)); y = Math.max(4, Math.min(chh - 22, y));
-  ctx.fillStyle = hot ? '#0d99ff' : 'rgba(20,20,20,.9)'; ctx.beginPath(); ctx.roundRect(x, y, w, 18, 9); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillText(t, x + 6, y + 12.5);
+  const w1 = ctx.measureText(t).width; ctx.font = '11px Inter, system-ui, sans-serif';
+  const w2 = quiet ? ctx.measureText(quiet).width + 6 : 0, w = w1 + w2 + 20;
+  x = Math.max(4, Math.min(cw - w - 4, x - w / 2)); y = Math.max(4, Math.min(chh - 26, y));
+  ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = hot ? '#0d99ff' : 'rgba(30,30,34,.82)'; ctx.beginPath(); ctx.roundRect(x, y, w, 22, 11); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(t, x + 10, y + 15);
+  if (quiet) { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText(quiet, x + 10 + w1 + 6, y + 15); }
 }
 function shpArrow(x0, y0, x1, y1) {
-  ctx.strokeStyle = ctx.fillStyle = '#0d99ff'; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = ctx.fillStyle = 'rgba(13,153,255,.75)'; ctx.lineWidth = 1.3;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   const a = Math.atan2(y1 - y0, x1 - x0);
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 6 * Math.cos(a - 0.45), y1 - 6 * Math.sin(a - 0.45)); ctx.lineTo(x1 - 6 * Math.cos(a + 0.45), y1 - 6 * Math.sin(a + 0.45)); ctx.fill();
@@ -255,7 +266,7 @@ function shpHint(l, hs, id) {
   if (id === 'tail' && !shpClean(l.shape).tail) shpArrow(q[0] - 9, q[1] + 9, q[0] - 26, q[1] + 26);
   if (id === 'hole') { const a = Math.atan2(q[1] - c[1], q[0] - c[0]) || -Math.PI / 4; shpArrow(q[0] + Math.cos(a) * 13, q[1] + Math.sin(a) * 13, q[0] + Math.cos(a) * 32, q[1] + Math.sin(a) * 32); }
   const j = SHP_JOBS[id];
-  shpPill(j.title + ': ' + j.hint + ' · click: more', q[0], q[1] - 34, false);
+  shpPill(j.title, q[0], q[1] - 40, false, j.hint + ' · click for more');
 }
 function shpGuides(l, hs) {
   const dr = drag, ST = TGLiveShape.STOPS, s = l.shape;
@@ -284,42 +295,61 @@ function shpTag(t, x, y, on, align, round) {
   ctx.fillStyle = on ? '#fff' : '#0d99ff'; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2, y + 3.5); ctx.textAlign = 'left';
 }
 
-/* ---------------- the panel: every setting, each row with its handle's icon ---------------- */
+/* ---------------- the panel: ready-made shapes, then every setting, each row with its handle's icon ---------------- */
+// Frosted glass beside the shape. A row shows its name, value and one control; its extra choices (stops, directions,
+// patterns) open only on the row in focus (the clicked handle's, or a row whose name is clicked).
 const shpPanel = { open: false, focus: null, id: null };
 let shpPanelEl = null, shpEdit = false;
 const shpSvgIcon = id => `<svg viewBox="0 0 16 16" width="14" height="14"><path d="${SHP_ICONS[id]}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 function shpPanelBuild() {
   const P = shpPanelEl = document.createElement('div');
   P.id = 'shpPanel';
-  const row = (id, title, body) => `<div class="sp-row" data-c="${id}"><div class="sp-t"><span class="sp-ic">${shpSvgIcon(id)}</span><b>${title}</b><i data-r="${id}Name"></i></div>${body}</div>`;
-  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" title="Close (Esc)">×</button></div>` +
-    row('corners', 'Corners', `<input type="range" data-r="v" min="-1.3" max="1" step="0.01"><div class="sp-chips" data-r="cV"></div>`) +
-    row('sides', 'Sides', `<div class="sp-step"><button data-r="nM" title="Fewer">−</button><span data-r="n"></span><button data-r="nP" title="More">+</button></div>`) +
-    row('tail', 'Tail', `<div class="sp-chips" data-r="cT"></div>`) +
-    row('hole', 'Hole', `<input type="range" data-r="hole" min="0" max="0.92" step="0.01"><div class="sp-chips" data-r="cH"></div>`) +
-    row('notch', 'Notch', `<input type="range" data-r="notch" min="0" max="0.9" step="0.01"><div class="sp-chips" data-r="cO"></div>`) +
-    row('colour', 'Colour', `<input type="color" data-r="color">`);
+  const row = (id, title, ctl, more) => `<div class="sp-row" data-c="${id}"><div class="sp-t"><span class="sp-ic">${shpSvgIcon(id)}</span><b>${title}</b><i data-r="${id}Name"></i>${ctl.inline || ''}</div>${ctl.below || ''}${more ? `<div class="sp-more">${more}</div>` : ''}</div>`;
+  const stepper = (m, v, p) => `<span class="sp-step"><button data-r="${m}" title="Fewer">−</button><span data-r="${v}"></span><button data-r="${p}" title="More">+</button></span>`;
+  P.innerHTML = `<div class="sp-hd"><b data-r="name"></b><button data-r="close" title="Close (Esc)">×</button></div><div class="sp-presets" data-r="presets"></div>` +
+    row('corners', 'Corners', { below: `<input type="range" data-r="v" min="-1.3" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cV"></div>`) +
+    row('sides', 'Sides', { inline: stepper('nM', 'n', 'nP') }) +
+    row('edge', 'Edge', { below: `<input type="range" data-r="ea" min="0" max="1" step="0.01">` }, `<div class="sp-chips" data-r="cE"></div><div class="sp-sub"><span>Waves</span>${stepper('eM', 'ec', 'eP')}</div>`) +
+    row('tail', 'Tail', {}, `<div class="sp-chips" data-r="cT"></div>`) +
+    row('hole', 'Hole', { below: `<input type="range" data-r="hole" min="0" max="0.92" step="0.01">` }, `<div class="sp-chips" data-r="cH"></div>`) +
+    row('notch', 'Notch', { below: `<input type="range" data-r="notch" min="0" max="0.9" step="0.01">` }, `<div class="sp-chips" data-r="cO"></div>`) +
+    row('colour', 'Colour', { inline: `<input type="color" data-r="color">` });
   document.body.append(P);
   const q = r => P.querySelector(`[data-r="${r}"]`);
-  const edit = fn => { const l = shpPanelLayer(); if (!l) return; if (!shpEdit) { checkpoint(); shpEdit = true; } const s = shpClean(l.shape); fn(s, l); l.shape = s; shpPanelSync(); draw(); };
+  const edit = fn => { const l = shpPanelLayer(); if (!l) return; if (!shpEdit) { checkpoint(); shpEdit = true; } const s = shpClean(l.shape); fn(s, l); l.shape = shpClean(s); shpPanelSync(); draw(); };
   const done = () => { if (shpEdit) { shpEdit = false; scheduleSave(); renderLayers(); } };
-  const chips = (r, key, list) => { const el = q(r); for (const [lab, val] of list) { const b = document.createElement('button'); b.textContent = lab; b.dataset.v = val; b.onclick = () => { edit(s => { s[key] = val; }); done(); }; el.append(b); } };
-  chips('cV', 'v', [['Oval', -1.3], ['Round', -1], ['Soft', -0.5], ['Rounded', -0.25], ['Sharp', 0], ['Star', 0.38], ['Sparkle', 0.6]]);
-  chips('cH', 'hole', [['None', 0], ['Thick', 0.35], ['Medium', 0.6], ['Thin', 0.8]]);
-  chips('cO', 'notch', [['None', 0], ['Small', 0.2], ['Medium', 0.4], ['Deep', 0.6]]);
-  for (const [lab, tx, ty] of [['None'], ['↙', -0.45, 1.5], ['↓', 0, 1.55], ['↘', 0.45, 1.5], ['←', -1.55, 0.3], ['→', 1.55, 0.3]]) {
-    const b = document.createElement('button'); b.textContent = lab; b.title = lab === 'None' ? 'No tail' : 'A tail this way';
-    b.onclick = () => { edit(s => { s.tail = tx === undefined ? null : [tx, ty]; }); done(); }; q('cT').append(b);
+  const once = fn => () => { edit(fn); done(); };
+  const chips = (r, list) => { const el = q(r); for (const [lab, fn, val] of list) { const b = document.createElement('button'); b.textContent = lab; if (val !== undefined) b.dataset.v = val; b.onclick = once(fn); el.append(b); } };
+  for (const [nm, st] of TGLiveShape.PRESETS) {          // ready-made starts, drawn by the same maths
+    const b = document.createElement('button'), c = document.createElement('canvas'), d = window.devicePixelRatio || 1;
+    b.title = nm; c.width = c.height = 22 * d; c.style.width = c.style.height = '22px';
+    const g = c.getContext('2d'); g.scale(d, d);
+    g.fillStyle = 'rgba(255,255,255,.88)'; g.fill(new Path2D(TGLiveShape.svgPath(TGLiveShape.contours(st.tail ? { cx: 11, cy: 8.5, w: 7.5, h: 6 } : st.notch ? { cx: 11, cy: 11, w: 9.5, h: 6 } : { cx: 11, cy: 11, w: 8, h: 8 }, st))), 'evenodd');
+    b.append(c);
+    b.onclick = once(s => { Object.assign(s, TGLiveShape.clean(st)); });
+    q('presets').append(b);
   }
-  for (const r of ['v', 'hole', 'notch']) {
-    q(r).addEventListener('input', e => edit(s => { let v = +e.target.value; if (r === 'v') { const sn = TGLiveShape.snap(v, TGLiveShape.STOPS.v, 0.03); if (sn.hit) v = sn.v; } else if (v < 0.04) v = 0; s[r] = v; }));
+  chips('cV', [['Oval', s => { s.v = -1.3; }, -1.3], ['Round', s => { s.v = -1; }, -1], ['Soft', s => { s.v = -0.5; }, -0.5], ['Rounded', s => { s.v = -0.25; }, -0.25], ['Sharp', s => { s.v = 0; }, 0], ['Star', s => { s.v = 0.38; }, 0.38], ['Sparkle', s => { s.v = 0.6; }, 0.6]]);
+  chips('cE', [['None', s => { s.edge = 'none'; }, 'none'], ['Wave', s => { s.edge = 'wave'; }, 'wave'], ['Zigzag', s => { s.edge = 'zigzag'; }, 'zigzag'], ['Scallop', s => { s.edge = 'scallop'; }, 'scallop']]);
+  chips('cH', [['None', s => { s.hole = 0; }, 0], ['Thick', s => { s.hole = 0.35; }, 0.35], ['Medium', s => { s.hole = 0.6; }, 0.6], ['Thin', s => { s.hole = 0.8; }, 0.8]]);
+  chips('cO', [['None', s => { s.notch = 0; }, 0], ['Small', s => { s.notch = 0.2; }, 0.2], ['Medium', s => { s.notch = 0.4; }, 0.4], ['Deep', s => { s.notch = 0.6; }, 0.6]]);
+  chips('cT', [['None', s => { s.tail = null; }], ['↙', s => { s.tail = [-0.45, 1.5]; }], ['↓', s => { s.tail = [0, 1.55]; }], ['↘', s => { s.tail = [0.45, 1.5]; }], ['←', s => { s.tail = [-1.55, 0.3]; }], ['→', s => { s.tail = [1.55, 0.3]; }]]);
+  for (const r of ['v', 'ea', 'hole', 'notch']) {
+    q(r).addEventListener('input', e => edit(s => {
+      let v = +e.target.value;
+      if (r === 'v') { const sn = TGLiveShape.snap(v, TGLiveShape.STOPS.v, 0.03); if (sn.hit) v = sn.v; } else if (v < 0.04) v = 0;
+      if (r === 'ea' && v > 0 && s.edge === 'none') s.edge = 'wave';      // (more edge on a plain one: waves)
+      s[r] = v;
+    }));
     q(r).addEventListener('change', done);
   }
-  q('nM').onclick = () => { edit(s => { s.n = Math.max(3, s.n - 1); }); done(); };
-  q('nP').onclick = () => { edit(s => { s.n = Math.min(12, s.n + 1); }); done(); };
+  q('nM').onclick = once(s => { s.n--; }); q('nP').onclick = once(s => { s.n++; });
+  q('eM').onclick = once(s => { s.ec -= s.ec > 24 ? 4 : 1; if (s.edge === 'none') s.edge = 'wave'; });
+  q('eP').onclick = once(s => { s.ec += s.ec >= 24 ? 4 : 1; if (s.edge === 'none') s.edge = 'wave'; });
   q('color').addEventListener('input', e => { const l = shpPanelLayer(); if (!l) return; if (!shpEdit) { checkpoint(); shpEdit = true; } l.color = e.target.value; draw(); });
   q('color').addEventListener('change', done);
   q('close').onclick = () => shpPanelClose();
+  for (const r of P.querySelectorAll('.sp-row')) r.querySelector('.sp-t b').onclick = () => { shpPanel.focus = r.dataset.c; shpPanelSync(); };
 }
 const shpPanelLayer = () => { const l = shpPanel.id && layerById(shpPanel.id); return l && l.kind === 'shape' ? l : null; };
 function shpPanelOpen(focus) {
@@ -328,14 +358,12 @@ function shpPanelOpen(focus) {
   if (!shpPanelEl) shpPanelBuild();
   Object.assign(shpPanel, { open: true, focus, id: l.id });
   shpPanelEl.classList.add('show');
-  const r = cv.getBoundingClientRect(), [x0, y0] = scr([l.x, l.y]), [x1] = scr([l.x + l.w, 0]);      // beside the shape, kept on screen
-  let x = r.left + x1 + 28;
-  if (x + 224 > r.right) x = r.left + x0 - 244;
-  shpPanelEl.style.left = Math.max(r.left + 4, Math.min(innerWidth - 224, x)) + 'px';
-  shpPanelEl.style.top = Math.max(r.top + 4, Math.min(innerHeight - shpPanelEl.offsetHeight - 8, r.top + y0)) + 'px';
   shpPanelSync();
-  const hot = shpPanelEl.querySelector('.sp-row.hot');
-  if (hot) { hot.classList.remove('flash'); void hot.offsetWidth; hot.classList.add('flash'); }
+  const r = cv.getBoundingClientRect(), [x0, y0] = scr([l.x, l.y]), [x1] = scr([l.x + l.w, 0]), W = shpPanelEl.offsetWidth + 8;      // beside the shape, kept on screen
+  let x = r.left + x1 + 36;
+  if (x + W > r.right) x = r.left + x0 - W - 28;
+  shpPanelEl.style.left = Math.max(r.left + 8, Math.min(innerWidth - W, x)) + 'px';
+  shpPanelEl.style.top = Math.max(r.top + 8, Math.min(innerHeight - shpPanelEl.offsetHeight - 12, r.top + y0 - 40)) + 'px';
 }
 function shpPanelClose() { if (!shpPanelEl || !shpPanel.open) return; shpPanel.open = false; shpPanelEl.classList.remove('show'); if (shpEdit) { shpEdit = false; scheduleSave(); renderLayers(); } }
 function shpPanelSync() {
@@ -344,14 +372,19 @@ function shpPanelSync() {
   if (!l) return shpPanelClose();
   const P = shpPanelEl, q = r => P.querySelector(`[data-r="${r}"]`), s = shpClean(l.shape);
   q('name').textContent = q('name').title = shpName(l);
-  q('v').value = s.v; q('hole').value = s.hole; q('notch').value = s.notch; q('n').textContent = s.n; q('color').value = l.color || SHP_COLOR;
+  q('v').value = s.v; q('ea').value = s.edge === 'none' ? 0 : s.ea; q('hole').value = s.hole; q('notch').value = s.notch;
+  q('n').textContent = s.n; q('ec').textContent = s.ec; q('color').value = l.color || SHP_COLOR;
   q('cornersName').textContent = TGLiveShape.V_NAMES[String(s.v)] || '';
   q('sidesName').textContent = s.v > 0 ? 'points' : '';
+  q('edgeName').textContent = s.edge === 'none' ? '' : s.edge;
   q('holeName').textContent = s.hole ? (s.hole <= 0.4 ? 'thick' : s.hole >= 0.75 ? 'thin' : 'medium') : '';
   q('notchName').textContent = s.notch ? Math.round(s.notch * 100) + '%' : '';
-  q('tailName').textContent = s.tail ? 'on' : '';
-  for (const [r, key] of [['cV', 'v'], ['cH', 'hole'], ['cO', 'notch']]) for (const b of q(r).children) b.classList.toggle('on', Math.abs(+b.dataset.v - s[key]) < 1e-6);
+  q('tailName').textContent = s.tail ? 'on' : 'off';
+  const same = (a, b) => (typeof a === 'string' ? a === b : Math.abs(+a - b) < 1e-6);
+  for (const [r, key] of [['cV', 'v'], ['cE', 'edge'], ['cH', 'hole'], ['cO', 'notch']]) for (const b of q(r).children) b.classList.toggle('on', same(b.dataset.v, s[key]));
   q('cT').children[0].classList.toggle('on', !s.tail);
+  const cur = JSON.stringify(s);
+  [...q('presets').children].forEach((b, i) => b.classList.toggle('on', JSON.stringify(TGLiveShape.clean(TGLiveShape.PRESETS[i][1])) === cur));
   for (const row of P.querySelectorAll('.sp-row')) row.classList.toggle('hot', shpPanel.focus === row.dataset.c);
 }
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopPropagation(); } }, true);

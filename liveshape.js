@@ -8,6 +8,7 @@
      hole   0..0.92: a hole of the outline's own shape, scaled about the centre (a ring, a frame)
      notch  0..0.9: a V cut into the left and right sides, as deep as notch × half the height (a banner)
      tail   null or [fx, fy]: a tail's tip, from the centre in half sizes (a speech bubble)
+     edge   'none' | 'wave' | 'zigzag' | 'scallop': the outline itself made wavy; ea 0..1 how deep, ec 3..80 how many
    One dot steers it all (app-shapes.js): it sits on the outline at the top-right corner. */
 function TGLiveShapeFactory() {
   const TAU = Math.PI * 2;
@@ -18,7 +19,8 @@ function TGLiveShapeFactory() {
   const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
   const cr = (ax, ay, bx, by) => ax * by - ay * bx;
 
-  const DEFAULT = { n: 4, v: 0, hole: 0, notch: 0, tail: null };
+  const DEFAULT = { n: 4, v: 0, hole: 0, notch: 0, tail: null, edge: 'none', ea: 0.4, ec: 12 };
+  const EDGES = ['none', 'wave', 'zigzag', 'scallop'];
   // the stops a drag clicks into, and their names
   const STOPS = { v: [-1.3, -1, -0.5, -0.25, 0, 0.38, 0.6], hole: [0.35, 0.6, 0.8], notch: [0.2, 0.4, 0.6] };
   const V_NAMES = { '-1.3': 'oval', '-1': 'round', '-0.5': 'soft', '-0.25': 'rounded', '0': 'sharp', '0.38': 'star', '0.6': 'sparkle' };
@@ -28,7 +30,8 @@ function TGLiveShapeFactory() {
     s = s && typeof s === 'object' ? s : {};
     const num = (x, d) => Number.isFinite(+x) ? +x : d;
     const t = Array.isArray(s.tail) && s.tail.length === 2 && s.tail.every(Number.isFinite) ? [clamp(s.tail[0], -20, 20), clamp(s.tail[1], -20, 20)] : null;
-    return { n: clamp(Math.round(num(s.n, 4)), 3, 12), v: clamp(num(s.v, 0), -1.3, 1), hole: clamp(num(s.hole, 0), 0, 0.92), notch: clamp(num(s.notch, 0), 0, 0.9), tail: t };
+    return { n: clamp(Math.round(num(s.n, 4)), 3, 12), v: clamp(num(s.v, 0), -1.3, 1), hole: clamp(num(s.hole, 0), 0, 0.92), notch: clamp(num(s.notch, 0), 0, 0.9), tail: t,
+      edge: EDGES.includes(s.edge) ? s.edge : 'none', ea: clamp(num(s.ea, 0.4), 0, 1), ec: clamp(Math.round(num(s.ec, 12)), 3, 80) };
   }
 
   // the corners of the plain polygon (star: with the pulled-in middles), stretched to fill the box; [x, y, isCorner]
@@ -77,6 +80,24 @@ function TGLiveShapeFactory() {
     for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], k = Math.max(1, Math.ceil(dist(a, b) / step)); for (let j = 0; j < k; j++) out.push([lerp(a[0], b[0], j / k), lerp(a[1], b[1], j / k)]); }
     return out;
   }
+  // the outline made wavy: each point pushed along its outward normal by the edge's pattern, count whole periods round
+  function edgeFx(P, b, s) {
+    if (s.edge === 'none' || s.ea <= 0) return P;
+    let L = 0; for (let i = 0; i < P.length; i++) L += dist(P[i], P[(i + 1) % P.length]);
+    P = densify(P, Math.min(L / (s.ec * 16), Math.min(b.w, b.h) / 24));
+    const N = P.length, cum = [0];
+    for (let i = 0; i < N; i++) cum.push(cum[i] + dist(P[i], P[(i + 1) % N]));
+    const amp = s.ea * 0.16 * Math.min(b.w, b.h), out = [];
+    let area = 0; for (let i = 0; i < N; i++) { const a = P[i], q = P[(i + 1) % N]; area += a[0] * q[1] - q[0] * a[1]; }
+    const sg = area > 0 ? 1 : -1;      // (which side is out)
+    for (let i = 0; i < N; i++) {
+      const a = P[(i - 1 + N) % N], q = P[(i + 1) % N], tx = q[0] - a[0], ty = q[1] - a[1], tl = Math.hypot(tx, ty) || 1;
+      const nx = ty / tl * sg, ny = -tx / tl * sg, ph = cum[i] / cum[N] * s.ec, f = ph - Math.floor(ph);
+      const k = s.edge === 'wave' ? Math.sin(TAU * ph) : s.edge === 'zigzag' ? 2 * Math.abs(2 * f - 1) - 1 : 2 * Math.sin(Math.PI * f) - 1;
+      out.push([P[i][0] + nx * amp * k, P[i][1] + ny * amp * k]);
+    }
+    return out;
+  }
   const tipOf = (b, s) => s.tail ? [b.cx + s.tail[0] * b.w, b.cy + s.tail[1] * b.h] : null;
   function outside(body, c, tip) { return dist(tip, c) >= rayHit(body, c, angOf(tip, c)) * 1.04 + 1e-9; }
   // the outline opened at the point facing the tip, a stretch bw long either side cut out, the tip put in its place
@@ -104,6 +125,7 @@ function TGLiveShapeFactory() {
     }
     poly = densify(poly, Math.min(w, h) / 24);
     if (s.notch > 0) poly = poly.map(([x, y]) => { const dx = x - b.cx, dy = y - b.cy, k = Math.max(0, 1 - Math.abs(dy) / h) * Math.pow(Math.min(1, Math.abs(dx) / w), 6); return [x - Math.sign(dx) * s.notch * h * k, y]; });
+    poly = edgeFx(poly, { ...b, w, h }, s);
     const body = poly;
     const inner = s.hole > 0 ? body.map(([x, y]) => [b.cx + (x - b.cx) * s.hole, b.cy + (y - b.cy) * s.hole]) : null;
     const outer = s.tail ? spliceTail(body, c, tipOf(b, s), 0.2 * Math.min(w, h)) : body;
@@ -132,6 +154,7 @@ function TGLiveShapeFactory() {
     else if (s.n >= 10 && s.v < 0.3) n = 'Badge burst';
     else if (s.v >= 0.55) n = s.n === 4 ? 'Sparkle' : s.n + '-point sparkle';
     else n = s.n + '-point star';
+    if (s.edge !== 'none' && s.ea > 0) n = (n === 'Circle' || n === 'Oval') ? { wave: 'Wavy circle', zigzag: 'Seal', scallop: 'Flower' }[s.edge] : { wave: 'Wavy ', zigzag: 'Zigzag ', scallop: 'Scalloped ' }[s.edge] + n.toLowerCase();
     if (s.notch > 0) n = (s.n === 4 && s.v <= 0.01) ? (round ? 'Rounded banner' : 'Banner') : 'Notched ' + n.toLowerCase();
     if (s.hole > 0) n = (n === 'Circle' || n === 'Oval') ? (s.hole >= 0.75 ? 'Thin ring' : s.hole <= 0.4 ? 'Thick ring' : 'Ring') : n + ' frame';
     if (s.tail) n = (round || s.n === 4) && !s.hole ? 'Speech bubble' : n + ' with a tail';
@@ -141,7 +164,15 @@ function TGLiveShapeFactory() {
   const fx = v => Math.round(v * 1000) / 1000;
   const svgPath = cs => [cs.outer, cs.inner].filter(Boolean).map(c => 'M' + c.map(p => fx(p[0]) + ' ' + fx(p[1])).join('L') + 'Z').join('');
 
-  return { DEFAULT, STOPS, V_NAMES, snap, clean, contours, dot, tailOutside, name, svgPath, rayHit, angDiff };
+  // ready-made starts: a name and the settings (the box and colour stay)
+  const PRESETS = [
+    ['Square', { n: 4, v: 0 }], ['Rounded', { n: 4, v: -0.25 }], ['Circle', { n: 4, v: -1.3 }], ['Triangle', { n: 3, v: -0.08 }],
+    ['Hexagon', { n: 6, v: 0 }], ['Star', { n: 5, v: 0.38 }], ['Sparkle', { n: 4, v: 0.6 }], ['Burst', { n: 12, v: 0.2 }],
+    ['Flower', { n: 4, v: -1.3, edge: 'scallop', ea: 0.55, ec: 8 }], ['Wavy', { n: 4, v: -1.3, edge: 'wave', ea: 0.35, ec: 10 }],
+    ['Seal', { n: 4, v: -1.3, edge: 'zigzag', ea: 0.3, ec: 24 }], ['Wavy box', { n: 4, v: -0.2, edge: 'wave', ea: 0.3, ec: 16 }],
+    ['Bubble', { n: 4, v: -0.5, tail: [-0.45, 1.5] }], ['Ring', { n: 4, v: -1.3, hole: 0.6 }], ['Frame', { n: 4, v: 0, hole: 0.75 }], ['Banner', { n: 4, v: 0, notch: 0.4 }],
+  ];
+  return { DEFAULT, PRESETS, EDGES, STOPS, V_NAMES, snap, clean, contours, dot, tailOutside, name, svgPath, rayHit, angDiff };
 }
 const TGLiveShape = TGLiveShapeFactory();
 if (typeof module !== 'undefined') module.exports = TGLiveShape;
