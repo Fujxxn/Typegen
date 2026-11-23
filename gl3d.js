@@ -279,10 +279,12 @@ void main() {
 }`;
 // shadow passes: depth only
 const DVS = `#version 300 es
-layout(location = 0) in vec3 aPos; uniform mat4 uVP, uModel;
-void main() { gl_Position = uVP * uModel * vec4(aPos, 1.0); }`;
+layout(location = 0) in vec3 aPos; layout(location = 2) in vec2 aUV; uniform mat4 uVP, uModel; out vec2 vUV;
+void main() { vUV = aUV; gl_Position = uVP * uModel * vec4(aPos, 1.0); }`;
+// a picture's see-through parts cast no shadow (uTexOn: only for objects with UVs and a picture, texture unit 2)
 const DFS = `#version 300 es
-precision highp float; out vec4 o; void main() { o = vec4(1.0); }`;
+precision highp float; in vec2 vUV; uniform sampler2D uTex; uniform float uTexOn; out vec4 o;
+void main() { if (uTexOn > 0.5 && texture(uTex, vUV).a < 0.5) discard; o = vec4(1.0); }`;
 // the ground (z = 0): invisible, it only darkens where the sun is blocked and where things stand close above it
 // (the contact map: the lowest surface over each spot, seen from below), and it hides what is under the floor
 const GVS = `#version 300 es
@@ -337,7 +339,7 @@ function setup() {
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
     G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', ...SH]), lu: loc(line, ['uVP']),
-      du: loc(depth, ['uVP', 'uModel']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
+      du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
@@ -486,8 +488,13 @@ function drawDepth(map, VP, objs) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
   gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
   gl.useProgram(G.depth);
-  gl.uniformMatrix4fv(G.du.uVP, false, VP);
-  for (const o of objs) { const g = gpuMesh(o); gl.uniformMatrix4fv(G.du.uModel, false, modelMatrix(o)); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); }
+  gl.uniformMatrix4fv(G.du.uVP, false, VP); gl.uniform1i(G.du.uTex, 2);
+  for (const o of objs) {
+    const g = gpuMesh(o), img = o.image && texSource ? texSource(o) : null;
+    gl.uniform1f(G.du.uTexOn, img ? 1 : 0);
+    if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.activeTexture(gl.TEXTURE0); }
+    gl.uniformMatrix4fv(G.du.uModel, false, modelMatrix(o)); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+  }
   gl.bindVertexArray(null);
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
