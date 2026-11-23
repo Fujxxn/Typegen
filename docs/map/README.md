@@ -18,7 +18,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9489 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9503 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 452 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
@@ -46,12 +46,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 147 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
-| `app.js` | 991 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `wildstyle.js` | 418 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
+| `app.js` | 995 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 339 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 732 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 793 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 917 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 918 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 681 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 629 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -59,9 +60,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 614 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1113 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1117 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 737 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 738 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1352 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
@@ -82,11 +83,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 424 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 499 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
-| `app-shapes.js` | 392 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
+| `app-shapes.js` | 362 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
+| `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
-| `wildstyle.js` | 409 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… _(not in index.html)_ |
 
 ## Sections
 
@@ -121,25 +122,25 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 4323–4750  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
   - 4751–4850  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
   - 4851–6020  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
-- 6021–6471  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(451 lines)_
-- 6472–6511  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
-- 6512–7182  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
-  - 6571–6633  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
-  - 6634–7182  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
-- 7183–8051  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
-  - 7251–7316  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
-  - 7317–7871  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
-  - 7872–8051  Snap: repair and loops *(map landmark)*  _(180 lines)_
-- 8052–8125  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
-- 8126–8206  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8207–8971  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
-  - 8212–8335  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
-  - 8336–8971  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 8972–9489  presets and loading  _(518 lines)_
-  - 8977–9142  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9143–9250  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9251–9447  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
-  - 9448–9489  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
+- 6021–6485  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(465 lines)_
+- 6486–6525  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
+- 6526–7196  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6585–6647  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6648–7196  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
+- 7197–8065  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
+  - 7265–7330  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7331–7885  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7886–8065  Snap: repair and loops *(map landmark)*  _(180 lines)_
+- 8066–8139  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
+- 8140–8220  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
+- 8221–8985  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
+  - 8226–8349  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
+  - 8350–8985  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
+- 8986–9503  presets and loading  _(518 lines)_
+  - 8991–9156  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9157–9264  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9265–9461  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
+  - 9462–9503  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
 
 ### rib-gpu.js
 
@@ -299,14 +300,23 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 12–47  layouts  _(36 lines)_
 - 48–225  reading a picture  _(178 lines)_
 
+### wildstyle.js
+
+  - 28–40  small maths  _(13 lines)_
+  - 41–84  letters as stroke lines  _(44 lines)_
+  - 85–294  stages: each adds one part of the piece  _(210 lines)_
+  - 295–304  palettes: one colour per role  _(10 lines)_
+  - 305–362  passes: piece + palette → draw ops  _(58 lines)_
+  - 363–418  output: canvas and SVG  _(56 lines)_
+
 ### app.js
 
-- 49–535  state  _(487 lines)_
-- 536–579  history & persistence  _(44 lines)_
-- 580–898  geometry: glyph -> contours  _(319 lines)_
-  - 685–898  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 899–991  change notifications  _(93 lines)_
-  - 901–991  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
+- 49–539  state  _(491 lines)_
+- 540–583  history & persistence  _(44 lines)_
+- 584–902  geometry: glyph -> contours  _(319 lines)_
+  - 689–902  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 903–995  change notifications  _(93 lines)_
+  - 905–995  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
@@ -349,21 +359,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–917  UI wiring  _(912 lines)_
+- 6–918  UI wiring  _(913 lines)_
   - 20–84  tools  _(65 lines)_
   - 85–203  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
   - 204–274  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
   - 275–361  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
   - 362–390  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
   - 391–419  main menu  _(29 lines)_
-  - 420–529  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(110 lines)_
-  - 530–545  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 546–595  style panel  _(50 lines)_
-  - 596–636  project files  _(41 lines)_
-  - 637–656  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 657–732  import an existing font as editable outlines  _(76 lines)_
-  - 733–761  add character dialog  _(29 lines)_
-  - 762–917  keyboard  _(156 lines)_
+  - 420–530  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(111 lines)_
+  - 531–546  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 547–596  style panel  _(50 lines)_
+  - 597–637  project files  _(41 lines)_
+  - 638–657  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 658–733  import an existing font as editable outlines  _(76 lines)_
+  - 734–762  add character dialog  _(29 lines)_
+  - 763–918  keyboard  _(156 lines)_
 
 ### app-dock.js
 
@@ -422,17 +432,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1113  design mode  _(1107 lines)_
+- 7–1117  design mode  _(1111 lines)_
   - 98–181  many layers: only what is on screen is painted  _(84 lines)_
   - 182–235  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
-  - 236–424  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(189 lines)_
-  - 425–518  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(94 lines)_
-  - 519–660  drawing the layers  _(142 lines)_
-  - 661–713  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 714–744  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
-  - 745–903  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
-  - 904–990  layer operations (the Layers panel, menus and keys call these)  _(87 lines)_
-  - 991–1113  File > New design canvas, right-click menu, PNG export  _(123 lines)_
+  - 236–426  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(191 lines)_
+  - 427–520  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(94 lines)_
+  - 521–662  drawing the layers  _(142 lines)_
+  - 663–715  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 716–746  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
+  - 747–905  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
+  - 906–993  layer operations (the Layers panel, menus and keys call these)  _(88 lines)_
+  - 994–1117  File > New design canvas, right-click menu, PNG export  _(124 lines)_
 
 ### app-transform.js
 
@@ -446,12 +456,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–737  layers panel  _(731 lines)_
-  - 24–307  many layers: rows kept, thumbnails painted only when they scroll into view  _(284 lines)_
-  - 308–520  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(213 lines)_
-  - 521–531  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 532–599  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
-  - 600–737  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
+- 7–738  layers panel  _(732 lines)_
+  - 24–308  many layers: rows kept, thumbnails painted only when they scroll into view  _(285 lines)_
+  - 309–521  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(213 lines)_
+  - 522–532  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 533–600  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
+  - 601–738  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
 
 ### app-fonts.js
 
@@ -634,23 +644,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-shapes.js
 
-- 16–36  the layer  _(21 lines)_
-- 37–73  geometry, kept per layer  _(37 lines)_
-- 74–184  the dot  _(111 lines)_
-  - 174–184  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
-- 185–281  on screen: the dot, its hints, the drag's guides and readout  _(97 lines)_
-- 282–392  the panel: every setting, opened by a held key or a held dot  _(111 lines)_
-  - 363–392  the keys: held Ctrl / Alt near the selected shape show their job, and after a moment the panel on its row  _(30 lines)_
+- 11–31  the layer  _(21 lines)_
+- 32–68  geometry, kept per layer  _(37 lines)_
+- 69–201  the four handles  _(133 lines)_
+  - 191–201  the Shape layer tool: drag a box (Shift: square), or click for a 160 px square  _(11 lines)_
+- 202–286  on screen: the handles, a hovered handle's hint, the drag's guides and readout  _(85 lines)_
+- 287–362  the panel: every setting, each row with its handle's icon  _(76 lines)_
+
+### app-wild.js
+
+- 7–62  the layer  _(56 lines)_
+- 63–99  making and changing one  _(37 lines)_
 
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
-
-### wildstyle.js
-
-  - 28–40  small maths  _(13 lines)_
-  - 41–84  letters as stroke lines  _(44 lines)_
-  - 85–291  stages: each adds one part of the piece  _(207 lines)_
-  - 292–301  palettes: one colour per role  _(10 lines)_
-  - 302–353  passes: piece + palette → draw ops  _(52 lines)_
-  - 354–409  output: canvas and SVG  _(56 lines)_

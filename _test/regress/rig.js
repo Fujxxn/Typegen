@@ -2435,6 +2435,116 @@
       zoomSet(1e6); need(Math.abs(T.view.z - ZOOM_MAX) < 1e-9, 'font mode zoomed past 2000%');
       T.setMode('design'); await wait(30);
       res.ok = true;
+    } else if (scene === 'frame3d-tools') {
+      // inside a 3D frame (app-frame3d-edit.js): Blender's transform (Ctrl snap, Shift fine, X axis, Shift Z plane, typed
+      // numbers with Tab, R snapped to 5 degrees, S typed), H / Alt H, the 3D cursor (Shift right-click) and Shift A there,
+      // Ctrl C / Ctrl V, the N sidebar, Shift Z wireframe, From layer (extruded, re-extruded from the sidebar), .glb export
+      // and import, saved and loaded
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-tools: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'tools', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lt1', bg: '#ffffff', layers: [
+        { id: 'Lt1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.2, pts: [-30, 10, -26, 4, -22, 10] }], paths: [] },
+        { id: 'Tt1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', family: 'Inter, system-ui, sans-serif', size: 4, weight: 800, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -30, y: 14 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      newFrame3d(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), objs = () => fr().scene.objects, el = F3D.el, r = el.getBoundingClientRect();
+      const cube = () => objs().find(o => o.type === 'cube');
+      const key = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? (/[0-9]/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()) : k), bubbles: true, cancelable: true, ...more }));
+      const keyup = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true, cancelable: true, ...more }));
+      const mv = (x, y, more = {}) => el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, buttons: 0, clientX: r.left + x, clientY: r.top + y, pointerId: 5, ...more }));
+      const c0 = TGCam3D.toScreen(F3D.cam, [0, 0, 0]);
+      const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+      // Ctrl: the move snaps to whole units (perspective view: grid 1)
+      F3D.last = c0.slice(0, 2); key('g'); key('Control', { code: 'ControlLeft', ctrlKey: true }); mv(c0[0] + 73, c0[1] + 21, { ctrlKey: true });
+      need(cube().pos.every(v => near(v, Math.round(v))), 'Ctrl did not snap the move to the grid: ' + cube().pos);
+      need(cube().pos.some(v => v !== 0), 'the snapped move went nowhere');
+      key('Escape'); keyup('Control');
+      need(cube().pos.every(v => v === 0), 'Esc did not cancel');
+      // X: along global X only, and the cube stays under the pointer along the axis
+      F3D.last = c0.slice(0, 2); key('g'); key('x'); mv(c0[0] + 60, c0[1] + 10);
+      need(cube().pos[0] !== 0 && cube().pos[1] === 0 && cube().pos[2] === 0, 'G X moved off the X axis: ' + cube().pos);
+      need(F3D.modal.con && F3D.modal.con.axis === 'x' && !F3D.modal.con.local, 'X did not lock to global X');
+      const sx = TGCam3D.toScreen(F3D.cam, cube().pos), d1 = Math.hypot(sx[0] - c0[0] - 60, sx[1] - c0[1] - 10);
+      const ax = TGCam3D.toScreen(F3D.cam, [1, 0, 0]), dir = [ax[0] - c0[0], ax[1] - c0[1]], dl = Math.hypot(...dir), perp = Math.abs((60 * dir[1] - 10 * dir[0]) / dl);
+      need(Math.abs(d1 - perp) < 1, 'the cube is not where the pointer meets the X axis: ' + d1 + ' vs ' + perp);
+      key('Escape');
+      // Shift Z: on the XY plane
+      F3D.last = c0.slice(0, 2); key('g'); key('Z', { shiftKey: true, code: 'KeyZ' }); mv(c0[0] + 40, c0[1] - 30);
+      need(F3D.modal.con && F3D.modal.con.plane && cube().pos[2] === 0 && (cube().pos[0] || cube().pos[1]), 'Shift Z did not keep the move on the XY plane: ' + cube().pos);
+      key('Escape');
+      // typed numbers with Tab
+      const h0 = T.hist.length;
+      key('g'); key('1'); key('Tab', { code: 'Tab' }); key('2'); key('Tab', { code: 'Tab' }); key('-'); key('3'); key('Enter');
+      need(cube().pos.join() === '1,2,-3' && T.hist.length === h0 + 1, 'G 1 Tab 2 Tab -3 gave ' + cube().pos);
+      // Shift: fine
+      F3D.last = c0.slice(0, 2); key('g'); mv(c0[0] + 100, c0[1]); const coarse = cube().pos[0] - 1; key('Escape');
+      F3D.last = c0.slice(0, 2); key('g'); key('Shift', { code: 'ShiftLeft', shiftKey: true }); mv(c0[0] + 100, c0[1], { shiftKey: true }); const fine = cube().pos[0] - 1; key('Escape'); keyup('Shift');
+      need(near(fine, coarse / 10, 1e-6), 'Shift did not slow the move to a tenth: ' + fine + ' vs ' + coarse);
+      // R with Ctrl: whole 5 degrees; R Z 90 typed
+      const cc = TGCam3D.toScreen(F3D.cam, cube().pos); F3D.last = [cc[0] + 80, cc[1]];
+      key('r'); key('Control', { code: 'ControlLeft', ctrlKey: true }); mv(cc[0] + 60, cc[1] + 57, { ctrlKey: true });
+      need(near(F3D.modal.value / 5, Math.round(F3D.modal.value / 5), 1e-6) && F3D.modal.value !== 0, 'Ctrl did not snap the turn to 5 degrees: ' + F3D.modal.value);
+      key('Escape'); keyup('Control');
+      key('r'); key('z'); key('9'); key('0'); key('Enter');
+      const q = cube().rot; need(near(2 * Math.acos(q[3]) * 180 / Math.PI, 90, 1e-6) && near(q[2], Math.SQRT1_2, 1e-9), 'R Z 90 gave ' + q);
+      key('s'); key('2'); key('Enter');
+      need(cube().scale.every(v => near(v, 2)), 'S 2 gave ' + cube().scale);
+      // H / Alt H
+      key('h'); need(cube().hidden && !F3D.sel.size, 'H did not hide the cube');
+      key('h', { altKey: true }); need(!cube().hidden && F3D.sel.has(cube().id), 'Alt H did not bring it back selected');
+      // the 3D cursor: Shift right-click on empty space, then Shift A adds there
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 2, buttons: 2, shiftKey: true, clientX: r.left + 30, clientY: r.top + 30, pointerId: 5 }));
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true, clientX: r.left + 30, clientY: r.top + 30 }));
+      const cur = fr().scene.cursor;
+      need(cur && cur.some(v => Math.abs(v) > 0.01) && document.querySelector('#pop').hidden, 'Shift right-click did not place the cursor, or opened the menu');
+      f3dAdd('cone');
+      const cone = objs().find(o => o.type === 'cone');
+      need(cone.pos.every((v, i) => near(v, cur[i], 1e-5)), 'Shift A did not add at the cursor');
+      // Ctrl C / Ctrl V
+      const n0 = objs().length; key('c', { ctrlKey: true }); key('v', { ctrlKey: true });
+      need(objs().length === n0 + 1 && objs()[n0].name === 'Cone.001', 'Ctrl C / V did not paste a copy named Cone.001: ' + objs().map(o => o.name));
+      // N sidebar: change Location X from it, one undo step
+      key('n'); await wait(20);
+      need(F3D.side && F3D.side.querySelector('input'), 'N did not open the sidebar');
+      const h1 = T.hist.length, locX = F3D.side.querySelectorAll('.row')[1].querySelector('input');
+      locX.value = '4.5'; locX.dispatchEvent(new Event('change')); await wait(20);
+      need(near(objs().find(o => o.id === F3D.active).pos[0], 4.5) && T.hist.length === h1 + 1, 'the sidebar did not move the object to X 4.5 in one step');
+      // Shift Z: wireframe
+      key('Z', { shiftKey: true, code: 'KeyZ' }); need(F3D.shading === 'wire', 'Shift Z did not switch to wireframe');
+      T.refresh(); await wait(30);
+      key('Z', { shiftKey: true, code: 'KeyZ' }); need(F3D.shading === 'solid', 'Shift Z did not switch back');
+      // From layer: the text layer extruded, standing up; deeper from the sidebar
+      f3dFromLayer('Tt1'); await wait(20);
+      const word = objs().find(o => o.type === 'mesh' && o.src);
+      need(word && word.mesh.idx.length > 300 && word.name === 'Word', 'From layer did not make the word in 3D');
+      const b = TGGL3D.bounds([word]);
+      need(near(b[1][2] - b[0][2], 2 + 2 * 0.02, 0.05) && b[1][1] - b[0][1] < 0.5, 'the word does not stand up 2 units tall: ' + JSON.stringify(b));
+      const vol0 = word.mesh.pos.length;
+      F3D.sideTab = 'item'; f3dSideSync();
+      const depth = [...F3D.side.querySelectorAll('.row')].find(x => x.firstChild.textContent === 'Depth').querySelector('input');
+      depth.value = '0.4'; depth.dispatchEvent(new Event('change')); await wait(20);
+      const w2 = objs().find(o => o.id === word.id), b2 = TGGL3D.bounds([w2]);
+      need(w2.src.extrude === 0.4 && near(b2[1][1] - b2[0][1], 2 * (0.4 + 0.02), 0.01), 'the sidebar depth did not re-extrude: ' + (b2[1][1] - b2[0][1]));
+      // .glb out and back in
+      const glb = TGModelIO.writeGLB(objs().filter(o => !o.hidden), o => TGGL3D.geometry(o), {});
+      const back = TGModelIO.parseGLB(glb).objects;
+      need(back.length === objs().filter(o => !o.hidden).length, 'the .glb holds ' + back.length + ' objects');
+      const before = objs().length;
+      await f3dImportFiles([new File([glb], 'scene.glb')]); await wait(30);
+      need(objs().length === before + back.length, 'importing the .glb added ' + (objs().length - before));
+      // saved and loaded: the word keeps its outline and depth, imported meshes keep their points
+      const again = JSON.parse(T.serialize()); f3dLeave();
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      const lw = objs().find(o => o.id === word.id), imported = objs().filter(o => o.type === 'mesh' && !o.src);
+      need(lw && lw.src.extrude === 0.4 && lw.mesh.idx.length === w2.mesh.idx.length, 'loading lost the word');
+      need(imported.length >= 4 && imported.every(o => o.mesh.pos.length > 0), 'loading lost the imported meshes');
+      const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) lit++;
+      need(lit > 2000, 'the frame draws little: ' + lit);
+      res.objects = objs().length; res.wordTris = lw.mesh.idx.length / 3;
+      f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
+      F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
+      res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding

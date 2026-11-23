@@ -1,0 +1,407 @@
+/* TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's
+   axes: Z up), and a scene written as GLB that Blender opens unchanged. No DOM.
+   Test (with real Blender round trips when it is installed): node --test _test/model-io.test.js */
+(function () {
+'use strict';
+
+/* ---------------- colour ---------------- */
+const toSrgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+const toLinear = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const clamp01 = v => Math.min(1, Math.max(0, +v || 0));
+function hexFromLinear(rgb) {
+  return '#' + [0, 1, 2].map(i => Math.round(toSrgb(clamp01(rgb[i])) * 255).toString(16).padStart(2, '0')).join('');
+}
+function linearFromHex(hex) {
+  const h = String(hex || '#cccccc').replace('#', ''), f = h.length === 3 ? h.split('').map(c => c + c).join('') : h.padEnd(6, '0');
+  return [0, 2, 4].map(i => toLinear(parseInt(f.slice(i, i + 2), 16) / 255));
+}
+
+/* ---------------- axes ---------------- */
+const yUpToZUp = (x, y, z) => [x, -z, y];
+const zUpToYUp = (x, y, z) => [x, z, -y];
+
+/* ---------------- matrices (column-major, as glTF) ---------------- */
+const IDENT = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+function mul(a, b) {
+  const o = new Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = s;
+  }
+  return o;
+}
+function fromTRS(t, q, s) {
+  const [x, y, z, w] = q, [sx, sy, sz] = s;
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
+    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
+    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    t[0], t[1], t[2], 1,
+  ];
+}
+const Y2Z = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1];
+const Z2Y = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1];
+const det3 = m => m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
+function quatFromBasis(m) {
+  const [a, b, c, d, e, f, g, h, i] = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+  const tr = a + e + i;
+  let q;
+  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [(h - f) / s, (c - g) / s, (d - b) / s, s / 4]; }
+  else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; q = [s / 4, (b + d) / s, (c + g) / s, (h - f) / s]; }
+  else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; q = [(b + d) / s, s / 4, (f + h) / s, (c - g) / s]; }
+  else { const s = Math.sqrt(1 + i - a - e) * 2; q = [(c + g) / s, (f + h) / s, s / 4, (d - b) / s]; }
+  const l = Math.hypot(...q) || 1;
+  q = q.map(v => v / l);
+  return q[3] < 0 ? q.map(v => -v) : q;
+}
+function decompose(m) {
+  const cols = [0, 1, 2].map(c => [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]]);
+  const s = cols.map(v => Math.hypot(...v));
+  if (s.some(v => v < 1e-12)) return null;
+  if (det3(m) < 0) s[0] = -s[0];
+  const n = cols.map((v, k) => v.map(x => x / s[k]));
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  if (Math.abs(dot(n[0], n[1])) > 1e-5 || Math.abs(dot(n[0], n[2])) > 1e-5 || Math.abs(dot(n[1], n[2])) > 1e-5) return null;
+  if (Math.abs(m[3]) + Math.abs(m[7]) + Math.abs(m[11]) > 1e-9 || Math.abs(m[15] - 1) > 1e-9) return null;
+  const rot = quatFromBasis([n[0][0], n[0][1], n[0][2], 0, n[1][0], n[1][1], n[1][2], 0, n[2][0], n[2][1], n[2][2], 0, 0, 0, 0, 1]);
+  return { pos: [m[12], m[13], m[14]], rot, scale: s };
+}
+function invTranspose3(m) {
+  const [a, b, c, d, e, f, g, h, i] = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const D = -(b * i - c * h), E = a * i - c * g, F = -(a * h - b * g);
+  const G = b * f - c * e, H = -(a * f - c * d), I = a * e - b * d;
+  const det = a * A + b * B + c * C || 1;
+  return [A / det, B / det, C / det, D / det, E / det, F / det, G / det, H / det, I / det];
+}
+
+/* ---------------- mesh helpers ---------------- */
+function smoothNormals(pos, idx, nrm, need) {
+  const acc = new Float64Array(pos.length);
+  for (let t = 0; t < idx.length; t += 3) {
+    const [i, j, k] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
+    const ux = pos[j] - pos[i], uy = pos[j + 1] - pos[i + 1], uz = pos[j + 2] - pos[i + 2];
+    const vx = pos[k] - pos[i], vy = pos[k + 1] - pos[i + 1], vz = pos[k + 2] - pos[i + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const p of [i, j, k]) for (let a = 0; a < 3; a++) acc[p + a] += n[a];
+  }
+  for (let v = 0; v < pos.length / 3; v++) {
+    if (need && !need[v]) continue;
+    const l = Math.hypot(acc[v * 3], acc[v * 3 + 1], acc[v * 3 + 2]) || 1;
+    for (let a = 0; a < 3; a++) nrm[v * 3 + a] = acc[v * 3 + a] / l;
+  }
+  return nrm;
+}
+function unweld(pos, idx) {
+  const p = [], t = [];
+  for (let k = 0; k < idx.length; k++) { const i = idx[k] * 3; p.push(pos[i], pos[i + 1], pos[i + 2]); t.push(k); }
+  return { pos: p, idx: t };
+}
+let seq = 0;
+const newId = () => 'imp' + (++seq).toString(36) + Math.random().toString(36).slice(2, 6);
+function uniqueNamer() {
+  const used = new Set();
+  return base => {
+    let name = base, n = 0;
+    while (used.has(name)) name = base + '.' + String(++n).padStart(3, '0');
+    used.add(name);
+    return name;
+  };
+}
+function meshObject(name, mesh, mat, trs) {
+  return {
+    id: newId(), type: 'mesh', name,
+    pos: trs ? trs.pos : [0, 0, 0], rot: trs ? trs.rot : [0, 0, 0, 1], scale: trs ? trs.scale : [1, 1, 1],
+    color: mat.color, rough: mat.rough, metal: mat.metal, mesh,
+  };
+}
+const DEFAULT_MAT = () => ({ color: hexFromLinear([0.8, 0.8, 0.8]), rough: 0.5, metal: 0 });
+
+/* ---------------- OBJ + MTL ---------------- */
+function parseMTL(text) {
+  const mats = {};
+  let cur = null;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const [key, ...rest] = line.split(/\s+/), nums = rest.map(Number);
+    if (key === 'newmtl') { cur = mats[rest.join(' ')] = { Kd: null }; continue; }
+    if (!cur) continue;
+    if (key === 'Kd') cur.Kd = nums.slice(0, 3);
+    else if (key === 'Ns') cur.Ns = nums[0];
+    else if (key === 'Pr') cur.Pr = nums[0];
+    else if (key === 'Pm') cur.Pm = nums[0];
+    else if (key === 'Ka') cur.Ka = nums.slice(0, 3);
+    else if (key === 'illum') cur.illum = nums[0];
+  }
+  const out = {};
+  for (const [name, m] of Object.entries(mats)) {
+    const d = DEFAULT_MAT();
+    out[name] = {
+      color: m.Kd && m.Kd.length === 3 ? hexFromLinear(m.Kd) : d.color,
+      rough: m.Pr != null ? clamp01(m.Pr) : m.Ns != null ? clamp01(1 - Math.sqrt(clamp01(m.Ns / 1000))) : d.rough,
+      metal: m.Pm != null ? clamp01(m.Pm) : m.illum === 3 && m.Ka && m.Ka.length === 3 ? clamp01((m.Ka[0] + m.Ka[1] + m.Ka[2]) / 3) : d.metal,
+    };
+  }
+  return out;
+}
+
+function parseOBJ(text, mtlText, opts) {
+  opts = opts || {};
+  const mats = parseMTL(mtlText), name = uniqueNamer();
+  const V = [], N = [], groups = [];
+  let cur = null;
+  const start = label => { cur = { name: label, faces: [], mat: null }; groups.push(cur); };
+  const lines = String(text || '').replace(/\\\r?\n/g, ' ').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line[0] === '#') continue;
+    const sp = line.indexOf(' '), key = sp < 0 ? line : line.slice(0, sp), rest = sp < 0 ? '' : line.slice(sp + 1).trim();
+    if (key === 'v') { const a = rest.split(/\s+/).map(Number); V.push(yUpToZUp(a[0] || 0, a[1] || 0, a[2] || 0)); }
+    else if (key === 'vn') { const a = rest.split(/\s+/).map(Number); N.push(yUpToZUp(a[0] || 0, a[1] || 0, a[2] || 0)); }
+    else if (key === 'o' || (key === 'g' && opts.splitGroups)) start(rest || 'Object');
+    else if (key === 'usemtl') { if (!cur) start(opts.name || 'Object'); if (!cur.mat) cur.mat = rest; }
+    else if (key === 'f') {
+      if (!cur) start(opts.name || 'Object');
+      const corners = rest.split(/\s+/).map(tok => {
+        const [v, , n] = tok.split('/');
+        const vi = parseInt(v, 10), ni = n ? parseInt(n, 10) : NaN;
+        return [vi < 0 ? V.length + vi : vi - 1, isNaN(ni) ? -1 : ni < 0 ? N.length + ni : ni - 1];
+      });
+      if (corners.length >= 3) cur.faces.push(corners);
+    }
+  }
+  const objects = [];
+  for (const g of groups) {
+    if (!g.faces.length) continue;
+    const map = new Map(), pos = [], nrm = [], idx = [], need = [];
+    const vert = ([v, n]) => {
+      const key = v + '/' + n;
+      let k = map.get(key);
+      if (k === undefined) {
+        k = pos.length / 3; map.set(key, k);
+        const p = V[v] || [0, 0, 0], q = n >= 0 && N[n];
+        pos.push(p[0], p[1], p[2]);
+        nrm.push(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0);
+        need.push(!q);
+      }
+      return k;
+    };
+    for (const f of g.faces) {
+      const ids = f.map(vert);
+      for (let i = 1; i + 1 < ids.length; i++) idx.push(ids[0], ids[i], ids[i + 1]);
+    }
+    if (need.some(Boolean)) smoothNormals(pos, idx, nrm, need);
+    objects.push(meshObject(name(g.name), { pos, nrm, idx }, (g.mat && mats[g.mat]) || DEFAULT_MAT()));
+  }
+  return { objects };
+}
+
+/* ---------------- glTF / GLB reading ---------------- */
+const COMP = { 5120: [Int8Array, 127], 5121: [Uint8Array, 255], 5122: [Int16Array, 32767], 5123: [Uint16Array, 65535], 5125: [Uint32Array, 0], 5126: [Float32Array, 0] };
+const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+function bytesOf(b) {
+  if (!b) return null;
+  if (b instanceof Uint8Array) return b;
+  if (b instanceof ArrayBuffer) return new Uint8Array(b);
+  if (ArrayBuffer.isView(b)) return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+  return null;
+}
+function decodeBase64(s) {
+  if (typeof atob === 'function') { const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  return new Uint8Array(Buffer.from(s, 'base64'));
+}
+function dataUri(uri) {
+  const m = /^data:[^,]*?(;base64)?,(.*)$/s.exec(uri);
+  if (!m) return null;
+  return m[1] ? decodeBase64(m[2]) : new TextEncoder().encode(decodeURIComponent(m[2]));
+}
+
+function parseGLTF(json, getBuffer, binChunk) {
+  const doc = typeof json === 'string' ? JSON.parse(json) : json;
+  const buffers = (doc.buffers || []).map((b, i) => {
+    if (b.uri == null) return i === 0 ? bytesOf(binChunk) : null;
+    if (/^data:/.test(b.uri)) return dataUri(b.uri);
+    return getBuffer ? bytesOf(getBuffer(b.uri, i)) : null;
+  });
+  const accCache = new Map();
+  function accessor(i) {
+    if (accCache.has(i)) return accCache.get(i);
+    const a = doc.accessors && doc.accessors[i];
+    if (!a) return null;
+    const [T, max] = COMP[a.componentType] || [], n = SIZE[a.type];
+    if (!T || !n) return null;
+    const out = new Float64Array(a.count * n);
+    if (a.bufferView != null) {
+      const bv = doc.bufferViews[a.bufferView], buf = buffers[bv.buffer];
+      if (!buf) return null;
+      const el = T.BYTES_PER_ELEMENT, stride = bv.byteStride || el * n;
+      const base = buf.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0);
+      const dv = new DataView(buf.buffer, 0, buf.byteOffset + buf.byteLength);
+      const get = { 1: T === Int8Array ? 'getInt8' : 'getUint8', 2: T === Int16Array ? 'getInt16' : 'getUint16', 4: T === Float32Array ? 'getFloat32' : 'getUint32' }[el];
+      const norm = a.normalized && max;
+      for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) {
+        let v = dv[get](base + k * stride + c * el, true);
+        if (norm) v = Math.max(v / max, -1);
+        out[k * n + c] = v;
+      }
+    }
+    const r = { data: out, n, count: a.count };
+    accCache.set(i, r);
+    return r;
+  }
+  function triangles(prim, count) {
+    const ind = prim.indices != null ? accessor(prim.indices) : null;
+    const at = ind ? k => ind.data[k] : k => k, len = ind ? ind.count : count, mode = prim.mode == null ? 4 : prim.mode, out = [];
+    if (mode === 4) for (let k = 0; k + 2 < len; k += 3) out.push(at(k), at(k + 1), at(k + 2));
+    else if (mode === 5) for (let k = 0; k + 2 < len; k++) k % 2 ? out.push(at(k + 1), at(k), at(k + 2)) : out.push(at(k), at(k + 1), at(k + 2));
+    else if (mode === 6) for (let k = 1; k + 1 < len; k++) out.push(at(0), at(k), at(k + 1));
+    else return null;
+    return out;
+  }
+  function material(i) {
+    const m = doc.materials && doc.materials[i];
+    if (!m) return DEFAULT_MAT();
+    const p = m.pbrMetallicRoughness || {}, f = p.baseColorFactor || [1, 1, 1, 1];
+    return { color: hexFromLinear(f), rough: p.roughnessFactor == null ? 1 : clamp01(p.roughnessFactor), metal: p.metallicFactor == null ? 1 : clamp01(p.metallicFactor) };
+  }
+  function localMatrix(node) {
+    if (node.matrix) return node.matrix.slice();
+    return fromTRS(node.translation || [0, 0, 0], node.rotation || [0, 0, 0, 1], node.scale || [1, 1, 1]);
+  }
+  const nodes = doc.nodes || [];
+  let roots;
+  const sc = doc.scenes && doc.scenes[doc.scene != null ? doc.scene : 0];
+  if (sc) roots = sc.nodes || [];
+  else {
+    const child = new Set();
+    nodes.forEach(n => (n.children || []).forEach(c => child.add(c)));
+    roots = nodes.map((_, i) => i).filter(i => !child.has(i));
+  }
+  const name = uniqueNamer(), objects = [], seen = new Set();
+  function visit(ni, parent) {
+    const node = nodes[ni];
+    if (!node || seen.has(ni)) return;
+    seen.add(ni);
+    const world = mul(parent, localMatrix(node));
+    const mesh = node.mesh != null && doc.meshes && doc.meshes[node.mesh];
+    if (mesh && !node.skin) {
+      const mb = mul(mul(Y2Z, world), Z2Y), trs = decompose(mb);
+      (mesh.primitives || []).forEach((prim, pi) => {
+        const pa = prim.attributes && prim.attributes.POSITION != null && accessor(prim.attributes.POSITION);
+        if (!pa || pa.n !== 3) return;
+        let tri = triangles(prim, pa.count);
+        if (!tri || !tri.length) return;
+        let pos = Array.from(pa.data), nrm;
+        const na = prim.attributes.NORMAL != null && accessor(prim.attributes.NORMAL);
+        if (na && na.n === 3 && na.count === pa.count) nrm = Array.from(na.data);
+        else { const u = unweld(pos, tri); pos = u.pos; tri = u.idx; nrm = smoothNormals(pos, tri, new Array(pos.length).fill(0)); }
+        for (let k = 0; k < pos.length; k += 3) {
+          const p = yUpToZUp(pos[k], pos[k + 1], pos[k + 2]), q = yUpToZUp(nrm[k], nrm[k + 1], nrm[k + 2]);
+          pos[k] = p[0]; pos[k + 1] = p[1]; pos[k + 2] = p[2]; nrm[k] = q[0]; nrm[k + 1] = q[1]; nrm[k + 2] = q[2];
+        }
+        if (!trs) {
+          const it = invTranspose3(mb);
+          for (let k = 0; k < pos.length; k += 3) {
+            const [x, y, z] = [pos[k], pos[k + 1], pos[k + 2]], [a, b, c] = [nrm[k], nrm[k + 1], nrm[k + 2]];
+            for (let r = 0; r < 3; r++) {
+              pos[k + r] = mb[r] * x + mb[4 + r] * y + mb[8 + r] * z + mb[12 + r];
+              nrm[k + r] = it[r * 3] * a + it[r * 3 + 1] * b + it[r * 3 + 2] * c;
+            }
+            const l = Math.hypot(nrm[k], nrm[k + 1], nrm[k + 2]) || 1;
+            nrm[k] /= l; nrm[k + 1] /= l; nrm[k + 2] /= l;
+          }
+          if (det3(mb) < 0) for (let t = 0; t < tri.length; t += 3) { const s = tri[t + 1]; tri[t + 1] = tri[t + 2]; tri[t + 2] = s; }
+        }
+        const base = node.name || mesh.name || 'Mesh';
+        objects.push(meshObject(name(pi ? base + '.' + pi : base), { pos, nrm, idx: tri }, material(prim.material),
+          trs && { pos: trs.pos, rot: trs.rot, scale: trs.scale }));
+      });
+    }
+    (node.children || []).forEach(c => visit(c, world));
+  }
+  roots.forEach(r => visit(r, IDENT()));
+  return { objects };
+}
+
+function parseGLB(arrayBuffer) {
+  const u8 = bytesOf(arrayBuffer), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67) {
+    return parseGLTF(new TextDecoder().decode(u8));
+  }
+  let off = 12, json = null, bin = null;
+  const end = Math.min(dv.getUint32(8, true), u8.byteLength);
+  while (off + 8 <= end) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true), body = u8.subarray(off + 8, off + 8 + len);
+    if (type === 0x4e4f534a) json = new TextDecoder().decode(body);
+    else if (type === 0x004e4942 && !bin) bin = body;
+    off += 8 + len;
+  }
+  if (!json) throw new Error('GLB has no JSON chunk');
+  return parseGLTF(json, null, bin);
+}
+
+/* ---------------- GLB writing ---------------- */
+function writeGLB(objects, meshOf, opts) {
+  opts = opts || {};
+  const parts = [], views = [], accessors = [], meshes = [], materials = [], nodes = [];
+  let size = 0;
+  const addView = (typed, target) => {
+    const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
+    parts.push({ at: size, bytes });
+    views.push({ buffer: 0, byteOffset: size, byteLength: bytes.byteLength, target });
+    size += (bytes.byteLength + 3) & ~3;
+    return views.length - 1;
+  };
+  for (const o of objects || []) {
+    const m = meshOf(o);
+    if (!m || !m.idx || !m.idx.length || !m.pos || !m.pos.length) continue;
+    const vc = m.pos.length / 3, pos = new Float32Array(vc * 3), nrm = new Float32Array(vc * 3);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < vc; k++) {
+      const p = zUpToYUp(m.pos[k * 3], m.pos[k * 3 + 1], m.pos[k * 3 + 2]);
+      const q = m.nrm && m.nrm.length === m.pos.length ? zUpToYUp(m.nrm[k * 3], m.nrm[k * 3 + 1], m.nrm[k * 3 + 2]) : [0, 1, 0];
+      const l = Math.hypot(q[0], q[1], q[2]) || 1;
+      for (let a = 0; a < 3; a++) {
+        pos[k * 3 + a] = p[a]; nrm[k * 3 + a] = q[a] / l;
+        lo[a] = Math.min(lo[a], pos[k * 3 + a]); hi[a] = Math.max(hi[a], pos[k * 3 + a]);
+      }
+    }
+    const big = vc > 65535, idx = big ? Uint32Array.from(m.idx) : Uint16Array.from(m.idx);
+    const pv = addView(pos, 34962), nv = addView(nrm, 34962), iv = addView(idx, 34963);
+    accessors.push({ bufferView: pv, componentType: 5126, count: vc, type: 'VEC3', min: lo, max: hi });
+    accessors.push({ bufferView: nv, componentType: 5126, count: vc, type: 'VEC3' });
+    accessors.push({ bufferView: iv, componentType: big ? 5125 : 5123, count: idx.length, type: 'SCALAR' });
+    const a0 = accessors.length - 3, lin = linearFromHex(o.color);
+    materials.push({
+      name: o.material || o.name || 'Material',
+      pbrMetallicRoughness: { baseColorFactor: [lin[0], lin[1], lin[2], 1], metallicFactor: clamp01(o.metal), roughnessFactor: o.rough == null ? 0.5 : clamp01(o.rough) },
+    });
+    meshes.push({ name: o.name || 'Mesh', primitives: [{ attributes: { POSITION: a0, NORMAL: a0 + 1 }, indices: a0 + 2, material: materials.length - 1, mode: 4 }] });
+    const t = o.pos || [0, 0, 0], r = o.rot || [0, 0, 0, 1], s = o.scale || [1, 1, 1], rl = Math.hypot(r[0], r[1], r[2], r[3]) || 1;
+    const node = { name: o.name || 'Object', mesh: meshes.length - 1 };
+    if (t[0] || t[1] || t[2]) node.translation = zUpToYUp(t[0], t[1], t[2]).map(v => v + 0);
+    if (r[0] || r[1] || r[2]) node.rotation = [r[0] / rl, r[2] / rl, -r[1] / rl, r[3] / rl].map(v => v + 0);
+    if (s[0] !== 1 || s[1] !== 1 || s[2] !== 1) node.scale = [s[0], s[2], s[1]];
+    nodes.push(node);
+  }
+  const doc = { asset: { version: '2.0', generator: opts.generator || 'Typegen' }, scene: 0, scenes: [{ name: opts.sceneName || 'Scene', nodes: nodes.map((_, i) => i) }], nodes };
+  if (meshes.length) Object.assign(doc, { meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: size }] });
+  let jsonBytes = new TextEncoder().encode(JSON.stringify(doc));
+  const jsonLen = (jsonBytes.length + 3) & ~3, binLen = size, total = 12 + 8 + jsonLen + (binLen ? 8 + binLen : 0);
+  const out = new Uint8Array(total), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jsonLen); out.set(jsonBytes, 20);
+  if (binLen) {
+    const b = 20 + jsonLen;
+    dv.setUint32(b, binLen, true); dv.setUint32(b + 4, 0x004e4942, true);
+    for (const p of parts) out.set(p.bytes, b + 8 + p.at);
+  }
+  return out.buffer;
+}
+
+const TGModelIO = { parseOBJ, parseMTL, parseGLB, parseGLTF, writeGLB, hexFromLinear, linearFromHex, decompose };
+if (typeof module !== 'undefined') module.exports = TGModelIO; else window.TGModelIO = TGModelIO;
+})();

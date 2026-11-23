@@ -76,6 +76,71 @@ function mesh(type) {
   return meshCache.get(type);
 }
 
+function meshKey(o) {
+  if (o.type !== 'mesh') return o.type;
+  const P = o.mesh && o.mesh.pos;
+  if (!P || !P.length) return 'mesh:empty';
+  let h = 2166136261;
+  const step = Math.max(1, Math.floor(P.length / 4096));
+  for (let i = 0; i < P.length; i += step) { h ^= Math.round(P[i] * 1e5); h = Math.imul(h, 16777619); }
+  return 'mesh:' + P.length + ':' + (o.mesh.idx ? o.mesh.idx.length : 0) + ':' + (h >>> 0).toString(36);
+}
+const objMeshCache = new Map();
+function geometry(o) {
+  if (o.type !== 'mesh') return mesh(o.type);
+  const key = meshKey(o);
+  let m = objMeshCache.get(key);
+  if (!m) {
+    const src = o.mesh || { pos: [], idx: [] };
+    m = { pos: Float32Array.from(src.pos || []), nrm: src.nrm && src.nrm.length === (src.pos || []).length ? Float32Array.from(src.nrm) : null, idx: Uint32Array.from(src.idx || []) };
+    if (!m.nrm) m.nrm = smoothNormals(m.pos, m.idx);
+    objMeshCache.set(key, m);
+    if (objMeshCache.size > 256) objMeshCache.delete(objMeshCache.keys().next().value);
+  }
+  return m;
+}
+function smoothNormals(P, I) {
+  const N = new Float32Array(P.length);
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+    const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    for (const v of [a, b, c]) { N[v] += n[0]; N[v + 1] += n[1]; N[v + 2] += n[2]; }
+  }
+  for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
+  return N;
+}
+function flatten(m) {
+  const P = m.pos, I = m.idx, pos = new Float32Array(I.length * 3), nrm = new Float32Array(I.length * 3), idx = new Uint32Array(I.length);
+  for (let i = 0; i < I.length; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+    const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+    for (let k = 0; k < 3; k++) { const v = I[i + k] * 3; pos.set([P[v], P[v + 1], P[v + 2]], (i + k) * 3); nrm.set(n, (i + k) * 3); idx[i + k] = i + k; }
+  }
+  return { pos, nrm, idx };
+}
+function wireEdges(m) {
+  const P = m.pos, I = m.idx, key = (p) => Math.round(P[p] * 1e5) + ',' + Math.round(P[p + 1] * 1e5) + ',' + Math.round(P[p + 2] * 1e5);
+  const faceN = i => { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]; const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; return n.map(v => v / l); };
+  const edges = new Map();
+  for (let i = 0; i < I.length; i += 3) {
+    const n = faceN(i);
+    for (let k = 0; k < 3; k++) {
+      const a = I[i + k], b = I[i + (k + 1) % 3], ka = key(a * 3), kb = key(b * 3), id = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+      const e = edges.get(id);
+      if (e) e.n.push(n); else edges.set(id, { a, b, n: [n] });
+    }
+  }
+  const out = [];
+  for (const e of edges.values()) {
+    if (e.n.length === 2 && e.n[0][0] * e.n[1][0] + e.n[0][1] * e.n[1][1] + e.n[0][2] * e.n[1][2] > 1 - 1e-6) continue;
+    out.push(e.a, e.b);
+  }
+  return new Uint32Array(out);
+}
+
 /* ---------------- objects ---------------- */
 function qApply(q, p) {
   const u = [q[0], q[1], q[2]], c = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -98,7 +163,7 @@ const toLocal = (o, p, isDir) => {
   return [r[0] / (o.scale[0] || 1e-9), r[1] / (o.scale[1] || 1e-9), r[2] / (o.scale[2] || 1e-9)];
 };
 function rayHit(o, from, dir) {
-  const m = mesh(o.type), P = m.pos, I = m.idx, a = toLocal(o, from, false), d = toLocal(o, dir, true);
+  const m = geometry(o), P = m.pos, I = m.idx, a = toLocal(o, from, false), d = toLocal(o, dir, true);
   let best = Infinity;
   for (let i = 0; i < I.length; i += 3) {
     const i0 = I[i] * 3, i1 = I[i + 1] * 3, i2 = I[i + 2] * 3;
@@ -117,21 +182,27 @@ function rayHit(o, from, dir) {
   }
   return best;
 }
-function pick(scene, ray) {
+function pickHit(scene, ray) {
   let id = null, best = Infinity;
   for (const o of scene.objects) { if (o.hidden) continue; const t = rayHit(o, ray.from, ray.dir); if (t < best) { best = t; id = o.id; } }
-  return id;
+  return id ? { id, t: best, at: [0, 1, 2].map(k => ray.from[k] + ray.dir[k] * best) } : null;
 }
+function pick(scene, ray) { const h = pickHit(scene, ray); return h ? h.id : null; }
 function bounds(objs) {
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
   for (const o of objs) {
-    const P = mesh(o.type).pos, M = modelMatrix(o);
+    const P = geometry(o).pos, M = modelMatrix(o);
     for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) {
       const v = M[k] * P[i] + M[4 + k] * P[i + 1] + M[8 + k] * P[i + 2] + M[12 + k];
       if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v;
     }
   }
   return mn[0] <= mx[0] ? [mn, mx] : null;
+}
+function dimensions(o) {
+  const P = geometry(o).pos, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { if (P[i + k] < mn[k]) mn[k] = P[i + k]; if (P[i + k] > mx[k]) mx[k] = P[i + k]; }
+  return mn[0] <= mx[0] ? [0, 1, 2].map(k => (mx[k] - mn[k]) * Math.abs(o.scale[k])) : [0, 0, 0];
 }
 
 /* ---------------- WebGL2 ---------------- */
@@ -152,17 +223,26 @@ void main() {
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vN; uniform vec4 uColor; uniform float uFlat;
+in vec3 vN; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun; uniform float uSunOn, uPower;
 out vec4 o;
 void main() {
   if (uFlat > 0.5) { o = vec4(uColor.rgb * uColor.a, uColor.a); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  vec3 key = normalize(vec3(-0.45, 0.65, 0.6)), fill = normalize(vec3(0.6, -0.2, 0.75));
-  float d = max(dot(n, key), 0.0) * 0.72 + max(dot(n, fill), 0.0) * 0.28;
+  float rough = clamp(uMat.x, 0.03, 1.0), metal = clamp(uMat.y, 0.0, 1.0);
+  vec3 base = uColor.rgb, dif = base * (1.0 - metal), f0 = mix(vec3(0.04), base, metal);
+  float shin = mix(256.0, 4.0, rough * rough), specK = (shin + 8.0) / 25.0;
+  vec3 V = vec3(0.0, 0.0, 1.0), c = vec3(0.0);
+  vec3 L[2]; float w[2];
+  if (uSunOn > 0.5) { L[0] = normalize(uSun); w[0] = 0.95 * uPower; L[1] = normalize(vec3(-uSun.x, -uSun.y, abs(uSun.z) + 0.5)); w[1] = 0.12 * uPower; }
+  else { L[0] = normalize(vec3(-0.45, 0.65, 0.6)); w[0] = 0.72 * uPower; L[1] = normalize(vec3(0.6, -0.2, 0.75)); w[1] = 0.28 * uPower; }
+  for (int i = 0; i < 2; i++) {
+    float nl = max(dot(n, L[i]), 0.0);
+    vec3 h = normalize(L[i] + V);
+    vec3 fres = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, V), 0.0), 5.0);
+    c += w[i] * (dif * nl + fres * specK * pow(max(dot(n, h), 0.0), shin) * nl * (1.0 - rough * 0.6));
+  }
   float sky = 0.5 + 0.5 * n.y;
-  vec3 c = uColor.rgb * (0.28 + 0.12 * sky + 0.75 * d);
-  vec3 h = normalize(key + vec3(0.0, 0.0, 1.0));
-  c += vec3(0.18) * pow(max(dot(n, h), 0.0), 40.0);
+  c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower;
   o = vec4(c * uColor.a, uColor.a);
 }`;
 const LVS = `#version 300 es
@@ -192,36 +272,76 @@ function setup() {
   try {
     const main = prog(VS, FS), line = prog(LVS, LFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
-    G = { cv, gl, main, line, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS']), lu: loc(line, ['uVP']), meshes: new Map(), lineBuf: gl.createBuffer() };
+    G = { cv, gl, main, line, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower']), lu: loc(line, ['uVP']), meshes: new Map(), lineBuf: gl.createBuffer() };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
 }
-function gpuMesh(type) {
-  const { gl, meshes } = G;
-  if (meshes.has(type)) return meshes.get(type);
-  const m = mesh(type), vao = gl.createVertexArray();
+function gpuMesh(o) {
+  const { gl, meshes } = G, key = meshKey(o) + (o.smooth ? ':s' : ':f');
+  if (meshes.has(key)) { const m = meshes.get(key); meshes.delete(key); meshes.set(key, m); return m; }
+  const src = geometry(o), m = o.smooth ? src : flatten(src), vao = gl.createVertexArray(), bufs = [];
   gl.bindVertexArray(vao);
-  const buf = (data, loc) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); };
+  const buf = (data, loc) => { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); };
   buf(m.pos, gl.getAttribLocation(G.main, 'aPos')); buf(m.nrm, gl.getAttribLocation(G.main, 'aNrm'));
-  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+  const ib = gl.createBuffer(); bufs.push(ib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  const out = { vao, n: m.idx.length };
-  meshes.set(type, out);
+  const wvao = gl.createVertexArray(), we = wireEdges(src);
+  gl.bindVertexArray(wvao);
+  const wb = gl.createBuffer(); bufs.push(wb); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, src.pos, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aPos')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aPos'), 3, gl.FLOAT, false, 0, 0);
+  const wn = gl.createBuffer(); bufs.push(wn); gl.bindBuffer(gl.ARRAY_BUFFER, wn); gl.bufferData(gl.ARRAY_BUFFER, src.nrm, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aNrm')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aNrm'), 3, gl.FLOAT, false, 0, 0);
+  const wib = gl.createBuffer(); bufs.push(wib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, we, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  const out = { vao, n: m.idx.length, wvao, wn: we.length, bufs };
+  meshes.set(key, out);
+  if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
 }
 const hex = (s, a = 1) => { const m = /^#?([0-9a-f]{6})$/i.exec(s || ''); const n = m ? parseInt(m[1], 16) : 0xcccccc; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, a]; };
-function gridLines(cam) {
+const AXIS_COLOURS = { x: [0.86, 0.25, 0.32, 1], y: [0.48, 0.66, 0.16, 1], z: [0.2, 0.47, 0.88, 1] };
+function overlayLines(cam, opts) {
   const L = [], add = (a, b, c) => L.push(...a, ...c, ...b, ...c);
-  const n = 20, faint = [0.5, 0.5, 0.5, 0.35];
-  for (let i = -n; i <= n; i++) {
-    if (i) { add([i, -n, 0], [i, n, 0], faint); add([-n, i, 0], [n, i, 0], faint); }
+  if (opts.editing) {
+    const n = 20, faint = [0.5, 0.5, 0.5, 0.35];
+    for (let i = -n; i <= n; i++) if (i) { add([i, -n, 0], [i, n, 0], faint); add([-n, i, 0], [n, i, 0], faint); }
+    add([-n * 50, 0, 0], [n * 50, 0, 0], [0.86, 0.25, 0.32, 0.9]);
+    add([0, -n * 50, 0], [0, n * 50, 0], [0.48, 0.66, 0.16, 0.9]);
   }
-  add([-n * 50, 0, 0], [n * 50, 0, 0], [0.86, 0.25, 0.32, 0.9]);
-  add([0, -n * 50, 0], [0, n * 50, 0], [0.48, 0.66, 0.16, 0.9]);
+  for (const l of opts.lines || []) {
+    const c = AXIS_COLOURS[l.axis] || l.color || [1, 1, 1, 1], f = cam.far / 2;
+    add(l.at.map((v, k) => v - l.dir[k] * f), l.at.map((v, k) => v + l.dir[k] * f), c);
+  }
+  if (opts.cursor) {
+    const p = opts.cursor, k = TGCam3D.pxSize(cam, TGCam3D.toScreen(cam, p)?.[2] || cam.dist), r = right(cam), u = up(cam), R = 10 * k;
+    for (let i = 0; i < 16; i++) {
+      const a0 = i / 16 * Math.PI * 2, a1 = (i + 1) / 16 * Math.PI * 2, col = i % 2 ? [1, 1, 1, 1] : [0.9, 0.15, 0.15, 1];
+      const at = a => p.map((v, j) => v + (r[j] * Math.cos(a) + u[j] * Math.sin(a)) * R);
+      add(at(a0), at(a1), col);
+    }
+    for (const [d, s] of [[r, 1], [r, -1], [u, 1], [u, -1]]) add(p.map((v, j) => v + d[j] * s * R * 0.4), p.map((v, j) => v + d[j] * s * R * 1.6), [0.1, 0.1, 0.1, 1]);
+  }
   return new Float32Array(L);
 }
-// scene: { objects, background }; camState: TGCam3D state (target, rot, dist, ortho, lens); opts: { selected: Set, active, editing }
+const right = cam => qApply([-cam.rot[0], -cam.rot[1], -cam.rot[2], cam.rot[3]], [1, 0, 0]);
+const up = cam => qApply([-cam.rot[0], -cam.rot[1], -cam.rot[2], cam.rot[3]], [0, 1, 0]);
+function drawLines(data, VP, depth) {
+  const gl = G.gl;
+  if (!data.length) return;
+  gl.useProgram(G.line);
+  gl.uniformMatrix4fv(G.lu.uVP, false, VP);
+  const aP = gl.getAttribLocation(G.line, 'aPos'), aC = gl.getAttribLocation(G.line, 'aCol');
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 28, 12);
+  if (!depth) gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(false); gl.drawArrays(gl.LINES, 0, data.length / 7); gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disableVertexAttribArray(aP); gl.disableVertexAttribArray(aC);
+}
+// scene: { objects, background, light }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
 function render(scene, camState, w, h, opts = {}) {
   if (!setup()) return null;
   const { cv, gl, u } = G;
@@ -235,44 +355,47 @@ function render(scene, camState, w, h, opts = {}) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const VP = new Float32Array(cam.viewProj), V = new Float32Array(cam.view);
-  if (opts.editing) {
-    gl.useProgram(G.line);
-    gl.uniformMatrix4fv(G.lu.uVP, false, VP);
-    const data = gridLines(cam), aP = gl.getAttribLocation(G.line, 'aPos'), aC = gl.getAttribLocation(G.line, 'aCol');
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, G.lineBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 28, 12);
-    gl.depthMask(false); gl.drawArrays(gl.LINES, 0, data.length / 7); gl.depthMask(true);
-    gl.disableVertexAttribArray(aP); gl.disableVertexAttribArray(aC);
-  }
+  if (opts.editing) drawLines(overlayLines(cam, { editing: true }), VP, true);
   gl.useProgram(G.main);
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uView, false, V);
   gl.uniform2f(u.uPx, 2 / w, 2 / h);
-  gl.enable(gl.CULL_FACE);
-  const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1)));
+  const light = scene.light || {}, sunOn = light.type === 'sun';
+  if (sunOn) {
+    const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180, d = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+    gl.uniform3f(u.uSun, V[0] * d[0] + V[4] * d[1] + V[8] * d[2], V[1] * d[0] + V[5] * d[1] + V[9] * d[2], V[2] * d[0] + V[6] * d[1] + V[10] * d[2]);
+  }
+  gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
+  const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
   for (const o of scene.objects) {
     if (o.hidden) continue;
-    const g = gpuMesh(o.type), M = modelMatrix(o);
-    gl.bindVertexArray(g.vao);
+    const g = gpuMesh(o), M = modelMatrix(o), selected = sel.has(o.id), outCol = o.id === opts.active ? [1, 0.63, 0.16, 1] : [0.95, 0.35, 0, 1];
     gl.uniformMatrix4fv(u.uModel, false, M);
     gl.uniform3f(u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
-    if (sel.has(o.id)) {
+    gl.uniform2f(u.uMat, o.rough ?? 0.5, o.metal ?? 0);
+    if (wire) {
+      gl.bindVertexArray(g.wvao); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1);
+      gl.uniform4fv(u.uColor, selected ? outCol : [0.08, 0.08, 0.08, 1]);
+      gl.drawElements(gl.LINES, g.wn, gl.UNSIGNED_INT, 0);
+      continue;
+    }
+    gl.bindVertexArray(g.vao);
+    gl.enable(gl.CULL_FACE);
+    if (selected) {
       gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform1f(u.uFlat, 1);
-      gl.uniform4fv(u.uColor, o.id === opts.active ? [1, 0.63, 0.16, 1] : [0.95, 0.35, 0, 1]);
+      gl.uniform4fv(u.uColor, outCol);
       gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
     }
     gl.cullFace(gl.BACK); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 0);
-    if (o.type === 'plane') gl.disable(gl.CULL_FACE);
+    if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE);
     gl.uniform4fv(u.uColor, hex(o.color, 1));
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
-    gl.enable(gl.CULL_FACE);
   }
   gl.bindVertexArray(null);
   gl.disable(gl.CULL_FACE);
+  if (opts.lines || opts.cursor) drawLines(overlayLines(cam, { lines: opts.lines, cursor: opts.cursor }), VP, false);
   return cv;
 }
 
-const TGGL3D = { SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, modelMatrix, rayHit, pick, bounds, render, available: () => !!setup(), qApply };
+const TGGL3D = { SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();

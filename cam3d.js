@@ -426,7 +426,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (!f) return;
     if (isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggleKeyMode(); return; }
     if (KEYS.mode !== '3d' && !f.busy()) return;
-    if (typing() && !f.el.contains(document.activeElement)) return;
+    if (typing()) return;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' && !f.busy()) { e.preventDefault(); f.left?.(); return; }
     f.key(e);
@@ -438,7 +438,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     f.keyup(e);
   }, true);
   window.addEventListener('wheel', e => {
-    for (const f of FRAMES) if (f.el.contains(e.target)) { e.stopImmediatePropagation(); return f.wheel(e); }
+    for (const f of FRAMES) if (f.el.contains(e.target)) { if (e.target.closest && e.target.closest('[data-no-cam]')) { e.stopImmediatePropagation(); return; } e.stopImmediatePropagation(); return f.wheel(e); }
   }, { capture: true, passive: false });
   window.addEventListener('blur', () => { for (const f of FRAMES) f.drop(); });
 }

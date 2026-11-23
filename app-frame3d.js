@@ -14,15 +14,49 @@ function f3dClean(sc) {
   const n3 = (a, d) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) ? a.map(Number) : d.slice();
   const q4 = a => { if (!(Array.isArray(a) && a.length === 4 && a.every(Number.isFinite))) return [0, 0, 0, 1]; const l = Math.hypot(...a); return l > 1e-9 ? a.map(v => v / l) : [0, 0, 0, 1]; };
   const col = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : F3D_COLOR;
-  const objects = (Array.isArray(sc.objects) ? sc.objects : []).slice(0, 2000).filter(o => o && TGGL3D.SHAPES.includes(o.type)).map(o => ({
-    id: typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id) ? o.id : f3dId(), type: o.type,
-    name: typeof o.name === 'string' ? o.name.slice(0, 60) : TGGL3D.SHAPE_NAMES[o.type],
-    pos: n3(o.pos, [0, 0, 0]), rot: q4(o.rot), scale: n3(o.scale, [1, 1, 1]).map(v => Math.abs(v) < 1e-6 ? 1e-6 : v), color: col(o.color), ...(o.hidden ? { hidden: true } : {}) }));
+  const objects = (Array.isArray(sc.objects) ? sc.objects : []).slice(0, 2000).filter(o => o && (TGGL3D.SHAPES.includes(o.type) || o.type === 'mesh')).map(o => {
+    const out = { id: typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id) ? o.id : f3dId(), type: o.type,
+      name: typeof o.name === 'string' ? o.name.slice(0, 60) : TGGL3D.SHAPE_NAMES[o.type] || 'Mesh',
+      pos: n3(o.pos, [0, 0, 0]), rot: q4(o.rot), scale: n3(o.scale, [1, 1, 1]).map(v => Math.abs(v) < 1e-6 ? 1e-6 : v), color: col(o.color), ...(o.hidden ? { hidden: true } : {}) };
+    if (o.smooth) out.smooth = true;
+    if (Number.isFinite(+o.rough)) out.rough = Math.max(0, Math.min(1, +o.rough));
+    if (Number.isFinite(+o.metal)) out.metal = Math.max(0, Math.min(1, +o.metal));
+    if (o.type === 'mesh') {
+      const src = f3dCleanExtrude(o.src);
+      if (src) { out.src = src; out.mesh = f3dExtrudeMesh(src); out.smooth = true; }
+      else { const m = f3dCleanMesh(o.mesh); if (!m) return null; out.mesh = m; }
+    }
+    return out;
+  }).filter(Boolean);
   const c = sc.camera && typeof sc.camera === 'object' ? sc.camera : {}, d = f3dCamDefault();
   const camera = { target: n3(c.target, d.target), rot: q4(c.rot), dist: Number.isFinite(+c.dist) && +c.dist > 0 ? +c.dist : d.dist, ortho: !!c.ortho, lens: Number.isFinite(+c.lens) && +c.lens > 1 ? +c.lens : 50 };
   if (!c.rot) camera.rot = d.rot;
   if (TGCam3D.AXIS_VIEWS[c.axis]) camera.axis = c.axis;
-  return { objects, camera, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
+  const out = { objects, camera, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
+  const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
+  if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };
+  if (Array.isArray(sc.cursor) && sc.cursor.length === 3 && sc.cursor.every(Number.isFinite)) out.cursor = sc.cursor.map(Number);
+  return out;
+}
+function f3dCleanMesh(m) {
+  if (!m || !Array.isArray(m.pos) && !ArrayBuffer.isView(m.pos)) return null;
+  const pos = Array.from(m.pos, Number), n = pos.length / 3;
+  if (!n || pos.length % 3 || n > 300000 || !pos.every(Number.isFinite)) return null;
+  const idx = Array.from(m.idx || [], Number);
+  if (idx.length % 3 || !idx.every(i => Number.isInteger(i) && i >= 0 && i < n)) return null;
+  const nrm = m.nrm && m.nrm.length === pos.length ? Array.from(m.nrm, Number) : null;
+  return { pos: pos.map(v => +v.toFixed(5)), ...(nrm && nrm.every(Number.isFinite) ? { nrm: nrm.map(v => +v.toFixed(4)) } : {}), idx };
+}
+function f3dCleanExtrude(s) {
+  if (!s || !Array.isArray(s.rings)) return null;
+  const rings = s.rings.slice(0, 2000).filter(r => Array.isArray(r) && r.length >= 3 && r.length <= 20000 && r.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)));
+  if (!rings.length) return null;
+  const n = (v, d, lo, hi) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
+  return { rings: rings.map(r => r.map(p => [+(+p[0]).toFixed(4), +(+p[1]).toFixed(4)])), extrude: n(s.extrude, 0.1, 0, 100), bevelDepth: n(s.bevelDepth, 0.02, 0, 100), bevelResolution: Math.round(n(s.bevelResolution, 2, 0, 16)), offset: n(s.offset, 0, -10, 10) };
+}
+function f3dExtrudeMesh(src) {
+  const m = TGMesh3D.extrude(src.rings, src);
+  return { pos: Array.from(m.pos), nrm: Array.from(m.nrm), idx: Array.from(m.idx) };
 }
 // box: { x, y, w, h } in units; none: 480 x 320 px on screen, in the middle of the view (or centred on at)
 function newFrame3d(box, at) {
@@ -69,7 +103,7 @@ const f3dAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; 
 /* ---------------- drawing ---------------- */
 const f3dCache = new Map();
 const f3dUpright = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l));
-function f3dStateKey(l) { return F3D && F3D.id === l.id ? 'e' + [...F3D.sel].join(',') + '|' + F3D.active : ''; }
+function f3dStateKey(l) { return F3D && F3D.id === l.id ? 'e' + [...F3D.sel].join(',') + '|' + F3D.active + '|' + f3dEditKey() : ''; }
 // the scene drawn at k device pixels per unit, as a canvas the size of the box; null when WebGL is missing
 function f3dImage(l, k, forExport) {
   let pw = l.w * k, ph = l.h * k;
@@ -80,7 +114,7 @@ function f3dImage(l, k, forExport) {
   const key = [pw, ph, JSON.stringify(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key) return e.cv;
-  const gcv = TGGL3D.render(l.scene, l.scene.camera, pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d' } : { scale: k / Math.max(view.z, 1e-6) });
+  const gcv = TGGL3D.render(l.scene, l.scene.camera, pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
@@ -133,7 +167,7 @@ function f3dEnter(l) {
   fit.addEventListener('click', e => { e.stopPropagation(); f3dFitToggle(); });
   tag.append(chip, text);
   cv.parentElement.append(el, tag, fit);
-  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); f3dMenu(e.clientX, e.clientY); });
+  el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (F3D && F3D.noMenu) { F3D.noMenu = false; return; } if (F3D && !F3D.modal) f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
   F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
   f3dPlace();
@@ -144,7 +178,7 @@ function f3dEnter(l) {
     bounds: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects); },
     selected: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects.filter(o => F3D.sel.has(o.id))); },
     selectionCentre: () => f3dCentre(),
-    onKey: f3dKey, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
+    onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
   });
   el.focus({ preventScroll: true });
   f3dTag();
@@ -255,18 +289,19 @@ function f3dCentre() {
   for (const o of os) for (let k = 0; k < 3; k++) c[k] += o.pos[k] / os.length;
   return c;
 }
-function f3dChanged(save = true) { f3dTag(); draw(); if (save) { scheduleSave(); renderLayers(); } }
+function f3dChanged(save = true) { f3dTag(); draw(); if (save) { scheduleSave(); renderLayers(); } f3dSideSync(); }
 
 /* ----- selecting ----- */
 function f3dPointer(type, e, xy) {
   if (!F3D) return false;
   if (F3D.modal) {
-    if (type === 'move') { F3D.last = xy; f3dModalUpdate(); return true; }
+    if (type === 'move') { f3dModalMouse(xy, e); return true; }
     if (type === 'down' && e.button === 0) { f3dModalEnd(true); return true; }
     if (type === 'down' && e.button === 2) { f3dModalEnd(false); return true; }
     return type !== 'up' || e.button !== 1;
   }
   F3D.last = xy;
+  if (f3dPointerMore(type, e, xy)) return true;
   if (type !== 'down' || e.button !== 0 || e.altKey) return false;
   const l = f3dLayer(), hit = TGGL3D.pick(l.scene, TGCam3D.rayAt(F3D.cam, xy[0], xy[1]));
   if (e.shiftKey) {
@@ -283,6 +318,7 @@ function f3dKey(e) {
   if (!F3D) return false;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (F3D.modal) return f3dModalKey(e);
+  if (f3dKeyMore(e)) return true;
   if (ctrl && k === 'z') { f3dHistory(e.shiftKey ? redo : undo); return true; }
   if (ctrl && k === 'y') { f3dHistory(redo); return true; }
   if (ctrl && k === 's') { saveProject(); return true; }
@@ -315,13 +351,13 @@ function f3dAddMenu(x, y) {
   if (!F3D) return;
   const r = F3D.el.getBoundingClientRect();
   if (x == null) { x = r.left + F3D.last[0]; y = r.top + F3D.last[1]; }
-  openPop(TGGL3D.SHAPES.map(type => ({ label: TGGL3D.SHAPE_NAMES[type], run: () => f3dAdd(type) })), x, y);
+  openPop([...TGGL3D.SHAPES.map(type => ({ label: TGGL3D.SHAPE_NAMES[type], run: () => f3dAdd(type) })), 'sep', ...f3dAddMore(x, y)], x, y);
 }
 function f3dAdd(type) {
   const l = f3dLayer();
   if (!l) return;
   checkpoint();
-  const L = f3dLayer(), o = f3dShape(type);
+  const L = f3dLayer(), o = f3dShape(type, f3dCursor());
   L.scene.objects.push(o);
   F3D.sel = new Set([o.id]); F3D.active = o.id;
   f3dChanged();
@@ -357,6 +393,8 @@ function f3dMenu(x, y) {
     { label: 'Delete', kbd: 'X', disabled: !has, run: f3dDelete },
     'sep',
     { label: 'Colour…', disabled: !has, run: () => f3dColour() },
+    ...f3dMenuMore(),
+    { label: 'Export scene as .glb…', run: f3dExportGLB },
     { label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() },
     { label: 'Frame all', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },
     { label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave },
@@ -375,120 +413,6 @@ function f3dColour() {
   });
   input.addEventListener('change', () => { scheduleSave(); renderLayers(); });
   input.click();
-}
-
-/* ----- Move, Rotate, Scale ----- */
-const F3D_AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
-function f3dModalStart(kind) {
-  if (!F3D || F3D.modal) return;
-  const os = f3dSelObjs();
-  if (!os.length) return f3dHint();
-  const centre = f3dCentre(), at = TGCam3D.toScreen(F3D.cam, centre);
-  F3D.modal = { kind, start: F3D.last.slice(), centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
-    orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])), axis: null, local: false, num: '' };
-  F3D.el.style.cursor = kind === 'move' ? 'move' : 'crosshair';
-  f3dModalUpdate();
-}
-function f3dAxisVec(m) {
-  if (!m.axis) return null;
-  const v = F3D_AXES[m.axis];
-  if (!m.local) return v;
-  const a = f3dLayer().scene.objects.find(o => o.id === F3D.active) || f3dSelObjs()[0];
-  return TGGL3D.qApply(m.orig.get(a.id)?.rot || a.rot, v);
-}
-function f3dNum(m) { const v = parseFloat(m.num); return m.num && Number.isFinite(v) ? v : null; }
-function f3dModalUpdate() {
-  const m = F3D.modal, l = f3dLayer(), cam = F3D.cam, Q = TGCam3D.math;
-  if (!m || !l) return;
-  const [x, y] = F3D.last, ax = f3dAxisVec(m), typed = f3dNum(m);
-  for (const o of l.scene.objects) {
-    const or = m.orig.get(o.id);
-    if (!or) continue;
-    o.pos = or.pos.slice(); o.rot = or.rot.slice(); o.scale = or.scale.slice();
-  }
-  const each = fn => { for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) fn(o, or); } };
-  if (m.kind === 'move') {
-    let d;
-    if (typed != null) d = (ax || [1, 0, 0]).map(v => v * typed);
-    else if (ax) {
-      const s0 = m.centreXY, s1 = TGCam3D.toScreen(cam, m.centre.map((v, i) => v + ax[i]));
-      const sx = s1 ? s1[0] - s0[0] : 0, sy = s1 ? s1[1] - s0[1] : 0, ss = sx * sx + sy * sy;
-      const t = ss > 1e-9 ? ((x - m.start[0]) * sx + (y - m.start[1]) * sy) / ss : 0;
-      d = ax.map(v => v * t);
-    } else d = TGCam3D.screenToWorldDelta(cam, x - m.start[0], y - m.start[1], m.depth);
-    m.value = d;
-    each((o, or) => { o.pos = or.pos.map((v, i) => v + d[i]); });
-  } else if (m.kind === 'rotate') {
-    const back = Q.qApply(Q.qInv(cam.rot), [0, 0, 1]);
-    let axis = ax || back, ang;
-    if (typed != null) ang = -typed * Math.PI / 180;
-    else {
-      const a0 = Math.atan2(m.start[1] - m.centreXY[1], m.start[0] - m.centreXY[0]), a1 = Math.atan2(y - m.centreXY[1], x - m.centreXY[0]);
-      ang = a1 - a0;
-    }
-    let turn = -ang;
-    if (ax && ax.reduce((s, v, i) => s + v * back[i], 0) < 0) turn = -turn;
-    m.value = turn * 180 / Math.PI;
-    const q = Q.qAxis(axis, turn);
-    each((o, or) => {
-      o.rot = Q.qUnit(Q.qMul(q, or.rot));
-      o.pos = Q.qApply(q, or.pos.map((v, i) => v - m.centre[i])).map((v, i) => v + m.centre[i]);
-    });
-  } else {
-    let f;
-    if (typed != null) f = typed;
-    else { const r0 = Math.hypot(m.start[0] - m.centreXY[0], m.start[1] - m.centreXY[1]), r1 = Math.hypot(x - m.centreXY[0], y - m.centreXY[1]); f = r0 > 1e-6 ? r1 / r0 : 1; }
-    m.value = f;
-    each((o, or) => {
-      if (!ax) { o.scale = or.scale.map(v => v * f); o.pos = or.pos.map((v, i) => m.centre[i] + (v - m.centre[i]) * f); return; }
-      const k = 'xyz'.indexOf(m.axis);
-      o.scale = or.scale.map((v, i) => i === k ? v * f : v);
-      const w = m.local ? TGGL3D.qApply(or.rot, F3D_AXES[m.axis]) : ax, off = or.pos.map((v, i) => v - m.centre[i]), along = off.reduce((s, v, i) => s + v * w[i], 0);
-      o.pos = or.pos.map((v, i) => v + w[i] * along * (f - 1));
-    });
-  }
-  f3dTag(); draw();
-}
-function f3dModalText(m) {
-  const name = { move: 'Move', rotate: 'Rotate', scale: 'Scale' }[m.kind], axis = m.axis ? ` along ${m.local ? 'local ' : ''}${m.axis.toUpperCase()}` : '';
-  const v = m.value, val = m.kind === 'move' ? (v ? (m.axis ? v.find((_, i) => F3D_AXES[m.axis][i]) ?? 0 : Math.hypot(...v)).toFixed(3) : '0') : m.kind === 'rotate' ? (v || 0).toFixed(1) + '°' : (v || 1).toFixed(3);
-  return `${name}${axis}: ${m.num ? m.num + '|' : val} · X Y Z axis · type a number · Enter / click to confirm, Esc / right-click to cancel`;
-}
-function f3dModalKey(e) {
-  const m = F3D.modal, k = e.key;
-  if (k === 'Escape') { f3dModalEnd(false); return true; }
-  if (k === 'Enter' || k === ' ') { f3dModalEnd(true); return true; }
-  if (/^[xyz]$/i.test(k) && !e.ctrlKey) {
-    const a = k.toLowerCase();
-    if (m.axis !== a) { m.axis = a; m.local = m.kind === 'scale'; }
-    else if (!m.local) m.local = true;
-    else { m.axis = null; m.local = false; }
-    f3dModalUpdate(); return true;
-  }
-  if (/^[0-9.]$/.test(k)) { m.num += k; f3dModalUpdate(); return true; }
-  if (k === '-') { m.num = m.num.startsWith('-') ? m.num.slice(1) : '-' + m.num; f3dModalUpdate(); return true; }
-  if (k === 'Backspace') { m.num = m.num.slice(0, -1); f3dModalUpdate(); return true; }
-  if (/^[grs]$/i.test(k) && !e.ctrlKey) {
-    const kind = { g: 'move', r: 'rotate', s: 'scale' }[k.toLowerCase()];
-    if (kind !== m.kind) { f3dModalEnd(false); F3D.last = m.start.slice(); f3dModalStart(kind); }
-    return true;
-  }
-  return true;
-}
-function f3dModalEnd(keep) {
-  const m = F3D && F3D.modal, l = f3dLayer();
-  if (!m) return;
-  F3D.modal = null;
-  F3D.el.style.cursor = 'default';
-  if (!l) return;
-  const now = new Map(l.scene.objects.filter(o => m.orig.has(o.id)).map(o => [o.id, { pos: o.pos, rot: o.rot, scale: o.scale }]));
-  for (const o of l.scene.objects) { const or = m.orig.get(o.id); if (or) Object.assign(o, { pos: or.pos.slice(), rot: or.rot.slice(), scale: or.scale.slice() }); }
-  if (keep) {
-    checkpoint();
-    const L = f3dLayer();
-    for (const o of L.scene.objects) { const n = now.get(o.id); if (n) Object.assign(o, n); }
-  }
-  f3dChanged(keep);
 }
 
 document.addEventListener('pointerdown', e => { if (F3D && e.target === cv) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
