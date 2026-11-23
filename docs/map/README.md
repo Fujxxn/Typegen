@@ -58,7 +58,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 733 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 1310 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 1352 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 272 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 334 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -410,12 +410,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–1310  text layers  _(1301 lines)_
-  - 741–879  warped letters: drawn once, laid down in slices  _(139 lines)_
-  - 880–998  the background: a panel behind the text  _(119 lines)_
-  - 999–1108  typing on the canvas  _(110 lines)_
-  - 1109–1148  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
-  - 1149–1310  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(162 lines)_
+- 10–1352  text layers  _(1343 lines)_
+  - 783–921  warped letters: drawn once, laid down in slices  _(139 lines)_
+  - 922–1040  the background: a panel behind the text  _(119 lines)_
+  - 1041–1150  typing on the canvas  _(110 lines)_
+  - 1151–1190  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
+  - 1191–1352  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(162 lines)_
 
 ### app-colours.js
 

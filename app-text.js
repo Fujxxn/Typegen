@@ -64,9 +64,17 @@ const TEXT_WEIGHTS = [[100, 'Thin'], [300, 'Light'], [400, 'Regular'], [500, 'Me
 const TEXT_ALIGNS = ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'];
 const TEXT_SHAPES = [['', 'Off'], ['block', 'Block'], ['fit', 'Fit (one size)'], ['circle', 'Circle'], ['arch', 'Arch'], ['bow', 'Bow'], ['wave', 'Wave'], ['spiral', 'Spiral'], ['stair', 'Stair'], ['warp', 'Warp']];
 const TEXT_WARPS = [['lens', 'Lens'], ['disc', 'Disc'], ['pinch', 'Pinch'], ['rise', 'Rise'], ['fall', 'Fall'], ['flag', 'Flag'], ['dome', 'Dome'], ['bridge', 'Bridge'], ['stack', 'Stack']];
-// Stack: how the growth gathers at a line's big end (1 straight, 2 the last letters the giants), and how much faster a
-// letter widens than it grows (1 as wide as tall; above 1 the small letters narrow, the giants broad, as in the poster)
-const STACK_P = 1.25, STACK_W = 1.6;
+// Stack, as fitted to the poster (letter heights and widths measured off it, passes/stack/):
+//   STACK_P     how the growth gathers at a line's big end (1 straight, 2 the last letter or two the giants)
+//   STACK_W     how much faster a letter widens than it grows (1 as wide as tall; above 1 the small letters narrow,
+//               the giants broad: the poster's U is nearly twice its own width)
+//   STACK_R     how much taller the big end is at full Amount (1 + STACK_R times)
+//   STACK_B     how much taller a short line is than a long one (1: in proportion to how much shorter; the poster's
+//               lines are of much the same height), STACK_WIDE: but never stretched past that many times as wide
+//   STACK_FILL  how far each column of lines is stretched to the box's height (1 all the way: the box filled flat;
+//               less leaves some room on the side with fewer big ends, as the poster's I and YO sit in from the edge)
+//   STACK_TOP   how much of that room goes above the first line (the rest below the last)
+const STACK_P = 2, STACK_W = 1.8, STACK_R = 3, STACK_B = 0.3, STACK_WIDE = 1.6, STACK_FILL = 0.6, STACK_TOP = 0.35;
 const TEXT_BENDS = [['', 'Straight sides'], ['taper', 'Taper to the top'], ['taper-down', 'Taper to the bottom'], ['bulge', 'Bulge'], ['pinch', 'Pinch']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
@@ -409,19 +417,26 @@ function textWarpLayout(l, key) {
   };
   let bands;                            // each line's band: its two edges and its across
   if (stack) {
-    // a line's share of the height: short lines taller, long ones lower (none over three times another), then the gaps
-    // (in proportion to a line's own shape: a line half as long, or with taller letters, is that much taller)
-    let wts = rows.map(r => r.em / r.T);
+    // a line's share of the height: short lines a little taller, long ones a little lower (as the root of how much
+    // shorter: in the poster the lines are of much the same height and a short line's letters broaden to fill it), but
+    // never so low that its letters would be stretched past STACK_WIDE times their own width (a two-letter line would
+    // be two smears): such a line is given the height it needs, the others share the rest
+    let wts = rows.map(r => Math.pow(r.em / r.T, STACK_B));
     const top = Math.max(...wts);
     wts = wts.map(w => Math.max(w, top / 5));
+    for (let it = 0; it < 8; it++) {
+      const sum = wts.reduce((x, y) => x + y, 0);
+      wts = wts.map((w, j) => Math.max(w, W / H * rows[j].em * sum / (rows[j].T * STACK_WIDE)));
+    }
     const S = wts.reduce((x, y) => x + y, 0), gk = gap * 0.3, all = S + (n - 1) * gk * S / n, hs = wts.map(w => w / all), gp = gk * S / n / all;
     // Every line is a wedge whose letters grow towards one end, R times as tall there as at the other, the growth
     // gathered at the big end as in the poster (the last letter or two the giants, the rest climbing gently: height
     // along the line as 1 + k u^STACK_P). The big end is on the right for one line and on the left for the next, so a
     // line's big end sits against its neighbours' small ends, and the lines are packed with no room between them: each
     // line's top is the line above's bottom, so the seams come from the packing. Where the lines together are lower
-    // than the box (the side with fewer big ends), the room is left above the first line and below the last.
-    const R = 1 + 3 * amt, sd = l.warpSeed | 0;
+    // than the box (the side with fewer big ends), they are stretched part of the way to its height (STACK_FILL) and
+    // the room left goes above the first line and below the last (STACK_TOP).
+    const R = 1 + STACK_R * amt, sd = l.warpSeed | 0;
     let seed = (sd + 1) * 2654435761 >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const prof = rows.map((r, j) => {   // (another seed: the first big end on the other side, and each line's own R)
@@ -432,7 +447,7 @@ function textWarpLayout(l, key) {
     const tall = u => prof.reduce((x, f) => x + f(u), 0) + (n - 1) * gp;
     let M = 0;
     for (let i = 0; i <= N; i++) M = Math.max(M, tall(i / N));
-    const edgesAt = u => { let y = (M - tall(u)) * 0.3; return prof.map(f => { const t = y, h = f(u); y += h + gp; return [t / M, (t + h) / M]; }); };
+    const edgesAt = u => { const T = tall(u), z = Math.pow(M / T, STACK_FILL); let y = (M - T * z) * STACK_TOP; return prof.map(f => { const t = y, h = f(u) * z; y += h + gp * z; return [t / M, (t + h) / M]; }); };
     const cols = [];
     for (let i = 0; i <= N; i++) cols.push(edgesAt(i / N));
     bands = rows.map((r, j) => table(u => cols[Math.round(u * N)][j], STACK_W));
@@ -467,7 +482,34 @@ function textWarpLayout(l, key) {
       }
     });
   });
+  if (stack) warpFitInk(l, glyphs, W, H);
   return { key, lines: [], glyphs, w: W, h: H, lh: size * l.leading, top: 0, pad: 0, over: false };
+}
+// The bands fill the box, but letters do not fill their bands to the last pixel (a U's round bottom, a giant's corner
+// that the next line's slant cuts away): the warped text is drawn once, small, its ink's top and bottom read off, and
+// the strips stretched up and down so the ink meets the box's top and bottom edges.
+const warpFitPic = document.createElement('canvas'), warpFitPg = warpFitPic.getContext('2d', { willReadFrequently: true });
+function warpFitInk(l, gl, W, H) {
+  if (!gl.length || !(W > 0) || !(H > 0)) return;
+  const s = 320 / Math.max(W, H), pad = 8, cw = Math.ceil(W * s) + pad * 2, ch = Math.ceil(H * s) + pad * 2;
+  const c = warpFitPg;
+  if (warpFitPic.width !== cw || warpFitPic.height !== ch) { warpFitPic.width = cw; warpFitPic.height = ch; } else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); }
+  c.setTransform(s / TS, 0, 0, s / TS, pad, pad);
+  const st = { B: c.getTransform(), half: 0 }, ink = (t, x, y) => { c.fillStyle = '#000'; c.fillText(t, x, y); };
+  for (let i = 0; i < gl.length;) {
+    let j = i + 1;
+    while (j < gl.length && gl[j].gi === gl[i].gi) j++;
+    if (gl[i].cw) textWarpRun(c, l, ink, gl, i, j, st);
+    i = j;
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const d = c.getImageData(0, 0, cw, ch).data, row = y => { for (let i = y * cw * 4 + 3, e = i + cw * 4; i < e; i += 4) if (d[i] > 96) return true; return false; };
+  let y0 = 0, y1 = ch - 1;
+  while (y0 < ch && !row(y0)) y0++;
+  while (y1 > y0 && !row(y1)) y1--;
+  if (y1 <= y0) return;
+  const top = (y0 - pad) / s, bot = (y1 + 1 - pad) / s, b = clamp(H / Math.max(bot - top, 1e-6), 0.8, 1.3), a = -top * b;
+  for (const q of gl) { q.y = a + b * q.y; q.sy *= b; q.sh *= b; if (q.gy != null) q.gy = a + b * q.gy; }
 }
 // the layer as one of its lines draws it: in that line's weight (Block's weight by emphasis)
 const textLineFont = (l, wt) => (wt ? Object.assign(Object.create(l), { weight: wt, style: undefined }) : l);
