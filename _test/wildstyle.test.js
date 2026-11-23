@@ -33,6 +33,17 @@ test('features are keyed, not one long stream: a letter added at the end leaves 
   assert.deepStrictEqual(b.letters.slice(0, 4), a.letters);
 });
 
+test('skeleton fit turns strokes toward the measured directions and keeps joints joined', () => {
+  const dirs = [0, 20, 155], off = ['flares', 'slabs', 'lobes'];
+  const gap = pc => { let s = 0, n = 0; for (const L of pc.letters) for (const l of L.lines) for (let i = 0; i < l.length - 1; i++) {
+    const a = Math.atan2(l[i + 1][1] - l[i][1], l[i + 1][0] - l[i][0]) * 180 / Math.PI;
+    s += Math.min(...dirs.map(d => Math.abs(((d - a) % 180 + 270) % 180 - 90))); n++; } return s / n; };
+  const a = W.build('NOSAK', { seed: 4, off }), b = W.build('NOSAK', { seed: 4, off, skeleton: { fit: 0.6 } });
+  assert.ok(gap(b) < gap(a) * 0.8, gap(a) + ' -> ' + gap(b));
+  const o = W.build('O', { seed: 4, off, skeleton: { fit: 0.8 } }).letters[0].lines[0];
+  assert.deepStrictEqual(o[0], o[o.length - 1]);      // (the O's loop stays closed)
+});
+
 test('a stage can be added after another', () => {
   const pipe = W.PIPELINE.slice();
   W.stage('mark', pc => { pc.mark = pc.blades.length; }, { after: 'blades' });

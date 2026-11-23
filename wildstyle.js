@@ -97,9 +97,38 @@
   /* ---------------- stages: each adds one part of the piece ---------------- */
   const STAGES = {};
 
-  // skeleton: letters placed, leaned (shear), squeezed together, bounced up and down. piece.letters = [{ ch, lines }]
+  // A letter's stroke lines relaxed toward the measured edge directions (dirs, degrees, y down, mod 180): every segment
+  // turns about its middle toward the nearest direction, while each point is held to where it started by a spring.
+  // k 0..1: how far the turn wins over the spring. Points that start at the same place move as one (joints stay joined,
+  // loops stay closed), so the letter keeps its topology and stays readable.
+  function relax(lines, dirs, k, iters = 40) {
+    const L = lines.map(l => l.map(p => p.slice())), P0 = lines.map(l => l.map(p => p.slice()));
+    const key = p => p[0].toFixed(5) + ',' + p[1].toFixed(5), groups = new Map();
+    L.forEach((l, a) => l.forEach((p, i) => { const g = key(P0[a][i]); if (!groups.has(g)) groups.set(g, []); groups.get(g).push([a, i]); }));
+    for (let it = 0; it < iters; it++) {
+      const acc = L.map(l => l.map(() => [0, 0, 0]));
+      L.forEach((l, a) => { for (let i = 0; i < l.length - 1; i++) {
+        const P = l[i], Q = l[i + 1], m = lerp(P, Q, 0.5), ang = Math.atan2(Q[1] - P[1], Q[0] - P[0]) * 180 / Math.PI;
+        let best = 0, bd = 1e9;
+        for (const d of dirs) { const t = ((d - ang) % 180 + 270) % 180 - 90; if (Math.abs(t) < bd) { bd = Math.abs(t); best = t; } }
+        const th = best * Math.PI / 180 * 0.5, c = Math.cos(th), s = Math.sin(th);
+        for (const [j, X] of [[i, P], [i + 1, Q]]) { const v = sub(X, m), nx = m[0] + v[0] * c - v[1] * s, ny = m[1] + v[0] * s + v[1] * c; acc[a][j][0] += nx - X[0]; acc[a][j][1] += ny - X[1]; acc[a][j][2]++; }
+      } });
+      for (const members of groups.values()) {      // one move per joint: the mean pull of its segments, then the spring
+        let dx = 0, dy = 0, n = 0;
+        for (const [a, i] of members) { const c = acc[a][i]; if (c[2]) { dx += c[0] / c[2]; dy += c[1] / c[2]; n++; } }
+        const [a0, i0] = members[0], p = L[a0][i0], o = P0[a0][i0];
+        const nxp = p[0] + (n ? k * dx / n : 0) + (o[0] - p[0]) * (1 - k) * 0.5, nyp = p[1] + (n ? k * dy / n : 0) + (o[1] - p[1]) * (1 - k) * 0.5;
+        for (const [a, i] of members) { L[a][i][0] = nxp; L[a][i][1] = nyp; }
+      }
+    }
+    return L;
+  }
+
+  // skeleton: letters placed, leaned (shear), squeezed together, bounced up and down, and (fit > 0) relaxed toward the
+  // reference's edge directions. piece.letters = [{ ch, lines }]
   STAGES.skeleton = (pc, o, r) => {
-    const { lean = 0.2, overlap = 0.3, bounce = 0.08, stretch = 1.5, space = 0.45 } = o;      // (lean, overlap, stretch: fitted to the reference)
+    const { lean = 0.2, overlap = 0.2, bounce = 0.08, stretch = 1.5, space = 0.45, fit = 0, dirs = [0, 20, 155] } = o;      // (lean, overlap, stretch: fitted to the reference; fit: off, it scored worse at every strength)
     let x = 0;
     pc.letters = [];
     let li = 0;
@@ -108,10 +137,11 @@
       const g = GLYPHS[ch];
       if (!g) continue;
       const u = li++ / 1.7, dy = (coherent(r.seed, u, 1) * 2 - 1) * bounce, sc = 0.92 + coherent(r.seed, u, 2) * 0.18, w = glyphWidth(g) * stretch;
-      const lines = g.map(line => line.map(([gx, gy]) => {
+      let lines = g.map(line => line.map(([gx, gy]) => {
         const yy = (gy - 0.5) * sc + 0.5 + dy;
         return [x + gx * stretch * sc + (1 - yy) * lean, yy];
       }));
+      if (fit > 0) lines = relax(lines, dirs, Math.min(0.95, fit));
       pc.letters.push({ ch, lines, x0: x, x1: x + w });
       x += w * (1 - overlap);
     }
@@ -192,7 +222,7 @@
 
   // flares: long spikes from the outer letters (left and right), arrows off the top. piece.flares = [poly]
   STAGES.flares = (pc, o, rs) => {
-    const { reach = [0.9, 1.6], arrows = 2, thick = 0.06, twins = 0.8 } = o;
+    const { reach = [0.9, 1.6], arrows = 2, thick = 0.06, twins = 0.8, rise = [0.35, 0.6] } = o;      // rise: the right spike's climb, dy per dx (fitted: 20-31 degrees, as the reference)
     pc.flares = [];
     if (!pc.blades || !pc.blades.length) return;
     const pts = pc.blades.flatMap(b => b.poly), b = boundsOf([pts]);
@@ -203,7 +233,7 @@
     };
     let r = item(rs, 'sides');
     const left = near(b[0], b[1] + (b[3] - b[1]) * range(r, 0.3, 0.6)), right = near(b[2], b[1] + (b[3] - b[1]) * range(r, 0.2, 0.5));
-    for (const [from, dir] of [[left, [-1, range(r, -0.2, 0.08)]], [right, [1, range(r, -0.35, -0.08)]]]) {
+    for (const [from, dir] of [[left, [-1, range(r, -0.2, 0.08)]], [right, [1, range(r, -rise[1], -rise[0])]]]) {
       const L = range(r, reach[0], reach[1]);
       pc.flares.push(spear(from, dir, L, thick));
       if (r() < twins) { const u = unit(dir), off = mul([-u[1], u[0]], thick * range(r, 2.6, 3.6) * (r() < 0.5 ? 1 : -1)); pc.flares.push(spear(add(from, off), dir, L * range(r, 0.55, 0.8), thick * 0.7)); }      // a twin needle beside it

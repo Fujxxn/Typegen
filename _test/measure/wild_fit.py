@@ -11,14 +11,12 @@ RIG = 'file:///' + os.path.abspath(os.path.join(M.ROOT, '_test', 'rigs', 'wildst
 PROFILE = os.path.join(os.environ.get('TEMP', '.'), 'typegen-wildfit-edge')      # (its own profile: never waits on a running Edge)
 WORDS, SEEDS = ['NOSAK', 'KRAZE', 'WILD'], [3, 11, 27]      # (9 renders a candidate: fewer let seed noise win)
 SPACE = [      # (stage, option, candidates)
-    ('skeleton', 'stretch', [1.1, 1.5, 2.0, 2.6]),
-    ('skeleton', 'lean', [0.2, 0.42, 0.8]),
-    ('skeleton', 'overlap', [0.3, 0.42, 0.55]),
-    ('blades', 'width', [0.27, 0.34, 0.42]),
-    ('slabs', 'count', [5, 9, 13]),
-    ('extrude', 'depth', [0.08, 0.13, 0.18]),
-    ('blades', 'pull', [0, 0.4, 0.7]),
-    ('flares', 'reach', [[0.5, 1.0], [0.9, 1.6]]),
+    ('skeleton', 'fit', [0, 0.2, 0.4, 0.6, 0.8]),
+    ('blades', 'pull', [0, 0.2, 0.4, 0.7]),
+    ('skeleton', 'lean', [0, 0.2, 0.42]),
+    ('skeleton', 'stretch', [1.2, 1.5, 1.8]),
+    ('skeleton', 'overlap', [0.2, 0.3, 0.4]),
+    ('blades', 'width', [0.34, 0.42, 0.5]),
 ]
 
 
