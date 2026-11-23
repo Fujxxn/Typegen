@@ -596,12 +596,39 @@ function prSeed(seed, ch) { return Math.floor(random(Math.round(seed * 7919) | 0
 // Every saved pair (Ribwork's pairBook, and the pairs added here) is a card; the strokes of one letter share a card
 // (their own seeds still differ), and the letters of a font are dealt round the deck so each pair comes up in turn.
 // The reference pair is in the deck twice, so the reference look stays the most common one.
+// What a letter was dealt is noted under rib.pairs / rib.columns / rib.ribfams (the Seed library's dots).
 const PR_DECK = pairBook.map((r, i) => ({ id: r[0], i, wt: 1 })).concat([{ id: pairBook[0][0] + ' (again)', i: 0, wt: 1 }]);
 function prPair(seed) {
-  if (PR_TUNE.pair >= 0 && pairBook[PR_TUNE.pair]) return pairBook[PR_TUNE.pair];      // (a test sheet's choice)
+  if (PR_TUNE.pair >= 0 && pairBook[PR_TUNE.pair]) return pairBook[PR_TUNE.pair];      // (a test sheet's or a sample's choice)
   const at = typeof CUR !== 'undefined' && CUR && Number.isFinite(+CUR.deal) ? Math.floor(Math.abs(+CUR.deal) / 1000) * 1000 : null;
-  const k = typeof dealSeed === 'function' && at !== null ? dealSeed(PR_DECK, 'rib.pairs', 0, null, at) : Math.floor(random(Math.round(seed * 7919) | 0, 23, 5) * PR_DECK.length);
-  return pairBook[PR_DECK[Math.max(0, k)].i];
+  const k = typeof dealSeed === 'function' && at !== null ? dealSeed(PR_DECK, 'rib.deck', 0, null, at) : Math.floor(random(Math.round(seed * 7919) | 0, 23, 5) * PR_DECK.length);
+  const i = PR_DECK[Math.max(0, k)].i, r = pairBook[i];
+  if (typeof noteDealt === 'function') { noteDealt('rib.pairs', i); noteDealt('rib.columns', r[1]); noteDealt('rib.ribfams', r[2]); }
+  return r;
+}
+// A card for the Seed library: one pair, or one family (with the reference pair's other half), drawn on a short
+// gentle stroke at the reference's own scale (y down). Returns { main, box } or null.
+const prSamples = new Map();
+function prSample(kind, i) {
+  const key = kind + ':' + i;
+  if (prSamples.has(key)) return prSamples.get(key);
+  const ref = pairBook[0], row = kind === 'pair' ? pairBook[i] : kind === 'col' ? ['', i, ref[2], ref[3], ref[4]] : ['', ref[1], i, ref[3], ref[4]];
+  let crop = null;
+  if (row) {
+    const save = PR_TUNE.pair, B = 137, pts = [];
+    for (let q = 0; q <= 90; q++) { const t = q / 90; pts.push([t * (kind === 'pair' ? 380 : 260), -30 * Math.sin(t * 3.1)]); }
+    const S = [0]; for (let q = 1; q < pts.length; q++) S.push(S[q - 1] + Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]));
+    const T = pts.map((q, j) => { const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    pairBook.push(row); PR_TUNE.pair = pairBook.length - 1;
+    try {
+      const out = procLay(pts, S, T, pts.map(() => 1), B, { tail: kind === 'pair' ? 1 : 0, spacing: 0.2, hook: 0.9 }, 5 + i);
+      const b = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const c of out) for (const sg of c) { b[0] = Math.min(b[0], sg[1]); b[1] = Math.min(b[1], sg[2]); b[2] = Math.max(b[2], sg[1]); b[3] = Math.max(b[3], sg[2]); }
+      if (out.length) crop = { main: out, box: b };
+    } finally { pairBook.pop(); PR_TUNE.pair = save; }
+  }
+  prSamples.set(key, crop);
+  return crop;
 }
 
 /* ----- tracing: the drawn raster back to pen-line outlines ----- */
@@ -899,7 +926,7 @@ function procLay(pts, S, T, PRs, B, p, seed) {
   if (out.length) { out[0].cover = cover; out[0].spine = pts; }
   return out;
 }
-return { lay: procLay, tune: PR_TUNE, time: PR_TIME, pairs: pairBook, families: { columnFamilies, ribFamilies } };
+return { lay: procLay, sample: prSample, tune: PR_TUNE, time: PR_TIME, pairs: pairBook, families: { columnFamilies, ribFamilies } };
 })();
 
 // What the stroke being drawn knows about its surroundings; set by run() for the nodes to read.
@@ -10349,6 +10376,10 @@ const SEED_LIBS = (() => {
     L('Ribcage', 'Bands', 'rib.streaks', 'Streaks', 'poly', 'unused', null, () => Rb().streaks || [], 'From the frayed start - saved, no brush uses them yet'),
     L('Ribcage', 'Bands', 'rib.lumps', 'Lumps', 'poly', 'unused', null, () => Rb().lumps || [], 'None saved'),
     L('Ribcage', 'Bands', 'rib.band', 'Band mass', 'mass', 'whole', null, () => Rb().bandMass ? [Rb().bandMass] : [], 'The whole band reference as ink, unrolled along its centre line (used whole)'),
+    // Ribbed (the procedural ribcage): drawn by the brush on a sample stroke, each letter dealt one pair
+    L('Ribcage', 'Ribbed', 'rib.pairs', 'Anatomy pairs', 'sample', 'dealt', 'rib.pairs', () => ribProc.pairs.map(r => ({ id: r[0], name: r[0] })), 'A column family with a rib family and their two seeds; each letter is dealt one, its strokes keep their own seeds', { sample: (s, i) => ribProc.sample('pair', i) }),
+    L('Ribcage', 'Ribbed', 'rib.columns', 'Column families', 'sample', 'dealt', 'rib.columns', () => ribProc.families.columnFamilies.map(r => ({ id: r[0], name: r[0] })), 'The joint plates: width, windows, crests, shoulders (shown with the reference ribs)', { sample: (s, i) => ribProc.sample('col', i) }),
+    L('Ribcage', 'Ribbed', 'rib.ribfams', 'Rib families', 'sample', 'dealt', 'rib.ribfams', () => ribProc.families.ribFamilies.map(r => ({ id: r[0], name: r[0] })), 'The ribs: reach, sweep, rake, blade width, side branches, splinters (shown on the reference plates)', { sample: (s, i) => ribProc.sample('rib', i) }),
     L('Cyber sigil', 'Blaydz', 'blade.needles', 'Needles', 'profile', 'dealt', 'blade.needles', () => S().blade.needles, "Straight blades of Blaydz's reference (sigil-ref), tip to the fork they grow from; a Blaydz stroke's free tip runs out like one (Precise or not)"),
     L('Cyber sigil', 'Blaydz', 'blade.horns', 'Horns', 'profile', 'dealt', 'blade.horns', () => S().blade.horns, "Curving blades of Blaydz's reference (sigil-ref); a curving Blaydz tip runs out like one"),
     L('Cyber sigil', 'Bramble & Spire', 'vine.needles', 'Spike needles', 'profile', 'dealt', 'vine.needles', () => S().vine.needles, 'Straight spikes traced on the vine, spire, crescent and sword pictures; one deck shared by Bramble and Spire'),
