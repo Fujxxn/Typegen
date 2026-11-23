@@ -13,12 +13,12 @@
 
 let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours and their Path2D
 let designSel = null;
-// design-mode view settings, kept in this browser: rulers, snapping and guides (ui.rulers, ui.snap, ui.snapGrid, ui.showGuides, ui.lockGuides)
+// design-mode view settings, kept in this browser: rulers, snapping, guides, focus artboards (ui.boardFocus, ui.rulers, ui.snap, ui.snapGrid, ui.showGuides, ui.lockGuides)
 const DESIGN_UI_KEY = 'typegen.designui.v1';
-try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; ui.snapGrid = !!o.snapGrid; ui.showGuides = o.showGuides !== false; ui.lockGuides = !!o.lockGuides; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; ui.snapGrid = false; ui.showGuides = true; ui.lockGuides = false; }
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; ui.snapGrid = !!o.snapGrid; ui.showGuides = o.showGuides !== false; ui.lockGuides = !!o.lockGuides; ui.boardFocus = !!o.boardFocus; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; ui.snapGrid = false; ui.showGuides = true; ui.lockGuides = false; ui.boardFocus = false; }
 function setDesignUI(o) {
   Object.assign(ui, o);
-  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid, snapGrid: !!ui.snapGrid, showGuides: ui.showGuides !== false, lockGuides: !!ui.lockGuides })); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid, snapGrid: !!ui.snapGrid, showGuides: ui.showGuides !== false, lockGuides: !!ui.lockGuides, boardFocus: !!ui.boardFocus })); } catch (e) { /* storage off */ }
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
@@ -201,7 +201,7 @@ function designGrid(c, dark) {
 }
 // Painted into bgCvs (app-canvas.js) when the view changes, like the font frame's background.
 function paintDesignBackground() {
-  const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, ui.frameGrid, bg, JSON.stringify(boards)].join('|');
+  const z = view.z, bg = font.design.bg || '#ffffff', boards = font.design.boards || [], key = ['design', cv.width, cv.height, dpr, cw, chh, view.x, view.y, z, ui.showGrid, ui.frameGrid, !!ui.boardFocus, bg, JSON.stringify(boards)].join('|');
   if (key !== bgKey) {
     bgKey = key; bgTrace = ui.traceImg;
     if (bgCvs.width !== cv.width || bgCvs.height !== cv.height) { bgCvs.width = cv.width; bgCvs.height = cv.height; }

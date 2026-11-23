@@ -436,6 +436,7 @@ function menuItems(name) {
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
       designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); } },
+      designing() && { label: 'Focus artboards', kbd: 'Shift M', checked: !!ui.boardFocus, run: toggleBoardFocus },
       designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)
       'sep',
@@ -804,6 +805,7 @@ document.addEventListener('keydown', e => {
   if (k === 'b' && (ui.latch || ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); }      // B: back to the plain blade
   if (designing() && (k === 'y' || k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }
   if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); }      // (before R picks a tool)
+  if (designing() && k === 'm' && e.shiftKey) return toggleBoardFocus();      // Focus artboards: grey pasteboard round them (app-boards.js)
   if (k === 'v' && e.shiftKey) return setTool('board');      // Artboard: Shift V (Photoshop's place, with Move)
   // F: Layer Style (app-fx.js). Shift F: the styles of the layer under the pointer. A tap of F opens the styles of the thing under
   // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.

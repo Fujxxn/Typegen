@@ -217,6 +217,7 @@ function draw() {
     ctx.fill(new Path2D(toD(tmp)));
   }
   ctx.restore();
+  if (des) boardFocusMask();                       // View › Focus artboards: grey over the canvas round the boards (app-boards.js)
 
   if (tool === 'pen' || tool === 'node') drawVectorOverlay(g);
   if (tool === 'shape') { drawShapeGuides(g); drawSweepGuides(g); drawPaintGuides(g); }

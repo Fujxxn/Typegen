@@ -1449,6 +1449,56 @@
       need(ink.board === b.id, 'the layer left its board when the board moved');
       need(JSON.parse(T.serialize()).design.layers.some(l => l.id === ink.id && l.board === b.id), 'the layer\'s board is not saved');
       res.ok = true;
+    } else if (scene === 'boardfocus') {
+      // View › Focus artboards (Shift M): the canvas round the boards turns a flat grey (dark grey on a dark canvas),
+      // a stroke reaching past a board is dimmed there, inside the board nothing changes; no boards: no grey; saved
+      const need = (ok, msg) => { if (!ok) throw new Error('boardfocus: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z, bs = () => T.design.boards || [];
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 6, pointerType: 'mouse' }));
+      const g = cv.getContext('2d'), dpr = cv.width / cr.width, at = (sx, sy) => [...g.getImageData(Math.round((sx - cr.left) * dpr), Math.round((sy - cr.top) * dpr), 1, 1).data];
+      const fireOn = (el, type, init) => el.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      const grey = p => Math.abs(p[0] - p[1]) < 4 && Math.abs(p[1] - p[2]) < 4;
+      const x0 = cr.left + cr.width * 0.3, y0 = cr.top + cr.height * 0.3, out = [x0 - 40, y0 + 20], inn = [x0 + 100, y0 + 20];
+      ui.showGrid = false;      // (a grid line under a test pixel would read as grey)
+      // no boards: the toggle changes nothing on the canvas
+      T.refresh(); await wait(30);
+      const before = at(...out);
+      fireOn(document.body, 'keydown', { key: 'M', code: 'KeyM', shiftKey: true }); await wait(30);
+      need(ui.boardFocus === true, 'Shift M did not turn Focus artboards on');
+      T.refresh(); await wait(30);
+      need(at(...out).join() === before.join(), 'with no artboards the canvas changed: ' + before + ' -> ' + at(...out));
+      // a board, and a stroke from inside it to past its edge (clip off, so it shows outside)
+      T.setTool('board'); await wait(30);
+      pe('pointerdown', x0, y0); pe('pointermove', x0 + 100, y0 + 60); pe('pointermove', x0 + 200, y0 + 120); pe('pointerup', x0 + 200, y0 + 120); await wait(40);
+      need(bs().length === 1, 'no artboard drawn');
+      const b = bs()[0]; setBoard(b, { clip: false });
+      T.setTool('brush'); await wait(20);
+      const cy = b.y + b.h / 2, [sx0, sy0] = scr(b.x + b.w * 0.4, cy), [ex] = scr(b.x + b.w, cy);
+      pe('pointerdown', sx0, sy0); for (let k = 1; k <= 8; k++) pe('pointermove', sx0 + (ex + 80 - sx0) * k / 8, sy0); pe('pointerup', ex + 80, sy0); await wait(60);
+      T.refresh(); await wait(30);
+      res.on = { out: at(...out), inn: at(...inn), strokeIn: at(ex - 20, sy0), strokeOut: at(ex + 40, sy0) };
+      need(grey(res.on.out) && res.on.out[0] > 200 && res.on.out[0] < 240, 'outside the board is not a light grey: ' + res.on.out);
+      need(res.on.inn[0] >= 250 && res.on.inn[1] >= 250 && res.on.inn[2] >= 250, 'inside the board is not white: ' + res.on.inn);
+      need(res.on.strokeIn[0] < 128, 'the stroke inside the board is not drawn at full strength: ' + res.on.strokeIn);
+      need(res.on.strokeOut[0] > 160, 'the stroke past the board is not dimmed: ' + res.on.strokeOut);
+      // off: the canvas as before, the stroke past the edge at full strength
+      fireOn(document.body, 'keydown', { key: 'M', code: 'KeyM', shiftKey: true }); await wait(30);
+      T.refresh(); await wait(30);
+      res.off = { out: at(...out), strokeOut: at(ex + 40, sy0) };
+      need(!ui.boardFocus && res.off.out[0] >= 235, 'off: the canvas round the board is still grey: ' + res.off.out);
+      need(res.off.strokeOut[0] < 128, 'off: the stroke past the board is still dimmed: ' + res.off.strokeOut);
+      // the View menu item, saved like the other View settings
+      const item = menuItems('view').find(it => it && it.label === 'Focus artboards');
+      need(item && item.kbd === 'Shift M' && !item.checked, 'no Focus artboards item in the View menu');
+      item.run(); await wait(30);
+      need(ui.boardFocus && JSON.parse(localStorage.getItem(DESIGN_UI_KEY)).boardFocus === true, 'Focus artboards is not saved');
+      // a dark canvas: a dark grey
+      T.design.bg = '#202020'; T.refresh(); await wait(30);
+      res.dark = at(...out);
+      need(grey(res.dark) && res.dark[0] < 70, 'on a dark canvas the pasteboard is not a dark grey: ' + res.dark);
+      res.ok = true;
     } else if (scene === 'transform') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // pictures and text turn and slant: the round handle turns, the options bar has the numbers, hit tests and corners follow

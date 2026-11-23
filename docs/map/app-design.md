@@ -8,7 +8,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-design
 
 ## design mode  (7–1065)
 
-- `DESIGN_UI_KEY` :17 [table] — design-mode view settings, kept in this browser: rulers, snapping and guides (ui.rulers, ui.snap, ui.snapGrid, ui.showGuides, ui.…
+- `DESIGN_UI_KEY` :17 [table] — design-mode view settings, kept in this browser: rulers, snapping, guides, focus artboards (ui.boardFocus, ui.rulers, ui.snap, ui…
 - `setDesignUI` :19
 - `layerById` :24
 - `isBox` :26 — pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
