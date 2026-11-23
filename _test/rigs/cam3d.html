@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>3D frame camera rig</title>
+<!-- cam3d.js in a frame on a page, with a stand-in "design" key listener outside it. Open /_test/rigs/cam3d.html -->
+<style>
+body{margin:0;background:#e9e9e9;font:12px system-ui;color:#222}
+#frame{position:absolute;left:8px;top:8px;width:600px;height:380px;background:#3d3d3d;outline:1px solid #888}
+#frame:focus{outline:2px solid #0d99ff}
+#frame canvas{display:block;width:100%;height:100%}
+#st{position:absolute;left:8px;top:394px}
+#log{position:absolute;left:8px;top:414px;color:#555}
+</style>
+<div id="frame"><canvas></canvas></div>
+<div id="st"></div>
+<div id="log">design keys: <b id="dk">none yet</b></div>
+<script src="../../cam3d.js"></script>
+<script>
+addEventListener('keydown', e => { document.getElementById('dk').textContent = e.code; }, true);
+addEventListener('wheel', () => { document.getElementById('dk').textContent = 'wheel'; }, true);
+const C = TGCam3D, el = document.getElementById('frame'), cv = el.querySelector('canvas'), g = cv.getContext('2d');
+const cam = C.create();
+const boxes = [{ min: [-1, -1, 0], max: [1, 1, 2] }, { min: [3, -0.5, 0], max: [4, 0.5, 1] }, { min: [-4, 2, 0], max: [-2.5, 3.5, 3] }];
+let sel = 0;
+function seg(a, b, col, w = 1) {
+  let A = C.math.mApply(cam.viewProj, a), B = C.math.mApply(cam.viewProj, b);
+  const e = 1e-6;
+  if (A[3] < e && B[3] < e) return;
+  if (A[3] < e || B[3] < e) { const t = (e - A[3]) / (B[3] - A[3]), M = A.map((v, i) => v + (B[i] - v) * t); if (A[3] < e) A = M; else B = M; }
+  const sx = c => cam.w / 2 * (1 + c[0] / c[3]), sy = c => cam.h / 2 * (1 - c[1] / c[3]);
+  g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(sx(A), sy(A)); g.lineTo(sx(B), sy(B)); g.stroke();
+}
+function box(b, col, w) {
+  const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, c = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+  [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([i, j]) => seg(c[i], c[j], col, w));
+}
+function draw() {
+  const dpr = devicePixelRatio || 1;
+  cv.width = cam.w * dpr; cv.height = cam.h * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#3d3d3d'; g.fillRect(0, 0, cam.w, cam.h);
+  for (let i = -20; i <= 20; i++) { seg([i, -20, 0], [i, 20, 0], i ? '#555' : '#6b8f2a'); seg([-20, i, 0], [20, i, 0], i ? '#555' : '#a33c4a'); }
+  seg([0, 0, 0], [0, 0, 3], '#3f6cc4', 2);
+  boxes.forEach((b, i) => box(b, i === sel ? '#ffa133' : '#ddd', i === sel ? 2 : 1));
+  const name = cam.axis ? cam.axis[0].toUpperCase() + cam.axis.slice(1) : 'User';
+  document.getElementById('st').textContent = `${name} ${cam.ortho ? 'Orthographic' : 'Perspective'} · dist ${cam.dist.toFixed(3)} · target ${cam.target.map(v => v.toFixed(2)).join(', ')}`;
+}
+const all = () => { const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; boxes.forEach(b => { for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], b.min[k]); mx[k] = Math.max(mx[k], b.max[k]); } }); return [mn, mx]; };
+const nav = C.attach(el, cam, { onChange: draw, bounds: all, selected: () => [boxes[sel].min, boxes[sel].max], selectionCentre: () => boxes[sel].min.map((v, k) => (v + boxes[sel].max[k]) / 2) });
+el.addEventListener('dblclick', () => { sel = (sel + 1) % boxes.length; draw(); });
+window.typegenCam3d = { cam, nav, C };
+draw();
+</script>

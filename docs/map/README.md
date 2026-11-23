@@ -21,6 +21,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `brushes.js` | 9482 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `cam3d.js` | 420 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
@@ -78,7 +79,6 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
-| `view3d.js` | 784 | [view3d.md](view3d.md) | TGView3D: Blender 3D viewport navigation (source/blender/editors/space_view3d/view3d_navigate*.cc and the code they call), ported to JavaSc… _(not in index.html)_ |
 
 ## Sections
 
@@ -146,6 +146,19 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 526–588  the lock table  _(63 lines)_
   - 589–658  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
   - 659–752  project files  _(94 lines)_
+
+### cam3d.js
+
+- 6–55  vectors and quaternions  _(50 lines)_
+- 56–63  matrices (column-major, 16 numbers)  _(8 lines)_
+- 64–78  settings  _(15 lines)_
+- 79–130  the camera  _(52 lines)_
+- 131–179  turning  _(49 lines)_
+- 180–225  gestures  _(46 lines)_
+- 226–240  zoom  _(15 lines)_
+- 241–275  smooth moves  _(35 lines)_
+- 276–311  commands  _(36 lines)_
+- 312–420  a frame on the page  _(109 lines)_
 
 ### a11y.js
 
@@ -569,20 +582,3 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
-
-### view3d.js
-
-- 6–184  blenlib maths  _(179 lines)_
-- 185–230  the view's data (DNA_view3d_types.h) and Blender's factory defaults  _(46 lines)_
-- 231–273  matrices: view3d_winmatrix_set, view3d_viewmatrix_set  _(43 lines)_
-- 274–297  projection helpers  _(24 lines)_
-- 298–336  distance helpers  _(39 lines)_
-- 337–368  orbit helpers  _(32 lines)_
-- 369–402  ViewOpsData: one navigation gesture  _(34 lines)_
-- 403–472  rotate  _(70 lines)_
-- 473–481  move  _(9 lines)_
-- 482–537  zoom  _(56 lines)_
-- 538–587  smooth view  _(50 lines)_
-- 588–662  operators: frame, axis views, numpad orbit and pan, perspective toggle  _(75 lines)_
-- 663–756  the keymap, for a browser element  _(94 lines)_
-- 757–784  keeping 3D keys apart from the design keys  _(28 lines)_
