@@ -144,11 +144,17 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
   const whole = lists.some(a => a.length === 1 && a[0].type === 'growth');
-  let R = whole && bounds ? [-1e9, -1e9, 1e9, 1e9] : [-pad, -pad, c.canvas.width + pad, c.canvas.height + pad];
+  // The box must not move with the view, or every pan step is a new cache key and the styles are worked out again each
+  // frame: a layer whose whole box fits the budget is worked out whole; a bigger one is cut to the view grown to a
+  // 512 px grid (counted from the layer's origin, t.e / t.f), so its key changes once per 512 px of panning
+  const G = 512, vx0 = Math.floor((-pad - t.e) / G) * G + t.e, vy0 = Math.floor((-pad - t.f) / G) * G + t.f;
+  let R = whole && bounds ? [-1e9, -1e9, 1e9, 1e9] : [vx0, vy0, Math.ceil((c.canvas.width + pad - t.e) / G) * G + t.e, Math.ceil((c.canvas.height + pad - t.f) / G) * G + t.f];
   if (bounds) {
     const xs = [], ys = [];
     for (const [ux, uy] of [[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[0], bounds[3]], [bounds[2], bounds[3]]]) { xs.push(t.a * ux + t.c * uy + t.e); ys.push(t.b * ux + t.d * uy + t.f); }
-    R = [Math.max(R[0], Math.min(...xs) - pad), Math.max(R[1], Math.min(...ys) - pad), Math.min(R[2], Math.max(...xs) + pad), Math.min(R[3], Math.max(...ys) + pad)];
+    const B = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+    R = (B[2] - B[0]) * (B[3] - B[1]) <= (forExport ? FX_BUDGET.export : FX_BUDGET.screen) ? B
+      : [Math.max(R[0], B[0]), Math.max(R[1], B[1]), Math.min(R[2], B[2]), Math.min(R[3], B[3])];
   }
   R = [Math.floor(R[0]), Math.floor(R[1]), Math.ceil(R[2]), Math.ceil(R[3])];
   const W = R[2] - R[0], H = R[3] - R[1];
@@ -165,7 +171,8 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   if (live) s = Math.sqrt(fxLive.budget / (W * H));
   const sW = Math.max(1, Math.ceil(W * s)), sH = Math.max(1, Math.ceil(H * s));
   // each pass's result is kept per layer (fxChain): a change to one modifier works out only that one and the ones after it
-  const keep = !forExport && !(typeof drag !== 'undefined' && drag);
+  // (a pan or zoom drag changes no content: its results are kept like any others)
+  const keep = !forExport && !(typeof drag !== 'undefined' && drag && drag.k !== 'pan' && drag.k !== 'zoom');
   const chainId = l.id + '|' + scopes.join('+') + (live ? '|live' : ''), chain = keep && FX_CHAIN.get(chainId);
   const base = keep ? fxCacheKey(l, scopes.join('+'), k, t, [rel, Math.round(s * 1000)].join(','), false) + '|' + fill + extraKey : '';
   let first = chain && chain.base === base ? chain.first : null, moving = false, later = false;

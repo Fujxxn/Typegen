@@ -135,6 +135,65 @@ const SCENARIOS = {
     const b = font.brushes.find(x => x.id === 'cybersigil');
     for (const [id] of SIGIL_STYLE_LIST) { const t0 = performance.now(); sigilPreviewD(b, id, ''); out['preview:' + id] = ms(t0); }
     return out;`,
+  // drawing: on each brush, a letter with 8 strokes already in it, then a ninth drawn as a pen would (one move per
+  // screen frame): how long each move takes to reach the screen (median / worst), and letting go (the finished stroke)
+  stroke: `
+    const out = {};
+    T.setMode('font'); T.setTool('brush');
+    const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, s = Math.min(r.width, r.height) / 5;
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'pen', pressure: 0.5, buttons: type === 'pointerup' ? 0 : 1, button: 0, clientX: x, clientY: y }));
+    const path = (k, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([cx + s * (Math.cos(k * 1.3) * (t * 2 - 1) + Math.sin(t * 3 + k) * 0.25), cy + s * (Math.sin(k * 1.3) * (t * 2 - 1) * 0.8 + (k % 3 - 1) * 0.5)]); } return pts; };
+    const stroke = async (k, timeIt) => {
+      const pts = path(k, 40), t = [];
+      ev('pointerdown', pts[0][0], pts[0][1]); await frame();
+      for (let i = 1; i < pts.length; i++) { const t0 = performance.now(); ev('pointermove', pts[i][0], pts[i][1]); await frame(); t.push(performance.now() - t0); }
+      const t0 = performance.now(); ev('pointerup', pts[pts.length - 1][0], pts[pts.length - 1][1]); await frame(); const up = performance.now() - t0;
+      return { t, up };
+    };
+    for (const nib of ['ink', 'brush:cybersigil', 'brush:ironwork', 'brush:wingblade', 'brush:ribcage']) {
+      if (nib !== 'ink' && !font.brushes.some(b => 'brush:' + b.id === nib)) continue;
+      const g = font.glyphs[curCp]; if (g) { g.strokes = []; g.cells = new Set(); } T.ui.nib = nib; T.setTool('brush'); T.refresh && T.refresh();
+      for (let k = 0; k < 8; k++) await stroke(k, false);
+      const { t, up } = await stroke(8, true); t.sort((a, b) => a - b);
+      out[nib.replace('brush:', '')] = Math.round(t[t.length >> 1]) + ' / ' + Math.round(t[t.length - 1]) + ' / up ' + Math.round(up);
+    }
+    return out;`,
+  // panning a working design: 24 layers (Cyber sigil ink with Layer Styles and a modifier stack, text with styles, a big
+  // photo), dragged with the Hand as a hand would (one move per screen frame), fitted to the screen and zoomed in:
+  // each move's time to the screen (median / worst)
+  pan: `
+    const out = {};
+    const F = TGLayerFx, glow = () => ({ ...F.make('outerGlow'), size: 0.4, spread: 0.2 }), ish = () => ({ ...F.make('innerShadow'), size: 0.2 }), ds = () => ({ ...F.make('dropShadow'), size: 0.5, distance: 0.3 }), stk = () => ({ ...F.make('stroke'), size: 0.15 });
+    const layers = [];
+    for (let i = 0; i < 12; i++) {
+      const x = (i % 4) * 14 - 21, y = Math.floor(i / 4) * 12 - 12;
+      layers.push({ id: 'L' + i, kind: 'ink', name: 'Ink ' + i, visible: true, locked: false, opacity: 1, cells: [], paths: [],
+        strokes: [{ w: 1.2, brush: 'cybersigil', seed: i + 1, pts: [x - 4, y - 3, x - 1, y + 2, x + 2, y - 2, x + 4, y + 3] }, { w: 1, brush: 'cybersigil', seed: i + 7, pts: [x - 3, y + 3, x + 3, y - 3] }],
+        fx: { element: [ish()], layer: [glow(), ds()], stack: i % 3 ? [] : [{ type: 'stroke', on: true, a: stk() }] } });
+      layers.push({ id: 'T' + i, kind: 'text', name: 'Text ' + i, visible: true, locked: false, opacity: 1, text: 'Type ' + i, family: 'Inter, system-ui, sans-serif', size: 2, weight: 800, x: x - 4, y: y + 5, fx: { element: [], layer: [ds()] } });
+    }
+    await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'pan', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L0', bg: '#ffffff', layers } }));
+    try {      // a photo-sized picture under it all
+      const c = document.createElement('canvas'); c.width = 2400; c.height = 1600; const g = c.getContext('2d');
+      for (let i = 0; i < 400; i++) { g.fillStyle = 'hsl(' + (i * 37 % 360) + ',60%,' + (30 + i % 50) + '%)'; g.fillRect((i * 97) % 2400, (i * 53) % 1600, 180, 120); }
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      await T.addMediaFiles([new File([blob], 'photo.jpg', { type: 'image/jpeg' })]);
+    } catch (e) { out.photo = 'not added: ' + e.message; }
+    await idle(1500); await frame();
+    T.setTool('hand');
+    const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1, button: 0, clientX: x, clientY: y }));
+    const pan = async () => {
+      const t = []; ev('pointerdown', cx, cy); await frame();
+      for (let i = 1; i <= 60; i++) { const t0 = performance.now(); ev('pointermove', cx + Math.sin(i / 10) * 200, cy + Math.cos(i / 13) * 120); await frame(); t.push(performance.now() - t0); }
+      ev('pointerup', cx, cy); await frame();
+      t.sort((a, b) => a - b); return Math.round(t[t.length >> 1]) + ' / ' + Math.round(t[t.length - 1]);
+    };
+    T.zoomFit ? T.zoomFit() : (typeof zoomToFit === 'function' && zoomToFit()); await frame(); await idle(500);
+    out.fitted = await pan(); out.fitted2 = await pan();
+    view.z *= 3; draw(); await idle(500);
+    out.zoomedIn = await pan(); out.zoomedIn2 = await pan();
+    return out;`,
   // startup, and the first / second opening of every panel, card and mode (each timed to the next painted frame)
   ui: `
     const out = {};

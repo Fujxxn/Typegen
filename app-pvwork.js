@@ -120,7 +120,7 @@ function pvwStart() {
     for (const k of Locks.DATA_KEYS) data[k] = window[k] === undefined ? null : window[k];
     const rib = window.TGRibGpu && typeof window.TGRibGpu.make === 'function' ? window.TGRibGpu : null;
     pvwWorker.postMessage({ t: 'init', data, helpers: window.TGHelpers.toString(), brush: window.TGBrush.toString(), locks: window.TGLocks.toString(),
-      ribgpu: rib ? rib.make.toString() : '', ribMode: rib ? rib.mode() : 'off', ribDefault: ui.ribStyle,
+      ribgpu: rib ? rib.make.toString() : '', ribMode: rib ? rib.mode() : 'off', ribDefault: RIB_KEY_DEFAULT,
       ironParams: ironParams.toString(), circuitParams: circuitParams.toString(), f3: f3.toString(), toD: toD.toString(), brainFrom: brainFrom.toString() });
     pvwState = 'on';
   } catch (e) { pvwDead('could not start: ' + (e && e.message || e)); }
