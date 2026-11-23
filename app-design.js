@@ -286,12 +286,13 @@ function paintLayer(c, l, forExport, plain) {
   if (!plain && isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
   const f = plain ? 'none' : filterOf(l, k);
   if (f !== 'none') c.filter = f;
-  const sh = plain || fxNoFx ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
+  const noLayerFx = plain || fxNoFx || (fxScope && !fxScope.includes('layer'));      // (a clip group's base: its layer styles go over the whole group, not here too)
+  const sh = noLayerFx ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
   const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
   if (l.kind === 'ink') {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
-    const p = layerPath(l).p, ol = fxNoFx ? { on: false } : layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
+    const p = layerPath(l).p, ol = noLayerFx ? { on: false } : layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
     if (sh.on) shadowOn();
     if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
       c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ol.color;
@@ -305,7 +306,7 @@ function paintLayer(c, l, forExport, plain) {
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
-      const ol = fxNoFx ? { on: false } : layerOutline(l);
+      const ol = noLayerFx ? { on: false } : layerOutline(l);
       textEcho(c, l, lined => textPaint(c, l, lined
         ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
         : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
@@ -499,12 +500,14 @@ function drawDesignLayers(c, forExport, only) {
     }
     const g = scratchFor(c), groupFx = fxWants(base, ['layer']) && !fxFast(base);      // (Layer Style: the base's layer styles go over the whole group)
     if (groupFx) fxScope = ['typeface', 'element'];
-    try { if (paintLayer(g, base, forExport)) moving = true; } finally { fxScope = null; }
+    let gm = false;      // (the group moves: a GIF or video in it; never kept)
+    try { if (paintLayer(g, base, forExport)) gm = true; } finally { fxScope = null; }
     g.globalCompositeOperation = 'source-atop';
-    for (const l of clips) if (paintLayer(g, l, forExport)) moving = true;
+    for (const l of clips) if (paintLayer(g, l, forExport)) gm = true;
+    if (gm) moving = true;
     if (groupFx) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
-      if (fxPaint(c, base, forExport, ['layer'], (gg, pad) => { gg.save(); gg.setTransform(1, 0, 0, 1, pad, pad); gg.drawImage(g.canvas, 0, 0); gg.restore(); }, 1, 1, clips.map(fxContentKey).join('|'))) moving = true;
+      fxPaint(c, base, forExport, ['layer'], (gg, o) => { gg.save(); gg.setTransform(o.s, 0, 0, o.s, -o.x * o.s, -o.y * o.s); gg.drawImage(g.canvas, 0, 0); gg.restore(); return gm; }, 1, fxFill(base), clips.map(fxContentKey).join('|'));
       c.restore();
       continue;
     }

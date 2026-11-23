@@ -1641,9 +1641,9 @@
       need(!T.layerFx(l2).layer.some(s => s.type === 'dropShadow'), 'undo did not take the drop shadow away');
       T.openFx({ kind: 'layer', layer: l2 }); await wait(30);
       tick('Colour Overlay'); await wait(30);
-      const pv = dlg.querySelector('.fxdlg-pv input'); pv.click(); await wait(30);
+      const pv = () => dlg.querySelector('.fxdlg-pv input'); pv().click(); await wait(30);      // (the window is drawn again on each change: find it each time)
       need(!T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview off still shows the new style');
-      pv.click(); await wait(30);
+      pv().click(); await wait(30);
       need(T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview on lost the new style');
       btn('Cancel').click(); await wait(30);
       T.renderProps();
@@ -1772,6 +1772,93 @@
       const lc = T.letteringPNG(1), ld = lc.getContext('2d').getImageData(0, 0, lc.width, lc.height).data;
       let lr = 0; for (let i = 0; i < ld.length; i += 4) if (ld[i] > 200 && ld[i + 1] < 60 && ld[i + 2] < 60 && ld[i + 3] > 200) lr++;
       need(lr > 200, "Lettering's PNG has no typeface style (" + lr + ')');
+      res.ok = true;
+    } else if (scene === 'fxreview') {
+      // the final review's findings, each pinned: results made again when something arrives late (material, own font) and no styles on
+      // a picture still loading (C1); a clip base's layer styles once, not twice (C2); a bounded scratch at high zoom (C3); fill opacity
+      // honoured with plain styles and with none (I1); the pane still edits the real style after Preview off -> on (I2); a pan reuses
+      // the kept result (I3); a moving clip group is never kept (I4); styles never dropped for size: drawn smaller instead (I5)
+      const need = (ok, msg) => { if (!ok) throw new Error('fxreview: ' + msg); };
+      const S = (t, o = {}) => ({ ...TGLayerFx.make(t), blend: 'normal', opacity: 1, ...o });
+      const shot = (k, fn, w = 600, h = 400, e = 300, f = 200) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, e, f); fn(g); return g.getImageData(0, 0, w, h).data; };
+      const count = (d, fn) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (fn(d[i], d[i + 1], d[i + 2], d[i + 3])) n++; return n; };
+      const red = (r, g, b, a) => a > 100 && r > 180 && g < 90 && b < 90;
+      // a glyph for the own font
+      T.setMode('font'); await wait(150); T.selectGlyph(65); T.G().strokes.push({ w: 1.6, pts: [1, -1, 3, -9, 5, -1] }); T.refresh(); await wait(50);
+      const proj = { app: 'typegen', version: 1, name: 'fx review', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: JSON.parse(T.projectJSON()).glyphs, design: { active: 'Lr1', bg: '#ffffff', layers: [
+        { id: 'Lr1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const ink = T.design.layers[0];
+      // C1a: a material arrives after the first draw
+      ink.material = { ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; ink.fx = { element: [], layer: [S('outerGlow', { color: '#ff0000' })] };
+      const mk1 = T.fxCacheKey(ink, 'layer', 30); T.refresh(); await wait(600); T.refresh(); await wait(50);
+      need(T.fxCacheKey(ink, 'layer', 30) !== mk1, 'C1: the key does not change when the material arrives');
+      delete ink.material;
+      // C1b: text in this font, before and after the font is built
+      const own = { ...T.newTextLayer('AA', 0, 6), family: 'own', size: 4, fx: { element: [S('outerGlow', { color: '#ff0000' })], layer: [] } };
+      T.design.layers.push(own); T.refresh();
+      const ok1 = T.fxCacheKey(own, 'element', 30); await wait(900); T.refresh(); await wait(50);
+      need(T.fxCacheKey(own, 'element', 30) !== ok1, 'C1: the key does not change when the own font is built');
+      T.design.layers.pop();
+      // C1c: a picture still loading draws no styles
+      const ghost = { id: 'Mgh', kind: 'media', name: 'Ghost', visible: true, locked: false, opacity: 1, media: { id: 'nope-1', name: 'gone.png', type: 'image/png' }, x: -3, y: -3, w: 6, h: 6, fx: { element: [], layer: [S('outerGlow', { color: '#ff0000', size: 0.5 })] } };
+      need(count(shot(30, g => T.paintLayer(g, ghost, false)), red) === 0, 'C1: a picture still loading was drawn with its styles');
+      // C2: a clip base with layer styles beyond the plain ones: its stroke once, not twice
+      const base = { id: 'Lb', kind: 'ink', name: 'Base', visible: true, locked: false, opacity: 1, cells: new Set(), strokes: [{ w: 2, pts: [-3, 0, 3, 0] }], paths: [], adv: 24,
+        fx: { element: [], layer: [S('stroke', { color: '#00c000', size: 0.1 }), S('outerGlow', { color: '#ffffff', size: 0.05, opacity: 0.01 })] } };
+      const clip = { id: 'Lc', kind: 'ink', name: 'Clip', clip: true, color: '#0000ff', visible: true, locked: false, opacity: 1, cells: new Set(), strokes: [{ w: 3, pts: [3.5, -3, 3.5, 3] }], paths: [], adv: 24 };
+      T.design.layers.splice(0, T.design.layers.length, base, clip); T.refresh(); await wait(50);
+      const plainB = (() => { const f = base.fx; base.fx = undefined; const d = shot(30, g => T.paintLayer(g, base, true)); base.fx = f; return d; })();
+      let top = -1; const col = 300 + Math.round(-1.5 * 30); for (let y = 0; y < 400 && top < 0; y++) if (plainB[(y * 600 + col) * 4 + 3] > 128) top = y;
+      need(top > 0, 'C2: no base ink found');
+      const grp = shot(30, g => T.drawDesignLayers(g, true)), i45 = ((top - 5) * 600 + col) * 4, i2 = ((top - 2) * 600 + col) * 4;
+      need(grp[i2 + 1] > 120 && grp[i2] < 90, 'C2: no stroke 2 px above the base');
+      need(!(grp[i45 + 1] > 120 && grp[i45] < 90 && grp[i45 + 3] > 120), 'C2: the stroke is drawn twice (green 5 px above the base)');
+      // C3: high zoom: the scratch stays bounded and the shadow still shows
+      ink.fx = { element: [], layer: [S('dropShadow', { color: '#ff0000', blend: 'multiply', distance: 1, size: 0.2, angle: 90, global: false })] };
+      T.design.layers.splice(0, T.design.layers.length, ink); T.refresh(); await wait(30);
+      const hz = shot(900, g => T.paintLayer(g, ink, false), 600, 400, 300, -1550);      // (looking just below the ink, where only its shadow is)
+      need(T.fxScratchPx() <= 4.2e6, 'C3: scratch of ' + T.fxScratchPx() + ' px at 900 px per unit');
+      need(count(hz, red) > 100, 'C3: the shadow did not show at high zoom');
+      // I1: fill
+      ink.fx = { element: [], layer: [S('stroke', { color: '#00c000', size: 0.1 })] }; ink.fill = 0;
+      const fd = shot(30, g => T.paintLayer(g, ink, false));
+      need(fd[(200 * 600 + 300) * 4 + 3] < 20, 'I1: fill 0 still shows the content (plain stroke): ' + fd[(200 * 600 + 300) * 4 + 3]);
+      need(count(fd, (r, g, b, a) => a > 200 && g > 150 && r < 60) > 50, 'I1: fill 0 hid the stroke too');
+      ink.fx = undefined; ink.fill = 0.5;
+      const fa = shot(30, g => T.paintLayer(g, ink, false))[(200 * 600 + 300) * 4 + 3];
+      need(Math.abs(fa - 128) < 25, 'I1: fill 50% with no styles gave alpha ' + fa);
+      delete ink.fill;
+      // I3: a pan reuses the kept result
+      ink.fx = { element: [], layer: [S('outerGlow', { color: '#ff0000', size: 0.3 })] };
+      shot(30, g => T.paintLayer(g, ink, false)); const st0 = { ...T.fxStats() };
+      shot(30, g => T.paintLayer(g, ink, false), 600, 400, 337, 211); const st1 = T.fxStats();
+      need(st1.hits === st0.hits + 1, 'I3: a pan did not reuse the kept result: ' + JSON.stringify([st0, st1]));
+      // I5: past the size budget the styles are drawn smaller, never dropped
+      const was = T.fxBudget(); T.fxBudget({ screen: 0.008e6, export: 0.008e6 });      // (well under this layer's box: drawn smaller)
+      const small = shot(30, g => T.paintLayer(g, ink, false), 600, 400, 300, 201);
+      T.fxBudget(was);
+      need(count(small, red) > 100, 'I5: over the budget the styles were dropped');
+      // I2: Preview off -> on, then the pane edits the real style
+      T.openFx({ kind: 'layer', layer: ink }, 'outerGlow'); await wait(30);
+      const dlg = $('#fxDlg'), pv = () => dlg.querySelector('.fxdlg-pv input');      // (the window is drawn again on each change: find it each time)
+      pv().click(); await wait(20); need(!T.fxWin.preview, 'I2: Preview did not go off'); pv().click(); await wait(20); need(T.fxWin.preview, 'I2: Preview did not come back on');
+      const field = [...dlg.querySelectorAll('.fxdlg-pane .vfield')].find(f => f.dataset.name && /^Opac/.test(f.dataset.name)), rng = field && field.querySelector('input[type=range]');
+      need(rng, 'I2: no opacity field in the pane');
+      rng.value = 40; rng.dispatchEvent(new Event('input', { bubbles: true })); await wait(20);
+      need(T.layerFx(ink).layer[0].opacity === 0.4, 'I2: after Preview off -> on the pane edits a detached copy: ' + T.layerFx(ink).layer[0].opacity);
+      T.closeFx(false); await wait(20);
+      // I4: a moving clip group is never kept
+      const picFile = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 120; c.height = 120; const g = c.getContext('2d'); g.fillStyle = '#3366cc'; g.fillRect(0, 0, 120, 120); c.toBlob(b => r2(new File([b], 'clip.png', { type: 'image/png' })), 'image/png'); });
+      T.design.layers.splice(0, T.design.layers.length, base);
+      await T.addMediaFiles([picFile], [0, 0]); await wait(300);
+      const vid = T.design.layers.find(l => l.kind === 'media'); need(vid, 'I4: the picture did not load');
+      vid.clip = true; T.design.layers.splice(0, T.design.layers.length, base, vid);
+      const realMoves = window.mediaMoves; window.mediaMoves = () => true;
+      base.fx = { element: [], layer: [S('outerGlow', { color: '#ff0000', size: 0.3 })] };
+      const m0 = T.fxStats().misses; shot(30, g => T.drawDesignLayers(g, false)); shot(30, g => T.drawDesignLayers(g, false));
+      window.mediaMoves = realMoves;
+      need(T.fxStats().misses >= m0 + 2, 'I4: a moving clip group was kept: misses ' + m0 + ' -> ' + T.fxStats().misses);
       res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope

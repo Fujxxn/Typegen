@@ -1702,3 +1702,4 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); flex: none; }
 .fxdlg-pv { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 11px; }
 .fx-hover { position: fixed; pointer-events: none; border: 1px dashed rgba(13, 153, 255, 0.55); border-radius: 2px; z-index: 5; }
+.fxdlg-body.pvoff .fxdlg-nav, .fxdlg-body.pvoff .fxdlg-pane { pointer-events: none; opacity: .5; }

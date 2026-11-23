@@ -8,7 +8,15 @@
      stroke) keeps the old canvas path, pixel for pixel. */
 
 /* ---------------- drawing ---------------- */
-const FX_CACHE = new Map(), FX_CACHE_PX = 48e6;      // key -> { cv, x, y, px }: newest last; dropped oldest first past FX_CACHE_PX pixels
+// Results are kept by what they show, not where: the layer's settings and the things that arrive late (its material, the
+// own / installed font, its picture's frame, its grown parts), its styles, the light, the zoom and turn, and its box relative
+// to the canvas origin, so panning reuses them. Each is worked out on a scratch no bigger than the layer plus its styles'
+// reach (and the view grown by that reach); past a pixel budget the styles are worked out at a lower scale and drawn
+// larger (glows and shadows are soft anyway), so they are never dropped for size.
+const FX_CACHE = new Map(), FX_CACHE_PX = 24e6;      // key -> { cv, x, y, w, h, px }: newest last; dropped oldest first past FX_CACHE_PX pixels
+const FX_BUDGET = { screen: 2.5e6, export: 12e6 };   // most scratch pixels one pass works on (the GPU's float textures and the CPU's planes scale with it)
+const fxBudgetSet = v => { if (v) Object.assign(FX_BUDGET, v); return { ...FX_BUDGET }; };
+const fxStats = { hits: 0, misses: 0 };
 let fxCachePx = 0;
 const fxScratch = document.createElement('canvas');
 const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
@@ -17,24 +25,41 @@ const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
 const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false));
 const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family === 'own')) && font.fx ? font.fx.filter(s => s.on !== false) : []);
 const fxLists = (l, scopes) => scopes.map(s => (s === 'typeface' ? fxTypefaceOf(l) : layerFx(l)[s].filter(x => x.on !== false)));
-// what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat outside stroke
+const fxFill = l => (l.fill == null ? 1 : l.fill);
+// what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat
+// outside stroke, the content at full fill
 function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
-  return !fxTypefaceOf(l).length && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
+  return fxFill(l) >= 1 && !fxTypefaceOf(l).length && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }
-// does this layer need the Layer Style renderer for these scopes?
+// does this layer need the Layer Style renderer for these scopes? (a fill below 100 % does, styles or not; a picture still
+// loading does not: its placeholder is drawn plain)
 function fxWants(l, scopes = ['typeface', 'element', 'layer']) {
+  if (l.kind === 'media' && (MEDIA.get(l.media.id) || {}).status !== 'ready') return false;
+  if (scopes.includes('layer') && fxFill(l) < 1 && !fxFast(l)) return true;
   if (!l.fx && !(scopes.includes('typeface') && fxTypefaceOf(l).length)) return false;
   if (scopes.includes('layer') && fxFast(l)) return false;
   return fxLists(l, scopes).some(a => a.length);
 }
 const fxZoom = k => Math.round(Math.log2(Math.max(k, 1e-3)) * 4);
-// what the layer looks like before its styles: its settings (not its strokes, which count by their worked-out path)
+// what the layer looks like before its styles: its settings (not its strokes, which count by their worked-out path), and
+// what arrives after the first draw: the own font and installed fonts (text), the picture's frame, the material's picture,
+// the grown parts
 const FX_SKIP = new Set(['strokes', 'paths', 'cells', 'fx']);
-const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : v)) + (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '');
-function fxCacheKey(l, scope, k, t) {
-  const m = t ? [t.a, t.b, t.c, t.d, t.e, t.f].map(v => Math.round(v * 100) / 100).join(',') : '';
-  return [l.id, scope, fxRev, fxContentKey(l), fxZoom(k), m, JSON.stringify(layerFx(l)), JSON.stringify(font.fx || null), l.fill, JSON.stringify(fxLight())].join('|');
+function fxLateKey(l) {
+  if (l === FX_TYPEFACE) return '';
+  const out = [];
+  if (l.kind === 'text') out.push(ownToken, sysFonts.token);
+  if (l.kind === 'media') { const f = mediaFrame(l, false); out.push(f ? tokenOf(f) : 'none'); }
+  if (l.kind !== 'media' && typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
+  if (l.growth && typeof growResult === 'function') { const g = growResult(l); out.push(g ? tokenOf(g) : 'none'); }
+  return out.join(',');
+}
+const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : v)) + (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
+// t: the canvas transform (its turn and zoom count; where it sits does not), rel: the box relative to the origin
+function fxCacheKey(l, scope, k, t, rel = '') {
+  const m = t ? [t.a, t.b, t.c, t.d].map(v => Math.round(v * 1000) / 1000).join(',') : '';
+  return [l.id, scope, fxContentKey(l), fxZoom(k), m, rel, JSON.stringify(layerFx(l)), JSON.stringify(font.fx || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|');
 }
 function fxCachePut(key, v) {
   FX_CACHE.set(key, v); fxCachePx += v.px;
@@ -42,7 +67,7 @@ function fxCachePut(key, v) {
 }
 // one renderer pass over an RGBA crop: the graphics card first (screen only), else the CPU. -> canvas + its offset, or null
 function fxRun(data, w, h, styles, k, fill, forExport) {
-  const job = { data, w, h, k, styles, light: fxLight(), fill, patterns: styles.some(s => /^media:/.test(s.pattern || (s.texture && s.texture.pattern) || '')) ? fxPatterns() : {}, maxPx: 24e6 };
+  const job = { data, w, h, k, styles, light: fxLight(), fill, patterns: styles.some(s => /^media:/.test(s.pattern || (s.texture && s.texture.pattern) || '')) ? fxPatterns() : {}, maxPx: 4 * (forExport ? FX_BUDGET.export : FX_BUDGET.screen) };
   if (!forExport && typeof TGLayerFxGpu !== 'undefined') {
     const g = TGLayerFxGpu.render(job);
     if (g) return g;
@@ -70,45 +95,71 @@ function fxPatterns() {
   fxPatternIds = ids;
   return (fxPatternCache = out);
 }
-// Paint `paintPlain` (onto a context with c's transform, padded) through the styles of `scopes`, onto c. opacity: the layer's
-// opacity, applied to the whole result (Photoshop's: fill fades only the content). Returns whatever paintPlain returned (moving).
-function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = l.fill == null ? 1 : l.fill, extraKey = '') {
+// where a layer can paint, in units, before its styles (null: anywhere, e.g. the typeface's runs); generous on purpose
+function fxBoundsOf(l) {
+  if (l === FX_TYPEFACE || !l.kind) return null;
+  const bb = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
+  if (!bb) return null;
+  let pad = 0.5 + layerReach(l) + (l.growth ? 4 : 0);
+  if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0);      // (echoes, overhangs, a background panel)
+  return [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
+}
+// Paint `paintPlain` (onto a context with c's transform) through the styles of `scopes`, onto c. opacity: the layer's opacity,
+// applied to the whole result (Photoshop's: fill fades only the content). bounds: units it paints within (null: the view).
+// Returns whatever paintPlain returned (moving).
+function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill(l), extraKey = '', bounds = fxBoundsOf(l)) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1;
   const lists = fxLists(l, scopes), reach = Math.max(0, ...lists.map(a => TGLayerFx.reach(a))), pad = Math.ceil(reach * k) + 2;
-  const key = fxCacheKey(l, scopes.join('+'), k, t) + '|' + c.canvas.width + 'x' + c.canvas.height + extraKey;
-  const live = (typeof drag !== 'undefined' && drag) || (typeof textEd !== 'undefined' && textEd && textEd.l === l);
-  const hit = !live && FX_CACHE.get(key);
-  const put = e => { if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.drawImage(e.cv, e.x, e.y); c.restore(); } };
-  if (hit) { FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
-  const W = c.canvas.width + 2 * pad, H = c.canvas.height + 2 * pad;
-  if (fxScratch.width !== W || fxScratch.height !== H) { fxScratch.width = W; fxScratch.height = H; }
+  // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
+  let R = [-pad, -pad, c.canvas.width + pad, c.canvas.height + pad];
+  if (bounds) {
+    const xs = [], ys = [];
+    for (const [ux, uy] of [[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[0], bounds[3]], [bounds[2], bounds[3]]]) { xs.push(t.a * ux + t.c * uy + t.e); ys.push(t.b * ux + t.d * uy + t.f); }
+    R = [Math.max(R[0], Math.min(...xs) - pad), Math.max(R[1], Math.min(...ys) - pad), Math.min(R[2], Math.max(...xs) + pad), Math.min(R[3], Math.max(...ys) + pad)];
+  }
+  R = [Math.floor(R[0]), Math.floor(R[1]), Math.ceil(R[2]), Math.ceil(R[3])];
+  const W = R[2] - R[0], H = R[3] - R[1];
+  if (W <= 0 || H <= 0) return false;
+  const s = Math.min(1, Math.sqrt((forExport ? FX_BUDGET.export : FX_BUDGET.screen) / (W * H)));      // (past the budget: worked out smaller)
+  const sW = Math.max(1, Math.ceil(W * s)), sH = Math.max(1, Math.ceil(H * s));
+  const rel = [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H, Math.round(s * 1000)].join(',');
+  const key = fxCacheKey(l, scopes.join('+'), k, t, rel) + '|' + (forExport ? 'x' : 's') + extraKey;
+  const put = e => { if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
+  const hit = !forExport && FX_CACHE.get(key);
+  if (hit) { fxStats.hits++; FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
+  fxStats.misses++;
+  if (fxScratch.width !== sW || fxScratch.height !== sH) { fxScratch.width = sW; fxScratch.height = sH; }
   const g = fxScratch.getContext('2d', { willReadFrequently: true });
   Object.assign(g, { globalCompositeOperation: 'source-over', globalAlpha: 1, filter: 'none', shadowColor: 'transparent' });
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-  g.setTransform(t.a, t.b, t.c, t.d, t.e + pad, t.f + pad);
-  const moving = paintPlain(g, pad);
-  const img = g.getImageData(0, 0, W, H).data;
-  let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (let y = 0; y < H; y++) { const row = y * W * 4; for (let x = 0; x < W; x++) if (img[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-  let entry = { cv: null, x: 0, y: 0, px: 1 };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, sW, sH);
+  g.setTransform(t.a * s, t.b * s, t.c * s, t.d * s, (t.e - R[0]) * s, (t.f - R[1]) * s);
+  const moving = paintPlain(g, { x: R[0], y: R[1], s });
+  const img = g.getImageData(0, 0, sW, sH).data;
+  let x0 = sW, y0 = sH, x1 = -1, y1 = -1;
+  for (let y = 0; y < sH; y++) { const row = y * sW * 4; for (let x = 0; x < sW; x++) if (img[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  let entry = { cv: null, x: 0, y: 0, w: 0, h: 0, px: 1 };
   if (x1 >= 0) {
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1, crop = new Uint8ClampedArray(cw * ch * 4);
-    for (let y = 0; y < ch; y++) crop.set(img.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x0 + cw) * 4), y * cw * 4);
-    let cur = { canvas: null, data: crop, w: cw, h: ch, ox: 0, oy: 0 }, ox = 0, oy = 0, fillLeft = fill;      // (fill fades the content once: in the first pass)
-    lists.forEach(styles => {
-      if (!styles.length) return;
-      if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur = { ...cur, data: cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data, w: cur.canvas.width, h: cur.canvas.height }; }
-      const r = fxRun(cur.data, cur.w, cur.h, styles, k, fillLeft, forExport);
-      if (!r) return;
+    for (let y = 0; y < ch; y++) crop.set(img.subarray(((y + y0) * sW + x0) * 4, ((y + y0) * sW + x0 + cw) * 4), y * cw * 4);
+    let cur = { canvas: null, data: crop, w: cw, h: ch }, ox = 0, oy = 0, fillLeft = fill;      // (fill fades the content once: in the first pass)
+    for (const styles of lists) {
+      if (!styles.length) continue;
+      if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur = { canvas: cur.canvas, data: cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data, w: cur.canvas.width, h: cur.canvas.height }; }
+      const r = fxRun(cur.data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
+      if (!r) continue;
       fillLeft = 1;
       ox += r.ox; oy += r.oy;
-      cur = { canvas: r.canvas, data: null, ox: r.ox, oy: r.oy };
-    });
+      cur = { canvas: r.canvas, data: null };
+    }
+    if (fillLeft < 1 && !cur.canvas) {      // (no styles ran, yet the fill fades the content)
+      for (let i = 3; i < crop.length; i += 4) crop[i] = Math.round(crop[i] * fillLeft);
+    }
     let cv = cur.canvas;
     if (!cv) { cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; cv.getContext('2d').putImageData(new ImageData(crop, cw, ch), 0, 0); }
-    entry = { cv, x: x0 - pad - ox, y: y0 - pad - oy, px: cv.width * cv.height };
+    entry = { cv, x: (x0 - ox) / s + R[0] - t.e, y: (y0 - oy) / s + R[1] - t.f, w: cv.width / s, h: cv.height / s, px: cv.width * cv.height };
   }
-  if (!live && !moving) fxCachePut(key, entry);
+  if (!forExport && !moving && !(typeof drag !== 'undefined' && drag)) fxCachePut(key, entry);      // (mid-drag results are used, not kept)
+  if (sW * sH > 8e6) { fxScratch.width = 1; fxScratch.height = 1; }      // (a big scratch is let go at once)
   put(entry);
   return moving;
 }
@@ -206,12 +257,19 @@ function closeFx(keep) {
   fxRev++; draw(); scheduleSave(); if (designing()) renderLayers();
 }
 // Preview off: the canvas shows things as they were when the window opened; any edit turns it back on
+// (Preview off: the list and the pane are inert, so nothing edits the copy put back for the look; Preview on: the live styles
+// come back as new objects, so what the pane shows is found again by its type and place in the list)
 function fxPreview(on) {
   if (!fxWin || fxWin.preview === on) return;
-  if (!on) { fxWin.live = fxSnapshot(); fxRestore(fxWin.snap); }
-  else { fxRestore(fxWin.live); fxWin.live = null; }
+  const sh = fxWin.shown;
+  if (!on) {      // (where the shown style sits in the live list, kept for when Preview comes back)
+    const list = fxWin.target.kind === 'brush' ? [] : fxList();
+    fxWin.ref = sh && sh.s ? { type: sh.s.type, ord: list.filter(x => x.type === sh.s.type).indexOf(sh.s) } : null;
+    fxWin.live = fxSnapshot(); fxRestore(fxWin.snap);
+  } else { fxRestore(fxWin.live); fxWin.live = null; }
   fxWin.preview = on;
-  draw();
+  if (on && fxWin.ref) { const s = fxList().filter(x => x.type === fxWin.ref.type)[fxWin.ref.ord]; fxWin.shown = s ? { ...sh, s } : { kind: 'blend' }; fxWin.ref = null; }
+  fxRender(); draw();
 }
 const fxTouch = () => { if (fxWin && !fxWin.preview) fxPreview(true); fxRev++; };
 const fxEl = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
@@ -284,7 +342,7 @@ function fxRender() {
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
   const pv = fxEl('input', { type: 'checkbox', checked: fxWin.preview }); pv.onchange = e => { e.stopPropagation(); fxPreview(pv.checked); };
   const foot = fxEl('div', { className: 'fxdlg-foot' }, ok, cancel, fxEl('label', { className: 'fxdlg-pv' }, pv, ' Preview'));
-  fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' }, nav, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
+  fxDlg.replaceChildren(head, fxEl('div', { className: 'fxdlg-body' + (fxWin.preview ? '' : ' pvoff') }, nav, fxEl('div', { className: 'fxdlg-right' }, pane, foot)));
 }
 // one control row per field; s: the object edited; owner: the style a sub-object (contour, texture) belongs to
 function fxRows(s, fields, owner) {
@@ -349,10 +407,9 @@ fxDlg.addEventListener('cancel', e => { e.preventDefault(); closeFx(false); });
 // a select or a switch in the pane changed what it should show: draw it again (sliders redraw the canvas themselves)
 fxDlg.addEventListener('change', e => { if (e.target.closest('.fxdlg-pane') && e.target.matches('select, input[type=checkbox]')) { fxTouch(); setTimeout(() => { fxRender(); draw(); }); } });
 fxDlg.addEventListener('click', e => { if (e.target.closest('.fxdlg-pane .ly-tog')) { fxTouch(); setTimeout(() => { fxRender(); draw(); }); } });
-fxDlg.addEventListener('input', () => fxTouch(), true);
 // On the canvas, while a Drop Shadow or Inner Shadow is shown: drag to set its angle and distance (Photoshop's)
 addEventListener('pointerdown', e => {
-  if (!fxWin || !fxWin.shown || fxWin.shown.kind !== 'style' || !['dropShadow', 'innerShadow'].includes(fxWin.shown.s.type) || e.target !== $('#cv')) return;
+  if (!fxWin || !fxWin.preview || !fxWin.shown || fxWin.shown.kind !== 'style' || !['dropShadow', 'innerShadow'].includes(fxWin.shown.s.type) || e.target !== $('#cv')) return;
   e.preventDefault(); e.stopPropagation();
   const s = fxWin.shown.s, x0 = e.clientX, y0 = e.clientY, [sx, sy] = fxShadowXY(s);
   const move = m => { fxTouch(); fxSetShadowXY(s, sx + (m.clientX - x0) / view.z, sy + (m.clientY - y0) / view.z); draw(); };
