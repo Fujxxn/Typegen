@@ -2906,6 +2906,35 @@
         f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
         f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
       }
+      // Images as Planes (app-frame3d-planes.js): Blender's size, facing and UVs; the picture drawn; kept through save and project files
+      {
+        f3dLeave(); newFrame3d(); await wait(80);
+        const fp = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
+        TGCam3D.stopAnim(F3D.cam, true); F3D.cam.rot = TGCam3D.math.qLookAlong([0, 1, 0], [0, 0, 1]); TGCam3D.update(F3D.cam);
+        const pc = Object.assign(document.createElement('canvas'), { width: 300, height: 200 }), pg = pc.getContext('2d');
+        pg.fillStyle = '#e02020'; pg.fillRect(0, 0, 300, 200); pg.fillStyle = '#2040e0'; pg.fillRect(0, 0, 300, 100);
+        const blob = await new Promise(r => pc.toBlob(r, 'image/png'));
+        await f3dPlaneFiles([new File([blob], 'flag.png', { type: 'image/png' })]);
+        const po = fp().scene.objects.find(o => o.image);
+        need(po && po.name === 'flag' && po.mesh.uv && po.mesh.uv.length === 8, 'Image as Plane did not add a plane with UVs');
+        const dims = TGGL3D.dimensions(po);
+        need(Math.abs(dims[0] - 1.5) < 1e-6 && Math.abs(dims[1] - 1) < 1e-6, 'the plane is not 1 m tall and as wide as the picture: ' + dims);
+        const nrm = TGGL3D.qApply(po.rot, [0, 0, 1]);
+        need(Math.abs(nrm[1] + 1) < 1e-6, 'from the front view the plane does not face -Y: ' + nrm.map(v => v.toFixed(3)));
+        need(Math.abs(TGGL3D.qApply(po.rot, [0, 1, 0])[2] - 1) < 1e-6, 'the picture is not upright');
+        po.shadeless = true; fp().scene.objects = fp().scene.objects.filter(o => o === po);
+        const cam = { target: [0, 0, 0], rot: TGCam3D.math.qLookAlong([0, 1, 0], [0, 0, 1]), dist: 4, ortho: true, lens: 50 };
+        await until(() => { const g = TGGL3D.render(fp().scene, cam, 120, 120, {}); return g && MEDIA.get(po.image.id).status === 'ready'; }, 3000, 'the picture did not load');
+        const g = TGGL3D.render(fp().scene, cam, 120, 120, {}), px = (x, y) => { const c = document.createElement('canvas'); c.width = c.height = 120; const cx = c.getContext('2d'); cx.drawImage(g, 0, 0); return [...cx.getImageData(x, y, 1, 1).data]; };
+        const top = px(60, 52), bot = px(60, 68);
+        need(top[2] > 180 && top[0] < 80 && bot[0] > 180 && bot[2] < 80, 'the plane does not draw its picture upright: top ' + top + ' bottom ' + bot);
+        const back = JSON.parse(JSON.stringify(fp().scene)), kept = f3dClean(back).objects.find(o => o.id === po.id);
+        need(kept && kept.image && kept.image.id === po.image.id && kept.mesh.uv.length === 8 && kept.shadeless, 'saving lost the plane\'s picture, UVs or Shadeless');
+        await mediaPrepareEmbed();
+        const emb = mediaEmbed(T.font.design);
+        need(emb && emb[po.image.id] && /^data:image\//.test(emb[po.image.id].url), 'a project file would not carry the plane\'s picture');
+        res.planeDims = dims.map(v => +v.toFixed(3));
+      }
       // a clean canvas for the screenshot: only the first frame
       f3dLeave(); T.font.design.layers = T.font.design.layers.filter(l => l.kind !== 'frame3d' || l === fr()); T.refresh(); await wait(30);
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();

@@ -61,3 +61,11 @@ test('the grid lies in the view plane in orthographic axis views, the floor othe
   assert.equal(s(15), 1); assert.equal(s(150), 10); assert.ok(Math.abs(s(1.5) - 0.1) < 1e-12);
   for (const d of [0.01, 0.3, 7, 90, 4000]) { const px = s(d) / C.pxSize(C.create({ w: 800, h: 600, dist: d }), d); assert.ok(px >= 14 && px < 140, `grid lines ${px} px apart at distance ${d}`); }
 });
+
+test('flatten and geometry keep UVs (Images as Planes)', () => {
+  const o = { type: 'mesh', mesh: { pos: [-0.75, -0.5, 0, 0.75, -0.5, 0, -0.75, 0.5, 0, 0.75, 0.5, 0], idx: [0, 1, 3, 0, 3, 2], uv: [0, 0, 1, 0, 0, 1, 1, 1] }, scale: [1, 1, 1] };
+  const g = G.geometry(o), f = G.flatten(g);
+  assert.deepEqual(Array.from(g.uv), [0, 0, 1, 0, 0, 1, 1, 1]);
+  assert.deepEqual(Array.from(f.uv), [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]);
+  assert.ok(!G.flatten(G.mesh('cube')).uv);
+});

@@ -360,6 +360,7 @@ function f3dAddMore(x, y) {
   return [
     { label: 'From layer', more: true, disabled: !layers.length, run: () => openPop(layers.slice().reverse().map(l => ({ label: l.name, run: () => f3dFromLayer(l.id) })), x, y) },
     ...f3dPlugAll('add', x, y),
+    ...f3dPlugAll('add', x, y),
     { label: 'Import model (.obj, .glb)…', run: f3dImportPick },
   ];
 }

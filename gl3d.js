@@ -83,7 +83,9 @@ function meshKey(o) {
   let h = 2166136261;
   const step = Math.max(1, Math.floor(P.length / 4096));
   for (let i = 0; i < P.length; i += step) { h ^= Math.round(P[i] * 1e5); h = Math.imul(h, 16777619); }
-  return 'mesh:' + P.length + ':' + (o.mesh.idx ? o.mesh.idx.length : 0) + ':' + (h >>> 0).toString(36);
+  const U = o.mesh.uv;
+  if (U) for (let i = 0; i < U.length; i++) { h ^= Math.round(U[i] * 1e5); h = Math.imul(h, 16777619); }
+  return 'mesh:' + P.length + ':' + (o.mesh.idx ? o.mesh.idx.length : 0) + ':' + (U ? 'u' : '') + (h >>> 0).toString(36);
 }
 const objMeshCache = new Map();
 function geometry(o) {
@@ -92,7 +94,7 @@ function geometry(o) {
   let m = objMeshCache.get(key);
   if (!m) {
     const src = o.mesh || { pos: [], idx: [] };
-    m = { pos: Float32Array.from(src.pos || []), nrm: src.nrm && src.nrm.length === (src.pos || []).length ? Float32Array.from(src.nrm) : null, idx: Uint32Array.from(src.idx || []) };
+    m = { pos: Float32Array.from(src.pos || []), nrm: src.nrm && src.nrm.length === (src.pos || []).length ? Float32Array.from(src.nrm) : null, idx: Uint32Array.from(src.idx || []), uv: src.uv && src.uv.length * 3 === (src.pos || []).length * 2 ? Float32Array.from(src.uv) : null };
     if (!m.nrm) m.nrm = smoothNormals(m.pos, m.idx);
     objMeshCache.set(key, m);
     if (objMeshCache.size > 256) objMeshCache.delete(objMeshCache.keys().next().value);
@@ -111,15 +113,15 @@ function smoothNormals(P, I) {
   return N;
 }
 function flatten(m) {
-  const P = m.pos, I = m.idx, pos = new Float32Array(I.length * 3), nrm = new Float32Array(I.length * 3), idx = new Uint32Array(I.length);
+  const P = m.pos, I = m.idx, U = m.uv, pos = new Float32Array(I.length * 3), nrm = new Float32Array(I.length * 3), idx = new Uint32Array(I.length), uv = U ? new Float32Array(I.length * 2) : null;
   for (let i = 0; i < I.length; i += 3) {
     const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
     const e1 = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], e2 = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
     let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
-    for (let k = 0; k < 3; k++) { const v = I[i + k] * 3; pos.set([P[v], P[v + 1], P[v + 2]], (i + k) * 3); nrm.set(n, (i + k) * 3); idx[i + k] = i + k; }
+    for (let k = 0; k < 3; k++) { const v = I[i + k] * 3; pos.set([P[v], P[v + 1], P[v + 2]], (i + k) * 3); nrm.set(n, (i + k) * 3); idx[i + k] = i + k; if (uv) uv.set([U[I[i + k] * 2], U[I[i + k] * 2 + 1]], (i + k) * 2); }
   }
-  return { pos, nrm, idx };
+  return uv ? { pos, nrm, idx, uv } : { pos, nrm, idx };
 }
 function wireEdges(m) {
   const P = m.pos, I = m.idx, key = (p) => Math.round(P[p] * 1e5) + ',' + Math.round(P[p + 1] * 1e5) + ',' + Math.round(P[p + 2] * 1e5);
@@ -207,10 +209,11 @@ function dimensions(o) {
 
 /* ---------------- WebGL2 ---------------- */
 const VS = `#version 300 es
-layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm;
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 2) in vec2 aUV;
 uniform mat4 uVP, uModel, uView; uniform float uPush; uniform vec2 uPx; uniform vec3 uIS;
-out vec3 vN; out vec3 vW;
+out vec3 vN; out vec3 vW; out vec2 vUV;
 void main() {
+  vUV = aUV;
   vec4 wp = uModel * vec4(aPos, 1.0);
   vW = wp.xyz;
   vec3 wn = normalize(mat3(uModel) * (aNrm * uIS));
@@ -245,14 +248,19 @@ float sunShadow(vec3 wp, float bias) {
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
+in vec3 vN; in vec3 vW; in vec2 vUV; uniform sampler2D uTex; uniform float uTexOn, uShadeless; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
 out vec4 o;
 ${SHADOW_GLSL}
 void main() {
   if (uFlat > 0.5) { o = vec4(uColor.rgb * uColor.a, uColor.a); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   float rough = clamp(uMat.x, 0.03, 1.0), metal = clamp(uMat.y, 0.0, 1.0);
-  vec3 base = uColor.rgb, dif = base * (1.0 - metal), f0 = mix(vec3(0.04), base, metal);
+  vec4 tx = uTexOn > 0.5 ? texture(uTex, vUV) : vec4(1.0);
+  float a = uColor.a * tx.a;
+  if (a < 0.004) discard;
+  vec3 base = uColor.rgb * tx.rgb;
+  if (uShadeless > 0.5) { o = vec4(base * a, a); return; }
+  vec3 dif = base * (1.0 - metal), f0 = mix(vec3(0.04), base, metal);
   float shin = mix(256.0, 4.0, rough * rough), specK = (shin + 8.0) / 25.0;
   vec3 V = vec3(0.0, 0.0, 1.0), c = vec3(0.0);
   vec3 L[2]; float w[2];
@@ -267,7 +275,7 @@ void main() {
   }
   float sky = 0.5 + 0.5 * n.y;
   c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower * uSky;
-  o = vec4(c * uColor.a, uColor.a);
+  o = vec4(c * a, a);
 }`;
 // shadow passes: depth only
 const DVS = `#version 300 es
@@ -328,8 +336,8 @@ function setup() {
     const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
-    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', ...SH]), lu: loc(line, ['uVP']),
-      du: loc(depth, ['uVP', 'uModel']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), lineBuf: gl.createBuffer(), maps: {} };
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', ...SH]), lu: loc(line, ['uVP']),
+      du: loc(depth, ['uVP', 'uModel']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
@@ -340,7 +348,8 @@ function gpuMesh(o) {
   const src = geometry(o), m = o.smooth ? src : flatten(src), vao = gl.createVertexArray(), bufs = [];
   gl.bindVertexArray(vao);
   const buf = (data, loc) => { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); };
-  buf(m.pos, gl.getAttribLocation(G.main, 'aPos')); buf(m.nrm, gl.getAttribLocation(G.main, 'aNrm'));
+  buf(m.pos, 0); buf(m.nrm, 1);
+  if (m.uv) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m.uv, gl.STATIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0); }
   const ib = gl.createBuffer(); bufs.push(ib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   const wvao = gl.createVertexArray(), we = wireEdges(src);
@@ -355,6 +364,23 @@ function gpuMesh(o) {
   meshes.set(key, out);
   if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
+}
+// a picture as a texture, made once per picture (an object kept by the caller: an image, bitmap or canvas)
+let texSource = null;
+function gpuTex(img) {
+  const { gl, texs } = G;
+  let t = texs.get(img);
+  if (t) return t;
+  t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  texs.set(img, t);
+  return t;
 }
 const hex = (s, a = 1) => { const m = /^#?([0-9a-f]{6})$/i.exec(s || ''); const n = m ? parseInt(m[1], 16) : 0xcccccc; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, a]; };
 const AXIS_COLOURS = { x: [0.86, 0.25, 0.32, 1], y: [0.48, 0.66, 0.16, 1], z: [0.2, 0.47, 0.88, 1] };
@@ -525,7 +551,7 @@ function render(scene, camState, w, h, opts = {}) {
   if (opts.editing) drawLines(overlayLines(cam, { editing: true }), VP, true);
   gl.useProgram(G.main);
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uView, false, V);
-  gl.uniform2f(u.uPx, 2 / w, 2 / h);
+  gl.uniform2f(u.uPx, 2 / w, 2 / h); gl.uniform1i(u.uTex, 2);
   shadowUniforms(u, SHD, soft);
   if (ground) {                                               // the floor hides what is under it
     gl.useProgram(G.ground); gl.uniformMatrix4fv(G.gu.uVP, false, VP);
@@ -561,7 +587,10 @@ function render(scene, camState, w, h, opts = {}) {
     }
     gl.cullFace(gl.BACK); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 0);
     if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE);
-    gl.uniform4fv(u.uColor, hex(o.color, 1));
+    const img = o.image && texSource ? texSource(o) : null;
+    gl.uniform1f(u.uTexOn, img ? 1 : 0); gl.uniform1f(u.uShadeless, o.shadeless ? 1 : 0);
+    if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.activeTexture(gl.TEXTURE0); }
+    gl.uniform4fv(u.uColor, img ? [1, 1, 1, 1] : hex(o.color, 1));
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
   }
   gl.bindVertexArray(null);
@@ -582,6 +611,6 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply };
+const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();
