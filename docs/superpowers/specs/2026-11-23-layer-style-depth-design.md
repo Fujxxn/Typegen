@@ -41,6 +41,11 @@ that window bigger, searchable and grouped into collapsible categories.
 
 ## The window
 
+*Update 2026-11-23: commit 8b1b245 (another session) already made the window 860 × 760, resizable, with
+foldable categories (`FX_CATS`, `FX_ITEM_CATS`), counts, search (`FX_WORDS`, Ctrl F) and remembered folds. What
+is left from this section: Depth Map and Picture categories, categories that do not vanish with the Element
+tab, and the ways in. Depth Map's header: the caret folds, the name opens its main settings.*
+
 - Default 860 × 640 (fits the screen), corner-resizable, size and place remembered (`typegen.fxdlg`). Nav
   column ~220 px.
 - **Search box** at the top of the nav: filters rows by name and by keywords (e.g. "shadow", "depth",
