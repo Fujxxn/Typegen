@@ -2164,28 +2164,50 @@
       need(F3D && F3D.id === fr().id && document.activeElement === F3D.el, 'the new frame did not open for work');
       const el = F3D.el, r = el.getBoundingClientRect();
       need(r.width > 100 && r.height > 60, 'the frame overlay has no size: ' + r.width + 'x' + r.height);
-      // as by hand: the start cube comes selected; with nothing selected G says so; a click on the cube selects it, G moves
-      // it with the pointer and a click confirms; pointing at the frame gives it the keys back
+      // as by hand, with real clicks (pointer down, up, then the click that blurs a clicked control: app-ui.js): the start cube
+      // comes selected; with nothing selected G says so; a click on the cube selects it, G moves it with the pointer and a
+      // click confirms. Key modes: 3D keys while the frame is pointed at or clicked, Design keys when the pointer leaves;
+      // Ctrl Space or the chip flips them; clicks on panels keep the frame open; keys never depend on the focus
       need(F3D.sel.size === 1 && F3D.sel.has(objs()[0].id) && F3D.active === objs()[0].id, 'the start cube is not selected');
-      const cubeId = objs()[0].id, kk = (key, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, code: 'Key' + key.toUpperCase(), bubbles: true, cancelable: true, ...more }));
+      need(TGCam3D.keyMode() === '3d' && F3D.chip.textContent === '3D keys', 'a new frame does not start in 3D keys');
+      const cubeId = objs()[0].id, kk = (key, more = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || 'Key' + key.toUpperCase(), bubbles: true, cancelable: true, ...more }));
       kk('a', { altKey: true });
       kk('g');
-      need(!F3D.modal && /Nothing selected/.test(F3D.tag.textContent), 'G with nothing selected gave no word: ' + F3D.tag.textContent);
+      need(!F3D.modal && /Nothing selected/.test(F3D.text.textContent), 'G with nothing selected gave no word: ' + F3D.text.textContent);
       const c0 = TGCam3D.toScreen(F3D.cam, [0, 0, 0]), ptr = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, clientX: r.left + x, clientY: r.top + y, pointerId: 3 }));
-      ptr('pointerdown', c0[0], c0[1]); ptr('pointerup', c0[0], c0[1]); await wait(20);
+      const realClick = (x, y) => { ptr('pointerdown', x, y); ptr('pointerup', x, y); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: r.left + x, clientY: r.top + y })); };
+      realClick(c0[0], c0[1]); await wait(20);
       need(F3D.sel.has(cubeId) && F3D.active === cubeId, 'a click on the cube did not select it');
+      res.focusAfterClick = document.activeElement === el ? 'frame' : (document.activeElement.id || document.activeElement.tagName);
       const hg = T.hist.length;
-      kk('g'); need(F3D.modal && F3D.modal.kind === 'move', 'G after a click did not start a move');
+      kk('g'); need(F3D.modal && F3D.modal.kind === 'move', 'G after a real click did not start a move (focus: ' + res.focusAfterClick + ')');
       ptr('pointermove', c0[0] + 30, c0[1]);
       const moved = objs()[0].pos.slice();
       need(Math.hypot(...moved) > 0.1, 'the cube did not follow the pointer');
-      ptr('pointerdown', c0[0] + 30, c0[1]); ptr('pointerup', c0[0] + 30, c0[1]); await wait(20);
+      realClick(c0[0] + 30, c0[1]); await wait(20);
       need(!F3D.modal && T.hist.length === hg + 1 && objs()[0].pos.every((v, i) => Math.abs(v - moved[i]) < 1e-9), 'a click did not confirm the move as one undo step');
       kk('z', { ctrlKey: true }); await wait(30);
-      need(T.hist.length === hg && objs()[0].pos.every(v => Math.abs(v) < 1e-9), 'Ctrl Z did not take the click-and-G move back');
-      $('#zoomBtn').focus();
+      need(T.hist.length === hg && objs()[0].pos.every(v => Math.abs(v) < 1e-9), 'Ctrl Z did not take the move back');
+      // Ctrl Space: Design keys, so B reaches the design; the frame stays open; Ctrl Space again: 3D keys
+      const space = () => kk(' ', { code: 'Space', ctrlKey: true });
+      space(); await wait(10);
+      need(TGCam3D.keyMode() === 'design' && F3D.chip.textContent === 'Design keys', 'Ctrl Space did not switch to Design keys');
+      kk('b'); await wait(10);
+      need(T.tool === 'brush' && F3D, 'in Design keys B did not reach the design, or the frame closed: ' + T.tool);
+      T.setTool('move');
+      kk('g'); need(!F3D.modal, 'in Design keys G still went to the frame');
+      space(); await wait(10);
+      need(TGCam3D.keyMode() === '3d', 'Ctrl Space did not switch back to 3D keys');
+      // the chip flips too; the pointer leaving gives Design keys, coming back 3D keys
+      F3D.chip.click(); need(TGCam3D.keyMode() === 'design' && F3D, 'the chip did not switch, or closed the frame');
       el.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.left + 5, clientY: r.top + 5 }));
-      need(document.activeElement === el, 'pointing at the frame did not give it the keys back');
+      need(TGCam3D.keyMode() === '3d', 'pointing at the frame did not give 3D keys');
+      el.dispatchEvent(new PointerEvent('pointerleave', { clientX: r.left - 5, clientY: r.top - 5 }));
+      need(TGCam3D.keyMode() === 'design', 'the pointer leaving did not give Design keys');
+      $('#layerList .ly-row').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      need(F3D, 'a click on the Layers panel closed the frame');
+      el.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.left + 5, clientY: r.top + 5 }));
+      need(TGCam3D.keyMode() === '3d', 'coming back did not give 3D keys');
       const k = (key, more = {}) => { el.dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || (key.length === 1 ? (/[0-9]/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key), bubbles: true, cancelable: true, ...more })); };
       const toolBefore = T.tool;
       k('b'); k('v'); k('p'); await wait(20);

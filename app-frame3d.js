@@ -120,14 +120,17 @@ function f3dEnter(l) {
   el.className = 'f3d-edit';
   el.setAttribute('aria-label', '3D frame: ' + l.name);
   Object.assign(el.style, { position: 'absolute', zIndex: 5, outline: '1px solid #ffa133', cursor: 'default', touchAction: 'none' });
-  const tag = document.createElement('div');
-  Object.assign(tag.style, { position: 'absolute', left: '0', top: '-18px', font: '11px Inter, system-ui, sans-serif', color: '#ffa133', whiteSpace: 'nowrap', pointerEvents: 'none' });
-  el.appendChild(tag);
-  cv.parentElement.appendChild(el);
+  const tag = document.createElement('div'), chip = document.createElement('button'), text = document.createElement('span');
+  Object.assign(tag.style, { position: 'absolute', zIndex: 5, display: 'flex', alignItems: 'center', gap: '6px', font: '11px Inter, system-ui, sans-serif', color: '#ffa133', whiteSpace: 'nowrap', pointerEvents: 'none' });
+  chip.type = 'button'; chip.className = 'f3d-keys';
+  Object.assign(chip.style, { pointerEvents: 'auto', font: 'inherit', padding: '0 6px', height: '16px', borderRadius: '8px', border: '0', cursor: 'pointer' });
+  chip.addEventListener('pointerdown', e => e.stopPropagation());
+  chip.addEventListener('click', e => { e.stopPropagation(); TGCam3D.toggleKeyMode(); });
+  tag.append(chip, text);
+  cv.parentElement.append(el, tag);
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
-  el.addEventListener('pointerenter', () => { const a = document.activeElement; if (!a || a === document.body || !a.closest?.('input, textarea, select, [contenteditable="true"], #pop, dialog')) el.focus({ preventScroll: true }); });      // keys go where the pointer is, as in Blender
-  F3D = { id: l.id, el, tag, sel: new Set(), active: null, modal: null, last: [0, 0], place: '' };
+  F3D = { id: l.id, el, tag, chip, text, sel: new Set(), active: null, modal: null, last: [0, 0], place: '' };
   f3dPlace();
   const cam = TGCam3D.create({ ...l.scene.camera, w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
   F3D.cam = cam;
@@ -136,7 +139,7 @@ function f3dEnter(l) {
     bounds: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects); },
     selected: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects.filter(o => F3D.sel.has(o.id))); },
     selectionCentre: () => f3dCentre(),
-    onKey: f3dKey, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(),
+    onKey: f3dKey, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
   });
   el.focus({ preventScroll: true });
   f3dTag();
@@ -148,7 +151,7 @@ function f3dLeave() {
   const f = F3D;
   if (f.modal) f3dModalEnd(false);
   F3D = null;
-  f.nav.detach(); f.el.remove();
+  f.nav.detach(); f.el.remove(); f.tag.remove();
   cancelAnimationFrame(f.raf);
   for (const k of [...f3dCache.keys()]) if (k.startsWith(f.id + ':')) f3dCache.delete(k);
   draw();
@@ -161,6 +164,7 @@ function f3dPlace() {
   if (key === F3D.place) return;
   F3D.place = key;
   Object.assign(F3D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  Object.assign(F3D.tag.style, { left: x + 'px', top: (y - 20) + 'px' });
 }
 function f3dLoop() {
   if (!F3D) return;
@@ -180,7 +184,7 @@ function f3dCamChanged(cam) {
 }
 function f3dHint(msg = 'Nothing selected: click an object, or A for all') {
   if (!F3D) return;
-  F3D.tag.textContent = msg;
+  F3D.text.textContent = msg;
   clearTimeout(F3D.hintT); F3D.hintT = setTimeout(f3dTag, 2500);
 }
 function f3dTag() {
@@ -191,7 +195,13 @@ function f3dTag() {
   let s = `${view3} ${persp} · ${l ? l.scene.objects.length : 0} objects`;
   if (F3D.sel.size) s += ` · ${F3D.sel.size} selected`;
   if (m) s = f3dModalText(m);
-  F3D.tag.textContent = s;
+  F3D.text.textContent = s;
+  const on3d = TGCam3D.keyMode() === '3d';
+  F3D.chip.textContent = on3d ? '3D keys' : 'Design keys';
+  F3D.chip.title = (on3d ? 'Keys go to the 3D frame' : 'Keys go to the design') + ' — Ctrl Space or click to switch';
+  F3D.chip.setAttribute('aria-pressed', on3d ? 'true' : 'false');
+  Object.assign(F3D.chip.style, { background: on3d ? '#ffa133' : '#5a5a5a', color: on3d ? '#1e1e1e' : '#e6e6e6' });
+  F3D.el.style.outline = on3d ? '1px solid #ffa133' : '1px dashed #8a8a8a';
 }
 const f3dSelObjs = () => { const l = f3dLayer(); return l ? l.scene.objects.filter(o => F3D.sel.has(o.id)) : []; };
 function f3dCentre() {
@@ -436,7 +446,7 @@ function f3dModalEnd(keep) {
   f3dChanged(keep);
 }
 
-document.addEventListener('pointerdown', e => { if (F3D && !F3D.el.contains(e.target) && !e.target.closest?.('#pop')) f3dLeave(); }, true);
+document.addEventListener('pointerdown', e => { if (F3D && e.target === cv) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
 window.addEventListener('keydown', e => {
   if (F3D || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing()) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;

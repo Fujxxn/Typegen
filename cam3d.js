@@ -388,35 +388,64 @@ function attach(el, cam, opts = {}) {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
   ro?.observe(el); fit();
   if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+  const enter = () => setKeyMode('3d', frame), leave = () => { if (!frame.busy()) setKeyMode('design', frame); };
+  const down3d = () => setKeyMode('3d', frame);
+  el.addEventListener('pointerdown', down3d, true);
+  el.addEventListener('pointerenter', enter); el.addEventListener('pointerleave', leave);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('auxclick', onAux);
-  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } } };
+  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode };
   FRAMES.add(frame);
+  KEYS.frame = frame;
+  setKeyMode('3d', frame);
   return {
     frame(b) { if (b) animate(frameBox(cam, b[0], b[1])); },
     detach() {
       FRAMES.delete(frame); ro?.disconnect(); stop();
+      if (KEYS.frame === frame) { KEYS.frame = null; KEYS.mode = 'design'; }
+      el.removeEventListener('pointerdown', down3d, true); el.removeEventListener('pointerenter', enter); el.removeEventListener('pointerleave', leave);
       el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerup', onUp); el.removeEventListener('auxclick', onAux);
     },
   };
 }
-const frameOf = node => { for (const f of FRAMES) if (node && f.el.contains(node)) return f; return null; };
+
+/* ---------------- key modes: 3D keys and Design keys ---------------- */
+const KEYS = { frame: null, mode: 'design' };
+function setKeyMode(mode, frame = KEYS.frame) {
+  if (!frame || KEYS.frame !== frame) return;
+  if (KEYS.mode === mode) return;
+  KEYS.mode = mode;
+  if (frame.onMode) frame.onMode(mode);
+}
+const keyMode = () => KEYS.frame ? KEYS.mode : null;
+const toggleKeyMode = () => setKeyMode(KEYS.mode === '3d' ? 'design' : '3d');
+const isToggle = e => e.code === 'Space' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+const typing = () => { const a = typeof document !== 'undefined' && document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')); };
 if (typeof window !== 'undefined' && window.addEventListener) {
-  const route = kind => e => {
-    const f = frameOf(kind === 'wheel' ? e.target : document.activeElement);
+  window.addEventListener('keydown', e => {
+    const f = KEYS.frame;
     if (!f) return;
+    if (isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggleKeyMode(); return; }
+    if (KEYS.mode !== '3d' && !f.busy()) return;
+    if (typing() && !f.el.contains(document.activeElement)) return;
     e.stopImmediatePropagation();
-    if (kind === 'key' && e.key === 'Escape' && !f.busy()) { f.el.blur(); f.left?.(); e.preventDefault(); return; }
-    f[kind](e);
-  };
-  window.addEventListener('keydown', route('key'), true);
-  window.addEventListener('keyup', route('keyup'), true);
-  window.addEventListener('wheel', route('wheel'), { capture: true, passive: false });
+    if (e.key === 'Escape' && !f.busy()) { e.preventDefault(); f.left?.(); return; }
+    f.key(e);
+  }, true);
+  window.addEventListener('keyup', e => {
+    const f = KEYS.frame;
+    if (!f || isToggle(e) || (KEYS.mode !== '3d' && !f.busy())) return;
+    e.stopImmediatePropagation();
+    f.keyup(e);
+  }, true);
+  window.addEventListener('wheel', e => {
+    for (const f of FRAMES) if (f.el.contains(e.target)) { e.stopImmediatePropagation(); return f.wheel(e); }
+  }, { capture: true, passive: false });
   window.addEventListener('blur', () => { for (const f of FRAMES) f.drop(); });
 }
 
 const TGCam3D = {
   create, update, toScreen, rayAt, pxSize, screenToWorldDelta, begin, drag, setSnap, cancel, wheel, zoomBy, moveTo, step, stopAnim,
-  frameBox, viewAxis, orbitKey, panKey, toggleOrtho, nearestAxisView, axisRot, attach, SETTINGS, AXIS_VIEWS,
+  frameBox, viewAxis, orbitKey, panKey, toggleOrtho, nearestAxisView, axisRot, attach, SETTINGS, AXIS_VIEWS, keyMode, setKeyMode, toggleKeyMode,
   math: { qAxis, qMul, qInv, qUnit, qApply, qAngle, qSlerp, qLookAlong, mApply, mMul, vAngle },
 };
 if (typeof module !== 'undefined') module.exports = TGCam3D; else window.TGCam3D = TGCam3D;
