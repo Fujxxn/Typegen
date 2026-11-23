@@ -195,3 +195,15 @@ test('real materials: texture scale changes the pattern; same input same picture
   assert.equal(s(0.5), s(0.5));
   assert.notEqual(s(0.2), s(0.8));
 });
+test('acrylic and gel tint what is behind them: white turns the colour, black stays black', () => {
+  const a = bars();
+  for (const [t, tint] of [['acrylic', '#86e01a'], ['gel', '#ff3d6e']]) {
+    const o = M.shade(a, W, H, 30, mat(t, { tint })), r = o.refract;
+    assert.ok(r && r.mul, t + ': transmission map');
+    const src = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { const v = (i % W) < 100 ? 255 : 0; src[i * 4] = src[i * 4 + 1] = src[i * 4 + 2] = v; src[i * 4 + 3] = 255; }
+    const out = M.refractOver(src, r), w = at(60, 80) * 4, k = at(150, 80) * 4;
+    const hex = tint.match(/\w\w/g).map(h => parseInt(h, 16)), top = hex.indexOf(Math.max(...hex)), low = hex.indexOf(Math.min(...hex));
+    assert.ok(out[w + top] > out[w + low] + 60, t + ': white behind takes the colour ' + [out[w], out[w + 1], out[w + 2]]);
+    assert.ok(out[k] + out[k + 1] + out[k + 2] < 40, t + ': black behind stays black');
+  }
+});
