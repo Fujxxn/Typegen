@@ -1,6 +1,8 @@
 // Render sheet of the real materials (gold, brushed, patina, carpaint, marble, walnut, jade, leather, concrete, velvet):
 // each shaded on the same hand-drawn mask, written to passes/materials/real-<type>.png and one sheet real-sheet.png.
-// Run: node _test/rigs/real-materials.js [--ppu 30] [--light -0.8]
+// Run: node _test/rigs/real-materials.js [--ppu 30] [--light -0.8] [--all]
+// --all: every material in PRESETS (chrome, liquid, gel, … too) over a striped backdrop, so see-through ones show it
+// (liquid bends it through refractOver); sheet all-sheet.png, pictures all-<type>.png.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.join(__dirname, '..', '..'), M = require(path.join(ROOT, 'material.js'));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? +process.argv[i + 1] : d; };
@@ -29,18 +31,21 @@ function png(px, w, h) {
   const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-const over = (px, bg) => { const o = new Uint8ClampedArray(px.length); for (let i = 0; i < px.length; i += 4) { const a = px[i + 3] / 255; for (let c = 0; c < 3; c++) o[i + c] = px[i + c] * a + bg[c] * (1 - a); o[i + 3] = 255; } return o; };
 
 const out = path.join(ROOT, 'passes', 'materials'); fs.mkdirSync(out, { recursive: true });
-const a = mask(), types = Object.keys(M.REAL), cols = 2, sheet = new Uint8ClampedArray(W * cols * H * Math.ceil(types.length / cols) * 4);
+const ALL = process.argv.includes('--all'), tag = ALL ? 'all' : 'real';
+// backdrop: plain paper, or (--all) paper with dark stripes so clear materials show what is behind them
+const backdrop = () => { const b = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0, s = ALL && ((x + y) % 28) < 5; b[i * 4] = s ? 40 : 236; b[i * 4 + 1] = s ? 44 : 236; b[i * 4 + 2] = s ? 52 : 232; b[i * 4 + 3] = 255; } return b; };
+const comp = (px, bg) => { const o = Uint8ClampedArray.from(bg); const lay = p => { for (let i = 0; i < p.length; i += 4) { const a = p[i + 3] / 255; for (let c = 0; c < 3; c++) o[i + c] = p[i + c] * a + o[i + c] * (1 - a); } }; if (px.refract) lay(M.refractOver(bg, px.refract)); lay(px); return o; };
+const a = mask(), types = ALL ? Object.keys(M.PRESETS) : Object.keys(M.REAL), cols = 2, sheet = new Uint8ClampedArray(W * cols * H * Math.ceil(types.length / cols) * 4);
 const SW = W * cols;
 types.forEach((t, k) => {
   const t0 = Date.now();
-  const px = over(M.shade(a, W, H, ppu, { type: t, depth: 0.6, light, ...M.PRESETS[t] }), [236, 236, 232]);
+  const px = comp(M.shade(a, W, H, ppu, { type: t, depth: 0.6, light, ...M.PRESETS[t] }), backdrop());
   console.log(t.padEnd(9), (Date.now() - t0) + ' ms');
-  fs.writeFileSync(path.join(out, `real-${t}.png`), png(px, W, H));
+  fs.writeFileSync(path.join(out, `${tag}-${t}.png`), png(px, W, H));
   const ox = (k % cols) * W, oy = Math.floor(k / cols) * H;
   for (let y = 0; y < H; y++) sheet.set(px.subarray(y * W * 4, (y + 1) * W * 4), ((oy + y) * SW + ox) * 4);
 });
-fs.writeFileSync(path.join(out, 'real-sheet.png'), png(sheet, SW, H * Math.ceil(types.length / cols)));
-console.log('wrote', path.join(out, 'real-sheet.png'));
+fs.writeFileSync(path.join(out, tag + '-sheet.png'), png(sheet, SW, H * Math.ceil(types.length / cols)));
+console.log('wrote', path.join(out, tag + '-sheet.png'));

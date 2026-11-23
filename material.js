@@ -451,7 +451,9 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
       ro = r0 * (0.85 + 0.3 * st);
     } else if (type === 'patina') {                                            // old copper: tarnished brown, green crust in the hollows
       const tn = fbm(u * 1.1, v * 1.1, 4), crev = 1 - hn;
-      const p = smooth(0.44, 0.6, fbm(u * 1.6 + 7, v * 1.6, 5) * 0.85 + crev * 0.3 + (fbm(u * 7, v * 7, 2) - 0.5) * 0.2);
+      // the crust gathers in the hollows and runs down the surface in streaks (rain), with ragged powdery edges
+      const runs = fbm(u * 3.2 + 7, v * 0.32, 4), blot = fbm(u * 1.6 + 7, v * 1.6, 5);
+      const p = smooth(0.47, 0.66, blot * 0.5 + runs * 0.42 + crev * 0.32 + (fbm(u * 7, v * 7, 2) - 0.5) * 0.24);
       const vc = fbm(u * 6, v * 6, 3), grit = fbm(u * 14, v * 14, 3);
       const dk = 0.25 + 0.55 * tn;
       for (let c = 0; c < 3; c++) {
@@ -460,7 +462,7 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
       }
       me = 1 - p;
       ro = mix(r0 + 0.25 * tn, 0.9, p);
-      b = p * (grit - 0.35) * 1.6 + (1 - p) * (vnoise(u * 30, v * 30) - 0.5) * 0.15;
+      b = p * (grit - 0.35) * 1.6 + (1 - p) * (fbm(u * 18, v * 18, 2) - 0.5) * 0.08;   // (bare copper: only a faint unevenness)
       aux[i] = p;
     } else if (type === 'carpaint') {                                          // metallic paint: flakes, each tipped its own way
       const cx = Math.floor(x / fcell), cy = Math.floor(y / fcell);
@@ -469,24 +471,30 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
     } else if (type === 'marble') {                                            // polished white marble: clouds and veins
       const cl = fbm(u * 1.4, v * 1.4, 4);
       const wv = u * 0.45 + v * 0.25 + 2.6 * fbm(u * 0.6, v * 0.6, 5);
-      const v1 = ridge(wv, 9) * 0.75 + ridge(wv, 2.2) * 0.22;                 // a vein and the soft grey haze round it
-      const v2 = ridge(u * 1.3 - v * 0.9 + 2.2 * fbm(u * 1.6 + 5, v * 1.6, 4), 26) * 0.35;
-      const vn = sat(v1 + v2) * (0.55 + 0.6 * fbm(u * 3 + 2, v * 3, 3));
-      const k0 = 0.86 + 0.14 * cl;
-      c0 = mix(T[0] * k0, T[0] * 0.3, vn); c1 = mix(T[1] * k0, T[1] * 0.32, vn); c2 = mix(T[2] * k0, T[2] * 0.33, vn);
+      // Carrara: soft grey veins that fade in and out, a wide haze round them, and faint branches (not dark cracks)
+      const fade = smooth(0.3, 0.7, fbm(u * 0.9 + 11, v * 0.9, 3));
+      const v1 = (ridge(wv, 4) * 0.5 + ridge(wv, 1.3) * 0.2) * (0.35 + 0.65 * fade);
+      const v2 = ridge(u * 1.3 - v * 0.9 + 2.2 * fbm(u * 1.6 + 5, v * 1.6, 4), 9) * 0.22 * smooth(0.45, 0.7, fbm(u * 1.2 + 3, v * 1.2 + 8, 3));
+      const vn = sat(v1 + v2) * (0.55 + 0.5 * fbm(u * 3 + 2, v * 3, 3));
+      const k0 = 0.88 + 0.12 * cl;
+      c0 = mix(T[0] * k0, T[0] * 0.42, vn); c1 = mix(T[1] * k0, T[1] * 0.45, vn); c2 = mix(T[2] * k0, T[2] * 0.5, vn);   // (veins a cool blue-grey)
       ro = r0 * (0.8 + 0.5 * fbm(u * 4, v * 4, 2)) + vn * 0.05;
     } else if (type === 'walnut') {                                            // lacquered walnut: rings, figure and open pores
-      const g = v * 2.2 + 2.8 * fbm(u * 0.3, v * 0.45, 4) + 1.1 * Math.abs(Math.sin(u * 0.33 + 2 * fbm(u * 0.1 + 4, v * 0.1, 2)))+ 0.1 * fbm(u * 3, v * 3, 2);
-      const ring = g - Math.floor(g), late = smooth(0.55, 0.95, ring) * (1 - smooth(0.97, 1, ring)), fig = fbm(u * 0.5, v * 3, 3);
+      // flat-sawn walnut: close, uneven growth lines that wander, long fine streaks along the grain, darker figure in patches
+      const g = v * 4.6 + 3.4 * fbm(u * 0.28, v * 0.5, 4) + 1.4 * Math.abs(Math.sin(u * 0.3 + 2 * fbm(u * 0.1 + 4, v * 0.1, 2))) + 0.25 * fbm(u * 3, v * 3, 2);
+      const ring = g - Math.floor(g), lw = 0.62 + 0.25 * fbm(u * 0.4 + 9, v * 0.4, 2);   // (each year's late wood its own width)
+      const late = smooth(lw, 0.96, ring) * (1 - smooth(0.975, 1, ring)) * (0.55 + 0.45 * fbm(u * 0.8, v * 0.8 + 5, 2)), fig = fbm(u * 0.5, v * 3, 3);
+      const streak = fbm(u * 0.35, v * 28, 3);
       const pore = smooth(0.8, 0.9, vnoise(u * 3 + 0.5 * vnoise(u, v * 9), v * 110)) * (0.4 + 0.6 * late);
-      const k = mix(1.35, 0.42, late) * (0.8 + 0.4 * fig) * (1 - 0.45 * pore);
+      const k = mix(1.18, 0.6, late) * (0.78 + 0.42 * fig) * (0.88 + 0.24 * streak) * (1 - 0.4 * pore);
       c0 = T[0] * k; c1 = T[1] * k * mix(1, 0.92, late); c2 = T[2] * k * mix(1, 0.85, late);
       b = -pore * 0.5 - late * 0.15;
       ro = mix(r0, 0.75, pore);
     } else if (type === 'jade') {                                              // jade: cloudy, with pale wisps
-      const cl = fbm(u * 1.3, v * 1.3, 5), wi = ridge(u * 0.8 + 2.2 * fbm(u * 0.7 + 3, v * 0.7, 4), 6);
-      const t = sat(cl * 0.8 + wi * 0.35 - 0.15);
-      c0 = mix(T[0] * 0.5, Math.pow(T[0], 0.55), t); c1 = mix(T[1] * 0.5, Math.pow(T[1], 0.55), t); c2 = mix(T[2] * 0.5, Math.pow(T[2], 0.55), t);
+      // nephrite: deep cloudy green, soft pale mist (no bright lines) and a few dark mossy inclusions
+      const cl = fbm(u * 1.3, v * 1.3, 5), wi = ridge(u * 0.8 + 2.2 * fbm(u * 0.7 + 3, v * 0.7, 4), 2.2);
+      const t = sat(cl * 0.95 + wi * 0.14 - 0.22), inc = smooth(0.64, 0.8, fbm(u * 2.6 + 9, v * 2.6, 4)) * 0.3;
+      c0 = mix(T[0] * 0.5, Math.pow(T[0], 0.6), t) * (1 - inc); c1 = mix(T[1] * 0.5, Math.pow(T[1], 0.6), t) * (1 - 0.8 * inc); c2 = mix(T[2] * 0.5, Math.pow(T[2], 0.6), t) * (1 - inc);
       ro = r0 * (0.8 + 0.4 * fbm(u * 5, v * 5, 2));
     } else if (type === 'leather') {                                           // pebbled leather: grains and the creases between them
       worley(u * 8, v * 8);
@@ -497,11 +505,12 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
       ro = mix(r0 * 0.75, 0.85, crease);
       aux[i] = crease;
     } else if (type === 'concrete') {                                          // cast concrete: mottled, specks of stone, air holes
-      const mo = fbm(u * 1.4, v * 1.4, 5), sp = hash(Math.floor(x / 1.4) + 0.5, Math.floor(y / 1.4) + 0.5);
-      let k = 0.78 + 0.38 * mo;
-      if (sp > 0.94) k *= 1.3; else if (sp < 0.05) k *= 0.6;
-      const ph = vnoise(u * 13, v * 13), pd = ph > 0.84 ? smooth(0.84, 0.95, ph) : 0;
-      k *= 1 - 0.65 * pd;
+      // specks of sand and stone (round grains a couple of px across, not square pixels) and round air holes in clusters
+      const mo = fbm(u * 1.4, v * 1.4, 5), sp = vnoise(x / 1.9 + 31, y / 1.9 + 7), sp2 = vnoise(x / 1.3 + 3, y / 1.3 + 50);
+      let k = (0.78 + 0.38 * mo) * (1 + 0.28 * smooth(0.8, 0.9, sp) - 0.32 * smooth(0.2, 0.1, sp2)) * (0.96 + 0.08 * fbm(u * 9, v * 9, 2));
+      worley(u * 2.4, v * 2.4);
+      const pd = (1 - smooth(0.06, 0.13, WF1)) * smooth(0.5, 0.68, vnoise(u * 0.9 + 3, v * 0.9 + 1));
+      k *= 1 - 0.7 * pd;
       c0 = T[0] * k; c1 = T[1] * k; c2 = T[2] * k * 0.98;
       b = (fbm(u * 28, v * 28, 2) - 0.5) * 0.9 - pd * 1.8;
       aux[i] = pd;
@@ -559,6 +568,10 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
       spec = ggx(ndh, ndl, ndv, ro);
       environment(rx, ry, rz, sx, sy, ro, env);
     }
+    if (me > 0) {                                                              // metals reflect a neutral studio, not the blue sky: blue times
+      const L = (env[0] + env[1] + env[2]) / 3, q = 0.7 * me;                 // gold's yellow turns olive, and steel turns blue
+      env[0] = mix(env[0], L * 1.02, q); env[1] = mix(env[1], L, q); env[2] = mix(env[2], L * 0.97, q);
+    }
     const c = [alb[i * 3], alb[i * 3 + 1], alb[i * 3 + 2]], lin = [0, 0, 0];
     for (let ch = 0; ch < 3; ch++) {
       const f0 = mix(0.04, c[ch], me), F = f0 + (1 - f0) * fe * (1 - ro * 0.6), Fl = f0 + (1 - f0) * fh;
@@ -581,10 +594,12 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
         environment(rx, ry, rz, sx, sy, 0.42, env2);
         let metalB = c[ch] * env2[ch] * env2[ch] * 1.1 + ggx(ndh, ndl, ndv, 0.4) * c[ch] * 0.6;
         let fxn = nx + aux[i], fyn = ny + aux2[i]; const fl = Math.hypot(fxn, fyn, nz), fdh = Math.max(0, (fxn * hx + fyn * hy + nz * hz) / fl);
-        metalB += Math.pow(fdh, 260) * 5 * Math.pow(c[ch], 0.35) * (hash(x * 0.37 + 1, y * 0.91) > 0.5 ? 1 : 0.2);   // flakes catching the light
+        // flakes catching the light: many, fine, in the paint's own colour (a broad glitter round the highlight, not white dots)
+        metalB += (Math.pow(fdh, 70) * 1.1 + Math.pow(fdh, 400) * 0.7) * Math.pow(c[ch], 0.6) * (hash(x * 0.37 + 1, y * 0.91) > 0.35 ? 1 : 0.25);
+        const flop = mix(0.3, 1.15, Math.pow(ndv, 1.4));                       // metallic flop: bright face-on, deep and dark toward the edges
         const Fc = 0.04 + 0.96 * fe;
         environment(rx, ry, rz, sx, sy, 0.035, env2);
-        v = (base + metalB) * (1 - Fc) + env2[ch] * env2[ch] * Fc * 1.3 + ggx(ndh, ndl, ndv, 0.05) * (0.04 + 0.96 * fh);
+        v = (base + metalB) * flop * (1 - Fc) + env2[ch] * env2[ch] * Fc * 1.5 + ggx(ndh, ndl, ndv, 0.05) * (0.04 + 0.96 * fh);
       } else if (type === 'walnut') {                                          // lacquer over the wood
         const Fc = 0.04 + 0.96 * fe;
         if (ch === 0) environment(rx, ry, rz, sx, sy, 0.06, env2);
