@@ -101,8 +101,7 @@ function inkBounds(l) {
 // outside the view is skipped, so a canvas of thousands of layers costs only what is in view.
 function layerReach(l) {
   let r = 0;
-  if (l.shadow && l.shadow.on) { const s = layerShadow(l); r += Math.abs(s.x) + Math.abs(s.y) + s.blur * 2; }
-  if (l.outline && l.outline.on) r += layerOutline(l).width * 2;
+  if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2;      // (Layer Style: shadows, glows, strokes)
   if (l.adj && !l.adj.off && l.adj.blur > 0) r += l.adj.blur * 3;
   if (l.material && l.material.type !== 'none') r += 2;
   return r;
@@ -241,8 +240,20 @@ const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 
 const SHADOW_DEF = { on: false, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
 const OUTLINE_DEF = { on: false, color: '#0d99ff', width: 0.3 };
 const ADJ_DEF = { brightness: 100, contrast: 100, saturate: 100, hue: 0, blur: 0, grayscale: 0, invert: 0 };
-const layerShadow = l => ({ ...SHADOW_DEF, ...l.shadow });
-const layerOutline = l => ({ ...OUTLINE_DEF, ...l.outline });
+// The layer's first Drop Shadow and first Stroke (Layer Style, layer scope) in the old shape the canvas code draws:
+// shadow { on, color, opacity, blur, x, y } (x, y: where it falls, units), outline { on, color, width }.
+const fxShadowXY = s => { const a = s.angle * Math.PI / 180; return [-Math.cos(a) * s.distance, Math.sin(a) * s.distance]; };
+function fxSetShadowXY(s, x, y) { s.distance = Math.hypot(x, y); s.angle = Math.atan2(y, -x) * 180 / Math.PI; s.global = false; }
+function layerShadow(l) {
+  const s = fxFirst(l, 'dropShadow');
+  if (!s) return { ...SHADOW_DEF };
+  const [x, y] = fxShadowXY(s);
+  return { on: s.on !== false, color: s.color, opacity: s.opacity, blur: s.size, x, y };
+}
+function layerOutline(l) {
+  const s = fxFirst(l, 'stroke');
+  return s ? { on: s.on !== false, color: s.color, width: s.size } : { ...OUTLINE_DEF };
+}
 const layerAdj = l => ({ ...ADJ_DEF, ...l.adj });
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 // the canvas filter for a layer's adjustments; k = device pixels per unit (blur is given in units)
@@ -883,7 +894,7 @@ function duplicateLayer(id) {
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
-  for (const k of ['relight', 'lightFrom', 'occlude', 'shadow', 'adj', 'outline', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
+  for (const k of ['relight', 'lightFrom', 'occlude', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

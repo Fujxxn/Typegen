@@ -72,9 +72,17 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'shadow', 'outline', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+// a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
+const layerFx = l => ({ element: (l.fx && l.fx.element) || [], layer: (l.fx && l.fx.layer) || [] });
+function fxFirst(l, type, scope = 'layer', make) {
+  let s = layerFx(l)[scope].find(x => x.type === type);
+  if (!s && make) { l.fx = layerFx(l); s = { ...TGLayerFx.make(type), ...make }; l.fx[scope].push(s); }
+  return s || null;
+}
+const fxOn = l => !!(l.fx && (l.fx.element.some(s => s.on !== false) || l.fx.layer.some(s => s.on !== false)));
 const designing = () => font.mode === 'design';
 let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
@@ -92,8 +100,9 @@ function designInk() {
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  if (font.fx && font.fx.length) o.fx = font.fx;
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
@@ -235,10 +244,10 @@ function cleanLook(l, out) {
   if (Array.isArray(l.warp) && l.warp.length === 8 && l.warp.every(v => Number.isFinite(+v)) && l.warp.some(v => +v)) out.warp = l.warp.map(v => clamp(+v, -4000, 4000));      // (free distort: each corner's pull)
   if (Array.isArray(l.mesh) && l.mesh.length === 32 && l.mesh.every(v => Number.isFinite(+v)) && l.mesh.some(v => +v)) out.mesh = l.mesh.map(v => clamp(+v, -3, 3));      // (warp: the 4 × 4 grid's pull, app-transform.js)
   for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
-  const sh = l.shadow;
-  if (sh && typeof sh === 'object') out.shadow = { on: !!sh.on, color: isHex(sh.color) ? sh.color : '#000000', opacity: n(sh.opacity, 0, 1, 0.35), blur: n(sh.blur, 0, 10, 0.5), x: n(sh.x, -10, 10, 0.2), y: n(sh.y, -10, 10, 0.3) };
-  const ol = l.outline;
-  if (ol && typeof ol === 'object') out.outline = { on: !!ol.on, color: isHex(ol.color) ? ol.color : '#0d99ff', width: n(ol.width, 0.01, 5, 0.3) };
+  // Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
+  const fx = l.fx && typeof l.fx === 'object' ? { element: TGLayerFx.clean(l.fx.element), layer: TGLayerFx.clean(l.fx.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
+  if (fx.element.length || fx.layer.length) out.fx = fx;
+  if (Number.isFinite(+l.fill) && +l.fill < 1) out.fill = clamp(+l.fill, 0, 1);      // (fill opacity: fades the content, not its styles)
   const bg = l.bg;                       // a text layer's background (TEXT_BG_DEF in app-text.js)
   if (bg && typeof bg === 'object') out.bg = { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',
     shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
@@ -318,6 +327,7 @@ function cleanDesign(od) {
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
+  if (od.light && typeof od.light === 'object') d.light = TGLayerFx.cleanLight(od.light);      // the global light of Layer Style
   if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 200).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
     x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}) }));
@@ -418,6 +428,7 @@ function deserialize(str) {
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
   f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
   if (o.design) f.design = cleanDesign(o.design);
+  if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }      // the typeface's own styles (every glyph, wherever it is drawn)
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)

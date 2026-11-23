@@ -622,10 +622,10 @@ function visionLightSync() {
     if (!L) continue;
     const m = l.material;
     if (m && m.type && m.type !== 'none' && (m.light !== L.angle || m.lightH !== L.height)) { m.light = L.angle; m.lightH = L.height; }
-    const s = l.shadow;
-    if (s && s.on) {
-      const d = Math.hypot(s.x, s.y) || Math.hypot(SHADOW_DEF.x, SHADOW_DEF.y), x = -Math.cos(L.angle) * d, y = -Math.sin(L.angle) * d;
-      if (Math.abs(s.x - x) > 1e-9 || Math.abs(s.y - y) > 1e-9) { s.x = x; s.y = y; }
+    const s = fxFirst(l, 'dropShadow');      // (Layer Style: its first drop shadow falls away from the picture's light)
+    if (s && s.on !== false) {
+      const d = s.distance || Math.hypot(SHADOW_DEF.x, SHADOW_DEF.y), x = -Math.cos(L.angle) * d, y = -Math.sin(L.angle) * d, [sx, sy] = fxShadowXY(s);
+      if (Math.abs(sx - x) > 1e-9 || Math.abs(sy - y) > 1e-9) fxSetShadowXY(s, x, y);
     }
   }
 }

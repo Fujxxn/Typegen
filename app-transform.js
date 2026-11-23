@@ -44,7 +44,7 @@ function stepTfMode(dir) {
 // in its place, drawn exactly as it shows (letters, outline, background, material, echo), and the picture is transformed.
 // The layer's own turn, slant, opacity, blend, clipping, shadow, flip and adjustments carry over unchanged.
 const TF_RASTER = { distort: 'Distort', persp: 'Perspective', warp: 'Warp' };
-const textPad = l => (l.outline && l.outline.on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, overhanging letters, the background
+const textPad = l => (layerOutline(l).on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, overhanging letters, the background
 async function rasterThen(l, why, then) {
   if (!l || l.kind !== 'text' || l.locked) return;
   if (textEd && textEd.l === l) commitText();

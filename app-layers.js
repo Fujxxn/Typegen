@@ -27,7 +27,7 @@ function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers
 const rowOf = new WeakMap();           // layer -> its row in the panel
 let inkStamp = 0;
 const stampOf = e => e._n || (e._n = ++inkStamp);      // (an id for one worked-out ink: a new one when the ink changes)
-const lyHasFx = l => !!((l.shadow && l.shadow.on) || (l.outline && l.outline.on) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
+const lyHasFx = l => !!(fxOn(l) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
 // what the row shows apart from the ink: name, eye, lock, play, opacity, fx, and (text, pictures) the layer itself
 const rowKey = l => [l.name, l.visible, l.locked, l.paused, l.opacity, lyHasFx(l), l.kind === 'ink' ? l.color || '' : inkJSON(l)].join('\u0001');
 function rowFresh(row, l) {
@@ -587,10 +587,10 @@ function syncTfBar() {
 // Items: Drop shadow, Outline (ink, text), Background (text: a panel behind it), Colour & blur (adjustments), Material (ink, text). An item is on the layer
 // while its object is (l.shadow, l.outline, l.adj, l.material); its switch is .on (shadow, outline) or .off (the others).
 const PROC_ITEMS = [
-  { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!l.shadow, add: l => { l.shadow = { ...SHADOW_DEF, on: true }; }, on: l => l.shadow.on, set: (l, v) => { l.shadow.on = v; } },
-  { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!l.outline, add: l => { l.outline = { ...OUTLINE_DEF, on: true }; }, on: l => l.outline.on, set: (l, v) => { l.outline.on = v; } },
+  { key: 'shadow', name: 'Drop shadow', icon: 'shadow', has: l => !!fxFirst(l, 'dropShadow'), add: l => { const s = fxFirst(l, 'dropShadow', 'layer', { color: SHADOW_DEF.color, opacity: SHADOW_DEF.opacity, blend: 'normal', size: SHADOW_DEF.blur }); fxSetShadowXY(s, SHADOW_DEF.x, SHADOW_DEF.y); }, on: l => fxFirst(l, 'dropShadow').on !== false, set: (l, v) => { fxFirst(l, 'dropShadow').on = v; }, drop: l => { l.fx.layer = l.fx.layer.filter(s => s.type !== 'dropShadow'); } },
+  { key: 'outline', name: 'Outline', icon: 'outline', only: l => l.kind !== 'media', has: l => !!fxFirst(l, 'stroke'), add: l => { fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); }, on: l => fxFirst(l, 'stroke').on !== false, set: (l, v) => { fxFirst(l, 'stroke').on = v; }, drop: l => { l.fx.layer = l.fx.layer.filter(s => s.type !== 'stroke'); } },
   { key: 'lightFrom', name: 'Light from picture', icon: 'light', only: l => l.kind !== 'media', has: l => !!l.lightFrom,
-    add: l => { l.lightFrom = { on: true }; if (!(l.material && l.material.type && l.material.type !== 'none') && !(l.shadow && l.shadow.on)) toast('Light from picture lights a material or a drop shadow: add one of them too', 4000); },
+    add: l => { l.lightFrom = { on: true }; if (!(l.material && l.material.type && l.material.type !== 'none') && !layerShadow(l).on) toast('Light from picture lights a material or a drop shadow: add one of them too', 4000); },
     on: l => l.lightFrom.on, set: (l, v) => { l.lightFrom.on = v; } },
   { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
@@ -679,7 +679,7 @@ function processorRows(l, ink) {
     const sw = mk('button', { className: 'ly-btn', type: 'button', title: on ? 'Switch off' : 'Switch on', innerHTML: `<svg viewBox="0 0 16 16">${on ? PI.eyeon : PI.eyeoff}</svg>` });
     sw.onclick = () => { checkpoint(); it.set(l, !on); propDone(); };
     const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Remove this effect', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
-    rm.onclick = () => { checkpoint(); delete l[it.key]; propDone(); };
+    rm.onclick = () => { checkpoint(); if (it.drop) it.drop(l); else delete l[it.key]; propDone(); };
     const open = procOpen.has(it.key);
     const fold = mk('button', { className: 'proc-fold', type: 'button', title: (open ? 'Hide' : 'Show') + ' the settings of ' + it.name }, pIcon(it.icon, it.name));
     fold.setAttribute('aria-expanded', open ? 'true' : 'false'); fold.setAttribute('aria-label', it.name);
@@ -701,17 +701,17 @@ function processorRows(l, ink) {
 }
 function procSettings(key, l) {
   if (key === 'shadow') {
-    const sh = l.shadow;
+    const sh = fxFirst(l, 'dropShadow'), xy = () => fxShadowXY(sh);
     return [pRow('colour', 'Colour', pColor(() => sh.color, v => { sh.color = v; }, 'Shadow colour')),
       pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(sh.opacity * 100), v => { sh.opacity = v / 100; }, pct),
-      pSlider('blur', 'Blur', 0, 3, 0.02, () => sh.blur, v => { sh.blur = v; }, pxOf),
-      pSlider('offx', 'Offset X', -2, 2, 0.02, () => sh.x, v => { sh.x = v; }, pxOf),
-      pSlider('offy', 'Offset Y', -2, 2, 0.02, () => sh.y, v => { sh.y = v; }, pxOf)];
+      pSlider('blur', 'Blur', 0, 3, 0.02, () => sh.size, v => { sh.size = v; }, pxOf),
+      pSlider('offx', 'Offset X', -2, 2, 0.02, () => xy()[0], v => fxSetShadowXY(sh, v, xy()[1]), pxOf),
+      pSlider('offy', 'Offset Y', -2, 2, 0.02, () => xy()[1], v => fxSetShadowXY(sh, xy()[0], v), pxOf)];
   }
   if (key === 'outline') {
-    const ol = l.outline;
+    const ol = fxFirst(l, 'stroke');
     return [pRow('colour', 'Colour', pColor(() => ol.color, v => { ol.color = v; }, 'Outline colour')),
-      pSlider('width', 'Width', 0.02, 2, 0.02, () => ol.width, v => { ol.width = v; }, pxOf)];
+      pSlider('width', 'Width', 0.02, 2, 0.02, () => ol.size, v => { ol.size = v; }, pxOf)];
   }
   if (key === 'bg') {
     const b = (l.bg = { ...TEXT_BG_DEF, ...l.bg }), u = (icon, title, k, min, max) => pSlider(icon, title, min, max, 0.02, () => b[k], v => { b[k] = v; }, pxOf);

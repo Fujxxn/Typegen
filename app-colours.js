@@ -86,8 +86,8 @@ function colourNow() {
   const l = currentLayer();
   if (colourTarget === 'bg') { const b = font.design.bg || '#ffffff'; return { ok: true, hex: b === 'transparent' ? '#ffffff' : b }; }
   if (colourTarget === 'fill') return l.kind === 'media' ? { ok: false, why: 'Pictures have no fill colour' } : { ok: true, hex: l.color || '#111111' };
-  if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: (l.outline && l.outline.color) || OUTLINE_DEF.color };
-  return { ok: true, hex: (l.shadow && l.shadow.color) || SHADOW_DEF.color };
+  if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: layerOutline(l).color };
+  return { ok: true, hex: layerShadow(l).color };
 }
 // live: true while the picker is dragged (one undo step for the whole drag, taken at its start)
 function applyColour(hex, live) {
@@ -97,8 +97,8 @@ function applyColour(hex, live) {
   const l = currentLayer();
   if (colourTarget === 'bg') font.design.bg = hex;
   else if (colourTarget === 'fill') l.color = hex;
-  else if (colourTarget === 'outline') { l.outline = { ...OUTLINE_DEF, ...l.outline, color: hex, on: true }; }
-  else l.shadow = { ...SHADOW_DEF, ...l.shadow, color: hex, on: true };
+  else if (colourTarget === 'outline') { const s = fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); s.color = hex; s.on = true; }
+  else { const s = fxFirst(l, 'dropShadow', 'layer', { color: SHADOW_DEF.color, opacity: SHADOW_DEF.opacity, blend: 'normal', size: SHADOW_DEF.blur }); if (!s.distance) fxSetShadowXY(s, SHADOW_DEF.x, SHADOW_DEF.y); s.color = hex; s.on = true; }
   draw();
   if (!live) { useRecent(hex); scheduleSave(); renderLayers(); }
 }

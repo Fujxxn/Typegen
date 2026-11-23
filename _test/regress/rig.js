@@ -901,7 +901,7 @@
       const out = at(0.5, -3.6), inside = at(-5, -0.5);      // (off the grid lines)
       need(out.every(c => c > 230), 'clipped: the picture shows outside the ink ' + out);
       need(inside[0] > 150 && inside[2] < 200 && Math.abs(inside[0] - inside[1]) > 40, 'clipped: the picture is not inside the ink ' + inside);
-      T.setLayer(ink.id, { color: '#222222', outline: { on: true, color: '#ffd400', width: 0.35 }, shadow: { on: true, color: '#000000', opacity: 0.45, blur: 0.4, x: 0.25, y: 0.4 } });
+      T.setLayer(ink.id, { color: '#222222', fx: { element: [], layer: TGLayerFx.fromOld({ on: true, color: '#000000', opacity: 0.45, blur: 0.4, x: 0.25, y: 0.4 }, { on: true, color: '#ffd400', width: 0.35 }) } });      // (Layer Style: the old shadow and outline as styles)
       // the whole drawing in view, whatever the window size (the dump run's window is smaller than the screenshot's)
       v.user = true; v.z = Math.min(24, ($('#cv').width / devicePixelRatio - 320) / 20); v.x = ($('#cv').width / devicePixelRatio - 300) / 2; v.y = $('#cv').height / devicePixelRatio / 2; T.refresh();
       const all = $('#cv').getContext('2d').getImageData(0, 0, $('#cv').width, $('#cv').height).data;
@@ -915,7 +915,7 @@
       need(at(0.5, -6.5).join() !== '255,255,255', 'the canvas background did not change');
       res.layers = T.design.layers.map(l => l.kind + (l.clip ? '+clip' : '') + (l.color ? ' ' + l.color : ''));
       const json = JSON.parse(T.serialize());
-      need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].outline.on, 'the look is not saved');
+      need(json.design.bg === '#fff8ee' && json.design.layers[1].clip && json.design.layers[0].fx.layer.some(s => s.type === 'stroke' && s.on), 'the look is not saved');
       T.setTool('move'); T.selectLayer(ink.id);
       const cards = $$('#lyProps .proc-card:not(.off) .proc-head .ly-ico').map(e => e.dataset.label);
       need(cards.includes('Drop shadow') && cards.includes('Outline'), 'the Processor does not show the drop shadow and the outline: ' + cards);
@@ -1037,7 +1037,7 @@
       const add = name => { const b = $$('#pop button').find(x => x.textContent.includes(name)); need(b, 'the Processor has no "' + name + '" to add'); b.click(); };
       add('Drop shadow');
       $$('#lyProps .ly-add')[0].click(); add('Material');
-      need(tl.shadow && tl.shadow.on && tl.material && tl.material.type === 'chrome', 'the Processor did not add a shadow and a material');
+      need(T.layerShadow(tl).on && tl.material && tl.material.type === 'chrome', 'the Processor did not add a shadow and a material');
       T.refresh(); await wait(400); T.refresh();
       res.materialRendered = !!document.querySelector('canvas') && tl.material.type;
       // Colours: the fill of the selected text
@@ -1048,7 +1048,7 @@
       need(T.design.layers.find(l => l.kind === 'text').color !== '#e01e5a', 'undo did not take the colour back');
       $('#dRedo').click();
       const o = JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'text');
-      need(o && o.text === 'Hello\nType' && o.material && o.shadow && Math.round(o.size * 30) === 120, 'the text layer is not saved whole');
+      need(o && o.text === 'Hello\nType' && o.material && o.fx && o.fx.layer.some(s => s.type === 'dropShadow') && Math.round(o.size * 30) === 120, 'the text layer is not saved whole');
       T.selectLayer(T.design.layers.find(l => l.kind === 'text').id); T.setTool('text');
       res.ok = true;
     } else if (scene === 'windows-robust') {
@@ -1536,6 +1536,33 @@
       res.rot = l.rot;      // (pointer still held: the screenshot shows the pill mid-turn)
       res.ok = true;
       done();
+    } else if (scene === 'fxold') {
+      // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
+      const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };
+      const old = { app: 'typegen', version: 1, name: 'fx old', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lfx1', bg: '#ffffff', layers: [
+        { id: 'Lfx1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-8, -4, 8, 6] }], paths: [],
+          shadow: { on: true, color: '#112233', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 }, outline: { on: true, color: '#0d99ff', width: 0.3 } },
+        { id: 'Mfx2', kind: 'text', name: 'Text', visible: true, locked: false, opacity: 1, text: 'Hi', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 4,
+          shadow: { on: false, color: '#000000', opacity: 0.5, blur: 0.2, x: 0.1, y: 0.1 } }] } };
+      await T.openProject(JSON.stringify(old)); await wait(150);
+      const [ink, txt] = T.design.layers;
+      need(ink.fx && ink.fx.layer.length === 2, 'ink fx.layer ' + JSON.stringify(ink.fx));
+      need(ink.fx.layer[0].type === 'dropShadow' && ink.fx.layer[1].type === 'stroke', 'ink styles ' + ink.fx.layer.map(s => s.type));
+      need(Math.abs(ink.fx.layer[0].angle - 123.69) < 0.01 && ink.fx.layer[0].color === '#112233', 'shadow carried over ' + JSON.stringify(ink.fx.layer[0]));
+      need(ink.fx.layer[1].size === 0.3 && ink.fx.layer[1].position === 'outside', 'outline carried over');
+      need(ink.shadow === undefined && ink.outline === undefined, 'old keys still there');
+      need(txt.fx && txt.fx.layer.length === 1 && txt.fx.layer[0].on === false, 'text shadow ' + JSON.stringify(txt.fx));
+      const shadow = T.layerShadow(ink);
+      need(Math.abs(shadow.x - 0.2) < 1e-9 && Math.abs(shadow.y - 0.3) < 1e-9 && shadow.blur === 0.5 && shadow.on, 'layerShadow ' + JSON.stringify(shadow));
+      const saved = JSON.parse(T.projectJSON());
+      const sl = saved.design.layers[0];
+      need(sl.fx && !sl.shadow && !sl.outline, 'saved ' + JSON.stringify(Object.keys(sl)));
+      T.font.fx = [TGLayerFx.make('colorOverlay')]; T.design.light = { angle: 90, altitude: 40 };
+      const again = JSON.parse(T.projectJSON());
+      need(again.fx && again.fx[0].type === 'colorOverlay' && again.design.light.angle === 90, 'typeface fx / light saved');
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      need(T.font.fx.length === 1 && T.design.light.altitude === 40 && T.design.layers[0].fx.layer.length === 2, 'round trip');
+      res.ok = true;
     } else if (scene === 'tftext') {
       // transform modes on a text layer (app-transform.js): Rotate and Skew keep it live text; Distort, Perspective and Warp
       // (and Ctrl / Ctrl Alt on a corner) ask to rasterize first. Cancel keeps the text; Rasterize puts a picture of it in its place
@@ -2269,7 +2296,7 @@
       need(!('_depthView' in JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id)), 'the depth view is saved with the project');
       // Cut out subject: a copy above with the near part only; the menu comes back for it with its sliders
       const n0 = T.design.layers.length;
-      l.shadow = { on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
+      l.fx = { element: [], layer: TGLayerFx.fromOld({ on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 }, null) };
       await menu();
       item('Cut out').click(); await wait(150);
       need(T.design.layers.length === n0 + 1, 'Cut out did not add a layer');
@@ -2279,8 +2306,8 @@
       const cut = T.mediaFrame(top);
       need(cut && px(cut, 0.5, 0.05)[3] === 0 && px(cut, 0.5, 0.95)[3] === 255, 'the cut-out layer does not keep only the near (bottom) part: ' + (cut && [px(cut, 0.5, 0.05)[3], px(cut, 0.5, 0.95)[3]]));
       need(cut.width === 2400 && cut.height === 1800, 'the cut-out copy lost resolution: ' + cut.width + ' x ' + cut.height);
-      top.shadow.on = false;
-      need(l.shadow.on, 'switching the cut-out copy\'s shadow off switched the original\'s off too');
+      top.fx.layer[0].on = false;
+      need(l.fx.layer[0].on, 'switching the cut-out copy\'s shadow off switched the original\'s off too');
       // the Farthest slider (in the menu that came back) narrows the kept part, on the cut-out layer only
       need(popOpen() && /\u2713/.test(item('Keep only the near part').textContent), 'the menu did not come back for the cut-out layer');
       const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
@@ -2678,7 +2705,7 @@
       const blob0 = T.MEDIA.get(l.media.id).blob;
       const txt = newTextLayer('Hi', 100, 100);
       txt.material = { ...LT.newMaterial(), type: 'plastic' };
-      txt.shadow = { ...SHADOW_DEF, on: true, x: 0.2, y: 0.3 };
+      txt.fx = { element: [], layer: TGLayerFx.fromOld({ ...SHADOW_DEF, on: true, x: 0.2, y: 0.3 }, null) };
       font.design.layers.push(txt);
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       const relightMenu = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Relight'); if (!r) throw new Error(scene + ': no Relight row'); r.click(); await until(() => popOpen() && item('Light on'), 15000, 'the Relight menu did not open'); };
@@ -2714,8 +2741,8 @@
       need(lf && lf.only(txt) && !lf.only(l), 'no Light from picture effect for text (or it is offered on a picture)');
       checkpoint(); lf.add(txt); draw(); await wait(50);
       need(Math.abs(txt.material.light - 0.5) < 1e-9 && Math.abs(txt.material.lightH - 0.6) < 1e-9, 'the text material did not take the light: ' + txt.material.light + ' / ' + txt.material.lightH);
-      const d0 = Math.hypot(0.2, 0.3), d1 = Math.hypot(txt.shadow.x, txt.shadow.y);
-      need(Math.abs(d1 - d0) < 1e-6 && txt.shadow.x * Math.cos(0.5) + txt.shadow.y * Math.sin(0.5) < -0.9 * d0, 'the drop shadow does not fall away from the light: ' + txt.shadow.x + ',' + txt.shadow.y);
+      const ts = T.layerShadow(txt), d0 = Math.hypot(0.2, 0.3), d1 = Math.hypot(ts.x, ts.y);
+      need(Math.abs(d1 - d0) < 1e-6 && ts.x * Math.cos(0.5) + ts.y * Math.sin(0.5) < -0.9 * d0, 'the drop shadow does not fall away from the light: ' + ts.x + ',' + ts.y);
       l.relight.angle = 2.0; draw();
       need(Math.abs(txt.material.light - 2.0) < 1e-9, 'the text did not follow a change of the picture light');
       l.flipX = true; draw();
