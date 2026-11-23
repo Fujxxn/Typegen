@@ -893,6 +893,7 @@ const slantTan = () => Math.tan(font.style.slant * Math.PI / 180);
 // (SIDE_MS), the save comes when the pen lifts (endDrag -> flushDeferred). A plain draw() call always paints at once
 // and replaces a paint still waiting for its frame.
 let frameReq = 0, sideAt = 0, previewDirty = false, saveDirty = false;
+let drawDefer = false;      // (true while a value field's input event is handled: its draw() waits for the next frame, app-fx.js)
 const tilesDirty = new Set(), SIDE_MS = 100;
 function drawSoon() {
   if (frameReq) return;

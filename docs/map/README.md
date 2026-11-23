@@ -25,7 +25,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 110 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
-| `material.js` | 858 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
+| `material.js` | 860 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 596 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
@@ -41,8 +41,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layerfx.js` | 397 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
-| `app.js` | 979 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
-| `app-canvas.js` | 338 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
+| `app.js` | 980 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app-canvas.js` | 339 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 725 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 768 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
@@ -71,8 +71,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-fx.js` | 574 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 420 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-fx.js` | 620 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
+| `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -168,10 +168,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### material.js
 
-  - 174–246  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
-  - 247–326  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
-  - 327–414  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
-  - 415–858  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(444 lines)_
+  - 175–247  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
+  - 248–327  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
+  - 328–415  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
+  - 416–860  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(445 lines)_
 
 ### growth.js
 
@@ -256,14 +256,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 525–568  history & persistence  _(44 lines)_
 - 569–887  geometry: glyph -> contours  _(319 lines)_
   - 674–887  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 888–979  change notifications  _(92 lines)_
-  - 890–979  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(90 lines)_
+- 888–980  change notifications  _(93 lines)_
+  - 890–980  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
 - 6–101  glyph overview (left panel)  _(96 lines)_
-- 102–338  editor canvas  _(237 lines)_
-  - 128–338  the canvas background: kept in its own canvas, copied in each frame  _(211 lines)_
+- 102–339  editor canvas  _(238 lines)_
+  - 128–339  the canvas background: kept in its own canvas, copied in each frame  _(212 lines)_
 
 ### app-pointer.js
 
@@ -529,19 +529,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-fx.js
 
-- 10–176  drawing  _(167 lines)_
-- 177–574  the Layer Style window  _(398 lines)_
-  - 499–518  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
-  - 519–561  what the keys open: the thing under the pointer  _(43 lines)_
-  - 562–568  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
-  - 569–574  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
+- 10–222  drawing  _(213 lines)_
+  - 20–222  live values: while a setting is dragged, styles are worked out smaller, then at full size on release  _(203 lines)_
+- 223–620  the Layer Style window  _(398 lines)_
+  - 545–564  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
+  - 565–607  what the keys open: the thing under the pointer  _(43 lines)_
+  - 608–614  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
+  - 615–620  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
 
 ### app-stack.js
 
-- 13–420  the modifier stack  _(408 lines)_
-  - 162–250  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(89 lines)_
-  - 251–329  a modifier's controls: a small window beside Properties  _(79 lines)_
-  - 330–420  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
+- 13–471  the modifier stack  _(459 lines)_
+  - 162–301  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(140 lines)_
+  - 302–380  a modifier's controls: a small window beside Properties  _(79 lines)_
+  - 381–471  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
 
 ### app-essentials.js
 

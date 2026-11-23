@@ -7,8 +7,9 @@
       lit from inside with a glow, plastic is a flat colour with one sharp highlight,
       polycarbon is clear tinted hard plastic: see-through where thin, deeper in colour where thick, edges lit
       from inside (its alpha is below the ink's, so what is behind it shows through).
-   Coordinates: x right, y down, z toward the viewer. */
-(() => {
+   Coordinates: x right, y down, z toward the viewer.
+   Written as a factory (TGMaterialFactory) so its source can also run in a worker (app-stack.js shades there). */
+function TGMaterialFactory() {
 'use strict';
 
 const sat = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -854,5 +855,6 @@ function refractOver(src, r) {
 }
 
 const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH, REAL };
-if (typeof module !== 'undefined') module.exports = TGMaterial; else window.TGMaterial = TGMaterial;
-})();
+return TGMaterial;
+}
+if (typeof module !== 'undefined') module.exports = TGMaterialFactory(); else window.TGMaterial = TGMaterialFactory();

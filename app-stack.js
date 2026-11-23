@@ -184,8 +184,9 @@ function stkMemo(key, make) {
 }
 const stkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const stkFrom = (data, w, h) => { const c = stkCanvas(w, h); c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); return c; };
-// one modifier pass over an RGBA crop (k: device px per unit) -> { canvas, ox, oy } (where the crop's corner landed), or null
-function stkLookPass(data, w, h, s, k, l) {
+// one modifier pass over an RGBA crop (k: device px per unit) -> { canvas, ox, oy } (where the crop's corner landed), or null;
+// later: true for a quick Material shown while the real one is worked out in the background (stkMatLater)
+function stkLookPass(data, w, h, s, k, l, forExport) {
   if (s.type === 'adj') {
     const a = { ...ADJ_DEF, ...s.a }, f = filterOf({ adj: a }, k);
     if (f === 'none') return null;
@@ -195,30 +196,80 @@ function stkLookPass(data, w, h, s, k, l) {
     return { canvas: c, ox: pad, oy: pad };
   }
   if (s.type !== 'material' && s.type !== 'growth') return null;
-  const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') : '');
+  const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
+  if (s.type === 'material' && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {
+    const r = stkMatLater(key, data, w, h, s.m, k);
+    if (r) return r;
+  }
   return stkMemo(key, () => (s.type === 'material' ? stkMaterial(data, w, h, s.m, k) : stkGrowth(data, w, h, s, k, l)));
 }
-// Material: everything above it is the shape it shades (its colours give way to the material's)
-function stkMaterial(data, w, h, m, k) {
+// Material: everything above it is the shape it shades (its colours give way to the material's). Split in three so the
+// shading itself can run in the worker: stkMatPlan (the mask, worked out at most 90 px a unit and 2 MP, then stretched),
+// TGMaterial.shade, stkMatPut (the shaded pixels as a canvas of the crop's size plus the material's reach)
+function stkMatPlan(data, w, h, m, k, most = 2e6) {
   const pad = Math.ceil(TGMaterial.padFor(m, 0) * k), W = w + 2 * pad, H = h + 2 * pad;
-  const q = Math.min(1, 90 / k, Math.sqrt(2e6 / (W * H))), sw = Math.max(1, Math.round(W * q)), sh = Math.max(1, Math.round(H * q));      // (worked out at most 90 px a unit and 2 MP, then stretched)
+  const q = Math.min(1, 90 / k, Math.sqrt(most / (W * H))), sw = Math.max(1, Math.round(W * q)), sh = Math.max(1, Math.round(H * q));
   const small = stkCanvas(sw, sh), g = small.getContext('2d', { willReadFrequently: true });
   g.drawImage(stkFrom(data, w, h), pad * q, pad * q, w * q, h * q);
   const src = g.getImageData(0, 0, sw, sh).data, alpha = new Uint8ClampedArray(sw * sh);
   for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
-  const px = TGMaterial.shade(alpha, sw, sh, k * q, m);
-  g.putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, sw * sh * 4), sw, sh), 0, 0);
-  if (q === 1) return { canvas: small, ox: pad, oy: pad };
-  const c = stkCanvas(W, H), cg = c.getContext('2d');
-  cg.imageSmoothingEnabled = true; cg.drawImage(small, 0, 0, W, H);
-  return { canvas: c, ox: pad, oy: pad };
+  return { pad, W, H, q, sw, sh, alpha, k: k * q, small };
+}
+function stkMatPut(p, px) {
+  const small = p.small || stkCanvas(p.sw, p.sh);
+  small.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, p.sw * p.sh * 4), p.sw, p.sh), 0, 0);
+  if (p.q === 1) return { canvas: small, ox: p.pad, oy: p.pad };
+  const c = stkCanvas(p.W, p.H), cg = c.getContext('2d');
+  cg.imageSmoothingEnabled = true; cg.drawImage(small, 0, 0, p.W, p.H);
+  return { canvas: c, ox: p.pad, oy: p.pad };
+}
+function stkMaterial(data, w, h, m, k, most) {
+  const p = stkMatPlan(data, w, h, m, k, most);
+  return stkMatPut(p, TGMaterial.shade(p.alpha, p.sw, p.sh, p.k, m));
+}
+// a big Material on screen: shaded in a worker (built from TGMaterialFactory's source); meanwhile a quick one on a few
+// pixels is shown. When the worker is done the result is kept (STK_MEMO) and the canvas painted again. null: no worker
+// (tests run on the page: ?regress), shade here
+let stkMatWorker, stkMatSeq = 0;
+const STK_MAT_FLYING = new Map();      // key -> seq
+function stkMatLater(key, data, w, h, m, k) {
+  if (stkMatWorker === undefined) {
+    stkMatWorker = null;
+    if (!/[?&]regress/.test(location.search) || /[?&]matworker=on/.test(location.search)) {
+      try {
+        const src = `const M = (${TGMaterialFactory})();\nonmessage = e => { const j = e.data; let px = null; try { px = M.shade(j.alpha, j.sw, j.sh, j.k, j.m); } catch (er) { /* shaded on the page instead */ } postMessage({ seq: j.seq, px }, px ? [px.buffer] : []); };`;
+        stkMatWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+        stkMatWorker.onerror = () => { stkMatWorker = null; STK_MAT_FLYING.clear(); drawSoon(); };
+      } catch (e) { stkMatWorker = null; }
+    }
+  }
+  if (!stkMatWorker) return null;
+  if (!STK_MAT_FLYING.has(key)) {
+    const p = stkMatPlan(data, w, h, m, k), seq = ++stkMatSeq;
+    p.small = null;
+    STK_MAT_FLYING.set(key, seq);
+    while (STK_MAT_FLYING.size > 4) STK_MAT_FLYING.delete(STK_MAT_FLYING.keys().next().value);      // (dropped: an old value no longer on show)
+    const done = e => {
+      if (e.data.seq !== seq) return;
+      stkMatWorker.removeEventListener('message', done);
+      if (STK_MAT_FLYING.get(key) !== seq) return;
+      STK_MAT_FLYING.delete(key);
+      if (!e.data.px) return drawSoon();
+      stkMemo(key, () => stkMatPut(p, e.data.px));
+      drawSoon();
+    };
+    stkMatWorker.addEventListener('message', done);
+    stkMatWorker.postMessage({ seq, alpha: p.alpha, sw: p.sw, sh: p.sh, k: p.k, m: JSON.parse(JSON.stringify(m)) }, [p.alpha.buffer]);
+  }
+  return { ...stkMaterial(data, w, h, m, k, 0.06e6), later: true };
 }
 // Growth: parts grown from the skeleton of everything above it, in the modifier's colour (the layer's by default); holes
 // are cut out of it
 function stkGrowth(data, w, h, s, k, l) {
   const pad = Math.ceil(Math.max(w, h) * 0.25 + 4), W = w + 2 * pad, H = h + 2 * pad;
-  // (read at a fixed size in layer units, at most GROW_PX px and 60 px a unit, as the layer's own Growth: the same parts at any zoom)
-  const q = Math.min(GROW_PX / Math.max(W, H), 60 / k), mw = Math.max(1, Math.round(W * q)), mh = Math.max(1, Math.round(H * q));
+  // (read at a fixed size in layer units, at most GROW_PX px and 60 px a unit, as the layer's own Growth: the same parts at any
+  // zoom; GROW_PX_QUICK while a value is dragged)
+  const q = Math.min((fxLive.on ? GROW_PX_QUICK : GROW_PX) / Math.max(W, H), 60 / k), mw = Math.max(1, Math.round(W * q)), mh = Math.max(1, Math.round(H * q));
   const src = stkFrom(data, w, h), mc = stkCanvas(mw, mh), mg = mc.getContext('2d', { willReadFrequently: true });
   mg.drawImage(src, pad * q, pad * q, w * q, h * q);
   const md = mg.getImageData(0, 0, mw, mh).data, alpha = new Uint8ClampedArray(mw * mh);
