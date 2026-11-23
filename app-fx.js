@@ -47,8 +47,8 @@ const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family 
 // works on the result of the passes before it)
 const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
 // how far one pass reaches past what it is given (units): a Layer Style list, or one of Typegen's own effects as a modifier
-const fxListReach = a => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0]) : TGLayerFx.reach(a));
-const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s]) : 0), 0) : 0);
+const fxListReach = (a, l) => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0], l) : TGLayerFx.reach(a));
+const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s], l) : 0), 0) : 0);
 const fxFill = l => (l.fill == null ? 1 : l.fill);
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat
 // outside stroke, the content at full fill
@@ -140,10 +140,10 @@ function fxBoundsOf(l) {
 function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill(l), extraKey = '', bounds = fxBoundsOf(l)) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1;
   // (the reach is rounded up to 64 px steps, so a size or distance being changed keeps the box, and the passes kept for it)
-  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + fxListReach(a), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
+  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + fxListReach(a, l), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
-  const whole = lists.some(a => a.length === 1 && a[0].type === 'growth');
+  const whole = lists.some(a => a.length === 1 && (a[0].type === 'growth' || a[0].type === 'volume'));
   // The box must not move with the view, or every pan step is a new cache key and the styles are worked out again each
   // frame: a layer whose whole box fits the budget is worked out whole; a bigger one is cut to the view grown to a
   // 512 px grid (counted from the layer's origin, t.e / t.f), so its key changes once per 512 px of panning

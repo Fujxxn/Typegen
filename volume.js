@@ -1,0 +1,173 @@
+/* Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline
+   traced from the pixels, extruded with a round bevel (TGMesh3D.extrude), turned in 3D and drawn in WebGL2 with a soft
+   studio light. The front face keeps the original pixels (a brush's grain, a text's colours); the sides and the bevel
+   take the side colour, lit. Used by the Volume modifier (app-volume.js) on drawing and text layers, outside 3D frames.
+   - mesh(alpha, w, h, opts): the extruded mesh in the crop's pixels (y up, front face at z = depth / 2).
+   - render(mesh, face, w, h, opts): -> { canvas, ox, oy } (where the crop's corner landed on the canvas), or null.
+   No app state; needs TGGrowth (outline) and TGMesh3D. */
+(function () {
+'use strict';
+const DEF = { depth: 20, bevel: 3, round: 3, tilt: 18, turn: -24, persp: 35, light: 135, height: 45, shine: 35, side: '' };
+const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
+// settings: depth and bevel in % of the shape's larger side, angles in degrees, persp / shine in %, side: '' = auto
+function clean(v) {
+  v = v && typeof v === 'object' ? v : {};
+  const hex = s => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
+  return { depth: num(v.depth, 0, 200, DEF.depth), bevel: num(v.bevel, 0, 50, DEF.bevel), round: Math.round(num(v.round, 0, 8, DEF.round)),
+    tilt: num(v.tilt, -89, 89, DEF.tilt), turn: num(v.turn, -89, 89, DEF.turn), persp: num(v.persp, 0, 100, DEF.persp),
+    light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '' };
+}
+
+/* ---------------- the mesh ---------------- */
+// alpha: w x h (0..255); traced at most `most` px on its longer side. Returns { pos, nrm, idx, front } or null
+function mesh(alpha, w, h, opts, most = 640) {
+  const o = clean(opts), S = Math.max(w, h), q = Math.min(1, most / S);
+  let a = alpha, aw = w, ah = h;
+  if (q < 1) {      // (box-averaged down: the outline is traced on fewer pixels)
+    aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q));
+    a = new Uint8ClampedArray(aw * ah);
+    const sum = new Float32Array(aw * ah), cnt = new Float32Array(aw * ah);
+    for (let y = 0; y < h; y++) { const ty = Math.min(ah - 1, (y * q) | 0); for (let x = 0; x < w; x++) { const j = ty * aw + Math.min(aw - 1, (x * q) | 0); sum[j] += alpha[y * w + x]; cnt[j]++; } }
+    for (let i = 0; i < a.length; i++) a[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+  }
+  // (a one-pixel empty border, so a shape touching the crop's edge still closes)
+  const bw = aw + 2, bh = ah + 2, b = new Uint8ClampedArray(bw * bh);
+  for (let y = 0; y < ah; y++) b.set(a.subarray(y * aw, y * aw + aw), (y + 1) * bw + 1);
+  const ppu = q < 1 ? aw / w : 1, paths = TGGrowth.outline(b, bw, bh, { x0: -1 / ppu, y0: -1 / ppu, ppu });
+  const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2);
+  const rings = TGMesh3D.flattenPaths(paths, 0.6 / ppu).map(r => soften(r, bev).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
+  if (!rings.length) return null;
+  const m = TGMesh3D.extrude(rings, { extrude: Math.max(0, D / 2 - bev), bevelDepth: bev, bevelResolution: bev > 0 ? o.round : 0, offset: -bev });
+  if (!m.idx.length) return null;
+  return { pos: m.pos, nrm: m.nrm, idx: m.idx, front: Math.max(D / 2, 1e-3) };
+}
+
+// sharp corners rounded off by about the bevel (Chaikin's corner cutting on points spaced a third of it apart), so the
+// bevel's inset never folds over itself at a sharp inner corner (its miters would shoot out as spikes)
+function soften(r, bev) {
+  if (!(bev > 0)) return r;
+  const step = bev / 3, pts = [];
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let j = 0; j < n; j++) pts.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]);
+  }
+  let cur = pts;
+  for (let it = 0; it < 3 && cur.length < 40000; it++) {
+    const nx = [];
+    for (let i = 0; i < cur.length; i++) { const a = cur[i], b = cur[(i + 1) % cur.length]; nx.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+    cur = nx;
+  }
+  const out = [cur[0]];      // (thinned back to about a sixth of the bevel apart)
+  for (const p of cur) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= bev / 6) out.push(p); }
+  return out.length >= 3 ? out : r;
+}
+
+/* ---------------- WebGL2 ---------------- */
+let gl = null, cv = null, prog = null, failed = false;
+const VS = `#version 300 es
+in vec3 p; in vec3 n; in vec2 uv; in float f;
+uniform vec2 sz; out vec3 vn; out vec2 vuv; out float vf;
+void main() { vn = n; vuv = uv; vf = f; gl_Position = vec4(p.x / sz.x * 2.0 - 1.0, 1.0 - p.y / sz.y * 2.0, p.z, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vn; in vec2 vuv; in float vf; uniform sampler2D tex; uniform vec3 side; uniform vec3 L; uniform float shine;
+out vec4 o;
+void main() {
+  vec3 N = normalize(gl_FrontFacing ? vn : -vn);
+  vec4 t = texture(tex, vuv);
+  vec3 face = t.a > 0.0 ? t.rgb / t.a : side;
+  vec3 base = mix(side, mix(side, face, t.a), vf);
+  float d = max(dot(N, L), 0.0), amb = 0.42 + 0.18 * N.y;
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float sp = pow(max(dot(N, H), 0.0), 40.0) * shine * (1.0 - 0.6 * vf);
+  float lit = vf > 0.5 ? mix(1.0, amb + 0.62 * d, 0.35) : amb + 0.62 * d;
+  o = vec4(base * lit + sp, 1.0);
+}`;
+function setup() {
+  if (gl || failed) return gl;
+  try {
+    cv = document.createElement('canvas');
+    gl = cv.getContext('webgl2', { antialias: true, premultipliedAlpha: true, alpha: true, preserveDrawingBuffer: true });
+    if (!gl) throw new Error('no webgl2');
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  } catch (e) { gl = null; failed = true; }
+  return gl;
+}
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+// the side colour when none is set: the face's own average colour, darker
+function autoSide(face, w, h) {
+  let r = 0, g = 0, b = 0, n = 0;
+  const step = Math.max(1, ((w * h) / 20000) | 0) * 4;
+  for (let i = 0; i < face.length; i += step) { const a = face[i + 3]; if (a > 128) { r += face[i]; g += face[i + 1]; b += face[i + 2]; n++; } }
+  if (!n) return [0.2, 0.2, 0.2];
+  return [r, g, b].map(c => (c / n / 255) * 0.62);
+}
+// The mesh turned (tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
+// strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
+function render(m, face, w, h, opts, most = 8192) {
+  if (!m || !setup()) return null;
+  const o = clean(opts), S = Math.max(w, h), cx = w / 2, cy = -h / 2;
+  const tx = o.tilt * Math.PI / 180, ty = o.turn * Math.PI / 180, ct = Math.cos(tx), st = Math.sin(tx), cu = Math.cos(ty), su = Math.sin(ty);
+  const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3;
+  const P = new Float32Array(N * 3), Nr = new Float32Array(N * 3), UV = new Float32Array(N * 2), F = new Float32Array(N);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const turn = (x, y, z) => { const y2 = y * ct - z * st, z2 = y * st + z * ct; return [x * cu + z2 * su, y2, -x * su + z2 * cu]; };
+  for (let i = 0; i < N; i++) {
+    const x = m.pos[i * 3] - cx, y = m.pos[i * 3 + 1] - cy, z = m.pos[i * 3 + 2];
+    const [X, Y, Z] = turn(x, y, z), s = dist / (dist - (Z - m.front));
+    const sx = cx + X * s, sy = -(cy + Y * s);      // (screen: y down)
+    P[i * 3] = sx; P[i * 3 + 1] = sy; P[i * 3 + 2] = Z;
+    const nn = turn(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]);
+    Nr[i * 3] = nn[0]; Nr[i * 3 + 1] = nn[1]; Nr[i * 3 + 2] = nn[2];
+    UV[i * 2] = m.pos[i * 3] / w; UV[i * 2 + 1] = -m.pos[i * 3 + 1] / h;
+    F[i] = m.nrm[i * 3 + 2] > 0.999 && z > -1e-6 ? 1 : 0;      // (the front cap; with no depth the only cap, at z = 0)
+    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+  }
+  const pad = 2, ox = Math.ceil(pad - x0), oy = Math.ceil(pad - y0);
+  let W = Math.ceil(x1 - x0 + 2 * pad), H = Math.ceil(y1 - y0 + 2 * pad);
+  const k = Math.min(1, most / Math.max(W, H), (gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096) / Math.max(W, H));
+  W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
+  const zr = Math.max(z1 - z0, 1e-6);
+  for (let i = 0; i < N; i++) { P[i * 3] = (P[i * 3] + ox) * k; P[i * 3 + 1] = (P[i * 3 + 1] + oy) * k; P[i * 3 + 2] = 0.98 - 1.96 * (P[i * 3 + 2] - z0) / zr; }
+  cv.width = W; cv.height = H;
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(0, 0, 0, 0); gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
+  gl.useProgram(prog);
+  const bufs = [], attr = (name, data, size) => {
+    const loc = gl.getAttribLocation(prog, name); if (loc < 0) return;
+    const b = gl.createBuffer(); bufs.push(b);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+  };
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  attr('p', P, 3); attr('n', Nr, 3); attr('uv', UV, 2); attr('f', F, 1);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+  const la = o.light * Math.PI / 180, le = o.height * Math.PI / 180;
+  const L = [Math.cos(le) * Math.cos(la), Math.cos(le) * Math.sin(la), Math.sin(le)];      // (angle as Photoshop's light: 135 = from the top left)
+  gl.uniform2f(gl.getUniformLocation(prog, 'sz'), W, H);
+  gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
+  gl.uniform3fv(gl.getUniformLocation(prog, 'side'), o.side ? hexRGB(o.side) : autoSide(face, w, h));
+  gl.uniform3fv(gl.getUniformLocation(prog, 'L'), L);
+  gl.uniform1f(gl.getUniformLocation(prog, 'shine'), o.shine / 100);
+  gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  out.getContext('2d').drawImage(cv, 0, 0);
+  gl.bindVertexArray(null); gl.deleteVertexArray(vao); bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(ib); gl.deleteTexture(tex);
+  return { canvas: out, ox: ox * k, oy: oy * k, k };
+}
+
+const TGVolume = { DEF, clean, mesh, render, available: () => !!setup() };
+if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
+})();

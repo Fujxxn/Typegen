@@ -2039,6 +2039,58 @@
       T.applyPreset('Font'); T.applyPreset('Lettering'); T.applyPreset('Photoshop'); T.applyPreset('Design');
       T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
       res.ok = true;
+    } else if (scene === 'volume') {
+      // Volume (app-volume.js, volume.js): the modifier gives a drawing and a text layer real depth outside 3D frames: added
+      // from Add modifier › Surface as one undo step, its controls (looks, sliders), the shape grows sides past its own
+      // outline in a darker colour, Front with no depth gives the layer back, saved in the project, a Drop Shadow after it
+      const need = (ok, msg) => { if (!ok) throw new Error('volume: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lv1', bg: '#ffffff', layers: [
+        { id: 'Lv1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.2, pts: [-9, -3, -3, 3] }, { w: 2.2, pts: [-9, 3, -3, -3] }], paths: [] },
+        { id: 'Lv2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: 1, y: -3 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const add = () => document.querySelector('#lyProps .stk-add');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { add().click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name + ': ' + [...lib.querySelectorAll('.stk-tile')].map(b => b.textContent)); t.click(); await wait(60); };
+      const count = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0, dark = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[3 + i] > 0 && d[i] + d[i + 1] + d[i + 2] < 700) ink++; if (d[i + 3] > 0 && Math.max(d[i], d[i + 1], d[i + 2]) < 150 && d[i] + d[i + 1] + d[i + 2] > 30) dark++; } return { ink, dark, w: c.width, h: c.height }; };
+      need(!!window.TGVolume, 'TGVolume is not loaded');
+      res.gl = TGVolume.available();
+      const before = count();
+      for (const i of [0, 1]) {
+        T.selectLayer(lay(i).id); T.renderProps(); await wait(30);
+        const h0 = T.hist.length;
+        await pick('Volume');
+        need(stk(i).length === 1 && stk(i)[0].type === 'volume', 'Volume was not added to ' + lay(i).name + ': ' + JSON.stringify(stk(i)));
+        need(T.hist.length === h0 + 1, 'adding made ' + (T.hist.length - h0) + ' undo steps');
+        need(pop() && !pop().hidden && pop().querySelectorAll('.vfield').length >= 9, 'its controls are missing');
+        need(pop().querySelectorAll('.vol-looks button').length === 6, 'the looks are missing');
+        esc(); await wait(10);
+      }
+      T.refresh(); await wait(50);
+      const solid = count();
+      res.before = before; res.solid = solid;
+      need(res.gl, 'no WebGL2 in this run');
+      need(solid.ink > before.ink * 1.08, 'the sides added no ink: ' + JSON.stringify([before, solid]));
+      need(solid.dark > before.dark + 200, 'no darker sides: ' + before.dark + ' -> ' + solid.dark);
+      // Front with no depth: the layer as it was (within the trace's edge)
+      for (const i of [0, 1]) Object.assign(stk(i)[0].v, { tilt: 0, turn: 0, persp: 0, depth: 0, bevel: 0 });
+      T.refresh(); await wait(50);
+      const flat = count();
+      res.flat = flat;
+      need(Math.abs(flat.ink - before.ink) < before.ink * 0.12 && flat.dark < 2000, 'Front, no depth is not the layer: ' + JSON.stringify([before, flat]));
+      for (const i of [0, 1]) stk(i)[0].v = TGVolume.clean({ depth: 40, tilt: 20, turn: -30, persp: 45 });
+      // saved and loaded back
+      const json = T.projectJSON();
+      await T.openProject(json); await wait(150);
+      need(stk(1).length === 1 && stk(1)[0].v.depth === 40 && stk(1)[0].v.turn === -30, 'Volume did not load back: ' + JSON.stringify(stk(1)));
+      // a Drop Shadow after it falls from the solid shape
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      await pick('Drop Shadow'); esc(); await wait(10);
+      need(stk(1)[1].type === 'dropShadow', 'Drop Shadow did not go after Volume');
+      T.refresh(); await wait(50);
+      res.shadowed = count();
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;

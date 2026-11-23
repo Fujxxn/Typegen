@@ -244,7 +244,7 @@ function cleanGrowth(g, n) {
 }
 // The modifier stack (app-stack.js): Layer Style effects as layerfx.js cleans them, and Typegen's own effects as modifiers,
 // their settings under one key (Colour & blur: a, Material: m, Growth: g), cleaned as the layer's own are.
-const STACK_LOOKS = { adj: 'a', material: 'm', growth: 'g' };
+const STACK_LOOKS = { adj: 'a', material: 'm', growth: 'g', volume: 'v' };
 function cleanStackList(list) {
   const out = [];
   for (const s of Array.isArray(list) ? list : []) {
@@ -252,6 +252,7 @@ function cleanStackList(list) {
     if (!s || typeof s !== 'object') continue;
     const key = STACK_LOOKS[s.type];
     if (!key) { const c = TGLayerFx.cleanStack([s])[0]; if (c) out.push(c); continue; }
+    if (s.type === 'volume') { out.push({ type: 'volume', on: s.on !== false, v: TGVolume.clean(s.v) }); continue; }
     const o = {};
     cleanLook({ [s.type]: s[key] }, o);
     const v = o[s.type];
