@@ -69,6 +69,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `layerfx.js` | 119 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -486,3 +487,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–31  boot  _(26 lines)_
+
+### layerfx.js
+
+  - 14–119  the styles  _(106 lines)_
