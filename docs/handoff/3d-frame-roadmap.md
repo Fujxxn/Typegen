@@ -16,11 +16,11 @@ and checked against the installed Blender 5.2 where it can run headless. Files: 
 - Live link: an object made from a layer follows that layer (app-frame3d-link.js)
 - Move / rotate / scale gizmos (app-frame3d-gizmo.js); Join, Apply transforms, Set Origin, Convert to Mesh (app-frame3d-ops.js)
 - Blender's interface in the frame, in Typegen's look: header menus, tool shelf, navigation gizmo; can be switched off (app-frame3d-ui.js)
+- Images as Planes: a picture layer or picture files as textured planes, Blender's size and facing; Shadeless (app-frame3d-planes.js; gl3d.js textured path)
 - Shadows from the sun, an invisible ground that catches them, Photo match (other session: app-frame3d-match.js, photomatch.js)
 
 ## Next, in order
-1. Pictures as textured planes (a picture layer into the scene, Blender's Images as Planes)
-2. Parent (Ctrl P)
-3. Modifiers: Array, Mirror, Solidify
-4. Materials: emission and transparency
-5. Edit mode: points, edges, faces
+1. Parent (Ctrl P)
+2. Modifiers: Array, Mirror, Solidify
+3. Materials: emission and transparency
+4. Edit mode: points, edges, faces
