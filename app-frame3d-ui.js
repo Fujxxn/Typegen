@@ -159,15 +159,14 @@ function f3dBallDraw() {
 function f3dUiSync() {
   const u = F3D && F3D.ui;
   if (!u) return;
-  const w = F3D.el.clientWidth, h = F3D.el.clientHeight, sideW = F3D.side ? F3D.side.offsetWidth + 8 : 0, room = w - sideW;
+  const w = F3D.el.clientWidth, h = F3D.el.clientHeight;
   const showHdr = w >= 260 && h >= 160, below = showHdr ? 38 : 8;
   u.hdr.style.display = showHdr ? '' : 'none';
-  u.shelf.style.display = h >= below + 150 && room >= 200 ? '' : 'none';
-  u.nav.style.display = room >= 180 && h >= below + 90 ? '' : 'none';
+  u.shelf.style.display = h >= below + 150 && w >= 200 ? '' : 'none';
+  u.nav.style.display = w >= 180 && h >= below + 90 ? '' : 'none';
   Object.assign(u.hdr.style, { left: '8px', top: '8px' });
   Object.assign(u.shelf.style, { left: '8px', top: below + 'px' });
-  Object.assign(u.nav.style, { right: (8 + sideW) + 'px', top: below + 'px' });
-  if (F3D.side) F3D.side.style.top = below + 'px';
+  Object.assign(u.nav.style, { right: '8px', top: below + 'px' });
   const t = f3dUiTool();
   for (const b of u.toolBtns) b.classList.toggle('on', b.dataset.tool === t);
   f3dBallDraw();

@@ -104,9 +104,9 @@ function f3dNewEnd(d) {
 function f3dNewOverlay() {
   const b = f3dNewBox(drag), x = Math.round(view.x + b.x * view.z) + 0.5, y = Math.round(view.y + b.y * view.z) + 0.5;
   ctx.save();
-  ctx.strokeStyle = '#ffa133'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
   ctx.strokeRect(x, y, Math.round(b.w * view.z), Math.round(b.h * view.z));
-  ctx.setLineDash([]); ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#ffa133';
+  ctx.setLineDash([]); ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
   ctx.fillText(`3D frame ${Math.round(b.w * Z100)} × ${Math.round(b.h * Z100)}`, x, y - 5);
   ctx.restore();
 }
@@ -166,9 +166,9 @@ function f3dEnter(l) {
   const el = document.createElement('div');
   el.className = 'f3d-edit';
   el.setAttribute('aria-label', '3D frame: ' + l.name);
-  Object.assign(el.style, { position: 'absolute', zIndex: 5, outline: '1px solid #ffa133', cursor: 'default', touchAction: 'none' });
+  Object.assign(el.style, { position: 'absolute', zIndex: 5, outline: '1px solid #0d99ff', cursor: 'default', touchAction: 'none' });
   const tag = document.createElement('div'), chip = document.createElement('button'), text = document.createElement('span');
-  Object.assign(tag.style, { position: 'absolute', zIndex: 5, display: 'flex', alignItems: 'center', gap: '6px', font: '11px Inter, system-ui, sans-serif', color: '#ffa133', whiteSpace: 'nowrap', pointerEvents: 'none' });
+  Object.assign(tag.style, { position: 'absolute', zIndex: 5, display: 'flex', alignItems: 'center', gap: '6px', font: '11px Inter, system-ui, sans-serif', color: '#0d99ff', whiteSpace: 'nowrap', pointerEvents: 'none' });
   chip.type = 'button'; chip.className = 'f3d-keys';
   Object.assign(chip.style, { pointerEvents: 'auto', font: 'inherit', padding: '0 6px', height: '16px', borderRadius: '8px', border: '0', cursor: 'pointer' });
   chip.addEventListener('pointerdown', e => e.stopPropagation());
@@ -367,15 +367,15 @@ function f3dTag() {
   F3D.chip.textContent = on3d ? '3D keys' : 'Design keys';
   F3D.chip.title = (on3d ? 'Keys go to the 3D frame' : 'Keys go to the design') + ' — Ctrl Space or click to switch';
   F3D.chip.setAttribute('aria-pressed', on3d ? 'true' : 'false');
-  Object.assign(F3D.chip.style, { background: on3d ? '#ffa133' : '#5a5a5a', color: on3d ? '#1e1e1e' : '#e6e6e6' });
+  Object.assign(F3D.chip.style, { background: on3d ? '#0c77d8' : '#5a5a5a', color: on3d ? '#ffffff' : '#e6e6e6' });
   const fit = !!F3D.fit;
   // four corners pointing out (full screen) / in (back to the design); the lit icon is the lock
   const ico = fit ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4';
   F3D.fitBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ico}"/></svg>`;
   F3D.fitBtn.title = fit ? 'Full screen, locked: click to go back' : 'Full screen: fit the frame to the view and lock it there';
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
-  Object.assign(F3D.fitBtn.style, { background: fit ? '#ffa133' : '#5a5a5a', color: fit ? '#1e1e1e' : '#e6e6e6' });
-  F3D.el.style.outline = on3d ? '1px solid #ffa133' : '1px dashed #8a8a8a';
+  Object.assign(F3D.fitBtn.style, { background: fit ? '#0c77d8' : '#5a5a5a', color: fit ? '#ffffff' : '#e6e6e6' });
+  F3D.el.style.outline = on3d ? '1px solid #0d99ff' : '1px dashed #8a8a8a';
   for (const p of F3D_PLUGINS) if (p.tag) p.tag();
 }
 const f3dSelObjs = () => { const l = f3dLayer(); return l ? l.scene.objects.filter(o => F3D.sel.has(o.id)) : []; };
