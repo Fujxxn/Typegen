@@ -868,12 +868,14 @@
       const matReady = async l => { for (let t = 0; t < 4000 && !(T.matImage(l) && T.matImage(l).canvas); t += 25) await wait(25); need(T.matImage(l) && T.matImage(l).canvas, 'no material picture'); await wait(30); };      // (no refresh here: it rebuilds the ink and the picture goes stale)
       T.setLayer(il.id, { material: { type: 'bone', depth: 0.6, light: -0.8 } }); T.refresh(); await matReady(il);
       const live = region(), nPaths = il.paths.length, nParts = T.growthPaths(il).length;
-      // the Bake button is in the Growth settings
+      // the Bake button is in the Growth settings (Layer Style window, Typegen group)
       T.setTool('move'); T.selectLayer(il.id); T.refresh(); await wait(40);
-      const fold = $$('#lyProps .proc-fold').find(b => b.getAttribute('aria-label') === 'Growth');
-      need(fold, 'no Growth effect in Properties');
-      if (fold.getAttribute('aria-expanded') !== 'true') { fold.click(); await wait(40); }
-      need($$('#lyProps button').some(b => /^Bake/.test(b.getAttribute('aria-label') || '')), 'no Bake button in the Growth settings');
+      T.openFx({ kind: 'layer', layer: il }); await wait(40);
+      const gname = $$('#fxDlg .fxdlg-name').find(b => b.textContent === 'Growth');
+      need(gname, 'no Growth effect in the Layer Style window');
+      gname.click(); await wait(40);
+      need($$('#fxDlg button').some(b => /^Bake/.test(b.getAttribute('aria-label') || b.title || '')), 'no Bake button in the Growth settings');
+      T.closeFx(true); await wait(20);
       T.growBake(il); T.refresh(); await wait(60);
       const il2 = T.design.layers.find(l => l.id === il.id);
       need(!il2.growth, 'the layer still has its growth after baking');
