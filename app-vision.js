@@ -733,8 +733,8 @@ function surfacePlace(pic, u, v, text) {
   const b = boxOf(t), base = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
   t.warp = Q.flatMap((c, i) => [c[0] - base[i][0], c[1] - base[i][1]]);
   const plane = { a: p.a, b: p.b, c: p.c };
-  t._surf = { layer: pic.id, plane };    // (remembered for Hide behind nearer things; saved only once that is on)
-  if (t.occlude) t.occlude = { layer: pic.id, plane };
+  t.plane = { layer: pic.id, plane, occlude: !!(t.occlude || (t.plane && t.plane.occlude)) };      // (attached: its corners follow the surface from now on, app-depthfx.js)
+  delete t._surf; delete t.occlude;
   surfFlash = { pic, region: p.region, until: performance.now() + 1000 };
   setTimeout(() => draw(), 1050);
   designSel = t.id;
@@ -743,6 +743,11 @@ function surfacePlace(pic, u, v, text) {
   return t;
 }
 function occludeMenu(t, x, y) {
+  if (t.plane) {
+    openPop([{ label: 'Hide behind nearer things', checked: !!t.plane.occlude, hint: 'Leave the text out where the photo is nearer than the surface (a pole, a person in front)',
+      run: () => { checkpoint(); t.plane.occlude = !t.plane.occlude; propDone(); occludeMenu(t, x, y); } }], x, y, false, 'surfMenu');
+    return;
+  }
   const s = t.occlude || t._surf;
   if (!s) return;
   openPop([{ label: 'Hide behind nearer things', checked: !!t.occlude, hint: 'Leave the text out where the photo is nearer than the surface (a pole, a person in front)',
@@ -771,7 +776,7 @@ function nearMask(pic, plane) {
 // called by paintWarped (app-design.js) on the text drawn through its corners, before it goes on the canvas: g has the
 // canvas's transform (design units)
 function occludeCut(g, t) {
-  const o = t.occlude, pic = o && font.design.layers.find(x => x.id === o.layer);
+  const o = t.plane && t.plane.occlude ? t.plane : t.occlude, pic = o && font.design.layers.find(x => x.id === o.layer);
   if (!pic || !pic.visible || pic.kind !== 'media') return;
   const nm = nearMask(pic, o.plane);
   if (!nm) return;

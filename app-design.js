@@ -275,6 +275,7 @@ function filterOf(l, k) {
 // renderer and fxPaint apply them); fxScope: the style scopes paintLayer applies (a clip group's base: element only).
 let fxNoFx = false, fxScope = null;
 function paintLayer(c, l, forExport, plain) {
+  if (l.plane && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
   if (!plain && !fxNoFx && fxWants(l, fxScope || ['typeface', 'element', 'layer'])) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
@@ -405,7 +406,7 @@ function paintWarped(c, l, forExport, k) {
     const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
-  if (l.occlude && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
+  if ((l.occlude || (l.plane && l.plane.occlude)) && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (!fxNoFx) c.globalAlpha *= l.opacity;
@@ -954,7 +955,7 @@ function duplicateLayer(id) {
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
-  for (const k of ['relight', 'lightFrom', 'occlude', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
+  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

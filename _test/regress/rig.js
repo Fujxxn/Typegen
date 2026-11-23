@@ -3452,6 +3452,65 @@
       need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'plane') {
+      // Plane Projection (app-depthfx.js): a layer placed on a surface stays attached to it (l.plane): retyping keeps its perspective,
+      // moving it slides it along the surface (further = narrower), a picture can be placed too; a turn or a Distort / Perspective
+      // detaches it (corners kept); a hidden photo leaves it as it was; a deleted photo drops the attachment.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('plane: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(1000, 750, '#95a5a6', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      need(await detectDepth(l), 'no depth');
+      const t = newTextLayer('MMMMMMMM', l.x + l.w * 0.1, l.y - l.h * 0.3);
+      t.color = '#000000';
+      font.design.layers.push(t);
+      T.refresh(); await wait(50);
+      t.size *= 0.4 * l.w / boxOf(t).w; T.refresh(); await wait(50);
+      need(surfacePlace(l, 0.4, 0.6, t), 'placing failed');
+      T.refresh(); await wait(50);
+      need(t.plane && t.plane.layer === l.id && t.plane.plane && Number.isFinite(t.plane.plane.a), 'no attachment: ' + JSON.stringify(t.plane));
+      need(Array.isArray(t.warp) && t.warp.length === 8, 'no corners');
+      const ratio = () => { const q = worldQuad(t); return Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]); };
+      const sides = () => { const q = worldQuad(t); return Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) / Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]); };
+      const r0 = ratio(), s0 = sides();
+      t.text = 'MMMMMMMMMMMM'; T.refresh(); await wait(50);
+      need(t.warp.every(Number.isFinite), 'retyping left NaN corners');
+      need(Math.abs(ratio() - r0) < 0.02 * r0 + 0.01, 'retyping changed the perspective: ' + r0 + ' -> ' + ratio());
+      need(sides() < s0 * 0.85, 'retyping did not widen the text on the surface: ' + s0 + ' -> ' + sides());
+      const r1 = ratio(), wide = () => { const q = worldQuad(t); return Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]); }, w1 = wide();
+      t.y -= l.h * 0.25; T.refresh(); await wait(50);
+      need(wide() < w1 * 0.95, 'moving up the floor (further away) did not make it smaller: ' + w1 + ' -> ' + wide());
+      need(Math.abs(ratio() - r1) < 0.05, 'moving changed how it leans: ' + r1 + ' -> ' + ratio());
+      const qc = worldQuad(t), cy = qc.reduce((s, c) => s + c[1], 0) / 4, b = boxOf(t);
+      need(Math.abs(cy - (b.y + b.h / 2)) < l.h * 0.03, 'the text is not centred where it was moved to');
+      // a hidden photo: nothing throws, corners kept
+      const w0 = JSON.stringify(t.warp);
+      l.visible = false; T.refresh(); await wait(50);
+      need(t.plane && JSON.stringify(t.warp) === w0, 'hiding the photo changed the text');
+      l.visible = true; T.refresh(); await wait(50);
+      // a picture on the surface
+      await T.addMediaFiles([await pic(200, 100, '#c0392b', 'Sign')], [0, 0]);
+      const p2 = T.design.layers.find(x => x.kind === 'media' && x !== l);
+      await until(() => T.MEDIA.get(p2.media.id)?.status === 'ready', 15000, 'the sign did not load');
+      need(surfacePlace(l, 0.5, 0.7, p2), 'placing the picture failed');
+      T.refresh(); await wait(50);
+      need(p2.plane && p2.plane.layer === l.id && Array.isArray(p2.warp), 'the picture is not attached');
+      // detaching: a perspective transform on the picture, a turn on the text
+      T.setTool('move'); T.selectLayer(p2.id); setTfMode('persp', p2); await wait(30);
+      need(!p2.plane && Array.isArray(p2.warp), 'Perspective did not detach the picture (corners kept)');
+      tfEnd(false);
+      const wk = JSON.stringify(t.warp);
+      t.rot = 10; T.refresh(); await wait(50);
+      need(!t.plane && JSON.stringify(t.warp) === wk, 'a turn did not detach the text');
+      delete t.rot;
+      // a deleted photo drops the attachment
+      need(surfacePlace(l, 0.4, 0.6, t), 'placing again failed');
+      font.design.layers.splice(font.design.layers.indexOf(l), 1); T.refresh(); await wait(50);
+      need(!t.plane && Array.isArray(t.warp), 'the attachment outlived its photo');
+      res.ok = true;
     } else if (scene === 'surface' || scene === 'surface-curved') {
       // Text on a surface (app-vision.js). surface: stub depth = a floor (near at the bottom) with a near disc at (0.75, 0.5); a click on
       // the floor sets the text's perspective corners (narrower at the top, centred on the click), one undo step; Hide behind nearer
@@ -3511,7 +3570,7 @@
       };
       need(inkAt(0.75, 0.5) > 100 && inkAt(0.4, 0.5) > 100, 'the text does not cover both test points before hiding');
       item('Hide behind nearer things').click(); await wait(100);
-      need(t.occlude && t.occlude.layer === l.id && t.occlude.plane && Number.isFinite(t.occlude.plane.a), 'Hide behind nearer things did not set the occlusion: ' + JSON.stringify(t.occlude));
+      need(t.plane && t.plane.occlude && t.plane.layer === l.id && Number.isFinite(t.plane.plane.a), 'Hide behind nearer things did not set the occlusion: ' + JSON.stringify(t.plane));
       need(inkAt(0.75, 0.5) === 0, 'the text still shows over the nearer disc');
       need(inkAt(0.4, 0.5) > 100, 'the text is hidden on the floor too');
       // the hidden area follows the picture
@@ -3519,7 +3578,7 @@
       need(inkAt(0.75, 0.5) === 0, 'the hidden area did not move with the picture (sampled where the disc is now)');
       // saved
       const proj = JSON.parse(T.serialize()), pt = proj.design.layers.find(x => x.id === t.id);
-      need(pt.occlude && pt.occlude.layer === l.id && Array.isArray(pt.warp), 'the occlusion or the corners were not saved: ' + JSON.stringify(pt.occlude));
+      need(pt.plane && pt.plane.occlude && pt.plane.layer === l.id && Array.isArray(pt.warp), 'the occlusion or the corners were not saved: ' + JSON.stringify(pt.plane));
       // the picture goes: the occlusion switches off quietly
       font.design.layers.splice(font.design.layers.indexOf(l), 1); T.refresh(); await wait(50);
       need(inkAt(0.85, 0.5) > 100 || inkAt(0.75, 0.5) > 100, 'with the picture gone the text is still hidden');

@@ -34,6 +34,7 @@ function setTfMode(m, l = selMedia()) {
   if (!l || l.locked) return;
   if (typeof setTool === 'function' && tool !== 'move') setTool('move');
   tfBegin(l);
+  if (m !== 'free' && l.plane && typeof planeDetach === 'function') { planeDetach(l); toast('Taken off the surface: it keeps its corners'); }      // (a hand-made distortion replaces the surface's)
   if (l.kind === 'text' && TF_RASTER[m]) { draw(); return rasterThen(l, m, nl => setTfMode(m, nl)); }      // (Distort, Perspective, Warp need the text as a picture; a No stays in Free transform)
   tfMode = m;
   toast(`${tfModeName(m)}: ${TF_TIPS[m]}`);

@@ -228,10 +228,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-vision.js:499 | `if (k === 'Enter') selEnd('mask');` |
 | `Escape` | app-vision.js:500 | `else if (k === 'Escape') selEnd(null);` |
 | `Backspace` `Delete` | app-vision.js:501 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
-| `Enter` | app-vision.js:1066 | `if (k === 'Enter') eraseRun();` |
-| `Escape` | app-vision.js:1067 | `else if (k === 'Escape') eraseEnd();` |
-| `]` | app-vision.js:1068 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
-| `[` | app-vision.js:1069 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
+| `Enter` | app-vision.js:1071 | `if (k === 'Enter') eraseRun();` |
+| `Escape` | app-vision.js:1072 | `else if (k === 'Escape') eraseEnd();` |
+| `]` | app-vision.js:1073 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
+| `[` | app-vision.js:1074 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `depthMask` `mask` | app-seethru.js:173 | `const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') \|\| k === 'depthMask' \|\| k === 'mask' ?…` |
 | `ArrowDown` `ArrowUp` | app-commands.js:98 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
 | `Enter` | app-commands.js:99 | `else if (e.key === 'Enter') { e.preventDefault(); if (cmdShown[cmdSel]) cmdRun(cmdShown[cmdSel]); }` |

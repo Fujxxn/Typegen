@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
@@ -276,6 +276,11 @@ function cleanLook(l, out) {
   const oc = l.occlude;                  // text on a surface, hidden where the picture is nearer (app-vision.js)
   if (oc && typeof oc === 'object' && typeof oc.layer === 'string' && /^[\w-]{1,40}$/.test(oc.layer) && oc.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+oc.plane[k])))
     out.occlude = { layer: oc.layer, plane: { a: n(oc.plane.a, -50, 50, 0), b: n(oc.plane.b, -50, 50, 0), c: n(oc.plane.c, -50, 50, 0) } };
+  const pl = l.plane;                    // laid on a photo's surface (app-depthfx.js)
+  if (pl && typeof pl === 'object' && typeof pl.layer === 'string' && /^[\w-]{1,40}$/.test(pl.layer) && pl.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+pl.plane[k]))) {
+    out.plane = { layer: pl.layer, plane: { a: n(pl.plane.a, -50, 50, 0), b: n(pl.plane.b, -50, 50, 0), c: n(pl.plane.c, -50, 50, 0) }, occlude: !!pl.occlude };
+    if (+pl.d0 > 0) out.plane.d0 = n(pl.d0, 1e-6, 1e6, 1);
+  }
   const st = l.seeThru;                 // a see-through result: its original picture and settings (app-seethru.js)
   if (st && typeof st === 'object' && typeof st.src === 'string' && /^[\w-]{1,60}$/.test(st.src)) out.seeThru = { src: st.src, tol: n(st.tol, 0, 60, 6), solid: n(st.solid, 0, 1, 0) };
   const a = l.adj;
