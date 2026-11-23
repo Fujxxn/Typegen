@@ -174,3 +174,24 @@ test('liquid: no dark blot where one letter\'s own strokes meet (only joins betw
   let dark = 0; for (let y = 60; y < 100; y++) for (let x = 85; x < 116; x++) { const i = (y * W + x) * 4; if (o[i + 3] > 200 && o[i] + o[i + 1] + o[i + 2] < 150) dark++; }
   assert.ok(dark < 25, 'dark pixels in the crotch: ' + dark);
 });
+test('real materials: each renders inside the ink, keeps its colour, and has a texture', () => {
+  const a = bars();
+  for (const t of Object.keys(M.REAL)) {
+    const o = M.shade(a, W, H, 30, mat(t));
+    for (let i = 0; i < a.length; i++) {
+      if (!a[i]) assert.equal(o[i * 4 + 3], 0, t + ' paints outside the ink');
+      else if (t !== 'jade') assert.equal(o[i * 4 + 3], a[i], t + ' alpha');
+    }
+    // texture: neighbouring pixels along the thick bar's flat-lit middle row differ (a plain dome would be smooth)
+    let rough = 0; for (let x = 30; x < 170; x++) rough += Math.abs(o[at(x, 80) * 4 + 1] - o[at(x + 1, 80) * 4 + 1]);
+    assert.ok(rough > 20, t + ' texture ' + rough);
+    const red = M.shade(a, W, H, 30, mat(t, { tint: '#d01010' }));
+    let r = 0, g = 0; for (let i = 0; i < a.length; i++) if (a[i]) { r += red[i * 4]; g += red[i * 4 + 1]; }
+    assert.ok(r > 1.3 * g, `${t} keeps a red tint: r ${r} g ${g}`);
+  }
+});
+test('real materials: texture scale changes the pattern; same input same picture', () => {
+  const a = bars(), s = x => sha(M.shade(a, W, H, 30, mat('marble', { scale: x })));
+  assert.equal(s(0.5), s(0.5));
+  assert.notEqual(s(0.2), s(0.8));
+});

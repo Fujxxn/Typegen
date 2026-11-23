@@ -738,7 +738,7 @@ function procSettings(key, l) {
   if (key === 'material') {
     const m = l.material, deg = v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°';
     // the materials as thumbnails: click one to switch (its preset is the starting point)
-    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['acrylic', 'Acrylic'], ['pencil', 'Pencil'], ['gel', 'Gel'], ['bone', 'Bone']].map(([v, t]) => {
+    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['acrylic', 'Acrylic'], ['pencil', 'Pencil'], ['gel', 'Gel'], ['bone', 'Bone'], ['gold', 'Gold'], ['brushed', 'Brushed steel'], ['patina', 'Patina'], ['carpaint', 'Car paint'], ['marble', 'Marble'], ['walnut', 'Walnut'], ['jade', 'Jade'], ['leather', 'Leather'], ['concrete', 'Concrete'], ['velvet', 'Velvet']].map(([v, t]) => {
       const b = mk('button', { type: 'button', title: t, className: m.type === v ? 'on' : '' }, matThumbImg(v));
       b.setAttribute('aria-label', t);
       b.addEventListener('click', () => { if (m.type === v) return; checkpoint(); Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); propDone(); });
@@ -753,6 +753,7 @@ function procSettings(key, l) {
       pSlider('brightness', 'Light', -3.14, 3.14, 0.02, () => m.light, v => { m.light = v; }, deg)].filter(Boolean));
     if (m.type === 'liquid') rows.push(pSlider('bend', 'Distortion: what is behind the water, bent and magnified through it', 0, 1, 0.01, () => m.refract ?? TGMaterial.PRESETS.liquid.refract, v => { m.refract = v; }, v => Math.round(v * 100) + '%'),
       pRow('film', 'Thin film', pToggle('film', 'Thin film: a soap-bubble rainbow on the water', () => !!m.film, v => { m.film = v; })));
+    if (TGMaterial.REAL[m.type]) rows.push(pSlider('width', 'Texture scale: how big the grain, veins or flakes are', 0, 1, 0.01, () => m.scale ?? 0.5, v => { m.scale = v; }, v => Math.round(v * 100) + '%'));
     if (m.type === 'gel') rows.push(pSlider('blur', 'Glow: a soft halo of the colour round the shape', 0, 1, 0.01, () => m.glow ?? TGMaterial.PRESETS.gel.glow, v => { m.glow = v; }, v => Math.round(v * 100) + '%'));
     if (m.type !== 'pencil') {      // stipple: the lit picture as ink dots (any material)
       const st = () => m.stipple || (m.stipple = { on: false, dot: 0.6, contrast: 1 });

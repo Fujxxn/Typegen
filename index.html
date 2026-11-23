@@ -171,12 +171,23 @@
       <button data-mat="pencil" title="Pencil: Flat colour, a scribbled pencil line and a halo, like a hand-drawn sticker" aria-label="Pencil" data-label="Pencil"><svg viewBox="0 0 16 16"><path d="M3 13l1-3.5 7-7 2.5 2.5-7 7z"/><path d="M9.5 4l2.5 2.5"/></svg></button>
       <button data-mat="gel" title="Gel: Soft jelly lit from inside, with a glow" aria-label="Gel" data-label="Gel"></button>
       <button data-mat="bone" title="Bone: Dried bone, dark in its creases" aria-label="Bone" data-label="Bone"></button>
+      <button data-mat="gold" title="Gold: Polished gold, faint hairline scratches" aria-label="Gold" data-label="Gold"></button>
+      <button data-mat="brushed" title="Brushed steel: Steel brushed in one direction, highlight stretched across the grain" aria-label="Brushed steel" data-label="Brushed steel"></button>
+      <button data-mat="patina" title="Patina: Old copper: tarnished brown with green verdigris crust" aria-label="Patina" data-label="Patina"></button>
+      <button data-mat="carpaint" title="Car paint: Metallic paint: sparkling flakes under a clear coat" aria-label="Car paint" data-label="Car paint"></button>
+      <button data-mat="marble" title="Marble: Polished white marble with soft grey veins" aria-label="Marble" data-label="Marble"></button>
+      <button data-mat="walnut" title="Walnut: Lacquered walnut: growth rings and open grain" aria-label="Walnut" data-label="Walnut"></button>
+      <button data-mat="jade" title="Jade: Translucent jade, cloudy, lit from within" aria-label="Jade" data-label="Jade"></button>
+      <button data-mat="leather" title="Leather: Pebbled leather with creases" aria-label="Leather" data-label="Leather"></button>
+      <button data-mat="concrete" title="Concrete: Cast concrete: mottled, stone specks, air holes" aria-label="Concrete" data-label="Concrete"></button>
+      <button data-mat="velvet" title="Velvet: Velvet: dark face, glowing edges" aria-label="Velvet" data-label="Velvet"></button>
     </div>
     <label class="row" title="Colour"><span class="row-ico" title="Colour" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/></svg></span><span class="sr">Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
     <label class="row" data-mat-for="lit" title="Roughness"><span class="row-ico" title="Roughness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11l2-3 2 2 2-4 2 3 2-2 2 2"/></svg></span><span class="sr">Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="lit" title="Metalness"><span class="row-ico" title="Metalness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 12.5l2.5-8h6l2.5 8z"/><path d="M5.5 7h5"/></svg></span><span class="sr">Metalness</span><input data-mat-k="metal" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="lit" title="Depth"><span class="row-ico" title="Depth" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 5l5-2.5L13 5v6l-5 2.5L3 11z"/><path d="M3 5l5 2.5L13 5M8 7.5v6"/></svg></span><span class="sr">Depth</span><input data-mat-k="depth" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" title="Light"><span class="row-ico" title="Light" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.7"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></span><span class="sr">Light</span><input data-mat-k="light" type="range" min="-3.14" max="3.14" step="0.02"><output></output></label>
+    <label class="row" data-mat-for="real" title="Texture scale: how big the grain, veins or flakes are"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 8h11M8 2.5v11"/></svg></span><span class="sr">Texture scale</span><input data-mat-k="scale" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="pencil" title="Halo colour"><span class="row-ico" title="Halo colour" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r="6" stroke-dasharray="2 1.5"/></svg></span><span class="sr">Halo colour</span><input data-mat-k="halo" type="color" aria-label="Halo colour"></label>
     <label class="row" data-mat-for="pencil" title="Halo width"><span class="row-ico" title="Halo width" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="6"/><path d="M10.5 8h3"/></svg></span><span class="sr">Halo width</span><input data-mat-k="haloW" type="range" min="0" max="0.88" step="0.01"><output></output></label>
     <label class="row" data-mat-for="pencil" title="Pencil line"><span class="row-ico" title="Pencil line" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11c2-3 4-5 6-5s3 3 6 0"/></svg></span><span class="sr">Pencil line</span><input data-mat-k="line" type="range" min="0" max="1" step="0.01"><output></output></label>
@@ -428,8 +439,8 @@
 <script src="a11y.js?v=20261122-r7is15"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
 <script src="processor.js?v=20261120-task10"></script>
-<script src="lettering.js?v=20261123-sjjqxu"></script>
-<script src="material.js?v=20261123-skfbj8"></script>
+<script src="lettering.js?v=20261123-skl285"></script>
+<script src="material.js?v=20261123-skijp4"></script>
 <script src="growth.js?v=20261123-sh5sbf"></script>
 <script src="shapetool.js?v=20261119e"></script>
 <script src="sweepfill.js?v=20261119e"></script>
@@ -443,7 +454,7 @@
 <script src="seethru.js?v=20261123-sbcx2w"></script>
 <script src="layout-grid.js?v=20261123-sfne79"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261123-sj1seu"></script>
+<script src="app.js?v=20261123-skl285"></script>
 <script src="app-canvas.js?v=20261122-qudwsy"></script>
 <script src="app-pointer.js?v=20261123-sh5rzt"></script>
 <script src="app-finish.js?v=20261123-sfne7a"></script>
@@ -454,12 +465,12 @@
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
 <script src="app-prefs.js?v=20261121-ql3jkk"></script>
-<script src="app-lettering.js?v=20261123-sjhuim"></script>
+<script src="app-lettering.js?v=20261123-skl285"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
 <script src="app-design.js?v=20261123-skajeu"></script>
 <script src="app-transform.js?v=20261123-sgfhcu"></script>
-<script src="app-layers.js?v=20261123-sjgoma"></script>
+<script src="app-layers.js?v=20261123-skl285"></script>
 
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261122-s1q3le"></script>

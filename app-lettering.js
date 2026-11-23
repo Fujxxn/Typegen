@@ -449,7 +449,7 @@ $('#wordFamily').addEventListener('change', e => {
 $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target.checked; draw(); scheduleSave(); });
 
 /* ----- material panel ----- */
-const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%', refract: v => Math.round(v * 100) + '%' };
+const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%', refract: v => Math.round(v * 100) + '%', scale: v => Math.round(v * 100) + '%' };
 // A small rendered sample of each material (a thick S swash shaded by TGMaterial), made once and kept as a data URL.
 // Shown on the Material window's buttons and in Properties › Material.
 const MAT_THUMB = {}, MAT_THUMB_PX = 22;
@@ -497,8 +497,9 @@ function syncMaterial() {
     else { el.value = m[k]; el.nextElementSibling.textContent = MAT_FMT[k](+m[k]); }
     el.closest('.row').classList.toggle('dim', m.type === 'none');
   });
-  $$('[data-mat-for]').forEach(r => { const f = r.dataset.matFor; r.hidden = f === 'liquid' ? m.type !== 'liquid' : (f === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
+  $$('[data-mat-for]').forEach(r => { const f = r.dataset.matFor; r.hidden = f === 'liquid' ? m.type !== 'liquid' : f === 'real' ? !TGMaterial.REAL[m.type] : (f === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
   if (m.type === 'acrylic') ['rough', 'metal'].forEach(k => { $(`[data-mat-k="${k}"]`).closest('.row').hidden = true; });      // (acrylic: depth and light only)
+  if (TGMaterial.REAL[m.type]) $('[data-mat-k="metal"]').closest('.row').hidden = true;      // (a real material is metal or not by what it is)
   $('#matBtn').classList.toggle('on', layout.material.open);
   if (typeof syncMatGrowth === 'function') syncMatGrowth();      // (the word's Growth rows: app-growth.js)
 }

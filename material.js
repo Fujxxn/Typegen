@@ -158,6 +158,17 @@ const PRESETS = {
   gel:     { metal: 0, rough: 0.2, tint: '#1ed82a', glow: 0.5 },
   acrylic: { tint: '#86e01a' },
   bone:    { metal: 0, rough: 0.55, tint: '#d8d2c4' },
+  // real materials (shadeReal): each has its own surface; scale = texture size
+  gold:     { metal: 1, rough: 0.14, tint: '#ffd27a', scale: 0.5 },
+  brushed:  { metal: 1, rough: 0.32, tint: '#c9cdd2', scale: 0.5 },
+  patina:   { metal: 1, rough: 0.28, tint: '#e8956b', scale: 0.5 },
+  carpaint: { metal: 0, rough: 0.35, tint: '#b0101c', scale: 0.5 },
+  marble:   { metal: 0, rough: 0.1, tint: '#f0ede7', scale: 0.5 },
+  walnut:   { metal: 0, rough: 0.45, tint: '#7c4c2b', scale: 0.5 },
+  jade:     { metal: 0, rough: 0.12, tint: '#3c9a62', scale: 0.5 },
+  leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
+  concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
+  velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
 };
 
 /* ----- Growth surfaces: part heights and creases (growth.js parts), glow, stipple ----- */
@@ -383,6 +394,210 @@ function shadeAcrylic(alpha, w, h, ppu, material) {
   return out;
 }
 
+/* ----- Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet -----
+   The same lit dome as the other lit materials, plus what makes the real thing read as real:
+     a surface texture (a bump on top of the dome), colour that varies across the surface, roughness that varies
+     (smudges, polish, crust), and the material's own light lobe: brushed steel stretches its highlight across the
+     grain, car paint has metal flakes under a clear coat, walnut has lacquer over open grain, jade and marble let light
+     in under the surface, velvet lights up at its edges and goes dark where it faces you.
+   Texture is fixed to the canvas, sized in letter units times `scale` (0..1, 0.5 = one unit), so every letter is cut
+   from one sheet of the material. The colour picker sets the material's main colour; the rest is derived from it. */
+const REAL = { gold: 1, brushed: 1, patina: 1, carpaint: 1, marble: 1, walnut: 1, jade: 1, leather: 1, concrete: 1, velvet: 1 };
+function fbm(x, y, oct) {                               // fractal value noise in 0..1
+  let s = 0, a = 0.5, t = 0, f = 1;
+  for (let o = 0; o < oct; o++) { s += a * vnoise(x * f + o * 17.3, y * f + o * 9.1); t += a; a *= 0.5; f *= 2.03; }
+  return s / t;
+}
+let WF1 = 0, WF2 = 0;                                   // cellular noise: distance to the nearest and second nearest cell point
+function worley(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y); WF1 = WF2 = 9;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const cx = ix + i, cy = iy + j, d = Math.hypot(cx + hash(cx, cy) - x, cy + hash(cx + 57.2, cy + 11.9) - y);
+    if (d < WF1) { WF2 = WF1; WF1 = d; } else if (d < WF2) WF2 = d;
+  }
+}
+const ridge = (t, p) => Math.pow(1 - Math.abs(Math.sin(t * Math.PI)), p);   // thin bright lines where sin crosses zero
+function shadeReal(alpha, w, h, ppu, material, extra) {
+  const n = w * h, out = new Uint8ClampedArray(n * 4), type = material.type, preset = PRESETS[type];
+  const r0 = Math.max(0.03, sat(material.rough ?? preset.rough));
+  const S = ppu * (0.4 + 1.2 * sat(material.scale ?? 0.5));                 // px per texture unit
+  const T = hex(material.tint || preset.tint).map(toLin);
+  const ops = extra ? [...(extra.heightOps || []), ...(extra.fromPaths || []).map(p => ({ kind: p.grow.kind, profile: p.grow.profile }))] : null;
+  let height = ops && ops.length ? heightWithParts(alpha, w, h, ppu, ops, { base: 0.75, detail: extra.detail }) : heightField(alpha, w, h);
+  height = blur(height, w, h, Math.max(1, ppu * (0.03 + 0.03 * (1 - r0))));
+
+  // 1. the surface: bump (px), colour (linear), roughness, metalness and one extra value per pixel
+  const bump = new Float32Array(n), alb = new Float32Array(n * 3), rgh = new Float32Array(n), mtl = new Float32Array(n), aux = new Float32Array(n), aux2 = new Float32Array(n);
+  const thick = 0.55 * ppu, brown = [0.09, 0.035, 0.018], verd = hex('#6cb8a0').map(toLin), verdD = hex('#2f6f5c').map(toLin);
+  const fcell = Math.max(1, ppu * 0.016);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (alpha[i] <= 0) continue;
+    const u = x / S, v = y / S, hn = sat(height[i] / (0.25 * ppu));
+    let c0 = T[0], c1 = T[1], c2 = T[2], ro = r0, me = 0, b = 0;
+    if (type === 'gold') {                                                     // polished gold: smudges and fine scratches
+      me = 1;
+      ro = r0 * (0.65 + 0.9 * fbm(u * 2.5, v * 2.5, 3));
+      for (const an of [0.35, 2.2, 1.1]) {
+        const ca = Math.cos(an), sa = Math.sin(an), ru = u * ca - v * sa, rv = u * sa + v * ca;
+        const s = vnoise(ru * 0.35 + an * 5, rv * 140) * (0.6 + 0.4 * vnoise(ru * 0.8, rv * 3 + an));
+        if (s > 0.86) b -= (s - 0.86) / 0.14 * 0.3;
+      }
+    } else if (type === 'brushed') {                                           // brushed steel: long streaks along the grain
+      me = 1;
+      const st = fbm(u * 0.4, v * 90, 3), st2 = vnoise(u * 1.5, v * 260);
+      c0 *= 0.94 + 0.12 * st; c1 *= 0.94 + 0.12 * st; c2 *= 0.94 + 0.12 * st;
+      b = (st - 0.5) * 0.3 + (st2 - 0.5) * 0.15;
+      ro = r0 * (0.85 + 0.3 * st);
+    } else if (type === 'patina') {                                            // old copper: tarnished brown, green crust in the hollows
+      const tn = fbm(u * 1.1, v * 1.1, 4), crev = 1 - hn;
+      const p = smooth(0.44, 0.6, fbm(u * 1.6 + 7, v * 1.6, 5) * 0.85 + crev * 0.3 + (fbm(u * 7, v * 7, 2) - 0.5) * 0.2);
+      const vc = fbm(u * 6, v * 6, 3), grit = fbm(u * 14, v * 14, 3);
+      const dk = 0.25 + 0.55 * tn;
+      for (let c = 0; c < 3; c++) {
+        const cu = mix(T[c], brown[c] * 3, dk), vg = mix(verdD[c], verd[c], vc);
+        if (c === 0) c0 = mix(cu, vg, p); else if (c === 1) c1 = mix(cu, vg, p); else c2 = mix(cu, vg, p);
+      }
+      me = 1 - p;
+      ro = mix(r0 + 0.25 * tn, 0.9, p);
+      b = p * (grit - 0.35) * 1.6 + (1 - p) * (vnoise(u * 30, v * 30) - 0.5) * 0.15;
+      aux[i] = p;
+    } else if (type === 'carpaint') {                                          // metallic paint: flakes, each tipped its own way
+      const cx = Math.floor(x / fcell), cy = Math.floor(y / fcell);
+      aux[i] = (hash(cx + 0.31, cy + 0.73) - 0.5) * 0.9; aux2[i] = (hash(cx + 5.1, cy + 2.7) - 0.5) * 0.9;
+      b = (fbm(u * 9, v * 9, 2) - 0.5) * 0.25;                                 // orange peel in the clear coat
+    } else if (type === 'marble') {                                            // polished white marble: clouds and veins
+      const cl = fbm(u * 1.4, v * 1.4, 4);
+      const wv = u * 0.45 + v * 0.25 + 2.6 * fbm(u * 0.6, v * 0.6, 5);
+      const v1 = ridge(wv, 9) * 0.75 + ridge(wv, 2.2) * 0.22;                 // a vein and the soft grey haze round it
+      const v2 = ridge(u * 1.3 - v * 0.9 + 2.2 * fbm(u * 1.6 + 5, v * 1.6, 4), 26) * 0.35;
+      const vn = sat(v1 + v2) * (0.55 + 0.6 * fbm(u * 3 + 2, v * 3, 3));
+      const k0 = 0.86 + 0.14 * cl;
+      c0 = mix(T[0] * k0, T[0] * 0.3, vn); c1 = mix(T[1] * k0, T[1] * 0.32, vn); c2 = mix(T[2] * k0, T[2] * 0.33, vn);
+      ro = r0 * (0.8 + 0.5 * fbm(u * 4, v * 4, 2)) + vn * 0.05;
+    } else if (type === 'walnut') {                                            // lacquered walnut: rings, figure and open pores
+      const g = v * 2.2 + 2.8 * fbm(u * 0.3, v * 0.45, 4) + 1.1 * Math.abs(Math.sin(u * 0.33 + 2 * fbm(u * 0.1 + 4, v * 0.1, 2)))+ 0.1 * fbm(u * 3, v * 3, 2);
+      const ring = g - Math.floor(g), late = smooth(0.55, 0.95, ring) * (1 - smooth(0.97, 1, ring)), fig = fbm(u * 0.5, v * 3, 3);
+      const pore = smooth(0.8, 0.9, vnoise(u * 3 + 0.5 * vnoise(u, v * 9), v * 110)) * (0.4 + 0.6 * late);
+      const k = mix(1.35, 0.42, late) * (0.8 + 0.4 * fig) * (1 - 0.45 * pore);
+      c0 = T[0] * k; c1 = T[1] * k * mix(1, 0.92, late); c2 = T[2] * k * mix(1, 0.85, late);
+      b = -pore * 0.5 - late * 0.15;
+      ro = mix(r0, 0.75, pore);
+    } else if (type === 'jade') {                                              // jade: cloudy, with pale wisps
+      const cl = fbm(u * 1.3, v * 1.3, 5), wi = ridge(u * 0.8 + 2.2 * fbm(u * 0.7 + 3, v * 0.7, 4), 6);
+      const t = sat(cl * 0.8 + wi * 0.35 - 0.15);
+      c0 = mix(T[0] * 0.5, Math.pow(T[0], 0.55), t); c1 = mix(T[1] * 0.5, Math.pow(T[1], 0.55), t); c2 = mix(T[2] * 0.5, Math.pow(T[2], 0.55), t);
+      ro = r0 * (0.8 + 0.4 * fbm(u * 5, v * 5, 2));
+    } else if (type === 'leather') {                                           // pebbled leather: grains and the creases between them
+      worley(u * 8, v * 8);
+      const crease = 1 - smooth(0, 0.14, WF2 - WF1), peb = sat(1 - WF1 * 1.3), fine = fbm(u * 45, v * 45, 2);
+      const k = (0.82 + 0.3 * fbm(u * 1.5, v * 1.5, 3)) * (1 - 0.4 * crease) * (0.95 + 0.1 * fine);
+      c0 = T[0] * k; c1 = T[1] * k; c2 = T[2] * k;
+      b = peb * 0.7 - crease * 0.9 + (fine - 0.5) * 0.2;
+      ro = mix(r0 * 0.75, 0.85, crease);
+      aux[i] = crease;
+    } else if (type === 'concrete') {                                          // cast concrete: mottled, specks of stone, air holes
+      const mo = fbm(u * 1.4, v * 1.4, 5), sp = hash(Math.floor(x / 1.4) + 0.5, Math.floor(y / 1.4) + 0.5);
+      let k = 0.78 + 0.38 * mo;
+      if (sp > 0.94) k *= 1.3; else if (sp < 0.05) k *= 0.6;
+      const ph = vnoise(u * 13, v * 13), pd = ph > 0.84 ? smooth(0.84, 0.95, ph) : 0;
+      k *= 1 - 0.65 * pd;
+      c0 = T[0] * k; c1 = T[1] * k; c2 = T[2] * k * 0.98;
+      b = (fbm(u * 28, v * 28, 2) - 0.5) * 0.9 - pd * 1.8;
+      aux[i] = pd;
+    } else if (type === 'velvet') {                                            // velvet: pile pressed in patches, fibres
+      const cr = fbm(u * 0.7, v * 0.7, 4), fib = hash(x + 0.17, y + 0.83);
+      const k = 0.88 + 0.24 * fib;
+      c0 = T[0] * k; c1 = T[1] * k; c2 = T[2] * k;
+      aux[i] = cr;
+      b = (fib - 0.5) * 0.15;
+    }
+    bump[i] = b; alb[i * 3] = c0; alb[i * 3 + 1] = c1; alb[i * 3 + 2] = c2; rgh[i] = Math.max(0.03, Math.min(1, ro)); mtl[i] = me;
+  }
+
+  // 2. light it
+  const k = mix(0.22, 1.25, sat(material.depth ?? 0.6));
+  const ang = material.light ?? -0.8, el = material.lightH ?? 50 * Math.PI / 180;
+  const lx = Math.cos(ang) * Math.cos(el), ly = Math.sin(ang) * Math.cos(el), lz = Math.sin(el);
+  const hl = Math.hypot(lx, ly, lz + 1), hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl;
+  const l2 = Math.hypot(lx, ly) || 1, sx = lx / l2, sy = ly / l2;
+  const env = [0, 0, 0], env2 = [0, 0, 0], LIGHT = 3.0, fh = Math.pow(1 - hz, 5);
+  const ggx = (ndh, ndl, ndv, ro) => {                                         // Cook-Torrance for the key light
+    const a2 = Math.pow(ro, 4), kd = (ro + 1) * (ro + 1) / 8, dd = ndh * ndh * (a2 - 1) + 1, D = a2 / (Math.PI * dd * dd);
+    const G = (ndl / (ndl * (1 - kd) + kd)) * (ndv / (ndv * (1 - kd) + kd));
+    return Math.min(D * G / (4 * ndv * Math.max(ndl, 0.02)), 60) * ndl * LIGHT;
+  };
+  const B = (i, j) => height[j] * k + bump[j] * 0.8 * (alpha[j] > 0 ? 1 : 0) + (alpha[j] > 0 ? 0 : bump[i] * 0.8);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, a = alpha[i];
+    if (a <= 0) continue;
+    const xl = x > 0 ? B(i, i - 1) : 0, xr = x < w - 1 ? B(i, i + 1) : 0, yu = y > 0 ? B(i, i - w) : 0, yd = y < h - 1 ? B(i, i + w) : 0;
+    let nx = -(xr - xl) * 0.5, ny = -(yd - yu) * 0.5, nz = 1;
+    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    const ndl = Math.max(0, nx * lx + ny * ly + nz * lz), ndh = Math.max(0, nx * hx + ny * hy + nz * hz), ndv = Math.max(0.02, nz);
+    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
+    const ro = rgh[i], me = mtl[i], hgt = height[i], o = i * 4;
+    const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
+    const ao = type === 'concrete' || type === 'leather' ? 0.5 + 0.5 * sat(hgt / (0.2 * ppu)) : 0.7 + 0.3 * sat(hgt / (0.18 * ppu));
+    const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;
+    const fe = Math.pow(1 - ndv, 5);
+    let spec, aniso = type === 'brushed';
+    if (aniso) {                                                               // grooves run along x: the highlight spreads across them (along y)
+      let tx = 1 - nx * nx, ty = -nx * ny, tz = -nx * nz; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+      const ax = Math.max(0.02, ro * ro * 0.25), ay = Math.max(0.05, Math.min(1, ro * ro * 2.2));
+      const th = hx * tx + hy * ty + hz * tz, bh = hx * bx + hy * by + hz * bz;
+      const dd = (th / ax) ** 2 + (bh / ay) ** 2 + ndh * ndh, D = 1 / (Math.PI * ax * ay * dd * dd);
+      spec = Math.min(D / (4 * Math.max(ndl, 0.05) * ndv + 0.5), 40) * ndl * LIGHT * 0.5;
+      env[0] = env[1] = env[2] = 0;                                            // the room smeared across the grain: five looks spread along y
+      for (let s = -2; s <= 2; s++) {
+        const ty2 = ny + s * ay * 0.35, l = Math.hypot(nx, ty2, nz), mx = nx / l, my = ty2 / l, mz = nz / l;
+        environment(2 * mz * mx, 2 * mz * my, 2 * mz * mz - 1, sx, sy, Math.max(0.04, ax * 2), env2);
+        env[0] += env2[0] / 5; env[1] += env2[1] / 5; env[2] += env2[2] / 5;
+      }
+    } else {
+      spec = ggx(ndh, ndl, ndv, ro);
+      environment(rx, ry, rz, sx, sy, ro, env);
+    }
+    const c = [alb[i * 3], alb[i * 3 + 1], alb[i * 3 + 2]], lin = [0, 0, 0];
+    for (let ch = 0; ch < 3; ch++) {
+      const f0 = mix(0.04, c[ch], me), F = f0 + (1 - f0) * fe * (1 - ro * 0.6), Fl = f0 + (1 - f0) * fh;
+      let diffuse = (1 - me) * c[ch] * (ndl * LIGHT / Math.PI + hemi) * ao;
+      if (type === 'marble' || type === 'jade') {                              // light gets in under the surface: wrapped, softened, glowing in thin parts
+        const wrap = sat((ndl + 0.5) / 1.5);
+        diffuse = c[ch] * (wrap * LIGHT * (type === 'marble' ? 0.26 : 0.32) + hemi * (type === 'marble' ? 0.8 : 1)) * mix(1, ao, 0.4);
+        if (type === 'jade') {
+          diffuse *= mix(1.25, 0.75, deep);
+          diffuse += Math.pow(Math.max(0, -toward), 1.3) * 0.55 * Math.pow(c[ch], 0.7) * (1 - 0.5 * deep);   // light through to the far side
+        } else diffuse += 0.06 * Math.pow(c[ch], 0.8) * (1 - deep);
+      }
+      if (type === 'velvet') {                                                 // fibres stand toward you: dark face, bright rim (sheen)
+        const g = 1 - ndv, sheen = sat(Math.pow(g, 0.9) * 1.6) * (0.45 + 1.0 * aux[i]);
+        diffuse = c[ch] * (ndl * LIGHT / Math.PI * 0.4 + hemi * 0.45) * ao * (1 - 0.6 * sheen) + Math.pow(c[ch], 0.45) * sheen * (0.35 + 0.65 * ndl) * 1.3;
+      }
+      let v = diffuse * (1 - F) + env[ch] * env[ch] * F * (me > 0.5 ? 1.45 : 1.2) * (type === 'velvet' ? 0.15 : 1) + spec * Fl;
+      if (type === 'carpaint') {                                               // a metallic base coat under a clear coat
+        const base = c[ch] * (ndl * LIGHT / Math.PI + hemi) * ao * 0.55;
+        environment(rx, ry, rz, sx, sy, 0.42, env2);
+        let metalB = c[ch] * env2[ch] * env2[ch] * 1.1 + ggx(ndh, ndl, ndv, 0.4) * c[ch] * 0.6;
+        let fxn = nx + aux[i], fyn = ny + aux2[i]; const fl = Math.hypot(fxn, fyn, nz), fdh = Math.max(0, (fxn * hx + fyn * hy + nz * hz) / fl);
+        metalB += Math.pow(fdh, 260) * 5 * Math.pow(c[ch], 0.35) * (hash(x * 0.37 + 1, y * 0.91) > 0.5 ? 1 : 0.2);   // flakes catching the light
+        const Fc = 0.04 + 0.96 * fe;
+        environment(rx, ry, rz, sx, sy, 0.035, env2);
+        v = (base + metalB) * (1 - Fc) + env2[ch] * env2[ch] * Fc * 1.3 + ggx(ndh, ndl, ndv, 0.05) * (0.04 + 0.96 * fh);
+      } else if (type === 'walnut') {                                          // lacquer over the wood
+        const Fc = 0.04 + 0.96 * fe;
+        if (ch === 0) environment(rx, ry, rz, sx, sy, 0.06, env2);
+        v = v * (1 - Fc) + env2[ch] * env2[ch] * Fc * 1.2 + ggx(ndh, ndl, ndv, 0.07) * (0.04 + 0.96 * fh) * (1 - 0.6 * smooth(0.6, 0.9, ro));
+      }
+      lin[ch] = v;
+    }
+    for (let ch = 0; ch < 3; ch++) out[o + ch] = LUT[Math.min(4095, (toneMap(lin[ch]) * 4095) | 0)];
+    out[o + 3] = type === 'jade' ? Math.round(a * mix(0.86, 1, smooth(0, 0.4, deep))) : a;
+  }
+  return out;
+}
+
 // Physically based shading of the height map. One model for everything:
 //   base colour (tint), metalness, roughness -> Cook-Torrance (GGX, Smith, Schlick fresnel) for the key light,
 //   a roughness-blurred environment for reflections, hemisphere light for diffuse.
@@ -399,6 +614,7 @@ function shade(alpha, w, h, pxPerUnit, material, extra) {
     for (let i = 0; i < n; i++) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 17; out[i * 4 + 3] = alpha[i]; }
   } else if (type === 'pencil') out = shadePencil(alpha, w, h, pxPerUnit, material);
   else if (type === 'acrylic') out = shadeAcrylic(alpha, w, h, pxPerUnit, material);
+  else if (REAL[type]) out = shadeReal(alpha, w, h, pxPerUnit, material, extra);
   else out = shadeLit(alpha, w, h, pxPerUnit, material, extra);
   return material.stipple && material.stipple.on ? stippleOver(out, w, h, material.stipple) : out;
 }
@@ -590,6 +806,6 @@ function refractOver(src, r) {
   return out;
 }
 
-const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH };
+const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH, REAL };
 if (typeof module !== 'undefined') module.exports = TGMaterial; else window.TGMaterial = TGMaterial;
 })();

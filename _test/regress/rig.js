@@ -593,6 +593,43 @@
       T.refresh(); await wait(100); T.refresh(); await wait(100);
       res.mats = ls.map(l => { const m = T.matImage(l); return m ? [m.canvas.width, m.canvas.height, +m.ppu.toFixed(1)] : null; });
       res.ok = res.mats.every(Boolean);
+    } else if (scene === 'real-mat') {
+      // the ten real materials (shadeReal, material.js): every button in the Material window gives the layer that material and
+      // a picture; Texture scale shows (Metalness hides) for them; Properties lists them; scale is kept in the project file
+      const need = (ok, msg) => { if (!ok) throw new Error('real-mat: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 34; v.x = 420; v.y = 400;
+      const ink = T.G(); ink.strokes.push({ w: 3.2, pts: [-8, 2, -4, -3, 0, 2, 4, -3, 8, 2] }, { w: 2, pts: [-8, 4.5, 8, 4.5] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink'); T.selectLayer(il.id);
+      togglePanel('material', true); syncMaterial(); await wait(50);
+      const real = Object.keys(TGMaterial.REAL);
+      need(real.length === 10, 'REAL lists ' + real.length);
+      res.buttons = real.filter(t => $(`#matSeg button[data-mat="${t}"]`)).length;
+      need(res.buttons === 10, 'Material window has ' + res.buttons + ' of the ten');
+      res.pics = {};
+      for (const t of real) {
+        $(`#matSeg button[data-mat="${t}"]`).click(); T.refresh();
+        const l = T.design.layers.find(x => x.id === il.id);
+        need(l.material.type === t, 'button ' + t + ' gave ' + l.material.type);
+        for (let k = 0; k < 6000 && !(T.matImage(l) && T.matImage(l).canvas); k += 25) await wait(25);
+        const mi = T.matImage(l); need(mi && mi.canvas, 'no material picture for ' + t);
+        const d = mi.canvas.getContext('2d').getImageData(0, 0, mi.canvas.width, mi.canvas.height).data; let r = 0, b = 0, nn = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; b += d[i + 2]; nn++; }
+        res.pics[t] = nn ? [Math.round(r / nn), Math.round(b / nn)] : null;
+        need(nn > 100, t + ' picture is empty');
+        need(!$('[data-mat-k="scale"]').closest('.row').hidden && $('[data-mat-k="metal"]').closest('.row').hidden, t + ': scale row hidden or metal row shown');
+      }
+      need(res.pics.gold[0] > res.pics.gold[1] + 30, 'gold is not warm ' + res.pics.gold);
+      $('#matSeg button[data-mat="chrome"]').click(); syncMaterial();
+      need($('[data-mat-k="scale"]').closest('.row').hidden, 'Texture scale shows on chrome');
+      $('#matSeg button[data-mat="walnut"]').click();
+      const sc = $('[data-mat-k="scale"]'); sc.value = 0.3; sc.dispatchEvent(new Event('input')); sc.dispatchEvent(new Event('change'));
+      const o = JSON.parse(T.projectJSON()), sl = o.design.layers.find(x => x.id === il.id);
+      need(sl.material.type === 'walnut' && Math.abs(sl.material.scale - 0.3) < 1e-6, 'project file material ' + JSON.stringify(sl.material));
+      res.saved = { type: sl.material.type, scale: sl.material.scale };
+      for (let k = 0; k < 6000 && !(T.matImage(il) && T.matImage(il).canvas); k += 25) await wait(25);
+      T.refresh(); await wait(100);
+      res.ok = true;
     } else if (scene === 'liquid') {
       // Liquid's distortion (paintMat, app-design.js): what is behind the water is drawn bent through it; Thin film tints it a little
       const need = (ok, msg) => { if (!ok) throw new Error('liquid: ' + msg); };
