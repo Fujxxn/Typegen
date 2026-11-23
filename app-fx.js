@@ -27,7 +27,9 @@ const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family 
 // one list per renderer pass, in order: the layer scope is followed by the modifier stack, one pass per modifier (each
 // works on the result of the passes before it)
 const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
-const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? TGLayerFx.reach([s]) : 0), 0) : 0);
+// how far one pass reaches past what it is given (units): a Layer Style list, or one of Typegen's own effects as a modifier
+const fxListReach = a => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0]) : TGLayerFx.reach(a));
+const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s]) : 0), 0) : 0);
 const fxFill = l => (l.fill == null ? 1 : l.fill);
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat
 // outside stroke, the content at full fill
@@ -113,9 +115,11 @@ function fxBoundsOf(l) {
 // Returns whatever paintPlain returned (moving).
 function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill(l), extraKey = '', bounds = fxBoundsOf(l)) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1;
-  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + TGLayerFx.reach(a), 0), pad = Math.ceil(reach * k) + 2;
+  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + fxListReach(a), 0), pad = Math.ceil(reach * k) + 2;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
-  let R = [-pad, -pad, c.canvas.width + pad, c.canvas.height + pad];
+  // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
+  const whole = lists.some(a => a.length === 1 && a[0].type === 'growth');
+  let R = whole && bounds ? [-1e9, -1e9, 1e9, 1e9] : [-pad, -pad, c.canvas.width + pad, c.canvas.height + pad];
   if (bounds) {
     const xs = [], ys = [];
     for (const [ux, uy] of [[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[0], bounds[3]], [bounds[2], bounds[3]]]) { xs.push(t.a * ux + t.c * uy + t.e); ys.push(t.b * ux + t.d * uy + t.f); }
@@ -149,7 +153,9 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
     for (const styles of lists) {
       if (!styles.length) continue;
       if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur = { canvas: cur.canvas, data: cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data, w: cur.canvas.width, h: cur.canvas.height }; }
-      const r = fxRun(cur.data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
+      const look = styles.length === 1 && STACK_LOOKS[styles[0].type];      // (Colour & blur, Material, Growth as modifiers: app-stack.js)
+      if (look && fillLeft < 1) { for (let i = 3; i < cur.data.length; i += 4) cur.data[i] = Math.round(cur.data[i] * fillLeft); fillLeft = 1; }      // (fill fades the content once, before the first pass)
+      const r = look ? stkLookPass(cur.data, cur.w, cur.h, styles[0], k * s, l) : fxRun(cur.data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
       if (!r) continue;
       fillLeft = 1;
       ox += r.ox; oy += r.oy;

@@ -236,6 +236,27 @@ function cleanGrowth(g, n) {
   }
   return out;
 }
+// The modifier stack (app-stack.js): Layer Style effects as layerfx.js cleans them, and Typegen's own effects as modifiers,
+// their settings under one key (Colour & blur: a, Material: m, Growth: g), cleaned as the layer's own are.
+const STACK_LOOKS = { adj: 'a', material: 'm', growth: 'g' };
+function cleanStackList(list) {
+  const out = [];
+  for (const s of Array.isArray(list) ? list : []) {
+    if (out.length >= 32) break;
+    if (!s || typeof s !== 'object') continue;
+    const key = STACK_LOOKS[s.type];
+    if (!key) { const c = TGLayerFx.cleanStack([s])[0]; if (c) out.push(c); continue; }
+    const o = {};
+    cleanLook({ [s.type]: s[key] }, o);
+    const v = o[s.type];
+    if (!v) continue;
+    delete v.off;
+    const c = { type: s.type, on: s.on !== false, [key]: v };
+    if (s.type === 'growth' && isHex(s.color)) c.color = s.color;
+    out.push(c);
+  }
+  return out;
+}
 function cleanLook(l, out) {
   const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
   if (isHex(l.color)) out.color = l.color;
@@ -248,7 +269,7 @@ function cleanLook(l, out) {
   for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
   // Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
   const fx = l.fx && typeof l.fx === 'object' ? { element: TGLayerFx.clean(l.fx.element), layer: TGLayerFx.clean(l.fx.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
-  const stack = l.fx && typeof l.fx === 'object' ? TGLayerFx.cleanStack(l.fx.stack) : [];
+  const stack = l.fx && typeof l.fx === 'object' ? cleanStackList(l.fx.stack) : [];
   if (stack.length) fx.stack = stack;
   if (fx.element.length || fx.layer.length || stack.length) out.fx = fx;
   if (Number.isFinite(+l.fill) && +l.fill < 1) out.fill = clamp(+l.fill, 0, 1);      // (fill opacity: fades the content, not its styles)

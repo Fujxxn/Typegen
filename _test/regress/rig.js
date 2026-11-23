@@ -2106,8 +2106,46 @@
       need($('#fxDlg').open && [...$('#fxDlg').querySelectorAll('.fxdlg-name')].some(b => b.textContent === 'Drop Shadow'), 'the Layer Style window did not open with its list');
       T.closeFx(false); await wait(20);
       need(stk().length === 2, 'the Layer Style window changed the stack');
-      // for the screenshot: the stack with its controls open
-      await pick('Outer Glow'); await wait(60);
+      // Typegen's own effects as modifiers, each over the result above it
+      const ink = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, r = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] < 600) n++; if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) r++; } return [n, r]; };
+      T.renderProps(); await wait(20);
+      const [n0, red0] = ink();
+      await pick('Material'); await wait(40);
+      need(stk()[2].type === 'material' && stk()[2].m.type === 'chrome', 'Material was not added as chrome: ' + JSON.stringify(stk()[2]));
+      need(pop() && !pop().hidden && pop().querySelectorAll('.ly-matseg button').length > 5, 'the Material controls show no material choices');
+      need(![...pop().querySelectorAll('button')].some(b => /^More material/.test(b.title)), 'the Material controls send to the Material window');
+      T.refresh();
+      const [, red1] = ink();
+      need(red0 > 50 && red1 < red0 / 4, 'Material did not shade the strokes above it: red ' + red0 + ' -> ' + red1);
+      esc(); await wait(10);
+      await pick('Colour & blur'); await wait(30);
+      need(stk()[3].type === 'adj' && stk()[3].a.saturate === 120, 'Colour & blur was not added');
+      need(pop().querySelectorAll('.vfield').length >= 6, 'the Colour & blur controls are missing');
+      esc(); await wait(10);
+      await pick('Growth'); await wait(30);
+      need(stk()[4].type === 'growth' && stk()[4].g, 'Growth was not added');
+      need(![...pop().querySelectorAll('button')].some(b => /^Bake/.test(b.title)), 'the Growth controls offer Bake');
+      for (const p of Object.values(stk()[4].g.parts)) p.on = false;
+      stk()[4].g.parts.blades = { ...stk()[4].g.parts.blades, on: true }; stk()[4].color = '#00aa00'; T.refresh();
+      const greens = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] < 60) n++; return n; };
+      const g1 = greens();
+      need(g1 > 50, 'Growth grew no green blades: ' + g1);
+      const greensAt = sc => { const c = T.designPNG(sc), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] < 60) n++; return n; };
+      const g2 = greensAt(2);
+      need(g2 / g1 > 3.2 && g2 / g1 < 4.8, 'Growth changed with the size it was drawn at: ' + g1 + ' px at 1x, ' + g2 + ' px at 2x');
+      stk()[4].on = false; T.refresh();
+      need(greens() === 0, 'hiding Growth left its blades');
+      stk()[4].on = true; T.refresh();
+      const json2 = T.projectJSON();
+      await T.openProject(json2); await wait(150);
+      need(stk().map(s => s.type).join() === 'stroke,stroke,material,adj,growth', 'the stack did not load back: ' + stk().map(s => s.type));
+      need(stk()[2].m.type === 'chrome' && stk()[4].g.parts.blades.on && stk()[4].color === '#00aa00', 'the modifiers lost settings on load');
+      need(greens() > 50, 'after loading, Growth draws nothing');
+      // for the screenshot: the Add modifier menu open over the stack
+      T.renderProps(); await wait(20);
+      add().click(); await wait(60);
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 7 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding

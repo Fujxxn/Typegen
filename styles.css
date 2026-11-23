@@ -1794,17 +1794,26 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-pop-head button { width: 22px; height: 22px; padding: 0; background: none; color: var(--muted); border-radius: 4px; display: grid; place-items: center; }
 .stk-pop-head button:hover { color: var(--text); background: var(--panel-2); }
 .stk-pop-body { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 10px; overflow: auto; }
-.stk-lib { width: 300px; }
-.stk-lib .stk-pop-head { cursor: default; flex-wrap: wrap; }
-.stk-lib-q { flex: 1 1 100%; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: var(--fs-body); }
-.stk-shelves { overflow: auto; padding: 4px 8px 8px; }
-.stk-shelf h5 { margin: 6px 2px 4px; font-size: var(--fs-small); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.stk-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.stk-tile { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); color: var(--text); font-size: var(--fs-body); text-align: left; }
-.stk-tile:hover, .stk-tile:focus-visible { background: var(--accent-fill); }
+/* Add modifier: a wide menu, one column per kind, a row per effect with its icon (Blender's Add Modifier) */
+.stk-lib { width: auto; max-width: calc(100vw - 16px); }
+.stk-lib .stk-pop-head { cursor: default; gap: 12px; padding: 6px 8px 6px 12px; }
+.stk-lib .stk-pop-head b { flex: none; }
+.stk-lib-q { flex: 1; min-width: 160px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: var(--fs-body); }
+.stk-cols { display: flex; flex-wrap: wrap; align-items: flex-start; padding: 6px 4px 8px; overflow: auto; }
+.stk-shelf { width: 150px; padding: 0 4px; }
+.stk-shelf + .stk-shelf { border-left: 1px solid var(--border); }
+.stk-shelf[hidden] { display: none; }
+.stk-shelf h5 { margin: 2px 6px 4px; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+.stk-tiles { display: flex; flex-direction: column; gap: 1px; }
+.stk-tile { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; border-radius: 4px; background: none; color: var(--text); font-size: var(--fs-body); text-align: left; }
+.stk-tile svg { color: var(--muted); }
+.stk-tile:hover, .stk-tile:focus-visible { background: var(--accent-fill); outline: none; }
+.stk-tile:hover svg, .stk-tile:focus-visible svg { color: var(--text); }
 .stk-tile[hidden] { display: none; }
 .stk-tile span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stk-tile.have { box-shadow: inset 2px 0 0 var(--accent); }
+/* Material, Growth, Colour & blur as modifiers: their thumbnail rows take the width */
+.stk-pop-body.stk-look .ly-matseg { flex-wrap: wrap; }
 /* its controls: the Layer Style window's rows (visible sliders, names in their own column), narrower */
 .stk-pop:not(.stk-lib) { width: 280px; }
 .stk-pop-body > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
