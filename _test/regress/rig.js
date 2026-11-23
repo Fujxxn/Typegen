@@ -2023,7 +2023,7 @@
       need(T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview on lost the new style');
       btn('Cancel').click(); await wait(30);
       T.renderProps();
-      need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title)), 'Properties still has an Effects section');
+      need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title) && !/stack of modifiers/.test(h.title)), 'Properties still has the old Effects section');
       // the Brush group: the Processor's nodes on the brush in hand, session only (processor.js inside the window)
       const procCount = () => T.font.brushes.reduce((n, b) => n + T.BR.processorOf(b.id).length, 0);
       need(!document.querySelector('#p-processor'), 'the old Processor window is still there');
@@ -2039,6 +2039,75 @@
       T.applyPreset('Font'); T.applyPreset('Lettering'); T.applyPreset('Photoshop'); T.applyPreset('Design');
       T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
       res.ok = true;
+    } else if (scene === 'stack') {
+      // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
+      // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;
+      // the Layer Style window still opens and keeps its own styles
+      const need = (ok, msg) => { if (!ok) throw new Error('stack: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'stack', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
+        { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      T.renderProps(); await wait(30);
+      const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const add = () => document.querySelector('#lyProps .stk-add');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      need(add(), 'Properties has no Add modifier button');
+      const pick = async name => { add().click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name); t.click(); await wait(40); };
+      add().click(); await wait(30);
+      const shelves = [...document.querySelectorAll('.stk-lib .stk-shelf h5')].map(h => h.textContent);
+      need(['Edges & depth', 'Shadows', 'Glow & sheen', 'Fills', 'Surface', 'Colour & light', 'Brush'].every(s => shelves.includes(s)), 'shelves missing: ' + shelves);
+      const q = document.querySelector('.stk-lib-q'); q.value = 'halo'; q.dispatchEvent(new Event('input')); await wait(10);
+      need([...document.querySelectorAll('.stk-lib .stk-tile')].filter(t => !t.hidden).map(t => t.textContent).join() === 'Outer Glow', 'search for halo did not find only Outer Glow');
+      q.value = ''; esc(); await wait(10);
+      need(!document.querySelector('.stk-lib'), 'Esc did not close the library');
+      const h0 = T.hist.length;
+      await pick('Stroke');
+      need(stk().length === 1 && stk()[0].type === 'stroke', 'Stroke was not added to the stack');
+      need(T.hist.length === h0 + 1, 'adding made ' + (T.hist.length - h0) + ' undo steps');
+      need(pop() && !pop().hidden && pop().querySelector('b').textContent === 'Stroke', 'its controls did not open');
+      need(pop().querySelectorAll('.vfield, select').length >= 3, 'its controls are empty');
+      esc(); await wait(10);
+      need(pop().hidden, 'Esc did not close the controls');
+      await pick('Stroke');
+      need(stk().length === 2, 'a second Stroke was not added');
+      const names = [...document.querySelectorAll('#lyProps .stk-mod .stk-label')].map(e => e.textContent);
+      need(names.join() === 'Stroke 1,Stroke 2', 'cards: ' + names);
+      document.querySelector('#cv').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(10);
+      need(pop().hidden, 'a click on the canvas did not close the controls');
+      // each stroke goes round the result above it: the second (red) sits outside the first (black)
+      Object.assign(stk()[0], { size: 0.25, color: '#000000' }); Object.assign(stk()[1], { size: 0.25, color: '#ff0000' }); T.refresh();
+      const reds = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, k = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) n++; if (d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40) k++; } return [n, k, c.width]; };
+      const [r2, k2, w2] = reds();
+      need(r2 > 50 && k2 > 50, 'two strokes: red ' + r2 + ', black ' + k2);
+      stk()[1].on = false; T.refresh();
+      const [r1, , w1] = reds();
+      need(r1 === 0 && w1 <= w2, 'hiding the second stroke left red ' + r1 + ' / width ' + w1 + ' vs ' + w2);
+      stk()[1].on = true; T.refresh(); T.renderProps(); await wait(20);
+      // reorder by keys: Alt+Down on the first card
+      const first = document.querySelector('#lyProps .stk-card[data-i="0"] .stk-name');
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true })); await wait(20);
+      need(stk()[0].color === '#ff0000' && stk()[1].color === '#000000', 'Alt+Down did not move the card');
+      // saved and loaded back
+      const json = T.projectJSON();
+      need(/"stack":\[/.test(json), 'the stack is not in the project file');
+      await T.openProject(json); await wait(150);
+      need(stk().length === 2 && stk()[0].color === '#ff0000', 'the stack did not load back: ' + JSON.stringify(stk()));
+      // undo takes a modifier away
+      T.renderProps(); await wait(20);
+      const h1 = T.hist.length; await pick('Drop Shadow');
+      need(stk().length === 3 && T.hist.length === h1 + 1, 'Drop Shadow was not added as one step');
+      T.undo(); await wait(40); T.renderProps(); await wait(20);
+      need(stk().length === 2, 'undo did not take the Drop Shadow away');
+      need(!pop() || pop().hidden, 'the controls stayed open on a modifier that is gone');
+      // the Layer Style window is still there and keeps its own list
+      T.openFx({ kind: 'layer', layer: lay() }); await wait(40);
+      need($('#fxDlg').open && [...$('#fxDlg').querySelectorAll('.fxdlg-name')].some(b => b.textContent === 'Drop Shadow'), 'the Layer Style window did not open with its list');
+      T.closeFx(false); await wait(20);
+      need(stk().length === 2, 'the Layer Style window changed the stack');
+      // for the screenshot: the stack with its controls open
+      await pick('Outer Glow'); await wait(60);
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding

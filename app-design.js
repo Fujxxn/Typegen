@@ -101,7 +101,7 @@ function inkBounds(l) {
 // outside the view is skipped, so a canvas of thousands of layers costs only what is in view.
 function layerReach(l) {
   let r = 0;
-  if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2;      // (Layer Style: shadows, glows, strokes)
+  if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2 + fxStackReach(l);      // (Layer Style: shadows, glows, strokes; the stack's passes add up)
   if (l.adj && !l.adj.off && l.adj.blur > 0) r += l.adj.blur * 3;
   if (l.material && l.material.type !== 'none') r += 2;
   return r;

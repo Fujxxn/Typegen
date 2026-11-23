@@ -78,6 +78,8 @@ function clean(list) {
   }
   return out;
 }
+// the modifier stack: any style, any number of times (at most 32), in the order given
+const cleanStack = list => (Array.isArray(list) ? list : []).map(cleanOne).filter(Boolean).slice(0, 32);
 const cleanLight = v => ({ angle: v && Number.isFinite(+v.angle) ? clamp(+v.angle, -180, 180) : 120, altitude: v && Number.isFinite(+v.altitude) ? clamp(+v.altitude, 0, 90) : 30 });
 // the old per-layer shadow ({ on, color, opacity, blur, x, y }) and outline ({ on, color, width }) as styles
 function fromOld(shadow, outline) {
@@ -389,7 +391,7 @@ function render(job) {
   return { data, w: W, h: H, ox: pad, oy: pad };
 }
 
-return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx, sampleGradient, render };
+return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanStack, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx, sampleGradient, render };
 }
 const TGLayerFx = TGLayerFxFactory();
 if (typeof module !== 'undefined') module.exports = TGLayerFx;

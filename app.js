@@ -76,14 +76,15 @@ const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sk
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
-const layerFx = l => ({ element: (l.fx && l.fx.element) || [], layer: (l.fx && l.fx.layer) || [] });
+// stack: the modifier stack (Properties › Effects, app-stack.js): styles in order, each drawn over the result of the ones above it
+const layerFx = l => ({ element: (l.fx && l.fx.element) || [], layer: (l.fx && l.fx.layer) || [], stack: (l.fx && l.fx.stack) || [] });
 function fxFirst(l, type, scope = 'layer', make) {
   let s = layerFx(l)[scope].find(x => x.type === type);
   if (!s && make) { l.fx = layerFx(l); s = { ...TGLayerFx.make(type), ...make }; l.fx[scope].push(s); }
   return s || null;
 }
 let fxRev = 0;                          // Layer Style: bumped by every saved edit, so kept style results are made again (app-fx.js)
-const fxOn = l => !!(l.fx && (l.fx.element.some(s => s.on !== false) || l.fx.layer.some(s => s.on !== false)));
+const fxOn = l => !!(l.fx && ['element', 'layer', 'stack'].some(k => (l.fx[k] || []).some(s => s.on !== false)));
 const designing = () => font.mode === 'design';
 let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
@@ -247,7 +248,9 @@ function cleanLook(l, out) {
   for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
   // Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
   const fx = l.fx && typeof l.fx === 'object' ? { element: TGLayerFx.clean(l.fx.element), layer: TGLayerFx.clean(l.fx.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
-  if (fx.element.length || fx.layer.length) out.fx = fx;
+  const stack = l.fx && typeof l.fx === 'object' ? TGLayerFx.cleanStack(l.fx.stack) : [];
+  if (stack.length) fx.stack = stack;
+  if (fx.element.length || fx.layer.length || stack.length) out.fx = fx;
   if (Number.isFinite(+l.fill) && +l.fill < 1) out.fill = clamp(+l.fill, 0, 1);      // (fill opacity: fades the content, not its styles)
   const bg = l.bg;                       // a text layer's background (TEXT_BG_DEF in app-text.js)
   if (bg && typeof bg === 'object') out.bg = { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',

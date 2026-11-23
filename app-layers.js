@@ -412,14 +412,15 @@ function renderProps() {
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {
-    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text')) continue;
+    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
-    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
+    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
   }
   lyProps.replaceChildren(...out);
+  if (typeof stkSync === 'function') stkSync();      // (a modifier's window follows its card: app-stack.js)
   if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }      // (nothing to show: the place folds to its header)
 }
 function sectionRows(key, l, ink) {

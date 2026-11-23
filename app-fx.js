@@ -24,12 +24,16 @@ const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
 const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
 const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false));
 const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family === 'own')) && font.fx ? font.fx.filter(s => s.on !== false) : []);
-const fxLists = (l, scopes) => scopes.map(s => (s === 'typeface' ? fxTypefaceOf(l) : layerFx(l)[s].filter(x => x.on !== false)));
+// one list per renderer pass, in order: the layer scope is followed by the modifier stack, one pass per modifier (each
+// works on the result of the passes before it)
+const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
+const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? TGLayerFx.reach([s]) : 0), 0) : 0);
 const fxFill = l => (l.fill == null ? 1 : l.fill);
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat
 // outside stroke, the content at full fill
 function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
+  if (f.stack.some(s => s.on !== false)) return false;
   return fxFill(l) >= 1 && !fxTypefaceOf(l).length && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }
 // does this layer need the Layer Style renderer for these scopes? (a fill below 100 % does, styles or not; a picture still
@@ -109,7 +113,7 @@ function fxBoundsOf(l) {
 // Returns whatever paintPlain returned (moving).
 function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill(l), extraKey = '', bounds = fxBoundsOf(l)) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1;
-  const lists = fxLists(l, scopes), reach = Math.max(0, ...lists.map(a => TGLayerFx.reach(a))), pad = Math.ceil(reach * k) + 2;
+  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + TGLayerFx.reach(a), 0), pad = Math.ceil(reach * k) + 2;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   let R = [-pad, -pad, c.canvas.width + pad, c.canvas.height + pad];
   if (bounds) {
@@ -262,7 +266,7 @@ function closeFx(keep) {
   fxHold = false;
   if (!keep || !changed) hist.pop();             // (nothing kept: the undo step taken at open goes again)
   const t = fxWin.target;
-  if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length) delete t.layer.fx;
+  if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length && !(t.layer.fx.stack || []).length) delete t.layer.fx;
   if (font.fx && !font.fx.length) delete font.fx;
   fxWin = null;
   if (fxDlg.open) fxDlg.close();
@@ -560,5 +564,5 @@ function typefaceFxPaint(c, paintRun, forExport, key = '') {
 function fxReachAll() {
   let r = 0;
   for (const l of font.design.layers) if (l.visible) for (const a of fxLists(l, ['typeface', 'element', 'layer'])) r = Math.max(r, TGLayerFx.reach(a));
-  return r * 2;      // (element and layer styles can both reach out, one after the other)
+  return r * 2 + Math.max(0, ...font.design.layers.map(l => (l.visible ? fxStackReach(l) : 0)));      // (element and layer styles can both reach out, one after the other)
 }
