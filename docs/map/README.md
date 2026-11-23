@@ -81,8 +81,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 425 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 571 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-frame3d.js` | 444 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d-edit.js` | 573 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -628,22 +628,23 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d.js
 
-- 7–103  the layer  _(97 lines)_
-- 104–144  drawing  _(41 lines)_
-- 145–425  working inside a frame  _(281 lines)_
-  - 211–294  fit to view, locked  _(84 lines)_
-  - 295–316  selecting  _(22 lines)_
-  - 317–349  keys  _(33 lines)_
-  - 350–425  adding, duplicating, deleting  _(76 lines)_
+- 7–16  plugins  _(10 lines)_
+- 17–114  the layer  _(98 lines)_
+- 115–155  drawing  _(41 lines)_
+- 156–444  working inside a frame  _(289 lines)_
+  - 224–309  fit to view, locked  _(86 lines)_
+  - 310–332  selecting  _(23 lines)_
+  - 333–366  keys  _(34 lines)_
+  - 367–444  adding, duplicating, deleting  _(78 lines)_
 
 ### app-frame3d-edit.js
 
 - 7–223  Move, Rotate, Scale  _(217 lines)_
 - 224–236  what the frame draws while you work in it  _(13 lines)_
 - 237–335  more keys and pointer  _(99 lines)_
-- 336–438  the sidebar (N)  _(103 lines)_
-- 439–508  from a layer, import, export  _(70 lines)_
-- 509–571  the camera shot  _(63 lines)_
+- 336–440  the sidebar (N)  _(105 lines)_
+- 441–510  from a layer, import, export  _(70 lines)_
+- 511–573  the camera shot  _(63 lines)_
 
 ### app-shapes.js
 

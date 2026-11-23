@@ -310,6 +310,7 @@ function overlayLines(cam, opts) {
     add([0, -n * 50, 0], [0, n * 50, 0], [0.48, 0.66, 0.16, 0.9]);
   }
   for (const l of opts.lines || []) {
+    if (l.a) { add(l.a, l.b, l.color || [0, 0, 0, 1]); continue; }
     const c = AXIS_COLOURS[l.axis] || l.color || [1, 1, 1, 1], f = cam.far / 2;
     add(l.at.map((v, k) => v - l.dir[k] * f), l.at.map((v, k) => v + l.dir[k] * f), c);
   }

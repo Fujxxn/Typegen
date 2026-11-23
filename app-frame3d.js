@@ -32,7 +32,8 @@ function f3dClean(sc) {
   const camera = { target: n3(c.target, d.target), rot: q4(c.rot), dist: Number.isFinite(+c.dist) && +c.dist > 0 ? +c.dist : d.dist, ortho: !!c.ortho, lens: Number.isFinite(+c.lens) && +c.lens > 1 ? +c.lens : 50 };
   if (!c.rot) camera.rot = d.rot;
   if (TGCam3D.AXIS_VIEWS[c.axis]) camera.axis = c.axis;
-  const out = { objects, camera, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
+  const shot = f3dCleanShot(sc);
+  const out = { objects, camera, ...shot, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
   const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
   if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };
   if (Array.isArray(sc.cursor) && sc.cursor.length === 3 && sc.cursor.every(Number.isFinite)) out.cursor = sc.cursor.map(Number);
@@ -68,7 +69,7 @@ function newFrame3d(box, at) {
   }
   checkpoint();
   const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h,
-    scene: { objects: [f3dShape('cube')], camera: f3dCamDefault(), background: null } };
+    scene: { objects: [f3dShape('cube')], camera: f3dCamDefault(), inCam: true, camLock: true, background: null } };
   insertLayer(l);
   setTool('move');
   selectLayer(l.id);
@@ -114,7 +115,7 @@ function f3dImage(l, k, forExport) {
   const key = [pw, ph, JSON.stringify(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key) return e.cv;
-  const gcv = TGGL3D.render(l.scene, l.scene.camera, pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
+  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : l.scene.camera, pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
@@ -171,7 +172,7 @@ function f3dEnter(l) {
   el.addEventListener('dblclick', e => e.stopPropagation());
   F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
   f3dPlace();
-  const cam = TGCam3D.create({ ...l.scene.camera, w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
+  const cam = TGCam3D.create({ ...f3dViewState(l), w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
   F3D.cam = cam;
   F3D.nav = TGCam3D.attach(el, cam, {
     onChange: f3dCamChanged,
@@ -248,7 +249,7 @@ let f3dSaveT = 0;
 function f3dCamChanged(cam) {
   const l = f3dLayer();
   if (!l) return;
-  l.scene.camera = { target: cam.target.slice(), rot: cam.rot.slice(), dist: cam.dist, ortho: cam.ortho, lens: cam.lens, ...(cam.axis ? { axis: cam.axis } : {}) };
+  f3dViewMoved(l, { target: cam.target.slice(), rot: cam.rot.slice(), dist: cam.dist, ortho: cam.ortho, lens: cam.lens, ...(cam.axis ? { axis: cam.axis } : {}) }, cam);
   clearTimeout(f3dSaveT); f3dSaveT = setTimeout(scheduleSave, 400);
   f3dTag();
   draw();
@@ -262,7 +263,7 @@ function f3dTag() {
   if (F3D) clearTimeout(F3D.hintT);
   if (!F3D) return;
   const m = F3D.modal, l = f3dLayer();
-  const view3 = F3D.cam.axis ? F3D.cam.axis[0].toUpperCase() + F3D.cam.axis.slice(1) : 'User', persp = F3D.cam.ortho ? 'Orthographic' : 'Perspective';
+  const view3 = l && l.scene.inCam ? 'Camera' : F3D.cam.axis ? F3D.cam.axis[0].toUpperCase() + F3D.cam.axis.slice(1) : 'User', persp = F3D.cam.ortho ? 'Orthographic' : 'Perspective';
   let s = `${view3} ${persp} · ${l ? l.scene.objects.length : 0} objects`;
   if (F3D.sel.size) s += ` · ${F3D.sel.size} selected`;
   if (m) s = f3dModalText(m);

@@ -224,12 +224,13 @@ function f3dModalEnd(keep) {
 /* ---------------- what the frame draws while you work in it ---------------- */
 function f3dEditOpts() {
   if (!F3D) return {};
-  return { shading: F3D.shading || 'solid', lines: f3dModalLines(), cursor: f3dCursor() };
+  return { shading: F3D.shading || 'solid', lines: [...(f3dModalLines() || []), ...f3dCameraLines()], cursor: f3dCursor() };
 }
 function f3dEditKey() {
   if (!F3D) return '';
   const m = F3D.modal, lines = f3dModalLines();
-  return [F3D.shading || 'solid', f3dCursor().join(','), lines ? JSON.stringify(lines.map(x => [x.axis, x.dir.map(v => v.toFixed(4))])) : '', m ? m.centre.join(',') : ''].join('|');
+  const l = f3dLayer();
+  return [F3D.shading || 'solid', l && l.scene.inCam ? 'c' : JSON.stringify(l && l.scene.camera), f3dCursor().join(','), lines ? JSON.stringify(lines.map(x => [x.axis, x.dir.map(v => v.toFixed(4))])) : '', m ? m.centre.join(',') : ''].join('|');
 }
 const f3dCursor = () => { const l = f3dLayer(); return (l && l.scene.cursor) || [0, 0, 0]; };
 
@@ -238,9 +239,11 @@ let f3dClip = null;
 function f3dKeyMore(e) {
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, l = f3dLayer();
   if (!l) return false;
+  if (e.code === 'Numpad0' && ctrl && e.altKey) { f3dCameraFromView(); return true; }
   if (ctrl && k === 'c' && !e.shiftKey) { const os = f3dSelObjs(); if (!os.length) return f3dHint(), true; f3dClip = JSON.stringify(os); toast(`Copied ${os.length} object${os.length === 1 ? '' : 's'}`); return true; }
   if (ctrl && k === 'v' && !e.shiftKey) { f3dPaste(); return true; }
   if (ctrl) return false;
+  if (e.code === 'Numpad0' && !ctrl && !e.altKey) { f3dCameraView(); return true; }
   if (k === 'n' && !e.shiftKey && !e.altKey) { f3dSideToggle(); return true; }
   if (k === 'h' && e.altKey) { f3dReveal(); return true; }
   if (k === 'h' && e.shiftKey) { f3dHide(false); return true; }
@@ -416,6 +419,11 @@ function f3dSideSync() {
     const sh = el('select', {}, [el('option', { value: 'solid', textContent: 'Solid' }), el('option', { value: 'wire', textContent: 'Wireframe' })]);
     sh.value = F3D.shading || 'solid'; sh.addEventListener('change', () => { F3D.shading = sh.value; f3dChanged(false); });
     out.push(el('h4', { textContent: 'View' }), row('Focal length', [lens]), row('Projection', [per]), row('Shading', [sh]));
+    const lock = el('input', { type: 'checkbox', checked: l.scene.camLock !== false, title: 'Navigating in the camera view moves the camera' });
+    lock.addEventListener('change', () => { f3dLayer().scene.camLock = lock.checked; scheduleSave(); f3dSideSync(); });
+    out.push(el('h4', { textContent: 'Camera' }), row('Lock to view', [lock]),
+      row('', [el('button', { type: 'button', textContent: l.scene.inCam ? 'Leave camera view' : 'Look through camera', title: 'Numpad 0', onclick: f3dCameraView })]),
+      row('', [el('button', { type: 'button', textContent: 'Set camera from view', title: 'Ctrl Alt Numpad 0', onclick: f3dCameraFromView })]));
   }
   out.push(el('h4', { textContent: 'Objects' }));
   for (const o of l.scene.objects) {
@@ -496,4 +504,68 @@ function f3dSideExtrude(a, row, num) {
   const set = k => v => { const o = f3dLayer().scene.objects.find(x => x.id === a.id); if (!o || !o.src) return; o.src = { ...o.src, [k]: k === 'bevelResolution' ? Math.max(0, Math.min(16, Math.round(v))) : Math.max(k === 'offset' ? -10 : 0, v) }; o.mesh = f3dExtrudeMesh(o.src); };
   return [el('h4', { textContent: 'Extrude' }), row('Depth', [num(a.src.extrude, set('extrude'), 0.01)]), row('Bevel', [num(a.src.bevelDepth, set('bevelDepth'), 0.01)]),
     row('Bevel steps', [num(a.src.bevelResolution, set('bevelResolution'), 1)]), row('Offset', [num(a.src.offset, set('offset'), 0.01)])];
+}
+
+/* ---------------- the camera shot ---------------- */
+function f3dCleanShot(sc) {
+  const out = { inCam: sc.inCam !== false, camLock: sc.camLock !== false };
+  const v = sc.view;
+  if (v && typeof v === 'object' && Array.isArray(v.target) && v.target.length === 3 && v.target.every(Number.isFinite) && Array.isArray(v.rot) && v.rot.length === 4 && v.rot.every(Number.isFinite) && +v.dist > 0) {
+    const l = Math.hypot(...v.rot) || 1;
+    out.view = { target: v.target.map(Number), rot: v.rot.map(x => x / l), dist: +v.dist, ortho: !!v.ortho, lens: +v.lens > 1 ? +v.lens : 50, ...(TGCam3D.AXIS_VIEWS[v.axis] ? { axis: v.axis } : {}) };
+  }
+  return out;
+}
+const f3dSameShot = (a, b) => !!a && !!b && a.dist === b.dist && !!a.ortho === !!b.ortho && a.lens === b.lens && a.target.every((v, i) => v === b.target[i]) && a.rot.every((v, i) => v === b.rot[i]);
+const f3dState = cam => ({ target: cam.target.slice(), rot: cam.rot.slice(), dist: cam.dist, ortho: cam.ortho, lens: cam.lens, ...(cam.axis ? { axis: cam.axis } : {}) });
+function f3dViewState(l) {
+  if (F3D && F3D.id === l.id && F3D.cam) return f3dState(F3D.cam);
+  return l.scene.inCam ? l.scene.camera : (l.scene.view || l.scene.camera);
+}
+function f3dViewMoved(l, s, cam) {
+  const sc = l.scene;
+  if (F3D && F3D.camMoving) { if (!cam.anim) F3D.camMoving = false; if (!sc.inCam) sc.view = s; return; }
+  if (sc.inCam && f3dSameShot(s, sc.camera)) return;
+  if (sc.inCam) { if (sc.camLock) sc.camera = s; else { sc.inCam = false; sc.view = s; } }
+  else sc.view = s;
+}
+function f3dAnimTo(state) {
+  const cam = F3D.cam;
+  cam.ortho = !!state.ortho; cam.lens = state.lens || 50;
+  F3D.camMoving = true;
+  const started = TGCam3D.moveTo(cam, { target: state.target, rot: state.rot, dist: state.dist, axis: state.axis || null });
+  TGCam3D.update(cam);
+  if (!started) { f3dCamChanged(cam); F3D.camMoving = false; return; }
+  const tick = () => { if (!F3D || F3D.cam !== cam) return; const more = TGCam3D.step(cam); f3dCamChanged(cam); if (more) requestAnimationFrame(tick); else F3D.camMoving = false; };
+  requestAnimationFrame(tick);
+}
+function f3dCameraView() {
+  const l = f3dLayer();
+  if (!l) return;
+  const sc = l.scene;
+  if (sc.inCam) { sc.inCam = false; f3dAnimTo(F3D.lastView || sc.view || sc.camera); }
+  else { F3D.lastView = f3dState(F3D.cam); sc.view = F3D.lastView; sc.inCam = true; f3dAnimTo(sc.camera); }
+  f3dChanged(false); scheduleSave();
+}
+function f3dCameraFromView() {
+  const l = f3dLayer();
+  if (!l) return;
+  checkpoint();
+  const sc = f3dLayer().scene;
+  sc.camera = f3dState(F3D.cam); sc.inCam = true;
+  f3dChanged();
+  toast('Camera set from the view');
+}
+function f3dCameraLines() {
+  const l = f3dLayer();
+  if (!l || l.scene.inCam || !F3D.cam) return [];
+  const c = TGCam3D.create({ ...l.scene.camera, w: F3D.cam.w, h: F3D.cam.h }), k = 1.2, col = [0.05, 0.05, 0.05, 1];
+  const ray = (x, y) => TGCam3D.rayAt(c, x, y), corners = [[0, 0], [c.w, 0], [c.w, c.h], [0, c.h]].map(([x, y]) => { const r = ray(x, y); return r.from.map((v, i) => v + r.dir[i] * k); });
+  const eye = c.ortho ? null : ray(c.w / 2, c.h / 2).from, out = [];
+  for (let i = 0; i < 4; i++) { out.push({ a: corners[i], b: corners[(i + 1) % 4], color: col }); if (eye) out.push({ a: eye, b: corners[i], color: col }); }
+  const up = TGGL3D.qApply([-c.rot[0], -c.rot[1], -c.rot[2], c.rot[3]], [0, 1, 0]), w = Math.hypot(...corners[1].map((v, i) => v - corners[0][i]));
+  const m0 = corners[0].map((v, i) => (v + corners[1][i]) / 2), tip = m0.map((v, i) => v + up[i] * w * 0.25);
+  const l0 = corners[0].map((v, i) => v + (corners[1][i] - v) * 0.3), l1 = corners[0].map((v, i) => v + (corners[1][i] - v) * 0.7);
+  out.push({ a: l0, b: tip, color: col }, { a: tip, b: l1, color: col }, { a: l1, b: l0, color: col });
+  return out;
 }
