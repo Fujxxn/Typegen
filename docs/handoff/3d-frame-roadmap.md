@@ -12,14 +12,15 @@ and checked against the installed Blender 5.2 where it can run headless. Files: 
 - From layer (extrude a drawing or text layer), .obj / .glb import, .glb export
 - H / Alt H, 3D cursor, Z / Shift Z wireframe, Ctrl C / V, Shade smooth / flat, metallic / roughness, sun light
 - Camera shot (Numpad 0, Ctrl Alt Numpad 0, Lock camera to view); Blender-style grid (adaptive, fading, in the view plane in orthographic axis views), Ctrl snapping onto it
-- Box select (drag on empty space, B; Shift adds, Ctrl takes away), pivot point (. : median, bounding box, 3D cursor, individual origins, active), glowing axis line during G / R / S (app-frame3d-select.js, app-frame3d-guides.js: plugins)
+- Box select (drag on empty space, B; Shift adds, Ctrl takes away), pivot point (. : median, bounding box, 3D cursor, individual origins, active), a solid axis line in its axis colour during G / R / S (app-frame3d-select.js, app-frame3d-guides.js: plugins)
+- Live link: an object made from a layer follows that layer (app-frame3d-link.js)
+- Move / rotate / scale gizmos (app-frame3d-gizmo.js); Join, Apply transforms, Set Origin, Convert to Mesh (app-frame3d-ops.js)
+- Blender's interface in the frame, in Typegen's look: header menus, tool shelf, navigation gizmo; can be switched off (app-frame3d-ui.js)
 - Shadows from the sun, an invisible ground that catches them, Photo match (other session: app-frame3d-match.js, photomatch.js)
 
 ## Next, in order
 1. Pictures as textured planes (a picture layer into the scene, Blender's Images as Planes)
-2. Live link: an object made from a layer follows that layer when it is redrawn
-3. Move / rotate / scale handles to drag (Blender's gizmos)
-4. Join, parent, apply transforms, origin to geometry (Ctrl J, Ctrl P, Ctrl A)
-5. Modifiers: Array, Mirror, Solidify
-6. Materials: emission and transparency
-7. Edit mode: points, edges, faces
+2. Parent (Ctrl P)
+3. Modifiers: Array, Mirror, Solidify
+4. Materials: emission and transparency
+5. Edit mode: points, edges, faces
