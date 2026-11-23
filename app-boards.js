@@ -21,9 +21,10 @@ const BOARD_PRESETS = [
   [1080, 1080, 'Square'], [1080, 1350, 'Portrait 4:5'], [1080, 1920, 'Story 9:16'], [1920, 1080, 'HD'], [3840, 2160, '4K'],
   [1200, 630, 'Banner'], [512, 512, 'Icon'], [2480, 3508, 'A4 300 dpi'], [2550, 3300, 'Letter 300 dpi'],
 ];
-// colour labels, as Photoshop's (Layers panel row and the name on the canvas); b.color is the key, none: no label
-const BOARD_COLORS = [['red', 'Red', '#ff5a52'], ['orange', 'Orange', '#ff9a2e'], ['yellow', 'Yellow', '#f5cc2a'], ['green', 'Green', '#4cc85a'],
-  ['blue', 'Blue', '#3d9bff'], ['violet', 'Violet', '#a774f0'], ['grey', 'Grey', '#9a9a9a']];
+// colour labels, as Photoshop's, in light pastel shades; shown only on the board's row in the Layers panel.
+// b.color is the key, none: no label
+const BOARD_COLORS = [['red', 'Red', '#f4a7a3'], ['orange', 'Orange', '#f7c6a0'], ['yellow', 'Yellow', '#f3e3a1'], ['green', 'Green', '#b6deb0'],
+  ['blue', 'Blue', '#a9cbf0'], ['violet', 'Violet', '#cbb8ee'], ['grey', 'Grey', '#cfcfcf']];
 const boardColor = b => (b && BOARD_COLORS.find(c => c[0] === b.color) || [])[2] || null;
 function boardColorMenu(b, x, y) {
   const sw = hex => `<svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.5" fill="${hex}"/></svg>`;
@@ -106,7 +107,7 @@ const BOARD_FONT = '11px Inter, "Segoe UI", system-ui, sans-serif';
 function boardLabelRect(b) {
   const [x, y] = boardScreen(b);
   ctx.font = BOARD_FONT;
-  return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0) + (boardColor(b) ? 12 : 0), 24) + 2, 16];
+  return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0), 24) + 2, 16];
 }
 // 0-3: corners (top-left, top-right, bottom-right, bottom-left), 4-7: sides (top, right, bottom, left)
 function boardHandles(b) {
@@ -125,15 +126,9 @@ function drawBoardsOverlay() {
     const [x, y, w, h] = boardScreen(b), on = s === b;
     if (x > cw || y - 20 > chh || x + w < 0 || y + h < 0) continue;
     if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
-    const col = boardColor(b);
-    let nx = x;
-    if (col) {                          // its colour label: a chip before the name
-      ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 14, 8, 8, 2) : ctx.rect(x, y - 14, 8, 8); ctx.fill();
-      nx += 12;
-    }
     ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
-    ctx.fillText(b.name, nx, y - 6);
-    let lx = nx + ctx.measureText(b.name).width + 5;
+    ctx.fillText(b.name, x, y - 6);
+    let lx = x + ctx.measureText(b.name).width + 5;
     if (b.locked) {                     // a small padlock after the name
       const ly = y - 14;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
@@ -420,7 +415,6 @@ function syncBoardBar() {
   name.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') name.blur(); });
   const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(b, r.left, r.bottom + 4); });
   cb.classList.add('bb-color');
-  if (boardColor(b)) cb.querySelector('rect').setAttribute('fill', boardColor(b)), cb.querySelector('rect').setAttribute('stroke', boardColor(b));
   boardBar.replaceChildren(name, cb, bbPreset(w, h, size, lk),
     bbNum('W', 'Width (px)', () => w, v => size(v, h), lk), bbNum('H', 'Height (px)', () => h, v => size(w, v), lk),
     bbButton('swap', 'Portrait / landscape', () => size(h, w), undefined, lk),

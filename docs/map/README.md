@@ -64,7 +64,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1151 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
-| `app-boards.js` | 431 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
+| `app-boards.js` | 425 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 237 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
@@ -462,15 +462,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-boards.js
 
-- 18–431  artboards  _(414 lines)_
-  - 57–74  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(18 lines)_
-  - 75–103  focus mode (the Focus artboards button by the grid button, or View › Focus artboards): the canvas round the boards  _(29 lines)_
-  - 104–168  overlay: names above the boards, the selected one's outline, handles and size  _(65 lines)_
-  - 169–194  hit tests  _(26 lines)_
-  - 195–255  ownership: the layers on a board belong to it  _(61 lines)_
-  - 256–342  pointer: create, move, resize  _(87 lines)_
-  - 343–359  export: one board at its own pixel size, white, with its own visible layers  _(17 lines)_
-  - 360–431  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(72 lines)_
+- 18–425  artboards  _(408 lines)_
+  - 58–75  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(18 lines)_
+  - 76–104  focus mode (the Focus artboards button by the grid button, or View › Focus artboards): the canvas round the boards  _(29 lines)_
+  - 105–163  overlay: names above the boards, the selected one's outline, handles and size  _(59 lines)_
+  - 164–189  hit tests  _(26 lines)_
+  - 190–250  ownership: the layers on a board belong to it  _(61 lines)_
+  - 251–337  pointer: create, move, resize  _(87 lines)_
+  - 338–354  export: one board at its own pixel size, white, with its own visible layers  _(17 lines)_
+  - 355–425  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(71 lines)_
 
 ### app-svg.js
 

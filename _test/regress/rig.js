@@ -1484,7 +1484,7 @@
       res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
-      // a chip before the name on the canvas, a stripe and a coloured icon on the row; saved, loaded, undone, cleared by No colour
+      // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour
       const need = (ok, msg) => { if (!ok) throw new Error('boardcolor: ' + msg); };
       T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
       const cv = $('#cv'), cr = cv.getBoundingClientRect(), bs = () => T.design.boards || [];
@@ -1507,12 +1507,19 @@
       boardColorMenu(b2, 10, 10); await wait(20); item('Blue').click(); await wait(30);
       need(b2.color === 'blue', 'Blue did not label the second board');
       T.refresh(); renderLayers(); await wait(40);
-      const [lx, ly] = boardScreen(b1), chip = at(lx + 4, ly - 10);
-      res.chip = chip;
-      need(chip[0] > 200 && chip[1] < 140 && chip[2] < 140, 'no red chip before the board name on the canvas: ' + chip);
+      // only the Layers panel shows it: nothing coloured by the name on the canvas (all grey there), no fill on the bar's button
+      need(!$('#boardBar .bb-color rect').getAttribute('fill'), 'the options bar button is coloured');
+      clearBoardSel(); T.refresh(); await wait(30);      // (a selected board's name is blue)
+      const [lx, ly] = boardScreen(b1);
+      let tinted = 0;
+      for (let dx = 0; dx < 80; dx += 2) for (let dy = -18; dy < 0; dy += 2) { const p = at(lx + dx, ly + dy); if (Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2]) > 30) tinted++; }
+      res.canvasTinted = tinted;
+      need(!tinted, 'the canvas shows the colour by the board name: ' + tinted + ' tinted pixels');
       const row = $(`#layerList .ly-frame[data-board="${b1.id}"]`);
-      need(row && row.classList.contains('tagged') && /ff5a52/i.test(row.style.getPropertyValue('--bc')), 'the Layers row does not show the colour');
-      need(/ff5a52/i.test($('#boardBar .bb-color rect').getAttribute('fill') || ''), 'the options bar swatch is not the colour');
+      need(row && row.classList.contains('tagged') && /f4a7a3/i.test(row.style.getPropertyValue('--bc')), 'the Layers row does not show the pastel colour');
+      const bgc = getComputedStyle(row).backgroundColor;
+      res.rowBg = bgc;
+      need(bgc !== 'rgba(0, 0, 0, 0)' && bgc !== 'transparent', 'the Layers row has no pastel tint');
       // the Layers row: right-click opens the colour menu
       const row2 = $(`#layerList .ly-frame[data-board="${b2.id}"]`);
       row2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 })); await wait(30);
