@@ -1,0 +1,164 @@
+/* Typegen app: picking layers by their pixels with the Move tool in design mode.
+   Shares one scope with the other app files (classic scripts, loaded in order by index.html; see app.js).
+   pickStack(p): every visible layer whose own painted pixels lie under the pointer (within PICK_R screen px), top first:
+   each candidate (its bounds near p) is painted alone into a tiny canvas centred on p and its alpha read. A picture's
+   see-through parts, the space round a drawing and a box's empty corners don't count; a text box is still caught
+   between its letters when nothing else is there. Clip layers count only where their base has ink, a board's layers
+   only inside a clipping board.
+   mediaDown (app-design.js) asks pickDown which layer a press takes: the selected layer if it is in the stack (so it
+   can be dragged even under others), else the top one. A click that does not move (pickUp, from endDrag) on a spot
+   with more than one layer steps to the next one down, round and round, and opens the stack panel (.pick-pop):
+   frosted glass beside the pointer listing those layers with their thumbnails, the chosen one lit; a row picks its
+   layer, hovering a row outlines that layer on the canvas. While it is open the layers above the hovered (or chosen)
+   one are drawn faint (pickGhost), so a layer under an opaque picture shows. The panel goes away when the pointer leaves it far behind, on Esc, or on a
+   press elsewhere.
+*/
+'use strict';
+
+/* ---------------- picking by pixels ---------------- */
+const PICK_R = 3;                       // screen px round the pointer that still count as on a layer
+const pickCv = document.createElement('canvas');
+pickCv.width = pickCv.height = PICK_R * 2 + 1;
+const pickG = pickCv.getContext('2d', { willReadFrequently: true });
+let pickMemo = null;                    // { key, t, out }: one hover position is not painted twice
+// true: layer l paints a pixel within PICK_R of p
+function pickHits(l, p) {
+  const n = pickCv.width, s = view.z;
+  pickG.setTransform(1, 0, 0, 1, 0, 0);
+  Object.assign(pickG, { globalCompositeOperation: 'source-over', globalAlpha: 1, filter: 'none', shadowColor: 'transparent' });
+  pickG.clearRect(0, 0, n, n);
+  pickG.setTransform(s, 0, 0, s, PICK_R + 0.5 - p.x * s, PICK_R + 0.5 - p.y * s);
+  const was = fxNoFx;
+  fxNoFx = true;                        // (the layer's own pixels: no shadows or Layer Style reach)
+  try { paintLayer(pickG, l, true); } catch (e) { return false; } finally { fxNoFx = was; }
+  const d = pickG.getImageData(0, 0, n, n).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 10) return true;
+  return false;
+}
+function pickStack(p) {
+  const ls = font.design.layers, key = [p.x, p.y, view.z, ls.length, hist.length, designSel, font.design.active].join('|'), now = performance.now();
+  if (pickMemo && pickMemo.key === key && now - pickMemo.t < 120) return pickMemo.out;
+  const r = (PICK_R + 0.5) / view.z, out = [], baseHit = new Map();
+  const near = l => { const b = layerBox(l); return b && p.x >= b[0] - r && p.x <= b[2] + r && p.y >= b[1] - r && p.y <= b[3] + r; };
+  const hits = l => {
+    if (baseHit.has(l)) return baseHit.get(l);
+    const bd = typeof boardOf === 'function' ? boardOf(l) : null;
+    const h = (!bd || bd.clip === false || (p.x >= bd.x && p.x <= bd.x + bd.w && p.y >= bd.y && p.y <= bd.y + bd.h)) && near(l) && pickHits(l, p);
+    baseHit.set(l, h);
+    return h;
+  };
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const l = ls[i];
+    if (!l.visible) continue;
+    if (l.clip) {                       // shows only inside its base (the first layer below with clip off)
+      let j = i - 1;
+      while (j >= 0 && ls[j].clip) j--;
+      const base = ls[j];
+      if (!base || !base.visible || !hits(base)) continue;
+    }
+    if (hits(l)) out.push(l);
+  }
+  if (!out.length) {                    // between a text box's letters: the box itself
+    for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && ls[i].kind === 'text' && inOutline(ls[i], p.x, p.y)) { out.push(ls[i]); break; }
+  }
+  pickMemo = { key, t: now, out };
+  return out;
+}
+// the layer counted as selected: the selected picture or text box, else the current drawing layer
+const pickCurrent = () => selMedia() || (designSel ? null : designInk());
+let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
+// which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)
+function pickDown(p, e) {
+  const stack = pickStack(p), cur = pickCurrent(), s = selMedia();
+  let layer = null, keep = false;
+  if (cur && stack.includes(cur)) { layer = cur; keep = true; }
+  else if (stack.length) layer = stack[0];
+  else if (s && s.visible && inOutline(s, p.x, p.y)) { layer = s; keep = true; }      // (a see-through part of the selected picture still drags it)
+  pickPress = layer ? { layer, stack, keep, at: [e ? e.clientX : p.sx, e ? e.clientY : p.sy] } : null;
+  return layer;
+}
+// the press ended (endDrag): a click without moving steps through the stack and shows it
+function pickUp(d, ev) {
+  const pk = pickPress;
+  pickPress = null;
+  if (!(d.k === 'media' || d.k === 'move')) return;
+  if (!pk) { pickClose(); return; }
+  if (ev && Math.hypot(ev.clientX - pk.at[0], ev.clientY - pk.at[1]) > 3) { pickClose(); return; }
+  if (pk.stack.length < 2) { pickClose(); return; }
+  let l = pk.layer;
+  if (pk.keep) { const i = pk.stack.indexOf(l); l = pk.stack[(i + 1) % pk.stack.length]; }
+  if (d.k === 'move' && hist.length) { hist.pop(); syncUndo(); }      // (a click: the drawing did not move)
+  pickChoose(l);
+  pickOpen(pk.stack, pk.at[0], pk.at[1]);
+}
+function pickChoose(l) {
+  if (!l || !layerById(l.id)) return;
+  selectLayer(l.id);                    // (a drawing layer becomes the current one, a box is selected)
+  if (pickEl.classList.contains('in')) pickSync();
+}
+
+/* ----- the stack panel: frosted glass beside the pointer ----- */
+const pickEl = document.createElement('div');
+pickEl.className = 'pick-pop'; pickEl.hidden = true; pickEl.setAttribute('role', 'listbox'); pickEl.setAttribute('aria-label', 'Layers under the pointer');
+document.body.append(pickEl);
+let pickList = [], pickAt = [0, 0], pickHover = null;
+const PICK_TW = 30, PICK_TH = 21;
+function pickOpen(stack, x, y) {
+  pickList = stack.slice(); pickAt = [x, y]; pickHover = null;
+  pickEl.innerHTML = '';
+  for (const l of pickList) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pp-row'; b.dataset.id = l.id; b.title = l.name;
+    const th = document.createElement('canvas'), d = window.devicePixelRatio || 1;      // its thumbnail, as in the Layers panel (app-layers.js)
+    th.width = PICK_TW * d; th.height = PICK_TH * d; th.className = 'pp-thumb';
+    try { paintThumb(th, l, {}, PICK_TW, PICK_TH, d); } catch (e) { /* (a picture still loading: a blank thumbnail) */ }
+    const name = document.createElement('span'); name.textContent = l.name;
+    b.append(th, name);
+    b.onclick = () => { pickChoose(l); draw(); };
+    b.onpointerenter = () => { pickHover = l; draw(); };
+    b.onpointerleave = () => { if (pickHover === l) { pickHover = null; draw(); } };
+    pickEl.append(b);
+  }
+  pickEl.hidden = false;
+  const r = pickEl.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  let px = x + 16, py = y + 12;
+  if (px + r.width > vw - 8) px = x - 16 - r.width;
+  if (py + r.height > vh - 8) py = Math.max(8, vh - 8 - r.height);
+  pickEl.style.left = Math.max(8, px) + 'px'; pickEl.style.top = py + 'px';
+  pickSync();
+  requestAnimationFrame(() => pickEl.classList.add('in'));
+  draw();                               // (the layers above the chosen one turn see-through: pickGhost)
+}
+// While the panel is open the layers above the hovered row's layer (or the chosen one) are drawn faint, so a layer
+// hidden under an opaque picture can be seen and picked. drawDesignLayers asks for each layer index.
+const PICK_GHOST = 0.15;
+function pickGhost(i) {
+  if (pickEl.hidden) return false;
+  const t = pickHover || pickCurrent(), ls = font.design.layers, k = t ? ls.indexOf(t) : -1;
+  return k >= 0 && i > k && pickList.some(l => ls.indexOf(l) > k);
+}
+function pickSync() {
+  const cur = pickCurrent();
+  for (const b of pickEl.children) b.classList.toggle('on', !!cur && b.dataset.id === cur.id);
+}
+function pickClose() {
+  if (pickEl.hidden) return;
+  pickEl.classList.remove('in'); pickEl.hidden = true; pickList = []; pickHover = null;
+  draw();
+}
+// the hovered row's layer, outlined on the canvas (drawDesignOverlay calls this)
+function drawPickOverlay() {
+  const l = pickHover && layerById(pickHover.id);
+  if (!l || pickEl.hidden) return;
+  const b = layerBox(l);
+  if (!b) return;
+  const x0 = Math.round(view.x + b[0] * view.z) + 0.5, y0 = Math.round(view.y + b[1] * view.z) + 0.5;
+  const x1 = Math.round(view.x + b[2] * view.z) + 0.5, y1 = Math.round(view.y + b[3] * view.z) + 0.5;
+  ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.restore();
+}
+document.addEventListener('pointerdown', e => { if (!pickEl.hidden && !pickEl.contains(e.target) && e.target !== cv) pickClose(); }, true);
+document.addEventListener('pointermove', e => { if (!pickEl.hidden && !pickEl.contains(e.target) && Math.hypot(e.clientX - pickAt[0], e.clientY - pickAt[1]) > 140) pickClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);
+cv.addEventListener('wheel', pickClose, { passive: true });

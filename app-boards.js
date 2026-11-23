@@ -6,8 +6,8 @@
    board's body or name to move it, its handles to resize it (Shift: keep its shape). With the Move tool a board's
    name moves it. A locked board keeps its size (it can still be moved).
    The canvas round the boards looks as it always does: a board stands out by itself (white sheet, soft shadow, its
-   name and size above it, a blue outline on hover), not by changing the canvas, unless View › Focus artboards (Shift M)
-   turns the canvas round them into a flat grey pasteboard (boardFocusMask, screen only).
+   name and size above it, a blue outline on hover), not by changing the canvas, unless Focus artboards (its button, or the View menu)
+   turns the canvas round them into a flat dark pasteboard (boardFocusMask, screen only).
    A board owns the layers on it: layer.board = its id. A layer belongs to the board under the middle of its bounds
    (adoptLayers, after every change); a stroke started on a board goes onto a drawing layer of that board (inkForBoard).
    Owned layers move with the board, are cut at its edge (board.clip, on unless false), and sit under its row in the
@@ -45,7 +45,7 @@ function boardScreen(b) {
 
 /* ----- background: the canvas and its grid as always; each board a white sheet with a soft shadow on top ----- */
 function boardsBackground(c, dark) {
-  if (boardFocusOn()) { c.fillStyle = pasteboardGrey(dark); c.fillRect(0, 0, cw, chh); }      // focus: a flat pasteboard, no grid
+  if (boardFocusOn()) { c.fillStyle = pasteboardGrey(); c.fillRect(0, 0, cw, chh); }      // focus: a flat pasteboard, no grid
   else if (ui.showGrid) designGrid(c, dark);
   for (const b of boardList()) {
     const [x, y, w, h] = boardScreen(b);
@@ -61,10 +61,10 @@ function boardsBackground(c, dark) {
   }
 }
 
-/* ----- focus mode (View › Focus artboards, Shift M): the canvas round the boards is a flat grey pasteboard, as in
-   Photoshop and Figma; whatever reaches past a board is dimmed under the grey. Screen only: exports never draw it. ----- */
+/* ----- focus mode (the Focus artboards button by the grid button, or View › Focus artboards): the canvas round the boards
+   is a flat dark pasteboard, as in Photoshop and Figma; whatever reaches past a board is dimmed under it. Screen only: exports never draw it. ----- */
 const boardFocusOn = () => !!ui.boardFocus && designing() && boardList().length > 0;
-const pasteboardGrey = dark => (dark ? '#262626' : '#e3e3e3');
+const pasteboardGrey = () => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#1e1e1e';      // the app's own dark canvas colour, on a light or dark design
 const focusCvs = document.createElement('canvas');
 let focusKey = '';
 // over the layers, under the overlays: the grey (85%) everywhere but the boards (overlapping boards stay clear)
@@ -76,7 +76,7 @@ function boardFocusMask() {
     if (focusCvs.width !== cv.width || focusCvs.height !== cv.height) { focusCvs.width = cv.width; focusCvs.height = cv.height; }
     const g = focusCvs.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, focusCvs.width, focusCvs.height);
-    g.globalAlpha = 0.85; g.fillStyle = pasteboardGrey(dark); g.fillRect(0, 0, focusCvs.width, focusCvs.height);
+    g.globalAlpha = 0.85; g.fillStyle = pasteboardGrey(); g.fillRect(0, 0, focusCvs.width, focusCvs.height);
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const b of boardList()) { const [x, y, w, h] = boardScreen(b); g.fillRect(x, y, w, h); }
     g.globalCompositeOperation = 'source-over';
@@ -86,6 +86,7 @@ function boardFocusMask() {
 }
 function toggleBoardFocus() {
   setDesignUI({ boardFocus: !ui.boardFocus });
+  syncDesignBar();
   if (!boardList().length) toast(ui.boardFocus ? 'Focus artboards on (shows once there is an artboard)' : 'Focus artboards off');
 }
 

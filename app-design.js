@@ -533,7 +533,8 @@ function drawDesignLayers(c, forExport, only) {
     i = j;
     if (!base.visible || (only && base.board !== only)) continue;
     if (vr && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
-    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } };
+    const ghost = !forExport && typeof pickGhost === 'function' && pickGhost(ls.indexOf(base));      // (faint under the stack panel: app-pick.js)
+    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
     if (!clips.length) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
       if (paintLayer(c, base, forExport)) moving = true;
@@ -586,6 +587,7 @@ function drawDesignOverlay() {
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
+  drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
   sizePillEnd();
   drawRulers();
   placeTextEditor();
@@ -733,14 +735,8 @@ function snapOne(edges, targets, tol) {
 /* ----- the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect) ----- */
 // A text box is resized by its corners and by the handle on each side, with the Move tool or the Text tool, and while
 // it is being typed in (the typing goes on afterwards).
-function mediaAt(p) {                   // the top visible media layer under p (units)
-  const ls = font.design.layers;
-  for (let i = ls.length - 1; i >= 0; i--) {
-    const l = ls[i];
-    if (!isBox(l) || !l.visible) continue;
-    if (inOutline(l, p.x, p.y)) return l;      // (its real outline: turned, slanted, distorted, warped)
-  }
-  return null;
+function mediaAt(p) {                   // the top visible picture or text box whose own pixels are under p (units; app-pick.js)
+  return pickStack(p).find(isBox) || null;
 }
 function cornerAt(p, l) {
   if (!l || l.locked || !l.visible) return -1;
@@ -758,7 +754,7 @@ function designCursor(p) {
   if (c >= 0 && (mode === 'skew' || mode === 'distort' || mode === 'persp')) return 'crosshair';
   if (c >= 4) return c % 2 ? 'ew-resize' : 'ns-resize';
   if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
-  const l = mediaAt(p);
+  const l = pickStack(p)[0] || (s && s.visible && inOutline(s, p.x, p.y) ? s : null);      // (by its pixels: app-pick.js)
   return l && !l.locked ? 'move' : 'default';
 }
 // pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes)
@@ -775,8 +771,9 @@ function mediaDown(p, e) {
     draw();
     return true;
   }
-  const c = cornerAt(p, s), l = c >= 0 ? s : mediaAt(p);
+  const c = cornerAt(p, s), l = c >= 0 ? s : pickDown(p, e);      // (by its pixels; the selected layer first, so it drags even under others: app-pick.js)
   if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
+  if (l.kind === 'ink') { if (designSel || font.design.active !== l.id) selectLayer(l.id); return false; }      // a drawing layer: it becomes the current one, and the Move tool's own drag moves it
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   const ctrl = !!(e && (e.ctrlKey || e.metaKey)), m = l === s ? mode : 'free';

@@ -562,6 +562,7 @@ function endDrag(ev) {
   const g = G(), d = drag;
   drag = null;
   flushDeferred();                       // tiles, preview strip and save held back during the drag (app.js, redraw pacing)
+  if (designing()) pickUp(d, ev);        // a Move-tool click on stacked layers: the next one down, and the stack panel (app-pick.js)
   if (d.k === 'zoom') return zoomDragEnd(d);
   if (d.k === 'media') return mediaDragEnd(d);
   if (d.k === 'board') return boardDragEnd(d);

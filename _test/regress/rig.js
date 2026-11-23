@@ -1450,7 +1450,7 @@
       need(JSON.parse(T.serialize()).design.layers.some(l => l.id === ink.id && l.board === b.id), 'the layer\'s board is not saved');
       res.ok = true;
     } else if (scene === 'boardfocus') {
-      // View › Focus artboards (Shift M): the canvas round the boards turns a flat grey (dark grey on a dark canvas),
+      // Focus artboards (its button): the canvas round the boards turns the app's dark canvas colour on any design,
       // a stroke reaching past a board is dimmed there, inside the board nothing changes; no boards: no grey; saved
       const need = (ok, msg) => { if (!ok) throw new Error('boardfocus: ' + msg); };
       T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
@@ -1465,8 +1465,8 @@
       // no boards: the toggle changes nothing on the canvas
       T.refresh(); await wait(30);
       const before = at(...out);
-      fireOn(document.body, 'keydown', { key: 'M', code: 'KeyM', shiftKey: true }); await wait(30);
-      need(ui.boardFocus === true, 'Shift M did not turn Focus artboards on');
+      $('#dFocus').click(); await wait(30);
+      need(ui.boardFocus === true && $('#dFocus').classList.contains('on'), 'the Focus artboards button did not turn it on');
       T.refresh(); await wait(30);
       need(at(...out).join() === before.join(), 'with no artboards the canvas changed: ' + before + ' -> ' + at(...out));
       // a board, and a stroke from inside it to past its edge (clip off, so it shows outside)
@@ -1479,25 +1479,82 @@
       pe('pointerdown', sx0, sy0); for (let k = 1; k <= 8; k++) pe('pointermove', sx0 + (ex + 80 - sx0) * k / 8, sy0); pe('pointerup', ex + 80, sy0); await wait(60);
       T.refresh(); await wait(30);
       res.on = { out: at(...out), inn: at(...inn), strokeIn: at(ex - 20, sy0), strokeOut: at(ex + 40, sy0) };
-      need(grey(res.on.out) && res.on.out[0] > 200 && res.on.out[0] < 240, 'outside the board is not a light grey: ' + res.on.out);
+      need(grey(res.on.out) && res.on.out[0] < 50, 'outside the board is not the dark canvas colour: ' + res.on.out);
       need(res.on.inn[0] >= 250 && res.on.inn[1] >= 250 && res.on.inn[2] >= 250, 'inside the board is not white: ' + res.on.inn);
       need(res.on.strokeIn[0] < 128, 'the stroke inside the board is not drawn at full strength: ' + res.on.strokeIn);
-      need(res.on.strokeOut[0] > 160, 'the stroke past the board is not dimmed: ' + res.on.strokeOut);
+      need(Math.abs(res.on.strokeOut[0] - res.on.out[0]) < 12, 'the stroke past the board is not dimmed into the dark: ' + res.on.strokeOut);
       // off: the canvas as before, the stroke past the edge at full strength
-      fireOn(document.body, 'keydown', { key: 'M', code: 'KeyM', shiftKey: true }); await wait(30);
+      $('#dFocus').click(); await wait(30);
       T.refresh(); await wait(30);
       res.off = { out: at(...out), strokeOut: at(ex + 40, sy0) };
       need(!ui.boardFocus && res.off.out[0] >= 235, 'off: the canvas round the board is still grey: ' + res.off.out);
       need(res.off.strokeOut[0] < 128, 'off: the stroke past the board is still dimmed: ' + res.off.strokeOut);
       // the View menu item, saved like the other View settings
       const item = menuItems('view').find(it => it && it.label === 'Focus artboards');
-      need(item && item.kbd === 'Shift M' && !item.checked, 'no Focus artboards item in the View menu');
+      need(item && !item.kbd && !item.checked, 'no Focus artboards item in the View menu');
       item.run(); await wait(30);
       need(ui.boardFocus && JSON.parse(localStorage.getItem(DESIGN_UI_KEY)).boardFocus === true, 'Focus artboards is not saved');
       // a dark canvas: a dark grey
       T.design.bg = '#202020'; T.refresh(); await wait(30);
       res.dark = at(...out);
-      need(grey(res.dark) && res.dark[0] < 70, 'on a dark canvas the pasteboard is not a dark grey: ' + res.dark);
+      need(res.dark.join() === res.on.out.join(), 'on a dark canvas the pasteboard is not the same dark colour: ' + res.dark + ' vs ' + res.on.out);
+      res.ok = true;
+    } else if (scene === 'pickstack') {
+      // the Move tool picks by pixels: a picture's see-through half lets the press through to the one below; clicks on one
+      // spot step down the stack and round again; the glass stack panel lists the layers there; a drawing layer is picked by its ink
+      const need = (ok, msg) => { if (!ok) throw new Error('pickstack: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
+      const pic = (w, h, color, label, half) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, half ? w / 2 : w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const ink0 = T.design.layers.find(l => l.kind === 'ink');
+      ink0.paths = []; ink0.strokes = [{ w: 2, pts: [-50, 70, 50, 70] }];
+      await T.addMediaFiles([await pic(240, 160, '#e74c3c', 'Under'), await pic(240, 160, '#3498db', 'Over', true)], [0, 0]); await wait(150);
+      const A = T.design.layers.find(l => l.name.startsWith('Under')), B = T.design.layers.find(l => l.name.startsWith('Over'));
+      need(A && B && T.design.layers.indexOf(B) > T.design.layers.indexOf(A), 'two pictures, Over above Under');
+      for (const l of [A, B]) Object.assign(l, { x: -60, y: -40, w: 120, h: 80 });
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
+      Object.assign(T.view, { z: 2, x: cr.width / 2, y: cr.height / 2 });      // (all of it on screen: the canvas is read)
+      T.setTool('move'); T.selectLayer(ink0.id); T.refresh(); await wait(60);
+      const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse' }));
+      const click = async (x, y) => { pe('pointerdown', x, y); pe('pointerup', x, y); await wait(60); };
+      const pop = () => document.querySelector('.pick-pop'), rows = () => [...pop().querySelectorAll('.pp-row')];
+      // Over's see-through right half: the press goes to Under
+      const [rx, ry] = scr(30, 0), [lx, ly] = scr(-30, 0);
+      await click(rx, ry);
+      res.right = T.designSel === A.id ? 'Under' : T.designSel === B.id ? 'Over' : String(T.designSel);
+      need(T.designSel === A.id, 'a press on Over\'s see-through half did not pick Under: ' + res.right);
+      need(pop().hidden, 'the stack panel opened over one layer');
+      // its opaque left half: Over, then the clicks step down the stack (Over → Under → Over), with the panel
+      await click(lx, ly);
+      need(T.designSel === B.id, 'a press on Over\'s ink did not pick Over');
+      need(!pop().hidden && rows().length === 2, 'no stack panel with both pictures: ' + (pop().hidden ? 'hidden' : rows().length));
+      need(rows()[0].dataset.id === B.id && rows()[0].classList.contains('on'), 'the panel does not list the top layer first, lit');
+      await click(lx, ly);
+      need(T.designSel === A.id, 'a second click on the same spot did not step down to Under');
+      need(rows()[1].classList.contains('on'), 'the panel did not light Under');
+      need(rows().every(r => r.querySelector('canvas.pp-thumb')), 'the panel rows have no thumbnails');
+      // Under chosen: Over above it is drawn faint, so Under shows through on Over's opaque half
+      draw();
+      const g2 = cv.getContext('2d'), dpr2 = cv.width / cr.width, px2 = (sx, sy) => [...g2.getImageData(Math.round((sx - cr.left) * dpr2), Math.round((sy - cr.top) * dpr2), 1, 1).data];
+      res.ghost = px2(...scr(-30, 0));
+      need(res.ghost[0] > 180 && res.ghost[2] < 120, 'Over is not see-through while Under is chosen: ' + res.ghost);
+      await click(lx, ly);
+      need(T.designSel === B.id, 'a third click did not go round to Over again');
+      // a row of the panel picks its layer
+      rows()[1].click(); await wait(30);
+      need(T.designSel === A.id, 'the panel row did not pick Under');
+      res.glass = getComputedStyle(pop()).backdropFilter || getComputedStyle(pop()).webkitBackdropFilter;
+      need(/blur/.test(res.glass), 'the stack panel is not frosted glass: ' + res.glass);
+      // the drawing layer: picked by its ink, it becomes the current layer (no box selected); empty canvas keeps it
+      const [ix, iy] = scr(0, 70);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await click(ix, iy);
+      need(T.designSel === null && T.design.active === ink0.id, 'a press on the drawing\'s ink did not make its layer current');
+      need(pop().hidden, 'the stack panel stayed open');
+      // dragging Under while it is selected, even under Over: the selected layer moves
+      T.selectLayer(A.id); await wait(20);
+      const x0 = A.x; pe('pointerdown', lx, ly); pe('pointermove', lx + 20, ly); pe('pointermove', lx + 40, ly); pe('pointerup', lx + 40, ly); await wait(60);
+      need(A.x > x0 && B.x === -60, 'a drag on the stack did not move the selected Under: ' + A.x + ' / ' + B.x);
       res.ok = true;
     } else if (scene === 'transform') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
