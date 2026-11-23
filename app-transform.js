@@ -2,43 +2,70 @@
 // app files (classic scripts, loaded in order by index.html); everything here runs from handlers and draw(), so it may
 // call app-design.js freely and app-design.js calls back into it.
 //
-// Free transform (the default) picks by modifier keys on the box's handles:
+// The transform handles come only with Ctrl T (like Photoshop): until then a selected picture or text shows its outline and
+// size, and the Move tool just moves it. (A text box being typed in, or under the Text tool, keeps its frame's handles: they
+// set the paragraph's width.) Ctrl T starts Free transform, which picks by modifier keys on the box's handles:
 //   corner: resize, proportional (Shift: free; Alt: from the centre)   side: stretch one way (Shift: proportional; Alt: from the centre)
 //   Ctrl + corner: distort (that corner alone)   Ctrl + Alt + corner: perspective   Ctrl + side: skew along that edge
 //   round handle above the box, or just outside a corner: turn (Shift: steps of 15 degrees)
-// A mode (right-click › Transform, or Ctrl T to step through them) makes a plain drag do one thing: Rotate, Skew,
+// Ctrl T again (or right-click › Transform) steps through modes in which a plain drag does one thing: Rotate, Skew,
 // Distort, Perspective, or Warp (a 4 × 4 grid of points: drag a point, or drag the picture itself to bend it there).
-// Enter or Escape goes back to Free transform; picking another layer does too.
+// Enter applies and ends it; Escape puts the layer back as it was at Ctrl T (every step since is undone). Picking another
+// layer or another tool applies it too.
 
 /* ---------------- transform modes ---------------- */
 const TF_MODES = [['free', 'Free transform'], ['rotate', 'Rotate'], ['skew', 'Skew'], ['distort', 'Distort'], ['persp', 'Perspective'], ['warp', 'Warp']];
 const TF_TIPS = {
-  free: 'Corner: resize (Shift free, Alt from centre) · Ctrl: distort · Ctrl Alt: perspective · Ctrl + side: skew',
-  rotate: 'Drag anywhere on it to turn (Shift: 15° steps) · Enter to finish',
-  skew: 'Drag a side or corner to slant (Alt: about the centre) · Enter to finish',
-  distort: 'Drag a corner anywhere · Enter to finish',
-  persp: 'Drag a corner: its neighbour moves the other way · Enter to finish',
-  warp: 'Drag a grid point, or the picture itself to bend it · Enter to finish',
+  free: 'Corner: resize (Shift free, Alt from centre) · Ctrl: distort · Ctrl Alt: perspective · Ctrl + side: skew · Enter to apply, Esc to cancel',
+  rotate: 'Drag anywhere on it to turn (Shift: 15° steps) · Enter to apply',
+  skew: 'Drag a side or corner to slant (Alt: about the centre) · Enter to apply',
+  distort: 'Drag a corner anywhere · Enter to apply',
+  persp: 'Drag a corner: its neighbour moves the other way · Enter to apply',
+  warp: 'Drag a grid point, or the picture itself to bend it · Enter to apply',
 };
-let tfMode = 'free', tfModeId = null;
-const tfModeOf = l => (l && tfModeId === l.id ? tfMode : 'free');
+let tfMode = 'free', tfModeId = null, tfStart = 0;      // tfModeId: the layer being transformed (null: none); tfStart: history length at Ctrl T
+const tfActive = l => !!(l && tfModeId === l.id);
+const tfModeOf = l => (tfActive(l) ? tfMode : 'free');
 const tfModeName = m => TF_MODES.find(t => t[0] === m)[1];
+// the box's handles show (and take presses): while it is transformed, or a text box's frame with the Text tool or while typed in
+const boxHandles = l => tfActive(l) || !!(l && l.kind === 'text' && designing() && (tool === 'text' || (textEd && textEd.l === l)));
+function tfBegin(l) { if (tfActive(l)) return; tfStart = hist.length; tfMode = 'free'; tfModeId = l.id; }
 function setTfMode(m, l = selMedia()) {
-  if (!l) return;
-  if (l.kind === 'text' && TF_RASTER[m]) return rasterThen(l, m, nl => setTfMode(m, nl));      // (Distort, Perspective, Warp need the text as a picture)
-  tfMode = m; tfModeId = m === 'free' ? null : l.id;
-  if (typeof setTool === 'function' && tool !== 'move' && m !== 'free') setTool('move');
+  if (!l || l.locked) return;
+  if (typeof setTool === 'function' && tool !== 'move') setTool('move');
+  tfBegin(l);
+  if (l.kind === 'text' && TF_RASTER[m]) { draw(); return rasterThen(l, m, nl => setTfMode(m, nl)); }      // (Distort, Perspective, Warp need the text as a picture; a No stays in Free transform)
+  tfMode = m;
   toast(`${tfModeName(m)}: ${TF_TIPS[m]}`);
   draw();
 }
+// Enter: keep it as it is now. Escape (cancel): every history step since Ctrl T is undone.
+function tfEnd(cancel) {
+  if (tfModeId == null) return false;
+  const n = Math.max(0, hist.length - tfStart);
+  tfModeId = null; tfMode = 'free';
+  if (cancel) for (let i = 0; i < n; i++) undo();
+  tfHintHide();
+  draw();
+  return true;
+}
+// Ctrl T: the first press starts Free transform, each next one steps to the next mode
 function stepTfMode(dir) {
   const l = selMedia();
   if (!l || l.locked) return false;
+  if (!tfActive(l)) { setTfMode('free', l); return true; }
   const i = TF_MODES.findIndex(t => t[0] === tfModeOf(l)), next = TF_MODES[(i + dir + TF_MODES.length) % TF_MODES.length][0];
-  if (l.kind === 'text' && TF_RASTER[next]) { setTfMode('free', l); setTfMode(next, l); return true; }      // (asked first; a No leaves it on Free transform)
+  if (l.kind === 'text' && TF_RASTER[next]) { tfMode = 'free'; setTfMode(next, l); return true; }      // (asked first; a No leaves it on Free transform)
   setTfMode(next, l);
   return true;
 }
+// a transform ends (applied) when its layer is no longer the selected one, or another tool is picked; checked as it draws
+function tfCheck() {
+  if (tfModeId == null || tfBusy) return;
+  const s = selMedia();
+  if (!s || s.id !== tfModeId || tool !== 'move' || !designing()) { tfModeId = null; tfMode = 'free'; tfHintHide(); }
+}
+let tfBusy = false;                     // (rasterizing: the text layer is being swapped for its picture)
 // Text stays live text for Free transform, Rotate and Skew (its editor box turns and slants with it). Distort, Perspective
 // and Warp bend it in ways a typed line cannot follow, so they first ask to rasterize it: the text becomes a picture layer
 // in its place, drawn exactly as it shows (letters, outline, background, material, echo), and the picture is transformed.
@@ -50,7 +77,9 @@ async function rasterThen(l, why, then) {
   if (textEd && textEd.l === l) commitText();
   const name = l.name || 'Text', ok = await askDialog({ text: (why ? `${TF_RASTER[why]} needs “${name}” as a picture. ` : '') + `Rasterize “${name}”? It will no longer be editable as text (Undo brings it back).`, yes: 'Rasterize', no: 'Cancel', focus: 'yes', primary: 'yes' });
   if (!ok) return;
-  const nl = await rasterizeText(l);
+  tfBusy = true;
+  let nl = null;
+  try { nl = await rasterizeText(l); } finally { tfBusy = false; }
   if (nl && then) then(nl);
 }
 async function rasterizeText(l) {
@@ -91,6 +120,7 @@ async function rasterizeText(l) {
   const ls = font.design.layers, i = ls.indexOf(l);
   ls.splice(i < 0 ? ls.length : i, i < 0 ? 0 : 1, nl);
   designSel = nl.id;
+  if (tfModeId === l.id) tfModeId = nl.id;      // (a transform under way goes on with the picture; Esc still undoes back past the rasterizing)
   draw(); layersSoon(); scheduleSave();
   toast(`“${nl.name}” is a picture now`);
   return nl;
@@ -100,7 +130,9 @@ function tfMenuItems(l) {
   if (!l || !isBox(l) || l.locked) return [];
   const cur = tfModeOf(l), on = l.rot || l.skx || l.sky || warpOf(l) || meshOf(l);
   return [
-    ...TF_MODES.map(([m, label]) => ({ label: m === 'free' ? 'Free transform' : `Transform: ${label}`, kbd: m === 'free' ? 'Ctrl T' : undefined, checked: cur === m, run: () => { setTool('move'); selectLayer(l.id); setTfMode(m, l); } })),
+    ...TF_MODES.map(([m, label]) => ({ label: m === 'free' ? 'Free transform' : `Transform: ${label}`, kbd: m === 'free' ? 'Ctrl T' : undefined, checked: tfActive(l) && cur === m, run: () => { setTool('move'); selectLayer(l.id); setTfMode(m, l); } })),
+    tfActive(l) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
+    tfActive(l) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
     l.kind === 'text' && { label: 'Rasterize text', run: () => rasterThen(l, null, nl => { setTool('move'); selectLayer(nl.id); }) },
     { label: 'Flip horizontally', run: () => { checkpoint(); if (l.flipX) delete l.flipX; else l.flipX = true; draw(); scheduleSave(); } },
     { label: 'Flip vertically', run: () => { checkpoint(); if (l.flipY) delete l.flipY; else l.flipY = true; draw(); scheduleSave(); } },
@@ -267,7 +299,7 @@ function rotBadges(l) {
   const k = mediaCorners(l), mx = k.reduce((s, q) => s + q[0], 0) / 4, my = k.reduce((s, q) => s + q[1], 0) / 4;
   return k.map(([x, y]) => { const dx = x - mx, dy = y - my, d = Math.hypot(dx, dy) || 1; return [x + dx / d * ROT_BADGE.out, y + dy / d * ROT_BADGE.out]; });
 }
-const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y], i) => i === ROT_BADGE.corner && Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
+const rotBadgeAt = (p, l) => (!l || l.locked || !l.visible || !tfActive(l) || tfModeOf(l) === 'warp' ? -1 : rotBadges(l).findIndex(([x, y], i) => i === ROT_BADGE.corner && Math.hypot(p.sx - x, p.sy - y) <= ROT_BADGE.r + 3));
 function drawRotBadges(l) {
   if (tfModeOf(l) === 'warp') return;
   ctx.save();
@@ -289,7 +321,7 @@ function drawRotBadges(l) {
   ctx.restore();
 }
 function cornerRotAt(p, l) {
-  if (!l || l.locked || !l.visible) return false;
+  if (!l || l.locked || !l.visible || !tfActive(l)) return false;
   if (rotBadgeAt(p, l) >= 0) return true;
   const u = { x: (p.sx - view.x) / view.z, y: (p.sy - view.y) / view.z };
   if (inOutline(l, u.x, u.y)) return false;

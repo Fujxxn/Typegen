@@ -45,7 +45,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 725 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 768 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 894 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 896 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 678 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 765 | [app-panels.md](app-panels.md) | Typegen app: brush panels (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the other app f… |
@@ -53,8 +53,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 614 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1062 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
-| `app-transform.js` | 372 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
+| `app-design.js` | 1066 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 723 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -291,21 +291,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–894  UI wiring  _(889 lines)_
+- 6–896  UI wiring  _(891 lines)_
   - 20–81  tools  _(62 lines)_
   - 82–184  one shared popup: main menu, right-click menu, tool flyouts  _(103 lines)_
   - 185–255  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
   - 256–342  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
   - 343–371  right-click on the canvas: everything you can do to this glyph  _(29 lines)_
   - 372–400  main menu  _(29 lines)_
-  - 401–507  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(107 lines)_
-  - 508–523  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 524–573  style panel  _(50 lines)_
-  - 574–614  project files  _(41 lines)_
-  - 615–634  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 635–710  import an existing font as editable outlines  _(76 lines)_
-  - 711–739  add character dialog  _(29 lines)_
-  - 740–894  keyboard  _(155 lines)_
+  - 401–509  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(109 lines)_
+  - 510–525  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 526–575  style panel  _(50 lines)_
+  - 576–616  project files  _(41 lines)_
+  - 617–636  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 637–712  import an existing font as editable outlines  _(76 lines)_
+  - 713–741  add character dialog  _(29 lines)_
+  - 742–896  keyboard  _(155 lines)_
 
 ### app-dock.js
 
@@ -364,27 +364,27 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1062  design mode  _(1056 lines)_
+- 7–1066  design mode  _(1060 lines)_
   - 98–181  many layers: only what is on screen is painted  _(84 lines)_
   - 182–235  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
   - 236–420  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(185 lines)_
   - 421–514  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(94 lines)_
-  - 515–650  drawing the layers  _(136 lines)_
-  - 651–703  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 704–734  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
-  - 735–893  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
-  - 894–978  layer operations (the Layers panel, menus and keys call these)  _(85 lines)_
-  - 979–1062  File > New design canvas, right-click menu, PNG export  _(84 lines)_
+  - 515–654  drawing the layers  _(140 lines)_
+  - 655–707  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 708–738  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
+  - 739–897  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
+  - 898–982  layer operations (the Layers panel, menus and keys call these)  _(85 lines)_
+  - 983–1066  File > New design canvas, right-click menu, PNG export  _(84 lines)_
 
 ### app-transform.js
 
-- 13–372  transform modes  _(360 lines)_
-  - 112–119  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
-  - 120–203  the warp grid: a bicubic Bézier patch of 16 points over the box  _(84 lines)_
-  - 204–240  Warp mode on the Move tool: press, drag  _(37 lines)_
-  - 241–260  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
-  - 261–304  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(44 lines)_
-  - 305–372  the shortcut card: hover a handle a moment and it lists what each key does there  _(68 lines)_
+- 16–404  transform modes  _(389 lines)_
+  - 144–151  text resized in proportion: its size and every setting measured in units scale together  _(8 lines)_
+  - 152–235  the warp grid: a bicubic Bézier patch of 16 points over the box  _(84 lines)_
+  - 236–272  Warp mode on the Move tool: press, drag  _(37 lines)_
+  - 273–292  skew: a side (or a corner, by the way it is dragged) slants the box along that edge  _(20 lines)_
+  - 293–336  turning from just outside a corner: a small round turn icon sits out from the top-right one, along its diagonal  _(44 lines)_
+  - 337–404  the shortcut card: hover a handle a moment and it lists what each key does there  _(68 lines)_
 
 ### app-layers.js
 

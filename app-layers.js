@@ -570,7 +570,7 @@ function syncTfBar() {
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
   if (pic) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
     num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }));
-  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective; Ctrl + drag a side skews; Ctrl T steps through the transform modes (Warp: a grid)', 'rot'),
+  parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: Ctrl T, then drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective; Ctrl + drag a side skews; Ctrl T steps through the transform modes (Warp: a grid)', 'rot'),
     deg('▱', 'Slant sideways (degrees)', 'skx', -80, 80), deg('◿', 'Slant up and down (degrees)', 'sky', -80, 80));
   if (pic) parts.push(
     pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),

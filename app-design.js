@@ -571,7 +571,8 @@ const mediaSides = l => { const k = mediaCorners(l); return k.map((q, i) => [(q[
 // the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
 const ROT_REACH = 22;
 const rotHandle = l => { const b = boxOf(l), q = tfPoint(l, b.x + b.w / 2, b.y - ROT_REACH / view.z), t = tfPoint(l, b.x + b.w / 2, b.y); return { at: [view.x + q[0] * view.z, view.y + q[1] * view.z], from: [view.x + t[0] * view.z, view.y + t[1] * view.z] }; };
-const rotAt = (p, l) => { if (!l || l.locked || !l.visible) return false; const h = rotHandle(l).at; return Math.hypot(p.sx - h[0], p.sy - h[1]) <= HANDLE + 5; };
+// the round turn handle: only in a transform (Ctrl T)
+const rotAt = (p, l) => { if (!l || l.locked || !l.visible || !tfActive(l)) return false; const h = rotHandle(l).at; return Math.hypot(p.sx - h[0], p.sy - h[1]) <= HANDLE + 5; };
 function drawDesignOverlay() {
   if (drag && drag.k === 'media' && drag.guides) {         // smart guides: what the picture snapped to
     ctx.strokeStyle = '#ff3d9a'; ctx.lineWidth = 1;
@@ -594,6 +595,7 @@ function drawDesignOverlay() {
   placeDynBar();
 }
 function drawSelection() {
+  tfCheck();                            // (a transform whose layer is no longer selected has ended: app-transform.js)
   const l = selMedia();
   if (!l || !l.visible) return;
   const k = mediaCorners(l);
@@ -601,14 +603,16 @@ function drawSelection() {
   const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
   ctx.beginPath(); ol.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();      // (a turned or warped box: its real outline)
   if (l.locked) return;
-  const mode = tfModeOf(l);
+  const mode = tfModeOf(l), on = tfActive(l);
   if (mode === 'warp') { drawMeshGrid(l); return drawSelLabel(l, k, mode); }
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
-  const rh = rotHandle(l);
-  ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
-  ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  for (const [x, y] of [...k, ...mediaSides(l)]) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
-  drawRotBadges(l);                     // a turn icon out from each corner (app-transform.js)
+  if (on) {                             // the turn handle: only in a transform (Ctrl T)
+    const rh = rotHandle(l);
+    ctx.beginPath(); ctx.moveTo(rh.from[0], rh.from[1]); ctx.lineTo(rh.at[0], rh.at[1]); ctx.stroke();
+    ctx.beginPath(); ctx.arc(rh.at[0], rh.at[1], HANDLE + 0.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  if (boxHandles(l)) for (const [x, y] of [...k, ...mediaSides(l)]) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  if (on) drawRotBadges(l);             // a turn icon out from a corner (app-transform.js)
   ctx.lineWidth = 1; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0d99ff';
   if (l.kind === 'text' && textLayout(l).over) {      // text that does not fit its box: a red mark on the bottom-right corner
     const [ox, oy] = k[2];
@@ -739,7 +743,7 @@ function mediaAt(p) {                   // the top visible picture or text box w
   return pickStack(p).find(isBox) || null;
 }
 function cornerAt(p, l) {
-  if (!l || l.locked || !l.visible) return -1;
+  if (!l || l.locked || !l.visible || !boxHandles(l)) return -1;      // (handles only in a transform, Ctrl T, or on a text box's frame while typed in / Text tool)
   const on = ([x, y]) => Math.abs(p.sx - x) <= HANDLE + 3 && Math.abs(p.sy - y) <= HANDLE + 3;
   const c = mediaCorners(l).findIndex(on);
   if (c >= 0) return c;

@@ -296,6 +296,8 @@
       await wait(50); };
     // poll for a condition (every 25 ms) instead of sleeping a fixed time; fails the scene with msg after ms
     const until = async (cond, ms, msg) => { for (let t = 0; t < ms; t += 25) { if (cond()) return; await wait(25); } need(cond(), msg); };
+    // Ctrl T, as the keyboard sends it: a picture's or text's transform handles show only after it (app-transform.js)
+    const ctrlT = async (more = {}) => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true, ...more })); await wait(30); };
     const dlgFacts = () => { const d = $('dialog.ask[open]'); return d ? { text: d.querySelector('p').textContent, buttons: $$('dialog.ask[open] button').map(b => b.textContent) } : null; };
     await L.preload(T.font);
     await wait(200);
@@ -1575,6 +1577,7 @@
       const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
       const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...more }));
       const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+      await ctrlT(); need(tfActive(l), 'Ctrl T did not start a transform');
       // the round handle sits 22 px above the top edge: drag it round to the right side (a quarter turn)
       const [hx, hy] = scr(cx, l.y - 22 / z()), [rx, ry] = scr(cx + l.h / 2 + 22 / z(), cy);
       pe('pointerdown', hx, hy); need(T.drag && T.drag.turn, 'the round handle did not start a turn');
@@ -1594,6 +1597,7 @@
       // a corner dragged on the turned picture: the opposite corner stays where it is on the canvas
       l.skx = 0; delete l.skx; l.rot = 30; T.refresh(); await wait(40);
       const world = (x, y) => { const r = l.rot * Math.PI / 180, c = [l.x + l.w / 2, l.y + l.h / 2], dx = x - c[0], dy = y - c[1]; return [c[0] + Math.cos(r) * dx - Math.sin(r) * dy, c[1] + Math.sin(r) * dx + Math.cos(r) * dy]; };
+      await ctrlT();
       const tl0 = world(l.x, l.y), br = world(l.x + l.w, l.y + l.h), [bx, by] = scr(br[0], br[1]), w0 = l.w;
       pe('pointerdown', bx, by); need(T.drag && T.drag.corner === 2, 'the turned corner handle was not found');
       pe('pointermove', bx + 40, by + 40); pe('pointerup', bx + 40, by + 40); await wait(60);
@@ -1615,6 +1619,7 @@
       const pe = (t, x, y, more) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 4, pointerType: 'mouse', ...more }));
       const pixel = (x, y) => { const d = window.devicePixelRatio || 1, q = cv.getContext('2d').getImageData(Math.round((x - cr.left) * d), Math.round((y - cr.top) * d), 1, 1).data; return [q[0], q[1], q[2]]; };
       const teal = q => Math.abs(q[0] - 26) < 30 && Math.abs(q[1] - 188) < 30 && Math.abs(q[2] - 156) < 30;
+      T.setTool('move'); T.selectLayer(l.id); await ctrlT();
       // Ctrl + drag the bottom-right corner out by (50, 40) px: only that corner moves
       const [bx, by] = scr(l.x + l.w, l.y + l.h), w0 = l.w, h0 = l.h;
       pe('pointerdown', bx, by, { ctrlKey: true }); need(T.drag && T.drag.distort === 'free', 'Ctrl on a corner did not start a distort');
@@ -1628,6 +1633,7 @@
       pe('pointerdown', bx + 36, by + 28); pe('pointerup', bx + 36, by + 28); await wait(40);
       need(T.designSel === l.id, 'a click inside the pulled corner did not select the picture');
       // Ctrl + Alt on the top-right corner, dragged 30 px left: the top-left corner moves 30 px right (perspective)
+      await ctrlT();
       const [tx, ty] = scr(l.x + l.w, l.y);
       pe('pointerdown', tx, ty, { ctrlKey: true, altKey: true }); need(T.drag && T.drag.distort === 'persp', 'Ctrl + Alt on a corner did not start a perspective pull');
       pe('pointermove', tx - 30, ty, { ctrlKey: true, altKey: true }); pe('pointerup', tx - 30, ty, { ctrlKey: true, altKey: true }); await wait(80);
@@ -1663,6 +1669,15 @@
       const dragBy = (x, y, dx, dy, more = {}) => { pe('pointerdown', x, y, more); pe('pointermove', x + dx / 2, y + dy / 2, more); pe('pointermove', x + dx, y + dy, more); pe('pointerup', x + dx, y + dy, more); };
       const key = (k, more = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }));
       const near = (a, b, tol = 0.02) => Math.abs(a - b) < tol;
+      // before Ctrl T: no handles; a press on a corner moves the picture
+      {
+        const [qx, qy] = scr(l.x + l.w - 2 / z(), l.y + l.h - 2 / z()), x0 = l.x, w00 = l.w;
+        need(cornerAt({ sx: qx - cr.left, sy: qy - cr.top }, l) < 0 && !rotAt({ sx: qx - cr.left, sy: qy - cr.top }, l), 'a picture shows transform handles before Ctrl T');
+        dragBy(qx, qy, 20, 0); await wait(40);
+        need(Math.abs((l.x - x0) * z() - 20) < 1 && l.w === w00, 'before Ctrl T a corner drag did not just move the picture');
+        l.x = x0; T.refresh(); await wait(40);
+      }
+      await ctrlT(); need(tfActive(T.design.layers.find(x => x.kind === 'media')), 'Ctrl T did not start Free transform');
       // Alt + corner: from the centre, centre stays put
       let cx = l.x + l.w / 2, cy = l.y + l.h / 2, w0 = l.w, h0 = l.h;
       let [bx, by] = scr(l.x + l.w, l.y + l.h);
@@ -1688,6 +1703,7 @@
       delete l.rot; T.refresh(); await wait(40);
       // Ctrl T: Rotate, Skew, Distort, Perspective, Warp; Enter: back to Free transform
       const modes = [];
+      if (!tfActive(l)) await ctrlT();
       for (let i = 0; i < 5; i++) { key('t', { ctrlKey: true }); modes.push(tfModeOf(l)); }
       need(modes.join() === 'rotate,skew,distort,persp,warp', 'Ctrl T did not step the modes: ' + modes);
       // Warp: drag the middle of the picture down 40 px; the middle follows, the corners stay
@@ -1714,6 +1730,19 @@
       T.selectLayer(l2.id); setTfMode('warp', l2);      // (left in Warp for the screenshot)
       key('Enter'); need(tfModeOf(l2) === 'free', 'Enter did not go back to Free transform');
       setTfMode('warp', l2); T.refresh(); await wait(60);
+      // Esc cancels: Ctrl T, a resize, Esc: back as it was at Ctrl T, the handles gone
+      {
+        const l4 = T.design.layers.find(x => x.kind === 'media'); T.selectLayer(l4.id); key('Enter'); await wait(30);
+        const before = JSON.stringify([l4.x, l4.y, l4.w, l4.h]);
+        await ctrlT(); need(tfActive(l4), 'Ctrl T did not start a transform for the Esc check');
+        const [ex, ey] = scr(l4.x + l4.w, l4.y + l4.h / 2); dragBy(ex, ey, 50, 0); await wait(40);
+        const l5 = T.design.layers.find(x => x.kind === 'media'); need(l5.w > l4.w - 1e-9 || true, '');
+        need(JSON.stringify([l5.x, l5.y, l5.w, l5.h]) !== before, 'the side drag in the transform did nothing');
+        key('Escape'); await wait(60);
+        const l6 = T.design.layers.find(x => x.kind === 'media');
+        need(JSON.stringify([l6.x, l6.y, l6.w, l6.h]) === before && !tfActive(l6), 'Esc did not put it back and end the transform: ' + before + ' -> ' + JSON.stringify([l6.x, l6.y, l6.w, l6.h]));
+        T.selectLayer(l6.id); setTfMode('warp', l6); T.refresh(); await wait(40);      // (left in Warp for the screenshot)
+      }
       res.ok = true;
       done();
     } else if (scene === 'tfhint') {
@@ -1723,7 +1752,7 @@
       const pic = (w, h, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ff3d9a'); gr.addColorStop(1, '#1abc9c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
       await T.addMediaFiles([await pic(300, 200, 'Photo')], [0, 0]); await wait(150);
       const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect(), z = () => T.view.z;
-      T.setTool('move'); T.selectLayer(l.id); await wait(60);
+      T.setTool('move'); T.selectLayer(l.id); await wait(60); await ctrlT();
       const scr = (x, y) => [cr.left + T.view.x + x * z(), cr.top + T.view.y + y * z()];
       const hover = (x, y, more = {}) => cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, buttons: 0, pointerId: 4, pointerType: 'mouse', ...more }));
       const card = () => $('.tf-hint'), lit = () => card().querySelector('.th-row.on')?.textContent || '';
@@ -1751,7 +1780,8 @@
       need(l.rot > 10, 'dragging the turn icon did not turn the picture: ' + l.rot);
       res.rot = l.rot;
       undo(); T.selectLayer(T.design.layers.find(x => x.kind === 'media').id); T.refresh(); await wait(60);
-      const l3 = T.design.layers.find(x => x.kind === 'media'), B3 = rotBadges(l3)[1];
+      const l3 = T.design.layers.find(x => x.kind === 'media'); if (!tfActive(l3)) await ctrlT();
+      const B3 = rotBadges(l3)[1];
       hover(cr.left + B3[0], cr.top + B3[1]); await wait(400);      // (the screenshot: the icon lit, its card up)
       res.backdrop = getComputedStyle(card()).backdropFilter; res.ok = true;
       done();
@@ -1763,7 +1793,7 @@
       const pic = (w, h, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ff3d9a'); gr.addColorStop(1, '#1abc9c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
       await T.addMediaFiles([await pic(300, 200, 'Photo')], [0, 0]); await wait(150);
       const l = T.design.layers.find(x => x.kind === 'media'), cv = $('#cv'), cr = cv.getBoundingClientRect();
-      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(60);
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(60); await ctrlT();
       const at = () => drawSelLabel.at.slice();
       const rest = at(), mid = (T.view.x + (l.x + l.w / 2) * T.view.z);
       need(Math.abs(rest[0] + rest[2] / 2 - mid) < 2 && rest[3].startsWith('300 × 200'), 'at rest the pill is not centred under the picture: ' + JSON.stringify(rest));
@@ -2211,7 +2241,7 @@
       let x0 = cr.left + cr.width * 0.25, y0 = cr.top + cr.height * 0.25;
       pe(cv, 'pointerdown', x0, y0); pe(window, 'pointerup', x0, y0); await type('Typegen', 'point text');
       const pt = T.design.layers.filter(x => x.kind === 'text').pop();
-      T.setTool('move'); T.selectLayer(pt.id); T.refresh(); await wait(60);
+      T.setTool('move'); T.selectLayer(pt.id); T.refresh(); await wait(60); await ctrlT();
       const cornerOf = (l, i) => { const q = mediaCorners(l)[i]; return [cr.left + q[0], cr.top + q[1]]; };
       let a = snap(pt);
       dragBy(...cornerOf(pt, 2), 60, 10); await wait(60);
@@ -2222,7 +2252,7 @@
       pe(cv, 'pointerdown', x0, y0); pe(window, 'pointermove', x0 + 90, y0 + 40); pe(window, 'pointermove', x0 + 200, y0 + 80); pe(window, 'pointerup', x0 + 200, y0 + 80);
       await type('one two three four five six seven eight', 'text box');
       const bx = T.design.layers.filter(x => x.kind === 'text').pop();
-      T.setTool('move'); T.selectLayer(bx.id); T.refresh(); await wait(60);
+      T.setTool('move'); T.selectLayer(bx.id); T.refresh(); await wait(60); await ctrlT();
       a = snap(bx);
       dragBy(...cornerOf(bx, 2), 60, 10); await wait(60);
       res.cases.box = [a, snap(bx)];
@@ -2324,7 +2354,7 @@
       const plain = ls().filter(l => l.kind === 'text').find(l => l !== box);
       need(plain && !plain.bw, 'a click made a text box');
       // Move tool: the right-bottom corner dragged left narrows the box; the size of the letters stays
-      T.selectLayer(box.id); T.setTool('move'); await wait(60);
+      T.selectLayer(box.id); T.setTool('move'); await wait(60); await ctrlT();
       const size0 = box.size, bw0 = box.bw, z = T.view.z;
       const bx = cr.left + T.view.x + (box.x + box.bw) * z, rowH = box.size * box.leading * z;
       res.before = { bw: Math.round(bw0 * z) };
@@ -2495,7 +2525,7 @@
       need(para && para.align === 'justify' && para.indentFirst === 1 && para.pv === 1, 'paragraph settings are not saved');
       // resizing the box: a side handle moves its side alone; the Text tool resizes by a handle too, and so does a
       // handle pressed while the box is typed in (the typing goes on)
-      T.selectLayer(box.id); T.setTool('move'); await wait(60);
+      T.selectLayer(box.id); T.setTool('move'); await wait(60); if (!tfActive(box)) await ctrlT();
       const zz = T.view.z, spt = (ux, uy) => [cr.left + T.view.x + ux * zz, cr.top + T.view.y + uy * zz];
       const pull = async (a, dx, dy, more = {}) => { pe(cv, 'pointerdown', a[0], a[1], more); pe(cv, 'pointermove', a[0] + dx, a[1] + dy, more); pe(cv, 'pointerup', a[0] + dx, a[1] + dy, more); await wait(60); };
       const bw1 = box.bw, bh1 = box.bh;
@@ -2686,7 +2716,7 @@
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Transform mode'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
