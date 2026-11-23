@@ -1,5 +1,5 @@
 /* Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a
-   bright glowing line in Blender's axis colours across the whole view, through the selection's centre, on a layer of its
+   solid line in Blender's axis colours (a thin dark edge so it stands out on anything) across the whole view, through the selection's centre, on a layer of its
    own over the frame. Shares one scope with the other app files (classic scripts, loaded in order). */
 
 const F3D_GLOW = { x: '#ff3352', y: '#8bdc00', z: '#2890ff' };
@@ -36,12 +36,9 @@ function f3dGlowDraw() {
     if (!s) continue;
     const col = F3D_GLOW[L.axis] || '#ffffff';
     g.save();
-    g.strokeStyle = col; g.shadowColor = col;
-    g.globalAlpha = 0.35; g.lineWidth = 7; g.shadowBlur = 14;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.55)'; g.lineWidth = 4;
     g.beginPath(); g.moveTo(...s[0]); g.lineTo(...s[1]); g.stroke();
-    g.globalAlpha = 1; g.lineWidth = 2; g.shadowBlur = 6;
-    g.beginPath(); g.moveTo(...s[0]); g.lineTo(...s[1]); g.stroke();
-    g.shadowBlur = 0; g.globalAlpha = 0.9; g.strokeStyle = '#ffffff'; g.lineWidth = 0.75;
+    g.strokeStyle = col; g.lineWidth = 2;
     g.beginPath(); g.moveTo(...s[0]); g.lineTo(...s[1]); g.stroke();
     g.restore();
   }

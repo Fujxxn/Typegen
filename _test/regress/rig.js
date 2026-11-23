@@ -2791,10 +2791,68 @@
         const saved = JSON.parse(T.serialize()).design.layers.filter(l => l.kind === 'frame3d').pop();
         need(saved.scene.pivot === 'cursor', 'the pivot point is not saved');
       }
+      // Join, Apply, Set Origin, Convert (app-frame3d-ops.js): nothing moves on screen; the transform changes as Blender's
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fo = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), oo = () => fo().scene.objects;
+        const B = os => TGGL3D.bounds(os), same = (a, b, e = 1e-4) => a && b && [0, 1].every(i => a[i].every((v, k) => Math.abs(v - b[i][k]) < e));
+        f3dCursorSet([3, 0, 1], false); f3dAdd('sphere'); f3dCursorSet([0, 0, 0], false);
+        const cube = oo()[0], sph = oo()[1];
+        Object.assign(cube, { rot: TGCam3D.math.qAxis([0, 0, 1], 0.6), scale: [2, 1, 0.5] }); Object.assign(sph, { scale: [0.5, 0.5, 0.5] });
+        const before = B(oo()), hj = T.hist.length;
+        F3D.sel = new Set([cube.id, sph.id]); F3D.active = cube.id; f3dChanged(false);
+        key('j', { ctrlKey: true });
+        need(oo().length === 1 && oo()[0].id === cube.id && oo()[0].type === 'mesh' && T.hist.length === hj + 1, 'Ctrl J did not join into the active cube in one step');
+        need(same(B(oo()), before), 'joining moved things: ' + JSON.stringify(B(oo())) + ' vs ' + JSON.stringify(before));
+        need(oo()[0].scale.join() === '2,1,0.5', 'the joined object lost the active one\'s transform');
+        const j = oo()[0];
+        f3dApply({ scale: true });
+        need(oo()[0].scale.join() === '1,1,1' && same(B(oo()), before), 'Apply Scale moved it or kept the scale');
+        f3dApply({ rot: true });
+        need(oo()[0].rot.join() === '0,0,0,1' && same(B(oo()), before), 'Apply Rotation moved it or kept the turn');
+        f3dOrigin('bounds');
+        const ctr = before[0].map((v, k) => (v + before[1][k]) / 2);
+        need(oo()[0].pos.every((v, k) => Math.abs(v - ctr[k]) < 1e-4) && same(B(oo()), before), 'Origin to Geometry did not put the origin at the middle without moving the shape');
+        f3dCursorSet([1, 2, 3], false); f3dOrigin('cursor');
+        need(oo()[0].pos.join() === '1,2,3' && same(B(oo()), before), 'Origin to 3D Cursor did not put the origin at the cursor without moving the shape');
+        f3dApply({ loc: true });
+        need(oo()[0].pos.join() === '0,0,0' && same(B(oo()), before), 'Apply Location moved it');
+        f3dGeometryToOrigin();
+        const g = B(oo());
+        need(g[0].every((v, k) => Math.abs(v + g[1][k]) < 1e-4), 'Geometry to Origin did not centre the shape on the origin');
+        key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); await wait(30);
+        need(oo().length === 2 && oo().map(o => o.type).join() === 'cube,sphere', 'undoing did not bring back the cube and the sphere: ' + oo().map(o => o.type));
+      }
+      // the gizmos (app-frame3d-gizmo.js): press a handle and drag, letting go confirms (one undo step)
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fz = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), oz = () => fz().scene.objects[0], elz = F3D.el, rz = elz.getBoundingClientRect();
+        const Pz = (type, xy) => elz.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: rz.left + xy[0], clientY: rz.top + xy[1], pointerId: 13 }));
+        const dragPart = (pick, by) => { const p = f3dGzParts().find(pick); need(p, 'no such gizmo part'); const at = p.b || (p.pts ? p.pts[6] : p.ring ? [p.at[0] + p.r, p.at[1]] : p.at); Pz('pointermove', at); Pz('pointerdown', at); Pz('pointermove', [at[0] + by[0] / 2, at[1] + by[1] / 2]); Pz('pointermove', [at[0] + by[0], at[1] + by[1]]); Pz('pointerup', [at[0] + by[0], at[1] + by[1]]); };
+        const hz = T.hist.length;
+        dragPart(p => p.kind === 'move' && p.axis === 'x' && p.type === 'arrow', [40, 0]);
+        need(!F3D.modal && oz().pos[0] !== 0 && oz().pos[1] === 0 && oz().pos[2] === 0 && T.hist.length === hz + 1, 'dragging the X arrow did not move along X only, in one step: ' + oz().pos);
+        const x1 = oz().pos[0];
+        dragPart(p => p.kind === 'move' && p.type === 'circle', [0, -30]);
+        need(oz().pos[2] !== 0 || oz().pos[1] !== 0, 'the centre circle did not move it in the view');
+        fz().scene.gizmo = 'rotate'; f3dChanged(false);
+        dragPart(p => p.kind === 'rotate' && p.axis === 'z', [30, 30]);
+        const qz = oz().rot;
+        need(Math.abs(qz[0]) < 1e-9 && Math.abs(qz[1]) < 1e-9 && Math.abs(qz[2]) > 1e-4, 'the Z ring did not turn about Z only: ' + qz);
+        fz().scene.gizmo = 'scale'; f3dChanged(false);
+        dragPart(p => p.kind === 'scale' && p.axis === 'y', [25, 25]);
+        const sz = oz().scale;
+        need(sz[0] === 1 && sz[2] === 1 && sz[1] !== 1, 'the Y handle did not scale Y only: ' + sz);
+        fz().scene.gizmo = 'none'; f3dChanged(false);
+        need(!f3dGzParts().length, 'None still shows handles');
+        fz().scene.gizmo = 'all'; f3dChanged(false);
+        need(f3dGzParts().some(p => p.kind === 'move') && f3dGzParts().some(p => p.kind === 'rotate') && f3dGzParts().some(p => p.kind === 'scale'), 'All does not show every gizmo');
+        res.gizmoX = +x1.toFixed(3);
+      }
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
       // for the screenshot: a Move locked to X, its glowing axis line
-      { const sc = TGCam3D.toScreen(F3D.cam, lw.pos); F3D.last = sc.slice(0, 2); key('g'); key('x'); F3D.el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: F3D.el.getBoundingClientRect().left + sc[0] + 40, clientY: F3D.el.getBoundingClientRect().top + sc[1], pointerId: 9 })); need(F3D.glow && F3D.modal && F3D.modal.con, 'the axis glow layer is missing'); }
+      { const sc = TGCam3D.toScreen(F3D.cam, lw.pos); F3D.last = sc.slice(0, 2); key('g'); key('x'); F3D.el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: F3D.el.getBoundingClientRect().left + sc[0] + 40, clientY: F3D.el.getBoundingClientRect().top + sc[1], pointerId: 9 })); need(F3D.glow && F3D.modal && F3D.modal.con, 'the axis line layer is missing'); }
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
