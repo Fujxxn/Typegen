@@ -2357,6 +2357,24 @@
       pe('pointermove', c1[0] * W, c1[1] * H); pe('pointerup', c1[0] * W, c1[1] * H); await wait(20);
       need(F3D.pmLoupe.style.display === 'none', 'the magnifier stayed after the drag');
       kk('z', { ctrlKey: true }); await wait(20);
+      // a picture card (Images as Planes) casts a shadow only where the picture is: half see-through, about half the shadow
+      if (typeof f3dPlaneFiles === 'function') {
+        const card = see => new Promise(r2 => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, see ? 64 : 128, 128); c.toBlob(b => r2(new File([b], see ? 'half.png' : 'full.png', { type: 'image/png' })), 'image/png'); });
+        const shadowOf = async see => {
+          for (const o of fr().scene.objects) o.hidden = true;
+          await f3dPlaneFiles([await card(see)]); await wait(250);
+          const pl = fr().scene.objects[fr().scene.objects.length - 1];
+          pl.scale = [1.2, 1.2, 1.2]; pmToGround(pl, false); T.refresh(); await wait(250);
+          const im = f3dImage(fr(), PW / fr().w, true), q = im.getContext('2d').getImageData(0, 0, im.width, im.height).data;
+          let n = 0; for (let i = 0; i < q.length; i += 4) if (q[i + 3] > 25 && q[i + 3] < 250 && q[i] < 8 && q[i + 1] < 8 && q[i + 2] < 8) n++;
+          fr().scene.objects = fr().scene.objects.filter(o => o.id !== pl.id);
+          return n;
+        };
+        const full = await shadowOf(false), half = await shadowOf(true);
+        for (const o of fr().scene.objects) delete o.hidden;
+        res.cardShadow = { full, half };
+        need(full > 500 && half < full * 0.75 && half > full * 0.2, 'a half see-through card does not cast about half the shadow: ' + JSON.stringify(res.cardShadow));
+      }
       // the project keeps it
       const json = T.projectJSON();
       await T.openProject(json); await wait(200);
