@@ -17,10 +17,10 @@
 (function TGLayerFxGpuMake() {
 'use strict';
 if (typeof window === 'undefined') return;
-const q = new URLSearchParams(location.search), regress = q.has('regress');
+const search = String((typeof location !== 'undefined' && location.search) || ''), regress = /[?&]regress/.test(search), qm = search.match(/[?&]fxgpu=(on|off)/);
 let stored = null;
 try { stored = localStorage.getItem('typegen.fx.gpu'); } catch (e) { /* storage off */ }
-const MODE = q.get('fxgpu') || (regress ? 'off' : stored) || 'auto';      // 'on' | 'off' | 'auto'
+const MODE = (qm && qm[1]) || (regress ? 'off' : stored) || 'auto';      // 'on' | 'off' | 'auto'
 const info = { mode: MODE === 'off' ? 'off' : 'on', state: MODE === 'off' ? 'none' : 'new', why: MODE === 'off' ? 'switched off' : '', renderer: '', gpu: 0, cpu: 0, last: null };
 let gl = null, cv = null, P = null;
 

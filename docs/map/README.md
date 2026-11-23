@@ -37,8 +37,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `ios-media.js` | 374 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `seethru.js` | 221 | [seethru.md](seethru.md) | TGSeeThru: take the backdrop out of a photo of a see-through thing (glass, a plastic bag, cling film, smoke, ice) and keep the thing at its… |
-| `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layerfx.js` | 395 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
+| `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `app.js` | 953 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 335 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
@@ -220,17 +220,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 266–289  video, Live Photos, sidecars  _(24 lines)_
   - 290–374  in the browser: a readable file for each  _(85 lines)_
 
-### layerfx-gpu.js
-
-  - 27–166  shaders  _(140 lines)_
-  - 167–346  one job  _(180 lines)_
-
 ### layerfx.js
 
   - 14–115  the styles  _(102 lines)_
   - 116–213  the maths: distance field, blur, blend modes  _(98 lines)_
   - 214–226  built-in patterns (64 x 64 RGBA, made by code)  _(13 lines)_
   - 227–395  the CPU renderer  _(169 lines)_
+
+### layerfx-gpu.js
+
+  - 27–166  shaders  _(140 lines)_
+  - 167–346  one job  _(180 lines)_
 
 ### layout-grid.js
 
