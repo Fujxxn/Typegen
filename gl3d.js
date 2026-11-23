@@ -301,14 +301,43 @@ function gpuMesh(o) {
 }
 const hex = (s, a = 1) => { const m = /^#?([0-9a-f]{6})$/i.exec(s || ''); const n = m ? parseInt(m[1], 16) : 0xcccccc; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, a]; };
 const AXIS_COLOURS = { x: [0.86, 0.25, 0.32, 1], y: [0.48, 0.66, 0.16, 1], z: [0.2, 0.47, 0.88, 1] };
+const GRID_PLANES = { front: [0, 2], back: [0, 2], right: [1, 2], left: [1, 2], top: [0, 1], bottom: [0, 1] };
+function gridPlane(cam) { return cam.ortho && cam.axis ? GRID_PLANES[cam.axis] : [0, 1]; }
+function gridStep(cam) {
+  const upp = TGCam3D.pxSize(cam, cam.dist);
+  return Math.pow(10, Math.ceil(Math.log10(upp * 14)));
+}
+function gridLines(cam, add2) {
+  const [a, b] = gridPlane(cam), step = gridStep(cam), upp = TGCam3D.pxSize(cam, cam.dist);
+  const R = Math.min(Math.max(cam.w, cam.h) * upp * (cam.ortho ? 0.8 : 2.2), step * 220), c = cam.target;
+  const minorFade = Math.min(1, Math.max(0, (step / upp - 14) / 40));
+  const P = (u, v) => { const p = [0, 0, 0]; p[a] = u; p[b] = v; return p; };
+  const fade = (u, v) => { const d = Math.hypot(u - c[a], v - c[b]) / R; return d >= 1 ? 0 : (1 - d) * (1 - d); };
+  const line = (u0, v0, u1, v1, rgb, alpha) => {
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const s0 = i / n, s1 = (i + 1) / n, ua = u0 + (u1 - u0) * s0, va = v0 + (v1 - v0) * s0, ub = u0 + (u1 - u0) * s1, vb = v0 + (v1 - v0) * s1;
+      const fa = fade(ua, va), fb = fade(ub, vb);
+      if (fa <= 0 && fb <= 0) continue;
+      add2(P(ua, va), P(ub, vb), [...rgb, alpha * fa], [...rgb, alpha * fb]);
+    }
+  };
+  const lo = [c[a] - R, c[b] - R], hi = [c[a] + R, c[b] + R], AX = [[0.86, 0.25, 0.32], [0.48, 0.66, 0.16], [0.2, 0.47, 0.88]];
+  for (const [k, from, to] of [[0, lo[0], hi[0]], [1, lo[1], hi[1]]]) {
+    for (let g = Math.ceil(from / step) * step; g <= to; g += step) {
+      const i = Math.round(g / step);
+      if (i === 0) continue;
+      const major = i % 10 === 0, alpha = major ? 0.42 : 0.24 * minorFade;
+      if (alpha <= 0.002) continue;
+      if (k === 0) line(g, lo[1], g, hi[1], [0.55, 0.55, 0.55], alpha); else line(lo[0], g, hi[0], g, [0.55, 0.55, 0.55], alpha);
+    }
+  }
+  line(lo[0], 0, hi[0], 0, AX[a], 0.95);
+  line(0, lo[1], 0, hi[1], AX[b], 0.95);
+}
 function overlayLines(cam, opts) {
   const L = [], add = (a, b, c) => L.push(...a, ...c, ...b, ...c);
-  if (opts.editing) {
-    const n = 20, faint = [0.5, 0.5, 0.5, 0.35];
-    for (let i = -n; i <= n; i++) if (i) { add([i, -n, 0], [i, n, 0], faint); add([-n, i, 0], [n, i, 0], faint); }
-    add([-n * 50, 0, 0], [n * 50, 0, 0], [0.86, 0.25, 0.32, 0.9]);
-    add([0, -n * 50, 0], [0, n * 50, 0], [0.48, 0.66, 0.16, 0.9]);
-  }
+  if (opts.editing) gridLines(cam, (p, q, cp, cq) => L.push(...p, ...cp, ...q, ...cq));
   for (const l of opts.lines || []) {
     if (l.a) { add(l.a, l.b, l.color || [0, 0, 0, 1]); continue; }
     const c = AXIS_COLOURS[l.axis] || l.color || [1, 1, 1, 1], f = cam.far / 2;
@@ -397,6 +426,6 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply };
+const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();

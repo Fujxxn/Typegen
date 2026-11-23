@@ -49,3 +49,15 @@ test('picking follows the object\'s turn and scale', () => {
   const at = p => { const sc = C.toScreen(cam, p); return G.pick(scene, C.rayAt(cam, sc[0], sc[1])); };
   assert.equal(at([0, 3.5, 0]), 'cube'); assert.equal(at([3.5, 0, 0]), null);
 });
+
+test('the grid lies in the view plane in orthographic axis views, the floor otherwise; its step follows the zoom by tens', () => {
+  const at = o => G.gridPlane(C.create({ w: 800, h: 600, ...o }));
+  assert.deepEqual(at({}), [0, 1]);
+  assert.deepEqual(at({ ortho: true, axis: 'front', rot: C.axisRot('front') }), [0, 2]);
+  assert.deepEqual(at({ ortho: true, axis: 'right', rot: C.axisRot('right') }), [1, 2]);
+  assert.deepEqual(at({ ortho: true, axis: 'top', rot: C.axisRot('top') }), [0, 1]);
+  assert.deepEqual(at({ ortho: false, axis: 'front' }), [0, 1], 'perspective front: still the floor');
+  const s = d => G.gridStep(C.create({ w: 800, h: 600, dist: d }));
+  assert.equal(s(15), 1); assert.equal(s(150), 10); assert.ok(Math.abs(s(1.5) - 0.1) < 1e-12);
+  for (const d of [0.01, 0.3, 7, 90, 4000]) { const px = s(d) / C.pxSize(C.create({ w: 800, h: 600, dist: d }), d); assert.ok(px >= 14 && px < 140, `grid lines ${px} px apart at distance ${d}`); }
+});

@@ -33,7 +33,7 @@ function f3dModalStart(kind) {
     kind, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
     centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
     orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])),
-    con: null, precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: f3dGridStep(F3D.cam),
+    con: null, precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: TGGL3D.gridStep(F3D.cam),
   };
   F3D.el.style.cursor = kind === 'move' ? 'move' : 'crosshair';
   f3dModalUpdate();
@@ -107,9 +107,13 @@ function f3dModalUpdate() {
       } else d = free;
       if (m.snap) {
         const inc = m.grid * (m.precision ? 0.1 : 1), r = v => inc * Math.round(v / inc);
-        if (conAxis) d = v3mul(conAxis, r(v3dot(d, conAxis)));
-        else if (planeAxes) d = v3add(v3mul(planeAxes[0], r(v3dot(d, planeAxes[0]))), v3mul(planeAxes[1], r(v3dot(d, planeAxes[1]))));
-        else d = d.map(r);
+        if (con && con.local) {
+          if (conAxis) d = v3mul(conAxis, r(v3dot(d, conAxis)));
+          else d = v3add(v3mul(planeAxes[0], r(v3dot(d, planeAxes[0]))), v3mul(planeAxes[1], r(v3dot(d, planeAxes[1]))));
+        } else {
+          const to = v3add(m.centre, d), keep = con ? (con.plane ? [0, 1, 2].filter(k => k !== 'xyz'.indexOf(con.axis)) : ['xyz'.indexOf(con.axis)]) : [0, 1, 2];
+          d = [0, 1, 2].map(k => keep.includes(k) ? r(to[k]) - m.centre[k] : 0);
+        }
       }
     }
     m.value = d;
