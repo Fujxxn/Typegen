@@ -87,7 +87,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 55 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a bright glowing line i… |
 | `app-frame3d-link.js` | 65 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
-| `app-frame3d-match.js` | 294 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
+| `app-frame3d-match.js` | 298 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -664,9 +664,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 9–49  data  _(41 lines)_
 - 50–96  start, stop  _(47 lines)_
-- 97–204  the pins  _(108 lines)_
-- 205–257  the sidebar's Photo tab  _(53 lines)_
-- 258–294  the plugin  _(37 lines)_
+- 97–208  the pins  _(112 lines)_
+- 209–261  the sidebar's Photo tab  _(53 lines)_
+- 262–298  the plugin  _(37 lines)_
 
 ### app-shapes.js
 

@@ -2673,6 +2673,12 @@
       depth.value = '0.4'; depth.dispatchEvent(new Event('change')); await wait(20);
       const w2 = objs().find(o => o.id === word.id), b2 = TGGL3D.bounds([w2]);
       need(w2.src.extrude === 0.4 && near(b2[1][1] - b2[0][1], 2 * (0.4 + 0.02), 0.01), 'the sidebar depth did not re-extrude: ' + (b2[1][1] - b2[0][1]));
+      // live link (app-frame3d-link.js): the source text changed, the 3D word follows, same depth and place
+      need(w2.src.layer === 'Tt1' && w2.src.key, 'the word does not remember its layer');
+      const wide0 = b2[1][0] - b2[0][0];
+      T.font.design.layers.find(l => l.id === 'Tt1').text = 'TGXY'; await wait(900);
+      const w3 = objs().find(o => o.id === word.id), b3 = TGGL3D.bounds([w3]);
+      need(b3[1][0] - b3[0][0] > wide0 * 1.4 && w3.src.extrude === 0.4 && w3.pos.every((v, i) => v === w2.pos[i]), 'the word did not follow its layer: ' + (b3[1][0] - b3[0][0]) + ' vs ' + wide0);
       // .glb out and back in
       const glb = TGModelIO.writeGLB(objs().filter(o => !o.hidden), o => TGGL3D.geometry(o), {});
       const back = TGModelIO.parseGLB(glb).objects;
@@ -2684,7 +2690,7 @@
       const again = JSON.parse(T.serialize()); f3dLeave();
       await T.openProject(JSON.stringify(again)); await wait(100);
       const lw = objs().find(o => o.id === word.id), imported = objs().filter(o => o.type === 'mesh' && !o.src);
-      need(lw && lw.src.extrude === 0.4 && lw.mesh.idx.length === w2.mesh.idx.length, 'loading lost the word');
+      need(lw && lw.src.extrude === 0.4 && lw.src.layer === 'Tt1' && lw.mesh.idx.length === objs().find(o => o.id === word.id).mesh.idx.length, 'loading lost the word or its link');
       need(imported.length >= 4 && imported.every(o => o.mesh.pos.length > 0), 'loading lost the imported meshes');
       const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
       let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) lit++;

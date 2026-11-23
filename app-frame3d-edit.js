@@ -455,16 +455,9 @@ function f3dAddMore(x, y) {
 function f3dFromLayer(id) {
   const src = layerById(id);
   if (!src || !F3D) return;
-  const b = ownBounds(src), ppu = Math.min(200, 1600 / Math.max(b[2] - b[0] + 0.4, b[3] - b[1] + 0.4)), m = layerMask(src, b, 0.2, ppu, false);
-  let paths = TGGrowth.outline(m.alpha, m.w, m.h, { x0: m.x0, y0: m.y0, ppu: m.ppu });
-  if (src.kind === 'text') paths = paths.map(p => growMapPath(src, p));
-  let rings = TGMesh3D.flattenPaths(paths, 0.5 / ppu);
-  if (!rings.length) return toast(`“${src.name}” has nothing to turn into 3D`);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const k = 2 / Math.max(y1 - y0, 1e-6), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  rings = rings.map(r => r.map(([x, y]) => [+((x - cx) * k).toFixed(4), +(-(y - cy) * k).toFixed(4)]));
-  const s = { rings, extrude: 0.1, bevelDepth: 0.02, bevelResolution: 2, offset: 0 };
+  const t = f3dTraceLayer(src);
+  if (!t) return toast(`“${src.name}” has nothing to turn into 3D`);
+  const s = { rings: t.rings, extrude: 0.1, bevelDepth: 0.02, bevelResolution: 2, offset: 0, layer: src.id, key: f3dLayerKey(src), k: t.k };
   checkpoint();
   const L = f3dLayer(), o = { id: f3dId(), type: 'mesh', name: src.name, pos: f3dCursor().slice(), rot: TGCam3D.math.qAxis([1, 0, 0], Math.PI / 2), scale: [1, 1, 1], color: src.kind === 'ink' && src.color ? src.color : (src.color || F3D_COLOR), smooth: true, src: s, mesh: f3dExtrudeMesh(s) };
   L.scene.objects.push(o);
