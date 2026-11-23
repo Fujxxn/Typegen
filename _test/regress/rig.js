@@ -2877,15 +2877,12 @@
         U.ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: at[0], clientY: at[1], pointerId: 16 }));
         U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, buttons: 0, clientX: at[0], clientY: at[1], pointerId: 16 }));
         await until(() => F3D.cam.axis === 'top' && !F3D.cam.anim, 5000, 'clicking Z on the navigation ball did not give the top view: ' + F3D.cam.axis);
-        const d0u = F3D.cam.dist, zb = U.nav.querySelectorAll('button')[0], zr = zb.getBoundingClientRect();
-        zb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: zr.left + 10, clientY: zr.top + 10, pointerId: 17 }));
-        window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: zr.left + 10, clientY: zr.top - 60, pointerId: 17 }));
-        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: zr.left + 10, clientY: zr.top - 60, pointerId: 17 }));
-        need(F3D.cam.dist < d0u, 'dragging the zoom button up did not zoom in');
-        const r0 = parseFloat(U.nav.style.right);
-        f3dSideToggle(); await wait(30);
-        need(parseFloat(U.nav.style.right) > r0 + 150, 'the navigation gizmo did not make room for the sidebar');
-        f3dSideToggle();
+        const q0 = F3D.cam.rot.slice(), cb = U.ball.getBoundingClientRect(), c0 = [cb.left + 20, cb.top + 42];
+        U.ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: c0[0], clientY: c0[1], pointerId: 17 }));
+        U.ball.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
+        U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
+        need(F3D.cam.rot.some((v, i) => Math.abs(v - q0[i]) > 1e-3), 'dragging the axis ball did not orbit');
+        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && U.hdr.querySelectorAll('button').length === 4, 'the interface is not the streamlined set: menus, five tools, the ball');
         f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
         f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
       }
