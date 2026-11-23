@@ -185,6 +185,13 @@ function f3dEnter(l) {
   cv.parentElement.append(el, tag, fit);
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); if (F3D && F3D.noMenu) { F3D.noMenu = false; return; } if (F3D && !F3D.modal) f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
+  // Space held or the Hand tool: a press on the frame pans the design, as anywhere else on the canvas (the middle button
+  // stays the 3D orbit). Registered before the camera's own listeners, so they never see it.
+  el.addEventListener('pointerdown', e => {
+    if (!F3D || F3D.modal || e.button !== 0 || !(spaceDown || tool === 'hand')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    f3dToDesign(e, PointerEvent, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, buttons: e.buttons, pressure: e.pressure });
+  }, true);
   F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, vp, vpKey: '', sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
   f3dPlace();
   const cam = TGCam3D.create({ ...f3dViewState(l), w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
@@ -195,6 +202,7 @@ function f3dEnter(l) {
     selected: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects.filter(o => F3D.sel.has(o.id))); },
     selectionCentre: () => f3dCentre(),
     onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
+    passWheel: e => f3dToDesign(e, WheelEvent, { deltaX: e.deltaX, deltaY: e.deltaY, deltaZ: e.deltaZ, deltaMode: e.deltaMode }),
   });
   el.focus({ preventScroll: true });
   for (const p of F3D_PLUGINS) if (p.enter) p.enter(l);
@@ -516,7 +524,14 @@ function f3dColour() {
   input.click();
 }
 
-document.addEventListener('pointerdown', e => { if (F3D && e.target === cv) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
+// an event the open frame hands to the design canvas (a design scroll or pan that crosses the frame), as if aimed at it
+let f3dPassing = false;
+function f3dToDesign(e, Kind, more) {
+  f3dPassing = true;
+  try { cv.dispatchEvent(new Kind(e.type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ...more })); }
+  finally { f3dPassing = false; }
+}
+document.addEventListener('pointerdown', e => { if (F3D && e.target === cv && !f3dPassing) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
 window.addEventListener('keydown', e => {
   if (F3D || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing()) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;

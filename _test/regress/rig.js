@@ -2672,6 +2672,57 @@
       for (const t of ['sphere', 'torus', 'cone']) f3dAdd(t);
       const os = objs(); os[1].pos = [3, 0, 0]; os[2].pos = [-3, 0, 0]; os[3].pos = [0, 3, 0]; os[3].color = '#ff7a3d'; T.refresh(); await wait(60);
       res.ok = true;
+    } else if (scene === 'frame3d-mouse') {
+      // the open 3D frame and the design share the mouse (cam3d.js wheel router, app-frame3d.js f3dToDesign): a design scroll that
+      // carries the frame under the pointer keeps scrolling the design; after a pause the wheel over the frame zooms its camera;
+      // Space + drag and the Hand tool pan the design over the frame without closing it; Space's release reaches the design
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-mouse: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'frame3d-mouse', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lf1', bg: '#ffffff', layers: [
+        { id: 'Lf1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      T.menuItems('file').find(i => i && i.label === 'New 3D frame').run(); await wait(60);
+      need(F3D, 'the new frame did not open');
+      const el = F3D.el, cvr = $('#cv').getBoundingClientRect();
+      const mid = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const whl = (target, xy, dy) => target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: dy, clientX: xy[0], clientY: xy[1] }));
+      const dist = () => F3D.cam.dist, vy = () => T.view.y;
+      // 1. a design scroll begun beside the frame, then over it at once: the design goes on scrolling, the camera stays
+      const out = [cvr.left + 8, cvr.top + 8];
+      let d0 = dist(), y0 = vy();
+      whl($('#cv'), out, 40);
+      need(vy() !== y0, 'a wheel on the canvas did not scroll the design');
+      const y1 = vy();
+      whl(el, mid(), 40);
+      need(vy() !== y1 && dist() === d0, 'a design scroll that reached the frame zoomed its camera (dist ' + d0 + ' -> ' + dist() + ', view.y ' + y1 + ' -> ' + vy() + ')');
+      need(F3D, 'the frame closed during the scroll');
+      // 2. after a pause, a wheel begun over the frame zooms its camera and leaves the design where it is
+      await wait(450);
+      d0 = dist(); y0 = vy();
+      whl(el, mid(), -40); await wait(30);
+      need(dist() !== d0 && vy() === y0, 'a fresh wheel over the frame did not zoom the camera (dist ' + d0 + ' -> ' + dist() + ')');
+      // 3. Space held over the frame (3D keys): the design takes it, a press on the frame pans the design, the frame stays open
+      need(TGCam3D.keyMode() === '3d', 'not in 3D keys');
+      const key = (type, code, k) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { key: k, code, bubbles: true, cancelable: true }));
+      key('keydown', 'Space', ' ');
+      need(spaceDown, 'Space over the frame did not reach the design');
+      const p0 = mid(), x0 = T.view.x, sel0 = [...F3D.sel].join();
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p0[0], clientY: p0[1], pointerId: 7 }));
+      need(T.drag && T.drag.k === 'pan', 'Space + press on the frame did not start a design pan (drag ' + (T.drag && T.drag.k) + ')');
+      need(F3D && [...F3D.sel].join() === sel0, 'the press closed the frame or changed its selection');
+      $('#cv').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p0[0] + 50, clientY: p0[1], pointerId: 7 }));
+      $('#cv').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: p0[0] + 50, clientY: p0[1], pointerId: 7 }));
+      need(Math.abs(T.view.x - x0 - 50) < 1e-6, 'the design did not pan with the pointer: ' + (T.view.x - x0));
+      key('keyup', 'Space', ' ');
+      need(!spaceDown, 'Space released over the frame left the design hand held');
+      // 4. Hand tool: same; without it a press on the frame is the 3D frame's again
+      T.setTool('hand');
+      const p1 = mid();
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p1[0], clientY: p1[1], pointerId: 8 }));
+      need(T.drag && T.drag.k === 'pan' && F3D, 'the Hand tool on the frame did not pan the design');
+      $('#cv').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: p1[0], clientY: p1[1], pointerId: 8 }));
+      T.setTool('move');
+      res.ok = true;
     } else if (scene === 'endless') {
       // design mode's endless canvas (app-finish.js): zoom past the old 5% .. 2000% both ways (wheel ladder, + / -, drag),
       // 0.001% .. 25600%, the readout, Fit for a drawing spread far apart; Ctrl + click a layer's eye fits that layer

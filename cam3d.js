@@ -314,7 +314,7 @@ function toggleOrtho(cam) { stopAnim(cam, true); cam.ortho = !cam.ortho; update(
 /* ---------------- a frame on the page ---------------- */
 const FRAMES = new Set();
 function attach(el, cam, opts = {}) {
-  const o = { onChange() {}, bounds: null, selected: null, selectionCentre: null, threeButtonAlt: false, onKey: null, onKeyUp: null, onPointer: null, busy: null, ...opts };
+  const o = { onChange() {}, bounds: null, selected: null, selectionCentre: null, threeButtonAlt: false, onKey: null, onKeyUp: null, onPointer: null, busy: null, passWheel: null, ...opts };
   let g = null, gBtn = -1, gId = null, raf = 0, last = null;
   const changed = () => o.onChange(cam);
   const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -395,7 +395,7 @@ function attach(el, cam, opts = {}) {
   el.addEventListener('pointerdown', down3d, true);
   el.addEventListener('pointerenter', enter); el.addEventListener('pointerleave', leave);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('auxclick', onAux);
-  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode };
+  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, passWheel: o.passWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode };
   FRAMES.add(frame);
   KEYS.frame = frame;
   setKeyMode('3d', frame);
@@ -421,6 +421,7 @@ function setKeyMode(mode, frame = KEYS.frame) {
 const keyMode = () => KEYS.frame ? KEYS.mode : null;
 const toggleKeyMode = () => setKeyMode(KEYS.mode === '3d' ? 'design' : '3d');
 const isToggle = e => e.code === 'Space' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+const isPan = e => e.code === 'Space' && !e.ctrlKey && !e.altKey && !e.metaKey;
 const menuOpen = () => { const p = typeof document !== 'undefined' && document.getElementById('pop'); return !!(p && !p.hidden) || !!(typeof document !== 'undefined' && document.querySelector('dialog[open]')); };
 const typing = () => { const a = typeof document !== 'undefined' && document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')); };
 if (typeof window !== 'undefined' && window.addEventListener) {
@@ -428,6 +429,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     const f = KEYS.frame;
     if (!f) return;
     if (isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggleKeyMode(); return; }
+    if (isPan(e) && !f.busy()) return;      // plain Space is the design's hand (the frame has no use for it unless a move is running)
     if (KEYS.mode !== '3d' && !f.busy()) return;
     if (typing() || menuOpen()) return;
     e.stopImmediatePropagation();
@@ -436,12 +438,27 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   }, true);
   window.addEventListener('keyup', e => {
     const f = KEYS.frame;
-    if (!f || isToggle(e) || (KEYS.mode !== '3d' && !f.busy())) return;
+    if (!f || isToggle(e) || e.code === 'Space' || (KEYS.mode !== '3d' && !f.busy())) return;      // (Space's release always reaches the design, or its hand stays held)
     e.stopImmediatePropagation();
     f.keyup(e);
   }, true);
+  // A wheel gesture stays with what it started over: a design scroll that carries a frame under the pointer goes on
+  // scrolling the design instead of turning into a 3D zoom. A pause of WHEEL_GAP ms starts a new gesture. In Design keys
+  // the design gets the wheel over a frame too.
+  const WHEEL_GAP = 300;
+  let wheelAt = -1e9, wheelOwner = null;
   window.addEventListener('wheel', e => {
-    for (const f of FRAMES) if (f.el.contains(e.target)) { if (e.target.closest && e.target.closest('[data-no-cam]')) { e.stopImmediatePropagation(); return; } e.stopImmediatePropagation(); return f.wheel(e); }
+    let hit = null;
+    for (const f of FRAMES) if (f.el.contains(e.target)) { hit = f; break; }
+    const same = e.timeStamp - wheelAt < WHEEL_GAP && (wheelOwner === null || FRAMES.has(wheelOwner));
+    const owner = same ? wheelOwner : hit;
+    wheelAt = e.timeStamp; wheelOwner = owner;
+    if (!hit) return;
+    e.stopImmediatePropagation();
+    if (e.target.closest && e.target.closest('[data-no-cam]')) return;
+    if (hit.busy()) return hit.wheel(e);
+    if (owner !== hit || (KEYS.mode !== '3d' && KEYS.frame === hit)) { e.preventDefault(); return hit.passWheel?.(e); }
+    hit.wheel(e);
   }, { capture: true, passive: false });
   window.addEventListener('blur', () => { for (const f of FRAMES) f.drop(); });
 }
