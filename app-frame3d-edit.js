@@ -28,12 +28,12 @@ function f3dModalStart(kind) {
   if (!F3D || F3D.modal) return;
   const os = f3dSelObjs();
   if (!os.length) return f3dHint();
-  const centre = f3dCentre(), at = TGCam3D.toScreen(F3D.cam, centre);
+  const centre = f3dPlug('pivot', os) || f3dCentre(), at = TGCam3D.toScreen(F3D.cam, centre);      // (a plugin may pick the pivot point)
   F3D.modal = {
     kind, start: F3D.last.slice(), raw: F3D.last.slice(), accum: [0, 0], angle: 0, prevUp: [F3D.last[0], -F3D.last[1]],
     centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
     orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])),
-    con: null, precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: TGGL3D.gridStep(F3D.cam),
+    con: f3dPlug('moveCon', kind), indiv: !!f3dPlug('indiv'), precision: false, snap: false, num: ['', '', ''], numAt: 0, grid: TGGL3D.gridStep(F3D.cam),
   };
   F3D.el.style.cursor = kind === 'move' ? 'move' : 'crosshair';
   f3dModalUpdate();
@@ -132,7 +132,8 @@ function f3dModalUpdate() {
     const q = Q.qAxis(axis, ang);
     each((o, or) => {
       o.rot = Q.qUnit(Q.qMul(q, or.rot));
-      o.pos = v3add(Q.qApply(q, v3sub(or.pos, m.centre)), m.centre);
+      const pc = m.indiv ? or.pos : m.centre;      // (Individual Origins: each turns about its own)
+      o.pos = v3add(Q.qApply(q, v3sub(or.pos, pc)), pc);
     });
   } else {
     let f;
@@ -147,16 +148,17 @@ function f3dModalUpdate() {
     if (typed && !conAxis && !planeAxes && m.num[1] === '' && m.num[2] === '') f = [f[0], f[0], f[0]];
     m.value = f;
     each((o, or) => {
-      if (!con) { o.scale = or.scale.map((v, i) => v * f[i]); o.pos = v3add(m.centre, v3sub(or.pos, m.centre).map((v, i) => v * f[i])); return; }
+      const pc = m.indiv ? or.pos : m.centre;
+      if (!con) { o.scale = or.scale.map((v, i) => v * f[i]); o.pos = v3add(pc, v3sub(or.pos, pc).map((v, i) => v * f[i])); return; }
       const dirs = conAxis ? [conAxis] : planeAxes, ks = conAxis ? [f[0]] : [f[0], f[1]], lr = or.rot;
-      let off = v3sub(or.pos, m.centre);
+      let off = v3sub(or.pos, pc);
       const sc = or.scale.slice();
       dirs.forEach((w, j) => {
         const loc = [0, 1, 2].reduce((best, k) => Math.abs(v3dot(TGGL3D.qApply(lr, F3D_AXES['xyz'[k]]), w)) > Math.abs(v3dot(TGGL3D.qApply(lr, F3D_AXES['xyz'[best]]), w)) ? k : best, 0);
         sc[loc] *= ks[j];
         off = v3add(off, v3mul(w, v3dot(off, w) * (ks[j] - 1)));
       });
-      o.scale = sc; o.pos = v3add(m.centre, off);
+      o.scale = sc; o.pos = v3add(pc, off);
     });
   }
   f3dTag(); draw();
@@ -228,13 +230,13 @@ function f3dModalEnd(keep) {
 /* ---------------- what the frame draws while you work in it ---------------- */
 function f3dEditOpts() {
   if (!F3D) return {};
-  return { shading: F3D.shading || 'solid', lines: [...(f3dModalLines() || []), ...f3dCameraLines()], cursor: f3dCursor() };
+  return { shading: F3D.shading || 'solid', lines: [...(f3dModalLines() || []), ...f3dCameraLines()], cursor: f3dCursor(), ...Object.assign({}, ...f3dPlugAll('editOpts')) };
 }
 function f3dEditKey() {
   if (!F3D) return '';
   const m = F3D.modal, lines = f3dModalLines();
   const l = f3dLayer();
-  return [F3D.shading || 'solid', l && l.scene.inCam ? 'c' : JSON.stringify(l && l.scene.camera), f3dCursor().join(','), lines ? JSON.stringify(lines.map(x => [x.axis, x.dir.map(v => v.toFixed(4))])) : '', m ? m.centre.join(',') : ''].join('|');
+  return [F3D.shading || 'solid', l && l.scene.inCam ? 'c' : JSON.stringify(l && l.scene.camera), f3dCursor().join(','), lines ? JSON.stringify(lines.map(x => [x.axis, x.dir.map(v => v.toFixed(4))])) : '', m ? m.centre.join(',') : '', ...f3dPlugAll('editKey')].join('|');
 }
 const f3dCursor = () => { const l = f3dLayer(); return (l && l.scene.cursor) || [0, 0, 0]; };
 
@@ -372,7 +374,7 @@ function f3dSideSync() {
   const l = f3dLayer();
   if (!l) return;
   const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const tabs = el('div', { className: 'tabs' }, [['item', 'Item'], ['scene', 'Scene'], ['view', 'View']].map(([k, t]) => el('button', { type: 'button', textContent: t, className: F3D.sideTab === k ? 'on' : '', onclick: () => { F3D.sideTab = k; f3dSideSync(); } })));
+  const tabs = el('div', { className: 'tabs' }, [['item', 'Item'], ['scene', 'Scene'], ['view', 'View'], ...f3dPlugAll('tabs')].map(([k, t]) => el('button', { type: 'button', textContent: t, className: F3D.sideTab === k ? 'on' : '', onclick: () => { F3D.sideTab = k; f3dSideSync(); } })));
   const out = [tabs];
   const edit = (fn, undo = true) => { let started = false; return v => { if (undo && !started) { checkpoint(); started = true; } fn(v); f3dChanged(false); }; };
   const done = () => { scheduleSave(); renderLayers(); };
@@ -415,6 +417,8 @@ function f3dSideSync() {
     out.push(row('Strength', [num(lt.strength ?? 1, setL('strength'), 0.05)]));
     if (lt.type === 'sun') { out.push(row('Angle', [num(lt.azimuth ?? 45, setL('azimuth'), 5, 'around (degrees)'), num(lt.elevation ?? 45, setL('elevation'), 5, 'height (degrees)')])); }
     out.push(el('h4', { textContent: '3D cursor' }), row('Location', [0, 1, 2].map(k => num(f3dCursor()[k], v => { const c = f3dCursor().slice(); c[k] = v; f3dLayer().scene.cursor = c; }, 0.1))));
+  } else if (F3D.sideTab !== 'view') {
+    for (const p of F3D_PLUGINS) if (p.side) p.side(F3D.sideTab, { el, row, num, edit, done, out });
   } else {
     const cam = F3D.cam;
     const lens = num(cam.lens, v => { cam.lens = Math.max(1, v); TGCam3D.update(cam); f3dCamChanged(cam); }, 1, 'focal length (mm)');

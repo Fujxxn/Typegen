@@ -4,6 +4,16 @@
    add, click to select, G / R / S with X / Y / Z and typed numbers, Shift D, X / Delete, A / Alt A. Esc or a click
    outside leaves. Shares one scope with the other app files (classic scripts, loaded in order by index.html). */
 
+/* ---------------- plugins ---------------- */
+// A plugin is an object pushed onto F3D_PLUGINS by a later file (e.g. app-frame3d-match.js). Every hook is optional:
+// clean(raw, out) keeps its own scene data through f3dClean; camera(l) the camera a frame is drawn with; enter(l) / leave(f);
+// camLock(cam) puts the navigation camera back (true: it changed); tag(); pointer(type, e, xy) / key(e) (true: handled);
+// menu() right-click rows; added(o) a new object; moveCon(kind) the default Move constraint; editOpts() / editKey() drawing
+// options while working inside; tabs() + side(tab, kit) its own sidebar (N) tabs.
+const F3D_PLUGINS = [];
+function f3dPlug(name, ...args) { for (const p of F3D_PLUGINS) { const r = typeof p[name] === 'function' && p[name](...args); if (r) return r; } return null; }
+const f3dPlugAll = (name, ...args) => F3D_PLUGINS.flatMap(p => typeof p[name] === 'function' ? p[name](...args) || [] : []);
+
 /* ---------------- the layer ---------------- */
 const F3D_COLOR = '#cccccc';
 const f3dId = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -37,6 +47,7 @@ function f3dClean(sc) {
   const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
   if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };
   if (Array.isArray(sc.cursor) && sc.cursor.length === 3 && sc.cursor.every(Number.isFinite)) out.cursor = sc.cursor.map(Number);
+  for (const p of F3D_PLUGINS) if (p.clean) p.clean(sc, out);
   return out;
 }
 function f3dCleanMesh(m) {
@@ -115,7 +126,7 @@ function f3dImage(l, k, forExport) {
   const key = [pw, ph, JSON.stringify(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key) return e.cv;
-  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : l.scene.camera, pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
+  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
@@ -182,6 +193,7 @@ function f3dEnter(l) {
     onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
   });
   el.focus({ preventScroll: true });
+  for (const p of F3D_PLUGINS) if (p.enter) p.enter(l);
   f3dTag();
   f3dLoop();
   draw();
@@ -194,6 +206,7 @@ function f3dLeave() {
   if (f.fit) f3dFitRestore(f.fit);
   f.nav.detach(); f.el.remove(); f.tag.remove(); f.fitBtn.remove();
   cancelAnimationFrame(f.raf);
+  for (const p of F3D_PLUGINS) if (p.leave) p.leave(f);
   for (const k of [...f3dCache.keys()]) if (k.startsWith(f.id + ':')) f3dCache.delete(k);
   draw();
 }
@@ -249,6 +262,7 @@ let f3dSaveT = 0;
 function f3dCamChanged(cam) {
   const l = f3dLayer();
   if (!l) return;
+  f3dPlug('camLock', cam);
   f3dViewMoved(l, { target: cam.target.slice(), rot: cam.rot.slice(), dist: cam.dist, ortho: cam.ortho, lens: cam.lens, ...(cam.axis ? { axis: cam.axis } : {}) }, cam);
   clearTimeout(f3dSaveT); f3dSaveT = setTimeout(scheduleSave, 400);
   f3dTag();
@@ -281,6 +295,7 @@ function f3dTag() {
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
   Object.assign(F3D.fitBtn.style, { background: fit ? '#ffa133' : '#5a5a5a', color: fit ? '#1e1e1e' : '#e6e6e6' });
   F3D.el.style.outline = on3d ? '1px solid #ffa133' : '1px dashed #8a8a8a';
+  for (const p of F3D_PLUGINS) if (p.tag) p.tag();
 }
 const f3dSelObjs = () => { const l = f3dLayer(); return l ? l.scene.objects.filter(o => F3D.sel.has(o.id)) : []; };
 function f3dCentre() {
@@ -302,6 +317,7 @@ function f3dPointer(type, e, xy) {
     return type !== 'up' || e.button !== 1;
   }
   F3D.last = xy;
+  if (f3dPlug('pointer', type, e, xy)) return true;
   if (f3dPointerMore(type, e, xy)) return true;
   if (type !== 'down' || e.button !== 0 || e.altKey) return false;
   const l = f3dLayer(), hit = TGGL3D.pick(l.scene, TGCam3D.rayAt(F3D.cam, xy[0], xy[1]));
@@ -319,6 +335,7 @@ function f3dKey(e) {
   if (!F3D) return false;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (F3D.modal) return f3dModalKey(e);
+  if (f3dPlug('key', e)) return true;
   if (f3dKeyMore(e)) return true;
   if (ctrl && k === 'z') { f3dHistory(e.shiftKey ? redo : undo); return true; }
   if (ctrl && k === 'y') { f3dHistory(redo); return true; }
@@ -360,6 +377,7 @@ function f3dAdd(type) {
   checkpoint();
   const L = f3dLayer(), o = f3dShape(type, f3dCursor());
   L.scene.objects.push(o);
+  for (const p of F3D_PLUGINS) if (p.added) p.added(o);
   F3D.sel = new Set([o.id]); F3D.active = o.id;
   f3dChanged();
   F3D.el.focus({ preventScroll: true });
@@ -395,6 +413,7 @@ function f3dMenu(x, y) {
     'sep',
     { label: 'Colour…', disabled: !has, run: () => f3dColour() },
     ...f3dMenuMore(),
+    ...f3dPlugAll('menu'),
     { label: 'Export scene as .glb…', run: f3dExportGLB },
     { label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() },
     { label: 'Frame all', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },

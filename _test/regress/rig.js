@@ -2185,6 +2185,105 @@
       const svg = wildSvg(both[0]);
       need(/^<svg /.test(svg) && svg.length > 2000, 'no SVG');
       res.ok = true;
+    } else if (scene === 'frame3d-match') {
+      // Photo match (app-frame3d-match.js, photomatch.js, gl3d.js shadows): a floor photo taken by a known camera; right-click
+      // the picture › Photo match makes a 3D frame over it; dragging pin 1 is one undo step; the pins put on the photo's
+      // rectangle find the camera again (height, fit); the cube stands on the floor; Move slides along it; the navigation
+      // can't move the matched camera; the floor catches a shadow (see-through black under the cube); the project keeps it
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-match: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'match', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lm1', bg: '#ffffff', layers: [
+        { id: 'Lm1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      // the photo: camera 1.6 m up, turned 20°, looking 28° down, focal 800 px; 0.5 m tiles, a 2 x 1.5 m mat in the middle
+      const PW = 960, PH = 640, F = 800, d = Math.PI / 180, yaw = 20 * d, tilt = 28 * d;
+      const fwd = [Math.cos(tilt) * Math.sin(yaw), Math.cos(tilt) * Math.cos(yaw), -Math.sin(tilt)], right = [Math.cos(yaw), -Math.sin(yaw), 0];
+      const up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
+      const eye = [-fwd[0] * 4, -fwd[1] * 4, 1.6];
+      const P = p => { const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = v[0] * fwd[0] + v[1] * fwd[1] + v[2] * fwd[2]; return z <= 0.05 ? null : [PW / 2 + F * (v[0] * right[0] + v[1] * right[1]) / z, PH / 2 - F * (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / z]; };
+      const photo = await new Promise(res2 => {
+        const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d');
+        g.fillStyle = '#9fb3c4'; g.fillRect(0, 0, PW, PH);
+        for (let i = -16; i < 16; i++) for (let j = -16; j < 16; j++) {
+          const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => P([a * 0.5, b * 0.5, 0]));
+          if (q.some(x => !x)) continue;
+          g.fillStyle = (i + j) & 1 ? '#c9b79c' : '#b8a586'; g.beginPath(); q.forEach((x, k) => k ? g.lineTo(...x) : g.moveTo(...x)); g.closePath(); g.fill();
+        }
+        const mat = [[-1, 0.75, 0], [1, 0.75, 0], [1, -0.75, 0], [-1, -0.75, 0]].map(P);
+        g.fillStyle = '#5b6f8a'; g.beginPath(); mat.forEach((x, k) => k ? g.lineTo(...x) : g.moveTo(...x)); g.closePath(); g.fill();
+        c.toBlob(b => res2(new File([b], 'floor.png', { type: 'image/png' })), 'image/png');
+      });
+      const truth = [[-1, 0.75, 0], [1, 0.75, 0], [1, -0.75, 0], [-1, -0.75, 0]].map(P).map(([x, y]) => [x / PW, y / PH]);
+      await T.addMediaFiles([photo], [0, 0]); await wait(200);
+      const pic = T.font.design.layers.find(l => l.kind === 'media');
+      need(pic, 'the photo did not arrive');
+      const item = pmPicItem(pic);
+      need(item && /Photo match/.test(item.label), 'the picture has no Photo match item');
+      const h0 = T.hist.length;
+      item.run(); await wait(120);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d');
+      need(fr() && F3D && F3D.id === fr().id, 'Photo match did not open a 3D frame');
+      const L = fr();
+      need(Math.abs(L.x - pic.x) < 1e-6 && Math.abs(L.w - pic.w) < 1e-6 && Math.abs(L.h - pic.h) < 1e-6, 'the frame does not cover the picture');
+      need(T.font.design.layers.indexOf(L) === T.font.design.layers.indexOf(pic) + 1, 'the frame is not just above the picture');
+      need(L.scene.match && L.scene.ground && L.scene.light.type === 'sun' && L.scene.background === null, 'the frame is not matched / grounded / sunlit / see-through');
+      need(F3D.side && F3D.sideTab === 'photo' && F3D.side.textContent.includes('Floor'), 'the sidebar did not open on Photo');
+      await wait(80);
+      need(F3D.pmSvg && F3D.pmSvg.querySelectorAll('circle').length >= 8, 'the pins are not shown');
+      // drag pin 1 onto the mat's first corner, by pointer, as by hand: one undo step
+      const el = F3D.el, r = el.getBoundingClientRect(), W = el.clientWidth, H = el.clientHeight;
+      const pe = (t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y, pointerId: 7 }));
+      const c0 = L.scene.match.corners[0].slice(), hd = T.hist.length;
+      pe('pointerdown', c0[0] * W, c0[1] * H); pe('pointermove', (c0[0] + truth[0][0]) / 2 * W, (c0[1] + truth[0][1]) / 2 * H); pe('pointermove', truth[0][0] * W, truth[0][1] * H); pe('pointerup', truth[0][0] * W, truth[0][1] * H); await wait(40);
+      const m = fr().scene.match;
+      need(Math.hypot(m.corners[0][0] - truth[0][0], m.corners[0][1] - truth[0][1]) < 0.003, 'pin 1 did not follow the pointer: ' + m.corners[0] + ' pinning ' + pmPinning() + ' hit ' + JSON.stringify(pmHit([c0[0] * W, c0[1] * H])) + ' size ' + W + 'x' + H);
+      need(T.hist.length === hd + 1, 'the pin drag made ' + (T.hist.length - hd) + ' undo steps');
+      // the other pins and the mat's size by data: the camera found again
+      m.corners = truth.map(p => p.slice()); m.W = 2; m.D = 1.5; m.lockD = true; pmApply(fr()); f3dChanged(false); await wait(40);
+      const S = pmSolve(fr()), v = TGPhotoMatch.view(S.r);
+      res.match = { err: +S.r.err.toFixed(2), height: +v.height.toFixed(3), tilt: +v.tilt.toFixed(2), fov: +v.fov.toFixed(2), trueFov: +(2 * Math.atan(PH / 2 / F) / d).toFixed(2) };
+      need(S.r.err < 1.5 && Math.abs(v.height - 1.6) < 0.05 && Math.abs(v.tilt - 28) < 1, 'the camera was not found again: ' + JSON.stringify(res.match));
+      // the cube (1 m) stands on the floor, inside the mat; the frame's camera puts the mat's corner on the pin
+      const cube = fr().scene.objects[0], cb = TGGL3D.bounds([cube]);
+      need(Math.abs(cb[0][2]) < 1e-6, 'the cube does not stand on the floor: ' + cb[0][2]);
+      const cam = TGCam3D.create({ ...fr().scene.camera, w: W, h: H }), s0 = TGCam3D.toScreen(cam, S.r.corners[0]);
+      need(Math.hypot(s0[0] / W - truth[0][0], s0[1] / H - truth[0][1]) < 0.004, 'the frame camera misses pin 1');
+      // navigation can't move the matched camera
+      const before = JSON.stringify(fr().scene.camera);
+      el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -120, clientX: r.left + W / 2, clientY: r.top + H / 2 })); await wait(40);
+      need(JSON.stringify(fr().scene.camera) === before, 'the wheel moved the matched camera');
+      // Move slides along the floor
+      const kk = (key, more = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || 'Key' + key.toUpperCase(), bubbles: true, cancelable: true, ...more }));
+      F3D.sel = new Set([cube.id]); F3D.active = cube.id;
+      const cs = TGCam3D.toScreen(F3D.cam, cube.pos);
+      F3D.last = [cs[0], cs[1]];
+      kk('g'); need(F3D.modal && F3D.modal.con && F3D.modal.con.plane && F3D.modal.con.axis === 'z', 'Move did not start on the floor');
+      el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + cs[0] + 40, clientY: r.top + cs[1] - 30, pointerId: 3 }));
+      const mv = fr().scene.objects[0].pos.slice();
+      kk('Enter', { code: 'Enter' }); await wait(20);
+      need(Math.hypot(mv[0] - cube.pos[0], mv[1] - cube.pos[1]) >= 0 && Math.abs(fr().scene.objects[0].pos[2] - 0.5) < 1e-6, 'Move left the floor: ' + fr().scene.objects[0].pos);
+      kk('z', { ctrlKey: true }); await wait(30);
+      // the floor catches a shadow: see-through black pixels in the frame's own picture (the photo is a layer under it)
+      const img = f3dImage(fr(), PW / fr().w, true);
+      need(img, 'the frame drew nothing');
+      const px = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+      let shadow = 0, solid = 0;
+      for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a > 250) solid++; else if (a > 25 && px[i] < 8 && px[i + 1] < 8 && px[i + 2] < 8) shadow++; }
+      res.pixels = { solid, shadow };
+      need(solid > 200 && shadow > 200, 'no cube or no shadow on the floor: ' + JSON.stringify(res.pixels));
+      // softness 0 vs 1 changes the shadow; no ground: no shadow pixels
+      fr().scene.ground = null; const img2 = f3dImage(fr(), PW / fr().w, true), px2 = img2.getContext('2d').getImageData(0, 0, img2.width, img2.height).data;
+      let sh2 = 0; for (let i = 0; i < px2.length; i += 4) if (px2[i + 3] > 25 && px2[i + 3] < 250) sh2++;
+      need(sh2 < shadow / 4, 'with no ground the shadow stayed: ' + sh2);
+      fr().scene.ground = { shadow: 0.6, contact: 0.6 }; T.refresh();
+      // the project keeps it
+      const json = T.projectJSON();
+      await T.openProject(json); await wait(200);
+      const back = T.font.design.layers.find(l => l.kind === 'frame3d');
+      need(back && back.scene.match && back.scene.match.W === 2 && back.scene.ground && back.scene.light.soft != null, 'the project lost the match');
+      need(pmSolve(back) && pmSolve(back).r.err < 1.5, 'the reopened match does not solve');
+      f3dEnter(back); await wait(60); if (!F3D.side) f3dSideToggle(); F3D.sideTab = 'photo'; f3dSideSync(); await wait(80);
+      res.ok = true;
     } else if (scene === 'shapes') {
       // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one
       // undo step: Corners in = rounder (a stop, then a circle), Sides right = more, Tail out = speech bubble (back in: none), Hole out;
@@ -2617,6 +2716,8 @@
       need(img() !== pic0, 'after setting the camera the picture did not change');
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
+      // for the screenshot: a Move locked to X, its glowing axis line
+      { const sc = TGCam3D.toScreen(F3D.cam, lw.pos); F3D.last = sc.slice(0, 2); key('g'); key('x'); F3D.el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: F3D.el.getBoundingClientRect().left + sc[0] + 40, clientY: F3D.el.getBoundingClientRect().top + sc[1], pointerId: 9 })); need(F3D.glow && F3D.modal && F3D.modal.con, 'the axis glow layer is missing'); }
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a

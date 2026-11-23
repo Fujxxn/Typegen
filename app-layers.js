@@ -296,6 +296,7 @@ function layerMenu(x, y) {
     { label: 'Copy as SVG', run: () => copySVG(l) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => picMenu(l, x, y) },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
+    pmPicItem(l),      // (app-frame3d-match.js)
     l.kind === 'text' && { svg: picSvg('surface'), label: 'Put on a surface…', hint: 'Click a wall, a floor or a sign in a picture: the text lies on it in perspective', run: () => surfaceStart(null, l) },
     l.kind === 'text' && (l.occlude || l._surf) && { label: 'Hide behind nearer things', checked: !!l.occlude, run: () => { checkpoint(); if (l.occlude) delete l.occlude; else { const s = l._surf; l.occlude = { layer: s.layer, plane: { ...s.plane } }; } propDone(); } },
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },

@@ -83,7 +83,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 444 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 577 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-frame3d-edit.js` | 579 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 55 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a bright glowing line i… |
 | `app-frame3d-match.js` | 293 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
@@ -648,12 +648,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-edit.js
 
-- 7–227  Move, Rotate, Scale  _(221 lines)_
-- 228–240  what the frame draws while you work in it  _(13 lines)_
-- 241–339  more keys and pointer  _(99 lines)_
-- 340–444  the sidebar (N)  _(105 lines)_
-- 445–514  from a layer, import, export  _(70 lines)_
-- 515–577  the camera shot  _(63 lines)_
+- 7–229  Move, Rotate, Scale  _(223 lines)_
+- 230–242  what the frame draws while you work in it  _(13 lines)_
+- 243–341  more keys and pointer  _(99 lines)_
+- 342–446  the sidebar (N)  _(105 lines)_
+- 447–516  from a layer, import, export  _(70 lines)_
+- 517–579  the camera shot  _(63 lines)_
 
 ### app-frame3d-select.js
 

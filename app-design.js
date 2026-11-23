@@ -1051,6 +1051,7 @@ function designMenu(e) {
     l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { pick(); picMenu(l, x, y); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
+    pmPicItem(l),      // (app-frame3d-match.js)
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
       { label: `Export PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },

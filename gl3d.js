@@ -207,11 +207,12 @@ function dimensions(o) {
 
 /* ---------------- WebGL2 ---------------- */
 const VS = `#version 300 es
-in vec3 aPos; in vec3 aNrm;
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm;
 uniform mat4 uVP, uModel, uView; uniform float uPush; uniform vec2 uPx; uniform vec3 uIS;
-out vec3 vN;
+out vec3 vN; out vec3 vW;
 void main() {
   vec4 wp = uModel * vec4(aPos, 1.0);
+  vW = wp.xyz;
   vec3 wn = normalize(mat3(uModel) * (aNrm * uIS));
   vN = normalize(mat3(uView) * wn);
   gl_Position = uVP * wp;
@@ -221,10 +222,32 @@ void main() {
     gl_Position.xy += d * uPx * uPush * gl_Position.w;
   }
 }`;
+// the sun's shadow: a depth map seen from the sun, soft edges that widen with the distance to what casts them
+// (blocker search, then a rotated Poisson filter); 1 = lit
+const SHADOW_GLSL = `
+uniform highp sampler2D uSM; uniform mat4 uSVP; uniform float uSOn, uSExt, uSDepth, uSoft;
+const vec2 PD[12] = vec2[](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621), vec2(0.962, -0.195), vec2(0.473, -0.480),
+  vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+float sunShadow(vec3 wp, float bias) {
+  if (uSOn < 0.5) return 1.0;
+  vec4 c = uSVP * vec4(wp, 1.0); vec3 p = c.xyz * 0.5 + 0.5;
+  if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0) return 1.0;
+  float z = min(p.z, 1.0) - bias, texel = 1.0 / float(textureSize(uSM, 0).x);
+  mat2 R = mat2(1.0);
+  float sr = max(0.004 + uSoft * 0.03, 2.0 * texel), bl = 0.0, n = 0.0;
+  for (int i = 0; i < 12; i++) { float d = texture(uSM, p.xy + R * PD[i] * sr).r; if (d < z) { bl += d; n += 1.0; } }
+  if (n < 0.5) return 1.0;
+  bl /= n;
+  float r = clamp((z - bl) * uSDepth * (0.004 + uSoft * 0.07) / (2.0 * uSExt), 1.2 * texel, sr * 1.5), lit = 0.0;
+  mat2 Q = mat2(0.8776, 0.4794, -0.4794, 0.8776);            // a second ring, turned and drawn in, for a smooth edge without grain
+  for (int i = 0; i < 12; i++) { lit += texture(uSM, p.xy + PD[i] * r).r < z ? 0.0 : 1.0; lit += texture(uSM, p.xy + Q * PD[i] * r * 0.55).r < z ? 0.0 : 1.0; }
+  return lit / 24.0;
+}`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vN; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun; uniform float uSunOn, uPower;
+in vec3 vN; in vec3 vW; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun; uniform float uSunOn, uPower;
 out vec4 o;
+${SHADOW_GLSL}
 void main() {
   if (uFlat > 0.5) { o = vec4(uColor.rgb * uColor.a, uColor.a); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -233,7 +256,7 @@ void main() {
   float shin = mix(256.0, 4.0, rough * rough), specK = (shin + 8.0) / 25.0;
   vec3 V = vec3(0.0, 0.0, 1.0), c = vec3(0.0);
   vec3 L[2]; float w[2];
-  if (uSunOn > 0.5) { L[0] = normalize(uSun); w[0] = 0.95 * uPower; L[1] = normalize(vec3(-uSun.x, -uSun.y, abs(uSun.z) + 0.5)); w[1] = 0.12 * uPower; }
+  if (uSunOn > 0.5) { L[0] = normalize(uSun); w[0] = 0.95 * uPower * sunShadow(vW, 0.002); L[1] = normalize(vec3(-uSun.x, -uSun.y, abs(uSun.z) + 0.5)); w[1] = 0.12 * uPower; }
   else { L[0] = normalize(vec3(-0.45, 0.65, 0.6)); w[0] = 0.72 * uPower; L[1] = normalize(vec3(0.6, -0.2, 0.75)); w[1] = 0.28 * uPower; }
   for (int i = 0; i < 2; i++) {
     float nl = max(dot(n, L[i]), 0.0);
@@ -244,6 +267,37 @@ void main() {
   float sky = 0.5 + 0.5 * n.y;
   c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower;
   o = vec4(c * uColor.a, uColor.a);
+}`;
+// shadow passes: depth only
+const DVS = `#version 300 es
+layout(location = 0) in vec3 aPos; uniform mat4 uVP, uModel;
+void main() { gl_Position = uVP * uModel * vec4(aPos, 1.0); }`;
+const DFS = `#version 300 es
+precision highp float; out vec4 o; void main() { o = vec4(1.0); }`;
+// the ground (z = 0): invisible, it only darkens where the sun is blocked and where things stand close above it
+// (the contact map: the lowest surface over each spot, seen from below), and it hides what is under the floor
+const GVS = `#version 300 es
+layout(location = 0) in vec3 aPos; uniform mat4 uVP; out vec3 vW;
+void main() { vW = aPos; gl_Position = uVP * vec4(aPos, 1.0); }`;
+const GFS = `#version 300 es
+precision highp float;
+in vec3 vW; uniform highp sampler2D uLow; uniform mat4 uLVP; uniform float uLOn, uShadow, uContact, uSunOn2, uLSpan;
+out vec4 o;
+${SHADOW_GLSL}
+void main() {
+  float sun = uSunOn2 > 0.5 ? (1.0 - sunShadow(vW, 0.0008)) * uShadow : 0.0, occ = 0.0;
+  if (uLOn > 0.5) {
+    vec4 c = uLVP * vec4(vW, 1.0); vec2 p = c.xy * 0.5 + 0.5;
+    if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) {
+      mat2 R = mat2(0.7071, 0.7071, -0.7071, 0.7071); float t = 0.0;
+      float here = texture(uLow, p).r; t += here < 1.0 ? (1.0 - here) * (1.0 - here) * 4.0 : 0.0;
+      for (int i = 0; i < 12; i++) { float d = texture(uLow, p + R * PD[i] * uLSpan * 0.45).r; t += d < 1.0 ? (1.0 - d) * (1.0 - d) : 0.0; }
+      for (int i = 0; i < 12; i++) { float d = texture(uLow, p + R * PD[i] * uLSpan).r; t += d < 1.0 ? (1.0 - d) * (1.0 - d) * 0.5 : 0.0; }
+      occ = clamp(t / 16.0, 0.0, 1.0) * uContact;
+    }
+  }
+  float a = 1.0 - (1.0 - sun) * (1.0 - occ);
+  o = vec4(0.0, 0.0, 0.0, a);
 }`;
 const LVS = `#version 300 es
 in vec3 aPos; in vec4 aCol; uniform mat4 uVP; out vec4 vC;
@@ -270,9 +324,11 @@ function setup() {
     return p;
   };
   try {
-    const main = prog(VS, FS), line = prog(LVS, LFS);
+    const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
-    G = { cv, gl, main, line, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower']), lu: loc(line, ['uVP']), meshes: new Map(), lineBuf: gl.createBuffer() };
+    const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', ...SH]), lu: loc(line, ['uVP']),
+      du: loc(depth, ['uVP', 'uModel']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
   return G;
@@ -371,13 +427,93 @@ function drawLines(data, VP, depth) {
   gl.enable(gl.DEPTH_TEST);
   gl.disableVertexAttribArray(aP); gl.disableVertexAttribArray(aC);
 }
-// scene: { objects, background, light }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
+/* ----- shadows ----- */
+function depthMap(name, size) {
+  const gl = G.gl;
+  if (G.maps[name]) return G.maps[name];
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT32F, size, size, 0, gl.DEPTH_COMPONENT, gl.FLOAT, null);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+  gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return (G.maps[name] = { tex, fbo, size });
+}
+// an orthographic view: looking along -back from eye, half sizes hw x hh, depth 0 .. far (column-major)
+function orthoVP(back, upRef, eye, hw, hh, far) {
+  const c = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], n = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+  const b = n(back), r = n(c(upRef, b)), u = c(b, r), d = (a, e) => a[0] * e[0] + a[1] * e[1] + a[2] * e[2];
+  const V = [r[0], u[0], b[0], 0, r[1], u[1], b[1], 0, r[2], u[2], b[2], 0, -d(r, eye), -d(u, eye), -d(b, eye), 1];
+  const P = new Array(16).fill(0);
+  P[0] = 1 / hw; P[5] = 1 / hh; P[10] = -2 / far; P[14] = -1; P[15] = 1;
+  return new Float32Array(TGCam3D.math.mMul(P, V));
+}
+function drawDepth(map, VP, objs) {
+  const gl = G.gl;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, map.fbo);
+  gl.viewport(0, 0, map.size, map.size);
+  gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+  gl.useProgram(G.depth);
+  gl.uniformMatrix4fv(G.du.uVP, false, VP);
+  for (const o of objs) { const g = gpuMesh(o); gl.uniformMatrix4fv(G.du.uModel, false, modelMatrix(o)); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); }
+  gl.bindVertexArray(null);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+// the maps for a scene with a ground: { sun: { VP, ext, depth, map } | null, low: { VP, map, span } | null }
+function shadowPasses(scene, sunDir) {
+  const objs = scene.objects.filter(o => !o.hidden), b = objs.length ? bounds(objs) : null, out = { sun: null, low: null };
+  if (!b) return out;
+  const c = [0, 1, 2].map(k => (b[0][k] + b[1][k]) / 2), rad = Math.max(1e-3, Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]) / 2) * 1.05;
+  if (sunDir && sunDir[2] > 0.01) {
+    const map = depthMap('sun', 2048), up = Math.abs(sunDir[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1];
+    const VP = orthoVP(sunDir, up, c.map((v, k) => v + sunDir[k] * rad * 2), rad, rad, rad * 4);
+    drawDepth(map, VP, objs);
+    out.sun = { VP, ext: rad, depth: rad * 4, map };
+  }
+  // seen from just under the floor, looking up: depth = height of the lowest surface over each spot, 0 .. reach
+  const reach = Math.max(1e-3, Math.min(rad * 0.4, (b[1][2] - Math.max(0, b[0][2])) * 0.6 + rad * 0.1));
+  const half = Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1]) / 2 + reach * 1.2;
+  const map = depthMap('low', 512);
+  const VP = orthoVP([0, 0, -1], [0, 1, 0], [c[0], c[1], 0], half, half, reach);
+  drawDepth(map, VP, objs);
+  out.low = { VP, map, span: reach * 0.9 / (2 * half) };
+  return out;
+}
+function groundQuad() {
+  const gl = G.gl;
+  if (G.groundVao) return G.groundVao;
+  const E = 2000, vao = gl.createVertexArray(), b = gl.createBuffer();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-E, -E, 0, E, -E, 0, E, E, 0, -E, -E, 0, E, E, 0, -E, E, 0]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  return (G.groundVao = vao);
+}
+function shadowUniforms(U, S, soft) {
+  const gl = G.gl;
+  gl.uniform1f(U.uSOn, S.sun ? 1 : 0);
+  gl.uniform1i(U.uSM, 0);
+  if (!S.sun) return;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.sun.map.tex);
+  gl.uniformMatrix4fv(U.uSVP, false, S.sun.VP); gl.uniform1f(U.uSExt, S.sun.ext); gl.uniform1f(U.uSDepth, S.sun.depth); gl.uniform1f(U.uSoft, soft);
+}
+// scene: { objects, background, light: { type, strength, azimuth, elevation, soft }, ground: { shadow, contact } }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
 function render(scene, camState, w, h, opts = {}) {
   if (!setup()) return null;
   const { cv, gl, u } = G;
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const cam = TGCam3D.create({ ...camState, w, h, set: {} });
+  const light = scene.light || {}, sunOn = light.type === 'sun', ground = scene.ground && opts.shading !== 'wire' ? scene.ground : null;
+  const sunDir = sunOn ? (() => { const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180; return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]; })() : null;
+  const SHD = ground ? shadowPasses(scene, sunDir) : { sun: null, low: null }, soft = Math.max(0, Math.min(1, light.soft ?? 0.3));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
   const bg = scene.background ? hex(scene.background) : opts.backdrop ? hex(opts.backdrop) : [0, 0, 0, 0];
   gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clearDepth(1);
@@ -389,9 +525,15 @@ function render(scene, camState, w, h, opts = {}) {
   gl.useProgram(G.main);
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uView, false, V);
   gl.uniform2f(u.uPx, 2 / w, 2 / h);
-  const light = scene.light || {}, sunOn = light.type === 'sun';
+  shadowUniforms(u, SHD, soft);
+  if (ground) {                                               // the floor hides what is under it
+    gl.useProgram(G.ground); gl.uniformMatrix4fv(G.gu.uVP, false, VP);
+    gl.colorMask(false, false, false, false); gl.bindVertexArray(groundQuad()); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.colorMask(true, true, true, true);
+    gl.bindVertexArray(null);
+    gl.useProgram(G.main);
+  }
   if (sunOn) {
-    const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180, d = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+    const d = sunDir;
     gl.uniform3f(u.uSun, V[0] * d[0] + V[4] * d[1] + V[8] * d[2], V[1] * d[0] + V[5] * d[1] + V[9] * d[2], V[2] * d[0] + V[6] * d[1] + V[10] * d[2]);
   }
   gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
@@ -422,6 +564,18 @@ function render(scene, camState, w, h, opts = {}) {
   }
   gl.bindVertexArray(null);
   gl.disable(gl.CULL_FACE);
+  if (ground) {                                               // the shadows it catches
+    const U = G.gu;
+    gl.useProgram(G.ground); gl.uniformMatrix4fv(U.uVP, false, VP);
+    shadowUniforms(U, SHD, soft);
+    gl.uniform1f(U.uSunOn2, SHD.sun ? 1 : 0);
+    gl.uniform1f(U.uShadow, Math.max(0, Math.min(1, ground.shadow ?? 0.6)));
+    gl.uniform1f(U.uContact, Math.max(0, Math.min(1, ground.contact ?? 0.6)));
+    gl.uniform1f(U.uLOn, SHD.low ? 1 : 0); gl.uniform1i(U.uLow, 1);
+    if (SHD.low) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SHD.low.map.tex); gl.uniformMatrix4fv(U.uLVP, false, SHD.low.VP); gl.uniform1f(U.uLSpan, SHD.low.span); gl.activeTexture(gl.TEXTURE0); }
+    gl.depthMask(false); gl.bindVertexArray(groundQuad()); gl.drawArrays(gl.TRIANGLES, 0, 6); gl.depthMask(true);
+    gl.bindVertexArray(null);
+  }
   if (opts.lines || opts.cursor) drawLines(overlayLines(cam, { lines: opts.lines, cursor: opts.cursor }), VP, false);
   return cv;
 }
