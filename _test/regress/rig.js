@@ -2091,6 +2091,56 @@
       need(stk(1)[1].type === 'dropShadow', 'Drop Shadow did not go after Volume');
       T.refresh(); await wait(50);
       res.shadowed = count();
+    } else if (scene === 'volume-type') {
+      // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
+      // Volume), it gives every glyph depth wherever it is drawn as type: the glyph editor, the preview strip, Lettering's word
+      // and its PNG; Cancel puts it back, OK keeps it, saved in the project
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-type: ' + msg); };
+      const inkOf = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] < 700) n++; return n; };
+      T.setMode('font'); await wait(200);
+      const cp = 'A'.codePointAt(0); T.selectGlyph(cp); await wait(50);
+      T.G().strokes.push({ w: 1.8, pts: [1, -1, 3, -9, 5, -1] }, { w: 1.4, pts: [1.8, -4, 4.2, -4] }); T.refresh(); await wait(80);
+      T.togglePanel('preview', true); $('#pvText').value = 'AAA'; $('#pvText').dispatchEvent(new Event('input', { bubbles: true })); T.refresh(); await wait(150);
+      const snap = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.slice();
+      const changed = (a, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; if (d.length !== a.length) return 1e9; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - a[i]) + Math.abs(d[i + 1] - a[i + 1]) + Math.abs(d[i + 2] - a[i + 2]) > 60) n++; return n; };
+      const ed0 = snap($('#cv')), pv0 = snap($('#pvCanvas'));
+      const openVol = async () => { T.openFx({ kind: 'typeface' }); await wait(40);
+        const r = [...$('#fxDlg').querySelectorAll('.fxdlg-name')].find(b => b.textContent === 'Volume'); need(r, 'the typeface\'s Layer Style window has no Volume'); r.click(); await wait(40); };
+      await openVol();
+      need(T.font.volume && T.font.volume.on, 'Volume was not turned on: ' + JSON.stringify(T.font.volume));
+      need($('#fxDlg .fxdlg-pane').querySelectorAll('.vfield').length >= 9 && $('#fxDlg .fxdlg-pane').querySelectorAll('.vol-looks button').length === 6, 'its controls are missing');
+      T.closeFx(false); await wait(30);
+      need(!T.font.volume, 'Cancel kept the Volume');
+      await openVol();
+      $$('#fxDlg .vol-looks button').find(b => b.textContent === 'Deep block').click(); await wait(30);
+      need(T.font.volume.v.depth === 60, 'the Deep block look did not set the depth');
+      T.closeFx(true); await wait(30);
+      T.refresh(); await wait(150);
+      res.editor = changed(ed0, $('#cv')); res.strip = changed(pv0, $('#pvCanvas'));
+      need(TGVolume.available(), 'no WebGL2 in this run');
+      need(res.editor > 3000, 'the glyph editor shows no depth: ' + res.editor + ' px changed');
+      need(res.strip > 100, 'the preview strip shows no depth: ' + res.strip + ' px changed');
+      // saved and loaded back
+      const json = T.projectJSON();
+      need(/"volume":\{"on":true/.test(json), 'the typeface\'s Volume is not in the project file');
+      await T.openProject(json); await wait(200);
+      need(T.font.volume && T.font.volume.v.depth === 60, 'the Volume did not load back: ' + JSON.stringify(T.font.volume));
+      // Lettering's word, on screen and as a PNG
+      T.setMode('lettering'); await wait(300);
+      const p = T.piece; window.TGLettering.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      for (const L of p.letters) L.strokes.push({ w: 1.6, pts: [1, -1, 2.5, -7, 4, -1] });
+      T.pieceChanged(); T.refresh(); await wait(200);
+      const lt1 = snap($('#cv'));
+      T.font.volume.on = false; T.refresh(); await wait(150);
+      const lt0 = changed(lt1, $('#cv'));
+      const png0 = letteringPNG(1);
+      T.font.volume.on = true; T.refresh(); await wait(150);
+      const png1 = letteringPNG(1);
+      res.word = lt0; res.png = [png0 && [png0.width, png0.height, inkOf(png0)], png1 && [png1.width, png1.height, inkOf(png1)]];
+      need(lt0 > 2000, 'Lettering\'s word shows no depth: ' + lt0 + ' px changed');
+      window.__volPng = png1 && png1.toDataURL(); window.__volPng0 = png0 && png0.toDataURL();
+      need(png0 && png1 && inkOf(png1) > inkOf(png0) * 1.1 && png1.width >= png0.width, 'the word\'s PNG has no depth or no room for it: ' + JSON.stringify(res.png));
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;

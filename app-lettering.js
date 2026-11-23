@@ -535,10 +535,11 @@ $('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
 function letteringPNG(scale) {
   const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
   if (!r) return null;
-  const pad = fontFxOn() ? Math.ceil(TGLayerFx.reach(font.fx.filter(s => s.on !== false)) * 2 * r.ppu) + 2 : 0;
+  const pad = fontFxOn() ? Math.ceil((TGLayerFx.reach((font.fx || []).filter(s => s.on !== false)) * 2 + (fontVolOn() ? volReach({ v: font.volume.v }, FX_TYPEFACE) : 0)) * r.ppu) + 2 : 0;      // (volReach: the typeface's Volume, app-volume.js)
   const out = document.createElement('canvas'); out.width = r.canvas.width + 2 * pad; out.height = r.canvas.height + 2 * pad;
   const g = out.getContext('2d');
-  typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev);
+  VOL_UNIT = r.ppu;      // (the typeface's Volume: this run is drawn in px, app-volume.js)
+  try { typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev); } finally { VOL_UNIT = 1; }
   out.ppu = r.ppu;
   return out;
 }

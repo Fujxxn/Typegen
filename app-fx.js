@@ -41,11 +41,11 @@ const fxScratch = document.createElement('canvas');
 const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
 // the typeface's styles reach a layer only when it is the typeface itself (FX_TYPEFACE) or text set in this font ('own')
 const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
-const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false));
+const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false)) || fontVolOn();      // (fontVolOn: the typeface's Volume, app-volume.js)
 const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family === 'own')) && font.fx ? font.fx.filter(s => s.on !== false) : []);
 // one list per renderer pass, in order: the layer scope is followed by the modifier stack, one pass per modifier (each
 // works on the result of the passes before it)
-const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
+const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l), ...fxTypefaceVol(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
 // how far one pass reaches past what it is given (units): a Layer Style list, or one of Typegen's own effects as a modifier
 const fxListReach = (a, l) => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0], l) : TGLayerFx.reach(a));
 const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s], l) : 0), 0) : 0);
@@ -55,14 +55,14 @@ const fxFill = l => (l.fill == null ? 1 : l.fill);
 function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
   if (f.stack.some(s => s.on !== false)) return false;
-  return fxFill(l) >= 1 && !fxTypefaceOf(l).length && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
+  return fxFill(l) >= 1 && !fxTypefaceAny(l) && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }
 // does this layer need the Layer Style renderer for these scopes? (a fill below 100 % does, styles or not; a picture still
 // loading does not: its placeholder is drawn plain)
 function fxWants(l, scopes = ['typeface', 'element', 'layer']) {
   if (l.kind === 'media' && (MEDIA.get(l.media.id) || {}).status !== 'ready') return false;
   if (scopes.includes('layer') && fxFill(l) < 1 && !fxFast(l)) return true;
-  if (!l.fx && !(scopes.includes('typeface') && fxTypefaceOf(l).length)) return false;
+  if (!l.fx && !(scopes.includes('typeface') && fxTypefaceAny(l))) return false;
   if (scopes.includes('layer') && fxFast(l)) return false;
   return fxLists(l, scopes).some(a => a.length);
 }
@@ -85,7 +85,7 @@ const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] ==
 // t: the canvas transform (its turn and zoom count; where it sits does not), rel: the box relative to the origin
 function fxCacheKey(l, scope, k, t, rel = '', withFx = true) {
   const m = t ? [t.a, t.b, t.c, t.d].map(v => Math.round(v * 1000) / 1000).join(',') : '';
-  return [l.id, scope, fxContentKey(l), fxZoom(k), m, rel, withFx ? JSON.stringify(layerFx(l)) : '', JSON.stringify(font.fx || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|');
+  return [l.id, scope, fxContentKey(l), fxZoom(k), m, rel, withFx ? JSON.stringify(layerFx(l)) : '', JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|');
 }
 // the last pass results of a few layers (fxPaint): { base: what the layer looked like before its styles, first: its plain
 // crop, steps: [{ sig: the passes so far, cur, ox, oy, fillLeft }] }; newest last
@@ -281,7 +281,7 @@ function fxList(make) {
 }
 const FX_SNAP_KEYS = ['fx', 'fill', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth'];
 function fxSnapshot() {
-  const t = fxWin.target, s = { typeface: JSON.stringify(font.fx || null), light: JSON.stringify(font.design.light || null) };
+  const t = fxWin.target, s = { typeface: JSON.stringify(font.fx || null), volume: JSON.stringify(font.volume || null), light: JSON.stringify(font.design.light || null) };
   if (t.layer) s.layer = JSON.stringify(Object.fromEntries(FX_SNAP_KEYS.map(k => [k, t.layer[k] === undefined ? null : t.layer[k]])));
   if (typeof fxBrushSnap === 'function') s.brush = fxBrushSnap();
   return s;
@@ -289,6 +289,7 @@ function fxSnapshot() {
 function fxRestore(s) {
   const t = fxWin.target;
   const tf = JSON.parse(s.typeface); if (tf) font.fx = tf; else delete font.fx;
+  const vo = JSON.parse(s.volume || 'null'); if (vo) font.volume = vo; else delete font.volume;
   const li = JSON.parse(s.light); if (li) font.design.light = li; else delete font.design.light;
   if (t.layer && s.layer) { const o = JSON.parse(s.layer); for (const k of FX_SNAP_KEYS) { if (o[k] === null) delete t.layer[k]; else t.layer[k] = o[k]; } }
   if (s.brush !== undefined && typeof fxBrushRestore === 'function') fxBrushRestore(s.brush);
@@ -411,6 +412,7 @@ function fxRender() {
         });
       }
     }
+    if (t.kind === 'typeface') volFxRow(cat, row, sh);
     if (l && fxWin.scope === 'layer') {
       const items = PROC_ITEMS.filter(it => !it.only || it.only(l));
       const groups = FX_ITEM_CATS.map(([cid, cname, keys]) => [cid, cname, items.filter(it => keys.includes(it.key))]);
@@ -444,6 +446,7 @@ function fxRender() {
   else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
   else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...procSettings(it.key, l)); }
+  else if (sh.kind === 'volume') volFxPane(pane);
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);
@@ -623,6 +626,6 @@ function typefaceFxPaint(c, paintRun, forExport, key = '') {
 /* ----- exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them ----- */
 function fxReachAll() {
   let r = 0;
-  for (const l of font.design.layers) if (l.visible) for (const a of fxLists(l, ['typeface', 'element', 'layer'])) r = Math.max(r, TGLayerFx.reach(a));
+  for (const l of font.design.layers) if (l.visible) for (const a of fxLists(l, ['typeface', 'element', 'layer'])) r = Math.max(r, a.length === 1 && a[0].type === 'volume' ? fxListReach(a, FX_TYPEFACE) / 2 : TGLayerFx.reach(a));
   return r * 2 + Math.max(0, ...font.design.layers.map(l => (l.visible ? fxStackReach(l) : 0)));      // (element and layer styles can both reach out, one after the other)
 }

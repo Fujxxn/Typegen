@@ -34,13 +34,13 @@ Line numbers are as of the last map run; confirm with `grep -n "name" geonodes.j
 - `flat` :82 — an engine contour as a polygon (curves cut into short pieces)
 - `loopEven` :93 — a closed polygon re-spaced evenly (at most `most` corners)
 - `shapeFx` :99 — shape effects work on the ink that is already contours; metaball / melt ink (blobs, caps) and rims pass through
-- `eachLine` :104
-- `onPoints` :109 — ----- shapes put on points (Blender: Instance on Points with a curve primitive) ----- A lone point gets one shape; a line gets on…
-- `closeRing` :124
-- `DEFS` :127 [table]
+- `eachLine` :107
+- `onPoints` :112 — ----- shapes put on points (Blender: Instance on Points with a curve primitive) ----- A lone point gets one shape; a line gets on…
+- `closeRing` :127
+- `DEFS` :130 [table]
 
-### Shape effects: shape in, shape out  (488–616)
+### Shape effects: shape in, shape out  (490–616)
 
-- `earCut` :568 — ear clipping on a simple polygon; null when it gets stuck (a polygon that crosses itself)
-- `MENU` :590 [table] — Where each node shows in the node editor's Add menu (groups the engine has are added to; new ones are made)
-- `install` :600 — Plug the nodes into an engine (a TGBrush instance). Only node types the engine lacks are added: a type it already has is its own …
+- `earCut` :570 — ear clipping on a simple polygon; null when it gets stuck (a polygon that crosses itself)
+- `MENU` :592 [table] — Where each node shows in the node editor's Add menu (groups the engine has are added to; new ones are made)
+- `install` :602 — Plug the nodes into an engine (a TGBrush instance). Only node types the engine lacks are added: a type it already has is its own …

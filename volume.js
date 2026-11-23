@@ -2,8 +2,8 @@
    traced from the pixels, extruded with a round bevel (TGMesh3D.extrude), turned in 3D and drawn in WebGL2 with a soft
    studio light. The front face keeps the original pixels (a brush's grain, a text's colours); the sides and the bevel
    take the side colour, lit. Used by the Volume modifier (app-volume.js) on drawing and text layers, outside 3D frames.
-   - mesh(alpha, w, h, opts): the extruded mesh in the crop's pixels (y up, front face at z = depth / 2).
-   - render(mesh, face, w, h, opts): -> { canvas, ox, oy } (where the crop's corner landed on the canvas), or null.
+   - mesh(alpha, w, h, opts, most, size): the extruded mesh in the crop's pixels (y up, front face at z = depth / 2).
+   - render(mesh, face, w, h, opts, most, size): -> { canvas, ox, oy } (where the crop's corner landed on the canvas), or null.
    No app state; needs TGGrowth (outline) and TGMesh3D. */
 (function () {
 'use strict';
@@ -20,8 +20,10 @@ function clean(v) {
 
 /* ---------------- the mesh ---------------- */
 // alpha: w x h (0..255); traced at most `most` px on its longer side. Returns { pos, nrm, idx, front } or null
-function mesh(alpha, w, h, opts, most = 640) {
-  const o = clean(opts), S = Math.max(w, h), q = Math.min(1, most / S);
+// size: the px that 100 % depth and bevel mean (default: the crop's larger side; the typeface passes its em, so a glyph alone
+// and a whole word get the same depth)
+function mesh(alpha, w, h, opts, most = 640, size = 0) {
+  const o = clean(opts), q = Math.min(1, most / Math.max(w, h)), S = size > 0 ? size : Math.max(w, h);
   let a = alpha, aw = w, ah = h;
   if (q < 1) {      // (box-averaged down: the outline is traced on fewer pixels)
     aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q));
@@ -103,14 +105,16 @@ function autoSide(face, w, h) {
   let r = 0, g = 0, b = 0, n = 0;
   const step = Math.max(1, ((w * h) / 20000) | 0) * 4;
   for (let i = 0; i < face.length; i += step) { const a = face[i + 3]; if (a > 128) { r += face[i]; g += face[i + 1]; b += face[i + 2]; n++; } }
-  if (!n) return [0.2, 0.2, 0.2];
-  return [r, g, b].map(c => (c / n / 255) * 0.62);
+  if (!n) return [0.3, 0.3, 0.32];
+  // (a dark face, black ink: sides of a lit dark grey, so the depth reads; a lighter one: its own colour, darker)
+  const c = [r, g, b].map(x => x / n / 255), lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  return lum < 0.32 ? c.map(x => x + (0.3 - lum * 0.6)) : c.map(x => x * 0.62);
 }
 // The mesh turned (tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
 // strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
-function render(m, face, w, h, opts, most = 8192) {
+function render(m, face, w, h, opts, most = 8192, size = 0) {
   if (!m || !setup()) return null;
-  const o = clean(opts), S = Math.max(w, h), cx = w / 2, cy = -h / 2;
+  const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
   const tx = o.tilt * Math.PI / 180, ty = o.turn * Math.PI / 180, ct = Math.cos(tx), st = Math.sin(tx), cu = Math.cos(ty), su = Math.sin(ty);
   const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3;
   const P = new Float32Array(N * 3), Nr = new Float32Array(N * 3), UV = new Float32Array(N * 2), F = new Float32Array(N);

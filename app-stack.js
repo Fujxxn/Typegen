@@ -196,7 +196,7 @@ function stkLookPass(data, w, h, s, k, l, forExport) {
     g.filter = f; g.drawImage(stkFrom(data, w, h), pad, pad);
     return { canvas: c, ox: pad, oy: pad };
   }
-  if (s.type === 'volume') return volPass(data, w, h, s, k);
+  if (s.type === 'volume') return volPass(data, w, h, s, k, l);
   if (s.type !== 'material' && s.type !== 'growth') return null;
   const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
   if (s.type === 'material' && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {
@@ -291,7 +291,7 @@ function stkGrowth(data, w, h, s, k, l) {
 // their controls: the same rows as the Layer Style window's, on the modifier's own settings (a stand-in layer whose
 // adj / material / growth are the modifier's); Bake and the Material window are for a layer's own effect only
 function stkLookRows(l, s) {
-  if (s.type === 'volume') return volRows(l, s);
+  if (s.type === 'volume') return volStackRows(l, s);
   const proxy = { kind: l.kind, id: l.id, color: l.color,
     get adj() { return s.a; }, set adj(v) { if (s.type === 'adj') s.a = v; },
     get material() { return s.type === 'material' ? s.m : undefined; }, set material(v) { if (s.type === 'material') s.m = v; },

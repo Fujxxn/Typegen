@@ -103,6 +103,7 @@ function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.fx && font.fx.length) o.fx = font.fx;
+  if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
   o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
@@ -466,7 +467,8 @@ function deserialize(str) {
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
   f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
   if (o.design) f.design = cleanDesign(o.design);
-  if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }      // the typeface's own styles (every glyph, wherever it is drawn)
+  if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }
+  if (o.volume) { const vo = volCleanFont(o.volume); if (vo) f.volume = vo; }      // the typeface's own styles (every glyph, wherever it is drawn)
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)
