@@ -189,14 +189,14 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `quills` `spread` | app-panels.js:415 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
 | `sweep` `falloff` | app-panels.js:416 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
 | `Escape` | app-panels.js:569 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
-| `tab` | app-lettering.js:366 | `if (k === 'tab') { e.preventDefault(); return true; }` |
-| `c` | app-lettering.js:367 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } ret…` |
-| `v` | app-lettering.js:368 | `if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); …` |
-| `delete` `backspace` | app-lettering.js:381 | `if (k === 'delete' \|\| k === 'backspace') {` |
-| `m` | app-lettering.js:386 | `if (k === 'm') { togglePanel('material'); return true; }` |
-| `[` `]` | app-lettering.js:388 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
-| `Enter` | app-lettering.js:436 | `$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
-| `shadow` | app-lettering.js:522 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
+| `tab` | app-lettering.js:367 | `if (k === 'tab') { e.preventDefault(); return true; }` |
+| `c` | app-lettering.js:368 | `if (mod && k === 'c') { e.preventDefault(); if (L) { letterClip = cloneInk(L); toast('Drawing copied'); } ret…` |
+| `v` | app-lettering.js:369 | `if (mod && k === 'v') { e.preventDefault(); if (L && letterClip) { checkpoint(); copyDrawing(letterClip, L); …` |
+| `delete` `backspace` | app-lettering.js:382 | `if (k === 'delete' \|\| k === 'backspace') {` |
+| `m` | app-lettering.js:387 | `if (k === 'm') { togglePanel('material'); return true; }` |
+| `[` `]` | app-lettering.js:389 | `if ((k === '[' \|\| k === ']') && !['brush', 'line', 'width'].includes(tool)) return true;` |
+| `Enter` | app-lettering.js:437 | `$('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
+| `shadow` | app-lettering.js:523 | `else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }` |
 | `Backquote` `Tab` | app-hud.js:576 | `const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.me…` |
 | `Escape` `Enter` | app-hud.js:579 | `if (e.key === 'Escape' \|\| e.key === 'Enter') { own(); wingHudClose(); return; }` |
 | `Shift` | app-hud.js:580 | `if (e.key === 'Shift') { own(); if (!e.repeat) wingHudCat(1); return; }` |
@@ -212,8 +212,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Backspace` | app-hud.js:949 | `if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); const input = $('#brushHud inp…` |
 | `Tab` | app-hud.js:950 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:963 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
-| `tf` `type` `letters` | app-layers.js:405 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
-| `proc` | app-layers.js:411 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
+| `tf` `type` `letters` | app-layers.js:407 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
+| `proc` | app-layers.js:413 | `const top = k === 'proc' ? mk('div', { className: 'ly-sectop' }, head, procAddButton(l)) : head;` |
 | `Escape` | app-text.js:1100 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:132 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:138 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |

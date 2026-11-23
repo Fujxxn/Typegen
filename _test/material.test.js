@@ -147,3 +147,23 @@ test('acrylic: pale see-through face, walls past the ink away from the light, ke
   const i = at(100, 112) * 4; assert.ok(o[i + 1] > o[i] && o[i + 1] > 1.5 * o[i + 2], 'green wall ' + [o[i], o[i + 1], o[i + 2]]);
   assert.ok(M.padFor({ type: 'acrylic' }, 0) >= 1.2);
 });
+test('gel and bone keep their part heights (a non-water material must not rebuild the plain height map)', () => {
+  const plain = M.shade(crossMask(), 120, 120, 20, { ...M.PRESETS.gel, type: 'gel' }), parts = M.shade(crossMask(), 120, 120, 20, { ...M.PRESETS.gel, type: 'gel' }, { heightOps: crossOps() });
+  assert.notEqual(sha(plain), sha(parts));
+});
+test('liquid: an offset map for the backdrop, pointing inward (a lens); none at distortion 0', () => {
+  const a = bars(), o = M.shade(a, W, H, 30, mat('liquid')), r = o.refract;
+  assert.ok(r && r.w === W && r.h === H, 'refract map');
+  assert.ok(r.dy[at(100, 60) ] > 0.5 && r.dy[at(100, 100)] < -0.5, 'toward the middle: ' + r.dy[at(100, 60)] + ' ' + r.dy[at(100, 100)]);
+  assert.equal(M.shade(a, W, H, 30, mat('liquid', { refract: 0 })).refract, undefined);
+  const src = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { src[i * 4] = (i % W) & 255; src[i * 4 + 3] = 255; }
+  const bent = M.refractOver(src, r);
+  assert.equal(bent[at(100, 5) * 4 + 3], 0, 'nothing outside the water');
+  assert.ok(bent[at(100, 80) * 4 + 3] > 200, 'inside: the backdrop');
+});
+test('thin film tints only a little, and only with the toggle', () => {
+  const a = bars(), off = M.shade(a, W, H, 30, mat('liquid')), on = M.shade(a, W, H, 30, mat('liquid', { film: true }));
+  assert.notEqual(sha(off), sha(on));
+  let most = 0; for (let i = 0; i < W * H; i++) if (off[i * 4 + 3]) for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(on[i * 4 + c] - off[i * 4 + c]));
+  assert.ok(most < 70, 'subtle: largest change ' + most);
+});

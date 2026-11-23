@@ -9,7 +9,7 @@ const num = (v, d, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
 const FAMILIES = ['sans', 'serif', 'mono', 'narrow'], TYPES = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone'];
 const chars = text => [...text].filter(c => c.trim() !== '');
 
-const newMaterial = () => ({ type: 'none', depth: 0.6, rough: 0.06, metal: 1, light: -0.8, tint: '#dfe5ea', shadow: false, halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 });
+const newMaterial = () => ({ type: 'none', depth: 0.6, rough: 0.06, metal: 1, light: -0.8, tint: '#dfe5ea', shadow: false, halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6, refract: 0.6, film: false });
 const newPiece = () => ({ text: '', family: 'sans', spacing: 0, showGuides: true, letters: [], material: newMaterial() });
 const newLetter = (ch, w) => ({ ch, x: 0, y: 0, rot: 0, sx: 1, sy: 1, kern: 0, w, placed: false, strokes: [], paths: [] });
 const hasInk = l => l.strokes.length > 0 || l.paths.length > 0;
@@ -88,6 +88,8 @@ function sanitizePiece(o, cleanStrokes, cleanPaths) {
   p.material.haloW = num(mt.haloW, 0.45, 0, 1);
   p.material.line = num(mt.line, 0.5, 0, 1);
   p.material.grain = num(mt.grain, 0.6, 0, 1);
+  p.material.refract = num(mt.refract, 0.6, 0, 1);      // (liquid: distortion of what is behind it)
+  p.material.film = !!mt.film;                          // (liquid: thin-film rainbow)
   const letters = [];
   for (const l of Array.isArray(o.letters) ? o.letters : []) {
     if (!l || typeof l.ch !== 'string' || [...l.ch].length !== 1 || l.ch.trim() === '') continue;

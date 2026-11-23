@@ -128,8 +128,9 @@ function renderPiece(ppu, pad, maxPx) {
   }
   const det = gr && piece().growth.parts && piece().growth.parts.detail;
   const extra = ops ? { heightOps: ops, detail: det ? (det.on ? det : null) : piece().material.detail || null } : undefined;
-  g.putImageData(new ImageData(TGMaterial.shade(alpha, w, h, ppu, piece().material, extra), w, h), 0, 0);
-  return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu };
+  const px = TGMaterial.shade(alpha, w, h, ppu, piece().material, extra);
+  g.putImageData(new ImageData(px, w, h), 0, 0);
+  return { canvas: c, x0: b[0] - pad, y0: b[1] - pad, ppu, refract: px.refract || null };
 }
 function scheduleMaterial(delay = 40) {
   clearTimeout(matTimer);
@@ -222,7 +223,7 @@ function drawLettering() {
   if (shaded) {
     ctx.save();
     shadowOf(ctx, z * dpr);
-    ctx.drawImage(matImg.canvas, matImg.x0, matImg.y0, matImg.canvas.width / matImg.ppu, matImg.canvas.height / matImg.ppu);
+    paintMat(ctx, matImg);      // (liquid: the guides and paper behind it bent through the water; app-design.js)
     ctx.restore();
     if (matKey !== Math.round(z) + '|' + matLow) scheduleMaterial(250);            // zoomed: sharpen when it settles
   }
@@ -448,7 +449,7 @@ $('#wordFamily').addEventListener('change', e => {
 $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target.checked; draw(); scheduleSave(); });
 
 /* ----- material panel ----- */
-const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%' };
+const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%', refract: v => Math.round(v * 100) + '%' };
 // A small rendered sample of each material (a thick S swash shaded by TGMaterial), made once and kept as a data URL.
 // Shown on the Material window's buttons and in Properties › Material.
 const MAT_THUMB = {}, MAT_THUMB_PX = 22;
@@ -496,7 +497,7 @@ function syncMaterial() {
     else { el.value = m[k]; el.nextElementSibling.textContent = MAT_FMT[k](+m[k]); }
     el.closest('.row').classList.toggle('dim', m.type === 'none');
   });
-  $$('[data-mat-for]').forEach(r => { r.hidden = (r.dataset.matFor === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
+  $$('[data-mat-for]').forEach(r => { const f = r.dataset.matFor; r.hidden = f === 'liquid' ? m.type !== 'liquid' : (f === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
   if (m.type === 'acrylic') ['rough', 'metal'].forEach(k => { $(`[data-mat-k="${k}"]`).closest('.row').hidden = true; });      // (acrylic: depth and light only)
   $('#matBtn').classList.toggle('on', layout.material.open);
   if (typeof syncMatGrowth === 'function') syncMatGrowth();      // (the word's Growth rows: app-growth.js)

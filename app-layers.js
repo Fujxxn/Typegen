@@ -333,6 +333,8 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   clear: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M2.5 2.5h3.7v3.7H2.5zM9.8 2.5h3.7v3.7H9.8zM6.2 6.2h3.6v3.6H6.2zM2.5 9.8h3.7v3.7H2.5zM9.8 9.8h3.7v3.7H9.8z" fill="currentColor" stroke="none" opacity=".55"/>',
   rulers: '<path d="M2 11.5L11.5 2 14 4.5 4.5 14z"/><path d="M5.2 8.3l1.3 1.3M7.2 6.3l1.3 1.3M9.2 4.3l1.3 1.3"/>',
   snap: '<path d="M4 2.5v5.5a4 4 0 008 0V2.5"/><path d="M4 5h2.4M9.6 5H12M6.4 2.5v5.5a1.6 1.6 0 003.2 0V2.5"/>',
+  bend: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 6c2-1 3.5-1.2 5.5-1.2S11.5 5 13.5 6M2.5 10c2 1 3.5 1.2 5.5 1.2s3.5-.2 5.5-1.2"/>',      // (liquid's distortion: lines bent through a lens)
+  film: '<path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/>',      // (thin film: rainbow arcs)
 };
 const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
@@ -749,6 +751,8 @@ function procSettings(key, l) {
     else rows.push(...[pSlider('opacity', 'Depth', 0, 1, 0.01, () => m.depth, v => { m.depth = v; }, v => Math.round(v * 100) + '%'),
       m.type === 'acrylic' ? null : pSlider('blur', 'Roughness', 0.03, 1, 0.01, () => m.rough, v => { m.rough = v; }, v => Math.round(v * 100) + '%'),      // (acrylic: depth and light only)
       pSlider('brightness', 'Light', -3.14, 3.14, 0.02, () => m.light, v => { m.light = v; }, deg)].filter(Boolean));
+    if (m.type === 'liquid') rows.push(pSlider('bend', 'Distortion: what is behind the water, bent and magnified through it', 0, 1, 0.01, () => m.refract ?? TGMaterial.PRESETS.liquid.refract, v => { m.refract = v; }, v => Math.round(v * 100) + '%'),
+      pRow('film', 'Thin film', pToggle('film', 'Thin film: a soap-bubble rainbow on the water', () => !!m.film, v => { m.film = v; })));
     if (m.type === 'gel') rows.push(pSlider('blur', 'Glow: a soft halo of the colour round the shape', 0, 1, 0.01, () => m.glow ?? TGMaterial.PRESETS.gel.glow, v => { m.glow = v; }, v => Math.round(v * 100) + '%'));
     if (m.type !== 'pencil') {      // stipple: the lit picture as ink dots (any material)
       const st = () => m.stipple || (m.stipple = { on: false, dot: 0.6, contrast: 1 });

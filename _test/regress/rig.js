@@ -580,6 +580,31 @@
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
+    } else if (scene === 'liquid') {
+      // Liquid's distortion (paintMat, app-design.js): what is behind the water is drawn bent through it; Thin film tints it a little
+      const need = (ok, msg) => { if (!ok) throw new Error('liquid: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const ink = T.G(); ink.strokes.push({ w: 4, pts: [-7, 0, 7, 0] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      const tl = T.newTextLayer('EEEEEE', -9, -3); tl.size = 5; tl.color = '#111111'; T.insertLayer(tl);
+      const L = T.design.layers; L.splice(L.indexOf(tl), 1); L.unshift(tl); T.refresh();      // (the text behind the water)
+      const region = () => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x - 6 * v.z) * devicePixelRatio), Math.round((v.y - 1.2 * v.z) * devicePixelRatio), Math.round(12 * v.z * devicePixelRatio), Math.round(2.4 * v.z * devicePixelRatio)).data; return d; };
+      const shot = async m => {
+        T.setLayer(il.id, { material: { type: 'liquid', depth: 0.6, light: -0.8, ...TGMaterial.PRESETS.liquid, ...m } }); T.refresh();
+        for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+        need(T.matImage(il) && T.matImage(il).canvas, 'no material picture for ' + JSON.stringify(m));
+        lastMi = T.matImage(il); T.refresh(); await wait(80); T.refresh(); await wait(80);
+        const d = region(); res.shots = (res.shots || []).concat([{ m, refract: !!lastMi.refract, sum: d.reduce((a, b) => a + b, 0) }]); return d;
+      };
+      let lastMi = null;
+      const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (a.length / 4); };
+      const flat = await shot({ refract: 0 }), bent = await shot({ refract: 1 }), film = await shot({ refract: 1, film: true });
+      const t0 = performance.now(); for (let k = 0; k < 5; k++) T.refresh(); const ms = (performance.now() - t0) / 5;
+      res.liquid = { bend: +diff(flat, bent).toFixed(2), film: +diff(bent, film).toFixed(2), drawMs: +ms.toFixed(1), mat: [lastMi.canvas.width, lastMi.canvas.height], bentMap: !!lastMi.refract };
+      need(res.liquid.bend > 4, 'the text behind does not bend: ' + res.liquid.bend);
+      need(res.liquid.film > 0.05 && res.liquid.film < 12, 'thin film not subtle: ' + res.liquid.film);
+      res.ok = true;
     } else if (scene === 'growth') {
       // Growth (growth.js, app-growth.js): parts grown from an ink layer's and a text layer's skeleton join the layer's shape
       // in its bounds, its outline and its material mask; a poster-size text layer grows without freezing the page

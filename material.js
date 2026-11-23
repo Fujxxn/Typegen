@@ -135,7 +135,7 @@ const toneMap = v => { v = v < 0 ? 0 : v; return v < 0.6 ? v : 0.6 + (v - 0.6) /
 const PRESETS = {
   chrome:  { metal: 1, rough: 0.06, tint: '#dfe5ea' },
   plastic: { metal: 0, rough: 0.32, tint: '#ff3b6b' },
-  liquid:  { metal: 0, rough: 0.05, tint: '#f4f6f8' },
+  liquid:  { metal: 0, rough: 0.05, tint: '#f4f6f8', refract: 0.6 },
   polycarbon: { metal: 0, rough: 0.07, tint: '#ff7a1c' },
   pencil:  { tint: '#e8380d', halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 },
   gel:     { metal: 0, rough: 0.2, tint: '#1ed82a', glow: 0.5 },
@@ -396,6 +396,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
     height = heightWithParts(alpha, w, h, pxPerUnit, ops || [], { base: ops && ops.length ? (bone ? 0.3 : 0.75) : 1, detail: extra && extra.detail });
     if (liquid) { cover = new Float32Array(n); for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255; }
   } else if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
+  else height = heightField(alpha, w, h);
   const water = liquid && !gel;
   let neck = null, dEdge = null;
   if (water) {                                                                         // where pooling joined ink: the necks between drops, inner corners
@@ -405,7 +406,9 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
     const ins = new Uint8Array(n); for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
     dEdge = distanceTo(ins, w, h, 0);
   }
-  else height = heightField(alpha, w, h);
+  const film = water && !!material.film, filmK = 0.7, filmSpan = h / pxPerUnit;      // (filmSpan: the raster's height in units, for the drainage)
+  const refAmt = water ? sat(material.refract ?? preset.refract ?? 0.6) : 0;
+  const refDx = water ? new Float32Array(n) : null, refDy = water ? new Float32Array(n) : null, refCov = water ? new Float32Array(n) : null;
   height = blur(height, w, h, Math.max(1, pxPerUnit * (0.03 + 0.03 * (1 - rough))));   // takes the stair-steps off the pixel edge
 
   const tint = hex(material.tint || preset.tint).map(toLin);
@@ -447,15 +450,31 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
         const band = smooth(1.2, 2.4 + 0.006 * P, d) * (1 - smooth(Math.max(3.5, 0.022 * P), Math.max(4.5, 0.03 * P), d));   // the bright backdrop bent in just inside it
         const mir = smooth(0.07, 0.15, neck[i]);                                       // where drops join, the thick neck mirrors the dark room
         const e = Math.pow((env[0] + env[1] + env[2]) / 3, 8);                         // (the room without its colour: only its brightest part survives)
+        // thin film (a toggle): interference only tints what the surface reflects (the rim band, the glancing edge, highlights),
+        // pastel, in broad bands; the film drains thinner toward the top. fm is 1 without it.
+        let fm = [1, 1, 1];
+        if (film) {
+          const ux = x / P, uy = y / P;
+          const nm = 330 + 260 * smooth(-0.3, 1.3, uy / filmSpan) + 150 * (vnoise(ux * 0.9 + 3, uy * 0.9) - 0.5) + 60 * (vnoise(ux * 2.4, uy * 2.4 + 9) - 0.5) + 60 * sat(hgt / thick);
+          const path = 2 * 1.33 * nm * Math.sqrt(1 - (1 - nz * nz) / (1.33 * 1.33));   // 2 n t cos(refracted angle)
+          // each channel is a band of wavelengths, not one: the colours come out soft, as real films are
+          const ch = [[610, 650, 690], [510, 545, 580], [430, 455, 480]].map(ls => ls.reduce((s, l) => s + 0.5 + 0.5 * Math.cos(2 * Math.PI * path / l), 0) / 3);
+          const mean = (ch[0] + ch[1] + ch[2]) / 3;
+          fm = ch.map(v => Math.max(0, 1 + filmK * 1.6 * (v - mean)));
+        }
         let r = tint.map(v => mix(v, 1, 0.5)), al = 0.1;
         const over = (col, k) => { if (k <= 0) return; const na = k + al * (1 - k); for (let c = 0; c < 3; c++) r[c] = (col[c] * k + r[c] * al * (1 - k)) / na; al = na; };
-        over(tint.map(v => v * 0.3), shade * shade * 0.55);
-        over(tint.map(v => mix(v, 1, 0.8)), band * 0.45);
+        if (film) r = r.map((v, c) => v * mix(1, fm[c], 0.35));                       // (the faint reflection on the clear body)
+        over(tint.map((v, c) => v * 0.3 * mix(1, fm[c], 0.5)), shade * shade * 0.55);
+        over(tint.map((v, c) => mix(v, 1, 0.8) * fm[c]), band * 0.45);
         over(tint.map(v => v * (0.006 + 0.8 * e)), mir * 0.96);                       // white streaks in black
         over(tint.map(v => v * v * 0.04), line * 0.7);
-        const sp = sat(spec * 0.5); over([1, 1, 1], sp);
+        const sp = sat(spec * 0.5); over(fm.map(v => mix(1, v, 0.5)), sp);
         for (let c = 0; c < 3; c++) out[o + c] = LUT[Math.min(4095, (toneMap(r[c]) * 4095) | 0)];
         out[o + 3] = Math.round(255 * al0 * sat(al));
+        // the backdrop seen through the dome: each pixel shows what lies a little toward the middle (a lens: magnified, bent at the rim)
+        const bend = hgt * refAmt * 1.4 + refAmt * 0.1 * P * (1 - nz);
+        refDx[i] = -nx * bend; refDy[i] = -ny * bend; refCov[i] = al0;
         continue;
       }
       for (let c = 0; c < 3; c++) {
@@ -485,6 +504,8 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       } else out[o + 3] = a;
     }
   }
+  // water: where the canvas behind it is to be drawn bent (offsets in px of this raster; cover 0..1). See TGMaterial.refractOver
+  if (water && refAmt > 0) out.refract = { dx: refDx, dy: refDy, cover: refCov, w, h };
   if (gel) {                                                                           // glow: the tint, soft, round the shape
     const g = sat(material.glow ?? preset.glow), m = new Float32Array(n);
     for (let i = 0; i < n; i++) m[i] = alpha[i] / 255;
@@ -500,6 +521,22 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
   return out;
 }
 
-const TGMaterial = { shade, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH };
+// The backdrop bent through a shaded liquid: src is the canvas behind the raster (RGBA, same size), resampled at the
+// offsets of out.refract (bilinear, edges clamped), kept only where the water is. Returns new RGBA pixels to draw under it.
+function refractOver(src, r) {
+  const { dx, dy, cover, w, h } = r, out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, cv = cover[i];
+    if (cv <= 0) continue;
+    let fx = x + dx[i], fy = y + dy[i];
+    fx = fx < 0 ? 0 : fx > w - 1.001 ? w - 1.001 : fx; fy = fy < 0 ? 0 : fy > h - 1.001 ? h - 1.001 : fy;
+    const x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, a = (y0 * w + x0) * 4, b = a + 4, c = a + w * 4, d = c + 4, o = i * 4;
+    for (let k = 0; k < 4; k++) out[o + k] = (src[a + k] * (1 - tx) + src[b + k] * tx) * (1 - ty) + (src[c + k] * (1 - tx) + src[d + k] * tx) * ty;
+    out[o + 3] = Math.round(out[o + 3] * cv);
+  }
+  return out;
+}
+
+const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH };
 if (typeof module !== 'undefined') module.exports = TGMaterial; else window.TGMaterial = TGMaterial;
 })();
