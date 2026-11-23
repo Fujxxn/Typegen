@@ -167,3 +167,10 @@ test('thin film tints only a little, and only with the toggle', () => {
   let most = 0; for (let i = 0; i < W * H; i++) if (off[i * 4 + 3]) for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(on[i * 4 + c] - off[i * 4 + c]));
   assert.ok(most < 70, 'subtle: largest change ' + most);
 });
+test('liquid: no dark blot where one letter\'s own strokes meet (only joins between separate pieces mirror the dark room)', () => {
+  const a = new Uint8ClampedArray(W * H);      // a V: two strokes of one piece meeting at a sharp inner corner
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.min(Math.abs((x - 100) - (y - 100) * 0.6), Math.abs((x - 100) + (y - 100) * 0.6)); if (d < 9 && y > 15 && y < 105) a[y * W + x] = 255; }
+  const o = M.shade(a, W, H, 30, mat('liquid', { refract: 0 }));
+  let dark = 0; for (let y = 60; y < 100; y++) for (let x = 85; x < 116; x++) { const i = (y * W + x) * 4; if (o[i + 3] > 200 && o[i] + o[i + 1] + o[i + 2] < 150) dark++; }
+  assert.ok(dark < 25, 'dark pixels in the crotch: ' + dark);
+});

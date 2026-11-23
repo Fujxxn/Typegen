@@ -33,6 +33,23 @@ function blur(src, w, h, sigma) {
   return a;
 }
 
+// Separate pieces of ink (4-connected, alpha above half): a label per pixel, 0 outside.
+function inkPieces(alpha, w, h) {
+  const lab = new Int32Array(w * h), stack = new Int32Array(w * h);
+  let next = 0;
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (lab[s0] || alpha[s0] <= 127) continue;
+    lab[s0] = ++next; let top = 0; stack[top++] = s0;
+    while (top) {
+      const i = stack[--top], x = i % w;
+      if (x > 0 && !lab[i - 1] && alpha[i - 1] > 127) { lab[i - 1] = next; stack[top++] = i - 1; }
+      if (x < w - 1 && !lab[i + 1] && alpha[i + 1] > 127) { lab[i + 1] = next; stack[top++] = i + 1; }
+      if (i >= w && !lab[i - w] && alpha[i - w] > 127) { lab[i - w] = next; stack[top++] = i - w; }
+      if (i < w * (h - 1) && !lab[i + w] && alpha[i + w] > 127) { lab[i + w] = next; stack[top++] = i + w; }
+    }
+  }
+  return lab;
+}
 // Liquid: ink that is close together pools into one body and sharp corners round off.
 function pool(alpha, w, h, sigma) {
   const m = new Float32Array(w * h);
@@ -401,7 +418,27 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
   let neck = null, dEdge = null;
   if (water) {                                                                         // where pooling joined ink: the necks between drops, inner corners
     neck = new Float32Array(n);
-    for (let i = 0; i < n; i++) neck[i] = Math.max(0, cover[i] - alpha[i] / 255);
+    // (only water added between two separate pieces of ink counts: the fillet pooling puts in a letter's own inner corner,
+    // where its strokes meet, is not a neck and stays clear)
+    const lab = inkPieces(alpha, w, h), R = Math.max(3, Math.ceil(0.4 * pxPerUnit)), DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+    for (let i = 0; i < n; i++) {
+      const b = cover[i] - alpha[i] / 255;
+      if (b <= 0.05) continue;
+      const x = i % w, y = (i / w) | 0;
+      let first = 0, two = false;
+      for (const [dx, dy] of DIRS) {
+        for (let t = 1; t <= R; t++) {
+          const qx = Math.round(x + dx * t), qy = Math.round(y + dy * t);
+          if (qx < 0 || qy < 0 || qx >= w || qy >= h) break;
+          const L = lab[qy * w + qx];
+          if (!L) continue;
+          if (!first) first = L; else if (L !== first) two = true;
+          break;
+        }
+        if (two) break;
+      }
+      if (two) neck[i] = b;
+    }
     neck = blur(neck, w, h, Math.max(1, 0.1 * pxPerUnit));
     const ins = new Uint8Array(n); for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
     dEdge = distanceTo(ins, w, h, 0);
