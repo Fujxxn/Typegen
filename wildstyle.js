@@ -1,0 +1,418 @@
+/* TGWild: wildstyle graffiti pieces, built from parts that each do one job.
+
+   A piece is made in three steps, each swappable on its own:
+
+     1. build(text, opts)   runs the PIPELINE of geometry stages. Each stage reads the piece made so far and adds its
+                            own part (plain polygons and lines in em units: cap height 1, y down). Stages:
+                              skeleton  letters as stroke lines (GLYPHS), leaned, overlapped, bounced
+                              blades    every stroke segment becomes a shard: tapered, a belly, slashed or pointed ends,
+                                        joints overlapping, barbs on some free ends
+                              flares    long spikes out of the first and last letters, arrows off the top
+                              slabs     long thin bars behind the letters, some stepped
+                              extrude   the 3D block: side faces swept along one direction, each tagged bottom / side
+                              hatch     barcode line clusters on the block's faces
+                              cuts      thin cut lines inside the shards
+                              halo      the ring above the piece
+                              swoosh    two tapered ground strokes under it
+                            Turn one off with opts.off = ['halo', …]; set its numbers with opts[stage] = { … };
+                            add or replace one with TGWild.stage(name, fn, { after }).
+     2. paint(piece, palette) turns the piece into draw ops through the PASSES (rim, sides, hatch, faces, cuts, halo,
+                            swoosh). A palette (PALETTES: ink, acid, chrome — the three treatments of the reference) gives
+                            each role its colour; a role left out is not drawn.
+     3. draw(ctx, ops, m) / svg(ops, opts) put the ops on a 2D canvas or into an SVG string.
+
+   No DOM. Seeded: the same text, seed and options always give the same piece. Test: node --test _test/wildstyle.test.js */
+(function (root) {
+  'use strict';
+
+  /* ---------------- small maths ---------------- */
+  const rng = seed => { let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+  const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+  const len = a => Math.hypot(a[0], a[1]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const range = (r, lo, hi) => lo + (hi - lo) * r();
+  const area = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+  const boundsOf = (polys, b = [Infinity, Infinity, -Infinity, -Infinity]) => {
+    for (const p of polys) for (const q of p) { if (q[0] < b[0]) b[0] = q[0]; if (q[1] < b[1]) b[1] = q[1]; if (q[0] > b[2]) b[2] = q[0]; if (q[1] > b[3]) b[3] = q[1]; }
+    return b;
+  };
+
+  /* ---------------- letters as stroke lines ---------------- */
+  // Each glyph: polylines in a box 0..w wide, 0 (top) .. 1 (baseline). Angular on purpose: the blades make the style.
+  const O = [[[0.35, 0], [0, 0.45], [0.3, 1], [0.72, 0.55], [0.35, 0]]];
+  const P = [[[0, 1], [0, 0], [0.6, 0.06], [0.55, 0.48], [0, 0.55]]];
+  const GLYPHS = {
+    A: [[[0, 1], [0.38, 0], [0.76, 1]], [[0.12, 0.62], [0.66, 0.56]]],
+    B: [[[0, 1], [0, 0], [0.55, 0.06], [0.45, 0.46], [0, 0.5]], [[0.1, 0.5], [0.66, 0.58], [0.56, 0.96], [0, 1]]],
+    C: [[[0.68, 0.08], [0.2, 0], [0, 0.5], [0.2, 1], [0.7, 0.9]]],
+    D: [[[0, 1], [0, 0], [0.5, 0.08], [0.72, 0.5], [0.5, 0.94], [0, 1]]],
+    E: [[[0.7, 0], [0, 0], [0, 1], [0.72, 1]], [[0, 0.5], [0.55, 0.48]]],
+    F: [[[0.7, 0], [0, 0], [0, 1]], [[0, 0.5], [0.55, 0.48]]],
+    G: [[[0.68, 0.08], [0.2, 0], [0, 0.5], [0.2, 1], [0.7, 0.9], [0.7, 0.55], [0.38, 0.55]]],
+    H: [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]], [[0, 0.52], [0.7, 0.46]]],
+    I: [[[0.15, 0], [0.15, 1]]],
+    J: [[[0.7, 0], [0.7, 0.8], [0.45, 1], [0.05, 0.85]]],
+    K: [[[0, 0], [0, 1]], [[0.72, 0], [0.05, 0.55]], [[0.25, 0.42], [0.75, 1]]],
+    L: [[[0, 0], [0, 1], [0.68, 1]]],
+    M: [[[0, 1], [0.08, 0], [0.42, 0.6], [0.76, 0], [0.84, 1]]],
+    N: [[[0, 1], [0.04, 0], [0.66, 1], [0.7, 0]]],
+    O,
+    P,
+    Q: [...O, [[0.4, 0.7], [0.85, 1.05]]],
+    R: [...P, [[0.25, 0.52], [0.72, 1]]],
+    S: [[[0.7, 0.05], [0.15, 0], [0.05, 0.38], [0.65, 0.58], [0.55, 1], [0, 0.92]]],
+    T: [[[0, 0], [0.76, 0]], [[0.38, 0], [0.38, 1]]],
+    U: [[[0, 0], [0.05, 0.85], [0.35, 1], [0.68, 0.85], [0.72, 0]]],
+    V: [[[0, 0], [0.36, 1], [0.72, 0]]],
+    W: [[[0, 0], [0.18, 1], [0.42, 0.4], [0.66, 1], [0.84, 0]]],
+    X: [[[0, 0], [0.72, 1]], [[0.72, 0], [0, 1]]],
+    Y: [[[0, 0], [0.36, 0.5], [0.72, 0]], [[0.36, 0.5], [0.36, 1]]],
+    Z: [[[0, 0], [0.72, 0], [0, 1], [0.74, 1]]],
+    0: O,
+    1: [[[0.05, 0.2], [0.35, 0], [0.35, 1]]],
+    2: [[[0.05, 0.15], [0.4, 0], [0.7, 0.25], [0, 1], [0.72, 1]]],
+    3: [[[0, 0], [0.68, 0.05], [0.3, 0.48], [0.7, 0.7], [0.45, 1], [0, 0.92]]],
+    4: [[[0.55, 1], [0.55, 0], [0, 0.7], [0.75, 0.7]]],
+    5: [[[0.7, 0], [0.05, 0], [0, 0.45], [0.6, 0.5], [0.62, 0.92], [0, 1]]],
+    6: [[[0.65, 0], [0.1, 0.35], [0.05, 1], [0.65, 0.95], [0.6, 0.5], [0.05, 0.55]]],
+    7: [[[0, 0], [0.72, 0], [0.25, 1]]],
+    8: [[[0.35, 0.5], [0.05, 0.2], [0.35, 0], [0.65, 0.2], [0.35, 0.5], [0.7, 0.78], [0.35, 1], [0, 0.78], [0.35, 0.5]]],
+    9: [[[0.65, 0.45], [0.05, 0.45], [0.1, 0], [0.65, 0.05], [0.6, 1]]],
+  };
+  const glyphWidth = g => g.reduce((m, l) => Math.max(m, ...l.map(p => p[0])), 0.3);
+
+  /* ---------------- stages: each adds one part of the piece ---------------- */
+  const STAGES = {};
+
+  // skeleton: letters placed, leaned (shear), squeezed together, bounced up and down. piece.letters = [{ ch, lines }]
+  STAGES.skeleton = (pc, o, r) => {
+    const { lean = 0.42, overlap = 0.34, bounce = 0.1, stretch = 1.2, space = 0.45 } = o;
+    let x = 0;
+    pc.letters = [];
+    for (const ch of pc.text.toUpperCase()) {
+      if (ch === ' ') { x += space; continue; }
+      const g = GLYPHS[ch];
+      if (!g) continue;
+      const w = glyphWidth(g) * stretch, dy = range(r, -bounce, bounce), sc = range(r, 0.92, 1.1);
+      const lines = g.map(line => line.map(([gx, gy]) => {
+        const yy = (gy - 0.5) * sc + 0.5 + dy;
+        return [x + gx * stretch * sc + (1 - yy) * lean, yy];
+      }));
+      pc.letters.push({ ch, lines, x0: x, x1: x + w });
+      x += w * (1 - overlap);
+    }
+  };
+
+  // One shard along P→Q. ends: { kind: 'point' | 'slash' | 'join', ext } at start (a) and end (b).
+  function shard(P, Q, hs, he, a, b, belly, r) {
+    const u = unit(sub(Q, P)), n = [-u[1], u[0]];
+    const end = (C, h, e, dir) => {       // dir -1: the start (points back along u), +1: the end
+      const back = mul(u, dir);
+      if (e.kind === 'point') {
+        const bias = range(r, -0.8, 0.8);
+        return { L: add(C, mul(n, h)), R: sub(C, mul(n, h)), tip: add(add(C, mul(back, e.ext)), mul(n, h * bias)) };
+      }
+      const k = e.kind === 'slash' ? e.ext : h * 0.6, s = r() < 0.5 ? 1 : -1;      // a knife cut: one side runs further
+      return { L: add(add(C, mul(n, h)), mul(back, s > 0 ? k : k * 0.15)), R: add(sub(C, mul(n, h)), mul(back, s > 0 ? k * 0.15 : k)) };
+    }
+    const A = end(P, hs, a, -1), B = end(Q, he, b, 1);
+    const poly = [A.L];
+    if (belly) { const m = lerp(P, Q, belly.t), hm = Math.max(hs, he) * belly.k; poly.push(add(m, mul(n, hm * (belly.side > 0 ? 1 : 0.55)))); }
+    poly.push(B.L); if (B.tip) poly.push(B.tip); poly.push(B.R);
+    if (belly) { const m = lerp(P, Q, belly.t), hm = Math.max(hs, he) * belly.k; poly.push(sub(m, mul(n, hm * (belly.side > 0 ? 0.55 : 1)))); }
+    poly.push(A.R); if (A.tip) poly.push(A.tip);
+    return { poly, P, Q, u, n, hs, he };
+  }
+
+  // blades: every segment of every stroke line becomes a shard. piece.blades = [{ poly, P, Q, u, n, hs, he, free }]
+  STAGES.blades = (pc, o, r) => {
+    const { width = 0.27, taper = 0.5, spike = [0.14, 0.5], joint = 0.5, belly = 0.7, barbs = 0.22 } = o;
+    pc.blades = []; pc.barbs = [];
+    for (const L of pc.letters) for (const line of L.lines) for (let i = 0; i < line.length - 1; i++) {
+      const P = line[i], Q = line[i + 1], first = i === 0, last = i === line.length - 2;
+      const W = width * range(r, 0.75, 1.25) * Math.min(1.15, 0.6 + len(sub(Q, P)) * 0.6);
+      const hs = W / 2 * (first ? range(r, 1 - taper, 1) : 1), he = W / 2 * (last ? range(r, 1 - taper, 1) : range(r, 0.8, 1.05));
+      const free = e => ({ kind: r() < 0.6 ? 'point' : 'slash', ext: range(r, spike[0], spike[1]) });
+      const join = h => ({ kind: 'slash', ext: h * joint * 2 });
+      const b = shard(P, Q, hs, he, first ? free() : join(hs), last ? free() : join(he), r() < belly ? { t: range(r, 0.3, 0.7), k: range(r, 1.2, 1.7), side: r() < 0.5 ? 1 : -1 } : null, r);
+      b.free = [first, last];
+      pc.blades.push(b);
+      for (const [isFree, C, dir, h] of [[first, P, -1, hs], [last, Q, 1, he]]) {      // a barb: a small hook out of one side, pointing back
+        if (!isFree || r() > barbs) continue;
+        const s = r() < 0.5 ? 1 : -1, base = sub(C, mul(b.u, dir * h * 1.6)), side = mul(b.n, s * h);
+        pc.barbs.push([add(base, mul(side, 0.5)), add(add(base, mul(side, 2.2)), mul(b.u, -dir * h * 2.6)), add(add(base, mul(side, 0.5)), mul(b.u, dir * h * 2.2))]);
+      }
+    }
+  };
+
+  // flares: long spikes from the outer letters (left and right), arrows off the top. piece.flares = [poly]
+  STAGES.flares = (pc, o, r) => {
+    const { reach = [0.7, 1.3], arrows = 2, thick = 0.09 } = o;
+    pc.flares = [];
+    if (!pc.blades || !pc.blades.length) return;
+    const pts = pc.blades.flatMap(b => b.poly), b = boundsOf([pts]);
+    const near = (fx, fy) => pts.reduce((m, p) => (Math.hypot(p[0] - fx, (p[1] - fy) * 2) < Math.hypot(m[0] - fx, (m[1] - fy) * 2) ? p : m), pts[0]);
+    const spear = (from, dir, L, h) => {      // a long thin shard from a root on the piece to a far point
+      const u = unit(dir), n = [-u[1], u[0]], root = sub(from, mul(u, h * 3));
+      return [add(root, mul(n, h)), add(add(from, mul(u, L * 0.55)), mul(n, h * 0.7)), add(from, mul(u, L)), sub(add(from, mul(u, L * 0.4)), mul(n, h * 0.8)), sub(root, mul(n, h))];
+    };
+    const left = near(b[0], b[1] + (b[3] - b[1]) * range(r, 0.3, 0.6)), right = near(b[2], b[1] + (b[3] - b[1]) * range(r, 0.2, 0.5));
+    pc.flares.push(spear(left, [-1, range(r, -0.25, 0.1)], range(r, reach[0], reach[1]), thick));
+    pc.flares.push(spear(right, [1, range(r, -0.35, -0.05)], range(r, reach[0], reach[1]), thick));
+    if (r() < 0.7) pc.flares.push(spear(near(b[0] + 0.2, b[3]), [-1, range(r, 0, 0.12)], range(r, 0.4, 0.8), thick * 0.7));      // a low one on the left
+    for (let i = 0; i < arrows; i++) {
+      const top = near(b[0] + (b[2] - b[0]) * range(r, 0.2, 0.8), b[1]);
+      pc.flares.push(spear(top, [range(r, 0.6, 1.4), -1], range(r, 0.25, 0.55), thick * 0.8));
+    }
+  };
+
+  // slabs: long thin bars behind the letters, leaned like them; some with a step. piece.slabs = [poly]
+  STAGES.slabs = (pc, o, r) => {
+    const { count = 9, height = [0.03, 0.08], lean = 0.42 } = o;
+    pc.slabs = [];
+    const all = [...(pc.blades || []).map(b => b.poly)], b = boundsOf(all.length ? all : [[[0, 0], [1, 1]]]);
+    for (let i = 0; i < count; i++) {
+      const y = range(r, 0.1, 0.95), h = range(r, height[0], height[1]), x0 = range(r, b[0] - 0.15, b[2] - 0.5), x1 = Math.min(b[2] + 0.1, x0 + range(r, 0.4, 1.3));
+      const sh = yy => (1 - yy) * lean * 0.35;
+      const poly = [[x0 + sh(y), y], [x1 + sh(y), y], [x1 + sh(y + h) - h * 0.6, y + h], [x0 + sh(y + h), y + h]];
+      if (r() < 0.45) {      // a step: the bar's end drops to a thinner bar
+        const sx = x0 + (x1 - x0) * range(r, 0.55, 0.85), h2 = h * range(r, 0.35, 0.6);
+        poly.splice(1, 2, [sx + sh(y), y], [sx + sh(y) + h * 0.3, y + h - h2], [x1 + sh(y), y + h - h2], [x1 + sh(y + h), y + h]);
+      }
+      pc.slabs.push(poly);
+    }
+  };
+
+  // extrude: the 3D block. For every face polygon, the edges facing the sweep direction get a side face (a quad from the
+  // edge to the edge moved by d); a copy of the polygon moved by d closes the back. piece.extrude = { d, groups: { slab, body } }
+  // each group: { caps: [poly], sides: [{ quad, face: 'bottom' | 'side' }], items: per polygon, in order: { cap, sides } }
+  STAGES.extrude = (pc, o) => {
+    const { angle = 108, depth = 0.13 } = o;      // degrees, 90 = straight down; depth in em
+    const a = angle * Math.PI / 180, d = [Math.cos(a) * depth, Math.sin(a) * depth];
+    const group = polys => {
+      const g = { caps: [], sides: [], items: [] };
+      for (const p of polys) {
+        const it = { cap: p.map(q => add(q, d)), sides: [] };
+        g.items.push(it);
+        if (p.length < 3) continue;
+        const ccw = area(p) > 0;
+        g.caps.push(it.cap);
+        for (let i = 0; i < p.length; i++) {
+          const A = p[i], B = p[(i + 1) % p.length], e = sub(B, A);
+          let nrm = ccw ? [e[1], -e[0]] : [-e[1], e[0]];      // the outward normal (y down)
+          if (nrm[0] * d[0] + nrm[1] * d[1] <= 1e-9) continue;
+          nrm = unit(nrm);
+          const sd = { quad: [A, B, add(B, d), add(A, d)], face: Math.abs(nrm[1]) >= Math.abs(nrm[0]) ? 'bottom' : 'side' };
+          g.sides.push(sd); it.sides.push(sd);
+        }
+      }
+      return g;
+    };
+    pc.extrude = { d, groups: { slab: group(pc.slabs || []), body: group(faces(pc)) } };
+  };
+
+  // hatch: barcode clusters of thin lines across some side faces. piece.hatch = [{ clip: quad, segs: [[p, q]] }]
+  STAGES.hatch = (pc, o, r) => {
+    const { clusters = 14, lines = [5, 16] } = o;
+    pc.hatch = [];
+    const sides = pc.extrude ? [...pc.extrude.groups.body.sides, ...pc.extrude.groups.slab.sides].filter(s => len(sub(s.quad[1], s.quad[0])) > 0.08) : [];
+    if (!sides.length) return;
+    const d = pc.extrude.d;
+    for (let i = 0; i < clusters; i++) {
+      const s = sides[Math.floor(r() * sides.length)], [A, B] = s.quad, e = sub(B, A), L = len(e), n = Math.round(range(r, lines[0], lines[1]));
+      let t = range(r, 0.05, 0.7);
+      const segs = [];
+      for (let j = 0; j < n && t < 1; j++) {
+        const p = lerp(A, B, t), k = range(r, 0.35, 1);
+        segs.push([p, add(p, mul(d, k))]);
+        t += range(r, 0.004, 0.02) / L;
+      }
+      pc.hatch.push({ clip: s.quad, segs });
+    }
+  };
+
+  // cuts: thin lines inside some shards, along their length, off-centre. piece.cuts = [{ clip: poly, segs }]
+  STAGES.cuts = (pc, o, r) => {
+    const { chance = 0.45 } = o;
+    pc.cuts = [];
+    for (const b of pc.blades || []) {
+      if (r() > chance) continue;
+      const s = r() < 0.5 ? 1 : -1, off = mul(b.n, s * Math.min(b.hs, b.he) * range(r, 0.25, 0.6));
+      const t0 = range(r, 0.05, 0.35), t1 = range(r, 0.55, 0.95);
+      pc.cuts.push({ clip: b.poly, segs: [[add(lerp(b.P, b.Q, t0), off), add(lerp(b.P, b.Q, t1), mul(off, 0.6))]] });
+    }
+  };
+
+  // halo: a ring floating over the piece. piece.halo = { cx, cy, rx, ry, rot }
+  STAGES.halo = (pc, o, r) => {
+    const { size = 0.16 } = o, b = boundsOf(faces(pc));
+    if (!isFinite(b[0])) return;
+    pc.halo = { cx: b[0] + (b[2] - b[0]) * range(r, 0.38, 0.55), cy: b[1] - size * 0.2, rx: size, ry: size * 0.32, rot: range(r, -0.15, 0.05) };
+  };
+
+  // swoosh: two tapered ground strokes under the piece. piece.swoosh = [poly]
+  STAGES.swoosh = (pc, o, r) => {
+    const { thick = 0.09 } = o, b = boundsOf(faces(pc));
+    if (!isFinite(b[0])) return;
+    const W = b[2] - b[0], y = b[3] + 0.05;
+    const stroke = (x0, y0, x1, y1, h) => {      // fat at the start, a point at the end, sagging slightly
+      const m = [(x0 + x1) / 2, (y0 + y1) / 2 + h * 0.6], pts = [];
+      for (let i = 0; i <= 16; i++) { const t = i / 16, q = [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * m[0] + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * m[1] + t * t * y1]; pts.push([q, h * (1 - t * 0.92) * (t < 0.06 ? 0.6 + t * 6 : 1)]); }
+      const up = [], dn = [];
+      for (let i = 0; i < pts.length; i++) { const q = pts[i][0], nb = pts[Math.min(i + 1, pts.length - 1)][0], pb = pts[Math.max(i - 1, 0)][0], u = unit(sub(nb, pb)), n = [-u[1], u[0]]; up.push(add(q, mul(n, pts[i][1]))); dn.push(sub(q, mul(n, pts[i][1]))); }
+      return [...up, ...dn.reverse()];
+    };
+    pc.swoosh = [
+      stroke(b[0] + W * range(r, 0.22, 0.3), y + 0.02, b[0] + W * range(r, 0.55, 0.62), y - 0.04, thick),
+      stroke(b[0] + W * range(r, 0.4, 0.46), y + 0.2, b[0] + W * range(r, 0.72, 0.8), y + 0.18, thick),
+    ];
+  };
+
+  // The front faces of the letters: shards, barbs and flares.
+  const faces = pc => [...(pc.blades || []).map(b => b.poly), ...(pc.barbs || []), ...(pc.flares || [])];
+
+  const PIPELINE = ['skeleton', 'blades', 'flares', 'slabs', 'extrude', 'hatch', 'cuts', 'halo', 'swoosh'];
+
+  // Add or replace a stage. fn(piece, opts, rng). after: the stage it runs after (a new one); none: at the end.
+  function stage(name, fn, { after } = {}) {
+    STAGES[name] = fn;
+    if (!PIPELINE.includes(name)) { const i = after ? PIPELINE.indexOf(after) : -1; PIPELINE.splice(i < 0 ? PIPELINE.length : i + 1, 0, name); }
+  }
+
+  // Build a piece. opts: { seed, off: [stage…], <stage>: { … } }. Each stage draws from its own seeded stream, so turning
+  // one stage off or changing its numbers leaves the others exactly as they were.
+  function build(text, opts = {}) {
+    const seed = opts.seed == null ? 1 : opts.seed, off = new Set(opts.off || []);
+    const pc = { text: String(text || ''), seed };
+    for (const name of PIPELINE) if (!off.has(name) && STAGES[name]) STAGES[name](pc, opts[name] || {}, rng(hash(name + ':' + seed)));
+    pc.bounds = boundsOf([...faces(pc), ...(pc.slabs || []), ...(pc.extrude ? [...pc.extrude.groups.body.caps, ...pc.extrude.groups.slab.caps] : []), ...(pc.swoosh || [])]);
+    if (pc.halo) { const h = pc.halo; pc.bounds = boundsOf([[[h.cx - h.rx, h.cy - h.ry], [h.cx + h.rx, h.cy + h.ry]]], pc.bounds); }
+    if (!isFinite(pc.bounds[0])) pc.bounds = [0, 0, 1, 1];
+    return pc;
+  }
+
+  /* ---------------- palettes: one colour per role ---------------- */
+  // fill / slab: a colour, or { grad: [top, bottom], angle } (degrees, 90 = top to bottom). Roles: fill, slab, edge (line
+  // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
+  // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
+  const PALETTES = {
+    ink: { fill: '#000000', slab: '#000000', bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.035, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.008 },
+    acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: '#1e2a66', bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.016, swoosh: '#000000' },
+    chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.009 },
+  };
+
+  /* ---------------- passes: piece + palette → draw ops ---------------- */
+  // Ops: { t: 'fill', polys, paint } · { t: 'stroke', polys, w, color } (closed, mitred) · { t: 'lines', segs, w, color, clip }
+  //      · { t: 'ring', cx, cy, rx, ry, rot, w, color }. paint: a colour or { grad, from, to } in em.
+  const PASSES = {
+    swoosh: (pc, pal, out) => { if (pc.swoosh && pal.swoosh) out.push({ t: 'fill', polys: pc.swoosh, paint: pal.swoosh }); },
+    rim: (pc, pal, out) => {
+      if (!pal.rim && !pal.rimLine) return;
+      const sil = silhouette(pc), rw = pal.rim ? pal.rimW || 0.03 : 0, lw = pal.rimLine ? pal.rimLineW || 0.005 : 0;
+      if (lw) out.push({ t: 'stroke', polys: sil, w: 2 * (rw + lw), color: pal.rimLine, miter: 1.6 });
+      if (rw) { out.push({ t: 'stroke', polys: sil, w: 2 * rw, color: pal.rim, miter: 1.6 }); out.push({ t: 'fill', polys: sil, paint: pal.rim }); }
+    },
+    slab: (pc, pal, out) => group(pc, pal, out, 'slab', pc.slabs || [], pal.slab),
+    body: (pc, pal, out) => group(pc, pal, out, 'body', faces(pc), pal.fill),
+    cuts: (pc, pal, out) => { if (pal.cut) for (const c of pc.cuts || []) out.push({ t: 'lines', segs: c.segs, w: pal.cutW || 0.006, color: pal.cut, clip: c.clip }); },
+    halo: (pc, pal, out) => { if (pc.halo && pal.halo) out.push({ t: 'ring', ...pc.halo, w: pal.haloW || 0.01, color: pal.halo }); },
+  };
+  const PASS_ORDER = ['swoosh', 'rim', 'slab', 'body', 'cuts', 'halo'];
+
+  // One depth group (the bars behind, or the letters), stacked one shape at a time: its block (back cap, side faces,
+  // their hatch), then its front face. A later shard's block covers the face of an earlier one, so block faces show
+  // between overlapping shards, as in a painted piece.
+  function group(pc, pal, out, key, polys, paint) {
+    if (!polys.length) return;
+    const g = pc.extrude && pc.extrude.groups[key], fill = paint && gradIn(paint, pc.bounds);
+    const hatchOf = new Map();
+    for (const h of pc.hatch || []) hatchOf.set(h.clip, h);
+    polys.forEach((p, i) => {
+      const it = g && g.items[i];
+      if (it) {
+        if (pal.bottom) out.push({ t: 'fill', polys: [it.cap], paint: pal.bottom });
+        for (const face of ['bottom', 'side']) { const qs = it.sides.filter(s => s.face === face).map(s => s.quad); if (qs.length && pal[face]) out.push({ t: 'fill', polys: qs, paint: pal[face] }); }
+        if (pal.sideEdge && it.sides.length) out.push({ t: 'stroke', polys: it.sides.map(s => s.quad), w: pal.sideEdgeW || 0.004, color: pal.sideEdge, miter: 2 });
+        if (pal.hatch) for (const s of it.sides) { const h = hatchOf.get(s.quad); if (h) out.push({ t: 'lines', segs: h.segs, w: pal.hatchW || 0.003, color: pal.hatch, clip: h.clip }); }
+      }
+      if (fill) out.push({ t: 'fill', polys: [p], paint: fill });
+      if (pal.edge) out.push({ t: 'stroke', polys: [p], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
+    });
+  }
+  // A palette gradient laid across the piece's bounds.
+  function gradIn(paint, b) {
+    if (!paint || typeof paint === 'string') return paint;
+    const a = (paint.angle == null ? 90 : paint.angle) * Math.PI / 180, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    const r = Math.abs(Math.cos(a)) * (b[2] - b[0]) / 2 + Math.abs(Math.sin(a)) * (b[3] - b[1]) / 2;
+    return { grad: paint.grad, from: [cx - Math.cos(a) * r, cy - Math.sin(a) * r], to: [cx + Math.cos(a) * r, cy + Math.sin(a) * r] };
+  }
+  // Everything that makes the piece's outer shape: faces, bars and the whole block.
+  function silhouette(pc) {
+    const out = [...faces(pc), ...(pc.slabs || [])];
+    if (pc.extrude) for (const g of Object.values(pc.extrude.groups)) out.push(...g.caps, ...g.sides.map(s => s.quad));
+    return out;
+  }
+
+  function paint(pc, palette = 'ink', { passes = PASS_ORDER } = {}) {
+    const pal = typeof palette === 'string' ? PALETTES[palette] || PALETTES.ink : palette, out = [];
+    for (const p of passes) if (PASSES[p]) PASSES[p](pc, pal, out);
+    return out;
+  }
+
+  /* ---------------- output: canvas and SVG ---------------- */
+  const tracePolys = (c, polys) => { for (const p of polys) { c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]); c.closePath(); } };
+  // Draw ops on a 2D context. m: { s (units per em), x, y } — where em (0, 0) lands, in the context's own units.
+  function draw(c, ops, m = {}) {
+    const s = m.s || 100, ox = m.x || 0, oy = m.y || 0;
+    c.save(); c.translate(ox, oy); c.scale(s, s);
+    c.lineJoin = 'miter'; c.miterLimit = 6; c.lineCap = 'butt';
+    for (const o of ops) {
+      if (o.t === 'fill' || o.t === 'stroke') {
+        c.beginPath(); tracePolys(c, o.polys);
+        if (o.t === 'fill') {
+          let st = o.paint;
+          if (st && st.grad) { const g = c.createLinearGradient(st.from[0], st.from[1], st.to[0], st.to[1]); st.grad.forEach((col, i) => g.addColorStop(i / (st.grad.length - 1), col)); st = g; }
+          c.fillStyle = st; c.fill('nonzero');
+        } else { c.lineWidth = o.w; c.strokeStyle = o.color; c.miterLimit = o.miter || 6; c.stroke(); c.miterLimit = 6; }
+      } else if (o.t === 'lines') {
+        c.save();
+        if (o.clip) { c.beginPath(); tracePolys(c, [o.clip]); c.clip(); }
+        c.beginPath(); for (const [p, q] of o.segs) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
+        c.lineWidth = o.w; c.strokeStyle = o.color; c.stroke();
+        c.restore();
+      } else if (o.t === 'ring') {
+        c.beginPath(); c.ellipse(o.cx, o.cy, o.rx, o.ry, o.rot || 0, 0, Math.PI * 2);
+        c.lineWidth = o.w; c.strokeStyle = o.color; c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  const f = v => +v.toFixed(4);
+  const dOf = polys => polys.map(p => 'M' + p.map(q => f(q[0]) + ' ' + f(q[1])).join('L') + 'Z').join('');
+  // The ops as an SVG document, in em units scaled by s, with pad em of room.
+  function svg(ops, { bounds = [0, 0, 1, 1], s = 200, pad = 0.1, background = null } = {}) {
+    const [x0, y0, x1, y1] = [bounds[0] - pad, bounds[1] - pad, bounds[2] + pad, bounds[3] + pad], defs = [], body = [];
+    let id = 0;
+    for (const o of ops) {
+      if (o.t === 'fill') {
+        let fill = o.paint;
+        if (fill && fill.grad) { const g = 'g' + id++; defs.push(`<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="${f(fill.from[0])}" y1="${f(fill.from[1])}" x2="${f(fill.to[0])}" y2="${f(fill.to[1])}">${fill.grad.map((col, i) => `<stop offset="${f(i / (fill.grad.length - 1))}" stop-color="${col}"/>`).join('')}</linearGradient>`); fill = `url(#${g})`; }
+        body.push(`<path d="${dOf(o.polys)}" fill="${fill}"/>`);
+      } else if (o.t === 'stroke') body.push(`<path d="${dOf(o.polys)}" fill="none" stroke="${o.color}" stroke-width="${f(o.w)}" stroke-linejoin="miter" stroke-miterlimit="${o.miter || 6}"/>`);
+      else if (o.t === 'lines') {
+        let clip = '';
+        if (o.clip) { const k = 'c' + id++; defs.push(`<clipPath id="${k}"><path d="${dOf([o.clip])}"/></clipPath>`); clip = ` clip-path="url(#${k})"`; }
+        body.push(`<path d="${o.segs.map(([p, q]) => `M${f(p[0])} ${f(p[1])}L${f(q[0])} ${f(q[1])}`).join('')}" stroke="${o.color}" stroke-width="${f(o.w)}"${clip}/>`);
+      } else if (o.t === 'ring') body.push(`<ellipse cx="${f(o.cx)}" cy="${f(o.cy)}" rx="${f(o.rx)}" ry="${f(o.ry)}" transform="rotate(${f((o.rot || 0) * 180 / Math.PI)} ${f(o.cx)} ${f(o.cy)})" fill="none" stroke="${o.color}" stroke-width="${f(o.w)}"/>`);
+    }
+    const w = x1 - x0, h = y1 - y0;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="${f(x0)} ${f(y0)} ${f(w)} ${f(h)}">`
+      + (defs.length ? `<defs>${defs.join('')}</defs>` : '') + (background ? `<rect x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" fill="${background}"/>` : '') + body.join('') + '</svg>';
+  }
+
+  const api = { build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.TGWild = api;
+})(typeof window !== 'undefined' ? window : globalThis);

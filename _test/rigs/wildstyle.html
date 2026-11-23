@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Wildstyle rig</title>
+<!-- Renders a word through TGWild in every palette, stacked like the reference. ?w=WORD&seed=N&pal=ink,acid,chrome -->
+<style>body { margin: 0; background: #fff; } canvas { display: block; }</style>
+<canvas id="cv"></canvas>
+<script src="../../wildstyle.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), word = q.get('w') || 'NOSAK', seed = +(q.get('seed') || 3);
+  const pals = (q.get('pal') || 'ink,acid,chrome').split(','), W = +(q.get('px') || 960);
+  const pc = TGWild.build(word, { seed }), b = pc.bounds, pad = 0.15;
+  const s = W / (b[2] - b[0] + 2 * pad), rowH = (b[3] - b[1] + 2 * pad) * s;
+  const cv = document.getElementById('cv'); cv.width = W; cv.height = Math.ceil(rowH * pals.length);
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+  pals.forEach((p, i) => TGWild.draw(c, TGWild.paint(pc, p), { s, x: (pad - b[0]) * s, y: i * rowH + (pad - b[1]) * s }));
+  window.done = true;
+</script>

@@ -110,6 +110,8 @@ function serialize(embed) {
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
     : l.kind === 'shape'
     ? { id: l.id, kind: 'shape', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }
+    : l.kind === 'wild'
+    ? { id: l.id, kind: 'wild', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, wild: l.wild }
     : l.kind === 'frame3d'
     ? { id: l.id, kind: 'frame3d', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, scene: l.scene }
     : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
@@ -374,6 +376,8 @@ function cleanDesign(od) {
         x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
     } else if (l.kind === 'shape') {        // a live shape (app-shapes.js, liveshape.js)
       out = { kind: 'shape', shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else if (l.kind === 'wild') {         // a wildstyle piece (app-wild.js, wildstyle.js)
+      out = { kind: 'wild', wild: wildClean(l.wild), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
     } else if (l.kind === 'frame3d') {      // a 3D frame (app-frame3d.js)
       out = { kind: 'frame3d', scene: f3dClean(l.scene), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
     } else if (l.kind === 'text') {
@@ -388,7 +392,7 @@ function cleanDesign(od) {
       Object.assign(out, textExtras(l, out));
     } else out = ink(l, 'Layer');
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
-      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.kind === 'frame3d' ? '3D frame' : out.kind === 'shape' ? 'Shape' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
+      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.kind === 'frame3d' ? '3D frame' : out.kind === 'shape' ? 'Shape' : out.kind === 'wild' ? 'Wildstyle' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
     cleanLook(l, out);
     if (typeof l.board === 'string' && (d.boards || []).some(b => b.id === l.board)) out.board = l.board;

@@ -2179,13 +2179,11 @@
         res.fit = { ink: [x0 - 100, y0 - 100, x1 - 100, y1 - 100], box: [0, 0, 1000, Math.round(l.h * K)] };
         need(x0 >= 97 && y0 >= 97 && x1 <= 103 + 1000 && y1 <= 103 + l.h * K, 'the piece spills out of its box: ' + JSON.stringify(res.fit));
       }
-      if (window.__early !== false) { T.refresh(); await wait(50); res.ok = true; res.early = [wl().x, wl().y, wl().w, wl().h, T.view.x, T.view.y, T.view.z]; } else {
       duplicateLayer(wl().id); await wait(20);
       const both = T.font.design.layers.filter(l => l.kind === 'wild');
       need(both.length === 2 && both[0].wild !== both[1].wild, 'the copy shares its settings');
       const svg = wildSvg(both[0]);
       need(/^<svg /.test(svg) && svg.length > 2000, 'no SVG');
-      }
       res.ok = true;
     } else if (scene === 'shapes') {
       // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one

@@ -425,6 +425,7 @@ function menuItems(name) {
       { label: 'New design canvas', kbd: 'Ctrl Alt N', run: newDesignCanvas },
       designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
       designing() && { label: 'New 3D frame', run: newFrame3d },
+      designing() && { label: 'New wildstyle piece…', run: () => newWildLayer() },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },
       { label: 'Import a font to edit…', run: () => $('#fontIn').click() },
