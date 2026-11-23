@@ -439,13 +439,31 @@ function renderLayerMat(l) {
 }
 // A material picture onto c. Liquid first draws what is already on c under it, bent through the water (TGMaterial.refractOver):
 // c's pixels are read back into the picture's own grid (any zoom, pan or turn), moved by the water's offsets, cut to the water.
-// While something is dragged the last bent picture is reused (reading the canvas back is too slow to do on every frame).
+// Reading the canvas back is slow, so the bent picture is kept per target canvas and made again only when the view moved or
+// what lies behind the water changed (a 48 x 48 sample of it, hashed); while something is dragged the last one is reused.
+// Small targets (layer thumbnails) draw the water without it.
+const fpCan = document.createElement('canvas'); fpCan.width = fpCan.height = 48;
+function behindPrint(c, mi, dw, dh) {
+  const T = c.getTransform(), p = [[mi.x0, mi.y0], [mi.x0 + dw, mi.y0], [mi.x0, mi.y0 + dh], [mi.x0 + dw, mi.y0 + dh]].map(([x, y]) => T.transformPoint(new DOMPoint(x, y)));
+  const x0 = Math.max(0, Math.floor(Math.min(...p.map(q => q.x)))), y0 = Math.max(0, Math.floor(Math.min(...p.map(q => q.y))));
+  const x1 = Math.min(c.canvas.width, Math.ceil(Math.max(...p.map(q => q.x)))), y1 = Math.min(c.canvas.height, Math.ceil(Math.max(...p.map(q => q.y))));
+  if (x1 <= x0 || y1 <= y0) return 'off';
+  const g = fpCan.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, 48, 48); g.drawImage(c.canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, 48, 48);
+  const d = g.getImageData(0, 0, 48, 48).data; let hsh = 2166136261;
+  for (let i = 0; i < d.length; i++) hsh = Math.imul(hsh ^ d[i], 16777619);
+  return [T.a, T.b, T.c, T.d, T.e, T.f].map(v => v.toFixed(3)).join(',') + '|' + (hsh >>> 0);
+}
 function paintMat(c, mi) {
   const W = mi.canvas.width, H = mi.canvas.height, dw = W / mi.ppu, dh = H / mi.ppu;
-  if (mi.refract && mi.refract.w === W && mi.refract.h === H) {
+  if (mi.refract && mi.refract.w === W && mi.refract.h === H && c.canvas.width * c.canvas.height >= 40000) {
     try {
-      const bent = mi.bent || (mi.bent = document.createElement('canvas'));
-      if (!(drag && mi.bentOk)) {
+      const bents = mi.bents || (mi.bents = new WeakMap());
+      let e = bents.get(c.canvas);
+      if (!e) bents.set(c.canvas, e = { can: document.createElement('canvas'), key: '' });
+      const bent = e.can, key = drag && e.key ? e.key : behindPrint(c, mi, dw, dh);
+      if (key !== e.key) {
+        e.key = key;
         if (bent.width !== W || bent.height !== H) { bent.width = W; bent.height = H; }
         const g = bent.getContext('2d', { willReadFrequently: true });
         g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
@@ -454,7 +472,6 @@ function paintMat(c, mi) {
         g.drawImage(c.canvas, 0, 0);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.putImageData(new ImageData(TGMaterial.refractOver(g.getImageData(0, 0, W, H).data, mi.refract), W, H), 0, 0);
-        mi.bentOk = true;
       }
       c.save(); c.shadowColor = 'transparent'; c.drawImage(bent, mi.x0, mi.y0, dw, dh); c.restore();
     } catch (e) { /* (a canvas that cannot be read back: the water is drawn without its distortion) */ }

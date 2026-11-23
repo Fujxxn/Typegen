@@ -580,6 +580,19 @@
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
       res.ok = true;
+    } else if (scene === 'liquid-text') {
+      // Liquid on a text block like a user's poster: a big word and two small lines (look review with --shots; no dark
+      // spots between neighbouring letters, clear insides)
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 34; v.x = 60; v.y = 120;
+      const mk = (text, size, y) => { const t = T.newTextLayer(text, 0, y); t.size = size; t.weight = 500; T.insertLayer(t); return t; };
+      const ls = [mk('ashiza', 7, 0), mk('razik is best friend poli', 2.2, 7.5), mk('saanam adipoli charakk', 2.2, 10.3)];
+      for (const l of ls) T.setLayer(l.id, { material: { type: 'liquid', depth: 0.6, light: -0.8, ...TGMaterial.PRESETS.liquid, film: true } });
+      T.refresh();
+      for (let t = 0; t < 8000 && !ls.every(l => T.matImage(l) && T.matImage(l).canvas); t += 25) await wait(25);
+      T.refresh(); await wait(100); T.refresh(); await wait(100);
+      res.mats = ls.map(l => { const m = T.matImage(l); return m ? [m.canvas.width, m.canvas.height, +m.ppu.toFixed(1)] : null; });
+      res.ok = res.mats.every(Boolean);
     } else if (scene === 'liquid') {
       // Liquid's distortion (paintMat, app-design.js): what is behind the water is drawn bent through it; Thin film tints it a little
       const need = (ok, msg) => { if (!ok) throw new Error('liquid: ' + msg); };
@@ -589,7 +602,7 @@
       const il = T.design.layers.find(l => l.kind === 'ink');
       const tl = T.newTextLayer('EEEEEE', -9, -3); tl.size = 5; tl.color = '#111111'; T.insertLayer(tl);
       const L = T.design.layers; L.splice(L.indexOf(tl), 1); L.unshift(tl); T.refresh();      // (the text behind the water)
-      const region = () => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x - 6 * v.z) * devicePixelRatio), Math.round((v.y - 1.2 * v.z) * devicePixelRatio), Math.round(12 * v.z * devicePixelRatio), Math.round(2.4 * v.z * devicePixelRatio)).data; return d; };
+      const region = () => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x - 9.5 * v.z) * devicePixelRatio), Math.round((v.y - 2.6 * v.z) * devicePixelRatio), Math.round(19 * v.z * devicePixelRatio), Math.round(5.2 * v.z * devicePixelRatio)).data; return d; };      // (the whole stroke and its rim)
       const shot = async m => {
         T.setLayer(il.id, { material: { type: 'liquid', depth: 0.6, light: -0.8, ...TGMaterial.PRESETS.liquid, ...m } }); T.refresh();
         for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
@@ -600,9 +613,16 @@
       let lastMi = null;
       const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (a.length / 4); };
       const flat = await shot({ refract: 0 }), bent = await shot({ refract: 1 }), film = await shot({ refract: 1, film: true });
-      const t0 = performance.now(); for (let k = 0; k < 5; k++) T.refresh(); const ms = (performance.now() - t0) / 5;
-      res.liquid = { bend: +diff(flat, bent).toFixed(2), film: +diff(bent, film).toFixed(2), drawMs: +ms.toFixed(1), mat: [lastMi.canvas.width, lastMi.canvas.height], bentMap: !!lastMi.refract };
+      res.liquid = { bend: +diff(flat, bent).toFixed(2), film: +diff(bent, film).toFixed(2), mat: [lastMi.canvas.width, lastMi.canvas.height], bentMap: !!lastMi.refract };
       need(res.liquid.bend > 4, 'the text behind does not bend: ' + res.liquid.bend);
+      // the bent picture is kept: redraws with nothing changed do not read the canvas back again; moving the view does
+      const orig = TGMaterial.refractOver; let calls = 0; TGMaterial.refractOver = (...q) => { calls++; return orig(...q); };
+      await wait(300); calls = 0;
+      for (let k = 0; k < 4; k++) { draw(); await wait(120); }      // (plain redraws: T.refresh would empty the drawing caches and make a new material picture)
+      const still = calls; v.x += 37; draw(); await wait(300); const moved = calls - still;
+      TGMaterial.refractOver = orig;
+      res.liquid.recompute = { still, moved };
+      need(still === 0 && moved >= 1, 'bent picture cache: ' + JSON.stringify(res.liquid.recompute));
       need(res.liquid.film > 0.05 && res.liquid.film < 12, 'thin film not subtle: ' + res.liquid.film);
       res.ok = true;
     } else if (scene === 'growth') {

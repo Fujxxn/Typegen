@@ -409,10 +409,19 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
   const metal = sat(material.metal ?? preset.metal), rough = Math.max(0.03, sat(material.rough ?? preset.rough));
   const ops = extra ? [...(extra.heightOps || []), ...(extra.fromPaths || []).map(p => ({ kind: p.grow.kind, profile: p.grow.profile }))] : null;
   let cover = null, height;
+  // water is sized by its own strokes, not by the letter unit: small text and a big word pool, shade and bend alike
+  // (Pw: px per "water unit", about 3.8 stroke half-widths; a bar of half-width r has a mean distance to its edge of r / 2)
+  let Pw = pxPerUnit;
+  if (type === 'liquid') {
+    const ins0 = new Uint8Array(n); for (let i = 0; i < n; i++) ins0[i] = alpha[i] > 127 ? 1 : 0;
+    const d0 = distanceTo(ins0, w, h, 0); let sum = 0, cnt = 0;
+    for (let i = 0; i < n; i++) if (ins0[i]) { sum += d0[i]; cnt++; }
+    if (cnt) Pw = Math.max(4, Math.min(4 * pxPerUnit, 7.6 * sum / cnt));
+  }
   if (ops || gel || bone) {
     height = heightWithParts(alpha, w, h, pxPerUnit, ops || [], { base: ops && ops.length ? (bone ? 0.3 : 0.75) : 1, detail: extra && extra.detail });
     if (liquid) { cover = new Float32Array(n); for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255; }
-  } else if (liquid) { cover = pool(alpha, w, h, 0.15 * pxPerUnit); height = heightField(cover, w, h, { unit: true }); }
+  } else if (liquid) { cover = pool(alpha, w, h, 0.15 * Pw); height = heightField(cover, w, h, { unit: true }); }
   else height = heightField(alpha, w, h);
   const water = liquid && !gel;
   let neck = null, dEdge = null;
@@ -420,7 +429,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
     neck = new Float32Array(n);
     // (only water added between two separate pieces of ink counts: the fillet pooling puts in a letter's own inner corner,
     // where its strokes meet, is not a neck and stays clear)
-    const lab = inkPieces(alpha, w, h), R = Math.max(3, Math.ceil(0.4 * pxPerUnit)), DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+    const lab = inkPieces(alpha, w, h), R = Math.max(3, Math.ceil(0.4 * Pw)), DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
     for (let i = 0; i < n; i++) {
       const b = cover[i] - alpha[i] / 255;
       if (b <= 0.05) continue;
@@ -439,11 +448,11 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       }
       if (two) neck[i] = b;
     }
-    neck = blur(neck, w, h, Math.max(1, 0.1 * pxPerUnit));
+    neck = blur(neck, w, h, Math.max(1, 0.1 * Pw));
     const ins = new Uint8Array(n); for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
     dEdge = distanceTo(ins, w, h, 0);
   }
-  const film = water && !!material.film, filmK = 0.7, filmSpan = h / pxPerUnit;      // (filmSpan: the raster's height in units, for the drainage)
+  const film = water && !!material.film, filmK = 0.7, filmSpan = h / Pw;      // (filmSpan: the raster's height in units, for the drainage)
   const refAmt = water ? sat(material.refract ?? preset.refract ?? 0.6) : 0;
   const refDx = water ? new Float32Array(n) : null, refDy = water ? new Float32Array(n) : null, refCov = water ? new Float32Array(n) : null;
   height = blur(height, w, h, Math.max(1, pxPerUnit * (0.03 + 0.03 * (1 - rough))));   // takes the stair-steps off the pixel edge
@@ -480,7 +489,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;                                    // sky light from above, bounce from below
       const o = i * 4;
       if (water) {                                                                     // clear water (the droplet reference): the backdrop shows through;
-        const P = pxPerUnit, al0 = a / 255;                                            // the edge, the necks and the highlights carry the form
+        const P = Pw, al0 = a / 255, thickW = 0.55 * Pw;                                            // the edge, the necks and the highlights carry the form
         const d = dEdge[i] - 0.5;                                                      // px to the water's edge (crisp: not the blurred height)
         const line = 1 - smooth(0.3, 1.2 + 0.006 * P, d);                              // a thin dark outline
         const shade = 1 - smooth(0, 0.09 * P, d);                                      // grey toward the edge (the room seen at a glancing angle)
@@ -492,17 +501,17 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
         let fm = [1, 1, 1];
         if (film) {
           const ux = x / P, uy = y / P;
-          const nm = 330 + 260 * smooth(-0.3, 1.3, uy / filmSpan) + 150 * (vnoise(ux * 0.9 + 3, uy * 0.9) - 0.5) + 60 * (vnoise(ux * 2.4, uy * 2.4 + 9) - 0.5) + 60 * sat(hgt / thick);
+          const nm = 330 + 260 * smooth(-0.3, 1.3, uy / filmSpan) + 150 * (vnoise(ux * 0.9 + 3, uy * 0.9) - 0.5) + 60 * (vnoise(ux * 2.4, uy * 2.4 + 9) - 0.5) + 60 * sat(hgt / thickW);
           const path = 2 * 1.33 * nm * Math.sqrt(1 - (1 - nz * nz) / (1.33 * 1.33));   // 2 n t cos(refracted angle)
           // each channel is a band of wavelengths, not one: the colours come out soft, as real films are
           const ch = [[610, 650, 690], [510, 545, 580], [430, 455, 480]].map(ls => ls.reduce((s, l) => s + 0.5 + 0.5 * Math.cos(2 * Math.PI * path / l), 0) / 3);
           const mean = (ch[0] + ch[1] + ch[2]) / 3;
           fm = ch.map(v => Math.max(0, 1 + filmK * 1.6 * (v - mean)));
         }
-        let r = tint.map(v => mix(v, 1, 0.5)), al = 0.1;
+        let r = tint.map(v => mix(v, 1, 0.5)), al = 0.035;                              // (clear: only a breath of the room on the body)
         const over = (col, k) => { if (k <= 0) return; const na = k + al * (1 - k); for (let c = 0; c < 3; c++) r[c] = (col[c] * k + r[c] * al * (1 - k)) / na; al = na; };
-        if (film) r = r.map((v, c) => v * mix(1, fm[c], 0.35));                       // (the faint reflection on the clear body)
-        over(tint.map((v, c) => v * 0.3 * mix(1, fm[c], 0.5)), shade * shade * 0.55);
+        if (film) r = r.map((v, c) => v * mix(1, fm[c], 0.2));                       // (the faint reflection on the clear body)
+        over(tint.map((v, c) => v * 0.3 * mix(1, fm[c], 0.25)), shade * shade * 0.55);
         over(tint.map((v, c) => mix(v, 1, 0.8) * fm[c]), band * 0.45);
         over(tint.map(v => v * (0.006 + 0.8 * e)), mir * 0.96);                       // white streaks in black
         over(tint.map(v => v * v * 0.04), line * 0.7);
