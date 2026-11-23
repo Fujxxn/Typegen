@@ -481,6 +481,46 @@
       none('the catalogue (list)');
       click($('#brushHud .bh-view button[data-view=grid]')); await wait(300);
       res.ok = true;
+    } else if (scene === 'scaledesign') {
+      // Edit > Scale design…: every layer, artboard and guide at the typed percent, about the origin; one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('scaledesign: ' + msg); };
+      const P = window.prompt; let asked = '';
+      T.setMode('design'); await wait(200);
+      const d = T.design;
+      T.checkpoint();
+      const txt = Object.assign(T.newTextLayer('Hello there', 10, 20), { bw: 40, bh: 12, size: 4, indentL: 2 });
+      T.insertLayer(txt);
+      const shp = { id: 'Mshp1', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, shape: TGLiveShape.clean({}), x: -30, y: 6, w: 20, h: 10 };
+      T.insertLayer(shp);
+      const ink = d.layers.find(l => l.kind === 'ink');
+      ink.strokes.push({ w: 1.2, pts: [0, 0, 10, 4, 20, 0], s: 1 });
+      ink.paths.push({ closed: true, nodes: [{ x: 2, y: 2, ix: 2, iy: 2, ox: 2, oy: 2 }, { x: 8, y: 2, ix: 8, iy: 2, ox: 8, oy: 2 }, { x: 8, y: 8, ix: 8, iy: 8, ox: 8, oy: 8 }] });
+      d.boards = [{ id: 'B1', name: 'Board', x: -40, y: -40, w: 100, h: 80, locked: false, layout: { cols: 3, colGut: 2, rows: 1, rowGut: 0, m: [4, 4, 4, 4] } }];
+      d.guides = [{ id: 'G1', axis: 'x', at: 30 }];
+      T.refresh(); await wait(60);
+      need(JSON.stringify(T.menuItems('edit')).includes('Scale design'), 'no Scale design… in the Edit menu');
+      window.prompt = q => { asked = q; return '50'; };
+      const steps = T.hist.length;
+      essScaleDesign(); await wait(80);
+      window.prompt = P;
+      need(/percent/.test(asked), 'Scale design did not ask for a percent');
+      const st = ink.strokes[ink.strokes.length - 1], nd = ink.paths[ink.paths.length - 1].nodes[1], b = d.boards[0];
+      const facts = { text: [txt.x, txt.y, txt.bw, txt.bh, txt.size, txt.indentL], shape: [shp.x, shp.y, shp.w, shp.h], stroke: [st.w, ...st.pts], node: [nd.x, nd.y], board: [b.x, b.y, b.w, b.h, b.layout.colGut, b.layout.m[0]], guide: d.guides[0].at };
+      need(JSON.stringify(facts.text) === '[5,10,20,6,2,1]', 'text not halved: ' + facts.text);
+      need(JSON.stringify(facts.shape) === '[-15,3,10,5]', 'shape not halved: ' + facts.shape);
+      need(JSON.stringify(facts.stroke) === '[0.6,0,0,5,2,10,0]', 'stroke not halved: ' + facts.stroke);
+      need(JSON.stringify(facts.node) === '[4,1]', 'path not halved: ' + facts.node);
+      need(JSON.stringify(facts.board) === '[-20,-20,50,40,1,2]', 'artboard not halved: ' + facts.board);
+      need(facts.guide === 15, 'guide not halved: ' + facts.guide);
+      need(T.hist.length === steps + 1, 'not one undo step');
+      // the suggestion: a stretched picture's own pixel size
+      d.layers.push({ id: 'Mpic1', kind: 'media', name: 'pic', visible: true, locked: false, opacity: 1, media: { id: 'nopic', type: 'image', name: 'pic', pw: 1448, ph: 1086 }, x: 0, y: 0, w: 4099.74, h: 3074.8 });
+      const sug = essScaleSuggest(); d.layers.pop();
+      need(Math.abs(sug * 4099.74 - 1448 / 30) < 1e-6, 'the suggestion does not give the picture its own size: ' + sug);
+      T.undo(); await wait(60);
+      const t2 = T.design.layers.find(l => l.id === txt.id);
+      need(t2 && t2.size === 4 && t2.bw === 40, 'undo did not bring the sizes back');
+      res.facts = facts; res.suggest = essPct(sug); res.ok = true; done();
     } else if (scene === 'essentials') {
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);

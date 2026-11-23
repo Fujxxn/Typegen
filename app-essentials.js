@@ -269,6 +269,62 @@ function essStats() {
   alert(lines.join('\n'));
 }
 
+/* ----- Scale design: every layer, artboard and guide made bigger or smaller together ----- */
+// For a design whose parts came out far too big (a 3D frame made while zoomed far out gives the photo dropped on it
+// that size, and Fit then zooms out so far that every new box is as big): one undo step, about the origin, then Fit.
+// The percent offered first puts the first stretched picture back to its own pixel size.
+function essScaleSuggest() {
+  for (const l of font.design.layers) {
+    if (l.kind !== 'media' || l.media.type !== 'image' || !(l.w > 0)) continue;
+    const k = l.media.pw / Z100 / l.w;
+    if (Math.abs(k - 1) > 0.02) return k;
+  }
+  return 0.5;
+}
+const essPct = k => +(k * 100).toPrecision(4);
+function essScaleDesign() {
+  if (!designing()) return;
+  const s = prompt('Scale the whole design (every layer, artboard and guide) to what percent?\n' + (essScaleSuggest() !== 0.5 ? 'The suggested size puts your picture back to its real pixel size.' : '50 halves it, 200 doubles it.'), String(essPct(essScaleSuggest())));
+  if (s == null) return;
+  const pct = parseFloat(String(s).replace(',', '.').replace('%', ''));
+  if (!(pct > 0) || pct === 100) { if (s.trim()) toast('Type a percent, e.g. 50'); return; }
+  checkpoint();
+  scaleDesign(pct / 100);
+  fitView(); draw(); layersSoon(); scheduleSave();
+  toast(`Design scaled to ${essPct(pct / 100)}%`);
+}
+// k times the size, about the origin: places, sizes, stroke widths, text sizes and spacing in units, warps, layout grids
+function scaleDesign(k) {
+  const d = font.design, r3 = v => Math.round(v * k * 1000) / 1000, at = (x, y) => [x * k, y * k];
+  for (const b of d.boards || []) {
+    Object.assign(b, { x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h) });
+    const L = b.layout;
+    if (L) { L.colGut = r3(L.colGut); L.rowGut = r3(L.rowGut); L.m = L.m.map(r3); if (L.base) { L.base = r3(L.base); L.baseOff = r3(L.baseOff || 0); } }
+  }
+  for (const g of d.guides || []) g.at = r3(g.at);
+  for (const l of d.layers) {
+    if (l.kind === 'ink') {
+      l.strokes = l.strokes.map(st => ({ ...st, pts: st.pts.map(r3), ...(st.w != null ? { w: r3(st.w) } : {}) }));
+      l.paths = l.paths.map(pt => ({ ...pt,
+        ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
+        ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])), ...(st.w != null ? { w: r3(st.w) } : {}) })) } : {}),
+        ...(pt.grow ? { grow: growTagMap(pt.grow, at) } : {}),
+        nodes: pt.nodes.map(n => ({ ...n, x: r3(n.x), y: r3(n.y), ix: r3(n.ix), iy: r3(n.iy), ox: r3(n.ox), oy: r3(n.oy) })) }));
+      delete l._tc;
+      designCache.delete(l);
+      continue;
+    }
+    l.x = r3(l.x); l.y = r3(l.y);
+    if (l.kind === 'text') {
+      l.size = Math.round(l.size * k * 10000) / 10000;
+      if (l.bw) l.bw = r3(l.bw);
+      if (l.bh) l.bh = r3(l.bh);
+      for (const key of TEXT_UNITS) if (l[key] != null && Number.isFinite(+l[key])) l[key] = r3(+l[key]);
+    } else { l.w = r3(l.w); l.h = r3(l.h); }
+    if (warpOf(l)) l.warp = l.warp.map(r3);      // (distort corners are kept in units)
+  }
+}
+
 /* ----- the menus: app-ui.js menuItems() splices these in ----- */
 function essentialsMenu(name) {
   const font_ = !designing() && !lettering();
@@ -288,6 +344,7 @@ function essentialsMenu(name) {
     ],
     edit: [
       { label: 'History…', disabled: !hist.length && !fut.length, run: () => setTimeout(() => essHistoryMenu(...at()), 0) },
+      designing() && { label: 'Scale design…', run: essScaleDesign },
       font_ && 'sep',
       font_ && { label: 'Go to character…', kbd: 'Ctrl G', run: essGoTo },
       font_ && { label: 'Duplicate glyph to…', disabled: isEmpty(G()), run: essDuplicateGlyph },
