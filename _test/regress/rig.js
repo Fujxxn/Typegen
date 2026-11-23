@@ -2215,6 +2215,63 @@
       for (const t of ['sphere', 'torus', 'cone']) f3dAdd(t);
       const os = objs(); os[1].pos = [3, 0, 0]; os[2].pos = [-3, 0, 0]; os[3].pos = [0, 3, 0]; os[3].color = '#ff7a3d'; T.refresh(); await wait(60);
       res.ok = true;
+    } else if (scene === 'endless') {
+      // design mode's endless canvas (app-finish.js): zoom past the old 5% .. 2000% both ways (wheel ladder, + / -, drag),
+      // 0.001% .. 25600%, the readout, Fit for a drawing spread far apart; Ctrl + click a layer's eye fits that layer
+      // without hiding it or making an undo step; font mode keeps its limits
+      const need = (ok, msg) => { if (!ok) throw new Error('endless: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'endless', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Le1', bg: '#ffffff', layers: [
+        { id: 'Le1', kind: 'ink', name: 'Near', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1, pts: [-2, 0, 2, 0] }], paths: [] },
+        { id: 'Le2', kind: 'ink', name: 'Far', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1, pts: [90000, 40000, 90004, 40000] }], paths: [] },
+        { id: 'Le3', kind: 'ink', name: 'Empty', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const pct = () => T.view.z / 30 * 100, readout = () => $('#zoomBtn').textContent;
+      zoomToPct(5, [400, 300]);
+      for (let i = 0; i < 120; i++) zoomStep(-1, [400, 300], WHEEL_LEVELS);
+      need(pct() < 0.01 && pct() > 0, 'the wheel stopped zooming out at ' + pct() + '%');
+      for (let i = 0; i < 400; i++) zoomStep(-1, [400, 300], WHEEL_LEVELS);
+      need(Math.abs(pct() - 0.001) < 1e-9, 'zooming out did not stop at 0.001%: ' + pct());
+      need(readout() === '0.001%', 'the readout shows ' + readout());
+      res.minReadout = readout();
+      zoomToPct(2000, [400, 300]);
+      zoomStep(1, [400, 300]); need(Math.abs(pct() - 4000) < 1e-6, '+ past 2000% went to ' + pct());
+      for (let i = 0; i < 40; i++) zoomStep(1, [400, 300]);
+      need(Math.abs(pct() - 25600) < 1e-6, 'zooming in did not stop at 25600%: ' + pct());
+      need(readout() === '25600%', 'the readout shows ' + readout());
+      zoomStep(-1, [400, 300]); need(Math.abs(pct() - 12800) < 1e-6, '- from 25600% went to ' + pct());
+      for (let i = 0; i < 12; i++) zoomStep(-1, [400, 300]);
+      need(pct() <= 2000 && pct() >= 5, 'stepping back did not rejoin the ladder: ' + pct());
+      // Fit takes in layers 90000 units apart
+      T.setMode('design'); fitView(); await wait(20);
+      const sp = p => [T.view.x + p[0] * T.view.z, T.view.y + p[1] * T.view.z];
+      const a = sp([0, 0]), b = sp([90002, 40000]);
+      need(a[0] > 0 && a[0] < cw && b[0] > 0 && b[0] < cw && a[1] > 0 && a[1] < chh && b[1] > 0 && b[1] < chh, 'Fit does not show both ends: ' + a + ' / ' + b);
+      res.fitPct = +pct().toPrecision(3);
+      // Ctrl + click on the far layer's eye
+      const h0 = T.hist.length, row = id => $(`#layerList .ly-row[data-id="${id}"]`), eye = id => row(id).querySelector('.ly-btn');
+      const press = (el, ctrl) => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ctrlKey: ctrl })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); };
+      press(eye('Le2'), true); await wait(20);
+      const c = sp([90002, 40000]), ins = insets(), mx = ins.l + (cw - ins.l - ins.r) / 2, my = ins.t + (chh - ins.t - ins.b) / 2;
+      need(Math.abs(c[0] - mx) < 1 && Math.abs(c[1] - my) < 1, 'Ctrl + click did not centre the far layer: ' + c + ' vs ' + [mx, my]);
+      need(pct() > 100, 'Ctrl + click did not zoom in on the far layer: ' + pct() + '%');
+      need(T.font.design.layers.every(l => l.visible) && T.hist.length === h0, 'Ctrl + click changed visibility or made an undo step');
+      res.farPct = Math.round(pct());
+      // from the keyboard: Ctrl + Enter on the eye (a click with no pointer)
+      eye('Le1').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, detail: 0 })); await wait(20);
+      const n = sp([0, 0]);
+      need(Math.abs(n[0] - mx) < 1 && Math.abs(n[1] - my) < 1, 'Ctrl + Enter on an eye did not bring the near layer into view');
+      const toasts0 = document.querySelectorAll('.toast').length;
+      press(eye('Le3'), true); await wait(20);
+      need(Math.abs(sp([0, 0])[0] - mx) < 1, 'an empty layer moved the view');
+      // a plain press still hides
+      press(eye('Le1'), false); await wait(20);
+      need(!T.font.design.layers.find(l => l.id === 'Le1').visible && T.hist.length === h0 + 1, 'a plain click on the eye did not hide the layer');
+      // font mode keeps 5% .. 2000%
+      T.setMode('font'); await wait(30);
+      zoomSet(0.001); need(Math.abs(T.view.z - ZOOM_MIN) < 1e-9, 'font mode zoomed below 5%');
+      zoomSet(1e6); need(Math.abs(T.view.z - ZOOM_MAX) < 1e-9, 'font mode zoomed past 2000%');
+      T.setMode('design'); await wait(30);
+      res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
       // Layers row that layer, over empty canvas the current layer; Shift+N the Brush group; Shift+V is the Artboard tool now; holding

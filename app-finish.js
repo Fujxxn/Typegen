@@ -667,6 +667,11 @@ cv.addEventListener('wheel', e => {
 // about the pointer, Shift 0 is 100%, Shift 1 fits, Shift 2 zooms to the drawing. Hold Z and drag right / left to zoom
 // smoothly about the press point; Z + click zooms in a level there, Z + Alt + click out.
 const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = 600;
+// Design mode is an endless canvas: panning has no edge, and zoom runs from 0.001% to 25600%. (Deeper than that, a 2D
+// canvas, which works in 32-bit floats, starts to shake drawings that sit far from the origin.) Past either end of a ladder
+// the wheel steps 10% and + / - double or halve. Font and lettering modes keep 5% .. 2000%.
+const DESIGN_ZOOM_MIN = Z100 * 1e-5, DESIGN_ZOOM_MAX = Z100 * 256;
+const zoomMin = () => designing() ? DESIGN_ZOOM_MIN : ZOOM_MIN, zoomMax = () => designing() ? DESIGN_ZOOM_MAX : ZOOM_MAX;
 const ZOOM_LEVELS = [5, 10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2000];
 // the wheel's ladder: about 10% apart everywhere, every ZOOM_LEVELS level on it
 const WHEEL_LEVELS = [5, 6, 7, 8, 9, 10, 11, 12.5, 14, 15, 17, 20, 22, 25, 28, 30, 33, 37, 40, 45, 50, 55, 60, 67, 75, 83, 90, 100, 110, 125, 140,
@@ -687,8 +692,8 @@ function wheelZoom(e, at) {
 }
 function zoomAt(sx, sy, factor) { zoomSet(view.z * factor, sx, sy); }
 function zoomSet(z, sx = cw / 2, sy = chh / 2) {
-  z = clamp(z, ZOOM_MIN, ZOOM_MAX);
-  if (Math.abs(z - Math.round(z / Z100 * 100) * Z100 / 100) < 1e-3) z = Math.round(z / Z100 * 100) * Z100 / 100;   // whole percents stay whole
+  z = clamp(z, zoomMin(), zoomMax());
+  if (z >= Z100 / 100 && Math.abs(z - Math.round(z / Z100 * 100) * Z100 / 100) < 1e-3) z = Math.round(z / Z100 * 100) * Z100 / 100;   // whole percents stay whole (from 1% up)
   const k = z / view.z;
   view.user = true;
   view.x = sx - (sx - view.x) * k;
@@ -699,9 +704,16 @@ function zoomSet(z, sx = cw / 2, sy = chh / 2) {
 }
 const zoomToPct = (pct, at = zoomCentre()) => zoomSet(pct / 100 * Z100, at[0], at[1]);
 function zoomStep(dir, at = zoomCentre(), levels = ZOOM_LEVELS) {          // next level up or down from where the zoom is now
-  const now = zoomPct();
+  const now = zoomPct(), lo = levels[0], hi = levels[levels.length - 1];
+  if (designing() && (dir > 0 ? now >= hi / 1.01 || now < lo / 1.01 : now <= lo * 1.01 || now > hi * 1.01)) {      // past the ladder: on and on
+    const f = levels === WHEEL_LEVELS ? 1.1 : 2;
+    let next = dir > 0 ? now * f : now / f;
+    if (now < lo && next > lo) next = lo;
+    if (now > hi && next < hi) next = hi;
+    return zoomToPct(next, at);
+  }
   const next = dir > 0 ? levels.find(l => l > now * 1.01) : [...levels].reverse().find(l => l < now / 1.01);
-  zoomToPct(next || (dir > 0 ? levels[levels.length - 1] : levels[0]), at);
+  zoomToPct(next || (dir > 0 ? hi : lo), at);
 }
 // the ink on the canvas, in units: [x0, y0, x1, y1], or null when nothing is drawn
 function inkBox() {
@@ -718,9 +730,18 @@ function inkBox() {
 function zoomToInk() {
   const b = inkBox();
   if (!b) { fitView(); return draw(); }
+  zoomToBox(b);
+}
+// Ctrl + click a layer's eye (Layers panel): the view fits that layer, its visibility unchanged
+function zoomToLayer(l) {
+  const b = l && layerBox(l);
+  if (!b) return toast(`“${l ? l.name : 'Layer'}” has nothing to show`);
+  zoomToBox(b);
+}
+function zoomToBox(b) {
   const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;
   const w = Math.max(b[2] - b[0], 0.5), h = Math.max(b[3] - b[1], 0.5);
-  view.z = clamp(Math.min((aw - 120) / w, (ah - 120) / h), ZOOM_MIN, ZOOM_MAX);
+  view.z = clamp(Math.min((aw - 120) / w, (ah - 120) / h), zoomMin(), zoomMax());
   view.user = true;
   view.x = ins.l + aw / 2 - (b[0] + b[2]) / 2 * view.z;
   view.y = ins.t + ah / 2 - (b[1] + b[3]) / 2 * view.z;
@@ -738,7 +759,7 @@ function zoomDragMove(e) {
   const dx = e.clientX - drag.cx;
   if (Math.abs(dx) > 3) drag.moved = true;
   if (!drag.moved) return;
-  const z = clamp(drag.z0 * Math.exp(dx * 0.008), ZOOM_MIN, ZOOM_MAX), k = z / view.z;
+  const z = clamp(drag.z0 * Math.exp(dx * 0.008), zoomMin(), zoomMax()), k = z / view.z;
   view.user = true;
   view.x = drag.sx - (drag.sx - view.x) * k;
   view.y = drag.sy - (drag.sy - view.y) * k;
@@ -755,7 +776,7 @@ function zoomDragEnd(d) {
 function zoomMenu(anchor, above = false) {         // above: opened from the bottom bar
   const r = anchor.getBoundingClientRect();
   openPop([
-    { input: true, label: 'Zoom', suffix: '%', value: Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, [cw / 2, chh / 2]); } },
+    { input: true, label: 'Zoom', suffix: '%', value: zoomPct() < 1 ? +zoomPct().toPrecision(2) : Math.round(zoomPct() * 10) / 10, apply: v => { if (v > 0) zoomToPct(v, [cw / 2, chh / 2]); } },
     'sep',
     { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
     { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },

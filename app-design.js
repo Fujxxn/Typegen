@@ -172,7 +172,7 @@ function fitDesign() {
     view.x = Math.round(ins.l + aw / 2); view.y = Math.round(ins.t + ah / 2);
   } else {
     const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1);
-    view.z = clamp(Math.min((aw - 160) / w, (ah - 160) / h), 3, 70);
+    view.z = clamp(Math.min((aw - 160) / w, (ah - 160) / h), DESIGN_ZOOM_MIN, 70);
     view.x = Math.round(ins.l + aw / 2 - (b[0] + b[2]) / 2 * view.z);
     view.y = Math.round(ins.t + ah / 2 - (b[1] + b[3]) / 2 * view.z);
   }
@@ -661,7 +661,7 @@ function drawRulers() {
   const top = TOP_H, left0 = insets().l - 12, z = view.z, upx = Z100;      // (under the options bar, right of the tools and the left dock column)
   // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
   let step = 1;
-  for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e7) { step = e; break; } }
+  for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e15) { step = e; break; } }
   while (step / 10 >= 1 && step / 10 / upx * z >= 64) step /= 10;
   const sub = step / (String(step)[0] === '5' ? 5 : String(step)[0] === '2' ? 4 : 10);
   ctx.save();

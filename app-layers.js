@@ -109,10 +109,11 @@ function layerRow(l) {
   row.dataset.id = l.id;
   row.draggable = true;
   const eye = document.createElement('button');
-  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = l.visible ? 'Hide' : 'Show';
-  // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step)
-  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); eyeSweep(l); });
-  eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
+  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = (l.visible ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)';
+  // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step);
+  // Ctrl + click (or Ctrl + Enter on it) brings the layer into view instead
+  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); eyeSweep(l); });
+  eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
   name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
@@ -246,7 +247,7 @@ function eyeSweep(first) {
     if (l.visible === want) return;
     l.visible = want;
     const row = [...lyList.children].find(r => r.dataset.id === l.id);
-    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = want ? 'Hide' : 'Show'; } }
+    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = (want ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)'; } }
     draw();
   };
   put(first);
