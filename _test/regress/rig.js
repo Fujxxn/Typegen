@@ -493,6 +493,8 @@
       need(document.title.startsWith('• '), 'essentials: no unsaved dot in the title: ' + document.title);
       essCentreGlyph(); await wait(50);
       need(T.G().cells.has('4,-1') && !T.G().cells.has('0,-1'), 'essentials: centre did not move the cells: ' + [...T.G().cells].slice(0, 3));
+      runAct('fit'); await wait(50);      // right-click › Fit width to shape (glyphInkBounds, app-glyph.js)
+      need(T.G().cells.has('0,-1') && T.G().adv === 3, 'essentials: fit width left cells ' + [...T.G().cells].slice(0, 3) + ' width ' + T.G().adv);
       answer = 'B'; essDuplicateGlyph(); await wait(50);
       need(T.curCp === 66 && T.font.glyphs[66].cells.size === 16, 'essentials: duplicate went to ' + T.curCp);
       answer = 'U+00E9'; essGoTo(); await wait(50);
