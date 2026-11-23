@@ -1,7 +1,9 @@
 /* ============================================================
    Seed library
    Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry
-   (BR.SEED_LIBS in brushes.js), so a library registered there shows up here without any change to this file.
+   (BR.SEED_LIBS in brushes.js), so a library registered there shows up here without any change to this file; so does
+   one registered only by an engine a brush is locked to (a fork's own SEED_LIBS rows, e.g. Ribbed's anatomy).
+     - a library drawn 'sample' draws its own cards (lib.sample), e.g. Ribbed's pairs and families on a short stroke
      - seeds chopped or traced out of the pictures are drawn as they were saved
      - structures rebuilt as recipes (Bramble, Spire, Marble) and Wing blade's pieces are drawn by the brush itself,
        on a sample stroke, and the piece is cut out of that drawing
@@ -247,7 +249,32 @@
     } catch (e) { /* the live count stands */ }
     return out;
   };
-  const isSampled = lib => lib.draw === 'motif' || lib.draw === 'marble' || lib.draw === 'wing';
+  // The libraries: the live engine's, plus any that only an engine a brush is locked to has (a fork can register its
+  // own, e.g. Ribbed's anatomy). Those are drawn and counted by that engine.
+  const allLibs = () => {
+    const libs = ((BR() && BR().SEED_LIBS) || []).slice(), ids = new Set(libs.map(l => l.id));
+    try {
+      const f = window.typegen && window.typegen.font, seen = new Set();
+      if (f && f.locks && window.Locks && Locks.engineFor) for (const k in f.locks) {
+        const l = f.locks[k], id = l && l.engine + '|' + l.data;
+        if (!l || seen.has(id)) continue;
+        seen.add(id);
+        const e = Locks.engineFor(l.engine, l.data);
+        for (const lib of (e && e.SEED_LIBS) || []) if (!ids.has(lib.id)) { ids.add(lib.id); libs.push({ ...lib, eng: e }); }
+      }
+    } catch (e) { /* the live list stands */ }
+    return libs;
+  };
+  // 'sample' libraries draw their own cards: lib.sample(design, index) -> { main, box } (page coordinates, y down)
+  function ownSample(lib, s, i) {
+    const key = 'own:' + lib.id + ':' + i;
+    if (sampleCache.has(key)) return sampleCache.get(key);
+    let crop = null;
+    try { const e = lib.eng || BR(); crop = e && e.seedQuiet ? e.seedQuiet(() => lib.sample(s, i)) : lib.sample(s, i); } catch (err) { crop = null; }
+    sampleCache.set(key, crop);
+    return crop;
+  }
+  const isSampled = lib => lib.draw === 'motif' || lib.draw === 'marble' || lib.draw === 'wing' || lib.draw === 'sample';
   const labelOf = (lib, s, i) => isSampled(lib) || lib.id === 'sigil.tapers' ? (s.name || s.id || 'plain') : '#' + i;
   const stateOf = (lib, s, i, U) => {
     if (lib.off && lib.off().includes(s.id)) return 'off';
@@ -281,6 +308,10 @@
         cards.forEach(c => paintCrop(c.cv, undefined));
         marbleSamples(found => cards.forEach(c => paintCrop(c.cv, found[c.s.id === 'drift' ? 'drift' : pre + c.s.id] || null)));
       } else if (lib.draw === 'wing') cards.forEach(c => paintCrop(c.cv, wingSample(lib, c.s)));
+      else if (lib.draw === 'sample') {           // one card at a time, so the window stays live while they draw
+        cards.forEach(c => paintCrop(c.cv, undefined));
+        let k = 0; const step = () => { if (!root || k >= cards.length) return; const c = cards[k++]; paintCrop(c.cv, ownSample(lib, c.s, c.i)); setTimeout(step, 0); }; setTimeout(step, 0);
+      }
       else { let k = 0; const step = () => { const end = Math.min(cards.length, k + 60); for (; k < end; k++) paintSeed(cards[k].cv, lib.draw, cards[k].s); if (k < cards.length) requestAnimationFrame(step); }; requestAnimationFrame(step); }
     };
     if (observer) observer.observe(sec);
@@ -297,7 +328,7 @@
   const designHits = (lib, q) => isSampled(lib) || lib.id === 'sigil.tapers' ? (lib.get() || []).filter((s, i) => labelOf(lib, s, i).toLowerCase().includes(q)).length : 0;
 
   function render() {
-    const main = root.querySelector('.seedlib-main'), nav = root.querySelector('.seedlib-nav'), U = used(), libs = (BR() && BR().SEED_LIBS) || [];
+    const main = root.querySelector('.seedlib-main'), nav = root.querySelector('.seedlib-nav'), U = used(), libs = allLibs();
     const q = query.trim().toLowerCase();
     main.innerHTML = ''; nav.innerHTML = '';
     if (observer) observer.disconnect();
@@ -428,6 +459,7 @@
       if (lib.draw === 'motif') motifSamples(lib.sty, lib.get().map(m => m.id), found => paintCrop(cv, found[s.id] || null, 30));
       else if (lib.draw === 'marble') { const pre = lib.id === 'marble.cells' ? 'cell:' : lib.id === 'marble.threads' ? 'thread:' : lib.id === 'marble.holes' ? 'hole:' : 'strand:'; marbleSamples(found => paintCrop(cv, found[s.id === 'drift' ? 'drift' : pre + s.id] || null, 30)); }
       else if (lib.draw === 'wing') paintCrop(cv, wingSample(lib, s), 30);
+      else if (lib.draw === 'sample') paintCrop(cv, ownSample(lib, s, i), 30);
       else paintSeed(cv, lib.draw, s, 30);
     });
   }
@@ -467,7 +499,7 @@
       else close();
     } else if (e.key === '/' && !inField) { e.preventDefault(); search.focus(); search.select(); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !inField && !query.trim() && !root.querySelector('.seedlib-big')) {      // up / down: the next brush
-      const names = [...new Set(((BR() && BR().SEED_LIBS) || []).map(l => l.brush))], i = names.indexOf(curBrush);
+      const names = [...new Set(allLibs().map(l => l.brush))], i = names.indexOf(curBrush);
       const j = Math.max(0, Math.min(names.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
       if (j !== i) { e.preventDefault(); pickBrush(names[j]); }
     }

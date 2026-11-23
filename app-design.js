@@ -301,7 +301,7 @@ function paintLayer(c, l, forExport, plain) {
       shadowOff();                      // (one shadow, under the outline)
     }
     const mi = matImage(l);
-    if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
+    if (mi) paintMat(c, mi);
     else { c.fillStyle = l.color || '#111111'; growFill(c, gr, () => { c.fill(p, 'nonzero'); if (gr && gr.add) c.fill(gr.add, 'nonzero'); }); }
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
@@ -318,7 +318,7 @@ function paintLayer(c, l, forExport, plain) {
         shadowOff();
       }
       const mi = matImage(l);
-      if (mi) c.drawImage(mi.canvas, mi.x0, mi.y0, mi.canvas.width / mi.ppu, mi.canvas.height / mi.ppu);
+      if (mi) paintMat(c, mi);
       else growFill(c, gr, () => {
         textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
         if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
@@ -452,8 +452,50 @@ function renderLayerMat(l) {
   const baked = !gr && l.kind === 'ink' && l.paths.some(p => p.grow) ? l.paths.filter(p => p.grow) : null;
   const extra = gr ? { heightOps: growOpsPx(gr.paths, m.x0, m.y0, ppu), detail: det && det.on ? det : null }
     : baked ? { heightOps: growOpsPx(baked, m.x0, m.y0, ppu), detail: l.material.detail || null } : undefined;
-  m.g.putImageData(new ImageData(TGMaterial.shade(m.alpha, m.w, m.h, ppu, l.material, extra), m.w, m.h), 0, 0);
-  return { key, want, canvas: m.canvas, x0: m.x0, y0: m.y0, ppu };
+  const px = TGMaterial.shade(m.alpha, m.w, m.h, ppu, l.material, extra);
+  m.g.putImageData(new ImageData(px, m.w, m.h), 0, 0);
+  return { key, want, canvas: m.canvas, x0: m.x0, y0: m.y0, ppu, refract: px.refract || null };
+}
+// A material picture onto c. Liquid first draws what is already on c under it, bent through the water (TGMaterial.refractOver):
+// c's pixels are read back into the picture's own grid (any zoom, pan or turn), moved by the water's offsets, cut to the water.
+// Reading the canvas back is slow, so the bent picture is kept per target canvas and made again only when the view moved or
+// what lies behind the water changed (a 48 x 48 sample of it, hashed); while something is dragged the last one is reused.
+// Small targets (layer thumbnails) draw the water without it.
+const fpCan = document.createElement('canvas'); fpCan.width = fpCan.height = 48;
+function behindPrint(c, mi, dw, dh) {
+  const T = c.getTransform(), p = [[mi.x0, mi.y0], [mi.x0 + dw, mi.y0], [mi.x0, mi.y0 + dh], [mi.x0 + dw, mi.y0 + dh]].map(([x, y]) => T.transformPoint(new DOMPoint(x, y)));
+  const x0 = Math.max(0, Math.floor(Math.min(...p.map(q => q.x)))), y0 = Math.max(0, Math.floor(Math.min(...p.map(q => q.y))));
+  const x1 = Math.min(c.canvas.width, Math.ceil(Math.max(...p.map(q => q.x)))), y1 = Math.min(c.canvas.height, Math.ceil(Math.max(...p.map(q => q.y))));
+  if (x1 <= x0 || y1 <= y0) return 'off';
+  const g = fpCan.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, 48, 48); g.drawImage(c.canvas, x0, y0, x1 - x0, y1 - y0, 0, 0, 48, 48);
+  const d = g.getImageData(0, 0, 48, 48).data; let hsh = 2166136261;
+  for (let i = 0; i < d.length; i++) hsh = Math.imul(hsh ^ d[i], 16777619);
+  return [T.a, T.b, T.c, T.d, T.e, T.f].map(v => v.toFixed(3)).join(',') + '|' + (hsh >>> 0);
+}
+function paintMat(c, mi) {
+  const W = mi.canvas.width, H = mi.canvas.height, dw = W / mi.ppu, dh = H / mi.ppu;
+  if (mi.refract && mi.refract.w === W && mi.refract.h === H && c.canvas.width * c.canvas.height >= 40000) {
+    try {
+      const bents = mi.bents || (mi.bents = new WeakMap());
+      let e = bents.get(c.canvas);
+      if (!e) bents.set(c.canvas, e = { can: document.createElement('canvas'), key: '' });
+      const bent = e.can, key = drag && e.key ? e.key : behindPrint(c, mi, dw, dh);
+      if (key !== e.key) {
+        e.key = key;
+        if (bent.width !== W || bent.height !== H) { bent.width = W; bent.height = H; }
+        const g = bent.getContext('2d', { willReadFrequently: true });
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+        // picture px <- units <- device px: the inverse of c's transform, then units to picture px
+        g.setTransform(new DOMMatrix([mi.ppu, 0, 0, mi.ppu, -mi.x0 * mi.ppu, -mi.y0 * mi.ppu]).multiply(c.getTransform().inverse()));
+        g.drawImage(c.canvas, 0, 0);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.putImageData(new ImageData(TGMaterial.refractOver(g.getImageData(0, 0, W, H).data, mi.refract), W, H), 0, 0);
+      }
+      c.save(); c.shadowColor = 'transparent'; c.drawImage(bent, mi.x0, mi.y0, dw, dh); c.restore();
+    } catch (e) { /* (a canvas that cannot be read back: the water is drawn without its distortion) */ }
+  }
+  c.drawImage(mi.canvas, mi.x0, mi.y0, dw, dh);
 }
 // a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
 const scratchOf = new WeakMap();

@@ -80,8 +80,8 @@ test('light height: unset is the old 50 degrees exactly; a higher light brighten
 const crypto = require('node:crypto');
 const ringBar = () => { const W2 = 140, H2 = 90, a = new Uint8ClampedArray(W2 * H2); for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) { const r = Math.hypot(x - 70, y - 45); if (Math.abs(r - 30) <= 9 || (y > 40 && y < 50 && x > 20 && x < 120)) a[y * W2 + x] = 255; } return a; };
 const sha = px => crypto.createHash('sha1').update(Buffer.from(px)).digest('hex').slice(0, 16);
-// recorded from material.js before the Growth surfaces were added
-const GOLDEN = { chrome: 'e3e12871173382ce', liquid: '5d751ed5e8d4478a', plastic: 'a65b716f4f434195', polycarbon: '3763574137564f41', pencil: '3ab5d5505fd1eb44' };
+// recorded from material.js before the Growth surfaces were added (liquid left out: it became clear water on purpose)
+const GOLDEN = { chrome: 'e3e12871173382ce', plastic: 'a65b716f4f434195', polycarbon: '3763574137564f41', pencil: '3ab5d5505fd1eb44' };
 test('no extra, no stipple: every existing material renders as before', () => {
   for (const t of Object.keys(GOLDEN)) assert.equal(sha(M.shade(ringBar(), 140, 90, 20, { ...M.PRESETS[t], type: t })), GOLDEN[t], t);
 });
@@ -127,4 +127,71 @@ test('padFor: 1.2 for the old materials, more for glow and reach', () => {
   assert.equal(M.padFor({ type: 'chrome' }, 0), 1.2);
   assert.ok(M.padFor({ type: 'gel', glow: 0.6 }, 0) > 1.2);
   assert.ok(M.padFor({ type: 'chrome' }, 3) >= 3);
+});
+
+/* ----- Liquid (clear water), Gel (jelly), Acrylic ----- */
+test('liquid is clear water: see-through inside, dark at its edge; gel is nearly solid', () => {
+  const a = bars(), tint = { tint: '#1ed82a' }, water = M.shade(a, W, H, 30, mat('liquid', tint)), gel = M.shade(a, W, H, 30, mat('gel', tint));
+  const al = (o, x, y) => o[at(x, y) * 4 + 3];
+  assert.ok(al(water, 100, 80) < 120, 'water middle alpha ' + al(water, 100, 80));
+  assert.ok(al(gel, 100, 80) > 200, 'gel middle alpha ' + al(gel, 100, 80));
+  const lum = (o, x, y) => { const i = at(x, y) * 4; return o[i] + o[i + 1] + o[i + 2]; };
+  assert.ok(lum(water, 100, 49) < 200 && al(water, 100, 49) > 120, 'water edge dark ' + lum(water, 100, 49) + ' alpha ' + al(water, 100, 49));
+});
+test('acrylic: pale see-through face, walls past the ink away from the light, keeps hue', () => {
+  const a = bars(), o = M.shade(a, W, H, 30, mat('acrylic', { tint: '#86e01a', light: -Math.PI / 2 }));   // light from above: walls go down
+  const al = (x, y) => o[at(x, y) * 4 + 3];
+  assert.ok(al(100, 80) > 40 && al(100, 80) < 160, 'face alpha ' + al(100, 80));
+  assert.ok(al(100, 112) > 120, 'wall under the thick bar ' + al(100, 112));
+  assert.equal(al(100, 8), 0, 'nothing above (toward the light)');
+  const i = at(100, 112) * 4; assert.ok(o[i + 1] > o[i] && o[i + 1] > 1.5 * o[i + 2], 'green wall ' + [o[i], o[i + 1], o[i + 2]]);
+  assert.ok(M.padFor({ type: 'acrylic' }, 0) >= 1.2);
+});
+test('gel and bone keep their part heights (a non-water material must not rebuild the plain height map)', () => {
+  const plain = M.shade(crossMask(), 120, 120, 20, { ...M.PRESETS.gel, type: 'gel' }), parts = M.shade(crossMask(), 120, 120, 20, { ...M.PRESETS.gel, type: 'gel' }, { heightOps: crossOps() });
+  assert.notEqual(sha(plain), sha(parts));
+});
+test('liquid: an offset map for the backdrop, pointing inward (a lens); none at distortion 0', () => {
+  const a = bars(), o = M.shade(a, W, H, 30, mat('liquid')), r = o.refract;
+  assert.ok(r && r.w === W && r.h === H, 'refract map');
+  assert.ok(r.dy[at(100, 60) ] > 0.5 && r.dy[at(100, 100)] < -0.5, 'toward the middle: ' + r.dy[at(100, 60)] + ' ' + r.dy[at(100, 100)]);
+  assert.equal(M.shade(a, W, H, 30, mat('liquid', { refract: 0 })).refract, undefined);
+  const src = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) { src[i * 4] = (i % W) & 255; src[i * 4 + 3] = 255; }
+  const bent = M.refractOver(src, r);
+  assert.equal(bent[at(100, 5) * 4 + 3], 0, 'nothing outside the water');
+  assert.ok(bent[at(100, 80) * 4 + 3] > 200, 'inside: the backdrop');
+});
+test('thin film tints only a little, and only with the toggle', () => {
+  const a = bars(), off = M.shade(a, W, H, 30, mat('liquid')), on = M.shade(a, W, H, 30, mat('liquid', { film: true }));
+  assert.notEqual(sha(off), sha(on));
+  let most = 0; for (let i = 0; i < W * H; i++) if (off[i * 4 + 3]) for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs(on[i * 4 + c] - off[i * 4 + c]));
+  assert.ok(most < 70, 'subtle: largest change ' + most);
+});
+test('liquid: no dark blot where one letter\'s own strokes meet (only joins between separate pieces mirror the dark room)', () => {
+  const a = new Uint8ClampedArray(W * H);      // a V: two strokes of one piece meeting at a sharp inner corner
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.min(Math.abs((x - 100) - (y - 100) * 0.6), Math.abs((x - 100) + (y - 100) * 0.6)); if (d < 9 && y > 15 && y < 105) a[y * W + x] = 255; }
+  const o = M.shade(a, W, H, 30, mat('liquid', { refract: 0 }));
+  let dark = 0; for (let y = 60; y < 100; y++) for (let x = 85; x < 116; x++) { const i = (y * W + x) * 4; if (o[i + 3] > 200 && o[i] + o[i + 1] + o[i + 2] < 150) dark++; }
+  assert.ok(dark < 25, 'dark pixels in the crotch: ' + dark);
+});
+test('real materials: each renders inside the ink, keeps its colour, and has a texture', () => {
+  const a = bars();
+  for (const t of Object.keys(M.REAL)) {
+    const o = M.shade(a, W, H, 30, mat(t));
+    for (let i = 0; i < a.length; i++) {
+      if (!a[i]) assert.equal(o[i * 4 + 3], 0, t + ' paints outside the ink');
+      else if (t !== 'jade') assert.equal(o[i * 4 + 3], a[i], t + ' alpha');
+    }
+    // texture: neighbouring pixels along the thick bar's flat-lit middle row differ (a plain dome would be smooth)
+    let rough = 0; for (let x = 30; x < 170; x++) rough += Math.abs(o[at(x, 80) * 4 + 1] - o[at(x + 1, 80) * 4 + 1]);
+    assert.ok(rough > 20, t + ' texture ' + rough);
+    const red = M.shade(a, W, H, 30, mat(t, { tint: '#d01010' }));
+    let r = 0, g = 0; for (let i = 0; i < a.length; i++) if (a[i]) { r += red[i * 4]; g += red[i * 4 + 1]; }
+    assert.ok(r > 1.3 * g, `${t} keeps a red tint: r ${r} g ${g}`);
+  }
+});
+test('real materials: texture scale changes the pattern; same input same picture', () => {
+  const a = bars(), s = x => sha(M.shade(a, W, H, 30, mat('marble', { scale: x })));
+  assert.equal(s(0.5), s(0.5));
+  assert.notEqual(s(0.2), s(0.8));
 });

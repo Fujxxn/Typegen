@@ -479,6 +479,49 @@
       none('the catalogue (list)');
       click($('#brushHud .bh-view button[data-view=grid]')); await wait(300);
       res.ok = true;
+    } else if (scene === 'essentials') {
+      // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
+      const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
+      window.download = (data, name, type) => { if (essGrab) return dl(data, name, type); got.push({ name, type, size: data.size || data.length }); };      // (a caught picture still goes to app-essentials.js)
+      const P = window.prompt; let answer = '';
+      window.prompt = () => answer;
+      T.setMode('font'); await wait(200);
+      T.selectGlyph(65);
+      const g = T.G(); T.checkpoint(); g.cells.clear(); g.strokes = []; g.paths = []; g.adv = 10;
+      for (let r = -8; r < 0; r++) { g.cells.add('0,' + r); g.cells.add('1,' + r); }
+      T.refresh();
+      need(document.title.startsWith('• '), 'essentials: no unsaved dot in the title: ' + document.title);
+      essCentreGlyph(); await wait(50);
+      need(T.G().cells.has('4,-1') && !T.G().cells.has('0,-1'), 'essentials: centre did not move the cells: ' + [...T.G().cells].slice(0, 3));
+      answer = 'B'; essDuplicateGlyph(); await wait(50);
+      need(T.curCp === 66 && T.font.glyphs[66].cells.size === 16, 'essentials: duplicate went to ' + T.curCp);
+      answer = 'U+00E9'; essGoTo(); await wait(50);
+      need(T.curCp === 0xe9 && T.font.glyphs[0xe9], 'essentials: go to landed on ' + T.curCp);
+      const sheet = essGlyphSheet();
+      need(sheet && sheet.width > 100 && sheet.height > 100, 'essentials: no glyph sheet');
+      essExportSheet(); await wait(300);
+      await lim(essSnapshot('manual', true), 'snapshot');
+      const snaps = await lim(essSnapList(), 'list');
+      need(snaps.length >= 1 && snaps[0].kind === 'manual', 'essentials: no snapshot stored');
+      T.font.glyphs[66].cells.clear();
+      T.openProject(snaps[0].data, {}); await wait(100);
+      need(T.font.glyphs[66] && T.font.glyphs[66].cells.size === 16, 'essentials: the snapshot did not restore glyph B');
+      T.setMode('design'); await wait(200);
+      const d = T.G(); T.checkpoint(); for (let c = 0; c < 6; c++) d.cells.add(c + ',-3'); T.refresh(); await wait(100);
+      await lim(essExportAs('image/jpeg', 'jpg'), 'jpeg'); await wait(500);
+      await lim(essExportAs('image/webp', 'webp'), 'webp'); await wait(500);
+      res.downloads = got;
+      need(got.some(x => /-glyphs\.png$/.test(x.name)), 'essentials: no glyph sheet download');
+      need(got.some(x => x.type === 'image/jpeg' && x.size > 0), 'essentials: no JPEG download');
+      need(got.some(x => x.type === 'image/webp' && x.size > 0), 'essentials: no WebP download: ' + $('#toast').textContent);
+      const before = T.hist.length;
+      essHistoryMenu(100, 100); await wait(50);
+      const items = $$('#pop button .ml').map(e => e.textContent);
+      need(items.includes('Undo 2 steps'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
+      click([...$$('#pop button')].find(b => b.textContent.includes('Undo 2 steps'))); await wait(100);
+      need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
+      window.download = dl; window.prompt = P;
+      res.ok = true;
     } else if (scene === 'toast') {
       // the first locked key that draws with the current code raises one toast a session
       const TEXT = 'Some locked brushes are drawing with the current code. See Edit › Preferences › Brush locks.', t = () => $('#toast');
@@ -579,6 +622,88 @@
       need(o.design.layers.length === 4, 'the project file has ' + o.design.layers.length + ' layers');
       T.setTool('move'); T.selectLayer(T.design.layers[2].id);
       T.view.z = 30; T.view.x = 640 - 200; T.view.y = 400; T.refresh();
+      res.ok = true;
+    } else if (scene === 'liquid-text') {
+      // Liquid on a text block like a user's poster: a big word and two small lines (look review with --shots; no dark
+      // spots between neighbouring letters, clear insides)
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 34; v.x = 60; v.y = 120;
+      const mk = (text, size, y) => { const t = T.newTextLayer(text, 0, y); t.size = size; t.weight = 500; T.insertLayer(t); return t; };
+      const ls = [mk('ashiza', 7, 0), mk('razik is best friend poli', 2.2, 7.5), mk('saanam adipoli charakk', 2.2, 10.3)];
+      for (const l of ls) T.setLayer(l.id, { material: { type: 'liquid', depth: 0.6, light: -0.8, ...TGMaterial.PRESETS.liquid, film: true } });
+      T.refresh();
+      for (let t = 0; t < 8000 && !ls.every(l => T.matImage(l) && T.matImage(l).canvas); t += 25) await wait(25);
+      T.refresh(); await wait(100); T.refresh(); await wait(100);
+      res.mats = ls.map(l => { const m = T.matImage(l); return m ? [m.canvas.width, m.canvas.height, +m.ppu.toFixed(1)] : null; });
+      res.ok = res.mats.every(Boolean);
+    } else if (scene === 'real-mat') {
+      // the ten real materials (shadeReal, material.js): every button in the Material window gives the layer that material and
+      // a picture; Texture scale shows (Metalness hides) for them; Properties lists them; scale is kept in the project file
+      const need = (ok, msg) => { if (!ok) throw new Error('real-mat: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 34; v.x = 420; v.y = 400;
+      const ink = T.G(); ink.strokes.push({ w: 3.2, pts: [-8, 2, -4, -3, 0, 2, 4, -3, 8, 2] }, { w: 2, pts: [-8, 4.5, 8, 4.5] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink'); T.selectLayer(il.id);
+      togglePanel('material', true); syncMaterial(); await wait(50);
+      const real = Object.keys(TGMaterial.REAL);
+      need(real.length === 10, 'REAL lists ' + real.length);
+      res.buttons = real.filter(t => $(`#matSeg button[data-mat="${t}"]`)).length;
+      need(res.buttons === 10, 'Material window has ' + res.buttons + ' of the ten');
+      res.pics = {};
+      for (const t of real) {
+        $(`#matSeg button[data-mat="${t}"]`).click(); T.refresh();
+        const l = T.design.layers.find(x => x.id === il.id);
+        need(l.material.type === t, 'button ' + t + ' gave ' + l.material.type);
+        for (let k = 0; k < 6000 && !(T.matImage(l) && T.matImage(l).canvas); k += 25) await wait(25);
+        const mi = T.matImage(l); need(mi && mi.canvas, 'no material picture for ' + t);
+        const d = mi.canvas.getContext('2d').getImageData(0, 0, mi.canvas.width, mi.canvas.height).data; let r = 0, b = 0, nn = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; b += d[i + 2]; nn++; }
+        res.pics[t] = nn ? [Math.round(r / nn), Math.round(b / nn)] : null;
+        need(nn > 100, t + ' picture is empty');
+        need(!$('[data-mat-k="scale"]').closest('.row').hidden && $('[data-mat-k="metal"]').closest('.row').hidden, t + ': scale row hidden or metal row shown');
+      }
+      need(res.pics.gold[0] > res.pics.gold[1] + 30, 'gold is not warm ' + res.pics.gold);
+      $('#matSeg button[data-mat="chrome"]').click(); syncMaterial();
+      need($('[data-mat-k="scale"]').closest('.row').hidden, 'Texture scale shows on chrome');
+      $('#matSeg button[data-mat="walnut"]').click();
+      const sc = $('[data-mat-k="scale"]'); sc.value = 0.3; sc.dispatchEvent(new Event('input')); sc.dispatchEvent(new Event('change'));
+      const o = JSON.parse(T.projectJSON()), sl = o.design.layers.find(x => x.id === il.id);
+      need(sl.material.type === 'walnut' && Math.abs(sl.material.scale - 0.3) < 1e-6, 'project file material ' + JSON.stringify(sl.material));
+      res.saved = { type: sl.material.type, scale: sl.material.scale };
+      for (let k = 0; k < 6000 && !(T.matImage(il) && T.matImage(il).canvas); k += 25) await wait(25);
+      T.refresh(); await wait(100);
+      res.ok = true;
+    } else if (scene === 'liquid') {
+      // Liquid's distortion (paintMat, app-design.js): what is behind the water is drawn bent through it; Thin film tints it a little
+      const need = (ok, msg) => { if (!ok) throw new Error('liquid: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const v = T.view; v.z = 30; v.x = 520; v.y = 420;
+      const ink = T.G(); ink.strokes.push({ w: 4, pts: [-7, 0, 7, 0] }); T.refresh();
+      const il = T.design.layers.find(l => l.kind === 'ink');
+      const tl = T.newTextLayer('EEEEEE', -9, -3); tl.size = 5; tl.color = '#111111'; T.insertLayer(tl);
+      const L = T.design.layers; L.splice(L.indexOf(tl), 1); L.unshift(tl); T.refresh();      // (the text behind the water)
+      const region = () => { const d = $('#cv').getContext('2d').getImageData(Math.round((v.x - 9.5 * v.z) * devicePixelRatio), Math.round((v.y - 2.6 * v.z) * devicePixelRatio), Math.round(19 * v.z * devicePixelRatio), Math.round(5.2 * v.z * devicePixelRatio)).data; return d; };      // (the whole stroke and its rim)
+      const shot = async m => {
+        T.setLayer(il.id, { material: { type: 'liquid', depth: 0.6, light: -0.8, ...TGMaterial.PRESETS.liquid, ...m } }); T.refresh();
+        for (let t = 0; t < 4000 && !(T.matImage(il) && T.matImage(il).canvas); t += 25) await wait(25);
+        need(T.matImage(il) && T.matImage(il).canvas, 'no material picture for ' + JSON.stringify(m));
+        lastMi = T.matImage(il); T.refresh(); await wait(80); T.refresh(); await wait(80);
+        const d = region(); res.shots = (res.shots || []).concat([{ m, refract: !!lastMi.refract, sum: d.reduce((a, b) => a + b, 0) }]); return d;
+      };
+      let lastMi = null;
+      const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (a.length / 4); };
+      const flat = await shot({ refract: 0 }), bent = await shot({ refract: 1 }), film = await shot({ refract: 1, film: true });
+      res.liquid = { bend: +diff(flat, bent).toFixed(2), film: +diff(bent, film).toFixed(2), mat: [lastMi.canvas.width, lastMi.canvas.height], bentMap: !!lastMi.refract };
+      need(res.liquid.bend > 4, 'the text behind does not bend: ' + res.liquid.bend);
+      // the bent picture is kept: redraws with nothing changed do not read the canvas back again; moving the view does
+      const orig = TGMaterial.refractOver; let calls = 0; TGMaterial.refractOver = (...q) => { calls++; return orig(...q); };
+      await wait(300); calls = 0;
+      for (let k = 0; k < 4; k++) { draw(); await wait(120); }      // (plain redraws: T.refresh would empty the drawing caches and make a new material picture)
+      const still = calls; v.x += 37; draw(); await wait(300); const moved = calls - still;
+      TGMaterial.refractOver = orig;
+      res.liquid.recompute = { still, moved };
+      need(still === 0 && moved >= 1, 'bent picture cache: ' + JSON.stringify(res.liquid.recompute));
+      need(res.liquid.film > 0.05 && res.liquid.film < 12, 'thin film not subtle: ' + res.liquid.film);
       res.ok = true;
     } else if (scene === 'growth') {
       // Growth (growth.js, app-growth.js): parts grown from an ink layer's and a text layer's skeleton join the layer's shape
@@ -946,7 +1071,7 @@
         const t = pnl.querySelector('.p-title');
         need(t && t.querySelector('svg') && !shownWords(t), pnl.id + ': the title shows "' + (t && shownWords(t)) + '"');
         for (const r of pnl.querySelectorAll('.row')) if (seen(r)) need(!shownWords(r), pnl.id + ': a row shows "' + shownWords(r) + '"');
-        for (const sb of pnl.querySelectorAll('.seg button')) need(sb.querySelector('svg') && !shownWords(sb), pnl.id + ': a button shows "' + shownWords(sb) + '"');
+        for (const sb of pnl.querySelectorAll('.seg button')) need(sb.querySelector('svg, img.mat-thumb') && !shownWords(sb), pnl.id + ': a button shows "' + shownWords(sb) + '" and no icon');      // (material buttons show a rendered thumbnail, matSegThumbs)
       }
       if (lettering) for (const l of $$('#wordChip label')) need(!shownWords(l), 'word chip: "' + shownWords(l) + '"');
       res.panels = panels.map(x => x.id);
@@ -2440,8 +2565,8 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG'] : ['Export PNG', 'Export SVG'])],
-        edit: ['Undo', 'Redo', 'Preferences…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Transform mode'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),

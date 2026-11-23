@@ -53,7 +53,7 @@ test('sanitizePiece', () => {
   const ss = a => (Array.isArray(a) ? a : []), ok = p => { assert.ok(Array.isArray(p.letters)); assert.equal(typeof p.text, 'string'); assert.ok(p.material.type); };
   ok(L.sanitizePiece(null, ss, ss));
   ok(L.sanitizePiece({ letters: 'x' }, ss, ss));
-  const p = L.sanitizePiece({ text: 'AB', letters: [{ ch: 'AB', x: NaN }, { ch: 'B', x: 1e9, sx: 0, w: 6 }], material: { type: 'gold', tint: 'red' } }, ss, ss);
+  const p = L.sanitizePiece({ text: 'AB', letters: [{ ch: 'AB', x: NaN }, { ch: 'B', x: 1e9, sx: 0, w: 6 }], material: { type: 'unobtainium', tint: 'red' } }, ss, ss);
   ok(p);
   assert.deepEqual(p.letters.map(l => l.ch), ['A', 'B']);      // the bad letter is dropped, then the text is honoured
   assert.equal(p.letters[1].x, 2000);

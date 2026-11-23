@@ -3,5 +3,5 @@
 window.TG_FORKS = {
  "ribcage|claws": { from: "03295b3724d5f9d1", to: "fork-ribcage-claws-1" },
  "ribcage|mixed": { from: "03295b3724d5f9d1", to: "fork-ribcage-mixed-1" },
- "ribcage|spines": { from: "03295b3724d5f9d1", to: "fork-ribcage-spines-1" }
+ "ribcage|spines": { from: "8e99a245dd300502", to: "fork-ribcage-spines-2" }
 };

@@ -100,12 +100,12 @@
   "hash": "5f8543189f0372be"
  },
  "rib-spines": {
-  "n": 2283,
-  "hash": "0e5d20940251ba6b"
+  "n": 1194,
+  "hash": "f4728721d4678180"
  },
  "rib-mixed": {
-  "n": 778,
-  "hash": "aee5ec1433a77f9b"
+  "n": 764,
+  "hash": "87b225096cf001cc"
  },
  "rib-default-nosty": {
   "n": 904,
