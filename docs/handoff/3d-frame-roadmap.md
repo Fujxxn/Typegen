@@ -11,15 +11,15 @@ and checked against the installed Blender 5.2 where it can run headless. Files: 
 - N sidebar (item, extrude, material, scene, light, 3D cursor, view, object list)
 - From layer (extrude a drawing or text layer), .obj / .glb import, .glb export
 - H / Alt H, 3D cursor, Z / Shift Z wireframe, Ctrl C / V, Shade smooth / flat, metallic / roughness, sun light
+- Camera shot (Numpad 0, Ctrl Alt Numpad 0, Lock camera to view); Blender-style grid (adaptive, fading, in the view plane in orthographic axis views), Ctrl snapping onto it
+- Box select (drag on empty space, B; Shift adds, Ctrl takes away), pivot point (. : median, bounding box, 3D cursor, individual origins, active), glowing axis line during G / R / S (app-frame3d-select.js, app-frame3d-guides.js: plugins)
+- Shadows from the sun, an invisible ground that catches them, Photo match (other session: app-frame3d-match.js, photomatch.js)
 
 ## Next, in order
-1. Camera shot: the frame's picture from a set camera (Ctrl Alt Numpad 0 from view, Numpad 0 looks through), Lock camera to view
-2. Shadows from the sun, and a shadow catcher floor (shadow only, for 3D on a 2D design)
-3. Pictures as textured planes (a picture layer into the scene, Blender's Images as Planes)
-4. Box select (drag on empty space, B) and the pivot point (`.`: median, individual origins, 3D cursor, active)
-5. Live link: an object made from a layer follows that layer when it is redrawn
-6. Move / rotate / scale handles to drag (Blender's gizmos)
-7. Join, parent, apply transforms, origin to geometry (Ctrl J, Ctrl P, Ctrl A)
-8. Modifiers: Array, Mirror, Solidify
-9. Materials: emission and transparency
-10. Edit mode: points, edges, faces
+1. Pictures as textured planes (a picture layer into the scene, Blender's Images as Planes)
+2. Live link: an object made from a layer follows that layer when it is redrawn
+3. Move / rotate / scale handles to drag (Blender's gizmos)
+4. Join, parent, apply transforms, origin to geometry (Ctrl J, Ctrl P, Ctrl A)
+5. Modifiers: Array, Mirror, Solidify
+6. Materials: emission and transparency
+7. Edit mode: points, edges, faces

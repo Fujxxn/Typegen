@@ -2714,6 +2714,44 @@
       key('0', { code: 'Numpad0', location: 3, ctrlKey: true, altKey: true });
       need(f2().scene.inCam && Math.abs(f2().scene.camera.dist - F3D.cam.dist) < 1e-9 && T.hist.length === hc + 1, 'Ctrl Alt Numpad 0 did not set the camera from the view as one undo step');
       need(img() !== pic0, 'after setting the camera the picture did not change');
+      // box select (app-frame3d-select.js): drag from empty space selects what the box takes in, Ctrl takes away, a click on
+      // empty space clears, B then drag starts a box anywhere; the pivot point (.): Individual Origins turns each in place,
+      // 3D Cursor swings them round the cursor
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fb = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), ob = () => fb().scene.objects, elb = F3D.el, rb = elb.getBoundingClientRect();
+        f3dCursorSet([3, 0, 0], false); f3dAdd('sphere'); f3dCursorSet([0, 0, 0], false);
+        const P = (type, x, y, more = {}) => elb.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: rb.left + x, clientY: rb.top + y, pointerId: 11, ...more }));
+        const dragBox = (x0, y0, x1, y1, more) => { P('pointerdown', x0, y0, more); P('pointermove', (x0 + x1) / 2, (y0 + y1) / 2, more); P('pointermove', x1, y1, more); P('pointerup', x1, y1, more); };
+        F3D.sel.clear(); F3D.active = null; f3dChanged(false);
+        dragBox(2, 2, rb.width - 2, rb.height - 2);
+        need(F3D.sel.size === 2, 'a box over the whole frame selected ' + F3D.sel.size + ' of 2');
+        dragBox(2, 2, rb.width - 2, rb.height - 2, { ctrlKey: true });
+        need(F3D.sel.size === 0, 'Ctrl + box did not take them away');
+        const sc = TGCam3D.toScreen(F3D.cam, [3, 0, 0]);
+        dragBox(sc[0] + 10, sc[1] + 10, sc[0] - 10, sc[1] - 10);
+        need(F3D.sel.size === 1 && ob().find(o => F3D.sel.has(o.id)).type === 'sphere', 'a box round the sphere did not select only the sphere: ' + JSON.stringify({ sel: ob().filter(o => F3D.sel.has(o.id)).map(o => o.type), sphere: sc.slice(0, 2).map(Math.round), cube: TGCam3D.toScreen(F3D.cam, [0, 0, 0]).slice(0, 2).map(Math.round), cubeCorner: TGCam3D.toScreen(F3D.cam, [1, -1, 1]).slice(0, 2).map(Math.round) }));
+        P('pointerdown', 3, 3); P('pointerup', 3, 3);
+        need(F3D.sel.size === 0, 'a click on empty space did not clear the selection');
+        const c0b = TGCam3D.toScreen(F3D.cam, [0, 0, 0]);
+        key('b'); dragBox(c0b[0], c0b[1], c0b[0] + 12, c0b[1] + 12);
+        need(F3D.sel.size === 1 && ob().find(o => F3D.sel.has(o.id)).type === 'cube', 'B then a box starting on the cube did not box-select it');
+        // the pivot point
+        F3D.sel = new Set(ob().map(o => o.id)); F3D.active = ob()[0].id; f3dChanged(false);
+        key('.', { code: 'Period' }); await wait(20);
+        const ind = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].find(b => /Individual Origins/.test(b.textContent));
+        need(ind, 'the . key did not open the pivot menu'); ind.click(); await wait(20);
+        need(fb().scene.pivot === 'individual', 'Individual Origins was not kept');
+        const p0 = ob().map(o => o.pos.slice());
+        key('r'); key('z'); key('9'); key('0'); key('Enter');
+        need(ob().every((o, i) => o.pos.every((v, k) => Math.abs(v - p0[i][k]) < 1e-9)) && ob().every(o => Math.abs(o.rot[2] - Math.SQRT1_2) < 1e-9), 'Individual Origins: R Z 90 moved them or did not turn each');
+        fb().scene.pivot = 'cursor'; f3dCursorSet([0, 5, 0], false);
+        key('r'); key('z'); key('9'); key('0'); key('Enter');
+        const sp = ob().find(o => o.type === 'sphere').pos;
+        need(Math.hypot(sp[0] - 5, sp[1] - 8) < 1e-6, '3D Cursor pivot: the sphere did not swing round (0, 5): ' + sp);
+        const saved = JSON.parse(T.serialize()).design.layers.filter(l => l.kind === 'frame3d').pop();
+        need(saved.scene.pivot === 'cursor', 'the pivot point is not saved');
+      }
       f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
       F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
       // for the screenshot: a Move locked to X, its glowing axis line
