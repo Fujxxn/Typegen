@@ -59,9 +59,7 @@ function pmStart() {
   sc.background = null; sc.inCam = true; sc.camLock = true;
   for (const o of sc.objects) pmToGround(o, true);
   pmApply(L);
-  if (!F3D.side) f3dSideToggle();
-  F3D.sideTab = 'photo';
-  f3dChanged(); f3dSideSync();
+  f3dChanged(); pmShowSection();
   f3dHint('Drag the four corners onto a rectangle on the floor, then enter its size');
 }
 function pmStop() {
@@ -69,8 +67,7 @@ function pmStop() {
   const sc = f3dLayer().scene;
   delete sc.match; delete sc.ground;
   pmCache.delete(F3D.id);
-  if (F3D.sideTab === 'photo') F3D.sideTab = 'scene';
-  f3dChanged(); f3dSideSync();
+  f3dChanged(); f3dPropsSoon();
 }
 // a picture layer's menu: a new 3D frame over the picture, matched to it
 function pmFromPicture(pic) {
@@ -86,6 +83,36 @@ function pmFromPicture(pic) {
   pmStart();
   pmLightFromPicture();      // (a picture's own light colours, when it has loaded)
 }
+// a photo from a file, or dropped on the frame: it goes under the frame, as wide as the frame, and the frame takes the
+// photo's shape (same centre), so the photo fills it exactly; Photo match starts when it is off
+function pmUploadPick() {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*,.heic,.heif,.dng,.tif,.tiff' });
+  input.addEventListener('change', () => { if (input.files[0]) pmUpload(input.files[0]); });
+  input.click();
+}
+async function pmUpload(file) {
+  const l = f3dLayer() || selMedia();
+  if (!l || l.kind !== 'frame3d' || !file || !/^image\/|\.(heic|heif|dng|tiff?)$/i.test(file.type + ' ' + file.name)) return false;
+  const id = l.id;
+  if (F3D) f3dLeave();
+  selectLayer(id);
+  const before = new Set(font.design.layers.map(x => x.id));
+  await addMediaFiles([file], [l.x + l.w / 2, l.y + l.h / 2]);
+  const ls = font.design.layers, pic = ls.find(x => !before.has(x.id) && x.kind === 'media'), fr = layerById(id);
+  if (!pic || !fr) return false;
+  if (pic.media.type !== 'image') { toast('Photo match needs a still picture'); return false; }
+  const cx = fr.x + fr.w / 2, cy = fr.y + fr.h / 2, h = fr.w * pic.media.ph / pic.media.pw;
+  Object.assign(fr, { y: cy - h / 2, h });
+  Object.assign(pic, { x: fr.x, y: fr.y, w: fr.w, h });
+  ls.splice(ls.indexOf(pic), 1); ls.splice(ls.indexOf(fr), 0, pic);      // (just under the frame)
+  if (fr.scene.match) pmCache.delete(id);
+  selectLayer(id); renderLayers(); scheduleSave(); draw();
+  f3dEnter(fr);
+  if (!F3D || F3D.id !== id) return false;
+  if (!fr.scene.match) pmStart(); else { pmApply(fr); f3dChanged(); }
+  pmLightFromPicture();
+  return true;
+}
 const pmPicItem = l => l && l.kind === 'media' && l.media && l.media.type === 'image' && !l.locked && designing()
   && { label: 'Photo match: 3D ground…', hint: 'Pin a rectangle on the floor: 3D objects stand on it, with shadows', run: () => pmFromPicture(l) };
 // rest an object on the floor (only = lift it only when it sinks below)
@@ -99,7 +126,8 @@ function pmToGround(o, only) {
 const PM_LINE_COL = ['#ff7a7a', '#ff7a7a', '#62b0ff', '#62b0ff'];
 // the shot's rectangle in the frame's px (the full-screen view draws it inside a larger viewport: app-frame3d.js f3dShot)
 const pmShot = () => typeof f3dShot === 'function' ? f3dShot() : { x: 0, y: 0, w: F3D.el.clientWidth, h: F3D.el.clientHeight };
-const pmPinning = () => !!(F3D && F3D.side && F3D.sideTab === 'photo' && pmOn(f3dLayer()) && f3dLayer().scene.inCam !== false);
+// the pins show while the Photo match section is open in Properties, looking through the matched camera
+const pmPinning = () => !!(F3D && pmOn(f3dLayer()) && f3dLayer().scene.inCam !== false && layout.props && layout.props.open && !lyFolded.has('f3d-photo'));
 function pmHandles(m) {
   if (m.mode === 'lines') return (m.lines || []).flatMap((L, i) => L.map((p, j) => ({ p, li: i, ei: j })));
   return m.corners.map((p, i) => ({ p, ci: i }));
@@ -108,7 +136,7 @@ function pmEnsureLines(m) { if (!m.lines) m.lines = TGPhotoMatch.linesFromCorner
 // redrawn when anything it shows changes (pins, size, the sidebar's tab, the frame's size), checked every frame while inside
 function pmLoop() {
   if (!F3D) return;
-  const l = f3dLayer(), S = pmShot(), key = pmPinning() ? [JSON.stringify(l.scene.match), l.w / l.h, F3D.el.clientWidth, F3D.el.clientHeight, S.x, S.y, S.w, S.h, F3D.side ? F3D.side.offsetWidth : 0,
+  const l = f3dLayer(), S = pmShot(), key = pmPinning() ? [JSON.stringify(l.scene.match), l.w / l.h, F3D.el.clientWidth, F3D.el.clientHeight, S.x, S.y, S.w, S.h,
     JSON.stringify(F3D.pmHot || null), JSON.stringify(F3D.pmSun || null), JSON.stringify(l.scene.camera)].join('|') : '';
   if (key !== F3D.pmKey) { F3D.pmKey = key; pmOverlay(); }
   F3D.pmRaf = requestAnimationFrame(pmLoop);
@@ -126,14 +154,14 @@ function pmOverlay() {
   Object.assign(F3D.pmSvg.style, { left: S.x + 'px', top: S.y + 'px', width: W + 'px', height: H + 'px' });
   const P = p => [p[0] * W, p[1] * H], kx = W / l.w, ky = H / l.h, PX = p => [p[0] * kx, p[1] * ky];
   // lines and labels stop at the sidebar; the pins (drawn last, unclipped) show and take presses over it
-  const sideW = F3D.side ? F3D.side.offsetWidth : 0, clipW = Math.max(0, F3D.el.clientWidth - sideW - S.x);
+  const clipW = Math.max(0, F3D.el.clientWidth - S.x);
   let g = `<defs><clipPath id="pmClip"><rect x="${-S.x}" y="${-S.y}" width="${clipW + S.x}" height="${F3D.el.clientHeight}"/></clipPath></defs><g clip-path="url(#pmClip)">`;
   if (r) {
     const hz = TGPhotoMatch.horizon(r);
     if (hz) { const [a, b] = hz.map(PX); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ffb547" stroke-opacity=".8" stroke-dasharray="8 6"/>`; }
   }
   const C = s ? s.px.map(PX) : m.corners.map(P);
-  g += `<polygon points="${C.map(c => c.join(',')).join(' ')}" fill="rgba(255,161,51,.10)" stroke="#ffa133" stroke-width="${m.mode === 'lines' ? 1 : 1.6}" ${m.mode === 'lines' ? 'stroke-opacity=".45"' : ''}/>`;
+  g += `<polygon points="${C.map(c => c.join(',')).join(' ')}" fill="rgba(13,153,255,.10)" stroke="#0d99ff" stroke-width="${m.mode === 'lines' ? 1 : 1.6}" ${m.mode === 'lines' ? 'stroke-opacity=".45"' : ''}/>`;
   if (r && r.err > 2.5) g += `<polygon points="${r.proj.filter(Boolean).map(p => PX(p).join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="6 4"/>`;
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], lbl = (p, t, anchor = 'middle') => `<text x="${p[0]}" y="${p[1]}" fill="#fff" font-size="11" font-family="Inter, system-ui, sans-serif" text-anchor="${anchor}" dominant-baseline="middle" paint-order="stroke" stroke="rgba(0,0,0,.75)" stroke-width="3">${t}</text>`;
   const Wv = r ? r.W : m.W, Dv = r ? r.D : m.D, m1 = mid(C[0], C[1]), m2 = mid(C[1], C[2]);
@@ -149,7 +177,7 @@ function pmOverlay() {
   const hot = F3D.pmHot;
   if (!F3D.pmSun) for (const h of pmHandles(m)) {
     const [x, y] = P(h.p), on2 = hot && hot.li === h.li && hot.ei === h.ei && hot.ci === h.ci;
-    g += `<circle cx="${x}" cy="${y}" r="7" style="pointer-events:all;cursor:crosshair" fill="${on2 ? 'rgba(255,161,51,.45)' : 'rgba(20,20,20,.45)'}" stroke="${h.li != null ? PM_LINE_COL[h.li] : '#ffa133'}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="1.5" fill="#fff"/>`;
+    g += `<circle cx="${x}" cy="${y}" r="7" style="pointer-events:all;cursor:crosshair" fill="${on2 ? 'rgba(13,153,255,.45)' : 'rgba(20,20,20,.45)'}" stroke="${h.li != null ? PM_LINE_COL[h.li] : '#0d99ff'}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="1.5" fill="#fff"/>`;
     if (h.ci != null) g += lbl([x + 11, y - 11], String(h.ci + 1));
   }
   F3D.pmSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -172,7 +200,7 @@ function pmLoupe(e) {
   if (!lp) {
     lp = F3D.pmLoupe = document.createElement('canvas');
     lp.width = lp.height = 240;
-    Object.assign(lp.style, { position: 'absolute', width: '120px', height: '120px', borderRadius: '50%', border: '2px solid #ffa133', boxShadow: '0 6px 20px rgba(0,0,0,.5)', pointerEvents: 'none', zIndex: 6, background: '#000' });
+    Object.assign(lp.style, { position: 'absolute', width: '120px', height: '120px', borderRadius: '50%', border: '2px solid #0d99ff', boxShadow: '0 6px 20px rgba(0,0,0,.5)', pointerEvents: 'none', zIndex: 6, background: '#000' });
     cv.parentElement.appendChild(lp);
   }
   const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width), sx = (e.clientX - r.left) * k, sy = (e.clientY - r.top) * k, half = 15 * k;
@@ -181,7 +209,7 @@ function pmLoupe(e) {
   g.fillStyle = '#000'; g.fillRect(0, 0, 240, 240);
   g.drawImage(cv, sx - half, sy - half, half * 2, half * 2, 0, 0, 240, 240);
   if (F3D.vp && F3D.fit) g.drawImage(F3D.vp, sx - half - (F3D.el.offsetLeft - cv.offsetLeft) * k, sy - half - (F3D.el.offsetTop - cv.offsetTop) * k, half * 2, half * 2, 0, 0, 240, 240);
-  g.strokeStyle = '#ffa133'; g.lineWidth = 2; g.beginPath(); g.moveTo(120, 96); g.lineTo(120, 144); g.moveTo(96, 120); g.lineTo(144, 120); g.stroke();
+  g.strokeStyle = '#0d99ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(120, 96); g.lineTo(120, 144); g.moveTo(96, 120); g.lineTo(144, 120); g.stroke();
   const px = cv.offsetLeft + e.clientX - r.left, py = cv.offsetTop + e.clientY - r.top, up = py - 150 > cv.offsetTop;
   Object.assign(lp.style, { display: 'block', left: (px - 60) + 'px', top: (up ? py - 150 : py + 30) + 'px' });
 }
@@ -190,8 +218,7 @@ function pmLoupe(e) {
 // the sun is where the shadow's tip sees the top: its direction and height are set so 3D shadows fall like the picture's
 function pmSunStart() {
   if (!pmOn(f3dLayer())) return;
-  if (!F3D.side) f3dSideToggle();
-  F3D.sideTab = 'photo'; f3dSideSync();
+  pmShowSection();
   F3D.pmSun = { pts: [], hover: null };
   f3dHint('Sun from a shadow: click the foot of something upright in the picture (right-click: cancel)');
 }
@@ -226,7 +253,7 @@ function pmSunPointer(type, e, xy) {
   checkpoint();
   const sc = f3dLayer().scene, az = Math.atan2(d[1], d[0]) * 180 / Math.PI, el = Math.asin(d[2] / n) * 180 / Math.PI;
   sc.light = { ...(sc.light || {}), type: 'sun', azimuth: +az.toFixed(1), elevation: +Math.max(1, el).toFixed(1) };
-  f3dChanged(); f3dSideSync();
+  f3dChanged();
   f3dHint(`Sun set: ${az.toFixed(0)}° around, ${el.toFixed(0)}° high`);
   return true;
 }
@@ -283,59 +310,68 @@ function pmPointer(type, e, xy) {
   if (type === 'up' && F3D.pmDrag) {
     F3D.pmDrag = null; pmLoupe(null);
     try { F3D.el.releasePointerCapture(e.pointerId); } catch (err) { }
-    scheduleSave(); renderLayers(); f3dSideSync();
+    scheduleSave(); renderLayers();
     return true;
   }
   return false;
 }
 
 /* ---------------- the sidebar's Photo tab ---------------- */
-function pmSide(tab, kit) {
-  if (tab !== 'photo') return;
-  const { el, row, num, out } = kit, l = f3dLayer();
-  if (!pmOn(l)) {
-    out.push(el('h4', { textContent: 'Photo match' }),
-      el('div', { textContent: 'Fit this frame’s camera to the picture under it: 3D objects then stand on its floor, with shadows.', style: 'color:#999;margin:2px 0 6px;line-height:1.4' }),
-      row('', [btn('Start photo match', pmStart)]));
-    return;
-  }
-  const m = l.scene.match, s = pmSolve(l), r = s && s.r;
-  const btn = (t, fn) => el('button', { type: 'button', textContent: t, onclick: fn, title: t, style: 'height:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#3a3a3a;color:#e6e6e6;border:1px solid #4a4a4a;border-radius:3px;font:inherit;cursor:pointer' });
-  const setM = (k, after) => v => { const M = f3dLayer().scene.match; M[k] = v; if (after) after(M); pmApply(); };
-  const sel = (opts, value, onPick) => { const x = el('select', {}, opts.map(([v, t]) => el('option', { value: v, textContent: t }))); x.value = value; x.addEventListener('change', () => { checkpoint(); onPick(x.value); pmApply(); f3dChanged(); f3dSideSync(); pmOverlay(); }); return x; };
-  const chk = (value, onSet, title = '') => { const x = el('input', { type: 'checkbox', checked: !!value, title, style: 'width:14px;height:14px;margin:0;justify-self:start' }); x.addEventListener('change', () => { checkpoint(); onSet(x.checked); pmApply(); f3dChanged(); f3dSideSync(); pmOverlay(); }); return x; };
-  out.push(el('h4', { textContent: 'Floor' }));
-  out.push(row('Pin', [sel([['quad', 'Rectangle corners'], ['lines', 'Lines at right angles']], m.mode, v => { const M = f3dLayer().scene.match; M.mode = v; if (v === 'lines') pmEnsureLines(M); })]));
-  out.push(row('Width', [num(m.W, setM('W'), 0.05, 'W: 1 → 2 (metres)')]));
-  out.push(row('Depth', [num(r ? +r.D.toFixed(3) : m.D, setM('D', M => { M.lockD = true; }), 0.05, 'D: 2 → 3 (metres); typing it marks it known'), chk(m.lockD, v => { f3dLayer().scene.match.lockD = v; }, 'Depth known (otherwise it is solved)')]));
-  out.push(row('Scale by', [sel([['width', 'Width'], ['height', 'Camera height']], m.scaleBy, v => { f3dLayer().scene.match.scaleBy = v; })]));
-  if (m.scaleBy === 'height') out.push(row('Cam height', [num(m.camH, setM('camH'), 0.05, 'metres')]));
-  out.push(row('Focal', [chk(m.autoF, v => { f3dLayer().scene.match.autoF = v; }, 'Solve the focal length'), num(r && m.autoF ? +PM_view(r).fov.toFixed(1) : m.fov, setM('fov', M => { M.autoF = false; }), 0.5, 'vertical view (degrees); typing it fixes it')]));
-  if (r) {
-    const v = PM_view(r), errCol = r.err > 8 ? '#ff5d6c' : r.err > 2.5 ? '#ffb547' : '#6fd3a8';
-    const ro = (k, t, col) => el('div', { className: 'row one' }, [el('span', { textContent: k }), el('span', { textContent: t, style: col ? `color:${col}` : '' })]);
-    out.push(ro('Lens', `${v.lensFF.toFixed(0)} mm (35 mm film)`), ro('Camera', `${v.height.toFixed(2)} m up, ${v.tilt.toFixed(1)}° down`), ro('Fit', `${r.err.toFixed(1)} px off`, errCol));
-    let msg = '';
-    if (r.weak && r.err <= 2.5) msg = 'Seen nearly square-on: focal and depth trade off. Tick Depth known and type it, or untick Focal and type the view.';
-    if (r.err > 2.5) msg = `No floor rectangle${m.lockD ? ' of this size' : ''} fits these pins (dashed: the nearest).` + (r.infeasible ? ' A corner may sit on a curve rather than a right angle.' : '') + (m.mode === 'quad' ? ' Try Lines at right angles.' : '');
-    if (msg) out.push(el('div', { textContent: msg, style: 'color:#ffb547;margin:4px 0;line-height:1.4' }));
-  } else out.push(el('div', { textContent: 'These pins fit no camera above a floor.', style: 'color:#ffb547;margin:4px 0' }));
-  const S = l.scene, lt = S.light || {}, gr = S.ground || {};
-  const setL = k => v => { const sc = f3dLayer().scene; sc.light = { ...(sc.light || {}), type: 'sun', [k]: v }; };
-  const setG = (k, lo, hi) => v => { const sc = f3dLayer().scene; sc.ground = { ...(sc.ground || {}), [k]: Math.max(lo, Math.min(hi, v)) }; };
-  out.push(el('h4', { textContent: 'Sun and shadows' }));
-  out.push(row('Sun', [num(lt.azimuth ?? 35, setL('azimuth'), 5, 'around (degrees)'), num(lt.elevation ?? 50, v => setL('elevation')(Math.max(1, Math.min(90, v))), 2, 'height (degrees)')]));
-  out.push(row('', [btn('Sun from a shadow…', pmSunStart)]));
-  out.push(row('Strength', [num(lt.strength ?? 1, setL('strength'), 0.05)]));
-  const colIn = (k, title) => { const x = el('input', { type: 'color', value: lt[k] || '#ffffff', title }); let st = false; x.addEventListener('input', () => { if (!st) { checkpoint(); st = true; } setL(k)(x.value); f3dChanged(false); }); x.addEventListener('change', () => { scheduleSave(); renderLayers(); }); return x; };
-  out.push(row('Colours', [colIn('color', 'the sun’s light'), colIn('sky', 'the light from the sky and the room (shadowed sides)'), Object.assign(btn('Read', pmLightFromPicture), { title: 'Read both colours from the picture' })]));
-  out.push(row('Softness', [num(lt.soft ?? 0.3, v => setL('soft')(Math.max(0, Math.min(1, v))), 0.05, '0 sharp .. 1 overcast')]));
-  out.push(row('Shadow', [num(gr.shadow ?? 0.6, setG('shadow', 0, 1), 0.05, 'how dark the sun’s shadow falls on the floor')]));
-  out.push(row('Contact', [num(gr.contact ?? 0.6, setG('contact', 0, 1), 0.05, 'the soft dark right under things')]));
-  out.push(el('h4', { textContent: 'Do' }));
-  out.push(row('', [btn('Reset pins', () => { checkpoint(); const M = f3dLayer().scene.match; M.corners = TGPhotoMatch.defaultCorners(); M.lines = TGPhotoMatch.linesFromCorners(M.corners); pmApply(); f3dChanged(); pmOverlay(); })]));
-  out.push(row('', [btn('Selected onto the floor', pmDropSelected)]));
-  out.push(row('', [btn('Turn photo match off', pmStop)]));
+/* ---------------- Properties: the Photo match section ---------------- */
+Object.assign(PI, {
+  pmphoto: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 11 6 7.5l2.5 2.5L10 8.5l3.5 3"/>',
+  pmup: '<path d="M8 10.5V2.5M5 5.5l3-3 3 3"/><path d="M2.5 10v3h11v-3"/>',
+  pmshadow: '<circle cx="11.5" cy="4" r="1.8"/><path d="M4 13V6M4 13l6 0" /><path d="M4 6l7.5-2" stroke-dasharray="1.5 1.5"/>',
+  pmreset: '<path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5v2.6h2.6"/>',
+  pmfloor: '<path d="M2 12.5h12"/><rect x="5.5" y="5" width="5" height="5" rx=".5"/><path d="M8 3v1.5" />',
+  pmoff: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  pmlines: '<path d="M2 5h12M2 11h12M5 2v12M11 2v12" opacity=".9"/>',
+  pmdepth: '<path d="M3 12.5 7 4.5h6l-4 8z"/>',
+  pmfocal: '<path d="M2 8h3M11 8h3"/><circle cx="8" cy="8" r="3"/><path d="M8 5v6"/>',
+  pmcam: '<rect x="2" y="5" width="9" height="7" rx="1"/><path d="M11 7.5 14 6v5l-3-1.5M6.5 2.5v2.5"/>',
+  pmread: '<path d="M2.5 13.5 9 7M9 7l1.5-1.5 2 2L11 9zM10.5 5.5 12 4l2 2-1.5 1.5"/>',
+});
+// the section: what is needed every time on top (the rectangle's size, how well it fits), the rest one fold away
+function pmProps(l, K) {
+  const { L, sec, free, slider, pair, tog, act, read, strip } = K;
+  return [sec('f3d-photo', 'Photo match: a floor for 3D objects, fitted to the picture', 'pmphoto', () => {
+    const fr = L();
+    if (!pmOn(fr)) return [read('Fit this frame’s camera to a photo: 3D objects then stand on its floor, with its light and shadows.'),
+      strip(act('pmup', 'Upload a photo…', pmUploadPick), act('pmphoto', 'Fit to the picture under the frame', () => { if (!F3D || F3D.id !== fr.id) f3dEnter(fr); if (F3D) pmStart(); }))];
+    const m = fr.scene.match, s = pmSolve(fr), r = s && s.r, M = () => L().scene.match, re = () => { pmApply(L()); f3dTag(); };
+    const rows = [pair(free('pmlines', 'Width W: corner 1 → 2 (metres)', 0.01, () => M().W, v => { M().W = Math.max(0.01, v); }, v => (+v).toFixed(2) + ' m', re),
+      free('pmdepth', 'Depth D: corner 2 → 3 (metres)' + (m.lockD ? '' : ', solved'), 0.01, () => (r && !M().lockD ? r.D : M().D), v => { M().D = Math.max(0.01, v); M().lockD = true; }, v => (+v).toFixed(2) + ' m', re))];
+    if (r) {
+      const v = PM_view(r), col = r.err > 8 ? '#ff5d6c' : r.err > 2.5 ? '#ffb547' : '#6fd3a8';
+      rows.push(read(`<b>${v.lensFF.toFixed(0)} mm</b> · camera <b>${v.height.toFixed(2)} m</b> up, <b>${v.tilt.toFixed(0)}°</b> down · fit <b style="color:${col}">${r.err.toFixed(1)} px</b>`));
+      if (r.err > 2.5) rows.push(read(`No floor rectangle${m.lockD ? ' of this size' : ''} fits these pins (dashed: the nearest).` + (r.infeasible ? ' A corner may be on a curve, not a right angle.' : '') + (m.mode === 'quad' ? ' Try floor lines.' : ''), true));
+      else if (r.weak) rows.push(read('Seen nearly square-on: type the depth, or the view, to pin the scale.', true));
+    } else rows.push(read('These pins fit no camera above a floor.', true));
+    rows.push(strip(act('pmup', 'Another photo…', pmUploadPick), act('pmshadow', 'Sun from a shadow in the picture: click a foot, its top, its shadow’s tip', pmSunStart),
+      act('pmfloor', 'Selected onto the floor', pmDropSelected), act('pmreset', 'Reset the pins', () => { checkpoint(); const N = M(); N.corners = TGPhotoMatch.defaultCorners(); N.lines = TGPhotoMatch.linesFromCorners(N.corners); re(); propDone(); }),
+      act('pmoff', 'Turn photo match off', pmStop)));
+    if (!lyFolded.has('f3d-photo-more')) {
+      const t = (icon, title, get, set) => tog(icon, title, get, v => { set(v); re(); }, () => renderProps());
+      rows.push(strip(t('pmlines', 'Pin with floor lines at right angles (off: a rectangle’s corners)', () => M().mode === 'lines', v => { M().mode = v ? 'lines' : 'quad'; if (v) pmEnsureLines(M()); }),
+        t('pmdepth', 'Depth known (off: solved)', () => !!M().lockD, v => { M().lockD = v; }),
+        t('pmfocal', 'Solve the focal length (off: type the view)', () => M().autoF !== false, v => { M().autoF = v; }),
+        t('pmcam', 'Scale from the camera’s height (off: from the width)', () => M().scaleBy === 'height', v => { M().scaleBy = v ? 'height' : 'width'; })));
+      rows.push(pair(M().autoF === false ? slider('pmfocal', 'View, top to bottom (degrees)', 5, 120, 0.5, () => M().fov, v => { M().fov = v; }, v => (+v).toFixed(1) + '°', re) : null,
+        M().scaleBy === 'height' ? free('pmcam', 'Camera height (metres)', 0.01, () => M().camH, v => { M().camH = Math.max(0.01, v); }, v => (+v).toFixed(2) + ' m', re) : null));
+    }
+    const more = K.mk('button', { type: 'button', className: 'ly-tog', textContent: lyFolded.has('f3d-photo-more') ? 'More…' : 'Less', title: 'Pin with lines, depth known, focal, scale by height', onclick: () => { if (lyFolded.has('f3d-photo-more')) lyFolded.delete('f3d-photo-more'); else lyFolded.add('f3d-photo-more'); renderProps(); } });
+    rows.push(strip(more));
+    return rows;
+  })];
+}
+lyFolded.add('f3d-photo-more');
+// Light's colour row gets Read (from the picture) while the frame is matched
+function f3pLightMore(K) { return pmOn(K.L()) ? [K.act('pmread', 'Read the light colours from the picture', pmLightFromPicture)] : []; }
+// Properties shows the Photo match section, opened
+function pmShowSection() {
+  if (!layout.props.open) togglePanel('props', true);
+  lyFolded.delete('f3d-photo');
+  renderProps();
 }
 const PM_view = r => TGPhotoMatch.view(r);
 // the picture the frame is matched to: the topmost visible still picture under it that overlaps it most
@@ -368,7 +404,7 @@ function pmLightFromPicture() {
   checkpoint();
   const sc = f3dLayer().scene;
   sc.light = { ...(sc.light || {}), type: 'sun', color: tint(mean(bright), 0.6), sky: tint(mean(px), 0.7) };
-  f3dChanged(); f3dSideSync();
+  f3dChanged();
   f3dHint('Light colours read from the picture');
 }
 function pmDropSelected() {
@@ -390,7 +426,13 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
     for (const k of ['color', 'sky']) if (out.light && raw.light && typeof raw.light[k] === 'string' && /^#[0-9a-f]{6}$/i.test(raw.light[k])) out.light[k] = raw.light[k];
   },
   camera(l) { const s = pmSolve(l); return s && s.cam ? { ...s.cam } : null; },
-  enter(l) { if (pmOn(l)) pmApply(l); pmLoop(); },
+  enter(l) {
+    if (pmOn(l)) pmApply(l);
+    pmLoop();
+    const el = F3D.el, isImg = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && /^image\//.test(i.type));
+    el.addEventListener('dragover', e => { if (isImg(e)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } });
+    el.addEventListener('drop', e => { const f = [...(e.dataTransfer?.files || [])].find(x => /^image\//.test(x.type) || /\.(heic|heif|dng|tiff?)$/i.test(x.name)); if (!f) return; e.preventDefault(); e.stopPropagation(); pmUpload(f); });
+  },
   leave(f) { cancelAnimationFrame(f.pmRaf); if (f.pmSvg) f.pmSvg.remove(); if (f.pmLoupe) f.pmLoupe.remove(); },
   // looking through the matched camera, navigation can't move it (it belongs to the picture): Numpad 0 looks around
   camLock(cam) {
@@ -407,13 +449,12 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
   pointer: pmPointer,
   menu() {
     const l = f3dLayer(), on = pmOn(l);
-    return ['sep', { label: on ? 'Photo match…' : 'Photo match: fit to the picture under it…', checked: on, run: () => { if (on) { if (!F3D.side) f3dSideToggle(); F3D.sideTab = 'photo'; f3dSideSync(); pmOverlay(); } else pmStart(); } },
+    return ['sep', { label: 'Photo match: upload a photo…', run: pmUploadPick }, { label: on ? 'Photo match…' : 'Photo match: fit to the picture under it…', checked: on, run: () => { if (on) pmShowSection(); else pmStart(); } },
       on && { label: 'Selected onto the floor', disabled: !f3dSelObjs().length, run: pmDropSelected },
       on && { label: 'Sun from a shadow in the picture…', run: pmSunStart }].filter(Boolean);
   },
   added(o) { if (pmOn(f3dLayer())) pmToGround(o, true); },
   moveCon(kind) { return kind === 'move' && pmOn(f3dLayer()) ? { axis: 'z', plane: true, local: false } : null; },
   editOpts() { return pmOn(f3dLayer()) ? { backdrop: null } : {}; },
-  tabs() { return [['photo', 'Photo']]; },
-  side: pmSide,
+  props: pmProps,
 });

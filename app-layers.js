@@ -424,6 +424,7 @@ function renderProps() {
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
     out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
   }
+  if (typeof f3dPropSections === 'function') out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
   lyProps.replaceChildren(...out);
   if (typeof stkSync === 'function') stkSync();      // (a modifier's window follows its card: app-stack.js)
   if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }      // (nothing to show: the place folds to its header)

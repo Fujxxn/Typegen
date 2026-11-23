@@ -335,30 +335,13 @@ function f3dMenuMore() {
     { label: 'Hide', kbd: 'H', disabled: !has, run: () => f3dHide(true) },
     { label: 'Show hidden', kbd: 'Alt H', run: f3dReveal },
     'sep',
-    { label: 'Sidebar', kbd: 'N', checked: !!F3D.side, run: f3dSideToggle },
+    { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
   ];
 }
 
 /* ---------------- the sidebar (N) ---------------- */
-const F3D_SIDE_CSS = `.f3d-side{position:absolute;top:8px;right:8px;bottom:8px;width:248px;overflow:auto;z-index:2;background:var(--panel);color:var(--text);font-size:var(--fs-small);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.35);padding:8px;box-sizing:border-box;cursor:default}
-.f3d-side h4{margin:10px 0 4px;font-size:var(--fs-tiny);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}.f3d-side .row{display:grid;grid-template-columns:58px 1fr 1fr 1fr;gap:4px;align-items:center;margin:3px 0}
-.f3d-side .row>span{color:var(--muted)}.f3d-side .row.one{grid-template-columns:58px 1fr}.f3d-side input,.f3d-side select{min-width:0;height:22px;background:var(--field,#1f1f1f);color:var(--text);border:1px solid transparent;border-radius:6px;font:inherit;padding:0 6px;box-sizing:border-box}
-.f3d-side input:hover,.f3d-side select:hover{border-color:var(--border)}.f3d-side input:focus,.f3d-side select:focus{outline:none;border-color:var(--accent)}
-.f3d-side input[type=color]{padding:2px;height:22px}.f3d-side input[type=checkbox]{height:auto;justify-self:start;accent-color:var(--accent-fill)}.f3d-side button{height:24px;border-radius:6px;background:var(--panel-2,#383838);border:1px solid transparent;color:var(--text);font:inherit;cursor:pointer}.f3d-side button:hover{border-color:var(--border)}
-.f3d-side .ob{display:flex;align-items:center;gap:4px;height:24px;padding:0 6px;border-radius:6px;cursor:pointer}.f3d-side .ob:hover{background:var(--panel-2,#383838)}
-.f3d-side .ob.on{background:rgba(12,119,216,.35)}.f3d-side .ob.act{background:var(--accent-fill)}.f3d-side .ob span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f3d-side .ob button{height:20px;background:none;color:var(--muted);padding:0 3px}
-.f3d-side .tabs{display:flex;gap:2px;padding:2px;margin-bottom:6px;background:var(--field,#1f1f1f);border-radius:8px}.f3d-side .tabs button{flex:1;height:22px;background:transparent;color:var(--muted);border:0;border-radius:6px}.f3d-side .tabs button:hover{color:var(--text)}.f3d-side .tabs button.on{background:var(--accent-fill);color:#fff}`;
-function f3dSideToggle() {
-  if (!F3D) return;
-  if (F3D.side) { F3D.side.remove(); F3D.side = null; return; }
-  if (!document.getElementById('f3dSideCss')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'f3dSideCss', textContent: F3D_SIDE_CSS }));
-  const s = document.createElement('div');
-  s.className = 'f3d-side'; s.dataset.noCam = '1';
-  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'dblclick', 'contextmenu']) s.addEventListener(ev, e => e.stopPropagation(), ev === 'wheel' ? { passive: true } : undefined);
-  F3D.el.appendChild(s);
-  F3D.side = s; F3D.sideTab = F3D.sideTab || 'item';
-  f3dSideSync();
-}
+// N: the frame's settings live in Properties (app-frame3d-props.js); these names stay for the callers
+function f3dSideToggle() { if (F3D) f3dPropsToggle(); }
 const f3dDeg = r => r * 180 / Math.PI, f3dRad = d => d * Math.PI / 180;
 function f3dEuler(q) {
   const [x, y, z, w] = q;
@@ -369,88 +352,14 @@ function f3dQuatXYZ(e) {
   const Q = TGCam3D.math;
   return Q.qUnit(Q.qMul(Q.qAxis([0, 0, 1], e[2]), Q.qMul(Q.qAxis([0, 1, 0], e[1]), Q.qAxis([1, 0, 0], e[0]))));
 }
-function f3dSideSync() {
-  const s = F3D && F3D.side;
-  if (!s) return;
-  if (s.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox]):not([type=color]), select')) return;
-  const l = f3dLayer();
-  if (!l) return;
-  const el = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const tabs = el('div', { className: 'tabs' }, [['item', 'Item'], ['scene', 'Scene'], ['view', 'View'], ...f3dPlugAll('tabs')].map(([k, t]) => el('button', { type: 'button', textContent: t, className: F3D.sideTab === k ? 'on' : '', onclick: () => { F3D.sideTab = k; f3dSideSync(); } })));
-  const out = [tabs];
-  const edit = (fn, undo = true) => { let started = false; return v => { if (undo && !started) { checkpoint(); started = true; } fn(v); f3dChanged(false); }; };
-  const done = () => { scheduleSave(); renderLayers(); };
-  const num = (value, set, step = 0.01, title = '') => { const i = el('input', { type: 'number', step, value: +(+value).toFixed(4), title }); const ed = edit(set); i.addEventListener('change', () => { if (Number.isFinite(+i.value)) { ed(+i.value); done(); f3dSideSync(); } }); i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); }); return i; };
-  const row = (label, cells) => el('div', { className: 'row' + (cells.length === 1 ? ' one' : '') }, [el('span', { textContent: label }), ...cells]);
-  if (F3D.sideTab === 'item') {
-    const os = f3dSelObjs(), a = l.scene.objects.find(o => o.id === F3D.active) || os[os.length - 1];
-    if (a) {
-      const set = fn => v => { const o = f3dLayer().scene.objects.find(x => x.id === a.id); if (o) fn(o, v); };
-      const nm = el('input', { value: a.name }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nm.blur(); });
-      nm.addEventListener('change', () => { checkpoint(); set((o, v) => { o.name = v.slice(0, 60) || o.name; })(nm.value); f3dChanged(); f3dSideSync(); });
-      out.push(el('h4', { textContent: 'Object' }), row('Name', [nm]));
-      out.push(row('Location', [0, 1, 2].map(k => num(a.pos[k], set((o, v) => { o.pos[k] = v; }), 0.1))));
-      const eul = f3dEuler(a.rot).map(f3dDeg);
-      out.push(row('Rotation', [0, 1, 2].map(k => num(eul[k], set((o, v) => { const e = f3dEuler(o.rot); e[k] = f3dRad(v); o.rot = f3dQuatXYZ(e); }), 1, 'degrees, XYZ Euler'))));
-      out.push(row('Scale', [0, 1, 2].map(k => num(a.scale[k], set((o, v) => { o.scale[k] = Math.abs(v) < 1e-6 ? 1e-6 : v; }), 0.1))));
-      const dim = TGGL3D.dimensions(a);
-      out.push(row('Dimensions', [0, 1, 2].map(k => num(dim[k], set((o, v) => { const d = TGGL3D.dimensions(o)[k]; if (d > 1e-9 && v > 0) o.scale[k] *= v / d; }), 0.1))));
-      out.push(...f3dSideExtrude(a, row, num));
-      out.push(el('h4', { textContent: 'Material' }));
-      const col = el('input', { type: 'color', value: a.color }); const ce = edit(v => { for (const o of f3dSelObjs()) o.color = v; });
-      col.addEventListener('input', () => ce(col.value)); col.addEventListener('change', done);
-      out.push(row('Colour', [col]));
-      out.push(row('Metallic', [num(a.metal ?? 0, set((o, v) => { o.metal = Math.max(0, Math.min(1, v)); }), 0.05)]));
-      out.push(row('Roughness', [num(a.rough ?? 0.5, set((o, v) => { o.rough = Math.max(0, Math.min(1, v)); }), 0.05)]));
-      const sm = el('input', { type: 'checkbox', checked: !!a.smooth }); sm.addEventListener('change', () => f3dSetSmooth(sm.checked));
-      out.push(row('Smooth', [sm]));
-    } else out.push(el('h4', { textContent: 'No object selected' }));
-  } else if (F3D.sideTab === 'scene') {
-    const sc = l.scene, setS = fn => v => fn(f3dLayer().scene, v);
-    const bgOn = el('input', { type: 'checkbox', checked: !!sc.background, title: 'Off: see-through' }), bg = el('input', { type: 'color', value: sc.background || '#3d3d3d' });
-    bgOn.addEventListener('change', () => { checkpoint(); f3dLayer().scene.background = bgOn.checked ? bg.value : null; f3dChanged(); f3dSideSync(); });
-    const be = edit(v => { f3dLayer().scene.background = v; }); bg.addEventListener('input', () => { if (bgOn.checked) be(bg.value); }); bg.addEventListener('change', done);
-    out.push(el('h4', { textContent: 'World' }), row('Background', [bgOn, bg]));
-    const lt = sc.light || {}, type = el('select', {}, [el('option', { value: 'studio', textContent: 'Studio' }), el('option', { value: 'sun', textContent: 'Sun' })]);
-    type.value = lt.type || 'studio';
-    type.addEventListener('change', () => { checkpoint(); const L = f3dLayer().scene; L.light = { ...(L.light || {}), type: type.value }; f3dChanged(); done(); f3dSideSync(); });
-    out.push(el('h4', { textContent: 'Light' }), row('Type', [type]));
-    const setL = k => setS((S, v) => { S.light = { ...(S.light || {}), [k]: v }; });
-    out.push(row('Strength', [num(lt.strength ?? 1, setL('strength'), 0.05)]));
-    if (lt.type === 'sun') { out.push(row('Angle', [num(lt.azimuth ?? 45, setL('azimuth'), 5, 'around (degrees)'), num(lt.elevation ?? 45, setL('elevation'), 5, 'height (degrees)')])); }
-    out.push(el('h4', { textContent: '3D cursor' }), row('Location', [0, 1, 2].map(k => num(f3dCursor()[k], v => { const c = f3dCursor().slice(); c[k] = v; f3dLayer().scene.cursor = c; }, 0.1))));
-  } else if (F3D.sideTab !== 'view') {
-    for (const p of F3D_PLUGINS) if (p.side) p.side(F3D.sideTab, { el, row, num, edit, done, out });
-  } else {
-    const cam = F3D.cam;
-    const lens = num(cam.lens, v => { cam.lens = Math.max(1, v); TGCam3D.update(cam); f3dCamChanged(cam); }, 1, 'focal length (mm)');
-    const per = el('select', {}, [el('option', { value: 'p', textContent: 'Perspective' }), el('option', { value: 'o', textContent: 'Orthographic' })]);
-    per.value = cam.ortho ? 'o' : 'p'; per.addEventListener('change', () => { cam.ortho = per.value === 'o'; TGCam3D.update(cam); f3dCamChanged(cam); });
-    const sh = el('select', {}, [el('option', { value: 'solid', textContent: 'Solid' }), el('option', { value: 'wire', textContent: 'Wireframe' })]);
-    sh.value = F3D.shading || 'solid'; sh.addEventListener('change', () => { F3D.shading = sh.value; f3dChanged(false); });
-    out.push(el('h4', { textContent: 'View' }), row('Focal length', [lens]), row('Projection', [per]), row('Shading', [sh]));
-    const lock = el('input', { type: 'checkbox', checked: l.scene.camLock !== false, title: 'Navigating in the camera view moves the camera' });
-    lock.addEventListener('change', () => { f3dLayer().scene.camLock = lock.checked; scheduleSave(); f3dSideSync(); });
-    out.push(el('h4', { textContent: 'Camera' }), row('Lock to view', [lock]),
-      row('', [el('button', { type: 'button', textContent: l.scene.inCam ? 'Leave camera view' : 'Look through camera', title: 'Numpad 0', onclick: f3dCameraView })]),
-      row('', [el('button', { type: 'button', textContent: 'Set camera from view', title: 'Ctrl Alt Numpad 0', onclick: f3dCameraFromView })]));
-  }
-  out.push(el('h4', { textContent: 'Objects' }));
-  for (const o of l.scene.objects) {
-    const eye = el('button', { type: 'button', textContent: o.hidden ? '◌' : '●', title: o.hidden ? 'Show' : 'Hide' });
-    eye.onclick = e => { e.stopPropagation(); checkpoint(); const x = f3dLayer().scene.objects.find(y => y.id === o.id); if (x.hidden) delete x.hidden; else { x.hidden = true; F3D.sel.delete(x.id); } f3dChanged(); f3dSideSync(); };
-    const row2 = el('div', { className: 'ob' + (F3D.sel.has(o.id) ? ' on' : '') + (F3D.active === o.id ? ' act' : '') }, [el('span', { textContent: o.name }), eye]);
-    row2.onclick = e => { if (o.hidden) return; if (e.shiftKey || e.ctrlKey) { if (F3D.sel.has(o.id)) F3D.sel.delete(o.id); else F3D.sel.add(o.id); } else F3D.sel = new Set([o.id]); F3D.active = o.id; f3dChanged(false); f3dSideSync(); };
-    out.push(row2);
-  }
-  s.replaceChildren(...out);
-}
+function f3dSideSync() { if (typeof f3dPropsSoon === 'function') f3dPropsSoon(); }
 
 /* ---------------- from a layer, import, export ---------------- */
 function f3dAddMore(x, y) {
   const layers = font.design.layers.filter(l => (l.kind === 'ink' && (l.strokes.length || l.paths.length)) || (l.kind === 'text' && String(l.text).trim()));
   return [
     { label: 'From layer', more: true, disabled: !layers.length, run: () => openPop(layers.slice().reverse().map(l => ({ label: l.name, run: () => f3dFromLayer(l.id) })), x, y) },
+    ...f3dPlugAll('add', x, y),
     { label: 'Import model (.obj, .glb)…', run: f3dImportPick },
   ];
 }
@@ -500,13 +409,6 @@ function f3dExportGLB() {
   if (!objs.length) return toast('Nothing to export');
   const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name });
   download(buf, (l.name || '3D frame').replace(/[^\w .-]+/g, '_') + '.glb', 'model/gltf-binary');
-}
-function f3dSideExtrude(a, row, num) {
-  if (!a.src) return [];
-  const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  const set = k => v => { const o = f3dLayer().scene.objects.find(x => x.id === a.id); if (!o || !o.src) return; o.src = { ...o.src, [k]: k === 'bevelResolution' ? Math.max(0, Math.min(16, Math.round(v))) : Math.max(k === 'offset' ? -10 : 0, v) }; o.mesh = f3dExtrudeMesh(o.src); };
-  return [el('h4', { textContent: 'Extrude' }), row('Depth', [num(a.src.extrude, set('extrude'), 0.01)]), row('Bevel', [num(a.src.bevelDepth, set('bevelDepth'), 0.01)]),
-    row('Bevel steps', [num(a.src.bevelResolution, set('bevelResolution'), 1)]), row('Offset', [num(a.src.offset, set('offset'), 0.01)])];
 }
 
 /* ---------------- the camera shot ---------------- */

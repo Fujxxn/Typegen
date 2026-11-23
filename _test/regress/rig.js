@@ -2227,7 +2227,8 @@
       need(Math.abs(L.x - pic.x) < 1e-6 && Math.abs(L.w - pic.w) < 1e-6 && Math.abs(L.h - pic.h) < 1e-6, 'the frame does not cover the picture');
       need(T.font.design.layers.indexOf(L) === T.font.design.layers.indexOf(pic) + 1, 'the frame is not just above the picture');
       need(L.scene.match && L.scene.ground && L.scene.light.type === 'sun' && L.scene.background === null, 'the frame is not matched / grounded / sunlit / see-through');
-      need(F3D.side && F3D.sideTab === 'photo' && F3D.side.textContent.includes('Floor'), 'the sidebar did not open on Photo');
+      need(T.layout.props.open && document.querySelector('#lyProps .f3p-sec[data-key="f3d-photo"] .ly-pbody'), 'Properties did not open on Photo match');
+      need(!document.querySelector('.f3d-side'), 'the old sidebar is still drawn inside the frame');
       await wait(80);
       need(F3D.pmSvg && F3D.pmSvg.querySelectorAll('circle').length >= 8, 'the pins are not shown');
       // drag pin 1 onto the mat's first corner, by pointer, as by hand: one undo step
@@ -2276,12 +2277,16 @@
       let sh2 = 0; for (let i = 0; i < px2.length; i += 4) if (px2[i + 3] > 25 && px2[i + 3] < 250) sh2++;
       need(sh2 < shadow / 4, 'with no ground the shadow stayed: ' + sh2);
       fr().scene.ground = { shadow: 0.6, contact: 0.6 }; T.refresh();
-      // a pin under the sidebar is still in reach: the topmost thing at it is the pin
-      const M = fr().scene.match, keep = M.corners.map(p => p.slice());
-      M.corners[1] = [(W - F3D.side.offsetWidth / 2) / W, M.corners[1][1]]; pmApply(fr()); f3dChanged(false); await wait(60);
-      const top = document.elementFromPoint(r.left + M.corners[1][0] * W, r.top + M.corners[1][1] * H);
-      need(top && top.tagName === 'circle' && F3D.pmSvg.contains(top), 'a pin under the sidebar is covered by it: ' + (top && top.tagName));
-      M.corners = keep; pmApply(fr()); f3dChanged(false);
+      // the width from its value field in Properties: the camera refits, one undo step; back to 2 m
+      T.renderProps(); await wait(60);
+      const wf = document.querySelector('#lyProps input[title^="Width W"]'), hw = T.hist.length;
+      need(wf, 'Photo match has no width field');
+      wf.value = '3'; wf.dispatchEvent(new Event('input', { bubbles: true })); wf.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(fr().scene.match.W === 3 && T.hist.length === hw + 1 && Math.abs(pmSolve(fr()).r.W - 3) < 1e-6, 'the width field did not refit in one step');
+      fr().scene.match.W = 2; pmApply(fr()); f3dChanged(false);
+      // the pins stay on top of whatever the frame shows
+      const C1 = fr().scene.match.corners[1], top = document.elementFromPoint(r.left + C1[0] * W, r.top + C1[1] * H);
+      need(top && top.tagName === 'circle' && F3D.pmSvg.contains(top), 'pin 2 is covered: ' + (top && top.tagName));
       // the light colours came from the picture (blue-grey sky, beige floor): not white
       need(fr().scene.light.sky && fr().scene.light.sky !== '#ffffff' && fr().scene.light.color, 'the light colours were not read from the picture: ' + JSON.stringify(fr().scene.light));
       // sun from a shadow: a 1 m post at (0.6, -0.4) whose shadow the sun at 120° around, 40° high would cast; three clicks
@@ -2306,7 +2311,17 @@
       const back = T.font.design.layers.find(l => l.kind === 'frame3d');
       need(back && back.scene.match && back.scene.match.W === 2 && back.scene.ground && back.scene.light.soft != null, 'the project lost the match');
       need(pmSolve(back) && pmSolve(back).r.err < 1.5, 'the reopened match does not solve');
-      f3dEnter(back); await wait(60); if (!F3D.side) f3dSideToggle(); F3D.sideTab = 'photo'; f3dSideSync(); await wait(80);
+      // a photo uploaded onto a new frame: it goes just under the frame, the frame takes its shape, Photo match starts
+      newFrame3d(); await wait(60);
+      const nf = F3D && layerById(F3D.id);
+      need(nf && !nf.scene.match, 'no new frame to upload into');
+      need(await pmUpload(photo), 'the upload did not finish');
+      const upf = layerById(nf.id), ls2 = T.font.design.layers, under = ls2[ls2.indexOf(upf) - 1];
+      need(under && under.kind === 'media' && Math.abs(under.w - upf.w) < 1e-6 && Math.abs(upf.h / upf.w - PH / PW) < 1e-6, 'the photo is not under the frame in its shape');
+      need(upf.scene.match && F3D && F3D.id === upf.id && upf.scene.light.sky, 'Photo match did not start on the uploaded photo');
+      if (F3D) f3dLeave();
+      T.deleteLayer(upf.id); T.deleteLayer(under.id); await wait(40);
+      f3dEnter(back); await wait(60); F3D.sel = new Set([back.scene.objects[0].id]); F3D.active = back.scene.objects[0].id; f3dChanged(false); pmShowSection(); await wait(150);
       res.ok = true;
     } else if (scene === 'shapes') {
       // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one
@@ -2685,12 +2700,15 @@
       // Ctrl C / Ctrl V
       const n0 = objs().length; key('c', { ctrlKey: true }); key('v', { ctrlKey: true });
       need(objs().length === n0 + 1 && objs()[n0].name === 'Cone.001', 'Ctrl C / V did not paste a copy named Cone.001: ' + objs().map(o => o.name));
-      // N sidebar: change Location X from it, one undo step
-      key('n'); await wait(20);
-      need(F3D.side && F3D.side.querySelector('input'), 'N did not open the sidebar');
-      const h1 = T.hist.length, locX = F3D.side.querySelectorAll('.row')[1].querySelector('input');
-      locX.value = '4.5'; locX.dispatchEvent(new Event('change')); await wait(20);
-      need(near(objs().find(o => o.id === F3D.active).pos[0], 4.5) && T.hist.length === h1 + 1, 'the sidebar did not move the object to X 4.5 in one step');
+      // N: Properties opens on the frame's sections (app-frame3d-props.js); Location X from its value field, one undo step
+      if (T.layout.props.open) T.togglePanel('props', false);
+      key('n'); await wait(200);
+      const field = title => document.querySelector(`#lyProps input[title="${title}"]`), setField = async (f, v) => { f.value = String(v); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(20); };
+      need(T.layout.props.open && field('Location X (metres)'), 'N did not open Properties on the 3D object');
+      need(!document.querySelector('.f3d-side'), 'the old sidebar is still drawn inside the frame');
+      const h1 = T.hist.length;
+      await setField(field('Location X (metres)'), 4.5);
+      need(near(objs().find(o => o.id === F3D.active).pos[0], 4.5) && T.hist.length === h1 + 1, 'Properties did not move the object to X 4.5 in one step: ' + JSON.stringify({ x: objs().find(o => o.id === F3D.active).pos, steps: T.hist.length - h1 }));
       // Shift Z: wireframe
       key('Z', { shiftKey: true, code: 'KeyZ' }); need(F3D.shading === 'wire', 'Shift Z did not switch to wireframe');
       T.refresh(); await wait(30);
@@ -2702,9 +2720,10 @@
       const b = TGGL3D.bounds([word]);
       need(near(b[1][2] - b[0][2], 2 + 2 * 0.02, 0.05) && b[1][1] - b[0][1] < 0.5, 'the word does not stand up 2 units tall: ' + JSON.stringify(b));
       const vol0 = word.mesh.pos.length;
-      F3D.sideTab = 'item'; f3dSideSync();
-      const depth = [...F3D.side.querySelectorAll('.row')].find(x => x.firstChild.textContent === 'Depth').querySelector('input');
-      depth.value = '0.4'; depth.dispatchEvent(new Event('change')); await wait(20);
+      F3D.sel = new Set([word.id]); F3D.active = word.id; f3dChanged(false); await wait(150);
+      const depth = field('Extrude depth');
+      need(depth, 'Properties has no extrude depth for the word');
+      await setField(depth, 0.4);
       const w2 = objs().find(o => o.id === word.id), b2 = TGGL3D.bounds([w2]);
       need(w2.src.extrude === 0.4 && near(b2[1][1] - b2[0][1], 2 * (0.4 + 0.02), 0.01), 'the sidebar depth did not re-extrude: ' + (b2[1][1] - b2[0][1]));
       // live link (app-frame3d-link.js): the source text changed, the 3D word follows, same depth and place
