@@ -18,11 +18,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9482 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9489 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 752 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 452 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `gl3d.js` | 401 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
+| `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `a11y.js` | 200 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
@@ -78,13 +80,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack.js` | 471 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 500 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 424 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d-edit.js` | 499 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-shapes.js` | 392 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
-| `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… _(not in index.html)_ |
-| `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
+| `wildstyle.js` | 409 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… _(not in index.html)_ |
 
 ## Sections
 
@@ -119,25 +121,25 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 4323–4750  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
   - 4751–4850  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
   - 4851–6020  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
-- 6021–6464  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(444 lines)_
-- 6465–6504  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
-- 6505–7175  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
-  - 6564–6626  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
-  - 6627–7175  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
-- 7176–8044  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
-  - 7244–7309  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
-  - 7310–7864  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
-  - 7865–8044  Snap: repair and loops *(map landmark)*  _(180 lines)_
-- 8045–8118  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
-- 8119–8199  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8200–8964  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
-  - 8205–8328  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
-  - 8329–8964  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 8965–9482  presets and loading  _(518 lines)_
-  - 8970–9135  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9136–9243  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9244–9440  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
-  - 9441–9482  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
+- 6021–6471  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(451 lines)_
+- 6472–6511  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
+- 6512–7182  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6571–6633  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6634–7182  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
+- 7183–8051  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
+  - 7251–7316  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7317–7871  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7872–8051  Snap: repair and loops *(map landmark)*  _(180 lines)_
+- 8052–8125  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
+- 8126–8206  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
+- 8207–8971  outline: all the rim ink in a letter, joined, drawn as its edge only  _(765 lines)_
+  - 8212–8335  outline: rim raster, noise, hole shapes *(map landmark)*  _(124 lines)_
+  - 8336–8971  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
+- 8972–9489  presets and loading  _(518 lines)_
+  - 8977–9142  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
+  - 9143–9250  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9251–9447  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
+  - 9448–9489  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
 
 ### rib-gpu.js
 
@@ -172,6 +174,26 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 7–143  shapes  _(137 lines)_
 - 144–207  objects  _(64 lines)_
 - 208–401  WebGL2  _(194 lines)_
+
+### mesh3d.js
+
+- 5–72  rings  _(68 lines)_
+- 73–210  ear clipping with holes  _(138 lines)_
+- 211–242  offset and bevel profile  _(32 lines)_
+- 243–296  extrude  _(54 lines)_
+  - 263–287  sides: a quad grid per ring, shaded smooth like Blender  _(25 lines)_
+  - 288–296  caps  _(9 lines)_
+- 297–327  Typegen paths to rings  _(31 lines)_
+
+### model-io.js
+
+- 7–18  colour  _(12 lines)_
+- 19–22  axes  _(4 lines)_
+- 23–78  matrices (column-major, as glTF)  _(56 lines)_
+- 79–120  mesh helpers  _(42 lines)_
+- 121–200  OBJ + MTL  _(80 lines)_
+- 201–344  glTF / GLB reading  _(144 lines)_
+- 345–407  GLB writing  _(63 lines)_
 
 ### a11y.js
 
@@ -594,14 +616,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d.js
 
-- 7–68  the layer  _(62 lines)_
-- 69–109  drawing  _(41 lines)_
-- 110–500  working inside a frame  _(391 lines)_
-  - 176–259  fit to view, locked  _(84 lines)_
-  - 260–280  selecting  _(21 lines)_
-  - 281–312  keys  _(32 lines)_
-  - 313–379  adding, duplicating, deleting  _(67 lines)_
-  - 380–500  Move, Rotate, Scale  _(121 lines)_
+- 7–102  the layer  _(96 lines)_
+- 103–143  drawing  _(41 lines)_
+- 144–424  working inside a frame  _(281 lines)_
+  - 210–293  fit to view, locked  _(84 lines)_
+  - 294–315  selecting  _(22 lines)_
+  - 316–348  keys  _(33 lines)_
+  - 349–424  adding, duplicating, deleting  _(76 lines)_
+
+### app-frame3d-edit.js
+
+- 7–223  Move, Rotate, Scale  _(217 lines)_
+- 224–235  what the frame draws while you work in it  _(12 lines)_
+- 236–332  more keys and pointer  _(97 lines)_
+- 333–430  the sidebar (N)  _(98 lines)_
+- 431–499  from a layer, import, export  _(69 lines)_
 
 ### app-shapes.js
 
@@ -617,22 +646,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 6–31  boot  _(26 lines)_
 
-### mesh3d.js
+### wildstyle.js
 
-- 5–72  rings  _(68 lines)_
-- 73–210  ear clipping with holes  _(138 lines)_
-- 211–242  offset and bevel profile  _(32 lines)_
-- 243–296  extrude  _(54 lines)_
-  - 263–287  sides: a quad grid per ring, shaded smooth like Blender  _(25 lines)_
-  - 288–296  caps  _(9 lines)_
-- 297–327  Typegen paths to rings  _(31 lines)_
-
-### model-io.js
-
-- 7–18  colour  _(12 lines)_
-- 19–22  axes  _(4 lines)_
-- 23–78  matrices (column-major, as glTF)  _(56 lines)_
-- 79–120  mesh helpers  _(42 lines)_
-- 121–200  OBJ + MTL  _(80 lines)_
-- 201–344  glTF / GLB reading  _(144 lines)_
-- 345–407  GLB writing  _(63 lines)_
+  - 28–40  small maths  _(13 lines)_
+  - 41–84  letters as stroke lines  _(44 lines)_
+  - 85–291  stages: each adds one part of the piece  _(207 lines)_
+  - 292–301  palettes: one colour per role  _(10 lines)_
+  - 302–353  passes: piece + palette → draw ops  _(52 lines)_
+  - 354–409  output: canvas and SVG  _(56 lines)_

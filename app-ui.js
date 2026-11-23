@@ -41,13 +41,13 @@ const ICONS = {
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box; drag its dot (Alt tail, Ctrl hole, Ctrl Alt notch)', 'U'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'shapes'] };
+const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d'] };
 const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
