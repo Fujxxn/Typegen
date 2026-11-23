@@ -1475,6 +1475,17 @@
       T.refresh(); renderLayers(); await wait(30);
       need($$('#layerList .ly-frame').length === 2, 'the Layers panel does not list both artboards: ' + $$('#layerList .ly-frame').length);
       need($$('#layerList .ly-row.ly-in').some(r => r.dataset.id === ink.id), 'the board\'s layer is not under its row');
+      // layers of two boards interleaved in the stack (an old project, a layer moved across): each board still shows once,
+      // with all its layers under it, and a clipped layer stays on its base
+      const b2 = bs()[1], mkInk = (n, on, clip) => { const l = newInkLayer(n); l.board = on.id; if (clip) l.clip = true; T.design.layers.push(l); return l; };
+      const i1 = mkInk('A1', b), i2 = mkInk('B1', b2), i4 = mkInk('B1 clip', b, true), i3 = mkInk('A2', b);
+      renderLayers(); await wait(30);
+      need($$('#layerList .ly-frame').length === 2, 'interleaved layers repeat an artboard in the Layers panel: ' + $$('#layerList .ly-frame').length + ' artboard rows');
+      const st = T.design.layers, ix = l => st.indexOf(l);
+      need(i4.board === b2.id && ix(i4) === ix(i2) + 1, 'a clipped layer was parted from the layer it is clipped to');
+      need(Math.abs(ix(i1) - ix(i3)) === 1 || st.slice(Math.min(ix(i1), ix(i3)), Math.max(ix(i1), ix(i3))).every(l => l.board === b.id), 'a board\'s layers are not together in the stack');
+      for (const l of [i1, i2, i3, i4]) st.splice(ix(l), 1);
+      renderLayers(); await wait(30);
       // the board moves; its layer goes with it
       T.setTool('board'); await wait(20);
       const ob = layerBounds(ink), [mx, my] = scr(b.x + 0.3, b.y + 0.3);

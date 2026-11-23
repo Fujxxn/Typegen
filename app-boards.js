@@ -198,15 +198,33 @@ function layerBounds(l) {
 // (it is where the next stroke on that board goes). true: something changed
 function adoptLayers() {
   if (!designing() || drag) return false;
-  let changed = false;
+  let changed = false, base;
   for (const l of font.design.layers) {
     let id = l.board && boardById(l.board) ? l.board : undefined;
     const bb = l.kind === 'ink' && isEmpty(l) ? null : layerBounds(l);
     if (bb) { const f = boardAt({ x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2 }); id = f ? f.id : undefined; }
+    if (l.clip && base) id = base.board;      // (a clipped layer goes with the layer it is clipped to)
+    else base = l;
     if (l.board !== id) { if (id) l.board = id; else delete l.board; changed = true; }
   }
+  if (boardsTogether()) changed = true;
   if (changed) layersSoon();
   return changed;
+}
+// A board's layers sit together in the stack, as in Photoshop's artboard groups, so the Layers panel shows each board
+// once with all its layers under it. Layers left apart (one moved onto another board, an old project) join their
+// board's topmost layer, keeping their order; layers on no board stay where they are. A clip group moves whole, on
+// its base's board. true: the stack changed
+function boardsTogether() {
+  const ls = font.design.layers, units = [];
+  for (const l of ls) { if (l.clip && units.length) units[units.length - 1].push(l); else units.push([l]); }
+  const top = new Map(), kids = new Map();
+  units.forEach((u, i) => { const b = u[0].board; if (b) { top.set(b, i); if (!kids.has(b)) kids.set(b, []); kids.get(b).push(...u); } });
+  const out = [];
+  units.forEach((u, i) => { const b = u[0].board; if (!b) out.push(...u); else if (top.get(b) === i) out.push(...kids.get(b)); });
+  if (out.every((l, i) => l === ls[i])) return false;
+  ls.splice(0, ls.length, ...out);
+  return true;
 }
 // A stroke started on a board goes onto a drawing layer of that board, one started off every board onto a free one:
 // the current layer when it already belongs there (or is empty), else the top such layer, else a new one (put right

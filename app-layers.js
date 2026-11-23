@@ -197,7 +197,7 @@ const boardRowsUsed = new Set();      // (rows handed out in this render)
 const boardRowOf = new WeakMap();      // artboard -> its row, kept while its name, size and selection stay
 function boardRow(b) {
   const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b, b.color || ''].join(''), had = boardRowOf.get(b);
-  if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a board shown twice, its layers apart: a second row)
+  if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a row is handed out once a render; boardsTogether keeps a board's layers in one run)
   const row = boardRowBuild(b);
   row._key = key; boardRowOf.set(b, row); boardRowsUsed.add(row);
   return row;
