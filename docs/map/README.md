@@ -54,22 +54,22 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 217 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1069 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 405 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 730 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 728 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1204 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 272 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 333 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1149 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
-| `app-depthfx.js` | 252 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
+| `app-vision.js` | 1066 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-depthfx.js` | 298 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 425 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 237 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-fx.js` | 574 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
+| `app-fx.js` | 583 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-essentials.js` | 319 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -388,12 +388,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–730  layers panel  _(724 lines)_
-  - 24–304  many layers: rows kept, thumbnails painted only when they scroll into view  _(281 lines)_
-  - 305–513  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(209 lines)_
-  - 514–524  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 525–592  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
-  - 593–730  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
+- 7–728  layers panel  _(722 lines)_
+  - 24–302  many layers: rows kept, thumbnails painted only when they scroll into view  _(279 lines)_
+  - 303–511  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(209 lines)_
+  - 512–522  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 523–590  position, size, flip: in the options bar while a picture is selected with the Move tool  _(68 lines)_
+  - 591–728  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(138 lines)_
 
 ### app-fonts.js
 
@@ -441,21 +441,22 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 11–134  layer masks  _(124 lines)_
   - 65–95  what the canvas draws  _(31 lines)_
   - 96–134  the three endings  _(39 lines)_
-- 135–183  the Picture tools button and menu  _(49 lines)_
-- 184–213  depth  _(30 lines)_
-- 214–292  background removal  _(79 lines)_
-- 293–509  select object  _(217 lines)_
-  - 402–509  the step's bar and what it draws  _(108 lines)_
-- 510–698  relight  _(189 lines)_
-- 699–824  text on a surface  _(126 lines)_
-- 825–1081  erase  _(257 lines)_
-- 1082–1149  project files  _(68 lines)_
+- 135–165  the Picture tools button and menu  _(31 lines)_
+- 166–169  depth  _(4 lines)_
+- 170–248  background removal  _(79 lines)_
+- 249–465  select object  _(217 lines)_
+  - 358–465  the step's bar and what it draws  _(108 lines)_
+- 466–627  relight  _(162 lines)_
+- 628–741  text on a surface  _(114 lines)_
+- 742–998  erase  _(257 lines)_
+- 999–1066  project files  _(68 lines)_
 
 ### app-depthfx.js
 
 - 5–40  plane projection  _(36 lines)_
 - 41–111  behind subject  _(71 lines)_
-- 112–252  the Layer Style window: Depth Map and Picture  _(141 lines)_
+- 112–298  the Layer Style window: Depth Map and Picture  _(187 lines)_
+  - 263–298  click steps started from the window  _(36 lines)_
 
 ### app-guides.js
 
@@ -512,11 +513,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-fx.js
 
 - 10–166  drawing  _(157 lines)_
-- 167–574  the Layer Style window  _(408 lines)_
-  - 499–518  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
-  - 519–561  what the keys open: the thing under the pointer  _(43 lines)_
-  - 562–568  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
-  - 569–574  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
+- 167–583  the Layer Style window  _(417 lines)_
+  - 508–527  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
+  - 528–570  what the keys open: the thing under the pointer  _(43 lines)_
+  - 571–577  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
+  - 578–583  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
 
 ### app-essentials.js
 

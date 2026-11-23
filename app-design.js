@@ -1010,7 +1010,7 @@ function designMenu(e) {
     l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
     l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { setTool('move'); selectLayer(l.id); picMenu(l, e.clientX, e.clientY); } },
+    (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { setTool('move'); selectLayer(l.id); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     depthIsPic(l) && { label: 'Extract layout grid…', run: () => { setTool('move'); selectLayer(l.id); extractLayout(l); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
     l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },

@@ -243,6 +243,7 @@ function openFx(target, focus) {
   fxWin = { target, scope: target.kind === 'element' ? 'element' : 'layer', shown: null, preview: true, live: null, q: '' };
   fxWin.snap = fxSnapshot();
   if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
+  else if (focus === 'depth' && target.layer) fxWin.shown = { kind: 'depth', idle: true };      // (idle: depth is found only when asked: Find depth)
   else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
   else fxWin.shown = target.layer ? { kind: 'blend' } : null;
   const p = fxPos();
@@ -260,9 +261,17 @@ function fxAdd(type) {
 function closeFx(keep) {
   if (!fxWin) return;
   if (!fxWin.preview) fxPreview(true);
-  const changed = JSON.stringify(fxSnapshot()) !== JSON.stringify(fxWin.snap);
-  if (!keep) fxRestore(fxWin.snap);
+  const wide = !!fxWin.wide;                       // (a click step or a new layer from the window: more than this layer's settings changed)
+  const changed = wide || JSON.stringify(fxSnapshot()) !== JSON.stringify(fxWin.snap);
+  if (!keep && !wide) fxRestore(fxWin.snap);
   fxHold = false;
+  if (!keep && wide) {                            // (Cancel: everything back as it was when the window opened, the undo step taken then)
+    if (typeof fxBrushRestore === 'function' && fxWin.snap.brush !== undefined) fxBrushRestore(fxWin.snap.brush);
+    fxWin = null;
+    if (fxDlg.open) fxDlg.close();
+    undo(); fut.pop(); syncUndo();
+    return;
+  }
   if (!keep || !changed) hist.pop();             // (nothing kept: the undo step taken at open goes again)
   const t = fxWin.target;
   if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length) delete t.layer.fx;

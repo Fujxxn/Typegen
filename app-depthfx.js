@@ -157,7 +157,8 @@ function fxPicRows(cat, row, sh, l) {
     if (!PIC_TOOL_ORDERS.includes(order)) continue;
     const it = mkRow(l, 0, 0);
     if (!it) continue;
-    const r = row(it.label.replace(/…$/, ''), { word: 'pic', show: () => { const b = r.getBoundingClientRect(); it.run(b.right + 4, b.top); } });
+    // (each is its own undo step: the window closes, keeping what it changed, and the tool runs as from the old menu)
+    const r = row(it.label.replace(/…$/, ''), { word: 'pic', show: () => { const b = r.getBoundingClientRect(); fxStepRun(() => it.run(b.right + 4, b.top), false); } });
     r.title = it.hint || it.label;
   }
   if (l.mask && l.mask.parts.length) row('Mask', { word: 'mask', check: true, on: true, shown: sh.kind === 'dpane' && sh.key === 'mask', show: () => { fxWin.shown = { kind: 'dpane', key: 'mask' }; fxRender(); },
@@ -177,12 +178,12 @@ function fxDepthPane(pane, l, sh) {
     if (e && e.status === 'busy') {
       pane.append(dfNote('Finding what is near and far… ' + Math.round((e.p || 0) * 100) + '%'), dfBtn('Cancel detection', () => depthCancel(src)));
       again();
-    } else if (e && e.error) {
-      pane.append(dfNote('Depth detection failed: ' + e.error), dfBtn('Try again', () => { delete e.error; detectDepth(src).then(() => { if (fxWin) fxRender(); }); fxRender(); }));
     } else {
-      detectDepth(src).then(() => { if (fxWin) fxRender(); });
-      pane.append(dfNote('Finding what is near and far…'));
-      again();
+      const tried = fxWin.tried || (fxWin.tried = new Set()), id = src.media.id;
+      const go = () => { tried.add(id); detectDepth(src).then(() => { if (fxWin) fxRender(); }); fxRender(); };
+      if (!tried.has(id) && !sh.idle) { go(); return; }    // (asked for, by the category's name: start at once, once; opened by the Picture button: wait for Find depth)
+      pane.append(dfNote(e && e.error ? 'Depth detection failed: ' + e.error : 'Find what is near and far in the photo' + (e && e.stopped ? ' (cancelled)' : '') + '.'),
+        dfBtn(e && e.error ? 'Try again' : 'Find depth', go, 'Find what is near and far (the first time downloads a ' + TGVision.MODELS.depth.sizeMB + ' MB model)'));
     }
     return;
   }
@@ -198,12 +199,20 @@ function fxDepthPane(pane, l, sh) {
     const pics = font.design.layers.slice(0, font.design.layers.indexOf(l)).filter(x => x.kind === 'media').reverse();
     if (pics.length > 1) pane.append(pSelect('', 'Picture', pics.map(p => [p.id, p.name]), () => (behindPic(l) || pics[0]).id, v => { make().layer = v; fxRev++; }));
   }
+  if (isPic) fxDepthEndings(pane, l);
   pane.append(dfCheck('Show depth map', () => !!src._depthView, v => { if (v) src._depthView = true; else delete src._depthView; }, 'View only: light is near, dark is far. Never exported'),
     pRow('', 'Detect again', dfBtn('Detect again', () => detectAgain(src).then(() => { if (fxWin) fxRender(); }), 'Work the depth out afresh, e.g. after an erase')),
     dfNote(DEPTH.get(src.media.id)?.source === 'iphone' ? 'Depth: from the iPhone Portrait photo' : 'Depth: worked out from the picture'));
 }
 function fxRelightPane(pane, l) {
   pane.append(fxEl('h4', { textContent: 'Relight' }));
+  if (!depthReady(l)) {                    // (the light reads the photo's shape from its depth: worked out first, as asked for)
+    const e = DEPTH.get(l.media.id);
+    if (!(e && e.status === 'busy')) detectDepth(l).then(() => { if (fxWin) fxRender(); });
+    pane.append(dfNote('Finding what is near and far first…'));
+    setTimeout(() => { if (fxWin && fxWin.shown && fxWin.shown.key === 'relight') fxRender(); }, 250);
+    return;
+  }
   const r = () => l.relight, make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
   const sl = (title, k, min, max, fmt, toV, fromV) => pSlider('', title, min, max, 1, () => toV(r() ? r()[k] : RELIGHT_DEF[k]), v => { make()[k] = fromV(v); }, fmt);
   const deg = v => v + '°', rad = v => v * Math.PI / 180, toDeg = v => Math.round(v * 180 / Math.PI), pct = v => v + '%';
@@ -226,17 +235,17 @@ function fxPlanePane(pane, l) {
   if (depthIsPic(l)) {
     const t = textAbove(l);
     pane.append(dfNote('Click a wall, a floor or a sign in this photo: ' + (t ? '“' + t.name + '”' : 'a new text') + ' lies on it in perspective and stays on it.'),
-      pRow('', 'Click a surface', dfBtn('Click a surface…', () => surfaceStart(l, t))));
+      pRow('', 'Click a surface', dfBtn('Click a surface…', () => fxStepRun(() => surfaceStart(l, t)))));
     return;
   }
   if (l.plane) {
     pane.append(dfNote('On a surface of “' + ((planePic(l) || {}).name || 'the photo') + '”: typing, resizing and moving keep it there.'),
       dfCheck('Hide behind nearer things', () => !!l.plane.occlude, v => { l.plane.occlude = v; }, 'Leave it out where the photo is nearer than the surface (a pole, a person in front)'),
-      pRow('', 'Click a surface again', dfBtn('Click a surface again…', () => surfaceStart(planePic(l), l))),
+      pRow('', 'Click a surface again', dfBtn('Click a surface again…', () => fxStepRun(() => surfaceStart(planePic(l), l)))),
       pRow('', 'Take it off the surface', dfBtn('Take off the surface', () => { fxTouch(); planeDetach(l); fxRender(); draw(); }, 'Keep its corners as a plain distortion')));
   } else {
     pane.append(dfNote('Click a wall, a floor or a sign in the photo below: this layer lies on it in perspective and stays on it.'),
-      pRow('', 'Click a surface', dfBtn('Click a surface…', () => surfaceStart(fxPicBelow(l), l))));
+      pRow('', 'Click a surface', dfBtn('Click a surface…', () => fxStepRun(() => surfaceStart(fxPicBelow(l), l)))));
   }
 }
 function fxMaskPane(pane, l) {
@@ -244,9 +253,46 @@ function fxMaskPane(pane, l) {
   const m = l.mask;
   if (!m || !m.parts.length) { pane.append(dfNote('No mask.')); return; }
   m.parts.forEach((p, i) => pane.append(i ? pSelect('', MASK_NAMES[p.kind] || p.kind, [['add', 'Add'], ['subtract', 'Subtract'], ['intersect', 'Intersect']], () => p.op || 'add', v => { p.op = v; fxRev++; })
-    : pRow('', MASK_NAMES[p.kind] || p.kind, dfNote('First part'))));
+    : dfNote((MASK_NAMES[p.kind] || p.kind) + ': the first part')));
   const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] = v; fxRev++; }, v => v + ' px');
   pane.append(sl('Grow', 'grow'), sl('Soft edge', 'feather'),
     dfCheck('Invert mask', () => !!l.mask.invert, v => { l.mask.invert = v; }),
     pRow('', 'Clear mask', dfBtn('Clear mask', () => { fxTouch(); delete l.mask; fxWin.shown = { kind: 'blend' }; fxRender(); draw(); }, 'Show the whole picture again')));
+}
+
+/* ----- click steps started from the window ----- */
+// Select object, Erase and Click a surface need the canvas, and each is its own undo step: the window closes (keeping what it
+// changed: OK), the step runs, and when it ends the window opens again on the same pane.
+const fxWide = () => { if (fxWin) fxWin.wide = true; };
+async function fxStepRun(start, comeBack = true) {
+  const w = fxWin, back = w && w.target.layer ? { id: w.target.layer.id, kind: w.target.kind, shown: w.shown, scope: w.scope } : null;
+  if (w) closeFx(true);
+  try { await start(); } catch (e) { /* the step says why itself */ }
+  if (!back || !comeBack) return;
+  const again = () => {
+    if (SEL || ERASE || SURF) { setTimeout(again, 60); return; }
+    const l = font.design.layers.find(x => x.id === back.id);
+    if (fxWin || !l) return;
+    openFx({ kind: back.kind, layer: l });
+    fxWin.scope = back.scope;
+    if (back.shown && (back.shown.kind === 'depth' || back.shown.kind === 'dpane')) fxWin.shown = back.shown;
+    fxRender();
+  };
+  again();
+}
+// the endings for the photo's depth band: a cut-out copy above, or the nearest text above put behind the subject
+function fxDepthEndings(pane, l) {
+  const t = textAbove(l), band = () => ({ ...DEPTH_PART_DEF, ...((l.mask && l.mask.parts.find(p => p.kind === 'depth')) || {}), kind: 'depth' });
+  pane.append(pRow('', 'Cut out the near part', dfBtn('Cut out to a new layer', () => {
+    fxWide(); const c = maskEnding(l, band(), 'layer'); if (c) { fxWin.target = { ...fxWin.target, layer: c }; fxWin.shown = { kind: 'depth' }; } fxRender(); draw();
+  }, 'A copy right above that keeps only this depth band: put text between the two and it goes behind the subject')));
+  pane.append(pRow('', 'Put text behind', dfBtn(t ? 'Put “' + t.name + '” behind the subject' : 'Put text behind the subject', () => {
+    if (!t) { toast('No text above this picture: add one first'); return; }
+    fxWide();
+    const b = band(); delete b.op;
+    t.behind = { layer: l.id, near: b.near, far: b.far, feather: b.feather, on: true };
+    fxWin.target = { ...fxWin.target, layer: t }; fxWin.scope = 'layer'; fxWin.shown = { kind: 'depth' };
+    designSel = t.id; fxRev++; fxRender(); draw(); renderLayers();
+    announce('“' + t.name + '” is behind the subject: its sliders are here');
+  }, 'The nearest text above hides where the photo is within this depth band (its own sliders: Behind Subject)')));
 }

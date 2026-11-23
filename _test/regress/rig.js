@@ -296,6 +296,15 @@
       await wait(50); };
     // poll for a condition (every 25 ms) instead of sleeping a fixed time; fails the scene with msg after ms
     const until = async (cond, ms, msg) => { for (let t = 0; t < ms; t += 25) { if (cond()) return; await wait(25); } need(cond(), msg); };
+    // a row of the Layer Style window (Depth Map / Picture categories, app-depthfx.js) on a picture, opened as its Picture button does
+    const fxRowRun = async (l, name) => {
+      closePop(); if (fxWin) closeFx(true);
+      T.selectLayer(l.id); T.refresh(); await wait(30);
+      document.querySelector('#tfBar .pic-btn').click(); await wait(30);
+      const r = [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
+      need(r, 'no ' + name + ' row in Layer Style');
+      r.querySelector('.fxdlg-name').click(); await wait(30);
+    };
     // Ctrl T, as the keyboard sends it: a picture's or text's transform handles show only after it (app-transform.js)
     const ctrlT = async (more = {}) => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true, ...more })); await wait(30); };
     const dlgFacts = () => { const d = $('dialog.ask[open]'); return d ? { text: d.querySelector('p').textContent, buttons: $$('dialog.ask[open] button').map(b => b.textContent) } : null; };
@@ -2925,58 +2934,65 @@
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       need(!$$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Depth'), 'Properties still has a Depth section (the options bar has it now)');
-      // the one Depth icon on the options bar; its menu items (#pop) by their words
-      const dbtn = () => $('#tfBar .pic-btn');
-      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
-      const popOpen = () => !$('#pop').hidden;
-      const startDepth = () => { closePop(); dbtn().click(); const d = item('Depth'); if (!d) throw new Error(scene + ': no Depth row in the Picture tools menu'); d.click(); };
-      const menu = async () => { startDepth(); await until(() => popOpen() && item('Cut out'), 15000, 'the Depth menu did not open'); };
+      // the Picture button on the options bar opens the Layer Style window on Depth Map, which detects (once) and shows the band
+      const dbtn = () => $('#tfBar .pic-btn'), dlg = $('#fxDlg');
+      const pane = () => dlg.querySelector('.fxdlg-pane');
+      const wbtn = text => [...dlg.querySelectorAll('button')].find(b => b.textContent.includes(text));
+      const wcheck = text => [...dlg.querySelectorAll('.fxdlg-chk')].find(c => c.textContent.includes(text))?.querySelector('input');
+      const ranges = () => [...dlg.querySelectorAll('.fxdlg-pane input[type=range]')];
+      const startDepth = () => { if (fxWin) closeFx(true); dbtn().click(); };
       const dpart = x => x.mask && x.mask.parts.find(p => p.kind === 'depth');
-      need(dbtn() && /Picture tools/.test(dbtn().title), 'no Picture tools icon on the options bar of a picture');
+      need(dbtn() && /Picture/.test(dbtn().title) && /Picture/.test(dbtn().textContent), 'no labelled Picture button on the options bar of a picture');
       window.__depthCalls = 0;
       startDepth();
+      need(dlg.open && fxWin && fxWin.shown.kind === 'depth', 'the Picture button did not open Layer Style on Depth Map');
+      await wait(100);
+      need(DEPTH.get(l.media.id)?.status !== 'busy' && wbtn('Find depth'), 'opening the window started a detection by itself (a model download nobody asked for)');
+      wbtn('Find depth').click();
       if (scene === 'depth') {
-        // Cancel while it works (the stub takes 300 ms): the icon shows the share done and cancels; nothing stored
-        await until(() => dbtn() && /click to cancel/.test(dbtn().title) && /%/.test(dbtn().textContent), 15000, 'the Depth icon does not show the detection');
+        // Cancel while it works (the stub takes 300 ms): the button shows the share done and cancels; nothing stored
+        await until(() => dbtn() && /click to cancel/.test(dbtn().title) && /%/.test(dbtn().textContent), 15000, 'the Picture button does not show the detection');
         dbtn().click();
-        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /Picture tools/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
+        await until(() => DEPTH.get(l.media.id)?.status === 'none' && dbtn() && /Picture/.test(dbtn().title), 15000, 'Cancel did not stop the detection');
         await wait(400);
         need(!/Depth detection failed/.test(document.body.textContent), 'Cancel showed an error');
-        need(!popOpen(), 'a cancelled detection opened the menu');
+        need(!ranges().length && /cancelled/.test(pane().textContent) && wbtn('Find depth'), 'the pane does not say it was cancelled or offer to find depth: ' + pane().textContent);
+        need(DEPTH.get(l.media.id)?.status !== 'busy', 'a cancelled detection started again by itself');
         need(!(await mediaGet('depth:' + l.media.id)), 'a cancelled detection stored a map');
         window.__depthCalls = 0;
-        startDepth();
+        wbtn('Find depth').click();
       }
       if (scene === 'depth-fail') {
         await until(() => /Depth detection failed/.test(document.body.textContent), 15000, 'no toast after a failed detection');
         need(!(await mediaGet('depth:' + l.media.id)), 'a failed detection stored a map');
         await wait(200);
-        need(dbtn() && /Picture tools/.test(dbtn().title) && !popOpen(), 'the Picture tools icon cannot try again after a failure');
+        need(/failed/.test(pane().textContent) && wbtn('Try again'), 'the pane cannot try again after a failure');
+        closeFx(false);
         res.ok = true; done(); return;
       }
-      // when it is done the menu opens by itself
-      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && popOpen() && item('Cut out'), 15000, 'detection did not finish with the menu open (the stored map is written to IndexedDB: real I/O while headless time runs ahead)');
+      // when it is done the sliders show by themselves
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && ranges().length === 3, 15000, 'detection did not finish with the sliders shown (the stored map is written to IndexedDB: real I/O while headless time runs ahead)');
       await wait(200);
       need(await mediaGet('depth:' + l.media.id), 'the map was not stored');
       // Show depth map: the picture draws as its grey map (top far = dark, bottom near = light), never in an export
-      item('Show depth map').click(); await wait(100);
+      wcheck('Show depth map').click(); await wait(100);
       need(l._depthView, 'Show depth map did not switch the view');
       const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
       const grey = T.mediaFrame(l);
       need(px(grey, 0.5, 0.02)[0] < 30 && px(grey, 0.5, 0.98)[0] > 225, 'the depth view is not dark at the top and light at the bottom');
       need(T.mediaFrame(l, true).tagName === 'IMG', 'the depth view reaches an export');
-      T.selectLayer(l.id); copyAny();
-      need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
-      await menu();
-      need(/\u2713/.test(item('Show depth map').textContent), 'the menu does not tick Show depth map');
-      item('Show depth map').click(); await wait(100);
+      need(wcheck('Show depth map').checked, 'the pane does not tick Show depth map');
+      wcheck('Show depth map').click(); await wait(100);
       need(!l._depthView, 'Show depth map did not switch back');
+      closeFx(true);
+      T.selectLayer(l.id); l._depthView = true; copyAny(); delete l._depthView;
+      need(!('_depthView' in JSON.parse(layerClip.layer)), 'the depth view goes along with a copied layer');
       need(!('_depthView' in JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id)), 'the depth view is saved with the project');
-      // Cut out subject: a copy above with the near part only; the menu comes back for it with its sliders
+      // Cut out to a new layer: a copy above with the near part only; the window moves to it, its sliders there
       const n0 = T.design.layers.length;
       l.fx = { element: [], layer: TGLayerFx.fromOld({ on: true, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 }, null) };
-      await menu();
-      item('Cut out').click(); await wait(150);
+      startDepth(); await until(() => ranges().length === 3, 15000, 'no sliders the second time');
+      wbtn('Cut out to a new layer').click(); await wait(150);
       need(T.design.layers.length === n0 + 1, 'Cut out did not add a layer');
       const i0 = T.design.layers.indexOf(l), top = T.design.layers[i0 + 1];
       need(top && top.kind === 'media' && dpart(top) && top.media.id === l.media.id && /\(cut out\)$/.test(top.name), 'the cut-out layer is not right above with a depth mask');
@@ -2986,15 +3002,15 @@
       need(cut.width === 2400 && cut.height === 1800, 'the cut-out copy lost resolution: ' + cut.width + ' x ' + cut.height);
       top.fx.layer[0].on = false;
       need(l.fx.layer[0].on, 'switching the cut-out copy\'s shadow off switched the original\'s off too');
-      // the Farthest slider (in the menu that came back) narrows the kept part, on the cut-out layer only
-      need(popOpen() && /\u2713/.test(item('Keep only the near part').textContent), 'the menu did not come back for the cut-out layer');
-      const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
-      const fin = slider('Farthest');
-      need(fin && slider('Nearest') && slider('Soft edge'), 'no Nearest / Farthest / Soft edge sliders for the cut-out layer');
+      // the Farthest slider (the window now shows the cut-out layer) narrows the kept part, on the cut-out layer only
+      need(fxWin && fxWin.target.layer === top && ranges().length === 3, 'the window did not move to the cut-out layer');
+      const fin = ranges()[1];
       fin.value = 90; fin.dispatchEvent(new Event('input', { bubbles: true })); fin.dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
       need(Math.abs(dpart(top).far - 0.9) < 1e-9 && px(T.mediaFrame(top), 0.5, 0.7)[3] === 0, 'the Farthest slider did not narrow the kept part');
       need(!l.mask, 'the slider changed the original layer too');
-      closePop();
+      const hN = hist.length;
+      wbtn('OK').click(); await wait(60);
+      need(T.design.layers.includes(top) && hist.length === hN, 'OK did not keep the cut-out as the window\'s one undo step');
       // the mask follows a flipped, turned picture (it is part of the picture itself)
       top.flipX = true; top.rot = 30; T.refresh(); await wait(80);
       need(px(T.mediaFrame(top), 0.5, 0.05)[3] === 0, 'flip and turn changed the mask');
@@ -3113,56 +3129,59 @@
       // the Depth row of Picture tools says where it came from and opens its menu at once
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       $('#tfBar .pic-btn').click(); await wait(50);
-      const b = $$('#pop button').find(x => x.textContent.includes('Depth'));
-      need(b && /iPhone Portrait/.test(b.title), 'the Depth row does not say the depth came with the photo: ' + (b && b.title));
-      b.click();
-      await until(() => !$('#pop').hidden && /Cut out/.test($('#pop').textContent), 5000, 'the Depth menu did not open');
+      await until(() => /iPhone Portrait/.test($('#fxDlg .fxdlg-pane').textContent), 15000, 'the Depth Map pane does not say the depth came with the photo: ' + $('#fxDlg .fxdlg-pane').textContent);
+      need($$('#fxDlg button').some(b => /Cut out/.test(b.textContent)), 'the Depth Map pane did not open at once');
+      closeFx(true);
       need(window.__depthCalls === 0, 'the model ran for a photo that has its own depth');
-      closePop();
       res.ok = true; res.corr = +corr.toFixed(4); res.map = e.map.w + 'x' + e.map.h;
     } else if (scene === 'mask') {
-      // layer masks on pictures (app-vision.js), with the stub models: Picture tools > Depth > Keep only the near part adds a depth
-      // part to l.mask; the menu lists the parts with Grow, Soft edge, Invert, Clear; one undo step each; a tiny picture works;
+      // layer masks on pictures (app-vision.js), with the stub models: Layer Style › Depth Map's sliders on a photo add a depth
+      // part to l.mask; Picture › Mask lists the parts with Grow, Soft edge, Invert, Clear; one undo step each (the window's OK); a tiny picture works;
       // an old project's depthMask opens as a mask part, bad values clamped, unknown parts dropped
       T.view.user = true; await wait(250);
       const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
       const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
       const px = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
-      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
-      const slider = name => $$('#pop label.row').find(r => r.firstChild.textContent === name)?.querySelector('input');
-      const popOpen = () => !$('#pop').hidden;
-      const picMenu = async () => { closePop(); $('#tfBar .pic-btn').click(); await until(() => popOpen() && item('Depth'), 15000, 'the Picture tools menu did not open'); };
+      const wbtn = label => $$('#fxDlg button').find(b => b.textContent.includes(label));
+      const slider = name => $$('#fxDlg .fxdlg-pane .vfield').find(f => f.title === name)?.querySelector('input');
+      const wchk = label => $$('#fxDlg .fxdlg-chk').find(c => c.textContent.includes(label))?.querySelector('input');
+      const maskPane = async () => { await fxRowRun(l, 'Mask'); await until(() => $('#fxDlg .fxdlg-pane h4')?.textContent === 'Mask', 5000, 'the Mask pane did not open'); };
+      const ok = async () => { wbtn('OK').click(); await wait(100); };
       const slide = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
       await T.addMediaFiles([await pic(2400, 1800, '#3498db', 'Photo')], [0, 0]);
       let l = T.design.layers.find(x => x.kind === 'media');
       T.mediaFrame(l);
       await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      await picMenu();
-      item('Depth').click();
-      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && popOpen() && item('Keep only the near part'), 15000, 'Depth did not open its menu');
-      item('Keep only the near part').click(); await wait(100);
-      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'depth' && l.mask.parts[0].op === 'add' && !('depthMask' in l), 'Keep only the near part did not add a depth part: ' + JSON.stringify(l.mask));
+      $('#tfBar .pic-btn').click(); await wait(50);
+      wbtn('Find depth').click();
+      await until(() => DEPTH.get(l.media.id)?.status === 'ready' && slider('Nearest'), 15000, 'Depth Map did not show its sliders');
+      const h0 = hist.length;
+      slide(slider('Nearest'), 100); await wait(100);
+      need(l.mask && l.mask.parts.length === 1 && l.mask.parts[0].kind === 'depth' && l.mask.parts[0].op === 'add' && !('depthMask' in l), 'the sliders did not add a depth part: ' + JSON.stringify(l.mask));
+      await ok();
+      need(hist.length === h0, 'adding the depth part was not one undo step (the window\'s)');
       let f = T.mediaFrame(l);
       need(f && f.width === 2400 && f.height === 1800, 'the masked picture lost resolution');
       need(px(f, 0.5, 0.05)[3] === 0 && px(f, 0.5, 0.95)[3] === 255, 'the depth part does not keep the near (bottom) part');
-      // the mask rows: the part, Grow, Soft edge, Invert, Clear
-      await picMenu();
-      need(item('Depth band'), 'the menu does not list the depth part');
+      // Picture › Mask: the part, Grow, Soft edge, Invert, Clear
+      await maskPane();
+      need(/Depth band/.test($('#fxDlg .fxdlg-pane').textContent), 'the Mask pane does not list the depth part');
       const g = slider('Grow');
       need(g && slider('Soft edge'), 'no Grow / Soft edge sliders');
       need(px(T.mediaFrame(l), 0.5, 0.46)[3] < 128, 'the kept part reaches too far before Grow');
       slide(g, 50); await wait(100);
       need(l.mask.grow === 50, 'Grow did not set the mask: ' + l.mask.grow);
       need(px(T.mediaFrame(l), 0.5, 0.46)[3] > 200, 'Grow 50 px did not widen the kept part');
-      await picMenu();
-      item('Invert mask').click(); await wait(100);
+      wchk('Invert mask').click(); await wait(100);
       need(l.mask.invert === true, 'Invert did not set the mask');
       f = T.mediaFrame(l);
       need(px(f, 0.5, 0.05)[3] === 255 && px(f, 0.5, 0.95)[3] === 0, 'Invert did not swap the kept part');
-      await picMenu();
-      item('Clear mask').click(); await wait(100);
+      await ok();
+      await maskPane();
+      wbtn('Clear mask').click(); await wait(100);
       need(!l.mask && T.mediaFrame(l).tagName === 'IMG', 'Clear did not take the mask off');
+      await ok();
       undo(); await wait(150);
       l = T.design.layers.find(x => x.kind === 'media');
       need(l.mask && l.mask.invert === true && l.mask.grow === 50, 'one undo did not bring back the mask as it was: ' + JSON.stringify(l.mask));
@@ -3207,7 +3226,7 @@
       const item = label => $$('#pop button').find(b => b.textContent.includes(label));
       const popOpen = () => !$('#pop').hidden;
       const btn = () => $('#tfBar .pic-btn');
-      const start = () => { closePop(); btn().click(); const r = item('Remove background'); if (!r) throw new Error(scene + ': no Remove background row'); r.click(); };
+      const start = () => fxRowRun(l, 'Remove background');
       await T.addMediaFiles([await pic(1200, 900, '#16a085', 'Photo')], [0, 0]);
       const l = T.design.layers.find(x => x.kind === 'media');
       T.mediaFrame(l);
@@ -3221,13 +3240,13 @@
         await until(() => /Background removal failed/.test(document.body.textContent), 15000, 'no toast after a failed background removal');
         need(!(await mediaGet('cut:' + l.media.id)), 'a failed run stored a cutout');
         await wait(200);
-        need(btn() && /Picture tools/.test(btn().title) && !popOpen(), 'the button cannot try again after a failure');
+        need(btn() && /^Picture/.test(btn().title) && !popOpen(), 'the button cannot try again after a failure');
         res.ok = true; done(); return;
       }
       // cancel while it works: nothing stored, no error
       await until(() => btn() && /click to cancel/.test(btn().title) && /%/.test(btn().textContent), 15000, 'the button does not show the work');
       btn().click();
-      await until(() => CUT.get(l.media.id)?.status === 'none' && btn() && /Picture tools/.test(btn().title), 15000, 'Cancel did not stop the work');
+      await until(() => CUT.get(l.media.id)?.status === 'none' && btn() && /^Picture/.test(btn().title), 15000, 'Cancel did not stop the work');
       await wait(400);
       need(!/failed/.test(document.body.textContent), 'Cancel showed an error');
       need(!(await mediaGet('cut:' + l.media.id)), 'a cancelled run stored a cutout');
@@ -3249,7 +3268,7 @@
       need(!l2.mask, 'undo did not take the mask off');
       T.selectLayer(l2.id); T.refresh(); await wait(100);
       const order0 = T.design.layers.map(x => x.id).join();
-      closePop(); btn().click(); item('Remove background').click();
+      await fxRowRun(l2, 'Remove background');
       await until(() => popOpen() && item('Put text behind it'), 15000, 'a second click did not open the endings straight away');
       need(window.__visionCalls === 1, 'the model ran again for a picture it already did: ' + window.__visionCalls);
       item('Put text behind it').click(); await wait(150);
@@ -3294,7 +3313,7 @@
       const click = async (l, bu, bv, alt) => { const p = scr(l, bu, bv); pe('pointerdown', p, alt); pe('pointerup', p, alt); await until(() => SEL && !SEL.busy, 15000, 'the mask did not update'); await wait(30); };
       const drag = async (l, a, b) => { const p0 = scr(l, ...a), p1 = scr(l, ...b); pe('pointerdown', p0); pe('pointermove', [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]); pe('pointermove', p1); pe('pointerup', p1); await until(() => SEL && !SEL.busy, 15000, 'the box mask did not update'); await wait(30); };
       const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
-      const startSel = async l => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(50); $('#tfBar .pic-btn').click(); const r = item('Select object'); if (!r) throw new Error(scene + ': no Select object row'); r.click(); await until(() => SEL && SEL.embed && $('#visBar') && !$('#visBar').hidden, 15000, 'the picking step did not start'); };
+      const startSel = async l => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(50); await fxRowRun(l, 'Select object'); await until(() => SEL && SEL.embed && $('#visBar') && !$('#visBar').hidden, 15000, 'the picking step did not start'); };
       await T.addMediaFiles([await pic(1000, 500, '#8e44ad', 'Photo')], [0, 0]);
       let l = T.design.layers.find(x => x.kind === 'media');
       T.mediaFrame(l);
@@ -3386,10 +3405,13 @@
       txt.fx = { element: [], layer: TGLayerFx.fromOld({ ...SHADOW_DEF, on: true, x: 0.2, y: 0.3 }, null) };
       font.design.layers.push(txt);
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
-      const relightMenu = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Relight'); if (!r) throw new Error(scene + ': no Relight row'); r.click(); await until(() => popOpen() && item('Light on'), 15000, 'the Relight menu did not open'); };
+      // Layer Style › Depth Map › Relight (app-depthfx.js): it works out the depth first, as the old menu did
+      const relightMenu = async () => { await fxRowRun(l, 'Relight'); await until(() => depthReady(l) && $('#fxDlg .fxdlg-pane h4')?.textContent === 'Relight' && wchk('Light on'), 15000, 'the Relight pane did not open'); };
+      const wchk = label => [...$$('#fxDlg .fxdlg-chk')].find(c => c.textContent.includes(label))?.querySelector('input');
+      const wbtn = label => [...$$('#fxDlg button')].find(b => b.textContent.includes(label));
       await relightMenu();
       need(DEPTH.get(l.media.id)?.status === 'ready', 'Relight did not work out the depth first');
-      item('Light on').click(); await wait(150);
+      wchk('Light on').click(); await wait(150);
       need(l.relight && l.relight.on && l.relight.type === 'sun', 'Light on did not switch the light on: ' + JSON.stringify(l.relight));
       let f = T.mediaFrame(l);
       need(f && f.tagName !== 'IMG' && f.width === 800 && f.height === 600, 'the relit picture is not drawn at full size');
@@ -3397,13 +3419,13 @@
       need(Math.abs(a - b) > 20, 'one side of the sphere is not lit more than the other: ' + a + ' / ' + b);
       // Find light
       await relightMenu();
-      item('Find light').click(); await wait(150);
+      wbtn('Find light').click(); await wait(150);
       need(l.relight.found && Number.isFinite(l.relight.found.angle) && Number.isFinite(l.relight.found.height), 'Find light did not find a light: ' + JSON.stringify(l.relight));
       // a point light: its handle drags on the canvas
       await relightMenu();
-      item('Point light').click(); await wait(150);
+      { const sel = [...$$('#fxDlg .fxdlg-pane select')].find(x => [...x.options].some(o => o.value === 'point')); sel.value = 'point'; sel.dispatchEvent(new Event('change', { bubbles: true })); } await wait(150);
       need(l.relight.type === 'point', 'Point light did not switch the type');
-      closePop(); T.refresh(); await wait(50);
+      closeFx(true); T.refresh(); await wait(50);
       const x0 = l.relight.x, y0 = l.relight.y, r = cv.getBoundingClientRect(), [hx, hy] = picFrame(l).at(x0, y0);
       const n0 = hist.length;
       pe('pointerdown', [r.left + hx, r.top + hy]); pe('pointermove', [r.left + hx + 40, r.top + hy + 20]); pe('pointerup', [r.left + hx + 40, r.top + hy + 20]); await wait(80);
@@ -3653,7 +3675,7 @@
       t.size *= 0.7 * l.w / boxOf(t).w; T.refresh(); await wait(50);
       T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
       const before = JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null });
-      const startSurface = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Put text on a surface'); if (!r) throw new Error(scene + ': no Put text on a surface row'); r.click(); await until(() => SURF && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'the surface step did not start'); };
+      const startSurface = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); await fxRowRun(l, 'Plane Projection'); [...document.querySelectorAll('#fxDlg button')].find(b => b.textContent === 'Click a surface…').click(); await until(() => SURF && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'the surface step did not start'); };
       await startSurface();
       if (scene === 'surface') {
         const p0 = scr(l, 0.5, 0.5), keep = font.design.layers.slice();
@@ -3667,6 +3689,10 @@
       const p = scr(l, 0.5, 0.5);
       pe('pointerdown', p); pe('pointerup', p); await wait(150);
       need(!SURF, 'the click did not end the step');
+      // the window comes back on the Plane Projection pane; closed with nothing changed in it, it leaves no undo step of its own
+      await until(() => fxWin && $('#fxDlg').open, 5000, 'the Layer Style window did not come back after the click');
+      const backPane = $('#fxDlg .fxdlg-pane h4').textContent;
+      closeFx(true); await wait(30);
       if (scene === 'surface-curved') {
         need(/No flat surface/.test(document.body.textContent), 'no word that there is no flat surface there');
         need(JSON.stringify({ x: t.x, y: t.y, warp: t.warp || null }) === before && hist.length === n0, 'the text changed on a curved surface');
@@ -3678,7 +3704,12 @@
       need(top < bottom * 0.97, 'the text does not narrow towards the far edge: top ' + top + ' bottom ' + bottom);
       const cx = q.reduce((s, c) => s + c[0], 0) / 4, cy = q.reduce((s, c) => s + c[1], 0) / 4, at = [l.x + l.w * 0.5, l.y + l.h * 0.5];
       need(Math.abs(cx - at[0]) < l.w * 0.03 && Math.abs(cy - at[1]) < l.h * 0.05, 'the text is not centred on the click: ' + [cx, cy] + ' vs ' + at);
-      need(popOpen() && item('Hide behind nearer things'), 'no Hide behind nearer things after placing');
+      need(backPane === 'Plane Projection', 'the window came back on ' + backPane);
+      // Hide behind nearer things: a checkbox on the text's Plane Projection pane
+      T.openFx({ kind: 'layer', layer: t }); await wait(30);
+      [...$$('#fxDlg .fxdlg-row')].find(r => r.querySelector('.fxdlg-name').textContent === 'Plane Projection').querySelector('.fxdlg-name').click(); await wait(30);
+      const hideBox = () => [...$$('#fxDlg .fxdlg-chk')].find(c => c.textContent.includes('Hide behind nearer things'))?.querySelector('input');
+      need(hideBox(), 'no Hide behind nearer things after placing');
       // ink of the text over a picture point (bu, bv), drawn on its own: the largest alpha in a small window there
       const inkAt = (bu, bv) => {
         const s = 1000 / l.w, c = document.createElement('canvas'); c.width = 1000; c.height = 750;
@@ -3688,7 +3719,8 @@
         let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m;
       };
       need(inkAt(0.75, 0.5) > 100 && inkAt(0.4, 0.5) > 100, 'the text does not cover both test points before hiding');
-      item('Hide behind nearer things').click(); await wait(100);
+      hideBox().click(); await wait(30);
+      [...$$('#fxDlg button')].find(b => b.textContent === 'OK').click(); await wait(100);
       need(t.plane && t.plane.occlude && t.plane.layer === l.id && Number.isFinite(t.plane.plane.a), 'Hide behind nearer things did not set the occlusion: ' + JSON.stringify(t.plane));
       need(inkAt(0.75, 0.5) === 0, 'the text still shows over the nearer disc');
       need(inkAt(0.4, 0.5) > 100, 'the text is hidden on the floor too');
@@ -3731,7 +3763,7 @@
       need(await detectDepth(l), 'no depth before erasing');
       l.mask = { parts: [{ kind: 'depth', near: 1, far: 0, feather: 0.05, op: 'add' }], grow: 0, feather: 0, invert: false };
       const mask0 = JSON.stringify(l.mask), id0 = l.media.id;
-      const startErase = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item('Erase'); if (!r) throw new Error(scene + ': no Erase row'); r.click(); await until(() => ERASE && $('#visBar') && !$('#visBar').hidden, 15000, 'the erase step did not start'); };
+      const startErase = async () => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); await fxRowRun(l, 'Erase'); await until(() => ERASE && $('#visBar') && !$('#visBar').hidden, 15000, 'the erase step did not start'); };
       await startErase();
       const s0 = ERASE.size;
       { const inp = document.createElement('input'); document.body.append(inp); inp.dispatchEvent(new KeyboardEvent('keydown', { key: ']', bubbles: true })); inp.remove();
@@ -3785,16 +3817,12 @@
       key('Enter');
       await until(() => !ERASE && l.media.id !== id0, 15000, 'Object mode did not erase');
       // Detect again
-      closePop(); T.selectLayer(l.id); T.refresh(); await wait(30);
-      $('#tfBar .pic-btn').click();
-      need(item('Detect again'), 'no Detect again row');
-      item('Detect again').click();
+      await fxRowRun(l, 'Detect again');
       await until(() => DEPTH.get(l.media.id)?.status === 'busy', 15000, 'Detect again did not start');
       depthCancel(l); await wait(500);
       need((await mediaGet('depth:' + l.media.id))?.data && DEPTH.get(l.media.id)?.status === 'ready', 'a cancelled Detect again lost the depth map');
-      closePop(); $('#tfBar .pic-btn').click(); await wait(30);
       const calls = window.__visionCalls || 0;
-      item('Detect again').click();
+      await fxRowRun(l, 'Detect again');
       await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);

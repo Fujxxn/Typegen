@@ -1632,6 +1632,7 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 .vis-bar .vis-msg { color: var(--muted); margin-right: 6px; white-space: nowrap; }
 .vis-bar button:disabled { opacity: .35; }
 #tfBar .pic-p { font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+#tfBar .pic-l { font-size: var(--fs-body); }
 
 
 /* ---------- the transform shortcut card (app-transform.js): frosted glass beside a hovered handle ---------- */

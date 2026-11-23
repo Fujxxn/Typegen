@@ -150,66 +150,22 @@ function picButton(l) {
   const e = DEPTH.get(l.media.id);
   if (!e || !e.checked) depthOf(l.media.id).then(m => { if (m) layersSoon(); });
   const busy = picBusy(l);
-  const title = busy ? busy.what + ': click to cancel' : 'Picture tools: select an object, remove the background, depth, mask';
-  const b = mk('button', { className: 'ly-tog pic-btn', title, innerHTML: picSvg(busy ? 'cancel' : 'pic') + (busy ? `<span class="pic-p">${Math.round((busy.p || 0) * 100)}%</span>` : '') });
+  const title = busy ? busy.what + ': click to cancel' : 'Picture: depth, relight, surfaces, background, select, mask (opens Layer Style)';
+  const b = mk('button', { className: 'ly-tog pic-btn', title, innerHTML: picSvg(busy ? 'cancel' : 'pic') + (busy ? `<span class="pic-p">${Math.round((busy.p || 0) * 100)}%</span>` : '<span class="pic-l">Picture</span>') });
   b.setAttribute('aria-label', title);
   b.onclick = () => {
-    if (justClosed('picMenu')) return;
     if (busy) return busy.cancel();
-    const r = b.getBoundingClientRect();
-    picMenu(l, r.left, r.bottom + 4);
+    openFx({ kind: 'layer', layer: l }, 'depth');
   };
   return b;
 }
 // where a menu that opens after a model run goes: under the button (the bar may have moved while it worked)
 function picAt(x, y) { const btn = $('#tfBar .pic-btn'); if (btn) { const r = btn.getBoundingClientRect(); return [r.left, r.bottom + 4]; } return [x, y]; }
 
-function picMenu(l, x, y) {
-  const items = [];
-  for (const { row } of PIC_ROWS) { const it = row(l, x, y); if (it) items.push(it); }
-  const mk = l.mask;
-  if (mk && mk.parts.length) {
-    items.push('sep');
-    mk.parts.forEach((p, i) => items.push({ svg: picSvg('mask'), label: MASK_NAMES[p.kind] || p.kind, kbd: i ? p.op : 'add',
-      hint: i ? 'Click to change how this part joins the ones before it: add, subtract, intersect' : 'The first part of the mask',
-      run: () => { if (i) { checkpoint(); p.op = { add: 'subtract', subtract: 'intersect', intersect: 'add' }[p.op] || 'add'; propDone(); } picMenu(l, x, y); } }));
-    const sl = (label, k, min, max) => ({ slider: true, label, min, max, step: 1, fmt: v => v + ' px', get: () => l.mask[k], set: v => { propStart(); l.mask[k] = v; draw(); }, end: propEnd });
-    items.push(sl('Grow', 'grow', -50, 50), sl('Soft edge', 'feather', 0, 50));
-    items.push({ label: 'Invert mask', checked: !!mk.invert, run: () => { checkpoint(); l.mask.invert = !l.mask.invert; propDone(); } });
-    items.push({ label: 'Clear mask', hint: 'Show the whole picture again', run: () => { checkpoint(); delete l.mask; propDone(); } });
-  }
-  openPop(items, x, y, false, 'picMenu');
-}
 
 /* ---------------- depth ---------------- */
+// (its settings: Depth Map in the Layer Style window, app-depthfx.js)
 PIC_BUSY.push(l => { const e = DEPTH.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: 'Detecting depth', cancel: () => depthCancel(l) } : null; });
-picAddRow(30, l => ({ svg: picSvg('depth'), label: 'Depth…', hint: depthReady(l) ? 'Depth' + (DEPTH.get(l.media.id)?.source === 'iphone' ? ' (from the iPhone Portrait photo)' : '') + ': keep a depth band, cut out the near part, show the depth map' : 'Find what is near and far (the first time downloads a ' + TGVision.MODELS.depth.sizeMB + ' MB model)', run: () => depthOpen(l) }));
-// open the Depth menu, detecting the picture's depth first when it has none
-async function depthOpen(l) {
-  if (!depthReady(l) && !(await detectDepth(l))) return;
-  if (currentLayer() !== l) return;      // (another layer was picked while it worked)
-  depthMenu(l, ...picAt(0, 0));
-}
-function depthMenu(l, x, y) {
-  const dp = () => l.mask && l.mask.parts.find(p => p.kind === 'depth');
-  const band = (label, k, max) => ({ slider: true, label, min: 0, max, step: 1, fmt: v => v + '%',
-    get: () => Math.round(dp()[k] * 100), set: v => { propStart(); dp()[k] = v / 100; draw(); }, end: propEnd });
-  const near = () => ({ ...DEPTH_PART_DEF });
-  openPop([
-    { svg: picSvg('split'), label: 'Cut out subject to a new layer', hint: 'A copy above keeps only the near part: put text between the two and it goes behind the subject', run: () => { const c = maskEnding(l, near(), 'layer'); depthMenu(c, x, y); } },
-    { svg: picSvg('behind'), label: 'Put text behind the subject', hint: 'Cut out the near part to a new layer and move the nearest text above the picture between the two', run: () => maskEnding(l, near(), 'behind') },
-    { label: 'Keep only the near part', checked: !!dp(), run: () => {
-      checkpoint();
-      if (dp()) { l.mask.parts.splice(l.mask.parts.indexOf(dp()), 1); if (!l.mask.parts.length) delete l.mask; else l.mask.parts[0].op = 'add'; }
-      else maskAddPart(l, near());
-      propDone();
-      if (dp()) depthMenu(l, x, y);
-    } },
-    ...(dp() ? [band('Nearest', 'near', 100), band('Farthest', 'far', 100), band('Soft edge', 'feather', 50)] : []),
-    'sep',
-    { label: 'Show depth map', hint: 'View only: light is near, dark is far. Never exported', checked: !!l._depthView, run: () => { if (l._depthView) delete l._depthView; else l._depthView = true; draw(); renderLayers(); } },
-  ], x, y, false, 'picMenu');
-}
 
 /* ---------------- background removal ---------------- */
 // One cutout per picture file (media id): the subject's alpha from the cutout model, worked out once, kept in IndexedDB
@@ -631,34 +587,7 @@ function visionLightSync() {
 }
 
 VI.relight = '<circle cx="5.5" cy="5.5" r="2.2"/><path d="M5.5 1.2v1M1.2 5.5h1M2.4 2.4l.7.7M8.6 2.4l-.7.7M2.4 8.6l.7-.7"/><path d="M14 14a6 6 0 00-7-5.5" stroke-width="1.8"/>';
-picAddRow(40, l => ({ svg: picSvg('relight'), label: 'Relight…', hint: 'Light the picture with a new light, find the photo’s own light, and light text above it to match', run: () => relightOpen(l) }));
-async function relightOpen(l) {
-  if (!depthReady(l) && !(await detectDepth(l))) return;
-  if (currentLayer() !== l) return;
-  relightMenu(l, ...picAt(0, 0));
-}
-function relightMenu(l, x, y) {
-  const r = () => l.relight, again = () => relightMenu(l, x, y);
-  const make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
-  const set = (k, v) => { propStart(); make()[k] = v; draw(); };
-  const deg = v => Math.round(v * 180 / Math.PI) + '°';
-  const on = !!(r() && r().on), type = r() ? r().type : 'sun';
-  openPop([
-    { svg: picSvg('relight'), label: 'Light on', checked: on, run: () => { checkpoint(); make().on = !on; propDone(); again(); } },
-    { svg: picSvg('light'), label: 'Find light from the photo', hint: 'Work out where the photo’s own light comes from and set the light there (text with Light from picture follows it)', run: async () => {
-      const f = await findLight(l);
-      if (!f) return;
-      checkpoint(); const rr = make(); rr.found = f; rr.angle = f.angle; rr.height = f.height; propDone(); announce('Light found'); again();
-    } },
-    'sep',
-    { label: 'Sun', checked: type === 'sun', hint: 'Light from far away: the same direction everywhere', run: () => { checkpoint(); make().type = 'sun'; propDone(); again(); } },
-    { label: 'Point light', checked: type === 'point', hint: 'A lamp in the picture: drag its handle on the canvas', run: () => { checkpoint(); make().type = 'point'; propDone(); again(); } },
-    ...(type === 'sun' ? [{ slider: true, label: 'Direction', min: -180, max: 180, step: 1, fmt: v => v + '°', get: () => Math.round((r() ? r().angle : RELIGHT_DEF.angle) * 180 / Math.PI), set: v => set('angle', v * Math.PI / 180), end: propEnd }] : []),
-    { slider: true, label: 'Height', min: 5, max: 90, step: 1, fmt: v => v + '°', get: () => Math.round((r() ? r().height : RELIGHT_DEF.height) * 180 / Math.PI), set: v => set('height', v * Math.PI / 180), end: propEnd },
-    { slider: true, label: 'Strength', min: 0, max: 200, step: 1, fmt: v => v + '%', get: () => Math.round((r() ? r().strength : RELIGHT_DEF.strength) * 100), set: v => set('strength', v / 100), end: propEnd },
-    { slider: true, label: 'Ambient', min: 0, max: 100, step: 1, fmt: v => v + '%', get: () => Math.round((r() ? r().ambient : RELIGHT_DEF.ambient) * 100), set: v => set('ambient', v / 100), end: propEnd },
-  ].filter(Boolean), x, y, false, 'picMenu');
-}
+// (its settings: Depth Map › Relight in the Layer Style window, app-depthfx.js)
 // a point light's handle on the canvas (while its picture is selected): drag to move the light, one undo step
 const HANDLE_R = 7;
 function relightHandle(l) { if (!l || l.kind !== 'media' || !l.relight || !l.relight.on || l.relight.type !== 'point' || !l.visible) return null; return picFrame(l).at(l.relight.x, l.relight.y); }
@@ -742,17 +671,6 @@ function surfacePlace(pic, u, v, text) {
   announce('The text lies on the surface');
   return t;
 }
-function occludeMenu(t, x, y) {
-  if (t.plane) {
-    openPop([{ label: 'Hide behind nearer things', checked: !!t.plane.occlude, hint: 'Leave the text out where the photo is nearer than the surface (a pole, a person in front)',
-      run: () => { checkpoint(); t.plane.occlude = !t.plane.occlude; propDone(); occludeMenu(t, x, y); } }], x, y, false, 'surfMenu');
-    return;
-  }
-  const s = t.occlude || t._surf;
-  if (!s) return;
-  openPop([{ label: 'Hide behind nearer things', checked: !!t.occlude, hint: 'Leave the text out where the photo is nearer than the surface (a pole, a person in front)',
-    run: () => { checkpoint(); if (t.occlude) delete t.occlude; else t.occlude = { layer: s.layer, plane: { ...s.plane } }; propDone(); occludeMenu(t, x, y); } }], x, y, false, 'surfMenu');
-}
 // where the photo is nearer than the surface: a mask in the picture's frame (255 = nearer), kept per picture and plane
 const nearKept = new Map();              // picture layer id + plane -> { f, canvas } (a few at most: two signs on one photo each keep theirs)
 function nearMask(pic, plane) {
@@ -811,7 +729,7 @@ addEventListener('pointerdown', e => {
   (async () => {
     if (!depthReady(pic) && !(await detectDepth(pic))) return;
     const t = surfacePlace(pic, uv.u, uv.v, st.text && font.design.layers.includes(st.text) ? st.text : null);
-    if (t) occludeMenu(t, e.clientX + 8, e.clientY + 8);
+    // (its Hide behind nearer things: Layer Style › Depth Map › Plane Projection, which comes back after the click)
   })();
 }, true);
 addEventListener('keydown', e => {
@@ -820,7 +738,6 @@ addEventListener('keydown', e => {
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 VI.surface = '<path d="M1.5 13.5l4-9h9l-4 9z"/><path d="M6.5 10.5h4M7.3 8.5h4" stroke-width="1.6"/>';
-picAddRow(50, l => ({ svg: picSvg('surface'), label: 'Put text on a surface…', hint: 'Click a wall, a floor or a sign: the text above this picture (or a new one) lies on it in perspective', run: () => surfaceStart(l, textAbove(l)) }));
 
 /* ---------------- erase ---------------- */
 // Erase: paint over what should go (Alt paints back, [ ] change the brush), or switch to Object and click a thing (the
