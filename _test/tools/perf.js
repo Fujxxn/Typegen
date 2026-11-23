@@ -150,7 +150,8 @@ const SCENARIOS = {
       const t0 = performance.now(); ev('pointerup', pts[pts.length - 1][0], pts[pts.length - 1][1]); await frame(); const up = performance.now() - t0;
       return { t, up };
     };
-    for (const nib of ['ink', 'brush:cybersigil', 'brush:ironwork', 'brush:wingblade', 'brush:ribcage']) {
+    const only = (/[?&]nibs=([a-z,]+)/.exec(location.search) || [])[1];      // (--query ?nibs=cybersigil,ribcage: those brushes only)
+    for (const nib of ['ink', 'brush:cybersigil', 'brush:ironwork', 'brush:wingblade', 'brush:ribcage'].filter(n => !only || only.split(',').includes(n.replace('brush:', '')))) {
       if (nib !== 'ink' && !font.brushes.some(b => 'brush:' + b.id === nib)) continue;
       const g = font.glyphs[curCp]; if (g) { g.strokes = []; g.cells = new Set(); } T.ui.nib = nib; T.setTool('brush'); T.refresh && T.refresh();
       for (let k = 0; k < 8; k++) await stroke(k, false);

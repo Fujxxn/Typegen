@@ -6439,12 +6439,34 @@ function meltContours(caps, out) {
       const r = Math.max(c.ar, c.br) + step, dx = c.bx - c.ax, dy = c.by - c.ay, l2 = dx * dx + dy * dy;
       const c0 = Math.max(0, Math.floor((Math.min(c.ax, c.bx) - r - ox) / step)), c1 = Math.min(W - 1, Math.ceil((Math.max(c.ax, c.bx) + r - ox) / step));
       const r0 = Math.max(0, Math.floor((Math.min(c.ay, c.by) - r - oy) / step)), r1 = Math.min(H - 1, Math.ceil((Math.max(c.ay, c.by) + r - oy) / step));
+      // (a square beyond the widest end's reach + half a square takes no ink: it is passed over before the square root.
+      //  The margin keeps every square that could take ink; those are worked out exactly as they always were)
+      const far = Math.max(c.ar, c.br) + step * 0.5, far2 = far * far * (1 + 1e-6) + 1e-12;
+      // each row is walked only across the stretch the piece can reach there: its two round ends and the band between
+      // them, grown a little (R) and by a square each side; the test above still decides every square in that stretch
+      const R = far * 1.000001 + 1e-9, R2 = R * R, L = Math.sqrt(l2), sxl = Math.min(c.ax, c.bx) - R, sxr = Math.max(c.ax, c.bx) + R;
       for (let gy = r0; gy <= r1; gy++) {
-        const py = oy + (gy + 0.5) * step;
-        for (let gx = c0; gx <= c1; gx++) {
-          const px = ox + (gx + 0.5) * step, t = l2 ? clamp(((px - c.ax) * dx + (py - c.ay) * dy) / l2, 0, 1) : 0;
-          const d = Math.hypot(px - c.ax - t * dx, py - c.ay - t * dy), cov = clamp((c.ar + (c.br - c.ar) * t - d) / step + 0.5, 0, 1);
-          if (cov > F[gy * W + gx]) F[gy * W + gx] = cov;
+        const py = oy + (gy + 0.5) * step, row = gy * W, ya = py - c.ay, yb = py - c.by;
+        let xl = Infinity, xr = -Infinity;
+        if (ya * ya <= R2) { const hw = Math.sqrt(R2 - ya * ya); xl = c.ax - hw; xr = c.ax + hw; }
+        if (yb * yb <= R2) { const hw = Math.sqrt(R2 - yb * yb); xl = Math.min(xl, c.bx - hw); xr = Math.max(xr, c.bx + hw); }
+        if (l2) {
+          let bl = sxl, bh = sxr;
+          if (Math.abs(dy) > 1e-12) { const xc = c.ax + ya * dx / dy, hw = R * L / Math.abs(dy); bl = Math.max(bl, xc - hw); bh = Math.min(bh, xc + hw); }
+          else if (ya * ya > R2) bh = -Infinity;
+          if (bl <= bh) { xl = Math.min(xl, bl); xr = Math.max(xr, bh); }
+        }
+        if (!(xl <= xr)) continue;
+        const g0 = Math.max(c0, Math.floor((xl - ox) / step - 0.5) - 1), g1 = Math.min(c1, Math.ceil((xr - ox) / step - 0.5) + 1);
+        for (let gx = g0; gx <= g1; gx++) {
+          if (F[row + gx] >= 1) continue;            // (full already: no piece can add to it - the pieces of a line overlap a lot)
+          const px = ox + (gx + 0.5) * step;
+          let t = 0;
+          if (l2) { t = ((px - c.ax) * dx + (py - c.ay) * dy) / l2; t = Math.min(1, Math.max(0, t)); }      // (clamp, written out)
+          const ex = px - c.ax - t * dx, ey = py - c.ay - t * dy;
+          if (ex * ex + ey * ey > far2) continue;
+          const d = Math.hypot(ex, ey), cov = Math.min(1, Math.max(0, (c.ar + (c.br - c.ar) * t - d) / step + 0.5));
+          if (cov > F[row + gx]) F[row + gx] = cov;
         }
       }
     }
@@ -8238,14 +8260,37 @@ function rimRaster(ink, step) {
 
 // Smooth value noise in -1..1 over the lattice cells x0..x1, y0..y1 (lattice units), fixed to the page so a stroke
 // drawn later does not shake the rest of the letter. The lattice values are worked out once, not per sample.
+// (A lattice value depends only on its seed and its cell, so each seed keeps one lattice that grows as it is asked
+//  for more, and a request inside it is answered from it: while a stroke is drawn, every frame asks again, over the
+//  whole letter, for a window a little different from the last. The sampler keeps the window it was asked for - its
+//  edges are held as they always were - and only reads the shared values, so each sample is the same number as before.)
+const rimNoiseLat = new Map();         // seed -> { I0, J0, NW, NH, L }
+const rimNoiseCell = (seed, i, j) => { const s = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
 function rimNoise(seed, x0, y0, x1, y1) {
   const i0 = Math.floor(x0) - 1, j0 = Math.floor(y0) - 1, nw = Math.ceil(x1) - i0 + 3, nh = Math.ceil(y1) - j0 + 3;
-  const L = new Float32Array(nw * nh);
-  for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { const s = Math.sin((i + i0) * 127.1 + (j + j0) * 311.7 + seed * 74.7) * 43758.5453; L[j * nw + i] = (s - Math.floor(s)) * 2 - 1; }
+  let G = rimNoiseLat.get(seed);
+  if (!G || i0 < G.I0 || j0 < G.J0 || i0 + nw > G.I0 + G.NW || j0 + nh > G.J0 + G.NH) {
+    // a bigger one: what it held and what is asked for, with a quarter more room each way
+    let I0 = i0, J0 = j0, I1 = i0 + nw, J1 = j0 + nh;
+    if (G) { I0 = Math.min(I0, G.I0); J0 = Math.min(J0, G.J0); I1 = Math.max(I1, G.I0 + G.NW); J1 = Math.max(J1, G.J0 + G.NH); }
+    const mx = Math.ceil((I1 - I0) / 4) + 2, my = Math.ceil((J1 - J0) / 4) + 2;
+    if ((I1 - I0 + 2 * mx) * (J1 - J0 + 2 * my) <= 6e6) { I0 -= mx; J0 -= my; I1 += mx; J1 += my; }
+    const NW = I1 - I0, NH = J1 - J0;
+    if (NW * NH > 6e6) { I0 = i0; J0 = j0; }      // (too big to keep: just this window, not kept)
+    const nW = NW * NH > 6e6 ? nw : NW, nH = NW * NH > 6e6 ? nh : NH, L = new Float32Array(nW * nH);
+    for (let j = 0; j < nH; j++) for (let i = 0; i < nW; i++) L[j * nW + i] = rimNoiseCell(seed, i + I0, j + J0);
+    G = { I0, J0, NW: nW, NH: nH, L };
+    if (nW === NW) {
+      rimNoiseLat.delete(seed);
+      if (rimNoiseLat.size >= 300) rimNoiseLat.delete(rimNoiseLat.keys().next().value);
+      rimNoiseLat.set(seed, G);
+    }
+  } else { rimNoiseLat.delete(seed); rimNoiseLat.set(seed, G); }      // (newest last)
+  const L = G.L, NW = G.NW, off = (j0 - G.J0) * NW + (i0 - G.I0);
   return (x, y) => {
     const fi = Math.floor(x), fj = Math.floor(y), u = x - fi, v = y - fj, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-    const i = clamp(fi - i0, 0, nw - 2), k = clamp(fj - j0, 0, nh - 2) * nw + i;
-    return (L[k] * (1 - su) + L[k + 1] * su) * (1 - sv) + (L[k + nw] * (1 - su) + L[k + nw + 1] * su) * sv;
+    const k = Math.min(nh - 2, Math.max(0, fj - j0)) * NW + Math.min(nw - 2, Math.max(0, fi - i0)) + off;      // (clamp to the window asked for, written out)
+    return (L[k] * (1 - su) + L[k + 1] * su) * (1 - sv) + (L[k + NW] * (1 - su) + L[k + NW + 1] * su) * sv;
   };
 }
 
