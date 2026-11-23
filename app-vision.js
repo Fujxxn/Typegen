@@ -780,14 +780,7 @@ function occludeCut(g, t) {
   if (!pic || !pic.visible || pic.kind !== 'media') return;
   const nm = nearMask(pic, o.plane);
   if (!nm) return;
-  g.save();
-  if (tfOn(pic)) { const [cx, cy] = tfCentre(pic), m = tfMat(pic); g.translate(cx, cy); g.transform(m[0], m[1], m[2], m[3], 0, 0); g.translate(-cx, -cy); }
-  g.translate(pic.x + pic.w / 2, pic.y + pic.h / 2);
-  g.scale(pic.flipX ? -1 : 1, pic.flipY ? -1 : 1);
-  g.globalCompositeOperation = 'destination-out';
-  g.imageSmoothingEnabled = true;
-  g.drawImage(nm, -pic.w / 2, -pic.h / 2, pic.w, pic.h);
-  g.restore();
+  picMaskCut(g, pic, nm);                // (app-depthfx.js; called only while drawing, after every file has loaded)
 }
 function surfaceOverlay() {
   if (!surfFlash) return;

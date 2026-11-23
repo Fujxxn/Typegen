@@ -280,6 +280,7 @@ function paintLayer(c, l, forExport, plain) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
   }
+  if (!plain && l.behind && l.behind.on && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport)); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   if (!plain && isBox(l) && (warpOf(l) || meshOf(l))) { const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
   c.save();
@@ -955,7 +956,7 @@ function duplicateLayer(id) {
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
-  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
+  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'behind', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

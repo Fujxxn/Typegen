@@ -3452,6 +3452,54 @@
       need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'behind') {
+      // Behind Subject (app-depthfx.js): a layer's l.behind = { layer, near, far, feather, on } hides it where the photo below is
+      // within that depth band: stub depth = a floor (0.2 at the top .. 0.8 at the bottom) with a near disc (0.98) at (0.75, 0.5).
+      // No copy layer; a hidden photo shows the text whole; a drop shadow does not bring the hidden letters back; saved.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('behind: ' + msg); };
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(1000, 750, '#95a5a6', 'Photo')], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      need(await detectDepth(l), 'no depth');
+      const t = newTextLayer('MMMMMMMM', l.x + l.w * 0.3, l.y + l.h * 0.45);
+      t.color = '#000000';
+      font.design.layers.push(t);
+      T.refresh(); await wait(50);
+      t.size *= 0.65 * l.w / boxOf(t).w; T.refresh(); await wait(50);
+      const b0 = boxOf(t); t.y += (l.y + l.h * 0.5) - (b0.y + b0.h / 2); T.refresh(); await wait(50);
+      const inkAt = (bu, bv) => {
+        const s = 1000 / l.w, c = document.createElement('canvas'); c.width = 1000; c.height = 750;
+        const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -l.x * s, -l.y * s);
+        paintLayer(g, t, true);
+        const d = g.getImageData(Math.round(bu * 1000) - 12, Math.round(bv * 750) - 6, 24, 12).data;
+        let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m;
+      };
+      need(inkAt(0.75, 0.5) > 100 && inkAt(0.4, 0.5) > 100, 'the text does not cover both test points to start with');
+      const n = font.design.layers.length;
+      const bh = behindAdd(t);
+      need(bh && bh.layer === l.id && bh.on && bh.near === 1 && bh.far === 0.5 && bh.feather === 0.05, 'behindAdd gave ' + JSON.stringify(bh));
+      need(behindPic(t) === l, 'behindPic did not find the photo below');
+      bh.far = 0.9; T.refresh(); await wait(50);
+      need(font.design.layers.length === n, 'a layer was added');
+      need(inkAt(0.75, 0.5) < 10, 'the text still shows over the near disc: ' + inkAt(0.75, 0.5));
+      need(inkAt(0.4, 0.5) > 100, 'the text is hidden on the floor too');
+      bh.far = 0.3; T.refresh(); await wait(50);
+      need(inkAt(0.4, 0.5) < 10, 'a band reaching the floor did not hide it there');
+      bh.far = 0.9;
+      l.visible = false; T.refresh(); await wait(50);
+      need(inkAt(0.75, 0.5) > 100, 'with the photo hidden the text is still cut');
+      l.visible = true;
+      bh.on = false; T.refresh(); await wait(50);
+      need(inkAt(0.75, 0.5) > 100, 'switched off, the text is still cut');
+      bh.on = true;
+      t.fx = { element: [], layer: [Object.assign(TGLayerFx.make('dropShadow'), { distance: 0, size: 2 })] }; fxRev++; T.refresh(); await wait(100);
+      need(inkAt(0.75, 0.5) < 10, 'with a drop shadow the hidden letters came back: ' + inkAt(0.75, 0.5));
+      const pt = JSON.parse(T.serialize()).design.layers.find(x => x.id === t.id);
+      need(pt.behind && pt.behind.layer === l.id && pt.behind.far === 0.9 && pt.behind.on, 'not saved: ' + JSON.stringify(pt.behind));
+      res.ok = true;
     } else if (scene === 'plane') {
       // Plane Projection (app-depthfx.js): a layer placed on a surface stays attached to it (l.plane): retyping keeps its perspective,
       // moving it slides it along the surface (further = narrower), a picture can be placed too; a turn or a Distort / Perspective
