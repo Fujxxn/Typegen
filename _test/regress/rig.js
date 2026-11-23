@@ -479,6 +479,49 @@
       none('the catalogue (list)');
       click($('#brushHud .bh-view button[data-view=grid]')); await wait(300);
       res.ok = true;
+    } else if (scene === 'essentials') {
+      // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
+      const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
+      window.download = (data, name, type) => { if (essGrab) return dl(data, name, type); got.push({ name, type, size: data.size || data.length }); };      // (a caught picture still goes to app-essentials.js)
+      const P = window.prompt; let answer = '';
+      window.prompt = () => answer;
+      T.setMode('font'); await wait(200);
+      T.selectGlyph(65);
+      const g = T.G(); T.checkpoint(); g.cells.clear(); g.strokes = []; g.paths = []; g.adv = 10;
+      for (let r = -8; r < 0; r++) { g.cells.add('0,' + r); g.cells.add('1,' + r); }
+      T.refresh();
+      need(document.title.startsWith('• '), 'essentials: no unsaved dot in the title: ' + document.title);
+      essCentreGlyph(); await wait(50);
+      need(T.G().cells.has('4,-1') && !T.G().cells.has('0,-1'), 'essentials: centre did not move the cells: ' + [...T.G().cells].slice(0, 3));
+      answer = 'B'; essDuplicateGlyph(); await wait(50);
+      need(T.curCp === 66 && T.font.glyphs[66].cells.size === 16, 'essentials: duplicate went to ' + T.curCp);
+      answer = 'U+00E9'; essGoTo(); await wait(50);
+      need(T.curCp === 0xe9 && T.font.glyphs[0xe9], 'essentials: go to landed on ' + T.curCp);
+      const sheet = essGlyphSheet();
+      need(sheet && sheet.width > 100 && sheet.height > 100, 'essentials: no glyph sheet');
+      essExportSheet(); await wait(300);
+      await lim(essSnapshot('manual', true), 'snapshot');
+      const snaps = await lim(essSnapList(), 'list');
+      need(snaps.length >= 1 && snaps[0].kind === 'manual', 'essentials: no snapshot stored');
+      T.font.glyphs[66].cells.clear();
+      T.openProject(snaps[0].data, {}); await wait(100);
+      need(T.font.glyphs[66] && T.font.glyphs[66].cells.size === 16, 'essentials: the snapshot did not restore glyph B');
+      T.setMode('design'); await wait(200);
+      const d = T.G(); T.checkpoint(); for (let c = 0; c < 6; c++) d.cells.add(c + ',-3'); T.refresh(); await wait(100);
+      await lim(essExportAs('image/jpeg', 'jpg'), 'jpeg'); await wait(500);
+      await lim(essExportAs('image/webp', 'webp'), 'webp'); await wait(500);
+      res.downloads = got;
+      need(got.some(x => /-glyphs\.png$/.test(x.name)), 'essentials: no glyph sheet download');
+      need(got.some(x => x.type === 'image/jpeg' && x.size > 0), 'essentials: no JPEG download');
+      need(got.some(x => x.type === 'image/webp' && x.size > 0), 'essentials: no WebP download: ' + $('#toast').textContent);
+      const before = T.hist.length;
+      essHistoryMenu(100, 100); await wait(50);
+      const items = $$('#pop button .ml').map(e => e.textContent);
+      need(items.includes('Undo 2 steps'), 'essentials: history list is ' + JSON.stringify(items.slice(0, 5)));
+      click([...$$('#pop button')].find(b => b.textContent.includes('Undo 2 steps'))); await wait(100);
+      need(T.hist.length === before - 2, 'essentials: history jump went from ' + before + ' to ' + T.hist.length);
+      window.download = dl; window.prompt = P;
+      res.ok = true;
     } else if (scene === 'toast') {
       // the first locked key that draws with the current code raises one toast a session
       const TEXT = 'Some locked brushes are drawing with the current code. See Edit › Preferences › Brush locks.', t = () => $('#toast');
@@ -2171,8 +2214,8 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG'] : ['Export PNG', 'Export SVG'])],
-        edit: ['Undo', 'Redo', 'Preferences…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Transform mode'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),

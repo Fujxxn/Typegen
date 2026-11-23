@@ -403,7 +403,7 @@ $('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefa
 function menuItems(name) {
   const items = {
     file: () => [
-      { label: 'New design canvas', run: newDesignCanvas },
+      { label: 'New design canvas', kbd: 'Ctrl Alt N', run: newDesignCanvas },
       designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },
@@ -413,16 +413,19 @@ function menuItems(name) {
       ui.traceImg && { label: 'Magnetic tracing (strokes snap to the image)', checked: ui.magnet, run: () => { ui.magnet = !ui.magnet; } },
       ui.traceImg && ui.magnet && { label: '   …also take thickness and tips from it', checked: ui.magnetWidth, run: () => { ui.magnetWidth = !ui.magnetWidth; } },
       'sep',
-      { label: 'Open project…', run: () => $('#fileIn').click() },
+      { label: 'Open project…', kbd: 'Ctrl O', run: () => $('#fileIn').click() },
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
+      ...essentialsMenu('fileSave'),      // save as, snapshots (app-essentials.js)
       'sep',
-      font.mode !== 'font' ? { label: 'Export PNG', run: () => exportPNG(2) } : { label: 'Export font (.otf)', run: exportFont },
+      font.mode !== 'font' ? { label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) } : { label: 'Export font (.otf)', kbd: 'Ctrl E', run: exportFont },
       { label: font.mode === 'font' ? 'Export preview text as SVG' : 'Export SVG', run: exportSVG },
       font.mode === 'font' && { label: 'Export this glyph as SVG', run: exportGlyphSVG },
+      ...essentialsMenu('fileExport'),
     ],
     edit: () => [
       { label: 'Undo', kbd: 'Ctrl Z', disabled: !hist.length, run: undo },
       { label: 'Redo', kbd: 'Ctrl Shift Z', disabled: !fut.length, run: redo },
+      ...essentialsMenu('edit'),      // history, glyph tools (app-essentials.js)
       'sep',
       designing() && { label: selMedia() && tfModeOf(selMedia()) !== 'free' ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Transform mode', kbd: 'Ctrl T', disabled: !selMedia() || selMedia().locked, run: () => stepTfMode(1) },
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
@@ -442,6 +445,7 @@ function menuItems(name) {
       { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
       { label: 'Hide interface', kbd: '\\', run: toggleZen },
+      ...essentialsMenu('view'),
     ],
     window: () => [
       ...windowMenuItems(),
@@ -452,6 +456,7 @@ function menuItems(name) {
     help: () => [
       { label: 'Search commands…', kbd: 'Ctrl P', run: () => cmdOpen() },
       { label: 'Shortcuts and gestures', kbd: '?', run: () => toggleHelp(true) },
+      ...essentialsMenu('help'),
       'sep',
       { label: 'Typegen ' + ($('#buildTag').textContent || '').trim(), disabled: true, run: () => {} },
     ],

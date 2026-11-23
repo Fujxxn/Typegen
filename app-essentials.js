@@ -1,0 +1,320 @@
+/* Typegen app: essentials. Twenty everyday things every editor has, gathered in one file:
+   1  unsaved-changes dot in the window title          11 full screen (F11)
+   2  leave-page warning while unsaved (browser only)   12 take a snapshot (Ctrl Alt S)
+   3  Save project as… (Ctrl Shift S)                   13 restore a snapshot…
+   4  Open project (Ctrl O)                             14 automatic backup every 5 minutes (last 5 kept)
+   5  New design canvas (Ctrl Alt N)                    15 undo history list: jump back several steps
+   6  quick export (Ctrl E)                             16 Go to character… (Ctrl G, font mode)
+   7  export JPEG                                       17 Duplicate glyph to another character… (font mode)
+   8  export WebP                                       18 Centre glyph in its width (font mode)
+   9  copy picture to clipboard (Ctrl Shift C)          19 glyph sheet PNG: every drawn glyph on one page
+   10 print…                                            20 project statistics
+   Shares one scope with the other app files (classic scripts). Loaded after the other app parts, before app-boot.js:
+   it wraps checkpoint / undo / redo / download / toast, which are plain function declarations in earlier files.
+   The menus read essentialsMenu(name) (app-ui.js menuItems). */
+
+/* ----- unsaved changes: the title dot and the leave-page warning ----- */
+let essDirty = false, essChanges = 0;
+const ESS_TITLE = document.title || 'Typegen';
+function essSetDirty(on) {
+  if (on) essChanges++;
+  essDirty = on;
+  document.title = (on ? '• ' : '') + ((font && font.name && font.name.trim()) || 'Untitled') + ' — ' + ESS_TITLE;
+}
+{
+  const cp0 = checkpoint, un0 = undo, re0 = redo;
+  checkpoint = function () { const r = cp0.apply(this, arguments); essSetDirty(true); return r; };
+  undo = function () { const had = hist.length; const r = un0.apply(this, arguments); if (had) essSetDirty(true); return r; };
+  redo = function () { const had = fut.length; const r = re0.apply(this, arguments); if (had) essSetDirty(true); return r; };
+}
+const essIsDesktop = /Electron/i.test(navigator.userAgent);
+window.addEventListener('beforeunload', e => {
+  if (!essDirty || essIsDesktop || /[?&]regress/.test(location.search)) return;      // (Electron would block the close with no question)
+  e.preventDefault(); e.returnValue = '';
+});
+
+/* ----- downloads: project saves clear the dot; a picture can be caught instead of saved ----- */
+let essGrab = null;                    // { resolve } while a picture is being caught for copy / print / JPEG
+{
+  const dl0 = download, toast0 = toast;
+  download = function (data, filename, type) {
+    if (essGrab && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
+    if (/\.typegen\.json$/i.test(filename)) setTimeout(() => essSetDirty(false), 0);
+    if (essSaveAsName && /\.typegen\.json$/i.test(filename)) { filename = essSaveAsName; essSaveAsName = ''; }
+    return dl0.call(this, data, filename, type);
+  };
+  toast = function (msg, ms) { if (essGrab && /^Exported/.test(msg)) return; return toast0.call(this, msg, ms); };
+}
+// The picture this mode exports, as a PNG blob: font mode gives the glyph sheet, the others their PNG export at 2x.
+function essPicture(scale = 2) {
+  if (!designing() && !lettering()) {
+    const c = essGlyphSheet();
+    return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Draw at least one glyph first'));
+  }
+  return new Promise((resolve, reject) => {
+    essGrab = { resolve };
+    try { exportPNG(scale); } catch (err) { essGrab = null; return reject(err); }
+    setTimeout(() => { if (essGrab) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
+  });
+}
+const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
+
+/* ----- 3 Save as ----- */
+let essSaveAsName = '';
+function essSaveAs() {
+  const v = prompt('Save project as:', fileBase());
+  if (v == null) return;
+  const base = v.trim().replace(/\.typegen\.json$/i, '').replace(/[\\/:*?"<>|]+/g, '') || fileBase();
+  essSaveAsName = base + '.typegen.json';
+  saveProject();
+}
+
+/* ----- 6-8 exports ----- */
+function essQuickExport() { return designing() || lettering() ? exportPNG(2) : exportFont(); }
+async function essExportAs(type, ext) {
+  try {
+    const img = await essBlobImage(await essPicture(2));
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    if (type === 'image/jpeg') { g.fillStyle = (designing() && font.design.bg && font.design.bg !== 'transparent') ? font.design.bg : '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(img, 0, 0);
+    URL.revokeObjectURL(img.src);
+    const b = await new Promise(r => c.toBlob(r, type, 0.92));
+    if (!b) return toast('Could not export: a picture on the canvas blocks it');
+    if (b.type !== type) return toast(`This browser cannot write ${ext.toUpperCase()} files`);
+    download(b, fileBase() + '.' + ext, type);
+    toast(`Exported ${c.width} × ${c.height} px to ${fileBase()}.${ext}`);
+  } catch (err) { toast(err && err.message || 'Draw something before exporting'); }
+}
+
+/* ----- 9 copy picture, 10 print ----- */
+async function essCopyPicture() {
+  try {
+    const blob = await essPicture(2);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('Picture copied to the clipboard');
+  } catch (err) { toast(err && err.message ? 'Could not copy: ' + err.message : 'Could not copy the picture'); }
+}
+async function essPrint() {
+  try {
+    const url = URL.createObjectURL(await essPicture(2));
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.append(f);
+    const d = f.contentDocument;
+    d.open(); d.write(`<!doctype html><title>${fileBase()}</title><style>@page{margin:12mm}html,body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style><img>`); d.close();
+    const img = d.querySelector('img');
+    img.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 1000); };
+    img.src = url;
+  } catch (err) { toast(err && err.message || 'Nothing to print'); }
+}
+
+/* ----- 11 full screen ----- */
+function essFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => toast('Full screen is not allowed here'));
+}
+
+/* ----- 12-14 snapshots (IndexedDB typegen-snapshots): manual ones kept up to 20, automatic ones up to 5 ----- */
+const ESS_SNAP_MAX = { manual: 20, auto: 5 };
+let essDB = null;
+function essSnapDB() {
+  if (essDB) return essDB;
+  essDB = new Promise((res, rej) => {
+    const q = indexedDB.open('typegen-snapshots', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('snaps', { keyPath: 'id', autoIncrement: true });
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+  return essDB;
+}
+async function essSnapTx(mode, fn) {
+  const db = await essSnapDB();
+  return new Promise((res, rej) => { const t = db.transaction('snaps', mode), s = t.objectStore('snaps'); const out = fn(s); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); });
+}
+const essSnapList = () => essSnapTx('readonly', s => s.getAll()).then(a => (a || []).sort((x, y) => y.t - x.t));
+async function essSnapshot(kind = 'manual', quiet = false) {
+  try {
+    const data = serialize();
+    const list = await essSnapList();
+    if (kind === 'auto' && list.find(x => x.kind === 'auto')?.data === data) return;      // nothing changed since the last backup
+    await essSnapTx('readwrite', s => s.add({ t: Date.now(), kind, mode: font.mode, name: (font.name || '').trim() || 'Untitled', data }));
+    const old = (await essSnapList()).filter(x => x.kind === kind).slice(ESS_SNAP_MAX[kind]);
+    if (old.length) await essSnapTx('readwrite', s => old.forEach(x => s.delete(x.id)));
+    if (!quiet) toast('Snapshot taken');
+  } catch (err) { if (!quiet) toast('Could not take a snapshot: storage is unavailable'); }
+}
+async function essSnapMenu(x, y) {
+  let list = [];
+  try { list = await essSnapList(); } catch (err) { return toast('Snapshots are unavailable: storage is off'); }
+  if (!list.length) return toast('No snapshots yet: File › Take snapshot (Ctrl Alt S)');
+  const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  openPop([
+    ...list.map(sn => ({ label: `${when(sn.t)}  ·  ${sn.name}  ·  ${sn.mode}${sn.kind === 'auto' ? '  (auto)' : ''}`, run: () => {
+      try { openProject(sn.data, {}); toast('Snapshot restored (Undo brings the previous state back)'); } catch (err) { toast('That snapshot could not be read'); }
+    } })),
+    'sep',
+    { label: 'Delete all snapshots', run: async () => { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
+  ], x, y);
+}
+let essBackedAt = 0;
+setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);
+
+/* ----- 15 undo history ----- */
+function essHistoryMenu(x, y) {
+  if (!hist.length && !fut.length) return toast('Nothing in the history yet');
+  const items = [];
+  for (let i = Math.min(fut.length, 15); i >= 1; i--) items.push({ label: `Redo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) redo(); } });
+  items.push({ label: 'Now', checked: true, disabled: true, run: () => {} });
+  for (let i = 1; i <= Math.min(hist.length, 30); i++) items.push({ label: `Undo ${i} step${i > 1 ? 's' : ''}`, run: () => { for (let k = 0; k < i; k++) undo(); } });
+  if (hist.length > 30) items.push({ label: `Back to the oldest step (${hist.length})`, run: () => { while (hist.length) undo(); } });
+  openPop(items, x, y);
+}
+
+/* ----- 16-18 font mode glyph tools ----- */
+function essParseChar(v) {
+  v = (v || '').trim();
+  const hex = v.match(/^(?:u\+|0x|\\u)?([0-9a-f]{4,6})$/i);
+  if (hex && v.length >= 4) return parseInt(hex[1], 16);
+  return v ? v.codePointAt(0) : null;
+}
+function essEnsureGlyph(cp) {
+  if (font.glyphs[cp]) return false;
+  font.glyphs[cp] = newGlyph(cp);
+  buildGlyphPanel();
+  return true;
+}
+function essGoTo() {
+  if (designing() || lettering()) return toast('Go to character works in font mode');
+  const cp = essParseChar(prompt('Go to character (type it, or a code like U+00E9):', ''));
+  if (cp == null || !(cp > 0 && cp <= 0x10ffff)) return;
+  if (essEnsureGlyph(cp)) scheduleSave();
+  selectGlyph(cp);
+}
+function essDuplicateGlyph() {
+  if (designing() || lettering()) return;
+  const g = G();
+  if (isEmpty(g)) return toast('This glyph is empty');
+  const cp = essParseChar(prompt(`Copy "${tileName(curCp)}" to which character?`, ''));
+  if (cp == null || cp === curCp || !(cp > 0 && cp <= 0x10ffff)) return;
+  if (font.glyphs[cp] && !isEmpty(font.glyphs[cp]) && !confirm(`"${String.fromCodePoint(cp)}" already has a drawing. Replace it?`)) return;
+  checkpoint();
+  const label = font.glyphs[cp]?.label;
+  font.glyphs[cp] = { adv: g.adv, cells: new Set(g.cells), strokes: JSON.parse(JSON.stringify(g.strokes)), paths: JSON.parse(JSON.stringify(g.paths)), ...(label ? { label } : {}) };
+  buildGlyphPanel();
+  selectGlyph(cp);
+  fontChanged();
+  toast(`Copied to "${String.fromCodePoint(cp)}"`);
+}
+function essCentreGlyph() {
+  if (designing() || lettering()) return;
+  const g = G(), b = inkBounds(g);
+  if (!b) return toast('This glyph is empty');
+  const x0 = Array.isArray(b) ? b[0] : b.x0, x1 = Array.isArray(b) ? b[2] : b.x1;      // (inkBounds: [x0, y0, x1, y1], or { x0, x1 } in older code)
+  const dc = Math.round((g.adv - (x1 - x0)) / 2 - x0);
+  if (!dc) return toast('Already centred');
+  finishPen(); sel = null;
+  checkpoint();
+  shiftGlyph(g, dc, 0);
+  syncGlyphUI(); glyphChanged();
+}
+
+/* ----- 19 glyph sheet ----- */
+function essGlyphSheet() {
+  const cps = Object.keys(font.glyphs).map(Number).filter(cp => cp !== 32 && !isEmpty(font.glyphs[cp])).sort((a, b) => a - b);
+  if (!cps.length) return null;
+  const m = font.metrics, s = font.style, tan = slantTan(), ppu = 8, pad = 14, lab = 16;
+  const cellW = Math.ceil((Math.max(...cps.map(cp => font.glyphs[cp].adv)) * s.width + rows() * Math.abs(tan)) * ppu) + pad * 2;
+  const cellH = Math.ceil(rows() * ppu) + pad * 2 + lab, cols = Math.min(cps.length, Math.max(4, Math.floor(1600 / cellW))), head = 48;
+  const c = document.createElement('canvas');
+  c.width = cols * cellW; c.height = head + Math.ceil(cps.length / cols) * cellH;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#111'; g.font = '600 20px system-ui, sans-serif'; g.fillText((font.name || 'Untitled').trim(), pad, 30);
+  g.fillStyle = '#888'; g.font = '12px system-ui, sans-serif'; g.fillText(`${cps.length} glyphs`, pad, 44);
+  cps.forEach((cp, i) => {
+    const x = (i % cols) * cellW, y = head + Math.floor(i / cols) * cellH;
+    g.strokeStyle = '#e6e6e6'; g.strokeRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
+    g.strokeStyle = '#f0c0c0'; g.beginPath(); g.moveTo(x + 4, y + pad + m.ascent * ppu + 0.5); g.lineTo(x + cellW - 4, y + pad + m.ascent * ppu + 0.5); g.stroke();
+    g.save();
+    g.translate(x + pad + (m.descent * Math.abs(tan)) * ppu, y + pad + m.ascent * ppu);
+    g.scale(ppu, ppu); g.transform(s.width, 0, -tan, 1, 0, 0);
+    g.fillStyle = '#111'; g.fill(gpath(cp).p, 'nonzero');
+    g.restore();
+    g.fillStyle = '#777'; g.font = '11px system-ui, sans-serif';
+    g.fillText(`${tileName(cp)}  ${cpLabel(cp)}`, x + 6, y + cellH - 6);
+  });
+  return c;
+}
+function essExportSheet() {
+  const c = essGlyphSheet();
+  if (!c) return toast('Draw at least one glyph first');
+  c.toBlob(b => { download(b, fileBase() + '-glyphs.png', 'image/png'); toast(`Exported ${c.width} × ${c.height} px to ${fileBase()}-glyphs.png`); }, 'image/png');
+}
+
+/* ----- 20 project statistics ----- */
+function essStats() {
+  const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+  const gs = Object.values(font.glyphs).filter(g => !isEmpty(g));
+  const strokes = gs.reduce((n, g) => n + g.strokes.length + g.paths.length, 0);
+  const ls = font.design.layers || [];
+  const lines = [
+    `Project: ${(font.name || 'Untitled').trim()}`,
+    `Font: ${gs.length} drawn glyphs, ${strokes} strokes and outlines`,
+    `Design: ${ls.length} layers (${ls.filter(l => l.kind === 'ink').length} ink, ${ls.filter(l => l.kind === 'media').length} pictures, ${ls.filter(l => l.kind === 'text').length} text), ${(font.design.boards || []).length} artboards`,
+    `Lettering: "${font.piece.text || ''}"`,
+    `Brushes: ${font.brushes.length}`,
+    `Undo steps: ${hist.length} back, ${fut.length} forward`,
+    `Size: ${kb(serialize().length)}`,
+    essDirty ? 'Changed since the last project save' : 'No changes since the last project save',
+  ];
+  alert(lines.join('\n'));
+}
+
+/* ----- the menus: app-ui.js menuItems() splices these in ----- */
+function essentialsMenu(name) {
+  const font_ = !designing() && !lettering();
+  const at = () => { const r = $('#menuBar [data-menu="' + name + '"]')?.getBoundingClientRect(); return r ? [r.left + 40, r.bottom + 40] : [200, 120]; };
+  return {
+    fileSave: [
+      { label: 'Save project as…', kbd: 'Ctrl Shift S', run: essSaveAs },
+      { label: 'Take snapshot', kbd: 'Ctrl Alt S', run: () => essSnapshot('manual') },
+      { label: 'Restore snapshot…', run: () => setTimeout(() => essSnapMenu(...at()), 0) },
+    ],
+    fileExport: [
+      !font_ && { label: 'Export JPEG', run: () => essExportAs('image/jpeg', 'jpg') },
+      !font_ && { label: 'Export WebP', run: () => essExportAs('image/webp', 'webp') },
+      font_ && { label: 'Export glyph sheet (PNG)', run: essExportSheet },
+      { label: 'Copy picture', kbd: 'Ctrl Shift C', run: essCopyPicture },
+      { label: 'Print…', run: essPrint },
+    ],
+    edit: [
+      { label: 'History…', disabled: !hist.length && !fut.length, run: () => setTimeout(() => essHistoryMenu(...at()), 0) },
+      font_ && 'sep',
+      font_ && { label: 'Go to character…', kbd: 'Ctrl G', run: essGoTo },
+      font_ && { label: 'Duplicate glyph to…', disabled: isEmpty(G()), run: essDuplicateGlyph },
+      font_ && { label: 'Centre glyph in its width', disabled: isEmpty(G()), run: essCentreGlyph },
+    ],
+    view: [
+      { label: 'Full screen', kbd: 'F11', checked: !!document.fullscreenElement, run: essFullscreen },
+    ],
+    help: [
+      { label: 'Project statistics', run: essStats },
+    ],
+  }[name]?.filter(Boolean) || [];
+}
+
+/* ----- keys (capture: before app-ui.js reads Ctrl S as a plain save) ----- */
+window.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }
+  if (!mod) return;
+  if (e.target.matches?.('input, select, textarea, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  const run = f => { e.preventDefault(); e.stopImmediatePropagation(); if (typeof closeMenu === 'function') closeMenu(); f(); };
+  if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);
+  if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));
+  if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());
+  if (k === 'n' && e.altKey) return run(newDesignCanvas);
+  if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);
+  if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);
+  if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);
+}, true);
