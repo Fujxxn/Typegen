@@ -271,20 +271,27 @@ function filterOf(l, k) {
 }
 // One layer with its opacity, adjustments, shadow, outline and flip (not its blend: the caller sets that). c is in units.
 // plain: only the layer's own picture, upright (no opacity, adjustments, shadow, turn or distortion): the texture for paintWarped
+// Layer Style (app-fx.js): fxNoFx while a layer is painted plain for the style renderer (no opacity, shadow or outline: the
+// renderer and fxPaint apply them); fxScope: the style scopes paintLayer applies (a clip group's base: element only).
+let fxNoFx = false, fxScope = null;
 function paintLayer(c, l, forExport, plain) {
+  if (!plain && !fxNoFx && fxWants(l, fxScope || ['element', 'layer'])) {
+    const scopes = fxScope || ['element', 'layer'];
+    return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
+  }
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   if (!plain && isBox(l) && (warpOf(l) || meshOf(l))) { const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
   c.save();
-  if (!plain) c.globalAlpha *= l.opacity;
+  if (!plain && !fxNoFx) c.globalAlpha *= l.opacity;
   if (!plain && isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
   const f = plain ? 'none' : filterOf(l, k);
   if (f !== 'none') c.filter = f;
-  const sh = plain ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
+  const sh = plain || fxNoFx ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
   const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
   if (l.kind === 'ink') {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
-    const p = layerPath(l).p, ol = layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
+    const p = layerPath(l).p, ol = fxNoFx ? { on: false } : layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
     if (sh.on) shadowOn();
     if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
       c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ol.color;
@@ -298,7 +305,7 @@ function paintLayer(c, l, forExport, plain) {
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
-      const ol = layerOutline(l);
+      const ol = fxNoFx ? { on: false } : layerOutline(l);
       textEcho(c, l, lined => textPaint(c, l, lined
         ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
         : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
@@ -400,10 +407,10 @@ function paintWarped(c, l, forExport, k) {
   if (l.occlude && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.globalAlpha *= l.opacity;
+  if (!fxNoFx) c.globalAlpha *= l.opacity;
   const f = filterOf(l, k);
   if (f !== 'none') c.filter = f;
-  const sh = layerShadow(l);
+  const sh = fxNoFx ? { on: false } : layerShadow(l);
   if (sh.on) { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; }
   c.drawImage(warpOut, 0, 0);
   c.restore();
@@ -490,10 +497,17 @@ function drawDesignLayers(c, forExport, only) {
       c.restore();
       continue;
     }
-    const g = scratchFor(c);
-    if (paintLayer(g, base, forExport)) moving = true;
+    const g = scratchFor(c), groupFx = fxWants(base, ['layer']) && !fxFast(base);      // (Layer Style: the base's layer styles go over the whole group)
+    if (groupFx) fxScope = ['element'];
+    try { if (paintLayer(g, base, forExport)) moving = true; } finally { fxScope = null; }
     g.globalCompositeOperation = 'source-atop';
     for (const l of clips) if (paintLayer(g, l, forExport)) moving = true;
+    if (groupFx) {
+      c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
+      if (fxPaint(c, base, forExport, ['layer'], (gg, pad) => { gg.save(); gg.setTransform(1, 0, 0, 1, pad, pad); gg.drawImage(g.canvas, 0, 0); gg.restore(); }, 1, 1, clips.map(fxContentKey).join('|'))) moving = true;
+      c.restore();
+      continue;
+    }
     c.save(); cut(c);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = base.blend || 'source-over';

@@ -1536,6 +1536,39 @@
       res.rot = l.rot;      // (pointer still held: the screenshot shows the pill mid-turn)
       res.ok = true;
       done();
+    } else if (scene === 'fxdraw') {
+      // Layer Style drawn (app-fx.js): element and layer styles on ink, text and a clip group; empty content draws nothing;
+      // the result is re-made at a new zoom, never a stretched bitmap
+      const need = (ok, msg) => { if (!ok) throw new Error('fxdraw: ' + msg); };
+      const glow = o => ({ ...TGLayerFx.make('outerGlow'), color: '#ff0000', blend: 'normal', opacity: 1, size: 0.4, spread: 0.3, ...o });
+      const ish = () => ({ ...TGLayerFx.make('innerShadow'), size: 0.2 });
+      const proj = { app: 'typegen', version: 1, name: 'fx draw', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lfa', bg: '#ffffff', layers: [
+        { id: 'Lfa', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [], fx: { element: [ish()], layer: [glow()] } },
+        { id: 'Tfb', kind: 'text', name: 'Text', visible: true, locked: false, opacity: 1, text: 'Hi', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 800, x: -2, y: -1, fx: { element: [glow()], layer: [] } },
+        { id: 'Tfc', kind: 'text', name: 'Empty', visible: true, locked: false, opacity: 1, text: '', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 800, x: 0, y: 0, fx: { element: [glow()], layer: [glow()] } },
+        { id: 'Lfd', kind: 'ink', name: 'Base', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 2, pts: [-3, 0, 3, 0] }], paths: [], fx: { element: [], layer: [glow({ color: '#0000ff' })] } },
+        { id: 'Lfe', kind: 'ink', name: 'Clipped', clip: true, color: '#00aa00', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 3, pts: [0, -3, 0, 3] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const L = id => T.design.layers.find(l => l.id === id);
+      const shot = (k, fn) => { const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 300, 200); fn(g); return g.getImageData(0, 0, 600, 400).data; };
+      const plainOf = (l, k) => { const fx = l.fx; l.fx = undefined; const d = shot(k, g => T.paintLayer(g, l, true)); l.fx = fx; return d; };
+      const tinted = (d, p, ch) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (p[i + 3] === 0 && d[i + 3] > 40 && d[i + ch] > 150 && d[i + (ch + 1) % 3] < 90) n++; return n; };
+      for (const id of ['Lfa', 'Tfb']) {
+        const l = L(id), d = shot(30, g => T.paintLayer(g, l, true)), n = tinted(d, plainOf(l, 30), 0);
+        need(n > 200, id + ': no glow outside the content (' + n + ' px)');
+        res[id] = n;
+      }
+      let threw = null, d0 = null;
+      try { d0 = shot(30, g => T.paintLayer(g, L('Tfc'), true)); } catch (e) { threw = e.message; }
+      need(!threw && d0.every((v, i) => i % 4 !== 3 || v === 0), 'fxPaint: empty content draws nothing ' + (threw || ''));
+      const grp = shot(30, g => T.drawDesignLayers(g, true)), base = plainOf(L('Lfd'), 30), clipD = plainOf(L('Lfe'), 30);
+      let blue = 0; for (let i = 0; i < grp.length; i += 4) if (base[i + 3] === 0 && clipD[i + 3] === 0 && grp[i + 2] > 150 && grp[i] < 90 && grp[i + 1] < 90) blue++;
+      need(blue > 200, 'the base\'s layer fx do not glow round the clip group (' + blue + ' px)');
+      const k1 = T.fxCacheKey(L('Lfa'), 'layer', 30), k2 = T.fxCacheKey(L('Lfa'), 'layer', 60);
+      need(k1 !== k2, 'cache key includes zoom bucket');
+      const n30 = res.Lfa, n60 = tinted(shot(60, g => T.paintLayer(g, L('Lfa'), true)), plainOf(L('Lfa'), 60), 0);
+      need(n60 > n30 * 2.8 && n60 < n30 * 5.5, 'the glow is not re-made at the new zoom: ' + n30 + ' -> ' + n60);
+      res.blue = blue; res.n60 = n60; res.ok = true;
     } else if (scene === 'fxold') {
       // Layer Style (app-fx.js): a project saved before it opens with its old shadow and outline as styles in layer scope
       const need = (ok, msg) => { if (!ok) throw new Error('fxold: ' + msg); };

@@ -82,6 +82,7 @@ function fxFirst(l, type, scope = 'layer', make) {
   if (!s && make) { l.fx = layerFx(l); s = { ...TGLayerFx.make(type), ...make }; l.fx[scope].push(s); }
   return s || null;
 }
+let fxRev = 0;                          // Layer Style: bumped by every saved edit, so kept style results are made again (app-fx.js)
 const fxOn = l => !!(l.fx && (l.fx.element.some(s => s.on !== false) || l.fx.layer.some(s => s.on !== false)));
 const designing = () => font.mode === 'design';
 let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
@@ -509,6 +510,7 @@ function histTrim() {
   while (hist.length > 1 && (hist.length > 80 || n > HIST_BUDGET)) n -= hist.shift().length;
 }
 function checkpoint() {
+  fxRev++;
   hist.push(serialize());
   fut.length = 0;
   histTrim();
@@ -531,6 +533,7 @@ function redo() {
 
 let saveTimer = 0;
 function scheduleSave() {
+  fxRev++;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { localStorage.setItem(LS_KEY, serialize()); } catch (e) { /* storage unavailable */ }
