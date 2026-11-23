@@ -1001,6 +1001,7 @@ function designMenu(e) {
   openPop([
     bd && { label: `Export “${bd.name}” PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
     bd && { label: `Export “${bd.name}” SVG`, run: () => exportBoardSVG(bd) },
+    bd && { svg: boardColor(bd) ? `<svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.5" fill="${boardColor(bd)}"/></svg>` : '', label: 'Colour label…', run: () => boardColorMenu(bd, e.clientX, e.clientY) },
     bd && { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
     bd && { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
     bd && 'sep',

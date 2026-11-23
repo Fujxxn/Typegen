@@ -1482,6 +1482,56 @@
       need(ink.board === b.id, 'the layer left its board when the board moved');
       need(JSON.parse(T.serialize()).design.layers.some(l => l.id === ink.id && l.board === b.id), 'the layer\'s board is not saved');
       res.ok = true;
+    } else if (scene === 'boardcolor') {
+      // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
+      // a chip before the name on the canvas, a stripe and a coloured icon on the row; saved, loaded, undone, cleared by No colour
+      const need = (ok, msg) => { if (!ok) throw new Error('boardcolor: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), bs = () => T.design.boards || [];
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse' }));
+      const g = cv.getContext('2d'), dpr = cv.width / cr.width, at = (sx, sy) => [...g.getImageData(Math.round((sx - cr.left) * dpr), Math.round((sy - cr.top) * dpr), 1, 1).data];
+      T.setTool('board'); await wait(30);
+      const x0 = cr.left + cr.width * 0.25, y0 = cr.top + cr.height * 0.3;
+      pe('pointerdown', x0, y0); pe('pointermove', x0 + 120, y0 + 80); pe('pointermove', x0 + 240, y0 + 160); pe('pointerup', x0 + 240, y0 + 160); await wait(40);
+      pe('pointerdown', x0 + 300, y0); pe('pointermove', x0 + 400, y0 + 80); pe('pointermove', x0 + 500, y0 + 160); pe('pointerup', x0 + 500, y0 + 160); await wait(40);
+      need(bs().length === 2, 'two boards not drawn: ' + bs().length);
+      const [b1, b2] = bs();
+      selectBoard(b1.id); await wait(30);
+      const sw = $('#boardBar .bb-color');
+      need(sw, 'no colour label button on the options bar');
+      sw.click(); await wait(30);
+      const item = name => [...$$('#pop button')].find(x => x.querySelector('.ml').textContent.trim().startsWith(name));
+      need(!$('#pop').hidden && item('Red') && item('No colour'), 'the colour menu did not open with its colours');
+      item('Red').click(); await wait(30);
+      need(b1.color === 'red', 'Red did not label the board: ' + b1.color);
+      boardColorMenu(b2, 10, 10); await wait(20); item('Blue').click(); await wait(30);
+      need(b2.color === 'blue', 'Blue did not label the second board');
+      T.refresh(); renderLayers(); await wait(40);
+      const [lx, ly] = boardScreen(b1), chip = at(lx + 4, ly - 10);
+      res.chip = chip;
+      need(chip[0] > 200 && chip[1] < 140 && chip[2] < 140, 'no red chip before the board name on the canvas: ' + chip);
+      const row = $(`#layerList .ly-frame[data-board="${b1.id}"]`);
+      need(row && row.classList.contains('tagged') && /ff5a52/i.test(row.style.getPropertyValue('--bc')), 'the Layers row does not show the colour');
+      need(/ff5a52/i.test($('#boardBar .bb-color rect').getAttribute('fill') || ''), 'the options bar swatch is not the colour');
+      // the Layers row: right-click opens the colour menu
+      const row2 = $(`#layerList .ly-frame[data-board="${b2.id}"]`);
+      row2.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50 })); await wait(30);
+      need(!$('#pop').hidden && item('Green'), 'right-click on the Layers row did not open the colour menu');
+      item('Green').click(); await wait(30);
+      need(b2.color === 'green', 'the Layers row menu did not set Green');
+      // saved and loaded (an unknown colour dropped); undo brings the old colour back
+      const saved = JSON.parse(T.serialize()).design.boards;
+      need(saved[0].color === 'red' && saved[1].color === 'green', 'the colours are not saved: ' + saved.map(b => b.color));
+      need(cleanDesign({ layers: [], boards: [{ ...saved[0] }, { ...saved[1], color: 'puce' }] }).boards.map(b => b.color || '').join() === 'red,', 'loading does not keep a colour / drop an unknown one');
+      undo(); await wait(30);
+      need(bs()[1].color === 'blue', 'undo did not bring back Blue: ' + bs()[1].color);
+      const nb = bs()[0];
+      boardColorMenu(nb, 10, 10); await wait(20); item('No colour').click(); await wait(30);
+      need(!('color' in nb), 'No colour did not clear the label');
+      boardColorMenu(nb, 10, 10); await wait(20); item('Orange').click(); await wait(30);
+      boardColorMenu(bs()[1], 10, 10); await wait(20); item('Violet').click(); await wait(30);
+      selectBoard(bs()[1].id); T.refresh(); renderLayers(); await wait(40);
+      res.ok = true;
     } else if (scene === 'boardfocus') {
       // Focus artboards (its button): the canvas round the boards turns the app's dark canvas colour on any design,
       // a stroke reaching past a board is dimmed there, inside the board nothing changes; no boards: no grey; saved

@@ -196,7 +196,7 @@ function layerRow(l) {
 const boardRowsUsed = new Set();      // (rows handed out in this render)
 const boardRowOf = new WeakMap();      // artboard -> its row, kept while its name, size and selection stay
 function boardRow(b) {
-  const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b].join(''), had = boardRowOf.get(b);
+  const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b, b.color || ''].join(''), had = boardRowOf.get(b);
   if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a board shown twice, its layers apart: a second row)
   const row = boardRowBuild(b);
   row._key = key; boardRowOf.set(b, row); boardRowsUsed.add(row);
@@ -205,10 +205,12 @@ function boardRow(b) {
 function boardRowBuild(b) {
   const [pw, ph] = boardPx(b), row = mk('div', { className: 'ly-frame' + (selBoard() === b ? ' on' : ''), title: b.name + ': artboard (click to select it)', tabIndex: 0 });
   row.dataset.board = b.id; row.setAttribute('role', 'button');
+  if (boardColor(b)) { row.classList.add('tagged'); row.style.setProperty('--bc', boardColor(b)); }
   row.append(mk('span', { className: 'ly-frame-ico', innerHTML: '<svg viewBox="0 0 16 16"><path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/></svg>' }),
     mk('span', { className: 'ly-frame-name', textContent: b.name }), mk('span', { className: 'ly-frame-size', textContent: pw + ' × ' + ph }));
   const pick = () => { if (tool !== 'board' && tool !== 'move') setTool('move'); selectBoard(b.id); renderLayers(); };
   row.onclick = pick;
+  row.oncontextmenu = ev => { ev.preventDefault(); pick(); boardColorMenu(b, ev.clientX, ev.clientY); };      // (right-click: its colour label)
   row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); pick(); } });
   return row;
 }

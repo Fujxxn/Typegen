@@ -21,6 +21,17 @@ const BOARD_PRESETS = [
   [1080, 1080, 'Square'], [1080, 1350, 'Portrait 4:5'], [1080, 1920, 'Story 9:16'], [1920, 1080, 'HD'], [3840, 2160, '4K'],
   [1200, 630, 'Banner'], [512, 512, 'Icon'], [2480, 3508, 'A4 300 dpi'], [2550, 3300, 'Letter 300 dpi'],
 ];
+// colour labels, as Photoshop's (Layers panel row and the name on the canvas); b.color is the key, none: no label
+const BOARD_COLORS = [['red', 'Red', '#ff5a52'], ['orange', 'Orange', '#ff9a2e'], ['yellow', 'Yellow', '#f5cc2a'], ['green', 'Green', '#4cc85a'],
+  ['blue', 'Blue', '#3d9bff'], ['violet', 'Violet', '#a774f0'], ['grey', 'Grey', '#9a9a9a']];
+const boardColor = b => (b && BOARD_COLORS.find(c => c[0] === b.color) || [])[2] || null;
+function boardColorMenu(b, x, y) {
+  const sw = hex => `<svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.5" fill="${hex}"/></svg>`;
+  openPop([
+    { label: 'No colour', checked: !boardColor(b), run: () => setBoard(b, { color: null }) },
+    ...BOARD_COLORS.map(([k, name, hex]) => ({ svg: sw(hex), label: name + (b.color === k ? '  ✓' : ''), run: () => setBoard(b, { color: k }) })),
+  ], x, y);
+}
 const BOARD_UI_KEY = 'typegen.board.v1';
 let boardNext = [1080, 1080];           // the size a click with the Artboard tool places
 try { const o = JSON.parse(localStorage.getItem(BOARD_UI_KEY)); if (o && o.w > 0 && o.h > 0) boardNext = [o.w, o.h]; } catch (e) { /* storage off */ }
@@ -95,7 +106,7 @@ const BOARD_FONT = '11px Inter, "Segoe UI", system-ui, sans-serif';
 function boardLabelRect(b) {
   const [x, y] = boardScreen(b);
   ctx.font = BOARD_FONT;
-  return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0), 24) + 2, 16];
+  return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0) + (boardColor(b) ? 12 : 0), 24) + 2, 16];
 }
 // 0-3: corners (top-left, top-right, bottom-right, bottom-left), 4-7: sides (top, right, bottom, left)
 function boardHandles(b) {
@@ -114,9 +125,15 @@ function drawBoardsOverlay() {
     const [x, y, w, h] = boardScreen(b), on = s === b;
     if (x > cw || y - 20 > chh || x + w < 0 || y + h < 0) continue;
     if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
+    const col = boardColor(b);
+    let nx = x;
+    if (col) {                          // its colour label: a chip before the name
+      ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 14, 8, 8, 2) : ctx.rect(x, y - 14, 8, 8); ctx.fill();
+      nx += 12;
+    }
     ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
-    ctx.fillText(b.name, x, y - 6);
-    let lx = x + ctx.measureText(b.name).width + 5;
+    ctx.fillText(b.name, nx, y - 6);
+    let lx = nx + ctx.measureText(b.name).width + 5;
     if (b.locked) {                     // a small padlock after the name
       const ly = y - 14;
       ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
@@ -321,7 +338,7 @@ function deleteBoard(id) {
   toast(`Deleted “${gone.name}”; its layers stay (Ctrl Z brings it back)`);
   syncBoardBar(); draw(); scheduleSave();
 }
-function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
+function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 function exportBoardPNG(b, scale = 1) {
@@ -350,6 +367,7 @@ const BB_ICONS = {
   unlock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 014.8-1"/>',
   clip: '<rect x="3.5" y="3.5" width="9" height="9" rx="0.5" stroke-dasharray="2 1.6"/><path d="M1.5 5.5h2M12.5 10.5h2M5.5 1.5v2M10.5 12.5v2"/>',
   export: '<path d="M8 2v8M5 5l3-3 3 3"/><path d="M2.5 10v3.5h11V10"/>',
+  color: '<rect x="3" y="3" width="10" height="10" rx="2.5"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>',
 };
 function bbButton(icon, title, run, on, disabled) {
@@ -400,7 +418,10 @@ function syncBoardBar() {
   name.setAttribute('aria-label', 'Artboard name');
   name.addEventListener('change', () => { const v = name.value.trim(); if (v && v !== b.name) setBoard(b, { name: v }); else name.value = b.name; });
   name.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') name.blur(); });
-  boardBar.replaceChildren(name, bbPreset(w, h, size, lk),
+  const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(b, r.left, r.bottom + 4); });
+  cb.classList.add('bb-color');
+  if (boardColor(b)) cb.querySelector('rect').setAttribute('fill', boardColor(b)), cb.querySelector('rect').setAttribute('stroke', boardColor(b));
+  boardBar.replaceChildren(name, cb, bbPreset(w, h, size, lk),
     bbNum('W', 'Width (px)', () => w, v => size(v, h), lk), bbNum('H', 'Height (px)', () => h, v => size(w, v), lk),
     bbButton('swap', 'Portrait / landscape', () => size(h, w), undefined, lk),
     bbButton('clip', b.clip !== false ? 'Clip content: its layers are cut at the edge (click to let them show past it)' : 'Clip content', () => setBoard(b, { clip: b.clip === false }), b.clip !== false),

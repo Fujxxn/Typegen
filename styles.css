@@ -592,6 +592,8 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-frame { display: flex; align-items: center; gap: 6px; padding: 3px 4px; margin-top: 2px; border-radius: 6px; border: 1px solid transparent; user-select: none; color: var(--muted); font-size: var(--fs-main); }
 .ly-frame:hover { background: var(--panel-2); color: var(--text); }
 .ly-frame.on { color: var(--accent); background: rgba(13, 153, 255, 0.12); }
+.ly-frame.tagged { box-shadow: inset 3px 0 0 var(--bc); }
+.ly-frame.tagged .ly-frame-ico { color: var(--bc); }
 .ly-frame-ico svg { width: 14px; height: 14px; display: block; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .ly-frame-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ly-frame-size { font-size: var(--fs-body); opacity: 0.7; white-space: nowrap; }
