@@ -490,11 +490,15 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       const o = i * 4;
       if (water) {                                                                     // clear water (the droplet reference): the backdrop shows through;
         const P = Pw, al0 = a / 255, thickW = 0.55 * Pw;                                            // the edge, the necks and the highlights carry the form
-        const d = dEdge[i] - 0.5;                                                      // px to the water's edge (crisp: not the blurred height)
-        const line = 1 - smooth(0.3, 1.2 + 0.006 * P, d);                              // a thin dark outline
-        const shade = 1 - smooth(0, 0.09 * P, d);                                      // grey toward the edge (the room seen at a glancing angle)
-        const band = smooth(1.2, 2.4 + 0.006 * P, d) * (1 - smooth(Math.max(3.5, 0.022 * P), Math.max(4.5, 0.03 * P), d));   // the bright backdrop bent in just inside it
-        const mir = smooth(0.07, 0.15, neck[i]);                                       // where drops join, the thick neck mirrors the dark room
+        const d = dEdge[i] - 1 + cover[i];                                             // px to the water's edge (crisp, not the blurred height; the edge pixel's cover gives the part of a pixel)
+        const toward = nx * sx + ny * sy, lit = sat(toward * 1.4), away = sat(-toward * 1.4);   // which side of the drop: facing the light or away
+        const line = 1 - smooth(0.2, 1.1 + 0.006 * P + Math.min(1.2, 0.03 * P) * away, d);                 // a thin dark outline, heavier on the side away from the light
+        const shade = 1 - smooth(0, (0.1 + 0.08 * away) * P, d);                       // grey toward the edge (the room seen at a glancing angle), deeper away from the light
+        const ring = smooth(0.025 * P, 0.05 * P, d) * (1 - smooth(0.06 * P, 0.11 * P, d));   // a soft darker ring inside it (light bent out of the drop)
+        const band = smooth(1.2, 2.4 + 0.006 * P, d) * (1 - smooth(Math.max(3.5, 0.022 * P), Math.max(4.5, 0.03 * P), d));   // the bright backdrop bent in just inside the edge
+        const glint = Math.pow(lit, 2) * smooth(0.8, 1.8 + 0.006 * P, d) * (1 - smooth(0.025 * P, 0.055 * P, d));   // a crisp white glint along the lit rim
+        const mir = smooth(0.08, 0.12, neck[i]);                                       // where drops join, the thick neck mirrors the dark room (a crisp edge)
+        const hb = (c0, wd) => Math.max(0, 1 - Math.abs(hgt - c0 * P) / (wd * P)), streak = mir * Math.max(smooth(0.35, 0.8, hb(0.13, 0.03)), 0.7 * smooth(0.35, 0.8, hb(0.24, 0.02)));   // window light in the neck, following the surface
         const e = Math.pow((env[0] + env[1] + env[2]) / 3, 8);                         // (the room without its colour: only its brightest part survives)
         // thin film (a toggle): interference only tints what the surface reflects (the rim band, the glancing edge, highlights),
         // pastel, in broad bands; the film drains thinner toward the top. fm is 1 without it.
@@ -511,11 +515,14 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
         let r = tint.map(v => mix(v, 1, 0.5)), al = 0.035;                              // (clear: only a breath of the room on the body)
         const over = (col, k) => { if (k <= 0) return; const na = k + al * (1 - k); for (let c = 0; c < 3; c++) r[c] = (col[c] * k + r[c] * al * (1 - k)) / na; al = na; };
         if (film) r = r.map((v, c) => v * mix(1, fm[c], 0.2));                       // (the faint reflection on the clear body)
-        over(tint.map((v, c) => v * 0.3 * mix(1, fm[c], 0.25)), shade * shade * 0.55);
-        over(tint.map((v, c) => mix(v, 1, 0.8) * fm[c]), band * 0.45);
-        over(tint.map(v => v * (0.006 + 0.8 * e)), mir * 0.96);                       // white streaks in black
-        over(tint.map(v => v * v * 0.04), line * 0.7);
-        const sp = sat(spec * 0.5); over(fm.map(v => mix(1, v, 0.5)), sp);
+        over(tint.map((v, c) => v * 0.3 * mix(1, fm[c], 0.25)), shade * shade * (0.45 + 0.25 * away));
+        over(tint.map(v => v * 0.45), ring * (0.12 + 0.1 * away));
+        over(tint.map((v, c) => mix(v, 1, 0.8) * fm[c]), band * (0.3 + 0.35 * lit));
+        over(tint.map(v => v * (0.006 + 0.8 * e)), mir * 0.97);                       // the dark neck, the room's brightest part as streaks
+        over(tint.map(v => mix(v, 1, 0.7)), streak * 0.75);
+        over(tint.map(v => v * v * 0.04), line * (0.6 + 0.3 * away));
+        over(fm.map(v => mix(1, v, 0.5)), glint);
+        const sp = sat(spec * 0.7); over(fm.map(v => mix(1, v, 0.5)), sp);
         for (let c = 0; c < 3; c++) out[o + c] = LUT[Math.min(4095, (toneMap(r[c]) * 4095) | 0)];
         out[o + 3] = Math.round(255 * al0 * sat(al));
         // the backdrop seen through the dome: each pixel shows what lies a little toward the middle (a lens: magnified, bent at the rim)
