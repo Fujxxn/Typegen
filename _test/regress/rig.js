@@ -1064,12 +1064,12 @@
       const R = id => { const st = $('#p-' + id).style; return { l: parseFloat(st.left), t: parseFloat(st.top), w: parseFloat(st.width) || $('#p-' + id).offsetWidth, h: parseFloat(st.height) || $('#p-' + id).offsetHeight }; };
       try {
         // five windows in the right column, and Glyphs on the left
-        for (const id of ['colours', 'props', 'layers', 'processor', 'style']) T.togglePanel(id, true);
-        T.docks.right.slots = [['colours'], ['props'], ['processor'], ['style'], ['layers']].map(ids => ({ ids, active: ids[0], f: 1 }));
+        for (const id of ['colours', 'props', 'layers', 'preview', 'style']) T.togglePanel(id, true);      // (Preview in the place the Processor window had: that is the Layer Style window's Brush group now)
+        T.docks.right.slots = [['colours'], ['props'], ['preview'], ['style'], ['layers']].map(ids => ({ ids, active: ids[0], f: 1 }));
         T.docks.left.slots = [{ ids: ['glyphs'], active: 'glyphs', f: 1 }]; T.togglePanel('glyphs', true);
         T.docks.left.w = 520; T.docks.right.w = 520;            // (both far too wide for a small window)
         size(700, 420);
-        const shown = ['colours', 'props', 'processor', 'style', 'layers'].filter(seen);
+        const shown = ['colours', 'props', 'preview', 'style', 'layers'].filter(seen);
         need(shown.length === 5, 'not every docked window shows: ' + shown);
         const rr = shown.map(R), lg = R('glyphs');
         for (const [i, r] of rr.entries()) need(r.h >= 26 && r.t >= 62 && r.t + r.h <= 420.5 && r.l >= 0 && r.l + r.w <= 700.5, shown[i] + ' is off screen or squashed: ' + JSON.stringify(r));
@@ -1648,6 +1648,19 @@
       btn('Cancel').click(); await wait(30);
       T.renderProps();
       need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title)), 'Properties still has an Effects section');
+      // the Brush group: the Processor's nodes on the brush in hand, session only (processor.js inside the window)
+      const procCount = () => T.font.brushes.reduce((n, b) => n + T.BR.processorOf(b.id).length, 0);
+      need(!document.querySelector('#p-processor'), 'the old Processor window is still there');
+      T.openFx({ kind: 'brush' }); await wait(30);
+      need(rowOf('Brush processor') && dlg.querySelector('.fxdlg-pane h4').textContent === 'Brush processor', 'the Brush group is not shown');
+      const sel = dlg.querySelector('.proc-host select');
+      need(sel && [...sel.options].some(o => o.value === 'taper'), 'the Brush group has no add-node menu with Taper');
+      sel.value = 'taper'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(procCount() === 1, 'adding Taper did not stack a node: ' + procCount());
+      need(!/"p~/.test(T.projectJSON()), 'a Processor node went into the project file');
+      btn('Cancel').click(); await wait(30);
+      need(procCount() === 0, 'Cancel did not take the Taper node away: ' + procCount());
+      T.applyPreset('Font'); T.applyPreset('Lettering'); T.applyPreset('Photoshop'); T.applyPreset('Design');
       T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
       res.ok = true;
     } else if (scene === 'fxold') {

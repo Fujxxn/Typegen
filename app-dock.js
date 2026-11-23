@@ -34,7 +34,7 @@ let lastOpened = null;
 const PANEL_MIN = { colours: 290, layers: 130, props: 150, glyphs: 200, style: 170, material: 190, brush: 280 };
 const PANEL_FIT = new Set(['colours']);      // content of one size: exactly its minimum, never stretched
 // how much a window is needed while working (higher stays open longer when a column runs out of room)
-const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, processor: 3, preview: 3, colours: 2, brain: 1 };
+const PANEL_RANK = { props: 5, layers: 5, glyphs: 5, style: 4, brush: 4, material: 3, preview: 3, colours: 2, brain: 1 };
 // a fixed-size window's real content height (header + body), measured while it shows; the guess above until then
 // A fixed-size window's content height, by column width. Measured only after layout has put the window at its real
 // width (end of applyPanels, and when its content is drawn); layout itself only reads what was measured, so one layout
@@ -88,16 +88,16 @@ function slotHeights(cols, total, w = 0) {
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: false, x: 16, y: -1 },
   brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
-  wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 }, processor: { open: false, x: 400, y: 70 },
+  wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 },
   layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
 const LAYOUT_PRESETS = {
   // Design: two places, not three. Properties, Colours and Material share the top one as tabs (one is read at a time), Layers has the bottom
   Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours'], ['layers']] }, f: { right: [1, 1.5] } },
-  Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style', 'processor'], ['preview']] }, f: { right: [1.3, 1] } },
-  Lettering: { open: ['material'], docks: { left: [], right: [['material', 'processor']] } },
-  Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props', 'processor'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
+  Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style'], ['preview']] }, f: { right: [1.3, 1] } },
+  Lettering: { open: ['material'], docks: { left: [], right: [['material']] } },
+  Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
 let docks = { left: { w: 224, slots: [] }, right: { w: 232, slots: [] } };
@@ -110,7 +110,7 @@ function presetDocks(name) {
 }
 docks = presetDocks('Design');
 docks.left.slots.push({ ids: ['glyphs'], active: 'glyphs', f: 1 });
-docks.right.slots.push({ ids: ['style', 'processor'], active: 'style', f: 1 });
+docks.right.slots.push({ ids: ['style'], active: 'style', f: 1 });
 try {
   const saved = JSON.parse(localStorage.getItem(UI_KEY));
   if (saved && saved.panels && saved.docks) { for (const id in layout) Object.assign(layout[id], saved.panels[id]); docks = cleanDocks(saved.docks) || docks; if (!saved.panels.colours) { layout.colours.open = true; docks.right.slots.unshift({ ids: ['colours'], active: 'colours', f: 0.85 }); } }      // (a layout from before Colours: it goes on top of the right column, once)
@@ -252,7 +252,7 @@ function applyPanels() {
   $('#previewBtn').classList.toggle('on', shownIn('preview'));
   $('#glyphChip').classList.toggle('on', layout.glyphs.open || peek);
   $('#pinBtn').classList.toggle('on', layout.glyphs.open);
-  $('#procBtn').classList.toggle('on', layout.processor.open);
+  $('#procBtn').classList.toggle('on', !!(brushId() && BR.processorOf(brushId()).length));      // (lit while the brush in hand has Processor nodes)
   $('#dLayers').classList.toggle('on', layout.layers.open);
   $('#pinBtn').title = layout.glyphs.open ? 'Close panel' : 'Keep open as a panel';
   applying = false;
@@ -283,7 +283,6 @@ function insets() {
 function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
 function afterShow(id) {
   if (id === 'brush') nodeUI.refresh();
-  if (id === 'processor') processor.render();
   if (id === 'brain') brainRender();
   if (id === 'layers' || id === 'props') renderLayers();
   if (id === 'colours') renderColours();
@@ -553,10 +552,10 @@ function deleteLayout(name) {
   try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(all)); } catch (e) { /* storage off */ }
 }
 // Window menu: every window (show / hide) and the layouts
-const WINDOW_KEYS = { layers: 'Y', brush: 'N', processor: 'Shift N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
+const WINDOW_KEYS = { layers: 'Y', brush: 'N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
 const windowKey = id => (id === 'preview' && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool in Design; M opens Material in Lettering)
 function windowMenuItems() {
-  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', processor: 'Brush processor', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
+  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
   const saved = Object.keys(savedLayouts());
   return [
     ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),

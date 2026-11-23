@@ -170,7 +170,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `s` | app-ui.js:802 | `if (k === 's') return togglePanel('style');` |
 | `t` | app-ui.js:803 | `if (designing() && k === 't' && !e.shiftKey) return setTool('text');` |
 | `t` | app-ui.js:804 | `if (k === 't') return togglePanel('preview');` |
-| `n` | app-ui.js:805 | `if (k === 'n' && e.shiftKey) return togglePanel('processor');` |
+| `n` | app-ui.js:805 | `if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });` |
 | `n` | app-ui.js:806 | `if (k === 'n') return togglePanel('brush');` |
 | `\\` | app-ui.js:807 | `if (k === '\\') return toggleZen();` |
 | `?` | app-ui.js:808 | `if (k === '?') return toggleHelp();` |
@@ -236,6 +236,6 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `d` | app-commands.js:176 | `if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush')) { e.preventDefault…` |
 | `delete` `backspace` | app-commands.js:177 | `if ((k === 'delete' \|\| k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefaul…` |
 | `Backquote` | app-commands.js:179 | `addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);` |
-| `color` | app-fx.js:297 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
-| `Escape` | app-fx.js:340 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
-| `Enter` | app-fx.js:341 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
+| `color` | app-fx.js:298 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
+| `Escape` | app-fx.js:341 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:342 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |

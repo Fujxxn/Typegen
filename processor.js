@@ -1,6 +1,7 @@
 /* ============================================================
    Typegen processor
-   A docked side panel that stacks extra nodes onto the brush in hand, for this workspace only.
+   The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace only.
+   Its controls are made in api.host, which the window shows.
    The stack lives in memory (BR.setProcessor) and is spliced into the brush graph whenever it runs:
    it never goes into the brush or the project file, and it is dropped when another project is
    opened or a new one started. Like filters: the saved brush itself is never changed.
@@ -17,8 +18,13 @@ const make = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 const SLOT_NAME = { line: 'Line effect · after Stroke', draw: 'Drawn alongside the brush', shape: 'Shape effect · before Output' };
 const SKIP = new Set(['stroke', 'output', 'circuit', 'iron', 'wing']);   // these three need the app's own layout pass
 
-const panel = $('#p-processor'), list = $('#procList'), addSel = $('#procAdd'), who = $('#procBrush');
-const clearBtn = $('#procClear'), empty = $('#procEmpty');
+const host = api.host || document.createElement('div');
+const addSel = make('select', 'head-add'), who = make('span', 'proc-brush'), clearBtn = make('button', 'icon-btn', 'Clear');
+const list = make('div', 'proc-list'), empty = make('p', 'muted proc-empty');
+addSel.title = 'Add a temporary node to the brush in hand'; addSel.setAttribute('aria-label', 'Add node');
+clearBtn.title = 'Clear: remove every temporary node from this brush (nothing here is saved with the project)';
+host.replaceChildren(make('div', 'proc-bar'), list, empty);
+host.firstChild.append(addSel, who, clearBtn);
 let shownId = undefined, uid = 0;
 
 const brush = () => { const id = api.current(); return id ? api.brushes().find(b => b.id === id) || null : null; };
@@ -108,7 +114,7 @@ function render() {
 }
 
 // Called from the app's redraw: only rebuilds when the brush in hand changes.
-function sync() { if (!panel.hidden && (brush()?.id ?? null) !== shownId) render(); }
+function sync() { if (host.isConnected && (brush()?.id ?? null) !== shownId) render(); }
 
 clearBtn.onclick = () => { const b = brush(); if (!b) return; BR.setProcessor(b.id, []); render(); api.commit(); };
 
@@ -117,5 +123,5 @@ function reset() { BR.clearProcessors(); render(); }
 
 fillAdd();
 render();
-return { render, sync, reset };
+return { render, sync, reset, host };
 };

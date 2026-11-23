@@ -68,7 +68,7 @@
   <span class="sep design-only"></span>
   <button id="styleBtn" title="Typeface style (S)"><svg viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></svg></button>
   <button id="previewBtn" title="Preview text (T)"><span class="aa">Aa</span></button>
-  <button id="procBtn" title="Processor: temporary nodes on the brush in hand (Shift N)"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></button>
+  <button id="procBtn" title="Brush processor: temporary nodes on the brush in hand, in the Layer Style window (Shift N)"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg></button>
   <button id="matBtn" title="Material (M)"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 7.2a3 3 0 012.4-2.4"/></svg></button>
   <span id="toolGrip" title="Drag to the bottom edge to dock"></span>
 </div>
@@ -278,19 +278,6 @@
   <div class="panel-body" id="lyProps"></div>
 </section>
 
-<section class="panel ui" id="p-processor" hidden>
-  <header class="panel-head">
-    <span class="p-title p-ico" title="Brush processor: temporary nodes on the brush in hand"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6.5 1.5v2.5M9.5 1.5v2.5M6.5 12v2.5M9.5 12v2.5M1.5 6.5H4M1.5 9.5H4M12 6.5h2.5M12 9.5h2.5"/></svg><span class="sr">Brush processor</span></span>
-    <select id="procAdd" class="head-add" title="Add a temporary node to the brush in hand" aria-label="Add node"></select>
-    <span id="procBrush" class="proc-brush"></span>
-    <span class="spacer"></span>
-    <button id="procClear" class="icon-btn" title="Clear: remove every temporary node from this brush (nothing here is saved with the project)" aria-label="Clear"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg></button>
-    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
-  <div class="panel-body" id="procList"></div>
-  <p class="muted proc-empty" id="procEmpty"></p>
-</section>
-
 <div id="dockHint" class="ui" hidden></div>
 
 <div id="help" class="ui" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
@@ -425,7 +412,7 @@
 <script src="engines/token.js" onerror="this.remove()"></script>
 <script src="a11y.js?v=20261122-r7is15"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
-<script src="processor.js?v=20261120-task10"></script>
+<script src="processor.js?v=20261123-sjr6gz"></script>
 <script src="lettering.js?v=20261123-sh5scs"></script>
 <script src="material.js?v=20261123-sh5s9w"></script>
 <script src="growth.js?v=20261123-sh5sbf"></script>
@@ -449,11 +436,11 @@
 <script src="app-finish.js?v=20261123-sfne7a"></script>
 
 <script src="app-glyph.js?v=20261121-pk4oei"></script>
-<script src="app-ui.js?v=20261123-sfne7a"></script>
-<script src="app-dock.js?v=20261122-s3jj9c"></script>
+<script src="app-ui.js?v=20261123-sjr6gz"></script>
+<script src="app-dock.js?v=20261123-sjr6gz"></script>
 <script src="app-scrub.js?v=20261122-qucjn5"></script>
 <script src="app-panels.js?v=20261121-pnshqv"></script>
-<script src="app-prefs.js?v=20261121-ql3jkk"></script>
+<script src="app-prefs.js?v=20261123-sjr6gz"></script>
 <script src="app-lettering.js?v=20261123-sh5s8o"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261122-qx6kqj"></script>
@@ -474,7 +461,7 @@
 <script src="app-seethru.js?v=20261123-seh33m"></script>
 <script src="app-commands.js?v=20261121-cmd1"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
-<script src="app-fx.js?v=20261123-sjkr0h"></script>
+<script src="app-fx.js?v=20261123-sjr6h0"></script>
 <script src="app-boot.js?v=20261123-sjlzjx"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>

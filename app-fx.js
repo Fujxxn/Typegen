@@ -216,6 +216,7 @@ function fxRender() {
   const t = fxWin.target, list = t.kind === 'brush' ? [] : fxList(), l = t.layer;
   const head = fxEl('div', { className: 'fxdlg-head' }, fxEl('b', { id: 'fxTitle', textContent: 'Layer Style' }));
   if (t.kind === 'typeface') head.append(fxEl('span', { className: 'fxdlg-scope', textContent: 'Typeface · ' + (font.name || 'This font') }));
+  else if (t.kind === 'brush') { const b = brushId() && font.brushes.find(q => q.id === brushId()); head.append(fxEl('span', { className: 'fxdlg-scope', textContent: 'Brush · ' + (b ? b.name : 'no node brush') })); }
   else if (l) {
     const seg = fxEl('div', { className: 'seg fxdlg-scope' });
     for (const [v, label] of [['element', 'Element · ' + l.name], ['layer', 'Layer']]) {
@@ -354,3 +355,23 @@ addEventListener('pointerdown', e => {
   const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); fxRender(); };
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
 }, true);
+
+/* ----- the Brush group: the brush in hand's Processor nodes (processor.js), session only ----- */
+const fxBrushSnap = () => { const id = brushId(); return JSON.stringify(id ? { id, list: BR.processorOf(id) } : null); };
+function fxBrushRestore(s) {
+  const o = JSON.parse(s);
+  if (o) BR.setProcessor(o.id, o.list);
+  processor.render(); cache.clear(); fontChanged();
+}
+function fxBrushRow(nav, row, sh) {
+  const id = brushId(), b = id && font.brushes.find(x => x.id === id), n = id ? BR.processorOf(id).length : 0;
+  nav.append(fxEl('div', { className: 'fxdlg-group', textContent: 'Brush · this session' }));
+  row('Brush processor' + (n ? ' (' + n + ')' : ''), { on: n > 0, shown: sh.kind === 'brush', show: () => { fxWin.shown = { kind: 'brush' }; fxRender(); } }).title = b ? 'Temporary nodes on "' + b.name + '": never saved, the brush itself never changes' : 'Pick a node brush first (hold B)';
+}
+function fxBrushPane(pane) {
+  pane.append(fxEl('h4', { textContent: 'Brush processor' }), processor.host);
+  processor.render();
+}
+// the window shows what the Processor changed (its list and the count beside "Brush processor")
+processor.host.addEventListener('click', () => setTimeout(() => { if (fxWin && fxWin.shown && fxWin.shown.kind === 'brush') { const r = [...fxDlg.querySelectorAll('.fxdlg-name')].find(e => /^Brush processor/.test(e.textContent)); const n = brushId() ? BR.processorOf(brushId()).length : 0; if (r) r.textContent = 'Brush processor' + (n ? ' (' + n + ')' : ''); } }));
+processor.host.addEventListener('change', () => setTimeout(() => { if (fxWin) fxRender(); }));

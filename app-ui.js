@@ -503,7 +503,7 @@ $('#styleBtn').onclick = () => togglePanel('style');
 $('#previewBtn').onclick = () => togglePanel('preview');
 $('#glyphChip').onclick = () => { if (layout.glyphs.open) togglePanel('glyphs', false); else setPeek(!peek); };
 $('#pinBtn').onclick = () => togglePanel('glyphs');
-$('#procBtn').onclick = () => togglePanel('processor');
+$('#procBtn').onclick = () => openFx({ kind: 'brush' });      // (the Brush group of the Layer Style window, app-fx.js)
 $('#brainOn').onchange = e => { snapBrain.on = e.target.checked; try { localStorage.setItem(BRAIN_ON, snapBrain.on ? '1' : '0'); } catch (er) { /* ignore */ } glyphChanged(); };
 $('#glyphList').addEventListener('click', e => {
   const b = e.target.closest('.tile');
@@ -802,7 +802,7 @@ document.addEventListener('keydown', e => {
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');
   if (k === 't') return togglePanel('preview');
-  if (k === 'n' && e.shiftKey) return togglePanel('processor');
+  if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });
   if (k === 'n') return togglePanel('brush');
   if (k === '\\') return toggleZen();
   if (k === '?') return toggleHelp();

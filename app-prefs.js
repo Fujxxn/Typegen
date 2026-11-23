@@ -321,7 +321,7 @@ const nodeUI = TGNodeUI({
 });
 // Processor: temporary nodes stacked on the brush in hand, for this workspace only (see processor.js).
 const processor = TGProcessor({
-  BR, toast, checkpoint,
+  BR, toast, checkpoint, host: Object.assign(document.createElement('div'), { className: 'proc-host' }),      // (shown in the Layer Style window's Brush group)
   brushes: () => font.brushes,
   current: () => brushId(),
   changed: () => { cache.clear(); draw(); drawPreview(); nodeUI.preview(); },   // live, while a slider moves; nothing to save
