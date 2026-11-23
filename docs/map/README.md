@@ -37,6 +37,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `ios-media.js` | 374 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
 | `seethru.js` | 221 | [seethru.md](seethru.md) | TGSeeThru: take the backdrop out of a photo of a see-through thing (glass, a plastic bag, cling film, smoke, ice) and keep the thing at its… |
+| `retouch.js` | 400 | [retouch.md](retouch.md) | TGRetouch: the pixel maths behind the retouch tools (app-retouch.js): Spot healing, Content-aware fill and move, the Healing brush, Content… |
 | `layerfx.js` | 395 | [layerfx.md](layerfx.md) | Typegen layer style (TGLayerFx) Photoshop's layer styles as data and as pixels, with no DOM: the styles' defaults, cleaning a saved list, c… |
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
@@ -57,15 +58,16 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 733 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 1206 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 1309 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 259 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 272 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 333 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 334 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1151 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1152 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 446 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 237 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-retouch.js` | 676 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill and Conten… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 202 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
@@ -223,6 +225,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 196–265  TIFF / DNG  _(70 lines)_
   - 266–289  video, Live Photos, sidecars  _(24 lines)_
   - 290–374  in the browser: a readable file for each  _(85 lines)_
+
+### retouch.js
+
+  - 23–236  fill  _(214 lines)_
+  - 237–304  heal  _(68 lines)_
+  - 305–400  carve  _(96 lines)_
 
 ### layerfx.js
 
@@ -402,11 +410,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–1206  text layers  _(1197 lines)_
-  - 776–894  the background: a panel behind the text  _(119 lines)_
-  - 895–1004  typing on the canvas  _(110 lines)_
-  - 1005–1044  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
-  - 1045–1206  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(162 lines)_
+- 10–1309  text layers  _(1300 lines)_
+  - 741–878  warped letters: drawn once, laid down in slices  _(138 lines)_
+  - 879–997  the background: a panel behind the text  _(119 lines)_
+  - 998–1107  typing on the canvas  _(110 lines)_
+  - 1108–1147  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
+  - 1148–1309  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(162 lines)_
 
 ### app-colours.js
 
@@ -422,13 +431,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–333  media  _(327 lines)_
+- 7–334  media  _(328 lines)_
   - 28–71  decoding  _(44 lines)_
   - 72–106  IndexedDB: one record per file { blob, name, kind }  _(35 lines)_
-  - 107–138  what the canvas draws  _(32 lines)_
-  - 139–218  placing files  _(80 lines)_
-  - 219–258  project files  _(40 lines)_
-  - 259–333  copy and paste  _(75 lines)_
+  - 107–139  what the canvas draws  _(33 lines)_
+  - 140–219  placing files  _(80 lines)_
+  - 220–259  project files  _(40 lines)_
+  - 260–334  copy and paste  _(75 lines)_
 
 ### app-depth.js
 
@@ -444,12 +453,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 135–183  the Picture tools button and menu  _(49 lines)_
 - 184–213  depth  _(30 lines)_
 - 214–292  background removal  _(79 lines)_
-- 293–509  select object  _(217 lines)_
-  - 402–509  the step's bar and what it draws  _(108 lines)_
-- 510–698  relight  _(189 lines)_
-- 699–826  text on a surface  _(128 lines)_
-- 827–1083  erase  _(257 lines)_
-- 1084–1151  project files  _(68 lines)_
+- 293–510  select object  _(218 lines)_
+  - 402–510  the step's bar and what it draws  _(109 lines)_
+- 511–699  relight  _(189 lines)_
+- 700–827  text on a surface  _(128 lines)_
+- 828–1084  erase  _(257 lines)_
+- 1085–1152  project files  _(68 lines)_
 
 ### app-guides.js
 
@@ -479,6 +488,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 140–179  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
   - 180–201  lettering mode: the word  _(22 lines)_
   - 202–237  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+
+### app-retouch.js
+
+- 30–64  the worker  _(35 lines)_
+- 65–130  shared: starting, ending, keeping  _(66 lines)_
+- 131–349  the retouch step: stamp, heal, spot, fill, move  _(219 lines)_
+  - 197–250  clone stamp and healing brush  _(54 lines)_
+  - 251–299  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
+  - 300–349  content-aware move  _(50 lines)_
+- 350–452  crop  _(103 lines)_
+- 453–526  content-aware scale  _(74 lines)_
+- 527–590  what the canvas shows  _(64 lines)_
+- 591–669  pointer and keys  _(79 lines)_
+- 670–676  Picture tools rows  _(7 lines)_
 
 ### app-seethru.js
 

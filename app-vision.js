@@ -428,6 +428,7 @@ function visionOverlay() {
   relightOverlay();
   surfaceOverlay();
   eraseOverlay();
+  if (typeof retouchOverlay === 'function') retouchOverlay();
   const st = SEL;
   if (!st) return;
   if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer) { setTimeout(() => { if (SEL === st) selEnd(null); }); return; }

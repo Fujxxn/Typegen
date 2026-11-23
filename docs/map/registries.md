@@ -131,7 +131,7 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | help | Shortcuts and gestures | ? | 479 |
 | help | Typegen  |  | 482 |
 
-## Keyboard — every key test in the app files (121 lines)
+## Keyboard — every key test in the app files (125 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -220,18 +220,22 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Tab` | app-hud.js:950 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:963 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
 | `tf` `type` `letters` | app-layers.js:415 | `if ((k === 'tf' && l.kind !== 'media') \|\| ((k === 'type' \|\| k === 'letters') && l.kind !== 'text')) continue;` |
-| `Escape` | app-text.js:1100 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `Escape` | app-text.js:1203 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:132 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:138 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:147 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
-| `_depthView` | app-media.js:274 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
-| `Enter` | app-vision.js:499 | `if (k === 'Enter') selEnd('mask');` |
-| `Escape` | app-vision.js:500 | `else if (k === 'Escape') selEnd(null);` |
-| `Backspace` `Delete` | app-vision.js:501 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
-| `Enter` | app-vision.js:1066 | `if (k === 'Enter') eraseRun();` |
-| `Escape` | app-vision.js:1067 | `else if (k === 'Escape') eraseEnd();` |
-| `]` | app-vision.js:1068 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
-| `[` | app-vision.js:1069 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
+| `_depthView` | app-media.js:275 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
+| `Enter` | app-vision.js:500 | `if (k === 'Enter') selEnd('mask');` |
+| `Escape` | app-vision.js:501 | `else if (k === 'Escape') selEnd(null);` |
+| `Backspace` `Delete` | app-vision.js:502 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
+| `Enter` | app-vision.js:1067 | `if (k === 'Enter') eraseRun();` |
+| `Escape` | app-vision.js:1068 | `else if (k === 'Escape') eraseEnd();` |
+| `]` | app-vision.js:1069 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
+| `[` | app-vision.js:1070 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
+| `Enter` | app-retouch.js:661 | `if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); els…` |
+| `Escape` | app-retouch.js:662 | `else if (k === 'Escape') rtEnd();` |
+| `]` | app-retouch.js:664 | `else if (k === ']' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.min(300, st.size * 1.25); draw(); }` |
+| `[` | app-retouch.js:665 | `else if (k === '[' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.max(2, st.size / 1.25); draw(); }` |
 | `depthMask` `mask` | app-seethru.js:173 | `const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') \|\| k === 'depthMask' \|\| k === 'mask' ?…` |
 | `ArrowDown` `ArrowUp` | app-commands.js:98 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
 | `Enter` | app-commands.js:99 | `else if (e.key === 'Enter') { e.preventDefault(); if (cmdShown[cmdSel]) cmdRun(cmdShown[cmdSel]); }` |

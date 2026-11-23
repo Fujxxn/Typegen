@@ -3649,6 +3649,107 @@
       await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'retouch') {
+      // Retouch tools (app-retouch.js): Spot healing takes a red square out when the stroke ends and Ctrl Z brings it back;
+      // Clone stamp copies the blue square (Alt+click sets the source); Done keeps a new picture file (one undo step back);
+      // Content-aware fill (Enter fills, Enter again keeps); Content-aware move carries the red square elsewhere and fills its
+      // place; Crop keeps the middle with the box in place, and past the picture fills the margin; Content-aware scale
+      // narrows the picture and keeps the red square whole
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const mkPic = () => new Promise(r2 => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d');
+        for (let y = 0; y < 600; y += 20) { g.fillStyle = (y / 20) & 1 ? '#e8e2d0' : '#d8d0bc'; g.fillRect(0, y, 800, 20); }
+        g.fillStyle = '#ff0000'; g.fillRect(340, 270, 120, 60); g.fillStyle = '#0030ff'; g.fillRect(100, 100, 60, 60);
+        c.toBlob(b => r2(new File([b], 'Photo.png', { type: 'image/png' })), 'image/png'); });
+      const pxOf = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.naturalWidth || src.width; c.height = src.naturalHeight || src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const red = p => p[0] > 200 && p[1] < 60 && p[2] < 60, blue = p => p[2] > 200 && p[0] < 60;
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const stroke = (l, a, b, alt) => { const n = 10; pe('pointerdown', scr(l, ...a), alt); for (let i = 1; i <= n; i++) pe('pointermove', scr(l, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n), alt); pe('pointerup', scr(l, ...b), alt); };
+      const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+      const idle = () => until(() => !RT || !RT.busy, 20000, 'the retouch step stayed busy').then(() => need(RT, 'the retouch step ended by itself (current layer: ' + (currentLayer() && currentLayer().id) + ', layer ' + l.id + ')'));
+      await T.addMediaFiles([await mkPic()], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const open = async label => { closePop(); T.selectLayer(l.id); T.refresh(); await wait(30); $('#tfBar .pic-btn').click(); const r = item(label); need(r, 'no ' + label + ' row'); r.click(); await until(() => RT && !$('#visBar').hidden, 5000, label + ' did not start'); };
+      // spot healing
+      await open('Spot healing');
+      for (let i = 0; i < 8; i++) key(']');
+      stroke(l, [0.44, 0.5], [0.56, 0.5]);
+      await idle();
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'Spot healing left the red: ' + [...pxOf(RT.work, 0.5, 0.5)]);
+      need(!red(pxOf(RT.work, 0.44, 0.5)), 'Spot healing left red at the side');
+      key('z', { ctrlKey: true });
+      need(red(pxOf(RT.work, 0.5, 0.5)), 'Ctrl Z did not bring the red back');
+      // clone stamp
+      bar('Clone stamp').click();
+      pe('pointerdown', scr(l, 0.1625, 0.217), true); pe('pointerup', scr(l, 0.1625, 0.217), true);
+      need(RT.src, 'Alt+click set no source');
+      stroke(l, [0.75, 0.8], [0.76, 0.8]);
+      need(blue(pxOf(RT.work, 0.755, 0.8)), 'Clone stamp copied no blue: ' + [...pxOf(RT.work, 0.755, 0.8)]);
+      const id0 = l.media.id;
+      key('Enter');
+      await until(() => !RT && l.media.id !== id0, 15000, 'Done kept no new picture');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the new picture did not load');
+      need(blue(pxOf(T.MEDIA.get(l.media.id).img, 0.755, 0.8)), 'the kept picture has no copied blue');
+      T.undo(); await wait(100);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.media.id === id0, 'undo did not go back to the old picture');
+      T.mediaFrame(l); await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the old picture did not load');
+      // content-aware fill
+      await open('Content-aware fill');
+      for (let i = 0; i < 8; i++) key(']');
+      stroke(l, [0.43, 0.5], [0.57, 0.5]);
+      need(red(pxOf(RT.work, 0.5, 0.5)), 'fill ran before Enter');
+      key('Enter'); await idle();
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'Content-aware fill left the red');
+      // content-aware move: the red back first (Ctrl Z), paint over it, drag it down
+      key('z', { ctrlKey: true });
+      bar('Content-aware move').click();
+      stroke(l, [0.43, 0.5], [0.57, 0.5]);
+      stroke(l, [0.5, 0.5], [0.5, 0.8]);
+      await idle();
+      need(red(pxOf(RT.work, 0.5, 0.8)), 'the red square did not arrive: ' + [...pxOf(RT.work, 0.5, 0.8)]);
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'its old place was not filled');
+      key('Escape');
+      need(!RT, 'Esc did not end the step');
+      // crop
+      const b0 = { x: l.x, y: l.y, w: l.w, h: l.h };
+      await open('Crop');
+      RT.c = { u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 }; rtBar();
+      const idc = l.media.id;
+      key('Enter');
+      await until(() => !RT && l.media.id !== idc, 15000, 'Crop kept nothing');
+      need(l.media.pw === 400 && l.media.ph === 300, 'cropped to ' + l.media.pw + ' x ' + l.media.ph);
+      need(Math.abs(l.w - b0.w / 2) < 1e-6 && Math.abs(l.x + l.w / 2 - (b0.x + b0.w / 2)) < 1e-6, 'the box did not follow the crop');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the cropped picture did not load');
+      need(red(pxOf(T.MEDIA.get(l.media.id).img, 0.5, 0.5)), 'the crop lost the middle');
+      // crop past the picture, filled
+      await open('Crop');
+      RT.c = { u0: -0.2, v0: 0, u1: 1, v1: 1 }; rtBar();
+      need(bar('Content-aware').classList.contains('on'), 'content-aware fill is not on for a crop past the picture');
+      key('Enter');
+      await until(() => !RT && l.media.pw === 480, 20000, 'the grown crop was not kept');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the grown picture did not load');
+      need(pxOf(T.MEDIA.get(l.media.id).img, 0.05, 0.5)[3] === 255, 'the new margin is not filled');
+      // content-aware scale
+      await open('Content-aware scale');
+      const inp = $('#visBar input[type=range]');
+      need(inp, 'no width slider');
+      inp.value = 60; inp.dispatchEvent(new Event('change'));
+      await until(() => RT && RT.plan && !RT.busy, 20000, 'no scale plan');
+      key('Enter');
+      await until(() => !RT && l.media.pw === 288, 20000, 'the scaled picture was not kept: ' + l.media.pw);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the scaled picture did not load');
+      const img = T.MEDIA.get(l.media.id).img; let reds = 0;
+      for (let x = 0; x < 288; x++) if (red(pxOf(img, x / 287, 0.5))) reds++;
+      need(reds >= 0.8 * 120, 'the red square was squashed by the scale: ' + reds + ' px');
+      await open('Crop'); RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
+      res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

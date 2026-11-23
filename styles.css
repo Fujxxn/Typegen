@@ -1752,3 +1752,9 @@ body.lbl-icons .fxdlg-pane > .ly-tog { margin-left: 30px; }
 /* density: Comfortable draws what is inside every window 12% larger (rows, fields, icons, type). The header keeps its
    size: the docks lay out by it. (Edit > Preferences > Interface; app-prefs.js setDensity) */
 body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
+/* retouch step (app-retouch.js) */
+.vis-bar .vis-sep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--line); }
+.vis-bar .rt-chip { width: auto; padding: 0 5px; font-size: var(--fs-body); }
+.vis-bar .rt-sl { display: flex; align-items: center; gap: 4px; margin: 0 4px; color: var(--muted); }
+.vis-bar .rt-sl input { width: 90px; }
+.vis-bar .rt-sl span:last-child { min-width: 30px; text-align: right; color: var(--fg, inherit); }
