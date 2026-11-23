@@ -1026,7 +1026,7 @@
         const t = pnl.querySelector('.p-title');
         need(t && t.querySelector('svg') && !shownWords(t), pnl.id + ': the title shows "' + (t && shownWords(t)) + '"');
         for (const r of pnl.querySelectorAll('.row')) if (seen(r)) need(!shownWords(r), pnl.id + ': a row shows "' + shownWords(r) + '"');
-        for (const sb of pnl.querySelectorAll('.seg button')) need(sb.querySelector('svg') && !shownWords(sb), pnl.id + ': a button shows "' + shownWords(sb) + '"');
+        for (const sb of pnl.querySelectorAll('.seg button')) need(sb.querySelector('svg, img.mat-thumb') && !shownWords(sb), pnl.id + ': a button shows "' + shownWords(sb) + '" and no icon');      // (material buttons show a rendered thumbnail, matSegThumbs)
       }
       if (lettering) for (const l of $$('#wordChip label')) need(!shownWords(l), 'word chip: "' + shownWords(l) + '"');
       res.panels = panels.map(x => x.id);
