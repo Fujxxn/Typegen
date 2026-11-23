@@ -125,6 +125,21 @@ function openPop(items, x, y, above = false, owner = null) {
       setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
+    if (it.icons) {                     // a row of icon buttons (the everyday actions of a right-click menu)
+      const row = document.createElement('div');
+      row.className = 'pop-icons';
+      for (const ic of it.icons.filter(Boolean)) {
+        const b = document.createElement('button'), tip = ic.kbd ? `${ic.label} (${ic.kbd})` : ic.label;
+        b.innerHTML = ic.svg; b.title = tip; b.setAttribute('aria-label', tip);
+        b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
+        b.disabled = !!ic.disabled;
+        if (ic.danger) b.classList.add('danger');
+        b.onclick = () => { closePop(); ic.run(); };
+        row.append(b);
+      }
+      pop.append(row);
+      continue;
+    }
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
     mark.className = 'mi';
     if (it.svg) mark.innerHTML = it.svg; else if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
@@ -136,6 +151,7 @@ function openPop(items, x, y, above = false, owner = null) {
     label.textContent = it.label;
     b.append(mark, label);
     if (it.kbd) { const k = document.createElement('kbd'); k.textContent = it.kbd; b.append(k); }
+    if (it.more) { const c = document.createElement('span'); c.className = 'mchev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.append(c); b.setAttribute('aria-haspopup', 'menu'); }
     b.disabled = !!it.disabled;
     if (it.hint) b.title = it.hint;
     b.onclick = () => { closePop(); it.run(); };

@@ -239,6 +239,12 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu .mi { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .menu .mi svg { width: 16px; height: 16px; }
 .menu .ml { flex: 1; }
+.menu .mchev { color: var(--text-dim, #888); font-size: 14px; line-height: 1; }
+.menu .pop-icons { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line, var(--border)); }
+.menu .pop-icons button { width: 28px; height: 26px; padding: 0; justify-content: center; flex: none; }
+.menu .pop-icons button svg { width: 16px; height: 16px; }
+.menu .pop-icons button:disabled { opacity: 0.35; }
+.menu .pop-icons button.danger:hover:not(:disabled) { background: rgba(220, 60, 60, 0.35); }
 .menu hr, dialog hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .menu .row { padding: 2px 8px; }
 .menu .row > span { width: 60px; }

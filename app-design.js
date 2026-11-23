@@ -990,6 +990,24 @@ function newDesignCanvas() {
   fitView(); renderLayers(); draw(); scheduleSave();
 }
 
+// right-click on the canvas: a row of icons for the everyday actions, a short list, the rest one step away
+const CM_ICONS = {
+  copy: '<rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.3"/><path d="M3.5 10.5H3A1.2 1.2 0 011.8 9.3V3A1.2 1.2 0 013 1.8h6.3a1.2 1.2 0 011.2 1.2v.5"/>',
+  paste: '<rect x="2.5" y="3" width="11" height="11.5" rx="1.3"/><path d="M5.5 3V1.8h5V3"/><path d="M5.5 7.5h5M5.5 10.5h3.5"/>',
+  flipH: '<path d="M8 1.5v13" stroke-dasharray="1.4 1.6"/><path d="M5.8 4L2 12h3.8zM10.2 4L14 12h-3.8z"/>',
+  flipV: '<path d="M1.5 8h13" stroke-dasharray="1.4 1.6"/><path d="M4 5.8L12 2v3.8zM4 10.2L12 14v-3.8z"/>',
+  fit: '<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><rect x="5" y="5" width="6" height="6" rx="1"/>',
+  trash: '<path d="M2.5 4h11M6 4V2.3h4V4M4 4l.7 9.7h6.6L12 4"/><path d="M6.8 6.6v4.6M9.2 6.6v4.6"/>',
+  tf: '<path d="M4.5 3h7M4.5 13h7M3 4.5v7M13 4.5v7"/><rect x="1.5" y="1.5" width="3" height="3"/><rect x="11.5" y="1.5" width="3" height="3"/><rect x="1.5" y="11.5" width="3" height="3"/><rect x="11.5" y="11.5" width="3" height="3"/>',
+  place: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6.2" r="1.2"/><path d="M2 12l4-3.5 3 2.5 2-1.6 3.5 2.6"/>',
+  layer: '<path d="M8 2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 2-1M12.5 9.5v5M10 12h5"/>',
+  export: '<path d="M8 10V1.8M5 4.8l3-3 3 3"/><path d="M3 8.5v5.5h10V8.5"/>',
+  board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
+  more: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>',
+  play: '<path d="M5 3l8 5-8 5z"/>',
+  pause: '<path d="M5.5 3v10M10.5 3v10"/>',
+};
+const cmSvg = k => `<svg viewBox="0 0 16 16">${CM_ICONS[k]}</svg>`;
 function designMenu(e) {
   const ga = guideAt(gpos(e));      // a guide: its own menu
   if (ga) return openPop([
@@ -998,41 +1016,59 @@ function designMenu(e) {
     'sep', ...guideMenuItems(),
   ], e.clientX, e.clientY);
   const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
+  const x = e.clientX, y = e.clientY, sub = items => () => openPop(items.filter(Boolean), x, y);
+  const pick = () => { setTool('move'); selectLayer(l.id); };
+  const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
+  const boxOk = l && isBox(l) && !l.locked;
+  const tf = boxOk ? tfMenuItems(l).filter(it => it !== 'sep' && !/^Flip/.test(it.label)) : [];
   openPop([
-    bd && { label: `Export “${bd.name}” PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
-    bd && { label: `Export “${bd.name}” SVG`, run: () => exportBoardSVG(bd) },
-    bd && { label: 'Colour label…', run: () => boardColorMenu(bd, e.clientX, e.clientY) },
-    bd && { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
-    bd && { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
-    bd && 'sep',
-    l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
-    l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
-    l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { setTool('move'); selectLayer(l.id); picMenu(l, e.clientX, e.clientY); } },
-    depthIsPic(l) && { label: 'Extract layout grid…', run: () => { setTool('move'); selectLayer(l.id); extractLayout(l); } },
-    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
-    l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
-    l && 'sep',
-    ...(l && l === selMedia() ? tfMenuItems(l) : []),
-    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
-    { label: 'New layer', run: addInkLayer },
-    { label: 'New artboard', kbd: 'Shift V', run: () => setTool('board') },
-    { label: 'New guide…', run: () => promptGuide(null) },
-    (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
-    { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+    { icons: [
+      l ? { svg: cmSvg('copy'), label: `Copy “${l.name}”`, kbd: 'Ctrl C', run: () => { pick(); copyAny(); } }
+        : { svg: cmSvg('copy'), label: 'Copy layer drawing', kbd: 'Ctrl C', disabled: isEmpty(ink), run: copyAny },
+      { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
+      boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
+      boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
+      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
+        : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
+        : { svg: cmSvg('trash'), label: `Clear “${ink.name}”`, kbd: 'Del', danger: true, disabled: isEmpty(ink), run: () => runAct('clear') },
+    ] },
+    l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
+    l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
+    depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { pick(); picMenu(l, x, y); } },
+    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
+    tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
+    bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
+      { label: `Export PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
+      { label: 'Export SVG', run: () => exportBoardSVG(bd) },
+      'sep',
+      { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },
+      { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
+      { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
+    ]) },
     'sep',
-    { label: selMedia() ? `Copy “${selMedia().name}”` : 'Copy layer drawing', kbd: 'Ctrl C', disabled: !selMedia() && isEmpty(ink), run: copyAny },
-    { label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-    'sep',
-    { label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
-    { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
-    'sep',
-    { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
-    { label: 'Export SVG', disabled: empty, run: exportDesignSVG },
-    { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', disabled: empty, run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
-    { label: 'Copy drawing as SVG', disabled: empty, run: () => copySVG(null) },
-    { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
-  ].filter(Boolean), e.clientX, e.clientY);
+    { svg: cmSvg('place'), label: 'Place image…', run: () => $('#mediaIn').click() },
+    { svg: cmSvg('layer'), label: 'New layer', run: addInkLayer },
+    { svg: cmSvg('export'), label: 'Export', more: true, disabled: empty, run: sub([
+      { label: 'PNG at 2×', run: () => exportDesignPNG(2) },
+      { label: 'SVG', run: exportDesignSVG },
+      'sep',
+      { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
+      { label: 'Copy drawing as SVG', run: () => copySVG(null) },
+    ]) },
+    { svg: cmSvg('more'), label: 'More', more: true, run: sub([
+      l && { label: `Select “${l.name}”`, run: pick },
+      depthIsPic(l) && { label: 'Extract layout grid…', run: () => { pick(); extractLayout(l); } },
+      l && 'sep',
+      { label: 'New artboard', kbd: 'Shift V', run: () => setTool('board') },
+      { label: 'New guide…', run: () => promptGuide(null) },
+      (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
+      { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+      'sep',
+      { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
+      (l || bd) && { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+    ]) },
+  ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && a[i - 1] && a[i - 1].icons)), x, y);      // (no rule right under the icons)
 }
 
 // Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent
