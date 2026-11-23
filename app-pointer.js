@@ -443,6 +443,7 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && guideDown(p, e)) return;                                       // a ruler: a new guide; the Move tool on a guide: move it
   if (designing() && (tool === 'board' || tool === 'move') && boardDown(p, e)) return;        // an artboard: draw, select, move, resize
   if (designing() && tool === 'board') return;
+  if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') {                                             // place or edit text; a handle of the selected text box resizes it
     const s = selMedia();
@@ -576,6 +577,7 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'zoom') return zoomDragMove(e);
   if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (drag && drag.k === 'board') return boardDragMove(gpos(e), e);
+  if (drag && drag.k === 'f3dnew') return f3dNewMove(gpos(e), e);
   if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();

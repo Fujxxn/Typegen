@@ -35,18 +35,19 @@ const ICONS = {
   hand: '<path d="M5 8.5V4a1 1 0 012 0v3.5V3a1 1 0 012 0v4.5V4a1 1 0 012 0v5.5c0 2.8-1.8 4.5-4 4.5-1.6 0-2.6-.7-3.4-2L2.4 9.3a1 1 0 011.6-1.1L5 9.5"/>',
   text: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
+  frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'] };
-const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil' };
+const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d'] };
+const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
 // The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
@@ -58,7 +59,7 @@ function setTool(t) {
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
   if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
   if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
-  if (t === 'board' && !designing()) t = 'brush';                                               // (artboards too)
+  if ((t === 'board' || t === 'frame3d') && !designing()) t = 'brush';                          // (artboards and 3D frames too)
   if (t !== 'board' && t !== 'move' && typeof clearBoardSel === 'function') clearBoardSel();
   if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();
@@ -70,7 +71,7 @@ function setTool(t) {
     const name = b.dataset.slot ? slotTool[b.dataset.slot] : b.dataset.tool;
     b.innerHTML = icon(name);
     b.classList.toggle('on', name === t);
-    if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]} (${TOOL_INFO[name][1]}) — hold or right-click for more`;
+    if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]}${TOOL_INFO[name][1] ? ` (${TOOL_INFO[name][1]})` : ''} — hold or right-click for more`;
     if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
   });
   cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';

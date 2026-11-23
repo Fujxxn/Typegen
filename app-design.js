@@ -588,6 +588,7 @@ function drawDesignOverlay() {
   drawGuides();                         // layout grids, guides, what a drag snapped to (app-guides.js)
   sizePillBegin();                      // (the size pill under the selection is a field at rest: app-status.js)
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
+  if (drag && drag.k === 'f3dnew') f3dNewOverlay();                     // a 3D frame being drawn (app-frame3d.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)

@@ -24,18 +24,45 @@ function f3dClean(sc) {
   if (TGCam3D.AXIS_VIEWS[c.axis]) camera.axis = c.axis;
   return { objects, camera, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
 }
-function newFrame3d() {
+// box: { x, y, w, h } in units; none: 480 x 320 px on screen, in the middle of the view (or centred on at)
+function newFrame3d(box, at) {
   if (!designing()) return;
-  const wpx = Math.min(480, cw * 0.5), hpx = wpx * 2 / 3;
-  const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z, w = wpx / view.z, h = hpx / view.z;
+  if (!box || !box.w) {
+    const wpx = Math.min(480, cw * 0.5), hpx = wpx * 2 / 3, w = wpx / view.z, h = hpx / view.z;
+    const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+    box = { x: c[0] - w / 2, y: c[1] - h / 2, w, h };
+  }
   checkpoint();
-  const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: cx - w / 2, y: cy - h / 2, w, h,
+  const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: box.x, y: box.y, w: box.w, h: box.h,
     scene: { objects: [f3dShape('cube')], camera: f3dCamDefault(), background: null } };
   insertLayer(l);
   setTool('move');
   selectLayer(l.id);
   renderLayers(); scheduleSave(); draw();
   f3dEnter(l);
+  if (F3D && F3D.id === l.id) { const c = l.scene.objects[0]; F3D.sel = new Set([c.id]); F3D.active = c.id; f3dChanged(false); }      // (Blender's start cube comes selected)
+}
+// the 3D frame tool (held artboard icon): drag a box (Shift: 3 : 2), or click for 480 x 320 px there
+function f3dNewDown(p) { drag = { k: 'f3dnew', at: [p.x, p.y], to: [p.x, p.y] }; draw(); }
+function f3dNewMove(p, e) {
+  let dx = p.x - drag.at[0], dy = p.y - drag.at[1];
+  if (e.shiftKey) { const w = Math.max(Math.abs(dx), Math.abs(dy) * 1.5); dx = Math.sign(dx || 1) * w; dy = Math.sign(dy || 1) * w / 1.5; }
+  drag.to = [drag.at[0] + dx, drag.at[1] + dy];
+  draw();
+}
+const f3dNewBox = d => ({ x: Math.min(d.at[0], d.to[0]), y: Math.min(d.at[1], d.to[1]), w: Math.abs(d.to[0] - d.at[0]), h: Math.abs(d.to[1] - d.at[1]) });
+function f3dNewEnd(d) {
+  const b = f3dNewBox(d), small = b.w * view.z < 8 || b.h * view.z < 8;
+  newFrame3d(small ? null : b, small ? d.at : null);
+}
+function f3dNewOverlay() {
+  const b = f3dNewBox(drag), x = Math.round(view.x + b.x * view.z) + 0.5, y = Math.round(view.y + b.y * view.z) + 0.5;
+  ctx.save();
+  ctx.strokeStyle = '#ffa133'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+  ctx.strokeRect(x, y, Math.round(b.w * view.z), Math.round(b.h * view.z));
+  ctx.setLineDash([]); ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#ffa133';
+  ctx.fillText(`3D frame ${Math.round(b.w * Z100)} × ${Math.round(b.h * Z100)}`, x, y - 5);
+  ctx.restore();
 }
 const f3dAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; i >= 0; i--) { const l = ls[i]; if (l.visible && l.kind === 'frame3d' && inOutline(l, p.x, p.y)) return l; } return null; };
 
@@ -99,6 +126,7 @@ function f3dEnter(l) {
   cv.parentElement.appendChild(el);
   el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); f3dMenu(e.clientX, e.clientY); });
   el.addEventListener('dblclick', e => e.stopPropagation());
+  el.addEventListener('pointerenter', () => { const a = document.activeElement; if (!a || a === document.body || !a.closest?.('input, textarea, select, [contenteditable="true"], #pop, dialog')) el.focus({ preventScroll: true }); });      // keys go where the pointer is, as in Blender
   F3D = { id: l.id, el, tag, sel: new Set(), active: null, modal: null, last: [0, 0], place: '' };
   f3dPlace();
   const cam = TGCam3D.create({ ...l.scene.camera, w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
@@ -150,7 +178,13 @@ function f3dCamChanged(cam) {
   f3dTag();
   draw();
 }
+function f3dHint(msg = 'Nothing selected: click an object, or A for all') {
+  if (!F3D) return;
+  F3D.tag.textContent = msg;
+  clearTimeout(F3D.hintT); F3D.hintT = setTimeout(f3dTag, 2500);
+}
 function f3dTag() {
+  if (F3D) clearTimeout(F3D.hintT);
   if (!F3D) return;
   const m = F3D.modal, l = f3dLayer();
   const view3 = F3D.cam.axis ? F3D.cam.axis[0].toUpperCase() + F3D.cam.axis.slice(1) : 'User', persp = F3D.cam.ortho ? 'Orthographic' : 'Perspective';
@@ -241,7 +275,7 @@ function f3dAdd(type) {
 }
 function f3dDuplicate() {
   const os = f3dSelObjs();
-  if (!os.length) return false;
+  if (!os.length) { f3dHint(); return false; }
   checkpoint();
   const L = f3dLayer(), copies = f3dSelObjs().map(o => ({ ...JSON.parse(JSON.stringify(o)), id: f3dId(), name: o.name.replace(/(\.\d{3})?$/, '') + '.001' }));
   L.scene.objects.push(...copies);
@@ -250,7 +284,7 @@ function f3dDuplicate() {
   return true;
 }
 function f3dDelete() {
-  if (!f3dSelObjs().length) return;
+  if (!f3dSelObjs().length) return f3dHint();
   checkpoint();
   const L = f3dLayer();
   L.scene.objects = L.scene.objects.filter(o => !F3D.sel.has(o.id));
@@ -293,7 +327,7 @@ const F3D_AXES = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 function f3dModalStart(kind) {
   if (!F3D || F3D.modal) return;
   const os = f3dSelObjs();
-  if (!os.length) return;
+  if (!os.length) return f3dHint();
   const centre = f3dCentre(), at = TGCam3D.toScreen(F3D.cam, centre);
   F3D.modal = { kind, start: F3D.last.slice(), centre, centreXY: at ? at.slice(0, 2) : [F3D.cam.w / 2, F3D.cam.h / 2], depth: at ? at[2] : F3D.cam.dist,
     orig: new Map(os.map(o => [o.id, { pos: o.pos.slice(), rot: o.rot.slice(), scale: o.scale.slice() }])), axis: null, local: false, num: '' };
