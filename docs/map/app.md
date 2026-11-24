@@ -15,7 +15,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app.js` be
 - `SET_CPS` :41 [table]
 - `TRACE_FONTS` :42 [table]
 
-## state  (49–548)
+## state  (49–551)
 
 - `newFont` :51
 - `newGlyph` :64
@@ -47,79 +47,82 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app.js` be
 - `deserialize` :412
 - `procSync` :489 — keeps the Processor panel on the brush in hand (set once it exists)
 - `RIB_KEY_DEFAULT` :498 [table] — (ribDefault: only for a ribcage brush whose ribs node has no style; onLoaded: frozen engines arrived from IndexedDB after the fir…
-- `G` :505
-- `isEmpty` :506
-- `rows` :507
-- `brushId` :508
-- `flowOf` :513 — Brushes built on the Load node (Cyber sigil and copies of it) have stroke kinds (blade, thread, spindle...) and Precise.
-- `flowBrush` :514
-- `preciseOn` :520 — Cyber sigil's styles are picked on the Switcher (hold Tab): 'blade' - shown as Blaydz, the original stroke - Bramble, Spire, Snap…
-- `sigilSty` :521
-- `CIRCUIT_DOTS` :523 [table] — Circuit brushes (a brush with a Circuit trace node) draw board elements, picked in the Circuit elements panel.
-- `circuitOf` :524
-- `circuitBrush` :525
-- `circuitParams` :526
-- `circuitSkel` :527
-- `ironOf` :529 — Ironwork brushes (a brush with a Wrought iron node) draw gate elements, picked in the Ironwork elements panel.
-- `ironBrush` :530
-- `ironParams` :531
-- `wingOf` :533 — Wing blade brushes (a brush with a Wing blade node): lances that start at one place share a hub (wingLayout).
-- `wingBrush` :534
-- `isWing` :535
-- `nearOnLine` :537 — nearest point on a line of [x, y] corners
-- `isPUA` :546
-- `cpLabel` :547
+- `fontGlyph` :507 — what the tools draw on: each mode's `ink` hook (app-modes.js): Design its ink layer, Lettering the active letter, Font (and 3D, w…
+- `G` :508
+- `isEmpty` :509
+- `rows` :510
+- `brushId` :511
+- `flowOf` :516 — Brushes built on the Load node (Cyber sigil and copies of it) have stroke kinds (blade, thread, spindle...) and Precise.
+- `flowBrush` :517
+- `preciseOn` :523 — Cyber sigil's styles are picked on the Switcher (hold Tab): 'blade' - shown as Blaydz, the original stroke - Bramble, Spire, Snap…
+- `sigilSty` :524
+- `CIRCUIT_DOTS` :526 [table] — Circuit brushes (a brush with a Circuit trace node) draw board elements, picked in the Circuit elements panel.
+- `circuitOf` :527
+- `circuitBrush` :528
+- `circuitParams` :529
+- `circuitSkel` :530
+- `ironOf` :532 — Ironwork brushes (a brush with a Wrought iron node) draw gate elements, picked in the Ironwork elements panel.
+- `ironBrush` :533
+- `ironParams` :534
+- `wingOf` :536 — Wing blade brushes (a brush with a Wing blade node): lances that start at one place share a hub (wingLayout).
+- `wingBrush` :537
+- `isWing` :538
+- `nearOnLine` :540 — nearest point on a line of [x, y] corners
+- `isPUA` :549
+- `cpLabel` :550
 
-## history & persistence  (549–597)
+## history & persistence  (552–600)
 
-- `HIST_BUDGET` :553 [table] — Undo keeps up to 80 steps, but never more than HIST_BUDGET characters in all (Photoshop's history states fill memory on a big fil…
-- `histTrim` :554
-- `checkpoint` :561
-- `undo` :569
-- `redo` :576
-- `scheduleSave` :585
+- `HIST_BUDGET` :556 [table] — Undo keeps up to 80 steps, but never more than HIST_BUDGET characters in all (Photoshop's history states fill memory on a big fil…
+- `histTrim` :557
+- `checkpoint` :564
+- `undo` :572
+- `redo` :579
+- `scheduleSave` :588
 
-## geometry: glyph -> contours  (598–916)
+## geometry: glyph -> contours  (601–919)
 
-- `arcSeg` :602
-- `roundLoop` :607 — Polygon (corner points) -> contour with optional rounded corners.
-- `traceCells` :626 — Trace the outline of a set of cells into closed loops of corner points.
-- `capsuleContours` :667 — Constant-width stroke as one capsule per segment (straight lines and very short strokes).
-- `strokeContours` :686
+- `arcSeg` :605
+- `roundLoop` :610 — Polygon (corner points) -> contour with optional rounded corners.
+- `traceCells` :629 — Trace the outline of a set of cells into closed loops of corner points.
+- `capsuleContours` :670 — Constant-width stroke as one capsule per segment (straight lines and very short strokes).
+- `strokeContours` :689
 
-### vector outlines: paths of nodes with bezier handles  (703–916)
+### vector outlines: paths of nodes with bezier handles  (706–919)
 
-- `mkNode` :705
-- `pathContour` :707
-- `bezPoint` :716
-- `flattenPath` :720
-- `inPoly` :725
-- `reversedNodes` :733
-- `growTagMap` :736 — a baked Growth part's tag through a point mapping f(x, y) -> [x, y]: its axis or band moves with the part, its height and width s…
-- `growShiftPath` :746 — a part dragged by (dx, dy): its tag moves with it (the pen's path move, app-pointer.js)
-- `mapPath` :750
-- `isWall` :766 — Counters (the hole in an O) are worked out from nesting, so drawing direction never matters. A path marked `cut` (Shape tool with…
-- `wallSweeps` :767
-- `refreshFills` :768
-- `vectorContours` :782
-- `dealPlaces` :810
-- `buildContours` :816 — opt.quick: draw coarsely (default: while a drag is on); the rig's perf check asks for it
-- `stackInk` :849 — What BR.drawGlyph hands back, stacked onto `out` (whatever is in `out` already stays under it): the pieces in the order they were…
-- `previewRun` :886 — Previews draw through the same plug as the letters: the strokes of a small fixed drawing in, outlines out.
-- `previewInk` :887
-- `partsOf` :889 — ...or the ink and the cuts apart, for a picture that cuts with destination-out
-- `f3` :891
-- `toD` :892
-- `gpath` :902
-- `slantTan` :915
+- `mkNode` :708
+- `pathContour` :710
+- `bezPoint` :719
+- `flattenPath` :723
+- `inPoly` :728
+- `reversedNodes` :736
+- `growTagMap` :739 — a baked Growth part's tag through a point mapping f(x, y) -> [x, y]: its axis or band moves with the part, its height and width s…
+- `growShiftPath` :749 — a part dragged by (dx, dy): its tag moves with it (the pen's path move, app-pointer.js)
+- `mapPath` :753
+- `isWall` :769 — Counters (the hole in an O) are worked out from nesting, so drawing direction never matters. A path marked `cut` (Shape tool with…
+- `wallSweeps` :770
+- `refreshFills` :771
+- `vectorContours` :785
+- `dealPlaces` :813
+- `buildContours` :819 — opt.quick: draw coarsely (default: while a drag is on); the rig's perf check asks for it
+- `stackInk` :852 — What BR.drawGlyph hands back, stacked onto `out` (whatever is in `out` already stays under it): the pieces in the order they were…
+- `previewRun` :889 — Previews draw through the same plug as the letters: the strokes of a small fixed drawing in, outlines out.
+- `previewInk` :890
+- `partsOf` :892 — ...or the ink and the cuts apart, for a picture that cuts with destination-out
+- `f3` :894
+- `toD` :895
+- `gpath` :905
+- `slantTan` :918
 
-### redraw pacing: while a drag is going on, at most one canvas paint per screen frame  (919–1009)
+### redraw pacing: while a drag is going on, at most one canvas paint per screen frame  (922–1009)
 
-- `drawSoon` :927
-- `cancelFrame` :935
-- `flushSide` :936
-- `flushDeferred` :943 — everything a drag held back: called when the pen lifts (endDrag), before the stroke is finished
-- `glyphChanged` :948
-- `redrawAll` :963 — every glyph drawn again, nothing saved (fontChanged without the save)
-- `fontChanged` :971
+- `drawSoon` :930
+- `cancelFrame` :938
+- `flushSide` :939
+- `flushDeferred` :946 — everything a drag held back: called when the pen lifts (endDrag), before the stroke is finished
+- `glyphChanged` :953 — a change to what is drawn: each mode's `changed` hook (app-modes.js) with what changed: 'glyph' (one glyph or the work in hand), …
+- `redrawAll` :954
+- `fontChanged` :955
+- `glyphsChanged` :960 — Font mode (and 3D): the glyph's tile, the editor and the preview strip
+- `glyphRedraw` :969
 - `afterLoad` :981

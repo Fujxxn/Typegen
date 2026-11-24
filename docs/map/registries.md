@@ -136,29 +136,31 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | hook | kind | what it gives | line |
 |---|---|---|---|
-| `windows` | required | (id) → whether the window is offered in the mode | 13 |
-| `preset` | required | () → the name of its window layout in LAYOUT_PRESETS | 14 |
-| `status` | required | () → { sel, count, countTip, pos, posTip } for the status bar | 16 |
-| `draw` | required | () → paint the canvas (draw() calls it after its shared preamble) | 18 |
-| `fit` | required | () → fit the view to the work (Zoom to fit, window resize) | 19 |
-| `inkBox` | required | () → the ink in canvas units [x0, y0, x1, y1], or null (Zoom to drawing) | 20 |
-| `zoomRange` | fallback | () → [min, max] zoom | 21 |
-| `picture` | required | (scale) → Promise of the PNG blob Print, Copy picture, JPEG / WebP use | 23 |
-| `quickExport` | required | () → Ctrl E | 24 |
-| `exportButton` | required | () → { label, title, run? }: the top bar Export button (run: no menu) | 25 |
-| `exportItems` | required | () → the Export button's menu rows | 26 |
-| `fileExports` | required | () → the File menu's export rows | 27 |
-| `ownsPlainKeys` | fallback | () → true: the mode's own view takes keys without Ctrl (no app shortcuts, tool pie, Switcher) | 29 |
-| `keys` | fallback | (e, k) → true when the mode handled the key (first look, after text fields and focused controls) | 30 |
-| `menus` | fallback | (name, items) → the menu bar menu `name` as the mode shows it | 32 |
-| `canvasMenu` | required | (e) → the right-click menu on the canvas | 33 |
+| `windows` | required | (id) → whether the window is offered in the mode | 14 |
+| `preset` | required | () → the name of its window layout in LAYOUT_PRESETS | 15 |
+| `status` | required | () → { sel, count, countTip, pos, posTip } for the status bar | 17 |
+| `ink` | required | () → what the tools draw on: G() (a glyph, the active letter, the design's ink layer) | 19 |
+| `changed` | required | (what, cp) → redraw after a change: what = 'glyph' \| 'redraw' (nothing saved) \| 'font' | 20 |
+| `draw` | required | () → paint the canvas (draw() calls it after its shared preamble) | 22 |
+| `fit` | required | () → fit the view to the work (Zoom to fit, window resize) | 23 |
+| `inkBox` | required | () → the ink in canvas units [x0, y0, x1, y1], or null (Zoom to drawing) | 24 |
+| `zoomRange` | fallback | () → [min, max] zoom | 25 |
+| `picture` | required | (scale) → Promise of the PNG blob Print, Copy picture, JPEG / WebP use | 27 |
+| `quickExport` | required | () → Ctrl E | 28 |
+| `exportButton` | required | () → { label, title, run? }: the top bar Export button (run: no menu) | 29 |
+| `exportItems` | required | () → the Export button's menu rows | 30 |
+| `fileExports` | required | () → the File menu's export rows | 31 |
+| `ownsPlainKeys` | fallback | () → true: the mode's own view takes keys without Ctrl (no app shortcuts, tool pie, Switcher) | 33 |
+| `keys` | fallback | (e, k) → true when the mode handled the key (first look, after text fields and focused controls) | 34 |
+| `menus` | fallback | (name, items) → the menu bar menu `name` as the mode shows it | 36 |
+| `canvasMenu` | required | (e) → the right-click menu on the canvas | 37 |
 
 | mode | hooks (where each is given) |
 |---|---|
-| `font` | `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:729 · `canvasMenu` app-ui.js:373 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:565 · `status` app-status.js:84 · `picture` `quickExport` app-essentials.js:58 |
-| `design` | `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:680 · `inkBox` app-finish.js:727 · `canvasMenu` app-ui.js:375 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:563 · `status` app-status.js:66 · `picture` `quickExport` app-essentials.js:59 |
-| `lettering` | `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:728 · `canvasMenu` app-ui.js:374 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:564 · `status` app-status.js:80 · `picture` `quickExport` app-essentials.js:60 |
-| `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `menus` `canvasMenu` `draw` `fit` `inkBox` `ownsPlainKeys` app-mode3d.js:25 |
+| `design` | `ink` `changed` app.js:956 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:680 · `inkBox` app-finish.js:727 · `canvasMenu` app-ui.js:375 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:563 · `status` app-status.js:66 · `picture` `quickExport` app-essentials.js:59 |
+| `lettering` | `ink` `changed` app.js:957 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:728 · `canvasMenu` app-ui.js:374 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:564 · `status` app-status.js:80 · `picture` `quickExport` app-essentials.js:60 |
+| `font` | `ink` `changed` app.js:958 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:729 · `canvasMenu` app-ui.js:373 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:565 · `status` app-status.js:84 · `picture` `quickExport` app-essentials.js:58 |
+| `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (144 lines)
 

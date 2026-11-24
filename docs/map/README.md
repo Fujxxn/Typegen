@@ -52,8 +52,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `wildstyle.js` | 514 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
+| `app-modes.js` | 72 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
 | `app.js` | 1009 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
-| `app-modes.js` | 68 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 734 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 801 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -105,7 +105,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-props.js` | 162 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
 | `app-frame3d-mesh.js` | 483 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
 | `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
-| `app-mode3d.js` | 184 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
+| `app-mode3d.js` | 186 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -361,18 +361,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 389–458  passes: piece + palette → draw ops  _(70 lines)_
   - 459–514  output: canvas and SVG  _(56 lines)_
 
-### app.js
-
-- 49–548  state  _(500 lines)_
-- 549–597  history & persistence  _(49 lines)_
-- 598–916  geometry: glyph -> contours  _(319 lines)_
-  - 703–916  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 917–1009  change notifications  _(93 lines)_
-  - 919–1009  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
-
 ### app-modes.js
 
-- 1–68  the mode registry  _(68 lines)_
+- 1–72  the mode registry  _(72 lines)_
+
+### app.js
+
+- 49–551  state  _(503 lines)_
+- 552–600  history & persistence  _(49 lines)_
+- 601–919  geometry: glyph -> contours  _(319 lines)_
+  - 706–919  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 920–1009  change notifications  _(90 lines)_
+  - 922–1009  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -802,9 +802,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-mode3d.js
 
 - 7–22  the scene host  _(16 lines)_
-- 23–70  the mode  _(48 lines)_
-- 71–111  app-wide controls in the mode  _(41 lines)_
-- 112–184  between the mode and the design: copies both ways  _(73 lines)_
+- 23–72  the mode  _(50 lines)_
+- 73–113  app-wide controls in the mode  _(41 lines)_
+- 114–186  between the mode and the design: copies both ways  _(73 lines)_
 
 ### app-shapes.js
 

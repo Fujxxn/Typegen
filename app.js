@@ -502,7 +502,10 @@ const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
 let sel = null;                        // node tool selection: { path, node | null }
 
-const G = () => designing() ? designInk() : lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+// what the tools draw on: each mode's `ink` hook (app-modes.js): Design its ink layer, Lettering the active letter,
+// Font (and 3D, which draws nothing on it) the current glyph
+const fontGlyph = () => font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+const G = () => modeHook('ink');
 const isEmpty = g => !g || (g.cells.size === 0 && g.strokes.length === 0 && g.paths.length === 0);
 const rows = () => font.metrics.ascent + font.metrics.descent;
 const brushId = () => {                 // id of the node brush in use, if any
@@ -940,10 +943,25 @@ function flushDeferred() {
   if (saveDirty) { saveDirty = false; scheduleSave(); }
 }
 
-function glyphChanged(cp = curCp) {
-  if (designing()) return designChanged();
-  ownFontDirty = true;
-  if (lettering()) return pieceChanged(active);
+// a change to what is drawn: each mode's `changed` hook (app-modes.js) with what changed: 'glyph' (one glyph or the
+// work in hand), 'redraw' (everything drawn again, nothing saved), 'font' (the whole font: redrawn and saved)
+function glyphChanged(cp = curCp) { return modeHook('changed', 'glyph', cp); }
+function redrawAll() { return modeHook('changed', 'redraw'); }
+function fontChanged() { return modeHook('changed', 'font'); }
+defineMode('design', { ink: () => designInk(), changed: what => { if (what === 'font') ownFontDirty = true; return what === 'glyph' ? designChanged() : designChanged(what === 'font', true); } });
+defineMode('lettering', { ink: () => letterG(), changed: what => { if (what !== 'redraw') ownFontDirty = true; return pieceChanged(what === 'glyph' ? active : undefined); } });
+defineMode('font', { ink: fontGlyph, changed: (what, cp) => glyphsChanged(what, cp) });
+// Font mode (and 3D): the glyph's tile, the editor and the preview strip
+function glyphsChanged(what, cp = curCp) {
+  if (what !== 'redraw') ownFontDirty = true;
+  if (what === 'glyph') return glyphRedraw(cp);
+  cache.clear();
+  for (const cp of tiles.keys()) updateTile(cp);
+  draw();
+  drawPreview();
+  if (what === 'font') scheduleSave();
+}
+function glyphRedraw(cp) {
   cache.delete(cp);
   if (drag) {                             // mid-drag: paint at the next frame, the rest later (see redraw pacing above)
     tilesDirty.add(cp); previewDirty = true; saveDirty = true;
@@ -951,24 +969,6 @@ function glyphChanged(cp = curCp) {
     return;
   }
   updateTile(cp);
-  draw();
-  drawPreview();
-  scheduleSave();
-}
-function redrawAll() {                  // every glyph drawn again, nothing saved (fontChanged without the save)
-  if (designing()) return designChanged(false, true);
-  if (lettering()) return pieceChanged();
-  cache.clear();
-  for (const cp of tiles.keys()) updateTile(cp);
-  draw();
-  drawPreview();
-}
-function fontChanged() {
-  ownFontDirty = true;
-  if (designing()) return designChanged(true, true);
-  if (lettering()) return pieceChanged();
-  cache.clear();
-  for (const cp of tiles.keys()) updateTile(cp);
   draw();
   drawPreview();
   scheduleSave();

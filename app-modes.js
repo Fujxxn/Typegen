@@ -6,6 +6,7 @@
 // mode's. A hook in MODE_HOOKS is either required (missing: modesCheck() at boot names it, and calling it throws) or has
 // a fallback. A new mode: defineMode('<id>', { …every required hook… }), then `node _test/regress/ui.js modes`.
 // Feature gates (`designing()` meaning "this design-only feature exists") stay as they are: they are off in a new mode.
+// Loaded just before app.js (it needs nothing at load), so every app file can call defineMode.
 // Spec: docs/superpowers/specs/2026-11-24-mode-registry-design.md
 const MODES = {};
 const MODE_HOOKS = {
@@ -14,6 +15,9 @@ const MODE_HOOKS = {
   preset: { required: true, about: '() → the name of its window layout in LAYOUT_PRESETS' },
   // status bar (app-status.js)
   status: { required: true, about: '() → { sel, count, countTip, pos, posTip } for the status bar' },
+  // what is drawn on, and its changes (app.js)
+  ink: { required: true, about: '() → what the tools draw on: G() (a glyph, the active letter, the design\'s ink layer)' },
+  changed: { required: true, about: '(what, cp) → redraw after a change: what = \'glyph\' | \'redraw\' (nothing saved) | \'font\'' },
   // drawing and the view (app-canvas.js, app-finish.js)
   draw: { required: true, about: '() → paint the canvas (draw() calls it after its shared preamble)' },
   fit: { required: true, about: '() → fit the view to the work (Zoom to fit, window resize)' },

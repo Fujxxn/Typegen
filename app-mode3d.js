@@ -36,6 +36,8 @@ defineMode('3d', {
   fileExports: () => m3dExportItems(),
   menus: (name, items) => m3dMenus(name, items),
   canvasMenu: () => {},      // (the canvas lies under its view, which has its own: f3dMenu)
+  ink: fontGlyph,      // (nothing is drawn on in the mode: the current glyph, as in Font, for code that asks)
+  changed: (what, cp) => glyphsChanged(what, cp),      // (the glyphs and preview kept up, as in Font; saved)
   draw: () => m3dDraw(),      // (its view draws itself over the canvas)
   fit: () => {},      // (its own camera)
   inkBox: () => null,
