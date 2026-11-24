@@ -100,6 +100,7 @@ const LAYOUT_PRESETS = {
   Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours'], ['layers']] }, f: { right: [1, 1.5] } },
   Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style'], ['preview']] }, f: { right: [1.3, 1] } },
   Lettering: { open: ['material'], docks: { left: [], right: [['material']] } },
+  '3D': { open: ['props'], docks: { left: [], right: [['props']] } },      // (the 3D mode: Properties holds the scene's sections)
   Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
@@ -645,7 +646,7 @@ for (const side of ['left', 'right']) { const z = document.createElement('div');
 // time: that mode's layout preset). Where windows dock is shared by all modes; only which are open is per mode.
 let modeOpen = {}, winMode = null;
 try { const saved = JSON.parse(localStorage.getItem(UI_KEY)); if (saved && saved.modeOpen && typeof saved.modeOpen === 'object') modeOpen = saved.modeOpen; } catch (e) { /* none */ }
-const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering' };
+const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering', '3d': '3D' };
 // a mode's default windows that are docked nowhere go where its layout puts them: tabbed with a window of their group
 // that is docked already, or as a new place on that side (they would otherwise float at their old spot, over the docks)
 function dockLikePreset(name, ids) {
@@ -661,7 +662,7 @@ function dockLikePreset(name, ids) {
 }
 function modeWindows(mode) {
   if (winMode === mode) return;
-  const availableIn = (id, m) => id === 'material' ? m === 'lettering' : !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
+  const availableIn = (id, m) => id === 'material' ? m === 'lettering' : id === 'props' && m === '3d' ? true : !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only; Properties also in 3D)
   if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
   if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];

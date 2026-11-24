@@ -81,7 +81,8 @@ function f3dPlaneImage(o) {
 TGGL3D.setTextureSource(f3dPlaneImage);
 
 /* ----- project files carry the pictures of planes ----- */
-const f3dPlaneIds = design => [...new Set((design.layers || []).flatMap(l => l.kind === 'frame3d' && l.scene ? l.scene.objects.filter(o => o.image).map(o => o.image.id) : []))];
+// picture files the planes use: every frame's, and the 3D mode's scene (font.scene3d)
+const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.layers || []).flatMap(l => l.kind === 'frame3d' && l.scene ? l.scene.objects : []), ...(scene3d && scene3d.objects || [])].filter(o => o.image).map(o => o.image.id))];
 {
   const prep = mediaPrepareEmbed, emb = mediaEmbed;
   mediaPrepareEmbed = async function () {

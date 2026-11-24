@@ -2824,6 +2824,25 @@
       for (const t of ['sphere', 'torus', 'cone']) f3dAdd(t);
       const os = objs(); os[1].pos = [3, 0, 0]; os[2].pos = [-3, 0, 0]; os[3].pos = [0, 3, 0]; os[3].color = '#ff7a3d'; T.refresh(); await wait(60);
       res.ok = true;
+    } else if (scene === 'mode3d') {
+      // the 3D mode (app-mode3d.js): its own scene (font.scene3d), shown full-window through the frame code; Place in
+      // design / Open in 3D mode as copies. Parts: A the scene in the project, B the host, C the mode, D controls, E copies
+      const need = (ok, msg) => { if (!ok) throw new Error('mode3d: ' + msg); };
+      const base = { app: 'typegen', version: 1, name: 'm3d', brushes: T.font.brushes, brushVersion: 40, glyphs: {}, design: { active: null, bg: '#ffffff', layers: [] } };
+      await T.openProject(JSON.stringify({ ...base, mode: 'design' })); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      // part A: the scene in the project
+      need(T.font.scene3d && T.font.scene3d.objects.length === 1 && T.font.scene3d.objects[0].type === 'cube', 'a project without scene3d did not get the start cube');
+      need(T.font.scene3d.inCam === false, 'the mode scene starts looking through the camera');
+      const sc = { objects: [{ id: 'oA', type: 'sphere', name: 'Ball', pos: [1, 2, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ff0000' }], camera: f3dCamDefault(), inCam: false, background: null };
+      await T.openProject(JSON.stringify({ ...base, mode: '3d', scene3d: sc })); await wait(300);
+      need(T.font.mode === '3d', 'mode 3d not kept on load');
+      need(T.font.scene3d.objects[0].id === 'oA' && T.font.scene3d.objects[0].pos[1] === 2, 'scene3d not loaded');
+      const round = JSON.parse(T.serialize());
+      need(round.scene3d && round.scene3d.objects[0].name === 'Ball' && round.mode === '3d', 'scene3d / mode not saved');
+      need(f3dPlaneIds({ layers: [] }, { objects: [{ image: { id: 'm1' } }] }).includes('m1'), 'f3dPlaneIds ignores scene3d');
+      /* @mode3d-next */
+      res.ok = true;
     } else if (scene === 'frame3d-mouse') {
       // the open 3D frame and the design share the mouse (cam3d.js wheel router, app-frame3d.js f3dToDesign): a design scroll that
       // carries the frame under the pointer keeps scrolling the design; after a pause the wheel over the frame zooms its camera;

@@ -102,6 +102,7 @@ function designInk() {
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
@@ -466,7 +467,8 @@ function deserialize(str) {
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
-  f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
+  f.mode = ['lettering', 'design', '3d'].includes(o.mode) ? o.mode : 'font';
+  f.scene3d = f3dClean(o.scene3d || M3D_EMPTY());      // the 3D mode's scene (app-mode3d.js); a project without one starts with Blender's cube
   if (o.design) f.design = cleanDesign(o.design);
   if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }
   if (o.volume) { const vo = volCleanFont(o.volume); if (vo) f.volume = vo; }      // the typeface's own styles (every glyph, wherever it is drawn)

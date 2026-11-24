@@ -19,6 +19,8 @@ const F3D_COLOR = '#cccccc';
 const f3dId = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const f3dCamDefault = () => { const c = TGCam3D.create(); return { target: c.target, rot: c.rot, dist: c.dist, ortho: false, lens: c.lens }; };
 const f3dShape = (type, pos = [0, 0, 0]) => ({ id: f3dId(), type, name: TGGL3D.SHAPE_NAMES[type] || 'Object', pos: pos.slice(), rot: [0, 0, 0, 1], scale: [1, 1, 1], color: F3D_COLOR });
+// the 3D mode's starting scene (app-mode3d.js): Blender's cube, seen in the free view (no camera view, no lock)
+const M3D_EMPTY = () => ({ objects: [f3dShape('cube')], camera: f3dCamDefault(), inCam: false, camLock: false, background: null });
 function f3dClean(sc) {
   sc = sc && typeof sc === 'object' ? sc : {};
   const n3 = (a, d) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) ? a.map(Number) : d.slice();
