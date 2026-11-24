@@ -50,8 +50,13 @@ function nest(polygons) {
   for (const r of rings) for (const p of r) size = Math.max(size, Math.abs(p[0]), Math.abs(p[1]));
   const eps = (size || 1) * 1e-9, area = rings.map(r => Math.abs(signedArea(r)));
   const depth = rings.map(() => 0), parent = rings.map(() => -1);
+  // (a ring inside another lies inside its box: the boxes are compared first, or every letter of a long text was tested
+  // point by point against every other)
+  const box = rings.map(r => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of r) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; } return [x0, y0, x1, y1]; });
   rings.forEach((a, i) => rings.forEach((b, j) => {
-    if (i === j || area[j] < area[i] || !ringInside(a, b, eps)) return;
+    if (i === j || area[j] < area[i]) return;
+    const A = box[i], B = box[j];
+    if (A[0] < B[0] - eps || A[1] < B[1] - eps || A[2] > B[2] + eps || A[3] > B[3] + eps || !ringInside(a, b, eps)) return;
     depth[i]++;
     if (parent[i] < 0 || area[j] < area[parent[i]]) parent[i] = j;
   }));
@@ -262,7 +267,14 @@ function extrude(polygons, opts) {
 
   /* ----- sides: a quad grid per ring, shaded smooth like Blender ----- */
   const R = rows.length;
-  rings.forEach((ring, ri) => {
+  // (normals: false - the caller shades the sides itself, volume.js: the smooth normals, most of the time an extrusion
+  // takes, are not worked out; the sides' normals are left 0)
+  if (o.normals === false) rings.forEach((ring, ri) => {
+    const n = ring.length, base = pos.length / 3;
+    for (let i = 0; i < n; i++) for (let k = 0; k < R; k++) { const r = rows[k].r; pos.push(ring[i][0] + mit[ri][i][0] * r, ring[i][1] + mit[ri][i][1] * r, rows[k].z); nrm.push(0, 0, 0); }
+    for (let i = 0; i < n; i++) { const a = base + i * R, b = base + ((i + 1) % n) * R; for (let k = 0; k < R - 1; k++) idx.push(a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1); }
+  });
+  else rings.forEach((ring, ri) => {
     const n = ring.length, base = pos.length / 3, P = [];
     for (let i = 0; i < n; i++) for (let k = 0; k < R; k++) { const q = at(ri, i, rows[k].r); P.push([q[0], q[1], rows[k].z]); }
     const id = (i, k) => (i % n) * R + k, acc = P.map(() => [0, 0, 0]);

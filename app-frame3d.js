@@ -121,6 +121,22 @@ const f3dAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; 
 /* ---------------- drawing ---------------- */
 const f3dCache = new Map();
 const f3dUpright = l => !tfOn(l) && !warpOf(l) && !(typeof meshOf === 'function' && meshOf(l));
+// A scene as a key for what is kept of it. A mesh (an imported model, a converted shape: tens of thousands of numbers) goes
+// in as two running sums over every number of its arrays, not as text: writing megabytes of digits on every paint made
+// panning past a frame with a model slow. Every number counts, so a vertex moved in Edit Mode still changes the key.
+function f3dMeshSig(m) {
+  let a = 2166136261, b = 5381;
+  const rest = [];
+  for (const key in m) {
+    const v = m[key];
+    if (v && typeof v === 'object' && v.length > 0 && typeof v[0] === 'number') {
+      for (let i = 0; i < v.length; i++) { const x = Math.round(v[i] * 65536); a = Math.imul(a ^ x, 16777619); b = (Math.imul(b, 33) + x) | 0; }
+      rest.push(key + v.length);
+    } else rest.push(key + JSON.stringify(v));
+  }
+  return 'mesh:' + (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + rest.join(',');
+}
+const f3dSceneKey = sc => JSON.stringify(sc, (k, v) => (k === 'mesh' && v && v.pos ? f3dMeshSig(v) : v));
 function f3dStateKey(l) { return F3D && F3D.id === l.id ? 'e' + [...F3D.sel].join(',') + '|' + F3D.active + '|' + f3dEditKey() : ''; }
 // the scene drawn at k device pixels per unit, as a canvas the size of the box; null when WebGL is missing
 function f3dImage(l, k, forExport) {
@@ -129,7 +145,7 @@ function f3dImage(l, k, forExport) {
   if (cap < 1) { pw *= cap; ph *= cap; }
   pw = Math.max(1, Math.round(pw)); ph = Math.max(1, Math.round(ph));
   const editing = !forExport && F3D && F3D.id === l.id;
-  const key = [pw, ph, JSON.stringify(l.scene), editing ? f3dStateKey(l) : ''].join('|');
+  const key = [pw, ph, f3dSceneKey(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key) return e.cv;
   const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: F3D_BACKDROP, ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
@@ -143,6 +159,7 @@ function f3dImage(l, k, forExport) {
   return cv2;
 }
 function f3dPaint(c, l, forExport, k, shadowOn) {
+  if (!forExport && F3D && F3D.id === l.id) f3dWake();      // (a paint of the frame worked in: its view follows at once)
   if (!forExport && F3D && F3D.id === l.id && F3D.fit) { f3dFullDraw(l); return false; }      // (full screen: the viewport over the canvas draws it)
   const src = f3dImage(l, Math.max(k, 1), forExport);
   if (src) {
@@ -230,7 +247,7 @@ function f3dLeave() {
   if (f.fit && !f.fit.mode) f3dFitRestore(f.fit);
   f3dToolsShown(true);
   f.nav.detach(); f.el.remove(); f.tag.remove(); f.fitBtn.remove();
-  cancelAnimationFrame(f.raf);
+  cancelAnimationFrame(f.raf); clearTimeout(f.slowT);
   for (const p of plugs) if (p.leave) p.leave(f);
   for (const k of [...f3dCache.keys()]) if (k.startsWith(f.id + ':')) f3dCache.delete(k);
   draw();
@@ -244,7 +261,7 @@ function f3dPlace() {
   f3dZoomSync(l);
   const key = [x, y, w, h, F3D.fit ? 1 : 0].map(v => Math.round(v * 10)).join(',');
   if (key === F3D.place) return f3dTagPlace();
-  F3D.place = key;
+  F3D.place = key; F3D.movedAt = performance.now();
   Object.assign(F3D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   f3dTagPlace();
   F3D.vp.style.display = F3D.fit ? '' : 'none';
@@ -321,7 +338,7 @@ function f3dFullDraw(l) {
   if (cap < 1) { pw *= cap; ph *= cap; }
   pw = Math.max(1, Math.round(pw)); ph = Math.max(1, Math.round(ph));
   const s = f3dShot(), cam = { ...f3dViewState(l), zoom: F3D.cam.zoom || 1 }, opts = { selected: F3D.sel, active: F3D.active, editing: true, scale: pw / W, backdrop: F3D_BACKDROP, ...f3dEditOpts() };
-  const key = [pw, ph, JSON.stringify(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
+  const key = [pw, ph, f3dSceneKey(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
   if (key === F3D.vpKey) return;
   F3D.vpKey = key;
   const gcv = TGGL3D.render(l.scene, cam, pw, ph, opts);
@@ -363,14 +380,29 @@ function f3dLoop() {
   if (F3D.id === M3D_ID) {      // the 3D mode: open while the mode is; the view is drawn by draw() (m3dDraw), as a frame's is
     if (font.mode !== '3d') return f3dLeave();
     f3dPlace();
-    F3D.raf = requestAnimationFrame(f3dLoop);
-    return;
+    return f3dLoopNext();
   }
   if (!l || !designing() || !l.visible || l.locked || !f3dUpright(l)) return f3dLeave();
   if (F3D.fit && !drag && f3dFitApply()) draw();
   f3dPlace();
-  F3D.raf = requestAnimationFrame(f3dLoop);
+  f3dLoopNext();
 }
+// The loop keeps the view where its frame is, every frame while something moves. A second after the last move, paint or
+// input it looks only four times a second (it read the page's layout 60 times a second for as long as the view was open);
+// a paint, a press, a key, the wheel or a window resize puts it back to every frame at once (f3dWake).
+function f3dLoopNext() {
+  const f = F3D;
+  if (performance.now() - (f.movedAt || 0) < 1000) { f.raf = requestAnimationFrame(f3dLoop); return; }
+  f.slowT = setTimeout(() => { f.slowT = 0; if (F3D === f) f.raf = requestAnimationFrame(f3dLoop); }, 250);
+}
+function f3dWake() {
+  if (!F3D) return;
+  F3D.movedAt = performance.now();
+  if (F3D.slowT) { clearTimeout(F3D.slowT); F3D.slowT = 0; F3D.raf = requestAnimationFrame(f3dLoop); }
+}
+// (a panel sliding open, a bar showing or hiding: the canvas moves with no input; its size and any transition wake it too)
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'resize', 'transitionrun', 'transitionend']) addEventListener(ev, f3dWake, { capture: true, passive: true });
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => f3dWake()).observe(document.getElementById('canvasWrap') || document.body);
 let f3dSaveT = 0;
 function f3dCamChanged(cam) {
   const l = f3dLayer();

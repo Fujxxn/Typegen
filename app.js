@@ -599,9 +599,14 @@ function scheduleSave() {
   fxRev++;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(LS_KEY, serialize()); } catch (e) { /* storage unavailable */ }
+    try { localStorage.setItem(LS_KEY, serialize()); saveFailed = false; }
+    catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
+      if (!saveFailed && typeof toast === 'function') toast('This project is too big to keep between sessions here: use File › Save project to keep it', 9000);
+      saveFailed = true;
+    }
   }, 400);
 }
+let saveFailed = false;
 
 /* ---------------- geometry: glyph -> contours ---------------- */
 // A contour is a list of segments: ['M',x,y] ['L',x,y] ['C',x1,y1,x2,y2,x,y].

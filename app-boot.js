@@ -15,7 +15,9 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
   } catch (e) { /* start fresh */ }
   applyPanels();
   resizeCanvas();
-  setTool('pen');
+  // (design mode starts with Move; Font and Lettering with the Pen, as they always have, so the first drag draws and an
+  // outline left unfinished in the glyph on show stays open to go on with)
+  setTool(designing() ? 'move' : 'pen');
   afterLoad();
   try {
     if (!localStorage.getItem('typegen.hint.v3')) {

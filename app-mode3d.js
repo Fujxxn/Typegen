@@ -57,6 +57,7 @@ function m3dSync() {
 function m3dDraw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = F3D_BACKDROP; ctx.fillRect(0, 0, cv.width, cv.height);
+  f3dWake();      // (a paint: the view is placed every frame again for a second, app-frame3d.js)
   if (m3dOn() && F3D.cam) f3dFullDraw(m3dHost());      // (F3D.cam: not while the view is still being set up)      // (the view itself: redrawn only when its key changes, never every frame)
 }
 // Properties in the mode: the scene's own sections (app-frame3d-props.js), nothing of a design layer

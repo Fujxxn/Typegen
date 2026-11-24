@@ -12,17 +12,43 @@
 
 /* ---------------- the Volume modifier ---------------- */
 const VOL_ICON = '<path d="M3 5.5l5-3 5 3v5l-5 3-5-3z"/><path d="M3 5.5l5 3 5-3M8 8.5v5"/>';
-// the traced and extruded mesh, kept by the shape and the settings that change it (a turn or a light reuses it)
-const VOL_MESH = new Map();
-function volMesh(data, w, h, v, size) {
-  const key = stkSig(data) + '|' + w + 'x' + h + '|' + v.depth + '|' + v.bevel + '|' + v.round + '|' + Math.round(size) + (fxLive.on ? '|q' : '');
-  if (VOL_MESH.has(key)) { const m = VOL_MESH.get(key); VOL_MESH.delete(key); VOL_MESH.set(key, m); return m; }
-  const alpha = new Uint8ClampedArray(w * h);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-  const m = TGVolume.mesh(alpha, w, h, v, fxLive.on ? 320 : 900, size);
-  VOL_MESH.set(key, m);
-  while (VOL_MESH.size > 6) VOL_MESH.delete(VOL_MESH.keys().next().value);
-  return m;
+// The mesh is kept in two parts (TGVolume.trace / solid). The traced outline is kept by the picture alone, so a bevel or
+// depth being changed never traces it again; the solid by the outline and what the bevel comes to in px (its width, its
+// steps, whether a straight wall is left between the two bevels). The depth is not in the key: the solid is drawn at
+// whatever depth is asked (TGVolume.render moves its front and back apart), so a depth, a turn or a light builds nothing.
+const VOL_MESH = new Map(), VOL_TRACE = new Map();
+const volKept = (map, key, make, most) => {
+  if (map.has(key)) { const v = map.get(key); map.delete(key); map.set(key, v); return v; }
+  const v = make();
+  map.set(key, v);
+  while (map.size > most) map.delete(map.keys().next().value);
+  return v;
+};
+// How many solids are kept: two for each Volume in the design (its quick one while a value is dragged and its full one)
+// and a few to spare. A fixed six made a design of seven Volume layers trace, extrude and upload every one of them again
+// on each paint, each pushing out the next. Counted again only when the design changes (fxRev).
+let volCount = { rev: -1, n: 6 };
+function volMost() {
+  if (volCount.rev === fxRev) return volCount.n;
+  let c = font.volume && font.volume.on ? 1 : 0;
+  if (font.design) for (const l of font.design.layers) {
+    const st = l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : null;
+    if (st) for (const x of st) if (x && x.type === 'volume') c++;
+  }
+  volCount = { rev: fxRev, n: Math.min(96, 2 * c + 4) };
+  TGVolume.keep(c + 2);
+  return volCount.n;
+}
+function volMesh(data, w, h, v, size, sig = stkSig(data)) {
+  const most = fxLive.on ? 320 : 900, tk = sig + '|' + w + 'x' + h + '|' + most;
+  const tr = volKept(VOL_TRACE, tk, () => {
+    const alpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
+    return TGVolume.trace(alpha, w, h, most);
+  }, volMost());
+  if (!tr) return null;
+  const d = TGVolume.dims(tr, v, size);
+  return volKept(VOL_MESH, [tk, d.bev, d.steps, d.ext > 0 ? 1 : 0, size].join('|'), () => TGVolume.solid(tr, v, size), volMost());
 }
 // one pass (stkLookPass): RGBA crop -> { canvas, ox, oy }, or null (nothing to extrude, or no WebGL2: the layer as it was)
 // (the typeface's: 100 % is its em at this zoom; VOL_UNIT: device px per unit when the run is drawn without a scale, as
@@ -30,11 +56,11 @@ function volMesh(data, w, h, v, size) {
 let VOL_UNIT = 1;
 function volPass(data, w, h, s, k, l) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
-  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), m = volMesh(data, w, h, v, size);
+  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data), m = volMesh(data, w, h, v, size, sig);
   if (!m) return null;
   // (a Material as the next modifier shades the solid's real surface: its normals are drawn too and handed on as geo)
   const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], at = st.indexOf(s), next = at >= 0 ? st.slice(at + 1).find(x => x && x.on !== false) : null;
-  const r = TGVolume.render(m, data, w, h, v, 8192, size, !!next && next.type === 'material');
+  const r = TGVolume.render(m, data, w, h, v, 8192, size, !!next && next.type === 'material', sig);      // (the front picture kept on the card by its content)
   if (!r) return null;
   if (r.k === 1) return { canvas: r.canvas, ox: r.ox, oy: r.oy, geo: r.geo };
   const big = cv0 => { if (!cv0) return null; const c = stkCanvas(cv0.width / r.k, cv0.height / r.k); c.getContext('2d').drawImage(cv0, 0, 0, c.width, c.height); return c; };      // (drawn smaller than asked: stretched back)
@@ -46,7 +72,13 @@ function volReach(s, l) {
   if (l === FX_TYPEFACE) { const v = TGVolume.clean(s.v); return volEm() * (0.05 + v.depth / 100 * 0.6 + v.persp / 100 * 0.1); }
   let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* no bounds: a guess */ }
   const v = TGVolume.clean(s.v), S = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 10, D = l && l.kind === 'text' && +l.size > 0 ? +l.size : S;      // (text: depth in its font size)
-  return S * (0.06 + v.persp / 100 * 0.15) + D * v.depth / 100 * 0.75;
+  // (turned in the page, or far round: the box's own corners swing past it, a long word spun upright by half its length)
+  let over = 0;
+  if (b && TGVolume.orient) {
+    const w = b[2] - b[0], h = b[3] - b[1], turn = TGVolume.orient(v);
+    for (const [x, y] of [[w / 2, h / 2], [-w / 2, h / 2]]) { const q = turn(x, y, 0); over = Math.max(over, Math.abs(q[0]) - w / 2, Math.abs(q[1]) - h / 2); }
+  }
+  return S * (0.06 + v.persp / 100 * 0.15) + D * v.depth / 100 * 0.75 + over;
 }
 // ready-made looks: a click sets the angles and depth
 const VOL_LOOKS = [

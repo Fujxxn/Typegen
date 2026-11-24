@@ -25,6 +25,8 @@ function layersSoon() { clearTimeout(lyTimer); lyTimer = setTimeout(renderLayers
 // Photoshop slows down with many layers partly because it draws and updates a thumbnail for every one. Here a row is
 // built once and kept while its layer looks the same, and its thumbnail is painted the first time it is on screen.
 const rowOf = new WeakMap();           // layer -> its row in the panel
+const LY_CHUNK = 300, lySpacer = document.createElement('div');      // (rows made per go; the room of the rows still to come: renderLayers)
+let lyMore = false;                    // (true while renderLayers adds the next rows of a long list)
 let inkStamp = 0;
 const stampOf = e => e._n || (e._n = ++inkStamp);      // (an id for one worked-out ink: a new one when the ink changes)
 const lyHasFx = l => !!(fxOn(l) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
@@ -78,10 +80,17 @@ function renderLayers() {
   const rows = [], shown = new Set();
   boardRowsUsed.clear();
   let inBoard = null;
+  // (a design of thousands of layers: at most LY_CHUNK rows are made in one go, top first;
+  // the rest follow in the next moments, a spacer holding their room so the list does not jump, or opening the window, an
+  // undo or a new project held the page for a quarter of a second)
+  let built = 0, left = 0;
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     let row = rowOf.get(l);
-    if (!rowFresh(row, l)) { row = layerRow(l); rowOf.set(l, row); }      // (a row whose layer did not change is kept, thumbnail and all)
+    if (!rowFresh(row, l)) {
+      if (built >= LY_CHUNK) { left = i + 1; break; }
+      row = layerRow(l); rowOf.set(l, row); built++;      // (a row whose layer did not change is kept, thumbnail and all)
+    }
     row.className = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
     row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
@@ -90,13 +99,21 @@ function renderLayers() {
     inBoard = bd ? bd.id : null;
     rows.push(row);
   }
-  for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
+  if (!left) for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
+  if (left) {
+    lySpacer.style.height = left * 26 + 'px'; rows.push(lySpacer);
+    lyTimer = setTimeout(() => { lyMore = true; try { renderLayers(); } finally { lyMore = false; } }, 0);
+  }
   const now = lyList.children;
   if (now.length !== rows.length || rows.some((r, k) => now[k] !== r)) {      // (nothing moved: the rows stay put)
     const keep = new Set(rows);
     if (thumbIO) for (const r of now) if (!keep.has(r)) { const t = r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.unobserve(t); }      // (rows gone: stop watching their thumbnails)
+    const was = new Set(now);
     lyList.replaceChildren(...rows);
+    // (a kept row put back, a long list built in parts: its thumbnail, if not painted yet, is watched again)
+    if (thumbIO) for (const r of rows) if (!was.has(r)) { const t = r.querySelector && r.querySelector('.ly-thumb'); if (t && t._paint) thumbIO.observe(t); }
   }
+  if (lyMore) return;      // (more rows of the same list: everything else was drawn with the first of them)
   renderLyTop();
   const i = layerIndex(cur.id);
   $('#lyUp').disabled = i >= ls.length - 1;

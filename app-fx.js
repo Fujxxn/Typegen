@@ -25,7 +25,18 @@ const fxStats = { hits: 0, misses: 0 };
 const fxLive = { on: false, budget: 0.3e6, timer: 0 }, FX_LIVE_MS = 20;
 const fxLiveField = t => !!(t && t.matches && t.matches('input[type=range], input[type=color], input[type=number]'));
 function fxLiveFit(ms) { fxLive.budget = clamp(fxLive.budget * clamp(FX_LIVE_MS / Math.max(ms, 1), 0.5, 1.6), 0.03e6, FX_BUDGET.screen); }
-function fxLiveEnd() { clearTimeout(fxLive.timer); if (!fxLive.on) return; fxLive.on = false; drawSoon(); }
+function fxLiveEnd() { clearTimeout(fxLive.timer); fxLiveS.clear(); if (!fxLive.on) return; fxLive.on = false; drawSoon(); }
+// The scale a layer is worked out at while a value is dragged holds still from one paint to the next: the budget is fitted
+// after every paint, and a scale that followed it changed the work box by a few px each time, so nothing kept for the box
+// (the layer's plain picture, a Volume's traced outline and mesh) was ever used again and a turn or a light traced the
+// shape anew on every step. It moves only when the budget has gone well past it either way.
+const fxLiveS = new Map();      // layer + scopes -> the scale in use
+function fxLiveScale(id, raw) {
+  const q = fxLiveS.get(id);
+  if (q && raw / q > 0.7 && raw / q < 1.45) return q;
+  fxLiveS.set(id, raw);
+  return raw;
+}
 const fxLiveSettle = ms => { if (!fxLive.on) return; clearTimeout(fxLive.timer); fxLive.timer = setTimeout(fxLiveEnd, ms); };
 document.addEventListener('input', e => {
   if (!fxLiveField(e.target)) return;
@@ -44,7 +55,10 @@ for (const ev of ['pointerup', 'keyup']) document.addEventListener(ev, () => fxL
 // worked out, one paint at a time: a paint stops starting new passes once it has used FX_FRAME_MS (a layer already started
 // is finished) and asks for another frame, so a design of many heavy layers sharpens layer by layer. Only the editor
 // canvas does this: exports, thumbnails and every other target always work out exact results.
-const fxView = { on: false, stale: false, timer: 0, frameEnd: 0 }, FX_SETTLE_MS = 150, FX_FRAME_MS = 12;
+// (did: this paint has worked out a pass. The first layer with nothing kept is always worked out, however late in the paint
+// it comes, or a design whose plain layers alone take FX_FRAME_MS would put it off on every frame, for ever. t0: when the
+// paint began: results used since shortly before it are in view and stay kept, fxCachePut)
+const fxView = { on: false, stale: false, timer: 0, frameEnd: 0, did: false, t0: 0 }, FX_SETTLE_MS = 150, FX_FRAME_MS = 12;
 const FX_LAST = new Map();      // layer id + scopes + extraKey -> { e: entry, k, n: the turn, sig: what it shows }; newest last
 function fxViewSettle() {
   clearTimeout(fxView.timer);
@@ -53,7 +67,17 @@ function fxViewSettle() {
   if (fxView.stale) drawSoon();
 }
 function fxViewMoved() { if (!designing()) return; fxView.on = true; clearTimeout(fxView.timer); fxView.timer = setTimeout(fxViewSettle, FX_SETTLE_MS); }
-const fxFrameStart = () => { fxView.stale = false; fxView.frameEnd = performance.now() + FX_FRAME_MS; };
+const fxFrameStart = () => { fxView.stale = false; fxView.did = false; fxView.t0 = performance.now(); fxView.frameEnd = fxView.t0 + FX_FRAME_MS; };
+// the last finished results (FX_LAST), newest first: at most 48, no more pixels than the cache holds, none of a layer that is gone
+function fxLastPut(id, v) {
+  FX_LAST.delete(id); FX_LAST.set(id, v);
+  const ids = new Set(font.design ? font.design.layers.map(l => l.id) : []);
+  let n = 0, px = 0;
+  for (const [k2, o] of [...FX_LAST].reverse()) {
+    if (k2 !== id && (n >= 48 || px + o.e.px > FX_CACHE_PX || !(o.lid[0] === '#' || ids.has(o.lid)))) { FX_LAST.delete(k2); continue; }
+    n++; px += o.e.px;
+  }
+}
 const fxSettlePending = () => fxView.on || fxView.stale;
 const fxTurnOf = (t, k) => [t.a, t.b, t.c, t.d].map(v => Math.round(v / k * 1000) / 1000).join(',');
 let fxCachePx = 0;
@@ -104,11 +128,14 @@ function fxLateKey(l) {
   if (cutBy) out.push([cutBy.x, cutBy.y, cutBy.w, cutBy.h, cutBy.rot || 0, cutBy.skx || 0, cutBy.sky || 0, !!cutBy.flipX, !!cutBy.flipY, !!cutBy.visible, depthReady(cutBy) ? 1 : 0].join(':'));
   return out.join(',');
 }
-const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : v)) + (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
+const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : k === 'mesh' && v && v.pos ? f3dMeshSig(v) : v)) +      // (a 3D frame's meshes: as sums, app-frame3d.js)
+ (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
 // t: the canvas transform (its turn and zoom count; where it sits does not), rel: the box relative to the origin
-function fxCacheKey(l, scope, k, t, rel = '', withFx = true) {
+// (p: the parts that do not depend on the view, fxKeyParts: fxPaint works them out once for the several keys of one paint)
+const fxKeyParts = l => ({ content: fxContentKey(l), fx: JSON.stringify(layerFx(l)), tail: [JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|') });
+function fxCacheKey(l, scope, k, t, rel = '', withFx = true, p = fxKeyParts(l)) {
   const m = t ? [t.a, t.b, t.c, t.d].map(v => Math.round(v * 1000) / 1000).join(',') : '';
-  return [l.id, scope, fxContentKey(l), fxZoom(k), m, rel, withFx ? JSON.stringify(layerFx(l)) : '', JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|');
+  return [l.id, scope, p.content, fxZoom(k), m, rel, withFx ? p.fx : '', p.tail].join('|');
 }
 // the last pass results of a few layers (fxPaint): { base: what the layer looked like before its styles, first: its plain
 // crop, steps: [{ sig: the passes so far, cur, ox, oy, fillLeft }] }; newest last
@@ -135,8 +162,13 @@ function fxTight(t, R, q, paintPlain) {
 }
 function fxChainPut(id, v) { FX_CHAIN.delete(id); FX_CHAIN.set(id, v); while (FX_CHAIN.size > 3) FX_CHAIN.delete(FX_CHAIN.keys().next().value); }
 function fxCachePut(key, v) {
+  v.at = performance.now();
   FX_CACHE.set(key, v); fxCachePx += v.px;
-  for (const [k2, e] of FX_CACHE) { if (fxCachePx <= FX_CACHE_PX || k2 === key) break; FX_CACHE.delete(k2); fxCachePx -= e.px; }
+  // (design mode: what the paint in hand, or the one just before it, used is in view and is not dropped: with more in view
+  // than the cache holds, dropping it made a miss on every paint, each asking for another frame, without end)
+  const pinFrom = designing() ? fxView.t0 - 250 : Infinity;
+  // (past twice the size, what is in view goes too, oldest first: memory never grows without end; the stand-ins, FX_LAST, show meanwhile)
+  for (const [k2, e] of FX_CACHE) { if (fxCachePx <= FX_CACHE_PX || k2 === key) break; if (e.at >= pinFrom && fxCachePx <= 2 * FX_CACHE_PX) continue; FX_CACHE.delete(k2); fxCachePx -= e.px; }
 }
 // one renderer pass over an RGBA crop: the graphics card first (screen only), else the CPU. -> canvas + its offset, or null
 function fxRun(data, w, h, styles, k, fill, forExport) {
@@ -173,7 +205,10 @@ function fxBoundsOf(l) {
   if (l === FX_TYPEFACE || !l.kind) return null;
   const bb = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
   if (!bb) return null;
-  let pad = 0.5 + layerReach(l) - lmodStackReach(l) + (l.growth ? 4 : 0);      // (Array, Mirror, Solidify make their own room: not padded for, or a long row is worked out smaller, blurred)
+  // (the reach goes up a ladder of sizes, each 1.4 times the last: a depth, a distance or a turn being changed moved the
+  // box a little on every step, so the layer's plain picture was painted and read back again each time)
+  const reach = layerReach(l) - lmodStackReach(l), rq = reach > 0 ? Math.pow(2, Math.ceil(Math.log2(reach) * 2) / 2) : 0;
+  let pad = 0.5 + rq + (l.growth ? 4 : 0);      // (Array, Mirror, Solidify make their own room: not padded for, or a long row is worked out smaller, blurred)
   if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0);      // (echoes, overhangs, a background panel)
   return [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
 }
@@ -208,8 +243,9 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   // Past the budget the box is mostly room the layer might use (a text's pad for echoes and overhangs, the passes' reach),
   // and zoomed in it would be worked out smaller and stretched, blurred. Where its pixels really are is found on a small
   // paint (kept per content, zoom and box) and the box cut to that, so a word worked out whole is at full size.
+  const parts = fxKeyParts(l);      // (the layer serialised once for every key of this paint)
   if (W * H > most) {
-    const tk = fxCacheKey(l, scopes.join('+'), k, t, [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H].join(','), false) + '|' + fill + extraKey;
+    const tk = fxCacheKey(l, scopes.join('+'), k, t, [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H].join(','), false, parts) + '|' + fill + extraKey;
     let tb = FX_TIGHT.get(tk);
     if (!tb) { tb = fxTight(t, R, Math.sqrt(most / (W * H)), paintPlain); if (tb.keep) { FX_TIGHT.set(tk, tb); while (FX_TIGHT.size > 64) FX_TIGHT.delete(FX_TIGHT.keys().next().value); } }
     if (tb.box) {
@@ -220,15 +256,16 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   }
   let s = Math.min(1, Math.sqrt(most / (W * H)));      // (past the budget: worked out smaller)
   const rel = [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H, Math.round(s * 1000)].join(',');
-  const key = fxCacheKey(l, scopes.join('+'), k, t, rel) + '|' + (forExport ? 'x' : 's') + extraKey;
+  const key = fxCacheKey(l, scopes.join('+'), k, t, rel, true, parts) + '|' + (forExport ? 'x' : 's') + extraKey;
   const put = e => { if (fxGrab) fxGrab(e); if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
   const hit = !forExport && FX_CACHE.get(key);
-  if (hit) { fxStats.hits++; FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
+  if (hit) { fxStats.hits++; hit.at = performance.now(); FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
   // the view is moving (or this paint has used its time): the last finished result, scaled by the zoom since, if it shows
   // the same thing at the same turn
   const main = !forExport && typeof cv !== 'undefined' && c.canvas === cv, lastId = main ? l.id + '|' + scopes.join('+') + '|' + extraKey : '';
-  const sig = main ? fxCacheKey(l, scopes.join('+'), 1, null, '') + '|' + fill : '';
-  if (main && (fxView.on || performance.now() > fxView.frameEnd)) {
+  const sig = main ? fxCacheKey(l, scopes.join('+'), 1, null, '', true, parts) + '|' + fill : '';
+  // (only a design paint has a time to keep, fxFrameStart: the glyph editor's and Lettering's paints work everything out)
+  if (main && (fxView.on || (fxView.did && designing() && performance.now() > fxView.frameEnd))) {
     const old = FX_LAST.get(lastId);
     if (old && old.sig === sig && old.n === fxTurnOf(t, k)) {
       const r = k / old.k, e = old.e;
@@ -239,16 +276,17 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
     }
   }
   fxStats.misses++;
+  if (main) fxView.did = true;
   // a value being dragged: worked out on fewer pixels (fxLive.budget, fitted to the time it took), not kept; full size on release
   const live = !forExport && fxLive.on && W * H * s * s > fxLive.budget, t0 = live ? performance.now() : 0;
-  if (live) s = Math.sqrt(fxLive.budget / (W * H));
+  if (live) s = fxLiveScale(l.id + '|' + scopes.join('+'), Math.sqrt(fxLive.budget / (W * H)));
   const sW = Math.max(1, Math.ceil(W * s)), sH = Math.max(1, Math.ceil(H * s));
   // each pass's result is kept per layer (fxChain): a change to one modifier works out only that one and the ones after it
   // (a pan or zoom drag changes no content: its results are kept like any others)
   // (a Move drag changes only the layer it carries: the others' results are kept as usual, fxMoveOf in app-design.js)
   const keep = !forExport && !(typeof drag !== 'undefined' && drag && drag.k !== 'pan' && drag.k !== 'zoom' && !(fxMoveOf(drag) && fxMoveOf(drag).id !== l.id));
   const chainId = l.id + '|' + scopes.join('+') + (live ? '|live' : ''), chain = keep && FX_CHAIN.get(chainId);
-  const base = keep ? fxCacheKey(l, scopes.join('+'), k, t, [rel, Math.round(s * 1000)].join(','), false) + '|' + fill + extraKey : '';
+  const base = keep ? fxCacheKey(l, scopes.join('+'), k, t, [rel, Math.round(s * 1000)].join(','), false, parts) + '|' + fill + extraKey : '';
   let first = chain && chain.base === base ? chain.first : null, moving = false, later = false;
   if (!first) {
     if (fxScratch.width !== sW || fxScratch.height !== sH) { fxScratch.width = sW; fxScratch.height = sH; }
@@ -297,7 +335,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   if (keep && !moving) fxChainPut(chainId, { base, first, steps });
   if (live) fxLiveFit(performance.now() - t0);
   else if (keep && !moving && !later) fxCachePut(key, entry);      // (mid-drag results are used, not kept)
-  if (main && !live && !moving && !later && entry.cv) { FX_LAST.delete(lastId); FX_LAST.set(lastId, { e: entry, k, n: fxTurnOf(t, k), sig }); while (FX_LAST.size > 48) FX_LAST.delete(FX_LAST.keys().next().value); }
+  if (main && !live && !moving && !later && entry.cv) fxLastPut(lastId, { e: entry, k, n: fxTurnOf(t, k), sig, lid: String(l.id) });
   if (sW * sH > 8e6) { fxScratch.width = 1; fxScratch.height = 1; }      // (a big scratch is let go at once)
   put(entry);
   return moving;

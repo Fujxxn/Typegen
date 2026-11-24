@@ -124,7 +124,10 @@ function vgApply(q, e) {
     VG.show = [dx, dy];
     VG.l.x = VG.x + dx; VG.l.y = VG.y + dy;
   }
-  fxRev++; draw();
+  // (as a value being dragged: one paint a screen frame however many pointer events arrive, the solid worked out on fewer
+  // pixels while it turns and at full size when the hand stops, app-fx.js)
+  fxLive.on = true; fxLiveSettle(1500);
+  fxRev++; drawSoon();
 }
 function vgEnd(keep) {
   if (!VG) return;
@@ -135,6 +138,7 @@ function vgEnd(keep) {
     if (g.mode === 'move') { g.l.x = g.x; g.l.y = g.y; }
     hist.pop(); if (typeof syncUndo === 'function') syncUndo();      // (the undo step taken at the start goes again)
   }
+  fxLiveEnd();      // (the full-size solid now)
   fxRev++;
   if (typeof stkChanged === 'function') stkChanged(); else draw();
   scheduleSave();

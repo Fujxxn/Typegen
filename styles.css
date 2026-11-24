@@ -584,7 +584,7 @@ dialog.ask p { margin: 0 0 6px; font-size: var(--fs-main); line-height: 1.45; }
 .ly-frame { display: flex; align-items: center; gap: 6px; padding: 3px 4px; margin-top: 2px; border-radius: 6px; border: 1px solid transparent; user-select: none; color: var(--muted); font-size: var(--fs-main); }
 .ly-frame:hover { background: var(--panel-2); color: var(--text); }
 .ly-frame.on { color: var(--accent); background: rgba(13, 153, 255, 0.12); }
-.ly-frame.tagged { box-shadow: inset 3px 0 0 var(--bc); background: color-mix(in srgb, var(--bc) 16%, transparent); }
+.ly-frame.tagged { background: color-mix(in srgb, var(--bc) 16%, transparent); }
 .ly-frame.tagged:hover { background: color-mix(in srgb, var(--bc) 24%, transparent); }
 .ly-frame.tagged.on { background: rgba(13, 153, 255, 0.12); }
 .ly-frame.tagged .ly-frame-ico { color: var(--bc); }

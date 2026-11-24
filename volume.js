@@ -19,30 +19,42 @@ function clean(v) {
 }
 
 /* ---------------- the mesh ---------------- */
-// alpha: w x h (0..255); traced on at most about most x most px (a long row keeps its letters' detail). Returns
-// { pos, nrm, idx, front } or null.
+// The mesh is made in two stages, so a change to the bevel or the depth never traces the picture again:
+//   trace(alpha, w, h, most)   the shape's outline, traced on at most about most x most px (a long row keeps its letters'
+//                              detail) and evened out; depends only on the picture
+//   solid(tr, opts, size)      the outline given its bevel and extruded; depends on the bevel and its steps, and on the
+//                              depth only through whether there is a straight wall between the two bevels: the depth
+//                              itself is given when the solid is drawn (render moves the front and back apart)
+// mesh(alpha, w, h, opts, most, size) does both: { pos, nrm, idx, front, ... } or null.
 // size: the px that 100 % depth and bevel mean. Default: the crop's smaller side, at least a twelfth of its larger one, so
 // a long row (a word repeated by an Array) is as deep as its letters are tall, not as its length; the typeface passes its
 // em, so a glyph alone and a whole word get the same depth.
-function mesh(alpha, w, h, opts, most = 640, size = 0) {
-  const o = clean(opts), q = Math.min(1, most / Math.sqrt(w * h), 4 * most / Math.max(w, h));
-  const S = size > 0 ? size : Math.max(Math.min(w, h), Math.max(w, h) / 12);
-  let a = alpha, aw = w, ah = h;
-  if (q < 1) {      // (area-averaged down, each pixel shared by the fraction of it each new one covers: the outline is traced
-    // on fewer pixels; whole pixels dealt into bins of 2 and 3 made the cover, and so the traced edge, wobble)
-    aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q));
-    const down = (src, n, m, rows, cols, stride, step) => {      // (n source cells shrunk to m, along one axis, for each of rows lines)
-      const out = new Float32Array(rows * m * cols), k = n / m;
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (let j = 0; j < m; j++) {
-        const x0 = j * k, x1 = x0 + k; let s = 0;
-        for (let i = Math.floor(x0); i < Math.min(n, Math.ceil(x1)); i++) s += src[r * stride + i * step + c] * (Math.min(x1, i + 1) - Math.max(x0, i));
-        out[r * m * cols + j * cols + c] = s / k;
-      }
-      return out;
-    };
-    const across = down(alpha, w, aw, h, 1, w, 1), both = down(across, h, ah, 1, aw, 0, aw);
-    a = new Uint8ClampedArray(both);
+function shrink(src, w, h, aw, ah) {      // (area-averaged down, each pixel shared by the fraction of it each new one covers: whole
+  // pixels dealt into bins of 2 and 3 made the cover, and so the traced edge, wobble)
+  const tmp = new Float32Array(h * aw), out = new Float32Array(ah * aw), kx = w / aw, ky = h / ah;
+  const i0 = new Int32Array(aw), i1 = new Int32Array(aw);
+  for (let j = 0; j < aw; j++) { i0[j] = Math.floor(j * kx); i1[j] = Math.min(w, Math.ceil(j * kx + kx)); }
+  for (let y = 0; y < h; y++) {
+    const row = y * w, to = y * aw;
+    for (let j = 0; j < aw; j++) {
+      const x0 = j * kx, x1 = x0 + kx; let s = 0;
+      for (let i = i0[j]; i < i1[j]; i++) s += src[row + i] * (Math.min(x1, i + 1) - Math.max(x0, i));
+      tmp[to + j] = s / kx;
+    }
   }
+  for (let j = 0; j < ah; j++) {
+    const y0 = j * ky, y1 = y0 + ky, to = j * aw;
+    for (let i = Math.floor(y0); i < Math.min(h, Math.ceil(y1)); i++) {
+      const wt = (Math.min(y1, i + 1) - Math.max(y0, i)) / ky, from = i * aw;
+      for (let x = 0; x < aw; x++) out[to + x] += tmp[from + x] * wt;
+    }
+  }
+  return new Uint8ClampedArray(out);
+}
+function trace(alpha, w, h, most = 640) {
+  const q = Math.min(1, most / Math.sqrt(w * h), 4 * most / Math.max(w, h));
+  let a = alpha, aw = w, ah = h;
+  if (q < 1) { aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q)); a = shrink(alpha, w, h, aw, ah); }
   // (a one-pixel empty border, so a shape touching the crop's edge still closes)
   const bw = aw + 2, bh = ah + 2, b = new Uint8ClampedArray(bw * bh);
   for (let y = 0; y < ah; y++) b.set(a.subarray(y * aw, y * aw + aw), (y + 1) * bw + 1);
@@ -57,56 +69,84 @@ function mesh(alpha, w, h, opts, most = 640, size = 0) {
   for (let i = 0; i < a.length; i++) if (a[i] > 127) area++;
   area /= ppu * ppu;
   for (const r of raw) for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; len += Math.hypot(n[0] - p[0], n[1] - p[1]); }
-  const half = len > 0 ? area / len : S;
-  const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2, half * 0.6);
-  const rings = raw.map(r => thin(unpin(soften(even(r, 1 / ppu), bev, 1.2 / ppu)), 0.1 / ppu).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
+  return { w, h, ppu, half: len > 0 ? area / len : 0, even: raw.map(r => even(r, 1 / ppu)) };
+}
+// what the settings come to in px for a traced shape: the depth D, the bevel (held under what the strokes can take), the
+// straight wall between the two bevels (ext, half of it each side of the middle), and the bevel's steps. The steps asked
+// for are a most: a bevel a few px across cannot show eight (its arc is drawn about 2.5 px a step), and each step is a
+// row of quads round every outline, so a small or far solid is made of a fraction of the triangles
+function dims(tr, opts, size = 0) {
+  const o = clean(opts), S = size > 0 ? size : Math.max(Math.min(tr.w, tr.h), Math.max(tr.w, tr.h) / 12);
+  const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2, (tr.half || S) * 0.6);
+  const steps = bev > 0 ? Math.min(o.round, Math.max(o.round > 0 ? 1 : 0, Math.ceil(Math.PI / 2 * bev / 2.5) - 1)) : 0;
+  return { D, bev, ext: Math.max(0, D / 2 - bev), steps };
+}
+function solid(tr, opts, size = 0) {
+  if (!tr) return null;
+  const { D, bev, ext, steps } = dims(tr, opts, size), ppu = tr.ppu;
+  const rings = tr.even.map(r => thin(unpin(soften(r, bev, 1.2 / ppu)), 0.25 / ppu).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
   if (!rings.length) return null;
   // (the bevel grows outward from the outline, as Blender's text bevel does: the front face is the shape itself, never an
   // inset copy, which folds over itself where a stroke tapers thinner than two bevels and filled holes and hollows)
-  const m = TGMesh3D.extrude(rings, { extrude: Math.max(0, D / 2 - bev), bevelDepth: bev, bevelResolution: bev > 0 ? o.round : 0, offset: 0 });
+  // (normals: false - the sides are shaded from the outline below, so the extruder's own smooth normals are not worked out)
+  const m = TGMesh3D.extrude(rings, { extrude: ext, bevelDepth: bev, bevelResolution: steps, offset: 0, normals: false });
   if (!m.idx.length) return null;
   if (m.rings && m.rows) sideNormals(m);
-  return { pos: m.pos, nrm: m.nrm, idx: m.idx, front: Math.max(D / 2, 1e-3) };
+  // (the extruder left the sides' normals at 0 for sideNormals to fill: any still 0, or a point it could not shade,
+  // faces out of the page, never 0, which the shader's normalize turns into black pixels)
+  for (let i = 0; i < m.nrm.length; i += 3) if (Math.abs(m.nrm[i]) + Math.abs(m.nrm[i + 1]) + Math.abs(m.nrm[i + 2]) < 1e-9) m.nrm[i + 2] = 1;
+  // zs: which way each point goes when the depth changes (front +1, back -1); face: 1 on the front cap (it takes the picture)
+  const N = m.pos.length / 3, zs = new Float32Array(N), face = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const z = m.pos[i * 3 + 2]; zs[i] = z > 1e-9 ? 1 : z < -1e-9 ? -1 : 0; face[i] = m.nrm[i * 3 + 2] > 0.999 && z > -1e-6 ? 1 : 0; }
+  return { pos: m.pos, nrm: m.nrm, idx: m.idx, front: Math.max(D / 2, 1e-3), zs, face, ext, bev, tr, size };
 }
+function mesh(alpha, w, h, opts, most = 640, size = 0) { return solid(trace(alpha, w, h, most), opts, size); }
 
-// The traced outline follows the pixels' stair steps: each step tilts the wall's normal, and lit at an angle the sides
-// show as stripes. So the outline is evened out first: points every px (trace px), then smoothed along it a few px either
-// way (Taubin's shrink-free smoothing), with its real corners (a turn over 60 degrees between runs of 4 px or more) held
-// still so letters stay crisp
 // The closed outlines where the cover crosses half (marching squares over the pixel centres, each crossing placed by
 // linear interpolation along the cell's edge; a saddle cell is settled by its centre's mean). a: w x h cover (0..255) with
 // an empty border; points in pixel units (a pixel's centre at +0.5).
 function iso(a, w, h, t = 127.5) {
-  const v = (x, y) => a[y * w + x], ex = new Map(), loops = [];
-  // a crossing on the cell edge from corner p to corner q, both pixel centres; the key names the edge
-  const cross = (x0, y0, x1, y1) => { const f0 = v(x0, y0), f1 = v(x1, y1), s = (t - f0) / (f1 - f0); return [x0 + 0.5 + (x1 - x0) * s, y0 + 0.5 + (y1 - y0) * s]; };
-  const seg = [];      // [from edge key, to edge key, from point, to point]: the inside on the left
-  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
-    const tl = v(x, y) > t, tr = v(x + 1, y) > t, br = v(x + 1, y + 1) > t, bl = v(x, y + 1) > t, c = (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0);
-    if (c === 0 || c === 15) continue;
-    const T = ['h', x, y], R = ['v', x + 1, y], B = ['h', x, y + 1], L = ['v', x, y];
-    const pt = e => e[0] === 'h' ? cross(e[1], e[2], e[1] + 1, e[2]) : cross(e[1], e[2], e[1], e[2] + 1), key = e => e.join(',');
-    const add = (e0, e1) => seg.push([key(e0), key(e1), pt(e0), pt(e1)]);
-    const mid = (v(x, y) + v(x + 1, y) + v(x + 1, y + 1) + v(x, y + 1)) / 4 > t;
-    switch (c) {      // (each segment runs with the inside on its left in y-down pixel space)
-      case 1: add(L, B); break; case 2: add(B, R); break; case 3: add(L, R); break; case 4: add(R, T); break;
-      case 5: if (mid) { add(L, T); add(R, B); } else { add(L, B); add(R, T); } break;
-      case 6: add(B, T); break; case 7: add(L, T); break; case 8: add(T, L); break; case 9: add(T, B); break;
-      case 10: if (mid) { add(T, R); add(B, L); } else { add(T, L); add(B, R); } break;
-      case 11: add(T, R); break; case 12: add(R, L); break; case 13: add(R, B); break; case 14: add(B, L); break;
+  // a cell edge is named by a number: the edge from pixel (x, y) to its right neighbour is 2 * (y * w + x), the one down
+  // to the pixel below it 2 * (y * w + x) + 1. A segment runs from one edge's crossing to another's, the inside on its left
+  // (in y-down pixel space); only where it starts is kept, the next segment starts where it ends
+  const from = [], to = [], px = [], py = [], loops = [];
+  const add = (e0, e1) => {
+    const c = Math.floor(e0 / 2), x = c % w, y = (c - x) / w, x1 = e0 % 2 ? x : x + 1, y1 = e0 % 2 ? y + 1 : y;
+    const f0 = a[c], f1 = a[y1 * w + x1], s = (t - f0) / (f1 - f0);
+    from.push(e0); to.push(e1); px.push(x + 0.5 + (x1 - x) * s); py.push(y + 0.5 + (y1 - y) * s);
+  };
+  for (let y = 0; y < h - 1; y++) {
+    const r0 = y * w, r1 = r0 + w;
+    for (let x = 0; x < w - 1; x++) {
+      const vtl = a[r0 + x], vtr = a[r0 + x + 1], vbr = a[r1 + x + 1], vbl = a[r1 + x];
+      const c = (vtl > t ? 8 : 0) | (vtr > t ? 4 : 0) | (vbr > t ? 2 : 0) | (vbl > t ? 1 : 0);
+      if (c === 0 || c === 15) continue;
+      const T = 2 * (r0 + x), R = 2 * (r0 + x + 1) + 1, B = 2 * (r1 + x), L = 2 * (r0 + x) + 1;
+      switch (c) {
+        case 1: add(L, B); break; case 2: add(B, R); break; case 3: add(L, R); break; case 4: add(R, T); break;
+        case 5: if ((vtl + vtr + vbr + vbl) / 4 > t) { add(L, T); add(R, B); } else { add(L, B); add(R, T); } break;
+        case 6: add(B, T); break; case 7: add(L, T); break; case 8: add(T, L); break; case 9: add(T, B); break;
+        case 10: if ((vtl + vtr + vbr + vbl) / 4 > t) { add(T, R); add(B, L); } else { add(T, L); add(B, R); } break;
+        case 11: add(T, R); break; case 12: add(R, L); break; case 13: add(R, B); break; case 14: add(B, L); break;
+      }
     }
   }
-  for (let i = 0; i < seg.length; i++) ex.set(seg[i][0], i);
-  const used = new Uint8Array(seg.length);
-  for (let i = 0; i < seg.length; i++) {
+  const ex = new Map();
+  for (let i = 0; i < from.length; i++) ex.set(from[i], i);
+  const used = new Uint8Array(from.length);
+  for (let i = 0; i < from.length; i++) {
     if (used[i]) continue;
     const ring = [];
     let j = i;
-    while (j !== undefined && !used[j]) { used[j] = 1; ring.push(seg[j][2]); j = ex.get(seg[j][1]); }
+    while (j !== undefined && !used[j]) { used[j] = 1; ring.push([px[j], py[j]]); j = ex.get(to[j]); }
     if (ring.length >= 3) loops.push(ring);
   }
   return loops;
 }
+// The traced outline follows the pixels' stair steps: each step tilts the wall's normal, and lit at an angle the sides
+// show as stripes. So the outline is evened out first: points every px (trace px), then smoothed along it a few px either
+// way (Taubin's shrink-free smoothing), with its real corners (a turn over 60 degrees between runs of 4 px or more) held
+// still so letters stay crisp
 function even(r, px) {
   const n0 = r.length;
   if (n0 < 4) return r;
@@ -211,9 +251,10 @@ function sideNormals(m) {
     for (let i = 0; i < n; i++) {
       const a = ring[(i - 1 + n) % n], p = ring[i], b = ring[(i + 1) % n];
       const e1x = p[0] - a[0], e1y = p[1] - a[1], e2x = b[0] - p[0], e2y = b[1] - p[1], l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1;
-      let nx = e1y / l1 + e2y / l2, ny = -e1x / l1 - e2x / l2;
-      const l = Math.hypot(nx, ny);
-      if (l < 1e-9) continue;
+      let nx = e1y / l1 + e2y / l2, ny = -e1x / l1 - e2x / l2, l = Math.hypot(nx, ny);
+      if (l < 1e-9) { nx = e2y / l2; ny = -e2x / l2; l = Math.hypot(nx, ny); }      // (the outline turns right back here: the edge after it alone)
+      if (l < 1e-9) { nx = e1y / l1; ny = -e1x / l1; l = Math.hypot(nx, ny); }
+      if (l < 1e-9) { nx = 0; ny = 0; l = 1; }      // (no edge at all: left facing out of the page, below)
       nx /= l; ny /= l;
       for (let k = 0; k < R; k++) { const j = (base + i * R + k) * 3, [s, c] = lean[k]; nrm[j] = nx * s; nrm[j + 1] = ny * s; nrm[j + 2] = c; }
     }
@@ -223,10 +264,19 @@ function sideNormals(m) {
 
 /* ---------------- WebGL2 ---------------- */
 let gl = null, cv = null, prog = null, failed = false;
+// (the vertex shader turns each point, moves the front and back apart by the depth and puts it in perspective: the same
+// sums render() does once in JavaScript to size the canvas)
 const VS = `#version 300 es
-in vec3 p; in vec3 n; in vec2 uv; in float f;
-uniform vec2 sz; out vec3 vn; out vec2 vuv; out float vf;
-void main() { vn = n; vuv = uv; vf = f; gl_Position = vec4(p.x / sz.x * 2.0 - 1.0, 1.0 - p.y / sz.y * 2.0, p.z, 1.0); }`;
+in vec3 p; in vec3 n; in float f; in float zs;
+uniform mat3 R; uniform vec4 c; uniform vec4 v; uniform vec2 sz; uniform vec2 wh; uniform vec2 zr;
+out vec3 vn; out vec2 vuv; out float vf;
+void main() {
+  vec3 q = R * vec3(p.x - c.x, p.y - c.y, p.z + zs * c.z);
+  float s = v.x / max(v.x * 0.2, v.x - (q.z - c.w));
+  float sx = (c.x + q.x * s + v.y) * v.w, sy = (v.z - (c.y + q.y * s)) * v.w;
+  vn = R * n; vuv = vec2(p.x / wh.x, -p.y / wh.y); vf = f;
+  gl_Position = vec4(sx / sz.x * 2.0 - 1.0, 1.0 - sy / sz.y * 2.0, 0.98 - 1.96 * (q.z - zr.x) * zr.y, 1.0);
+}`;
 const FS = `#version 300 es
 precision highp float;
 in vec3 vn; in vec2 vuv; in float vf; uniform sampler2D tex; uniform vec3 side; uniform vec3 L; uniform float shine; uniform float nm;
@@ -276,87 +326,134 @@ function orient(opts) {
   const ct = Math.cos(r(o.tilt)), st = Math.sin(r(o.tilt)), cu = Math.cos(r(o.turn)), su = Math.sin(r(o.turn));
   return (x, y, z) => { const x1 = x * cs - y * ss, y1 = x * ss + y * cs, y2 = y1 * ct - z * st, z2 = y1 * st + z * ct; return [x1 * cu + z2 * su, y2, -x1 * su + z2 * cu]; };
 }
-// The mesh turned (spin about z, tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
-// strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
-// normals: also draw the turned surface's normals (geo: a canvas the size of the picture, rgb = n * 0.5 + 0.5 with y down,
-// alpha = cover), for a Material after the Volume to shade the real faces, bevel and sides
-function render(m, face, w, h, opts, most = 8192, size = 0, normals = false) {
-  if (!m || !setup()) return null;
-  const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
-  const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3;
-  const P = new Float32Array(N * 3), Nr = new Float32Array(N * 3), UV = new Float32Array(N * 2), F = new Float32Array(N);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  const turn = orient(o);
-  for (let i = 0; i < N; i++) {
-    const x = m.pos[i * 3] - cx, y = m.pos[i * 3 + 1] - cy, z = m.pos[i * 3 + 2];
-    const [X, Y, Z] = turn(x, y, z), s = dist / Math.max(dist * 0.2, dist - (Z - m.front));      // (turned right round, the back may come nearer than the camera: held off)
-    const sx = cx + X * s, sy = -(cy + Y * s);      // (screen: y down)
-    P[i * 3] = sx; P[i * 3 + 1] = sy; P[i * 3 + 2] = Z;
-    const nn = turn(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]);
-    Nr[i * 3] = nn[0]; Nr[i * 3 + 1] = nn[1]; Nr[i * 3 + 2] = nn[2];
-    UV[i * 2] = m.pos[i * 3] / w; UV[i * 2 + 1] = -m.pos[i * 3 + 1] / h;
-    F[i] = m.nrm[i * 3 + 2] > 0.999 && z > -1e-6 ? 1 : 0;      // (the front cap; with no depth the only cap, at z = 0)
-    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+// What is kept on the graphics card between draws, so a turn, a light or a depth being changed is one draw call: the last
+// few solids' points (they are turned, pushed apart by the depth and put in perspective by the vertex shader, from a few
+// numbers), and the pictures given for the front with the side colour read from each. How many of each are kept is set by
+// the caller (keep: one per solid on show, so a design of many Volume layers never pushes one out to draw another).
+const GPU = { meshes: [], faces: [], U: null, most: 4 };
+function keep(n) { GPU.most = Math.max(4, Math.min(64, n | 0)); }
+function gpuMesh(m) {
+  const at = GPU.meshes.findIndex(e => e.m === m);
+  if (at >= 0) { const e = GPU.meshes.splice(at, 1)[0]; GPU.meshes.push(e); return e; }
+  const N = m.pos.length / 3, bufs = [], vao = gl.createVertexArray();
+  let zs = m.zs, face = m.face;
+  if (!zs || !face) {      // (a mesh not made by solid(): drawn at the depth it has)
+    zs = new Float32Array(N); face = new Float32Array(N);
+    for (let i = 0; i < N; i++) face[i] = m.nrm[i * 3 + 2] > 0.999 && m.pos[i * 3 + 2] > -1e-6 ? 1 : 0;
   }
-  const pad = 2, ox = Math.ceil(pad - x0), oy = Math.ceil(pad - y0);
-  let W = Math.ceil(x1 - x0 + 2 * pad), H = Math.ceil(y1 - y0 + 2 * pad);
-  const k = Math.min(1, most / Math.max(W, H), (gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096) / Math.max(W, H));
-  W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
-  const zr = Math.max(z1 - z0, 1e-6);
-  for (let i = 0; i < N; i++) { P[i * 3] = (P[i * 3] + ox) * k; P[i * 3 + 1] = (P[i * 3 + 1] + oy) * k; P[i * 3 + 2] = 0.98 - 1.96 * (P[i * 3 + 2] - z0) / zr; }
-  cv.width = W; cv.height = H;
-  gl.viewport(0, 0, W, H);
-  gl.clearColor(0, 0, 0, 0); gl.clearDepth(1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
-  gl.useProgram(prog);
-  const bufs = [], attr = (name, data, size) => {
+  gl.bindVertexArray(vao);
+  const attr = (name, data, size) => {
     const loc = gl.getAttribLocation(prog, name); if (loc < 0) return;
     const b = gl.createBuffer(); bufs.push(b);
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
   };
-  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-  attr('p', P, 3); attr('n', Nr, 3); attr('uv', UV, 2); attr('f', F, 1);
-  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+  attr('p', m.pos, 3); attr('n', m.nrm, 3); attr('f', face, 1); attr('zs', zs, 1);
+  const ib = gl.createBuffer(); bufs.push(ib);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  const e = { m, vao, bufs };
+  GPU.meshes.push(e);
+  while (GPU.meshes.length > GPU.most) { const old = GPU.meshes.shift(); gl.deleteVertexArray(old.vao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
+  return e;
+}
+// (key: the picture's content as the caller names it; kept and reused under that name. With no key the picture is sent
+// every time: an array the caller changed in place would otherwise show its old pixels)
+function gpuFace(face, w, h, key) {
+  const id = key ? key + '|' + w + 'x' + h : null, at = id ? GPU.faces.findIndex(e => e.id === id) : -1;
+  if (at >= 0) { const f = GPU.faces.splice(at, 1)[0]; GPU.faces.push(f); gl.bindTexture(gl.TEXTURE_2D, f.tex); return f; }
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  const maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+  const maxT = GPU.maxT || (GPU.maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096);
   if (w <= maxT && h <= maxT) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
   else {      // (a face bigger than the card takes, a long row at a big export: shrunk to fit, or it would not load and the front would show the side colour)
-    const f = Math.min(maxT / w, maxT / h), src = document.createElement('canvas'), dst = document.createElement('canvas');
+    const k = Math.min(maxT / w, maxT / h), src = document.createElement('canvas'), dst = document.createElement('canvas');
     src.width = w; src.height = h; src.getContext('2d').putImageData(new ImageData(face, w, h), 0, 0);
-    dst.width = Math.max(1, Math.floor(w * f)); dst.height = Math.max(1, Math.floor(h * f));
+    dst.width = Math.max(1, Math.floor(w * k)); dst.height = Math.max(1, Math.floor(h * k));
     const g = dst.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, dst.width, dst.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dst);
   }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+  const f = { id, tex, side: autoSide(face, w, h) };
+  for (const o of GPU.faces.filter(o => !o.id)) gl.deleteTexture(o.tex);      // (an unnamed picture is used once)
+  GPU.faces = GPU.faces.filter(o => o.id);
+  GPU.faces.push(f);
+  while (GPU.faces.length > GPU.most) gl.deleteTexture(GPU.faces.shift().tex);
+  return f;
+}
+// The mesh turned (spin about z, tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
+// strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
+// A solid made by solid() is drawn at the depth opts asks for now, whatever depth it was made at (its front and back are
+// moved apart), as long as its bevel is still the one it was made with.
+// normals: also draw the turned surface's normals (geo: a canvas the size of the picture, rgb = n * 0.5 + 0.5 with y down,
+// alpha = cover), for a Material after the Volume to shade the real faces, bevel and sides
+function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, faceKey = '') {
+  if (!m || !setup()) return null;
+  const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
+  const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3, P = m.pos, ZS = m.zs;
+  let dz = 0, front = m.front;
+  if (m.tr && ZS) {
+    const d = dims(m.tr, o, m.size);
+    if (Math.abs(d.bev - m.bev) < 1e-6 && (d.ext > 0) === (m.ext > 0)) { dz = d.ext - m.ext; front = Math.max(d.D / 2, 1e-3); }
+  }
+  // where it lands on screen (the canvas is made to fit): every point turned and put in perspective, as the shader does
+  const turn = orient(o), a = turn(1, 0, 0), b = turn(0, 1, 0), c = turn(0, 0, 1);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const x = P[i * 3] - cx, y = P[i * 3 + 1] - cy, z = P[i * 3 + 2] + (dz ? ZS[i] * dz : 0);
+    const X = a[0] * x + b[0] * y + c[0] * z, Y = a[1] * x + b[1] * y + c[1] * z, Z = a[2] * x + b[2] * y + c[2] * z;
+    const s = dist / Math.max(dist * 0.2, dist - (Z - front));      // (turned right round, the back may come nearer than the camera: held off)
+    const sx = cx + X * s, sy = -(cy + Y * s);      // (screen: y down)
+    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+  }
+  const pad = 2, ox = Math.ceil(pad - x0), oy = Math.ceil(pad - y0), maxRB = GPU.maxRB || (GPU.maxRB = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096);
+  let W = Math.ceil(x1 - x0 + 2 * pad), H = Math.ceil(y1 - y0 + 2 * pad);
+  const k = Math.min(1, most / Math.max(W, H), maxRB / Math.max(W, H));
+  W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
+  // (the drawing canvas only grows, with a third to spare, and is given back when six times too big: a new size on every
+  // step of a turn made the card set its buffers up again each time, a quarter of a second for a long row)
+  const room = v => Math.min(maxRB, Math.ceil(v * 1.35 / 256) * 256);
+  if (cv.width < W || cv.height < H || cv.width * cv.height > 6 * room(W) * room(H)) { cv.width = Math.max(W, room(W)); cv.height = Math.max(H, room(H)); }
+  gl.viewport(0, cv.height - H, W, H);      // (the top left corner of the canvas)
+  gl.clearColor(0, 0, 0, 0); gl.clearDepth(1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
+  gl.useProgram(prog);
+  const U = GPU.U || (GPU.U = Object.fromEntries(['R', 'c', 'v', 'sz', 'wh', 'zr', 'tex', 'side', 'L', 'shine', 'nm'].map(n => [n, gl.getUniformLocation(prog, n)])));
+  const e = gpuMesh(m);
+  gl.bindVertexArray(e.vao);
+  gl.activeTexture(gl.TEXTURE0);
+  const f = gpuFace(face, w, h, faceKey);
   const la = o.light * Math.PI / 180, le = o.height * Math.PI / 180;
   const L = [Math.cos(le) * Math.cos(la), Math.cos(le) * Math.sin(la), Math.sin(le)];      // (angle as Photoshop's light: 135 = from the top left)
-  gl.uniform2f(gl.getUniformLocation(prog, 'sz'), W, H);
-  gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
-  gl.uniform3fv(gl.getUniformLocation(prog, 'side'), o.side ? hexRGB(o.side) : autoSide(face, w, h));
-  gl.uniform3fv(gl.getUniformLocation(prog, 'L'), L);
-  gl.uniform1f(gl.getUniformLocation(prog, 'shine'), o.shine / 100);
-  gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 0);
+  gl.uniformMatrix3fv(U.R, false, [a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]);
+  gl.uniform4f(U.c, cx, cy, dz, front);
+  gl.uniform4f(U.v, dist, ox, oy, k);
+  gl.uniform2f(U.sz, W, H);
+  gl.uniform2f(U.wh, w, h);
+  gl.uniform2f(U.zr, z0, 1 / Math.max(z1 - z0, 1e-6));
+  gl.uniform1i(U.tex, 0);
+  gl.uniform3fv(U.side, o.side ? hexRGB(o.side) : f.side);
+  gl.uniform3fv(U.L, L);
+  gl.uniform1f(U.shine, o.shine / 100);
+  gl.uniform1f(U.nm, 0);
   gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
-  const out = document.createElement('canvas'); out.width = W; out.height = H;
-  out.getContext('2d').drawImage(cv, 0, 0);
+  const copy = () => { const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(cv, 0, 0, W, H, 0, 0, W, H); return out; };
+  const out = copy();
   let geo = null;
   if (normals) {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 1);
+    gl.uniform1f(U.nm, 1);
     gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
-    gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 0);
-    geo = document.createElement('canvas'); geo.width = W; geo.height = H;
-    geo.getContext('2d').drawImage(cv, 0, 0);
+    gl.uniform1f(U.nm, 0);
+    geo = copy();
   }
-  gl.bindVertexArray(null); gl.deleteVertexArray(vao); bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(ib); gl.deleteTexture(tex);
+  gl.bindVertexArray(null);
   return { canvas: out, ox: ox * k, oy: oy * k, k, geo };
 }
 
-const TGVolume = { DEF, clean, mesh, render, orient, available: () => !!setup() };
+const TGVolume = { DEF, clean, mesh, trace, solid, dims, render, orient, keep, available: () => !!setup() };
 if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
 })();
