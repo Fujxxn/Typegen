@@ -113,11 +113,13 @@ async function rasterizeText(l) {
     media: { id, type: 'image', name: file.name, pw: e.pw, ph: e.ph }, x: b.x - m + x0 / ppu, y: b.y - m + y0 / ppu, w: out.width / ppu, h: out.height / ppu };
   for (const k of ['blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'mesh', 'shadow', 'adj', 'board']) if (l[k] !== undefined) nl[k] = JSON.parse(JSON.stringify(l[k]));
   if (warpOf(l)) nl.warp = l.warp.slice();
+  if (l.group) nl.group = l.group;
   if (tfOn(l)) {                        // (cropped off centre: slid so the letters stay exactly where the turn and slant put them)
     const c0 = tfCentre(l), c1 = [nl.x + nl.w / 2, nl.y + nl.h / 2], M = tfMat(l), dx = c1[0] - c0[0], dy = c1[1] - c0[1];
     nl.x += M[0] * dx + M[2] * dy - dx; nl.y += M[1] * dx + M[3] * dy - dy;
   }
   checkpoint();
+  lmCarry(l, nl);                       // (its layer mask, in the picture's frame: app-layermask.js)
   const ls = font.design.layers, i = ls.indexOf(l);
   ls.splice(i < 0 ? ls.length : i, i < 0 ? 0 : 1, nl);
   designSel = nl.id;

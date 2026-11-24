@@ -191,7 +191,7 @@ pop.addEventListener('keydown', e => {
   else if ((k === 'Home' || k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.length - 1]?.focus(); }
   else if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName && !e.target.matches('input')) {      // along the menu bar
     own();
-    const names = $$('#menuBar [data-menu]').map(b => b.dataset.menu);
+    const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);      // (those this mode shows)
     openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);
   } else if (k === 'Tab' || k === 'Escape') { own(); closePop(); }
   else if ((k === 'Enter' || k === ' ') && e.target.matches('button')) e.stopPropagation();      // (the item's own click runs it: the app must not see the key)
@@ -459,6 +459,7 @@ function menuItems(name) {
       designing() && tfActive(selMedia()) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
     ],
+    layer: () => layerMenuItems(),       // groups, masks, adjustment layers, merge, arrange, align (app-groups.js)
     view: () => [
       { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
       !designing() && { label: 'Show effects while editing', checked: ui.fxEdit !== false, run: () => { ui.fxEdit = ui.fxEdit === false; draw(); } },      // (the typeface's Layer Style in the glyph editor)

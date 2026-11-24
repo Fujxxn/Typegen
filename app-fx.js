@@ -98,6 +98,7 @@ const fxFill = l => (l.fill == null ? 1 : l.fill);
 // outside stroke, the content at full fill
 function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
+  if (on.length && l.userMask && maskOn(l)) return false;      // (the styles follow the masked shape: app-layermask.js)
   if (f.stack.some(s => s.on !== false)) return false;
   return fxFill(l) >= 1 && !fxTypefaceAny(l) && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }

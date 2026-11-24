@@ -31,13 +31,13 @@ let cmdItems = [], cmdShown = [], cmdSel = 0, cmdFrom = null;
 function cmdGather() {
   const out = [], seen = new Set();
   const add = (group, label, run, kbd, on) => { const key = group + label; if (seen.has(key) || !run) return; seen.add(key); out.push({ group, label: String(label).trim(), run, kbd: kbd || '', on: !!on }); };
-  const MENUS = [['file', 'File'], ['edit', 'Edit'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
+  const MENUS = [['file', 'File'], ['edit', 'Edit'], ['layer', 'Layer'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
   for (const [id, name] of MENUS) for (const it of menuItems(id)) if (it !== 'sep' && it.run && !it.disabled && !it.slider && !it.input) add(name, it.label, it.run, it.kbd, it.checked);
   for (const t of modeHook('paletteTools')) if (TOOL_INFO[t]) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
   add('Preferences', 'Brush locks', () => openPrefs('locks'), 'Ctrl K'); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
-  if (designing()) { add('Layer', 'New layer', addInkLayer); add('Layer', 'Duplicate layer', () => duplicateLayer(currentLayer().id), 'Ctrl D'); add('Layer', 'Delete layer', () => deleteLayer(currentLayer().id)); }
+  if (designing()) for (const it of adjustMenuItems()) if (it !== 'sep') add('Adjustment layer', it.label, it.run);
   if (designing()) { add('Layer Style', 'Layer Style…', () => openFx({ kind: 'layer' }), 'Shift F'); for (const t of TGLayerFx.TYPES) add('Layer Style', FX_NAMES[t] + '…', () => openFx({ kind: 'layer' }, t)); }
   else add('Layer Style', 'Typeface styles…', () => openFx({ kind: 'typeface' }), 'F');
   add('Layer Style', 'Brush processor', () => openFx({ kind: 'brush' }), 'Shift N');

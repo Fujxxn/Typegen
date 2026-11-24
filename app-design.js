@@ -370,6 +370,7 @@ function paintLayer(c, l, forExport, plain) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxMovePaint(c, l, forExport, scopes, () => fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity));
   }
+  if (!plain && l.userMask && lmInside !== l && maskOn(l)) return lmPaint(c, l, forExport);      // (its layer mask: app-layermask.js)
   if (!plain && l.behind && l.behind.on && !l.depthOff && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport), forExport); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
   if (!plain && isBox(l) && ((warpOf(l) && !(l.plane && l.depthOff)) || meshOf(l))) {      // (Depth effects off: a layer on a surface lies flat)
@@ -602,10 +603,13 @@ function paintMat(c, mi) {
   c.drawImage(mi.canvas, mi.x0, mi.y0, dw, dh);
 }
 // a canvas the size of c's, with c's transform, for drawing a clipping group before it goes onto c
+// (slot: several at once for one canvas: 0 a clip group or a layer group, 1 a masked layer, 2 a clipped layer's blend,
+// 3 an adjustment, 4 the mask shown in red)
 const scratchOf = new WeakMap();
-function scratchFor(c) {
-  let s = scratchOf.get(c.canvas);
-  if (!s) { s = document.createElement('canvas'); scratchOf.set(c.canvas, s); }
+function scratchFor(c, slot = 0) {
+  let all = scratchOf.get(c.canvas);
+  if (!all) { all = []; scratchOf.set(c.canvas, all); }
+  const s = all[slot] || (all[slot] = document.createElement('canvas'));
   if (s.width !== c.canvas.width || s.height !== c.canvas.height) { s.width = c.canvas.width; s.height = c.canvas.height; }
   const g = s.getContext('2d');
   // (state left from the last group - source-atop above all - would draw the next base on nothing: start clean)
@@ -625,20 +629,28 @@ function scratchFor(c) {
 // layers of that board (its PNG export).
 function drawDesignLayers(c, forExport, only) {
   if (typeof visionLightSync === 'function') visionLightSync();      // text and drawings lit like the picture below them (app-vision.js)
-  const ls = font.design.layers;
   // (off-screen layers skipped; not for an export, nor while an artboard drags its drawing layers along un-moved)
   const vr = !forExport && !(drag && drag.k === 'board') ? visibleRect(c) : null;
+  const opaque = forExport ? !!only || (!!font.design.bg && font.design.bg !== 'transparent') : c.canvas === cv;      // (what is under the layers has no holes: app-groups.js groupLerp)
+  if (drawItems(c, layerTree(), { forExport, only, vr, opaque }) && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+}
+// The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only,
+// vr: the part in view, opaque, and for a merge keep: just these layers, noclip: drawn as if not clipped, flat }
+function drawItems(c, items, o) {
+  const { forExport, only, vr } = o, ls = font.design.layers;
   let moving = false;
-  for (let i = 0; i < ls.length;) {
-    const base = ls[i];
+  for (let i = 0; i < items.length;) {
+    const base = items[i];
     let j = i + 1;
-    while (j < ls.length && ls[j].clip) j++;
-    const clips = ls.slice(i + 1, j).filter(l => l.visible);
+    while (j < items.length && items[j].clip && !base.adjust && !(o.noclip && o.noclip.has(items[j].id))) j++;
+    const clips = items.slice(i + 1, j).filter(l => l.visible && (!o.keep || o.keep.has(l.id)));
     i = j;
-    if (!base.visible || (only && base.board !== only)) continue;
-    if (vr && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
+    if (base.items) { if (drawGroup(c, base, clips, o)) moving = true; continue; }
+    if (!base.visible || (only && base.board !== only) || (o.keep && !o.keep.has(base.id))) continue;
+    if (vr && !base.adjust && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
     const ghost = !forExport && typeof pickGhost === 'function' && pickGhost(ls.indexOf(base));      // (faint under the stack panel: app-pick.js)
     const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
+    if (base.adjust) { c.save(); cut(c); adjustPaint(c, base, forExport); c.restore(); continue; }      // (an adjustment layer: what is below it, app-adjust.js)
     if (!clips.length) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
       if (paintLayer(c, base, forExport)) moving = true;
@@ -649,8 +661,7 @@ function drawDesignLayers(c, forExport, only) {
     if (groupFx) fxScope = ['typeface', 'element'];
     let gm = false;      // (the group moves: a GIF or video in it; never kept)
     try { if (paintLayer(g, base, forExport)) gm = true; } finally { fxScope = null; }
-    g.globalCompositeOperation = 'source-atop';
-    for (const l of clips) if (paintLayer(g, l, forExport)) gm = true;
+    for (const l of clips) if (drawClipped(g, l, forExport)) gm = true;      // (each with its own blend: app-groups.js)
     if (gm) moving = true;
     if (groupFx) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
@@ -664,7 +675,7 @@ function drawDesignLayers(c, forExport, only) {
     c.drawImage(g.canvas, 0, 0);
     c.restore();
   }
-  if (moving && !forExport) mediaAnimate();     // a GIF or a video on show: paint again next frame
+  return moving;
 }
 // the selected media layer's box and corner handles, in screen pixels
 const HANDLE = 4.5;
@@ -1065,7 +1076,7 @@ function duplicateLayer(id) {
     : l.kind === 'shape' ? { ...l, id: layerId('S'), shape: JSON.parse(JSON.stringify(l.shape)), x: l.x + 1, y: l.y + 1 }
     : l.kind === 'wild' ? { ...l, id: layerId('W'), wild: JSON.parse(JSON.stringify(l.wild)), x: l.x + 1, y: l.y + 1 }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
-  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'behind', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
+  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'behind', 'fx', 'adj', 'material', 'adjust', 'userMask']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

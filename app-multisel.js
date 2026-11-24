@@ -101,6 +101,7 @@ function msNudge(dx, dy) {
     if (isBox(l)) { l.x += dx; l.y += dy; }
     else if (!isEmpty(l)) { shiftGlyph(l, dx, dy, { cells: [...l.cells], strokes: l.strokes, paths: l.paths }); designCache.delete(l); }
   }
+  groupsAfterMove(ls.map(l => l.id), dx, dy);      // (masks of groups and of layers with nothing drawn: app-groups.js)
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }
@@ -127,14 +128,7 @@ lyList.addEventListener('contextmenu', ev => {      // right-click on one of sev
   const row = msRowOf(ev), ids = msIds();
   if (!row || !ids.length || !MS.has(row.dataset.id)) return;
   ev.preventDefault(); ev.stopPropagation();
-  const ls = ids.map(layerById), n = ids.length, id = row.dataset.id;
-  openPop([
-    { label: 'Duplicate ' + n + ' layers', kbd: 'Ctrl D', run: () => duplicateLayer(id) },
-    { label: ls.every(l => !l.visible) ? 'Show ' + n + ' layers' : 'Hide ' + n + ' layers', run: () => setLayer(id, { visible: ls.every(l => !l.visible) }) },
-    { label: ls.every(l => l.locked) ? 'Unlock ' + n + ' layers' : 'Lock ' + n + ' layers', run: () => setLayer(id, { locked: !ls.every(l => l.locked) }) },
-    'sep',
-    { label: 'Delete ' + n + ' layers', kbd: 'Del', danger: true, run: () => deleteLayer(id) },
-  ], ev.clientX, ev.clientY);
+  layerMenu(ev.clientX, ev.clientY);      // (app-groups.js: the Layer menu for several)
 }, true);
 lyList.addEventListener('pointerdown', ev => {
   if (ev.button || ev.target !== lyList || !designing() || ev.offsetX > lyList.clientWidth) return;      // (not the scrollbar)
@@ -239,6 +233,7 @@ function msDragEnd(e) {
     const moved = kept && typeof inkShifted === 'function' ? inkShifted(k.base, kept, dx, dy) : null;      // (its traced contours shifted, if its brushes allow: app-design.js)
     if (moved) designCache.set(k.l, moved); else designCache.delete(k.l);
   }
+  groupsAfterMove(msIds().filter(id => !layerById(id).locked), dx, dy);      // (app-groups.js)
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }
@@ -252,7 +247,7 @@ addEventListener('keydown', e => {
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   if (typeof strokeSelCount === 'function' && strokeSelCount()) return;      // (selected strokes take the keys first)
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, take = () => { e.preventDefault(); e.stopPropagation(); };
-  if (e.key === 'Escape') { take(); msClear(); }
+  if (e.key === 'Escape') { if (MT) return; take(); msClear(); }      // (MT: Free Transform of several, its own Esc: app-groups.js)
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }
   else if (arrows[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !(t && t.closest && t.closest('#p-layers'))) { take(); const k = e.shiftKey ? 10 : 1; msNudge(arrows[e.key][0] * k, arrows[e.key][1] * k); }
 }, true);

@@ -31,7 +31,7 @@ let inkStamp = 0;
 const stampOf = e => e._n || (e._n = ++inkStamp);      // (an id for one worked-out ink: a new one when the ink changes)
 const lyHasFx = l => !!(fxOn(l) || (l.adj && !l.adj.off) || (l.material && l.material.type !== 'none' && !l.material.off));
 // what the row shows apart from the ink: name, eye, lock, play, opacity, fx, and (text, pictures) the layer itself
-const rowKey = l => [l.name, l.visible, l.locked, l.paused, l.opacity, lyHasFx(l), l.kind === 'ink' ? l.color || '' : inkJSON(l)].join('\u0001');
+const rowKey = l => [l.name, l.visible, l.locked, l.paused, l.opacity, lyHasFx(l), !!l.clip, l.userMask ? JSON.stringify(l.userMask) + !!(LM && LM.id === l.id) : '', l.adjust ? l.adjust.type : '', l.kind === 'ink' ? l.color || '' : inkJSON(l)].join('\u0001');
 function rowFresh(row, l) {
   if (!row) return false;
   if (row.querySelector('.ly-rename')) return true;          // (being renamed: left alone)
@@ -55,6 +55,7 @@ function paintThumb(c, l, row, W, H, d) {
   const g = c.getContext('2d');
   g.setTransform(d, 0, 0, d, 0, 0);
   let bx;
+  if (l.adjust) { row._thumb = stampOf(layerPath(l)); g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, W, H); g.translate(W / 2, H / 2); g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.strokeStyle = '#ddd'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.arc(0, 0, 7, -Math.PI / 2, Math.PI / 2); g.fillStyle = '#ddd'; g.fill(); return; }      // (an adjustment layer: half and half)
   if (isBox(l)) bx = boxOf(l) && [l.x, l.y, l.x + boxOf(l).w, l.y + boxOf(l).h];      // (the thumbnail shows the layer upright)
   else { bx = inkBounds(l); row._thumb = stampOf(layerPath(l)); if (!bx) return; }
   if (!bx) { row._thumb = 'ok'; return; }
@@ -77,7 +78,7 @@ function renderLayers() {
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
   const cur = currentLayer(), ls = font.design.layers;
-  const rows = [], shown = new Set();
+  const rows = [], shown = new Set(), groupsSeen = new Set();
   boardRowsUsed.clear();
   let inBoard = null;
   // (a design of thousands of layers: at most LY_CHUNK rows are made in one go, top first;
@@ -87,17 +88,22 @@ function renderLayers() {
   for (let i = ls.length - 1; i >= 0; i--) {
     const l = ls[i];
     let row = rowOf.get(l);
-    if (!rowFresh(row, l)) {
+    const hid = !!l.group && !groupOpen(l);      // (in a folded group: no row)
+    if (!hid && !rowFresh(row, l)) {
       if (built >= LY_CHUNK) { left = i + 1; break; }
       row = layerRow(l); rowOf.set(l, row); built++;      // (a row whose layer did not change is kept, thumbnail and all)
     }
-    row.className = 'ly-row' + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
+    if (!hid) {
+    row.className = 'ly-row' + (l.clip ? ' clip' : '') + (l === cur ? ' on' : '') + (l.visible ? '' : ' off') + (l.kind === 'ink' && l.id === font.design.active && l !== cur ? ' ink-active' : '');
     row.querySelector('.ly-name')?.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
+    row.style.setProperty('--gd', l.group ? groupDepth(l) : 0);
+    }
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;      // an artboard's layers: under its row, indented
     if (bd && bd.id !== inBoard) rows.push(boardRow(bd));
-    if (bd) { row.classList.add('ly-in'); shown.add(bd.id); }
+    if (bd) { if (!hid) row.classList.add('ly-in'); shown.add(bd.id); }
     inBoard = bd ? bd.id : null;
-    rows.push(row);
+    if (l.group) rows.push(...groupRowsFor(l, groupsSeen));      // the rows of the groups it is in (app-groups.js)
+    if (!hid) rows.push(row);
   }
   if (!left) for (const b of font.design.boards || []) if (!shown.has(b.id)) rows.push(boardRow(b));      // (artboards with nothing on them yet)
   if (left) {
@@ -136,7 +142,7 @@ function layerRow(l) {
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
-  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : l.kind === 'shape' ? 'Shape: ' + shpName(l) : l.kind === 'wild' ? 'Wildstyle: ' + l.wild.text : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+  name.title = (l.adjust ? 'Adjustment layer: ' + TGAdjust.TYPES[l.adjust.type].name : l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : l.kind === 'shape' ? 'Shape: ' + shpName(l) : l.kind === 'wild' ? 'Wildstyle: ' + l.wild.text : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
@@ -151,7 +157,7 @@ function layerRow(l) {
     }
   });
   const thumb = layerThumb(l, row);
-  row.append(eye, thumb, name);
+  row.append(eye, thumb, ...(l.userMask ? [lmThumb(l)] : []), name);
   // a text layer's thumbnail (Photoshop's T): a click starts typing in it with all its text selected
   if (l.kind === 'text') {
     thumb.title = 'Click to select all its text';
@@ -219,10 +225,8 @@ function layerRow(l) {
     if (!id) return;
     ev.preventDefault(); ev.stopPropagation();
     const r = row.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
-    const from = layerIndex(id);
-    let to = layerIndex(l.id) + (above ? 1 : 0);      // (higher in the panel = higher in the stack)
-    if (from < to) to--;
-    moveLayer(id, to);
+    const on = layerById(l.id);
+    if (on) lyDrop(id, on.group || null, on, above);      // (next to that layer, in the group it is in: app-groups.js)
   });
   row._key = rowKey(l);
   return row;
@@ -256,7 +260,8 @@ function boardRowBuild(b) {
 function syncLayerSelection() {
   if (!designing() || !layout.layers.open) return false;
   for (const r of lyList.querySelectorAll('.ly-frame')) r.classList.toggle('on', !!selBoard() && selBoard().id === r.dataset.board);
-  const rows = [...lyList.querySelectorAll('.ly-row')], ls = font.design.layers;
+  for (const r of lyList.querySelectorAll('.ly-grp')) { const on = !!currentGroup() && currentGroup().id === r.dataset.group; r.classList.toggle('on', on); r.querySelector('.ly-name')?.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  const rows = [...lyList.querySelectorAll('.ly-row')], ls = lyShown();
   if (rows.length !== ls.length || rows.some((r, i) => r.dataset.id !== ls[ls.length - 1 - i].id)) return false;
   renderLyTop(); syncTfBar();
   const cur = currentLayer();
@@ -447,7 +452,8 @@ function renderProps() {
   if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
-  for (const [k, title] of LY_SECTIONS) {
+  if (l.adjust) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
+  for (const [k, title] of l.adjust ? [] : LY_SECTIONS) {
     if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });

@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru', 'wildLook', 'wildParts'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru', 'wildLook', 'wildParts', 'userMask', 'adjust', 'group', 'gHid'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
@@ -92,7 +92,7 @@ let ownFontDirty = true;                // the glyphs changed: "This font" text 
 function designInk() {
   const d = font.design, ls = d.layers;
   let l = ls.find(x => x.id === d.active && x.kind === 'ink');
-  if (!l) { for (let i = ls.length - 1; i >= 0 && !l; i--) if (ls[i].kind === 'ink') l = ls[i]; }
+  if (!l) { for (let i = ls.length - 1; i >= 0 && !l; i--) if (ls[i].kind === 'ink' && !ls[i].adjust) l = ls[i]; }
   if (!l) { l = newInkLayer('Layer ' + (ls.length + 1)); ls.push(l); }
   d.active = l.id;
   return l;
@@ -107,7 +107,7 @@ function serialize(embed) {
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
@@ -302,6 +302,8 @@ function cleanLook(l, out) {
     if (m.stipple && typeof m.stipple === 'object') out.material.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
     if (m.detail && typeof m.detail === 'object') out.material.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
   }
+  const um = cleanUserMask(l.userMask);      // a layer mask (app-layermask.js)
+  if (um) out.userMask = um;
   const gw = cleanGrowth(l.growth, n);   // parts grown from the layer's skeleton (growth.js)
   if (gw) out.growth = gw;
   const mk = cleanMask(l.mask, l.depthMask, n);      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
@@ -388,7 +390,9 @@ function cleanDesign(od) {
     .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: +g.at }));
   if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
   d.layers = [];
-  for (const l of od.layers.slice(0, 200)) {
+  const groups = cleanGroups(od.groups);      // layer groups (app-groups.js)
+  if (groups.length) d.groups = groups;
+  for (const l of od.layers.slice(0, 20000)) {      // (it was 200: undo, reopening and the autosave all read back through here, and lost every layer past it)
     if (!l || typeof l !== 'object') continue;
     let out;
     if (l.kind === 'media') {
@@ -417,6 +421,8 @@ function cleanDesign(od) {
       name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.kind === 'frame3d' ? '3D frame' : out.kind === 'shape' ? 'Shape' : out.kind === 'wild' ? 'Wildstyle' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
     cleanLook(l, out);
+    if (out.kind === 'ink' && l.adjust) { const a = TGAdjust.clean(l.adjust); if (a) out.adjust = a; }      // an adjustment layer (app-adjust.js)
+    if (typeof l.group === 'string' && groups.some(g => g.id === l.group)) { out.group = l.group; if (l.gHid === true) out.gHid = true; }
     if (typeof l.board === 'string' && (d.boards || []).some(b => b.id === l.board)) out.board = l.board;
     d.layers.push(out);
   }

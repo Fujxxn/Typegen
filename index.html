@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261124-dmrg">
+<link rel="stylesheet" href="styles.css?v=20261124-sg2">
 </head>
 <body>
 
@@ -14,7 +14,7 @@
 <div class="ui" id="menuBar" role="navigation" aria-label="Menu bar">
   <div class="mb-left" role="group" aria-label="Menus">
     <span class="mb-logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 18 18"><rect x="1" y="1" width="7" height="7" rx="1.5" fill="#0d99ff"/><rect x="10" y="1" width="7" height="7" rx="3.5" fill="#a259ff"/><rect x="1" y="10" width="7" height="7" rx="1.5" fill="#1abc9c"/><rect x="10" y="10" width="7" height="7" rx="1.5" fill="#ff7262"/></svg></span>
-    <button data-menu="file" class="mb-ico" title="File" aria-label="File" data-label="File"><svg viewBox="0 0 16 16"><path d="M2 4.5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1v6.5a1 1 0 01-1 1H3a1 1 0 01-1-1z"/></svg></button><button data-menu="edit" class="mb-ico" title="Edit" aria-label="Edit" data-label="Edit"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.8 10.2l.5-2 3.6-3.6 1.5 1.5-3.6 3.6z"/></svg></button><button data-menu="view" class="mb-ico" title="View" aria-label="View" data-label="View"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button><button data-menu="window" class="mb-ico" title="Window" aria-label="Window" data-label="Window"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12M6.5 6v7"/></svg></button><button data-menu="help" class="mb-ico" title="Help" aria-label="Help" data-label="Help"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.7.4-1.3.8-1.3 1.6"/><path d="M8 11.2h.01" stroke-width="1.8"/></svg></button>
+    <button data-menu="file" class="mb-ico" title="File" aria-label="File" data-label="File"><svg viewBox="0 0 16 16"><path d="M2 4.5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1v6.5a1 1 0 01-1 1H3a1 1 0 01-1-1z"/></svg></button><button data-menu="edit" class="mb-ico" title="Edit" aria-label="Edit" data-label="Edit"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.8 10.2l.5-2 3.6-3.6 1.5 1.5-3.6 3.6z"/></svg></button><button data-menu="layer" class="mb-ico" title="Layer" aria-label="Layer" data-label="Layer"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></button><button data-menu="view" class="mb-ico" title="View" aria-label="View" data-label="View"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button><button data-menu="window" class="mb-ico" title="Window" aria-label="Window" data-label="Window"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12M6.5 6v7"/></svg></button><button data-menu="help" class="mb-ico" title="Help" aria-label="Help" data-label="Help"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 113 1.3c-.7.4-1.3.8-1.3 1.6"/><path d="M8 11.2h.01" stroke-width="1.8"/></svg></button>
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
@@ -418,8 +418,10 @@
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
 
 <script src="liveshape.js?v=20261123-t74bdg"></script>
+<script src="adjust.js?v=20261124-ly5"></script>
+<script src="adjust-gpu.js?v=20261124-ly5"></script>
 <script src="app-modes.js?v=20261124-ua20ty"></script>
-<script src="app.js?v=20261124-unhbl8"></script>
+<script src="app.js?v=20261124-sg2"></script>
 <script src="app-canvas.js?v=20261124-u9u2wq"></script>
 <script src="app-pointer.js?v=20261124-unowlf"></script>
 <script src="app-finish.js?v=20261124-uohrxe"></script>
@@ -434,10 +436,12 @@
 <script src="app-lettering.js?v=20261124-u946ui"></script>
 <script src="app-hud.js?v=20261124-unhbl8"></script>
 <script src="app-pvwork.js?v=20261124-ung4n7"></script>
-<script src="app-design.js?v=20261124-uxr5xm"></script>
-<script src="app-transform.js?v=20261124-ucuw07"></script>
-<script src="app-layers.js?v=20261124-ukgmpd"></script>
+<script src="app-design.js?v=20261124-sg2"></script>
+<script src="app-transform.js?v=20261124-umxyof"></script>
+<script src="app-layers.js?v=20261124-um10yc"></script>
 
+<script src="app-layermask.js?v=20261124-ly5"></script>
+<script src="app-adjust.js?v=20261124-ly5"></script>
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261123-t9o99p"></script>
 <script src="app-colours.js?v=20261123-sildvq"></script>
@@ -445,14 +449,14 @@
 <script src="app-status.js?v=20261124-u8yk21"></script>
 <script src="app-media.js?v=20261124-uy16ts"></script>
 <script src="app-depth.js?v=20261124-uc7kod"></script>
-<script src="app-vision.js?v=20261124-ucuw33"></script>
-<script src="app-depthfx.js?v=20261124-uwpyd4"></script>
-<script src="app-guides.js?v=20261123-sfne79"></script>
-<script src="app-boards.js?v=20261123-sx38ti"></script>
-<script src="app-svg.js?v=20261124-ucuw1l"></script>
-<script src="app-retouch.js?v=20261124-uylggv"></script>
+<script src="app-vision.js?v=20261124-uykma7"></script>
+<script src="app-depthfx.js?v=20261124-uykmiu"></script>
+<script src="app-guides.js?v=20261124-umb325"></script>
+<script src="app-boards.js?v=20261124-uoc5f3"></script>
+<script src="app-svg.js?v=20261124-uoc5f3"></script>
+<script src="app-retouch.js?v=20261124-v0utkn"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261124-uy8g87"></script>
+<script src="app-commands.js?v=20261124-v0c5dm"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
 <script src="app-fx.js?v=20261124-uxr623"></script>
 <script src="app-stack.js?v=20261124-uxr623"></script>
@@ -481,8 +485,10 @@
 <script src="app-mode3d.js?v=20261124-up4uj4"></script>
 <script src="app-shapes.js?v=20261123-t74bdg"></script>
 <script src="app-wild.js?v=20261124-uo0ocu"></script>
+<script src="app-strokes.js?v=20261124-sg2"></script>
 <script src="app-procmods.js?v=20261124-uxgr0t"></script>
 <script src="app-multisel.js?v=20261124-a"></script>
+<script src="app-groups.js?v=20261124-ly6"></script>
 <script src="app-boot.js?v=20261124-u8x8yi"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>

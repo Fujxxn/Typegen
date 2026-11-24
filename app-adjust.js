@@ -1,0 +1,149 @@
+/* Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on
+   the layers themselves. The same fifteen adjustments as Photoshop's panel, by the same names (adjust.js, TGAdjust).
+   An adjustment layer is a drawing layer with no drawing and `l.adjust = { type, ...settings }`, so every layer operation
+   works on it; it always has a layer mask to paint where it works (app-layermask.js). Clipped, it changes only the layer
+   it is clipped to; in a group whose blend is not Pass Through, only the group; on an artboard, only that artboard.
+   Drawn by adjustPaint (drawItems, app-design.js): the graphics card on screen (adjust-gpu.js), the processor for exports.
+   Its settings are in Properties. Drawing with one selected goes on a drawing layer above it.
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+   Check: node _test/regress/ui.js adjust */
+'use strict';
+
+/* ---------------- drawing one ---------------- */
+// the colours of canvas c so far, through the adjustment, put back over themselves (never past what is there)
+function adjustPaint(c, l, forExport) {
+  const src = c.canvas, blend = l.blend && l.blend !== 'source-over' ? l.blend : '', mask = maskOn(l);
+  if (!src.width || !src.height) return;
+  const cpu = adj => {
+    const d = c.getImageData(0, 0, src.width, src.height);
+    if (adj) TGAdjust.apply(adj, d.data);
+    for (let i = 3, p = d.data; i < p.length; i += 4) p[i] = 255;
+    const o = document.createElement('canvas'); o.width = src.width; o.height = src.height;
+    o.getContext('2d').putImageData(d, 0, 0);
+    return o;
+  };
+  const run = adj => (!forExport && TGAdjustGpu.run(src, adj)) || cpu(adj);
+  let out;
+  try {
+    if (!blend && !mask) out = run(l.adjust);
+    else {
+      const t = scratchFor(c, 3);
+      t.setTransform(1, 0, 0, 1, 0, 0);
+      if (blend) { t.drawImage(run(null), 0, 0); t.globalCompositeOperation = blend; }
+      t.drawImage(run(l.adjust), 0, 0);
+      if (mask) { t.globalCompositeOperation = 'destination-in'; t.drawImage(maskCanvas(c, l, forExport), 0, 0); }
+      out = t.canvas;
+    }
+  } catch (e) { return; }      // (a canvas that cannot be read back: drawn unadjusted)
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.shadowColor = 'transparent';
+  c.globalCompositeOperation = 'source-atop'; c.globalAlpha *= l.opacity;
+  c.drawImage(out, 0, 0);
+  c.restore();
+}
+
+/* ---------------- making one ---------------- */
+const ADJ_ICON = '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor"/>';
+// Photoshop's order in its menu, with its gaps
+const ADJ_ORDER = ['brightnessContrast', 'levels', 'curves', 'exposure', null, 'vibrance', 'hueSaturation', 'colorBalance', 'blackAndWhite', 'photoFilter', 'channelMixer', null, 'invert', 'posterization', 'thresholdClassEvent', 'gradientMapClass', 'selectiveColor'];
+function newAdjust(type) {
+  const adj = TGAdjust.create(type);
+  if (!adj) return;
+  checkpoint();
+  const names = new Set(font.design.layers.map(l => l.name)), base = TGAdjust.TYPES[type].name;
+  let n = 1;
+  while (names.has(base + ' ' + n)) n++;
+  const l = { ...newInkLayer(base + ' ' + n), adjust: adj, userMask: lmNew('reveal') }, cur = currentLayer();
+  if (cur.board) l.board = cur.board;
+  if (cur.clip && cur.adjust) l.clip = true;
+  insertLayer(l);
+  font.design.active = l.id; designSel = null;
+  togglePanel('props', true);
+  renderLayers(); draw(); scheduleSave();
+  return l;
+}
+const adjustMenuItems = () => ADJ_ORDER.map(t => (t ? { label: TGAdjust.TYPES[t].name + '…', run: () => newAdjust(t) } : 'sep'));
+// a drawing tool with an adjustment layer in hand: the ink goes on a drawing layer above it
+function inkOffAdjust() {
+  const l = designInk();
+  if (!l.adjust) return;
+  const ls = font.design.layers, i = ls.indexOf(l), next = ls[i + 1];
+  let up = next && next.kind === 'ink' && !next.adjust && next.visible && !next.locked && next.group === l.group ? next : null;
+  if (!up) { checkpoint(); up = newInkLayer(layerName('ink')); if (l.group) up.group = l.group; if (l.board) up.board = l.board; ls.splice(i + 1, 0, up); toast('Drawing on a new layer above ' + l.name); }
+  font.design.active = up.id; designSel = null;
+  renderLayers(); scheduleSave();
+}
+
+/* ---------------- its settings, in Properties ---------------- */
+const adjUi = { ch: 'rgb', range: 'mi', sel: 'reds', mix: 'r', pt: -1 };      // what part of it is shown (this session)
+const adjSeg = (opts, get, set) => mk('div', { className: 'adj-seg' }, ...opts.map(([v, name]) => { const b = mk('button', { type: 'button', textContent: name, className: get() === v ? 'on' : '' }); b.setAttribute('aria-pressed', get() === v ? 'true' : 'false'); b.onclick = () => { set(v); renderProps(); }; return b; }));
+function adjProps(l) {
+  const a = l.adjust, T = TGAdjust.TYPES[a.type], rows = [];
+  const live = k => layerById(l.id) && layerById(l.id).adjust;
+  const slider = ([k, name, lo, hi, d, unit], o) => {
+    const fine = hi - lo <= 12, step = fine ? 0.01 : 1;
+    return pSlider('', name, lo, hi, step, () => o[k], v => { o[k] = v; }, v => (fine ? Math.round(v * 100) / 100 : Math.round(v)) + unit);
+  };
+  const flag = ([k, name]) => { const i = mk('input', { type: 'checkbox', checked: !!a[k] }); i.onchange = () => { checkpoint(); a[k] = i.checked; propDone(); }; return mk('label', { className: 'adj-flag' }, i, mk('span', { textContent: name })); };
+  const color = ([k, name]) => pRow('', name, pColor(() => a[k], v => { a[k] = v; }, name));
+  const CH = [['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']];
+  if (a.type === 'levels') rows.push(adjSeg(CH, () => adjUi.ch, v => { adjUi.ch = v; }), ...T.set.map(s => slider(s, a.ch[adjUi.ch])));
+  else if (a.type === 'curves') rows.push(adjSeg(CH, () => adjUi.ch, v => { adjUi.ch = v; adjUi.pt = -1; }), adjCurve(l));
+  else if (a.type === 'colorBalance') rows.push(adjSeg([['sh', 'Shadows'], ['mi', 'Midtones'], ['hi', 'Highlights']], () => adjUi.range, v => { adjUi.range = v; }), ...T.set.filter(s => s[0].startsWith(adjUi.range)).map(s => slider([s[0], s[1].split(': ')[1].replace(/^./, c => c.toUpperCase()), ...s.slice(2)], a)));
+  else if (a.type === 'channelMixer') rows.push(...(a.monochrome ? [] : [adjSeg([['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], () => adjUi.mix, v => { adjUi.mix = v; })]), ...T.set.filter(s => s[0][0] === (a.monochrome ? 'r' : adjUi.mix)).map(s => slider([s[0], s[1].split(': ')[1].replace(/^./, c => c.toUpperCase()), ...s.slice(2)], a)));
+  else if (a.type === 'selectiveColor') {
+    const opts = ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas', 'whites', 'neutrals', 'blacks'].map(v => [v, v[0].toUpperCase() + v.slice(1)]), sel = mk('select', { title: 'Colours' }, ...opts.map(([v, t]) => mk('option', { value: v, textContent: t })));
+    sel.value = adjUi.sel; sel.setAttribute('aria-label', 'Colours'); sel.onchange = () => { adjUi.sel = sel.value; renderProps(); };
+    rows.push(pRow('', 'Colours', sel), ...T.set.filter(s => s[0].slice(0, -1) === adjUi.sel).map(s => slider([s[0], s[1].split(': ')[1].replace(/^./, c => c.toUpperCase()), ...s.slice(2)], a)));
+  } else rows.push(...T.set.map(s => slider(s, a)));
+  for (const c of T.colors || []) if (c[0] !== 'tint' || a.useTint) rows.push(color(c));
+  for (const f of T.flags || []) rows.push(flag(f));
+  const reset = mk('button', { type: 'button', className: 'ly-pbtn', textContent: 'Reset', title: 'Back to its first settings' });
+  reset.onclick = () => { checkpoint(); layerById(l.id).adjust = TGAdjust.create(a.type); adjUi.pt = -1; propDone(); };
+  rows.push(mk('div', { className: 'ly-pbtns' }, reset));
+  return mk('section', { className: 'ly-sec2 adj-sec' }, mk('div', { className: 'adj-head', innerHTML: lmSvg(ADJ_ICON) }, mk('span', { textContent: T.name })), mk('div', { className: 'ly-pbody' }, ...rows));
+}
+// the curve: click adds a point, drag moves one, dragged off the box (or Delete) takes it away
+function adjCurve(l) {
+  const S = 196, d = window.devicePixelRatio || 1, c = mk('canvas', { className: 'adj-curve', tabIndex: 0, title: 'Click to add a point, drag to move one, drag it out to remove it. Arrow keys move the point picked' });
+  c.width = c.height = S * d; c.setAttribute('aria-label', 'Curve');
+  const pts = () => layerById(l.id).adjust.ch[adjUi.ch], col = { rgb: '#fff', r: '#ff6b6b', g: '#5bd67a', b: '#6ba8ff' }[adjUi.ch];
+  const paint = () => {
+    const g = c.getContext('2d'), P = pts(), f = TGAdjust.curveFn(P), X = v => v / 255 * S, Y = v => S - v / 255 * S;
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.beginPath();
+    for (let i = 1; i < 4; i++) { g.moveTo(i * S / 4, 0); g.lineTo(i * S / 4, S); g.moveTo(0, i * S / 4); g.lineTo(S, i * S / 4); }
+    g.moveTo(0, S); g.lineTo(S, 0); g.stroke();
+    g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath();
+    for (let i = 0; i <= S; i++) { const y = S - f(i / S) * S; if (i) g.lineTo(i, y); else g.moveTo(i, y); }
+    g.stroke();
+    P.forEach((p, i) => { g.beginPath(); g.rect(X(p[0]) - 3, Y(p[1]) - 3, 6, 6); g.fillStyle = i === adjUi.pt ? col : '#222'; g.fill(); g.strokeStyle = col; g.stroke(); });
+  };
+  const put = P => { layerById(l.id).adjust.ch[adjUi.ch] = P; paint(); draw(); };
+  c.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault(); c.focus(); c.setPointerCapture(e.pointerId);
+    const r = c.getBoundingClientRect(), at = ev => [Math.round(clamp((ev.clientX - r.left) / r.width * 255, 0, 255)), Math.round(clamp(255 - (ev.clientY - r.top) / r.height * 255, 0, 255))];
+    const a = at(e), P0 = pts().map(p => p.slice());
+    let i = P0.findIndex(p => Math.hypot(p[0] - a[0], p[1] - a[1]) < 12);
+    propStart();
+    if (i < 0) { if (P0.length >= 14) return; P0.push(a); P0.sort((p, q) => p[0] - q[0]); i = P0.indexOf(a); put(P0.filter((p, k) => !k || p[0] > P0[k - 1][0])); i = pts().findIndex(p => p[0] === a[0]); }
+    adjUi.pt = i; paint();
+    const base = pts().map(p => p.slice()), end = i === 0 || i === base.length - 1;
+    const move = ev => {
+      const q = at(ev), out = !end && (ev.clientX < r.left - 24 || ev.clientX > r.right + 24 || ev.clientY < r.top - 24 || ev.clientY > r.bottom + 24), P = base.map(p => p.slice());
+      if (out) { P.splice(i, 1); adjUi.pt = -1; } else { adjUi.pt = i; P[i] = [clamp(q[0], i ? P[i - 1][0] + 1 : 0, i < P.length - 1 ? P[i + 1][0] - 1 : 255), q[1]]; }
+      put(P);
+    };
+    const up = () => { c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); propEnd(); };
+    c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  });
+  c.addEventListener('keydown', e => {
+    const P = pts().map(p => p.slice()), i = adjUi.pt, m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (i < 0 || !P[i]) return;
+    if (m) { e.preventDefault(); e.stopPropagation(); const k = e.shiftKey ? 10 : 1; checkpoint(); P[i] = [clamp(P[i][0] + m[0] * k, i ? P[i - 1][0] + 1 : 0, i < P.length - 1 ? P[i + 1][0] - 1 : 255), clamp(P[i][1] + m[1] * k, 0, 255)]; put(P); scheduleSave(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.stopPropagation(); checkpoint(); P.splice(i, 1); adjUi.pt = -1; put(P); scheduleSave(); }
+  });
+  paint();
+  return c;
+}

@@ -372,7 +372,7 @@ window.addEventListener('keydown', e => {
   if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));
   if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());
   if (k === 'n' && e.altKey) return run(newDesignCanvas);
-  if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);
+  if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 || currentGroup()))) return run(essQuickExport);      // (several layers or a group selected: Ctrl E merges them, app-groups.js)
   if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);
   if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);
 }, true);

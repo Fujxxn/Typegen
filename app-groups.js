@@ -1,0 +1,843 @@
+/* Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu).
+   Groups (layerSection): font.design.groups = [{ id, name, parent, visible, opacity, blend, open, userMask }]; a layer names
+   its group with l.group, a group the one it is in with parent. The layer list stays flat, bottom first, as Photoshop's
+   own records are: a group's layers are one run of it (groupsTogether keeps it so), so nothing that walks the layers
+   needs to know about groups. A group's blend is 'passThrough' (its layers blend with everything below) or a blend mode
+   (they are drawn together first); its opacity and its mask are on all of it. A hidden group hides its layers through
+   their own `visible` (l.gHid remembers which to show again), so picking, exports and bounds leave them out by themselves.
+   Selecting a group selects its layers (app-multisel.js) and makes it the current group (currentGroup).
+   Also here: merge, merge visible, stamp, rasterize; arrange; align and distribute; Free Transform of several layers
+   (MT); copy and paste of several; the Layer menu and its keys (Photoshop's).
+   Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
+   Check: node _test/regress/ui.js groups,layerops */
+'use strict';
+
+/* ---------------- groups as data ---------------- */
+const groupList = () => font.design.groups || (font.design.groups = []);
+const groupById = id => (id && font.design.groups ? font.design.groups.find(g => g.id === id) : null) || null;
+// the groups a layer (or a group) is in, outermost first
+function groupChain(x) {
+  const out = [];
+  for (let g = groupById(x.kind ? x.group : x.parent); g && out.length < 64; g = groupById(g.parent)) out.unshift(g);
+  return out;
+}
+const rootGroup = l => groupChain(l)[0] || null;
+const inGroup = (l, id) => !!l.group && groupChain(l).some(g => g.id === id);
+const groupLayers = id => (font.design.groups && font.design.groups.length ? font.design.layers.filter(l => inGroup(l, id)) : []);
+function groupBounds(id) { return boundsOf(groupLayers(id)); }
+function boundsOf(ls) {
+  let b = null;
+  for (const l of ls) { const r = layerBounds(l); if (r) b = b ? [Math.min(b[0], r[0]), Math.min(b[1], r[1]), Math.max(b[2], r[2]), Math.max(b[3], r[3])] : r.slice(); }
+  return b;
+}
+function cleanGroups(list, n) {
+  const out = [], ids = new Set();
+  for (const g of Array.isArray(list) ? list.slice(0, 4000) : []) {
+    if (!g || typeof g.id !== 'string' || !/^[\w-]{1,40}$/.test(g.id) || ids.has(g.id)) continue;
+    ids.add(g.id);
+    const o = { id: g.id, name: typeof g.name === 'string' ? g.name.slice(0, 40) : 'Group', visible: g.visible !== false, opacity: Number.isFinite(+g.opacity) ? clamp(+g.opacity, 0, 1) : 1, open: g.open !== false };
+    if (typeof g.parent === 'string') o.parent = g.parent;
+    if (BLEND_IDS.includes(g.blend)) o.blend = g.blend;
+    const m = cleanUserMask(g.userMask); if (m) o.userMask = m;
+    out.push(o);
+  }
+  for (const o of out) {                // a parent that is missing, or itself further up: none
+    const seen = new Set([o.id]);
+    for (let p = o.parent; p;) { const q = out.find(x => x.id === p); if (!q || seen.has(p)) { delete o.parent; break; } seen.add(p); p = q.parent; }
+  }
+  return out;
+}
+function groupName() { const names = new Set(groupList().map(g => g.name)); let n = 1; while (names.has('Group ' + n)) n++; return 'Group ' + n; }
+
+/* ----- the layers as a tree: [layer | { g, items }], bottom first, runs of a group's layers together ----- */
+function layerTree(ls = font.design.layers) {
+  if (!font.design.groups || !font.design.groups.length) return ls;
+  const root = [], open = [];           // open: the groups the last layer was in, outermost first, with their item lists
+  for (const l of ls) {
+    const ch = l.group ? groupChain(l) : [];
+    let k = 0;
+    while (k < open.length && k < ch.length && open[k].g === ch[k]) k++;
+    open.length = k;
+    for (; k < ch.length; k++) { const it = { g: ch[k], items: [] }; (k ? open[k - 1].items : root).push(it); open.push(it); }
+    (open.length ? open[open.length - 1].items : root).push(l);
+  }
+  return root;
+}
+const treeLayers = it => (it.items ? it.items.flatMap(treeLayers) : [it]);
+// A group's layers are one run: those apart from the rest join the topmost of them, in their order; a layer between two
+// layers of a group is in it; a group with nothing in it goes. true: something changed
+function groupsTogether() {
+  const d = font.design, ls = d.layers;
+  let changed = false;
+  for (const l of ls) if (l.group && !groupById(l.group)) { delete l.group; changed = true; }
+  if (!d.groups || !d.groups.length) return changed;
+  const used = new Set();
+  for (const l of ls) if (l.group) for (const g of groupChain(l)) used.add(g.id);
+  if (d.groups.some(g => !used.has(g.id))) { d.groups = d.groups.filter(g => used.has(g.id)); changed = true; }
+  if (!d.groups.length) return true;
+  const build = (list, depth) => {
+    // (between two of a group's layers at this depth, and in no group there itself: in it)
+    const gid = list.map(l => { const g = groupChain(l)[depth]; return g ? g.id : null; });
+    for (let i = 1; i < list.length - 1; i++) if (!gid[i] && gid[i - 1]) { let j = i; while (j < list.length && !gid[j]) j++; if (gid[j] === gid[i - 1] && j - i <= 1) { list[i].group = gid[i] = gid[j]; changed = true; } }
+    const top = new Map(), kids = new Map();
+    list.forEach((l, i) => { const g = gid[i]; if (g) { top.set(g, i); if (!kids.has(g)) kids.set(g, []); kids.get(g).push(l); } });
+    const out = [];
+    list.forEach((l, i) => { const g = gid[i]; if (!g) out.push(l); else if (top.get(g) === i) out.push(...build(kids.get(g), depth + 1)); });
+    return out;
+  };
+  const out = build(ls.slice(), 0);
+  if (!out.every((l, i) => l === ls[i])) { ls.splice(0, ls.length, ...out); changed = true; }
+  return changed;
+}
+// the artboard a grouped layer is on: its whole group's (undefined: not in a group; null: on none)
+let groupBoardKept = null;
+function groupBoardOf(l) {
+  const r = l.group ? rootGroup(l) : null;
+  if (!r) return undefined;
+  if (!groupBoardKept) { groupBoardKept = new Map(); setTimeout(() => { groupBoardKept = null; }, 0); }
+  if (!groupBoardKept.has(r.id)) { const b = groupBounds(r.id), f = b && boardAt({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); groupBoardKept.set(r.id, b ? (f ? f.id : null) : undefined); }
+  return groupBoardKept.get(r.id);
+}
+// kept only within one adoptLayers: what it read may have moved by the next
+const groupBoardReset = () => { groupBoardKept = null; };
+
+/* ---------------- the current group ---------------- */
+let grpSel = null;
+// the group selected in Layers, while all its layers (and nothing else) are what is selected
+function currentGroup() {
+  if (!grpSel || !designing()) return null;
+  const g = groupById(grpSel), ls = g ? groupLayers(g.id) : [];
+  const now = msIds(), cur = currentLayer();
+  if (!g || !ls.length || (ls.length > 1 ? now.length !== ls.length || !ls.every(l => now.includes(l.id)) : !cur || cur !== ls[0] || now.length)) { grpSel = null; return null; }
+  return g;
+}
+function selectGroup(id) {
+  const ls = groupLayers(id);
+  if (!ls.length) return;
+  if (ls.length > 1) msSet(ls.map(l => l.id)); else selectLayer(ls[0].id);
+  grpSel = id;
+  if (isBox(ls[0]) || ls.length > 1) moveToolFor();
+  renderLayers(); draw();
+}
+{
+  const sel0 = selectLayer, set0 = msSet, sl0 = setLayer, dup0 = duplicateLayer, copy0 = copyAny, paste0 = pasteOurs, tf0 = syncTfBar, scale0 = scaleDesign, turn0 = turnInk, ins0 = insertLayer, inkD0 = inkForDrawing, msd0 = msDraw, menu0 = layerMenu;
+  selectLayer = function () { grpSel = null; return sel0.apply(this, arguments); };
+  msSet = function () { grpSel = null; return set0.apply(this, arguments); };
+  // a layer shown again in a hidden group: its group shows too
+  setLayer = function (id, props) {
+    if (props && props.visible === true) { const l = layerById(id); if (l) for (const x of msIds().includes(id) ? msLayers() : [l]) groupsShowFor(x); }
+    return sl0.apply(this, arguments);
+  };
+  // a new layer goes above the current one, in its group (above the whole group, when a group is selected)
+  insertLayer = function (l) {
+    const g = currentGroup(), ls = font.design.layers;
+    if (g) { const top = groupLayers(g.id).pop(), p = groupById(g.parent); if (p) l.group = p.id; else delete l.group; ls.splice(ls.indexOf(top) + 1, 0, l); return; }
+    const cur = currentLayer(), r = ins0.apply(this, arguments);
+    if (cur && cur.group) l.group = cur.group; else delete l.group;
+    return r;
+  };
+  inkForDrawing = function () { if (!designSel && designing()) inkOffAdjust(); return inkD0.apply(this, arguments); };
+  duplicateLayer = function (id) { const g = currentGroup(); if (g && layerById(id) && inGroup(layerById(id), g.id)) return duplicateGroup(g.id); return dup0.apply(this, arguments); };
+  copyAny = function () { if (designing() && (msIds().length || currentGroup())) return copyLayers(); layersClip = null; return copy0.apply(this, arguments); };
+  pasteOurs = function () { if (layersClip && designing()) return pasteLayers(); return paste0.apply(this, arguments); };
+  syncTfBar = function () { if (alignBar()) return; return tf0.apply(this, arguments); };
+  scaleDesign = function (k) { const r = scale0.apply(this, arguments); for (const o of [...font.design.layers.filter(l => l.kind === 'ink'), ...(font.design.groups || [])]) lmMap(o, (x, y) => [x * k, y * k], k); return r; };
+  msDraw = function () { const r = msd0.apply(this, arguments); mtDraw(); lmOverlay(); return r; };
+  layerMenu = function (x, y) {
+    if (currentGroup() || msIds().length) return openPop(layerMenuItems(true), x, y, false, 'layerMenu');
+    return menu0.apply(this, arguments);
+  };
+  // a drawing turned or slanted: its mask with it
+  turnInk = function (l) {
+    const had = l.userMask && l.userMask.ops.length, b = had && layerBox(l), c = had && b && (l._tc || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]), r0 = (l._rot || 0) * Math.PI / 180, s0 = l._skx || 0;
+    const r = turn0.apply(this, arguments);
+    if (c) {
+      const dr = (l._rot || 0) * Math.PI / 180 - r0, co = Math.cos(dr), si = Math.sin(dr), dt = Math.tan((l._skx || 0) * Math.PI / 180) - Math.tan(s0 * Math.PI / 180), c0 = Math.cos(r0), n0 = Math.sin(r0);
+      lmMap(l, (x, y) => { let dx = x - c[0], dy = y - c[1]; if (dt) { const ux = c0 * dx + n0 * dy, uy = -n0 * dx + c0 * dy, sx = ux + dt * uy; dx = c0 * sx - n0 * uy; dy = n0 * sx + c0 * uy; } return [c[0] + co * dx - si * dy, c[1] + si * dx + co * dy]; });
+    }
+    return r;
+  };
+}
+
+/* ---------------- group, ungroup, show, duplicate ---------------- */
+// the layers selected (a group's, several, or the current one), bottom first
+const selLayers = () => { const g = currentGroup(); return g ? groupLayers(g.id) : msLayers().filter(Boolean); };
+function groupSelected() {
+  const ls = selLayers(), all = font.design.layers, cur = currentGroup();
+  if (!ls.length) return;
+  checkpoint();
+  // where they all are already: the group common to them (a selected group is put in the new one whole)
+  const chains = ls.map(l => groupChain(l).map(g => g.id)), top = ls[ls.length - 1], g = { id: layerId('G'), name: groupName(), visible: true, opacity: 1, open: true };
+  let common = chains.reduce((a, c) => a.filter((id, i) => c[i] === id));
+  if (cur) common = groupChain(cur).map(x => x.id);
+  if (common.length) g.parent = common[common.length - 1];
+  groupList().push(g);
+  const taken = new Set(ls.map(l => l.id));
+  // a group wholly in the selection goes in as it is; a layer of a part-selected one comes out of it
+  const subs = ls.map(l => { const sub = groupChain(l)[common.length]; return sub && groupLayers(sub.id).every(x => taken.has(x.id)) ? sub : null; });
+  ls.forEach((l, i) => { if (subs[i]) subs[i].parent = g.id; else l.group = g.id; });
+  const rest = all.filter(l => !taken.has(l.id)), at = all.slice(0, all.indexOf(top)).filter(l => !taken.has(l.id)).length;
+  all.splice(0, all.length, ...rest.slice(0, at), ...ls, ...rest.slice(at));
+  groupsTogether();
+  selectGroup(g.id);
+  scheduleSave();
+}
+function ungroupSelected() {
+  const g = currentGroup() || groupById(currentLayer() && currentLayer().group);
+  if (!g) return toast('No group is selected');
+  checkpoint();
+  const ls = groupLayers(g.id);
+  if (!g.visible) groupShow(g, true);
+  for (const l of font.design.layers) if (l.group === g.id) { if (g.parent) l.group = g.parent; else delete l.group; }
+  for (const x of groupList()) if (x.parent === g.id) { if (g.parent) x.parent = g.parent; else delete x.parent; }
+  font.design.groups = groupList().filter(x => x !== g);
+  grpSel = null;
+  if (ls.length > 1) msSet(ls.map(l => l.id));
+  renderLayers(); draw(); scheduleSave();
+}
+function groupShow(g, on) {
+  g.visible = on;
+  for (const l of groupLayers(g.id)) {
+    if (!on) { if (l.visible) { l.visible = false; l.gHid = true; } }
+    else if (l.gHid && groupChain(l).every(x => x.visible)) { l.visible = true; delete l.gHid; }
+  }
+}
+function groupsShowFor(l) {
+  for (const g of groupChain(l)) if (!g.visible) { g.visible = true; for (const x of groupLayers(g.id)) if (x !== l) delete x.gHid; }
+  delete l.gHid;
+}
+function groupToggle(g) { checkpoint(); groupShow(g, !g.visible); renderLayers(); draw(); scheduleSave(); }
+function groupLock(g) { const ls = groupLayers(g.id), to = !ls.every(l => l.locked); checkpoint(); for (const l of ls) l.locked = to; renderLayers(); draw(); scheduleSave(); }
+function duplicateGroup(id) {
+  const g = groupById(id), ls = groupLayers(id);
+  if (!g) return;
+  const j = JSON.stringify(layersOut(ls, groupList().filter(x => x.id === id || groupChain(x).some(y => y.id === id))));
+  checkpoint();
+  layersIn(JSON.parse(j), font.design.layers.indexOf(ls[ls.length - 1]) + 1, g.parent, 1);
+}
+
+/* ----- several layers copied and pasted, with their groups ----- */
+let layersClip = null;                  // { json, n: pasted so far }
+const layersOut = (ls, gs) => ({ groups: gs, layers: ls.map(l => ({ ...JSON.parse(JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v))), ...(l.cells ? { cells: [...l.cells] } : {}) })) });
+function layersIn(o, at, parent, shift) {
+  const gid = new Map(), lid = new Map(), was = new Set(o.groups.map(g => g.id));
+  for (const g of o.groups) gid.set(g.id, layerId('G'));
+  for (const l of o.layers) lid.set(l.id, layerId({ ink: 'L', text: 'T', frame3d: 'F', shape: 'S', wild: 'W' }[l.kind] || 'M'));
+  for (const g of o.groups) { const c = { ...g, id: gid.get(g.id), name: was.has(g.parent) ? g.name : (g.name + ' copy').slice(0, 40) }; if (was.has(g.parent)) c.parent = gid.get(g.parent); else if (parent) c.parent = parent; else delete c.parent; lmShift(c, shift, shift); groupList().push(c); }
+  const out = o.layers.map(l => {
+    const c = { ...l, id: lid.get(l.id), ...(l.cells ? { cells: new Set(l.cells) } : {}) };
+    if (was.has(l.group)) c.group = gid.get(l.group); else { c.name = (l.name + ' copy').slice(0, 40); if (parent) c.group = parent; else delete c.group; }
+    for (const k of ['plane', 'behind', 'occlude']) if (c[k] && lid.has(c[k].layer)) c[k] = { ...c[k], layer: lid.get(c[k].layer) };
+    if (shift) { if (isBox(c)) { c.x += shift; c.y += shift; } else if (!isEmpty(c)) shiftGlyph(c, shift, shift); else lmShift(c, shift, shift); }
+    return c;
+  });
+  font.design.layers.splice(at, 0, ...out);
+  groupsTogether();
+  const g = o.groups.find(x => !was.has(x.parent)), one = g && o.layers.every(l => l.group && was.has(l.group)) && o.groups.filter(x => !was.has(x.parent)).length === 1;
+  if (one) selectGroup(gid.get(g.id)); else msSet(out.map(l => l.id));
+  renderLayers(); draw(); scheduleSave();
+}
+function copyLayers() {
+  const ls = selLayers(), ids = new Set(ls.map(l => l.id)), gs = groupList().filter(g => { const k = groupLayers(g.id); return k.length && k.every(l => ids.has(l.id)); });
+  layersClip = { json: JSON.stringify(layersOut(ls, gs)), n: 0 };
+  clipOurs = true; layerClip = null;
+  toast(`Copied ${ls.length} layers`);
+}
+function pasteLayers() {
+  const g = currentGroup(), sel = selLayers(), top = sel[sel.length - 1], p = g ? g.parent : top && top.group;
+  checkpoint();
+  layersIn(JSON.parse(layersClip.json), top ? font.design.layers.indexOf(top) + 1 : font.design.layers.length, p, ++layersClip.n);
+  moveToolFor();
+}
+
+/* ---------------- drawing the tree ---------------- */
+// the whole of what is under m is replaced, a part at a time: c = c·(1 − m) + S·m, m the mask times a
+function groupLerp(c, S, a, mask, opaque) {
+  const s = S.getContext('2d');
+  if (mask) { s.save(); s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'destination-in'; s.globalAlpha = 1; s.filter = 'none'; s.drawImage(mask, 0, 0); s.restore(); }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.shadowColor = 'transparent'; c.globalAlpha = a;
+  if (opaque) { c.globalCompositeOperation = 'source-over'; c.drawImage(S, 0, 0); }
+  else {
+    c.globalCompositeOperation = 'destination-out';
+    if (mask) c.drawImage(mask, 0, 0); else { c.fillStyle = '#000'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); }
+    c.globalCompositeOperation = 'lighter'; c.drawImage(S, 0, 0);
+  }
+  c.restore();
+}
+// one group (it: { g, items }) and the layers clipped to it, for drawItems (app-design.js). o.flat(g): draw it as if it
+// were no group (only some of its layers are being merged)
+function drawGroup(c, it, clips, o) {
+  const g = it.g;
+  if (!g.visible || !c.canvas.width || !c.canvas.height || !treeLayers(it).some(l => l.visible && (!o.only || l.board === o.only) && (!o.keep || o.keep.has(l.id)) && (!o.vr || l.adjust || layerInView(l, o.vr)))) return false;
+  const mask = maskOn(g), pass = !g.blend, flat = o.flat && o.flat(g);
+  if (flat || (pass && g.opacity >= 1 && !mask && !clips.length)) return drawItems(c, it.items, o);
+  const S = scratchFor(c, 0);
+  let moving = false;
+  if (pass && !clips.length) {
+    S.save(); S.setTransform(1, 0, 0, 1, 0, 0); S.drawImage(c.canvas, 0, 0); S.restore();
+    moving = drawItems(S, it.items, o);
+    groupLerp(c, S.canvas, g.opacity, mask ? maskCanvas(c, g, o.forExport) : null, o.opaque);
+    return moving;
+  }
+  moving = drawItems(S, it.items, { ...o, opaque: false });
+  if (mask) { S.save(); S.setTransform(1, 0, 0, 1, 0, 0); S.globalCompositeOperation = 'destination-in'; S.drawImage(maskCanvas(c, g, o.forExport), 0, 0); S.restore(); }
+  for (const l of clips) if (drawClipped(S, l, o.forExport)) moving = true;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.globalAlpha *= g.opacity; c.globalCompositeOperation = g.blend || 'source-over';
+  c.drawImage(S.canvas, 0, 0);
+  c.restore();
+  return moving;
+}
+// a layer clipped to what is on g already, with its own blend (its blend with what it is clipped to; never past it)
+function drawClipped(g, l, forExport) {
+  if (l.adjust) { adjustPaint(g, l, forExport); return false; }
+  let moving;
+  if (!l.blend || l.blend === 'source-over') {
+    g.save(); g.globalCompositeOperation = 'source-atop';
+    moving = paintLayer(g, l, forExport);
+    g.restore();
+    return moving;
+  }
+  const t = scratchFor(g, 2);
+  t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.drawImage(g.canvas, 0, 0); t.restore();
+  t.save(); t.globalCompositeOperation = l.blend; moving = paintLayer(t, l, forExport); t.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(t.canvas, 0, 0); g.restore();
+  return moving;
+}
+// what a layer is told to be drawn by the order of groups: does any group want more than its layers one by one?
+const groupsPlain = () => !(font.design.groups || []).some(g => g.visible && (g.blend || g.opacity < 1 || maskOn(g)));
+
+/* ---------------- the Layers window: group rows, indents, drops ---------------- */
+const GR_CARET = '<path d="M5.5 3.5L10.5 8l-5 4.5"/>', GR_FOLDER = '<path d="M1.8 4.2a1 1 0 011-1h3.4l1.4 1.6h5.6a1 1 0 011 1v6a1 1 0 01-1 1H2.8a1 1 0 01-1-1z"/>';
+const groupOpen = l => groupChain(l).every(g => g.open);      // its row shows (no group it is in is folded)
+const lyShown = () => font.design.layers.filter(l => !l.group || groupOpen(l));
+// renderLayers asks, going down the list: the group rows that come before layer l, given the groups shown so far
+function groupRowsFor(l, seen) {
+  const out = [];
+  if (!l.group) return out;
+  for (const g of groupChain(l)) { if (!seen.has(g.id)) { seen.add(g.id); out.push(g); } if (!g.open) break; }
+  return out.map(g => groupRow(g));
+}
+const groupDepth = x => groupChain(x).length;
+function groupRow(g) {
+  const on = currentGroup() === g, ls = groupLayers(g.id), locked = ls.length > 0 && ls.every(l => l.locked);
+  const row = mk('div', { className: 'ly-grp' + (on ? ' on' : '') + (g.visible ? '' : ' off'), draggable: true });
+  row.dataset.group = g.id;
+  row.style.setProperty('--gd', groupDepth(g));
+  if (ls[0] && boardOf(ls[0])) row.classList.add('ly-in');
+  const btn = (svg, title, run, cls = '') => { const b = mk('button', { className: 'ly-btn ' + cls, type: 'button', title, innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>` }); b.setAttribute('aria-label', title); b.onclick = ev => { ev.stopPropagation(); run(ev); }; return b; };
+  const fold = btn(GR_CARET, g.open ? 'Fold the group (Alt: and those in it)' : 'Unfold the group (Alt: and those in it)', ev => { const to = !g.open; for (const x of ev.altKey ? groupList().filter(x => x === g || groupChain(x).includes(g)) : [g]) x.open = to; renderLayers(); scheduleSave(); }, 'ly-fold' + (g.open ? ' open' : ''));
+  const eye = btn(LY_ICONS[g.visible ? 'eye' : 'eyeOff'], g.visible ? 'Hide group' : 'Show group', () => groupToggle(g));
+  const name = mk('span', { className: 'ly-name', textContent: g.name, title: `Group of ${ls.length} (double-click to rename)`, tabIndex: 0 });
+  name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', on ? 'true' : 'false'); name.setAttribute('aria-label', g.name + ', group' + (g.visible ? '' : ', hidden'));
+  name.ondblclick = ev => { ev.stopPropagation(); groupRename(g, name); };
+  name.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectGroup(g.id); }
+    else if (ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); groupRename(g, name); }
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); ev.stopPropagation(); g.open = ev.key === 'ArrowRight'; renderLayers(); lyList.querySelector(`.ly-grp[data-group="${g.id}"] .ly-name`)?.focus(); }
+    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const names = [...lyList.querySelectorAll('.ly-name')], to = names[names.indexOf(name) + (ev.key === 'ArrowDown' ? 1 : -1)]; ev.preventDefault(); ev.stopPropagation(); if (to) to.focus(); }
+  });
+  row.append(eye, fold, mk('span', { className: 'ly-folder', innerHTML: `<svg viewBox="0 0 16 16">${GR_FOLDER}</svg>` }));
+  if (g.userMask) row.append(lmThumb(g));
+  row.append(name);
+  if (g.opacity < 0.995) row.append(mk('span', { className: 'ly-op set', textContent: Math.round(g.opacity * 100) + '%', title: 'Group opacity (change it at the top of Layers)' }));
+  row.append(btn(LY_ICONS.dup, 'Duplicate group', () => duplicateGroup(g.id), 'ly-act'), btn(LY_ICONS.trash, 'Delete group and its layers', () => groupDelete(g), 'ly-act'),
+    btn(LY_ICONS[locked ? 'lock' : 'unlock'], locked ? 'Unlock the group’s layers' : 'Lock the group’s layers', () => groupLock(g), locked ? 'locked' : ''));
+  row.onclick = ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { msSet([...new Set([...(msIds().length ? msIds() : [currentLayer().id]), ...ls.map(l => l.id)])]); return; } selectGroup(g.id); };
+  row.oncontextmenu = ev => { ev.preventDefault(); if (!(ls.length && msIds().includes(ls[0].id))) selectGroup(g.id); layerMenu(ev.clientX, ev.clientY); };
+  row.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/x-typegen-layer', 'group:' + g.id); ev.dataTransfer.effectAllowed = 'move'; row.classList.add('dragging'); });
+  row.addEventListener('dragend', () => row.classList.remove('dragging'));
+  // dropped on the upper third: above the group; on the rest: into it, on top
+  const where = ev => { const r = row.getBoundingClientRect(); return ev.clientY < r.top + r.height / 3 ? 'above' : 'in'; };
+  row.addEventListener('dragover', ev => { if (![...ev.dataTransfer.types].includes('text/x-typegen-layer')) return; ev.preventDefault(); const w = where(ev); row.classList.toggle('drop-above', w === 'above'); row.classList.toggle('drop-in', w === 'in'); });
+  row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-in'));
+  row.addEventListener('drop', ev => {
+    const id = ev.dataTransfer.getData('text/x-typegen-layer');
+    if (!id) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const top = groupLayers(g.id).pop(), w = where(ev);
+    lyDrop(id, w === 'above' ? g.parent || null : g.id, top, true);
+  });
+  return row;
+}
+function groupRename(g, el) {
+  const input = mk('input', { className: 'ly-rename', value: g.name, maxLength: 40 });
+  input.setAttribute('aria-label', 'Group name');
+  el.closest('.ly-grp').draggable = false;
+  el.replaceWith(input); input.focus(); input.select();
+  let done = false;
+  const finish = keep => { if (done) return; done = true; const v = input.value.trim(), now = groupById(g.id); if (keep && v && now && v !== now.name) { checkpoint(); now.name = v; scheduleSave(); } if (input.isConnected) input.replaceWith(el); renderLayers(); };
+  input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+  input.addEventListener('blur', () => finish(true)); input.addEventListener('click', ev => ev.stopPropagation());
+}
+function groupDelete(g) { selectGroup(g.id); deleteLayer(currentLayer().id); }
+// What was dragged in Layers, put in group `to` (null: none) next to layer `by` (above it, or below). what: a layer id
+// (with several selected: all of them) or 'group:<id>'
+function lyDrop(what, to, by, above) {
+  const all = font.design.layers, gid = what.startsWith('group:') ? what.slice(6) : null, g = gid && groupById(gid);
+  if (gid && (!g || to === gid || (to && groupChain(groupById(to)).some(x => x.id === gid)))) return;      // (never into itself)
+  const ids = gid ? groupLayers(gid).map(l => l.id) : msIds().includes(what) ? msIds() : [what], set = new Set(ids), ls = all.filter(l => set.has(l.id));
+  if (!ls.length) return;
+  const before = JSON.stringify([all.map(l => [l.id, l.group]), groupList().map(x => [x.id, x.parent])]), step = serialize();
+  let at = all.indexOf(by) + (above ? 1 : 0);
+  at -= all.slice(0, at).filter(l => set.has(l.id)).length;
+  const rest = all.filter(l => !set.has(l.id));
+  all.splice(0, all.length, ...rest.slice(0, at), ...ls, ...rest.slice(at));
+  if (g) { if (to) g.parent = to; else delete g.parent; }
+  else {
+    // (several dragged: a group wholly among them goes as it is, unless it is where they are dropped)
+    const within = new Set(to ? [to, ...groupChain(groupById(to)).map(x => x.id)] : []);
+    const whole = ls.map(l => (ls.length > 1 && groupChain(l).find(x => !within.has(x.id) && groupLayers(x.id).every(y => set.has(y.id)))) || null);
+    ls.forEach((l, i) => { const x = whole[i] || l, k = whole[i] ? 'parent' : 'group'; if (to) x[k] = to; else delete x[k]; });
+  }
+  groupsTogether();
+  if (before === JSON.stringify([all.map(l => [l.id, l.group]), groupList().map(x => [x.id, x.parent])])) return;
+  fxRev++; hist.push(step); fut.length = 0; histTrim(); syncUndo();
+  if (g) grpSel = gid;
+  renderLayers(); draw(); scheduleSave();
+}
+
+/* ----- the head of the Layers window: mask, adjustment, group ----- */
+{
+  const foot = (id, title, svg, run) => { const b = mk('button', { id, className: 'icon-btn', type: 'button', title, innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>` }); b.setAttribute('aria-label', title); b.onclick = run; $('#lyPlace').before(b); return b; };
+  foot('lyMask', 'Add layer mask: hide parts by painting (Alt: start all hidden)', LM_ICON, ev => lmAdd(lmTarget(), ev.altKey ? 'hide' : 'reveal'));
+  foot('lyAdj', 'New adjustment layer', ADJ_ICON, ev => { if (justClosed('adjMenu')) return; const r = ev.currentTarget.getBoundingClientRect(); openPop(adjustMenuItems(), r.right - 200, r.bottom + 4, false, 'adjMenu'); });
+  foot('lyGroup', 'Group the selected layers (Ctrl G)', GR_FOLDER, () => groupSelected());
+}
+
+/* ----- blend, opacity, clipping at the top of Layers: for all that is selected, or the group ----- */
+renderLyTop = function () {
+  const g = currentGroup(), l = currentLayer(), all = () => (msIds().length ? msLayers() : [currentLayer()]);
+  if (g) {
+    lyTop.replaceChildren(
+      pSelect('blend', 'Blend mode of the group', [['passThrough', 'Pass Through'], ...BLENDS], () => g.blend || 'passThrough', v => { const x = groupById(g.id); if (v === 'passThrough') delete x.blend; else x.blend = v; }),
+      pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(g.opacity * 100), v => { const x = groupById(g.id); if (x) x.opacity = v / 100; }, pct));
+    return;
+  }
+  const bottom = layerIndex(l.id) === 0;
+  lyTop.replaceChildren(
+    pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { for (const x of all()) if (v === 'source-over') delete x.blend; else x.blend = v; }),
+    pSlider('opacity', 'Opacity', 0, 100, 1, () => Math.round(l.opacity * 100), v => { for (const x of all()) x.opacity = v / 100; }, pct),
+    pToggle('clip', 'Clip to the layer below: show only inside it (a picture, GIF or video inside your lettering)', () => !!l.clip, v => { for (const x of all()) if (v) x.clip = true; else delete x.clip; }, bottom));
+};
+
+/* ---------------- merge, stamp, rasterize ---------------- */
+// the named layers as they show together, on nothing: { canvas, x, y, w, h (units) } cut to their pixels, or null. A group
+// only partly among them adds nothing of its own; a layer clipped to one that is not among them is drawn whole
+function layersPicture(ids) {
+  const keep = new Set(ids), ls = font.design.layers.filter(l => keep.has(l.id) && l.visible);
+  if (!ls.length) return null;
+  const all = font.design.layers, noclip = new Set();
+  for (const l of ls) if (l.clip) { let i = all.indexOf(l) - 1; while (i > 0 && all[i].clip) i--; if (i < 0 || !keep.has(all[i].id)) noclip.add(l.id); }
+  const full = new Map();
+  const flat = g => { if (!full.has(g.id)) full.set(g.id, groupLayers(g.id).every(l => keep.has(l.id))); return !full.get(g.id); };
+  const o = { forExport: true, keep, noclip, flat, opaque: false };
+  let b = null, native = Z100 * 2;
+  for (const l of ls) {
+    const r = l.adjust ? null : fxBoundsOf(l) || layerBounds(l);
+    if (!r) continue;
+    const m = layerReach(l) + 0.2, q = [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
+    b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q;
+    if (l.kind === 'media' && l.media.pw) native = Math.max(native, l.media.pw / Math.max(l.w, 1e-3));      // (never fewer pixels than a picture came with)
+  }
+  if (!b) return null;
+  const paint = (r, ppu) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil((r[2] - r[0]) * ppu)); c.height = Math.max(1, Math.ceil((r[3] - r[1]) * ppu));
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
+    drawItems(g, layerTree(), o);
+    return c;
+  };
+  const cut = c => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+  };
+  // first small, to find what it covers; then at full size, only there
+  const p0 = Math.min(native, 600 / Math.max(b[2] - b[0], b[3] - b[1])), e0 = cut(paint(b, p0));
+  if (!e0) return null;
+  const r = [b[0] + (e0[0] - 2) / p0, b[1] + (e0[1] - 2) / p0, b[0] + (e0[2] + 2) / p0, b[1] + (e0[3] + 2) / p0], w = r[2] - r[0], h = r[3] - r[1];
+  const ppu = Math.min(native, 12000 / Math.max(w, h), Math.sqrt(50e6 / (w * h))), c = paint(r, ppu), e = cut(c);
+  if (!e) return null;
+  const out = document.createElement('canvas'); out.width = e[2] - e[0]; out.height = e[3] - e[1];
+  out.getContext('2d').drawImage(c, -e[0], -e[1]);
+  return { canvas: out, x: r[0] + e[0] / ppu, y: r[1] + e[1] / ppu, w: out.width / ppu, h: out.height / ppu };
+}
+async function pictureLayer(pic, name) {
+  const blob = await new Promise(r => pic.canvas.toBlob(r, 'image/png'));
+  if (!blob) throw new Error('a picture there blocks reading it');
+  const file = new File([blob], name.slice(0, 36) + '.png', { type: 'image/png' }), e = await decodeMedia(file, 'image', file.name), id = layerId('m');
+  Object.assign(e, { status: 'ready', blob: file });
+  MEDIA.set(id, e);
+  mediaPut(id, { blob: file, name: file.name, kind: 'image' }).catch(() => toast('Shown but not kept for next time: browser storage is full or turned off'));
+  return { id: layerId('M'), kind: 'media', name, visible: true, locked: false, opacity: 1, paused: false, media: { id, type: 'image', name: file.name, pw: e.pw, ph: e.ph }, x: pic.x, y: pic.y, w: pic.w, h: pic.h };
+}
+// drawings with one plain look and nothing that cuts what is under it: merged as drawings, still editable
+const plainInk = l => l.kind === 'ink' && !l.adjust && l.visible && l.opacity >= 1 && !l.blend && !l.clip && !l.userMask && !l.growth && !l.wildLook && !l.behind && !l.plane && !lyHasFx(l) && fxFill(l) >= 1;
+const inkCuts = l => l.strokes.some(s => s.neg || s.kind === 'carve') || l.paths.some(p => p.cut);
+function finishMerge(gone, put, at) {
+  const d = font.design, set = new Set(gone.map(l => l.id));
+  if (put) d.layers.splice(at, 0, put);
+  d.layers = d.layers.filter(l => l === put || !set.has(l.id));
+  if (!d.layers.some(l => l.kind === 'ink' && !l.adjust)) d.layers.splice(put ? d.layers.indexOf(put) + 1 : 0, 0, { ...newInkLayer(layerName('ink')), ...(put && put.board ? { board: put.board } : {}) });      // a canvas keeps one drawing layer to draw on
+  if (!layerById(d.active)) d.active = d.layers.filter(l => l.kind === 'ink' && !l.adjust).pop().id;
+  if (designSel && !layerById(designSel)) designSel = null;
+  grpSel = null; MS = new Set();
+  groupsTogether();
+  if (put) { if (isBox(put)) moveToolFor(); selectLayer(put.id); }
+  renderLayers(); draw(); scheduleSave();
+}
+let mergeBusy = false;
+async function mergeLayers(ls, name) {
+  if (mergeBusy) return null;
+  if (ls.length < 2 && !ls.some(l => l)) return null;
+  if (ls.some(l => l.locked)) { toast('A locked layer is among them: unlock it to merge'); return null; }
+  const top = ls[ls.length - 1];
+  if (ls.length > 1 && ls.every(plainInk) && ls.every(l => (l.color || '#111111') === (ls[0].color || '#111111')) && !ls.slice(1).some(inkCuts)) {
+    checkpoint();
+    const put = { ...top, id: layerId('L'), name: name || top.name, cells: new Set(ls.flatMap(l => [...l.cells])), strokes: ls.flatMap(l => l.strokes), paths: ls.flatMap(l => l.paths) };
+    for (const k in put) if (k[0] === '_') delete put[k];
+    finishMerge(ls, put, font.design.layers.indexOf(top) + 1);
+    toast(`Merged ${ls.length} drawings`);
+    return put;
+  }
+  mergeBusy = true;
+  try {
+    const single = ls.length === 1 ? ls[0] : null, o0 = single && single.opacity;
+    let pic;
+    try { if (single) single.opacity = 1; pic = layersPicture(ls.map(l => l.id)); } finally { if (single) single.opacity = o0; }
+    if (!pic) { toast('Nothing to merge: those layers show nothing'); return null; }
+    const put = await pictureLayer(pic, name || top.name);
+    if (!ls.every(l => font.design.layers.includes(l))) return null;      // (undone, or another project, meanwhile)
+    checkpoint();
+    if (single) { put.opacity = o0; for (const k of ['blend', 'clip']) if (single[k] !== undefined) put[k] = single[k]; }
+    if (top.group) { const set = new Set(ls.map(l => l.id)), ch = groupChain(top); const g = ch.reverse().find(x => !groupLayers(x.id).every(l => set.has(l.id))); if (single) put.group = top.group; else if (g) put.group = g.id; }
+    if (top.board) put.board = top.board;
+    finishMerge(ls, put, font.design.layers.indexOf(top) + 1);
+    toast(single ? `“${put.name}” is a picture now` : `Merged ${ls.length} layers`);
+    return put;
+  } catch (e) { toast('Could not merge them: ' + (e && e.message || e)); return null; } finally { mergeBusy = false; }
+}
+// Merge (Ctrl E with several selected, or a group); Merge Down with one
+function mergeSelected() {
+  const g = currentGroup(), ls = selLayers();
+  if (g || ls.length > 1) return mergeLayers(ls, g ? g.name : undefined);
+  const all = font.design.layers, i = all.indexOf(ls[0]), below = all.slice(0, i).reverse().find(l => l.visible && l.group === ls[0].group && l.board === ls[0].board);
+  if (!below) return toast('There is no visible layer below to merge with');
+  return mergeLayers([below, ls[0]], below.name);
+}
+const boardHere = () => { const b = typeof selBoard === 'function' && selBoard(), l = currentLayer(); return b ? b.id : l && l.board; };
+const visibleHere = () => { const b = boardHere(); return font.design.layers.filter(l => l.visible && (b ? l.board === b : !l.board || !(font.design.boards || []).length)); };
+async function mergeVisible() { const ls = visibleHere(); if (ls.length < 2) return toast('Only one layer is visible'); return mergeLayers(ls, 'Merged'); }
+// everything seen, as one new picture on top, nothing else changed
+async function stampVisible() {
+  const ls = visibleHere();
+  if (mergeBusy || !ls.length) return;
+  mergeBusy = true;
+  try {
+    const pic = layersPicture(ls.map(l => l.id));
+    if (!pic) return toast('Nothing is visible to stamp');
+    const put = await pictureLayer(pic, 'Stamp'), top = ls[ls.length - 1];
+    if (!font.design.layers.includes(top)) return;
+    checkpoint();
+    if (top.board) put.board = top.board;
+    finishMerge([], put, font.design.layers.indexOf(top) + 1);
+  } catch (e) { toast('Could not stamp it: ' + (e && e.message || e)); } finally { mergeBusy = false; }
+}
+async function rasterizeLayer(id, say) {
+  const l = layerById(id);
+  if (!l || l.adjust) return null;
+  const nl = await mergeLayers([l]);
+  if (nl && say) toast(say);
+  return nl;
+}
+
+/* ---------------- arrange ---------------- */
+// how: 'front' | 'forward' | 'backward' | 'back': among the layers and groups beside it (in its group, on its artboard)
+function arrangeSel(how) {
+  const g = currentGroup(), ls = selLayers(), set = new Set(ls.map(l => l.id)), tree = layerTree();
+  const find = items => { for (const it of items) { if (it.items) { if (g ? it.g === g : false) return items; const r = find(it.items); if (r) return r; } else if (!g && set.has(it.id)) return items; } return null; };
+  const list = find(tree === font.design.layers ? tree.slice() : tree);
+  if (!list) return;
+  const mine = it => (it.items ? treeLayers(it).every(l => set.has(l.id)) : set.has(it.id)), boardOfIt = it => treeLayers(it)[0].board;
+  const bd = boardOfIt(list.find(mine)), at = list.map((it, i) => i).filter(i => boardOfIt(list[i]) === bd), seq = at.map(i => list[i]);      // (an artboard's layers among themselves)
+  const was = seq.slice();
+  if (how === 'front') seq.sort((a, b) => mine(a) - mine(b));
+  else if (how === 'back') seq.sort((a, b) => mine(b) - mine(a));
+  else if (how === 'forward') { for (let i = seq.length - 2; i >= 0; i--) if (mine(seq[i]) && !mine(seq[i + 1])) [seq[i], seq[i + 1]] = [seq[i + 1], seq[i]]; }
+  else for (let i = 1; i < seq.length; i++) if (mine(seq[i]) && !mine(seq[i - 1])) [seq[i], seq[i - 1]] = [seq[i - 1], seq[i]];
+  if (seq.every((x, i) => x === was[i])) return;
+  checkpoint();
+  at.forEach((i, k) => { list[i] = seq[k]; });
+  const flat = items => items.flatMap(it => (it.items ? flat(it.items) : [it])), root = tree === font.design.layers ? list : tree;
+  font.design.layers.splice(0, font.design.layers.length, ...flat(root));
+  renderLayers(); draw(); scheduleSave();
+}
+$('#lyUp').onclick = () => arrangeSel('forward');
+$('#lyDown').onclick = () => arrangeSel('backward');
+
+/* ---------------- move, align, distribute ---------------- */
+// the layers moved (no undo step of its own), with the masks of groups that move whole
+function shiftLayers(ls, dx, dy) {
+  for (const l of ls) {
+    if (isBox(l)) { l.x += dx; l.y += dy; }
+    else if (isEmpty(l)) lmShift(l, dx, dy);
+    else { if (l.cells.size) { dx = Math.round(dx); dy = Math.round(dy); } shiftGlyph(l, dx, dy, { cells: [...l.cells], strokes: l.strokes, paths: l.paths }); designCache.delete(l); }
+  }
+  groupsMoved(ls, dx, dy);
+}
+function groupsMoved(ls, dx, dy) {
+  if (!font.design.groups || !(dx || dy)) return;
+  const set = new Set(ls.map(l => l.id));
+  for (const g of font.design.groups) if (g.userMask && groupLayers(g.id).every(l => set.has(l.id))) lmShift(g, dx, dy);
+}
+// app-multisel.js, once a drag or an arrow has moved these ids: what has no ink to carry its mask, and the groups
+function groupsAfterMove(ids, dx, dy) {
+  const ls = ids.map(layerById).filter(Boolean);
+  for (const l of ls) if (l.kind === 'ink' && isEmpty(l)) lmShift(l, dx, dy);
+  groupsMoved(ls, dx, dy);
+}
+// what is aligned: a group wholly selected counts as one thing
+function selUnits() {
+  const ls = selLayers().filter(l => !l.locked && layerBounds(l)), set = new Set(selLayers().map(l => l.id)), out = new Map(), cur = currentGroup();
+  for (const l of ls) {
+    const g = groupChain(l).find(x => x !== cur && !(cur && groupChain(cur).includes(x)) && groupLayers(x.id).every(y => set.has(y.id)));
+    const k = g ? g.id : l.id;
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push(l);
+  }
+  return [...out.values()].map(a => ({ ls: a, b: boundsOf(a) }));
+}
+function alignSel(how) {
+  let us = selUnits(), box;
+  if (!us.length) return;
+  if (us.length === 1 || currentGroup() && us.length === 1) { const b = boardOf(us[0].ls[0]); if (!b) return toast('Select two or more layers to align, or a layer on an artboard'); box = [b.x, b.y, b.x + b.w, b.y + b.h]; }
+  else box = us.reduce((a, u) => [Math.min(a[0], u.b[0]), Math.min(a[1], u.b[1]), Math.max(a[2], u.b[2]), Math.max(a[3], u.b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  checkpoint();
+  for (const u of us) {
+    const b = u.b, dx = how === 'left' ? box[0] - b[0] : how === 'right' ? box[2] - b[2] : how === 'centre' ? (box[0] + box[2] - b[0] - b[2]) / 2 : 0, dy = how === 'top' ? box[1] - b[1] : how === 'bottom' ? box[3] - b[3] : how === 'middle' ? (box[1] + box[3] - b[1] - b[3]) / 2 : 0;
+    if (dx || dy) shiftLayers(u.ls, dx, dy);
+  }
+  if (typeof adoptLayers === 'function') adoptLayers();
+  draw(); layersSoon(); scheduleSave();
+}
+// axis 'x' | 'y', space: equal gaps between them, else equal steps between their middles
+function distributeSel(axis, space) {
+  const us = selUnits(), i = axis === 'x' ? 0 : 1, mid = u => (u.b[i] + u.b[i + 2]) / 2;
+  if (us.length < 3) return toast('Select three or more layers to distribute');
+  checkpoint();
+  us.sort((a, b) => mid(a) - mid(b));
+  const n = us.length, move = (u, d) => { if (Math.abs(d) > 1e-9) shiftLayers(u.ls, i ? 0 : d, i ? d : 0); };
+  if (space) {
+    const lo = Math.min(...us.map(u => u.b[i])), hi = Math.max(...us.map(u => u.b[i + 2])), gap = (hi - lo - us.reduce((s, u) => s + u.b[i + 2] - u.b[i], 0)) / (n - 1);
+    let at = lo;
+    for (const u of us) { move(u, at - u.b[i]); at += u.b[i + 2] - u.b[i] + gap; }
+  } else { const a = mid(us[0]), z = mid(us[n - 1]); us.forEach((u, k) => move(u, a + (z - a) * k / (n - 1) - mid(u))); }
+  if (typeof adoptLayers === 'function') adoptLayers();
+  draw(); layersSoon(); scheduleSave();
+}
+const AL_ICONS = { left: '<path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9.5h5V12H5z"/>', centre: '<path d="M8 2v2.5M8 7v2.5M8 12v2M3.5 4.5h9V7h-9zM5 9.5h6V12H5z"/>', right: '<path d="M13.5 2v12M3 4.5h8v2.5H3zM6 9.5h5V12H6z"/>',
+  top: '<path d="M2 2.5h12M4.5 5v8h2.5V5zM9.5 5v5H12V5z"/>', middle: '<path d="M2 8h2.5M7 8h2.5M12 8h2M4.5 3.5v9H7v-9zM9.5 5v6H12V5z"/>', bottom: '<path d="M2 13.5h12M4.5 3v8h2.5V3zM9.5 6v5H12V6z"/>',
+  dx: '<path d="M2.5 2v12M13.5 2v12M6.5 4.5h3v7h-3z"/>', dy: '<path d="M2 2.5h12M2 13.5h12M4.5 6.5h7v3h-7z"/>' };
+const ALIGNS = [['left', 'Align left edges'], ['centre', 'Align horizontal centres'], ['right', 'Align right edges'], ['top', 'Align top edges'], ['middle', 'Align vertical centres'], ['bottom', 'Align bottom edges']];
+// the options bar with several layers selected and the Move tool: align, distribute. true: shown
+function alignBar() {
+  const on = designing() && tool === 'move' && (msIds().length > 1 || !!currentGroup());
+  tfBar.classList.toggle('al-bar', on);
+  if (!on) return false;
+  tfBar.hidden = false;
+  const n = selUnits().length, btn = (k, title, run, off) => { const b = mk('button', { className: 'ly-tog', type: 'button', title, disabled: !!off, innerHTML: `<svg viewBox="0 0 16 16">${AL_ICONS[k]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = title; return b; };
+  tfBar.replaceChildren(...ALIGNS.map(([k, t]) => btn(k, t, () => alignSel(k))), btn('dx', 'Distribute spacing across', () => distributeSel('x', true), n < 3), btn('dy', 'Distribute spacing down', () => distributeSel('y', true), n < 3));
+  return true;
+}
+
+/* ---------------- Free Transform of several layers (Ctrl T) ---------------- */
+// MT: { steps: the undo steps it has made, rot } while it is on: a box round them all; a corner scales them (Alt: from the
+// middle), outside a corner turns them (Shift: steps of 15), inside moves them. Enter keeps, Esc puts them back.
+let MT = null;
+function mtStart() {
+  if (!selUnits().length) return;
+  setTool('move');
+  MT = { ids: selLayers().map(l => l.id), from: hist.length };
+  draw();
+}
+function mtEnd(cancel) {
+  if (!MT) return;
+  const n = hist.length - MT.from;
+  MT = null;
+  if (cancel) for (let i = 0; i < n; i++) undo();
+  draw(); layersSoon();
+}
+function mtBox() {
+  if (!MT) return null;
+  const ids = selLayers().map(l => l.id);
+  if (!designing() || tool !== 'move' || textEd || ids.length !== MT.ids.length || !ids.every(id => MT.ids.includes(id))) { MT = null; return null; }
+  return boundsOf(selLayers().filter(l => !l.locked));
+}
+const mtCorners = b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
+// every layer as it was, so each step of a drag starts from it
+const mtTake = ls => ls.map(l => ({ l, s: JSON.parse(JSON.stringify({ x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot, size: l.size, bw: l.bw, bh: l.bh, warp: l.warp, userMask: l.kind === 'ink' ? l.userMask : undefined })), units: l.kind === 'text' ? textUnits(l) : null, c: isBox(l) ? tfCentre(l) : null, strokes: l.strokes, paths: l.paths }));
+// k: how much larger, deg: turned by, about c
+function mtApply(take, groups, k, deg, c) {
+  const a = deg * Math.PI / 180, co = Math.cos(a) * k, si = Math.sin(a) * k, at = (x, y) => [c[0] + co * (x - c[0]) - si * (y - c[1]), c[1] + si * (x - c[0]) + co * (y - c[1])], r4 = v => Math.round(v * 1e4) / 1e4;
+  for (const t of take) {
+    const l = t.l, s = t.s;
+    if (l.kind === 'ink') {
+      l.strokes = t.strokes.map(st => { const pts = st.pts.slice(); for (let i = 0; i + 1 < pts.length; i += 2) { const q = at(pts[i], pts[i + 1]); pts[i] = r4(q[0]); pts[i + 1] = r4(q[1]); } return { ...st, pts, ...(st.w != null ? { w: r4(st.w * k) } : {}) }; });
+      l.paths = t.paths.map(pt => ({ ...pt, ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}), ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])), ...(st.w != null ? { w: st.w * k } : {}) })) } : {}), ...(pt.grow ? { grow: growTagMap(pt.grow, at) } : {}),
+        nodes: pt.nodes.map(n => { const p = at(n.x, n.y), i = at(n.ix, n.iy), o = at(n.ox, n.oy); return { ...n, x: r4(p[0]), y: r4(p[1]), ix: r4(i[0]), iy: r4(i[1]), ox: r4(o[0]), oy: r4(o[1]) }; }) }));
+      if (s.userMask) { l.userMask = s.userMask; lmMap(l, at, k); }
+      delete l._tc;
+      designCache.delete(l);
+      continue;
+    }
+    const m = at(t.c[0], t.c[1]);
+    if (l.kind === 'text') { scaleText(l, { size: s.size, units: t.units }, k); if (s.bw) l.bw = s.bw * k; if (s.bh) l.bh = s.bh * k; }
+    else { l.w = s.w * k; l.h = s.h * k; }
+    if (s.warp) l.warp = s.warp.map(v => r4(v * k));
+    const rot = (((s.rot || 0) + deg) % 360 + 360) % 360;
+    if (rot > 1e-6) l.rot = Math.round(rot * 100) / 100; else delete l.rot;
+    const b = boxOf(l);
+    l.x = m[0] - b.w / 2; l.y = m[1] - b.h / 2;
+  }
+  for (const g of groups) { g.g.userMask = g.m; lmMap(g.g, at, k); }
+}
+addEventListener('pointerdown', e => {
+  if (!MT || e.target !== cv || e.button !== 0 || spaceDown || zoomKey || drag) return;
+  const b = mtBox();
+  if (!b) return;
+  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, cs = mtCorners(b), ds = cs.map(q => Math.hypot(q[0] - sx, q[1] - sy)), i = ds.indexOf(Math.min(...ds));
+  const inside = sx > cs[0][0] && sx < cs[2][0] && sy > cs[0][1] && sy < cs[2][1];
+  const mode = ds[i] <= 9 ? 'scale' : inside ? null : ds[i] <= 34 ? 'turn' : null;
+  if (!mode && !inside) return mtEnd(false);
+  if (!mode && selLayers().length < 2) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
+  if (!mode) { msMoveStart(gpos(e), e, selLayers()[0]); return; }      // (inside: moved together)
+  const ls = selLayers().filter(l => !l.locked);
+  if (ls.some(l => l.kind === 'ink' && l.cells.size)) return toast('A drawing with grid cells can only be moved: take it out of the selection');
+  checkpoint();
+  const ids = new Set(ls.map(l => l.id)), p = gpos(e);
+  drag = { k: 'mt', mode, i, b, at: [p.x, p.y], s0: [e.clientX, e.clientY], take: mtTake(ls), groups: (font.design.groups || []).filter(g => g.userMask && groupLayers(g.id).every(l => ids.has(l.id))).map(g => ({ g, m: g.userMask })), k1: 1, deg: 0 };
+}, true);
+addEventListener('pointermove', e => {
+  const d = drag;
+  if (!d || d.k !== 'mt') return;
+  e.stopImmediatePropagation();
+  const p = gpos(e), b = d.b, mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], corner = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  if (d.mode === 'scale') {
+    const c = e.altKey ? mid : corner[(d.i + 2) % 4], v = [corner[d.i][0] - c[0], corner[d.i][1] - c[1]], len = v[0] * v[0] + v[1] * v[1] || 1e-9;
+    d.k1 = Math.max(0.01, ((p.x - c[0]) * v[0] + (p.y - c[1]) * v[1]) / len);
+    mtApply(d.take, d.groups, d.k1, 0, c);
+  } else {
+    let deg = (Math.atan2(p.y - mid[1], p.x - mid[0]) - Math.atan2(d.at[1] - mid[1], d.at[0] - mid[0])) * 180 / Math.PI;
+    if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+    d.deg = deg;
+    mtApply(d.take, d.groups, 1, deg, mid);
+  }
+  drawSoon();
+}, true);
+function mtUp(e) {
+  if (!drag || drag.k !== 'mt') return;
+  e.stopImmediatePropagation();
+  const d = drag;
+  drag = null;
+  if (typeof flushDeferred === 'function') flushDeferred();
+  if (d.k1 === 1 && !d.deg) { hist.pop(); syncUndo(); return draw(); }
+  if (typeof adoptLayers === 'function') adoptLayers();
+  draw(); layersSoon(); scheduleSave();
+}
+addEventListener('pointerup', mtUp, true);
+addEventListener('pointercancel', mtUp, true);
+function mtDraw() {
+  const b = mtBox();
+  if (!b) return;
+  const cs = mtCorners(b), d = drag && drag.k === 'mt' ? drag : null;
+  ctx.save();
+  ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.strokeRect(cs[0][0], cs[0][1], cs[2][0] - cs[0][0], cs[2][1] - cs[0][1]);
+  ctx.lineWidth = 1; ctx.fillStyle = '#fff';
+  for (const [x, y] of cs) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  const text = d ? (d.mode === 'scale' ? Math.round(d.k1 * 1000) / 10 + '%' : Math.round(d.deg * 10) / 10 + '°') : `${Math.round((b[2] - b[0]) * Z100)} × ${Math.round((b[3] - b[1]) * Z100)}`;
+  ctx.font = '600 11px Inter, system-ui, sans-serif';
+  const w = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round((cs[0][0] + cs[2][0]) / 2 - w / 2), y = Math.round(cs[2][1] + 10);
+  ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 9.5);
+  ctx.restore();
+}
+
+/* ---------------- the Layer menu, and its keys ---------------- */
+function layerMenuItems(short) {
+  if (!designing()) return [];
+  const g = currentGroup(), ls = selLayers(), l = currentLayer(), n = ls.length, many = n > 1 || !!g, o = lmTarget(), m = o && o.userMask, ing = g || groupById(l.group);
+  const sub = items => ev => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); };
+  const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && layerIndex(ls[0].id) > 0;
+  return [
+    !short && { label: 'New layer', kbd: 'Ctrl Shift N', run: addInkLayer },
+    !short && { label: 'New adjustment layer', more: true, run: sub(adjustMenuItems()) },
+    { label: g ? 'Duplicate group' : many ? `Duplicate ${n} layers` : 'Duplicate layer', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
+    { label: g ? 'Delete group and its layers' : many ? `Delete ${n} layers` : 'Delete layer', kbd: 'Del', danger: short, run: () => deleteLayer(l.id) },
+    'sep',
+    { label: 'Group layers', kbd: 'Ctrl G', run: groupSelected },
+    { label: 'Ungroup layers', kbd: 'Ctrl Shift G', disabled: !ing, run: ungroupSelected },
+    !short && { label: 'Select all layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
+    { label: hidden ? 'Show' : 'Hide', kbd: 'Ctrl ,', run: hideSel },
+    { label: locked ? 'Unlock' : 'Lock', kbd: 'Ctrl /', run: lockSel },
+    'sep',
+    !m && { label: 'Add layer mask: reveal all', run: () => lmAdd(o, 'reveal') },
+    !m && { label: 'Add layer mask: hide all', run: () => lmAdd(o, 'hide') },
+    m && { label: 'Layer mask', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => lmMenu(o, x, y), 0); } },
+    { label: ls.every(x => x.clip) ? 'Release clipping mask' : 'Create clipping mask', kbd: 'Ctrl Alt G', disabled: !clipOk, run: clipSel },
+    'sep',
+    { label: 'Arrange', more: true, run: sub([{ label: 'Bring to front', kbd: 'Ctrl Shift ]', run: () => arrangeSel('front') }, { label: 'Bring forward', kbd: 'Ctrl ]', run: () => arrangeSel('forward') }, { label: 'Send backward', kbd: 'Ctrl [', run: () => arrangeSel('backward') }, { label: 'Send to back', kbd: 'Ctrl Shift [', run: () => arrangeSel('back') }]) },
+    { label: many ? 'Align' : 'Align to artboard', more: true, disabled: !many && !boardOf(l), run: sub(ALIGNS.map(([k, t]) => ({ label: t, run: () => alignSel(k) }))) },
+    { label: 'Distribute', more: true, disabled: selUnits().length < 3, run: sub([{ label: 'Spacing across', run: () => distributeSel('x', true) }, { label: 'Spacing down', run: () => distributeSel('y', true) }, { label: 'Centres across', run: () => distributeSel('x') }, { label: 'Centres down', run: () => distributeSel('y') }]) },
+    many && { label: 'Free transform', kbd: 'Ctrl T', run: mtStart },
+    'sep',
+    { label: g ? 'Merge group' : many ? 'Merge layers' : 'Merge down', kbd: many ? 'Ctrl E' : undefined, run: () => mergeSelected() },
+    !short && { label: 'Merge visible', kbd: 'Ctrl Shift E', run: () => mergeVisible() },
+    !short && { label: 'Stamp visible', kbd: 'Ctrl Alt Shift E', run: () => stampVisible() },
+    !many && { label: 'Rasterize layer', disabled: !!l.adjust || (l.kind === 'media' && l.media.type === 'image' && !lyHasFx(l) && !l.userMask && !tfOn(l) && !warpOf(l) && !meshOf(l)), run: () => rasterizeLayer(l.id) },
+    many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },
+  ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));
+}
+function selectAllLayers() { const ls = font.design.layers.filter(l => l.visible && !l.locked && (!boardHere() || l.board === boardHere())); if (ls.length) { msSet(ls.map(l => l.id)); moveToolFor(); } }
+function hideSel() { const g = currentGroup(), ls = selLayers(); if (g) return groupToggle(g); setLayer(ls[0].id, { visible: ls.every(l => !l.visible) }); }
+function lockSel() { const g = currentGroup(), ls = selLayers(); if (g) return groupLock(g); setLayer(ls[0].id, { locked: !ls.every(l => l.locked) }); }
+function clipSel() {
+  const ls = selLayers(), off = ls.every(l => l.clip);
+  if (currentGroup() || layerIndex(ls[0].id) <= 0) return;
+  checkpoint();
+  for (const l of ls) if (off) delete l.clip; else l.clip = true;
+  renderLayers(); draw(); scheduleSave();
+}
+// Photoshop's keys (Default Keyboard Shortcuts), where Typegen had nothing on them. Ctrl E merges only with several layers
+// or a group selected: with one it is still the quick export
+addEventListener('keydown', e => {
+  if (!designing() || textEd || document.querySelector('dialog[open]')) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range'))) return;
+  if (typeof F3D !== 'undefined' && F3D) return;
+  if (typeof RT !== 'undefined' && RT) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), sh = e.shiftKey, al = e.altKey;
+  const run = f => { e.preventDefault(); e.stopImmediatePropagation(); if (typeof closeMenu === 'function') closeMenu(); closePop(); f(); };
+  if (!mod) {
+    if (MT && (k === 'enter' || k === 'escape')) return run(() => mtEnd(k === 'escape'));
+    if ((k === 'delete' || k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().length && (currentGroup() || currentLayer().adjust)) return run(() => deleteLayer(currentLayer().id));
+    return;
+  }
+  const many = msIds().length > 1 || !!currentGroup();
+  if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' || k === 'j' || /^Bracket/.test(e.code))) return;      // (strokes selected in a drawing: the keys are theirs, app-strokes.js)
+  if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);
+  if (k === 'g' && al && !sh) return run(clipSel);
+  if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));
+  if (k === 'n' && sh && !al) return run(addInkLayer);
+  if (k === 'a' && al && !sh) return run(selectAllLayers);
+  if (k === ',' && !sh && !al) return run(hideSel);
+  if (k === '/' && !sh && !al) return run(lockSel);
+  if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));
+  if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));
+  if (k === 'e' && sh && al) return run(stampVisible);
+  if (k === 'e' && sh && !al) return run(mergeVisible);
+  if (k === 'e' && !sh && !al && many) return run(mergeSelected);
+  if (k === 't' && !sh && !al && many) return run(mtStart);
+}, true);

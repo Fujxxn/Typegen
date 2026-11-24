@@ -117,7 +117,9 @@ async function rtKeep(st, canvas, suffix, keepMaps, change) {
     checkpoint();
     l.media = { ...l.media, id, name, pw: e.pw, ph: e.ph };
     if (!keepMaps) delete l.mask;        // (its parts were worked out on the old picture's pixels)
+    const was = l.userMask ? { ...l } : null;
     if (change) change(l);
+    if (was) lmCarry(was, l);            // (a crop: its layer mask stays where it was, app-layermask.js)
     maskVer++;
     propDone();
     announce(RT_NAMES[st.mode] + ' done');

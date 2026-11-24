@@ -559,6 +559,209 @@
         res.tracedForStroke = traced.join(',');
       } finally { buildContours = bc0; }
       res.ok = true; done();
+    } else if (scene === 'groups') {
+      // layer groups (app-groups.js): made, nested, hidden, faded, blended, folded, dragged, duplicated, ungrouped, deleted,
+      // saved; and a design of more than 200 layers surviving undo and reopening
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'groups: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      const L = id => T.design.layers.find(l => l.id === id), order = () => T.design.layers.filter(l => l.kind === 'shape').map(l => l.color).join();
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const px = (x, y) => { const ds = designSel, ms = MS; designSel = null; MS = new Set(); draw(); designSel = ds; MS = ms; return [...ctx.getImageData(Math.round((view.x + (x + 0.2) * view.z) * dpr), Math.round((view.y + (y + 0.2) * view.z) * dpr), 1, 1).data]; };
+      const near = (a, b, t = 3) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= t);
+      view.x = 120; view.y = 120; view.z = 20; T.setTool('move');
+      const r = box(0, 0, '#ff0000'), g = box(2, 2, '#00ff00'), b = box(12, 0, '#0000ff'); T.refresh(); renderLayers(); await wait(60);
+      const steps = T.hist.length;
+      msSet([r, g]); key('g', { ctrlKey: true }); await wait(40);
+      need(T.design.groups && T.design.groups.length === 1 && L(r).group === T.design.groups[0].id && L(g).group === L(r).group && !L(b).group, 'Ctrl G did not group the two: ' + JSON.stringify([T.design.groups, L(r).group, msIds(), T.design.layers.map(l => [l.id, l.group])]));
+      need(T.hist.length === steps + 1, 'grouping is not one undo step');
+      const G = () => T.design.groups[0];
+      need(currentGroup() === G() && lyList.querySelector('.ly-grp.on'), 'the new group is not the one selected');
+      need(order() === '#ff0000,#00ff00,#0000ff', 'the order changed: ' + order());
+      // it draws the same, then as one when it fades or blends
+      need(near(px(3, 3), [0, 255, 0]) && near(px(1, 1), [255, 0, 0]), 'a pass-through group changed the drawing: ' + px(3, 3));
+      G().opacity = 0.5; need(near(px(3, 3), [128, 255, 128]), 'at 50% the group shows through itself: ' + px(3, 3)); need(near(px(1, 1), [255, 128, 128]), 'group opacity: ' + px(1, 1));
+      G().opacity = 1; L(b).x = 1; L(b).y = 1; G().blend = 'multiply';
+      { const ls = T.design.layers; ls.unshift(ls.splice(ls.indexOf(L(b)), 1)[0]); }      // (blue goes under them)
+      need(near(px(3, 3), [0, 0, 0]) && near(px(1.5, 1.5), [0, 0, 0]), 'a multiply group did not multiply what is below: ' + px(3, 3)); need(near(px(5.5, 5.5), [0, 255, 0]), 'multiply on white: ' + px(5.5, 5.5));
+      delete G().blend;
+      // a clipped layer keeps its blend with what it is clipped to
+      const c = box(0, 0, '#808080', 6); L(c).clip = true; L(c).blend = 'multiply'; L(c).group = G().id;
+      need(near(px(5.5, 5.5), [0, 128, 0]) && near(px(0.5, 0.5), [255, 0, 0]), 'a clipped multiply layer: ' + [px(5.5, 5.5), px(0.5, 0.5)]); selectLayer(c); deleteLayer(c); await wait(30);
+      // hide / show through the members
+      groupToggle(G()); need(!L(r).visible && !L(g).visible && L(b).visible && !G().visible, 'hiding the group did not hide its layers'); need(near(px(2, 2), [0, 0, 255]), 'hidden layers show');
+      groupToggle(G()); need(L(r).visible && L(g).visible && !L(r).gHid, 'showing the group did not bring them back');
+      L(r).visible = false; groupToggle(G()); groupToggle(G()); need(!L(r).visible && L(g).visible, 'a layer hidden on its own came back with the group'); L(r).visible = true;
+      // fold, nest
+      renderLayers(); lyList.querySelector('.ly-grp .ly-fold').click(); await wait(30);
+      need(!lyList.querySelector('.ly-row[data-id="' + r + '"]') && lyList.querySelector('.ly-row[data-id="' + b + '"]'), 'a folded group still lists its layers');
+      selectLayer(b); need(lyList.querySelector('.ly-row[data-id="' + b + '"]').classList.contains('on'), 'selecting beside a folded group');
+      lyList.querySelector('.ly-grp .ly-fold').click(); await wait(30);
+      selectGroup(G().id); groupSelected(); await wait(30);
+      need(T.design.groups.length === 2 && G().parent === T.design.groups[1].id && groupDepth(L(r)) === 2, 'a group was not put in a group');
+      const rowGd = lyList.querySelector('.ly-row[data-id="' + r + '"]').style.getPropertyValue('--gd'); need(+rowGd === 2, 'the row is not indented twice: ' + rowGd);
+      // saved and read back
+      font = keepState(deserialize(serialize())); afterLoad(false); await wait(40);
+      need(T.design.groups.length === 2 && groupDepth(L(r)) === 2, 'the groups were not saved');
+      // drag: blue into the inner group, then out of it
+      lyDrop(b, G().id, L(g), true); need(L(b).group === G().id && order() === '#ff0000,#00ff00,#0000ff', 'a layer dropped in a group: ' + order());
+      T.undo(); await wait(30); need(!L(b).group, 'undo of a drop');
+      selectLayer(g); lyDrop(g, null, L(b), false); need(!L(g).group && order().startsWith('#00ff00'), 'a layer dropped out of its group: ' + order()); T.undo(); await wait(30);
+      // a new layer goes in the group of the current one
+      selectLayer(r); addInkLayer(); need(currentLayer().group === L(r).group, 'a new layer is not in the group'); deleteLayer(currentLayer().id);
+      // duplicate, move with its mask, ungroup, delete
+      selectGroup(G().id); const n0 = T.design.layers.length, g0 = T.design.groups.length; duplicateLayer(currentLayer().id); await wait(30);
+      need(T.design.layers.length === n0 + 2 && T.design.groups.length === g0 + 1 && currentGroup(), 'duplicating a group: ' + T.design.layers.length + ' ' + T.design.groups.length);
+      const copy = currentGroup(); copy.userMask = { ...lmNew('reveal'), ops: [{ k: 'a', v: 0, o: 1, p: [0, 0, 4, 0, 4, 4] }] };
+      msNudge(3, 0); need(T.design.groups.find(x => x.id === copy.id).userMask.ops[0].p[0] === 3, 'the group mask did not move with it');
+      selectGroup(copy.id); key('g', { ctrlKey: true, shiftKey: true }); await wait(30); need(T.design.groups.length === g0, 'Ctrl Shift G did not ungroup');
+      selectGroup(G().id); key('Delete'); await wait(30); need(!L(r) && T.design.layers.some(l => l.id === b), 'Delete on a group');
+      T.undo(); await wait(30); need(L(r) && L(r).group, 'undo of deleting a group');
+      // an artboard: the group's layers stay together on it
+      font.design.boards = [{ id: 'Btest', name: 'Board', x: -2, y: -2, w: 12, h: 12, locked: false }]; adoptLayers(); need(L(r).board === 'Btest' && L(g).board === 'Btest', 'the group is not on the artboard');
+      L(g).x = 40; adoptLayers(); need(L(g).board === L(r).board, 'a group was split over an artboard edge'); font.design.boards = []; L(g).x = 2; adoptLayers();
+      // 300 layers
+      for (let i = 0; i < 300; i++) box(i % 20, 20 + (i / 20 | 0), '#123456', 0.5);
+      const many = T.design.layers.length; checkpoint(); L(b).x += 1; T.undo(); await wait(60);
+      need(T.design.layers.length === many, 'undo lost layers past the two hundredth: ' + T.design.layers.length + ' of ' + many);
+      res.ok = { layers: many, groups: T.design.groups.length };
+    } else if (scene === 'layermask') {
+      // layer masks (app-layermask.js) on a shape, a picture, text, a drawing: painted with real presses, moved and turned
+      // with their layer, inverted, disabled, undone, saved, carried on rasterizing
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'layermask: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const px = (x, y) => { const ds = designSel, lm = LM; designSel = null; LM = null; draw(); designSel = ds; LM = lm; return [...ctx.getImageData(Math.round((view.x + (x + 0.2) * view.z) * dpr), Math.round((view.y + (y + 0.2) * view.z) * dpr), 1, 1).data]; };
+      const is = (a, b, t = 4) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= t), RED = [255, 0, 0], WHITE = [255, 255, 255];
+      view.x = 150; view.y = 150; view.z = 20; T.setTool('move');
+      const l = { id: layerId('S'), kind: 'shape', name: 'Box', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 10, h: 10, color: '#ff0000', shape: TGLiveShape.clean({ n: 4, v: 0 }) };
+      font.design.layers.push(l); selectLayer(l.id); renderLayers(); await wait(60);
+      const S = () => layerById(l.id), r = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m }));
+      const stroke = async pts => { ev('pointerdown', ...pts[0]); for (const p of pts.slice(1)) { ev('pointermove', ...p); await wait(5); } ev('pointerup', ...pts[pts.length - 1]); await wait(20); };
+      $('#lyMask').click(); await wait(220);
+      need(S().userMask && LM && LM.id === l.id && !$('#lmBar').hidden && lyList.querySelector('.ly-mask.on'), 'the mask button did not start a mask');
+      need(is(px(5, 5), RED), 'an empty mask hides something');
+      LM.w = 60; LM.h = 1; LM.o = 1;
+      const h0 = T.hist.length; await stroke([[2, 5], [5, 5], [8, 5]]);
+      need(S().userMask.ops.length === 1 && T.hist.length === h0 + 1, 'a mask stroke is not one op and one undo step: ' + S().userMask.ops.length);
+      need(is(px(5, 5), WHITE) && is(px(5, 8), RED) && is(px(5, 2), RED), 'painting did not hide: ' + px(5, 5) + ' / ' + px(5, 8));
+      key('x'); need(LM.v === 1, 'X did not swap'); LM.w = 30; await stroke([[5, 5], [5.02, 5]]); need(is(px(5, 5), RED) && is(px(3, 5), WHITE), 'reveal did not bring it back: ' + px(5, 5));
+      T.undo(); await wait(30); need(is(px(5, 5), WHITE) && S().userMask.ops.length === 1 && LM, 'undo of a mask stroke, with the painting going on');
+      // it goes with the layer
+      S().x += 20; need(is(px(25, 5), WHITE) && is(px(25, 8), RED), 'the mask did not move with its layer'); S().x -= 20;
+      S().rot = 90; need(is(px(5, 5), WHITE) && is(px(5, 8), WHITE) && is(px(8, 5), RED), 'the mask did not turn with its layer: ' + [px(5, 8), px(8, 5)]); delete S().rot;
+      S().w = 20; need(is(px(10, 5), WHITE) && is(px(10, 8.8), RED), 'the mask did not stretch with its layer'); S().w = 10;
+      view.z = 7; need(is(px(5, 5), WHITE) && is(px(5, 8.5), RED), 'at another zoom: ' + px(5, 5)); view.z = 20;
+      key('i', { ctrlKey: true }); await wait(30); need(is(px(5, 5), RED) && is(px(5, 8), WHITE), 'Ctrl I did not invert'); T.undo(); await wait(30);
+      // area, keep only, gradient, density
+      key('m'); need(LM.tool === 'rect', 'M'); LM.v = 0; await stroke([[0, 0], [3, 3]]); need(is(px(1, 1), WHITE) && is(px(5, 2), RED), 'a rectangle did not hide'); T.undo(); await wait(20);
+      LM.only = true; await stroke([[0, 7], [10, 10]]); need(is(px(5, 8), RED) && is(px(5, 2), WHITE), 'Keep only: ' + [px(5, 8), px(5, 2)]); T.undo(); await wait(20);
+      key('g'); await stroke([[0, 5], [10, 5]]); { const a = px(1, 5), m = px(5, 5), z = px(9, 5); need(a[1] < m[1] - 60 && m[1] < z[1] - 60, 'a gradient mask: ' + [a, m, z]); } T.undo(); await wait(20);
+      S().userMask = { ...S().userMask, density: 0.5 }; need(is(px(5, 5), [255, 128, 128]), 'density: ' + px(5, 5)); S().userMask = { ...S().userMask, density: 1 };
+      lmToggle(S()); need(is(px(5, 5), RED), 'a disabled mask still hides'); lmToggle(S());
+      // in an export, and a shadow that follows the masked shape
+      const ex = document.createElement('canvas'); ex.width = ex.height = 200; { const g = ex.getContext('2d'); g.setTransform(20, 0, 0, 20, 0, 0); drawDesignLayers(g, true); const d = (x, y) => g.getImageData(x * 20, y * 20, 1, 1).data[3]; need(d(5, 5) === 0 && d(5, 8) === 255, 'the export ignores the mask: ' + [d(5, 5), d(5, 8)]); }
+      S().fx = { element: [], layer: [{ ...TGLayerFx.make('dropShadow'), color: '#0000ff', opacity: 1, size: 0, distance: 8, angle: 180, global: false }], stack: [] };
+      { const q = px(12, 5), w = px(12, 8.5); need(is(q, WHITE, 12) && !is(w, WHITE, 60), 'the shadow does not follow the masked shape: ' + [q, w]); } delete S().fx;
+      key('Escape'); need(!LM && $('#lmBar').hidden, 'Esc did not end');
+      // saved
+      font = keepState(deserialize(serialize())); afterLoad(false); await wait(40); need(S().userMask.ops.length === 1 && is(px(5, 5), WHITE), 'the mask was not saved');
+      // rasterized: a picture with the hole in it
+      await rasterizeLayer(l.id); await wait(60); { const n = currentLayer(); need(n.kind === 'media' && !n.userMask && is(px(5, 5), WHITE) && is(px(5, 8), RED), 'rasterizing lost the mask: ' + n.kind); }
+      // text: the mask covers the letters; a drawing: it moves with its ink
+      const t = T.newTextLayer('Mask', 0, 14); T.insertLayer(t); selectLayer(t.id); const bb = quadBounds(t); t.userMask = { ...lmNew('reveal'), ops: [] }; { const F = lmFrame(t), a = F.from(bb[0], bb[1]), z = F.from(bb[2], bb[3]); t.userMask.ops.push({ k: 'a', v: 0, o: 1, p: [a[0], a[1], z[0], a[1], z[0], z[1], a[0], z[1]] }); }
+      selectLayer(font.design.layers.find(x => x.kind === 'ink').id);
+      { const dark = () => { draw(); const d = ctx.getImageData((view.x + bb[0] * view.z) * dpr, (view.y + bb[1] * view.z) * dpr, (bb[2] - bb[0]) * view.z * dpr, (bb[3] - bb[1]) * view.z * dpr).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) n++; return n; }; const with_ = dark(); t.visible = false; const none = dark(); t.visible = true; const m = t.userMask; delete t.userMask; const bare = dark(); t.userMask = m; need(with_ - none < 20 && bare - none > 200, 'a text mask leaves ' + [with_, none, bare] + ' dark pixels'); }
+      const ink = font.design.layers.find(x => x.kind === 'ink'); view.y = -300; ink.strokes.push({ w: 2, pts: [0, 25, 10, 25] }); designCache.delete(ink); ink.userMask = { ...lmNew('reveal'), ops: [{ k: 'a', v: 0, o: 1, p: [0, 22, 5, 22, 5, 28, 0, 28] }] };
+      need(is(px(3, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask: ' + [px(3, 25), px(8, 25)]); shiftLayers([ink], 2, 0); need(is(px(5, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask did not move with the ink');
+      res.ok = true;
+    } else if (scene === 'adjust') {
+      // adjustment layers (app-adjust.js): made from the menu, change what is below only, clipped, masked, in a group, faded,
+      // blended; settings in Properties; saved; exported; drawing goes on a layer above
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'adjust: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const px = (x, y) => { const ds = designSel, ms = MS; designSel = null; MS = new Set(); draw(); designSel = ds; MS = ms; return [...ctx.getImageData(Math.round((view.x + (x + 0.2) * view.z) * dpr), Math.round((view.y + (y + 0.2) * view.z) * dpr), 1, 1).data]; };
+      const is = (a, b, t = 4) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= t);
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      view.x = 150; view.y = 150; view.z = 20; T.setTool('move');
+      const a = box(0, 0, '#ff0000'), b = box(8, 0, '#336699'); renderLayers(); await wait(60);
+      $('#lyAdj').click(); await wait(30); const item = [...pop.querySelectorAll('button')].find(x => /^Invert/.test(x.textContent.trim())); need(item, 'no Invert in the adjustments'); item.click(); await wait(60);
+      const A = () => currentLayer(); need(A().adjust && A().adjust.type === 'invert' && A().userMask, 'no adjustment layer was made');
+      const inv = font.design.layers.find(l => l.adjust), I = () => layerById(inv.id);
+      box(16, 0, '#ff0000'); renderLayers();
+      need(is(px(2, 2), [0, 255, 255]) && is(px(10, 2), [204, 153, 102]) && is(px(18, 2), [255, 0, 0]), 'invert is not on all below and nothing above: ' + [px(2, 2), px(18, 2)]);
+      I().opacity = 0.5; need(is(px(10, 2), [128, 128, 128]), 'half: ' + px(10, 2)); I().opacity = 1;
+      I().userMask = { ...I().userMask, ops: [{ k: 'a', v: 0, o: 1, p: [-1, -1, 5, -1, 5, 5, -1, 5] }] }; need(is(px(2, 2), [255, 0, 0]) && is(px(10, 2), [204, 153, 102]), 'its mask: ' + [px(2, 2), px(10, 2)]); I().userMask = lmNew('reveal');
+      I().clip = true; need(is(px(2, 2), [255, 0, 0]) && is(px(10, 2), [204, 153, 102]) && is(px(6, 6), [255, 255, 255]), 'clipped, it changes more than its base: ' + [px(2, 2), px(10, 2)]); delete I().clip;
+      I().blend = 'multiply'; need(is(px(10, 2), [41, 61, 61], 5), 'blended multiply: ' + px(10, 2)); delete I().blend;
+      I().visible = false; need(is(px(2, 2), [255, 0, 0]), 'hidden'); I().visible = true;
+      // in a group: with Normal only the group, with Pass Through all below
+      msSet([b, inv.id]); groupSelected(); await wait(30); const g = currentGroup(); need(is(px(2, 2), [0, 255, 255]), 'pass-through group: ' + px(2, 2)); g.blend = 'source-over'; need(is(px(2, 2), [255, 0, 0]) && is(px(10, 2), [204, 153, 102]), 'an isolated group: ' + [px(2, 2), px(10, 2)]); delete g.blend; ungroupSelected();
+      // every adjustment on the canvas is its own function
+      const all = {}; for (const t of Object.keys(TGAdjust.TYPES)) { I().adjust = TGAdjust.clean({ ...TGAdjust.create(t), hue: 40, saturation: 30, vibrance: 50, brightness: 40, contrast: 30, exposure: 0.5, miC: 40, shY: -50, density: 60, redsC: 50 }); all[t] = px(10, 2).slice(0, 3).join(); const f = TGAdjust.map(I().adjust)(0x33 / 255, 0x66 / 255, 0x99 / 255).map(v => Math.round(v * 255)); need(is(px(10, 2), f, 5), t + ' on the canvas is ' + px(10, 2) + ', should be ' + f); } res.types = all;
+      // Properties
+      I().adjust = TGAdjust.create('hueSaturation'); selectLayer(inv.id); if (!layout.props.open) T.togglePanel('props'); renderProps(); const hue = lyProps.querySelector('input[type=range]'); need(hue && lyProps.querySelector('.adj-sec'), 'no settings in Properties');
+      const st = T.hist.length; hue.value = 120; hue.dispatchEvent(new Event('input')); hue.dispatchEvent(new Event('change')); await wait(80); need(I().adjust.hue === 120 && is(px(2, 2), [0, 255, 0], 6) && T.hist.length === st + 1, 'the hue slider: ' + I().adjust.hue + ' ' + px(2, 2));
+      I().adjust = TGAdjust.create('curves'); renderProps(); need(lyProps.querySelector('.adj-curve'), 'no curve'); for (const t of Object.keys(TGAdjust.TYPES)) { I().adjust = TGAdjust.create(t); renderProps(); }
+      // saved, exported, SVG, copied apart
+      I().adjust = TGAdjust.create('invert'); font = keepState(deserialize(serialize())); afterLoad(false); await wait(40); need(I().adjust.type === 'invert', 'not saved');
+      const c = designPNG(1), k = c.ppu, bx = designBox(), pad = 1 + fxReachAll(), d = c.getContext('2d').getImageData(Math.round((10 - bx[0] + pad) * k), Math.round((2 - bx[1] + pad) * k), 1, 1).data; need(is([...d], [204, 153, 102]), 'the export: ' + d);
+      const sv = svgDesignBody([0, 0, 20, 10], null, []); need(sv.body.length === 1 && /<image/.test(sv.body[0]), 'SVG with an adjustment is not one picture');
+      duplicateLayer(inv.id); const cp = currentLayer(); cp.adjust.type = 'posterization'; need(I().adjust.type === 'invert', 'a copy shares its settings'); deleteLayer(cp.id);
+      // drawing with it in hand goes on a layer above
+      selectLayer(inv.id); inkForDrawing(); need(!currentLayer().adjust, 'drawing goes on the adjustment layer');
+      selectLayer(inv.id); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(30); need(!I(), 'Delete on an adjustment layer');
+      res.ok = true;
+    } else if (scene === 'layerops') {
+      // merge, stamp, rasterize, arrange, align, distribute, Free Transform of several, copy and paste of several, the keys,
+      // the Layer menu (app-groups.js)
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'layerops: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const px = (x, y) => { const ds = designSel, ms = MS; designSel = null; MS = new Set(); draw(); designSel = ds; MS = ms; return [...ctx.getImageData(Math.round((view.x + (x + 0.2) * view.z) * dpr), Math.round((view.y + (y + 0.2) * view.z) * dpr), 1, 1).data]; };
+      const is = (a, b, t = 4) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= t), near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      const L = id => layerById(id), order = () => font.design.layers.filter(l => l.kind === 'shape').map(l => l.color[1] + l.color[3] + l.color[5]).join();
+      view.x = 150; view.y = 150; view.z = 20; T.setTool('move');
+      const r = box(0, 0, '#ff0000'), g = box(2, 2, '#00ff00'), b = box(20, 9, '#0000ff', 2); renderLayers(); await wait(60);
+      // arrange
+      selectLayer(r); key(']', { ctrlKey: true, code: 'BracketRight' }); need(order() === '0f0,f00,00f', 'Ctrl ]: ' + order()); key(']', { ctrlKey: true, shiftKey: true, code: 'BracketRight' }); need(order() === '0f0,00f,f00', 'Ctrl Shift ]: ' + order());
+      key('[', { ctrlKey: true, shiftKey: true, code: 'BracketLeft' }); need(font.design.layers[0].id === r, 'Ctrl Shift [: ' + order()); T.undo(); T.undo(); T.undo(); await wait(40); need(order() === 'f00,0f0,00f', 'undo of arrange: ' + order());
+      // align and distribute, a group as one thing
+      msSet([r, g, b]); renderLayers(); need(!tfBar.hidden && tfBar.querySelectorAll('button').length === 8, 'no align bar');
+      alignSel('left'); need([r, g, b].every(i => near(L(i).x, 0)), 'align left'); T.undo(); await wait(30);
+      msSet([r, g, b]); alignSel('middle'); need(near(L(r).y + 2, L(b).y + 1) && near(L(g).y + 2, L(b).y + 1), 'align middles'); T.undo(); await wait(30);
+      msSet([r, g, b]); distributeSel('x', true); { const gap1 = L(g).x - (L(r).x + 4), gap2 = L(b).x - (L(g).x + 4); need(near(gap1, gap2), 'equal gaps: ' + gap1 + ' ' + gap2); } T.undo(); await wait(30);
+      msSet([r, g]); groupSelected(); msSet([r, g, b]); need(selUnits().length === 2, 'a whole group does not count as one'); alignSel('right'); need(near(L(g).x + 4, 22) && near(L(g).x - L(r).x, 2), 'the group came apart'); T.undo(); T.undo(); await wait(30);
+      // Free Transform of several
+      msSet([r, g]); key('t', { ctrlKey: true }); need(MT, 'Ctrl T on several did not start'); draw();
+      const cr = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
+      const st = T.hist.length; ev('pointerdown', 6, 6); ev('pointermove', 9, 9); ev('pointermove', 12, 12); ev('pointerup', 12, 12); await wait(30);
+      need(near(L(r).w, 8, 1e-3) && near(L(g).x, 4, 1e-3) && near(L(g).w, 8, 1e-3) && T.hist.length === st + 1, 'scaled twice: ' + [L(r).w, L(g).x, L(g).w]);
+      ev('pointerdown', 12.8, 12.8); ev('pointermove', 6, 15); ev('pointerup', 6, 15); await wait(30); need(L(r).rot > 0 && near(L(r).rot, L(g).rot, 0.02), 'turned together: ' + [L(r).rot, L(g).rot]);
+      key('Escape'); await wait(30); need(!MT && near(L(r).w, 4) && !L(r).rot && near(L(g).x, 2), 'Esc did not put them back: ' + L(r).w);
+      // copy and paste of several
+      msSet([r, g]); copyAny(); const n = font.design.layers.length; pasteOurs(); await wait(30); need(font.design.layers.length === n + 2 && msIds().length === 2 && near(currentLayer().x, 3), 'several were not pasted: ' + currentLayer().x); key('Delete'); await wait(30); need(font.design.layers.length === n, 'the pasted were not deleted');
+      // merge: pictures of shapes, at the same place, one undo step
+      const was = [px(1, 1), px(3, 3), px(5.5, 5.5)]; msSet([r, g]); const s0 = T.hist.length; await mergeSelected(); await wait(80);
+      const m = currentLayer(); need(m.kind === 'media' && !L(r) && !L(g) && near(m.x, 0, 0.1) && near(m.w, 6, 0.1) && T.hist.length === s0 + 1, 'merge: ' + [m.kind, m.x, m.w, T.hist.length - s0]); { const now = [px(1, 1), px(3, 3), px(5.5, 5.5)]; need(now.every((p, i) => is(p, was[i])), 'the merge looks different: ' + now + ' / ' + was); }
+      T.undo(); await wait(40); need(L(r) && L(g) && !L(m.id), 'undo of a merge');
+      // drawings with one look: still a drawing
+      const ink = font.design.layers.find(l => l.kind === 'ink'); ink.strokes.push({ w: 1, pts: [0, 20, 5, 20] }); designCache.delete(ink); selectLayer(ink.id); addInkLayer(); const k2 = currentLayer(); k2.strokes.push({ w: 1, pts: [0, 24, 5, 24] }); designCache.delete(k2); msSet([ink.id, k2.id]); await mergeSelected(); need(currentLayer().kind === 'ink' && currentLayer().strokes.length === 2, 'two drawings did not merge as a drawing'); T.undo(); await wait(40);
+      // stamp, merge visible, rasterize text
+      const n1 = font.design.layers.length; await stampVisible(); await wait(60); need(font.design.layers.length === n1 + 1 && currentLayer().kind === 'media' && currentLayer().name === 'Stamp', 'stamp'); T.undo(); await wait(30);
+      L(b).visible = false; await mergeVisible(); await wait(80); need(L(b) && !L(r) && font.design.layers.filter(l => l.visible && l.kind === 'media').length === 1, 'merge visible took a hidden layer, or left one'); T.undo(); await wait(30); L(b).visible = true;
+      const t = T.newTextLayer('Hi', 0, 30); T.insertLayer(t); selectLayer(t.id); t.blend = 'multiply'; t.opacity = 0.5; await rasterizeLayer(t.id); await wait(60); need(currentLayer().kind === 'media' && currentLayer().blend === 'multiply' && near(currentLayer().opacity, 0.5), 'rasterize keeps blend and opacity');
+      // the menu and the other keys
+      need(menuItems('layer').some(i => i.label === 'Merge down'), 'no Layer menu'); openMenu('layer'); await wait(30); need(!pop.hidden && pop.querySelectorAll('button').length > 12, 'the Layer menu did not open'); closeMenu();
+      selectLayer(r); key(',', { ctrlKey: true }); need(!L(r).visible, 'Ctrl ,'); key(',', { ctrlKey: true }); key('/', { ctrlKey: true }); need(L(r).locked && L(r).visible, 'Ctrl /'); key('/', { ctrlKey: true }); selectLayer(g); key('g', { ctrlKey: true, altKey: true }); need(L(g).clip, 'Ctrl Alt G'); key('g', { ctrlKey: true, altKey: true });
+      const n2 = font.design.layers.length; key('j', { ctrlKey: true }); need(font.design.layers.length === n2 + 1, 'Ctrl J'); key('a', { ctrlKey: true, altKey: true }); need(msIds().length >= 4, 'Ctrl Alt A'); key('n', { ctrlKey: true, shiftKey: true }); need(currentLayer().kind === 'ink', 'Ctrl Shift N');
+      need(cmdGather().some(c => c.group === 'Layer' && c.label === 'Group layers'), 'the palette has no Layer commands');
+      res.ok = true;
     } else if (scene === 'multisel') {
       // several layers selected (app-multisel.js): Ctrl / Shift + click and a dragged box in the Layers window and on the
       // canvas, then moved together, duplicated and deleted, each one undo step
@@ -4984,7 +5187,7 @@
       const same = (a, b, what) => need(JSON.stringify(a) === JSON.stringify(b), 'menubar: ' + what + ' is ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(b));
       const bar = mk($('#menuBar')), title = n => mk($('#menuBar [data-menu=' + n + ']')), popLabels = () => $$('#pop button .ml').map(e => e.textContent), popOpen = () => !$('#pop').hidden;
       need(!$('#chipLeft') && !$('#chipRight') && !$('#menuBtn'), 'menubar: the old chips or logo button are still there');
-      same($$('#menuBar [data-menu]').map(b => b.getAttribute('aria-label')), ['File', 'Edit', 'View', 'Window', 'Help'], 'titles');      // (icons: the word is the name)
+      same($$('#menuBar [data-menu]').map(b => b.getAttribute('aria-label')), ['File', 'Edit', 'Layer', 'View', 'Window', 'Help'], 'titles');      // (icons: the word is the name)
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {

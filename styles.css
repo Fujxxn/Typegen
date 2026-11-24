@@ -1891,3 +1891,40 @@ body:not(.lbl-icons) .stk-pop-body > .ly-prow > .ly-ico[data-label] { width: aut
 .ly-row.sel { background: rgba(13, 153, 255, 0.13); }
 .ly-band { position: fixed; z-index: 50; pointer-events: none; background: rgba(13, 153, 255, 0.12); border: 1px dashed #0d99ff; }
 #layerList { padding-bottom: 24px; }
+
+/* ---------- layer groups, masks, adjustment layers (app-groups.js, app-layermask.js, app-adjust.js) ---------- */
+.ly-row { padding-left: calc(4px + var(--gd, 0) * 12px); }
+.ly-grp { display: flex; align-items: center; gap: 4px; min-height: 26px; padding: 1px 4px 1px calc(4px + var(--gd, 0) * 12px); border-radius: 6px; border: 1px solid transparent; cursor: default; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 26px; }
+.ly-grp:hover { background: var(--panel-2); }
+.ly-grp.on { background: rgba(13, 153, 255, 0.22); border-color: rgba(13, 153, 255, 0.5); }
+.ly-grp.off .ly-name, .ly-grp.off .ly-folder { opacity: 0.4; }
+.ly-grp.ly-in { margin-left: 12px; }
+.ly-grp.dragging { opacity: 0.4; }
+.ly-grp.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.ly-grp.drop-in { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ly-grp .ly-fold { width: 14px; }
+.ly-grp .ly-fold svg { width: 11px; height: 11px; }
+.ly-grp .ly-fold.open svg { transform: rotate(90deg); }
+.ly-folder { flex: none; color: var(--muted); }
+.ly-folder svg { width: 15px; height: 15px; display: block; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.ly-grp .ly-name { font-weight: 600; }
+.ly-grp .ly-act { display: none; }
+.ly-grp:hover .ly-act { display: grid; }
+.ly-grp:not(:hover) .ly-btn:not(.locked):last-child { opacity: 0.35; }
+.ly-row.clip .ly-thumb:first-of-type { margin-left: 8px; }
+.ly-thumb.ly-mask { width: 24px; background: #000; cursor: pointer; outline: 1px solid rgba(255, 255, 255, 0.18); outline-offset: -1px; }
+.ly-thumb.ly-mask.on { outline: 2px solid var(--accent); outline-offset: 0; }
+.ly-thumb.ly-mask.off { opacity: 0.35; background: #a33; }
+#lyMask, #lyAdj, #lyGroup, #lyMore, #lyAdd { width: 19px; padding: 0; }
+body:not(.design) #menuBar [data-menu="layer"] { display: none; }
+#lmBar { width: max-content; flex-wrap: wrap; justify-content: center; }
+#lmBar .rt-sl input { width: 56px; }
+#lmBar .rt-sl span:last-child { min-width: 38px; white-space: nowrap; }
+#lmBar .ly-btn.on { color: #fff; background: var(--accent-fill); }
+.adj-head { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; font-weight: 600; font-size: var(--fs-main); }
+.adj-head svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.adj-seg { display: flex; gap: 2px; }
+.adj-seg button { flex: 1; min-width: 0; height: 22px; padding: 0 4px; border-radius: 5px; font-size: var(--fs-body); color: var(--muted); background: var(--field); }
+.adj-seg button.on { color: #fff; background: var(--accent-fill); }
+.adj-flag { display: flex; align-items: center; gap: 6px; min-height: 22px; font-size: var(--fs-body); }
+.adj-curve { width: 100%; max-width: 220px; aspect-ratio: 1; background: var(--field); border-radius: 5px; touch-action: none; cursor: crosshair; }

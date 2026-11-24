@@ -30,7 +30,7 @@ function svgSave(text, name, what) {
 
 /* ----- design mode ----- */
 
-const svgVector = l => (l.kind === 'ink' ? !matImage(l) : l.kind === 'shape' && shpUpright(l) && !l.material) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
+const svgVector = l => !maskOn(l) && (l.kind === 'ink' ? !matImage(l) : l.kind === 'shape' && shpUpright(l) && !l.material) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
 const svgD = l => (l.kind === 'shape' ? shpSvgD(l) : toD(layerPath(l).cs));      // (a live shape: its contours, app-shapes.js)      // (Layer Style beyond a plain shadow and outline: a picture)
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
 
@@ -90,12 +90,28 @@ function svgDesignBody(area, only, defs) {
   const one = l => (growOn(l) ? [raster(g => paintLayer(g, l, true), l), growSvgGroup(l)].filter(Boolean).join('\n')
     : svgVector(l) ? svgInk(l, defs, ++n) : raster(g => paintLayer(g, l, true), l));
   adoptLayers();
-  for (let i = 0; i < ls.length;) {
-    const base = ls[i];
+  const inOnly = l => !only || (typeof only === 'function' ? only(l) : l.board === only);
+  // an adjustment layer changes the colours under it, which vector shapes cannot say: all of it as one picture
+  if (ls.some(l => l.adjust && l.visible && l.opacity > 0 && inOnly(l))) {
+    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = font.design.bg; if (!only && bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } drawItems(g, layerTree(), { forExport: true, keep, opaque: false }); }, Z100 * 2);
+    if (img === null) lost++;
+    return { body: img ? [img] : [], lost };
+  }
+  const walk = items => {
+  for (let i = 0; i < items.length;) {
+    const base = items[i];
     let j = i + 1;
-    while (j < ls.length && ls[j].clip) j++;
-    const clips = ls.slice(i + 1, j).filter(l => l.visible);
+    while (j < items.length && items[j].clip) j++;
+    const clips = items.slice(i + 1, j).filter(l => l.visible);
     i = j;
+    if (base.items) {                    // a group: its layers one by one, unless it blends, fades, is masked or clipped to as one
+      const g = base.g;
+      if (!g.visible || !treeLayers(base).some(l => l.visible && inOnly(l))) continue;
+      if (!g.blend && g.opacity >= 1 && !maskOn(g) && !clips.length) { walk(base.items); continue; }
+      const keep = new Set([...treeLayers(base).filter(inOnly), ...clips].map(l => l.id)), im = raster(g2 => drawGroup(g2, base, clips, { forExport: true, keep, opaque: false }), g.blend ? g : null);
+      if (im) body.push(im);
+      continue;
+    }
     if (!base.visible || (only && !(typeof only === 'function' ? only(base) : base.board === only))) continue;
     let out;
     if (!clips.length) out = one(base);
@@ -107,8 +123,7 @@ function svgDesignBody(area, only, defs) {
     } else {                            // a picture or text base: the group as one picture, as the canvas draws it
       out = raster(g => {
         paintLayer(g, base, true);
-        g.globalCompositeOperation = 'source-atop';
-        for (const l of clips) paintLayer(g, l, true);
+        for (const l of clips) drawClipped(g, l, true);
       }, base);
     }
     if (!out) continue;
@@ -120,6 +135,8 @@ function svgDesignBody(area, only, defs) {
     }
     body.push(out);
   }
+  };
+  walk(layerTree());
   return { body, lost };
 }
 const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left out: a picture there blocks reading it)` : '');
