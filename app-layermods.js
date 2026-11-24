@@ -64,12 +64,64 @@ function lmodReach(s, l) {
 // the part of a layer's reach that is its Array / Mirror / Solidify modifiers (fxBoundsOf leaves it out)
 const lmodStackReach = l => (l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack.reduce((r, s) => r + (s && s.on !== false && lmodOf(s.type) ? lmodReach(s, l) : 0), 0) : 0);
 
+/* ----- where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js) ----- */
+// the step between copies in design units, as the Array last drew it (by layer and settings); until it has drawn, a guess
+// from the layer's box
+const LM_STEPS = new Map();
+function lmStepPut(l, v, st) {
+  LM_STEPS.set(l.id + '|' + JSON.stringify(v), st);
+  while (LM_STEPS.size > 200) LM_STEPS.delete(LM_STEPS.keys().next().value);
+}
+function lmStepOf(l, v) {
+  const kept = LM_STEPS.get(l.id + '|' + JSON.stringify(v));
+  if (kept) return kept;
+  let b = null; try { b = layerBox(l); } catch (e) { /* none yet */ }
+  const W = b ? b[2] - b[0] : 0, H = b ? b[3] - b[1] : 0;
+  const d = [0, 1].map(i => (v.use_relative_offset ? v.relative_offset_displace[i] * (i ? H : W) : 0) + (v.use_constant_offset ? v.constant_offset_displace[i] / Z100 : 0));
+  const a = (+l.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [c * d[0] - s * d[1], s * d[0] + c * d[1]];
+}
+// every copy's offset from the layer (design units), [0, 0] first; Arrays one after another multiply (at most 400)
+function lmodCopies(l) {
+  let offs = [[0, 0]];
+  const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : null;
+  if (!st) return offs;
+  for (const s of st) {
+    if (!s || s.on === false || s.type !== 'array') continue;
+    const v = LMOD.array.clean(s.v), d = lmStepOf(l, v), next = [];
+    for (const o of offs) for (let i = 0; i < v.count && next.length < 400; i++) next.push([o[0] + d[0] * i, o[1] + d[1] * i]);
+    offs = next;
+  }
+  return offs;
+}
+// the box round every copy (units), or the layer's own box
+function lmodBox(l) {
+  const b = layerBox(l);
+  if (!b) return null;
+  const offs = lmodCopies(l);
+  if (offs.length < 2) return b;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [dx, dy] of offs) { x0 = Math.min(x0, b[0] + dx); y0 = Math.min(y0, b[1] + dy); x1 = Math.max(x1, b[2] + dx); y1 = Math.max(y1, b[3] + dy); }
+  return [x0, y0, x1, y1];
+}
+// the selected layer with an Array: an outline round all its copies (the layer's own box keeps its handles)
+function lmodDrawSel() {
+  const l = typeof selMedia === 'function' ? selMedia() : null;
+  if (!l || !l.visible || lmodCopies(l).length < 2) return;
+  const b = lmodBox(l);
+  if (!b) return;
+  const x0 = Math.round(view.x + b[0] * view.z) + 0.5, y0 = Math.round(view.y + b[1] * view.z) + 0.5;
+  const x1 = Math.round(view.x + b[2] * view.z) + 0.5, y1 = Math.round(view.y + b[3] * view.z) + 0.5;
+  ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+}
+
 /* ----- Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front ----- */
 function lmArray(data, w, h, v, k, t, l) {
   const ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
   if (!e || v.count < 2) return null;
   const d = [0, 1].map(i => (v.use_relative_offset ? v.relative_offset_displace[i] * (e[i][1] - e[i][0]) : 0) + (v.use_constant_offset ? v.constant_offset_displace[i] / Z100 * k : 0));
   const st = [ax[0][0] * d[0] + ax[1][0] * d[1], ax[0][1] * d[0] + ax[1][1] * d[1]];
+  if (l && k > 0) lmStepPut(l, v, [st[0] / k, st[1] / k]);      // (the step in design units: selecting and clicking the copies, lmodCopies)
   let n = v.count;
   const size = m => [Math.ceil(w + Math.abs(st[0]) * (m - 1)), Math.ceil(h + Math.abs(st[1]) * (m - 1))];
   while (n > 2 && size(n)[0] * size(n)[1] > LM_MOST) n--;

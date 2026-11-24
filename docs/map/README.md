@@ -85,9 +85,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-fx.js` | 668 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 478 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 101 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
-| `app-layermods.js` | 198 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods.js` | 250 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-essentials.js` | 380 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
-| `app-pick.js` | 164 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
+| `app-pick.js` | 167 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 564 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 484 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
@@ -659,12 +659,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layermods.js
 
-- 10–165  the three modifiers  _(156 lines)_
+- 10–217  the three modifiers  _(208 lines)_
   - 33–66  shared  _(34 lines)_
-  - 67–81  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(15 lines)_
-  - 82–107  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(26 lines)_
-  - 108–165  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
-- 166–198  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(33 lines)_
+  - 67–117  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(51 lines)_
+  - 118–133  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
+  - 134–159  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(26 lines)_
+  - 160–217  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 218–250  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(33 lines)_
 
 ### app-essentials.js
 
@@ -685,8 +686,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pick.js
 
-- 18–164  picking by pixels  _(147 lines)_
-  - 100–164  the stack panel: frosted glass beside the pointer  _(65 lines)_
+- 18–167  picking by pixels  _(150 lines)_
+  - 102–167  the stack panel: frosted glass beside the pointer  _(66 lines)_
 
 ### app-frame3d.js
 

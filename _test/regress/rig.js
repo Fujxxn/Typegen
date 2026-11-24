@@ -2283,6 +2283,30 @@
       need(solid.h < flat.h * 2.2, 'the solid row is far taller than the letters (spikes or a huge bevel): ' + JSON.stringify([flat, solid]));
       need(solid.n < flat.n * 4, 'the solid covers far more than the letters: ' + JSON.stringify([flat, solid]));
       res.ok = true;
+    } else if (scene === 'array-select') {
+      // a layer with an Array is picked on any of its copies (Move tool, app-pick.js) and its selection outline goes round
+      // every copy (lmodCopies / lmodBox, app-layermods.js); the step is the one the Array drew with
+      const need = (ok, msg) => { if (!ok) throw new Error('array-select: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'array select', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'La1', bg: '#ffffff', layers: [
+        { id: 'La1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+          fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 6 } }, { type: 'volume', on: true }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const l = T.design.layers[0];
+      T.selectLayer('La1'); T.refresh(); await wait(200);
+      const own = layerBox(l), all = lmodBox(l), offs = lmodCopies(l);
+      res.own = own.map(v => +v.toFixed(2)); res.all = all.map(v => +v.toFixed(2)); res.copies = offs.length;
+      need(offs.length === 6, 'copies: ' + offs.length);
+      const W = own[2] - own[0];
+      need(all[2] - all[0] > W * 4, 'the outline does not go round the copies: ' + JSON.stringify([own, all]));
+      // a click in the middle of the 5th copy, and between letters of the last one, picks the layer; past the end does not
+      const mid = o => ({ x: (own[0] + own[2]) / 2 + o[0], y: (own[1] + own[3]) / 2 + o[1] });
+      const hit = q => pickStack({ ...q, sx: view.x + q.x * view.z, sy: view.y + q.y * view.z }).includes(l);
+      res.hit5 = hit(mid(offs[4])); res.hitLast = hit(mid(offs[5]));
+      const past = { x: all[2] + W, y: (own[1] + own[3]) / 2 };
+      res.hitPast = hit(past);
+      need(res.hit5 && res.hitLast, 'a click on a copy did not pick the layer: ' + JSON.stringify(res));
+      need(!res.hitPast, 'a click past the last copy picked the layer');
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;

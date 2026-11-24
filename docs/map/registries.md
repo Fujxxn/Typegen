@@ -273,5 +273,5 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `e` | app-essentials.js:377 | `if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);` |
 | `c` | app-essentials.js:378 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
 | `g` | app-essentials.js:379 | `if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);` |
-| `Escape` | app-pick.js:163 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
+| `Escape` | app-pick.js:166 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:390 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
