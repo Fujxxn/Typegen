@@ -165,7 +165,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 | `font` | `ink` `changed` app.js:976 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:735 · `toolOk` app-ui.js:61 · `canvasMenu` app-ui.js:375 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:565 · `status` app-status.js:84 · `svg` app-svg.js:239 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:58 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (145 lines)
+## Keyboard — every key test in the app files (147 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -314,5 +314,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `e` | app-essentials.js:375 | `if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);` |
 | `c` | app-essentials.js:376 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
 | `g` | app-essentials.js:377 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
-| `Escape` | app-pick.js:167 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
+| `Escape` | app-pick.js:168 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:390 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
+| `Escape` | app-multisel.js:255 | `if (e.key === 'Escape') { take(); msClear(); }` |
+| `Delete` `Backspace` | app-multisel.js:256 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }` |

@@ -1886,3 +1886,8 @@ body:not(.lbl-icons) .stk-pop-body > .ly-prow > .ly-ico[data-label] { width: aut
 #shpPanel .sp-step button { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
 #shpPanel .sp-step button:hover { background: rgba(255, 255, 255, 0.14); }
 #shpPanel .sp-step span { min-width: 22px; text-align: center; font-weight: 600; color: var(--text); }
+
+/* several layers selected (app-multisel.js): the other selected rows, the box dragged in the Layers list, room under the rows to start it from */
+.ly-row.sel { background: rgba(13, 153, 255, 0.13); }
+.ly-band { position: fixed; z-index: 50; pointer-events: none; background: rgba(13, 153, 255, 0.12); border: 1px dashed #0d99ff; }
+#layerList { padding-bottom: 24px; }

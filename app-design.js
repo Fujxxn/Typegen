@@ -129,16 +129,23 @@ function layerInView(l, vr) {
 // engine: slow with many layers. A drawing layer whose saved form, brushes, style and metrics are unchanged keeps its
 // worked-out ink instead (designKeep before the load, designReuse after it).
 const inkJSON = l => JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v));
-const inkWorld = () => JSON.stringify([font.style, font.brushes, font.metrics, font.locks]);
+// What a drawing layer's ink is made from, as the project loader would read it back (cleanStrokes / cleanPaths), so a
+// layer still in the hand and the same layer after a load give the same key. The layer as it is does not: a stroke
+// carries run-time fields (dk, its place in the seed deck, written when it is traced) and its own key order, so no
+// layer ever matched and every undo traced every drawing layer again. The look (name, colour, effects) is not ink.
+const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)]);
+// (brushes as the loader reads them back, rawBrush: a preset's note is not saved, and with it in the key the first undo
+// of a new project matched nothing)
+const inkWorld = () => JSON.stringify([font.style, font.brushes.map(rawBrush), font.metrics, font.locks]);
 function designKeep() {
   if (!font.design) return null;
   const map = new Map();
-  for (const l of font.design.layers) if (l.kind === 'ink') { const e = designCache.get(l); if (e) map.set(inkJSON(l), e); }
+  for (const l of font.design.layers) if (l.kind === 'ink') { const e = designCache.get(l); if (e) map.set(inkKey(l), e); }
   return map.size ? { world: inkWorld(), map } : null;
 }
 function designReuse(keep) {
   if (!keep || !font.design || inkWorld() !== keep.world) return;
-  for (const l of font.design.layers) if (l.kind === 'ink') { const e = keep.map.get(inkJSON(l)); if (e) designCache.set(l, e); }
+  for (const l of font.design.layers) if (l.kind === 'ink') { const e = keep.map.get(inkKey(l)); if (e) designCache.set(l, e); }
 }
 // all: every layer's ink is stale (a brush or the style changed), not just the layer being drawn on
 /* ----- a drawing layer moved whole: its traced contours shifted, not traced again ----- */
@@ -378,6 +385,7 @@ function paintLayer(c, l, forExport, plain) {
   let moving = false;
   if (l.kind === 'ink') {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
+    if (drag && drag.k === 'multi' && drag.inkIds.has(l.id)) c.translate(drag.off[0], drag.off[1]);      // (one of several layers being moved together: app-multisel.js)
     if (drag && drag.k === 'move' && drag.off && l.id === font.design.active) c.translate(drag.off[0], drag.off[1]);      // (moved with the Move tool: the same)
     if (wildLookOn(l)) wildLookPaint(c, l);      // (the Wildstyle look: painted shard by shard like a real piece, app-wild.js)
     else {
@@ -865,6 +873,7 @@ function designCursor(p) {
 // corner's two neighbours (perspective); Ctrl on a side skews. A transform mode (app-transform.js) makes a plain drag do
 // its one thing instead.
 function mediaDown(p, e) {
+  if (typeof msDown === 'function' && msDown(p, e)) return true;      // several layers: Shift / Ctrl + click, a box dragged from nothing, moving them together (app-multisel.js)
   const s = selMedia(), mode = tfModeOf(s);
   if (mode === 'warp' && warpDown(p, s)) return true;      // the warp grid: a point, or the picture itself
   if (rotAt(p, s) || cornerRotAt(p, s) || (mode === 'rotate' && s && !s.locked && (cornerAt(p, s) >= 0 || inOutline(s, p.x, p.y)))) {      // the round handle, just outside a corner, or Rotate: turn about the centre
