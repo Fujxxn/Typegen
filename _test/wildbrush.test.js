@@ -24,12 +24,12 @@ test('the live engine has the nodes and the Add menu lists them', () => {
 });
 
 test('Wildstyle shards: one ink shard per straight run, seeded', () => {
-  const r = BR.run(graph([['wildShards', { barbs: 0 }]]), [zig()], 0.5, 7);
+  const r = BR.run(graph([['wildShards', { barbs: 0, part: 0 }]]), [zig()], 0.5, 7);
   const big = r.contours.map(poly).filter(P => area(P) > 0.05);
   assert.strictEqual(big.length, 3, 'shards: ' + big.length);
   assert.ok(r.contours.every(c => area(poly(c)) > 0), 'every piece is ink (clockwise)');
-  assert.deepStrictEqual(BR.run(graph([['wildShards', { barbs: 0 }]]), [zig()], 0.5, 7), r);
-  assert.notDeepStrictEqual(BR.run(graph([['wildShards', { barbs: 0 }]]), [zig()], 0.5, 8).contours, r.contours);
+  assert.deepStrictEqual(BR.run(graph([['wildShards', { barbs: 0, part: 0 }]]), [zig()], 0.5, 7), r);
+  assert.notDeepStrictEqual(BR.run(graph([['wildShards', { barbs: 0, part: 0 }]]), [zig()], 0.5, 8).contours, r.contours);
 });
 
 test('Wildstyle block: outlined is thin lines only, solid covers the sweep; shards stay on top', () => {
@@ -65,4 +65,14 @@ test('with a pen the shard follows the pressure: wide where pressed, thin where 
   assert.ok(across(1) > across(4) * 3, 'pressed ' + across(1) + ' vs light ' + across(4));
   const even = BR.run(graph([['wildShards', { barbs: 0 }]]), [{ pts, pr: pts.map(() => 1) }], 0.5, 7);      // a mouse: the measured wedge
   assert.ok(even.contours.length === 1 && poly(even.contours[0]).length > 30);
+});
+
+test('parting lines: a later shard parts from an earlier one with a white line, only where it lies on it', () => {
+  const cross = { pts: [[0, 0], [4, 4], [0, 4.2]], pr: [1, 1, 1] };      // two runs, the second crossing back over the first
+  const r = BR.run(graph([['wildShards', { barbs: 0, part: 0.3 }]]), [cross], 0.5, 7), holes = r.contours.filter(c => area(poly(c)) < 0);
+  assert.ok(holes.length >= 1 && holes.every(c => c.part), 'parting holes, tagged');
+  const none = BR.run(graph([['wildShards', { barbs: 0, part: 0 }]]), [cross], 0.5, 7);
+  assert.ok(none.contours.every(c => area(poly(c)) > 0));
+  const blk = BR.run(graph([['wildShards', { barbs: 0, part: 0.3 }], ['wildBlock', { hatch: 0 }]]), [cross], 0.5, 7), blk0 = BR.run(graph([['wildShards', { barbs: 0, part: 0 }], ['wildBlock', { hatch: 0 }]]), [cross], 0.5, 7);
+  assert.strictEqual(blk.contours.length - r.contours.length, blk0.contours.length - none.contours.length, 'the block ignores parting pieces');
 });

@@ -97,3 +97,30 @@ function wildMenu(l, sub) {
     { label: 'Save wildstyle SVG', run: () => download(wildSvg(l), (w.text || 'wildstyle').toLowerCase() + '.svg', 'image/svg+xml') },
   ];
 }
+
+/* ---------------- the Wildstyle brush's rim: a Layer Style on the drawing layer ---------------- */
+// The reference's ink treatment draws a white band round the whole piece with a thin black line outside it. A brush sees
+// one stroke at a time, so the band goes on the drawing layer instead, as two outside Layer Style strokes (black, a
+// little wider, under white): the layer sees all its strokes at once. Sized from the layer's own strokes (the reference:
+// band 0.27 of a shard's width, line a fifth of that). Right-click the canvas › Wildstyle rim turns it on and off.
+const WILD_RIM = { band: 0.27, line: 0.06 };
+const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(s => s.brush === 'wildstyle'));
+// the rim is told by its shape (a saved style keeps no marks): a black outside stroke straight followed by a narrower
+// white one; the index of the black one, or -1
+const outStroke = (s, col) => s && s.type === 'stroke' && s.position === 'outside' && s.fill === 'color' && String(s.color).toLowerCase() === col;
+const wildRimAt = list => { for (let i = 0; i + 1 < list.length; i++) if (outStroke(list[i], '#000000') && outStroke(list[i + 1], '#ffffff') && list[i].size > list[i + 1].size) return i; return -1; };
+function wildRimOn(l) { return !!(l && l.fx && wildRimAt(l.fx.layer || []) >= 0); }
+function wildRim(l) {
+  if (!l || l.kind !== 'ink') return;
+  const ws = (l.strokes || []).filter(s => s.brush === 'wildstyle').map(s => +s.w).filter(v => v > 0).sort((a, b) => a - b);
+  const sw = ws.length ? ws[ws.length >> 1] : 0.5, shard = sw * 1.6;      // (a Wildstyle shard is 1.6 stroke widths at its widest)
+  checkpoint();
+  const fx = layerFx(l), at = wildRimAt(fx.layer);
+  fx.layer = fx.layer.slice();
+  if (at >= 0) fx.layer.splice(at, 2);
+  else fx.layer.push(
+    { ...TGLayerFx.make('stroke'), on: true, position: 'outside', fill: 'color', color: '#000000', size: shard * (WILD_RIM.band + WILD_RIM.line) },
+    { ...TGLayerFx.make('stroke'), on: true, position: 'outside', fill: 'color', color: '#ffffff', size: shard * WILD_RIM.band });
+  l.fx = fx;
+  draw(); scheduleSave(); renderLayers();
+}

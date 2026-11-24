@@ -1086,6 +1086,7 @@ function designMenu(e) {
     l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
+    !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle rim', checked: wildRimOn(ink), run: () => wildRim(ink) },      // (white band + black line round the Wildstyle brush's ink: app-wild.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
     l && l.kind === 'frame3d' && { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },

@@ -564,13 +564,58 @@ function TGWildFactory() {
     });
     return left.concat(right.reverse());
   }
+  // ----- parting lines: a thin white line where a later shard lies over an earlier one -----
+  const hull = pts => {      // convex hull (monotone chain), positive area
+    const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const q of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    const h = lo.slice(0, -1).concat(up.slice(0, -1));
+    return area(h) > 0 ? h : h.reverse();
+  };
+  // a convex polygon (positive area) pushed out by g along every edge (mitred, capped at 3 g)
+  const grow = (H, g) => H.map((c, i) => {
+    const a = H[(i - 1 + H.length) % H.length], b = H[(i + 1) % H.length], e1 = unit(sub(c, a)), e2 = unit(sub(b, c));
+    const n1 = [e1[1], -e1[0]], n2 = [e2[1], -e2[0]], m = unit(add(n1, n2)), k = Math.min(3, 1 / Math.max(0.2, m[0] * n1[0] + m[1] * n1[1]));
+    return add(c, mul(m, g * k));
+  });
+  // Sutherland-Hodgman: the part of polygon S inside the convex polygon C (positive area)
+  const clipTo = (S, C) => {
+    let out = S;
+    for (let i = 0; i < C.length && out.length; i++) {
+      const a = C[i], b = C[(i + 1) % C.length], side = q => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), inp = out;
+      out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const p0 = inp[j], p1 = inp[(j + 1) % inp.length], s0 = side(p0), s1 = side(p1);
+        if (s0 >= 0) out.push(p0);
+        if ((s0 >= 0) !== (s1 >= 0)) { const t = s0 / (s0 - s1); out.push([p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t]); }
+      }
+    }
+    return out;
+  };
+  const ccwContour = P => toContour(area(P) > 0 ? P.slice().reverse() : P);
+  // The parting line of shard B over the shards before it (A...), as contours: over each A, the band round B is opened
+  // (anticlockwise: it takes A's ink away under non-zero fill) and B's own part there put back, so only the band is
+  // white, only where it lies on A, never on bare paper. A shard drawn later over the line covers it again.
+  function parting(B, before, g) {
+    const out = [], HB = hull(B), GB = grow(HB, g);
+    for (const A of before) {
+      const HA = hull(A), band = clipTo(GB, HA);
+      if (band.length < 3 || Math.abs(area(band)) < g * g * 0.5) continue;
+      const cut = ccwContour(band); cut.part = true; out.push(cut);      // (tagged: the block leaves parting pieces alone)
+      const back = clipTo(HB, HA);
+      if (back.length >= 3) { const c = toContour(cw(back)); c.part = true; out.push(c); }
+    }
+    return out;
+  }
+
   // The corners of a line (Ramer-Douglas-Peucker): indices of the points kept.
   function corners(pts, tol) {
     const keep = new Set([0, pts.length - 1]), st = [[0, pts.length - 1]];
     while (st.length) {
       const [a, b] = st.pop(), A = pts[a], B = pts[b], d = sub(B, A), L = len(d) || 1e-9;
       let far = -1, fd = tol;
-      for (let i = a + 1; i < b; i++) { const e = Math.abs(d[0] * (pts[i][1] - A[1]) - d[1] * (pts[i][0] - A[0])) / L; if (e > fd) { fd = e; far = i; } }
+      for (let i = a + 1; i < b; i++) { const e = len(d) < 1e-9 ? len(sub(pts[i], A)) : Math.abs(d[0] * (pts[i][1] - A[1]) - d[1] * (pts[i][0] - A[0])) / L; if (e > fd) { fd = e; far = i; } }      // (a closed loop: from its start point)
       if (far > 0) { keep.add(far); st.push([a, far], [far, b]); }
     }
     return [...keep].sort((x, y) => x - y);
@@ -580,10 +625,11 @@ function TGWildFactory() {
     wildShards: {
       name: 'Wildstyle shards', in: 'path', out: 'shape',
       hint: 'Every straight run of the line becomes a wildstyle shard. Wedge (the reference\'s measured shard): fat where the run starts, cut like a knife, widest a fifth of the way in, tapering to a needle where it ends; one side straighter than the other. Bar: an even blade with a bowed belly (put Simplify before it)',
-      params: { shape: nopt('wedge', ['wedge', 'bar']), detail: nnum(1.4, 0, 5, 0.1), lop: nnum(0, 0, 1, 0.05), cut: nnum(0, 0, 1, 0.05), width: nnum(1.6, 0.3, 5, 0.05), spikes: nnum(2.2, 0, 8, 0.1), belly: nnum(0.7, 0, 1, 0.05), barbs: nnum(0.22, 0, 1, 0.05) },
+      params: { shape: nopt('wedge', ['wedge', 'bar']), detail: nnum(1.4, 0, 5, 0.1), part: nnum(0.15, 0, 1, 0.01), lop: nnum(0, 0, 1, 0.05), cut: nnum(0, 0, 1, 0.05), width: nnum(1.6, 0.3, 5, 0.05), spikes: nnum(2.2, 0, 8, 0.1), belly: nnum(0.7, 0, 1, 0.05), barbs: nnum(0.22, 0, 1, 0.05) },
       fn: (paths, p, w, seed) => {
         const contours = [];
         paths.forEach((q, li) => {
+          const faces = [];      // this stroke's shards so far (a later one parts from them)
           if (!q || !q.pts || q.pts.length < 2) return;
           // the straight runs between the line's corners (detail 0: every point is a corner)
           const idx = p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;
@@ -605,7 +651,9 @@ function TGWildFactory() {
               const sideK = (r() * 2 - 1) * (p.lop || 0), cut = (r() * 2 - 1) * (p.cut || 0), tipL = last ? w * p.spikes * range(r, 0.3, 0.8) : h * 0.6;
               const run = q.pts.slice(idx[i], idx[i + 1] + 1);
               const poly = felt ? ribbon(run, run.map((_, k) => h * Math.max(0, (q.pr[idx[i] + k] || 0)) / prMax)) : wedge(P, Q, h, sideK, cut, tipL, prof), u = unit(sub(Q, P));      // (with a pen: along its path, at its width)
+              if (p.part > 0 && faces.length) contours.push(...parting(poly, faces, p.part * w));      // (the line first: B's face goes over it below)
               contours.push(toContour(cw(poly)));
+              faces.push(poly);
               if (first && r() < p.barbs) { const sd = r() < 0.5 ? 1 : -1, nn = [-u[1], u[0]], base = add(P, mul(u, h * 0.8)), side = mul(nn, sd * h);
                 contours.push(toContour(cw([add(base, mul(side, 0.5)), add(add(base, mul(side, 2.0)), mul(u, -h * 2.2)), add(add(base, mul(side, 0.5)), mul(u, h * 1.6))]))); }
               continue;
@@ -630,7 +678,7 @@ function TGWildFactory() {
                 faces: nopt('outlined', ['outlined', 'solid']), line: nnum(0.1, 0.02, 0.6, 0.01), hatch: nnum(0.35, 0, 1, 0.05) },
       fn: (s, p, w, seed) => {
         const a = p.angle * Math.PI / 180, d = [Math.cos(a) * p.depth * w, Math.sin(a) * p.depth * w], t = Math.max(0.001, p.line * w);
-        const front = (s.contours || []).map(flatContour).filter(P => P.length >= 3 && area(P) > 0);      // the ink pieces (holes pass through)
+        const front = (s.contours || []).filter(c => !c.part).map(flatContour).filter(P => P.length >= 3 && area(P) > 0);      // the ink pieces (holes pass through)
         const out = [];
         front.forEach((P, pi) => {
           const sides = [];
