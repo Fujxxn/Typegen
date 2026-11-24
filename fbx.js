@@ -287,14 +287,23 @@ async function parse(buf, opts = {}) {
       alpha: Math.min(1, Math.max(0, Number.isFinite(alpha) ? alpha : 1)),
       tex: textureOf(id),
     };
+    // normal, roughness, metal and emissive pictures, by the names Blender, Maya and 3ds Max write
+    const maps = {}, N = textureOf(id, ['NormalMap', 'Maya|normalCamera', '3dsMax|Parameters|bump_map', 'Maya|TEX_normal_map']), E = textureOf(id, ['EmissiveColor', 'Maya|emissionColor', '3dsMax|Parameters|emit_color_map', 'Maya|TEX_emissive_map']);
+    const Rg = textureOf(id, ['3dsMax|Parameters|roughness_map', 'Maya|specularRoughness', 'Maya|TEX_roughness_map']), Mt = textureOf(id, ['3dsMax|Parameters|metalness_map', 'Maya|metalness', 'Maya|TEX_metallic_map']);
+    if (N != null) maps.normal = { tex: N };
+    if (Rg != null) { maps.rough = { tex: Rg, ch: 'r' }; m.rough = 1; }
+    if (Mt != null) { maps.metal = { tex: Mt, ch: 'r' }; m.metal = 1; }
+    if (E != null) { maps.emit = { tex: E }; m.emissive = '#ffffff'; }
+    else { const ec = col('EmissiveColor', null), ef = num('EmissiveFactor', 1); if (ec && ef > 0 && ec.some(c => c * ef > 0.02)) m.emissive = IO.hexFromLinear(ec.map(c => Math.min(1, c * ef))); }
+    if (Object.keys(maps).length) m.maps = maps;
     matCache.set(id, m);
     return m;
   }
 
   // textures: one entry per picture file (embedded bytes shared)
   const textures = [], texByKey = new Map();
-  function textureOf(matId) {
-    const link = opLinks.find(l => l.pa === matId && (l.prop === 'DiffuseColor' || l.prop === '3dsMax|maps|texmap_diffuse') && objs.get(l.ch) && objs.get(l.ch).name === 'Texture');
+  function textureOf(matId, props = ['DiffuseColor', '3dsMax|maps|texmap_diffuse', '3dsMax|Parameters|base_color_map', 'Maya|baseColor', 'Maya|TEX_color_map']) {
+    const link = opLinks.find(l => l.pa === matId && props.includes(l.prop) && objs.get(l.ch) && objs.get(l.ch).name === 'Texture');
     if (!link) return undefined;
     const tn = objs.get(link.ch), video = kidsOfClass(link.ch, 'Video').map(k => objs.get(k.id))[0];
     const file = baseName(kidVal(tn, 'RelativeFilename') || kidVal(tn, 'FileName') || (video && (kidVal(video, 'RelativeFilename') || kidVal(video, 'Filename'))) || objName(tn.props[1]));
@@ -389,6 +398,9 @@ async function parse(buf, opts = {}) {
         if (pt.bent > 2 && pt.bent > pt.polys * 0.02) o.smooth = true;
         if (mat.alpha < 0.999) o.alpha = mat.alpha;
         if (mat.tex != null && hasUV) o.tex = mat.tex;
+        if (mat.maps && hasUV) o.maps = Object.fromEntries(Object.entries(mat.maps).map(([k, x]) => [k, { ...x }]));
+        if (mat.emissive) o.emissive = mat.emissive;
+        if (mat.name) o.material = mat.name;
         objects.push(o);
       }
     }

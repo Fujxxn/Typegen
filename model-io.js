@@ -110,17 +110,39 @@ function uniqueNamer() {
   };
 }
 function meshObject(name, mesh, mat, trs) {
-  return {
+  const o = {
     id: newId(), type: 'mesh', name,
     pos: trs ? trs.pos : [0, 0, 0], rot: trs ? trs.rot : [0, 0, 0, 1], scale: trs ? trs.scale : [1, 1, 1],
     color: mat.color, rough: mat.rough, metal: mat.metal, mesh,
   };
+  return wear(o, mat);
+}
+// a material's see-through and pictures on an object: tex (base colour), maps: { normal, rough, metal, emit } as
+// { tex, ch?, scale? } (indices into textures), emissive (colour), material (its name)
+function wear(o, mat) {
+  if (mat.alpha != null && mat.alpha < 0.999) o.alpha = mat.alpha;
+  if (mat.name) o.material = mat.name;
+  if (!o.mesh.uv) { if (mat.emissive && !(mat.maps && mat.maps.emit)) o.emissive = mat.emissive; return o; }
+  if (mat.tex != null) o.tex = mat.tex;
+  if (mat.maps && Object.keys(mat.maps).length) o.maps = Object.fromEntries(Object.entries(mat.maps).map(([k, m]) => [k, { ...m }]));
+  if (mat.emissive) o.emissive = mat.emissive;
+  return o;
 }
 const DEFAULT_MAT = () => ({ color: hexFromLinear([0.8, 0.8, 0.8]), rough: 0.5, metal: 0 });
 
 /* ---------------- OBJ + MTL ---------------- */
-function parseMTL(text) {
+// textures (optional): a list the pictures named are added to, one per file ({ name }); materials then get tex / maps
+function parseMTL(text, textures) {
   const mats = {};
+  const pic = rest => {                    // (the file's name comes after the options: -s 1 1 1, -bm 0.5, -clamp on…)
+    const t = rest.slice();
+    while (t.length && /^-/.test(t[0])) { t.shift(); while (t.length > 1 && (/^[-+.\d]/.test(t[0]) || /^(on|off)$/i.test(t[0]) || t[0].length === 1)) t.shift(); }
+    const name = t.join(' ').split(/[\\/]/).pop();
+    if (!name || !textures) return null;
+    let i = textures.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+    if (i < 0) { i = textures.length; textures.push({ name }); }
+    return i;
+  };
   let cur = null;
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim();
@@ -134,6 +156,14 @@ function parseMTL(text) {
     else if (key === 'Pm') cur.Pm = nums[0];
     else if (key === 'Ka') cur.Ka = nums.slice(0, 3);
     else if (key === 'illum') cur.illum = nums[0];
+    else if (key === 'd') cur.d = nums[nums.length - 1];
+    else if (key === 'Tr') cur.d = 1 - nums[0];
+    else if (key === 'Ke') cur.Ke = nums.slice(0, 3);
+    else if (/^map_Kd$/i.test(key)) cur.tex = pic(rest);
+    else if (/^(map_bump|bump|norm|map_kn)$/i.test(key)) { if (cur.nrm == null || /^(norm|map_kn)$/i.test(key)) { cur.nrm = pic(rest); cur.bump = /bump/i.test(key) && !/nor|nrm/i.test(rest.join(' ')); } }
+    else if (/^map_Pr$/i.test(key)) cur.mr = pic(rest);
+    else if (/^map_Pm$/i.test(key)) cur.mm = pic(rest);
+    else if (/^map_Ke$/i.test(key)) cur.me = pic(rest);
   }
   const out = {};
   for (const [name, m] of Object.entries(mats)) {
@@ -143,16 +173,28 @@ function parseMTL(text) {
       rough: m.Pr != null ? clamp01(m.Pr) : m.Ns != null ? clamp01(1 - Math.sqrt(clamp01(m.Ns / 1000))) : d.rough,
       metal: m.Pm != null ? clamp01(m.Pm) : m.illum === 3 && m.Ka && m.Ka.length === 3 ? clamp01((m.Ka[0] + m.Ka[1] + m.Ka[2]) / 3) : d.metal,
     };
+    const o = out[name], maps = {};
+    if (m.d != null && Number.isFinite(m.d) && m.d < 0.999) o.alpha = clamp01(m.d);
+    if (textures) {
+      o.name = name;
+      if (m.tex != null) o.tex = m.tex;
+      if (m.nrm != null && !m.bump) maps.normal = { tex: m.nrm };      // (a grey bump map is not a normal map)
+      if (m.mr != null) { maps.rough = { tex: m.mr, ch: 'r' }; if (m.Pr == null) o.rough = 1; }
+      if (m.mm != null) { maps.metal = { tex: m.mm, ch: 'r' }; if (m.Pm == null) o.metal = 1; }
+      if (m.me != null) maps.emit = { tex: m.me };
+      if (Object.keys(maps).length) o.maps = maps;
+      if (m.me != null || (m.Ke && m.Ke.some(x => x > 0.001))) o.emissive = hexFromLinear(m.Ke && m.Ke.some(x => x > 0.001) ? m.Ke.map(clamp01) : [1, 1, 1]);
+    }
   }
   return out;
 }
 
 function parseOBJ(text, mtlText, opts) {
   opts = opts || {};
-  const mats = parseMTL(mtlText), name = uniqueNamer();
-  const V = [], N = [], groups = [];
+  const textures = [], mats = parseMTL(mtlText, textures), name = uniqueNamer();
+  const V = [], N = [], T = [], groups = [];
   let cur = null;
-  const start = label => { cur = { name: label, faces: [], mat: null }; groups.push(cur); };
+  const start = (label, mat = null) => { cur = { name: label, faces: [], mat }; groups.push(cur); };
   const lines = String(text || '').replace(/\\\r?\n/g, ' ').split(/\r?\n/);
   for (const raw of lines) {
     const line = raw.trim();
@@ -160,14 +202,17 @@ function parseOBJ(text, mtlText, opts) {
     const sp = line.indexOf(' '), key = sp < 0 ? line : line.slice(0, sp), rest = sp < 0 ? '' : line.slice(sp + 1).trim();
     if (key === 'v') { const a = rest.split(/\s+/).map(Number); V.push(yUpToZUp(a[0] || 0, a[1] || 0, a[2] || 0)); }
     else if (key === 'vn') { const a = rest.split(/\s+/).map(Number); N.push(yUpToZUp(a[0] || 0, a[1] || 0, a[2] || 0)); }
+    else if (key === 'vt') { const a = rest.split(/\s+/).map(Number); T.push([a[0] || 0, a[1] || 0]); }
     else if (key === 'o' || (key === 'g' && opts.splitGroups)) start(rest || 'Object');
-    else if (key === 'usemtl') { if (!cur) start(opts.name || 'Object'); if (!cur.mat) cur.mat = rest; }
+    // (another material part-way through: its faces are a part of their own, under the same name)
+    else if (key === 'usemtl') { if (!cur) start(opts.name || 'Object'); if (!cur.mat) cur.mat = rest; else if (cur.mat !== rest) { const same = groups.find(g => g.name === cur.name && g.mat === rest && g.part === (cur.part || cur)); if (same) cur = same; else { const head = cur.part || cur; start(head.name, rest); cur.part = head; head.split = true; } } }
     else if (key === 'f') {
       if (!cur) start(opts.name || 'Object');
       const corners = rest.split(/\s+/).map(tok => {
-        const [v, , n] = tok.split('/');
+        const [v, t, n] = tok.split('/');
         const vi = parseInt(v, 10), ni = n ? parseInt(n, 10) : NaN;
-        return [vi < 0 ? V.length + vi : vi - 1, isNaN(ni) ? -1 : ni < 0 ? N.length + ni : ni - 1];
+        const ti = t ? parseInt(t, 10) : NaN;
+        return [vi < 0 ? V.length + vi : vi - 1, isNaN(ni) ? -1 : ni < 0 ? N.length + ni : ni - 1, isNaN(ti) ? -1 : ti < 0 ? T.length + ti : ti - 1];
       });
       if (corners.length >= 3) cur.faces.push(corners);
     }
@@ -175,9 +220,9 @@ function parseOBJ(text, mtlText, opts) {
   const objects = [];
   for (const g of groups) {
     if (!g.faces.length) continue;
-    const map = new Map(), pos = [], nrm = [], idx = [], need = [];
-    const vert = ([v, n]) => {
-      const key = v + '/' + n;
+    const map = new Map(), pos = [], nrm = [], idx = [], need = [], hasUV = T.length > 0 && g.faces.some(f => f.some(c => c[2] >= 0)), uv = [];
+    const vert = ([v, n, t]) => {
+      const key = v + '/' + n + (hasUV ? '/' + t : '');
       let k = map.get(key);
       if (k === undefined) {
         k = pos.length / 3; map.set(key, k);
@@ -185,6 +230,7 @@ function parseOBJ(text, mtlText, opts) {
         pos.push(p[0], p[1], p[2]);
         nrm.push(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0);
         need.push(!q);
+        if (hasUV) { const w = T[t] || [0, 0]; uv.push(w[0], w[1]); }
       }
       return k;
     };
@@ -193,9 +239,11 @@ function parseOBJ(text, mtlText, opts) {
       for (let i = 1; i + 1 < ids.length; i++) idx.push(ids[0], ids[i], ids[i + 1]);
     }
     if (need.some(Boolean)) smoothNormals(pos, idx, nrm, need);
-    objects.push(meshObject(name(g.name), { pos, nrm, idx }, (g.mat && mats[g.mat]) || DEFAULT_MAT()));
+    const ob = meshObject(name(g.split || g.part ? g.name + '.' + (g.mat || 'part') : g.name), { pos, nrm, idx, ...(hasUV ? { uv } : {}) }, (g.mat && mats[g.mat]) || DEFAULT_MAT());
+    if (N.length && !need.some(Boolean)) ob.smooth = true;      // (the file's own normals: smooth where it says so, hard edges where they part)
+    objects.push(ob);
   }
-  return { objects };
+  return { objects, textures };
 }
 
 /* ---------------- glTF / GLB reading ---------------- */
@@ -218,13 +266,33 @@ function dataUri(uri) {
   return m[1] ? decodeBase64(m[2]) : new TextEncoder().encode(decodeURIComponent(m[2]));
 }
 
+const meshopt = () => (typeof require === 'function' && typeof module !== 'undefined' ? require('./meshopt.js') : typeof window !== 'undefined' ? window.TGMeshopt : null);
+const GLTF_KNOWN = ['KHR_mesh_quantization', 'EXT_meshopt_compression', 'KHR_texture_transform', 'KHR_materials_unlit', 'KHR_materials_pbrSpecularGlossiness', 'EXT_texture_webp', 'EXT_texture_avif'];
+const imageMime = b => (b[0] === 0xff ? 'image/jpeg' : b[0] === 0x52 && b[8] === 0x57 ? 'image/webp' : 'image/png');
 function parseGLTF(json, getBuffer, binChunk) {
   const doc = typeof json === 'string' ? JSON.parse(json) : json;
+  const odd = (doc.extensionsRequired || []).filter(x => !GLTF_KNOWN.includes(x) && !/^KHR_(materials|lights)_/.test(x));
+  if (odd.includes('KHR_draco_mesh_compression')) throw new Error('this model is packed with Draco: export it without compression');
+  if (odd.includes('KHR_texture_basisu')) throw new Error('its pictures are KTX2 files: export it with PNG or JPEG textures');
   const buffers = (doc.buffers || []).map((b, i) => {
     if (b.uri == null) return i === 0 ? bytesOf(binChunk) : null;
     if (/^data:/.test(b.uri)) return dataUri(b.uri);
     return getBuffer ? bytesOf(getBuffer(b.uri, i)) : null;
   });
+  // a buffer view's bytes and stride, unpacked when it is packed with meshopt
+  const viewCache = new Map();
+  function viewBytes(i) {
+    if (viewCache.has(i)) return viewCache.get(i);
+    const bv = doc.bufferViews && doc.bufferViews[i];
+    let r = null;
+    if (bv) {
+      const x = bv.extensions && bv.extensions.EXT_meshopt_compression;
+      if (x) { const buf = buffers[x.buffer]; if (buf) r = { bytes: meshopt().decode(buf.subarray(x.byteOffset || 0, (x.byteOffset || 0) + x.byteLength), x), stride: x.byteStride }; }
+      else { const buf = buffers[bv.buffer]; if (buf) r = { bytes: buf.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength), stride: bv.byteStride || 0 }; }
+    }
+    viewCache.set(i, r);
+    return r;
+  }
   const accCache = new Map();
   function accessor(i) {
     if (accCache.has(i)) return accCache.get(i);
@@ -234,10 +302,11 @@ function parseGLTF(json, getBuffer, binChunk) {
     if (!T || !n) return null;
     const out = new Float64Array(a.count * n);
     if (a.bufferView != null) {
-      const bv = doc.bufferViews[a.bufferView], buf = buffers[bv.buffer];
-      if (!buf) return null;
-      const el = T.BYTES_PER_ELEMENT, stride = bv.byteStride || el * n;
-      const base = buf.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0);
+      const bv = viewBytes(a.bufferView);
+      if (!bv) return null;
+      const buf = bv.bytes;
+      const el = T.BYTES_PER_ELEMENT, stride = bv.stride || el * n;
+      const base = buf.byteOffset + (a.byteOffset || 0);
       const dv = new DataView(buf.buffer, 0, buf.byteOffset + buf.byteLength);
       const get = { 1: T === Int8Array ? 'getInt8' : 'getUint8', 2: T === Int16Array ? 'getInt16' : 'getUint16', 4: T === Float32Array ? 'getFloat32' : 'getUint32' }[el];
       const norm = a.normalized && max;
@@ -264,27 +333,38 @@ function parseGLTF(json, getBuffer, binChunk) {
     const m = doc.materials && doc.materials[i];
     if (!m) return DEFAULT_MAT();
     const p = m.pbrMetallicRoughness || {}, f = p.baseColorFactor || [1, 1, 1, 1];
+    const sg = m.extensions && m.extensions.KHR_materials_pbrSpecularGlossiness;
     const out = { color: hexFromLinear(f), rough: p.roughnessFactor == null ? 1 : clamp01(p.roughnessFactor), metal: p.metallicFactor == null ? 1 : clamp01(p.metallicFactor) };
+    if (m.name) out.name = m.name;
+    if (sg) { const d = sg.diffuseFactor || [1, 1, 1, 1]; out.color = hexFromLinear(d); out.metal = 0; out.rough = clamp01(1 - (sg.glossinessFactor == null ? 1 : sg.glossinessFactor)); }
     if (m.alphaMode === 'BLEND' && f[3] != null && f[3] < 0.999) out.alpha = clamp01(f[3]);
-    const ti = p.baseColorTexture ? texture(p.baseColorTexture.index) : null;
+    const maps = {}, use = t => { if (!t) return null; const i = texture(t.index); if (i != null && !out.uvOf) out.uvOf = { set: t.texCoord || 0, t: t.extensions && t.extensions.KHR_texture_transform }; return i; };
+    const ti = use(sg ? sg.diffuseTexture : p.baseColorTexture);
     if (ti != null) out.tex = ti;
+    const mr = sg ? null : use(p.metallicRoughnessTexture), nt = use(m.normalTexture), em = use(m.emissiveTexture);
+    if (mr != null) { maps.rough = { tex: mr, ch: 'g' }; maps.metal = { tex: mr, ch: 'b' }; }
+    if (nt != null) { maps.normal = { tex: nt }; if (m.normalTexture.scale != null && m.normalTexture.scale !== 1) maps.normal.scale = m.normalTexture.scale; }
+    if (em != null) maps.emit = { tex: em };
+    if (Object.keys(maps).length) out.maps = maps;
+    const e = m.emissiveFactor;
+    if (e && e.some(x => x > 0.001)) out.emissive = hexFromLinear(e.map(clamp01));
     return out;
   }
   // base colour pictures: one entry per image ({ name, bytes, mime }; no bytes for a picture in an outside file)
   const textures = [], texOfImage = new Map();
   function texture(i) {
-    const t = doc.textures && doc.textures[i], src = t && t.source;
+    const t = doc.textures && doc.textures[i], tx = t && t.extensions || {}, src = t && (t.source != null ? t.source : (tx.EXT_texture_webp || tx.EXT_texture_avif || {}).source);
     const img = src != null && doc.images && doc.images[src];
     if (!img) return null;
     if (texOfImage.has(src)) return texOfImage.get(src);
     let bytes = null;
     if (img.bufferView != null) {
-      const bv = doc.bufferViews[img.bufferView], buf = bv && buffers[bv.buffer];
-      if (buf) bytes = buf.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+      const bv = viewBytes(img.bufferView);
+      if (bv) bytes = bv.bytes.slice();
     } else if (img.uri && /^data:/.test(img.uri)) bytes = dataUri(img.uri);
-    const name = img.name || (img.uri && !/^data:/.test(img.uri) ? String(img.uri).split(/[\\/]/).pop() : 'texture' + src);
+    const name = img.name || (img.uri && !/^data:/.test(img.uri) ? decodeURIComponent(String(img.uri)).split(/[\\/]/).pop() : 'texture' + src);
     const e = { name };
-    if (bytes) { e.bytes = bytes; e.mime = img.mimeType || (bytes[0] === 0xff ? 'image/jpeg' : 'image/png'); }
+    if (bytes) { e.bytes = bytes; e.mime = img.mimeType || imageMime(bytes); }
     texOfImage.set(src, textures.length); textures.push(e);
     return textures.length - 1;
   }
@@ -302,24 +382,57 @@ function parseGLTF(json, getBuffer, binChunk) {
     roots = nodes.map((_, i) => i).filter(i => !child.has(i));
   }
   const name = uniqueNamer(), objects = [], seen = new Set();
+  let parents = null;
+  function worldOf(ni) {
+    if (!parents) { parents = new Map(); nodes.forEach((n, i) => (n.children || []).forEach(c => parents.set(c, i))); }
+    let m = localMatrix(nodes[ni]);
+    for (let p = parents.get(ni), k = 0; p != null && k < 200; p = parents.get(p), k++) m = mul(localMatrix(nodes[p]), m);
+    return m;
+  }
+  function jointMatrices(skin) {
+    const ib = skin.inverseBindMatrices != null ? accessor(skin.inverseBindMatrices) : null;
+    return (skin.joints || []).map((j, k) => (nodes[j] ? mul(worldOf(j), ib ? Array.from(ib.data.slice(k * 16, k * 16 + 16)) : IDENT()) : IDENT()));
+  }
+  function skinPoints(prim, pose, count, pos, nrm) {
+    const sets = [0, 1, 2, 3].map(k => [prim.attributes['JOINTS_' + k], prim.attributes['WEIGHTS_' + k]]).filter(([j, w]) => j != null && w != null).map(([j, w]) => [accessor(j), accessor(w)]).filter(([j, w]) => j && w);
+    if (!sets.length) return;
+    for (let v = 0; v < count; v++) {
+      const m = new Array(16).fill(0);
+      let sum = 0;
+      for (const [J, Wt] of sets) for (let c = 0; c < 4; c++) { const w = Wt.data[v * 4 + c], jm = w > 0 && pose[J.data[v * 4 + c]]; if (!jm) continue; sum += w; for (let e = 0; e < 16; e++) m[e] += jm[e] * w; }
+      if (sum < 1e-6) continue;
+      const [x, y, z] = [pos[v * 3] , pos[v * 3 + 1], pos[v * 3 + 2]];
+      for (let r = 0; r < 3; r++) pos[v * 3 + r] = (m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]) / sum;
+      if (nrm) { const [a, b, c] = [nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]], n = [0, 1, 2].map(r => m[r] * a + m[4 + r] * b + m[8 + r] * c), l = Math.hypot(...n) || 1; for (let r = 0; r < 3; r++) nrm[v * 3 + r] = n[r] / l; }
+    }
+  }
   function visit(ni, parent) {
     const node = nodes[ni];
     if (!node || seen.has(ni)) return;
     seen.add(ni);
     const world = mul(parent, localMatrix(node));
     const mesh = node.mesh != null && doc.meshes && doc.meshes[node.mesh];
-    if (mesh && !node.skin) {
-      const mb = mul(mul(Y2Z, world), Z2Y), trs = decompose(mb);
+    if (mesh) {
+      // (a rigged mesh is shown in its rest pose: its points follow its joints, its own node's place does not count)
+      const skin = node.skin != null && doc.skins && doc.skins[node.skin], pose = skin ? jointMatrices(skin) : null;
+      const mb = pose ? IDENT() : mul(mul(Y2Z, world), Z2Y), trs = decompose(mb);
       (mesh.primitives || []).forEach((prim, pi) => {
         const pa = prim.attributes && prim.attributes.POSITION != null && accessor(prim.attributes.POSITION);
         if (!pa || pa.n !== 3) return;
         let tri = triangles(prim, pa.count);
         if (!tri || !tri.length) return;
         let pos = Array.from(pa.data), nrm;
-        const ta = prim.attributes.TEXCOORD_0 != null && accessor(prim.attributes.TEXCOORD_0);
+        const mat = material(prim.material), uk = 'TEXCOORD_' + (mat.uvOf ? mat.uvOf.set : 0), tt = mat.uvOf && mat.uvOf.t;
+        const ta = prim.attributes[uk] != null && accessor(prim.attributes[uk]);
         let uv = ta && ta.n === 2 && ta.count === pa.count ? Array.from(ta.data, (v, k) => k % 2 ? 1 - v : v) : null;   // (glTF counts v down, gl3d up)
+        if (uv && tt) {                    // (KHR_texture_transform: offset, turn and scale of the picture)
+          const [ox, oy] = tt.offset || [0, 0], [sx, sy] = tt.scale || [1, 1], c = Math.cos(tt.rotation || 0), s = Math.sin(tt.rotation || 0);
+          for (let k = 0; k < uv.length; k += 2) { const u = uv[k] * sx, v = (1 - uv[k + 1]) * sy; uv[k] = c * u + s * v + ox; uv[k + 1] = 1 - (-s * u + c * v + oy); }
+        }
         const na = prim.attributes.NORMAL != null && accessor(prim.attributes.NORMAL);
-        if (na && na.n === 3 && na.count === pa.count) nrm = Array.from(na.data);
+        const given = na && na.n === 3 && na.count === pa.count;
+        if (pose) skinPoints(prim, pose, pa.count, pos, given ? (nrm = Array.from(na.data)) : null);
+        if (given) { if (!nrm) nrm = Array.from(na.data); }
         else {
           if (uv) { const u2 = []; for (const k of tri) u2.push(uv[k * 2], uv[k * 2 + 1]); uv = u2; }
           const u = unweld(pos, tri); pos = u.pos; tri = u.idx; nrm = smoothNormals(pos, tri, new Array(pos.length).fill(0));
@@ -342,11 +455,9 @@ function parseGLTF(json, getBuffer, binChunk) {
           if (det3(mb) < 0) for (let t = 0; t < tri.length; t += 3) { const s = tri[t + 1]; tri[t + 1] = tri[t + 2]; tri[t + 2] = s; }
         }
         const base = node.name || mesh.name || 'Mesh';
-        const mat = material(prim.material);
         const ob = meshObject(name(pi ? base + '.' + pi : base), { pos, nrm, idx: tri, ...(uv ? { uv } : {}) }, mat,
           trs && { pos: trs.pos, rot: trs.rot, scale: trs.scale });
-        if (mat.alpha != null) ob.alpha = mat.alpha;
-        if (mat.tex != null && uv) ob.tex = mat.tex;
+        if (given) ob.smooth = true;      // (the file's own normals: smooth where it says so, hard edges where they part)
         objects.push(ob);
       });
     }
@@ -422,7 +533,31 @@ function writeGLB(objects, meshOf, opts) {
       pbr.baseColorTexture = { index: ti };
       pbr.baseColorFactor = [1, 1, 1, alpha];                 // (the picture replaces the colour, as Typegen draws it)
     }
-    materials.push({ name: o.material || o.name || 'Material', pbrMetallicRoughness: pbr, ...(alpha < 1 ? { alphaMode: 'BLEND' } : {}), ...(pic && pic.doubleSided ? { doubleSided: true } : {}) });
+    // its other pictures (opts.mapOf(o, kind)): normal, emissive, and roughness + metal when they share one picture (glTF's G and B)
+    const extra = {}, put = p => {
+      if (!p || !p.bytes || !m.uv || m.uv.length !== vc * 2) return null;
+      if (attributes.TEXCOORD_0 == null) {
+        const uv = new Float32Array(vc * 2);
+        for (let k = 0; k < vc * 2; k++) uv[k] = k % 2 ? 1 - m.uv[k] : m.uv[k];
+        accessors.push({ bufferView: addView(uv, 34962), componentType: 5126, count: vc, type: 'VEC2' });
+        attributes.TEXCOORD_0 = accessors.length - 1;
+      }
+      let ti = texOf.get(p.bytes);
+      if (ti == null) {
+        images.push({ bufferView: addView(p.bytes), mimeType: p.mime || 'image/png', ...(p.name ? { name: p.name } : {}) });
+        textures.push({ source: images.length - 1, sampler: 0 });
+        ti = textures.length - 1; texOf.set(p.bytes, ti);
+      }
+      return ti;
+    };
+    if (opts.mapOf && o.maps) {
+      const n = put(opts.mapOf(o, 'normal')), e = put(opts.mapOf(o, 'emit')), rg = o.maps.rough, mt = o.maps.metal;
+      if (n != null) extra.normalTexture = { index: n, ...(o.maps.normal.scale != null ? { scale: o.maps.normal.scale } : {}) };
+      if (e != null) extra.emissiveTexture = { index: e };
+      if (rg && mt && rg.id === mt.id && rg.ch === 'g' && mt.ch === 'b') { const t = put(opts.mapOf(o, 'rough')); if (t != null) pbr.metallicRoughnessTexture = { index: t }; }
+    }
+    if (o.emissive) extra.emissiveFactor = linearFromHex(o.emissive);
+    materials.push({ name: o.material || o.name || 'Material', pbrMetallicRoughness: pbr, ...extra, ...(alpha < 1 ? { alphaMode: 'BLEND' } : {}), ...(pic && pic.doubleSided ? { doubleSided: true } : {}) });
     meshes.push({ name: o.name || 'Mesh', primitives: [{ attributes, indices: a0 + 2, material: materials.length - 1, mode: 4 }] });
     const t = o.pos || [0, 0, 0], r = o.rot || [0, 0, 0, 1], s = o.scale || [1, 1, 1], rl = Math.hypot(r[0], r[1], r[2], r[3]) || 1;
     const node = { name: o.name || 'Object', mesh: meshes.length - 1 };

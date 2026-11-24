@@ -528,7 +528,7 @@ function drawDepth(map, VP, objs) {
   gl.useProgram(G.depth);
   gl.uniformMatrix4fv(G.du.uVP, false, VP); gl.uniform1i(G.du.uTex, 2);
   for (const o of objs) {
-    const g = gpuMesh(o), img = o.image && texSource ? texSource(o) : null;
+    const g = gpuMesh(o), img = o.image ? o.image.canvas || (texSource ? texSource(o) : null) : null;
     gl.uniform1f(G.du.uTexOn, img ? 1 : 0);
     if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.activeTexture(gl.TEXTURE0); }
     gl.uniformMatrix4fv(G.du.uModel, false, modelMatrix(o)); gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
@@ -634,7 +634,7 @@ function render(scene, camState, w, h, opts = {}) {
     }
     gl.cullFace(gl.BACK); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 0);
     if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE);
-    const img = o.image && texSource ? texSource(o) : null;
+    const img = o.image ? o.image.canvas || (texSource ? texSource(o) : null) : null;      // (canvas: given outright, app-depthmod.js)
     gl.uniform1f(u.uTexOn, img ? 1 : 0); gl.uniform1f(u.uShadeless, o.shadeless ? 1 : 0);
     if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.bindSampler(2, g.rep ? repeatSampler() : null); gl.activeTexture(gl.TEXTURE0); }
     // a picture replaces the colour (as Blender's FBX import and the picture planes); the object's opacity applies to both
@@ -660,6 +660,8 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
+const TGGL3D = { drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; },
+  // a picture given outright (o.image.canvas) is done with: its copy on the card goes
+  dropTexture: img => { const t = G && G.texs && G.texs.get(img); if (t) { G.gl.deleteTexture(t); G.texs.delete(img); } } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();

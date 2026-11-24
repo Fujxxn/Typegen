@@ -132,7 +132,7 @@ const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] ==
  (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
 // t: the canvas transform (its turn and zoom count; where it sits does not), rel: the box relative to the origin
 // (p: the parts that do not depend on the view, fxKeyParts: fxPaint works them out once for the several keys of one paint)
-const fxKeyParts = l => ({ content: fxContentKey(l), fx: JSON.stringify(layerFx(l)), tail: [JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds].join('|') });
+const fxKeyParts = l => ({ content: fxContentKey(l), fx: JSON.stringify(layerFx(l)), tail: [JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds, l.fx && l.fx.stack && l.fx.stack.some(s => s && s.type === 'depth3d') ? LMOD.depth3d.key(l) : ''].join('|') });      // (a 3D Model: its picture's depth map may come later)
 function fxCacheKey(l, scope, k, t, rel = '', withFx = true, p = fxKeyParts(l)) {
   const m = t ? [t.a, t.b, t.c, t.d].map(v => Math.round(v * 1000) / 1000).join(',') : '';
   return [l.id, scope, p.content, fxZoom(k), m, rel, withFx ? p.fx : '', p.tail].join('|');

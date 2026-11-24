@@ -25,13 +25,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `locks.js` | 762 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
-| `gl3d.js` | 665 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `gl3d.js` | 667 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 459 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `depthmesh.js` | 496 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
-| `model-io.js` | 453 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
-| `fbx.js` | 410 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
+| `model-io.js` | 588 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
+| `fbx.js` | 422 | [fbx.md](fbx.md) | TGFbx: binary FBX (7.x, the kind Blender, Maya, 3ds Max and the Revit converter write) to Typegen 3D objects, with their materials (colour,… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 201 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
@@ -89,10 +89,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-fx.js` | 763 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 488 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 136 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
-| `app-volgizmo.js` | 199 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
+| `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-layermods.js` | 302 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 530 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
-| `app-stack-thumbs.js` | 229 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
+| `app-stack-thumbs.js` | 231 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 378 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 168 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 598 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
@@ -105,6 +105,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-ui.js` | 224 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 136 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-depthmesh.js` | 272 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
+| `app-depthmod.js` | 207 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
 | `app-frame3d-match.js` | 462 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-frame3d-props.js` | 164 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
 | `app-frame3d-mesh.js` | 483 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
@@ -114,6 +115,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-wild.js` | 201 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 34 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `meshopt.js` | 124 | [meshopt.md](meshopt.md) | TGMeshopt: reads glTF buffers packed with EXT_meshopt_compression (Tripo, gltfpack and many web models), written from the extension's speci… _(not in index.html)_ |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
@@ -234,8 +236,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–163  shapes  _(157 lines)_
 - 164–227  objects  _(64 lines)_
-- 228–665  WebGL2  _(438 lines)_
-  - 497–665  shadows  _(169 lines)_
+- 228–667  WebGL2  _(440 lines)_
+  - 497–667  shadows  _(171 lines)_
 
 ### mesh3d.js
 
@@ -261,10 +263,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 7–18  colour  _(12 lines)_
 - 19–22  axes  _(4 lines)_
 - 23–78  matrices (column-major, as glTF)  _(56 lines)_
-- 79–120  mesh helpers  _(42 lines)_
-- 121–200  OBJ + MTL  _(80 lines)_
-- 201–375  glTF / GLB reading  _(175 lines)_
-- 376–453  GLB writing  _(78 lines)_
+- 79–132  mesh helpers  _(54 lines)_
+- 133–248  OBJ + MTL  _(116 lines)_
+- 249–486  glTF / GLB reading  _(238 lines)_
+- 487–588  GLB writing  _(102 lines)_
 
 ### fbx.js
 
@@ -272,7 +274,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 95–137  matrices (column-major)  _(43 lines)_
 - 138–185  polygons to triangles  _(48 lines)_
 - 186–202  geometry layers  _(17 lines)_
-- 203–410  the scene  _(208 lines)_
+- 203–422  the scene  _(220 lines)_
 
 ### photomatch.js
 
@@ -700,10 +702,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-volgizmo.js
 
-- 10–53  the 3D layer in hand  _(44 lines)_
-- 54–97  drawing (drawPickOverlay, app-pick.js, calls this)  _(44 lines)_
-- 98–147  the modals: rotate (ring drag or R) and move (G)  _(50 lines)_
-- 148–199  pointer and keys  _(52 lines)_
+- 10–55  the 3D layer in hand  _(46 lines)_
+- 56–99  drawing (drawPickOverlay, app-pick.js, calls this)  _(44 lines)_
+- 100–149  the modals: rotate (ring drag or R) and move (G)  _(50 lines)_
+- 150–201  pointer and keys  _(52 lines)_
 
 ### app-layermods.js
 
@@ -737,9 +739,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack-thumbs.js
 
-  - 71–133  the sample and the frames  _(63 lines)_
-  - 134–213  the card  _(80 lines)_
-  - 214–229  hooked onto the menu  _(16 lines)_
+  - 73–135  the sample and the frames  _(63 lines)_
+  - 136–215  the card  _(80 lines)_
+  - 216–231  hooked onto the menu  _(16 lines)_
 
 ### app-essentials.js
 
@@ -807,6 +809,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 85–184  endings: a new 3D frame, files  _(100 lines)_
   - 185–248  the Layer Style pane  _(64 lines)_
   - 249–272  inside a 3D frame: Shift A › Depth Model  _(24 lines)_
+
+### app-depthmod.js
+
+- 13–102  the mesh  _(90 lines)_
+- 103–159  drawing  _(57 lines)_
+- 160–207  the modifier  _(48 lines)_
 
 ### app-frame3d-match.js
 

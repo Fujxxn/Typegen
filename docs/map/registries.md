@@ -299,13 +299,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `ArrowUp` | app-stack.js:454 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
 | `ArrowRight` | app-stack.js:455 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
 | `ArrowLeft` | app-stack.js:456 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
-| `escape` | app-volgizmo.js:181 | `if (k === 'escape') return vgEnd(false);` |
-| `enter` | app-volgizmo.js:182 | `if (k === 'enter') return vgEnd(true);` |
-| `x` `y` `z` | app-volgizmo.js:183 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
-| `-` | app-volgizmo.js:189 | `if (/^[0-9.]$/.test(k) \|\| (k === '-' && !VG.typed)) { VG.typed += k; return vgApply(null, e); }` |
-| `backspace` | app-volgizmo.js:190 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
-| `g` | app-volgizmo.js:196 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
-| `r` | app-volgizmo.js:198 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
+| `escape` | app-volgizmo.js:183 | `if (k === 'escape') return vgEnd(false);` |
+| `enter` | app-volgizmo.js:184 | `if (k === 'enter') return vgEnd(true);` |
+| `x` `y` `z` | app-volgizmo.js:185 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
+| `-` | app-volgizmo.js:191 | `if (/^[0-9.]$/.test(k) \|\| (k === '-' && !VG.typed)) { VG.typed += k; return vgApply(null, e); }` |
+| `backspace` | app-volgizmo.js:192 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
+| `g` | app-volgizmo.js:198 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
+| `r` | app-volgizmo.js:200 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
 | `F11` | app-essentials.js:367 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
 | `s` | app-essentials.js:371 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
 | `s` | app-essentials.js:372 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |

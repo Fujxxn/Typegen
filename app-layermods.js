@@ -267,7 +267,7 @@ function lmodPass(data, w, h, s, k, t, l) {
   const v = LMOD[s.type].clean(s.v);
   if (LMOD[s.type].pass) {      // (the modifiers of app-layermods-blender.js: kept by what they were given, as Solidify)
     const ax = lmAxes(t, l).flat().map(x => x.toFixed(3)).join(',');
-    return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
+    return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + (LMOD[s.type].key ? LMOD[s.type].key(l) + (fxLive.on ? 'q' : '') + '|' : '') + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
   }
   if (s.type === 'array') return lmArray(data, w, h, v, k, t, l);
   if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l);

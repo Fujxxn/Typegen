@@ -12,13 +12,15 @@ const VG_COLORS = ['#ff3352', '#8bdc00', '#2890ff'], VG_PARAM = ['tilt', 'turn',
 const VG_R = 58;                         // the rings' radius (screen px)
 let VG = null;                           // the modal in progress: { mode: 'rotate' | 'move', axis, l, s, start, at, acc, typed, drag }
 let vgHover = -1, vgPtr = null;           // the ring under the pointer; the pointer (canvas px)
-// the selected layer with a Volume switched on (the last one in its stack), with the Move tool in design mode
+// a 3D layer's settings: a Volume's, or a 3D Model's (app-depthmod.js: the same turn)
+const vgClean = s => (s.type === 'depth3d' ? LMOD.depth3d.clean(s.v) : TGVolume.clean(s.v));
+// the selected layer with a Volume (or a 3D Model) switched on (the last one in its stack), with the Move tool in design mode
 function vgTarget() {
   if (!designing() || tool !== 'move' || (typeof F3D !== 'undefined' && F3D)) return null;
   const l = currentLayer();
   if (!l || !l.visible || l.locked) return null;
   const st = l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [];
-  for (let i = st.length - 1; i >= 0; i--) if (st[i] && st[i].type === 'volume' && st[i].on !== false) return { l, s: st[i] };
+  for (let i = st.length - 1; i >= 0; i--) if (st[i] && (st[i].type === 'volume' || st[i].type === 'depth3d') && st[i].on !== false) return { l, s: st[i] };
   return null;
 }
 // the gizmo's centre (canvas px): the middle of the layer and all its Array copies
@@ -57,7 +59,7 @@ function vgDraw() {
   if (!t) return;
   const c = vgCentre(t.l);
   if (!c) return;
-  const v = TGVolume.clean(t.s.v), R = TGVolume.orient(v);
+  const v = vgClean(t.s), R = TGVolume.orient(v);
   ctx.save(); ctx.lineCap = 'round';
   // the locked axis of a modal: a line through the centre in its colour (Blender's)
   if (VG && VG.axis >= 0) {
@@ -99,7 +101,7 @@ function vgDraw() {
 function vgStart(mode, t, axis, q, drag) {
   checkpoint();
   const c = vgCentre(t.l);
-  t.s.v = TGVolume.clean(t.s.v);
+  t.s.v = vgClean(t.s);
   VG = { mode, axis, l: t.l, s: t.s, drag, typed: '', c, start: { ...t.s.v }, x: t.l.x, y: t.l.y, dx: 0, dy: 0, from: q.slice(),
     ang: Math.atan2(q[1] - c[1], q[0] - c[0]), acc: 0 };
   draw();
@@ -155,7 +157,7 @@ cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const t = vgTarget(), q = vgCanvasPt(e), c = t && vgCentre(t.l);
   if (!c) return;
-  const a = vgRingAt(TGVolume.clean(t.s.v), c, q);
+  const a = vgRingAt(vgClean(t.s), c, q);
   if (a < 0) return;
   e.preventDefault(); e.stopPropagation();
   try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
@@ -166,7 +168,7 @@ addEventListener('pointermove', e => {
   const q = vgCanvasPt(e);
   vgPtr = q;
   if (VG) { vgApply(q, e); return; }
-  const t = vgTarget(), c = t && vgCentre(t.l), h = c ? vgRingAt(TGVolume.clean(t.s.v), c, q) : -1;
+  const t = vgTarget(), c = t && vgCentre(t.l), h = c ? vgRingAt(vgClean(t.s), c, q) : -1;
   if (h !== vgHover) { vgHover = h; draw(); }
   if (h >= 0) cv.style.cursor = 'grab';
 }, true);

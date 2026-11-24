@@ -42,6 +42,7 @@ const THUMB_TIPS = {
   material: 'Gold, chrome, plastic or wood; after a Volume, on its 3D shape',
   growth: 'Thorns, bones or blades growing out of a drawing or letters',
   volume: 'Real 3D extruded shapes, logos and type, turned in space',
+  depth3d: 'A photo, a cut-out or a drawing as a full 3D object, turned in space',
   adj: 'Tweak colour, contrast or blur without touching the layer',
 };
 // a modifier whose settings sweep (t from 0 to 1) shows them changing; the rest fade between before and after
@@ -63,6 +64,7 @@ const THUMB_SWEEP = {
   warp: (s, t) => { s.v.strength = t * 2; },
   explode: (s, t) => { s.v.spread = t * 1.6; },
   volume: (s, t) => { Object.assign(s.v, { tilt: 14, turn: -55 + 110 * t, persp: 35 }); },
+  depth3d: (s, t) => { Object.assign(s.v, { tilt: 12, turn: -60 + 120 * t, persp: 30, res: 80 }); },
 };
 const THUMB_N = 12;      // (frames in a sweep; played eased, each blended into the next)
 const THUMB_FRAMES = new Map();      // type -> { frames: [{ canvas, ox, oy }], box: [x0, y0, x1, y1] in the sample's px, sweep } | null
@@ -94,7 +96,7 @@ const THUMB_SUBJECT = {
   colorOverlay: 'stroke', gradientOverlay: 'word', patternOverlay: 'heart',
   array: 'star', mirror: 'halfheart', screw: 'leaf', solidify: 'badge', build: 'stroke', remesh: 'heart', subsurf: 'square',
   decimate: 'badge', weld: 'dots', wireframe: 'heart', displace: 'badge', wave: 'flag', simpledeform: 'bar', cast: 'square', warp: 'square', explode: 'star',
-  material: 'star', growth: 'stroke', volume: 'star', adj: 'picture',
+  material: 'star', growth: 'stroke', volume: 'star', depth3d: 'star', adj: 'picture',
 };
 const THUMB_SAMPLES = new Map();
 function thumbSample(kind = 'star') {

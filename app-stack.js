@@ -37,7 +37,7 @@ const STK_SHELVES = [
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
   ['Generate', ['array', 'mirror', 'screw', 'solidify', 'build', 'remesh', 'subsurf', 'decimate', 'weld', 'wireframe']],
   ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode']],
-  ['Surface', ['material', 'growth', 'volume']],
+  ['Surface', ['material', 'growth', 'volume', 'depth3d']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
 ];
