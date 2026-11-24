@@ -546,7 +546,7 @@ function letteringPNG(scale) {
   return out;
 }
 function exportPNG(scale) {
-  if (designing()) return exportDesignPNG(scale);
+  if (designing()) return selBoard() ? exportBoardPNG(selBoard(), scale) : exportDesignPNG(scale);      // (a selected artboard: that artboard alone)
   const out = letteringPNG(scale);
   if (!out) return toast('Draw something before exporting');
   const got = out.ppu / 30;
@@ -561,7 +561,12 @@ function exportPNG(scale) {
   const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
   const pngFile = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) }, { label: 'Export SVG', run: exportSVG }];
   const pngButton = () => ({ label: 'Export PNG', title: 'Export PNG' });
-  defineMode('design', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  // design mode with an artboard selected: the exports are that artboard's (at its own pixel size), the whole canvas one row away
+  const bName = b => '“' + b.name + '”';
+  const boardMenu = b => [{ label: `${bName(b)} PNG (${boardPx(b).join(' × ')} px)`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}×`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG (vector)`, run: () => exportBoardSVG(b) },
+    'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }];
+  const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }];
+  defineMode('design', { exportButton: pngButton, exportItems: () => selBoard() ? boardMenu(selBoard()) : pngMenu(), fileExports: () => selBoard() ? boardFile(selBoard()) : pngFile() });
   defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
   defineMode('font', {
     exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),

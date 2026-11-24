@@ -50,7 +50,7 @@ const ms = (t0) => +(performance.now() - t0).toFixed(1);
 const touch = () => window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 600, clientY: 400 }));
 // a screen point (canvas px) on nothing: no layer's pixels, no stroke of drawing layer l, no artboard label, so a Move press
 // there moves the current drawing layer whole (a press on a stroke selects it: app-strokes.js)
-const emptyAt = l => { for (let y = 40; y < chh - 40; y += 23) for (let x = 40; x < cw - 40; x += 23) { const q = { x: (x - view.x) / view.z, y: (y - view.y) / view.z, sx: x, sy: y }; if (!pickStack(q).length && !(typeof boardLabelAt === 'function' && boardLabelAt(q)) && !(typeof strokeAt === 'function' && l && strokeAt(l, q) != null && strokeAt(l, q) !== false)) return [x, y]; } return null; };
+const emptyAt = l => { const lb = l && l.kind === 'ink' ? inkBounds(l) : null; for (let y = 40; y < chh - 40; y += 23) for (let x = 40; x < cw - 40; x += 23) { const q = { x: (x - view.x) / view.z, y: (y - view.y) / view.z, sx: x, sy: y }; if (lb && !(q.x >= lb[0] && q.x <= lb[2] && q.y >= lb[1] && q.y <= lb[3])) continue;      /* (inside the drawing layer's own box: outside it a press on nothing starts a selection box, app-multisel.js) */ if (!pickStack(q).length && !(typeof boardLabelAt === 'function' && boardLabelAt(q)) && !(typeof strokeAt === 'function' && l && strokeAt(l, q) != null && strokeAt(l, q) !== false)) return [x, y]; } return null; };
 async function timed(fn) { touch(); const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
 `;
 const SCENARIOS = {

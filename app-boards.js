@@ -360,6 +360,7 @@ function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.c
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 function exportBoardPNG(b, scale = 1) {
   const [pw, ph] = boardPx(b), out = document.createElement('canvas');
+  if (pw * ph * scale * scale > 64e6) scale = Math.sqrt(64e6 / (pw * ph));      // (a canvas this browser can still make)
   out.width = Math.max(1, Math.round(pw * scale)); out.height = Math.max(1, Math.round(ph * scale));
   const g = out.getContext('2d'), ppu = Z100 * scale;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);

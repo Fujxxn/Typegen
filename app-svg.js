@@ -251,6 +251,6 @@ function exportGlyphSVG() {
 
 // SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)
 function exportSVG() { return modeHook('svg'); }
-defineMode('design', { svg: () => exportDesignSVG() });
+defineMode('design', { svg: () => selBoard() ? exportBoardSVG(selBoard()) : exportDesignSVG() });      // (a selected artboard: that artboard alone)
 defineMode('lettering', { svg: () => exportLetteringSVG() });
 defineMode('font', { svg: () => exportFontSVG() });

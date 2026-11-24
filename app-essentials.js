@@ -56,7 +56,7 @@ function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   });
 }
 defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
-defineMode('design', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
+defineMode('design', { picture: scale => essGrabPNG(selBoard() ? 1 : scale), quickExport: () => exportPNG(selBoard() ? 1 : 2) });      // (a selected artboard: at its own pixel size)
 defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
 function essPicture(scale = 2) { return modeHook('picture', scale); }
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
