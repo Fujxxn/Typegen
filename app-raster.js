@@ -12,20 +12,20 @@
 'use strict';
 
 /* ---------------- what can be rasterized, and what it is called ---------------- */
-const RASTER_NAMES = { text: 'Type', shape: 'Shape', ink: 'Drawing', frame3d: '3D frame', wild: 'Wildstyle' };
 const rasterStack = l => !!(l.fx && l.fx.stack && l.fx.stack.length);
 const rasterStyled = l => !!(fxOn(l) || (l.adj && !l.adj.off) || rasterStack(l) || (l.fill != null && l.fill < 1));
 // pixels already, and nothing but Layer Style and a layer mask on them
 const rasterPlain = l => l.kind === 'media' && l.media.type === 'image' && !l.mask && !l.relight && !l.behind && !l.plane && !tfOn(l) && !warpOf(l) && !meshOf(l) && !(l.material && l.material.type !== 'none') && !l.growth;
-const rasterOk = l => !!l && !l.adjust && !(l.kind === 'ink' && isEmpty(l)) && !rasterPlain(l);
-const rasterStyleOk = l => !!l && !l.adjust && !(l.kind === 'ink' && isEmpty(l)) && rasterStyled(l);
-const rasterName = l => (l.kind === 'media' ? (l.media.type === 'image' ? 'Picture' : l.media.type === 'video' ? 'Video (this frame)' : 'Animation (this frame)') : RASTER_NAMES[l.kind] || 'Layer');
+const rasterOk = l => !!l && !l.adjust && l.kind !== 'unknown' && !(l.kind === 'ink' && isEmpty(l)) && !rasterPlain(l);
+const rasterStyleOk = l => !!l && !l.adjust && l.kind !== 'unknown' && !(l.kind === 'ink' && isEmpty(l)) && rasterStyled(l);
+const rasterName = l => kindHook(l, 'rasterName');
 
 /* ---------------- one layer's picture ---------------- */
 // what stays a live setting of the picture. all: styles and modifiers go into the pixels
-const RASTER_KEEP = ['blend', 'clip', 'board', 'group', 'userMask'], RASTER_LIVE = ['fx', 'fill', 'adj'];
+// (which looks: the table, app-kinds.js; the artboard goes with them)
+const rasterKeeps = all => ['board', ...lookKeys('keep', ...(all ? [] : ['live']))];
 function rasterPic(l, all) {
-  const off = [...RASTER_KEEP.filter(k => k === 'userMask' || k === 'blend'), ...(all ? [] : RASTER_LIVE)], was = {}, o0 = l.opacity, v0 = l.visible, gs = groupChain(l).filter(g => !g.visible), had = off.filter(k => k in l);
+  const off = rasterKeeps(all).filter(k => !['board', 'clip', 'group'].includes(k)), was = {}, o0 = l.opacity, v0 = l.visible, gs = groupChain(l).filter(g => !g.visible), had = off.filter(k => k in l);
   for (const k of had) { was[k] = l[k]; delete l[k]; }
   l.opacity = 1; l.visible = true;
   for (const g of gs) g.visible = true;
@@ -51,7 +51,7 @@ async function rasterizeLayers(ls, opts = {}) {
       if (!pic) continue;
       const put = await pictureLayer(pic, l.name || rasterName(l));
       Object.assign(put, { visible: l.visible, opacity: l.opacity });
-      for (const k of [...RASTER_KEEP, ...(all ? [] : RASTER_LIVE)]) if (l[k] !== undefined && k !== 'userMask') put[k] = l[k] && typeof l[k] === 'object' ? JSON.parse(JSON.stringify(l[k])) : l[k];
+      for (const k of rasterKeeps(all)) if (l[k] !== undefined && k !== 'userMask') put[k] = l[k] && typeof l[k] === 'object' ? JSON.parse(JSON.stringify(l[k])) : l[k];
       got.push([l, put]);
     }
     if (!got.length) { toast('Nothing to rasterize: it shows nothing'); return null; }
@@ -71,11 +71,11 @@ async function rasterizeLayers(ls, opts = {}) {
 // a canvas keeps a drawing layer to draw on, and the selection follows
 function rasterDone(cur, many, to) {
   const d = font.design;
-  if (!d.layers.some(l => l.kind === 'ink' && !l.adjust)) {
+  if (!d.layers.some(l => isInk(l))) {
     const below = layerById(to.get(d.active)) || d.layers[d.layers.length - 1];
     d.layers.splice(d.layers.indexOf(below) + 1, 0, { ...newInkLayer(layerName('ink')), ...(below.board ? { board: below.board } : {}), ...(below.group ? { group: below.group } : {}) });
   }
-  if (!layerById(d.active) || layerById(d.active).kind !== 'ink') d.active = d.layers.filter(l => l.kind === 'ink' && !l.adjust).pop().id;
+  if (!layerById(d.active) || layerById(d.active).kind !== 'ink') d.active = d.layers.filter(l => isInk(l)).pop().id;
   if (designSel && !layerById(designSel)) designSel = null;
   groupsTogether();
   const id = x => to.get(x) || x;

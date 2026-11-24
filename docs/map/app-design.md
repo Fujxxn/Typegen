@@ -73,83 +73,83 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-design
 - `rgba` :318
 - `filterOf` :320 — the canvas filter for a layer's adjustments; k = device pixels per unit (blur is given in units)
 
-### a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  (337–497)
+### a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  (337–502)
 
 - `fxMoveOf` :344 — the drag in hand, if it carries one layer whole: { id, off: [dx, dy] units moved so far }, else null
 - `fxMoveFixed` :350
 - `fxMovePaint` :352 — paint l's styles through the drag's first result, if it can: true when painted
 - `paintLayer` :371
-- `dprOf` :426
-- `paintWarped` :432
+- `dprOf` :431
+- `paintWarped` :437
 
-### materials on ink and text layers (the Processor's Material, the Material window): material.js shading  (498–594)
+### materials on ink and text layers (the Processor's Material, the Material window): material.js shading  (503–599)
 
-- `tokenOf` :503
-- `matOn` :504
-- `matKeyOf` :505
-- `matImage` :507
-- `runDesignMat` :515
-- `renderLayerMat` :521
-- `behindPrint` :542
-- `paintMat` :553
-- `scratchFor` :581
+- `tokenOf` :508
+- `matOn` :509
+- `matKeyOf` :510
+- `matImage` :512
+- `runDesignMat` :520
+- `renderLayerMat` :526
+- `behindPrint` :547
+- `paintMat` :558
+- `scratchFor` :586
 
-### drawing the layers  (595–747)
+### drawing the layers  (600–752)
 
-- `drawDesignLayers` :602 — Bottom to top. A layer with clip on (and every clip layer right above it) shows only inside the first layer below it that has cli…
-- `drawItems` :611 — The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only, vr: the…
-- `HANDLE` :653 [table] — the selected media layer's box and corner handles, in screen pixels
-- `mediaCorners` :654
-- `mediaSides` :657 — a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone (every box has them: a picture…
-- `ROT_REACH` :659 [table] — the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
-- `rotHandle` :660
-- `rotAt` :662 — the round turn handle: only in a transform (Ctrl T)
-- `drawDesignOverlay` :663
-- `drawSelection` :689
-- `drawSelLabel` :722 — The size (and turn, slant, mode) in a blue pill. At rest it sits centred under the layer's outline; while the layer is dragged (m…
+- `drawDesignLayers` :607 — Bottom to top. A layer with clip on (and every clip layer right above it) shows only inside the first layer below it that has cli…
+- `drawItems` :616 — The layers of one level of the tree (layerTree, app-groups.js): layers, and groups as { g, items }. o: { forExport, only, vr: the…
+- `HANDLE` :658 [table] — the selected media layer's box and corner handles, in screen pixels
+- `mediaCorners` :659
+- `mediaSides` :662 — a handle in the middle of each side (top, right, bottom, left): a text box's moves that side alone (every box has them: a picture…
+- `ROT_REACH` :664 [table] — the round handle above the top edge: drag it to turn the layer (Shift: steps of 15 degrees)
+- `rotHandle` :665
+- `rotAt` :667 — the round turn handle: only in a transform (Ctrl T)
+- `drawDesignOverlay` :668
+- `drawSelection` :694
+- `drawSelLabel` :727 — The size (and turn, slant, mode) in a blue pill. At rest it sits centred under the layer's outline; while the layer is dragged (m…
 
-### rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  (748–800)
+### rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  (753–805)
 
-- `RULER` :749 [table]
-- `drawRulers` :750
+- `RULER` :754 [table]
+- `drawRulers` :755
 
-### smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  (801–851)
+### smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  (806–856)
 
-- `layerBox` :803 — Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
-- `snapAdd` :812 — Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both ways at on…
-- `snapTargets` :813
-- `snapOne` :842 — the shift that brings one of `edges` onto a target within tol, and the target, or null (why: what the target is, its label; edge:…
+- `layerBox` :808 — Alt held, or View > Snap off: no snapping. Candidates are worked out once, when the drag starts.
+- `snapAdd` :817 — Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both ways at on…
+- `snapTargets` :818
+- `snapOne` :847 — the shift that brings one of `edges` onto a target within tol, and the target, or null (why: what the target is, its label; edge:…
 
-### the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  (852–1013)
+### the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  (857–1018)
 
-- `mediaAt` :855 — A text box is resized by its corners and by the handle on each side, with the Move tool or the Text tool, and while it is being t…
-- `cornerAt` :858
-- `designCursor` :866
-- `mediaDown` :881 — pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes) e (the pointer …
-- `mediaDragMove` :908
-- `mediaDragEnd` :989
-- `nudgeMedia` :997 — arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
-- `designCanDraw` :1007 — a drawing tool pressed on a layer that cannot take ink
+- `mediaAt` :860 — A text box is resized by its corners and by the handle on each side, with the Move tool or the Text tool, and while it is being t…
+- `cornerAt` :863
+- `designCursor` :871
+- `mediaDown` :886 — pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes) e (the pointer …
+- `mediaDragMove` :913
+- `mediaDragEnd` :994
+- `nudgeMedia` :1002 — arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
+- `designCanDraw` :1012 — a drawing tool pressed on a layer that cannot take ink
 
-### layer operations (the Layers panel, menus and keys call these)  (1014–1095)
+### layer operations (the Layers panel, menus and keys call these)  (1019–1100)
 
-- `layerIndex` :1015
-- `currentLayer` :1016
-- `selectLayer` :1017
-- `layerName` :1025
-- `insertLayer` :1032 — a new layer goes right above the current one
-- `inkForDrawing` :1038 — Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just above it (a ne…
-- `addInkLayer` :1047
-- `deleteLayer` :1054
-- `duplicateLayer` :1065
-- `moveLayer` :1077 — move a layer to index `to` in the bottom-first list
-- `setLayer` :1087 — visible / locked / opacity / name / paused. undoable: a history step first (an opacity drag makes one at its start)
+- `layerIndex` :1020
+- `currentLayer` :1021
+- `selectLayer` :1022
+- `layerName` :1030
+- `insertLayer` :1037 — a new layer goes right above the current one
+- `inkForDrawing` :1043 — Ink goes where it can be seen. With a picture or text layer selected, a new stroke lands on the drawing layer just above it (a ne…
+- `addInkLayer` :1052
+- `deleteLayer` :1059
+- `duplicateLayer` :1070
+- `moveLayer` :1082 — move a layer to index `to` in the bottom-first list
+- `setLayer` :1092 — visible / locked / opacity / name / paused. undoable: a history step first (an opacity drag makes one at its start)
 
-### File > New design canvas, right-click menu, PNG export  (1096–1226)
+### File > New design canvas, right-click menu, PNG export  (1101–1226)
 
-- `newDesignCanvas` :1098 — an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
-- `CM_ICONS` :1107 [table] — right-click on the canvas: a row of icons for the everyday actions, a short list, the rest one step away
-- `cmSvg` :1124
-- `designMenu` :1125
+- `newDesignCanvas` :1103 — an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
+- `CM_ICONS` :1112 [table] — right-click on the canvas: a row of icons for the everyday actions, a short list, the rest one step away
+- `cmSvg` :1129
+- `designMenu` :1130
 - `designPNG` :1201 — Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent when the backg…
 - `exportDesignPNG` :1217

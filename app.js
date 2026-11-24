@@ -77,7 +77,6 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru', 'wildLook', 'wildParts', 'userMask', 'adjust', 'group', 'gHid'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
@@ -97,7 +96,7 @@ let ownFontDirty = true;                // the glyphs changed: "This font" text 
 function designInk() {
   const d = font.design, ls = d.layers;
   let l = ls.find(x => x.id === d.active && x.kind === 'ink');
-  if (!l) { for (let i = ls.length - 1; i >= 0 && !l; i--) if (ls[i].kind === 'ink' && !ls[i].adjust) l = ls[i]; }
+  if (!l) { for (let i = ls.length - 1; i >= 0 && !l; i--) if (isInk(ls[i])) l = ls[i]; }
   if (!l) { l = newInkLayer('Layer ' + (ls.length + 1)); ls.push(l); }
   d.active = l.id;
   return l;
@@ -233,7 +232,6 @@ function cleanMask(m, oldDepth, n) {
   return { parts, grow: n(s.grow, -50, 50, 0), feather: n(s.feather, 0, 50, 0), invert: !!s.invert };
 
 }
-// a layer's look read from a file: unknown keys dropped, numbers clamped
 // a saved growth (growth.js): a known look, an integer seed, each known part's settings as finite numbers; unknown parts dropped
 function cleanGrowth(g, n) {
   if (!g || typeof g !== 'object' || typeof TGGrowth === 'undefined') return null;
@@ -271,69 +269,69 @@ function cleanStackList(list) {
   }
   return out;
 }
-function cleanLook(l, out) {
-  const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
-  if (isHex(l.color)) out.color = l.color;
-  if (BLEND_IDS.includes(l.blend)) out.blend = l.blend;
-  if (l.clip) out.clip = true;
-  if (l.flipX) out.flipX = true;
-  if (l.flipY) out.flipY = true;
-  if (Array.isArray(l.warp) && l.warp.length === 8 && l.warp.every(v => Number.isFinite(+v)) && l.warp.some(v => +v)) out.warp = l.warp.map(v => clamp(+v, -4000, 4000));      // (free distort: each corner's pull)
-  if (Array.isArray(l.mesh) && l.mesh.length === 32 && l.mesh.every(v => Number.isFinite(+v)) && l.mesh.some(v => +v)) out.mesh = l.mesh.map(v => clamp(+v, -3, 3));      // (warp: the 4 × 4 grid's pull, app-transform.js)
-  for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
-  // Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
-  const fx = l.fx && typeof l.fx === 'object' ? { element: TGLayerFx.clean(l.fx.element), layer: TGLayerFx.clean(l.fx.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
-  const stack = l.fx && typeof l.fx === 'object' ? cleanStackList(l.fx.stack) : [];
+/* ----- the looks a layer may carry (app-kinds.js), checked on load in this order ----- */
+const LAYER_ID = /^[\w-]{1,40}$/, flag = v => (v ? true : undefined), isObj = v => !!v && typeof v === 'object';
+const planeOk = p => !!p && ['a', 'b', 'c'].every(k => Number.isFinite(+p[k])), planeClean = (p, n) => ({ a: n(p.a, -50, 50, 0), b: n(p.b, -50, 50, 0), c: n(p.c, -50, 50, 0) });
+const onLayer = v => isObj(v) && typeof v.layer === 'string' && LAYER_ID.test(v.layer);      // (a look that names another layer)
+defineLook('color', { plain: true, clean: v => (isHex(v) ? v : undefined) });
+defineLook('blend', { raster: 'keep', clean: v => (BLEND_IDS.includes(v) ? v : undefined) });
+defineLook('clip', { raster: 'keep', clean: flag });
+defineLook('flipX', { plain: true, clean: flag });
+defineLook('flipY', { plain: true, clean: flag });
+for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite(v) && v ? (k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80)) : undefined; } });      // (a box's turn and slant, degrees)
+defineLook('warp', { plain: true, clean: v => (Array.isArray(v) && v.length === 8 && v.every(x => Number.isFinite(+x)) && v.some(x => +x) ? v.map(x => clamp(+x, -4000, 4000)) : undefined) });      // (free distort: each corner's pull)
+defineLook('mesh', { plain: true, clean: v => (Array.isArray(v) && v.length === 32 && v.every(x => Number.isFinite(+x)) && v.some(x => +x) ? v.map(x => clamp(+x, -3, 3)) : undefined) });      // (warp: the 4 × 4 grid's pull, app-transform.js)
+// Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
+defineLook('fx', { raster: 'live', plain: (v, l) => !fxOn(l), clean(v, l) {
+  const fx = isObj(v) ? { element: TGLayerFx.clean(v.element), layer: TGLayerFx.clean(v.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
+  const stack = isObj(v) ? cleanStackList(v.stack) : [];
   if (stack.length) fx.stack = stack;
-  if (fx.element.length || fx.layer.length || stack.length) out.fx = fx;
-  if (Number.isFinite(+l.fill) && +l.fill < 1) out.fill = clamp(+l.fill, 0, 1);      // (fill opacity: fades the content, not its styles)
-  const bg = l.bg;                       // a text layer's background (TEXT_BG_DEF in app-text.js)
-  if (bg && typeof bg === 'object') out.bg = { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',
-    shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
-    line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' };
-  const m = l.material;
-  if (m && typeof m === 'object' && ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet'].includes(m.type)) {
-    const d = LT.newMaterial();
-    out.material = { type: m.type, off: !!m.off };
-    for (const k in d) if (k !== 'type') out.material[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
-    if (m.glow !== undefined) out.material.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
-    if (m.stipple && typeof m.stipple === 'object') out.material.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
-    if (m.detail && typeof m.detail === 'object') out.material.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
-  }
-  const um = cleanUserMask(l.userMask);      // a layer mask (app-layermask.js)
-  if (um) out.userMask = um;
-  const gw = cleanGrowth(l.growth, n);   // parts grown from the layer's skeleton (growth.js)
-  if (gw) out.growth = gw;
-  const mk = cleanMask(l.mask, l.depthMask, n);      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
-  if (mk) out.mask = mk;
-  const rl = l.relight;                  // a picture's light (app-vision.js)
-  if (rl && typeof rl === 'object') {
-    out.relight = { on: !!rl.on, type: rl.type === 'point' ? 'point' : 'sun', angle: n(rl.angle, -10, 10, -0.8), height: n(rl.height, 0.05, 1.57, 0.87), x: n(rl.x, -1, 2, 0.3), y: n(rl.y, -1, 2, 0.3),
-      strength: n(rl.strength, 0, 2, 0.6), colour: isHex(rl.colour) ? rl.colour : '#ffffff', ambient: n(rl.ambient, 0, 1, 0.35) };
-    for (const [k, lo, hi] of [['shadows', 0, 1], ['softness', 0, 1], ['relief', 0.25, 6], ['detail', 0, 1], ['delight', 0, 1]]) if (rl[k] !== undefined) out.relight[k] = n(rl[k], lo, hi, RELIGHT_DEF[k]);      // (added later: absent in older files, the defaults then)
-    if (rl.found && typeof rl.found === 'object') out.relight.found = { angle: n(rl.found.angle, -10, 10, -0.8), height: n(rl.found.height, 0, 1.57, 0.87) };
-  }
-  if (l.lightFrom && typeof l.lightFrom === 'object') out.lightFrom = { on: !!l.lightFrom.on };      // (a text or drawing lit like the picture below)
-  const oc = l.occlude;                  // text on a surface, hidden where the picture is nearer (app-vision.js)
-  if (oc && typeof oc === 'object' && typeof oc.layer === 'string' && /^[\w-]{1,40}$/.test(oc.layer) && oc.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+oc.plane[k])))
-    out.occlude = { layer: oc.layer, plane: { a: n(oc.plane.a, -50, 50, 0), b: n(oc.plane.b, -50, 50, 0), c: n(oc.plane.c, -50, 50, 0) } };
-  const bh = l.behind;                   // hidden behind a photo's nearer part (app-depthfx.js)
-  if (bh && typeof bh === 'object' && typeof bh.layer === 'string' && /^[\w-]{1,40}$/.test(bh.layer))
-    out.behind = { layer: bh.layer, near: n(bh.near, 0, 1, 1), far: n(bh.far, 0, 1, 0.5), feather: n(bh.feather, 0, 0.5, 0.05), on: bh.on !== false };
-  if (l.depthOff === true) out.depthOff = true;
-  if (['ink', 'acid', 'chrome'].includes(l.wildLook)) out.wildLook = l.wildLook;      // (a drawing layer's Wildstyle look, app-wild.js)
-  if (l.wildParts && typeof l.wildParts === 'object') { const wp = {}; for (const k of ['flares', 'slabs', 'cuts', 'halo']) if (l.wildParts[k] === false) wp[k] = false; if (Object.keys(wp).length) out.wildParts = wp; }      // (the look's parts turned off)      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)
-  const pl = l.plane;                    // laid on a photo's surface (app-depthfx.js)
-  if (pl && typeof pl === 'object' && typeof pl.layer === 'string' && /^[\w-]{1,40}$/.test(pl.layer) && pl.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+pl.plane[k]))) {
-    out.plane = { layer: pl.layer, plane: { a: n(pl.plane.a, -50, 50, 0), b: n(pl.plane.b, -50, 50, 0), c: n(pl.plane.c, -50, 50, 0) }, occlude: !!pl.occlude };
-    if (+pl.d0 > 0) out.plane.d0 = n(pl.d0, 1e-6, 1e6, 1);
-  }
-  const st = l.seeThru;                 // a see-through result: its original picture and settings (app-seethru.js)
-  if (st && typeof st === 'object' && typeof st.src === 'string' && /^[\w-]{1,60}$/.test(st.src)) out.seeThru = { src: st.src, tol: n(st.tol, 0, 60, 6), solid: n(st.solid, 0, 1, 0) };
-  const a = l.adj;
-  if (a && typeof a === 'object') out.adj = { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
-    hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) };
-}
+  return fx.element.length || fx.layer.length || stack.length ? fx : undefined;
+} });
+defineLook('fill', { raster: 'live', plain: v => v >= 1, clean: v => (Number.isFinite(+v) && +v < 1 ? clamp(+v, 0, 1) : undefined) });      // (fill opacity: fades the content, not its styles)
+defineLook('bg', { plain: true, clean: (bg, l, n) => (!isObj(bg) ? undefined : { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',      // a text layer's background (TEXT_BG_DEF in app-text.js)
+  shape: ['rect', 'slant', 'ellipse', 'burst'].includes(bg.shape) ? bg.shape : 'rect', amt: n(bg.amt, 0, 1, 0.5), padX: n(bg.padX, -20, 50, 0.3), padY: n(bg.padY, -20, 50, 0.15), radius: n(bg.radius, 0, 50, 0.2),
+  line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' }) });
+defineLook('adj', { raster: 'live', plain: a => !!a.off, clean: (a, l, n) => (!isObj(a) ? undefined : { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
+  hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) }) });
+const MATERIALS = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet'];
+defineLook('material', { plain: m => m.type === 'none' || !!m.off, clean(m, l, n) {
+  if (!isObj(m) || !MATERIALS.includes(m.type)) return undefined;
+  const d = LT.newMaterial(), out = { type: m.type, off: !!m.off };
+  for (const k in d) if (k !== 'type') out[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
+  if (m.glow !== undefined) out.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
+  if (isObj(m.stipple)) out.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
+  if (isObj(m.detail)) out.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
+  return out;
+} });
+defineLook('growth', { clean: (v, l, n) => cleanGrowth(v, n) || undefined });      // parts grown from the layer's skeleton (growth.js)
+defineLook('mask', { plain: true, clean: (v, l, n) => cleanMask(v, l.depthMask, n) || undefined });      // a picture's mask (app-vision.js); depthMask: how a depth mask was saved before
+defineLook('relight', { plain: true, clean(rl, l, n) {                  // a picture's light (app-vision.js)
+  if (!isObj(rl)) return undefined;
+  const out = { on: !!rl.on, type: rl.type === 'point' ? 'point' : 'sun', angle: n(rl.angle, -10, 10, -0.8), height: n(rl.height, 0.05, 1.57, 0.87), x: n(rl.x, -1, 2, 0.3), y: n(rl.y, -1, 2, 0.3),
+    strength: n(rl.strength, 0, 2, 0.6), colour: isHex(rl.colour) ? rl.colour : '#ffffff', ambient: n(rl.ambient, 0, 1, 0.35) };
+  for (const [k, lo, hi] of [['shadows', 0, 1], ['softness', 0, 1], ['relief', 0.25, 6], ['detail', 0, 1], ['delight', 0, 1]]) if (rl[k] !== undefined) out[k] = n(rl[k], lo, hi, RELIGHT_DEF[k]);      // (added later: absent in older files, the defaults then)
+  if (isObj(rl.found)) out.found = { angle: n(rl.found.angle, -10, 10, -0.8), height: n(rl.found.height, 0, 1.57, 0.87) };
+  return out;
+} });
+defineLook('lightFrom', { plain: true, clean: v => (isObj(v) ? { on: !!v.on } : undefined) });      // (a text or drawing lit like the picture below)
+defineLook('occlude', { plain: true, clean: (v, l, n) => (onLayer(v) && planeOk(v.plane) ? { layer: v.layer, plane: planeClean(v.plane, n) } : undefined) });      // text on a surface, hidden where the picture is nearer (app-vision.js)
+defineLook('plane', { clean(v, l, n) {                                  // laid on a photo's surface (app-depthfx.js)
+  if (!onLayer(v) || !planeOk(v.plane)) return undefined;
+  const out = { layer: v.layer, plane: planeClean(v.plane, n), occlude: !!v.occlude };
+  if (+v.d0 > 0) out.d0 = n(v.d0, 1e-6, 1e6, 1);
+  return out;
+} });
+defineLook('behind', { clean: (v, l, n) => (onLayer(v) ? { layer: v.layer, near: n(v.near, 0, 1, 1), far: n(v.far, 0, 1, 0.5), feather: n(v.feather, 0, 0.5, 0.05), on: v.on !== false } : undefined) });      // hidden behind a photo's nearer part (app-depthfx.js)
+defineLook('depthOff', { plain: true, clean: v => (v === true ? true : undefined) });      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)
+defineLook('seeThru', { plain: true, clean: (st, l, n) => (isObj(st) && typeof st.src === 'string' && /^[\w-]{1,60}$/.test(st.src) ? { src: st.src, tol: n(st.tol, 0, 60, 6), solid: n(st.solid, 0, 1, 0) } : undefined) });      // a see-through result: its original picture and settings (app-seethru.js)
+defineLook('wildLook', { clean: v => (['ink', 'acid', 'chrome'].includes(v) ? v : undefined) });      // (a drawing layer's Wildstyle look, app-wild.js)
+defineLook('wildParts', { plain: true, clean(v) { if (!isObj(v)) return undefined; const wp = {}; for (const k of ['flares', 'slabs', 'cuts', 'halo']) if (v[k] === false) wp[k] = false; return Object.keys(wp).length ? wp : undefined; } });      // (the look's parts turned off)
+defineLook('userMask', { raster: 'keep', clean: v => cleanUserMask(v) || undefined });      // a layer mask (app-layermask.js)
+// (these three are read where what they depend on is known: layerIn, cleanDesign)
+defineLook('adjust', {});               // an adjustment layer's settings (app-adjust.js)
+defineLook('group', { raster: 'keep', plain: true });      // its layer group (app-groups.js)
+defineLook('gHid', { plain: true });    // hidden by its group
 // Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
 // becomes one ink layer.
 // A text layer's optional settings (an installed font's style, paragraph, Dynamic Text), each checked; only those set.

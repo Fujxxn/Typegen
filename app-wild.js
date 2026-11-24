@@ -19,6 +19,10 @@ defineKind('wild', { noun: 'Wildstyle piece', base: 'Wildstyle', letter: 'W', bo
   copy: l => ({ wild: JSON.parse(JSON.stringify(l.wild)) }),
   paint(l, c) { wildPaint(c, l); },
   texture(l, k) { const tex = wildImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
+  count: 'wildstyle',
+  title: l => 'Wildstyle: ' + l.wild.text,
+  menu: (l, sub) => (l.locked ? [] : wildMenu(l, sub)),
+  rasterName: () => 'Wildstyle',
   thumb(l, g) { wildPaint(g, l); return 'ok'; },
 });
 function wildClean(w) {

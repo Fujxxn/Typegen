@@ -1304,6 +1304,69 @@
       T.setMode('lettering'); syncStatus(); need(/word|letter/.test(sbText('sel')), 'lettering status bar: ' + sbText('sel'));
       T.setMode('font'); await wait(50);
       res.modes = Object.keys(MODES); res.ok = true; done();
+    } else if (scene === 'kinds') {
+      // the registries of layer kinds and looks (app-kinds.js): a missing hook, an unknown hook or look and an unknown kind fail
+      // loudly; every kind is saved, read, copied and shown the same; a layer of a newer Typegen is kept; a new look needs one entry
+      const need = (ok, msg) => { if (!ok) throw new Error('kinds: ' + msg); };
+      const threw = f => { try { f(); return ''; } catch (err) { return err.message; } };
+      need(['ink', 'text', 'media', 'shape', 'wild', 'frame3d', 'adjust', 'unknown'].every(id => KINDS[id]), 'a kind is not in KINDS: ' + Object.keys(KINDS));
+      need(!kindsMissing().length, 'kinds miss hooks: ' + kindsMissing());
+      need(/unknown hook/.test(threw(() => defineKind('shape', { nope: 1 }))), 'an unknown hook was taken');
+      need(/No layer kind "nope"/.test(threw(() => kindHook({ kind: 'nope' }, 'noun'))), 'an unknown kind did not throw');
+      need(/unknown hook/.test(threw(() => kindHook({ kind: 'ink' }, 'nope'))), 'an unknown hook was asked for');
+      defineKind('zz', { noun: 'Test' });
+      need(kindsMissing().includes('zz.paint') && /miss hooks/.test(threw(kindsCheck)), 'a half-made kind was not caught: ' + kindsMissing());
+      need(/no "read" hook/.test(threw(() => kindHook({ kind: 'zz' }, 'read'))), 'a missing hook did not throw');
+      delete KINDS.zz;
+      need(/unknown "nope"/.test(threw(() => defineLook('zz', { nope: 1 }))) && /raster is/.test(threw(() => defineLook('zz', { raster: 'x' }))) && !LOOKS.zz, 'a bad look was taken');
+      // every kind, through a file and back, duplicated and copied
+      const base = (id, kind, o) => ({ id, kind, name: id, visible: true, locked: false, opacity: 1, ...o });
+      const LS = [base('Ka', 'ink', { cells: ['1,1'], strokes: [{ w: 1, pts: [0, 0, 2, 2] }], paths: [], growth: TGGrowth.newGrowth('bone', 3) }), base('Kt', 'text', { text: 'Hi', size: 2, x: 0, y: 0, mix: ['Arial'], material: { type: 'chrome' } }),
+        base('Km', 'media', { media: { id: 'kpic', type: 'image', name: 'p.png', pw: 4, ph: 4 }, x: 0, y: 0, w: 4, h: 4, mask: { parts: [{ kind: 'cutout' }] }, mesh: Array(32).fill(0.1) }), base('Ks', 'shape', { x: 1, y: 1, w: 3, h: 3, shape: { n: 5 }, fx: { element: [], layer: [TGLayerFx.make('stroke')] } }),
+        base('Kw', 'wild', { x: 0, y: 0, w: 4, h: 4, wild: { text: 'AB', seed: 2 } }), base('Kf', 'frame3d', { x: 0, y: 0, w: 4, h: 4, scene: M3D_EMPTY() }), base('Kj', 'ink', { adjust: TGAdjust.create('invert'), userMask: { on: true, density: 1, feather: 0, base: 'reveal', ops: [{ k: 'f', v: 1 }] } }),
+        { id: 'Ko', name: 'From before kinds', strokes: [{ w: 1, pts: [0, 0, 1, 1] }] }, base('Ku', 'hologram', { foo: [1, { deep: true }], x: 5, board: 'nope', group: 'gone', color: '#123456' })];
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'kinds', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Ka', bg: '#ffffff', layers: LS } })); await wait(250);
+      MEDIA.set('kpic', { status: 'ready', type: 'image', img: Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), pw: 4, ph: 4 });
+      const L = id => T.design.layers.find(l => l.id === id), out = () => JSON.parse(T.serialize()).design.layers;
+      need(T.design.layers.length === 9 && L('Ko').kind === 'ink' && L('Ko').strokes.length === 1, 'a layer with no kind is not a drawing');
+      need(kindId(L('Kj')) === 'adjust' && !isInk(L('Kj')) && isInk(L('Ka')) && !isInk(L('Ku')), 'adjustment or unknown layers count as drawings');
+      const first = JSON.stringify(out());
+      await T.openProject(T.serialize()); await wait(100);
+      need(JSON.stringify(out()) === first, 'a project read and saved again is not the same');
+      for (const id of ['Ka', 'Kt', 'Km', 'Ks', 'Kw', 'Kf', 'Kj', 'Ku']) {
+        const l = L(id), n = T.design.layers.length;
+        need(typeof kindHook(l, 'title') === 'string' && typeof kindHook(l, 'status') === 'string' && Array.isArray(kindHook(l, 'menu', () => () => {})), id + ': no title, status or menu');
+        duplicateLayer(id);
+        const c = T.design.layers[T.design.layers.indexOf(l) + 1];
+        need(T.design.layers.length === n + 1 && c.kind === l.kind && c.id !== l.id && c.id[0] === kindHook(l, 'letter') && c.name === l.name + ' copy', id + ': not duplicated');
+        const shared = (a, b, at = '') => { for (const k of Object.keys(a)) if (k[0] !== '_' && a[k] && typeof a[k] === 'object') { if (a[k] === b[k]) return at + k; } return ''; };
+        need(!shared(l, c), id + ': its copy shares ' + shared(l, c));
+        undo(); need(T.design.layers.length === n && L(id), id + ': undo did not take the copy away');
+      }
+      // the unknown one: kept, shown by name, moved, renamed, hidden, not merged, deleted and brought back
+      const U = () => out().find(l => l.id === 'Ku');
+      need(U().kind === 'hologram' && JSON.stringify(U().foo) === '[1,{"deep":true}]' && U().color === '#123456' && U().x === 5 && !U().board && !U().group, 'the unknown layer changed: ' + JSON.stringify(U()));
+      need([...$$('#layerList .ly-row')].some(r => r.dataset.id === 'Ku' && /newer Typegen \(hologram\)/.test(r.querySelector('.ly-name').title)), 'the unknown layer is not in Layers');
+      setLayer('Ku', { name: 'Renamed', visible: false }); moveLayer('Ku', 0); await wait(50);
+      need(U().name === 'Renamed' && U().visible === false && out()[0].id === 'Ku' && U().foo, 'the unknown layer was not renamed, hidden or moved');
+      setLayer('Ku', { visible: true });
+      need(await mergeLayers([L('Ku'), L('Ks')], 'x', true) === null && L('Ku') && L('Ks'), 'an unknown layer was merged away');
+      need(!rasterOk(L('Ku')), 'an unknown layer can be rasterized');
+      T.refresh(); T.drawDesignLayers(document.createElement('canvas').getContext('2d'), true);
+      scaleDesign(2); need(U().x === 5, 'Scale design changed an unknown layer'); undo();
+      T.selectLayer('Ku'); syncStatus(); deleteLayer('Ku'); need(!L('Ku'), 'the unknown layer could not be deleted'); undo(); need(U() && U().foo, 'undo did not bring the unknown layer back');
+      // a new look: one entry, and it is cleaned, saved, copied, kept by Rasterize and keeps a drawing from merging as plain
+      defineLook('zzLook', { raster: 'keep', clean: (v, l, n) => (v && typeof v === 'object' ? { amt: n(v.amt, 0, 1, 0.5) } : undefined) });
+      L('Ks').zzLook = { amt: 7 };
+      await T.openProject(T.serialize()); await wait(50);
+      need(L('Ks').zzLook.amt === 1, 'a new look was not checked on load: ' + JSON.stringify(L('Ks').zzLook));
+      duplicateLayer('Ks'); { const c = T.design.layers[T.design.layers.indexOf(L('Ks')) + 1]; need(c.zzLook.amt === 1 && c.zzLook !== L('Ks').zzLook, 'a new look was not duplicated'); } undo();
+      T.setTool('move'); T.selectLayer('Ks'); copyAny(); pasteOurs(); need(selMedia() && selMedia().id !== 'Ks' && selMedia().zzLook.amt === 1, 'a new look was not pasted'); undo();
+      { const made = await rasterizeLayers([L('Ks')]); need(made && made[0].kind === 'media' && made[0].zzLook.amt === 1 && made[0].fx, 'Rasterize did not keep a new look'); }
+      undo();
+      need(plainInk({ ...L('Ko'), adjust: undefined }) && !plainInk({ ...L('Ko'), zzLook: { amt: 1 } }) && !plainInk(L('Ka')), 'plain drawings: wrong');
+      delete LOOKS.zzLook; LOOK_KEYS.splice(LOOK_KEYS.indexOf('zzLook'), 1);
+      res.kinds = Object.keys(KINDS); res.looks = LOOK_KEYS.length; res.ok = true; done();
     } else if (scene === 'gallery') {
       // the picture baseline: each kind of layer with each look, drawn as an export into a canvas of its own and hashed, and
       // what a project saves and an SVG holds (hashed too). ui.js compares with gallery-baseline.json (--write makes it).

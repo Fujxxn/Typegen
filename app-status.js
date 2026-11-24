@@ -65,15 +65,12 @@ const statusCells = () => { const u = statusUnits(); return u ? `x ${u[0].toFixe
 // Design, Font and Lettering here, 3D's in app-mode3d.js
 defineMode('design', { status() {
   const ls = font.design.layers, l = currentLayer(), i = ls.indexOf(l) + 1;
-  let sel;
-  if (l.kind === 'ink') sel = `${l.name} · ${l.strokes.length + l.paths.length} stroke${l.strokes.length + l.paths.length === 1 ? '' : 's'}`;
-  else if (l.kind === 'text') sel = `“${String(l.text).split('\n')[0].slice(0, 24)}” · ${Math.round(l.size * Z100)} px`;
-  else sel = l.name;
+  let sel = kindHook(l, 'status');
   sel += `  (${i} of ${ls.length})`;
   if (typeof selBoard === 'function' && selBoard()) sel = selBoard().name + ' · artboard';
-  const k = { ink: 0, text: 0, media: 0 };
-  for (const x of ls) k[x.kind]++;
-  const count = [k.ink && k.ink + ' drawing', k.text && k.text + ' text', k.media && k.media + ' media'].filter(Boolean).join(' · ');
+  const k = {};
+  for (const x of ls) { const w = kindHook(x.adjust ? { kind: 'ink' } : x, 'count'); k[w] = (k[w] || 0) + 1; }
+  const count = [...new Set(['drawing', 'text', 'media', ...Object.keys(k)])].filter(w => k[w]).map(w => k[w] + ' ' + w).join(' · ');
   const u = statusUnits();
   return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${Math.round(u[0] * Z100)}  y ${Math.round(u[1] * Z100)}` : '', posTip: 'Pointer position (px at 100%)' };
 } });

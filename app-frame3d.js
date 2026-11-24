@@ -123,6 +123,13 @@ defineKind('frame3d', { noun: '3D frame', base: '3D frame', letter: 'F', box: tr
   copy: l => ({ scene: JSON.parse(JSON.stringify(l.scene)) }),
   paint: (l, c, { forExport, k, sh, shadowOn }) => f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null),
   texture(l, k, forExport) { const tex = f3dImage(l, Math.max(k, 1), forExport); return tex ? { tex } : null; },
+  count: '3D frame',
+  title: () => '3D frame (double-click it on the canvas to work inside)',
+  menu: (l, sub) => [
+    !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
+    { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
+    !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
+  ].filter(Boolean),
   thumb(l, g, k, d) { const src = f3dImage(l, k * d, true); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return 'ok'; },
   fxKey: l => [f3dStateKey(l)],
 });

@@ -475,14 +475,14 @@ async function pictureLayer(pic, name) {
   return { id: layerId('M'), kind: 'media', name, visible: true, locked: false, opacity: 1, paused: false, media: { id, type: 'image', name: file.name, pw: e.pw, ph: e.ph }, x: pic.x, y: pic.y, w: pic.w, h: pic.h };
 }
 // drawings with one plain look and nothing that cuts what is under it: merged as drawings, still editable
-const plainInk = l => l.kind === 'ink' && !l.adjust && l.visible && l.opacity >= 1 && !l.blend && !l.clip && !l.userMask && !l.growth && !l.wildLook && !l.behind && !l.plane && !lyHasFx(l) && fxFill(l) >= 1;
+const plainInk = l => isInk(l) && l.visible && l.opacity >= 1 && lookPlain(l);
 const inkCuts = l => l.strokes.some(s => s.neg || s.kind === 'carve') || l.paths.some(p => p.cut);
 function finishMerge(gone, put, at) {
   const d = font.design, set = new Set(gone.map(l => l.id));
   if (put) d.layers.splice(at, 0, put);
   d.layers = d.layers.filter(l => l === put || !set.has(l.id));
-  if (!d.layers.some(l => l.kind === 'ink' && !l.adjust)) d.layers.splice(put ? d.layers.indexOf(put) + 1 : 0, 0, { ...newInkLayer(layerName('ink')), ...(put && put.board ? { board: put.board } : {}) });      // a canvas keeps one drawing layer to draw on
-  if (!layerById(d.active)) d.active = d.layers.filter(l => l.kind === 'ink' && !l.adjust).pop().id;
+  if (!d.layers.some(l => isInk(l))) d.layers.splice(put ? d.layers.indexOf(put) + 1 : 0, 0, { ...newInkLayer(layerName('ink')), ...(put && put.board ? { board: put.board } : {}) });      // a canvas keeps one drawing layer to draw on
+  if (!layerById(d.active)) d.active = d.layers.filter(l => isInk(l)).pop().id;
   if (designSel && !layerById(designSel)) designSel = null;
   grpSel = null; MS = new Set();
   groupsTogether();
@@ -495,6 +495,7 @@ async function mergeLayers(ls, name, pixels) {
   if (mergeBusy) return null;
   if (ls.length < 2 && !ls.some(l => l)) return null;
   if (ls.some(l => l.locked)) { toast('A locked layer is among them: unlock it to merge'); return null; }
+  if (ls.some(l => l.kind === 'unknown')) { toast('A layer of a newer Typegen is among them: it cannot be merged here'); return null; }
   const top = ls[ls.length - 1];
   if (!pixels && ls.length > 1 && ls.every(plainInk) && ls.every(l => (l.color || '#111111') === (ls[0].color || '#111111')) && !ls.slice(1).some(inkCuts)) {
     checkpoint();
@@ -694,9 +695,9 @@ function mtApply(take, groups, k, deg, c) {
       designCache.delete(l);
       continue;
     }
+    if (!isBox(l)) continue;      // (not a box, and no drawing: a layer this version does not know)
     const m = at(t.c[0], t.c[1]);
-    if (l.kind === 'text') { scaleText(l, { size: s.size, units: t.units }, k); if (s.bw) l.bw = s.bw * k; if (s.bh) l.bh = s.bh * k; }
-    else { l.w = s.w * k; l.h = s.h * k; }
+    kindHook(l, 'grow', k, { ...s, units: t.units });
     if (s.warp) l.warp = s.warp.map(v => r4(v * k));
     const rot = (((s.rot || 0) + deg) % 360 + 360) % 360;
     if (rot > 1e-6) l.rot = Math.round(rot * 100) / 100; else delete l.rot;

@@ -316,6 +316,7 @@ function scaleDesign(k) {
       designCache.delete(l);
       continue;
     }
+    if (!isBox(l)) continue;
     l.x = r3(l.x); l.y = r3(l.y);
     if (l.kind === 'text') {
       l.size = Math.round(l.size * k * 10000) / 10000;

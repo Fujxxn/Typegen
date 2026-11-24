@@ -412,6 +412,11 @@ defineKind('ink', {
     else { c.fillStyle = l.color || '#111111'; growFill(c, gr, () => { c.fill(p, 'nonzero'); if (gr && gr.add) c.fill(gr.add, 'nonzero'); }); }
     }
   },
+  count: 'drawing', fill: true,
+  title: () => 'Drawing layer',
+  status: l => { const n = l.strokes.length + l.paths.length; return `${l.name} · ${n} stroke${n === 1 ? '' : 's'}`; },
+  rasterName: () => 'Drawing',
+  svgPath: l => (matImage(l) ? null : { d: toD(layerPath(l).cs), rule: 'nonzero' }),
   thumb(l, g, k, d, row) { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); return row._thumb; },
   shapeKey: l => 'i' + inkShapeKey(l),
   shapeFill: (l, g) => g.fill(layerPath(l).p, 'nonzero'),
@@ -421,8 +426,8 @@ defineKind('ink', {
     return x0 <= x1 ? [x0, y0, x1, y1] : null;
   },
 });
-defineKind('adjust', { paint: () => false });      // (drawItems asks adjustPaint instead: app-adjust.js)
-defineKind('unknown', { paint: () => false });
+defineKind('adjust', { count: 'adjustment', title: l => 'Adjustment layer: ' + TGAdjust.TYPES[l.adjust.type].name, paint: () => false });      // (drawItems asks adjustPaint instead: app-adjust.js)
+defineKind('unknown', { count: 'unknown', title: l => `A layer of a newer Typegen (${l.raw.kind}): kept, not shown`, paint: () => false });
 const dprOf = c => c === ctx ? dpr : 1;
 // A distorted picture or text. Its upright picture (the media frame, or the text painted on a canvas of its own) is the
 // texture; it is laid through the four corners as a mesh of triangles, each an affine piece of the perspective mapping,
@@ -1148,13 +1153,8 @@ function designMenu(e) {
         : { svg: cmSvg('trash'), label: `Clear “${ink.name}”`, kbd: 'Del', danger: true, disabled: isEmpty(ink), run: () => runAct('clear') },
     ] },
     ...(!l ? strokeMenuItems() : []),      // the strokes selected in the drawing (app-strokes.js)
-    l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
-    l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
+    ...(l ? kindHook(l, 'menu', sub) : []),      // (its kind's own: play, edit text, wildstyle, 3D frame)
     !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle look', more: true, run: sub([{ label: 'Off (plain ink)', checked: !ink.wildLook, run: () => setWildLook(ink, null) }, ...WILD_LOOKS.map(([k, name]) => ({ label: name, checked: ink.wildLook === k, run: () => setWildLook(ink, k) })), ink.wildLook && { label: 'Parts', more: true, run: sub(WILD_LOOK_PARTS.map(([k, name]) => ({ label: name, checked: !(ink.wildParts && ink.wildParts[k] === false), run: () => setWildPart(ink, k) }))) }]) },      // (the Wildstyle brush's strokes painted like a real piece: app-wild.js)
-    l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
-    l && l.kind === 'frame3d' && { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
-    l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)

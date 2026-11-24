@@ -16,6 +16,9 @@ defineKind('shape', { noun: 'Shape', base: 'Shape', letter: 'S', box: true,
   copy: l => ({ shape: JSON.parse(JSON.stringify(l.shape)) }),
   paint(l, c, { noLayerFx, sh, shadowOn }) { shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null); },
   texture(l, k) { const tex = shpImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
+  count: 'shape', fill: true,
+  title: l => 'Shape: ' + shpName(l),
+  svgPath: l => (shpUpright(l) && !l.material ? { d: shpSvgD(l), rule: 'evenodd' } : null),
   thumb(l, g) { g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd'); return 'ok'; },
 });
 const SHP_COLOR = '#e86a4a';

@@ -38,6 +38,16 @@ const KIND_HOOKS = {
   thumb: { fallback: () => 'ok', about: '(l, g, k, d) → paint it upright in the Layers row (g in units, k px per unit, d px ratio); returns what the row keeps as its thumbnail\'s state' },
   fxKey: { fallback: () => [], about: '(l) → what its picture depends on besides its JSON (late pictures, fonts), for kept style results' },
   pad: { fallback: () => 0, about: '(l, bb) → units its own painting reaches past its bounds bb' },
+  // what the interface says and offers (app-layers.js, app-status.js, app-design.js, app-colours.js, app-bucket.js, app-raster.js)
+  title: { fallback: l => kindHook(l, 'noun'), about: '(l) → its tooltip in Layers' },
+  count: { value: true, required: true, about: 'the word the status bar counts it by' },
+  status: { fallback: l => l.name, about: '(l) → what the status bar says when it is selected' },
+  menu: { fallback: () => [], about: '(l, sub) → its own rows in the right-click menu' },
+  fill: { value: true, fallback: false, about: 'true: l.color paints it (Colours window, Paint bucket)' },
+  rasterName: { fallback: l => kindHook(l, 'noun'), about: '(l) → what Rasterize calls it' },
+  // its size and its outline
+  grow: { fallback: (l, k, s) => { if (s.w != null) l.w = s.w * k; if (s.h != null) l.h = s.h * k; }, about: '(l, k, s) → k times the size it had in s = { w, h, size, bw, bh, units }' },
+  svgPath: { fallback: () => null, about: '(l) → { d, rule } when it can be one SVG path as it is, else null' },
   // its shape, for what works on shapes: Growth, Material, masks of it (app-growth.js, app-design.js)
   shapeKey: { about: '(l) → a string that changes when its shape does. A kind with one can be grown and shaded' },
   shapeFill: { about: '(l, g) → fill its shape on g (units, the fill style set)' },
@@ -79,6 +89,32 @@ function kindsCheck() {
 // a drawing that can be drawn on (not an adjustment layer)
 const isInk = l => !!l && l.kind === 'ink' && !l.adjust;
 
+/* ---------------- the look registry ---------------- */
+// LOOKS[key] = { clean(v, l, n) → the value checked, or undefined (n: number in a range, else a default; l: the layer as it
+// was in the file, for keys that replace older ones), raster: 'keep' (Rasterize leaves it a live setting of the picture) |
+// 'live' (that too, unless Layer Style is rasterized as well) | 'bake' (into the pixels, the default), plain: whether a
+// layer carrying it may still be merged as a plain drawing (a value, or v => bool; default false) }
+// The order of the calls is the order they are checked and saved in.
+const LOOKS = {}, LOOK_KEYS = [];
+const LOOK_SPEC = ['clean', 'raster', 'plain'];
+function defineLook(key, spec) {
+  for (const k of Object.keys(spec)) if (!LOOK_SPEC.includes(k)) throw new Error(`defineLook('${key}'): unknown "${k}" (${LOOK_SPEC.join(', ')}; app-kinds.js)`);
+  if (spec.raster && !['keep', 'live', 'bake'].includes(spec.raster)) throw new Error(`defineLook('${key}'): raster is keep, live or bake`);
+  if (!LOOKS[key]) LOOK_KEYS.push(key);
+  LOOKS[key] = { raster: 'bake', plain: false, ...spec };
+}
+const lookNum = (v, lo, hi, d) => (Number.isFinite(+v) ? clamp(+v, lo, hi) : d);
+// a layer's looks read from a file onto out: unknown keys dropped, every value checked
+function cleanLook(l, out) {
+  for (const k of LOOK_KEYS) { const f = LOOKS[k].clean, v = f ? f(l[k], l, lookNum) : undefined; if (v !== undefined) out[k] = v; }
+}
+// the looks Rasterize treats so; with several: those of any
+const lookKeys = (...how) => LOOK_KEYS.filter(k => how.includes(LOOKS[k].raster));
+// nothing on l that a plain drawing could not hold
+const lookPlain = l => LOOK_KEYS.every(k => l[k] === undefined || l[k] === null || l[k] === false || (typeof LOOKS[k].plain === 'function' ? LOOKS[k].plain(l[k], l) : LOOKS[k].plain));
+// the looks of l that a copy must not share: changing one never changes the other
+function lookCopy(l, to) { for (const k of LOOK_KEYS) if (l[k] && typeof l[k] === 'object') to[k] = JSON.parse(JSON.stringify(l[k])); }
+
 /* ----- a kind this version does not know (a project from a newer one) ----- */
 // its JSON waits in l.raw and is saved back as it came, with the name, place in the stack, visibility and lock it has now;
 // empty ink, so code that asks any layer for its drawing finds none. Nothing is drawn.
@@ -106,5 +142,3 @@ function layerOut(l) {
   if (l.board) o.board = l.board;       // (the artboard it is on)
   return o;
 }
-// the looks of l that a copy must not share: changing one never changes the other
-function lookCopy(l, to) { for (const k of LOOK_KEYS) if (l[k] && typeof l[k] === 'object') to[k] = JSON.parse(JSON.stringify(l[k])); }

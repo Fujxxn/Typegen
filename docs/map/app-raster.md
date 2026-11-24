@@ -6,19 +6,18 @@ Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in de
 
 Line numbers are as of the last map run; confirm with `grep -n "name" app-raster.js` before editing.
 
-## what can be rasterized, and what it is called  (14–23)
+## what can be rasterized, and what it is called  (14–22)
 
-- `RASTER_NAMES` :15 [table]
-- `rasterStack` :16
-- `rasterStyled` :17
-- `rasterPlain` :19 — pixels already, and nothing but Layer Style and a layer mask on them
-- `rasterOk` :20
-- `rasterStyleOk` :21
-- `rasterName` :22
+- `rasterStack` :15
+- `rasterStyled` :16
+- `rasterPlain` :18 — pixels already, and nothing but Layer Style and a layer mask on them
+- `rasterOk` :19
+- `rasterStyleOk` :20
+- `rasterName` :21
 
-## one layer's picture  (24–86)
+## one layer's picture  (23–86)
 
-- `RASTER_KEEP` :26 [table] — what stays a live setting of the picture. all: styles and modifiers go into the pixels
+- `rasterKeeps` :26 — what stays a live setting of the picture. all: styles and modifiers go into the pixels (which looks: the table, app-kinds.js; the…
 - `rasterPic` :27
 - `rasterizeLayers` :38 — the layers made pictures, in place, one undo step. opts: style (Layer Style too), step: false = no undo step of its own. -> the n…
 - `rasterDone` :72 — a canvas keeps a drawing layer to draw on, and the selection follows

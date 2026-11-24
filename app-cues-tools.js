@@ -45,7 +45,7 @@ const cueBoxOf = (g, X, Y, b, color, dash) => { g.setLineDash(dash || []); g.lin
 // where ink would go: the layer that takes it, or why none does
 function cueInkTarget() {
   const l = designInk(), s = selMedia();
-  if (s) { const ls = font.design.layers, next = ls[ls.indexOf(s) + 1]; return next && next.kind === 'ink' && !next.adjust && next.visible && !next.locked ? { row: next.id } : { svg: 'layer', text: 'On a new layer' }; }
+  if (s) { const ls = font.design.layers, next = ls[ls.indexOf(s) + 1]; return next && isInk(next) && next.visible && !next.locked ? { row: next.id } : { svg: 'layer', text: 'On a new layer' }; }
   if (l.adjust) return { svg: 'layer', text: 'On a new layer' };
   if (l.locked) return { svg: 'no', text: `${l.name} is locked`, tone: 'no', over: l.id };
   if (!l.visible) return { svg: 'hide', text: `${l.name} is hidden`, tone: 'no' };

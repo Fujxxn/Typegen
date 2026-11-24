@@ -160,8 +160,7 @@ addEventListener('pointermove', e => {
   const g = lmScale, l = g.l, r = cv.getBoundingClientRect(), u = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
   const d = [g.C0[0] - g.A[0], g.C0[1] - g.A[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1;
   const f = Math.max(0.05, ((u[0] - g.A[0]) * d[0] + (u[1] - g.A[1]) * d[1]) / L2);      // (along the diagonal: the row keeps its proportions)
-  if (l.kind === 'text') { l.size = g.size * f; if (g.bw != null) l.bw = g.bw * f; if (g.bh != null) l.bh = g.bh * f; }
-  else { if (g.w != null) l.w = g.w * f; if (g.h != null) l.h = g.h * f; }
+  kindHook(l, 'grow', f, g);
   l.x = g.A[0] + (g.x - g.A[0]) * f; l.y = g.A[1] + (g.y - g.A[1]) * f;
   fxRev++; draw();
 }, true);

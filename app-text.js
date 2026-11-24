@@ -114,6 +114,11 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
       });
     }
   },
+  count: 'text', fill: true,
+  status: l => `“${String(l.text).split('\n')[0].slice(0, 24)}” · ${Math.round(l.size * Z100)} px`,
+  menu: l => [{ icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } }],
+  rasterName: () => 'Type',
+  grow(l, k, s) { if (s.units) scaleText(l, s, k); else l.size = s.size * k; if (s.bw != null) l.bw = s.bw * k; if (s.bh != null) l.bh = s.bh * k; },
   thumb(l, g) { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); return 'ok'; },
   fxKey: () => [ownToken, sysFonts.token],
   pad: (l, bb) => Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0),      // (echoes, overhangs and a background panel reach past the box)

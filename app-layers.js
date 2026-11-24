@@ -137,7 +137,7 @@ function layerRow(l) {
   eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
-  name.title = (l.adjust ? 'Adjustment layer: ' + TGAdjust.TYPES[l.adjust.type].name : l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : l.kind === 'shape' ? 'Shape: ' + shpName(l) : l.kind === 'wild' ? 'Wildstyle: ' + l.wild.text : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+  name.title = kindHook(l, 'title') + ' (double-click to rename)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
@@ -643,9 +643,9 @@ const PROC_ITEMS = [
     on: l => l.lightFrom.on, set: (l, v) => { l.lightFrom.on = v; } },
   { key: 'bg', name: 'Background', icon: 'bg', only: l => l.kind === 'text', has: l => !!l.bg, add: l => { l.bg = { ...TEXT_BG_DEF, on: true }; }, on: l => l.bg.on, set: (l, v) => { l.bg.on = v; } },
   { key: 'adj', name: 'Colour & blur', icon: 'adj', has: l => !!l.adj, add: l => { l.adj = { ...ADJ_DEF, saturate: 120 }; }, on: l => !l.adj.off, set: (l, v) => { l.adj.off = !v; } },
-  { key: 'growth', name: 'Growth', icon: 'grow', only: l => l.kind === 'ink' || l.kind === 'text', has: l => !!l.growth,      // (parts grown from the layer's skeleton: app-growth.js)
+  { key: 'growth', name: 'Growth', icon: 'grow', only: l => kindHas(l, 'shapeKey'), has: l => !!l.growth,      // (parts grown from the layer's skeleton: app-growth.js)
     add: l => { l.growth = TGGrowth.newGrowth('bone'); growthMaterial(l, 'bone'); }, on: l => !l.growth.off, set: (l, v) => { l.growth.off = !v; } },
-  { key: 'material', name: 'Material', icon: 'material', only: l => l.kind !== 'media', has: l => !!l.material && l.material.type !== 'none',
+  { key: 'material', name: 'Material', icon: 'material', only: l => kindHas(l, 'shapeKey'), has: l => !!l.material && l.material.type !== 'none',
     add: l => { l.material = { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' }; }, on: l => !l.material.off, set: (l, v) => { l.material.off = !v; } },
 ];
 Object.assign(PI, {

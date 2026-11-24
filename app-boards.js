@@ -240,7 +240,7 @@ function inkForBoard(p) {
   if (isEmpty(cur) && cur.visible && !cur.locked) { if (id) cur.board = id; else delete cur.board; layersSoon(); return; }
   const ls = font.design.layers;
   let to = null;
-  for (let i = ls.length - 1; i >= 0 && !to; i--) if (ls[i].kind === 'ink' && !ls[i].adjust && ls[i].board === id && ls[i].visible && !ls[i].locked) to = ls[i];
+  for (let i = ls.length - 1; i >= 0 && !to; i--) if (isInk(ls[i]) && ls[i].board === id && ls[i].visible && !ls[i].locked) to = ls[i];
   if (!to) {
     checkpoint();
     to = newInkLayer(layerName('ink'));

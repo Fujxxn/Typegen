@@ -42,6 +42,10 @@ defineKind('media', { noun: 'Picture', base: 'Picture', letter: 'M', box: true,
     return moving;
   },
   texture(l, k, forExport) { const tex = mediaFrame(l, forExport); return tex ? { tex, moving: mediaMoves(l) } : null; },
+  count: 'media',
+  title: l => ({ image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name),
+  menu: l => (l.media.type === 'image' ? [] : [{ svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) }]),
+  rasterName: l => (l.media.type === 'image' ? 'Picture' : l.media.type === 'video' ? 'Video (this frame)' : 'Animation (this frame)'),
   thumb(l, g) { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return src ? 'ok' : 'missing'; },
   fxKey: l => { const f = mediaFrame(l, false); return [f ? tokenOf(f) : 'none']; },
 });

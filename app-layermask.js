@@ -58,7 +58,7 @@ function lmDragOff(o) {
 }
 // { to(u, v) -> canvas units, from(x, y) -> u, v, k: units per frame unit, off: a shift since `key` was taken, key }
 function lmFrame(o) {
-  if (!o.kind || o.kind === 'ink') { const d = lmDragOff(o); return { to: (u, v) => [u + d[0], v + d[1]], from: (x, y) => [x - d[0], y - d[1]], k: 1, off: d, key: 'u' }; }
+  if (!o.kind || !isBox(o)) { const d = lmDragOff(o); return { to: (u, v) => [u + d[0], v + d[1]], from: (x, y) => [x - d[0], y - d[1]], k: 1, off: d, key: 'u' }; }
   const b = boxOf(o), text = o.kind === 'text', fw = text ? o.size / b.w : 1, fh = text ? o.size / b.h : 1, fx = !!o.flipX, fy = !!o.flipY;
   const warped = !!((warpOf(o) && !(o.plane && o.depthOff)) || meshOf(o)), map = warped ? boxMap(o) : null;
   const q = warped ? quadInverse(o) : null, P = meshOf(o) ? meshPts(o) : null;

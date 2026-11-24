@@ -94,7 +94,7 @@ function bucketAt(p, at) {
   const hit = top && pickHits(top, p) ? top : top && typeof lmodCopies === 'function' && lmodCopies(top).length > 1 ? top : null;      // (not the empty room between a text's letters)
   const l = hit && !hit.locked ? hit : !hit && cur && cur.kind === 'media' && cur.visible && !cur.locked && inOutline(cur, p.x, p.y) ? cur : null;
   if (!l) return bucketArea(p, hit);
-  if (l.kind === 'ink' || l.kind === 'text' || l.kind === 'shape') return bucketColour(l);
+  if (kindHook(l, 'fill')) return bucketColour(l);
   const still = l.kind === 'media' && MEDIA.get(l.media.id)?.type === 'image' && !warpOf(l) && !meshOf(l);
   if (!still) { rasterAsk(l, 'The Paint bucket').then(nl => { if (nl) bucketPicture(nl, at); }); return; }
   return bucketPicture(l, at);

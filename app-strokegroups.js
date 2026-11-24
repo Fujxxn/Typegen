@@ -291,7 +291,7 @@ function sgBandEnd(e) {
   // a right-click on a stroke selects it, as Illustrator's
   designMenu = function (e) {
     if (tool === 'move' && e && e.clientX !== undefined && !msIds().length) {
-      const p = gpos(e), z = sgIsoNow(), top = z ? null : pickStack(p)[0], l = z ? z.l : top && top.kind === 'ink' && !top.adjust && !top.locked ? top : null, hit = l && strokeAt(l, p, sgOk(l)), q = strokeSelNow();
+      const p = gpos(e), z = sgIsoNow(), top = z ? null : pickStack(p)[0], l = z ? z.l : top && isInk(top) && !top.locked ? top : null, hit = l && strokeAt(l, p, sgOk(l)), q = strokeSelNow();
       if (hit && !(q && q.l === l && (hit.s !== undefined ? q.s.includes(hit.s) : q.p.includes(hit.p)))) {
         if (designSel || font.design.active !== l.id) selectLayer(l.id);
         const u = sgUnit(l, hit); strokeSelect(l, u.s, u.p);
