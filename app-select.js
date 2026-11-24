@@ -23,7 +23,7 @@
 const PSEL = new Map();                 // id -> selection
 const PSEL_MAX = 16e6, PSEL_KEEP = 80;
 let pselSeq = 0, pselLast = null;       // (pselLast: for Reselect)
-const pselUi = { mode: 'new', feather: 0, aa: true, tol: 32, contiguous: true, all: false, size: 40, hard: 0.8, objBy: 'rect', shown: true };
+const pselUi = { mode: 'new', feather: 0, aa: true, tol: 32, contiguous: true, all: false, size: 40, hard: 0.8, objBy: 'rect', objAll: false, shown: true };
 const pselNow = () => (designing() && font.design.pxsel && PSEL.get(font.design.pxsel)) || null;
 const PSEL_SLOTS = { marquee: ['mrect', 'moval', 'mrow', 'mcol'], lassos: ['lasso', 'plasso', 'mlasso'], objects: ['osel', 'qsel', 'wand', 'sbrush'] };
 const PSEL_TOOLS = Object.values(PSEL_SLOTS).flat();
@@ -74,11 +74,13 @@ function pselPut(s, quiet) {
   const was = pselNow();
   if (!s && !was) return;
   if (was) pselLast = was.id;
+  const same = POB && POB.stamp === fxRev;
   checkpoint();
   if (s) { PSEL.set(s.id, s); font.design.pxsel = s.id; } else delete font.design.pxsel;
   while (PSEL.size > PSEL_KEEP) { const k = PSEL.keys().next().value; if (k === font.design.pxsel || k === pselLast) { const v = PSEL.get(k); PSEL.delete(k); PSEL.set(k, v); } else PSEL.delete(k); }
   if (s && s.faint && !quiet) toast('Less than half selected: the edge is not shown');
   pselChanged();
+  if (same && POB) POB.stamp = fxRev;   // (a selection changes no pixels: what was read still holds)
 }
 function pselChanged() { draw(); pselBar(); scheduleSave(); }
 function pselAdd(area, mode) {
@@ -164,9 +166,10 @@ function pselLayerSource(l) {
   return pselSrc(c, [pic.w / c.width, 0, 0, pic.h / c.height, pic.x, pic.y], key, l);
 }
 // Sample all layers: everything; else the current layer when it is pressed, the top layer there when it is not
+function pselLayerAt(p) { const cur = currentLayer(), stack = pickStack(p).filter(l => l.visible && !l.adjust); return cur && !cur.adjust && cur.visible && stack.includes(cur) ? cur : stack[0] || null; }
 function pselSource(p) {
   if (pselUi.all) return pselAllSource(p);
-  const cur = currentLayer(), stack = pickStack(p).filter(l => l.visible && !l.adjust), l = cur && !cur.adjust && cur.visible && stack.includes(cur) ? cur : stack[0] || null;
+  const l = pselLayerAt(p);
   return (l && pselLayerSource(l)) || pselAllSource(p);
 }
 
@@ -209,7 +212,7 @@ function pselAntsPaint() {
 /* ---------------- the tools on the canvas ---------------- */
 let PSD = null;                         // the drag in hand: { k, mode, p0, p, pts, … }
 let PLY = null;                         // a polygonal or magnetic lasso being drawn: { tool, mode, pts, live, sc, src }
-let POB = null;                         // Object selection: { key, src, embed, p, hover: { x, y, area }, busy }
+let POB = null;                         // Object selection: { key, src, who, embed, p, hover: the lit thing { a: its mask, u, v }, … }
 const pselMode = (e, at) => (!pselNow() ? 'new' : e.shiftKey && e.altKey ? 'int' : e.shiftKey ? 'add' : e.altKey ? 'sub' : pselUi.mode);
 function pselInside(p) {
   const s = pselNow();
@@ -406,12 +409,38 @@ function plyDone() {
 }
 
 /* ----- object selection: the select model (vision.js), read once per picture ----- */
-async function pobLoad(p) {
-  const src = pselSource(p);
+// The picture under the pointer is read by itself when the pointer rests on it (a press reads it too); then the thing under
+// the pointer is lit: its outline and a fill in the colour of what a press would do (blue takes, red takes away; subtract and
+// overlap fill only what they would change). Show all objects (N, the bar): everything the model finds in the picture, at once.
+// Drawn on a canvas of its own (pobCv), so the design is not painted again for it; the words at the pointer, the spinner and
+// the moving outline while an object is looked for are cues (app-cues.js).
+let POA = null;                         // what is being looked for: { b: its box, pts: a box's or lasso's outline | at: a click's place }
+let pobSay = null;                      // { text, until }: said at the pointer for a moment
+let pobAt = null, pobTimer = 0;
+const POBBAD = new Set();               // pictures the model failed on: not tried again by a hover, only by a press
+const POB_REST = 70, POB_READ = 220;    // (ms the pointer rests before a thing is looked for; more before a picture is read)
+// what a press at p would read: { who, l } (l null: all layers), or null where a hover reads nothing
+function pobWho(p) {
+  if (pselUi.all) { const b = typeof boardAt === 'function' && boardAt(p); return { who: 'all:' + (b ? b.id : ''), l: null }; }
+  const l = pselLayerAt(p);
+  return l ? { who: l.id, l } : null;
+}
+// the same pixels are the same reading, whatever was selected or undone meanwhile
+function pobHash(src) {
+  if (src.hash) return src.hash;
+  const c = pselCanvas(64, 64), g = pselCtx(c);
+  g.imageSmoothingQuality = 'high'; g.drawImage(src.cv, 0, 0, 64, 64);
+  let h = 2166136261;
+  for (const v of g.getImageData(0, 0, 64, 64).data) h = Math.imul(h ^ v, 16777619);
+  return (src.hash = [src.w, src.h, h >>> 0].join('-'));
+}
+async function pobLoad(p, quiet) {
+  const w = pobWho(p), src = pselSource(p);
   if (!src) return null;
-  const key = src.layer && pselPicOk(src.layer) ? src.layer.media.id : 'psel:' + src.key;
-  if (POB && POB.key === key) { POB.src = src; return POB.job; }
-  const st = (POB = { key, src, embed: null, p: 0, hover: null, seq: 0 });
+  const key = src.layer && pselPicOk(src.layer) ? src.layer.media.id : 'psel:' + pobHash(src), who = w ? w.who : 'all:';
+  if (POB && POB.key === key) { Object.assign(POB, { src, who, stamp: fxRev, quiet: POB.quiet && quiet }); return POB.job; }
+  pobStop();
+  const st = (POB = { key, src, who, stamp: fxRev, quiet, embed: null, p: 0, hover: null, seq: 0, seek: 0, scan: null });
   st.job = (async () => {
     try {
       if (!EMBED.has(key)) {
@@ -419,54 +448,185 @@ async function pobLoad(p) {
         embedKeep(key, job);
         job.catch(() => { if (EMBED.get(key) === job) EMBED.delete(key); });
       }
-      pselBar();
+      pselBar(); pobCue();
       st.embed = await EMBED.get(key);
-      pselBar();
+      POBBAD.delete(st.who);
+      pselBar(); pobCue();
+      if (POB === st) { pobPaint(); pobScan(); }
       return st;
     } catch (err) {
+      POBBAD.add(st.who);
       if (POB === st) POB = null;
-      pselBar();
-      toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
+      pselBar(); pobCue();
+      if (!st.quiet) toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
       return null;
     }
   })();
   return st.job;
 }
+const pobReading = () => (POB.p > 0.1 && POB.p < 0.99 ? 'Getting the model ' + Math.round(POB.p * 100) + '%' : 'Reading the picture');
+const pobCue = () => { if (typeof cueSync === 'function') cueSync(); };
 const pobIn = (st, p) => { const q = st.src.at(p.x, p.y); return [q[0] / st.src.w, q[1] / st.src.h]; };
-// the thing under the pointer lit, once the picture has been read (a press reads it)
-let pobTimer = 0;
+const pobIdx = (a, u, v) => clamp((v * a.h) | 0, 0, a.h - 1) * a.w + clamp((u * a.w) | 0, 0, a.w - 1);
+const pobOn = (h, u, v) => !!(h && h.a && u >= 0 && v >= 0 && u <= 1 && v <= 1 && h.a.data[pobIdx(h.a, u, v)] > 127);
+const pobLive = st => !!st && POB === st && !!st.embed && designing() && tool === 'osel' && !pselBusy() && !PSM && !PST && !PCR;
+// what a press does now, with the keys held
+const pobMode = () => { const k = typeof CUE_KEYS !== 'undefined' ? CUE_KEYS : {}; return !pselNow() ? 'new' : k.shift && k.alt ? 'int' : k.shift ? 'add' : k.alt ? 'sub' : pselUi.mode; };
+// an object's bounds on the canvas (units)
+function pobBox(st, h) {
+  if (!h.px) h.px = TGPixSel.bounds(h.a.data, h.a.w, h.a.h, 128);
+  const M = st.src.M, kx = st.src.w / h.a.w, ky = st.src.h / h.a.h, b = h.px;
+  return pselPolyBox([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => [M[0] * x * kx + M[2] * y * ky + M[4], M[1] * x * kx + M[3] * y * ky + M[5]]));
+}
+const pobSrcCorners = src => [[0, 0], [src.w, 0], [src.w, src.h], [0, src.h]].map(([x, y]) => [src.M[0] * x + src.M[2] * y + src.M[4], src.M[1] * x + src.M[3] * y + src.M[5]]);
+function pobLight(st, h) { if (!st) return; st.hover = h; pobPaint(); if (typeof cueChip === 'function') cueChip(); }
+// the pointer moved: still on the lit thing, on another one already found, or a new one to look for once it rests
 function pobHover(p) {
   clearTimeout(pobTimer);
-  if (!POB || !POB.embed || PSD) return;
-  const st = POB, [u, v] = pobIn(st, p);
-  if (u < 0 || v < 0 || u > 1 || v > 1) { if (st.hover) { st.hover = null; drawSoon(); } return; }
-  if (st.hover && st.hover.a && st.hover.a.data[Math.min(st.hover.a.h - 1, (v * st.hover.a.h) | 0) * st.hover.a.w + Math.min(st.hover.a.w - 1, (u * st.hover.a.w) | 0)] > 127) return;      // (still on it)
-  pobTimer = setTimeout(async () => {
-    const seq = ++st.seq, a = await TGVision.run('selectMask', { embed: st.embed, points: [{ x: u, y: v, on: true }] }).catch(() => null);
-    if (POB !== st || seq !== st.seq || tool !== 'osel' || !a) return;
-    st.hover = { a, u, v }; drawSoon();
-  }, 70);
+  pobAt = p;
+  const st = POB;
+  if (pobLive(st) && st.stamp === fxRev) {
+    const [u, v] = pobIn(st, p);
+    if (pobOn(st.hover, u, v)) return pobPaint();
+    const f = pobFound(st, u, v);
+    if (f) { st.seq++; st.seek = 0; return pobLight(st, f); }
+    if (st.hover) pobLight(st, null);
+  }
+  pobTimer = setTimeout(() => pobSeek(p), POB_REST);
+}
+async function pobSeek(p) {
+  const can = () => pobAt === p && designing() && tool === 'osel' && !PSD && !POA && !pselBusy();
+  if (!can()) return;
+  const w = pobWho(p);
+  let st = POB;
+  if (!w) { if (st) { st.seq++; pobLight(st, null); } return; }
+  if (!st || st.who !== w.who || st.stamp !== fxRev) {
+    if (POBBAD.has(w.who)) return;
+    if (!st || st.who !== w.who) { await new Promise(r => setTimeout(r, POB_READ)); if (!can()) return; }
+    if (st) { st.seq++; st.hover = null; pobPaint(); }
+    st = await pobLoad(p, true);
+  } else if (!st.embed) st = await st.job;
+  if (!st || !can() || !pobLive(st)) return;
+  const [u, v] = pobIn(st, p);
+  if (u < 0 || v < 0 || u > 1 || v > 1) return pobLight(st, null);
+  const f = pobFound(st, u, v);
+  if (f) return pobLight(st, f);
+  const seq = ++st.seq;
+  st.seek = performance.now();
+  const a = await TGVision.run('selectMask', { embed: st.embed, points: [{ x: u, y: v, on: true }] }).catch(() => null);
+  if (seq === st.seq) st.seek = 0;
+  if (!pobLive(st) || seq !== st.seq || pobAt === null || !a) return;
+  const h = { a, u, v };
+  h.px = TGPixSel.bounds(a.data, a.w, a.h, 128);
+  pobLight(st, h.px ? h : { none: true, u, v });
+}
+cv.addEventListener('pointerleave', () => { clearTimeout(pobTimer); pobAt = null; if (POB && !PSD) { POB.seq++; POB.seek = 0; POB.hover = null; pobPaint(); } });
+/* ----- show all objects ----- */
+const pobFound = (st, u, v) => { const l = pselUi.objAll && st.embed && st.embed.all; return l ? l.list.filter(o => pobOn(o, u, v)).sort((a, b) => a.area - b.area)[0] || null : null; };
+function pobStop() { if (POB && POB.scan) POB.scan.ctrl.abort(); }
+async function pobScan() {
+  const st = POB;
+  if (!pselUi.objAll || !pobLive(st) || st.embed.all || st.scan) return;
+  const job = (st.scan = { p: 0, ctrl: new AbortController() });
+  pselBar();
+  try {
+    const all = await TGVision.run('selectAll', { embed: st.embed }, { signal: job.ctrl.signal, onProgress: v => { job.p = v; pselBar(); } });
+    st.embed.all = { list: all.map(a => ({ a, area: a.area, px: a.box })) };
+  } catch (err) {
+    if (!(err && err.name === 'AbortError')) { pselUi.objAll = false; toast('The objects could not be found: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000); }
+  } finally { st.scan = null; pselBar(); pobPaint(); pobCue(); }
+}
+function pobAllToggle() { pselUi.objAll = !pselUi.objAll; if (pselUi.objAll) { if (pobLive(POB)) pobScan(); else if (pobAt && !POB) pobSeek(pobAt); } else pobStop(); pselBar(); pobPaint(); }
+// every object as one picture: a fill each, a line where one ends
+function pobAllCv(all) {
+  if (all.cv || !all.list.length) return all.cv;
+  const { w, h } = all.list[0].a, ids = new Uint8Array(w * h), c = pselCanvas(w, h), g = pselCtx(c), im = g.createImageData(w, h), d = im.data;
+  [...all.list].sort((a, b) => b.area - a.area).forEach((o, n) => { const m = o.a.data; for (let i = 0; i < m.length; i++) if (m[i] > 127) ids[i] = n + 1; });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, n = ids[i];
+    if (!n) continue;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || ids[i - 1] !== n || ids[i + 1] !== n || ids[i - w] !== n || ids[i + w] !== n) d.set([255, 255, 255, 235], i * 4); else d.set([13, 153, 255, 84], i * 4);
+  }
+  g.putImageData(im, 0, 0);
+  return (all.cv = c);
+}
+/* ----- what is lit ----- */
+const pobCv = document.createElement('canvas'), pobMask = document.createElement('canvas'), pobRing = document.createElement('canvas');
+pobCv.id = 'pobCv'; pobCv.setAttribute('aria-hidden', 'true'); pobCv.hidden = true;
+antsCv.before(pobCv);
+let pobSig = '', pobIds = 0;
+function pobPaint() {
+  const st = POB, on = pobLive(st) && !(typeof F3D !== 'undefined' && F3D), drag = PSD && PSD.k === 'obj' && PSD.moved;
+  const all = on && pselUi.objAll && st.embed.all && !drag ? st.embed.all : null, mode = pobMode(), sel = pselNow();
+  let h = on && !drag && !POA && st.hover && st.hover.a ? st.hover : null;
+  if (h && h.taken && sel && sel.id === h.taken && mode === 'new') h = null;      // (just taken: its ants show it)
+  if (!h && !all) { if (!pobCv.hidden) pobCv.hidden = true; pobSig = ''; return; }
+  if (h && !h.id) h.id = ++pobIds;
+  const sig = [h ? h.id : 0, mode, sel ? sel.id : '', all ? st.key : '', st.src.M.join(), view.x, view.y, view.z, cv.width, cv.height].join('|');
+  if (sig === pobSig) return;
+  pobSig = sig; pobCv.hidden = false;
+  if (pobCv.width !== cv.width || pobCv.height !== cv.height) { pobCv.width = cv.width; pobCv.height = cv.height; }
+  const g = pobCv.getContext('2d'), M = st.src.M, K = dpr * view.z, X = x => dpr * (view.x + x * view.z), Y = y => dpr * (view.y + y * view.z);
+  const place = (q, img, ox, oy) => { const kx = st.src.w / img.width, ky = st.src.h / img.height; q.setTransform(K, 0, 0, K, dpr * view.x - ox, dpr * view.y - oy); q.transform(M[0] * kx, M[1] * kx, M[2] * ky, M[3] * ky, M[4], M[5]); q.imageSmoothingQuality = 'high'; q.drawImage(img, 0, 0); q.setTransform(1, 0, 0, 1, 0, 0); };
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, pobCv.width, pobCv.height);
+  // the corners of the picture that is read
+  const cs = pobSrcCorners(st.src).map(([x, y]) => [X(x), Y(y)]);
+  const toward = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(12 * dpr, l / 3) / l; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+  for (const [color, w] of [['rgba(0, 0, 0, 0.5)', 3.5], ['#fff', 1.75]]) {
+    g.strokeStyle = color; g.lineWidth = w * dpr; g.beginPath();
+    cs.forEach((a, i) => { const u = toward(a, cs[(i + 3) % 4]), v = toward(a, cs[(i + 1) % 4]); g.moveTo(u[0], u[1]); g.lineTo(a[0], a[1]); g.lineTo(v[0], v[1]); });
+    g.stroke();
+  }
+  if (all) { const c = pobAllCv(all); if (c) place(g, c, 0, 0); }
+  if (!h) return;
+  if (!h.cv) h.cv = pselFromBytes(h.a.data, h.a.w, h.a.h);
+  // the lit thing: its fill, then a line in its colour inside a white one, so it shows on any picture
+  const b = pobBox(st, h), pad = Math.ceil(5 * dpr), x0 = Math.max(0, Math.floor(X(b[0])) - pad), y0 = Math.max(0, Math.floor(Y(b[1])) - pad), x1 = Math.min(pobCv.width, Math.ceil(X(b[2])) + pad), y1 = Math.min(pobCv.height, Math.ceil(Y(b[3])) + pad);
+  if (x1 <= x0 || y1 <= y0) return;
+  const W = x1 - x0, H = y1 - y0, m = pobMask.getContext('2d'), e = pobRing.getContext('2d'), color = mode === 'sub' ? '#ff5a4d' : '#0d99ff';
+  for (const c of [pobMask, pobRing]) { c.width = W; c.height = H; }
+  const flood = c => { e.globalCompositeOperation = 'source-in'; e.fillStyle = c; e.fillRect(0, 0, W, H); e.globalCompositeOperation = 'source-over'; };
+  place(m, h.cv, x0, y0);
+  e.drawImage(pobMask, 0, 0);
+  if ((mode === 'sub' || mode === 'int') && sel) { e.globalCompositeOperation = 'destination-in'; e.setTransform(K, 0, 0, K, dpr * view.x - x0, dpr * view.y - y0); pselDraw(e, sel, true); e.setTransform(1, 0, 0, 1, 0, 0); e.globalCompositeOperation = 'source-over'; }
+  flood(color);
+  g.globalAlpha = all ? 0.6 : 0.42; g.drawImage(pobRing, x0, y0); g.globalAlpha = 1;
+  for (const [r, c] of [[3.2, 'rgba(255, 255, 255, 0.95)'], [2, color]]) {
+    e.clearRect(0, 0, W, H);
+    for (let i = 0; i < 16; i++) e.drawImage(pobMask, Math.cos(i * Math.PI / 8) * r * dpr, Math.sin(i * Math.PI / 8) * r * dpr);
+    e.globalCompositeOperation = 'destination-out'; e.drawImage(pobMask, 0, 0); e.globalCompositeOperation = 'source-over';
+    flood(c);
+    g.drawImage(pobRing, x0, y0);
+  }
 }
 async function pobPick(d, still) {
-  const st = await pobLoad(d.p0);
-  if (!st || !st.embed) return;
-  const [u, v] = pobIn(st, d.p0);
-  let a, pts = null;
-  if (still) {
-    const h = st.hover;
-    if (u < 0 || v < 0 || u > 1 || v > 1) return d.mode === 'new' ? pselPut(null) : undefined;
-    a = h && h.a.data[Math.min(h.a.h - 1, (v * h.a.h) | 0) * h.a.w + Math.min(h.a.w - 1, (u * h.a.w) | 0)] > 127 ? h.a : await pobAsk({ embed: st.embed, points: [{ x: u, y: v, on: true }] });
-  } else {
-    const list = pselUi.objBy === 'lasso' ? d.pts : [[d.p0.x, d.p0.y], [d.p.x, d.p0.y], [d.p.x, d.p.y], [d.p0.x, d.p.y]], q = list.map(([x, y]) => pobIn(st, { x, y })), b = pselPolyBox(q).map(t => clamp(t, 0, 1));
-    if (b[2] - b[0] < 0.005 || b[3] - b[1] < 0.005) return;
-    if (pselUi.objBy === 'lasso') pts = d.pts;
-    a = await pobAsk({ embed: st.embed, points: [], box: b });
-  }
-  if (!a) return;
-  const up = maskUpsample(a, st.src.cv, Math.min(1400, Math.max(st.src.w, st.src.h)));
-  let area = pselOnSource(st.src, TGPixSel.contrast(TGPixSel.fillHoles(up.data, up.w, up.h, up.w * up.h * 0.0006), 0.35), up.w, up.h);
-  if (area && pts) area = pselJoin(area, pselPoly(pts, 0), 'int');      // (a lasso: nothing outside it)
-  pselAdd(area, d.mode);
+  const outline = still ? null : pselUi.objBy === 'lasso' ? d.pts : [[d.p0.x, d.p0.y], [d.p.x, d.p0.y], [d.p.x, d.p.y], [d.p0.x, d.p.y]];
+  const ask = (POA = outline ? { pts: outline, b: pselPolyBox(outline) } : { at: [d.p0.x, d.p0.y], b: null });
+  const none = b => { pobSay = { text: 'No object here', until: performance.now() + 1400 }; if (typeof cueOn === 'function' && cueOn()) { if (b) cueFlash({ boxes: [b], color: CUE_RED, ms: 700 }); } else toast('No object here'); };
+  pobPaint(); pobCue();
+  try {
+    const st = await pobLoad(d.p0);
+    if (!st || !st.embed) return;
+    const [u, v] = pobIn(st, d.p0);
+    let a, pts = null, lit = null;
+    if (still) {
+      if (u < 0 || v < 0 || u > 1 || v > 1) return d.mode === 'new' ? pselPut(null) : undefined;
+      if (pobOn(st.hover, u, v)) { lit = st.hover; a = lit.a; }
+      else { a = await pobAsk({ embed: st.embed, points: [{ x: u, y: v, on: true }] }); if (a) lit = { a, u, v }; }
+    } else {
+      const b = pselPolyBox(outline.map(([x, y]) => pobIn(st, { x, y }))).map(t => clamp(t, 0, 1));
+      if (b[2] - b[0] < 0.005 || b[3] - b[1] < 0.005) return none(ask.b);
+      if (pselUi.objBy === 'lasso') pts = d.pts;
+      a = await pobAsk({ embed: st.embed, points: [], box: b });
+    }
+    if (!a) return;
+    const up = maskUpsample(a, st.src.cv, Math.min(1400, Math.max(st.src.w, st.src.h)));
+    let area = pselOnSource(st.src, TGPixSel.contrast(TGPixSel.fillHoles(up.data, up.w, up.h, up.w * up.h * 0.0006), 0.35), up.w, up.h);
+    if (area && pts) area = pselJoin(area, pselPoly(pts, 0), 'int');      // (a lasso: nothing outside it)
+    if (!area) { none(ask.b); if (still && d.mode === 'new') pselPut(null); return; }
+    pselAdd(area, d.mode);
+    if (lit && pselNow()) { lit.taken = pselNow().id; st.hover = lit; }
+  } finally { if (POA === ask) POA = null; pobPaint(); pobCue(); }
 }
 async function pobAsk(job) { try { return await TGVision.run('selectMask', job); } catch (err) { toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000); return null; } }
 // Select › Subject: what stands out, by the background-removal model
@@ -819,7 +979,7 @@ function pselOverlay() {
   if ((PSM || PCR || PST) && !designing()) { PSM = PCR = PST = null; psmBar(); }
   if (PSM && pselNow() !== PSM.s) { PSM = null; psmBar(); }
   if (PST && pselNow() !== PST.s) PST = null;
-  pselAnts();
+  pselAnts(); pobPaint();
   if (!designing()) return;
   const X = q => [view.x + q[0] * view.z, view.y + q[1] * view.z];
   const twice = path => { ctx.beginPath(); path(); ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.stroke(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); };
@@ -848,7 +1008,6 @@ function pselOverlay() {
   else if (d && d.k === 'shift' && d.moved) { const dx = d.p.x - d.p0.x, dy = d.p.y - d.p0.y, b = d.s.b; ctx.save(); ctx.globalAlpha = 0.3; const q = X([b[0] + dx, b[1] + dy]); ctx.drawImage(d.s.hard, q[0], q[1], d.s.w * view.z, d.s.h * view.z); ctx.restore(); line([[b[0] + dx, b[1] + dy], [b[2] + dx, b[1] + dy], [b[2] + dx, b[3] + dy], [b[0] + dx, b[3] + dy]], true); }
   else if (d && d.k === 'paint') { ctx.save(); ctx.globalAlpha = 0.45; ctx.strokeStyle = d.mode === 'sub' ? '#ff5a4d' : '#0d99ff'; ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = pselUi.size / Z100 * view.z; ctx.beginPath(); d.pts.forEach((p, i) => { const q = X(p); if (i) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + 0.01, q[1]); } }); ctx.stroke(); ctx.restore(); }
   else if (d && d.k === 'quick' && d.out) tint(d, d.src, d.mode === 'sub' ? 'rgba(255, 90, 77, 0.5)' : 'rgba(13, 153, 255, 0.5)');
-  else if (tool === 'osel' && POB && POB.hover && !pselBusy()) { const h = POB.hover; if (!h.o) h.o = { a: h.a.data, w: h.a.w, h: h.a.h }; tint(h.o, POB.src, 'rgba(13, 153, 255, 0.42)'); }
   if (PLY) {
     line([...PLY.pts, ...(PLY.live || [])]);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111';
@@ -878,14 +1037,15 @@ function pselBar() {
   }
   if (PST) return pselBarEl.replaceChildren(mk('span', { className: 'ps-msg', textContent: 'Transform selection' }), chip('OK', 'Apply (Enter)', () => pstEnd(true)), chip('Cancel', 'Cancel (Esc)', () => pstEnd(false)));
   const reading = tool === 'osel' && POB && !POB.embed, out = PS_MODES.map(([k, t, svg]) => btn(svg, t, pselUi.mode === k, () => { pselUi.mode = k; }));
-  if (tool === 'osel') out.push(btn('<rect x="2.5" y="3.5" width="11" height="9" stroke-dasharray="2 1.5"/>', 'A dragged box', pselUi.objBy === 'rect', () => { pselUi.objBy = 'rect'; }), btn(ICONS.lasso, 'A dragged lasso', pselUi.objBy === 'lasso', () => { pselUi.objBy = 'lasso'; }));
+  if (tool === 'osel') out.push(btn('<rect x="2.5" y="3.5" width="11" height="9" stroke-dasharray="2 1.5"/>', 'A dragged box', pselUi.objBy === 'rect', () => { pselUi.objBy = 'rect'; }), btn(ICONS.lasso, 'A dragged lasso', pselUi.objBy === 'lasso', () => { pselUi.objBy = 'lasso'; }), btn('<rect x="1.5" y="2.5" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity=".35"/><circle cx="11.6" cy="5.4" r="2.6" fill="currentColor" fill-opacity=".35"/><path d="M5.5 14l3.2-4.6 3.2 4.6z" fill="currentColor" fill-opacity=".35"/>', 'Show all objects (N)', pselUi.objAll, pobAllToggle));
   if (['mrect', 'moval', 'lasso', 'plasso', 'mlasso'].includes(tool)) out.push(num('F', 'Feather (px)', 'feather', 0, 250));
   if (tool === 'wand') out.push(num('T', 'Tolerance (0 to 255)', 'tol', 0, 255), flag('Contiguous', 'Only what is joined to the press', 'contiguous'));
   if (tool === 'qsel' || tool === 'sbrush') out.push(num('◯', 'Brush size, px ([ and ])', 'size', 1, 600));
   if (tool === 'sbrush') out.push(num('H', 'Hardness % (Shift [ and ])', 'hard', 0, 100, 100));
   if (['moval', 'lasso', 'plasso', 'mlasso', 'wand'].includes(tool)) out.push(flag('Anti-alias', 'Smooth the edge', 'aa'));
   if (['wand', 'qsel', 'osel', 'mlasso'].includes(tool)) out.push(flag('All layers', 'Read everything as it shows, not one layer', 'all'));
-  if (reading) out.push(mk('span', { className: 'ps-msg', textContent: 'Reading the picture… ' + Math.round((POB.p || 0) * 100) + '%' }));
+  const all = tool === 'osel' && pselUi.objAll && POB && POB.embed && POB.embed.all, finding = tool === 'osel' && POB && POB.scan, msg = reading ? pobReading() + '…' : finding ? 'Finding objects… ' + Math.round(finding.p * 100) + '%' : all ? all.list.length + (all.list.length === 1 ? ' object' : ' objects') : '';
+  if (msg) out.push(mk('span', { className: 'ps-msg' }, ...(reading || finding ? [mk('i', { className: 'cue-spin' })] : []), msg));
   out.push(chip(pselWorking ? 'Working…' : 'Select subject', 'Select what stands out in the picture (the first time downloads a ' + TGVision.MODELS.cutout.sizeMB + ' MB model)', pselSubject, pselWorking), chip('Select and mask…', 'Refine the edge (Ctrl Alt R)', psmStart, !s));
   pselBarEl.replaceChildren(...out);
 }
@@ -972,6 +1132,7 @@ addEventListener('keydown', e => {
   if (k === 'w' && sh) return run(() => pselCycle('objects'));
   if ((k === 'delete' || k === 'backspace') && s && !['node', 'pen'].includes(tool)) return run(() => pselClear());
   if (!st) return;
+  if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);
   if (tool === 'qsel' || tool === 'sbrush') {
     if (k === '[' || k === ']') return run(() => { const d = k === ']' ? 1 : -1; pselUi.size = clamp(Math.round(pselUi.size + d * Math.max(1, Math.round(pselUi.size * 0.12))), 1, 600); pselBar(); draw(); });
     if (tool === 'sbrush' && (k === '{' || k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.hard + (k === '}' ? 0.1 : -0.1)) * 10) / 10, 0, 1); pselBar(); });
@@ -994,7 +1155,7 @@ lyList.addEventListener('click', ev => {
 document.addEventListener('DOMContentLoaded', () => {
   const draw0 = msDraw, opt0 = syncOptBar, add0 = lmAdd, adj0 = newAdjust, paste0 = pasteOurs, copy0 = copyAny, prep0 = mediaPrepareEmbed, emb0 = mediaEmbed, scale0 = scaleDesign, push0 = lmPush, mode0 = syncMode;
   msDraw = function () { const r = draw0.apply(this, arguments); pselOverlay(); return r; };
-  syncOptBar = function () { if (POB && tool !== 'osel') POB.hover = null; if (PLY && tool !== PLY.tool) PLY = null; const r = opt0.apply(this, arguments); pselBar(); return r; };
+  syncOptBar = function () { if (POB && tool !== 'osel') { POB.hover = null; pobStop(); pobPaint(); } if (PLY && tool !== PLY.tool) PLY = null; const r = opt0.apply(this, arguments); pselBar(); return r; };
   // another mode: its tools, no ants, no step of a selection under way
   syncMode = function () { const r = mode0.apply(this, arguments); if (!designing()) { PLY = PSD = PSM = PCR = PST = null; psmBar(); if (PSEL_TOOLS.includes(tool)) setTool('move'); } pselAnts(); pselBar(); return r; };
   // the mask button, the Layer menu: from the selection when there is one (hide: what is selected goes)

@@ -119,10 +119,15 @@ function cuePaint() {
   // a lasso about to close: its first point ringed
   if (PLY && cueClosing()) { const q = PLY.pts[0]; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 8, 0, Math.PI * 2); g.lineWidth = 2; g.strokeStyle = CUE_GREEN; g.fillStyle = 'rgba(46, 204, 113, 0.3)'; g.fill(); g.stroke(); }
   // what is being worked on
-  if (CUE.busy && CUE.busy.box) {
-    const b = CUE.busy.box, a = still ? 0.8 : 0.45 + 0.4 * Math.sin(now / 220);
+  if (CUE.busy && CUE.busy.at) {
+    const [x, y] = CUE.busy.at;
+    for (const o of [0, 0.5]) { const t = still ? 0.5 : (now / 900 + o) % 1; g.globalAlpha = 1 - t; g.beginPath(); g.arc(X(x), Y(y), 4 + t * 18, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = CUE_BLUE; g.stroke(); }
+    g.globalAlpha = 1; g.beginPath(); g.arc(X(x), Y(y), 3.5, 0, Math.PI * 2); g.fillStyle = CUE_BLUE; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+  }
+  if (CUE.busy && (CUE.busy.box || CUE.busy.pts)) {
+    const b = CUE.busy.box, pts = CUE.busy.pts || [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], a = still ? 0.8 : 0.45 + 0.4 * Math.sin(now / 220);
     g.globalAlpha = a; g.strokeStyle = CUE_BLUE; g.lineWidth = 3; g.setLineDash([10, 8]); g.lineDashOffset = still ? 0 : -now / 40;
-    g.strokeRect(X(b[0]), Y(b[1]), (b[2] - b[0]) * view.z, (b[3] - b[1]) * view.z); g.setLineDash([]); g.globalAlpha = 1;
+    g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   }
   for (const f of CUE.flashes) {
     const t = (now - f.t0) / f.ms, a = still ? 1 : t < 0.12 ? t / 0.12 : Math.max(0, 1 - (t - 0.12) / 0.88);
@@ -183,6 +188,7 @@ function cueChipNow() {
   if (drag) return cueDragChip(drag);   // (app-cues-tools.js)
   if (pselTool() && !pselBusy()) {
     const has = !!pselNow(), mode = !has ? 'new' : CUE_KEYS.shift && CUE_KEYS.alt ? 'int' : CUE_KEYS.shift ? 'add' : CUE_KEYS.alt ? 'sub' : pselUi.mode;
+    if (tool === 'osel') return cueObject(mode);
     if (mode !== 'new') return { svg: mode, text: { add: 'Add', sub: 'Subtract', int: 'Overlap' }[mode], tone: mode === 'sub' ? 'no' : undefined };
     if (has && pselHover && ['mrect', 'moval', 'lasso'].includes(tool) && pselInside(pselHover)) return { svg: 'move', text: 'Move the selection' };
     return null;
@@ -191,6 +197,16 @@ function cueChipNow() {
   if (own) return own;
   if (tool === 'move' && CUE.over) { const l = layerById(CUE.over); if (l && l.locked) return { svg: 'no', text: 'Locked', tone: 'no' }; if (l && (CUE_KEYS.shift || CUE_KEYS.ctrl)) { const on = msIds().includes(l.id); return { svg: on ? 'sub' : 'add', text: on ? 'Take out of the selection' : 'Add ' + l.name }; } }
   return null;
+}
+// Object selection: what a press would take and how big it is, being looked for, or nothing there
+function cueObject(mode) {
+  if (pobSay) { if (performance.now() < pobSay.until) return { svg: 'no', text: pobSay.text, tone: 'no' }; pobSay = null; }
+  const st = POB, h = st && st.embed && st.hover, word = { new: 'Select', add: 'Add', sub: 'Subtract', int: 'Overlap' }[mode], tone = mode === 'sub' ? 'no' : undefined;
+  if (h && h.a) { if (h.taken && pselNow() && pselNow().id === h.taken && mode === 'new') return null; const b = pobBox(st, h); return { svg: mode === 'new' ? 'pick' : mode, text: `${word} ${cuePx(b[2] - b[0])} × ${cuePx(b[3] - b[1])}`, tone }; }
+  if (st && st.seek && performance.now() - st.seek > 250) return { svg: 'spin', text: 'Looking' };
+  if (st && st.scan) return { svg: 'spin', text: 'Finding objects ' + Math.round(st.scan.p * 100) + '%' };
+  if (h && h.none) return { svg: 'no', text: 'No object here' };
+  return mode === 'new' ? null : { svg: mode, text: word, tone };
 }
 let cueAt = [0, 0], cueIn = false;
 function cueChip() {
@@ -240,7 +256,8 @@ function cueFrame() {
 // what the app is working out, if anything: { text, box } (box: what it is worked out for)
 function cueBusyNow() {
   const l = currentLayer(), box = x => (x ? layerBounds(x) : null);
-  if (tool === 'osel' && POB && !POB.embed) return { text: 'Reading the picture ' + Math.round((POB.p || 0) * 100) + '%', box: box(POB.src.layer && layerById(POB.src.layer.id)) };
+  if (tool === 'osel' && POB && !POB.embed) return { text: pobReading(), pts: pobSrcCorners(POB.src) };
+  if (POA) return { text: 'Finding the object', pts: POA.pts, at: POA.at };
   if (pselWorking) return { text: 'Finding the subject', box: box(l) };
   if (pselDoing) return { text: 'Making a layer', box: pselNow() ? pselNow().b : null };
   if (mergeBusy) return { text: 'Merging', box: boundsOf(selLayers()) };
@@ -290,6 +307,7 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   const was = JSON.stringify(CUE_KEYS);
   Object.assign(CUE_KEYS, { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey });
   if (was !== JSON.stringify(CUE_KEYS) || !e.repeat) setTimeout(cueChip, 0);
+  if (was !== JSON.stringify(CUE_KEYS)) pobPaint();      // (what a press would do to the lit object)
 }, true);
 addEventListener('blur', () => { Object.assign(CUE_KEYS, { shift: false, alt: false, ctrl: false }); cueChip(); });
 // a row under the pointer: its layers on the canvas

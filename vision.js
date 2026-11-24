@@ -26,6 +26,7 @@ const MODELS = {
   depth: { id: 'onnx-community/depth-anything-v2-small', rev: '4472b7362082ad9968fee890ca0f1e5aca36b93d', licence: 'Apache-2.0', sizeMB: 25, dtype: { webgpu: 'fp16', wasm: 'q8' } },
   selectEmbed: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 15, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
   selectMask: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
+  selectAll: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
   // (BiRefNet lite at 512²: the 1024² export fails on WebGPU here and runs out of memory on WASM; on the processor, in the
   // runtime's worker; its mask is brought up to the picture's size along the photo's own edges by the app)
   cutout: { id: 'studioludens/birefnet-lite-512', rev: '962e67969ec6acec9c19fab76acee4f5e22e990c', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
@@ -154,6 +155,12 @@ function stubSelect({ embed, points = [], box }) {
   }
   return { w, h, data };
 }
+// a mask with its area and bounds (pixels)
+function found(m) {
+  let area = 0, b = [m.w, m.h, 0, 0];
+  for (let i = 0; i < m.data.length; i++) if (m.data[i]) { const x = i % m.w, y = (i / m.w) | 0; area++; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x >= b[2]) b[2] = x + 1; if (y >= b[3]) b[3] = y + 1; }
+  return { w: m.w, h: m.h, data: m.data, area, box: b };
+}
 function stubErase({ image, mask }) {
   const n = image.width * image.height, src = image.data, out = new Uint8ClampedArray(src);
   const sum = [0, 0, 0, 0]; let cnt = 0;
@@ -167,6 +174,7 @@ const STUBS = {
   cutout: stubCutout,
   selectEmbed: s => { const [w, h] = sizeOf(s); return { w: w || 1, h: h || 1, stub: true }; },
   selectMask: stubSelect,
+  selectAll: ({ embed }) => [0.25, 0.75].map(x => found(stubSelect({ embed, points: [{ x, y: 0.5, on: true }] }))),
   erase: stubErase,
 };
 // a stub takes 300 ms, like a model would, and can be cancelled meanwhile (it stops at once)
@@ -243,10 +251,12 @@ RUNS.cutout = async (source, { onProgress, signal }) => {
 // selectEmbed → { w, h, ... } (the picture's size as the model saw it, at most 1024 on the long side, and what selectMask
 // needs). selectMask({ embed, points: [{ x, y, on }], box: [x0, y0, x1, y1] }) (0..1 picture coordinates) → the best of
 // the model's three masks { w, h, data } at that size.
+// The reading runs on the graphics card, the masks on the processor: there (WebGPU) the mask part answers for another place
+// than the point asked (most masks do not even hold the point), and on the processor it takes about 0.1 s in its worker.
 RUNS.selectEmbed = async (source, { onProgress, signal }) => {
   const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress);
   const make = async (dev, dtype) => ({
-    model: await m.SamModel.from_pretrained(row.id, { revision: row.rev, device: dev, dtype, progress_callback: prog }),
+    model: await m.SamModel.from_pretrained(row.id, { revision: row.rev, device: dev === 'webgpu' ? { vision_encoder: 'webgpu', prompt_encoder_mask_decoder: 'wasm' } : dev, dtype, progress_callback: prog }),
     processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
   });
   const c = shrink(source, 1024), image = m.RawImage.fromCanvas(c);
@@ -301,6 +311,62 @@ RUNS.selectMask = async ({ embed, points = [], box }) => {
   const pad = 0.02, X0 = Math.floor((box[0] - pad) * best.w), X1 = Math.ceil((box[2] + pad) * best.w), Y0 = Math.floor((box[1] - pad) * best.h), Y1 = Math.ceil((box[3] + pad) * best.h);
   for (let y = 0; y < best.h; y++) for (let x = 0; x < best.w; x++) if (x < X0 || x > X1 || y < Y0 || y > Y1) best.data[y * best.w + x] = 0;
   return { w: best.w, h: best.h, data: best.data };
+};
+
+// selectAll({ embed }) → every object in the picture: [{ w, h, data, area, box: [x0, y0, x1, y1] }] (pixels of w × h). The
+// model is asked at a grid of points, many at a time; of its answers the sure, steady ones are kept (score and stability as
+// SAM's own automatic masks), once each, without what is only the background or a part of a thing already kept.
+const ALL_GRID = 14, ALL_BATCH = 4, ALL_SIDE = 640, ALL_MOST = 60;
+RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
+  const m = await lib(), { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], pd = inputs.pixel_values.dims, long = Math.max(rw, rh);
+  const nx = Math.max(3, Math.round(ALL_GRID * rw / long)), ny = Math.max(3, Math.round(ALL_GRID * rh / long)), pts = [];
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) pts.push([(x + 0.5) / nx * rw, (y + 0.5) / ny * rh, (x % 3) + (y % 3) * 3]);
+  pts.sort((a, b) => a[2] - b[2]);      // (all over the picture first, then the places between)
+  const sure = [], covered = p => sure.some(s => s.on[Math.min(s.h - 1, (p[1] / rh * s.h) | 0) * s.w + Math.min(s.w - 1, (p[0] / rw * s.w) | 0)]);      // (a point in a thing already found for sure is not asked)
+  const got = [];
+  for (let i = 0; i < pts.length;) {
+    aborted(signal);
+    const part = [];
+    for (; i < pts.length && part.length < ALL_BATCH; i++) if (!covered(pts[i])) part.push(pts[i].slice(0, 2));
+    const n = part.length;
+    if (!n) break;
+    const out = await k.model({ ...emb, input_points: new m.Tensor('float32', Float32Array.from(part.flat()), [1, n, 1, 2]), input_labels: new m.Tensor('int64', new BigInt64Array(n).fill(1n), [1, n, 1]) });
+    const t = out.pred_masks, [, P, C, LH, LW] = t.dims, sc = out.iou_scores.data, w = Math.max(1, Math.round(LW * rw / pd[3])), h = Math.max(1, Math.round(LH * rh / pd[2]));
+    for (let p = 0; p < P; p++) for (let c = 0; c < C; c++) {
+      const score = sc[p * C + c], off = (p * C + c) * LH * LW;
+      if (score < 0.75) continue;
+      let hi = 0, lo = 0, area = 0, sides = 0;
+      const on = new Uint8Array(w * h), logit = new Float32Array(w * h), edge = [0, 0, 0, 0];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const v = t.data[off + y * LW + x];
+        logit[y * w + x] = v;
+        if (v > 1) hi++;
+        if (v > -1) lo++;
+        if (v > 0) { on[y * w + x] = 1; area++; if (x === 0) edge[0]++; if (x === w - 1) edge[1]++; if (y === 0) edge[2]++; if (y === h - 1) edge[3]++; }
+      }
+      if (area < w * h * 0.0012 || area > w * h * 0.8 || hi / Math.max(1, lo) < 0.8) continue;
+      for (let q = 0; q < 4; q++) if (edge[q] > (q < 2 ? h : w) * 0.5) sides++;
+      if (sides >= 3 || (sides >= 2 && area > w * h * 0.45)) continue;      // (the background)
+      got.push({ w, h, on, logit, area, score });
+      if (score > 0.92 && hi / lo > 0.9 && area < w * h * 0.6) sure.push({ w, h, on });
+    }
+    if (onProgress) onProgress(Math.min(0.99, i / pts.length));
+    await new Promise(r => setTimeout(r));
+  }
+  got.sort((a, b) => b.score - a.score);
+  const inter = (a, b) => { let n = 0; for (let i = 0; i < a.on.length; i++) n += a.on[i] & b.on[i]; return n; }, keep = [], whole = [];
+  for (const a of got) if (!keep.some(b => { const n = inter(a, b); return n / (a.area + b.area - n) > 0.6; })) keep.push(a);
+  keep.sort((a, b) => b.area - a.area);
+  for (const a of keep) if (!whole.some(b => b.area < b.w * b.h * 0.5 && inter(a, b) > a.area * 0.85)) whole.push(a);      // (a part of a thing is that thing)
+  return whole.slice(0, ALL_MOST).map(a => {      // (edges from the model's own soft values, so they are smooth at a larger size)
+    const W = Math.round(ALL_SIDE * a.w / Math.max(a.w, a.h)), H = Math.round(ALL_SIDE * a.h / Math.max(a.w, a.h)), data = new Uint8ClampedArray(W * H), L = a.logit;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const fx = Math.max(0, Math.min(a.w - 1, (x + 0.5) * a.w / W - 0.5)), fy = Math.max(0, Math.min(a.h - 1, (y + 0.5) * a.h / H - 0.5));
+      const ix = fx | 0, iy = fy | 0, jx = Math.min(a.w - 1, ix + 1), jy = Math.min(a.h - 1, iy + 1), tx = fx - ix, ty = fy - iy;
+      if ((L[iy * a.w + ix] * (1 - tx) + L[iy * a.w + jx] * tx) * (1 - ty) + (L[jy * a.w + ix] * (1 - tx) + L[jy * a.w + jx] * tx) * ty > 0) data[y * W + x] = 255;
+    }
+    return found({ w: W, h: H, data });
+  }).filter(o => o.area);
 };
 
 /* ----- erase: LaMa → the 512 × 512 picture with the masked part filled in from its surroundings ----- */
