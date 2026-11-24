@@ -24,11 +24,11 @@ test('mesh: extruded to the asked depth, the front face on the crop, the hole ke
   const D = 0.2 * 80;      // (100 % is the smaller side when the larger is under 12 times it)
   assert.ok(Math.abs(z1 - z0 - D) < 0.01, 'depth ' + (z1 - z0));
   assert.ok(Math.abs(m.front - D / 2) < 1e-6);
-  assert.ok(Math.abs(x0 - 20) < 1.5 && Math.abs(x1 - 80) < 1.5, 'x ' + x0 + '..' + x1);      // (bevel inset: the silhouette stays the shape's)
-  assert.ok(Math.abs(-y1 - 20) < 1.5 && Math.abs(-y0 - 60) < 1.5, 'y ' + y0 + '..' + y1);      // (y up)
-  // a side vertex on the hole (its corners at x = 40, y = 30 .. 50)
+  assert.ok(x0 <= 20.5 && x0 > 20 - 3.5 && x1 >= 79.5 && x1 < 80 + 3.5, 'x ' + x0 + '..' + x1);      // (the bevel grows outward, as Blender's text bevel: by at most the bevel)
+  assert.ok(-y1 <= 20.5 && -y1 > 20 - 3.5 && -y0 >= 59.5 && -y0 < 60 + 3.5, 'y ' + y0 + '..' + y1);      // (y up)
+  // a side vertex on the hole (its corners at x = 40, y = 30 .. 50; the bevel narrows it a little)
   let hole = false;
-  for (let i = 0; i < m.pos.length; i += 3) if (Math.abs(m.pos[i] - 40) < 1.5 && -m.pos[i + 1] > 28 && -m.pos[i + 1] < 52 && Math.abs(m.nrm[i + 2]) < 0.5) hole = true;
+  for (let i = 0; i < m.pos.length; i += 3) if (Math.abs(m.pos[i] - 40) < 4 && -m.pos[i + 1] > 28 && -m.pos[i + 1] < 52 && Math.abs(m.nrm[i + 2]) < 0.5) hole = true;
   assert.ok(hole, 'the hole has walls');
 });
 test('mesh: nothing drawn gives null; no bevel gives flat sides', () => {
@@ -42,5 +42,5 @@ test('mesh: a big crop is traced on fewer pixels but keeps its size', () => {
   const m = V.mesh(a, w, h, { depth: 10, bevel: 1 }, 400);
   let x0 = Infinity, x1 = -Infinity;
   for (let i = 0; i < m.pos.length; i += 3) { x0 = Math.min(x0, m.pos[i]); x1 = Math.max(x1, m.pos[i]); }
-  assert.ok(Math.abs(x0 - 300) < 8 && Math.abs(x1 - 1700) < 8, x0 + '..' + x1);
+  assert.ok(x0 <= 302 && x0 > 300 - 14 && x1 >= 1698 && x1 < 1700 + 14, x0 + '..' + x1);      // (grown by the bevel, 10 px here)
 });

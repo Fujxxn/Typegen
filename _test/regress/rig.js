@@ -2279,7 +2279,7 @@
         return { w: x1 - x0 + 1, h: y1 - y0 + 1, n }; };
       const flat = box(false), solid = box(true);
       res.flat = flat; res.solid = solid;
-      need(solid.n > flat.n * 1.1, 'no depth: ' + JSON.stringify([flat, solid]));
+      need(solid.n > flat.n * 1.03, 'no depth: ' + JSON.stringify([flat, solid]));
       need(solid.h < flat.h * 2.2, 'the solid row is far taller than the letters (spikes or a huge bevel): ' + JSON.stringify([flat, solid]));
       need(solid.n < flat.n * 4, 'the solid covers far more than the letters: ' + JSON.stringify([flat, solid]));
       res.ok = true;

@@ -288,7 +288,7 @@ function extrude(polygons, opts) {
   /* ----- caps ----- */
   cap(rows[0].z, -1);
   cap(rows[R - 1].z, 1);
-  return pack(pos, nrm, idx);
+  return Object.assign(pack(pos, nrm, idx), { rings, rows });      // (rings, rows: how the sides were laid out, ring after ring, vertex i * rows + k; for callers that shade the sides themselves, volume.js)
 }
 function pack(pos, nrm, idx) {
   return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), idx: Uint32Array.from(idx) };

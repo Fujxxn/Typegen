@@ -13,7 +13,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-stack.
 - `STK_LOOK_NAMES` :43 [table]
 - `STK_LOOK_ICONS` :44 [table]
 - `stkSvg` :45
-- `stkKind` :46
+- `stkKind` :46 — (every layer: drawing, text, picture, shape, wildstyle, 3D frame; all paint through fxPaint)
 - `stkOf` :47
 - `stkMake` :48
 - `stkChanged` :49

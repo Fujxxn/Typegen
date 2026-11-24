@@ -51,16 +51,48 @@ function mesh(alpha, w, h, opts, most = 640, size = 0) {
   for (const r of raw) for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; len += Math.hypot(n[0] - p[0], n[1] - p[1]); }
   const half = len > 0 ? area / len : S;
   const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2, half * 0.6);
-  const rings = raw.map(r => unpin(soften(r, bev)).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
+  const rings = raw.map(r => thin(unpin(soften(even(r, 1 / ppu), bev, 1.2 / ppu)), 0.1 / ppu).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
   if (!rings.length) return null;
-  const m = TGMesh3D.extrude(rings, { extrude: Math.max(0, D / 2 - bev), bevelDepth: bev, bevelResolution: bev > 0 ? o.round : 0, offset: -bev });
+  // (the bevel grows outward from the outline, as Blender's text bevel does: the front face is the shape itself, never an
+  // inset copy, which folds over itself where a stroke tapers thinner than two bevels and filled holes and hollows)
+  const m = TGMesh3D.extrude(rings, { extrude: Math.max(0, D / 2 - bev), bevelDepth: bev, bevelResolution: bev > 0 ? o.round : 0, offset: 0 });
   if (!m.idx.length) return null;
+  if (m.rings && m.rows) sideNormals(m);
   return { pos: m.pos, nrm: m.nrm, idx: m.idx, front: Math.max(D / 2, 1e-3) };
 }
 
+// The traced outline follows the pixels' stair steps: each step tilts the wall's normal, and lit at an angle the sides
+// show as stripes. So the outline is evened out first: points every px (trace px), then smoothed along it a few px either
+// way (Taubin's shrink-free smoothing), with its real corners (a turn over 60 degrees between runs of 4 px or more) held
+// still so letters stay crisp
+function even(r, px) {
+  const n0 = r.length;
+  if (n0 < 4) return r;
+  const turn = i => { const a = r[(i - 1 + n0) % n0], p = r[i], b = r[(i + 1) % n0], ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1];
+    const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); return lu < 4 * px || lv < 4 * px ? 0 : Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (lu * lv)))); };
+  let len = 0;
+  for (let i = 0; i < n0; i++) { const a = r[i], b = r[(i + 1) % n0]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  const step = Math.max(px, len / 20000), pts = [], pin = [];
+  for (let i = 0; i < n0; i++) {
+    const a = r[i], b = r[(i + 1) % n0], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let j = 0; j < n; j++) { pts.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); pin.push(j === 0 && turn(i) > 1.05); }
+  }
+  const N = pts.length;
+  let cur = pts;
+  for (let it = 0; it < 12; it++) {
+    const f = it % 2 ? -0.53 : 0.5, nx = new Array(N);
+    for (let i = 0; i < N; i++) {
+      if (pin[i]) { nx[i] = cur[i]; continue; }
+      const a = cur[(i - 1 + N) % N], p = cur[i], b = cur[(i + 1) % N];
+      nx[i] = [p[0] + f * ((a[0] + b[0]) / 2 - p[0]), p[1] + f * ((a[1] + b[1]) / 2 - p[1])];
+    }
+    cur = nx;
+  }
+  return cur;
+}
 // sharp corners rounded off by about the bevel (Chaikin's corner cutting on points spaced a third of it apart), so the
 // bevel's inset never folds over itself at a sharp inner corner (its miters would shoot out as spikes)
-function soften(r, bev) {
+function soften(r, bev, gap = 0) {
   if (!(bev > 0)) return r;
   const step = bev / 3, pts = [];
   for (let i = 0; i < r.length; i++) {
@@ -73,8 +105,8 @@ function soften(r, bev) {
     for (let i = 0; i < cur.length; i++) { const a = cur[i], b = cur[(i + 1) % cur.length]; nx.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
     cur = nx;
   }
-  const out = [cur[0]];      // (thinned back to about a sixth of the bevel apart)
-  for (const p of cur) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= bev / 6) out.push(p); }
+  const out = [cur[0]];      // (thinned back to about a sixth of the bevel apart, at least gap)
+  for (const p of cur) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= Math.max(bev / 6, gap)) out.push(p); }
   return out.length >= 3 ? out : r;
 }
 
@@ -93,6 +125,58 @@ function unpin(r) {
     cur = keep;
   }
   return cur;
+}
+
+// points in a straight line taken out (Douglas-Peucker within tol, on a closed ring): the cap's ear clipping goes wrong
+// on long runs of points exactly in line (it filled holes and the hollows of an S), and curves keep their points
+function thin(r, tol) {
+  const n = r.length;
+  if (n < 4) return r;
+  let far = 0, fd = -1;      // (split at the point farthest from the first, so both halves are open runs)
+  for (let i = 1; i < n; i++) { const d = Math.hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]); if (d > fd) { fd = d; far = i; } }
+  const keep = new Uint8Array(n); keep[0] = keep[far] = 1;
+  const run = (a, b) => {      // (indices a..b along the ring, b may pass the end)
+    const st = [[a, b]];
+    while (st.length) {
+      const [i, j] = st.pop(), A = r[i % n], B = r[j % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1e-12;
+      let best = -1, bd = tol;
+      for (let k = i + 1; k < j; k++) { const P = r[k % n], d = Math.abs((P[0] - A[0]) * dy - (P[1] - A[1]) * dx) / L; if (d > bd) { bd = d; best = k; } }
+      if (best >= 0) { keep[best % n] = 1; st.push([i, best], [best, j]); }
+    }
+  };
+  run(0, far); run(far, n);
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(r[i]);
+  return out.length >= 3 ? out : r;
+}
+
+// The sides shaded from the outline itself, not from their quads: where a concave curve is tighter than the bevel the
+// bevel folds over itself in a sliver, and its quads' normals flip (dark ticks on the inside of an e or an s). Each side
+// vertex's normal is the round bevel's at that row: the outline's outward normal (outer rings run anticlockwise, holes
+// clockwise, so (dy, -dx) is outward on both) leaned toward the face by the row's angle.
+function sideNormals(m) {
+  const R = m.rows.length, nrm = m.nrm;
+  if (R < 2) return;
+  const lo = m.rows[0], top = m.rows[R - 1], depth = Math.max(...m.rows.map(r => r.r)) - lo.r;
+  const lean = m.rows.map(r => {      // [sin, cos] of the row's angle from the face
+    if (!(depth > 1e-9)) return [1, 0];
+    const s = Math.max(0, Math.min(1, (r.r - lo.r) / depth)), c = Math.sqrt(Math.max(0, 1 - s * s));
+    return [s, r.z < (lo.z + top.z) / 2 ? -c : c];
+  });
+  let base = 0;
+  for (const ring of m.rings) {
+    const n = ring.length;
+    for (let i = 0; i < n; i++) {
+      const a = ring[(i - 1 + n) % n], p = ring[i], b = ring[(i + 1) % n];
+      const e1x = p[0] - a[0], e1y = p[1] - a[1], e2x = b[0] - p[0], e2y = b[1] - p[1], l1 = Math.hypot(e1x, e1y) || 1, l2 = Math.hypot(e2x, e2y) || 1;
+      let nx = e1y / l1 + e2y / l2, ny = -e1x / l1 - e2x / l2;
+      const l = Math.hypot(nx, ny);
+      if (l < 1e-9) continue;
+      nx /= l; ny /= l;
+      for (let k = 0; k < R; k++) { const j = (base + i * R + k) * 3, [s, c] = lean[k]; nrm[j] = nx * s; nrm[j + 1] = ny * s; nrm[j + 2] = c; }
+    }
+    base += n * R;
+  }
 }
 
 /* ---------------- WebGL2 ---------------- */
@@ -186,7 +270,15 @@ function render(m, face, w, h, opts, most = 8192, size = 0) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
+  const maxT = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+  if (w <= maxT && h <= maxT) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, face);
+  else {      // (a face bigger than the card takes, a long row at a big export: shrunk to fit, or it would not load and the front would show the side colour)
+    const f = Math.min(maxT / w, maxT / h), src = document.createElement('canvas'), dst = document.createElement('canvas');
+    src.width = w; src.height = h; src.getContext('2d').putImageData(new ImageData(face, w, h), 0, 0);
+    dst.width = Math.max(1, Math.floor(w * f)); dst.height = Math.max(1, Math.floor(h * f));
+    const g = dst.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, dst.width, dst.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, dst);
+  }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
   const la = o.light * Math.PI / 180, le = o.height * Math.PI / 180;
