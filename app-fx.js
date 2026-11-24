@@ -221,7 +221,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   let s = Math.min(1, Math.sqrt(most / (W * H)));      // (past the budget: worked out smaller)
   const rel = [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H, Math.round(s * 1000)].join(',');
   const key = fxCacheKey(l, scopes.join('+'), k, t, rel) + '|' + (forExport ? 'x' : 's') + extraKey;
-  const put = e => { if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
+  const put = e => { if (fxGrab) fxGrab(e); if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
   const hit = !forExport && FX_CACHE.get(key);
   if (hit) { fxStats.hits++; FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
   // the view is moving (or this paint has used its time): the last finished result, scaled by the zoom since, if it shows
@@ -245,7 +245,8 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   const sW = Math.max(1, Math.ceil(W * s)), sH = Math.max(1, Math.ceil(H * s));
   // each pass's result is kept per layer (fxChain): a change to one modifier works out only that one and the ones after it
   // (a pan or zoom drag changes no content: its results are kept like any others)
-  const keep = !forExport && !(typeof drag !== 'undefined' && drag && drag.k !== 'pan' && drag.k !== 'zoom');
+  // (a Move drag changes only the layer it carries: the others' results are kept as usual, fxMoveOf in app-design.js)
+  const keep = !forExport && !(typeof drag !== 'undefined' && drag && drag.k !== 'pan' && drag.k !== 'zoom' && !(fxMoveOf(drag) && fxMoveOf(drag).id !== l.id));
   const chainId = l.id + '|' + scopes.join('+') + (live ? '|live' : ''), chain = keep && FX_CHAIN.get(chainId);
   const base = keep ? fxCacheKey(l, scopes.join('+'), k, t, [rel, Math.round(s * 1000)].join(','), false) + '|' + fill + extraKey : '';
   let first = chain && chain.base === base ? chain.first : null, moving = false, later = false;

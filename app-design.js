@@ -274,11 +274,45 @@ function filterOf(l, k) {
 // Layer Style (app-fx.js): fxNoFx while a layer is painted plain for the style renderer (no opacity, shadow or outline: the
 // renderer and fxPaint apply them); fxScope: the style scopes paintLayer applies (a clip group's base: element only).
 let fxNoFx = false, fxScope = null;
+/* ----- a layer carried by the Move tool: its styles and modifiers are not worked out again on every step ----- */
+// Blender moves an object by changing its matrix: its modifiers are not evaluated again. Here a layer moved whole (the Move
+// tool's plain drag of a box layer, or of a drawing layer) shows its Layer Style result from the drag's first paint, slid by
+// how far it has gone; the exact result is worked out when the pen lifts (the drag is over, so its key is new). Not for a
+// layer whose look depends on where it is: on a photo's surface (plane), behind a subject, cut by another layer.
+let fxGrab = null, FX_MOVE = null;      // FX_MOVE: { d: the drag, id, sc: scopes, off: [dx, dy] then, m: the turn and zoom then, e: the entry }
+// the drag in hand, if it carries one layer whole: { id, off: [dx, dy] units moved so far }, else null
+function fxMoveOf(d) {
+  if (!d || !designing()) return null;
+  if (d.k === 'media') return d.corner < 0 && !d.turn && !d.mesh && !d.skew && !d.distort && !d.typing ? { id: d.id, off: [(layerById(d.id) || d.r0).x - d.r0.x, (layerById(d.id) || d.r0).y - d.r0.y] } : null;
+  if (d.k === 'move') return { id: font.design.active, off: d.off || [0, 0] };
+  return null;
+}
+const fxMoveFixed = l => l.plane || l.occlude || (l.behind && l.behind.on);
+// paint l's styles through the drag's first result, if it can: true when painted
+function fxMovePaint(c, l, forExport, scopes, paint) {
+  const mv = !forExport && c.canvas === cv && !fxScope && typeof drag !== 'undefined' && fxMoveOf(drag);
+  if (!mv || mv.id !== l.id || fxMoveFixed(l)) return paint();
+  const t = c.getTransform(), m = [t.a, t.b, t.c, t.d].join(','), sc = scopes.join('+'), g = FX_MOVE;
+  if (g && g.d === drag && g.id === l.id && g.sc === sc && g.m === m) {
+    if (g.e.cv) {
+      const ox = mv.off[0] - g.off[0], oy = mv.off[1] - g.off[1];
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= l.opacity; c.imageSmoothingEnabled = true;
+      c.drawImage(g.e.cv, t.e + g.e.x + t.a * ox + t.c * oy, t.f + g.e.y + t.b * ox + t.d * oy, g.e.w, g.e.h); c.restore();
+    }
+    return false;
+  }
+  let e = null;
+  fxGrab = x => { e = x; };
+  let moving;
+  try { moving = paint(); } finally { fxGrab = null; }
+  FX_MOVE = e && !moving ? { d: drag, id: l.id, sc, off: mv.off.slice(), m, e } : null;      // (a playing video keeps being worked out)
+  return moving;
+}
 function paintLayer(c, l, forExport, plain) {
   if (l.plane && !l.depthOff && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
   if (!plain && !fxNoFx && fxWants(l, fxScope || ['typeface', 'element', 'layer'])) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
-    return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
+    return fxMovePaint(c, l, forExport, scopes, () => fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity));
   }
   if (!plain && l.behind && l.behind.on && !l.depthOff && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport), forExport); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)

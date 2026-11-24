@@ -25,6 +25,8 @@ const args = process.argv.slice(2);
 const opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
 const ROOT = path.resolve(opt('root') || path.join(__dirname, '..', '..'));
 const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+// --project <file>: the project the moveproj scenario opens (as a string literal in the page)
+const PROJECT_JSON = JSON.stringify(opt('project') ? fs.readFileSync(opt('project'), 'utf8') : '{}');
 const PROFILE = args.includes('--profile'), GPU = args.includes('--gpu'), QUERY = opt('query') || '';
 // self time per function from a CPU profile (Profiler.stop), largest first
 function topSelf(p) {
@@ -32,7 +34,7 @@ function topSelf(p) {
   p.samples.forEach((id, i) => { const n = byId.get(id), cf = n.callFrame, k = (cf.functionName || '(anon)') + ' ' + (cf.url.split('/').pop() || '') + ':' + (cf.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); });
   return [...self.entries()].filter(([k]) => !/(idle)|(program)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v.toFixed(1) + 'ms').join(' | ');
 }
-const PICK = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--root' && args[i - 1] !== '--query');
+const PICK = args.filter((a, i) => !a.startsWith('--') && !['--root', '--query', '--project'].includes(args[i - 1]));
 
 // In-page helpers every scenario gets: T (window.typegen), frame() (wait for a painted frame), key()/wheel() events.
 const PRELUDE = `
@@ -122,6 +124,74 @@ const SCENARIOS = {
     await idle(300); draw();
     const hash = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
     const settled = hash(); FX_CACHE.clear(); FX_CHAIN.clear(); fxCachePx = 0; draw(); out.settledSameAsFresh = String(settled === hash());
+    return out;`,
+  // a Move-tool drag, by real pointer events on the canvas, of each of: a word with an Array of 14 and a Volume, a word
+  // with Layer Style and an Array of 40, and a plain word beside them. Each move's time from the event to its painted
+  // frame (worst and mean), and how many Layer Style results were worked out (misses) during each drag.
+  move: `
+    const out = {};
+    const proj = { app: 'typegen', version: 1, name: 'move', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lh1', bg: '#e6e6e6', layers: [
+      { id: 'Lh1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+        fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 14 } }, { type: 'volume', on: true }] } },
+      { id: 'Lh2', kind: 'text', name: 'Row', visible: true, locked: false, opacity: 1, text: 'go', color: '#2040ff', family: 'Inter, system-ui, sans-serif', size: 2, weight: 700, x: -30, y: 4,
+        fx: { element: [], layer: [{ type: 'outerGlow', on: true }, { type: 'bevel', on: true }, { type: 'dropShadow', on: true }], stack: [{ type: 'array', on: true, v: { count: 40 } }] } },
+      { id: 'Lh3', kind: 'text', name: 'Plain', visible: true, locked: false, opacity: 1, text: 'hi', color: '#202020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: 9 }] } };
+    await T.openProject(JSON.stringify(proj)); await idle(300);
+    T.setTool('move'); T.refresh();
+    view.z = 30; view.x = cw / 2; view.y = chh / 2; draw(); await idle(1500); draw(); await frame(); await idle(300);
+    const r = cv.getBoundingClientRect();
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y }));
+    const sum = ts => ({ worst: +Math.max(...ts).toFixed(1), mean: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1) });
+    const dragOf = async (id, tag) => {
+      const l = layerById(id), b = quadBounds(l), x0 = view.x + (b[0] + 0.3) * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
+      ev('pointerdown', x0, y0); await frame();
+      const m0 = fxStats.misses, ts = [];
+      for (let i = 1; i <= 24; i++) { const t0 = performance.now(); ev('pointermove', x0 + i * 6, y0 + (i % 5)); await frame(); ts.push(performance.now() - t0); }
+      const s = sum(ts); out[tag + 'Worst'] = s.worst; out[tag + 'Mean'] = s.mean; out[tag + 'Misses'] = fxStats.misses - m0;
+      out[tag + 'Took'] = String(!!(drag && drag.id === id));
+      const t0 = performance.now(); ev('pointerup', x0 + 144, y0); await frame(); out[tag + 'Release'] = ms(t0);
+      await idle(400); draw();
+      const hash = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
+      const settled = hash(); FX_CACHE.clear(); FX_CHAIN.clear(); fxCachePx = 0; draw(); out[tag + 'ExactAfter'] = String(settled === hash());      // (what shows after the pen lifts is the exact result)
+    };
+    await dragOf('Lh1', 'volumeArray'); await dragOf('Lh2', 'styleArray'); await dragOf('Lh3', 'plain');
+    // a drawing layer of 30 pen strokes with an outer glow and an Array of 6 (the Move tool shifts its strokes by whole units)
+    const ink0 = newInkLayer('ink'); ink0.fx = { element: [], layer: [{ type: 'outerGlow', on: true }], stack: [{ type: 'array', on: true, v: { count: 6 } }] };
+    for (let i = 0; i < 30; i++) ink0.strokes.push({ w: 0.5, pts: [-30 + i * 0.4, 14, -29 + i * 0.4, 16, -30 + i * 0.4, 18] });
+    proj.design.layers.push(JSON.parse(JSON.stringify({ ...ink0, cells: [...(ink0.cells || [])] }))); proj.design.active = ink0.id;
+    await T.openProject(JSON.stringify(proj)); await idle(300); T.setTool('move');
+    const ink = layerById(ink0.id); T.selectLayer(ink.id); designSel = null; draw(); await idle(1500); draw(); await frame();
+    { const b = inkBounds(ink), x0 = view.x + (b[0] + b[2]) / 2 * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
+      ev('pointerdown', x0, y0); await frame();
+      const m0 = fxStats.misses, ts = [];
+      for (let i = 1; i <= 24; i++) { const t0 = performance.now(); ev('pointermove', x0 + i * 15, y0); await frame(); ts.push(performance.now() - t0); }
+      const s = sum(ts); out.inkWorst = s.worst; out.inkMean = s.mean; out.inkMisses = fxStats.misses - m0; out.inkTook = String(!!(drag && drag.k === 'move'));
+      ev('pointerup', x0 + 360, y0); await frame(); }
+    return out;`,
+  // a real project (--project <file.typegen.json>): every visible layer dragged in turn with the Move tool, 24 moves each,
+  // fitted to the window. Per layer: each move's time to its painted frame (worst / mean) and Layer Style misses.
+  moveproj: `
+    const out = {};
+    await T.openProject(\${PROJECT}); await idle(500);
+    setMode('design'); T.setTool('move');
+    if (typeof fitView === 'function') fitView(); draw(); await idle(2500); draw(); await frame(); await idle(500);
+    const r = cv.getBoundingClientRect();
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y }));
+    let t0 = performance.now(); draw(); out.paint = ms(t0);
+    for (const l of font.design.layers.slice()) {
+      if (!l.visible || l.locked) continue;
+      const b = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
+      if (!b) continue;
+      if (l.kind === 'ink') { T.selectLayer(l.id); designSel = null; } else T.selectLayer(l.id);
+      draw(); await idle(600); draw(); await frame();
+      const x0 = view.x + (b[0] + b[2]) / 2 * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
+      ev('pointerdown', x0, y0); await frame();
+      const m0 = fxStats.misses, ts = [], tag = (l.kind + ':' + l.name).replace(/[^\w:]+/g, '_').slice(0, 24);
+      for (let i = 1; i <= 24; i++) { const t1 = performance.now(); ev('pointermove', x0 + i * 4, y0 + i * 2); await frame(); ts.push(performance.now() - t1); }
+      out[tag] = 'worst ' + Math.max(...ts).toFixed(0) + ' mean ' + (ts.reduce((a, c) => a + c, 0) / ts.length).toFixed(0) + ' misses ' + (fxStats.misses - m0) + ' took ' + (drag ? drag.k : 'none');
+      t0 = performance.now(); ev('pointerup', x0 + 96, y0 + 48); await frame(); out[tag] += ' release ' + ms(t0);
+      undo(); await idle(800);
+    }
     return out;`,
   // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
   // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
@@ -318,7 +388,7 @@ async function runScenario(name, waitMs, keep) {
     await c.send('Page.enable'); await c.send('Page.navigate', { url });
     for (let i = 0; i < 200; i++) { try { if (await evalIn(c, '!!window.typegen')) break; } catch (e) { /* still loading */ } await sleep(50); }
     await evalIn(c, `new Promise(r => { const go = () => window.typegen ? setTimeout(r, 300) : setTimeout(go, 50); go(); })`);
-    const body = SCENARIOS[name].replace('${WAIT}', String(waitMs));
+    const body = SCENARIOS[name].replace('${WAIT}', String(waitMs)).replace('${PROJECT}', () => PROJECT_JSON);
     if (PROFILE) { await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); }
     const res = await evalIn(c, `(async () => { ${PRELUDE} ${body} })()`);
     if (PROFILE) { const { profile } = (await c.send('Profiler.stop')).result; res.profileTop = topSelf(profile); }

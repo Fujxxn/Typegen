@@ -728,7 +728,7 @@ cv.addEventListener('pointermove', e => {
       return;
     }
     case 'rect': drag.c1 = p.c; drag.r1 = p.r; drawSoon(); return;
-    case 'move': shiftGlyph(g, p.c - drag.c, p.r - drag.r, drag.base); break;
+    case 'move': drag.off = [p.c - drag.c, p.r - drag.r]; shiftGlyph(g, drag.off[0], drag.off[1], drag.base); break;
   }
   glyphChanged();
 });
