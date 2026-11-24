@@ -264,7 +264,29 @@ function parseGLTF(json, getBuffer, binChunk) {
     const m = doc.materials && doc.materials[i];
     if (!m) return DEFAULT_MAT();
     const p = m.pbrMetallicRoughness || {}, f = p.baseColorFactor || [1, 1, 1, 1];
-    return { color: hexFromLinear(f), rough: p.roughnessFactor == null ? 1 : clamp01(p.roughnessFactor), metal: p.metallicFactor == null ? 1 : clamp01(p.metallicFactor) };
+    const out = { color: hexFromLinear(f), rough: p.roughnessFactor == null ? 1 : clamp01(p.roughnessFactor), metal: p.metallicFactor == null ? 1 : clamp01(p.metallicFactor) };
+    if (m.alphaMode === 'BLEND' && f[3] != null && f[3] < 0.999) out.alpha = clamp01(f[3]);
+    const ti = p.baseColorTexture ? texture(p.baseColorTexture.index) : null;
+    if (ti != null) out.tex = ti;
+    return out;
+  }
+  // base colour pictures: one entry per image ({ name, bytes, mime }; no bytes for a picture in an outside file)
+  const textures = [], texOfImage = new Map();
+  function texture(i) {
+    const t = doc.textures && doc.textures[i], src = t && t.source;
+    const img = src != null && doc.images && doc.images[src];
+    if (!img) return null;
+    if (texOfImage.has(src)) return texOfImage.get(src);
+    let bytes = null;
+    if (img.bufferView != null) {
+      const bv = doc.bufferViews[img.bufferView], buf = bv && buffers[bv.buffer];
+      if (buf) bytes = buf.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+    } else if (img.uri && /^data:/.test(img.uri)) bytes = dataUri(img.uri);
+    const name = img.name || (img.uri && !/^data:/.test(img.uri) ? String(img.uri).split(/[\\/]/).pop() : 'texture' + src);
+    const e = { name };
+    if (bytes) { e.bytes = bytes; e.mime = img.mimeType || (bytes[0] === 0xff ? 'image/jpeg' : 'image/png'); }
+    texOfImage.set(src, textures.length); textures.push(e);
+    return textures.length - 1;
   }
   function localMatrix(node) {
     if (node.matrix) return node.matrix.slice();
@@ -294,9 +316,14 @@ function parseGLTF(json, getBuffer, binChunk) {
         let tri = triangles(prim, pa.count);
         if (!tri || !tri.length) return;
         let pos = Array.from(pa.data), nrm;
+        const ta = prim.attributes.TEXCOORD_0 != null && accessor(prim.attributes.TEXCOORD_0);
+        let uv = ta && ta.n === 2 && ta.count === pa.count ? Array.from(ta.data, (v, k) => k % 2 ? 1 - v : v) : null;   // (glTF counts v down, gl3d up)
         const na = prim.attributes.NORMAL != null && accessor(prim.attributes.NORMAL);
         if (na && na.n === 3 && na.count === pa.count) nrm = Array.from(na.data);
-        else { const u = unweld(pos, tri); pos = u.pos; tri = u.idx; nrm = smoothNormals(pos, tri, new Array(pos.length).fill(0)); }
+        else {
+          if (uv) { const u2 = []; for (const k of tri) u2.push(uv[k * 2], uv[k * 2 + 1]); uv = u2; }
+          const u = unweld(pos, tri); pos = u.pos; tri = u.idx; nrm = smoothNormals(pos, tri, new Array(pos.length).fill(0));
+        }
         for (let k = 0; k < pos.length; k += 3) {
           const p = yUpToZUp(pos[k], pos[k + 1], pos[k + 2]), q = yUpToZUp(nrm[k], nrm[k + 1], nrm[k + 2]);
           pos[k] = p[0]; pos[k + 1] = p[1]; pos[k + 2] = p[2]; nrm[k] = q[0]; nrm[k + 1] = q[1]; nrm[k + 2] = q[2];
@@ -315,14 +342,18 @@ function parseGLTF(json, getBuffer, binChunk) {
           if (det3(mb) < 0) for (let t = 0; t < tri.length; t += 3) { const s = tri[t + 1]; tri[t + 1] = tri[t + 2]; tri[t + 2] = s; }
         }
         const base = node.name || mesh.name || 'Mesh';
-        objects.push(meshObject(name(pi ? base + '.' + pi : base), { pos, nrm, idx: tri }, material(prim.material),
-          trs && { pos: trs.pos, rot: trs.rot, scale: trs.scale }));
+        const mat = material(prim.material);
+        const ob = meshObject(name(pi ? base + '.' + pi : base), { pos, nrm, idx: tri, ...(uv ? { uv } : {}) }, mat,
+          trs && { pos: trs.pos, rot: trs.rot, scale: trs.scale });
+        if (mat.alpha != null) ob.alpha = mat.alpha;
+        if (mat.tex != null && uv) ob.tex = mat.tex;
+        objects.push(ob);
       });
     }
     (node.children || []).forEach(c => visit(c, world));
   }
   roots.forEach(r => visit(r, IDENT()));
-  return { objects };
+  return { objects, textures };
 }
 
 function parseGLB(arrayBuffer) {
@@ -345,12 +376,12 @@ function parseGLB(arrayBuffer) {
 /* ---------------- GLB writing ---------------- */
 function writeGLB(objects, meshOf, opts) {
   opts = opts || {};
-  const parts = [], views = [], accessors = [], meshes = [], materials = [], nodes = [];
+  const parts = [], views = [], accessors = [], meshes = [], materials = [], nodes = [], images = [], textures = [], texOf = new Map();
   let size = 0;
   const addView = (typed, target) => {
     const bytes = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
     parts.push({ at: size, bytes });
-    views.push({ buffer: 0, byteOffset: size, byteLength: bytes.byteLength, target });
+    views.push({ buffer: 0, byteOffset: size, byteLength: bytes.byteLength, ...(target ? { target } : {}) });
     size += (bytes.byteLength + 3) & ~3;
     return views.length - 1;
   };
@@ -373,12 +404,26 @@ function writeGLB(objects, meshOf, opts) {
     accessors.push({ bufferView: pv, componentType: 5126, count: vc, type: 'VEC3', min: lo, max: hi });
     accessors.push({ bufferView: nv, componentType: 5126, count: vc, type: 'VEC3' });
     accessors.push({ bufferView: iv, componentType: big ? 5125 : 5123, count: idx.length, type: 'SCALAR' });
-    const a0 = accessors.length - 3, lin = linearFromHex(o.color);
-    materials.push({
-      name: o.material || o.name || 'Material',
-      pbrMetallicRoughness: { baseColorFactor: [lin[0], lin[1], lin[2], 1], metallicFactor: clamp01(o.metal), roughnessFactor: o.rough == null ? 0.5 : clamp01(o.rough) },
-    });
-    meshes.push({ name: o.name || 'Mesh', primitives: [{ attributes: { POSITION: a0, NORMAL: a0 + 1 }, indices: a0 + 2, material: materials.length - 1, mode: 4 }] });
+    const a0 = accessors.length - 3, lin = linearFromHex(o.color), alpha = o.alpha != null && o.alpha < 0.999 ? clamp01(o.alpha) : 1;
+    const attributes = { POSITION: a0, NORMAL: a0 + 1 };
+    const pbr = { baseColorFactor: [lin[0], lin[1], lin[2], alpha], metallicFactor: clamp01(o.metal), roughnessFactor: o.rough == null ? 0.5 : clamp01(o.rough) };
+    const pic = m.uv && m.uv.length === vc * 2 && opts.textureOf ? opts.textureOf(o) : null;
+    if (pic && pic.bytes) {
+      const uv = new Float32Array(vc * 2);
+      for (let k = 0; k < vc * 2; k++) uv[k] = k % 2 ? 1 - m.uv[k] : m.uv[k];
+      accessors.push({ bufferView: addView(uv, 34962), componentType: 5126, count: vc, type: 'VEC2' });
+      attributes.TEXCOORD_0 = accessors.length - 1;
+      let ti = texOf.get(pic.bytes);
+      if (ti == null) {
+        images.push({ bufferView: addView(pic.bytes), mimeType: pic.mime || 'image/png', ...(pic.name ? { name: pic.name } : {}) });
+        textures.push({ source: images.length - 1, sampler: 0 });
+        ti = textures.length - 1; texOf.set(pic.bytes, ti);
+      }
+      pbr.baseColorTexture = { index: ti };
+      pbr.baseColorFactor = [1, 1, 1, alpha];                 // (the picture replaces the colour, as Typegen draws it)
+    }
+    materials.push({ name: o.material || o.name || 'Material', pbrMetallicRoughness: pbr, ...(alpha < 1 ? { alphaMode: 'BLEND' } : {}) });
+    meshes.push({ name: o.name || 'Mesh', primitives: [{ attributes, indices: a0 + 2, material: materials.length - 1, mode: 4 }] });
     const t = o.pos || [0, 0, 0], r = o.rot || [0, 0, 0, 1], s = o.scale || [1, 1, 1], rl = Math.hypot(r[0], r[1], r[2], r[3]) || 1;
     const node = { name: o.name || 'Object', mesh: meshes.length - 1 };
     if (t[0] || t[1] || t[2]) node.translation = zUpToYUp(t[0], t[1], t[2]).map(v => v + 0);
@@ -388,6 +433,7 @@ function writeGLB(objects, meshOf, opts) {
   }
   const doc = { asset: { version: '2.0', generator: opts.generator || 'Typegen' }, scene: 0, scenes: [{ name: opts.sceneName || 'Scene', nodes: nodes.map((_, i) => i) }], nodes };
   if (meshes.length) Object.assign(doc, { meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: size }] });
+  if (images.length) Object.assign(doc, { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] });
   let jsonBytes = new TextEncoder().encode(JSON.stringify(doc));
   const jsonLen = (jsonBytes.length + 3) & ~3, binLen = size, total = 12 + 8 + jsonLen + (binLen ? 8 + binLen : 0);
   const out = new Uint8Array(total), dv = new DataView(out.buffer);

@@ -1,5 +1,12 @@
 # Revit and FBX import, with materials and textures
 
+> **Scope cut (user, 2026-11-24):** build only the FBX half. Revit files go through `converters/revit/convert.bat`
+> and Typegen imports the FBX it writes. Out of this build: the watcher endpoint, `rfa2obj --glb`, the Revit
+> material research and the "Revit route" section below. Still in: the FBX reader (`fbx.js`), transparency and
+> textures on Typegen's 3D objects (gl3d.js, model-io.js GLB round trip, project files, Properties › Opacity),
+> *Import model…* taking `.fbx` (+ texture files picked with it). Acceptance file: the converter's
+> `FIRSTLANE9X3-REVIT-0.fbx` (Brushed_Steel and Black_Painted_Steel come in with their colours and metalness).
+
 ## Why
 
 The user makes product videos and visuals for access products (doors, gates, turnstiles). Manufacturers publish these
@@ -120,6 +127,19 @@ Goal: drop a Revit file or an FBX into Typegen and get the model with its real m
 - Both routes keep Z up inside Typegen, metres.
 - Checks: `node _test/check.js`; new UI scene `fbx` (import a fixture with a texture and glass into a frame, render,
   save, reopen) and `revit` (with a stub converter answer under `?regress`, so CI needs no .NET).
+
+## Calls made after the builder check
+
+- **Converter build** (my call): the watcher uses `converters/revit/bin/Release/net10.0/rfa2obj.exe`. If it is
+  missing and `dotnet` is on the PATH, the first Revit import builds it once (`dotnet build -c Release`, about a
+  minute, needs NuGet the first time) with a toast saying so; otherwise the toast says .NET 10 is needed. The
+  desktop installer does not bundle it (the desktop program runs this folder live).
+- **Pictures on imported meshes** (my call): the same `o.image` path as Images-as-Planes. The picture multiplies
+  the colour (glTF's rule); planes are white, so they look exactly as before. *Shadeless* shows for any object with
+  a picture. The project-file restore in `app-frame3d-planes.js` accepts any mesh with an image and UVs, which planes
+  already are.
+- **Converter location**: stays in `converters/revit/` (commit a8e86dc).
+- **Revit materials: research first, fallback after** (user's decision, below).
 
 ## What is left to the builder
 

@@ -69,3 +69,12 @@ test('flatten and geometry keep UVs (Images as Planes)', () => {
   assert.deepEqual(Array.from(f.uv), [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]);
   assert.ok(!G.flatten(G.mesh('cube')).uv);
 });
+
+test('drawOrder: solid objects first, then see-through ones farthest first', () => {
+  // a camera looking down -Z from z = 10: view z = position z - 10
+  const V = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -10, 1];
+  const a = { id: 'a', pos: [0, 0, 0] }, near = { id: 'near', pos: [0, 0, 5], alpha: 0.5 }, far = { id: 'far', pos: [0, 0, -5], alpha: 0.5 }, b = { id: 'b', pos: [0, 0, 1], alpha: 1 };
+  assert.deepStrictEqual(G.drawOrder([near, a, far, b], V).map(o => o.id), ['a', 'b', 'far', 'near']);
+  const solid = [a, b];
+  assert.strictEqual(G.drawOrder(solid, V), solid);
+});

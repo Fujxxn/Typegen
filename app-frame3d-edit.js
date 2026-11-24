@@ -368,7 +368,7 @@ function f3dAddMore(x, y) {
     { label: 'From layer', more: true, disabled: !layers.length, run: () => openPop(layers.slice().reverse().map(l => ({ label: l.name, run: () => f3dFromLayer(l.id) })), x, y) },
     ...f3dPlugAll('add', x, y),
     ...f3dPlugAll('add', x, y),
-    { label: 'Import model (.obj, .glb)…', run: f3dImportPick },
+    { label: 'Import model (.obj, .glb, .fbx)…', run: f3dImportPick },
   ];
 }
 function f3dFromLayer(id) {
@@ -385,18 +385,39 @@ function f3dFromLayer(id) {
 }
 function f3dImportPick() {
   const input = document.createElement('input');
-  input.type = 'file'; input.multiple = true; input.accept = '.obj,.mtl,.glb,.gltf';
+  input.type = 'file'; input.multiple = true; input.accept = '.obj,.mtl,.glb,.gltf,.fbx,image/*';
   input.onchange = () => f3dImportFiles([...input.files]);
   input.click();
 }
+// models (.obj + .mtl, .glb, .gltf, .fbx) with the picture files picked beside them: a model's pictures come from
+// the model itself (embedded) or from a picked file of the same name; parts with a picture get o.image (media store)
 async function f3dImportFiles(files) {
   if (!F3D || !files.length) return;
-  const mtl = files.find(f => /\.mtl$/i.test(f.name)), mtlText = mtl ? await mtl.text() : undefined, objs = [];
+  const mtl = files.find(f => /\.mtl$/i.test(f.name)), mtlText = mtl ? await mtl.text() : undefined, objs = [], notes = [];
+  const picked = new Map(files.filter(f => mediaKindOf(f) === 'image').map(f => [f.name.toLowerCase(), f]));
+  const pics = new Map(), missing = new Set();          // (one stored picture per file name)
+  const withTextures = async (r, from) => {
+    for (const o of r.objects) {
+      const t = o.tex != null && r.textures && r.textures[o.tex];
+      delete o.tex;
+      if (!t || !o.mesh || !o.mesh.uv) { objs.push(o); continue; }
+      const key = from + '|' + t.name.toLowerCase();
+      if (!pics.has(key)) {
+        const file = t.bytes ? new File([t.bytes], t.name || 'texture.png', { type: t.mime || 'image/png' }) : picked.get(String(t.name).toLowerCase());
+        pics.set(key, file ? await f3dStorePicture(file) : null);
+        if (!file || !pics.get(key)) missing.add(t.name);
+      }
+      const p = pics.get(key);
+      if (p) o.image = { id: p.id, name: String(t.name || '').slice(0, 60) };
+      objs.push(o);
+    }
+  };
   try {
     for (const f of files) {
       if (/\.obj$/i.test(f.name)) objs.push(...TGModelIO.parseOBJ(await f.text(), mtlText, { name: f.name.replace(/\.obj$/i, '') }).objects);
-      else if (/\.glb$/i.test(f.name)) objs.push(...TGModelIO.parseGLB(await f.arrayBuffer()).objects);
-      else if (/\.gltf$/i.test(f.name)) objs.push(...TGModelIO.parseGLTF(await f.text()).objects);
+      else if (/\.glb$/i.test(f.name)) await withTextures(TGModelIO.parseGLB(await f.arrayBuffer()), f.name);
+      else if (/\.gltf$/i.test(f.name)) await withTextures(TGModelIO.parseGLTF(await f.text()), f.name);
+      else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: f.name.replace(/\.fbx$/i, '') }); notes.push(...r.notes); await withTextures(r, f.name); }
     }
   } catch (err) { return toast('Could not read the model: ' + (err && err.message || err)); }
   if (!objs.length) return toast('No meshes found in that file');
@@ -408,14 +429,25 @@ async function f3dImportFiles(files) {
   F3D.sel = new Set(added.map(o => o.id)); F3D.active = added[added.length - 1].id;
   f3dChanged(); f3dSideSync();
   F3D.nav.frame(TGGL3D.bounds(added));
-  toast(`Imported ${added.length} object${added.length === 1 ? '' : 's'}`);
+  const miss = [...missing], list = miss.slice(0, 3).join(', ') + (miss.length > 3 ? ', …' : '');
+  toast(`Imported ${added.length} object${added.length === 1 ? '' : 's'}` + (notes.length ? '; ' + notes.join('; ') : '') +
+    (miss.length ? `; picture${miss.length === 1 ? '' : 's'} not found: ${list} (pick ${miss.length === 1 ? 'it' : 'them'} with the model)` : ''));
 }
-function f3dExportGLB() {
+async function f3dExportGLB() {
   const l = f3dLayer();
   if (!l) return;
   const objs = l.scene.objects.filter(o => !o.hidden);
   if (!objs.length) return toast('Nothing to export');
-  const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name });
+  const bytes = new Map();                                  // (each picture once: the media store's file)
+  for (const o of objs) {
+    const id = o.image && o.image.id;
+    if (!id || bytes.has(id)) continue;
+    let blob = MEDIA.get(id) && MEDIA.get(id).blob;
+    if (!blob) { const rec = await mediaGet(id).catch(() => null); blob = rec && rec.blob; }
+    bytes.set(id, blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), mime: blob.type || 'image/png', name: o.image.name || '' } : null);
+  }
+  const textureOf = o => (o.image && bytes.get(o.image.id)) || null;
+  const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name, textureOf });
   download(buf, (l.name || '3D frame').replace(/[^\w .-]+/g, '_') + '.glb', 'model/gltf-binary');
 }
 

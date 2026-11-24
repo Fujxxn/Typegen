@@ -3574,6 +3574,67 @@
       zoomSet(1e6); need(Math.abs(T.view.z - ZOOM_MAX) < 1e-9, 'font mode zoomed past 2000%');
       T.setMode('design'); await wait(30);
       res.ok = true;
+    } else if (scene === 'fbx') {
+      // FBX import into a 3D frame (fbx.js, app-frame3d-edit.js f3dImportFiles): parts with their materials, a see-through
+      // part, an embedded picture drawn on its part, a picture the FBX names but nobody picked (named in the toast),
+      // Properties › Opacity, kept by saving, carried by the project file and by the .glb export
+      const need = (ok, msg) => { if (!ok) throw new Error('fbx: ' + msg); };
+      const bytesOf = url => new Promise((r2, j2) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => r2(new Uint8Array(x.response)); x.onerror = () => j2(new Error('cannot read ' + url)); x.send(); });
+      const file = async n => new File([await bytesOf('_test/regress/fixtures/fbx/' + n)], n);
+      const proj = { app: 'typegen', version: 1, name: 'fbx', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lf1', bg: '#ffffff', layers: [
+        { id: 'Lf1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      newFrame3d(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), objs = () => fr().scene.objects;
+      need(f3dAddMore(0, 0).some(i => /\.fbx/.test(i.label || '')), 'Shift A › More does not offer .fbx');
+      const n0 = objs().length, h0 = T.hist.length;
+      await f3dImportFiles([await file('two-mats.fbx'), await file('textured-plane.fbx'), await file('external-tex.fbx')]);
+      const added = objs().slice(n0), by = n => added.find(o => o.name === n);
+      need(added.length === 4 && T.hist.length === h0 + 1, 'import did not add 4 parts in one undo step: ' + added.map(o => o.name));
+      const blue = by('Cube.Blue'), red = by('Cube.Red'), pics = added.filter(o => o.name === 'Plane' || /^Plane\./.test(o.name));
+      need(blue && red && Math.abs(blue.alpha - 0.4) < 0.01 && red.alpha === undefined && red.color === '#ff0000', 'materials did not come in: ' + JSON.stringify([blue && blue.alpha, red && red.color]));
+      const withPic = pics.filter(o => o.image), without = pics.filter(o => !o.image);
+      need(withPic.length === 1 && without.length === 1 && withPic[0].mesh.uv, 'the embedded picture is not on its part (or the outside one is)');
+      need(/checker\.png/.test($('#toast').textContent), 'the toast does not name the missing picture: ' + $('#toast').textContent);
+      await until(() => MEDIA.get(withPic[0].image.id) && MEDIA.get(withPic[0].image.id).status === 'ready', 3000, 'the picture did not load');
+      // the picture draws: seen from above, the plane shows both of its colours (red and white checks)
+      const top = { target: [0, 0, 0], rot: [0, 0, 0, 1], dist: 3, ortho: true, lens: 50 };
+      const shot = (os, w = 120) => { const g = TGGL3D.render({ ...fr().scene, objects: os }, top, w, w, {}); const c = document.createElement('canvas'); c.width = c.height = w; const cx = c.getContext('2d'); cx.drawImage(g, 0, 0); return (x, y) => [...cx.getImageData(x, y, 1, 1).data]; };
+      const pic = { ...withPic[0], pos: [0, 0, 0] }, px = shot([pic]), cells = [[52, 52], [68, 52], [52, 68], [68, 68]].map(([x, y]) => px(x, y));
+      need(cells.every(c => c[0] - c[1] > 50), 'the plane does not draw its picture (its own colour is white; the checks blur to pink this small): ' + JSON.stringify(cells));
+      // see-through: the blue part lets what is behind show (its pixels are not solid)
+      const pb = shot([{ ...blue, pos: [0, 0, 0] }])(60, 60);
+      need(pb[3] > 20 && pb[3] < 200, 'the see-through part draws solid (alpha ' + pb[3] + ')');
+      // Properties › Opacity for the selected part
+      F3D.sel = new Set([red.id]); F3D.active = red.id; f3dChanged(false);
+      if (!T.layout.props.open) T.togglePanel('props', true);
+      renderProps(); await wait(60);
+      need([...document.querySelectorAll('#lyProps [title]')].some(e => /^Opacity/.test(e.getAttribute('title'))), 'Properties has no Opacity field');
+      // saving keeps alpha, the picture and its UVs; the project file carries the picture
+      const back = f3dClean(JSON.parse(JSON.stringify(fr().scene))).objects;
+      const kb = back.find(o => o.id === blue.id), kp = back.find(o => o.id === withPic[0].id);
+      need(kb && Math.abs(kb.alpha - 0.4) < 0.01 && kp && kp.image && kp.mesh.uv && kp.mesh.uv.length * 3 === kp.mesh.pos.length * 2, 'saving lost the alpha or the picture');
+      await mediaPrepareEmbed();
+      const emb = mediaEmbed(T.font.design);
+      need(emb && emb[withPic[0].image.id] && /^data:image\//.test(emb[withPic[0].image.id].url), 'a project file would not carry the part\'s picture');
+      // .glb export carries both, and reads back
+      let glb = null; const dl = window.download; window.download = data => { glb = data; };
+      try { await f3dExportGLB(); } finally { window.download = dl; }
+      need(glb, 'no .glb download');
+      const buf = glb instanceof ArrayBuffer ? glb : await new Response(glb).arrayBuffer(), r = TGModelIO.parseGLB(buf);
+      need(r.objects.some(o => Math.abs((o.alpha ?? 1) - 0.4) < 0.01) && r.textures.length === 1 && r.textures[0].bytes && r.objects.some(o => o.tex === 0), 'the .glb lost the alpha or the picture');
+      res.fbx = { parts: added.map(o => o.name), alphaPx: pb[3] };
+      F3D.nav.frame(TGGL3D.bounds(added)); await wait(120);
+      // a real model when one is there (not versioned: passes/fbx/<name>.fbx, e.g. the Revit converter's FirstLane),
+      // alone in the frame for the screenshot (--shots)
+      const real = await bytesOf('passes/fbx/FIRSTLANE9X3-REVIT-0.fbx').catch(() => null);
+      if (real && real.length) {
+        fr().scene.objects = [];
+        await f3dImportFiles([new File([real], 'FIRSTLANE9X3-REVIT-0.fbx')]);
+        res.fbx.real = { parts: objs().length, size: (b => [0, 1, 2].map(k => +(b[1][k] - b[0][k]).toFixed(3)))(TGGL3D.bounds(objs())) };
+        F3D.nav.frame(TGGL3D.bounds(objs())); await wait(300);
+      }
     } else if (scene === 'frame3d-tools') {
       // inside a 3D frame (app-frame3d-edit.js): Blender's transform (Ctrl snap, Shift fine, X axis, Shift Z plane, typed
       // numbers with Tab, R snapped to 5 degrees, S typed), H / Alt H, the 3D cursor (Shift right-click) and Shift A there,

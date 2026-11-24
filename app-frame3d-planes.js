@@ -47,17 +47,23 @@ function f3dPlanePick() {
   input.onchange = () => f3dPlaneFiles([...input.files]);
   input.click();
 }
+// a picture file into the media store (shown now, kept for next time): { id, pw, ph }, or null when it can't be read
+async function f3dStorePicture(orig) {
+  if (mediaKindOf(orig) !== 'image') return null;
+  try {
+    const f = await TGIos.prepare(orig), e = await decodeMedia(f, 'image', f.name), id = layerId('m');
+    Object.assign(e, { status: 'ready', blob: f });
+    MEDIA.set(id, e);
+    mediaPut(id, { blob: f, name: f.name, kind: 'image' }).catch(() => toast('This picture is shown but not kept for next time: browser storage is full or turned off'));
+    return { id, pw: e.pw, ph: e.ph };
+  } catch (err) { return null; }
+}
 async function f3dPlaneFiles(files) {
   const pics = [];
   for (const orig of files) {
     if (mediaKindOf(orig) !== 'image') continue;
-    try {
-      const f = await TGIos.prepare(orig), e = await decodeMedia(f, 'image', f.name), id = layerId('m');
-      Object.assign(e, { status: 'ready', blob: f });
-      MEDIA.set(id, e);
-      mediaPut(id, { blob: f, name: f.name, kind: 'image' }).catch(() => toast('This picture is shown but not kept for next time: browser storage is full or turned off'));
-      pics.push({ id, name: orig.name, pw: e.pw, ph: e.ph });
-    } catch (err) { toast('Could not read ' + orig.name); }
+    const p = await f3dStorePicture(orig);
+    if (p) pics.push({ ...p, name: orig.name }); else toast('Could not read ' + orig.name);
   }
   if (F3D && pics.length) f3dPlanesAdd(pics);
 }

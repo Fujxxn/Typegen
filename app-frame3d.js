@@ -36,6 +36,7 @@ function f3dClean(sc) {
     if (o.smooth) out.smooth = true;
     if (Number.isFinite(+o.rough)) out.rough = Math.max(0, Math.min(1, +o.rough));
     if (Number.isFinite(+o.metal)) out.metal = Math.max(0, Math.min(1, +o.metal));
+    if (o.alpha != null && Number.isFinite(+o.alpha) && +o.alpha < 0.999) out.alpha = +Math.max(0.02, Math.min(1, +o.alpha)).toFixed(3);   // see-through (imported glass; Properties › Opacity)
     if (o.type === 'mesh') {
       const src = f3dCleanExtrude(o.src);
       if (src) { out.src = src; out.mesh = f3dExtrudeMesh(src); out.smooth = true; }

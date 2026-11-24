@@ -222,3 +222,36 @@ print('JSON:' + json.dumps(report()))
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// see-through and pictures (FBX import plan, Task 2)
+const QUAD = { pos: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], nrm: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], idx: [0, 1, 2, 0, 2, 3], uv: [0, 0, 1, 0, 1, 1, 0, 1] };
+const PNG2 = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8DwHwyBNAMDACnmA/2JzYvPAAAAAElFTkSuQmCC', 'base64'));
+const glbJson = buf => { const u8 = new Uint8Array(buf), dv = new DataView(buf), len = dv.getUint32(12, true); return JSON.parse(new TextDecoder().decode(u8.subarray(20, 20 + len))); };
+
+test('glb alpha round trip', () => {
+  const o = { type: 'mesh', name: 'Glass', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#88ccff', rough: 0.1, metal: 0, alpha: 0.35, mesh: QUAD };
+  const buf = IO.writeGLB([o], x => x.mesh);
+  assert.strictEqual(glbJson(buf).materials[0].alphaMode, 'BLEND');
+  const back = IO.parseGLB(buf).objects[0];
+  assert.ok(Math.abs(back.alpha - 0.35) < 1e-6, 'alpha ' + back.alpha);
+});
+
+test('glb texture round trip', () => {
+  const o = { type: 'mesh', name: 'Pic', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ffffff', mesh: QUAD };
+  const buf = IO.writeGLB([o], x => x.mesh, { textureOf: () => ({ bytes: PNG2, mime: 'image/png', name: 'two.png' }) });
+  const r = IO.parseGLB(buf);
+  assert.strictEqual(r.objects[0].tex, 0);
+  assert.deepStrictEqual([...r.textures[0].bytes], [...PNG2]);
+  assert.strictEqual(r.textures[0].mime, 'image/png');
+  // the uv of corner (0,0) is still (0,0) after the round trip (v flipped on write and read)
+  const m = r.objects[0].mesh, i = [0, 1, 2, 3].find(k => Math.abs(m.pos[k * 3]) < 1e-6 && Math.abs(m.pos[k * 3 + 1]) < 1e-6 && Math.abs(m.pos[k * 3 + 2]) < 1e-6);
+  assert.deepStrictEqual([m.uv[i * 2], m.uv[i * 2 + 1]].map(v => +v.toFixed(6)), [0, 0]);
+});
+
+test('glb of an opaque object has no alphaMode and no images', () => {
+  const o = { type: 'mesh', name: 'Solid', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ff0000', mesh: QUAD };
+  const j = glbJson(IO.writeGLB([o], x => x.mesh));
+  assert.strictEqual(j.materials[0].alphaMode, undefined);
+  assert.strictEqual(j.images, undefined);
+  assert.strictEqual(IO.parseGLB(IO.writeGLB([o], x => x.mesh)).objects[0].alpha, undefined);
+});

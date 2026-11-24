@@ -379,10 +379,30 @@ function gpuMesh(o) {
   gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aNrm')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aNrm'), 3, gl.FLOAT, false, 0, 0);
   const wib = gl.createBuffer(); bufs.push(wib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, we, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  const out = { vao, n: m.idx.length, wvao, wn: we.length, bufs };
+  // a picture that tiles (UVs outside 0..1, as in imported models) repeats; pictures on planes stay clamped
+  let rep = false;
+  if (m.uv) for (let k = 0; k < m.uv.length; k++) if (m.uv[k] < -0.001 || m.uv[k] > 1.001) { rep = true; break; }
+  const out = { vao, n: m.idx.length, wvao, wn: we.length, bufs, rep };
   meshes.set(key, out);
   if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
+}
+// draw order: solid objects as they are, then see-through ones farthest first (by their place in view space, V)
+function drawOrder(objects, V) {
+  const solid = [], see = [];
+  for (const o of objects) ((o.alpha ?? 1) < 1 ? see : solid).push(o);
+  if (!see.length) return objects;
+  const z = o => V[2] * o.pos[0] + V[6] * o.pos[1] + V[10] * o.pos[2] + V[14];
+  return solid.concat(see.map(o => [z(o), o]).sort((a, b) => a[0] - b[0]).map(p => p[1]));
+}
+function repeatSampler() {
+  const gl = G.gl;
+  if (!G.rep) {
+    G.rep = gl.createSampler();
+    gl.samplerParameteri(G.rep, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.samplerParameteri(G.rep, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.samplerParameteri(G.rep, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.samplerParameteri(G.rep, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+  return G.rep;
 }
 // a picture as a texture, made once per picture (an object kept by the caller: an image, bitmap or canvas)
 let texSource = null;
@@ -518,7 +538,7 @@ function drawDepth(map, VP, objs) {
 }
 // the maps for a scene with a ground: { sun: { VP, ext, depth, map } | null, low: { VP, map, span } | null }
 function shadowPasses(scene, sunDir) {
-  const objs = scene.objects.filter(o => !o.hidden), b = objs.length ? bounds(objs) : null, out = { sun: null, low: null };
+  const objs = scene.objects.filter(o => !o.hidden && !((o.alpha ?? 1) < 0.5)), b = objs.length ? bounds(objs) : null, out = { sun: null, low: null };   // (mostly see-through parts cast no shadow)
   if (!b) return out;
   const c = [0, 1, 2].map(k => (b[0][k] + b[1][k]) / 2), rad = Math.max(1e-3, Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]) / 2) * 1.05;
   if (sunDir && sunDir[2] > 0.01) {
@@ -590,8 +610,10 @@ function render(scene, camState, w, h, opts = {}) {
   gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
   gl.uniform3fv(u.uSunCol, hex(light.color || '#ffffff').slice(0, 3)); gl.uniform3fv(u.uSky, hex(light.sky || '#ffffff').slice(0, 3));
   const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
-  for (const o of scene.objects) {
+  for (const o of drawOrder(scene.objects, V)) {
     if (o.hidden) continue;
+    const see = (o.alpha ?? 1) < 1;
+    gl.depthMask(!see);
     const g = gpuMesh(o), M = modelMatrix(o), selected = sel.has(o.id), outCol = o.id === opts.active ? [0.05, 0.6, 1, 1] : [0.05, 0.47, 0.85, 1];
     gl.uniformMatrix4fv(u.uModel, false, M);
     gl.uniform3f(u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
@@ -613,11 +635,13 @@ function render(scene, camState, w, h, opts = {}) {
     if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE);
     const img = o.image && texSource ? texSource(o) : null;
     gl.uniform1f(u.uTexOn, img ? 1 : 0); gl.uniform1f(u.uShadeless, o.shadeless ? 1 : 0);
-    if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.activeTexture(gl.TEXTURE0); }
-    gl.uniform4fv(u.uColor, img ? [1, 1, 1, 1] : hex(o.color, 1));
+    if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.bindSampler(2, g.rep ? repeatSampler() : null); gl.activeTexture(gl.TEXTURE0); }
+    // a picture replaces the colour (as Blender's FBX import and the picture planes); the object's opacity applies to both
+    gl.uniform4fv(u.uColor, img ? [1, 1, 1, o.alpha ?? 1] : hex(o.color, o.alpha ?? 1));
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
   }
   gl.bindVertexArray(null);
+  gl.depthMask(true); gl.bindSampler(2, null);
   gl.disable(gl.CULL_FACE);
   if (ground) {                                               // the shadows it catches
     const U = G.gu;
@@ -635,6 +659,6 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
+const TGGL3D = { drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;
 })();

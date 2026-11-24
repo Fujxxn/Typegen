@@ -12,7 +12,7 @@ Object.assign(PI, {
   f3dx: '<path d="M5 4.5l6 7M11 4.5l-6 7"/>', f3dy: '<path d="M5 4.5 8 8l3-3.5M8 8v3.5"/>', f3dz: '<path d="M5 4.5h6l-6 7h6"/>',
   f3dturn: '<path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2"/><path d="M12.5 2.8v2.4h-2.4"/>',
   f3dsize: '<path d="M2.5 13.5h11v-11"/><path d="M5 11l6-6M8 5h3v3"/>',
-  f3dsmooth: '<path d="M2.5 11c2-5 9-5 11 0"/>', f3dmetal: '<path d="M3 13 13 3M6 13l7-7M3 10l7-7"/>', f3drough: '<path d="M2.5 10.5l2-3 2 3 2-3 2 3 2-3 1 1.5"/>',
+  f3dsmooth: '<path d="M2.5 11c2-5 9-5 11 0"/>', f3dmetal: '<path d="M3 13 13 3M6 13l7-7M3 10l7-7"/>', f3drough: '<path d="M2.5 10.5l2-3 2 3 2-3 2 3 2-3 1 1.5"/>', f3dalpha: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 13.5 13.5 2.5M6 13.5l7.5-7.5M2.5 10l7.5-7.5" opacity=".55"/>',
   f3dsun: '<circle cx="8" cy="8" r="2.6"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14"/>', f3dheight: '<path d="M8 13.5v-11M5 5l3-3 3 3"/>',
   f3dsoft: '<circle cx="8" cy="8" r="5" stroke-dasharray="2 1.6"/>', f3dshadow: '<path d="M2 12.5h12"/><path d="M5 12.5 8 4l5 8.5" opacity=".6"/>', f3dcontact: '<path d="M3 11.5h10"/><path d="M5 11.5a3 3 0 0 1 6 0"/>',
   f3dstrength: '<path d="M8 2v4M5 3.5l1.5 3M11 3.5l-1.5 3"/><circle cx="8" cy="10.5" r="3"/>',
@@ -92,6 +92,8 @@ function f3pObject(K, id) {
     three(...[0, 1, 2].map(k => slider(ax[k], 'Turn about ' + XYZ[k] + ' (degrees)', -180, 180, 1, () => eul()[k], v => { const o = O(), e = f3dEuler(o.rot); e[k] = f3dRad(v); o.rot = f3dQuatXYZ(e); }, deg, done))),
     three(...[0, 1, 2].map(k => free(ax[k], 'Size ' + XYZ[k] + ' (metres)', 0.01, () => TGGL3D.dimensions(O())[k], v => { const o = O(), d = TGGL3D.dimensions(o)[k]; if (d > 1e-9 && v > 0) o.scale[k] *= v / d; }, f2, done))),
     pair(slider('f3dmetal', 'Metallic', 0, 1, 0.05, () => O().metal ?? 0, v => { O().metal = v; }, f2), slider('f3drough', 'Roughness', 0, 1, 0.05, () => O().rough ?? 0.5, v => { O().rough = v; }, f2)),
+    // opacity: see-through parts (imported glass); 100 % keeps no alpha at all
+    slider('f3dalpha', 'Opacity', 0, 100, 1, () => Math.round((O().alpha ?? 1) * 100), v => { const o = O(); if (v >= 100) delete o.alpha; else o.alpha = Math.max(2, v) / 100; }, v => Math.round(v) + '%'),
     K.strip(color('Colour', () => O().color || '#cccccc', v => { for (const o of f3dSelObjs()) o.color = v; }), tog('f3dsmooth', 'Shade smooth', () => !!O().smooth, v => { const o = O(); if (v) o.smooth = true; else delete o.smooth; })),
     ...(a.src ? f3pExtrude(K, id) : []),
   ];
