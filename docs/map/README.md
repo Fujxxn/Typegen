@@ -65,7 +65,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-lettering.js` | 618 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 971 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-pvwork.js` | 219 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1119 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1120 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 404 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 756 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
@@ -95,13 +95,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-link.js` | 65 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
 | `app-frame3d-ops.js` | 147 | [app-frame3d-ops.md](app-frame3d-ops.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected objects into the acti… |
 | `app-frame3d-gizmo.js` | 134 | [app-frame3d-gizmo.md](app-frame3d-gizmo.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's transform gizmos. Move: an arrow per axis, a square per plane, the ce… |
-| `app-frame3d-ui.js` | 195 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
+| `app-frame3d-ui.js` | 196 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 130 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-frame3d-match.js` | 461 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-frame3d-props.js` | 162 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
 | `app-frame3d-mesh.js` | 482 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
 | `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
-| `app-mode3d.js` | 100 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
+| `app-mode3d.js` | 166 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -480,7 +480,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1119  design mode  _(1113 lines)_
+- 7–1120  design mode  _(1114 lines)_
   - 98–181  many layers: only what is on screen is painted  _(84 lines)_
   - 182–235  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
   - 236–426  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(191 lines)_
@@ -490,7 +490,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 717–747  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(31 lines)_
   - 748–906  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(159 lines)_
   - 907–994  layer operations (the Layers panel, menus and keys call these)  _(88 lines)_
-  - 995–1119  File > New design canvas, right-click menu, PNG export  _(125 lines)_
+  - 995–1120  File > New design canvas, right-click menu, PNG export  _(126 lines)_
 
 ### app-transform.js
 
@@ -718,7 +718,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-ui.js
 
-- 89–195  building it  _(107 lines)_
+- 90–196  building it  _(107 lines)_
 
 ### app-frame3d-planes.js
 
@@ -760,7 +760,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–22  the scene host  _(16 lines)_
 - 23–48  the mode  _(26 lines)_
-- 49–100  app-wide controls in the mode  _(52 lines)_
+- 49–101  app-wide controls in the mode  _(53 lines)_
+- 102–166  between the mode and the design: copies both ways  _(65 lines)_
 
 ### app-shapes.js
 

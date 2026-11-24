@@ -98,3 +98,69 @@ const m3dPassKey = e => {
   const k = e.key.toLowerCase();
   return ['o', 'e', 'p', 'k'].includes(k) && !e.shiftKey && !e.altKey || k === 's' && (e.shiftKey || e.altKey);
 };
+
+/* ---------------- between the mode and the design: copies both ways ---------------- */
+// objects copied with fresh ids (a link to a design layer, o.src.layer, and a plane's picture, o.image, are kept)
+const m3dCopyObjects = objs => structuredClone(objs).map(o => ({ ...o, id: f3dId() }));
+// a scene as it goes across: Photo match's floor never does (scene.match / scene.ground belong to their frame)
+function m3dSceneCopy(sc) { const s = structuredClone(sc); delete s.match; delete s.ground; s.objects = m3dCopyObjects(sc.objects); return s; }
+// Place in design: a new 3D frame holding a copy of the scene, looking through the camera; with no camera view in
+// use, what is on screen becomes the frame's camera. The frame takes the shot's shape. One undo step
+function m3dPlace() {
+  const sc = font.scene3d;
+  if (!sc || !sc.objects.length) return toast('Nothing to place: the scene is empty');
+  checkpoint();
+  if (!sc.shot) sc.shot = { w: (F3D && F3D.el.clientWidth) || 480, h: (F3D && F3D.el.clientHeight) || 320 };
+  const s = m3dSceneCopy(sc);
+  if (!sc.inCam) s.camera = structuredClone(m3dOn() ? f3dState(F3D.cam) : sc.view || sc.camera);
+  delete s.view; s.inCam = true; s.camLock = true;
+  setMode('design');
+  const wpx = Math.min(480, cw * 0.5), w = wpx / view.z, h = w * sc.shot.h / sc.shot.w;
+  const c = [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const l = { id: layerId('F'), kind: 'frame3d', name: '3D frame', visible: true, locked: false, opacity: 1, x: c[0] - w / 2, y: c[1] - h / 2, w, h, scene: f3dClean(s) };
+  insertLayer(l);
+  setTool('move'); selectLayer(l.id);
+  renderLayers(); scheduleSave(); draw();
+  toast('Placed the 3D scene in the design as a 3D frame');
+}
+// Replace / Add to it / Cancel (Esc)
+function m3dAsk(n) {
+  return new Promise(res => {
+    const d = document.createElement('dialog');
+    d.className = 'ask';
+    d.innerHTML = '<form method="dialog"><p></p><div class="dlg-actions"><button value="">Cancel</button><button value="add">Add to it</button><button value="replace" class="primary">Replace</button></div></form>';
+    d.querySelector('p').textContent = `The 3D mode's scene has ${n} object${n === 1 ? '' : 's'}. Replace it with this frame's scene, or add the frame's objects to it?`;
+    d.addEventListener('close', () => { const v = d.returnValue; d.remove(); res(v === 'replace' || v === 'add' ? v : null); });
+    document.body.append(d);
+    d.showModal();
+    d.querySelector('button[value="replace"]').focus();
+  });
+}
+// Open in 3D mode: the frame's objects into the mode's scene (an empty scene is replaced without asking); Replace also
+// takes its camera (as the view to start from), light and background. The frame is left as it was. One undo step
+async function m3dOpenFrame(l) {
+  if (!l || l.kind !== 'frame3d' || !l.scene) return;
+  if (!TGGL3D.available()) return toast('3D mode needs WebGL 2');
+  const n = font.scene3d ? font.scene3d.objects.length : 0;
+  const how = n ? await m3dAsk(n) : 'replace';
+  if (!how) return;
+  if (F3D) f3dLeave();
+  checkpoint();
+  if (how === 'replace') {
+    const s = m3dSceneCopy(l.scene);
+    s.view = structuredClone(f3dPlug('camera', l) || l.scene.camera); s.inCam = false; s.camLock = false;
+    font.scene3d = f3dClean(s);
+  } else {
+    if (!font.scene3d) font.scene3d = f3dClean(M3D_EMPTY());
+    font.scene3d.objects.push(...m3dCopyObjects(l.scene.objects));
+  }
+  if (!in3d()) setMode('3d'); else m3dSync();
+  scheduleSave();
+  toast(how === 'replace' ? 'Opened the frame in the 3D mode' : `Added ${l.scene.objects.length} object${l.scene.objects.length === 1 ? '' : 's'} to the 3D mode`);
+}
+// the rows: in the view's right-click and Object menus, Place in design; inside a frame, Open in 3D mode
+F3D_PLUGINS.push({
+  name: '3D mode',
+  menu() { return m3dOn() ? [{ label: 'Place in design', run: m3dPlace }] : [{ label: 'Open in 3D mode', run: () => m3dOpenFrame(f3dLayer()) }]; },
+  objectMenu() { return this.menu(); },
+});

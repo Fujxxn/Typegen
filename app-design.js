@@ -1049,6 +1049,7 @@ function designMenu(e) {
     l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
+    l && l.kind === 'frame3d' && { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
     depthIsPic(l) && { svg: picSvg('pic'), label: 'Picture tools…', run: () => { pick(); picMenu(l, x, y); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },

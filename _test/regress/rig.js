@@ -2938,7 +2938,38 @@
       } finally { m3dExportPNG = ex0; }
       need(!F3D.ui || ![...F3D.ui.hdr.querySelectorAll('*')].some(b => /Design keys/.test(b.textContent)), 'Design keys offered in the mode');
       need(!(menuItems('view') || []).some(i => i && /keys/i.test(i.label || '')), 'a keys row in the View menu');
-      /* @mode3d-next */
+      // part E: Place in design / Open in 3D mode, as copies
+      need(m3dOn(), 'part E starts outside the mode');
+      const rowsOf = f => { const r = []; const o0 = openPop; openPop = items => { r.push(...items.filter(i => i && i !== 'sep').map(i => i.label)); }; try { f(); } finally { openPop = o0; } return r; };
+      need(rowsOf(() => f3dMenu(10, 10)).includes('Place in design') && !rowsOf(() => f3dMenu(10, 10)).some(s => /Leave 3D frame|Full screen/.test(s)), 'the view’s right-click menu lacks Place in design or offers frame rows: ' + rowsOf(() => f3dMenu(10, 10)));
+      const ids3 = T.font.scene3d.objects.map(o => o.id), nL = T.font.design.layers.length, hE = T.hist.length;
+      T.font.scene3d.inCam = false; delete T.font.scene3d.shot;
+      m3dPlace(); await wait(200);
+      const placed = T.font.design.layers[T.font.design.layers.length - 1];
+      need(T.font.mode === 'design' && !m3dOn() && T.font.design.layers.length === nL + 1 && placed.kind === 'frame3d', 'Place in design made no frame');
+      need(placed.scene.objects.length === ids3.length && placed.scene.objects.every(o => !ids3.includes(o.id)) && placed.scene.inCam, 'the frame is not a fresh-id copy looking through the camera');
+      need(Math.abs(placed.w / placed.h - T.font.scene3d.shot.w / T.font.scene3d.shot.h) < 0.02, 'the frame does not take the shot’s shape');
+      need(T.hist.length === hE + 1, 'Place in design is not one undo step: ' + (T.hist.length - hE));
+      placed.scene.objects[0].pos = [9, 9, 9];
+      need(T.font.scene3d.objects[0].pos[0] !== 9, 'the frame is linked to the mode scene');
+      // Review Focus 5: a matched frame, opened into an empty mode scene (no ask)
+      placed.scene.match = pmClean({ corners: [[0.2, 0.6], [0.8, 0.6], [0.95, 0.9], [0.05, 0.9]], W: 2, D: 2 }); placed.scene.ground = { shadow: 0.5, contact: 0.5 };
+      T.font.scene3d.objects = [];
+      need(rowsOf(() => { f3dEnter(placed); f3dMenu(10, 10); }).includes('Open in 3D mode'), 'a frame’s right-click menu lacks Open in 3D mode');
+      f3dLeave();
+      await m3dOpenFrame(placed); await wait(200);
+      need(T.font.mode === '3d' && m3dOn() && T.font.scene3d.objects.length === placed.scene.objects.length, 'Open in 3D mode did not bring the objects');
+      need(!T.font.scene3d.match && !T.font.scene3d.ground, 'Photo match data crossed into the mode');
+      need(placed.scene.match && placed.scene.objects[0].pos[0] === 9, 'the frame was changed');
+      need(T.font.scene3d.objects.every(o => !placed.scene.objects.some(p => p.id === o.id)), 'the objects kept the frame’s ids');
+      // into a scene that has objects: the ask, Add to it
+      setMode('design'); await wait(80);
+      const before = T.font.scene3d.objects.length;
+      const pend = m3dOpenFrame(placed); await wait(80);
+      const addB = [...document.querySelectorAll('dialog[open] button')].find(x => /Add to it/.test(x.textContent));
+      need(addB && [...document.querySelectorAll('dialog[open] button')].some(x => /Replace/.test(x.textContent)), 'no Replace / Add to it ask');
+      addB.click(); await pend; await wait(200);
+      need(T.font.mode === '3d' && T.font.scene3d.objects.length === before * 2, 'Add to it did not add: ' + T.font.scene3d.objects.length);
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {
       // the open 3D frame and the design share the mouse (cam3d.js wheel router, app-frame3d.js f3dToDesign): a design scroll that

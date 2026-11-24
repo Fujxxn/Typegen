@@ -528,9 +528,9 @@ function f3dMenu(x, y) {
     ...f3dMenuMore(),
     ...f3dPlugAll('menu'),
     { label: 'Export scene as .glb…', run: f3dExportGLB },
-    { label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() },
+    ...(F3D.id === M3D_ID ? [] : [{ label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() }]),      // (the 3D mode: always full window)
     { label: 'Frame all', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },
-    { label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave },
+    ...(F3D.id === M3D_ID ? [] : [{ label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave }]),      // (… with nothing to leave to)
   ], x, y);
 }
 function f3dColour() {

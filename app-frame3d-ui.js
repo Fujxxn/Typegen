@@ -76,6 +76,7 @@ function f3dUiMenus() {
       ...f3dMenuMore().filter(it => it === 'sep' || !/Sidebar/.test(it.label)),
       'sep',
       { label: 'Export scene as .glb…', run: f3dExportGLB },
+      ...f3dPlugAll('objectMenu'),      // (e.g. the 3D mode's Place in design / Open in 3D mode: app-mode3d.js)
     ],
   };
 }
