@@ -647,7 +647,7 @@ cv.addEventListener('dblclick', e => {
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   if ((tool === 'paint' || tool === 'shape') && (drag ? drag.k === 'paint2' : !e.ctrlKey && !e.metaKey && e.shiftKey)) {     // scroll while painting (or Shift-scroll): brush size
-    ui.brushW = clamp(Math.round(ui.brushW * Math.exp(-e.deltaY * 0.0015) * 100) / 100, 0.05, 8);
+    ui.brushW = Math.max(0.05, Math.round(ui.brushW * Math.exp(-e.deltaY * 0.0015) * 100) / 100);      // (no upper limit)
     if (drag) { drag.at = 0; paintPreview(drag); }
     draw(); return;
   }
@@ -657,7 +657,7 @@ cv.addEventListener('wheel', e => {
     return;
   }
   if (e.altKey) {                      // Alt + scroll: brush thickness
-    ui.brushW = clamp(Math.round((ui.brushW - Math.sign(e.deltaY) * (ui.brushW <= 0.3 ? 0.05 : 0.1)) * 100) / 100, 0.05, 4);
+    ui.brushW = Math.max(0.05, Math.round((ui.brushW - Math.sign(e.deltaY) * (ui.brushW <= 0.3 ? 0.05 : ui.brushW < 4 ? 0.1 : Math.round(ui.brushW * 0.5) / 10)) * 100) / 100);      // (no upper limit; big sizes: 5 % a notch)
     hover = gpos(e);
     if (tool !== 'brush' && tool !== 'line' && tool !== 'shape') setTool('brush'); else draw();      // (Tribal shapes is a brush style: it stays)
     toast('Thickness ' + ui.brushW.toFixed(2));

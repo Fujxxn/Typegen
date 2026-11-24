@@ -283,7 +283,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
     });
     items.push({ label: 'Edit brush nodes…', kbd: 'N', run: () => togglePanel('brush', true) });
     items.push('sep', {
-      slider: true, label: 'Thickness', min: 0.05, max: 4, step: 0.05,
+      slider: true, label: 'Thickness', min: 0.05, max: Math.max(4, Math.ceil(ui.brushW * 2)), step: 0.05,      // (no size limit: twice the size in hand)
       get: () => ui.brushW, set: v => { ui.brushW = v; nodeUI.preview(); draw(); }, fmt: v => v.toFixed(2),
     }, {
       slider: true, label: 'Steady', min: 0, max: 0.9, step: 0.05,
@@ -818,8 +818,8 @@ dlg.addEventListener('close', () => {
 // ----- brush size and blade / thread, from the keyboard -----
 const threadW = () => Math.max(0.025, Math.round(ui.brushW * 0.12 * 1000) / 1000);
 function nudgeSize(dir) {
-  const w = ui.brushW, step = w < 0.3 ? 0.02 : w < 1 ? 0.05 : 0.1;
-  ui.brushW = clamp(Math.round((w + dir * step) * 100) / 100, 0.03, 4);
+  const w = ui.brushW, step = w < 0.3 ? 0.02 : w < 1 ? 0.05 : w < 4 ? 0.1 : Math.round(w * 0.5) / 10;      // (big sizes: 5 % a press)
+  ui.brushW = Math.max(0.03, Math.round((w + dir * step) * 100) / 100);      // (no upper limit)
   toast('Size ' + ui.brushW.toFixed(2));
   nodeUI.preview(); draw();
 }

@@ -590,7 +590,7 @@ cv.addEventListener('pointermove', e => {
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
-    ui.brushW = clamp(Math.round((drag.w0 + (e.clientX - drag.sx) / view.z) * 100) / 100, 0.03, 4);
+    ui.brushW = Math.max(0.03, Math.round((drag.w0 + (e.clientX - drag.sx) / view.z) * 100) / 100);      // (no upper limit)
     hover = drag.at; drawSoon(); nodeUI.preview();
     return;
   }
