@@ -43,7 +43,7 @@ const STK_SHELVES = [
 const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume' };
 const STK_LOOK_ICONS = { adj: 'adj', material: 'material', growth: 'grow' };
 const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
-const stkKind = l => l && (l.kind === 'ink' || l.kind === 'text' || l.kind === 'media');
+const stkKind = l => !!(l && l.kind);      // (every layer: drawing, text, picture, shape, wildstyle, 3D frame; all paint through fxPaint)
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
 const stkChanged = () => { fxRev++; propDone(); };
