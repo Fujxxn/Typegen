@@ -130,7 +130,7 @@ function fxBoundsOf(l) {
   if (l === FX_TYPEFACE || !l.kind) return null;
   const bb = isBox(l) ? quadBounds(l) : l.kind === 'ink' ? inkBounds(l) : null;
   if (!bb) return null;
-  let pad = 0.5 + layerReach(l) + (l.growth ? 4 : 0);
+  let pad = 0.5 + layerReach(l) - lmodStackReach(l) + (l.growth ? 4 : 0);      // (Array, Mirror, Solidify make their own room: not padded for, or a long row is worked out smaller, blurred)
   if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0);      // (echoes, overhangs, a background panel)
   return [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
 }
@@ -140,7 +140,9 @@ function fxBoundsOf(l) {
 function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill(l), extraKey = '', bounds = fxBoundsOf(l)) {
   const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1;
   // (the reach is rounded up to 64 px steps, so a size or distance being changed keeps the box, and the passes kept for it)
-  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + fxListReach(a, l), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
+  // (Array, Mirror, Solidify make their own room past what they are given: no padding for them, or a long Array's box would
+  // pass the budget and the whole layer be worked out smaller, blurred)
+  const lists = fxLists(l, scopes), reach = lists.reduce((r, a) => r + (a.length === 1 && lmodOf(a[0].type) ? 0 : fxListReach(a, l)), 0), pad = Math.ceil((reach * k + 2) / 64) * 64;
   // the device box to work on: the view grown by the reach, cut to the layer's own box grown by the reach
   // (Growth as a modifier reads the whole shape: it is not cut to the view, or its parts would change as it is panned)
   const whole = lists.some(a => a.length === 1 && (a[0].type === 'growth' || a[0].type === 'volume' || lmodOf(a[0].type)));      // (Array, Mirror: the whole shape)
@@ -208,7 +210,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur.data = cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data; cur.w = cur.canvas.width; cur.h = cur.canvas.height; }
       let data = cur.data;
       if (look && fillLeft < 1) data = fade();      // (fill fades the content once, before the first pass)
-      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
+      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
       if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null }; }
       if (r && r.later) later = true;      // (Material is being worked out in the background: a quick one is shown, kept no further)
       steps.push(later ? { sig: null } : { sig, cur, ox, oy, fillLeft });

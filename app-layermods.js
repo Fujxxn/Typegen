@@ -31,17 +31,28 @@ const lmodOf = type => (Object.prototype.hasOwnProperty.call(LMOD, type) ? LMOD[
 const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
 
 /* ----- shared ----- */
-// the box of the visible pixels of an RGBA crop, or null
-function lmBox(data, w, h) {
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+// the layer's own axes on the device (unit vectors): x along its width, y along its height, so a turned layer's copies
+// and folds follow it, as Blender's work in the object's own space
+// (a box layer's own turn / slant, tfMat, is drawn inside the layer: it is added to the view's)
+function lmAxes(t, l) {
+  const n = (x, y) => { const q = Math.hypot(x, y) || 1; return [x / q, y / q]; };
+  const A = t ? [t.a, t.b, t.c, t.d] : [1, 0, 0, 1], m = l && isBox(l) && tfOn(l) ? tfMat(l) : [1, 0, 0, 1];
+  return [n(A[0] * m[0] + A[2] * m[1], A[1] * m[0] + A[3] * m[1]), n(A[0] * m[2] + A[2] * m[3], A[1] * m[2] + A[3] * m[3])];
+}
+// the extent of the visible pixels of an RGBA crop along each axis: [[lo, hi] along x, [lo, hi] along y], or null
+function lmExtent(data, w, h, ax) {
+  const e = [[Infinity, -Infinity], [Infinity, -Infinity]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (data[(y * w + x) * 4 + 3] <= 8) continue;
+    for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) for (let i = 0; i < 2; i++) { const u = cx * ax[i][0] + cy * ax[i][1]; if (u < e[i][0]) e[i][0] = u; if (u > e[i][1]) e[i][1] = u; }
+  }
+  return e[0][0] <= e[0][1] ? e : null;
 }
 const LM_MOST = 36e6;      // (device pixels a pass may make)
 // how far a modifier reaches past what it is given (units), from the layer's own size
 function lmodReach(s, l) {
   let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* a guess */ }
-  const W = b ? b[2] - b[0] : 10, H = b ? b[3] - b[1] : 10, v = LMOD[s.type].clean(s.v);
+  const ok = b && b.every(Number.isFinite), W = ok ? b[2] - b[0] : 10, H = ok ? b[3] - b[1] : 10, v = LMOD[s.type].clean(s.v);      // (a text layer not laid out yet has no size: a guess)
   if (s.type === 'array') {
     const n = v.count - 1, r = v.use_relative_offset ? v.relative_offset_displace : [0, 0], c = v.use_constant_offset ? v.constant_offset_displace.map(p => p / Z100) : [0, 0];
     return n * Math.max(Math.abs(r[0] * W + c[0]), Math.abs(r[1] * H + c[1]));
@@ -50,13 +61,17 @@ function lmodReach(s, l) {
   return v.thickness / Z100 * (1 + v.offset) / 2 + 0.2;
 }
 
-/* ----- Array: copies stepped by the shape's size and / or a distance; the first copy in front ----- */
-function lmArray(data, w, h, v, k) {
-  const b = lmBox(data, w, h);
-  if (!b || v.count < 2) return null;
-  const bw = b[2] - b[0], bh = b[3] - b[1], st = [0, 1].map(i => (v.use_relative_offset ? v.relative_offset_displace[i] * (i ? bh : bw) : 0) + (v.use_constant_offset ? v.constant_offset_displace[i] / Z100 * k : 0));
+// the part of a layer's reach that is its Array / Mirror / Solidify modifiers (fxBoundsOf leaves it out)
+const lmodStackReach = l => (l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack.reduce((r, s) => r + (s && s.on !== false && lmodOf(s.type) ? lmodReach(s, l) : 0), 0) : 0);
+
+/* ----- Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front ----- */
+function lmArray(data, w, h, v, k, t, l) {
+  const ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
+  if (!e || v.count < 2) return null;
+  const d = [0, 1].map(i => (v.use_relative_offset ? v.relative_offset_displace[i] * (e[i][1] - e[i][0]) : 0) + (v.use_constant_offset ? v.constant_offset_displace[i] / Z100 * k : 0));
+  const st = [ax[0][0] * d[0] + ax[1][0] * d[1], ax[0][1] * d[0] + ax[1][1] * d[1]];
   let n = v.count;
-  const size = m => [w + Math.abs(st[0]) * (m - 1), h + Math.abs(st[1]) * (m - 1)];
+  const size = m => [Math.ceil(w + Math.abs(st[0]) * (m - 1)), Math.ceil(h + Math.abs(st[1]) * (m - 1))];
   while (n > 2 && size(n)[0] * size(n)[1] > LM_MOST) n--;
   const [W, H] = size(n), ox = st[0] < 0 ? -st[0] * (n - 1) : 0, oy = st[1] < 0 ? -st[1] * (n - 1) : 0;
   const c = stkCanvas(W, H), g = c.getContext('2d'), src = stkFrom(data, w, h);
@@ -64,24 +79,27 @@ function lmArray(data, w, h, v, k) {
   return { canvas: c, ox, oy };
 }
 
-/* ----- Mirror: a flipped copy across X, then Y; the line through the middle of the shape or along an edge ----- */
-function lmMirror(data, w, h, v) {
-  const b = lmBox(data, w, h);
-  if (!b || (!v.use_axis[0] && !v.use_axis[1])) return null;
-  let cur = stkFrom(data, w, h), ox = 0, oy = 0, box = b.slice();
-  for (const ax of [0, 1]) {
-    if (!v.use_axis[ax]) continue;
-    const lo = box[ax], hi = box[ax + 2], L = v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
-    const size = ax ? cur.height : cur.width, a0 = Math.min(0, 2 * L - size), a1 = Math.max(size, 2 * L), shift = -a0;
-    const c = ax ? stkCanvas(cur.width, a1 - a0) : stkCanvas(a1 - a0, cur.height), g = c.getContext('2d');
-    g.drawImage(cur, ax ? 0 : shift, ax ? shift : 0);
-    g.save();
-    if (ax) { g.translate(0, shift + 2 * L); g.scale(1, -1); } else { g.translate(shift + 2 * L, 0); g.scale(-1, 1); }
+/* ----- Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge ----- */
+function lmMirror(data, w, h, v, t, l) {
+  const ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
+  if (!e || (!v.use_axis[0] && !v.use_axis[1])) return null;
+  let cur = stkFrom(data, w, h), ox = 0, oy = 0;
+  for (const i of [0, 1]) {
+    if (!v.use_axis[i]) continue;
+    const [nx, ny] = ax[i], [lo, hi] = e[i], L = v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
+    const M = [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * L * nx, 2 * L * ny];
+    const cw = cur.width, ch = cur.height, pts = [[0, 0], [cw, 0], [0, ch], [cw, ch]];
+    const xs = [], ys = [];
+    for (const [x, y] of pts) { xs.push(x, M[0] * x + M[2] * y + M[4]); ys.push(y, M[1] * x + M[3] * y + M[5]); }
+    const sx = -Math.floor(Math.min(...xs)), sy = -Math.floor(Math.min(...ys));
+    const c = stkCanvas(Math.ceil(Math.max(...xs)) + sx, Math.ceil(Math.max(...ys)) + sy), g = c.getContext('2d');
+    g.drawImage(cur, sx, sy);
+    g.setTransform(M[0], M[1], M[2], M[3], M[4] + sx, M[5] + sy);
     g.drawImage(cur, 0, 0);
-    g.restore();
-    const lo2 = Math.min(lo, 2 * L - hi) + shift, hi2 = Math.max(hi, 2 * L - lo) + shift;
-    box[ax] = lo2; box[ax + 2] = hi2;
-    if (ax) oy += shift; else ox += shift;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    ox += sx; oy += sy;
+    for (const j of [0, 1]) { const sh = sx * ax[j][0] + sy * ax[j][1]; e[j][0] += sh; e[j][1] += sh; }      // (the shape moved with the canvas)
+    if (i === 0) { const [a, b] = [e[0][0], e[0][1]]; e[0] = [Math.min(a, 2 * (L + sx * nx + sy * ny) - b), Math.max(b, 2 * (L + sx * nx + sy * ny) - a)]; }
     cur = c;
   }
   return { canvas: cur, ox, oy };
@@ -146,10 +164,10 @@ function lmSolidify(data, w, h, v, k) {
 }
 
 /* ---------------- the stack's hooks (app-stack.js, app-fx.js, app.js) ---------------- */
-function lmodPass(data, w, h, s, k) {
+function lmodPass(data, w, h, s, k, t, l) {
   const v = LMOD[s.type].clean(s.v);
-  if (s.type === 'array') return lmArray(data, w, h, v, k);
-  if (s.type === 'mirror') return lmMirror(data, w, h, v);
+  if (s.type === 'array') return lmArray(data, w, h, v, k, t, l);
+  if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l);
   return stkMemo('solidify|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data), () => lmSolidify(data, w, h, v, k));
 }
 // the card's controls

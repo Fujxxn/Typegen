@@ -189,7 +189,7 @@ const stkCanvas = (w, h) => { const c = document.createElement('canvas'); c.widt
 const stkFrom = (data, w, h) => { const c = stkCanvas(w, h); c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); return c; };
 // one modifier pass over an RGBA crop (k: device px per unit) -> { canvas, ox, oy } (where the crop's corner landed), or null;
 // later: true for a quick Material shown while the real one is worked out in the background (stkMatLater)
-function stkLookPass(data, w, h, s, k, l, forExport) {
+function stkLookPass(data, w, h, s, k, l, forExport, t) {
   if (s.type === 'adj') {
     const a = { ...ADJ_DEF, ...s.a }, f = filterOf({ adj: a }, k);
     if (f === 'none') return null;
@@ -199,7 +199,7 @@ function stkLookPass(data, w, h, s, k, l, forExport) {
     return { canvas: c, ox: pad, oy: pad };
   }
   if (s.type === 'volume') return volPass(data, w, h, s, k, l);
-  if (lmodOf(s.type)) return lmodPass(data, w, h, s, k);
+  if (lmodOf(s.type)) return lmodPass(data, w, h, s, k, t, l);
   if (s.type !== 'material' && s.type !== 'growth') return null;
   const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
   if (s.type === 'material' && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {

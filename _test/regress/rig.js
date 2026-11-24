@@ -2192,6 +2192,27 @@
       const solid = look(0);
       need(solid.w > ink3.w * 0.8 && solid.n > ink3.n * 0.9, 'a Volume under the Array did not extrude the row: ' + JSON.stringify([ink3, solid]));
       res.solid = solid;
+      // drawn sharp on screen: a long Array is worked out at full size (its reach used to pad the work box past the pixel budget,
+      // so the whole row was made smaller and stretched, blurred); and its copies step along a turned layer's own axis
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'yes', design: { active: 'Lm3', bg: '#ffffff', layers: [{ id: 'Lm3', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#0000ff', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        { const cv = $('#cv'), r = cv.getBoundingClientRect(); zoomToLayer(T.design.layers[0]); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.25); T.refresh(); await wait(60); }
+        const yl = () => T.design.layers.find(l => l.id === 'Lm3');
+        const screen = () => { T.refresh(); const cv = $('#cv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0, grey = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+          for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const k = (y * cv.width + x) * 4, R = d[k], G = d[k + 1], B = d[k + 2];      // (the word is pure blue on white: grey rulers and grid are not it)
+            if (B < 230 || Math.abs(R - G) > 12 || R > 225) continue;
+            if (R < 40) { dark++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; } else grey++; }
+          const mx = sx / dark, my = sy / dark, cxx = sxx / dark - mx * mx, cyy = syy / dark - my * my, cxy = sxy / dark - mx * my;
+          return { dark, soft: grey / Math.max(1, dark), angle: 0.5 * Math.atan2(2 * cxy, cxx - cyy) * 180 / Math.PI }; };
+        const one = screen();
+        stkMake(yl()).push({ type: 'array', on: true, v: { count: 13 } }); T.refresh(); await wait(80);
+        const row = screen();
+        need(row.dark > one.dark * 2.5 && row.soft < one.soft * 1.3, 'a 13-copy Array is drawn blurred: edge pixels per ink pixel ' + one.soft.toFixed(3) + ' alone, ' + row.soft.toFixed(3) + ' in the row; ink ' + one.dark + ' alone, ' + row.dark + ' in the row');
+        stkMake(yl())[0].v.count = 3; yl().rot = 20; T.refresh(); await wait(80);
+        const turned = screen();
+        need(Math.abs(Math.abs(turned.angle) - 20) < 4, 'the copies of a layer turned 20° do not follow its turn: the row runs at ' + turned.angle.toFixed(1) + '°');
+        res.sharp = { one: +one.soft.toFixed(3), row: +row.soft.toFixed(3), angle: +turned.angle.toFixed(1) };
+      }
       res.ok = true;
     } else if (scene === 'volume-type') {
       // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
