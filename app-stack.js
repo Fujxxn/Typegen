@@ -35,7 +35,8 @@ const STK_SHELVES = [
   ['Shadows', ['dropShadow', 'innerShadow']],
   ['Glow & sheen', ['outerGlow', 'innerGlow', 'satin']],
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
-  ['Generate', ['array', 'mirror', 'solidify']],
+  ['Generate', ['array', 'mirror', 'screw', 'solidify', 'build', 'remesh', 'subsurf', 'decimate', 'weld', 'wireframe']],
+  ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode']],
   ['Surface', ['material', 'growth', 'volume']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
@@ -415,7 +416,7 @@ function stkLibOpen(l) {
         tip = it.name + (have ? ': already on this layer, click to edit it' : '') + ' (one per layer, applied before the stack; edited in the Layer Style window)';
         run = () => { stkLibClose(); if (!it.has(l)) { checkpoint(); it.add(l); stkChanged(); } stkWindow(l, { kind: 'item', key: it.key }); };
       } else {
-        name = stkTypeName(id); icon = id; words = FX_WORDS[id]; tip = name + ': added to the bottom of the stack, over everything above it';
+        name = stkTypeName(id); icon = id; words = FX_WORDS[id] || (lmodOf(id) && lmodOf(id).words); tip = name + ': added to the bottom of the stack, over everything above it';
         run = () => { stkLibClose(); checkpoint(); stkMake(l).push(stkNew(id)); stkChanged(); stkShow(l, stkOf(l).length - 1); };
       }
       const t = mk('button', { type: 'button', className: 'stk-tile' + (have ? ' have' : ''), title: tip, innerHTML: stkSvg(icon) });

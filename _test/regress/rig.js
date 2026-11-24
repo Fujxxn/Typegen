@@ -2504,7 +2504,7 @@
       // for the screenshot: the Add modifier menu open over the stack
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
-      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 8 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 9 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
     } else if (scene === 'wild') {
       // wildstyle pieces (app-wild.js, wildstyle.js): File › New wildstyle piece makes a box layer that paints; its settings
       // survive a save and reopen; colours / parts / variation change it as one undo step each; a copy is its own; SVG out

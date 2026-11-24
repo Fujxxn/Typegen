@@ -53,6 +53,7 @@ const LM_MOST = 36e6;      // (device pixels a pass may make)
 function lmodReach(s, l) {
   let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* a guess */ }
   const ok = b && b.every(Number.isFinite), W = ok ? b[2] - b[0] : 10, H = ok ? b[3] - b[1] : 10, v = LMOD[s.type].clean(s.v);      // (a text layer not laid out yet has no size: a guess)
+  if (LMOD[s.type].reach) return LMOD[s.type].reach(v, W, H);      // (the modifiers of app-layermods-blender.js)
   if (s.type === 'array') {
     const n = v.count - 1, r = v.use_relative_offset ? v.relative_offset_displace : [0, 0], c = v.use_constant_offset ? v.constant_offset_displace.map(p => p / Z100) : [0, 0];
     return n * Math.max(Math.abs(r[0] * W + c[0]), Math.abs(r[1] * H + c[1]));
@@ -218,6 +219,10 @@ function lmSolidify(data, w, h, v, k) {
 /* ---------------- the stack's hooks (app-stack.js, app-fx.js, app.js) ---------------- */
 function lmodPass(data, w, h, s, k, t, l) {
   const v = LMOD[s.type].clean(s.v);
+  if (LMOD[s.type].pass) {      // (the modifiers of app-layermods-blender.js: kept by what they were given, as Solidify)
+    const ax = lmAxes(t, l).flat().map(x => x.toFixed(3)).join(',');
+    return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
+  }
   if (s.type === 'array') return lmArray(data, w, h, v, k, t, l);
   if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l);
   return stkMemo('solidify|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data), () => lmSolidify(data, w, h, v, k));
@@ -228,6 +233,7 @@ function lmodRows(l, s) {
   const v = s.v, live = () => { fxRev++; }, redo = () => { stkChanged(); stkFill(); };
   const tog = (icon, title, get, set) => pToggle(icon, title, get, x => { set(x); fxRev++; redo(); });
   const XY = ['X: across', 'Y: down'];
+  if (LMOD[s.type].rows) return LMOD[s.type].rows(v, { live, redo, tog });
   if (s.type === 'array') return [
     pSlider('leading', 'Count: how many copies, the shape included', 1, 50, 1, () => v.count, x => { v.count = Math.round(x); live(); }, x => String(Math.round(x))),
     pRow('size', 'Relative offset: each copy steps by the shape\'s own size',
