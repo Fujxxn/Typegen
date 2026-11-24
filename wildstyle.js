@@ -381,7 +381,7 @@ function TGWildFactory() {
   // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
   // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
   const PALETTES = {
-    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.035, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
+    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
     acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.02, swoosh: '#000000' },
     chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.014 },
   };
@@ -558,6 +558,36 @@ function TGWildFactory() {
     return out.concat(right.reverse());
   }
 
+  // A blade along the drawn path: the run resampled evenly by length and smoothed (passes: how much; the ends stay where
+  // they were drawn), its half-width the measured wedge along its length (a mouse) or the pen's smoothed pressure (a pen,
+  // pen: true), h at its widest; a needle of length tip past its end, along the path's last direction. A straight run
+  // gives a straight wedge, a curved one a curved blade (a scythe, a C-hook): the shard is what the hand drew.
+  function blade(run, prs, h, passes, tip, pen) {
+    const cum = [0];
+    for (let k = 1; k < run.length; k++) cum.push(cum[k - 1] + len(sub(run[k], run[k - 1])));
+    const L = cum[cum.length - 1];
+    if (L < 1e-9) return null;
+    const M = Math.max(8, Math.min(96, Math.round(L / Math.max(1e-6, h * 0.5))));
+    let pts = [], ps = [];
+    for (let m = 0, j = 0; m <= M; m++) {      // evenly along it
+      const at = L * m / M;
+      while (j < run.length - 2 && cum[j + 1] < at) j++;
+      const f = cum[j + 1] > cum[j] ? (at - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+      pts.push(lerp(run[j], run[j + 1], Math.max(0, Math.min(1, f)))); ps.push(prs[j] + (prs[j + 1] - prs[j]) * Math.max(0, Math.min(1, f)));
+    }
+    for (let k = 0; k < passes; k++) {      // smoothed: a shaky hand gives a clean edge
+      pts = pts.map((c, i) => (i === 0 || i === M ? c : mul(add(add(pts[i - 1], mul(c, 2)), pts[i + 1]), 0.25)));
+      ps = ps.map((v, i) => (i === 0 || i === M ? v : (ps[i - 1] + 2 * v + ps[i + 1]) / 4));
+    }
+    const top = Math.max(...ps) || 1, hw = pts.map((_, m) => h * (pen ? ps[m] / top : wedgeAt(m / M)));
+    const left = [], right = [];
+    pts.forEach((c, m) => {
+      const a = pts[Math.max(0, m - 1)], b = pts[Math.min(M, m + 1)], u = unit(sub(b, a)), n = [-u[1], u[0]];
+      left.push(add(c, mul(n, hw[m]))); right.push(sub(c, mul(n, hw[m])));
+    });
+    const end = unit(sub(pts[M], pts[Math.max(0, M - 2)])), mid = mul(add(left[M], right[M]), 0.5);
+    return tip > 0 ? left.concat([add(mid, mul(end, tip))], right.reverse()) : left.concat(right.reverse());
+  }
   // A shard along the pen's own path: at each point its half-width (hw[k]), across the path's direction there.
   function ribbon(pts, hw) {
     const left = [], right = [];
@@ -652,7 +682,7 @@ function TGWildFactory() {
           if (!q || !q.pts || q.pts.length < 2) return;
           // the straight runs between the line's corners (detail 0: every point is a corner)
           const pen = !!(q.pr && q.pr.length > 2 && Math.max(...q.pr) > Math.min(...q.pr) * 1.15);      // a pen: the pressure changes along it
-          const idx = pen ? sharpTurns(q.pts, w) : p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;      // (a pen's line is cut only where it turns sharply: a curved blade stays one shard)
+          const idx = p.shape !== 'bar' ? sharpTurns(q.pts, w) : p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;      // (a line is cut only where it turns sharply: a curve stays one blade; the bar cuts straight runs)
           for (let i = 0; i < n - 1; i++) {
             const P = pts[i], Q = pts[i + 1];
             if (len(sub(Q, P)) < 1e-6) continue;
@@ -669,8 +699,10 @@ function TGWildFactory() {
             const join = hh => ({ kind: 'slash', ext: hh * 1.0 });
             if (p.shape !== 'bar') {      // the wedge: fat at the run's start, a needle at its end (one per run; hooks below)
               const sideK = (r() * 2 - 1) * (p.lop || 0), cut = (r() * 2 - 1) * (p.cut || 0), tipL = last ? w * p.spikes * range(r, 0.3, 0.8) : h * 0.6;
-              const run = q.pts.slice(idx[i], idx[i + 1] + 1);
-              const poly = felt ? ribbon(run, run.map((_, k) => h * Math.max(0, (q.pr[idx[i] + k] || 0)) / prMax)) : wedge(P, Q, h, sideK, cut, tipL, prof), u = unit(sub(Q, P));      // (with a pen: along its path, at its width)
+              const run = q.pts.slice(idx[i], idx[i + 1] + 1), runPr = run.map((_, k) => Math.max(0, (q.pr && q.pr[idx[i] + k]) || 1));
+              const poly = blade(run, runPr, h, Math.round(p.detail * 3), felt ? 0 : tipL, felt);      // (the blade along what was drawn)
+              if (!poly) continue;
+              const u = unit(sub(run[Math.min(run.length - 1, 3)], run[0]));
               if (p.part > 0 && faces.length) contours.push(...parting(poly, faces, p.part * w));      // (the line first: B's face goes over it below)
               contours.push(toContour(cw(poly)));
               faces.push(poly);

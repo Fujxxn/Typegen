@@ -72,7 +72,7 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru', 'wildLook'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru', 'wildLook', 'wildParts'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
@@ -321,7 +321,8 @@ function cleanLook(l, out) {
   if (bh && typeof bh === 'object' && typeof bh.layer === 'string' && /^[\w-]{1,40}$/.test(bh.layer))
     out.behind = { layer: bh.layer, near: n(bh.near, 0, 1, 1), far: n(bh.far, 0, 1, 0.5), feather: n(bh.feather, 0, 0.5, 0.05), on: bh.on !== false };
   if (l.depthOff === true) out.depthOff = true;
-  if (['ink', 'acid', 'chrome'].includes(l.wildLook)) out.wildLook = l.wildLook;      // (a drawing layer's Wildstyle look, app-wild.js)      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)
+  if (['ink', 'acid', 'chrome'].includes(l.wildLook)) out.wildLook = l.wildLook;      // (a drawing layer's Wildstyle look, app-wild.js)
+  if (l.wildParts && typeof l.wildParts === 'object') { const wp = {}; for (const k of ['flares', 'slabs', 'cuts', 'halo']) if (l.wildParts[k] === false) wp[k] = false; if (Object.keys(wp).length) out.wildParts = wp; }      // (the look's parts turned off)      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)
   const pl = l.plane;                    // laid on a photo's surface (app-depthfx.js)
   if (pl && typeof pl === 'object' && typeof pl.layer === 'string' && /^[\w-]{1,40}$/.test(pl.layer) && pl.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+pl.plane[k]))) {
     out.plane = { layer: pl.layer, plane: { a: n(pl.plane.a, -50, 50, 0), b: n(pl.plane.b, -50, 50, 0), c: n(pl.plane.c, -50, 50, 0) }, occlude: !!pl.occlude };

@@ -2720,14 +2720,15 @@
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
       need(document.querySelectorAll('.stk-lib .stk-shelf').length === 9 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
-    } else if (scene === 'wildref' || scene === 'wildref-spines') {      // (-spines: wild_spines.py's centre-line strokes)
+    } else if (scene === 'wildref' || scene === 'wildref-spines' || scene === 'wildref-mouse') {      // (-spines: wild_spines.py's centre-line strokes; -mouse: the same with even pressure, each stroke only its own size, as a mouse draws)
       // the reference redrawn IN THE APP: every shard measured from references/wildstyle/ (training-data/wildstyle/ref-strokes.js,
       // _test/measure/wild_shards.py) as one Wildstyle stroke with its measured pressure, on a design drawing layer, rim on;
       // the view fitted so the screenshot can be set beside the reference. ?ui=wildref needs that file (not versioned)
       const need = (ok, msg) => { if (!ok) throw new Error('wildref: ' + msg); };
-      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'training-data/wildstyle/' + (scene === 'wildref-spines' ? 'ref-spines.js' : 'ref-strokes.js') + '?t=' + Date.now(); sc.onload = ok; sc.onerror = () => no(new Error('wildref: no training-data/wildstyle/ref-strokes.js (run python _test/measure/wild_shards.py)')); document.head.appendChild(sc); });
+      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'training-data/wildstyle/' + (scene !== 'wildref' ? 'ref-spines.js' : 'ref-strokes.js') + '?t=' + Date.now(); sc.onload = ok; sc.onerror = () => no(new Error('wildref: no training-data/wildstyle/ref-strokes.js (run python _test/measure/wild_shards.py)')); document.head.appendChild(sc); });
       const R = window.REF_STROKES, k = 0.1, w = 1;      // (reference px x 0.1 = units; the brush's widest = 1.6 w, so pressure = width / 1.6)
-      const strokes = R.strokes.map((st, i) => ({ w, s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]), pr: (st.wid || st.pts.map(() => st.w)).map(v => Math.max(0.05, Math.min(3, v * k * (scene === 'wildref-spines' ? 1.15 : 1) / (1.6 * w)))) }));      // (centre lines: widths x 1.15, wild_redraw.py's best)
+      const mouse = scene === 'wildref-mouse';
+      const strokes = R.strokes.map((st, i) => mouse ? { w: Math.max(0.05, st.w * k * 1.15 / 1.6), s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]) } : ({ w, s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]), pr: (st.wid || st.pts.map(() => st.w)).map(v => Math.max(0.05, Math.min(3, v * k * (scene === 'wildref-spines' ? 1.15 : 1) / (1.6 * w)))) }));      // (centre lines: widths x 1.15, wild_redraw.py's best)
       const proj = { app: 'typegen', version: 1, name: 'wildref', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lr', bg: '#ffffff', layers: [
         { id: 'Lr', kind: 'ink', name: 'Reference redrawn', visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(200);

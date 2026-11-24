@@ -114,7 +114,7 @@ const WILD_INK_KEPT = new WeakMap();
 // The layer as a TGWild piece: every Wildstyle stroke's shards, in drawing order, in em (one letter height), with the
 // block and hatching worked out by wildstyle.js; kept until the strokes or the look change.
 function wildInkPiece(l) {
-  const key = JSON.stringify([l.wildLook, l.strokes, (font.brushes || []).filter(b => b.id === 'wildstyle')]), kept = WILD_INK_KEPT.get(l);
+  const key = JSON.stringify([l.wildLook, l.wildParts, l.strokes, (font.brushes || []).filter(b => b.id === 'wildstyle')]), kept = WILD_INK_KEPT.get(l);
   if (kept && kept.key === key) return kept;
   const B = Locks.live(), brush = font.brushes.find(b => b.id === 'wildstyle'), node = brush && brush.nodes.find(n => n.type === 'wildShards');
   const polys = [], widths = [];
@@ -134,16 +134,41 @@ function wildInkPiece(l) {
   }
   if (!polys.length) { const out = { key, ops: [], s: 1 }; WILD_INK_KEPT.set(l, out); return out; }
   widths.sort((a, b) => a - b);
-  const em = Math.max(1e-3, widths[widths.length >> 1] * WILD_EM);
-  const pc = { text: '', plane: true, blades: polys.map(P => ({ poly: P.map(q => [q[0] / em, q[1] / em]) })) };      // (plane: all blocks behind all faces, as an extruded piece)
-  TGWild.STAGES.extrude(pc, { angle: 78, depth: 0.15 });
-  TGWild.STAGES.hatch(pc, {}, TGWild.rng(0x5eed + polys.length));
+  // em, one letter's height: from the shards' width at the reference's ratio, but never more than the reference's share of
+  // the drawing's own height (0.6 of its black): thin bars drawn tall must not get a block deeper than their letters
+  let y0 = Infinity, y1 = -Infinity;
+  for (const P of polys) for (const q of P) { if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+  const em = Math.max(1e-3, Math.min(widths[widths.length >> 1] * WILD_EM, (y1 - y0) * 0.6));
+  const pc = { text: '', plane: true, blades: polys.map(P => wildAxis(P.map(q => [q[0] / em, q[1] / em]))) };      // (plane: all blocks behind all faces, as an extruded piece)
+  // the piece's own parts round what was drawn (wildstyle.js's stages, each seeded from the drawing): long spikes off the
+  // sides and arrows off the top, bars behind, white cut lines inside the shards, the halo; then the block and hatching
+  const seed = polys.length * 7919 + Math.round(em * 1000);
+  const parts = l.wildParts || {};
+  if (parts.flares !== false) TGWild.STAGES.flares(pc, {}, TGWild.rng(seed + 1));
+  if (parts.slabs !== false) TGWild.STAGES.slabs(pc, { count: 5 }, TGWild.rng(seed + 2));
+  if (parts.cuts !== false) TGWild.STAGES.cuts(pc, {}, TGWild.rng(seed + 3));
+  if (parts.halo !== false) TGWild.STAGES.halo(pc, {}, TGWild.rng(seed + 4));
+  TGWild.STAGES.extrude(pc, { angle: 78, depth: 0.1 });      // (the reference's block: nearly straight down, a tenth of a letter deep)
+  TGWild.STAGES.hatch(pc, {}, TGWild.rng(seed + 5));
   let b = [Infinity, Infinity, -Infinity, -Infinity];
   for (const P of TGWild.silhouette(pc)) for (const q of P) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+  if (pc.halo) { const h = pc.halo; b = [Math.min(b[0], h.cx - h.rx), Math.min(b[1], h.cy - h.ry), Math.max(b[2], h.cx + h.rx), Math.max(b[3], h.cy + h.ry)]; }      // (the halo floats above)
   pc.bounds = b;
-  const out = { key, ops: TGWild.paint(pc, l.wildLook, { passes: ['rim', 'body'] }), s: em };
+  const pal = TGWild.PALETTES[l.wildLook] || TGWild.PALETTES.ink, pad = (pal.rimW || 0) + (pal.rimLineW || 0);      // (the rim reaches past the silhouette)
+  const out = { key, ops: TGWild.paint(pc, l.wildLook, { passes: ['rim', 'slab', 'body', 'cuts', 'halo'] }), s: em, bounds: [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad] };
   WILD_INK_KEPT.set(l, out);
   return out;
+}
+// A shard as the piece's stages see a blade: its outline and its long axis (P to Q through its middle), the direction
+// across it (n) and half its width (hs, he), found from the outline alone (its longest direction).
+function wildAxis(poly) {
+  let cx = 0, cy = 0; for (const q of poly) { cx += q[0]; cy += q[1]; } cx /= poly.length; cy /= poly.length;
+  let xx = 0, xy = 0, yy = 0; for (const q of poly) { const dx = q[0] - cx, dy = q[1] - cy; xx += dx * dx; xy += dx * dy; yy += dy * dy; }
+  const a = 0.5 * Math.atan2(2 * xy, xx - yy), u = [Math.cos(a), Math.sin(a)], n = [-u[1], u[0]];
+  let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity;
+  for (const q of poly) { const s = (q[0] - cx) * u[0] + (q[1] - cy) * u[1], t = (q[0] - cx) * n[0] + (q[1] - cy) * n[1]; s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
+  const hw = (t1 - t0) / 2;
+  return { poly, P: [cx + u[0] * s0, cy + u[1] * s0], Q: [cx + u[0] * s1, cy + u[1] * s1], u, n, hs: hw, he: hw };
 }
 // Painted into c in the layer's units (from paintLayer, in place of the plain ink fill).
 function wildLookPaint(c, l) {
@@ -151,6 +176,21 @@ function wildLookPaint(c, l) {
   TGWild.draw(c, ops, { s, x: 0, y: 0 });
   const rest = (l.strokes || []).filter(st => st.brush !== 'wildstyle');      // other brushes' strokes: plain ink, on top
   if (rest.length) { const p = new Path2D(toD(buildContours({ ...l, strokes: rest }))); c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
+}
+// The look's parts round what was drawn (l.wildParts[key] = false turns one off; saved)
+const WILD_LOOK_PARTS = [['flares', 'Spikes and arrows'], ['slabs', 'Bars behind'], ['cuts', 'Cut lines'], ['halo', 'Halo']];
+function setWildPart(l, k) {
+  if (!l || l.kind !== 'ink') return;
+  checkpoint();
+  const wp = { ...(l.wildParts || {}) };
+  if (wp[k] === false) delete wp[k]; else wp[k] = false;
+  if (Object.keys(wp).length) l.wildParts = wp; else delete l.wildParts;
+  draw(); scheduleSave(); renderLayers();
+}
+// [x0, y0, x1, y1] of everything the look paints (rim and spikes included), in the layer's units, or null
+function wildLookBounds(l) {
+  const k = wildInkPiece(l);
+  return k.bounds ? k.bounds.map(v => v * k.s) : null;
 }
 function setWildLook(l, look) {
   if (!l || l.kind !== 'ink') return;
