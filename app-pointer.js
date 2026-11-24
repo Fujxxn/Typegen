@@ -495,7 +495,7 @@ cv.addEventListener('pointerdown', e => {
       if (bid && wingOf(bid)) { const sty = BR.wingStyleOf(BR.paramsOf(BR.wingNode(wingOf(bid))), st.kind || ''); if (sty) st.sty = sty; }   // the look in hand stays with the stroke
       if (bid && flowOf(bid) && preciseOn()) st.pc = 1;                                                           // Precise: this stroke stays where it is drawn
       else if (bid && flowOf(bid) && sigilSty() && (!st.kind || st.kind === 'body' || st.kind === 'spindle')) st.sty = sigilSty();   // the style in hand stays with the stroke
-      if (bid && ribOf(bid)) st.sty = ui.ribStyle + (ui.ribMeet === 'weave' || ui.ribMeet === 'blend' ? '|' + ui.ribMeet : '');   // (and, after a bar, how it meets other strokes when that is not left to the brush)
+      if (bid && ribOf(bid)) st.sty = ribSty();   // (and, after a bar, how it meets other strokes when that is not left to the brush)
       // Ribcage: the style in hand (claws / spines / bands) stays with the stroke
       if (bid && wingOf(bid) && (ui.neg || e.altKey || st.kind === 'vents') && st.kind !== 'carve' && st.kind !== 'web') st.neg = 1;   // (vents are always cut out)         // Cut is on, or Alt is held: this piece is taken away instead of added
       g.strokes.push(st);

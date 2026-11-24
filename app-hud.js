@@ -361,10 +361,10 @@ function sigilHudOpen(sub) {
 function ribHudOpen(sub) {
   if (tool !== 'brush' || !ui.nib.startsWith('brush:') || !ribOf(ui.nib.slice(6))) return false;
   const keys = 'scroll to switch<br><kbd>Tab</kbd> style &nbsp; <kbd>Shift</kbd><kbd>Tab</kbd> mode', bid = ui.nib.slice(6);
-  if (!sub) wingHud = { key: 'rib', title: 'Ribcage style', list: RIB_STYLES, g: 'rib', keys,
-    preview: (cvs, id) => ribPreview(cvs, id === 'loop' ? ui.ribLoop : id), idx: ribIsLoop(ui.ribStyle) ? 0 : 1, pick: id => { ui.ribStyle = id === 'loop' ? ui.ribLoop : id; } };
-  else if (ribIsLoop(ui.ribStyle)) wingHud = { key: 'ribmode', title: 'Loop mode', list: RIB_LOOP_MODES, g: 'rib', keys, preview: ribPreview,
-    idx: Math.max(0, RIB_LOOP_MODES.findIndex(x => x[0] === ui.ribStyle)), pick: id => { ui.ribStyle = ui.ribLoop = id; } };
+  if (!sub) wingHud = { key: 'rib', title: 'Ribcage spine', list: RIB_STYLES, g: 'rib', keys,
+    preview: (cvs, id) => ribPreview(cvs, id === 'bands' ? 'bands' : RW.styFor(+id.slice(1), ui.ribRib)), idx: Math.max(0, RIB_STYLES.findIndex(x => x[0] === ribCur())), pick: ribPick };
+  else if (ribIsLoop(ui.ribStyle)) wingHud = { key: 'ribmode', title: 'Ribs', list: RIB_RIBS, g: 'rib', keys, preview: (cvs, id) => ribPreview(cvs, RW.styFor(ui.ribCol, +id.slice(1))),
+    idx: ui.ribRib, pick: id => { ui.ribRib = +id.slice(1) || 0; } };
   else wingHud = { key: 'ribmode', title: 'Bands mode', list: [['', 'No modes', 'Bands has no modes. Press Shift for the styles.', '']], g: 'rib', keys,
     preview: cvs => ribPreview(cvs, 'bands'), idx: 0, pick: () => {} };
   wingHud.cats = [['rib', 'Style', () => ribHudOpen(false)], ['ribmode', 'Mode', () => ribHudOpen(true)]];

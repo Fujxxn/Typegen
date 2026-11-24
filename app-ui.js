@@ -211,9 +211,7 @@ document.addEventListener('click', e => { if (!e.detail) return; const b = e.tar
 function ribOf(bid) { const b = font.brushes.find(x => x.id === bid); return !!(b && b.nodes.some(n => n.type === 'ribs')); }
 function ribMenuItems() {
   return [
-    { label: 'Ribcage loop: Claw (ribs, hanging claws, holed spine)', checked: ui.ribStyle === 'claws', run: () => { ui.ribStyle = ui.ribLoop = 'claws'; setTool('brush'); } },
-    { label: 'Ribcage loop: Ribbed (the reference\'s ribbed spine, sharp clean arcs)', checked: ui.ribStyle === 'spines', run: () => { ui.ribStyle = ui.ribLoop = 'spines'; setTool('brush'); } },
-    { label: 'Ribcage loop: Mixed (claws and sharp arcs together)', checked: ui.ribStyle === 'mixed', run: () => { ui.ribStyle = ui.ribLoop = 'mixed'; setTool('brush'); } },
+    { label: 'Ribcage: Ribwork (3D bones; hold Tab for the spine, Shift + Tab for the ribs)', checked: ribIsLoop(ui.ribStyle), run: () => { ui.ribStyle = 'ribwork'; setTool('brush'); } },
     { label: 'Ribcage style: bands (slanted stripes, frayed start)', checked: ui.ribStyle === 'bands', run: () => { ui.ribStyle = 'bands'; setTool('brush'); } },
     // how the next strokes meet what they touch (bands and spines): left to the brush, or always one way
     { label: 'Ribcage crossings: automatic (weave where strokes cross, blend where they run together)', checked: ui.ribMeet === 'auto', run: () => { ui.ribMeet = 'auto'; setTool('brush'); } },

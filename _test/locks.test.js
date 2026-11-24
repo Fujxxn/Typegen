@@ -132,7 +132,7 @@ test('keyOf: brushes without styles, Cyber sigil styles, Ribcage styles', () => 
 test('allKeys: one key per plain brush, every sigil and rib style', () => {
   const B = BRUSHES(), keys = Locks.allKeys(B);
   const sig = ['blade', 'precise', 'thorn', 'scroll', 'web', 'bramble', 'spire', 'marble', 'snap'].map(s => 'cybersigil|' + s);
-  const rib = ['claws', 'bands', 'spines', 'mixed'].map(s => 'ribcage|' + s);
+  const rib = ['claws', 'bands', 'spines', 'mixed', 'ribwork'].map(s => 'ribcage|' + s);
   for (const k of [...sig, ...rib, 'liquid', 'signscript', 'sigil', 'ironwork', 'wingblade', 'outlinesketch', 'pencil', 'dotmatrix']) assert.ok(keys.includes(k), k);
   assert.ok(!keys.includes('cybersigil') && !keys.includes('ribcage'), 'styled brushes have no bare key');
   assert.strictEqual(new Set(keys).size, keys.length, 'no duplicates');

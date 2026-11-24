@@ -122,6 +122,9 @@ window.TGLocks = function () {
     try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ }
     try { if (e && typeof window !== 'undefined' && window.TGGeoNodes) window.TGGeoNodes.install(e); } catch (x) { /* the engine's own nodes still draw */ }
     try { if (e && typeof window !== 'undefined' && window.TGWild) window.TGWild.install(e); } catch (x) { /* the Wildstyle brush's nodes (wildstyle.js) are missing: it draws nothing */ }
+    // Ribwork (ribwork.js) adds its node and routes Ribcage's Loop strokes (any style but Bands) through it, in every
+    // engine, frozen ones too: the user chose to have old Ribcage strokes redraw as Ribwork.
+    try { if (e && typeof window !== 'undefined' && window.TGRibwork) window.TGRibwork.install(e); } catch (x) { /* Ribcage keeps its old look */ }
     return e;
   };
   function build(spec) {
@@ -140,7 +143,7 @@ window.TGLocks = function () {
   function _setLiveForTest(e) { LIVE_TEST = e || null; }
 
   /* ---------- lock keys ---------- */
-  const RIB_STYLES = ['claws', 'bands', 'spines', 'mixed'];
+  const RIB_STYLES = ['claws', 'bands', 'spines', 'mixed', 'ribwork'];
   let getFont = () => null, RIB_DEFAULT = 'claws', ON_LOADED = null;
   function attach(fn, opts) {
     getFont = typeof fn === 'function' ? fn : () => fn;

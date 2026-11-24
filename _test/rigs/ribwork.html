@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Ribwork rig: one stroke drawn by Ribwork's own canvas painting (left) and as the traced Typegen ink ribwork.js hands
+     the engine (right), to check the trace keeps the look. Opens from file:// or the site:
+     _test/rigs/ribwork.html?cf=0&rf=8&seed=7&w=1.6 (headless: msedge --headless --screenshot=out.png --window-size=1400,700 <url>) -->
+<html><head><meta charset="utf-8"><title>Ribwork rig</title>
+<style>body{margin:0;background:#fff;font:12px sans-serif}canvas{display:inline-block;border-right:1px solid #ccc}</style></head>
+<body><canvas id="a" width="700" height="660"></canvas><canvas id="b" width="700" height="660"></canvas>
+<script src="../../ribwork.js"></script>
+<script>
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const opt = { seed: num('seed', 7), cf: num('cf', 0), rf: num('rf', 8), spacing: 100, curl: 68, twist: 62, taper: 53, line: num('line', 1), tail: q.get('tail') || 'twin' };
+const w = num('w', 1.6), S = 55;
+// a coil like Ribwork's demo, in em-ish units
+const pts = [], pr = [];
+for (let i = 0; i <= 120; i++) { const t = i / 120, a = -0.4 + t * 4.2; pts.push([6 + Math.cos(a) * (4.6 - 2.4 * t), 5.6 + Math.sin(a) * (4.2 - 2.2 * t)]); pr.push(1); }
+const R = TGRibwork;
+// left: Ribwork's own painting (stroke, then white non-zero fill, joint by joint)
+{ const g = a.getContext('2d'), { out, k } = R.parts(pts, pr, w, opt); g.setTransform(S / k, 0, 0, S / k, 0, 0);
+  for (const b of out) { g.beginPath(); for (const p of b.polygons) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); }
+    g.strokeStyle = '#4c4946'; g.lineWidth = b.ink * 2; g.lineJoin = 'round'; g.stroke(); g.fillStyle = 'white'; g.fill('nonzero'); } }
+// right: the traced ink (one colour, non-zero), as the engine gets it
+{ const g = b.getContext('2d'), t0 = performance.now(), r = R.strokeInk(pts, pr, w, opt), ms = performance.now() - t0;
+  g.setTransform(S, 0, 0, S, 0, 0); const path = new Path2D();
+  for (const c of r.pen) { for (const s of c) s[0] === 'M' ? path.moveTo(s[1], s[2]) : path.lineTo(s[1], s[2]); path.closePath(); }
+  g.fillStyle = '#4c4946'; g.fill(path, 'nonzero');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#c00'; g.fillText(ms.toFixed(0) + ' ms, ' + r.pen.length + ' loops, ' + r.pen.reduce((s, c) => s + c.length, 0) + ' pts', 8, 650);
+  document.title = 'done'; }
+</script></body></html>

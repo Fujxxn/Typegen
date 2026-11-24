@@ -77,7 +77,7 @@ function prefsGroups() {
   const styleName = k => {
     const s = k.split('|')[1] || '';
     if (s === 'precise') return 'Blaydz · Precise';
-    const hit = SIGIL_STYLE_LIST.find(x => x[0] === s) || RIB_LOOP_MODES.find(x => x[0] === s) || RIB_STYLES.find(x => x[0] === s);
+    const hit = SIGIL_STYLE_LIST.find(x => x[0] === s) || (s === 'ribwork' ? [s, 'Ribwork'] : ['claws', 'spines', 'mixed'].includes(s) ? [s, 'Ribwork (old ' + { claws: 'Claw', spines: 'Ribbed', mixed: 'Mixed' }[s] + ' strokes)'] : null) || RIB_STYLES.find(x => x[0] === s);
     return hit ? hit[1] : s.charAt(0).toUpperCase() + s.slice(1);
   };
   for (const b of font.brushes) {
@@ -323,7 +323,7 @@ const nodeUI = TGNodeUI({
   engineOf: b => {
     if (!b) return Locks.live();
     const has = t => Array.isArray(b.nodes) && b.nodes.some(n => n && n.type === t);
-    const key = Locks.keyOf({ brush: b.id, sty: has('flow') ? sigilSty() : has('ribs') ? ui.ribStyle : '', pc: has('flow') && preciseOn() ? 1 : 0 }, [b], ui.ribStyle);
+    const key = Locks.keyOf({ brush: b.id, sty: has('flow') ? sigilSty() : has('ribs') ? ribSty() : '', pc: has('flow') && preciseOn() ? 1 : 0 }, [b], ui.ribStyle);
     const l = key && font.locks && Object.prototype.hasOwnProperty.call(font.locks, key) ? font.locks[key] : null;
     return (l && Locks.engineFor(l.engine, l.data)) || Locks.live();
   },

@@ -186,24 +186,27 @@ function syncElements() { syncCircuit(); syncIron(); syncWing(); }
 // Brush name (click to change), the stroke kind with the key that holds it (click to keep it on), and the size.
 
 // [id, name, what it is for, icon]
-// The Switcher (hold Tab) lists the two references: Loop and Bands. Loop has three modes on the Variant Switcher
-// (Shift + Tab), the old Claws and Spines styles merged (user: "merge them, but keep both styles as toggleable ...
-// claw, ribbed, mixed"). A stroke keeps its mode as st.sty ('claws' / 'spines' / 'mixed'), so old strokes draw as before.
-const RIB_LOOP_MODES = [
-  ['claws', 'Claw', 'Ribs across a holed spine, and the reference\'s own claws hanging off the outside of each bend: hooked, tapering, combed one way.',
-    '<path d="M4 10 Q16 6 28 10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 11 q1 9 -3 15 M14 10 q1 10 -2 16 M20 10 q2 9 -1 15 M26 11 q2 8 0 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'],
-  ['spines', 'Ribbed', 'The reference\'s own ribbed spine, its pen lines laid along the stroke, with long clean arcs tapering to needle points.',
-    '<path d="M4 10 Q16 6 28 10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M7 11 L4 28 M12 10 L10 29 M17 10 L16 29 M22 10 L23 28 M27 11 L29 26" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>'],
-  ['mixed', 'Mixed', 'Both claws together: a reference claw on every rib and a sharp clean arc between each two.',
-    '<path d="M4 10 Q16 6 28 10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 11 q1 9 -3 15 M20 10 q2 9 -1 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 10 L13 29 M26 11 L28 27" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>'],
-];
+// Ribcage's Loop is drawn with Ribwork (ribwork.js): 3D bones along the line. The Switcher (hold Tab) lists Ribwork's spine
+// families and Bands last; the Variant Switcher (Shift + Tab) its rib families. A stroke keeps its pair in st.sty
+// ('ribwork|<meet>|<spine>.<rib>'); old Claw / Ribbed / Mixed strokes draw as Ribwork's reference pair.
+const RIB_ICON = '<path d="M4 10 Q16 6 28 10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 11 q1 9 -3 15 M14 10 q1 10 -2 16 M20 10 q2 9 -1 15 M26 11 q2 8 0 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+const RW = typeof TGRibwork !== 'undefined' ? TGRibwork : null;
+const RIB_SPINES = RW ? RW.COLUMN_NAMES.map((n, i) => ['c' + i, n, 'Ribwork spine: ' + n + '. Shift + Tab for the ribs.', RIB_ICON]) : [];
+const RIB_RIBS = RW ? RW.RIB_NAMES.map((n, i) => ['r' + i, n, 'Ribwork ribs: ' + n + '.', RIB_ICON]) : [];
 const ribIsLoop = sty => sty !== 'bands';
 const RIB_STYLES = [
-  ['loop', 'Loop', 'The loop reference: a ribbed body with claws. Shift + Tab for its modes: Claw, Ribbed, Mixed.',
-    '<path d="M4 10 Q16 6 28 10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 11 q1 9 -3 15 M14 10 q1 10 -2 16 M20 10 q2 9 -1 15 M26 11 q2 8 0 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'],
+  ...RIB_SPINES,
   ['bands', 'Bands', 'One lumpy band with slanted stripes, combed into streaks where it starts (the band reference).',
     '<path d="M5 28 L13 4 L27 6 L19 30 Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 22 L16 10 M16 24 L20 12 M20 25 L23 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
 ];
+// the st.sty a new Ribcage stroke gets (meet: how it meets other strokes, after a bar), and the one a Switcher entry shows
+const ribMeetPart = () => (ui.ribMeet === 'weave' || ui.ribMeet === 'blend' ? ui.ribMeet : '');
+function ribSty(cf = ui.ribCol, rf = ui.ribRib) {
+  if (!ribIsLoop(ui.ribStyle) || !RW) return ui.ribStyle + (ribMeetPart() ? '|' + ribMeetPart() : '');
+  return RW.styFor(cf, rf, ribMeetPart());
+}
+const ribPick = id => { if (id === 'bands') ui.ribStyle = 'bands'; else { ui.ribStyle = 'ribwork'; ui.ribCol = +id.slice(1) || 0; } };
+const ribCur = () => (ribIsLoop(ui.ribStyle) ? 'c' + ui.ribCol : 'bands');
 // The Adjust sheet of a node brush: the sliders worth having at hand, by the node they belong to. A brush shows the
 // rows of the nodes it is built from, so every brush (yours too) gets its own strip. [node type, setting, label]
 const BAR_NODE_ROWS = [
@@ -332,8 +335,8 @@ function barControls(mode) {
           ...parts].filter(Boolean),
       };
     }
-    if (has('ribs')) return { options: els(RIB_STYLES), cur: ribIsLoop(ui.ribStyle) ? 'loop' : ui.ribStyle, pick: id => { ui.ribStyle = id === 'loop' ? ui.ribLoop : id; syncBar(); draw(); },
-      parts: [ribIsLoop(ui.ribStyle) && { type: 'choice', title: 'Loop mode', options: els(RIB_LOOP_MODES), cur: ui.ribStyle, pick: id => { ui.ribStyle = ui.ribLoop = id; syncBar(); draw(); } }, ...parts].filter(Boolean) };
+    if (has('ribs')) return { options: els(RIB_STYLES), cur: ribCur(), pick: id => { ribPick(id); syncBar(); draw(); },
+      parts: [ribIsLoop(ui.ribStyle) && { type: 'choice', title: 'Ribs', options: els(RIB_RIBS), cur: 'r' + ui.ribRib, pick: id => { ui.ribRib = +id.slice(1) || 0; syncBar(); draw(); } }, ...parts].filter(Boolean) };
     return { options: [], cur: '', pick: () => {}, parts };
   }
   return { options: [], cur: '', pick: () => {}, parts: [] };
@@ -438,7 +441,7 @@ function syncBar() {
     : (NIBS.find(n => n[0] === ui.nib) || NIBS[1])[1].split(' — ')[0];
   const mode = circ ? 'circuit' : iron ? 'iron' : wing ? 'wing' : bid && tool === 'brush' ? 'node' : '';
   const cur = mode === 'circuit' ? ui.element : mode === 'iron' ? ui.iron : mode === 'wing' ? ui.wing : ui.kind;
-  const own = mode === 'node' ? [ui.ribStyle, ui.sigilStyle, ui.precise, JSON.stringify(ui.sigilVar), ui.sigilGrow, JSON.stringify(font.brushes.find(b => b.id === bid).nodes.map(n => [n.type, n.params]))].join('|') : '';
+  const own = mode === 'node' ? [ui.ribStyle, ui.ribCol, ui.ribRib, ui.sigilStyle, ui.precise, JSON.stringify(ui.sigilVar), ui.sigilGrow, JSON.stringify(font.brushes.find(b => b.id === bid).nodes.map(n => [n.type, n.params]))].join('|') : '';
   const state = [show, name, mode, cur, ui.latch, ui.brushW, ui.mirror, ui.neg, JSON.stringify((circ ? BR.circuitNode(circ) : iron ? BR.ironNode(iron) : wing ? BR.wingNode(wing) : null)?.params || 0), own].join('|');
   if (state === barState) return;
   barState = state;
