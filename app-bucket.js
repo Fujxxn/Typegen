@@ -3,7 +3,8 @@
    - a drawing, text or shape: its colour (it stays editable), as a Photoshop shape layer takes a fill;
    - an area with nothing in it, closed by what is seen: a new drawing layer in the bucket's colour, its shape traced from
      the area, slipped under the lines round it; an artboard's edge closes an area; an open one: the canvas background;
-   - a video, a 3D frame, a wildstyle piece, a warped picture: asks to rasterize it first (rasterAsk, app-raster.js).
+   - a 3D frame: the object pressed takes the colour, empty space is the frame's background (inside it too);
+   - a video, a wildstyle piece, a warped picture: asks to rasterize it first (rasterAsk, app-raster.js).
    Inside a pixel selection (app-select.js) only what is selected is filled. Alt + press takes the colour under the pointer. Options bar: colour, mode, opacity, tolerance, anti-alias, contiguous,
    all layers (a picture's fill is worked out on everything seen). The Colours window sets the bucket's colour while it is
    in hand. Pixel maths: bucket.js (TGBucket).
@@ -76,7 +77,9 @@ function bucketPick(p) {
 /* ---------------- the press ---------------- */
 let bucketJob = Promise.resolve(), bucketJobs = 0;      // (a picture is kept in the background: the next press waits its turn)
 function bucketDown(e) {
-  if (tool !== 'bucket' || !designing() || e.target !== cv || e.button !== 0 || spaceDown || zoomKey) return false;
+  if (tool !== 'bucket' || !designing() || e.button !== 0 || spaceDown || zoomKey) return false;
+  if (bucketInFrame(e)) return true;      // (working inside a 3D frame: the press is on its view, not on the canvas)
+  if (e.target !== cv) return false;
   if (RT || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL) || (typeof LM !== 'undefined' && LM)) return false;
   const p = gpos(e);
   if (e.altKey) { bucketPick(p); return true; }
@@ -86,7 +89,8 @@ function bucketDown(e) {
   return true;
 }
 function bucketAt(p, at) {
-  const top = pickStack(p)[0], cur = selMedia();
+  const top = pickStack(p)[0], cur = selMedia(), frame = bucketFrameAt(p, top);
+  if (frame) return bucketFrame(frame, bucketFrameRay(frame, p));
   const hit = top && pickHits(top, p) ? top : top && typeof lmodCopies === 'function' && lmodCopies(top).length > 1 ? top : null;      // (not the empty room between a text's letters)
   const l = hit && !hit.locked ? hit : !hit && cur && cur.kind === 'media' && cur.visible && !cur.locked && inOutline(cur, p.x, p.y) ? cur : null;
   if (!l) return bucketArea(p, hit);
@@ -94,6 +98,37 @@ function bucketAt(p, at) {
   const still = l.kind === 'media' && MEDIA.get(l.media.id)?.type === 'image' && !warpOf(l) && !meshOf(l);
   if (!still) { rasterAsk(l, 'The Paint bucket').then(nl => { if (nl) bucketPicture(nl, at); }); return; }
   return bucketPicture(l, at);
+}
+/* ----- 3D frames: an object's colour, the frame's background ----- */
+// the top frame the press is in, unless another layer is painted over it there
+function bucketFrameAt(p, top) {
+  const ls = font.design.layers, l = ls.filter(x => x.kind === 'frame3d' && x.visible && !x.locked && inOutline(x, p.x, p.y)).pop();
+  return l && (!top || top === l || ls.indexOf(top) < ls.indexOf(l)) ? l : null;
+}
+// the ray into the frame's scene at canvas point p, as the frame shows it
+function bucketFrameRay(l, p) {
+  const q = tfBack(l, p.x, p.y), u = (q[0] - l.x) / l.w, v = (q[1] - l.y) / l.h;
+  return TGCam3D.rayAt(TGCam3D.create({ ...(f3dPlug('camera', l) || l.scene.camera), w: l.w * Z100, h: l.h * Z100, set: {} }), (l.flipX ? 1 - u : u) * l.w * Z100, (l.flipY ? 1 - v : v) * l.h * Z100);
+}
+function bucketFrame(l, ray) {
+  const id = TGGL3D.pick(l.scene, ray), o = id && l.scene.objects.find(x => x.id === id);
+  if (o && o.image) return toast(`“${o.name}” wears a picture: remove it in Properties to give it a colour`);
+  if (!o && l.scene.match) return toast('This frame looks through to its picture: press an object, or the picture itself');      // (Photo match)
+  const was = (o ? o.color : l.scene.background) || '', hex = BUCKET.opacity < 1 && isHex(was) ? rgbToHex(...hexToRgb(was).map((v, i) => Math.round(v + (hexToRgb(BUCKET.color)[i] - v) * BUCKET.opacity))) : BUCKET.color;
+  if (was === hex) return;
+  checkpoint();
+  if (o) o.color = hex; else l.scene.background = hex;
+  if (F3D && F3D.id === l.id) f3dChanged(false);
+  useRecent(BUCKET.color); draw(); renderLayers(); renderColours(); scheduleSave();
+}
+// a press on the open frame's own view (f3dEnter): its camera says what is under it
+function bucketInFrame(e) {
+  if (!F3D || F3D.id === M3D_ID || F3D.modal || e.altKey || !(e.target === F3D.el || (F3D.el.contains(e.target) && e.target.tagName === 'CANVAS'))) return false;
+  const l = layerById(F3D.id), r = F3D.el.getBoundingClientRect();
+  if (!l || l.kind !== 'frame3d') return false;
+  if (l.locked) { toast(`“${l.name}” is locked`); return true; }
+  bucketFrame(l, TGCam3D.rayAt(F3D.cam, e.clientX - r.left, e.clientY - r.top));
+  return true;
 }
 // a drawing, text or shape: its colour (its Colour Overlay's, when one covers it)
 function bucketColour(l) {

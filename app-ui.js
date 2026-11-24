@@ -510,6 +510,7 @@ function menuItems(name) {
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
       designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); renderLayers(); } },
+      designing() && { label: 'Action highlights', checked: CUE.on, run: cuesToggle },      // (app-cues.js)
       designing() && { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus },
       designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)

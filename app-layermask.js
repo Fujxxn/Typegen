@@ -17,6 +17,8 @@
    Check: node _test/regress/ui.js layermask */
 'use strict';
 
+addEventListener('pointermove', e => { if (typeof cueMove === 'function') cueMove(e); }, true);      // (the action highlights see every move, before a tool here can stop it: app-cues.js)
+
 /* ---------------- the mask as data ---------------- */
 const LM_MAX_OPS = 3000;
 const lmNew = base => ({ on: true, density: 1, feather: 0, base: base === 'hide' ? 'hide' : 'reveal', ops: [] });

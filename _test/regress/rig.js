@@ -559,6 +559,45 @@
         res.tracedForStroke = traced.join(',');
       } finally { buildContours = bc0; }
       res.ok = true; done();
+    } else if (scene === 'cues') {
+      // action highlights (app-cues.js): the layer under the pointer, a row under it, the chip for Shift / Alt and sizes, the
+      // frame of a step, working, what an action did, undo, a selection's gain and loss, a refusal, off
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'cues: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; CUE.on = true;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const key = (k, o, type = 'keydown') => document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...o }));
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      view.x = 150; view.y = 150; view.z = 20; T.setTool('move');
+      const r = box(0, 0, '#ff0000'), g = box(8, 0, '#00ff00'), b = box(16, 0, '#0000ff'); renderLayers(); T.refresh(); await wait(80);
+      const cr = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
+      const lit = (x, y, c) => { cuePaint(); const R = Math.round(3 * dpr), d = cueCv.getContext('2d').getImageData((view.x + x * view.z) * dpr - R, (view.y + y * view.z) * dpr - R, 2 * R, 2 * R).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && (!c || (c === 'blue' ? d[i + 2] > d[i] + 60 : d[i] > d[i + 2] + 60))) return true; return false; };
+      const chip = () => (cueChip(), cueChipEl.hidden ? '' : cueChipEl.textContent), row = id => lyList.querySelector('.ly-row[data-id="' + id + '"]');
+      // before: under the pointer, in Layers, and back
+      selectLayer(b); cueNext = 0; ev('pointermove', 2, 2, { buttons: 0 }); need(CUE.over === r && lit(0, 2, 'blue') && row(r).classList.contains('cue-over'), 'the layer a press would take is not outlined: ' + CUE.over);
+      cueNext = 0; ev('pointermove', 18, 2, { buttons: 0 }); need(CUE.over === null && !lit(0, 2), 'the selected layer is outlined too, or the last one still is');
+      row(g).dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); need(CUE.row && CUE.row[0] === g && lit(8, 2, 'blue'), 'a row under the pointer does not light its layer'); lyList.dispatchEvent(new PointerEvent('pointerleave')); need(!lit(8, 2), 'the light stays');
+      // the chip
+      setTool('mrect'); pselUi.mode = 'new'; ev('pointermove', 1, 10); ev('pointerdown', 1, 10); ev('pointermove', 3, 11); ev('pointermove', 5, 12); await wait(30); need(chip() === `${4 * Z100} × ${2 * Z100}`, 'no size while a marquee is drawn: ' + chip()); ev('pointerup', 5, 12); await wait(30);
+      need(CUE.last.label === 'Selected' && CUE.flashes.some(f => f.img) && lit(3, 11, 'blue'), 'a selection made does not flash: ' + CUE.last.label); CUE.flashes.length = 0;
+      ev('pointermove', 12, 12, { buttons: 0, shiftKey: true }); need(chip() === 'Add', 'Shift: ' + chip()); ev('pointermove', 12, 12, { buttons: 0, altKey: true }); need(chip() === 'Subtract' && cueChipEl.classList.contains('no'), 'Alt: ' + chip()); ev('pointermove', 3, 11, { buttons: 0 }); need(chip() === 'Move the selection', 'inside: ' + chip()); ev('pointermove', 12, 12, { buttons: 0 }); need(chip() === '', 'nothing to say: ' + chip());
+      ev('pointerdown', 3, 9, { altKey: true }); ev('pointermove', 5, 12, { altKey: true }); ev('pointermove', 6, 13, { altKey: true }); ev('pointerup', 6, 13, { altKey: true }); await wait(20); need(lit(4, 11, 'red') && !lit(2, 11), 'what a selection lost is not red'); CUE.flashes.length = 0; pselPut(null); CUE.flashes.length = 0;
+      setTool('plasso'); for (const p of [[0, 8], [4, 8], [4, 12]]) { ev('pointerdown', ...p); ev('pointerup', ...p); } ev('pointermove', 0.1, 8.1, { buttons: 0 }); draw(); need(chip() === 'Close' && lit(0.2, 8.2), 'a lasso about to close: ' + chip()); key('Escape');
+      // a step owns the canvas
+      setTool('move'); selectLayer(r); lmAdd(layerById(r)); await wait(60); cueSync(); need(!cueFrameEl.hidden && cueFrameEl.classList.contains('mask') && cueFrameEl.textContent === 'Layer mask · #ff0000', 'no frame while a mask is painted: ' + cueFrameEl.textContent); ev('pointermove', 2, 2, { buttons: 0 }); need(chip() === 'Hide', 'painting a mask: ' + chip()); key('x'); cueChip(); need(chip() === 'Reveal', 'X: ' + chip()); key('Escape'); cueSync(); need(cueFrameEl.hidden, 'the frame stays'); delete layerById(r).userMask;
+      msSet([r, g]); mtStart(); cueSync(); need(cueFrameEl.textContent === 'Free transform · 2 layers', 'Free transform: ' + cueFrameEl.textContent); mtEnd(false); cueSync();
+      // after
+      CUE.flashes.length = 0; msSet([r, g]); groupSelected(); need(CUE.last.label === 'Grouped 2 layers' && CUE.flashes.some(f => f.label === 'Grouped 2 layers' && f.boxes.length === 2) && lit(0, 2, 'blue') && lit(8, 2, 'blue') && !lit(16, 2), 'grouping: ' + JSON.stringify(CUE.last));
+      undo(); need(CUE.last.label === 'Undo' && CUE.last.ids.length === 2, 'undo: ' + JSON.stringify(CUE.last)); redo(); need(CUE.last.label === 'Redo', 'redo'); undo();
+      msSet([r, g, b]); layerById(g).y = 3; alignSel('top'); need(CUE.last.label === 'Aligned top', 'align: ' + CUE.last.label); const steps = hist.length, was = CUE.last; alignSel('top'); need(hist.length >= steps, 'align twice');
+      selectLayer(g); CUE.flashes.length = 0; deleteLayer(g); need(CUE.last.label === 'Deleted “#00ff00”' && CUE.flashes.length === 1 && CUE.flashes[0].color === CUE_RED && lit(8, 2, 'red'), 'delete: ' + JSON.stringify(CUE.last)); undo(); need(CUE.last.label === 'Undo' && CUE.flashes[CUE.flashes.length - 1].boxes.length === 1, 'what undo brought back');
+      selectLayer(r); arrangeSel('front'); need(CUE.last.label === 'Brought to front', 'arrange: ' + CUE.last.label); CUE.last = { label: '' }; arrangeSel('front'); need(CUE.last.label === '', 'an action that did nothing says it did');
+      selectLayer(r); duplicateLayer(r); need(CUE.last.label === 'Duplicated', 'duplicate'); newAdjust('levels'); need(CUE.last.label === 'New adjustment: Levels', 'adjustment: ' + CUE.last.label);
+      msSet([r, g]); await mergeLayers(selLayers()); await wait(30); need(CUE.last.label === 'Merged 2 layers', 'merge: ' + CUE.last.label);
+      // working, refused, off
+      pselWorking = true; selectLayer(b); cueSync(); need(CUE.busy && document.body.classList.contains('cue-busy') && lit(16, 2), 'working is not shown'); ev('pointermove', 12, 12, { buttons: 0 }); need(chip() === 'Finding the subject' && cueChipEl.querySelector('.cue-spin'), 'the chip while working: ' + chip()); pselWorking = false; cueSync(); need(!CUE.busy && !document.body.classList.contains('cue-busy'), 'still working');
+      layerById(b).locked = true; CUE.flashes.length = 0; toast('“#0000ff” is locked: unlock it in Layers to draw on it'); need(CUE.last.label === 'Refused' && CUE.flashes[0].color === CUE_RED && lit(16, 2, 'red'), 'a refusal');
+      need(menuItems('view').some(i => i.label === 'Action highlights' && i.checked), 'no View row'); cuesToggle(); CUE.last = null; selectLayer(b); cueNext = 0; ev('pointermove', 2, 2, { buttons: 0 }); need(!CUE.over && !lit(0, 2) && chip() === '', 'off, and still shown'); cuesToggle();
+      res.ok = true;
     } else if (scene === 'pixsel') {
       // pixel selections (app-select.js): marquees, lassos, wand, quick selection, selection brush with real presses; add, take
       // away, overlap; moved, inverted, modified, transformed, refined, undone, saved; masks, layer via copy / cut, copy and
@@ -926,6 +965,13 @@
       // an open area: the canvas; Alt: a colour taken
       click(-3, 5); await wait(40); need(font.design.bg === '#00ff00', 'the canvas: ' + font.design.bg); T.undo(); await wait(30);
       click(0, 5, { altKey: true }); need(BUCKET.color === '#111111', 'Alt: ' + BUCKET.color);
+      // a 3D frame: empty space is its background, an object takes the colour, outside it and inside it; not the canvas
+      font.design = newDesign(); designSel = null; bucketSet({ color: '#00aa55' }); newFrame3d(); await wait(120); if (F3D) f3dLeave();
+      { const l = font.design.layers.find(q => q.kind === 'frame3d'); Object.assign(l, { x: 0, y: 0, w: 20, h: 14 }); setTool('bucket'); draw(); const bg = font.design.bg;
+        click(0.6, 0.6); await wait(40); need(l.scene.background === '#00aa55' && font.design.bg === bg && font.design.layers.length === 2 && hist.length, 'a 3D frame pressed on empty space: ' + [l.scene.background, font.design.bg, font.design.layers.length]); need(is(px(0.6, 0.6), [0, 170, 85]), 'the frame does not show its background: ' + px(0.6, 0.6));
+        bucketSet({ color: '#aa00ff' }); click(10, 7); await wait(40); need(layerById(l.id).scene.objects[0].color === '#aa00ff' && layerById(l.id).scene.background === '#00aa55', 'an object in a 3D frame: ' + layerById(l.id).scene.objects[0].color);
+        T.undo(); await wait(40); need(layerById(l.id).scene.objects[0].color !== '#aa00ff', 'undo of an object filled');
+        f3dEnter(layerById(l.id)); await wait(60); setTool('bucket'); bucketSet({ color: '#ff8800' }); { const b = F3D.el.getBoundingClientRect(); F3D.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: 1, clientX: b.left + 6, clientY: b.bottom - 6 })); } await wait(40); need(F3D && layerById(l.id).scene.background === '#ff8800', 'inside a 3D frame: ' + layerById(l.id).scene.background); f3dLeave(); }
       // an artboard closes an area
       font.design = newDesign(); designSel = null; font.design.boards = [{ id: 'B1', name: 'Board', x: 0, y: 0, w: 10, h: 10 }]; bucketSet({ color: '#0000ff' }); renderLayers(); draw(); click(5, 5); await wait(60);
       { const f = font.design.layers.find(l => /^Fill/.test(l.name)); need(f && f.board === 'B1' && is(px(5, 5), [0, 0, 255]) && is(px(9.8, 9.8), [0, 0, 255]) && px(11, 5)[0] > 150, 'an artboard: ' + (f && f.board) + JSON.stringify([px(5, 5), px(9.8, 9.8), px(11, 5)])); }
