@@ -158,7 +158,9 @@ const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panel
 
 const panelEl = id => $('#p-' + id);
 // (the Material window is Lettering's: in Design a layer's material is one of its Effects, in Properties)
-const available = id => id === 'material' ? lettering() : !DESIGN_ONLY.has(id) || designing();
+// which windows a mode has: Material in Lettering; Layers, Properties, Colours in Design; Properties also in 3D
+const winAvailableIn = (id, m) => id === 'material' ? m === 'lettering' : id === 'props' && m === '3d' ? true : !DESIGN_ONLY.has(id) || m === 'design';
+const available = id => winAvailableIn(id, font.mode);
 const shownIn = id => layout[id].open && available(id);
 let peek = false;                       // glyph picker shown temporarily in the centre of the screen
 function slotOf(id) {
@@ -591,7 +593,7 @@ function syncOptBar() {
 // An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
 let optRoomRaf = 0;
 function syncOptRoom() {
-  const shown = [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');
+  const shown = !in3d() && [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode has no tool options: its view starts under the menu bar)
   if (optBar.hidden === !shown) return;
   optBar.hidden = !shown;
   TOP_H = BAR_H + (shown ? OPT_H : 0);
@@ -662,7 +664,7 @@ function dockLikePreset(name, ids) {
 }
 function modeWindows(mode) {
   if (winMode === mode) return;
-  const availableIn = (id, m) => id === 'material' ? m === 'lettering' : id === 'props' && m === '3d' ? true : !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only; Properties also in 3D)
+  const availableIn = winAvailableIn;
   if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
   if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];

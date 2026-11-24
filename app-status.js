@@ -73,6 +73,9 @@ function syncStatus() {
   } else if (lettering()) {
     const p = piece();
     sel = p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet';
+  } else if (in3d()) {                 // the 3D mode (app-mode3d.js): its scene
+    const n = font.scene3d ? font.scene3d.objects.length : 0, s = F3D ? F3D.sel.size : 0;
+    sel = `3D · ${n} object${n === 1 ? '' : 's'}` + (s ? ` · ${s} selected` : '');
   } else {
     const g = font.glyphs[curCp];
     sel = `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${g ? g.strokes.length + g.paths.length : 0} strokes`;
@@ -82,7 +85,7 @@ function syncStatus() {
   setPart('sel', sel, 'What is selected');
   setPart('count', count, designing() ? 'Layers on the canvas' : 'Glyphs drawn of all');
   let pos = '';
-  if (mouseAt) {
+  if (mouseAt && !in3d()) {
     const ux = (mouseAt[0] - view.x) / view.z, uy = (mouseAt[1] - view.y) / view.z;
     pos = designing() ? `x ${Math.round(ux * Z100)}  y ${Math.round(uy * Z100)}` : `x ${ux.toFixed(1)}  y ${uy.toFixed(1)}`;
   }

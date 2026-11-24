@@ -113,7 +113,7 @@ function f3pLight(K) {
   if (gr()) rows.push(pair(sun ? slider('f3dshadow', 'Shadow on the floor', 0, 1, 0.05, () => gr().shadow ?? 0.6, v => { gr().shadow = v; }, v => Math.round(v * 100) + '%') : null,
     slider('f3dcontact', 'Contact shadow: the soft dark right under things', 0, 1, 0.05, () => gr().contact ?? 0.6, v => { gr().contact = v; }, v => Math.round(v * 100) + '%')));
   rows.push(K.mk('div', { className: 'f3p-col', title: 'Light colours: the sun’s, then the sky’s (shaded sides)' },
-    sun ? color('Sun colour', () => lt().color || '#ffffff', v => set('color', v)) : null, color('Sky colour (shaded sides)', () => lt().sky || '#ffffff', v => set('sky', v)),
+    ...(sun ? [color('Sun colour', () => lt().color || '#ffffff', v => set('color', v))] : []), color('Sky colour (shaded sides)', () => lt().sky || '#ffffff', v => set('sky', v)),      // (no sun: nothing, not a 'null' text node)
     ...(typeof f3pLightMore === 'function' ? f3pLightMore(K) : []).map(b => { delete b.dataset.label; b.style.width = '30px'; return b; })));
   return rows;
 }

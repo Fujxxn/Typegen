@@ -16,12 +16,14 @@ function m3dEnter() {
   if (m3dOn()) return;
   if (!TGGL3D.available()) { toast('3D mode needs WebGL 2'); return; }
   f3dEnter(m3dHost());
+  if (m3dOn() && layout.props && layout.props.open) renderProps();      // (Properties was drawn before the view opened: now with its object list)
 }
 function m3dLeave() { if (m3dOn()) f3dLeave(); }
 
 /* ---------------- the mode ---------------- */
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
+  syncOptRoom();                       // (the options bar's row: the view's in the mode, the tool options' out of it)
   if (in3d() && !m3dOn()) m3dEnter();
   else if (!in3d() && m3dOn()) m3dLeave();
 }
@@ -35,4 +37,10 @@ function m3dProps() {
   const out = typeof f3dPropSections === 'function' ? f3dPropSections(m3dHost()) : [];
   lyProps.replaceChildren(...out);
   if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }
+}
+// what the other modes put round the canvas that means nothing here: the tool options bar, the zoom button, the glyph chip
+{
+  const st = document.createElement('style');
+  st.textContent = 'body.mode3d #optBar, body.mode3d #zoomBtn, body.mode3d #glyphChip { display: none !important; }';
+  document.head.append(st);
 }

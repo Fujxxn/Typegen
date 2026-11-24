@@ -2906,6 +2906,13 @@
       const saved3 = T.serialize(); setMode('design'); await wait(80);
       await T.openProject(saved3); await wait(200);
       need(T.font.mode === '3d' && m3dOn(), 'a project saved in the mode did not open in it');
+      await wait(150);
+      const shown = s => { const e = document.querySelector(s); return !!(e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden'); };
+      need(shown('#p-props') && document.querySelectorAll('#lyProps .f3p-sec').length > 0, 'Properties is not shown after opening a project in the mode: ' + JSON.stringify({ open: layout.props.open, empty: emptyPanels.has('props'), w: document.querySelector('#p-props').offsetWidth, vis: getComputedStyle(document.querySelector('#p-props')).visibility, disp: getComputedStyle(document.querySelector('#p-props')).display, secs: document.querySelectorAll('#lyProps .f3p-sec').length, win: typeof winMode !== 'undefined' && winMode }));
+      need(document.querySelector('#lyProps [data-key="f3d-list"]') && !/null/.test(lyProps.textContent), 'Properties lacks the object list or shows null: ' + lyProps.textContent.slice(0, 120));
+      need(F3D.el.getBoundingClientRect().top - document.querySelector('#modeSeg').getBoundingClientRect().bottom < 12, 'an empty strip sits between the menu bar and the 3D view: ' + Math.round(F3D.el.getBoundingClientRect().top));
+      need(!shown('#optBar') && !shown('#zoomBtn') && !shown('#glyphChip'), 'font chrome shows in the mode: ' + ['#optBar', '#zoomBtn', '#glyphChip'].filter(shown));
+      need(!/glyph|U[+]0/.test(statusEl.textContent) && /3D/.test(statusEl.textContent), 'the status bar does not talk about the 3D scene: ' + statusEl.textContent);
       /* @mode3d-next */
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {
