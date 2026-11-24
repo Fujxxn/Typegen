@@ -548,6 +548,10 @@
       T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
       need(Object.keys(WIN).every(m => modeHookIn(m, 'ownsPlainKeys') === (m === '3d')), 'ownsPlainKeys: ' + Object.keys(WIN).map(m => modeHookIn(m, 'ownsPlainKeys')));
       need(typeof MODES.lettering.keys === 'function' && !MODES.design.keys, 'keys hooks: lettering has none or design has one');
+      need(modeHookIn('font', 'menus', 'edit', [1, 2]).length === 2 && modeHookIn('3d', 'menus', 'help', [1]).length === 1, 'menus hook: a menu was changed that should not be');
+      // (the 3D File menu itself: UI scene mode3d, part D)
+      T.setMode('font'); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 })); await wait(50);
+      need([...document.querySelectorAll('#pop button')].some(b => /Copy glyph/.test(b.textContent)), 'font right-click menu: ' + $('#pop').textContent.slice(0, 80)); closePop();
       const sbText = c => document.querySelector('.sb-' + c).textContent;
       T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
       T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));

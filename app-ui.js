@@ -368,8 +368,12 @@ function runAct(name) {
 
 cv.addEventListener('contextmenu', e => {
   if (e.altKey) return;                 // Alt + right-drag is brush size
-  if (lettering()) return letterMenu(e);
-  if (designing()) return designMenu(e);
+  modeHook('canvasMenu', e);            // each mode's own (app-modes.js): Lettering letterMenu, Design designMenu, Font below
+});
+defineMode('font', { canvasMenu: glyphMenu });
+defineMode('lettering', { canvasMenu: e => letterMenu(e) });
+defineMode('design', { canvasMenu: e => designMenu(e) });
+function glyphMenu(e) {
   const empty = isEmpty(G()), special = isPUA(curCp) || curCp === 32;
   openPop([
     { label: 'Copy glyph', kbd: 'Ctrl C', run: () => runAct('copy') },
@@ -386,7 +390,7 @@ cv.addEventListener('contextmenu', e => {
     { label: 'Clear glyph', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
     !SET_CPS.has(curCp) && { label: 'Remove this character', run: () => runAct('remove') },
   ].filter(Boolean), e.clientX, e.clientY);
-});
+}
 
 /* ----- main menu ----- */
 
@@ -484,7 +488,7 @@ function menuItems(name) {
       { label: 'Typegen ' + ($('#buildTag').textContent || '').trim(), disabled: true, run: () => {} },
     ],
   }[name];
-  return items ? items().filter(Boolean) : [];
+  return items ? modeHook('menus', name, items().filter(Boolean)) : [];      // (as the mode shows it: 3D keeps only what means something there)
 }
 function syncMenuBar() { $$('#menuBar [data-menu]').forEach(b => { const open = b.dataset.menu === menuName; b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); }); }
 function openMenu(name) {

@@ -34,6 +34,8 @@ defineMode('3d', {
   exportButton: () => ({ label: 'Export', title: 'Export' }),      // (PNG or .glb: its menu)
   exportItems: () => m3dExportItems(),
   fileExports: () => m3dExportItems(),
+  menus: (name, items) => m3dMenus(name, items),
+  canvasMenu: () => {},      // (the canvas lies under its view, which has its own: f3dMenu)
   ownsPlainKeys: () => true,      // (the view takes keys without Ctrl; m3dPassKey lets the app's own through)
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
@@ -87,19 +89,12 @@ function m3dExportPNG() {
 const m3dExportItems = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: m3dExportPNG }, { label: 'Export model (.glb)', run: f3dExportGLB }];
 // menus: only what means something with no design or glyphs in view (File: projects, snapshots, print, the mode's
 // exports; Edit: undo, history, preferences; View: full screen); Window and Help as they are
-const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore snapshot|Print)/, edit: /^(Undo|Redo|History|Preferences)/, view: /^Full screen/ };
-{
-  const base = menuItems;
-  menuItems = function (name) {
-    const items = base(name);
-    if (!in3d() || !M3D_MENU_KEEP[name]) return items;
-    const out = (items || []).filter(i => i === 'sep' || (i && M3D_MENU_KEEP[name].test(i.label || '')));
-    if (name === 'file') {
-      out.unshift({ label: 'New 3D scene', run: m3dNew }, { label: 'Import model (.obj, .glb)…', run: f3dImportPick }, 'sep');
-      out.push('sep', ...m3dExportItems());
-    }
-    return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
-  };
+const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore snapshot|Export PNG|Export model|Print)/, edit: /^(Undo|Redo|History|Preferences)/, view: /^Full screen/ };
+function m3dMenus(name, items) {      // its menus hook: the rows kept, File's own first (its exports are its fileExports)
+  if (!M3D_MENU_KEEP[name]) return items;
+  const out = items.filter(i => i === 'sep' || (i && M3D_MENU_KEEP[name].test(i.label || '')));
+  if (name === 'file') out.unshift({ label: 'New 3D scene', run: m3dNew }, { label: 'Import model (.obj, .glb)…', run: f3dImportPick }, 'sep');
+  return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
 }
 // keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
 // save as, snapshot, full screen; everything else stays the view's

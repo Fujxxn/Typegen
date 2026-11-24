@@ -23,6 +23,9 @@ const MODE_HOOKS = {
   // keys (app-ui.js, app-commands.js, app-hud.js)
   ownsPlainKeys: { fallback: () => false, about: '() → true: the mode\'s own view takes keys without Ctrl (no app shortcuts, tool pie, Switcher)' },
   keys: { fallback: () => false, about: '(e, k) → true when the mode handled the key (first look, after text fields and focused controls)' },
+  // menus (app-ui.js)
+  menus: { fallback: (name, items) => items, about: '(name, items) → the menu bar menu `name` as the mode shows it' },
+  canvasMenu: { required: true, about: '(e) → the right-click menu on the canvas' },
 };
 function defineMode(id, hooks) {
   const m = MODES[id] || (MODES[id] = { id });
