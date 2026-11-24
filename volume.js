@@ -28,20 +28,28 @@ function mesh(alpha, w, h, opts, most = 640, size = 0) {
   const o = clean(opts), q = Math.min(1, most / Math.sqrt(w * h), 4 * most / Math.max(w, h));
   const S = size > 0 ? size : Math.max(Math.min(w, h), Math.max(w, h) / 12);
   let a = alpha, aw = w, ah = h;
-  if (q < 1) {      // (box-averaged down: the outline is traced on fewer pixels)
+  if (q < 1) {      // (area-averaged down, each pixel shared by the fraction of it each new one covers: the outline is traced
+    // on fewer pixels; whole pixels dealt into bins of 2 and 3 made the cover, and so the traced edge, wobble)
     aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q));
-    a = new Uint8ClampedArray(aw * ah);
-    const sum = new Float32Array(aw * ah), cnt = new Float32Array(aw * ah);
-    for (let y = 0; y < h; y++) { const ty = Math.min(ah - 1, (y * q) | 0); for (let x = 0; x < w; x++) { const j = ty * aw + Math.min(aw - 1, (x * q) | 0); sum[j] += alpha[y * w + x]; cnt[j]++; } }
-    for (let i = 0; i < a.length; i++) a[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+    const down = (src, n, m, rows, cols, stride, step) => {      // (n source cells shrunk to m, along one axis, for each of rows lines)
+      const out = new Float32Array(rows * m * cols), k = n / m;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (let j = 0; j < m; j++) {
+        const x0 = j * k, x1 = x0 + k; let s = 0;
+        for (let i = Math.floor(x0); i < Math.min(n, Math.ceil(x1)); i++) s += src[r * stride + i * step + c] * (Math.min(x1, i + 1) - Math.max(x0, i));
+        out[r * m * cols + j * cols + c] = s / k;
+      }
+      return out;
+    };
+    const across = down(alpha, w, aw, h, 1, w, 1), both = down(across, h, ah, 1, aw, 0, aw);
+    a = new Uint8ClampedArray(both);
   }
   // (a one-pixel empty border, so a shape touching the crop's edge still closes)
   const bw = aw + 2, bh = ah + 2, b = new Uint8ClampedArray(bw * bh);
   for (let y = 0; y < ah; y++) b.set(a.subarray(y * aw, y * aw + aw), (y + 1) * bw + 1);
-  const ppu = q < 1 ? aw / w : 1, paths = TGGrowth.outline(b, bw, bh, { x0: -1 / ppu, y0: -1 / ppu, ppu });
-  // (the outline's points as a polygon, its curve handles left out: they are within 0.6 px of the pixels already, and a
-  // corner the tracer took for a curve would bulge far out between its handles)
-  const raw = paths.filter(p => p && p.closed !== false && p.nodes && p.nodes.length >= 3).map(p => p.nodes.map(n => [n.x, n.y]));
+  const ppu = q < 1 ? aw / w : 1;
+  // (the outline at the half-cover line between pixel centres, so a clean font's soft edge gives its true curve, not the
+  // pixel steps; in crop pixels)
+  const raw = iso(b, bw, bh).map(r => thin(r.map(([x, y]) => [(x - 1) / ppu, (y - 1) / ppu]), 0.12 / ppu)).filter(r => r.length >= 3);
   if (!raw.length) return null;
   // The bevel is cut into the shape (inset), so it must stay under half the strokes' width or thin parts fold inside out
   // (spikes, a front face bigger than the letters): the shape's mean half width is its area over its outline's length
@@ -65,6 +73,40 @@ function mesh(alpha, w, h, opts, most = 640, size = 0) {
 // show as stripes. So the outline is evened out first: points every px (trace px), then smoothed along it a few px either
 // way (Taubin's shrink-free smoothing), with its real corners (a turn over 60 degrees between runs of 4 px or more) held
 // still so letters stay crisp
+// The closed outlines where the cover crosses half (marching squares over the pixel centres, each crossing placed by
+// linear interpolation along the cell's edge; a saddle cell is settled by its centre's mean). a: w x h cover (0..255) with
+// an empty border; points in pixel units (a pixel's centre at +0.5).
+function iso(a, w, h, t = 127.5) {
+  const v = (x, y) => a[y * w + x], ex = new Map(), loops = [];
+  // a crossing on the cell edge from corner p to corner q, both pixel centres; the key names the edge
+  const cross = (x0, y0, x1, y1) => { const f0 = v(x0, y0), f1 = v(x1, y1), s = (t - f0) / (f1 - f0); return [x0 + 0.5 + (x1 - x0) * s, y0 + 0.5 + (y1 - y0) * s]; };
+  const seg = [];      // [from edge key, to edge key, from point, to point]: the inside on the left
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const tl = v(x, y) > t, tr = v(x + 1, y) > t, br = v(x + 1, y + 1) > t, bl = v(x, y + 1) > t, c = (tl ? 8 : 0) | (tr ? 4 : 0) | (br ? 2 : 0) | (bl ? 1 : 0);
+    if (c === 0 || c === 15) continue;
+    const T = ['h', x, y], R = ['v', x + 1, y], B = ['h', x, y + 1], L = ['v', x, y];
+    const pt = e => e[0] === 'h' ? cross(e[1], e[2], e[1] + 1, e[2]) : cross(e[1], e[2], e[1], e[2] + 1), key = e => e.join(',');
+    const add = (e0, e1) => seg.push([key(e0), key(e1), pt(e0), pt(e1)]);
+    const mid = (v(x, y) + v(x + 1, y) + v(x + 1, y + 1) + v(x, y + 1)) / 4 > t;
+    switch (c) {      // (each segment runs with the inside on its left in y-down pixel space)
+      case 1: add(L, B); break; case 2: add(B, R); break; case 3: add(L, R); break; case 4: add(R, T); break;
+      case 5: if (mid) { add(L, T); add(R, B); } else { add(L, B); add(R, T); } break;
+      case 6: add(B, T); break; case 7: add(L, T); break; case 8: add(T, L); break; case 9: add(T, B); break;
+      case 10: if (mid) { add(T, R); add(B, L); } else { add(T, L); add(B, R); } break;
+      case 11: add(T, R); break; case 12: add(R, L); break; case 13: add(R, B); break; case 14: add(B, L); break;
+    }
+  }
+  for (let i = 0; i < seg.length; i++) ex.set(seg[i][0], i);
+  const used = new Uint8Array(seg.length);
+  for (let i = 0; i < seg.length; i++) {
+    if (used[i]) continue;
+    const ring = [];
+    let j = i;
+    while (j !== undefined && !used[j]) { used[j] = 1; ring.push(seg[j][2]); j = ex.get(seg[j][1]); }
+    if (ring.length >= 3) loops.push(ring);
+  }
+  return loops;
+}
 function even(r, px) {
   const n0 = r.length;
   if (n0 < 4) return r;

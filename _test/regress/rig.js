@@ -2150,6 +2150,23 @@
         need(plain.solid > 20000 && vol.solid > plain.solid * 0.8, 'the zoomed-in word is missing: ' + JSON.stringify(res.sharp));
         need(vol.soft < plain.soft * 1.25, 'a Volume on a word zoomed in is drawn blurred: edge pixels per ink pixel ' + plain.soft.toFixed(3) + ' plain, ' + vol.soft.toFixed(3) + ' with Volume');
       }
+      // a clean outline on a clean font: the outline is traced at the half-cover line between pixels (not along the pixel
+      // steps), from an area-averaged picture; a black word zoomed in eight times, Volume in front with no depth, against the
+      // word alone: the pixels where they differ, per edge pixel, is the mean outline error in screen px (0.23 before)
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'volume smooth', design: { active: 'Lv8', bg: '#ffffff', layers: [
+          { id: 'Lv8', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#111111', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        const cvs = $('#cv'), rs = cvs.getBoundingClientRect(), ls = () => T.design.layers[0];
+        const maskOf = () => { T.refresh(); const d = cvs.getContext('2d').getImageData(0, 0, cvs.width, cvs.height).data, m = new Uint8Array(cvs.width * cvs.height), g = Math.round(40 * cvs.width / rs.width);
+          for (let y = g; y < cvs.height; y++) for (let x = g; x < cvs.width; x++) { const k = y * cvs.width + x; m[k] = d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2] < 380 ? 1 : 0; } return m; };
+        zoomToLayer(ls()); zoomAt(rs.left + rs.width * 0.4, rs.top + rs.height / 2, 8); T.refresh(); await wait(300);
+        const m0 = maskOf();
+        stkMake(ls()).push({ type: 'volume', on: true, v: TGVolume.clean({ depth: 0, bevel: 0, tilt: 0, turn: 0, persp: 0 }) }); T.refresh(); await wait(500); T.refresh(); await wait(60);
+        const m1 = maskOf(), Wd = cvs.width; let diff = 0, edge = 0;
+        for (let k = Wd; k < m0.length - Wd; k++) { if (m0[k] !== m1[k]) diff++; if (m0[k] && (!m0[k - 1] || !m0[k + 1] || !m0[k - Wd] || !m0[k + Wd])) edge++; }
+        res.outline = { err: +(diff / Math.max(1, edge)).toFixed(3), edge };
+        need(edge > 1000 && diff / edge < 0.16, 'the Volume\'s outline is rough on a clean font: mean error ' + (diff / Math.max(1, edge)).toFixed(3) + ' px over ' + edge + ' edge px');
+      }
     } else if (scene === 'layermods') {
       // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
       // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,
