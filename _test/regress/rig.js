@@ -2271,6 +2271,72 @@
         } finally { TGMaterial.shade = shade0; }
       }
       res.ok = true;
+    } else if (scene === 'blendermods') {
+      // Blender's 13 newer modifiers (app-layermods-blender.js): each added from Add modifier on a text layer, one undo
+      // step, its card has controls, and the layer's pixels change (then it is taken off again); Wave on a shape layer too;
+      // all 13 on one stack are saved and loaded with their settings, and draw the same after loading
+      const need = (ok, msg) => { if (!ok) throw new Error('blendermods: ' + msg); };
+      const NAMES = { screw: 'Screw', build: 'Build', remesh: 'Remesh', subsurf: 'Subdivision Surface', decimate: 'Decimate', weld: 'Weld', wireframe: 'Wireframe',
+        displace: 'Displace', wave: 'Wave', simpledeform: 'Simple Deform', cast: 'Cast', warp: 'Warp', explode: 'Explode' };
+      const proj = { app: 'typegen', version: 1, name: 'blendermods', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lb1', bg: '#ffffff', layers: [
+        { id: 'Lb1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'Ag', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: -6, y: -3 },
+        { id: 'Lb2', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: 8, y: -3, w: 6, h: 4, color: '#e0402a', shape: {} }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { document.querySelector('#lyProps .stk-add').click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name); t.click(); await wait(60); };
+      // one layer drawn alone (the whole design's PNG with the others hidden), as ink: how far each pixel is from the white page
+      const look = i => { const keep = T.design.layers.map(l => l.visible); T.design.layers.forEach((l, j) => { l.visible = j === i; }); T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; T.design.layers.forEach((l, j) => { l.visible = keep[j]; }); T.refresh();
+        const a = new Uint8Array(c.width * c.height); for (let k = 0; k < a.length; k++) a[k] = 255 - Math.min(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]); return { w: c.width, h: c.height, a }; };
+      // how many pixels differ, compared inside each picture's own ink box (so room added round it does not count); ink
+      // boxes of different sizes: every pixel of the bigger one's area differs
+      const inkBox = p => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.a[y * p.w + x] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
+      const differ = (p, q) => {
+        const [px, py, w, h] = inkBox(p), [qx, qy, w2, h2] = inkBox(q);
+        if (Math.abs(w - w2) > 1 || Math.abs(h - h2) > 1) return Math.max(w * h, w2 * h2);
+        let n = 0; for (let y = 0; y < Math.min(h, h2); y++) for (let x = 0; x < Math.min(w, w2); x++) if (Math.abs(p.a[(py + y) * p.w + px + x] - q.a[(qy + y) * q.w + qx + x]) > 40) n++;
+        return n; };
+      const base = look(0);
+      need(base.a.some(x => x > 128), 'the word draws nothing');
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      res.changed = {};
+      for (const [type, name] of Object.entries(NAMES)) {
+        const h0 = T.hist.length;
+        await pick(name);
+        need(stk(0).length === 1 && stk(0)[0].type === type && T.hist.length === h0 + 1, name + ' was not added in one step: ' + JSON.stringify(stk(0).map(s => s.type)));
+        const p = pop();
+        need(p && p.querySelectorAll('input, select, button.ly-tog').length > 0, name + '\'s card shows no controls');
+        esc(); await wait(10);
+        if (type === 'weld') stk(0)[0].v.merge_threshold = 60;      // (the word's gaps are wider than the default)
+        if (type === 'subsurf') stk(0)[0].v.levels = 4;
+        T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+        const n = differ(base, look(0));
+        res.changed[type] = n;
+        need(n > 200, name + ' did not change the word: ' + n + ' px differ');
+        lay(0).fx.stack = []; T.fxBump && T.fxBump(); T.refresh(); T.renderProps(); await wait(20);
+      }
+      need(differ(base, look(0)) < 20, 'taking the modifiers off did not give the plain word back');
+      // a shape layer takes them too
+      const shape0 = look(1);
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      await pick('Wave'); esc(); await wait(10);
+      stk(1)[0].v.height = 20; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      res.shapeWave = differ(shape0, look(1));
+      need(stk(1)[0].type === 'wave' && res.shapeWave > 200, 'Wave on a shape layer changed nothing: ' + res.shapeWave);
+      // every one on the word, saved and loaded: same settings, same picture
+      const tweak = { screw: { steps: 5 }, build: { factor: 0.97 }, remesh: { voxel_size: 3 }, decimate: { ratio: 0.95 }, weld: { merge_threshold: 4 }, wireframe: { use_replace: false },
+        displace: { strength: 3, seed: 7 }, wave: { height: 3 }, simpledeform: { angle: 20 }, cast: { factor: 0.2 }, warp: { strength: 0.3 }, explode: { spread: 0.05, seed: 3 } };
+      lay(0).fx = { element: [], layer: [], stack: Object.keys(NAMES).map(t => { const s = { type: t, on: true, v: LMOD[t].clean(tweak[t] || {}) }; return s; }) };
+      T.fxBump && T.fxBump(); T.refresh(); await wait(100);
+      const before = look(0), saved = JSON.stringify(stk(0));
+      await T.openProject(T.projectJSON()); await wait(250);
+      need(JSON.stringify(stk(0)) === saved, 'the stack did not load back as saved: ' + stk(0).map(s => s.type));
+      T.refresh(); await wait(100);
+      res.reload = differ(before, look(0));
+      need(res.reload < 20, 'after loading, the stack draws differently: ' + res.reload + ' px differ');
+      res.ok = true;
     } else if (scene === 'stack-thumbs') {
       // Add modifier's moving previews (app-stack-thumbs.js): every modifier in the menu makes one from its own code on a
       // sample word; hovering a tile shows the card (with what it is good for) beside the menu and it moves; leaving or closing the menu stops it
