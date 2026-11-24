@@ -381,7 +381,7 @@ function TGWildFactory() {
   // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
   // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
   const PALETTES = {
-    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.009, shapeRim: '#ffffff', shapeRimW: 0.016, shapeLine: '#000000', shapeLineW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
+    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.009, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
     acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.02, swoosh: '#000000' },
     chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.014 },
   };

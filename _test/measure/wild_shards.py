@@ -144,9 +144,14 @@ def holes(gray, min_area=12):
     slit = cv2.morphologyEx(black, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) & (1 - black)
     n, lab, st, _ = cv2.connectedComponentsWithStats(slit, 8)
     for i in range(1, n):
-        if st[i, cv2.CC_STAT_AREA] >= 15: m[lab == i] = 1
-    out = wild_spines.spines(gray, spur=0.4, step=2, mask=m)
-    for st in out: st['neg'] = 1
+        if st[i, cv2.CC_STAT_AREA] >= 40: m[lab == i] = 1
+    out = []
+    for st in wild_spines.spines(gray, spur=0.4, step=2, mask=m):
+        if st['len'] < 12: continue      # (a nick, not a slit)
+        P, W = np.array(st['pts'], float), np.array(st['wid'], float)
+        for _ in range(3):      # a slit is a clean curve: its line and width smoothed (ends kept)
+            P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4; W[1:-1] = (W[:-2] + 2 * W[1:-1] + W[2:]) / 4
+        out.append({'pts': [[round(float(a), 1), round(float(b), 1)] for a, b in P], 'w': st['w'], 'wid': [round(float(v), 2) for v in W], 'len': st['len'], 'neg': 1})
     return out
 
 
