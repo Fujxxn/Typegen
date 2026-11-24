@@ -2558,6 +2558,46 @@
       need(T.tool !== 'move', 'R without a 3D layer did not reach its tool');
       T.design.layers[0].fx.stack[0].on = true; T.setTool('move'); T.selectLayer('Lg1'); T.refresh(); await wait(100);      // (the gizmo on screen for --shots)
       res.ok = true;
+    } else if (scene === 'array-transform') {
+      // Free transform (Ctrl T) on a layer with an Array: its own corner scales it as on a plain layer, and the outline round
+      // every copy has handles too: its corner scales the layer (and so the whole row) about the opposite corner, one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('array-transform: ' + msg); };
+      const mk = withArray => ({ app: 'typegen', version: 1, name: 'array tf', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: withArray ? 'Lt2' : 'Lt1', bg: '#ffffff', layers: [
+        { id: withArray ? 'Lt2' : 'Lt1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -20, y: -2,
+          fx: { element: [], layer: [], stack: withArray ? [{ type: 'array', on: true, v: { count: 4 } }] : [] } }] } });
+      const r = cv.getBoundingClientRect();
+      const ptr = (type, q, more = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: r.left + q[0], clientY: r.top + q[1], button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, ...more }));
+      const ctrlT = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true }));
+      const run = async withArray => {
+        await T.openProject(JSON.stringify(mk(withArray))); await wait(300);
+        tfEnd(false); T.setTool('move'); T.selectLayer(withArray ? 'Lt2' : 'Lt1'); T.refresh(); await wait(100);
+        ctrlT(); await wait(30);
+        const l = T.design.layers[0], size0 = l.size, k = mediaCorners(l), c = k[2];
+        const out = { active: tfActive(l), corners: k.map(q => q.map(Math.round)), size0 };
+        const pp = { x: (c[0] - view.x) / view.z, y: (c[1] - view.y) / view.z, sx: c[0], sy: c[1] }; out.cornerAt = cornerAt(pp, l); out.boxH = boxHandles(l); out.sel = selMedia() && selMedia().id;
+        ptr('pointermove', c); await wait(10); ptr('pointerdown', c); await wait(10);
+        out.dragAfterDown = T.drag ? T.drag.k + ':' + T.drag.corner : null;
+        ptr('pointermove', [c[0] + 60, c[1] + 30]); await wait(10); out.sizeMid = T.design.layers[0].size; out.dragMid = T.drag ? T.drag.k : null; ptr('pointermove', [c[0] + 120, c[1] + 60]); await wait(10);
+        ptr('pointerup', [c[0] + 120, c[1] + 60]); await wait(30);
+        out.size1 = T.design.layers[0].size; out.drag = !!T.drag;
+        return out;
+      };
+      res.array = await run(true); 
+      // the whole row: its outline has handles in Free transform; dragging its bottom-right corner scales the layer about the top-left
+      { const l = T.design.layers[0], b0 = lmodBox(l), k = lmodCorners(l), c = k[2], s0 = l.size, h0 = T.hist.length;
+        res.rowHandles = k.length;
+        ptr('pointerdown', c); await wait(10); ptr('pointermove', [c[0] + 80, c[1] + 10]); await wait(10); ptr('pointerup', [c[0] + 80, c[1] + 10]); await wait(30);
+        const b1 = lmodBox(T.design.layers[0]), f = T.design.layers[0].size / s0;
+        res.row = { f: +f.toFixed(3), b0: b0.map(v => +v.toFixed(2)), b1: b1.map(v => +v.toFixed(2)) };
+        need(f > 1.05, 'the row corner did not scale the layer: ' + JSON.stringify(res.row));
+        need(Math.abs(b1[0] - b0[0]) < 0.3 && Math.abs(b1[1] - b0[1]) < 0.3, 'the row did not keep its top-left corner: ' + JSON.stringify(res.row));
+        need(Math.abs((b1[2] - b1[0]) / (b0[2] - b0[0]) - f) < 0.08, 'the row did not grow with the layer: ' + JSON.stringify(res.row));
+        need(T.hist.length === h0 + 1, 'the row scale made ' + (T.hist.length - h0) + ' undo steps'); }
+      res.plain = await run(false);
+      need(res.plain.size1 > res.plain.size0, 'the plain layer did not scale: ' + JSON.stringify(res.plain));
+      need(res.array.active, 'Ctrl T did not start Free transform on the arrayed layer');
+      need(res.array.size1 > res.array.size0, 'the arrayed layer did not scale: ' + JSON.stringify(res.array));
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;

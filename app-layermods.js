@@ -113,8 +113,54 @@ function lmodDrawSel() {
   if (!b) return;
   const x0 = Math.round(view.x + b[0] * view.z) + 0.5, y0 = Math.round(view.y + b[1] * view.z) + 0.5;
   const x1 = Math.round(view.x + b[2] * view.z) + 0.5, y1 = Math.round(view.y + b[3] * view.z) + 0.5;
-  ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.restore();
+  ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  if (typeof tfActive === 'function' && tfActive(l) && tfModeOf(l) === 'free') {      // Free transform (Ctrl T): handles on the whole row's corners too
+    ctx.fillStyle = '#fff';
+    for (const [x, y] of lmodCorners(l)) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  }
+  ctx.restore();
 }
+
+/* ----- Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one ----- */
+// The layer's own handles stay on its own box (the first copy); these sit on the row's corners, and win where both meet.
+// Scaling the layer scales its copies' steps with it (relative offsets are in sizes of the shape), so the row keeps its
+// shape; the opposite corner of the row stays put. One undo step.
+const lmodCorners = l => { const b = lmodBox(l); return b ? [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => [view.x + x * view.z, view.y + y * view.z]) : []; };
+let lmScale = null;                      // the drag: { l, A (fixed corner, units), C0 (dragged corner, units), size, x, y, w, h, bw, bh }
+function lmScaleAt(e) {
+  if (!designing() || tool !== 'move' || e.button !== 0) return null;
+  const l = selMedia();
+  if (!l || l.locked || !l.visible || !tfActive(l) || tfModeOf(l) !== 'free' || lmodCopies(l).length < 2) return null;
+  const r = cv.getBoundingClientRect(), q = [e.clientX - r.left, e.clientY - r.top];
+  const i = lmodCorners(l).findIndex(([x, y]) => Math.abs(q[0] - x) <= HANDLE + 3 && Math.abs(q[1] - y) <= HANDLE + 3);
+  return i < 0 ? null : { l, i };
+}
+cv.addEventListener('pointerdown', e => {
+  const hit = lmScaleAt(e);
+  if (!hit) return;
+  e.preventDefault(); e.stopPropagation();
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { /* a synthetic pointer */ }
+  const { l, i } = hit, b = lmodBox(l), P = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  checkpoint();
+  lmScale = { l, A: P[(i + 2) % 4], C0: P[i], size: l.size, x: l.x, y: l.y, w: l.w, h: l.h, bw: l.bw, bh: l.bh };
+}, true);
+addEventListener('pointermove', e => {
+  if (!lmScale) { const h = e.target === cv && lmScaleAt({ ...e, button: 0, clientX: e.clientX, clientY: e.clientY }); if (h) cv.style.cursor = h.i % 2 ? 'nesw-resize' : 'nwse-resize'; return; }
+  e.stopPropagation();
+  const g = lmScale, l = g.l, r = cv.getBoundingClientRect(), u = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
+  const d = [g.C0[0] - g.A[0], g.C0[1] - g.A[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1;
+  const f = Math.max(0.05, ((u[0] - g.A[0]) * d[0] + (u[1] - g.A[1]) * d[1]) / L2);      // (along the diagonal: the row keeps its proportions)
+  if (l.kind === 'text') { l.size = g.size * f; if (g.bw != null) l.bw = g.bw * f; if (g.bh != null) l.bh = g.bh * f; }
+  else { if (g.w != null) l.w = g.w * f; if (g.h != null) l.h = g.h * f; }
+  l.x = g.A[0] + (g.x - g.A[0]) * f; l.y = g.A[1] + (g.y - g.A[1]) * f;
+  fxRev++; draw();
+}, true);
+addEventListener('pointerup', e => {
+  if (!lmScale) return;
+  e.stopPropagation();
+  lmScale = null;
+  scheduleSave(); if (typeof renderProps === 'function') renderProps(); draw();
+}, true);
 
 /* ----- Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front ----- */
 function lmArray(data, w, h, v, k, t, l) {
