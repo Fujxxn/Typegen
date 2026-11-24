@@ -190,7 +190,7 @@ const stkCanvas = (w, h) => { const c = document.createElement('canvas'); c.widt
 const stkFrom = (data, w, h) => { const c = stkCanvas(w, h); c.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0); return c; };
 // one modifier pass over an RGBA crop (k: device px per unit) -> { canvas, ox, oy } (where the crop's corner landed), or null;
 // later: true for a quick Material shown while the real one is worked out in the background (stkMatLater)
-function stkLookPass(data, w, h, s, k, l, forExport, t) {
+function stkLookPass(data, w, h, s, k, l, forExport, t, geo) {
   if (s.type === 'adj') {
     const a = { ...ADJ_DEF, ...s.a }, f = filterOf({ adj: a }, k);
     if (f === 'none') return null;
@@ -202,24 +202,32 @@ function stkLookPass(data, w, h, s, k, l, forExport, t) {
   if (s.type === 'volume') return volPass(data, w, h, s, k, l);
   if (lmodOf(s.type)) return lmodPass(data, w, h, s, k, t, l);
   if (s.type !== 'material' && s.type !== 'growth') return null;
-  const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
-  if (s.type === 'material' && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {
+  // (a Material right after a Volume shades its real surface: the normals it drew, the same size as its picture)
+  const nrm = s.type === 'material' && geo && geo.width === w && geo.height === h ? geo.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data : null;
+  const key = JSON.stringify(s) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data) + (nrm ? '|n' + stkSig(nrm) : '') + (s.type === 'growth' ? '|' + (l.color || '') + (fxLive.on ? '|quick' : '') : '');
+  if (s.type === 'material' && !nrm && !forExport && !fxLive.on && !STK_MEMO.has(key) && w * h > 0.15e6) {
     const r = stkMatLater(key, data, w, h, s.m, k);
     if (r) return r;
   }
-  return stkMemo(key, () => (s.type === 'material' ? stkMaterial(data, w, h, s.m, k) : stkGrowth(data, w, h, s, k, l)));
+  return stkMemo(key, () => (s.type === 'material' ? stkMaterial(data, w, h, s.m, k, undefined, nrm) : stkGrowth(data, w, h, s, k, l)));
 }
 // Material: everything above it is the shape it shades (its colours give way to the material's). Split in three so the
 // shading itself can run in the worker: stkMatPlan (the mask, worked out at most 90 px a unit and 2 MP, then stretched),
 // TGMaterial.shade, stkMatPut (the shaded pixels as a canvas of the crop's size plus the material's reach)
-function stkMatPlan(data, w, h, m, k, most = 2e6) {
+function stkMatPlan(data, w, h, m, k, most = 2e6, nrm) {
   const pad = Math.ceil(TGMaterial.padFor(m, 0) * k), W = w + 2 * pad, H = h + 2 * pad;
   const q = Math.min(1, 90 / k, Math.sqrt(most / (W * H))), sw = Math.max(1, Math.round(W * q)), sh = Math.max(1, Math.round(H * q));
   const small = stkCanvas(sw, sh), g = small.getContext('2d', { willReadFrequently: true });
   g.drawImage(stkFrom(data, w, h), pad * q, pad * q, w * q, h * q);
   const src = g.getImageData(0, 0, sw, sh).data, alpha = new Uint8ClampedArray(sw * sh);
   for (let i = 0; i < alpha.length; i++) alpha[i] = src[i * 4 + 3];
-  return { pad, W, H, q, sw, sh, alpha, k: k * q, small };
+  let normals = null;
+  if (nrm) {      // (the given normals, on the same grid as the alpha)
+    const nc = stkCanvas(sw, sh), ng = nc.getContext('2d', { willReadFrequently: true });
+    ng.drawImage(stkFrom(nrm, w, h), pad * q, pad * q, w * q, h * q);
+    normals = ng.getImageData(0, 0, sw, sh).data;
+  }
+  return { pad, W, H, q, sw, sh, alpha, k: k * q, small, normals };
 }
 function stkMatPut(p, px) {
   const small = p.small || stkCanvas(p.sw, p.sh);
@@ -229,9 +237,9 @@ function stkMatPut(p, px) {
   cg.imageSmoothingEnabled = true; cg.drawImage(small, 0, 0, p.W, p.H);
   return { canvas: c, ox: p.pad, oy: p.pad };
 }
-function stkMaterial(data, w, h, m, k, most) {
-  const p = stkMatPlan(data, w, h, m, k, most);
-  return stkMatPut(p, TGMaterial.shade(p.alpha, p.sw, p.sh, p.k, m));
+function stkMaterial(data, w, h, m, k, most, nrm) {
+  const p = stkMatPlan(data, w, h, m, k, most, nrm);
+  return stkMatPut(p, TGMaterial.shade(p.alpha, p.sw, p.sh, p.k, m, p.normals ? { normals: p.normals } : undefined));
 }
 // a big Material on screen: shaded in a worker (built from TGMaterialFactory's source); meanwhile a quick one on a few
 // pixels is shown. When the worker is done the result is kept (STK_MEMO) and the canvas painted again. null: no worker

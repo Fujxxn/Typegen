@@ -187,10 +187,11 @@ uniform vec2 sz; out vec3 vn; out vec2 vuv; out float vf;
 void main() { vn = n; vuv = uv; vf = f; gl_Position = vec4(p.x / sz.x * 2.0 - 1.0, 1.0 - p.y / sz.y * 2.0, p.z, 1.0); }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vn; in vec2 vuv; in float vf; uniform sampler2D tex; uniform vec3 side; uniform vec3 L; uniform float shine;
+in vec3 vn; in vec2 vuv; in float vf; uniform sampler2D tex; uniform vec3 side; uniform vec3 L; uniform float shine; uniform float nm;
 out vec4 o;
 void main() {
   vec3 N = normalize(gl_FrontFacing ? vn : -vn);
+  if (nm > 0.5) { o = vec4(vec3(N.x, -N.y, N.z) * 0.5 + 0.5, 1.0); return; }      // (the surface's normals for a Material after it: x right, y down, z toward the viewer)
   vec4 t = texture(tex, vuv);
   vec3 face = t.a > 0.0 ? t.rgb / t.a : side;
   vec3 base = mix(side, mix(side, face, t.a), vf);
@@ -215,15 +216,15 @@ function setup() {
   return gl;
 }
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-// the side colour when none is set: the face's own average colour, darker
+// the side colour when none is set: the face's own average colour, so the solid is one colour and only the light shades
+// its sides (a near-black face is lifted a touch, or its sides would show no form at all)
 function autoSide(face, w, h) {
   let r = 0, g = 0, b = 0, n = 0;
   const step = Math.max(1, ((w * h) / 20000) | 0) * 4;
   for (let i = 0; i < face.length; i += step) { const a = face[i + 3]; if (a > 128) { r += face[i]; g += face[i + 1]; b += face[i + 2]; n++; } }
   if (!n) return [0.3, 0.3, 0.32];
-  // (a dark face, black ink: sides of a lit dark grey, so the depth reads; a lighter one: its own colour, darker)
   const c = [r, g, b].map(x => x / n / 255), lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-  return lum < 0.32 ? c.map(x => x + (0.3 - lum * 0.6)) : c.map(x => x * 0.62);
+  return lum < 0.08 ? c.map(x => x + (0.08 - lum)) : c;
 }
 // The turn of a Volume as a function on vectors (x right, y up, z toward the viewer): spin about z, then tilt about x,
 // then turn about y, each right-handed, as Blender's XYZ Euler with the axes renamed; its gizmo (app-volgizmo.js) draws
@@ -235,7 +236,9 @@ function orient(opts) {
 }
 // The mesh turned (spin about z, tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
 // strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
-function render(m, face, w, h, opts, most = 8192, size = 0) {
+// normals: also draw the turned surface's normals (geo: a canvas the size of the picture, rgb = n * 0.5 + 0.5 with y down,
+// alpha = cover), for a Material after the Volume to shade the real faces, bevel and sides
+function render(m, face, w, h, opts, most = 8192, size = 0, normals = false) {
   if (!m || !setup()) return null;
   const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
   const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3;
@@ -295,11 +298,21 @@ function render(m, face, w, h, opts, most = 8192, size = 0) {
   gl.uniform3fv(gl.getUniformLocation(prog, 'side'), o.side ? hexRGB(o.side) : autoSide(face, w, h));
   gl.uniform3fv(gl.getUniformLocation(prog, 'L'), L);
   gl.uniform1f(gl.getUniformLocation(prog, 'shine'), o.shine / 100);
+  gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 0);
   gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   out.getContext('2d').drawImage(cv, 0, 0);
+  let geo = null;
+  if (normals) {
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 1);
+    gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
+    gl.uniform1f(gl.getUniformLocation(prog, 'nm'), 0);
+    geo = document.createElement('canvas'); geo.width = W; geo.height = H;
+    geo.getContext('2d').drawImage(cv, 0, 0);
+  }
   gl.bindVertexArray(null); gl.deleteVertexArray(vao); bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(ib); gl.deleteTexture(tex);
-  return { canvas: out, ox: ox * k, oy: oy * k, k };
+  return { canvas: out, ox: ox * k, oy: oy * k, k, geo };
 }
 
 const TGVolume = { DEF, clean, mesh, render, orient, available: () => !!setup() };
