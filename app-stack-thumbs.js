@@ -2,14 +2,48 @@
    keys, shows a small card beside it: a sample word with that modifier at work, made by the modifier's own code. Array
    adds copies one by one, Solidify hollows it, Volume turns round, Blender's others take their main setting from none to
    plenty; the rest (Layer Style effects, Colour & blur, Material, Growth, Mirror) fade from the word as it is to the word
-   with it and back.
+   with it and back. Under it, one plain line on what it is good for (THUMB_TIPS).
    A preview's frames are made on its first hover and kept; the card animates only while it shows. Off under ?regress
    unless ?thumbs=on. Shares one scope with the other app files (classic scripts, loaded in order by index.html). */
 
 const THUMB_ON = !/[?&]regress/.test(location.search) || /[?&]thumbs=on/.test(location.search);
 const THUMB_W = 132, THUMB_H = 88, THUMB_K = 30;      // (the card in CSS px; the sample is drawn at 100 %: 30 device px per unit)
 const THUMB_CSS = `.stk-thumb{position:fixed;z-index:60;pointer-events:none;padding:5px;border-radius:10px;background:linear-gradient(145deg,rgba(40,44,52,.55),rgba(20,22,28,.35));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
-.stk-thumb canvas{display:block;width:${THUMB_W}px;height:${THUMB_H}px;border-radius:6px;background:#e4e4e4}`;
+.stk-thumb canvas{display:block;width:${THUMB_W}px;height:${THUMB_H}px;border-radius:6px;background:#e4e4e4}
+.stk-thumb p{margin:5px 2px 1px;width:${THUMB_W - 4}px;font-size:var(--fs-small,11px);line-height:14px;color:rgba(255,255,255,.92)}`;
+// what each one is good for, under its preview: one plain line
+const THUMB_TIPS = {
+  stroke: 'Outline a word so it stands out on a busy picture',
+  bevel: 'Raised, carved or pillowy letters, like a badge or a button',
+  dropShadow: 'Lift a word off the background',
+  innerShadow: 'Letters pressed or cut into the surface',
+  outerGlow: 'Neon signs, or a halo to separate text from a photo',
+  innerGlow: 'A soft light inside the edges: candy, glass, backlit signs',
+  satin: 'Silky folds of light for fabric, ribbon or metal type',
+  colorOverlay: 'Recolour the whole layer in one go',
+  gradientOverlay: 'Sunset fades, chrome bands, two-tone titles',
+  patternOverlay: 'Fill letters with a texture or a picture',
+  array: 'Repeat a word or mark into a row, a border or a pattern',
+  mirror: 'Draw half a logo or monogram and get the other half free',
+  screw: 'Wreaths, rings of text, rosettes and radial badges',
+  solidify: 'Hollow outline lettering from solid shapes',
+  build: 'Letters assembling piece by piece, for reveal frames',
+  remesh: 'Blocky pixel or mosaic lettering',
+  subsurf: 'Soften harsh corners into smooth, rounded shapes',
+  decimate: 'Low-poly, faceted, angular lettering',
+  weld: 'Melt close parts together into one blob shape',
+  wireframe: 'Blueprint or grid-filled technical lettering',
+  displace: 'Rough, distressed, torn or grungy edges',
+  wave: 'Flags, water, wobbly or psychedelic type',
+  simpledeform: 'Bend a word into an arc, twist or taper it',
+  cast: 'Bulge a word round, like it is on a ball',
+  warp: 'Pull one part of a shape, like pinching it',
+  explode: 'Shattered, scattered or breaking-apart lettering',
+  material: 'Gold, chrome, plastic or wood looks; after a Volume, on its 3D shape',
+  growth: 'Thorns, bones or blades growing out of the letters',
+  volume: 'Real 3D extruded letters, turned in space',
+  adj: 'Tweak colour, contrast or blur without touching the layer',
+};
 // a modifier whose settings sweep (t from 0 to 1) shows them changing; the rest fade between before and after
 const THUMB_SWEEP = {
   array: (s, t) => { s.v.count = 1 + Math.round(t * 3); },
@@ -72,7 +106,7 @@ function thumbCard() {
   if (!thumbEl) {
     const cv = document.createElement('canvas'), k = window.devicePixelRatio || 1;
     cv.width = Math.round(THUMB_W * k); cv.height = Math.round(THUMB_H * k);
-    thumbEl = mk('div', { className: 'stk-thumb', hidden: true }, cv);
+    thumbEl = mk('div', { className: 'stk-thumb', hidden: true }, cv, mk('p'));
     thumbEl.setAttribute('aria-hidden', 'true');
     document.body.append(thumbEl);
   }
@@ -106,7 +140,9 @@ function thumbShow(tile) {
   if (!THUMB_ON || !type || type === 'brush' || type.startsWith('item:')) return thumbHide();
   const p = thumbMake(type);
   if (!p) return thumbHide();
-  const el = thumbCard(), r = tile.getBoundingClientRect(), menu = tile.closest('.stk-lib'), m = menu ? menu.getBoundingClientRect() : r;
+  const el = thumbCard(), tip = THUMB_TIPS[type] || '';
+  el.lastChild.textContent = tip; el.lastChild.hidden = !tip;
+  const r = tile.getBoundingClientRect(), menu = tile.closest('.stk-lib'), m = menu ? menu.getBoundingClientRect() : r;
   el.hidden = false;
   const w = el.offsetWidth, h = el.offsetHeight;
   // beside the menu, level with the tile (left of it, else right); a menu as wide as the window: under it, below the tile
