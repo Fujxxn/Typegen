@@ -27,7 +27,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 177 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `volume.js` | 208 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 201 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
@@ -225,8 +225,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### volume.js
 
-- 21–66  the mesh  _(46 lines)_
-- 67–177  WebGL2  _(111 lines)_
+- 21–97  the mesh  _(77 lines)_
+- 98–208  WebGL2  _(111 lines)_
 
 ### model-io.js
 

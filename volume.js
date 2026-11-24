@@ -19,11 +19,14 @@ function clean(v) {
 }
 
 /* ---------------- the mesh ---------------- */
-// alpha: w x h (0..255); traced at most `most` px on its longer side. Returns { pos, nrm, idx, front } or null
-// size: the px that 100 % depth and bevel mean (default: the crop's larger side; the typeface passes its em, so a glyph alone
-// and a whole word get the same depth)
+// alpha: w x h (0..255); traced on at most about most x most px (a long row keeps its letters' detail). Returns
+// { pos, nrm, idx, front } or null.
+// size: the px that 100 % depth and bevel mean. Default: the crop's smaller side, at least a twelfth of its larger one, so
+// a long row (a word repeated by an Array) is as deep as its letters are tall, not as its length; the typeface passes its
+// em, so a glyph alone and a whole word get the same depth.
 function mesh(alpha, w, h, opts, most = 640, size = 0) {
-  const o = clean(opts), q = Math.min(1, most / Math.max(w, h)), S = size > 0 ? size : Math.max(w, h);
+  const o = clean(opts), q = Math.min(1, most / Math.sqrt(w * h), 4 * most / Math.max(w, h));
+  const S = size > 0 ? size : Math.max(Math.min(w, h), Math.max(w, h) / 12);
   let a = alpha, aw = w, ah = h;
   if (q < 1) {      // (box-averaged down: the outline is traced on fewer pixels)
     aw = Math.max(1, Math.round(w * q)); ah = Math.max(1, Math.round(h * q));
@@ -36,8 +39,19 @@ function mesh(alpha, w, h, opts, most = 640, size = 0) {
   const bw = aw + 2, bh = ah + 2, b = new Uint8ClampedArray(bw * bh);
   for (let y = 0; y < ah; y++) b.set(a.subarray(y * aw, y * aw + aw), (y + 1) * bw + 1);
   const ppu = q < 1 ? aw / w : 1, paths = TGGrowth.outline(b, bw, bh, { x0: -1 / ppu, y0: -1 / ppu, ppu });
-  const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2);
-  const rings = TGMesh3D.flattenPaths(paths, 0.6 / ppu).map(r => soften(r, bev).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
+  // (the outline's points as a polygon, its curve handles left out: they are within 0.6 px of the pixels already, and a
+  // corner the tracer took for a curve would bulge far out between its handles)
+  const raw = paths.filter(p => p && p.closed !== false && p.nodes && p.nodes.length >= 3).map(p => p.nodes.map(n => [n.x, n.y]));
+  if (!raw.length) return null;
+  // The bevel is cut into the shape (inset), so it must stay under half the strokes' width or thin parts fold inside out
+  // (spikes, a front face bigger than the letters): the shape's mean half width is its area over its outline's length
+  let area = 0, len = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] > 127) area++;
+  area /= ppu * ppu;
+  for (const r of raw) for (let i = 0; i < r.length; i++) { const p = r[i], n = r[(i + 1) % r.length]; len += Math.hypot(n[0] - p[0], n[1] - p[1]); }
+  const half = len > 0 ? area / len : S;
+  const D = o.depth / 100 * S, bev = Math.min(o.bevel / 100 * S, D / 2, S * 0.2, half * 0.6);
+  const rings = raw.map(r => unpin(soften(r, bev)).map(([x, y]) => [x, -y])).filter(r => r.length >= 3);      // (y up)
   if (!rings.length) return null;
   const m = TGMesh3D.extrude(rings, { extrude: Math.max(0, D / 2 - bev), bevelDepth: bev, bevelResolution: bev > 0 ? o.round : 0, offset: -bev });
   if (!m.idx.length) return null;
@@ -62,6 +76,23 @@ function soften(r, bev) {
   const out = [cur[0]];      // (thinned back to about a sixth of the bevel apart)
   for (const p of cur) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= bev / 6) out.push(p); }
   return out.length >= 3 ? out : r;
+}
+
+// points where the outline turns back on itself (a hairpin: more than ~150 degrees) dropped, a few rounds: their miters
+// would be very long and the bevel's inset would shoot out from them
+function unpin(r) {
+  let cur = r;
+  for (let it = 0; it < 4 && cur.length > 3; it++) {
+    const n = cur.length, keep = [];
+    for (let i = 0; i < n; i++) {
+      const a = cur[(i - 1 + n) % n], p = cur[i], b = cur[(i + 1) % n];
+      const ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      if (lu < 1e-9 || lv < 1e-9 || (ux * vx + uy * vy) / (lu * lv) > -0.866) keep.push(p);
+    }
+    if (keep.length === n || keep.length < 3) break;
+    cur = keep;
+  }
+  return cur;
 }
 
 /* ---------------- WebGL2 ---------------- */

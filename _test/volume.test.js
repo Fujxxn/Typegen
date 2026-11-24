@@ -21,7 +21,7 @@ test('mesh: extruded to the asked depth, the front face on the crop, the hole ke
   assert.ok(m && m.idx.length > 0 && m.idx.length % 3 === 0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < m.pos.length; i += 3) { x0 = Math.min(x0, m.pos[i]); x1 = Math.max(x1, m.pos[i]); y0 = Math.min(y0, m.pos[i + 1]); y1 = Math.max(y1, m.pos[i + 1]); z0 = Math.min(z0, m.pos[i + 2]); z1 = Math.max(z1, m.pos[i + 2]); }
-  const D = 0.2 * 100;
+  const D = 0.2 * 80;      // (100 % is the smaller side when the larger is under 12 times it)
   assert.ok(Math.abs(z1 - z0 - D) < 0.01, 'depth ' + (z1 - z0));
   assert.ok(Math.abs(m.front - D / 2) < 1e-6);
   assert.ok(Math.abs(x0 - 20) < 1.5 && Math.abs(x1 - 80) < 1.5, 'x ' + x0 + '..' + x1);      // (bevel inset: the silhouette stays the shape's)

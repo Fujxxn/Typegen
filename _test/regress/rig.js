@@ -2264,6 +2264,25 @@
       window.__volPng = png1 && png1.toDataURL(); window.__volPng0 = png0 && png0.toDataURL();
       need(png0 && png1 && inkOf(png1) > inkOf(png0) * 1.1 && png1.width >= png0.width, 'the word\'s PNG has no depth or no room for it: ' + JSON.stringify(res.png));
       res.ok = true;
+    } else if (scene === 'volume-row') {
+      // Volume on a long row (a word repeated by an Array): depth and bevel follow the letters, not the row's length, so
+      // the bevel never folds thin strokes inside out (no spikes, no front face larger than the letters)
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-row: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume row', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lr1', bg: '#e6e6e6', layers: [
+        { id: 'Lr1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+          fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 14 } }, { type: 'volume', on: true }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      T.selectLayer('Lr1'); T.refresh(); await wait(200);
+      const box = on => { T.layerFx(T.design.layers[0]).stack[1].on = on; T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] > 120 && d[i + 1] < 90 && d[i + 2] < 90) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        return { w: x1 - x0 + 1, h: y1 - y0 + 1, n }; };
+      const flat = box(false), solid = box(true);
+      res.flat = flat; res.solid = solid;
+      need(solid.n > flat.n * 1.1, 'no depth: ' + JSON.stringify([flat, solid]));
+      need(solid.h < flat.h * 2.2, 'the solid row is far taller than the letters (spikes or a huge bevel): ' + JSON.stringify([flat, solid]));
+      need(solid.n < flat.n * 4, 'the solid covers far more than the letters: ' + JSON.stringify([flat, solid]));
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;
