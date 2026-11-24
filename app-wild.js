@@ -98,29 +98,63 @@ function wildMenu(l, sub) {
   ];
 }
 
-/* ---------------- the Wildstyle brush's rim: a Layer Style on the drawing layer ---------------- */
-// The reference's ink treatment draws a white band round the whole piece with a thin black line outside it. A brush sees
-// one stroke at a time, so the band goes on the drawing layer instead, as two outside Layer Style strokes (black, a
-// little wider, under white): the layer sees all its strokes at once. Sized from the layer's own strokes (the reference:
-// band 0.27 of a shard's width, line a fifth of that). Right-click the canvas › Wildstyle rim turns it on and off.
-const WILD_RIM = { band: 0.27, line: 0.06 };
+/* ---------------- the Wildstyle look: a drawing layer painted like a real piece ---------------- */
+// A brush draws one stroke at a time in one colour, and the layer fills all strokes together, so shards melt into one
+// black mass. A piece is painted shard by shard instead: each one's block (white / grey faces, black edges, hatching),
+// then its face with a white edge that parts it from everything painted before it, the whole piece inside a white rim
+// with a black line. So a drawing layer can take the Wildstyle look (l.wildLook = 'ink' | 'acid' | 'chrome', saved):
+// the brush still makes every stroke's shards (its nodes up to Wildstyle shards: width, pressure, corners...), and the
+// layer paints them, in drawing order, through wildstyle.js's own passes (TGWild.paint) and colourways. Right-click the
+// canvas › Wildstyle look. Strokes drawn with other brushes are drawn as usual, on top.
+const WILD_LOOKS = [['ink', 'Ink: black, white rim'], ['acid', 'Acid: gradient, navy block'], ['chrome', 'Chrome: white, black block']];
 const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(s => s.brush === 'wildstyle'));
-// the rim is told by its shape (a saved style keeps no marks): a black outside stroke straight followed by a narrower
-// white one; the index of the black one, or -1
-const outStroke = (s, col) => s && s.type === 'stroke' && s.position === 'outside' && s.fill === 'color' && String(s.color).toLowerCase() === col;
-const wildRimAt = list => { for (let i = 0; i + 1 < list.length; i++) if (outStroke(list[i], '#000000') && outStroke(list[i + 1], '#ffffff') && list[i].size > list[i + 1].size) return i; return -1; };
-function wildRimOn(l) { return !!(l && l.fx && wildRimAt(l.fx.layer || []) >= 0); }
-function wildRim(l) {
+const wildLookOn = l => !!(l && l.kind === 'ink' && WILD_LOOKS.some(x => x[0] === l.wildLook) && inkUsesWild(l));
+const WILD_EM = 14.8;      // the reference: a letter's height is 14.8 shards' widest (wild_shards.py: em 193 px, widest 13 px)
+const WILD_INK_KEPT = new WeakMap();
+// The layer as a TGWild piece: every Wildstyle stroke's shards, in drawing order, in em (one letter height), with the
+// block and hatching worked out by wildstyle.js; kept until the strokes or the look change.
+function wildInkPiece(l) {
+  const key = JSON.stringify([l.wildLook, l.strokes, (font.brushes || []).filter(b => b.id === 'wildstyle')]), kept = WILD_INK_KEPT.get(l);
+  if (kept && kept.key === key) return kept;
+  const B = Locks.live(), brush = font.brushes.find(b => b.id === 'wildstyle'), node = brush && brush.nodes.find(n => n.type === 'wildShards');
+  const polys = [], widths = [];
+  for (const st of l.strokes || []) {
+    if (st.brush !== 'wildstyle' || !node) continue;
+    const pts = []; for (let i = 0; i + 1 < st.pts.length; i += 2) pts.push([st.pts[i], st.pts[i + 1]]);
+    if (pts.length < 2) continue;
+    const pr = st.pr && st.pr.length === pts.length ? st.pr : pts.map(() => 1);
+    const v = B.run(brush, [{ pts, pr }], st.w, st.seed || 1, node.id);
+    for (const c of (v && v.contours) || []) {
+      if (c.part) continue;      // (parting pieces: the look draws its own parting lines)
+      const P = c.filter(g => g[0] === 'M' || g[0] === 'L').map(g => [g[1], g[2]]);
+      let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }
+      if (P.length >= 3 && a > 0) polys.push(P);
+    }
+    widths.push(st.w * 1.6 * Math.max(...pr));
+  }
+  if (!polys.length) { const out = { key, ops: [], s: 1 }; WILD_INK_KEPT.set(l, out); return out; }
+  widths.sort((a, b) => a - b);
+  const em = Math.max(1e-3, widths[widths.length >> 1] * WILD_EM);
+  const pc = { text: '', plane: true, blades: polys.map(P => ({ poly: P.map(q => [q[0] / em, q[1] / em]) })) };      // (plane: all blocks behind all faces, as an extruded piece)
+  TGWild.STAGES.extrude(pc, { angle: 78, depth: 0.15 });
+  TGWild.STAGES.hatch(pc, {}, TGWild.rng(0x5eed + polys.length));
+  let b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const P of TGWild.silhouette(pc)) for (const q of P) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+  pc.bounds = b;
+  const out = { key, ops: TGWild.paint(pc, l.wildLook, { passes: ['rim', 'body'] }), s: em };
+  WILD_INK_KEPT.set(l, out);
+  return out;
+}
+// Painted into c in the layer's units (from paintLayer, in place of the plain ink fill).
+function wildLookPaint(c, l) {
+  const { ops, s } = wildInkPiece(l);
+  TGWild.draw(c, ops, { s, x: 0, y: 0 });
+  const rest = (l.strokes || []).filter(st => st.brush !== 'wildstyle');      // other brushes' strokes: plain ink, on top
+  if (rest.length) { const p = new Path2D(toD(buildContours({ ...l, strokes: rest }))); c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero'); }
+}
+function setWildLook(l, look) {
   if (!l || l.kind !== 'ink') return;
-  const ws = (l.strokes || []).filter(s => s.brush === 'wildstyle').map(s => +s.w).filter(v => v > 0).sort((a, b) => a - b);
-  const sw = ws.length ? ws[ws.length >> 1] : 0.5, shard = sw * 1.6;      // (a Wildstyle shard is 1.6 stroke widths at its widest)
   checkpoint();
-  const fx = layerFx(l), at = wildRimAt(fx.layer);
-  fx.layer = fx.layer.slice();
-  if (at >= 0) fx.layer.splice(at, 2);
-  else fx.layer.push(
-    { ...TGLayerFx.make('stroke'), on: true, position: 'outside', fill: 'color', color: '#000000', size: shard * (WILD_RIM.band + WILD_RIM.line) },
-    { ...TGLayerFx.make('stroke'), on: true, position: 'outside', fill: 'color', color: '#ffffff', size: shard * WILD_RIM.band });
-  l.fx = fx;
+  if (look) l.wildLook = look; else delete l.wildLook;
   draw(); scheduleSave(); renderLayers();
 }

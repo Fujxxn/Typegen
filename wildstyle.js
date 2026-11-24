@@ -412,17 +412,20 @@ function TGWildFactory() {
     const g = pc.extrude && pc.extrude.groups[key], fill = paint && gradIn(paint, pc.bounds);
     const hatchOf = new Map();
     for (const h of pc.hatch || []) hatchOf.set(h.clip, h);
-    polys.forEach((p, i) => {
-      const it = g && g.items[i];
-      if (it) {
+    // pc.plane: every face on one front plane, so all the blocks go behind all the faces (blocks first, then faces each
+    // with its edge, so a face parts from those painted before it); otherwise each shard is stacked with its own block
+    const block = it => {
         if (pal.bottom) out.push({ t: 'fill', polys: [it.cap], paint: pal.bottom });
         for (const face of ['bottom', 'side']) { const qs = it.sides.filter(s => s.face === face).map(s => s.quad); if (qs.length && pal[face]) out.push({ t: 'fill', polys: qs, paint: pal[face] }); }
         if (pal.sideEdge && it.sides.length) out.push({ t: 'lines', segs: blockLines(it.sides), w: pal.sideEdgeW || 0.004, color: pal.sideEdge });
         if (pal.hatch) for (const s of it.sides) { const h = hatchOf.get(s.quad); if (h) out.push({ t: 'lines', segs: h.segs, w: pal.hatchW || 0.003, color: pal.hatch, clip: h.clip }); }
-      }
+    };
+    const face = p => {
       if (fill) out.push({ t: 'fill', polys: [p], paint: fill });
       if (pal.edge) out.push({ t: 'stroke', polys: [p], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
-    });
+    };
+    if (pc.plane) { polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); }); polys.forEach(face); }
+    else polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); face(p); });
   }
   // The lines that draw a block: each side face's back edge, and an upright edge only where the run of side faces
   // starts or stops (a curve's many small faces read as one smooth face).
@@ -609,6 +612,22 @@ function TGWildFactory() {
     return out;
   }
 
+  // Where a pen's line turns sharply (over 55 degrees within about two stroke widths): indices, ends included. A curve
+  // that bends slowly is never cut, so a curved blade drawn with a pen stays one shard.
+  function sharpTurns(pts, w) {
+    const keep = [0], reach = w * 2;
+    const back = i => { let j = i; while (j > 0 && len(sub(pts[i], pts[j])) < reach) j--; return j; };
+    const ahead = i => { let j = i; while (j < pts.length - 1 && len(sub(pts[j], pts[i])) < reach) j++; return j; };
+    let last = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = sub(pts[i], pts[back(i)]), b = sub(pts[ahead(i)], pts[i]);
+      if (len(a) < 1e-9 || len(b) < 1e-9) continue;
+      const turn = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (len(a) * len(b))))) * 180 / Math.PI;
+      if (turn > 55 && len(sub(pts[i], pts[last])) > reach) { keep.push(i); last = i; }
+    }
+    keep.push(pts.length - 1);
+    return keep;
+  }
   // The corners of a line (Ramer-Douglas-Peucker): indices of the points kept.
   function corners(pts, tol) {
     const keep = new Set([0, pts.length - 1]), st = [[0, pts.length - 1]];
@@ -632,7 +651,8 @@ function TGWildFactory() {
           const faces = [];      // this stroke's shards so far (a later one parts from them)
           if (!q || !q.pts || q.pts.length < 2) return;
           // the straight runs between the line's corners (detail 0: every point is a corner)
-          const idx = p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;
+          const pen = !!(q.pr && q.pr.length > 2 && Math.max(...q.pr) > Math.min(...q.pr) * 1.15);      // a pen: the pressure changes along it
+          const idx = pen ? sharpTurns(q.pts, w) : p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;      // (a pen's line is cut only where it turns sharply: a curved blade stays one shard)
           for (let i = 0; i < n - 1; i++) {
             const P = pts[i], Q = pts[i + 1];
             if (len(sub(Q, P)) < 1e-6) continue;
@@ -733,7 +753,7 @@ function TGWildFactory() {
     links: [BL('n1', 'n3'), BL('n3', 'n4'), BL('n4', 'n5')],
   }];
 
-  return { build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette, NODE_DEFS, NODE_MENU, install, BRUSHES };
+  return { rng, build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette, NODE_DEFS, NODE_MENU, install, BRUSHES };
 }
 if (typeof window !== 'undefined') window.TGWild = TGWildFactory();
 if (typeof module === 'object' && module.exports) { module.exports = TGWildFactory(); module.exports.factory = TGWildFactory; }

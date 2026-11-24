@@ -14,12 +14,14 @@ import wild_measure as M
 
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 RIG = 'file:///' + os.path.abspath(os.path.join(M.ROOT, '_test', 'rigs', 'wildbrush.html')).replace('\\', '/')
+SRC = 'spines' if '--spines' in sys.argv else ''      # --spines: wild_spines.py's centre-line strokes
 PROFILE = os.path.join(os.environ.get('TEMP', '.'), 'typegen-wildfit-edge')
 
 
 def render(params, tag, block=None):
     out = os.path.abspath(os.path.join(M.OUT, f'redraw-{tag}.png'))
     q = {'ref': 1, 'shards': json.dumps(params)}
+    if SRC: q['src'] = SRC
     if block:
         q['block'] = json.dumps(block)
     for _ in range(3):

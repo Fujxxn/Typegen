@@ -13,7 +13,7 @@
 <script src="../../outline-seeds.js"></script><script src="../../rib-seeds.js"></script><script src="../../sigil-seeds.js"></script>
 <script src="../../snap-brain-data.js"></script><script src="../../helpers.js"></script><script src="../../brushes.js"></script>
 <script src="../../geonodes.js"></script><script src="../../wildstyle.js"></script><script src="../../locks.js"></script>
-<script>if (/[?&]ref=1/.test(location.search)) document.write('<script src="../../training-data/wildstyle/ref-strokes.js"><' + '/script>');</script>
+<script>if (/[?&]ref=1/.test(location.search)) document.write('<script src="../../training-data/wildstyle/' + (/[?&]src=spines/.test(location.search) ? 'ref-spines.js' : 'ref-strokes.js') + '"><' + '/script>');      // (&src=spines: wild_spines.py's centre-line strokes)</script>
 <script>
   if (window.REF_STROKES) {      // redraw the reference: one stroke per measured shard
     const q = new URLSearchParams(location.search), R = window.REF_STROKES, BR = Locks.live(), w = 10;

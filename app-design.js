@@ -330,6 +330,8 @@ function paintLayer(c, l, forExport, plain) {
   if (l.kind === 'ink') {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
     if (drag && drag.k === 'move' && drag.off && l.id === font.design.active) c.translate(drag.off[0], drag.off[1]);      // (moved with the Move tool: the same)
+    if (wildLookOn(l)) wildLookPaint(c, l);      // (the Wildstyle look: painted shard by shard like a real piece, app-wild.js)
+    else {
     const p = layerPath(l).p, ol = noLayerFx ? { on: false } : layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
     if (sh.on) shadowOn();
     if (ol.on) {                        // the outline sits outside the ink: a stroke twice as wide, then the ink on top
@@ -341,6 +343,7 @@ function paintLayer(c, l, forExport, plain) {
     const mi = matImage(l);
     if (mi) paintMat(c, mi);
     else { c.fillStyle = l.color || '#111111'; growFill(c, gr, () => { c.fill(p, 'nonzero'); if (gr && gr.add) c.fill(gr.add, 'nonzero'); }); }
+    }
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
@@ -1086,7 +1089,7 @@ function designMenu(e) {
     l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
-    !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle rim', checked: wildRimOn(ink), run: () => wildRim(ink) },      // (white band + black line round the Wildstyle brush's ink: app-wild.js)
+    !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle look', more: true, run: sub([{ label: 'Off (plain ink)', checked: !ink.wildLook, run: () => setWildLook(ink, null) }, ...WILD_LOOKS.map(([k, name]) => ({ label: name, checked: ink.wildLook === k, run: () => setWildLook(ink, k) }))]) },      // (the Wildstyle brush's strokes painted like a real piece: app-wild.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
     l && l.kind === 'frame3d' && { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
     l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },

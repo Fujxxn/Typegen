@@ -2720,10 +2720,27 @@
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
       need(document.querySelectorAll('.stk-lib .stk-shelf').length === 9 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+    } else if (scene === 'wildref' || scene === 'wildref-spines') {      // (-spines: wild_spines.py's centre-line strokes)
+      // the reference redrawn IN THE APP: every shard measured from references/wildstyle/ (training-data/wildstyle/ref-strokes.js,
+      // _test/measure/wild_shards.py) as one Wildstyle stroke with its measured pressure, on a design drawing layer, rim on;
+      // the view fitted so the screenshot can be set beside the reference. ?ui=wildref needs that file (not versioned)
+      const need = (ok, msg) => { if (!ok) throw new Error('wildref: ' + msg); };
+      await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'training-data/wildstyle/' + (scene === 'wildref-spines' ? 'ref-spines.js' : 'ref-strokes.js') + '?t=' + Date.now(); sc.onload = ok; sc.onerror = () => no(new Error('wildref: no training-data/wildstyle/ref-strokes.js (run python _test/measure/wild_shards.py)')); document.head.appendChild(sc); });
+      const R = window.REF_STROKES, k = 0.1, w = 1;      // (reference px x 0.1 = units; the brush's widest = 1.6 w, so pressure = width / 1.6)
+      const strokes = R.strokes.map((st, i) => ({ w, s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]), pr: (st.wid || st.pts.map(() => st.w)).map(v => Math.max(0.05, Math.min(3, v * k * (scene === 'wildref-spines' ? 1.15 : 1) / (1.6 * w)))) }));      // (centre lines: widths x 1.15, wild_redraw.py's best)
+      const proj = { app: 'typegen', version: 1, name: 'wildref', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lr', bg: '#ffffff', layers: [
+        { id: 'Lr', kind: 'ink', name: 'Reference redrawn', visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const ink = T.font.design.layers.find(l => l.id === 'Lr');
+      need(ink && ink.strokes.length === R.strokes.length, 'strokes lost: ' + (ink && ink.strokes.length));
+      if (!/norim/.test(location.search)) setWildLook(ink, 'ink');
+      if (typeof zoomToInk === 'function') zoomToInk();
+      T.refresh(); await wait(400);
+      res.strokes = ink.strokes.length; res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black
-      // line round all of it as Layer Style strokes; on and off again, one undo step each; the screenshot keeps it on
+      // line round all of it: right-click › Wildstyle look (painted shard by shard); on and off again, one undo step each
       const need = (ok, msg) => { if (!ok) throw new Error('wildbrush: ' + msg); };
       const H = 60, w = 6, lean = 12, adv = 42, strokes = []; let x = 0, k = 0;
       for (const ch of 'NOSAK') { for (const line of TGWild.GLYPHS[ch]) strokes.push({ w, s: 1, brush: 'wildstyle', seed: ++k, pts: line.flatMap(([gx, gy]) => [x + gx * adv + (1 - gy) * lean, gy * H]) }); x += adv * 0.8; }
@@ -2733,11 +2750,12 @@
       const ink = () => T.font.design.layers.find(l => l.id === 'Lw');
       need(inkUsesWild(ink()), 'the layer does not read as Wildstyle ink');
       const h0 = T.hist.length;
-      wildRim(ink()); need(wildRimOn(ink()) && ink().fx.layer.length === 2 && T.hist.length === h0 + 1, 'Wildstyle rim did not go on as one undo step');
-      wildRim(ink()); need(!wildRimOn(ink()) && !ink().fx.layer.length, 'Wildstyle rim did not come off');
-      wildRim(ink());
+      setWildLook(ink(), 'acid'); need(wildLookOn(ink()) && ink().wildLook === 'acid' && T.hist.length === h0 + 1, 'the Wildstyle look did not go on as one undo step');
+      setWildLook(ink(), null); need(!wildLookOn(ink()), 'the Wildstyle look did not come off');
+      setWildLook(ink(), 'ink');
       const saved = T.serialize(); await T.openProject(saved); await wait(150);
-      need(wildRimOn(ink()), 'the rim did not survive a save and reopen');
+      need(ink().wildLook === 'ink', 'the look did not survive a save and reopen');
+      { const piece = wildInkPiece(ink()); need(piece.ops.length > 10, 'the look painted nothing'); res.ops = piece.ops.length; }
       if (typeof zoomToInk === 'function') zoomToInk();
       T.refresh(); await wait(300);
       res.strokes = ink().strokes.length; res.ok = true;
