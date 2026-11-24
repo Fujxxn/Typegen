@@ -10,6 +10,14 @@
    Shares one scope with the other app files (classic scripts, loaded in order by index.html). */
 
 /* ---------------- the layer ---------------- */
+defineKind('shape', { noun: 'Shape', base: 'Shape', letter: 'S', box: true,
+  read: (l, { num }) => ({ shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
+  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }),
+  copy: l => ({ shape: JSON.parse(JSON.stringify(l.shape)) }),
+  paint(l, c, { noLayerFx, sh, shadowOn }) { shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null); },
+  texture(l, k) { const tex = shpImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
+  thumb(l, g) { g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd'); return 'ok'; },
+});
 const SHP_COLOR = '#e86a4a';
 const shpBox = l => ({ cx: l.x + l.w / 2, cy: l.y + l.h / 2, w: l.w / 2, h: l.h / 2 });
 const shpClean = s => TGLiveShape.clean(s);

@@ -70,7 +70,7 @@ function volPass(data, w, h, s, k, l) {
 // about its depth (a share of its larger side) and a little more for the perspective
 function volReach(s, l) {
   if (l === FX_TYPEFACE) { const v = TGVolume.clean(s.v); return volEm() * (0.05 + v.depth / 100 * 0.6 + v.persp / 100 * 0.1); }
-  let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* no bounds: a guess */ }
+  let b = null; try { b = l && l.kind ? ownBounds(l) : null; } catch (e) { /* no bounds: a guess */ }
   const v = TGVolume.clean(s.v), S = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 10, D = l && l.kind === 'text' && +l.size > 0 ? +l.size : S;      // (text: depth in its font size)
   // (turned in the page, or far round: the box's own corners swing past it, a long word spun upright by half its length)
   let over = 0;

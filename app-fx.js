@@ -124,10 +124,8 @@ function fxLateKey(l) {
   if (l === FX_TYPEFACE) return '';
   const out = [];
   if (l.fx && Array.isArray(l.fx.stack) && l.fx.stack.some(x => x && x.type === 'mirror' && x.v && x.v.line === 'board')) { const b = boardOf(l); out.push(b ? [b.x, b.y, b.w, b.h].join(':') : 'noboard'); }      // (a Mirror on its artboard's middle: the board moving changes it)
-  if (l.kind === 'text') out.push(ownToken, sysFonts.token);
-  if (l.kind === 'media') { const f = mediaFrame(l, false); out.push(f ? tokenOf(f) : 'none'); }
-  if (l.kind === 'frame3d') out.push(f3dStateKey(l));
-  if (l.kind !== 'media' && typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
+  out.push(...kindHook(l, 'fxKey'));
+  if (typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
   if (l.growth && typeof growResult === 'function') { const g = growResult(l); out.push(g ? tokenOf(g) : 'none'); }
   const cutBy = !l.depthOff && (l.behind && l.behind.on && typeof behindPic === 'function' && behindPic(l)) || (((l.plane && l.plane.occlude) || l.occlude) && font.design.layers.find(x => x.id === (l.plane || l.occlude).layer));
   if (cutBy) out.push([cutBy.x, cutBy.y, cutBy.w, cutBy.h, cutBy.rot || 0, cutBy.skx || 0, cutBy.sky || 0, !!cutBy.flipX, !!cutBy.flipY, !!cutBy.visible, depthReady(cutBy) ? 1 : 0].join(':'));
@@ -214,7 +212,7 @@ function fxBoundsOf(l) {
   // box a little on every step, so the layer's plain picture was painted and read back again each time)
   const reach = layerReach(l) - lmodStackReach(l), rq = reach > 0 ? Math.pow(2, Math.ceil(Math.log2(reach) * 2) / 2) : 0;
   let pad = 0.5 + rq + (l.growth ? 4 : 0);      // (Array, Mirror, Solidify make their own room: not padded for, or a long row is worked out smaller, blurred)
-  if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0);      // (echoes, overhangs, a background panel)
+  pad += kindHook(l, 'pad', bb);      // (a text's echoes, overhangs, a background panel)
   return [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
 }
 // Paint `paintPlain` (onto a context with c's transform) through the styles of `scopes`, onto c. opacity: the layer's opacity,

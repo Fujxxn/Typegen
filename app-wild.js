@@ -13,6 +13,14 @@ const WILD_DIALS = {      // each: the TGWild stage and option it sets, its step
   depth: ['extrude', 'depth', [0.1, 0.18, 0.26], 0.18, 'Block depth'],
   angle: ['extrude', 'angle', [60, 90, 108, 130], 108, 'Block direction'],
 };
+defineKind('wild', { noun: 'Wildstyle piece', base: 'Wildstyle', letter: 'W', box: true,
+  read: (l, { num }) => ({ wild: wildClean(l.wild), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
+  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, wild: l.wild }),
+  copy: l => ({ wild: JSON.parse(JSON.stringify(l.wild)) }),
+  paint(l, c) { wildPaint(c, l); },
+  texture(l, k) { const tex = wildImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
+  thumb(l, g) { wildPaint(g, l); return 'ok'; },
+});
 function wildClean(w) {
   w = w || {};
   const out = { text: String(w.text || 'WILD').slice(0, 40), seed: Math.max(1, Math.round(+w.seed || 1)), palette: WILD_COLOURS.some(c => c[0] === w.palette) ? w.palette : 'acid',

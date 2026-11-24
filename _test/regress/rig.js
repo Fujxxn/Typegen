@@ -1357,7 +1357,7 @@
       }
       // what is saved: every kind, twice through (undo compares this text)
       await open([pic(), shape({ rot: 5, fx: fx(S('stroke')) }), wild(), text({ bw: 5, hyphenate: true, indentL: 0.2 }), ink({ userMask: mask([{ k: 'f', v: 0 }]), group: 'G1' }), adjust(TGAdjust.create('invert'))], [group('G1', { opacity: 0.4 })], [{ id: 'B1', name: 'Board', x: -30, y: -3, w: 6, h: 6, locked: false }]);
-      const saved = () => JSON.stringify(JSON.parse(T.serialize()).design);
+      const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v), saved = () => JSON.stringify(sorted(JSON.parse(T.serialize()).design));
       tiles['saved json'] = sum(new TextEncoder().encode(saved()));
       const first = saved(); await T.openProject(T.serialize()); need(saved() === first, 'gallery: a project read and saved again is not the same');
       let svg = ''; const dl = window.download; window.download = d => { svg = d; };

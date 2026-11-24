@@ -13,7 +13,7 @@ const GROW_PX = 600;            // long side of the mask the skeleton is read fr
 const GROW_PX_QUICK = 300;      // while a Growth slider is held
 const growCache = new WeakMap(), growQueue = new Set();
 let growTimer = 0, growQuick = false;
-const growOn = l => !!l && (l.kind === 'ink' || l.kind === 'text') && !!l.growth && !l.growth.off;
+const growOn = l => !!l && !!l.growth && !l.growth.off && !!l.kind && kindHas(l, 'shapeKey');
 // what the parts depend on besides the settings: the ink's shape (by content: the path object is rebuilt on every
 // refresh, and that must not regrow anything), or the text and where it sits
 const inkSig = new WeakMap();
@@ -27,7 +27,7 @@ function inkShapeKey(l) {
   }
   return s;
 }
-const growBaseKey = l => (l.kind === 'ink' ? 'i' + inkShapeKey(l) : 't' + textLayout(l).key + '|' + l.x + ',' + l.y);
+const growBaseKey = l => kindHook(l, 'shapeKey');
 const growKeyOf = l => growBaseKey(l) + '#' + JSON.stringify(l.growth);
 // the parts to show for l, or null. Queues a render when they are stale; while only the settings changed, the last parts
 // stay up until the new ones are ready (a moved or edited layer shows plain instead of parts in the wrong place)
@@ -49,12 +49,7 @@ function runGrow() {
 function growHold(on) { growQuick = on; if (!on) draw(); }
 
 // [x0, y0, x1, y1] of a layer's own shape in its own (untransformed) units, or null
-function ownBounds(l) {
-  if (l.kind === 'text') { const b = boxOf(l), pad = textLayout(l).pad || 0; return [b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad]; }
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
-  return x0 <= x1 ? [x0, y0, x1, y1] : null;
-}
+function ownBounds(l) { return kindHook(l, 'shapeBox'); }
 // The layer's shape as an alpha mask over box b (units) with margin pad, ppu px per unit, in its own units (a text
 // layer's turn, slant and warp are not applied: growth happens before them). withParts: grown parts in, holes out.
 function layerMask(l, b, pad, ppu, withParts) {
@@ -66,7 +61,7 @@ function layerMask(l, b, pad, ppu, withParts) {
   g.fillStyle = '#000';
   const gr = withParts ? growResult(l) : null;
   growFill(g, gr, () => {
-    if (l.kind === 'ink') g.fill(layerPath(l).p, 'nonzero'); else textPaint(g, l, (t, x, y) => g.fillText(t, x, y));
+    kindHook(l, 'shapeFill', g);
     if (gr && gr.add) g.fill(gr.add, 'nonzero');
   });
   g.setTransform(1, 0, 0, 1, 0, 0);

@@ -68,6 +68,11 @@ const newGlyph = cp => ({ adv: cp === 32 ? 4 : 8, cells: new Set(), strokes: [],
 // design.active is the ink layer the drawing tools work on.
 let layerSeq = 0;
 const layerId = p => p + Date.now().toString(36) + (layerSeq++).toString(36);
+// a drawing layer (its data hooks: app-kinds.js)
+defineKind('ink', { noun: 'Drawing layer', base: 'Layer', letter: 'L', box: false,
+  read: (l, h, from = l) => ({ adv: 24, cells: new Set((from.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(from.strokes), paths: cleanPaths(from.paths) }),
+  write: l => ({ cells: [...l.cells], strokes: l.strokes, paths: l.paths }),
+  copy: l => ({ cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }) });
 const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: true, locked: false, opacity: 1, adv: 24, cells: new Set(), strokes: [], paths: [] });
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
@@ -106,18 +111,7 @@ function serialize(embed) {
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
-  const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...(font.design.pxsel ? { pxsel: font.design.pxsel } : {}), ...((font.design.channels || []).length ? { channels: font.design.channels } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
-    ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
-    : l.kind === 'text'
-    ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
-    : l.kind === 'shape'
-    ? { id: l.id, kind: 'shape', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }
-    : l.kind === 'wild'
-    ? { id: l.id, kind: 'wild', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, wild: l.wild }
-    : l.kind === 'frame3d'
-    ? { id: l.id, kind: 'frame3d', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, scene: l.scene }
-    : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...(font.design.pxsel ? { pxsel: font.design.pxsel } : {}), ...((font.design.channels || []).length ? { channels: font.design.channels } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(layerOut) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
     const g = font.glyphs[cp];
@@ -382,7 +376,6 @@ function cleanLayout(L) {
 }
 function cleanDesign(od) {
   const num = (v, d) => Number.isFinite(+v) ? +v : d, txt = (v, d) => typeof v === 'string' ? v.slice(0, 40) : d;
-  const ink = (l, name) => ({ ...newInkLayer(name), cells: new Set((l.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))), strokes: cleanStrokes(l.strokes), paths: cleanPaths(l.paths) });
   const d = newDesign();
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
@@ -392,7 +385,7 @@ function cleanDesign(od) {
     x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}) }));
   if (Array.isArray(od.guides)) d.guides = od.guides.slice(0, 1000).filter(g => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(+g.at))      // guides (app-guides.js)
     .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: +g.at }));
-  if (!Array.isArray(od.layers)) { d.layers = [ink(od, 'Layer 1')]; d.active = d.layers[0].id; return d; }
+  if (!Array.isArray(od.layers)) { d.layers = [{ ...newInkLayer('Layer 1'), ...kindHook({ kind: 'ink' }, 'read', { num, txt }, od) }]; d.active = d.layers[0].id; return d; }
   d.layers = [];
   const groups = cleanGroups(od.groups);      // layer groups (app-groups.js)
   if (groups.length) d.groups = groups;
@@ -401,34 +394,8 @@ function cleanDesign(od) {
   if (channels.length) d.channels = channels;
   for (const l of od.layers.slice(0, 20000)) {      // (it was 200: undo, reopening and the autosave all read back through here, and lost every layer past it)
     if (!l || typeof l !== 'object') continue;
-    let out;
-    if (l.kind === 'media') {
-      const m = l.media || {};
-      if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) continue;
-      out = { kind: 'media', paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) },
-        x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
-    } else if (l.kind === 'shape') {        // a live shape (app-shapes.js, liveshape.js)
-      out = { kind: 'shape', shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
-    } else if (l.kind === 'wild') {         // a wildstyle piece (app-wild.js, wildstyle.js)
-      out = { kind: 'wild', wild: wildClean(l.wild), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
-    } else if (l.kind === 'frame3d') {      // a 3D frame (app-frame3d.js)
-      out = { kind: 'frame3d', scene: f3dClean(l.scene), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
-    } else if (l.kind === 'text') {
-      out = { kind: 'text', text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
-        family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
-        size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
-        tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'].includes(l.align) ? l.align : 'left',
-        x: num(l.x, 0), y: num(l.y, 0) };
-      if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)
-      if (num(l.bh, 0) > 0) out.bh = clamp(num(l.bh, 0), 0.2, 4000);
-      if (l.fit && out.bw && out.bh) out.fit = true;                        // (dynamic text: the size follows the box)
-      Object.assign(out, textExtras(l, out));
-    } else out = ink(l, 'Layer');
-    Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
-      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.kind === 'frame3d' ? '3D frame' : out.kind === 'shape' ? 'Shape' : out.kind === 'wild' ? 'Wildstyle' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
-    if (out.kind === 'ink') out.adv = 24;
-    cleanLook(l, out);
-    if (out.kind === 'ink' && l.adjust) { const a = TGAdjust.clean(l.adjust); if (a) out.adjust = a; }      // an adjustment layer (app-adjust.js)
+    const out = layerIn(l, num, txt);
+    if (!out) continue;
     if (typeof l.group === 'string' && groups.some(g => g.id === l.group)) { out.group = l.group; if (l.gHid === true) out.gHid = true; }
     if (typeof l.board === 'string' && (d.boards || []).some(b => b.id === l.board)) out.board = l.board;
     d.layers.push(out);

@@ -222,7 +222,7 @@ const layersOut = (ls, gs) => ({ groups: gs, layers: ls.map(l => ({ ...JSON.pars
 function layersIn(o, at, parent, shift) {
   const gid = new Map(), lid = new Map(), was = new Set(o.groups.map(g => g.id));
   for (const g of o.groups) gid.set(g.id, layerId('G'));
-  for (const l of o.layers) lid.set(l.id, layerId({ ink: 'L', text: 'T', frame3d: 'F', shape: 'S', wild: 'W' }[l.kind] || 'M'));
+  for (const l of o.layers) lid.set(l.id, layerId(kindHook(l, 'letter')));
   for (const g of o.groups) { const c = { ...g, id: gid.get(g.id), name: was.has(g.parent) ? g.name : (g.name + ' copy').slice(0, 40) }; if (was.has(g.parent)) c.parent = gid.get(g.parent); else if (parent) c.parent = parent; else delete c.parent; lmShift(c, shift, shift); groupList().push(c); }
   const out = o.layers.map(l => {
     const c = { ...l, id: lid.get(l.id), ...(l.cells ? { cells: new Set(l.cells) } : {}) };

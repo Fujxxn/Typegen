@@ -62,12 +62,7 @@ function paintThumb(c, l, row, W, H, d) {
   const w = Math.max(bx[2] - bx[0], 0.01), h = Math.max(bx[3] - bx[1], 0.01), k = Math.min((W - 4) / w, (H - 4) / h);
   g.translate((W - w * k) / 2 - bx[0] * k, (H - h * k) / 2 - bx[1] * k);
   g.scale(k, k);
-  if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = src ? 'ok' : 'missing'; }
-  else if (l.kind === 'text') { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); row._thumb = 'ok'; }
-  else if (l.kind === 'frame3d') { const src = f3dImage(l, k * d, true); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = 'ok'; }
-  else if (l.kind === 'wild') { wildPaint(g, l); row._thumb = 'ok'; }
-  else if (l.kind === 'shape') { g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd'); row._thumb = 'ok'; }
-  else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
+  row._thumb = kindHook(l, 'thumb', g, k, d, row);
 }
 
 function renderLayers() {

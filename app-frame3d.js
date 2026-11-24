@@ -117,6 +117,15 @@ function f3dNewOverlay() {
   ctx.fillText(`3D frame ${Math.round(b.w * Z100)} × ${Math.round(b.h * Z100)}`, x, y - 5);
   ctx.restore();
 }
+defineKind('frame3d', { noun: '3D frame', base: '3D frame', letter: 'F', box: true,
+  read: (l, { num }) => ({ scene: f3dClean(l.scene), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
+  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, scene: l.scene }),
+  copy: l => ({ scene: JSON.parse(JSON.stringify(l.scene)) }),
+  paint: (l, c, { forExport, k, sh, shadowOn }) => f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null),
+  texture(l, k, forExport) { const tex = f3dImage(l, Math.max(k, 1), forExport); return tex ? { tex } : null; },
+  thumb(l, g, k, d) { const src = f3dImage(l, k * d, true); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return 'ok'; },
+  fxKey: l => [f3dStateKey(l)],
+});
 const f3dAt = p => { const ls = font.design.layers; for (let i = ls.length - 1; i >= 0; i--) { const l = ls[i]; if (l.visible && l.kind === 'frame3d' && inOutline(l, p.x, p.y)) return l; } return null; };
 
 /* ---------------- drawing ---------------- */

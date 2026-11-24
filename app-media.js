@@ -12,6 +12,39 @@
 // WebP, PNG or AVIF, decoded frame by frame with the browser's ImageDecoder and played on the canvas) and 'video'
 // (MP4, WebM, MOV, Ogg... whatever this browser plays; muted and looping).
 
+defineKind('media', { noun: 'Picture', base: 'Picture', letter: 'M', box: true,
+  read(l, { num, txt }) {
+    const m = l.media || {};
+    if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) return null;
+    return { paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) }, x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+  },
+  write: l => ({ paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h }),
+  copy: l => ({ media: { ...l.media } }),
+  paint(l, c, { forExport, k, sh, shadowOn }) {
+    let moving = false;
+    const src = mediaFrame(l, forExport);
+    if (src) {
+      if (sh.on) shadowOn();
+      c.translate(l.x + l.w / 2, l.y + l.h / 2);
+      c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
+      c.drawImage(src, -l.w / 2, -l.h / 2, l.w, l.h);
+      moving = mediaMoves(l);
+    } else if (!forExport) {
+      c.filter = 'none';
+      const px = dprOf(c) / k, err = mediaError(l);
+      c.fillStyle = err ? 'rgba(242,72,34,0.06)' : 'rgba(13,153,255,0.06)';
+      c.fillRect(l.x, l.y, l.w, l.h);
+      c.setLineDash([4 * px, 4 * px]); c.lineWidth = px; c.strokeStyle = err ? '#f24822' : '#0d99ff';
+      c.strokeRect(l.x, l.y, l.w, l.h); c.setLineDash([]);
+      c.font = `${12 * px}px Inter, system-ui, sans-serif`; c.fillStyle = err ? '#f24822' : '#0d99ff';
+      c.fillText((err ? 'Missing: ' : 'Loading ') + l.media.name, l.x + 6 * px, l.y + 16 * px);
+    }
+    return moving;
+  },
+  texture(l, k, forExport) { const tex = mediaFrame(l, forExport); return tex ? { tex, moving: mediaMoves(l) } : null; },
+  thumb(l, g) { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return src ? 'ok' : 'missing'; },
+  fxKey: l => { const f = mediaFrame(l, false); return [f ? tokenOf(f) : 'none']; },
+});
 const MEDIA = new Map();                // media id -> { status: 'loading' | 'ready' | 'error', type, img | frames + total | video, pw, ph, blob, dataUrl }
 const VIDEO_EXT = /\.(mp4|m4v|webm|ogv|ogg|mov|mkv|avi|3gp|mpe?g)$/i;
 const IMAGE_EXT = /\.(png|apng|jpe?g|jfif|pjpeg|pjp|gif|webp|avif|svg|bmp|ico|cur|tiff?|heic|heif|heics|heifs|dng|jxl)$/i;
@@ -288,7 +321,7 @@ function copyAny() {
 function pasteLayerClip() {
   const l = JSON.parse(layerClip.layer), n = ++layerClip.n;
   checkpoint();
-  Object.assign(l, { id: layerId(l.kind === 'text' ? 'T' : 'M'), name: (l.name + ' copy').slice(0, 40), x: l.x + n, y: l.y + n, visible: true, locked: false });
+  Object.assign(l, { id: layerId(kindHook(l, 'letter')), name: (l.name + ' copy').slice(0, 40), x: l.x + n, y: l.y + n, visible: true, locked: false });
   if (l.kind === 'text') l.autoName = false;
   insertLayer(l);
   designSel = l.id;

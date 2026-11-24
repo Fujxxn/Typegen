@@ -8,6 +8,7 @@
 if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.add('no-motion');
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
+  kindsCheck();                        // and every kind of layer (app-kinds.js)
   let restored = false;
   try {
     const saved = localStorage.getItem(LS_KEY);

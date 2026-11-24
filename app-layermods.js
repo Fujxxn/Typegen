@@ -54,7 +54,7 @@ function lmExtent(data, w, h, ax) {
 const LM_MOST = 36e6;      // (device pixels a pass may make)
 // how far a modifier reaches past what it is given (units), from the layer's own size
 function lmodReach(s, l) {
-  let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* a guess */ }
+  let b = null; try { b = l && l.kind ? ownBounds(l) : null; } catch (e) { /* a guess */ }
   const ok = b && b.every(Number.isFinite), W = ok ? b[2] - b[0] : 10, H = ok ? b[3] - b[1] : 10, v = LMOD[s.type].clean(s.v);      // (a text layer not laid out yet has no size: a guess)
   if (LMOD[s.type].reach) return LMOD[s.type].reach(v, W, H);      // (the modifiers of app-layermods-blender.js)
   if (s.type === 'array') {

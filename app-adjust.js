@@ -8,6 +8,8 @@
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
    Check: node _test/regress/ui.js adjust */
 'use strict';
+// (saved as an ink layer with `adjust`; a kind of its own to the registry, app-kinds.js)
+defineKind('adjust', { noun: 'Adjustment layer', base: 'Adjustment', letter: 'L', box: false, read: KINDS.ink.read, write: KINDS.ink.write, copy: KINDS.ink.copy });
 
 /* ---------------- drawing one ---------------- */
 // the colours of canvas c so far, through the adjustment, put back over themselves (never past what is there)

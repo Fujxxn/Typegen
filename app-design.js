@@ -27,7 +27,7 @@ function setDesignUI(o) {
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
-const isBox = l => l.kind === 'media' || l.kind === 'text' || l.kind === 'frame3d' || l.kind === 'shape' || l.kind === 'wild';
+const isBox = l => !!KINDS[l.kind] && KINDS[l.kind].box;
 const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
@@ -125,7 +125,7 @@ function layerInView(l, vr) {
   const bb = tl ? [l.x, l.y, l.x + tl.w, l.y + tl.h] : isBox(l) ? quadBounds(l) : inkBounds(l);
   if (!bb) return false;                                   // (an empty drawing layer paints nothing)
   let pad = layerReach(l);
-  if (l.kind === 'text') pad += Math.max(bb[2] - bb[0], bb[3] - bb[1]) + l.size;      // (echoes, overhangs and a background panel reach past the box)
+  pad += kindHook(l, 'pad', bb);
   return bb[2] + pad >= vr[0] && bb[0] - pad <= vr[2] && bb[3] + pad >= vr[1] && bb[1] - pad <= vr[3];
 }
 
@@ -388,7 +388,12 @@ function paintLayer(c, l, forExport, plain) {
   const sh = noLayerFx ? { on: false } : layerShadow(l), shadowOn = () => { c.shadowColor = rgba(sh.color, sh.opacity); c.shadowBlur = sh.blur * k; c.shadowOffsetX = sh.x * k; c.shadowOffsetY = sh.y * k; };
   const shadowOff = () => { c.shadowColor = 'transparent'; };
   let moving = false;
-  if (l.kind === 'ink') {
+  moving = !!kindHook(l, 'paint', c, { forExport, k, noLayerFx, sh, shadowOn, shadowOff });      // (each kind paints itself: app-kinds.js)
+  c.restore();
+  return moving;
+}
+defineKind('ink', {
+  paint(l, c, { noLayerFx, sh, shadowOn, shadowOff }) {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
     if (drag && drag.k === 'multi' && drag.inkIds.has(l.id)) c.translate(drag.off[0], drag.off[1]);      // (one of several layers being moved together: app-multisel.js)
     if (drag && drag.k === 'move' && drag.off && l.id === font.design.active) c.translate(drag.off[0], drag.off[1]);      // (moved with the Move tool: the same)
@@ -406,55 +411,18 @@ function paintLayer(c, l, forExport, plain) {
     if (mi) paintMat(c, mi);
     else { c.fillStyle = l.color || '#111111'; growFill(c, gr, () => { c.fill(p, 'nonzero'); if (gr && gr.add) c.fill(gr.add, 'nonzero'); }); }
     }
-  } else if (l.kind === 'text') {
-    textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
-    {                                   // (typed in or not, the text is drawn as it looks: the caret is drawn over it, app-text.js)
-      const ol = noLayerFx ? { on: false } : layerOutline(l);
-      textEcho(c, l, lined => textPaint(c, l, lined
-        ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
-        : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
-      const gr = growResult(l);
-      if (sh.on) shadowOn();
-      if (ol.on) {
-        textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); });
-        if (gr && gr.add) { c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(gr.add); if (gr.cut) c.stroke(gr.cut); }
-        shadowOff();
-      }
-      const mi = matImage(l);
-      if (mi) paintMat(c, mi);
-      else growFill(c, gr, () => {
-        textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
-        if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
-      });
-    }
-  } else if (l.kind === 'frame3d') {
-    moving = f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null);      // (a 3D frame: app-frame3d.js)
-  } else if (l.kind === 'wild') {
-    wildPaint(c, l);                    // (a wildstyle piece: app-wild.js)
-  } else if (l.kind === 'shape') {
-    shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null);      // (a live shape: app-shapes.js)
-  } else {
-    const src = mediaFrame(l, forExport);
-    if (src) {
-      if (sh.on) shadowOn();
-      c.translate(l.x + l.w / 2, l.y + l.h / 2);
-      c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1);
-      c.drawImage(src, -l.w / 2, -l.h / 2, l.w, l.h);
-      moving = mediaMoves(l);
-    } else if (!forExport) {
-      c.filter = 'none';
-      const px = dprOf(c) / k, err = mediaError(l);
-      c.fillStyle = err ? 'rgba(242,72,34,0.06)' : 'rgba(13,153,255,0.06)';
-      c.fillRect(l.x, l.y, l.w, l.h);
-      c.setLineDash([4 * px, 4 * px]); c.lineWidth = px; c.strokeStyle = err ? '#f24822' : '#0d99ff';
-      c.strokeRect(l.x, l.y, l.w, l.h); c.setLineDash([]);
-      c.font = `${12 * px}px Inter, system-ui, sans-serif`; c.fillStyle = err ? '#f24822' : '#0d99ff';
-      c.fillText((err ? 'Missing: ' : 'Loading ') + l.media.name, l.x + 6 * px, l.y + 16 * px);
-    }
-  }
-  c.restore();
-  return moving;
-}
+  },
+  thumb(l, g, k, d, row) { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); return row._thumb; },
+  shapeKey: l => 'i' + inkShapeKey(l),
+  shapeFill: (l, g) => g.fill(layerPath(l).p, 'nonzero'),
+  shapeBox(l) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
+    return x0 <= x1 ? [x0, y0, x1, y1] : null;
+  },
+});
+defineKind('adjust', { paint: () => false });      // (drawItems asks adjustPaint instead: app-adjust.js)
+defineKind('unknown', { paint: () => false });
 const dprOf = c => c === ctx ? dpr : 1;
 // A distorted picture or text. Its upright picture (the media frame, or the text painted on a canvas of its own) is the
 // texture; it is laid through the four corners as a mesh of triangles, each an affine piece of the perspective mapping,
@@ -465,11 +433,12 @@ function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
   if (!map) return null;
   let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
-  if (l.kind === 'media' || l.kind === 'frame3d' || l.kind === 'shape' || l.kind === 'wild') {
-    tex = l.kind === 'media' ? mediaFrame(l, forExport) : l.kind === 'shape' ? shpImage(l, Math.max(k, 1)) : l.kind === 'wild' ? wildImage(l, Math.max(k, 1)) : f3dImage(l, Math.max(k, 1), forExport);
-    if (!tex) return null;
+  const pic = kindHook(l, 'texture', k, forExport);
+  if (pic !== undefined) {              // (undefined: text, painted upright here)
+    if (!pic) return null;
+    tex = pic.tex;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
-    fx = !!l.flipX; fy = !!l.flipY; moving = l.kind === 'media' && mediaMoves(l);
+    fx = !!l.flipX; fy = !!l.flipY; moving = !!pic.moving;
   } else {
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
     const m = textPad(l) + Math.max(0, reach + 0.05 - l.size * 0.15);      // room for an outline, for letters that overhang and for the background (app-transform.js), and for grown parts (app-growth.js)
@@ -532,8 +501,8 @@ function paintWarped(c, l, forExport, k) {
 const matCache = new WeakMap(), matQueue = new Set(), objTokens = new WeakMap();
 let matTimerD = 0, objTokenN = 0;
 const tokenOf = o => { if (!objTokens.has(o)) objTokens.set(o, ++objTokenN); return objTokens.get(o); };
-const matOn = l => l.kind !== 'media' && l.material && l.material.type !== 'none' && !l.material.off;
-const matKeyOf = l => (l.kind === 'ink' ? tokenOf(layerPath(l)) : textLayout(l).key + '|' + l.x + ',' + l.y) + '#' + JSON.stringify(l.material)
+const matOn = l => kindHas(l, 'shapeKey') && l.material && l.material.type !== 'none' && !l.material.off;
+const matKeyOf = l => (isBox(l) ? kindHook(l, 'shapeKey') : tokenOf(layerPath(l))) + '#' + JSON.stringify(l.material)
   + (growOn(l) ? '#g' + ((growResult(l) || {}).key || '') : '');      // (grown parts change the mask: app-growth.js)
 function matImage(l) {
   if (!matOn(l)) return null;
@@ -1097,14 +1066,8 @@ function duplicateLayer(id) {
   const l = layerById(id);
   if (!l) return;
   checkpoint();
-  const copy = l.kind === 'ink'
-    ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
-    : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
-    : l.kind === 'frame3d' ? { ...l, id: layerId('F'), scene: JSON.parse(JSON.stringify(l.scene)), x: l.x + 1, y: l.y + 1 }
-    : l.kind === 'shape' ? { ...l, id: layerId('S'), shape: JSON.parse(JSON.stringify(l.shape)), x: l.x + 1, y: l.y + 1 }
-    : l.kind === 'wild' ? { ...l, id: layerId('W'), wild: JSON.parse(JSON.stringify(l.wild)), x: l.x + 1, y: l.y + 1 }
-    : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
-  for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'behind', 'fx', 'adj', 'material', 'adjust', 'userMask']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
+  const copy = { ...l, id: layerId(kindHook(l, 'letter')), ...(isBox(l) ? { x: l.x + 1, y: l.y + 1 } : {}), ...kindHook(l, 'copy') };
+  lookCopy(l, copy);                    // (the copy's own settings: changing one does not change the other)
   copy.name = l.name + ' copy';
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;

@@ -78,6 +78,49 @@ const STACK_P = 2, STACK_W = 1.8, STACK_R = 3, STACK_B = 0.3, STACK_WIDE = 1.6, 
 const TEXT_BENDS = [['', 'Straight sides'], ['taper', 'Taper to the top'], ['taper-down', 'Taper to the bottom'], ['bulge', 'Bulge'], ['pinch', 'Pinch']];
 const TEXT_DEF = { family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, italic: false, tracking: 0, leading: 1.2, align: 'left', color: '#111111' };
 const TS = 64;
+defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
+  read(l, { num }) {
+    const out = { text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
+      family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
+      size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
+      tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'].includes(l.align) ? l.align : 'left',
+      x: num(l.x, 0), y: num(l.y, 0) };
+    if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)
+    if (num(l.bh, 0) > 0) out.bh = clamp(num(l.bh, 0), 0.2, 4000);
+    if (l.fit && out.bw && out.bh) out.fit = true;                        // (dynamic text: the size follows the box)
+    return Object.assign(out, textExtras(l, out));
+  },
+  write: l => ({ autoName: !!l.autoName, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }),
+  copy: l => ({ autoName: false, ...(l.mix ? { mix: l.mix.slice() } : {}) }),
+  paint(l, c, { noLayerFx, sh, shadowOn, shadowOff }) {
+    textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
+    {                                   // (typed in or not, the text is drawn as it looks: the caret is drawn over it, app-text.js)
+      const ol = noLayerFx ? { on: false } : layerOutline(l);
+      textEcho(c, l, lined => textPaint(c, l, lined
+        ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
+        : (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); }));
+      const gr = growResult(l);
+      if (sh.on) shadowOn();
+      if (ol.on) {
+        textPaint(c, l, (t, x, y) => { c.lineWidth = ol.width * 2 * TS; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.strokeText(t, x, y); });
+        if (gr && gr.add) { c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(gr.add); if (gr.cut) c.stroke(gr.cut); }
+        shadowOff();
+      }
+      const mi = matImage(l);
+      if (mi) paintMat(c, mi);
+      else growFill(c, gr, () => {
+        textPaint(c, l, (t, x, y) => { c.fillStyle = l.color || '#111111'; c.fillText(t, x, y); });
+        if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
+      });
+    }
+  },
+  thumb(l, g) { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); return 'ok'; },
+  fxKey: () => [ownToken, sysFonts.token],
+  pad: (l, bb) => Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0),      // (echoes, overhangs and a background panel reach past the box)
+  shapeKey: l => 't' + textLayout(l).key + '|' + l.x + ',' + l.y,
+  shapeFill: (l, g) => textPaint(g, l, (t, x, y) => g.fillText(t, x, y)),
+  shapeBox(l) { const b = boxOf(l), pad = textLayout(l).pad || 0; return [b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad]; },
+});
 const newTextLayer = (text, x, y) => ({ id: layerId('T'), kind: 'text', name: 'Text', autoName: true, visible: true, locked: false, opacity: 1, text, ...TEXT_DEF, x, y });
 // 'block' | 'fit' | 'circle' | 'arch' | 'bow' when the layer is dynamic text, else null; textCurve: the curve alone
 const textDyn = l => (l.bw && l.bh ? (l.shape || (l.fit ? 'fit' : null)) : null);
