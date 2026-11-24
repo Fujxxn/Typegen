@@ -58,38 +58,40 @@ function statusSoon() {
   if (now - statusAt > 100) { statusAt = now; syncStatus(); syncBadges(); }
   statusTimer = setTimeout(() => { statusAt = performance.now(); syncStatus(); syncBadges(); }, 160);
 }
+// the pointer in the canvas's own units, or null when it is off the canvas
+const statusUnits = () => mouseAt ? [(mouseAt[0] - view.x) / view.z, (mouseAt[1] - view.y) / view.z] : null;
+const statusCells = () => { const u = statusUnits(); return u ? `x ${u[0].toFixed(1)}  y ${u[1].toFixed(1)}` : ''; };
+// what the status bar says: each mode's `status` hook (app-modes.js) → { sel, count, countTip, pos, posTip };
+// Design, Font and Lettering here, 3D's in app-mode3d.js
+defineMode('design', { status() {
+  const ls = font.design.layers, l = currentLayer(), i = ls.indexOf(l) + 1;
+  let sel;
+  if (l.kind === 'ink') sel = `${l.name} · ${l.strokes.length + l.paths.length} stroke${l.strokes.length + l.paths.length === 1 ? '' : 's'}`;
+  else if (l.kind === 'text') sel = `“${String(l.text).split('\n')[0].slice(0, 24)}” · ${Math.round(l.size * Z100)} px`;
+  else sel = l.name;
+  sel += `  (${i} of ${ls.length})`;
+  if (typeof selBoard === 'function' && selBoard()) sel = selBoard().name + ' · artboard';
+  const k = { ink: 0, text: 0, media: 0 };
+  for (const x of ls) k[x.kind]++;
+  const count = [k.ink && k.ink + ' drawing', k.text && k.text + ' text', k.media && k.media + ' media'].filter(Boolean).join(' · ');
+  const u = statusUnits();
+  return { sel, count, countTip: 'Layers on the canvas', pos: u ? `x ${Math.round(u[0] * Z100)}  y ${Math.round(u[1] * Z100)}` : '', posTip: 'Pointer position (px at 100%)' };
+} });
+defineMode('lettering', { status() {
+  const p = piece();
+  return { sel: p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet', count: '', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
+} });
+defineMode('font', { status() {
+  const g = font.glyphs[curCp];
+  return { sel: `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${g ? g.strokes.length + g.paths.length : 0} strokes`,
+    count: panelBadge('glyphs') + ' glyphs', countTip: 'Glyphs drawn of all', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
+} });
 function syncStatus() {
-  let sel = '', count = '';
-  if (designing()) {
-    const ls = font.design.layers, l = currentLayer(), i = ls.indexOf(l) + 1;
-    if (l.kind === 'ink') sel = `${l.name} · ${l.strokes.length + l.paths.length} stroke${l.strokes.length + l.paths.length === 1 ? '' : 's'}`;
-    else if (l.kind === 'text') sel = `“${String(l.text).split('\n')[0].slice(0, 24)}” · ${Math.round(l.size * Z100)} px`;
-    else sel = l.name;
-    sel += `  (${i} of ${ls.length})`;
-    if (typeof selBoard === 'function' && selBoard()) sel = selBoard().name + ' · artboard';
-    const k = { ink: 0, text: 0, media: 0 };
-    for (const x of ls) k[x.kind]++;
-    count = [k.ink && k.ink + ' drawing', k.text && k.text + ' text', k.media && k.media + ' media'].filter(Boolean).join(' · ');
-  } else if (lettering()) {
-    const p = piece();
-    sel = p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet';
-  } else if (in3d()) {                 // the 3D mode (app-mode3d.js): its scene
-    const n = font.scene3d ? font.scene3d.objects.length : 0, s = F3D ? F3D.sel.size : 0;
-    sel = `3D · ${n} object${n === 1 ? '' : 's'}` + (s ? ` · ${s} selected` : '');
-  } else {
-    const g = font.glyphs[curCp];
-    sel = `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${g ? g.strokes.length + g.paths.length : 0} strokes`;
-    count = panelBadge('glyphs') + ' glyphs';
-  }
+  const st = modeHook('status');
   if (!designing()) szHide();
-  setPart('sel', sel, 'What is selected');
-  setPart('count', count, designing() ? 'Layers on the canvas' : 'Glyphs drawn of all');
-  let pos = '';
-  if (mouseAt && !in3d()) {
-    const ux = (mouseAt[0] - view.x) / view.z, uy = (mouseAt[1] - view.y) / view.z;
-    pos = designing() ? `x ${Math.round(ux * Z100)}  y ${Math.round(uy * Z100)}` : `x ${ux.toFixed(1)}  y ${uy.toFixed(1)}`;
-  }
-  setPart('pos', pos, designing() ? 'Pointer position (px at 100%)' : 'Pointer position (grid cells)');
+  setPart('sel', st.sel || '', 'What is selected');
+  setPart('count', st.count || '', st.countTip);
+  setPart('pos', st.pos || '', st.posTip);
   setPart('hist', hist.length ? '↶ ' + hist.length : '', hist.length + ' undo step' + (hist.length === 1 ? '' : 's') + (fut.length ? ' · ' + fut.length + ' to redo' : ''));
 }
 

@@ -12,6 +12,8 @@ const MODE_HOOKS = {
   // windows (app-dock.js)
   windows: { required: true, about: '(id) → whether the window is offered in the mode' },
   preset: { required: true, about: '() → the name of its window layout in LAYOUT_PRESETS' },
+  // status bar (app-status.js)
+  status: { required: true, about: '() → { sel, count, countTip, pos, posTip } for the status bar' },
 };
 function defineMode(id, hooks) {
   const m = MODES[id] || (MODES[id] = { id });

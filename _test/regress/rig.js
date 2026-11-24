@@ -538,6 +538,12 @@
       const WIN = { design: ['layers', 'props', 'colours', 'glyphs'], font: ['glyphs'], lettering: ['material', 'glyphs'], '3d': ['props'] };
       for (const [m, ids] of Object.entries(WIN)) for (const id of PANEL_IDS) need(winAvailableIn(id, m) === (ids.includes(id) || (m !== '3d' && !DESIGN_ONLY.has(id) && id !== 'material')), `window ${id} in ${m}: ${winAvailableIn(id, m)}`);
       need(modeHookIn('3d', 'preset') === '3D' && LAYOUT_PRESETS[modeHookIn('lettering', 'preset')], 'presets wrong');
+      for (const m of Object.keys(WIN)) { const st = modeHookIn(m, 'status'); need(st && typeof st.sel === 'string' && st.sel, `status in ${m}: ` + JSON.stringify(st)); }
+      const sbText = c => document.querySelector('.sb-' + c).textContent;
+      T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
+      T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));
+      T.setMode('lettering'); syncStatus(); need(/word|letter/.test(sbText('sel')), 'lettering status bar: ' + sbText('sel'));
+      T.setMode('font'); await wait(50);
       res.modes = Object.keys(MODES); res.ok = true; done();
     } else if (scene === 'essentials') {
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history

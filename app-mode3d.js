@@ -25,6 +25,10 @@ function m3dLeave() { if (m3dOn()) f3dLeave(); }
 defineMode('3d', {
   windows: id => id === 'props',      // (Properties only: its scene's sections)
   preset: () => '3D',
+  status() {                           // its scene; no pointer position (the view has its own)
+    const n = font.scene3d ? font.scene3d.objects.length : 0, s = F3D ? F3D.sel.size : 0;
+    return { sel: `3D · ${n} object${n === 1 ? '' : 's'}` + (s ? ` · ${s} selected` : ''), count: '', pos: '' };
+  },
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
