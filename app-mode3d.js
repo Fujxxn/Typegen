@@ -44,7 +44,7 @@ function m3dProps() {
 // what the other modes put round the canvas that means nothing here: the tool options bar, the zoom button, the glyph chip
 {
   const st = document.createElement('style');
-  st.textContent = 'body.mode3d #optBar, body.mode3d #zoomBtn, body.mode3d #glyphChip { display: none !important; }';
+  st.textContent = 'body.mode3d #optBar > :not(.f3d-bar), body.mode3d #zoomBtn, body.mode3d #glyphChip { display: none !important; }';      // (the options bar keeps only the 3D menus)
   document.head.append(st);
 }
 

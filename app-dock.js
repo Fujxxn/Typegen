@@ -593,7 +593,7 @@ function syncOptBar() {
 // An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
 let optRoomRaf = 0;
 function syncOptRoom() {
-  const shown = !in3d() && [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode has no tool options: its view starts under the menu bar)
+  const shown = in3d() ? !!optBar.querySelector('.f3d-bar') : [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode: the bar holds its menus, app-frame3d-ui.js)
   if (optBar.hidden === !shown) return;
   optBar.hidden = !shown;
   TOP_H = BAR_H + (shown ? OPT_H : 0);

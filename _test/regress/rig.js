@@ -3163,8 +3163,8 @@
       const shown = s => { const e = document.querySelector(s); return !!(e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden'); };
       need(shown('#p-props') && document.querySelectorAll('#lyProps .f3p-sec').length > 0, 'Properties is not shown after opening a project in the mode: ' + JSON.stringify({ open: layout.props.open, empty: emptyPanels.has('props'), w: document.querySelector('#p-props').offsetWidth, vis: getComputedStyle(document.querySelector('#p-props')).visibility, disp: getComputedStyle(document.querySelector('#p-props')).display, secs: document.querySelectorAll('#lyProps .f3p-sec').length, win: typeof winMode !== 'undefined' && winMode }));
       need(document.querySelector('#lyProps [data-key="f3d-list"]') && !/null/.test(lyProps.textContent), 'Properties lacks the object list or shows null: ' + lyProps.textContent.slice(0, 120));
-      need(F3D.el.getBoundingClientRect().top - document.querySelector('#modeSeg').getBoundingClientRect().bottom < 12, 'an empty strip sits between the menu bar and the 3D view: ' + Math.round(F3D.el.getBoundingClientRect().top));
-      need(!shown('#optBar') && !shown('#zoomBtn') && !shown('#glyphChip'), 'font chrome shows in the mode: ' + ['#optBar', '#zoomBtn', '#glyphChip'].filter(shown));
+      need(Math.abs(F3D.el.getBoundingClientRect().top - $('#optBar').getBoundingClientRect().bottom) < 3, 'the 3D view does not start right under the options bar (its menus): ' + Math.round(F3D.el.getBoundingClientRect().top));
+      need([...$('#optBar').children].every(c => c.classList.contains('f3d-bar') || !c.offsetWidth) && !shown('#zoomBtn') && !shown('#glyphChip'), 'font chrome shows in the mode: ' + [...$('#optBar').children].filter(c => c.offsetWidth && !c.classList.contains('f3d-bar')).map(c => c.id || c.className).concat(['#zoomBtn', '#glyphChip'].filter(shown)));
       need(!/glyph|U[+]0/.test(statusEl.textContent) && /3D/.test(statusEl.textContent), 'the status bar does not talk about the 3D scene: ' + statusEl.textContent);
       // part D: app-wide controls in the mode
       need(m3dOn(), 'part D starts outside the mode');
@@ -3257,16 +3257,33 @@
       { const saved = T.serialize(), av = TGGL3D.available; TGGL3D.available = () => false;
         try { setMode('design'); await wait(60); await T.openProject(saved); await wait(200); need(T.font.mode === 'design' && !m3dOn() && !document.body.classList.contains('mode3d'), 'without WebGL 2 the project stayed in the 3D mode: ' + T.font.mode); }
         finally { TGGL3D.available = av; } }
-      // part G: the look (Typegen's fonts and colours, subtle glass; Blender's icons and layout)
-      { setMode('3d'); await wait(150); draw(); await wait(60);
+      // part G: the look — Design mode's places and flat style (docs/superpowers/specs/2026-11-24-3d-ui-design-style.md);
+      // Blender's icons and menus; Typegen's fonts and colours
+      { setMode('3d'); await wait(200); draw(); await wait(60);
         need(F3D.ui && F3D.ui.hdr && F3D.ui.shelf, 'no 3D header / shelf to check');
-        const cs = getComputedStyle(F3D.ui.hdr);
-        need(/blur/.test(cs.backdropFilter || cs.webkitBackdropFilter || '') && /Inter/.test(cs.fontFamily), 'the 3D header is not frosted glass in Inter: ' + [cs.backdropFilter, cs.fontFamily]);
+        const ob = $('#optBar'), flat = e => { const s = getComputedStyle(e); return !/blur/.test(s.backdropFilter || s.webkitBackdropFilter || '') && !/gradient/.test(s.backgroundImage); };
+        need(ob.contains(F3D.ui.hdr) && ob.offsetHeight > 20 && getComputedStyle(ob).display !== 'none', 'the 3D menus are not in the options bar');
+        need(/View/.test(F3D.ui.hdr.textContent) && /Add/.test(F3D.ui.hdr.textContent) && /Inter/.test(getComputedStyle(F3D.ui.hdr.querySelector('button')).fontFamily), 'the options bar lacks the 3D menus in Inter: ' + F3D.ui.hdr.textContent);
+        need(F3D.el.getBoundingClientRect().top >= ob.getBoundingClientRect().bottom - 1, 'the 3D view does not start under the options bar');
+        const tb = [...F3D.ui.shelf.querySelectorAll('button')], r0 = tb[0].getBoundingClientRect();
+        need(tb.length === 5 && Math.round(r0.width) === 30 && Math.round(r0.height) === 30, 'the tools are not Design’s 30 px stack: ' + [tb.length, r0.width, r0.height]);
+        need(Math.abs(r0.top - (ob.getBoundingClientRect().bottom + 6)) < 8 && r0.left < 40, 'the tools are not where Design’s tools sit: ' + [Math.round(r0.left), Math.round(r0.top)]);
         const on = F3D.ui.shelf.querySelector('button.on'), bs = on && getComputedStyle(on);
-        need(bs && /13, 153, 255|12, 119, 216/.test(bs.boxShadow) && /gradient/.test(bs.backgroundImage), 'the active tool has no blue glow: ' + (bs && [bs.boxShadow, bs.backgroundImage]));
+        need(bs && bs.backgroundColor === 'rgb(12, 119, 216)' && (bs.boxShadow === 'none' || !/13, 153, 255/.test(bs.boxShadow)), 'the active tool is not a plain blue fill: ' + (bs && [bs.backgroundColor, bs.boxShadow]));
+        need([F3D.ui.hdr, F3D.ui.shelf, F3D.ui.nav, ...tb].every(flat), 'glass or gradients left on the 3D interface');
         need(F3D_ME_COL.sel === '#0d99ff' && /13, 153, 255/.test(F3D_ME_COL.face), 'Edit Mode selection is not Typegen blue: ' + JSON.stringify(F3D_ME_COL));
         const px = F3D.vp.getContext('2d').getImageData(2, 2, 1, 1).data;
         need(Math.abs(px[0] - 0x1e) < 6 && Math.abs(px[1] - 0x1e) < 6 && Math.abs(px[2] - 0x1e) < 6, 'the 3D view’s backdrop is not Typegen’s canvas: ' + [...px]); }
+      // a frame worked inside: one slim flat row at its top edge (menus, then the tools), no glow on its chips
+      { setMode('design'); await wait(100);
+        need(!document.querySelector('.f3d-bar, .f3d-stack'), 'the 3D menus or tools stayed after leaving the 3D mode');
+        newFrame3d({ x: -200, y: -150, w: 400, h: 300 }); await wait(150);
+        need(F3D && F3D.ui && F3D.el.contains(F3D.ui.hdr) && F3D.ui.hdr.contains(F3D.ui.shelf), 'the frame’s tools are not in one row with its menus');
+        const rr = F3D.ui.hdr.getBoundingClientRect(), fr = F3D.el.getBoundingClientRect();
+        need(rr.height <= 28 && rr.top - fr.top < 10, 'the frame’s row is not slim and at its top edge: ' + [rr.height, rr.top - fr.top]);
+        need(getComputedStyle(F3D.ui.hdr).backgroundColor === 'rgb(44, 44, 44)' && !/blur/.test(getComputedStyle(F3D.ui.hdr).backdropFilter || ''), 'the frame’s row is not a flat panel');
+        need(!/13, 153, 255/.test(getComputedStyle(F3D.chip).boxShadow) && !/gradient/.test(getComputedStyle(F3D.chip).backgroundImage), 'the keys chip still glows');
+        f3dLeave(); setMode('3d'); await wait(150); }
       { const sc = T.font.scene3d; sc.inCam = false; sc.shot = { w: 400, h: 200 }; const cl = f3dCameraLines();
         need(cl.length && cl[0].color[0] > 0.5, 'the camera outline is too dark for the dark view: ' + (cl[0] && cl[0].color));
         const P = cl.slice(0, 8).filter((x, i) => i % 2 === 0).map(x => TGCam3D.toScreen(F3D.cam, x.a)), xs = P.map(p => p[0]), ys = P.map(p => p[1]);

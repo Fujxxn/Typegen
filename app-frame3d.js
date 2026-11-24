@@ -399,14 +399,14 @@ function f3dTag() {
   F3D.chip.textContent = on3d ? '3D keys' : 'Design keys';
   F3D.chip.title = (on3d ? 'Keys go to the 3D frame' : 'Keys go to the design') + ' — Ctrl Space or click to switch';
   F3D.chip.setAttribute('aria-pressed', on3d ? 'true' : 'false');
-  Object.assign(F3D.chip.style, { background: on3d ? 'linear-gradient(180deg, #2aa6ff, var(--accent-fill))' : 'rgba(255, 255, 255, 0.14)', color: on3d ? '#ffffff' : '#e6e6e6', boxShadow: on3d ? '0 0 8px rgba(13, 153, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.16)', backdropFilter: 'blur(12px)' });
+  Object.assign(F3D.chip.style, { background: on3d ? 'var(--accent-fill)' : 'var(--panel-2)', color: on3d ? '#ffffff' : '#e6e6e6' });      // (flat, as Design's chips)
   const fit = !!F3D.fit;
   // four corners pointing out (full screen) / in (back to the design); the lit icon is the lock
   const ico = fit ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4';
   F3D.fitBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ico}"/></svg>`;
   F3D.fitBtn.title = fit ? 'Full screen, locked: click to go back' : 'Full screen: fit the frame to the view and lock it there';
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
-  Object.assign(F3D.fitBtn.style, { background: fit ? 'linear-gradient(180deg, #2aa6ff, var(--accent-fill))' : 'rgba(255, 255, 255, 0.14)', color: fit ? '#ffffff' : '#e6e6e6', boxShadow: fit ? '0 0 8px rgba(13, 153, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.16)', backdropFilter: 'blur(12px)' });
+  Object.assign(F3D.fitBtn.style, { background: fit ? 'var(--accent-fill)' : 'var(--panel-2)', color: fit ? '#ffffff' : '#e6e6e6' });
   F3D.el.style.outline = F3D.id === M3D_ID ? 'none' : on3d ? '1px solid #0d99ff' : '1px dashed #8a8a8a';
   for (const p of f3dPlugins()) if (p.tag) p.tag();
 }

@@ -4,18 +4,28 @@
    interface hides or shows it (kept in this browser). Shares one scope with the other app files. */
 
 const F3D_UI_KEY = 'typegen.f3d.ui';
-// Blender's layout and icons in Typegen's look: Inter on the app's type scale, frosted glass (the transform card's recipe,
-// with a soft top gloss, as the PSP's menus), the lit item in Typegen blue with a faint glow
-const F3D_UI_CSS = `.f3d-ui{position:absolute;z-index:3;display:flex;gap:1px;padding:3px;border-radius:10px;font:500 var(--fs-small)/1 Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);user-select:none;
-background:linear-gradient(180deg,rgba(52,56,66,.58),rgba(22,24,30,.42));border:1px solid rgba(255,255,255,.14);
-box-shadow:0 10px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.2);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
-.f3d-ui button{height:22px;min-width:22px;padding:0 7px;border-radius:7px;display:grid;place-items:center;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background .1s var(--ease),box-shadow .1s var(--ease)}
-.f3d-ui button:hover{background:rgba(255,255,255,.09)}
-.f3d-ui button.on{background:linear-gradient(180deg,#2aa6ff,var(--accent-fill));color:#fff;box-shadow:0 0 10px rgba(13,153,255,.45),inset 0 1px 0 rgba(255,255,255,.35)}
-.f3d-ui svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.f3d-ui.col{flex-direction:column}.f3d-ui.col .sep{height:1px;margin:2px 4px;background:rgba(255,255,255,.12)}
-.f3d-nav{position:absolute;z-index:3;user-select:none;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.07),rgba(20,22,28,.18) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.f3d-nav canvas{display:block;width:84px;height:84px;cursor:grab;border-radius:50%}.f3d-nav canvas:hover{background:rgba(255,255,255,.06)}`;
+// Blender's menus, icons and keys, laid out and drawn as Design mode is (spec 2026-11-24-3d-ui-design-style.md): in the
+// 3D mode the menus sit in the options bar (.f3d-bar) and the tools are Design's left tool stack (.f3d-stack); in a frame
+// worked inside, menus and tools make one slim row at its top edge (.f3d-row). Flat: solid panels, a plain blue active fill.
+const F3D_UI_CSS = `.f3d-ui{user-select:none;color:var(--text)}.f3d-ui svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.f3d-ui button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;padding:0}
+.f3d-bar{display:flex;align-items:center;gap:2px;flex:none;font:500 var(--fs-main)/1 Inter,"Segoe UI",system-ui,sans-serif}
+.f3d-bar .f3d-lbl{display:flex;align-items:center;gap:6px;height:22px;padding-right:12px;margin-right:4px;border-right:1px solid var(--border);font-weight:600}
+.f3d-bar .f3d-hdr{display:flex;align-items:center;gap:2px}
+.f3d-bar .f3d-hdr button{height:22px;padding:0 8px;border-radius:5px}.f3d-bar .f3d-hdr button:hover{background:var(--panel-2)}
+.f3d-hdr button[data-menu="View"]{margin-left:4px}.f3d-hdr .f3d-mode.on,.f3d-hdr .f3d-selmode button.on{background:var(--accent-fill);color:#fff}
+.f3d-hdr .f3d-selmode button{width:24px;padding:0}
+.f3d-stack{position:fixed;z-index:12;top:calc(var(--top-h) + 6px);left:calc(var(--dock-l, 12px) - 6px);display:flex;flex-direction:column;align-items:flex-start}
+.f3d-stack button{width:30px;height:30px;margin:-1px 0 0;border:1px solid rgba(0,0,0,.55);border-radius:0;background:rgba(48,48,48,.92)}
+.f3d-stack button:hover{background:rgba(72,72,72,.95)}.f3d-stack button.on,.f3d-stack button.on:hover{background:var(--accent-fill)}
+.f3d-stack button.g-a{margin-top:5px;border-top-left-radius:5px;border-top-right-radius:5px}.f3d-stack button.g-z{border-bottom-left-radius:5px;border-bottom-right-radius:5px}
+.f3d-stack button.g-0{margin-top:0}.f3d-stack .sep{display:none}
+.f3d-row{position:absolute;z-index:3;display:flex;align-items:center;gap:1px;height:26px;padding:0 3px;background:var(--panel);border:1px solid var(--border);border-radius:6px;font:500 var(--fs-small)/1 Inter,"Segoe UI",system-ui,sans-serif}
+.f3d-row button{height:20px;min-width:20px;padding:0 6px;border-radius:4px}.f3d-row button:hover{background:var(--panel-2)}
+.f3d-row button.on{background:var(--accent-fill);color:#fff}.f3d-row svg{width:14px;height:14px}
+.f3d-row .f3d-tools{display:flex;gap:1px;margin-left:3px;padding-left:4px;border-left:1px solid var(--border)}.f3d-row .f3d-tools button{width:22px;padding:0}
+.f3d-row .f3d-tools .sep{width:1px;height:14px;margin:0 3px;background:var(--border)}
+.f3d-nav{position:absolute;z-index:3;user-select:none}.f3d-nav canvas{display:block;width:84px;height:84px;cursor:grab;border-radius:50%}.f3d-nav canvas:hover{background:rgba(255,255,255,.06)}`;
 const F3D_UI_ICONS = {
   select: '<path d="M3 3h4M3 3v4M13 3H9M13 3v4M3 13h4M3 13V9M13 13H9M13 13V9"/>',
   cursor: '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',
@@ -100,18 +110,25 @@ function f3dUiBuild() {
   const mk = (tag, props = {}, kids = []) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   const shield = n => { n.dataset.noCam = '1'; for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'dblclick', 'contextmenu']) n.addEventListener(ev, e => e.stopPropagation()); return n; };
   const menus = f3dUiMenus();
-  const hdr = shield(mk('div', { className: 'f3d-ui f3d-hdr' }));
-  for (const name of Object.keys(menus)) { const b = mk('button', { type: 'button', textContent: name }); b.onclick = () => f3dUiPop(b, f3dUiMenus()[name]()); hdr.append(b); }
-  const shelf = shield(mk('div', { className: 'f3d-ui col f3d-shelf' }));
+  const host = F3D.id === M3D_ID;      // (the 3D mode: Design's places; a frame: one row at its top edge)
+  const hdr = shield(mk('div', { className: host ? 'f3d-hdr' : 'f3d-ui f3d-row f3d-hdr' }));
+  for (const name of Object.keys(menus)) { const b = mk('button', { type: 'button', textContent: name }); b.dataset.menu = name; b.onclick = () => f3dUiPop(b, f3dUiMenus()[name]()); hdr.append(b); }
+  const shelf = shield(mk(host ? 'div' : 'span', { className: host ? 'f3d-ui f3d-stack' : 'f3d-tools' }));
   const toolBtns = F3D_TOOLS.map(([k, label]) => { const b = mk('button', { type: 'button', title: label, innerHTML: f3dSvg(k) }); b.dataset.tool = k; b.onclick = () => f3dUiSetTool(k); return b; });
+  toolBtns[0].className = 'g-a g-0'; toolBtns[1].className = 'g-z'; toolBtns[2].className = 'g-a'; toolBtns[4].className = 'g-z';      // (two groups, as Design's tools)
   shelf.append(...toolBtns.slice(0, 2), mk('span', { className: 'sep' }), ...toolBtns.slice(2));
   const nav = shield(mk('div', { className: 'f3d-nav' })), ball = mk('canvas', { title: 'Click an axis for its view; drag to orbit' });
   nav.append(ball); f3dUiBall(ball);
-  F3D.el.append(hdr, shelf, nav);
-  F3D.ui = { hdr, shelf, nav, ball, toolBtns };
+  let bar = null;
+  if (host) {      // the options bar: "3D" as Design names its tool, then the mode and menus; the tools where Design's sit
+    bar = mk('div', { className: 'f3d-ui f3d-bar' }, [mk('span', { className: 'f3d-lbl', innerHTML: '<svg viewBox="0 0 16 16"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg><span>3D</span>' }), hdr]);
+    $('#optBar').append(bar); cv.parentElement.append(shelf); F3D.el.append(nav);
+  } else { hdr.append(shelf); F3D.el.append(hdr, nav); }
+  F3D.ui = { hdr, shelf, nav, ball, toolBtns, bar };
+  if (host) syncOptRoom();      // (the options bar shows now that it holds the 3D menus; the view starts under it)
   f3dUiSync();
 }
-function f3dUiDrop() { if (F3D && F3D.ui) { for (const k of ['hdr', 'shelf', 'nav']) F3D.ui[k].remove(); F3D.ui = null; } }
+function f3dUiDrop() { if (F3D && F3D.ui) { for (const k of ['bar', 'hdr', 'shelf', 'nav']) if (F3D.ui[k]) F3D.ui[k].remove(); F3D.ui = null; syncOptRoom(); } }
 function f3dUiToggle() {
   try { localStorage.setItem(F3D_UI_KEY, f3dUiOn() ? 'off' : 'on'); } catch (e) { }
   if (f3dUiOn()) f3dUiBuild(); else f3dUiDrop();
@@ -168,13 +185,15 @@ function f3dUiSync() {
   const u = F3D && F3D.ui;
   if (!u) return;
   const w = F3D.el.clientWidth, h = F3D.el.clientHeight;
-  const showHdr = w >= 260 && h >= 160, below = showHdr ? 38 : 8;
-  u.hdr.style.display = showHdr ? '' : 'none';
-  u.shelf.style.display = h >= below + 150 && w >= 200 ? '' : 'none';
-  u.nav.style.display = w >= 180 && h >= below + 90 ? '' : 'none';
-  Object.assign(u.hdr.style, { left: '8px', top: '8px' });
-  Object.assign(u.shelf.style, { left: '8px', top: below + 'px' });
-  Object.assign(u.nav.style, { right: '8px', top: below + 'px' });
+  if (u.bar) {      // the 3D mode: the bar and the tool stack stay put (CSS); the ball in the view's top-right corner
+    Object.assign(u.nav.style, { right: '8px', top: '8px', display: '' });
+  } else {      // a frame: one row along its top edge, the ball under it on the right
+    const showRow = w >= 260 && h >= 120, below = showRow ? 38 : 8;
+    u.hdr.style.display = showRow ? '' : 'none';
+    u.nav.style.display = w >= 180 && h >= below + 90 ? '' : 'none';
+    Object.assign(u.hdr.style, { left: '6px', top: '6px' });
+    Object.assign(u.nav.style, { right: '8px', top: below + 'px' });
+  }
   const t = f3dUiTool();
   for (const b of u.toolBtns) b.classList.toggle('on', b.dataset.tool === t);
   f3dBallDraw();
@@ -182,7 +201,10 @@ function f3dUiSync() {
 
 F3D_PLUGINS.unshift({
   enter() { F3D.tool = null; f3dUiBuild(); F3D.uiObs = new MutationObserver(() => f3dUiSync()); F3D.uiObs.observe(F3D.el, { childList: true }); },
-  leave(f) { if (f && f.uiObs) f.uiObs.disconnect(); if (f && f.ui) { for (const k of ['hdr', 'shelf', 'nav']) f.ui[k].remove(); f.ui = null; } },
+  leave(f) {      // (the 3D mode's bar and tool stack live outside the view: in the options bar and over the canvas)
+    if (f && f.uiObs) f.uiObs.disconnect();
+    if (f && f.ui) { for (const k of ['bar', 'hdr', 'shelf', 'nav']) if (f.ui[k]) f.ui[k].remove(); const had = !!f.ui.bar; f.ui = null; if (had) syncOptRoom(); }
+  },
   tag() { f3dUiSync(); },
   key(e) {
     if (F3D.modal) return false;
