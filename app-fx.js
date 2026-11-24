@@ -257,6 +257,9 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
     }
   }
   let s = Math.min(1, Math.sqrt(most / (W * H)));      // (past the budget: worked out smaller)
+  // (a pass's picture is padded by its styles' reach, and one past four budgets is not made at all: smaller, so a style zoomed in close never vanishes)
+  const room = 2 * lists.reduce((r, a) => r + (a.length === 1 && STACK_LOOKS[a[0].type] ? 0 : fxListReach(a, l)), 0) * k + 8, wide = (W + room) * (H + room);
+  if (wide * s * s > 3.8 * most) s = Math.sqrt(3.8 * most / wide);
   const rel = [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H, Math.round(s * 1000)].join(',');
   const key = fxCacheKey(l, scopes.join('+'), k, t, rel, true, parts) + '|' + (forExport ? 'x' : 's') + extraKey;
   const put = e => { if (fxGrab) fxGrab(e); if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };

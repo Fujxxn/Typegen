@@ -357,12 +357,12 @@
       need(new Set(have).size === have.length, 'prefs: a key has two rows');
       for (const k of want) need(have.includes(k), 'prefs: no row for ' + k);
       res.rows = { brushes: T.font.brushes.length, keys: want.length, shown: have.length };
-      // Cyber sigil grouped with its style rows (Blade as Blaydz); Ribcage with its 4 styles
+      // Cyber sigil grouped with its style rows (Blade as Blaydz); Ribcage with Ribwork, Bands and its three older styles
       const gl = name => rows().filter(r => r.dataset.group === name).map(r => r.querySelector('.lock-name').textContent);
       res.cyber = gl('Cyber sigil'); res.rib = gl('Ribcage');
       need(nameOf('cybersigil|blade') === 'Blaydz' && !rows().some(r => /^Blade$/.test(r.querySelector('.lock-name').textContent)), 'prefs: Blade is not shown as Blaydz');
       for (const s of ['blade', 'precise', 'bramble', 'spire', 'marble', 'snap']) need(mk(rowOf('cybersigil|' + s)).dataset.group === 'Cyber sigil', 'prefs: ' + s + ' is not in the Cyber sigil group');
-      need(gl('Ribcage').length === 4, 'prefs: Ribcage has ' + gl('Ribcage').length + ' rows, wanted 4');
+      need(gl('Ribcage').length === 5, 'prefs: Ribcage has ' + gl('Ribcage').length + ' rows, wanted 5');
       need(nameOf('cybersigil|spire') === 'Spire' && nameOf('cybersigil|bramble') === 'Bramble', 'prefs: style names');
       // a user brush and a retired style each get a row
       need(nameOf('mybrush1') === 'My brush', 'prefs: no row for the user brush');
@@ -478,7 +478,7 @@
       key('keyup', { key: 'Tab', code: 'Tab' }); await wait(100);
       T.ui.nib = 'brush:ribcage'; T.setTool('brush');
       key('keydown', { key: 'Tab', code: 'Tab' }); await wait(900);
-      need(cards() === 2, 'nopadlocks: the Ribcage Switcher has ' + cards() + ' cards');
+      need(cards() === RIB_STYLES.length, 'nopadlocks: the Ribcage Switcher has ' + cards() + ' cards');
       none('the Ribcage Switcher');
       key('keyup', { key: 'Tab', code: 'Tab' }); await wait(100);
       T.togglePanel('brush', false);
@@ -2554,7 +2554,7 @@
       need(teal(pixel(bx + 38, by + 30)), 'the distorted picture is not drawn out to its pulled corner: ' + pixel(bx + 38, by + 30));
       need(!teal(pixel(bx + 40, by - 60)), 'the distorted picture is drawn beyond its outline: ' + pixel(bx + 40, by - 60));
       T.selectLayer(inkL.id); T.setTool('move'); await wait(40);
-      pe('pointerdown', bx + 36, by + 28); pe('pointerup', bx + 36, by + 28); await wait(40);
+      pe('pointerdown', bx + 30, by + 2); pe('pointerup', bx + 30, by + 2); await wait(40);      // (off the drawing's own line: the current layer keeps a press on its pixels)
       need(T.designSel === l.id, 'a click inside the pulled corner did not select the picture');
       // Ctrl + Alt on the top-right corner, dragged 30 px left: the top-left corner moves 30 px right (perspective)
       await ctrlT();
@@ -5680,8 +5680,8 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…', 'Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
