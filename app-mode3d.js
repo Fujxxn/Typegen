@@ -34,6 +34,7 @@ defineMode('3d', {
   exportButton: () => ({ label: 'Export', title: 'Export' }),      // (PNG or .glb: its menu)
   exportItems: () => m3dExportItems(),
   fileExports: () => m3dExportItems(),
+  svg: () => toast('The 3D mode exports PNG or a .glb model'),      // (no flat vector of a scene)
   menus: (name, items) => m3dMenus(name, items),
   canvasMenu: () => {},      // (the canvas lies under its view, which has its own: f3dMenu)
   ink: fontGlyph,      // (nothing is drawn on in the mode: the current glyph, as in Font, for code that asks)

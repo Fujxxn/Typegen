@@ -40,4 +40,4 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-svg.js
 - `svgGlyphTf` :204
 - `exportFontSVG` :205
 - `exportGlyphSVG` :225
-- `exportSVG` :234
+- `exportSVG` :235 — SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)

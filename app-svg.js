@@ -231,8 +231,8 @@ function exportGlyphSVG() {
   svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph');
 }
 
-function exportSVG() {
-  if (designing()) return exportDesignSVG();
-  if (lettering()) return exportLetteringSVG();
-  return exportFontSVG();
-}
+// SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)
+function exportSVG() { return modeHook('svg'); }
+defineMode('design', { svg: () => exportDesignSVG() });
+defineMode('lettering', { svg: () => exportLetteringSVG() });
+defineMode('font', { svg: () => exportFontSVG() });
