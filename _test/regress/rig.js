@@ -2547,6 +2547,90 @@
         res.outline = { err: +(diff / Math.max(1, edge)).toFixed(3), edge };
         need(edge > 1000 && diff / edge < 0.16, 'the Volume\'s outline is rough on a clean font: mean error ' + (diff / Math.max(1, edge)).toFixed(3) + ' px over ' + edge + ' edge px');
       }
+    } else if (scene === 'strokes') {
+      // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a
+      // drag moves only it; Ctrl C / Ctrl V paste a copy; Ctrl Shift J moves it to a new layer; Delete removes it
+      const need = (ok, msg) => { if (!ok) throw new Error('strokes: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'strokes', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Sk1', bg: '#ffffff', layers: [
+        { id: 'Sk1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 1, pts: [-10, -3, -6, 3] }, { w: 1, pts: [4, -3, 8, 3] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      T.setTool('move'); await wait(30);
+      const r = document.getElementById('cv').getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y], o = {}) => document.getElementById('cv').dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse', bubbles: true, ...o }));
+      const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const l = () => T.design.layers.find(x => x.id === 'Sk1');
+      const a = S(-8, 0);
+      ev('pointerdown', a); ev('pointermove', [a[0] + 2 * view.z, a[1]]); ev('pointerup', [a[0] + 2 * view.z, a[1]]);
+      await wait(40);
+      need(Math.abs(l().strokes[0].pts[0] - -8) < 0.05 && l().strokes[1].pts[0] === 4, 'a drag on the first stroke did not move it alone: ' + JSON.stringify(l().strokes.map(s => s.pts)));
+      need(strokeSelCount() === 1, 'the stroke is not selected after the drag');
+      key('c', { ctrlKey: true }); key('v', { ctrlKey: true }); await wait(20);
+      need(l().strokes.length === 3 && strokeSelCount() === 1, 'Ctrl C / Ctrl V did not paste a copy of the stroke: ' + l().strokes.length);
+      key('j', { ctrlKey: true, shiftKey: true }); await wait(20);
+      const part = T.design.layers.find(x => x.kind === 'ink' && x.id !== 'Sk1');
+      need(part && part.strokes.length === 1 && l().strokes.length === 2, 'Ctrl Shift J did not move the stroke to a new layer');
+      T.selectLayer('Sk1'); key('a', { ctrlKey: true }); await wait(10);
+      need(strokeSelCount() === 2, 'Ctrl A did not select every stroke: ' + strokeSelCount());
+      key('Delete'); await wait(10);
+      need(l().strokes.length === 0, 'Delete did not remove the selected strokes');
+      res.ok = true;
+    } else if (scene === 'strokegroups') {
+      // groups of strokes, the box, isolation, order in both modes (app-strokegroups.js), each one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('strokegroups: ' + msg); };
+      const bars = [-9, -3, 3, 9];
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'sg', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Sg1', bg: '#ffffff', layers: [
+        { id: 'Sg1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: bars.map(x => ({ w: 1, pts: [x, -4, x, 4] })), paths: [] },
+        { id: 'Sg2', kind: 'shape', name: 'Panel', visible: true, locked: false, opacity: 1, shape: {}, color: '#2a6fe0', x: 7, y: -2, w: 5, h: 4 }] } })); await wait(200);
+      T.setTool('move'); T.selectLayer('Sg1'); await wait(30);
+      const cvv = document.getElementById('cv'), r = cvv.getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, x, y, o = {}) => { const q = S(x, y); cvv.dispatchEvent(new PointerEvent(t, { clientX: q[0], clientY: q[1], button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse', bubbles: true, cancelable: true, ...o })); };
+      const box = async (x0, y0, x1, y1, o) => { ev('pointerdown', x0, y0, o); ev('pointermove', x1, y1, o); await wait(20); const k = drag && drag.k; ev('pointerup', x1, y1, o); await wait(20); return k; };
+      const click = (x, y, o) => { ev('pointerdown', x, y, o); ev('pointerup', x, y, o); };
+      const dbl = (x, y) => { const q = S(x, y); cvv.dispatchEvent(new MouseEvent('dblclick', { clientX: q[0], clientY: q[1], bubbles: true, cancelable: true })); };
+      const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ctrlKey: true, ...o }));
+      const l = () => T.design.layers.find(x => x.id === 'Sg1'), xs = () => l().strokes.map(s => s.pts[0]).join(), sel = () => { const q = strokeSelNow(); return q ? q.s.map(i => q.l.strokes[i].pts[0]).join() : ''; };
+      // the box: from outside, from the empty space inside the drawing's own bounds, with Shift; over a drawing and a shape: layers
+      need(await box(-11, -6, -2, 0) === 'band' && sel() === '-9,-3', 'the box from outside selected: ' + sel());
+      need(await box(0, -2, 4, 2) === 'band' && sel() === '3', 'a box started inside the drawing selected: ' + sel());
+      await box(0, -2, -4, 2, { shiftKey: true }); need(sel() === '-3,3', 'Shift did not add: ' + sel());
+      await box(0, -2, 4, 2, { shiftKey: true }); need(sel() === '-3', 'Shift did not take away: ' + sel());
+      await box(1, 7, 13, -1); need(msIds().length === 2, 'a box over two layers did not select layers: ' + msIds() + ' / ' + sel());
+      T.selectLayer('Sg1');
+      // group, nested, ungroup
+      await box(-11, -6, -8, 0); strokeSelect(l(), [2], [], true);
+      const h0 = T.hist.length;
+      key('g'); need(T.hist.length === h0 + 1 && xs() === '-3,-9,3,9' && sel() === '-9,3', 'Ctrl G did not gather them: ' + xs() + ' / ' + sel());
+      strokeSelClear(); click(3, 0); need(sel() === '-9,3', 'a press on one did not take the group: ' + sel());
+      click(-3, 0, { shiftKey: true }); key('g');
+      need(new Set(l().strokes.filter(s => s.sg).map(s => s.sg.split('/')[0])).size === 1 && l().strokes.some(s => s.sg && s.sg.includes('/')), 'the groups do not nest: ' + l().strokes.map(s => s.sg));
+      await T.openProject(serialize()); await wait(150); T.setTool('move'); T.selectLayer('Sg1');
+      need(l().strokes.some(s => s.sg && s.sg.includes('/')), 'the groups were not saved');
+      // isolation
+      dbl(3, 0); await wait(60); need(sgIsoNow() && sgIsoNow().path.length === 1 && !document.querySelector('.iso-bar').hidden, 'a double-click did not isolate the group');
+      dbl(3, 0); await wait(60); need(sgIsoNow().path.length === 2 && sel() === '3', 'a second double-click did not go a level down: ' + sel());
+      click(-3, 0); need(!sel(), 'a stroke outside the isolated group was picked: ' + sel());
+      T.refresh(); await wait(60);
+      key('Escape', { ctrlKey: false }); need(!sgIsoNow() && document.querySelector('.iso-bar').hidden, 'Esc did not leave isolation');
+      click(3, 0); key('G', { ctrlKey: false, altKey: true, shiftKey: true, code: 'KeyG' }); need(!l().strokes.some(s => s.sg), 'Alt Shift G left a group: ' + l().strokes.map(s => s.sg));
+      // order within the drawing
+      sgSetOrder('drawing');
+      const was = xs(); strokeSelect(l(), [0], []);
+      key(']', { code: 'BracketRight' }); const one = xs(); key(']', { code: 'BracketRight', shiftKey: true }); const top = xs();
+      need(one !== was && top.split(',').pop() === was.split(',')[0] && T.design.layers.length === 2, 'order within the drawing: ' + [was, one, top].join(' | '));
+      key('[', { code: 'BracketLeft', shiftKey: true }); need(xs() === was, 'send to back within the drawing: ' + xs());
+      need(l().strokes.every(s => Number.isInteger(s.di)), 'the strokes did not keep their place in the seed deck');
+      // order among all layers
+      sgSetOrder('all'); const h1 = T.hist.length; strokeSelect(l(), [l().strokes.findIndex(s => s.pts[0] === 9)], []);
+      key(']', { code: 'BracketRight', shiftKey: true });
+      need(T.hist.length === h1 + 1 && T.design.layers.length === 3 && T.design.layers[2].kind === 'ink' && T.design.layers[2].color === '#e0402a' && T.design.layers[2].strokes.length === 1 && l().strokes.length === 3, 'bring to front over the panel: ' + T.design.layers.map(x => x.name));
+      key('[', { code: 'BracketLeft' }); need(T.design.layers[1].strokes && T.design.layers.length === 3, 'a whole drawing did not step back past the panel: ' + T.design.layers.map(x => x.name));
+      T.undo(); T.undo(); await wait(60); need(T.design.layers.length === 2 && l().strokes.length === 4, 'undo did not put it back');
+      // paste in front and in back; arrows
+      T.setTool('move'); T.selectLayer('Sg1'); strokeSelect(l(), [1], []); key('c'); key('b');
+      need(l().strokes.length === 5 && strokeSelNow().s[0] === 1 && l().strokes[1].pts[0] === l().strokes[2].pts[0], 'paste in back: ' + xs());
+      key('f'); need(l().strokes.length === 6 && strokeSelNow().s[0] === 2, 'paste in front: ' + strokeSelNow().s);
+      const x0 = l().strokes[2].pts[0]; key('ArrowRight', { ctrlKey: false }); need(l().strokes[2].pts[0] === x0 + 1 && l().strokes[1].pts[0] === x0, 'the arrow keys did not move the selected stroke alone: ' + xs());
+      res.ok = true;
     } else if (scene === 'layermods') {
       // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
       // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,

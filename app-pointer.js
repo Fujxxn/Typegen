@@ -586,6 +586,7 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'shpdot') return shpDotMove(gpos(e), e);
   if (drag && drag.k === 'shpnew') return shpNewMove(gpos(e), e);
   if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
+  if (drag && drag.k === 'strokes') return strokeDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {

@@ -557,6 +557,7 @@ function snapLiveFin(d, now, quiet) {
 }
 function endDrag(ev) {
   if (!drag) return;
+  if (drag.k === 'strokes') return strokeDragEnd();      // strokes of a drawing layer moved by the Move tool (app-strokes.js)
   snapShow = [];                         // (what the drag snapped to: app-guides.js)
   if (drag.snapLive) clearInterval(drag.snapLive);
   const g = G(), d = drag;

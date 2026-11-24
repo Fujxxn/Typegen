@@ -131,6 +131,7 @@ function serialize(embed) {
 }
 
 // Strokes and outlines read from a file, with every value checked. Shared by glyphs and by the letters of a piece.
+const SG_OK = /^[\w-]{1,40}(\/[\w-]{1,40}){0,15}$/;
 function cleanStrokes(arr) {
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
@@ -146,6 +147,8 @@ function cleanStrokes(arr) {
           if (typeof st.sty === 'string' && /^[\w.|-]{1,80}$/.test(st.sty)) o.sty = st.sty;
           if (Array.isArray(st.fin) && st.fin.length === 2 && st.fin.every(v => v === null || v === 'flick' || v === 'stop')) o.fin = st.fin.slice();      // Snap: how the stroke was finished
           if (st.cr > 0) o.cr = clamp(+st.cr, 0.01, 20);
+          if (typeof st.sg === 'string' && SG_OK.test(st.sg)) o.sg = st.sg;      // the groups it is in (app-strokegroups.js)
+          if (Number.isInteger(st.di) && st.di >= 0) o.di = st.di;                 // its place in the seed deck, kept when it was moved in the stack
           if (st.fg > 0 && FILL_CYCLE.includes(st.fm)) { o.fg = +st.fg; o.fm = st.fm; }
           if (['thread', 'spindle', 'body', 'thorn', 'claw', 'web', 'carve', 'bare', 'bundle', 'pad', 'via', 'ring', 'plane', 'scroll', 'twist', 'wave', 'hoop', 'frame', 'arch', 'spear', 'knot', 'husk', 'basket', 'post', 'shard', 'spike', 'plate', 'panel', 'strut', 'joint', 'vents'].includes(st.kind)) o.kind = st.kind;
           if (typeof st.brush === 'string') { o.brush = st.brush.slice(0, 24); o.s = 1; o.seed = +st.seed || 1; }
@@ -173,6 +176,7 @@ function cleanPaths(arr) {
         ...(pt.cut ? { cut: true } : {}),
         ...(pt.guide ? { guide: true, ext: Number.isFinite(+pt.ext) ? +pt.ext : 0.3 } : {}),
         ...(pt.fill ? { fill: true } : {}),
+        ...(typeof pt.sg === 'string' && SG_OK.test(pt.sg) ? { sg: pt.sg } : {}),
         ...(cleanGrowTag(pt.grow) ? { grow: cleanGrowTag(pt.grow) } : {}),      // (a part baked from Growth: its kind and height profile)
         ...(pt.paintGroup ? { paintGroup: String(pt.paintGroup).slice(0, 24) } : {}),
         ...(pt.paint && Array.isArray(pt.paint) ? { paint: pt.paint.filter(st => st && Array.isArray(st.pts)).map(st => ({ w: +st.w || 0.5, neg: !!st.neg, pts: st.pts.filter(q => Array.isArray(q)).map(q => [+q[0] || 0, +q[1] || 0]), ...(Array.isArray(st.ws) && st.ws.length === st.pts.length ? { ws: st.ws.map(v => Math.max(0.01, +v || 0.01)) } : {}), ...(st.group !== undefined ? { group: String(st.group).slice(0, 24) } : {}) })) } : {}),
@@ -837,7 +841,7 @@ const dealCp = new WeakMap();
 function dealPlaces(g) {
   let cp = dealCp.get(g);
   if (cp === undefined) { const k = Object.keys(font.glyphs).find(c => font.glyphs[c] === g); cp = k === undefined ? 0 : +k || 0; dealCp.set(g, cp); }
-  g.strokes.forEach((st, i) => { st.dk = cp * 1000 + (i % 1000); });
+  g.strokes.forEach((st, i) => { st.dk = cp * 1000 + ((st.di === undefined ? i : st.di) % 1000); });
 }
 // opt.quick: draw coarsely (default: while a drag is on); the rig's perf check asks for it
 function buildContours(g, opt) {

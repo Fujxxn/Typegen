@@ -133,7 +133,7 @@ const inkJSON = l => JSON.stringify(l, (k, v) => (k[0] === '_' ? undefined : v))
 // layer still in the hand and the same layer after a load give the same key. The layer as it is does not: a stroke
 // carries run-time fields (dk, its place in the seed deck, written when it is traced) and its own key order, so no
 // layer ever matched and every undo traced every drawing layer again. The look (name, colour, effects) is not ink.
-const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)]);
+const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v) => (k === 'sg' ? undefined : v));      // (groups of strokes don't change the ink)
 // (brushes as the loader reads them back, rawBrush: a preset's note is not saved, and with it in the key the first undo
 // of a new project matched nothing)
 const inkWorld = () => JSON.stringify([font.style, font.brushes.map(rawBrush), font.metrics, font.locks]);
@@ -704,6 +704,7 @@ function drawDesignOverlay() {
   if (drag && drag.k === 'f3dnew') f3dNewOverlay();                     // a 3D frame being drawn (app-frame3d.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
+  strokeSelOverlay();                   // the strokes of a drawing layer selected with the Move tool (app-strokes.js)
   shpOverlay();                         // a shape's dot, its hints and the drag's guides; a shape being drawn (app-shapes.js)
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
   sizePillEnd();
@@ -896,7 +897,7 @@ function mediaDown(p, e) {
   }
   const c = cornerAt(p, s), l = c >= 0 ? s : pickDown(p, e);      // (by its pixels; the selected layer first, so it drags even under others: app-pick.js)
   if (!l) { if (designSel) { designSel = null; layersSoon(); draw(); } return false; }
-  if (l.kind === 'ink') { if (designSel || font.design.active !== l.id) selectLayer(l.id); return false; }      // a drawing layer: it becomes the current one, and the Move tool's own drag moves it
+  if (l.kind === 'ink') { if (designSel || font.design.active !== l.id) selectLayer(l.id); return strokeDown(l, p, e); }      // a drawing layer: it becomes the current one; a press on one of its strokes selects and drags that stroke (app-strokes.js), elsewhere the Move tool's own drag moves the whole layer
   if (designSel !== l.id) { designSel = l.id; layersSoon(); }
   if (l.locked) { draw(); return true; }
   const ctrl = !!(e && (e.ctrlKey || e.metaKey)), m = l === s ? mode : 'free';
@@ -1155,6 +1156,7 @@ function designMenu(e) {
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
         : { svg: cmSvg('trash'), label: `Clear “${ink.name}”`, kbd: 'Del', danger: true, disabled: isEmpty(ink), run: () => runAct('clear') },
     ] },
+    ...(!l ? strokeMenuItems() : []),      // the strokes selected in the drawing (app-strokes.js)
     l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
     l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
     ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
