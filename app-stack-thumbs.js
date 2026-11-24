@@ -1,5 +1,5 @@
-/* Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile, or moving to it with the arrow
-   keys, shows a small card beside it: a sample word with that modifier at work, made by the modifier's own code. Array
+/* Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer,
+   following it (a tile reached with the arrow keys: beside the menu): a sample word with that modifier at work, made by the modifier's own code. Array
    adds copies one by one, Solidify hollows it, Volume turns round, Blender's others take their main setting from none to
    plenty; the rest (Layer Style effects, Colour & blur, Material, Growth, Mirror) fade from the word as it is to the word
    with it and back. Under it, one plain line on what it is good for (THUMB_TIPS).
@@ -135,7 +135,8 @@ function thumbPaint(now) {
   g.globalAlpha = 1;
   return true;
 }
-function thumbShow(tile) {
+// pt: the pointer ({ x, y }, CSS px) when the tile is hovered: the card sits at it and follows it; null from the keyboard
+function thumbShow(tile, pt) {
   const type = tile && tile.dataset.id;
   if (!THUMB_ON || !type || type === 'brush' || type.startsWith('item:')) return thumbHide();
   const p = thumbMake(type);
@@ -144,8 +145,9 @@ function thumbShow(tile) {
   el.lastChild.textContent = tip; el.lastChild.hidden = !tip;
   const r = tile.getBoundingClientRect(), menu = tile.closest('.stk-lib'), m = menu ? menu.getBoundingClientRect() : r;
   el.hidden = false;
+  if (pt) thumbAtPointer(pt); else {
   const w = el.offsetWidth, h = el.offsetHeight;
-  // beside the menu, level with the tile (left of it, else right); a menu as wide as the window: under it, below the tile
+  // from the keyboard: beside the menu, level with the tile (left of it, else right); a menu as wide as the window: under it, below the tile
   // (else above it); never over the tiles unless the window has no room at all
   let x, y = clamp(r.top + r.height / 2 - h / 2, 8, Math.max(8, innerHeight - h - 8));
   if (m.left - w - 8 >= 8) x = m.left - w - 8;
@@ -155,8 +157,19 @@ function thumbShow(tile) {
     y = m.bottom + 8 + h <= innerHeight - 8 ? m.bottom + 8 : m.top - h - 8 >= 8 ? m.top - h - 8 : clamp(r.bottom + 6, 8, Math.max(8, innerHeight - h - 8));
   }
   el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
   if (thumbType !== type) { thumbType = type; thumbAt = performance.now(); }
   if (!thumbRaf) thumbRaf = requestAnimationFrame(thumbDraw);
+}
+// at the pointer: just below and right of it, flipped to the other side near the window's edge, the pointer never covered
+function thumbAtPointer(pt) {
+  const el = thumbEl;
+  if (!el || el.hidden) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let x = pt.x + 14, y = pt.y + 18;
+  if (x + w > innerWidth - 8) x = pt.x - w - 14;
+  if (y + h > innerHeight - 8) y = pt.y - h - 14;
+  el.style.left = clamp(x, 8, Math.max(8, innerWidth - w - 8)) + 'px'; el.style.top = clamp(y, 8, Math.max(8, innerHeight - h - 8)) + 'px';
 }
 function thumbHide() {
   if (thumbEl) thumbEl.hidden = true;
@@ -171,8 +184,10 @@ function thumbHide() {
   stkLibOpen = function (l) {
     open(l);
     if (!stkLibEl || !THUMB_ON) return;
-    const at = t => { clearTimeout(wait); wait = setTimeout(() => { if (stkLibEl && stkLibEl.contains(t) && !t.hidden) thumbShow(t); }, 140); };
-    stkLibEl.addEventListener('pointerover', e => { const t = e.target.closest('.stk-tile'); if (t) at(t); });
+    let ptr = null;
+    const at = (t, byPointer) => { clearTimeout(wait); wait = setTimeout(() => { if (stkLibEl && stkLibEl.contains(t) && !t.hidden) thumbShow(t, byPointer ? ptr : null); }, 140); };
+    stkLibEl.addEventListener('pointerover', e => { const t = e.target.closest('.stk-tile'); ptr = { x: e.clientX, y: e.clientY }; if (t) at(t, true); else { clearTimeout(wait); thumbHide(); } });
+    stkLibEl.addEventListener('pointermove', e => { ptr = { x: e.clientX, y: e.clientY }; if (thumbType && e.target.closest('.stk-tile')) thumbAtPointer(ptr); });
     stkLibEl.addEventListener('pointerleave', () => { clearTimeout(wait); thumbHide(); });
     stkLibEl.addEventListener('focusin', e => { const t = e.target.closest('.stk-tile'); if (t) at(t); else { clearTimeout(wait); thumbHide(); } });
   };

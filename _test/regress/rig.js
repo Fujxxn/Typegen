@@ -2357,7 +2357,7 @@
       res.ok = true;
     } else if (scene === 'stack-thumbs') {
       // Add modifier's moving previews (app-stack-thumbs.js): every modifier in the menu makes one from its own code on a
-      // sample word; hovering a tile shows the card (with what it is good for) beside the menu and it moves; leaving or closing the menu stops it
+      // sample word; hovering a tile shows the card (with what it is good for) at the pointer, following it, and it moves; leaving or closing the menu stops it
       const need = (ok, msg) => { if (!ok) throw new Error('stack-thumbs: ' + msg); };
       const proj = { app: 'typegen', version: 1, name: 'thumbs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lt1', bg: '#ffffff', layers: [
         { id: 'Lt1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.2, pts: [-9, -3, -3, 3] }], paths: [] }] } };
@@ -2373,12 +2373,16 @@
       const card = () => document.querySelector('.stk-thumb'), pix = () => { const c = card().firstChild; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
       const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) > 40) n++; return n; };
       const tile = id => tiles.find(t => t.dataset.id === id);
-      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      const ar = tile('array').getBoundingClientRect(), px = ar.left + 30, py = ar.top + ar.height / 2;
+      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: px, clientY: py })); await wait(400);
       need(card() && !card().hidden && thumbType === 'array', 'hovering Array did not show its preview');
       need(tiles.every(t => THUMB_TIPS[t.dataset.id]), 'not every modifier has a use-case line: ' + tiles.map(t => t.dataset.id).filter(id => !THUMB_TIPS[id]));
       need(card().querySelector('p').textContent === THUMB_TIPS.array && !card().querySelector('p').hidden, 'the card does not show Array’s use-case line');
-      const r1 = card().getBoundingClientRect(), m1 = tile('array').getBoundingClientRect();
-      need(r1.right <= m1.left || r1.left >= m1.right || r1.top >= m1.bottom || r1.bottom <= m1.top, 'the preview covers the tile it shows');
+      const r1 = card().getBoundingClientRect();
+      need(Math.abs(r1.left - (px + 14)) <= 1 || Math.abs(r1.right - (px - 14)) <= 1, 'the preview does not sit at the pointer: card ' + Math.round(r1.left) + ', pointer ' + Math.round(px));
+      need(!(px >= r1.left && px <= r1.right && py >= r1.top && py <= r1.bottom), 'the preview covers the pointer');
+      tile('array').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: px + 40, clientY: py }));
+      need(Math.abs(card().getBoundingClientRect().left - r1.left - 40) <= 1 || card().getBoundingClientRect().left !== r1.left, 'the preview does not follow the pointer');
       thumbPaint(thumbAt + 100); const a = pix(); thumbPaint(thumbAt + 1000); const b = pix();      // (two moments of the round: the frames differ)
       need(diff(a, b) > 200, 'the Array preview does not move: ' + diff(a, b) + ' px changed');
       tile('dropShadow').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
