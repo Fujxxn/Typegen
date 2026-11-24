@@ -29,7 +29,8 @@ function volMesh(data, w, h, v, size) {
 // Lettering's PNG draws the word's own picture)
 let VOL_UNIT = 1;
 function volPass(data, w, h, s, k, l) {
-  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : 0, v = TGVolume.clean(s.v), m = volMesh(data, w, h, v, size);
+  // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
+  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), m = volMesh(data, w, h, v, size);
   if (!m) return null;
   const r = TGVolume.render(m, data, w, h, v, 8192, size);
   if (!r) return null;
@@ -43,8 +44,8 @@ function volPass(data, w, h, s, k, l) {
 function volReach(s, l) {
   if (l === FX_TYPEFACE) { const v = TGVolume.clean(s.v); return volEm() * (0.05 + v.depth / 100 * 0.6 + v.persp / 100 * 0.1); }
   let b = null; try { b = l && (l.kind === 'ink' || l.kind === 'text') ? ownBounds(l) : (l && l.w ? [0, 0, l.w, l.h] : null); } catch (e) { /* no bounds: a guess */ }
-  const v = TGVolume.clean(s.v), S = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 10;
-  return S * (0.06 + v.depth / 100 * 0.75 + v.persp / 100 * 0.15);
+  const v = TGVolume.clean(s.v), S = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 10, D = l && l.kind === 'text' && +l.size > 0 ? +l.size : S;      // (text: depth in its font size)
+  return S * (0.06 + v.persp / 100 * 0.15) + D * v.depth / 100 * 0.75;
 }
 // ready-made looks: a click sets the angles and depth
 const VOL_LOOKS = [
