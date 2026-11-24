@@ -17,6 +17,7 @@ const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
 const cp = require('child_process');
+const nearby = require('./nearby.js');
 
 app.setName('Typegen');
 if (process.platform === 'win32') app.setAppUserModelId('local.typegen.app');
@@ -140,6 +141,10 @@ ipcMain.on('typegen-prompt', (e, message, value) => {
   p.once('ready-to-show', () => p.show());
   p.loadFile(path.join(__dirname, 'prompt.html'), { hash: encodeURIComponent(JSON.stringify({ message: String(message == null ? '' : message), value: String(value == null ? '' : value) })) });
 });
+
+/* ---------------- the textures beside a dropped 3D model (nearby.js) ---------------- */
+ipcMain.handle('typegen-nearby-list', (e, model) => nearby.list(model));
+ipcMain.handle('typegen-nearby-read', (e, p) => nearby.read(p));
 
 /* ---------------- hand-over from the browser ----------------
    The browser keeps the font, layers, layouts, previews, pictures and lock snapshots in its own storage, which this

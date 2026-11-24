@@ -61,7 +61,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 741 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 807 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 924 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 927 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 688 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 632 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -83,7 +83,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 446 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 239 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
-| `app-retouch.js` | 676 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill and Conten… |
+| `app-retouch.js` | 746 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 205 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
@@ -97,7 +97,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-essentials.js` | 378 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 169 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 598 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
-| `app-frame3d-edit.js` | 641 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
+| `app-frame3d-edit.js` | 674 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
 | `app-frame3d-link.js` | 66 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
@@ -444,21 +444,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–924  UI wiring  _(919 lines)_
-  - 20–88  tools  _(69 lines)_
-  - 89–207  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
-  - 208–276  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
-  - 277–363  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
-  - 364–396  right-click on the canvas: everything you can do to this glyph  _(33 lines)_
-  - 397–425  main menu  _(29 lines)_
-  - 426–534  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(109 lines)_
-  - 535–550  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 551–600  style panel  _(50 lines)_
-  - 601–642  project files  _(42 lines)_
-  - 643–662  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 663–738  import an existing font as editable outlines  _(76 lines)_
-  - 739–767  add character dialog  _(29 lines)_
-  - 768–924  keyboard  _(157 lines)_
+- 6–927  UI wiring  _(922 lines)_
+  - 20–90  tools  _(71 lines)_
+  - 91–209  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
+  - 210–278  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
+  - 279–365  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
+  - 366–398  right-click on the canvas: everything you can do to this glyph  _(33 lines)_
+  - 399–427  main menu  _(29 lines)_
+  - 428–536  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(109 lines)_
+  - 537–552  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 553–602  style panel  _(50 lines)_
+  - 603–644  project files  _(42 lines)_
+  - 645–664  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 665–740  import an existing font as editable outlines  _(76 lines)_
+  - 741–769  add character dialog  _(29 lines)_
+  - 770–927  keyboard  _(158 lines)_
 
 ### app-dock.js
 
@@ -645,17 +645,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-retouch.js
 
-- 30–64  the worker  _(35 lines)_
-- 65–130  shared: starting, ending, keeping  _(66 lines)_
-- 131–349  the retouch step: stamp, heal, spot, fill, move  _(219 lines)_
-  - 197–250  clone stamp and healing brush  _(54 lines)_
-  - 251–299  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
-  - 300–349  content-aware move  _(50 lines)_
-- 350–452  crop  _(103 lines)_
-- 453–526  content-aware scale  _(74 lines)_
-- 527–590  what the canvas shows  _(64 lines)_
-- 591–669  pointer and keys  _(79 lines)_
-- 670–676  Picture tools rows  _(7 lines)_
+- 33–67  the worker  _(35 lines)_
+- 68–135  shared: starting, ending, keeping  _(68 lines)_
+- 136–361  the retouch step: stamp, heal, spot, fill, move  _(226 lines)_
+  - 204–262  clone stamp and healing brush  _(59 lines)_
+  - 263–311  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
+  - 312–361  content-aware move  _(50 lines)_
+- 362–466  crop  _(105 lines)_
+- 467–540  content-aware scale  _(74 lines)_
+- 541–615  what the canvas shows  _(75 lines)_
+- 616–651  the Eraser and Crop tools on a picture  _(36 lines)_
+- 652–738  pointer and keys  _(87 lines)_
+- 739–746  Picture tools rows  _(8 lines)_
 
 ### app-seethru.js
 
@@ -785,8 +786,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 237–249  what the frame draws while you work in it  _(13 lines)_
 - 250–348  more keys and pointer  _(99 lines)_
 - 349–363  the sidebar (N)  _(15 lines)_
-- 364–576  from a layer, import, export  _(213 lines)_
-- 577–641  the camera shot  _(65 lines)_
+- 364–609  from a layer, import, export  _(246 lines)_
+- 610–674  the camera shot  _(65 lines)_
 
 ### app-frame3d-select.js
 

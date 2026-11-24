@@ -85,6 +85,21 @@ async function until(fn, ms, what) { const end = Date.now() + ms; for (;;) { con
   const png = await until(async () => fs.readdirSync(saveDir).find(f => /\.png$/.test(f) && fs.statSync(path.join(saveDir, f)).size > 200), 15000, 'the PNG').catch(() => null);
   step('a PNG exports from Design mode', !!png && fs.readFileSync(path.join(saveDir, png)).subarray(1, 4).toString() === 'PNG', png || 'none');
 
+  // a model picked alone finds its .mtl and pictures beside it on the disk (nearby.js), and nothing else can be read
+  const md = path.join(tmp, 'model'), td = path.join(md, 'Textures');
+  fs.mkdirSync(td, { recursive: true });
+  const pngB = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  fs.writeFileSync(path.join(md, 'crate.obj'), 'mtllib crate.mtl\no Crate\nv 0 0 0\nv 1 0 0\nv 1 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvn 0 0 1\nusemtl red\nf 1/1/1 2/2/1 3/3/1\n');
+  fs.writeFileSync(path.join(md, 'crate.mtl'), 'newmtl red\nKd 1 0 0\nmap_Kd C:/elsewhere/red.png\n');
+  for (const n of ['red.png', 'red_Normal.png']) fs.writeFileSync(path.join(td, n), pngB);
+  fs.writeFileSync(path.join(md, 'secret.txt'), 'no');
+  await ev('(() => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.id = "smokeModel"; document.body.append(i); })()');
+  const mnode = await send('DOM.querySelector', { nodeId: (await send('DOM.getDocument', {})).result.root.nodeId, selector: '#smokeModel' });
+  await send('DOM.setFileInputFiles', { nodeId: mnode.result.nodeId, files: [path.join(md, 'crate.obj')] });
+  const worn = await ev('(async () => { await f3dDropModels([...document.getElementById("smokeModel").files], [0, 0]); const o = f3dLayer() && f3dLayer().scene.objects.find(x => x.name === "Crate"); const r = { image: o && o.image && o.image.name, normal: o && o.maps && o.maps.normal && o.maps.normal.name, color: o && o.color }; if (F3D) f3dLeave(); return JSON.stringify(r); })()');
+  step('a model alone finds its material and pictures beside it', worn === '{"image":"red.png","normal":"red_Normal.png","color":"#ff0000"}', worn);
+  step('nothing else on the disk is read', await ev('(async () => { const bad = [' + JSON.stringify(path.join(md, 'secret.txt')) + ', ' + JSON.stringify(path.join(os.homedir(), 'x.png')) + ']; for (const p of bad) if (await typegenNearby.read(p)) return false; return (await typegenNearby.list(new File(["x"], "a.obj"))).length === 0; })()'));
+
   step('prompt() answers', await ev('prompt("Name", "x")') === 'Smoke layout');
 
   const shot = opt('shot');

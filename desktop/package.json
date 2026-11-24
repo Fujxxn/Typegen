@@ -19,7 +19,7 @@
     "appId": "local.typegen.app",
     "productName": "Typegen",
     "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "prompt.html", "prompt-preload.js", "migrate.html", "icon.png", "live-root.json"],
+    "files": ["main.js", "preload.js", "nearby.js", "prompt.html", "prompt-preload.js", "migrate.html", "icon.png", "live-root.json"],
     "extraResources": [
       {
         "from": "..",

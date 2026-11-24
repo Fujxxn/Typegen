@@ -428,17 +428,50 @@ function f3dLoosePictures(objs, pics, modelName) {
     return whole ? whole[1] : null;
   };
 }
+// In the desktop program: the pictures, .mtl and .bin files beside a model on the disk (desktop/nearby.js), as names; one is
+// read only when the model wants it. [{ name, own, get() -> File | null }]; none in a browser
+async function f3dNearby(files) {
+  const N = window.typegenNearby, out = [], seen = new Set();
+  if (!N) return out;
+  for (const f of files) {
+    if (!/\.(obj|fbx|gltf|glb)$/i.test(f.name)) continue;
+    const list = await N.list(f).catch(() => []);
+    for (const e of list || []) {
+      if (seen.has(e.path)) continue;
+      seen.add(e.path);
+      let got = null;
+      out.push({ name: e.name, own: !!e.own, near: true, get: () => got || (got = N.read(e.path).then(b => {
+        if (!b) return null;
+        const ext = e.name.split('.').pop().toLowerCase();
+        return new File([b], e.name, { type: { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff' }[ext] || '' });
+      }).catch(() => null)) });
+    }
+  }
+  return out;
+}
 async function f3dImportFiles(files) {
   if (!F3D || !files.length) return;
   files = await f3dUnpack(files);
-  const mtlText = (await Promise.all(files.filter(f => /\.mtl$/i.test(f.name)).map(f => f.text()))).join('\n') || undefined, objs = [], notes = [];
+  const near = await f3dNearby(files), nearOf = name => { const n = String(name || '').toLowerCase(); return near.find(f => f.name.toLowerCase() === n) || null; };
+  let mtlText = (await Promise.all(files.filter(f => /\.mtl$/i.test(f.name)).map(f => f.text()))).join('\n') || undefined;
+  if (!mtlText && near.length) {           // (an .obj's own .mtl, beside it)
+    const want = [];
+    for (const f of files) if (/\.obj$/i.test(f.name)) { const m = [...(await f.slice(0, 65536).text()).matchAll(/^mtllib\s+(.+?)\s*$/gm)].map(x => x[1].split(/[\\/]/).pop()); want.push(...(m.length ? m : [f.name.replace(/\.obj$/i, '.mtl')])); }
+    const got = await Promise.all([...new Set(want)].map(n => nearOf(n)).filter(Boolean).map(n => n.get()));
+    mtlText = (await Promise.all(got.filter(Boolean).map(f => f.text()))).join('\n') || undefined;
+  }
+  const objs = [], notes = [];
   const loose = files.filter(f => mediaKindOf(f) === 'image'), picked = new Map(loose.map(f => [f.name.toLowerCase(), f])), bins = new Map(files.map(f => [f.name.toLowerCase(), f]));
   const pics = new Map(), missing = new Set();          // (one stored picture per file name)
-  const store = async (key, file) => { if (!pics.has(key)) pics.set(key, file ? await f3dStorePicture(file) : null); return pics.get(key); };
+  const store = async (key, file) => { if (!pics.has(key)) { const f = file && file.near ? await file.get() : file; pics.set(key, f ? await f3dStorePicture(f) : null); } return pics.get(key); };
   // (a picture is looked for by its file name; a .tga or .psd a model names is found as the .png or .jpg beside it)
-  const find = name => { const n = String(name || '').toLowerCase(), st = n.replace(/\.[a-z0-9]+$/, ''); return picked.get(n) || loose.find(f => f.name.toLowerCase().replace(/\.[a-z0-9]+$/, '') === st) || null; };
+  const find = name => { const n = String(name || '').toLowerCase(), st = n.replace(/\.[a-z0-9]+$/, ''); const same = f => f.name.toLowerCase().replace(/\.[a-z0-9]+$/, '') === st && mediaKindOf({ name: f.name, type: f.type || '' }) === 'image'; return picked.get(n) || loose.find(same) || nearOf(n) || (st && near.find(same)) || null; };
   const wear = async (r, from) => {
-    const own = r.objects.some(o => o.tex != null || o.maps), guess = loose.length ? f3dLoosePictures(r.objects, loose, from) : null;
+    const own = r.objects.some(o => o.tex != null || o.maps), bare = key => String(key || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '');
+    // (pictures beside the model may be told apart by name too, but a folder full of other pictures is not its own: only
+    // those in a texture folder, those whose name carries the model's, or all when there are only a few)
+    const beside = near.filter(f => /\.(png|jpe?g|webp|avif|gif|bmp|tiff?)$/i.test(f.name)), few = beside.filter(f => f.own).length <= 12, mine = beside.filter(f => !f.own || few || (bare(from).length > 2 && bare(f.name).includes(bare(from))) || r.objects.some(o => o.tex != null && r.textures && r.textures[o.tex] && bare(f.name).startsWith(bare(r.textures[o.tex].name).replace(/(basecolou?r|albedo|diffuse|colou?r)$/, '') || '\0')));
+    const pool = [...loose, ...mine.filter(f => !picked.has(f.name.toLowerCase()))], guess = pool.length ? f3dLoosePictures(r.objects, pool, from) : null;
     const get = async i => {
       const t = i != null && r.textures && r.textures[i];
       if (!t) return null;
@@ -478,7 +511,7 @@ async function f3dImportFiles(files) {
       else if (/\.glb$/i.test(f.name)) await wear(TGModelIO.parseGLB(await f.arrayBuffer()), base);
       else if (/\.gltf$/i.test(f.name)) {
         const doc = JSON.parse(await f.text()), got = new Map();      // (its .bin files: picked or dropped with it)
-        for (const b of doc.buffers || []) if (b.uri && !/^data:/.test(b.uri)) { const n = decodeURIComponent(b.uri).split(/[\\/]/).pop(), bf = bins.get(n.toLowerCase()); if (!bf) throw new Error('its file ' + n + ' is missing: drop it with the model, or drop the whole folder'); got.set(b.uri, new Uint8Array(await bf.arrayBuffer())); }
+        for (const b of doc.buffers || []) if (b.uri && !/^data:/.test(b.uri)) { const n = decodeURIComponent(b.uri).split(/[\\/]/).pop(), nb = nearOf(n), bf = bins.get(n.toLowerCase()) || (nb && await nb.get()); if (!bf) throw new Error('its file ' + n + ' is missing: drop it with the model, or drop the whole folder'); got.set(b.uri, new Uint8Array(await bf.arrayBuffer())); }
         await wear(TGModelIO.parseGLTF(doc, uri => got.get(uri)), base);
       } else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: base }); notes.push(...r.notes); await wear(r, base); }
     }

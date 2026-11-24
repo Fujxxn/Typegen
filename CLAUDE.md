@@ -9,7 +9,7 @@ Run: `Typegen.bat` (opens the app + starts `autoupdate.py`), or the `typegen` se
 
 - Run from source: `cd desktop; npm start`. Build installer + portable `.exe` into `desktop/dist/`: `npm run dist` (`-- --frozen` for a build that only runs its packed copy).
 - Check (from PowerShell): `node desktop/tools/smoke.js [--exe <Typegen.exe>]` starts it on a throwaway profile, draws, saves, reopens, exports.
-- Electron has no `prompt()`; `desktop/preload.js` supplies one. Downloads (`download()` in `app-glyph.js`) become native Save dialogs; file inputs are native Open dialogs already.
+- Electron has no `prompt()`; `desktop/preload.js` supplies one. Downloads (`download()` in `app-glyph.js`) become native Save dialogs; file inputs are native Open dialogs already. A 3D model dropped or picked alone finds its `.mtl`, `.bin` and pictures beside it and in texture folders (`desktop/nearby.js`, `window.typegenNearby`: names listed, only the wanted ones read; `f3dNearby` in `app-frame3d-edit.js`).
 - Flags: `--import-browser` (run the browser hand-over again; it replaces the program's stored work), `--root=<folder>`, `--profile=<folder>`, `--no-watcher`, `--ui-scale=<n|system>`.
 - The program ignores Windows' display scaling and forces the device scale in `desktop/settings.json` (`{ "uiScale": 1.2 }`, read at every start: change it and restart the program, no rebuild): sizes in `styles.css` are Photoshop's real pixel sizes, drawn 20% larger. `1` gives one CSS px per screen px; `--ui-scale=` overrides the file for one run. In the browser route Windows' display scaling (150% on this machine) still enlarges everything.
 
