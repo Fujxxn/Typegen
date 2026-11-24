@@ -166,7 +166,10 @@ const SCENARIOS = {
       const m0 = fxStats.misses, ts = [];
       for (let i = 1; i <= 24; i++) { const t0 = performance.now(); ev('pointermove', x0 + i * 15, y0); await frame(); ts.push(performance.now() - t0); }
       const s = sum(ts); out.inkWorst = s.worst; out.inkMean = s.mean; out.inkMisses = fxStats.misses - m0; out.inkTook = String(!!(drag && drag.k === 'move'));
-      ev('pointerup', x0 + 360, y0); await frame(); }
+      const before = ink.strokes[0].pts[0], off = drag && drag.off ? drag.off[0] : NaN;
+      ev('pointerup', x0 + 360, y0); await frame();
+      out.inkShifted = String(layerById(ink.id).strokes[0].pts[0] === before + off && off > 0) + ' by ' + off;      // (the strokes moved once, by what the drag showed)
+      undo(); out.inkUndoBack = String(layerById(ink.id).strokes[0].pts[0] === before); }
     return out;`,
   // a real project (--project <file.typegen.json>): every visible layer dragged in turn with the Move tool, 24 moves each,
   // fitted to the window. Per layer: each move's time to its painted frame (worst / mean) and Layer Style misses.
@@ -186,7 +189,7 @@ const SCENARIOS = {
       draw(); await idle(600); draw(); await frame();
       const x0 = view.x + (b[0] + b[2]) / 2 * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
       ev('pointerdown', x0, y0); await frame();
-      const m0 = fxStats.misses, ts = [], tag = (l.kind + ':' + l.name).replace(/[^\w:]+/g, '_').slice(0, 24);
+      const m0 = fxStats.misses, ts = [], tag = font.design.layers.indexOf(l) + ':' + l.kind + ':' + l.name.split(' ').join('_').slice(0, 16);
       for (let i = 1; i <= 24; i++) { const t1 = performance.now(); ev('pointermove', x0 + i * 4, y0 + i * 2); await frame(); ts.push(performance.now() - t1); }
       out[tag] = 'worst ' + Math.max(...ts).toFixed(0) + ' mean ' + (ts.reduce((a, c) => a + c, 0) / ts.length).toFixed(0) + ' misses ' + (fxStats.misses - m0) + ' took ' + (drag ? drag.k : 'none');
       t0 = performance.now(); ev('pointerup', x0 + 96, y0 + 48); await frame(); out[tag] += ' release ' + ms(t0);

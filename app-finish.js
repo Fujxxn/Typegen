@@ -619,6 +619,9 @@ function endDrag(ev) {
   } else if (d.k === 'pan') {
     cv.style.cursor = 'grab';
     return;
+  } else if (d.k === 'move' && designing()) {      // a drawing layer slid while dragged: its strokes shifted now (app-pointer.js)
+    if (!d.off || (!d.off[0] && !d.off[1])) { hist.pop(); syncUndo(); draw(); return; }      // (a click: nothing moved, no history step)
+    shiftGlyph(g, d.off[0], d.off[1], d.base);
   }
   glyphChanged();
 }

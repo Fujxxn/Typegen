@@ -570,6 +570,7 @@ cv.addEventListener('pointerdown', e => {
     case 'move':
       checkpoint();
       drag = { k: 'move', c: p.c, r: p.r, base: { cells: [...g.cells], strokes: g.strokes, paths: g.paths } };
+      if (designing()) { draw(); return; }      // (nothing changed yet: the layer's traced strokes are kept, endDrag)
       break;
   }
   glyphChanged();
@@ -728,7 +729,12 @@ cv.addEventListener('pointermove', e => {
       return;
     }
     case 'rect': drag.c1 = p.c; drag.r1 = p.r; drawSoon(); return;
-    case 'move': drag.off = [p.c - drag.c, p.r - drag.r]; shiftGlyph(g, drag.off[0], drag.off[1], drag.base); break;
+    case 'move':
+      drag.off = [p.c - drag.c, p.r - drag.r];
+      // a drawing layer in design mode slides as it is (paintLayer) and its strokes are shifted once, when the pen lifts
+      // (endDrag): shifting them on every step traced every brush stroke again each time, seconds a step on a big layer
+      if (designing()) { drawSoon(); return; }
+      shiftGlyph(g, drag.off[0], drag.off[1], drag.base); break;
   }
   glyphChanged();
 });
