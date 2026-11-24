@@ -381,7 +381,7 @@ function TGWildFactory() {
   // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
   // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
   const PALETTES = {
-    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.009, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
+    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.009, shapeRim: '#ffffff', shapeRimW: 0.016, shapeLine: '#000000', shapeLineW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
     acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.02, swoosh: '#000000' },
     chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.014 },
   };
@@ -428,10 +428,24 @@ function TGWildFactory() {
       polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); });
       // shards that only touch (pieces of one shape drawn side by side) are one shape: their edges first, then their
       // fills, so no white line runs between them; a shard that really overlaps the ones before it is parted by its edge
+      // carves (pc.carves: { poly, after }): white blades cut into the shards drawn before them, at their place in the order
+      const carves = (key === 'body' && pc.carves) || [], carveCol = pal.carve || '#ffffff';
+      let ci = 0;
+      const cutUpTo = last => { const cs = []; while (ci < carves.length && carves[ci].after <= last) cs.push(carves[ci++].poly); if (cs.length) out.push({ t: 'fill', polys: cs, paint: carveCol }); };
+      cutUpTo(-1);
       for (const grp of weldGroups(polys)) {
+        // every shape its own outline (pal.shapeRim: a band, then a thin line outside it), under its own fill and over the
+        // shapes drawn before it, so shapes in front cover the outlines of the ones behind (the reference's ink look)
+        if (pal.shapeRim) {
+          const gp = grp.map(i => polys[i]), bw = pal.shapeRimW || 0.016, lw = pal.shapeLineW || 0;
+          if (lw && pal.shapeLine) out.push({ t: 'stroke', polys: gp, w: 2 * (bw + lw), color: pal.shapeLine, miter: 2 });
+          out.push({ t: 'stroke', polys: gp, w: 2 * bw, color: pal.shapeRim, miter: 2 });
+        }
         if (pal.edge) for (const i of grp) out.push({ t: 'stroke', polys: [polys[i]], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
         if (fill) for (const i of grp) out.push({ t: 'fill', polys: [polys[i]], paint: fill });
+        cutUpTo(grp[grp.length - 1]);
       }
+      cutUpTo(Infinity);
     }
     else polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); face(p); });
   }
@@ -447,24 +461,23 @@ function TGWildFactory() {
     }
     return segs;
   }
-  // Shards that only touch, as groups of indices in painting order: a shard is welded to the one drawn just before it when
-  // their hulls meet but share less than an eighth of the smaller one's area (side by side, not one over the other), so a
-  // shape built from several strokes in a row is one shape, and a shape drawn later is parted from older ones.
+  // Shapes built from several strokes in a row, as groups of indices in painting order: a shard joins the shape being built
+  // (the strokes just before it) when it touches any of them side by side, so a shape built from several strokes in a row
+  // is one shape (one outline, no lines inside), and a shape drawn later is parted from older ones.
   function weldGroups(polys) {
-    const n = polys.length, H = polys.map(P => hull(P)), A = H.map(h => Math.abs(area(h))), B = H.map(h => boundsOf([h]));
-    const up = polys.map((_, i) => i), root = i => (up[i] === i ? i : (up[i] = root(up[i])));
-    const eps = Math.max(1e-4, 0.004);
-    for (let i = 0; i + 1 < n; i++) { const j = i + 1;
+    const n = polys.length, H = polys.map(P => hull(P)), A = H.map(h => Math.abs(area(h))), B = H.map(h => boundsOf([h])), eps = 0.002;
+    const touches = (i, j) => {      // side by side: the hulls meet, but share under an eighth of the smaller one
       const a = B[i], b = B[j];
-      if (a[0] > b[2] + eps || b[0] > a[2] + eps || a[1] > b[3] + eps || b[1] > a[3] + eps) continue;
-      if (!A[i] || !A[j]) continue;
-      const meet = clipTo(grow(H[i], eps), H[j]);
-      if (meet.length < 3) continue;
-      const share = clipTo(H[i], H[j]), ov = share.length >= 3 ? Math.abs(area(share)) : 0;
-      if (ov < Math.min(A[i], A[j]) / 8) up[root(j)] = root(i);
-    }
+      if (!A[i] || !A[j] || a[0] > b[2] + eps || b[0] > a[2] + eps || a[1] > b[3] + eps || b[1] > a[3] + eps) return false;
+      if (clipTo(grow(H[i], eps), H[j]).length < 3) return false;
+      const share = clipTo(H[i], H[j]);
+      return (share.length >= 3 ? Math.abs(area(share)) : 0) < Math.min(A[i], A[j]) / 8;
+    };
     const groups = [];
-    for (let i = 0; i < n; i++) { if (i && root(i) === root(i - 1)) groups[groups.length - 1].push(i); else groups.push([i]); }
+    for (let i = 0; i < n; i++) {
+      const g = groups[groups.length - 1];
+      if (g && g.some(j => touches(j, i))) g.push(i); else groups.push([i]);      // (it joins the shape being built when it touches any of it)
+    }
     return groups;
   }
   // A palette gradient laid across the piece's bounds.

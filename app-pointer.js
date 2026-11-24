@@ -498,6 +498,7 @@ cv.addEventListener('pointerdown', e => {
       if (bid && ribOf(bid)) st.sty = ribSty();   // (and, after a bar, how it meets other strokes when that is not left to the brush)
       // Ribcage: the style in hand (claws / spines / bands) stays with the stroke
       if (bid && wingOf(bid) && (ui.neg || e.altKey || st.kind === 'vents') && st.kind !== 'carve' && st.kind !== 'web') st.neg = 1;   // (vents are always cut out)         // Cut is on, or Alt is held: this piece is taken away instead of added
+      if (bid === 'wildstyle' && (ui.neg || e.altKey)) st.neg = 1;      // Wildstyle: Alt (or Cut) carves, a white blade cut into the shards drawn before it (the Wildstyle look, app-wild.js)
       g.strokes.push(st);
       brushUsed(ui.nib);                                   // the catalogue puts the brushes used most at the top
       const pen = e.pointerType === 'pen';

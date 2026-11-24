@@ -36,9 +36,10 @@ def reach_ends(P, wid, black):
     return P2, W2
 
 
-def spines(gray, spur=0.6, step=3):
-    black = (gray < 110).astype(np.uint8)
-    black = cv2.morphologyEx(black, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))      # (single stray pixels off)
+def spines(gray, spur=0.6, step=3, mask=None):
+    """Centre-line strokes of the black (or of mask, when given: any 0/1 picture, e.g. the white holes inside the black)."""
+    black = (gray < 110).astype(np.uint8) if mask is None else mask.astype(np.uint8)
+    if mask is None: black = cv2.morphologyEx(black, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))      # (single stray pixels off)
     dist = cv2.distanceTransform(black, cv2.DIST_L2, 5)
     sk = cv2.ximgproc.thinning(black * 255) > 0
     H, W = sk.shape

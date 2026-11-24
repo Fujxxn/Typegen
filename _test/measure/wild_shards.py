@@ -128,6 +128,22 @@ def shards(gray, eps=1.2, min_area=40):
     return out
 
 
+def holes(gray, min_area=12):
+    """The white inside the black (slits, the curl of the 2, cut lines): every white region the black closes all round,
+    as centre-line carve strokes (neg: 1), drawn after the shards."""
+    import wild_spines
+    black = (gray < 110).astype(np.uint8)
+    cs, hier = cv2.findContours(black, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+    m = np.zeros_like(black)
+    for c, h in zip(cs, hier[0]):
+        if h[3] >= 0 and cv2.contourArea(c) >= min_area:      # (a child contour: a hole in a black region)
+            cv2.drawContours(m, [c], -1, 1, -1)
+    m &= (1 - black)
+    out = wild_spines.spines(gray, spur=0.4, step=2, mask=m)
+    for st in out: st['neg'] = 1
+    return out
+
+
 def pen(x):
     """A shard as a pen stroke: from its fat end to its thin end, the pen's width at each step (its measured profile), as
     a stylus would record it. w: its widest; wid: the width at each point."""
@@ -152,8 +168,10 @@ if __name__ == '__main__':
                'profile_median': [round(float(v), 3) for v in prof]}
     with open(os.path.join(OUT_DATA, 'ref-shards.json'), 'w') as f:
         json.dump({'summary': summary, 'shards': sh, 'size': [g.shape[1], g.shape[0]]}, f, indent=1)
+    carves = holes(g)
     with open(os.path.join(OUT_DATA, 'ref-strokes.js'), 'w') as f:
-        f.write('window.REF_STROKES = ' + json.dumps({'size': [g.shape[1], g.shape[0]], 'em': em, 'strokes': [pen(x) for x in sh]}) + ';\n')
+        f.write('window.REF_STROKES = ' + json.dumps({'size': [g.shape[1], g.shape[0]], 'em': em, 'strokes': [pen(x) for x in sh] + carves}) + ';\n')
+    print('carves', len(carves))
     ov = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR); ov = cv2.resize(ov, (ov.shape[1] * 2, ov.shape[0] * 2))
     rnd = np.random.default_rng(1)
     for x in sh:

@@ -110,6 +110,7 @@ const WILD_LOOKS = [['ink', 'Ink: black, white rim'], ['acid', 'Acid: gradient, 
 const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(s => s.brush === 'wildstyle'));
 const wildLookOn = l => !!(l && l.kind === 'ink' && WILD_LOOKS.some(x => x[0] === l.wildLook) && inkUsesWild(l));
 const WILD_EM = 14.8;      // the reference: a letter's height is 14.8 shards' widest (wild_shards.py: em 193 px, widest 13 px)
+const wildDepth = () => (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined' && +new URLSearchParams(location.search).get('wilddepth')) || 0.13;      // the block's depth in em: the reference's blocks show 20-30 px under shards a 193 px letter tall (?wilddepth= for measuring)
 const WILD_INK_KEPT = new WeakMap();
 // The layer as a TGWild piece: every Wildstyle stroke's shards, in drawing order, in em (one letter height), with the
 // block and hatching worked out by wildstyle.js; kept until the strokes or the look change.
@@ -117,7 +118,7 @@ function wildInkPiece(l) {
   const key = JSON.stringify([l.wildLook, l.wildParts, l.strokes, (font.brushes || []).filter(b => b.id === 'wildstyle')]), kept = WILD_INK_KEPT.get(l);
   if (kept && kept.key === key) return kept;
   const B = Locks.live(), brush = font.brushes.find(b => b.id === 'wildstyle'), node = brush && brush.nodes.find(n => n.type === 'wildShards');
-  const polys = [], widths = [];
+  const polys = [], widths = [], carves = [];      // (carves: an Alt stroke's blades, white, each after the shards drawn before it)
   for (const st of l.strokes || []) {
     if (st.brush !== 'wildstyle' || !node) continue;
     const pts = []; for (let i = 0; i + 1 < st.pts.length; i += 2) pts.push([st.pts[i], st.pts[i + 1]]);
@@ -128,9 +129,9 @@ function wildInkPiece(l) {
       if (c.part) continue;      // (parting pieces: the look draws its own parting lines)
       const P = c.filter(g => g[0] === 'M' || g[0] === 'L').map(g => [g[1], g[2]]);
       let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }
-      if (P.length >= 3 && a > 0) polys.push(P);
+      if (P.length >= 3 && a > 0) { if (st.neg) carves.push({ poly: P, after: polys.length - 1 }); else polys.push(P); }
     }
-    widths.push(st.w * 1.6 * Math.max(...pr));
+    if (!st.neg) widths.push(st.w * 1.6 * Math.max(...pr));
   }
   if (!polys.length) { const out = { key, ops: [], s: 1 }; WILD_INK_KEPT.set(l, out); return out; }
   widths.sort((a, b) => a - b);
@@ -139,7 +140,7 @@ function wildInkPiece(l) {
   let y0 = Infinity, y1 = -Infinity;
   for (const P of polys) for (const q of P) { if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
   const em = Math.max(1e-3, Math.min(widths[widths.length >> 1] * WILD_EM, (y1 - y0) * 0.6));
-  const pc = { text: '', plane: true, blades: polys.map(P => wildAxis(P.map(q => [q[0] / em, q[1] / em]))) };      // (plane: all blocks behind all faces, as an extruded piece)
+  const pc = { text: '', plane: true, blades: polys.map(P => wildAxis(P.map(q => [q[0] / em, q[1] / em]))), carves: carves.map(c => ({ after: c.after, poly: c.poly.map(q => [q[0] / em, q[1] / em]) })) };      // (plane: all blocks behind all faces, as an extruded piece)
   // the piece's own parts round what was drawn (wildstyle.js's stages, each seeded from the drawing): long spikes off the
   // sides and arrows off the top, bars behind, white cut lines inside the shards, the halo; then the block and hatching
   const seed = polys.length * 7919 + Math.round(em * 1000);
@@ -148,7 +149,7 @@ function wildInkPiece(l) {
   if (parts.slabs !== false) TGWild.STAGES.slabs(pc, { count: 5 }, TGWild.rng(seed + 2));
   if (parts.cuts !== false) TGWild.STAGES.cuts(pc, {}, TGWild.rng(seed + 3));
   if (parts.halo !== false) TGWild.STAGES.halo(pc, {}, TGWild.rng(seed + 4));
-  TGWild.STAGES.extrude(pc, { angle: 78, depth: 0.1 });      // (the reference's block: nearly straight down, a tenth of a letter deep)
+  TGWild.STAGES.extrude(pc, { angle: 78, depth: wildDepth() });      // (the reference's block: nearly straight down)
   TGWild.STAGES.hatch(pc, {}, TGWild.rng(seed + 5));
   let b = [Infinity, Infinity, -Infinity, -Infinity];
   for (const P of TGWild.silhouette(pc)) for (const q of P) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }

@@ -2729,7 +2729,7 @@
       await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'training-data/wildstyle/' + (scene !== 'wildref' ? 'ref-spines.js' : 'ref-strokes.js') + '?t=' + Date.now(); sc.onload = ok; sc.onerror = () => no(new Error('wildref: no training-data/wildstyle/ref-strokes.js (run python _test/measure/wild_shards.py)')); document.head.appendChild(sc); });
       const R = window.REF_STROKES, k = 0.1, w = 1;      // (reference px x 0.1 = units; the brush's widest = 1.6 w, so pressure = width / 1.6)
       const mouse = scene === 'wildref-mouse';
-      const strokes = R.strokes.map((st, i) => mouse ? { w: Math.max(0.05, st.w * k * 1.15 / 1.6), s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]) } : ({ w, s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]), pr: (st.wid || st.pts.map(() => st.w)).map(v => Math.max(0.05, Math.min(3, v * k * (scene === 'wildref-spines' ? 1.15 : 1) / (1.6 * w)))) }));      // (centre lines: widths x 1.15, wild_redraw.py's best)
+      const strokes = R.strokes.map((st, i) => mouse ? { w: Math.max(0.05, st.w * k * 1.15 / 1.6), s: 1, brush: 'wildstyle', seed: i + 1, pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]) } : ({ w, s: 1, brush: 'wildstyle', seed: i + 1, ...(st.neg ? { neg: 1 } : {}), pts: st.pts.flatMap(p => [p[0] * k, p[1] * k]), pr: (st.wid || st.pts.map(() => st.w)).map(v => Math.max(0.05, Math.min(3, v * k * (scene === 'wildref-spines' ? 1.15 : 1) / (1.6 * w)))) }));      // (centre lines: widths x 1.15, wild_redraw.py's best)
       const proj = { app: 'typegen', version: 1, name: 'wildref', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lr', bg: '#ffffff', layers: [
         { id: 'Lr', kind: 'ink', name: 'Reference redrawn', visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(200);
@@ -2739,32 +2739,6 @@
       if (typeof zoomToInk === 'function') zoomToInk();
       T.refresh(); await wait(400);
       res.strokes = ink.strokes.length; res.ok = true;
-    } else if (scene === 'ribwork') {
-      // Ribcage drawn with Ribwork (ribwork.js): the engine has the Ribwork node; the Switchers list Ribwork's spine
-      // families (Bands last) and rib families; a new stroke's style carries its pair; an old Claw stroke, a new Ribwork
-      // stroke and a Bands stroke on one layer: the first two are routed through Ribwork, Bands is not, and all three paint
-      const need = (ok, msg) => { if (!ok) throw new Error('ribwork: ' + msg); };
-      need(T.BR.NODE_DEFS.ribwork, 'the engine has no Ribwork node');
-      need(RIB_STYLES.length === TGRibwork.COLUMN_NAMES.length + 1 && RIB_STYLES[RIB_STYLES.length - 1][0] === 'bands', 'the Switcher does not list the spine families then Bands');
-      need(RIB_RIBS.length === TGRibwork.RIB_NAMES.length, 'the Variant Switcher does not list the rib families');
-      ui.ribStyle = 'ribwork'; ui.ribCol = 5; ui.ribRib = 3; ui.ribMeet = 'auto';
-      need(ribSty() === 'ribwork||5.3', 'a new stroke gets the style ' + ribSty());
-      const arc = (x0, y0) => { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40; p.push(x0 + t * 260, y0 - Math.sin(t * Math.PI) * 70); } return p; };
-      const strokes = [{ w: 70, s: 1, brush: 'ribcage', seed: 3, sty: 'claws', pts: arc(20, 120) }, { w: 70, s: 1, brush: 'ribcage', seed: 4, sty: 'ribwork||5.3', pts: arc(20, 330) },
-        { w: 70, s: 1, brush: 'ribcage', seed: 5, sty: 'bands', pts: arc(20, 540) }];
-      const routed = TGRibwork.route(T.BR, { strokes, brushes: T.font.brushes });
-      need(routed.strokes[0].brush === 'ribcage~rw0.8' && routed.strokes[1].brush === 'ribcage~rw5.3' && routed.strokes[2].brush === 'ribcage', 'routing: ' + routed.strokes.map(s => s.brush).join(', '));
-      const proj = { app: 'typegen', version: 1, name: 'ribwork', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lr', bg: '#ffffff', layers: [
-        { id: 'Lr', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] }] } };
-      await T.openProject(JSON.stringify(proj)); await wait(200);
-      if (typeof zoomToInk === 'function') zoomToInk();
-      T.refresh(); await wait(600);
-      const g = $('#cv').getContext('2d'), W = g.canvas.width, Hh = g.canvas.height, d = g.getImageData(0, 0, W, Hh).data;
-      const rows = [0, 0, 0];      // dark pixels in the top, middle and bottom third (one stroke each)
-      for (let y = 0; y < Hh; y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; if (d[i] < 140 && d[i + 1] < 140 && d[i + 2] < 140) rows[Math.min(2, Math.floor(3 * y / Hh))]++; }
-      res.rows = rows;
-      need(rows.every(n => n > 150), 'a stroke did not paint: ' + rows.join(', '));
-      res.ok = true;
     } else if (scene === 'ribwork') {
       // Ribcage drawn with Ribwork (ribwork.js): the engine has the Ribwork node; the Switchers list Ribwork's spine
       // families (Bands last) and rib families; a new stroke's style carries its pair; an old Claw stroke, a new Ribwork
