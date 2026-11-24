@@ -1,5 +1,6 @@
 /* Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing,
-   Content-aware fill and Content-aware move (one retouch step, switched on its bar), Crop (with content-aware fill for
+   Content-aware fill, Content-aware move and the Eraser (one retouch step, switched on its bar; the toolbar's Eraser on a
+   picture starts it), Crop (its own tool too, C; with content-aware fill for
    a crop pulled past the picture) and Content-aware scale. The pixel maths is in retouch.js (TGRetouch); big jobs run
    in a worker made from its source, so the page stays live.
    Shares one scope with the other app files (classic scripts, loaded in order by index.html); loaded after app-vision.js
@@ -13,8 +14,8 @@
    node _test/regress/ui.js retouch */
 
 let RT = null;                           // the step: { layer, mode, W, H, work, ... } (see rtStart, cropStart, scaleStart)
-const RT_PAINT_MODES = ['stamp', 'heal', 'spot', 'fill', 'move'];
-const RT_NAMES = { stamp: 'Clone stamp', heal: 'Healing brush', spot: 'Spot healing', fill: 'Content-aware fill', move: 'Content-aware move', crop: 'Crop', scale: 'Content-aware scale' };
+const RT_PAINT_MODES = ['stamp', 'heal', 'spot', 'fill', 'move', 'rub'];
+const RT_NAMES = { stamp: 'Clone stamp', heal: 'Healing brush', spot: 'Spot healing', fill: 'Content-aware fill', move: 'Content-aware move', rub: 'Eraser', crop: 'Crop', scale: 'Content-aware scale' };
 Object.assign(VI, {
   stamp: '<path d="M6 2.5h4v3.5l2.5 2v1.5h-9V8L6 6z"/><path d="M3 12.5h10"/>',
   heal: '<rect x="2" y="5.5" width="12" height="5" rx="2.5" transform="rotate(-45 8 8)"/><path d="M7 7.2h.01M8.8 8.8h.01M7 8.8h.01M8.8 7.2h.01" stroke-width="1.6" stroke-linecap="round"/>',
@@ -22,6 +23,8 @@ Object.assign(VI, {
   fill: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke-dasharray="1.6 1.4"/><path d="M5 11l2.5-3 1.8 2 1.2-1.4L12 11z" fill="currentColor" stroke="none"/>',
   move: '<rect x="2.5" y="6.5" width="6" height="6" rx="1" stroke-dasharray="1.6 1.4"/><rect x="7.5" y="3.5" width="6" height="6" rx="1"/>',
   crop: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
+  rub: '<path d="M6 13L3 10l7-7 4 4-6 6z"/><path d="M6 13h8"/>',
+  soft: '<circle cx="8" cy="8" r="2.6" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="5.6" stroke-dasharray="1.4 1.6"/>',
   scale: '<path d="M2 8h12M2 8l2.5-2.5M2 8l2.5 2.5M14 8l-2.5-2.5M14 8l-2.5 2.5"/><path d="M8 3v10" stroke-dasharray="1.4 1.4"/>',
   ok: '<path d="M3 8.5l3 3 7-7"/>',
   align: '<path d="M3 13l4-4M9 7l4-4"/><circle cx="8" cy="8" r="1.4"/>',
@@ -79,6 +82,7 @@ function rtEnd() {
   if (st.restore) st.restore();
   RT = null;
   if (visBar) visBar.hidden = true;
+  cropToolBack(st);
   draw();
 }
 // the result kept as a new picture file and the layer switched to it, one undo step.
@@ -102,6 +106,7 @@ async function rtKeep(st, canvas, suffix, keepMaps, change) {
     if (RT !== st || !font.design.layers.includes(l)) { forget(); return false; }
     if (st.restore) st.restore();
     RT = null; if (visBar) visBar.hidden = true;
+    cropToolBack(st);
     checkpoint();
     l.media = { ...l.media, id, name, pw: e.pw, ph: e.ph };
     if (!keepMaps) delete l.mask;        // (its parts were worked out on the old picture's pixels)
@@ -138,7 +143,7 @@ function rtStart(l, mode) {
   const work = rtCanvas(p.W, p.H);
   rtCtx(work).drawImage(p.img, 0, 0);
   const k = Math.min(1, 1024 / Math.max(p.W, p.H));
-  RT = { layer: l, mode, W: p.W, H: p.H, work, paint: rtCanvas(p.W * k, p.H * k), size: 20, hard: 0.35, aligned: true, src: null, offset: null, undo: [], edits: 0, busy: false };
+  RT = { layer: l, mode, W: p.W, H: p.H, img: p.img, work, paint: rtCanvas(p.W * k, p.H * k), size: 20, hard: 0.35, aligned: true, src: null, offset: null, undo: [], edits: 0, busy: false };
   rtBar(); draw();
 }
 function rtBar() {
@@ -158,10 +163,12 @@ function rtBar() {
     : st.mode === 'heal' ? (st.src ? 'Paint: blends in when you let go · Alt+click: copy from elsewhere' : 'Alt+click where to copy from')
     : st.mode === 'spot' ? 'Paint over a spot: healed when you let go · [ ] size'
     : st.mode === 'fill' ? 'Paint what should go · Alt paints back · Enter fills it'
+    : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] size'
     : painted ? 'Drag the painted part to move it · Alt paints back' : 'Paint round what to move, then drag it';
   const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; rtBar(); draw(); }, st.mode === m, st.busy));
   const extra = (st.mode === 'stamp' || st.mode === 'heal') ? [btn('align', 'Aligned: the source follows each stroke (off: every stroke starts from the source again)', () => { st.aligned = !st.aligned; st.offset = null; rtBar(); }, st.aligned, st.busy)]
-    : st.mode === 'fill' ? [btn('fill', 'Fill it (Enter)', () => rtFillRun(st), false, st.busy || !painted)] : [];
+    : st.mode === 'fill' ? [btn('fill', 'Fill it (Enter)', () => rtFillRun(st), false, st.busy || !painted)]
+    : st.mode === 'rub' ? [btn('soft', 'Soft edge (off: a hard edge)', () => { st.rubHard = !st.rubHard; rtBar(); }, !st.rubHard, st.busy)] : [];
   visBar.replaceChildren(mk('span', { className: 'vis-msg', textContent: tip }), ...modes, mk('span', { className: 'vis-sep' }), ...extra,
     btn('undo', 'Undo stroke (Ctrl Z)', () => rtUndo(st), false, st.busy || !st.undo.length),
     btn('ok', 'Done (Enter)', () => rtDone(st), false, st.busy),
@@ -191,7 +198,7 @@ async function rtDone(st) {
   if (st.busy) return;
   if (st.mode === 'fill' && rtPainted(st)) { await rtFillRun(st); return; }
   if (!st.edits) { rtEnd(); return; }
-  rtKeep(st, st.work, 'retouched', true);
+  rtKeep(st, st.work, st.mode === 'rub' ? 'erased' : 'retouched', true);
 }
 
 /* ----- clone stamp and healing brush ----- */
@@ -207,18 +214,23 @@ function rtBrush(r, hard) {
 }
 const rtTmp = rtCanvas(8, 8);
 function stampDab(st, X, Y) {
-  const s = st.stroke, r = s.r, br = rtBrush(r, st.hard), D = br.width;
+  const s = st.stroke, r = s.r, br = rtBrush(r, s.hard === undefined ? st.hard : s.hard), D = br.width;
+  const mark = () => { s.dabs.push([X, Y]); const b = s.box; b[0] = Math.min(b[0], X - D / 2); b[1] = Math.min(b[1], Y - D / 2); b[2] = Math.max(b[2], X + D / 2); b[3] = Math.max(b[3], Y + D / 2); };
+  if (s.rub) {                          // the Eraser: the picture rubbed away to see-through
+    const wg = st.work.getContext('2d');
+    wg.globalCompositeOperation = 'destination-out'; wg.drawImage(br, X - D / 2, Y - D / 2); wg.globalCompositeOperation = 'source-over';
+    return mark();
+  }
   if (rtTmp.width < D || rtTmp.height < D) { rtTmp.width = rtTmp.height = D; }
   const tg = rtTmp.getContext('2d');
   tg.clearRect(0, 0, rtTmp.width, rtTmp.height);
   tg.globalCompositeOperation = 'source-over';
-  tg.drawImage(s.snap, X + s.off[0] - D / 2, Y + s.off[1] - D / 2, D, D, 0, 0, D, D);
+  tg.drawImage(s.from || s.snap, X + s.off[0] - D / 2, Y + s.off[1] - D / 2, D, D, 0, 0, D, D);
   tg.globalCompositeOperation = 'destination-in';
   tg.drawImage(br, 0, 0);
   tg.globalCompositeOperation = 'source-over';
   st.work.getContext('2d').drawImage(rtTmp, 0, 0, D, D, X - D / 2, Y - D / 2, D, D);
-  s.dabs.push([X, Y]);
-  const b = s.box; b[0] = Math.min(b[0], X - D / 2); b[1] = Math.min(b[1], Y - D / 2); b[2] = Math.max(b[2], X + D / 2); b[3] = Math.max(b[3], Y + D / 2);
+  mark();
 }
 function stampLine(st, X, Y) {
   const s = st.stroke, [lx, ly] = s.last, d = Math.hypot(X - lx, Y - ly), step = Math.max(1, s.r * 0.25);
@@ -364,7 +376,7 @@ function cropBar(st, btn) {
   const past = c.u0 < 0 || c.v0 < 0 || c.u1 > 1 || c.v1 > 1;
   const chip = (label, r) => { const b = mk('button', { className: 'ly-tog rt-chip' + (st.ratioName === label || (!st.ratioName && !r) ? ' on' : ''), textContent: label, title: r ? 'Keep the box at ' + label : 'Any shape (Shift keeps the shape while dragging a corner)', disabled: st.busy }); b.onclick = () => cropRatio(st, label, r); return b; };
   visBar.replaceChildren(
-    mk('span', { className: 'vis-msg', textContent: st.busy ? 'Working…' : `${w} × ${h} px · drag the edges, past the picture to grow it` }),
+    mk('span', { className: 'vis-msg', textContent: st.busy ? 'Working…' : `${w} × ${h} px · drag the handles (past the picture grows it) · Enter or double-click crops` }),
     ...CROP_RATIOS.map(([n, r]) => chip(n, r)), mk('span', { className: 'vis-sep' }),
     btn('fill', 'Content-aware: fill what the crop adds past the picture (off: leave it clear)', () => { st.fill = !st.fill; rtBar(); }, st.fill, st.busy || !past),
     btn('again', 'Reset the box', () => { st.c = { u0: 0, v0: 0, u1: 1, v1: 1 }; rtBar(); draw(); }, false, st.busy),
@@ -388,8 +400,10 @@ function cropHandles(st) {
 }
 function cropHit(st, sx, sy) {
   const H = cropHandles(st);
-  for (const k in H) if (Math.hypot(H[k][0] - sx, H[k][1] - sy) < 9) return k;
+  for (const k in H) if (Math.hypot(H[k][0] - sx, H[k][1] - sy) < 10) return k;
   const q = [H.nw, H.ne, H.se, H.sw];
+  const near = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((sx - a[0]) * dx + (sy - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + dx * t - sx, a[1] + dy * t - sy) < 5; };
+  for (const [k, a, b] of [['n', q[0], q[1]], ['e', q[1], q[2]], ['s', q[3], q[2]], ['w', q[0], q[3]]]) if (near(a, b)) return k;      // anywhere along an edge moves it, as in Photoshop
   let inside = false;
   for (let i = 0, j = 3; i < 4; j = i++) if ((q[i][1] > sy) !== (q[j][1] > sy) && sx < (q[j][0] - q[i][0]) * (sy - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) inside = !inside;
   return inside ? 'move' : null;
@@ -585,11 +599,60 @@ function cropOverlay(st) {
   ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.75; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
-  for (const k in H) { const [x, y] = H[k]; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3.5, y - 3.5, 7, 7); ctx.strokeStyle = '#000'; ctx.lineWidth = 0.75; ctx.strokeRect(x - 3.5, y - 3.5, 7, 7); }
+  // Photoshop's handles: a bracket on each corner, a bar on each side, along the picture's own axes
+  const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d, d]; };
+  const ux = unit(q[0], q[1]), uy = unit(q[0], q[3]), L = Math.max(5, Math.min(18, ux[2] / 4, uy[2] / 4));
+  ctx.beginPath();
+  for (const [k, sx, sy] of [['nw', 1, 1], ['ne', -1, 1], ['se', -1, -1], ['sw', 1, -1]]) {
+    const [x, y] = H[k];
+    ctx.moveTo(x + ux[0] * sx * L, y + ux[1] * sx * L); ctx.lineTo(x, y); ctx.lineTo(x + uy[0] * sy * L, y + uy[1] * sy * L);
+  }
+  for (const [k, u] of [['n', ux], ['s', ux], ['e', uy], ['w', uy]]) { const [x, y] = H[k]; ctx.moveTo(x - u[0] * L / 2, y - u[1] * L / 2); ctx.lineTo(x + u[0] * L / 2, y + u[1] * L / 2); }
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
 }
+
+/* ---------------- the Eraser and Crop tools on a picture ---------------- */
+// The toolbar's Eraser (E) on a picture rubs it to see-through: the first press starts the retouch step in its Eraser
+// mode. The Crop tool (C, design mode) puts the crop frame on the selected picture, or on the one clicked; when the crop
+// is kept or cancelled the Move tool comes back.
+const rtToolPic = l => (l && l.kind === 'media' && l.visible !== false && !l.locked && rtImage(l) ? l : null);
+function rubWanted(e) {
+  if (RT || e.target !== cv || e.button !== 0 || spaceDown || !designing() || tool !== 'eraser') return false;
+  if ((typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return false;
+  return !!rtToolPic(currentLayer());
+}
+function cropToolStart(l) { cropStart(l); if (RT && RT.mode === 'crop' && RT.layer === l) RT.viaTool = true; }
+function cropToolBack(st) { if (st && st.mode === 'crop' && tool === 'crop') setTool('move'); }
+// the tool changed (setTool, app-ui.js)
+function rtToolChanged(t) {
+  if (t === 'crop') { const l = rtToolPic(currentLayer()); if (l && !(RT && RT.mode === 'crop')) cropToolStart(l); return; }
+  if (RT && RT.mode === 'crop' && RT.viaTool && !RT.busy) rtEnd();
+}
+// a press with the Crop tool and no crop on: the picture under it gets the frame. true: the press is taken
+function cropToolDown(e) {
+  if (RT || e.target !== cv || e.button !== 0 || spaceDown || !designing() || tool !== 'crop') return false;
+  const p = gpos(e), l = rtToolPic(pickStack(p).find(x => rtToolPic(x))) || rtToolPic(currentLayer());
+  if (!l) { toast('Click a picture to crop it'); return true; }
+  selectLayer(l.id);
+  cropToolStart(l);
+  return true;
+}
+addEventListener('dblclick', e => {
+  const st = RT;
+  if (!st || st.mode !== 'crop' || st.busy || e.target !== cv) return;
+  const r = cv.getBoundingClientRect();
+  if (cropHit(st, e.clientX - r.left, e.clientY - r.top) !== 'move') return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  cropApply(st);
+}, true);
+
 
 /* ---------------- pointer and keys ---------------- */
 addEventListener('pointerdown', e => {
+  if (cropToolDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  if (rubWanted(e)) rtStart(currentLayer(), 'rub');
   const st = RT;
   if (!st || st.mode === 'scale' || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
   e.stopImmediatePropagation(); e.preventDefault();
@@ -601,6 +664,12 @@ addEventListener('pointerdown', e => {
     return;
   }
   const inPic = p.u >= 0 && p.u <= 1 && p.v >= 0 && p.v <= 1;
+  if (st.mode === 'rub') {               // Alt paints the picture back from the file it started as
+    const snap = rtCanvas(st.W, st.H); snap.getContext('2d').drawImage(st.work, 0, 0);
+    st.stroke = { snap, rub: !e.altKey, from: e.altKey ? st.img : null, hard: st.rubHard ? 0.92 : 0.35, off: [0, 0], r: rtRadius(st), last: [p.X, p.Y], dabs: [], box: [Infinity, Infinity, -Infinity, -Infinity] };
+    stampDab(st, p.X, p.Y); draw();
+    return;
+  }
   if (st.mode === 'stamp' || st.mode === 'heal') {
     if (e.altKey) { if (inPic) { st.src = { X: p.X, Y: p.Y }; st.offset = null; rtBar(); draw(); } return; }
     if (!st.src) { toast('Alt+click where to copy from first'); return; }
@@ -672,5 +741,6 @@ const rtImage = l => MEDIA.get(l.media.id)?.type === 'image';
 picAddRow(61, l => rtImage(l) && { svg: picSvg('stamp'), label: 'Clone stamp…', hint: 'Alt+click where to copy from, then paint it elsewhere; the bar also has the Healing brush (copies and blends in)', run: () => rtStart(l, 'stamp') });
 picAddRow(62, l => rtImage(l) && { svg: picSvg('spot'), label: 'Spot healing…', hint: 'Paint over a spot, a hair or a crease: it is filled from round it when you let go', run: () => rtStart(l, 'spot') });
 picAddRow(63, l => rtImage(l) && { svg: picSvg('fill'), label: 'Content-aware fill…', hint: 'Paint what should go and it is filled in from the rest of the picture (no download); the bar also has Content-aware move', run: () => rtStart(l, 'fill') });
+picAddRow(60.5, l => rtImage(l) && { svg: picSvg('rub'), label: 'Eraser…', hint: 'Rub parts of the picture away to see-through; Alt paints them back (also the Eraser tool, E, on a picture)', run: () => rtStart(l, 'rub') });
 picAddRow(64, l => rtImage(l) && { svg: picSvg('crop'), label: 'Crop…', hint: 'Drag the edges in to crop, or out past the picture to grow it (the new margins are filled in)', run: () => cropStart(l) });
 picAddRow(64.5, l => rtImage(l) && { svg: picSvg('scale'), label: 'Content-aware scale…', hint: 'Change its width or height while people and things keep their shape', run: () => scaleStart(l) });

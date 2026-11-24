@@ -37,11 +37,12 @@ const ICONS = {
   board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
   frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
   shapes: '<rect x="2" y="2" width="12" height="12" rx="4"/><circle cx="11.2" cy="4.8" r="1.4"/>',
+  crop: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
@@ -55,7 +56,7 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
 // which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
 // artboards, 3D frames and shape layers are design mode's
-const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes'];
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes', 'crop'];
 defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
 defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
 defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
@@ -83,6 +84,7 @@ function setTool(t) {
   syncElements();
   draw();
   if (typeof syncOptBar === 'function') syncOptBar();
+  if (typeof rtToolChanged === 'function') rtToolChanged(t);      // the Crop tool's frame on the selected picture (app-retouch.js)
   if (designing() && layout.props && layout.props.open && typeof renderProps === 'function') renderProps();      // (Type shows what the Dynamic text bar does not, and that bar goes with the tool)
 }
 
@@ -841,6 +843,7 @@ document.addEventListener('keydown', e => {
   // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
+  if (k === 'c' && designing()) return setTool('crop');      // (design mode: C crops a picture, as in Photoshop; the font's grid pencil elsewhere)
   if (k === 'u' && designing()) return setTool('shapes');      // (design mode: U makes shape layers, as in Photoshop; elsewhere the Shape brush)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
