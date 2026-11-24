@@ -432,6 +432,21 @@ async function f3dImportFiles(files) {
   const miss = [...missing], list = miss.slice(0, 3).join(', ') + (miss.length > 3 ? ', …' : '');
   toast(`Imported ${added.length} object${added.length === 1 ? '' : 's'}` + (notes.length ? '; ' + notes.join('; ') : '') +
     (miss.length ? `; picture${miss.length === 1 ? '' : 's'} not found: ${list} (pick ${miss.length === 1 ? 'it' : 'them'} with the model)` : ''));
+  return true;
+}
+// model files dropped on the window (asked by the drop handler in app-media.js): inside a 3D frame or in 3D mode they
+// are added to that scene; anywhere else they get a new 3D frame where they landed, holding only the model
+const f3dIsModel = f => /\.(obj|glb|gltf|fbx)$/i.test(f.name);
+async function f3dDropModels(files, at) {
+  if (F3D) return f3dImportFiles(files);
+  if (!TGGL3D.available()) return toast('3D needs WebGL 2, which this browser has turned off');
+  if (!designing()) { setMode('design'); at = null; }
+  newFrame3d(null, at);
+  if (!F3D) return;
+  const L = f3dLayer(), start = L.scene.objects.map(o => o.id);
+  if (!await f3dImportFiles(files) || !F3D || f3dLayer() !== L) return;
+  L.scene.objects = L.scene.objects.filter(o => !start.includes(o.id));      // (Blender's start cube makes way for the model)
+  f3dChanged();
 }
 async function f3dExportGLB() {
   const l = f3dLayer();

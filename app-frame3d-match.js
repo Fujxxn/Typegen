@@ -432,7 +432,8 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
     pmLoop();
     const el = F3D.el, isImg = e => [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file' && /^image\//.test(i.type));
     el.addEventListener('dragover', e => { if (isImg(e)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } });
-    el.addEventListener('drop', e => { const f = [...(e.dataTransfer?.files || [])].find(x => /^image\//.test(x.type) || /\.(heic|heif|dng|tiff?)$/i.test(x.name)); if (!f) return; e.preventDefault(); e.stopPropagation(); pmUpload(f); });
+    el.addEventListener('drop', e => { if ([...(e.dataTransfer?.files || [])].some(f3dIsModel)) return;      /* (a model with its pictures: the window's drop imports it) */
+      const f =[...(e.dataTransfer?.files || [])].find(x => /^image\//.test(x.type) || /\.(heic|heif|dng|tiff?)$/i.test(x.name)); if (!f) return; e.preventDefault(); e.stopPropagation(); pmUpload(f); });
   },
   leave(f) { cancelAnimationFrame(f.pmRaf); if (f.pmSvg) f.pmSvg.remove(); if (f.pmLoupe) f.pmLoupe.remove(); },
   // looking through the matched camera, navigation can't move it (it belongs to the picture): Numpad 0 looks around
