@@ -248,9 +248,8 @@ addEventListener('pointermove', e => {
     pselHover = p;
     if (PLY) { plyMove(p); return drawSoon(); }
     if (tool === 'osel') pobHover(p);
-    if (tool === 'qsel' || tool === 'sbrush') { cv.style.cursor = 'none'; return drawSoon(); }
-    cv.style.cursor = ['mrect', 'moval', 'lasso'].includes(tool) && pselUi.mode === 'new' && pselInside(p) && !e.shiftKey && !e.altKey ? 'move' : 'crosshair';
-    return;
+    if (tool === 'qsel' || tool === 'sbrush') drawSoon();
+    return;                             // (the cursor: canvasCursor, app-cursors.js)
   }
   e.stopImmediatePropagation();
   const d = PSD;

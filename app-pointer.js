@@ -597,10 +597,7 @@ cv.addEventListener('pointermove', e => {
   hover = p;
   if (!drag && (tool === 'sweep' || tool === 'shape')) sweepHover(p);
   if (!drag) {
-    const bc = !zoomKey && !spaceDown && designing() ? guideCursor(p) || boardCursor(p) : null;
-    cv.style.cursor = bc ? bc : zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'text' && designing() && textTarget() && cornerAt(p, selMedia()) >= 0 ? designCursor(p) : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
-      : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
-    if (designing() && shpHover(p)) cv.style.cursor = 'grab';      // the selected shape's dot (app-shapes.js)
+    cv.style.cursor = canvasCursor(p, e);      // (app-cursors.js)
     drawSoon();
     return;
   }

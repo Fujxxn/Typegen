@@ -233,7 +233,7 @@ addEventListener('pointerdown', stDown, true);
 addEventListener('pointermove', stMove, true);
 addEventListener('pointerup', stUp, true);
 addEventListener('pointercancel', stUp, true);
-const ST_CURSOR = { move: 'move', turn: 'grab' };
+const ST_CURSOR = { move: cur('move'), turn: cur('rotate') };
 addEventListener('pointermove', e => {
   if (!ST || drag || e.target !== cv || spaceDown || zoomKey) return;
   const n = stNow(), p = n && gpos(e), h = n && stHit(n.t.q, p.sx, p.sy);

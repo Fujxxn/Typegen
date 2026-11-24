@@ -852,6 +852,50 @@
       selectLayer(inv.id); inkForDrawing(); need(!currentLayer().adjust, 'drawing goes on the adjustment layer');
       selectLayer(inv.id); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(30); need(!I(), 'Delete on an adjustment layer');
       res.ok = true;
+    } else if (scene === 'cursors') {
+      // a cursor per tool (app-cursors.js): each tool of each mode, the keys held, handles and steps before the tool
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'cursors: ' + msg; throw new Error(window.__first); } };
+      const is = (name, msg) => need(cv.style.cursor === cur(name) && /^url\("data:image\/svg/.test(getComputedStyle(cv).cursor), msg + ': ' + cv.style.cursor + ' ' + getComputedStyle(cv).cursor.slice(0, 30));
+      const pe = (type, x, y, m) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerdown' ? 1 : 0, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m })); }, over = (x, y, m) => pe('pointermove', x, y, m);
+      const picOf = n => (/url\("(.*?)"\)/.exec(getComputedStyle(document.documentElement).getPropertyValue('--cur-' + n)) || [])[1];
+      // the pictures load, each with its point inside
+      for (const [n, [x, y, sys]] of Object.entries(CURSORS)) {
+        need(x >= 0 && y >= 0 && x < 24 && y < 24 && Number.isInteger(x) && Number.isInteger(y) && sys, n + ': its point ' + x + ',' + y);
+        need(picOf(n), n + ' has no picture');
+        const im = new Image(); im.src = picOf(n); await im.decode().catch(() => need(false, n + ' does not load'));
+      }
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; view.x = 250; view.y = 150; view.z = 20;
+      const own = { brush: 'dot', line: 'line', eraser: 'eraser', pen: 'pen', node: 'node', width: 'widthOff', text: 'text', board: 'board', frame3d: 'frame3d', shapes: 'shapes', crop: 'crop', bucket: 'bucket', stamp: 'stamp', heal: 'heal', spot: 'spot', mrect: 'mrect', moval: 'moval', mrow: 'mrow', mcol: 'mcol', lasso: 'lasso', plasso: 'plasso', mlasso: 'mlasso', osel: 'osel', qsel: 'dot', wand: 'wand', sbrush: 'dot' };
+      for (const t of Object.keys(own)) { T.setTool(t); over(6, 6); need(T.tool === t, t + ' not taken'); is(own[t], t); }
+      T.setTool('hand'); over(6, 6); need(cv.style.cursor === 'grab', 'the hand'); T.setTool('move'); over(6, 6); need(cv.style.cursor === 'default', 'Move over nothing: ' + cv.style.cursor);
+      // the keys held
+      T.setTool('bucket'); over(6, 6, { altKey: true }); is('eyedropper', 'Alt with the bucket'); T.setTool('stamp'); over(6, 6, { altKey: true }); is('target', 'Alt with the stamp'); T.setTool('brush'); over(6, 6, { altKey: true }); need(cv.style.cursor === 'ew-resize', 'Alt with the brush');
+      // the pen closes on its first point; Edit points on a point; Move over a drawing
+      T.setTool('pen'); for (const q of [[2, 2], [8, 2], [8, 8]]) { pe('pointerdown', ...q); pe('pointerup', ...q); }
+      over(5, 5); is('pen', 'the pen going on'); over(2, 2); is('penClose', 'the pen on its first point'); pe('pointerdown', 2, 2); pe('pointerup', 2, 2);
+      T.setTool('node'); over(8, 2); is('nodeOn', 'Edit points on a point'); over(15, 15); is('node', 'Edit points off it');
+      T.setTool('move'); over(7, 3); is('move', 'Move over a drawing');
+      // a selection is moved from inside
+      T.setTool('mrect'); pe('pointerdown', 1, 1); pe('pointermove', 9, 9, { buttons: 1 }); pe('pointerup', 9, 9); need(pselNow(), 'no selection');
+      over(5, 5); is('move', 'inside the selection'); over(5, 5, { shiftKey: true }); is('mrect', 'Shift inside it'); over(12, 12); is('mrect', 'outside it'); pselPut(null);
+      // the crop frame's handles, a transform's turn, the layer mask's tools
+      const c = document.createElement('canvas'); c.width = 200; c.height = 100; c.getContext('2d').fillRect(0, 0, 200, 100);
+      await T.addMediaFiles([new File([await new Promise(x => c.toBlob(x))], 'pic.png', { type: 'image/png' })], [5, 5]);
+      const l = font.design.layers.find(x => x.kind === 'media');
+      { const t0 = performance.now(); while (MEDIA.get(l.media.id)?.status !== 'ready') { need(performance.now() - t0 < 20000, 'the picture did not load'); await wait(30); } }
+      Object.assign(l, { x: 0, y: 0, w: 20, h: 10 }); T.setTool('move'); selectLayer(l.id); draw(); T.setTool('crop'); await wait(60); need(RT && RT.mode === 'crop', 'no crop');
+      over(20, 10); need(cv.style.cursor === 'nwse-resize', 'a crop corner: ' + cv.style.cursor); over(20, 5); need(cv.style.cursor === 'ew-resize', 'a crop side: ' + cv.style.cursor); over(10, 5); is('move', 'inside the crop');
+      T.setTool('move'); await wait(60); selectLayer(l.id); stepTfMode(1); over(20.5, 10.5); is('rotate', 'just outside a corner'); over(20, 10); need(cv.style.cursor === 'nwse-resize', 'a transform corner: ' + cv.style.cursor); tfEnd(true);
+      lmAdd(l); lmStart(l); for (const [t, n] of [['lasso', 'lasso'], ['rect', 'mrect'], ['oval', 'moval'], ['grad', 'grad']]) { LM.tool = t; over(5, 5); is(n, 'the mask\'s ' + t); }
+      LM.tool = 'brush'; over(5, 5); need(cv.style.cursor === 'none', 'the mask\'s brush'); lmEnd();
+      // a middle button's pan ends on the tool's own cursor; font mode's tools
+      T.setTool('pen'); pe('pointerdown', 25, 12, { button: 1, buttons: 4 }); need(cv.style.cursor === 'grabbing', 'panning: ' + cv.style.cursor); pe('pointerup', 25, 12, { button: 1 }); is('pen', 'after a pan');
+      T.setMode('font'); await wait(100); for (const [t, n] of [['pencil', 'pencil'], ['rect', 'rect'], ['fill', 'bucket'], ['brush', 'dot'], ['move', 'move'], ['pen', 'pen']]) { T.setTool(t); need(cv.style.cursor === cur(n), 'font mode, ' + t + ': ' + cv.style.cursor); }
+      // the sheet: every cursor on white, black and colour
+      const sheet = document.createElement('div'); sheet.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:repeat(9,1fr);font:11px sans-serif;color:#000;background:#ddd';
+      for (const n of Object.keys(CURSORS)) { const d = document.createElement('div'); d.style.cssText = 'padding:6px;text-align:center'; for (const [bg, w] of [['#fff', 24], ['#222', 24], ['#5a8', 72]]) { const i = new Image(); i.src = picOf(n); i.width = i.height = w; i.style.background = bg; d.append(i); } d.append(document.createElement('br'), n); sheet.append(d); }
+      document.body.append(sheet); await wait(300);
+      res.ok = true;
     } else if (scene === 'toolgroups') {
       // the toolbar's combined buttons (SLOT_LIST, app-ui.js) and the retouch tools on it (RT_TOOLS, app-retouch.js)
       const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'toolgroups: ' + msg; throw new Error(window.__first); } };

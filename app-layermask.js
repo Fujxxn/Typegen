@@ -419,7 +419,7 @@ addEventListener('pointermove', e => {
   if (!LM.live) {
     if (e.target !== cv || drag || spaceDown || tool === 'hand') return;
     e.stopImmediatePropagation();
-    cv.style.cursor = LM.tool === 'brush' ? 'none' : 'crosshair';
+    cv.style.cursor = LM.tool === 'brush' ? 'none' : cur({ rect: 'mrect', oval: 'moval', lasso: 'lasso', grad: 'grad' }[LM.tool] || 'dot');
     return drawSoon();
   }
   e.stopImmediatePropagation();

@@ -618,7 +618,7 @@ function endDrag(ev) {
       for (let r = Math.min(d.r0, d.r1); r <= Math.max(d.r0, d.r1); r++)
         if (inFrame(c, r)) { if (d.erase) g.cells.delete(c + ',' + r); else g.cells.add(c + ',' + r); }
   } else if (d.k === 'pan') {
-    cv.style.cursor = 'grab';
+    syncCursor();
     return;
   } else if (d.k === 'move' && designing()) {      // a drawing layer slid while dragged: its strokes shifted now (app-pointer.js)
     if (!d.off || (!d.off[0] && !d.off[1])) { hist.pop(); syncUndo(); draw(); return; }      // (a click: nothing moved, no history step)
@@ -787,7 +787,7 @@ function zoomDragMove(e) {
 }
 function zoomDragEnd(d) {
   if (!d.moved) zoomStep(d.out ? -1 : 1, [d.sx, d.sy]); else { fxViewSettle(); draw(); }      // (fxViewSettle: the sharp effects now, app-fx.js)
-  cv.style.cursor = zoomKey ? 'zoom-in' : '';
+  syncCursor();
 }
 
 // the zoom menu, under the percentage in the menu bar: type an exact value, or pick a level

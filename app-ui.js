@@ -110,12 +110,12 @@ function setTool(t) {
   for (const o of [SLOTS, SLOT_PARTS]) for (const s in o) if (o[s].includes(t)) slotTool[s] = t;
   if (window.SweepHUD) { if (t === 'shape' && SweepHUD.wanted()) SweepHUD.show(); else if (t !== 'shape') SweepHUD.hide(); }      // the how-to panel goes with the Shape tool
   syncTools();
-  cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
   draw();
   if (typeof syncOptBar === 'function') syncOptBar();
   if (typeof rtToolChanged === 'function') rtToolChanged(t);      // the Crop tool's frame on the selected picture (app-retouch.js)
   if (designing() && layout.props && layout.props.open && typeof renderProps === 'function') renderProps();      // (Type shows what the Dynamic text bar does not, and that bar goes with the tool)
+  syncCursor();      // (app-cursors.js)
 }
 
 /* ----- one shared popup: main menu, right-click menu, tool flyouts ----- */

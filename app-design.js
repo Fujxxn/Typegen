@@ -872,7 +872,7 @@ function cornerAt(p, l) {
 function designCursor(p) {
   const s = selMedia(), mode = tfModeOf(s);
   if (mode === 'warp' && s && !s.locked) { if (meshPointAt(p, s) >= 0) return 'crosshair'; if (inOutline(s, p.x, p.y)) return 'move'; }
-  if (rotAt(p, s) || cornerRotAt(p, s) || (mode === 'rotate' && s && !s.locked && (cornerAt(p, s) >= 0 || inOutline(s, p.x, p.y)))) return 'grab';
+  if (rotAt(p, s) || cornerRotAt(p, s) || (mode === 'rotate' && s && !s.locked && (cornerAt(p, s) >= 0 || inOutline(s, p.x, p.y)))) return cur('rotate');
   const c = cornerAt(p, s);
   if (c >= 0 && (mode === 'skew' || mode === 'distort' || mode === 'persp')) return 'crosshair';
   if (c >= 4) return c % 2 ? 'ew-resize' : 'ns-resize';
