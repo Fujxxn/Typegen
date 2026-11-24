@@ -2,7 +2,8 @@
 
 2026-11-24. Measured with `node _test/tools/perf.js move` (test layers) and
 `node _test/tools/perf.js moveproj --project <file.typegen.json>` (every layer of a real project dragged 24 steps).
-Headless Edge, `--disable-gpu`, 1400×900. Times are from a pointer event to its painted frame; 16.7 ms is one frame at 60 Hz.
+Headless Edge, `--disable-gpu`, 1400×900. While other sessions save files the page reloads itself mid-run; run on a
+copy of the folder then (`--root <copy>`). Times are from a pointer event to its painted frame; 16.7 ms is one frame at 60 Hz.
 
 ## What was slow
 
@@ -11,9 +12,9 @@ each with a Volume modifier, plus a text layer and a relit picture.
 
 | Layer dragged | Before | After |
 |---|---|---|
-| ink, 48 strokes + Volume | 634 ms a step (worst 698) | 17 ms (worst 21) |
-| ink, 144 strokes + Volume | 4,331 ms a step (worst 4,828) | 17 ms (worst 18) |
-| ink, 144 strokes + Volume | 4,648 ms a step (worst 4,732) | 17 ms (worst 23) |
+| ink, 48 strokes + Volume | 634 ms a step (worst 698), release 342 ms | 17 ms (worst 21), release 46 ms |
+| ink, 144 strokes + Volume | 4,331 ms a step (worst 4,828), release 2,422 ms | 17 ms (worst 18), release 74 ms |
+| ink, 144 strokes + Volume | 4,648 ms a step (worst 4,732), release 2,393 ms | 17 ms (worst 23), release 66 ms |
 | text | 17 ms | 17 ms |
 | picture (relit) | 17 ms | 17 ms |
 
@@ -53,26 +54,41 @@ Test layers (`move` scenario), before → after:
   longer drops the traced contours, and a click without moving adds no history step and traces nothing. Font mode's
   Move tool is unchanged. `move` checks the strokes moved by the dragged amount and that undo puts them back.
 
+- **On release, a drawing layer moved whole keeps its traced contours, shifted** (`inkShifted`, `inkMoved` in
+  `app-design.js`, called from `endDrag`). *Blender keeps an object's evaluated mesh when only its matrix changes.* Some
+  brushes depend on where they are drawn (Snap snaps to the font's guides), so every release is tested first. A few of
+  the layer's strokes (one per brush, up to 4) are traced at the old place and the new one. Only when the new outline
+  is the old one moved, to within 1e-6, are the whole layer's contours shifted; otherwise every stroke is traced again,
+  as before. The user's 144-stroke layers: release 1,150 → 66–74 ms, and the kept contours equal a full trace from
+  nothing. `perf.js inkshift` runs every Cyber sigil style and variation and the plain pen through it, and a shift
+  was never wrong. These are traced again because their look depends on position: Bramble, Spire, Marble, Snap moved
+  up or down, Thorn › Spike, and Web › Cells moved sideways. The risk left: a brush whose position dependence shows only
+  in strokes outside the sample.
+
+## New: dragging selected strokes is slow again (another session's work in progress)
+
+`app-strokes.js` (uncommitted when this was written) makes a Move-tool press **on a stroke** select it, and a drag then
+moves only the selected strokes (`drag.k === 'strokes'`). The whole-layer move now starts only from a press off the
+strokes. `strokeDragMove` calls `designCache.delete(l)` on every step, so the whole layer (all 144 strokes, not only
+the selected ones) is traced again on each move: the same seconds-a-step lag as before, and now on the usual gesture.
+Fix along the same lines: while dragging, paint the selected strokes' contours translated (or trace only the selected
+strokes and keep the rest), and on release try `inkShifted` on the moved strokes.
+
 ## Still slow, proposed (not built)
 
 Ranked by gain for this user, with the Blender technique each borrows.
 
-1. **Release of a big drawing layer still takes ~1.15 s** (144 strokes): the strokes are traced again at their new place.
-   *Blender: moving an object changes only its matrix; the evaluated mesh is reused.* Shift the cached contours (and
-   the Volume mesh) by the offset instead of tracing again. This is only safe if every brush's output is translation
-   invariant. Seeded looks may hash coordinates, so it needs a check per engine (render at 0 and at an integer offset,
-   compare). Fallback: show the shifted contours at once and trace exactly in idle time.
-2. **Translation-free cache keys.** Strip `x` / `y` from `fxContentKey` and key `rel` by the layer's own origin. A layer
+1. **Translation-free cache keys.** Strip `x` / `y` from `fxContentKey` and key `rel` by the layer's own origin. A layer
    moved by whole device pixels would then reuse its result even after release, and a nudge with the arrow keys would
    be instant. *Blender: separate transform and geometry update tags.* It needs care with patterns and cut-by layers
    that do depend on absolute place.
-3. **Editing a stroke on a big layer.** Every change still retraces all 144 strokes (`designChanged` drops the whole
+2. **Editing a stroke on a big layer.** Every change still retraces all 144 strokes (`designChanged` drops the whole
    layer). Cache contours per stroke and rebuild only the changed one. *Blender: the depsgraph re-evaluates only what
    depends on the changed value; batch caches rebuild only changed parts.*
-4. **Viewport-only quality for Volume and big Arrays.** A per-modifier "show in viewport" toggle and a lower viewport
+3. **Viewport-only quality for Volume and big Arrays.** A per-modifier "show in viewport" toggle and a lower viewport
    level (fewer bevel steps, coarser trace while editing, full on export), plus a project-wide Simplify switch.
    *Blender: modifier Realtime toggle, Subdivision viewport levels, Scene › Simplify.*
-5. **Box display for heavy layers while dragging** (optional): draw a heavy layer as its bounding box or last picture
+4. **Box display for heavy layers while dragging** (optional): draw a heavy layer as its bounding box or last picture
    while anything moves. *Blender: Viewport Display › Display As Bounds / Wire.*
 
 ## How Blender stays smooth (sources)

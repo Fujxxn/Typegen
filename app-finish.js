@@ -621,7 +621,10 @@ function endDrag(ev) {
     return;
   } else if (d.k === 'move' && designing()) {      // a drawing layer slid while dragged: its strokes shifted now (app-pointer.js)
     if (!d.off || (!d.off[0] && !d.off[1])) { hist.pop(); syncUndo(); draw(); return; }      // (a click: nothing moved, no history step)
+    const e = designCache.get(g);
     shiftGlyph(g, d.off[0], d.off[1], d.base);
+    const moved = inkShifted(d.base, e, d.off[0], d.off[1]);      // (its contours shifted, if its brushes allow: app-design.js)
+    if (moved) inkMoved = { l: g, e: moved };
   }
   glyphChanged();
 }

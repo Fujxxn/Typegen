@@ -141,8 +141,56 @@ function designReuse(keep) {
   for (const l of font.design.layers) if (l.kind === 'ink') { const e = keep.map.get(inkJSON(l)); if (e) designCache.set(l, e); }
 }
 // all: every layer's ink is stale (a brush or the style changed), not just the layer being drawn on
+/* ----- a drawing layer moved whole: its traced contours shifted, not traced again ----- */
+// Blender moves an object by its matrix and keeps its evaluated mesh. A brush's outline mostly does not depend on where
+// it is drawn, but some do (Snap snaps to the font's guides, a cell style to the grid), so each move is tested: a few of
+// the layer's strokes (one per brush, up to INK_SHIFT_SAMPLE) are traced at the old place and the new one, and only when
+// the new outline is the old one moved, to within INK_SHIFT_EPS, are the whole layer's contours shifted instead of every
+// stroke being traced again (seconds for a big layer).
+let inkMoved = null;      // { l, e }: what designChanged keeps for layer l instead of dropping it (endDrag sets it)
+const INK_SHIFT_SAMPLE = 4, INK_SHIFT_EPS = 1e-6;
+function inkShiftCs(cs, dx, dy) {      // contours moved by dx, dy; null when a segment is not plain points (M L C Q)
+  const out = [];
+  for (const c of cs) {
+    const oc = [];
+    for (const s of c) {
+      if (!'MLCQ'.includes(s[0]) || s.length % 2 !== 1) return null;
+      const o = s.slice();
+      for (let i = 1; i < o.length; i += 2) { o[i] += dx; o[i + 1] += dy; }
+      oc.push(o);
+    }
+    out.push(oc);
+  }
+  return out;
+}
+function inkSameCs(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].length !== b[i].length) return false;
+    for (let j = 0; j < a[i].length; j++) {
+      const p = a[i][j], q = b[i][j];
+      if (p.length !== q.length || p[0] !== q[0]) return false;
+      for (let k = 1; k < p.length; k++) if (!(Math.abs(p[k] - q[k]) <= INK_SHIFT_EPS)) return false;
+    }
+  }
+  return true;
+}
+// the layer's contours e (traced from base) moved by dx, dy, if its brushes draw the same wherever they are; else null
+function inkShifted(base, e, dx, dy) {
+  if (!e || !e.cs || (!dx && !dy)) return null;
+  const cs = inkShiftCs(e.cs, dx, dy);
+  if (!cs) return null;
+  const pick = [], seen = new Set();
+  for (const st of base.strokes) { const k = st.brush + '|' + (st.sty || ''); if (!seen.has(k)) { seen.add(k); pick.push(st); } }
+  for (let i = 0; pick.length < INK_SHIFT_SAMPLE && i < base.strokes.length; i += Math.max(1, Math.floor(base.strokes.length / INK_SHIFT_SAMPLE))) if (!pick.includes(base.strokes[i])) pick.push(base.strokes[i]);
+  if (pick.length > INK_SHIFT_SAMPLE * 2) return null;      // (many brushes: the test would cost what it saves)
+  const at = (ox, oy) => buildContours({ cells: new Set(), paths: [], strokes: pick.slice(0, INK_SHIFT_SAMPLE * 2).map(st => ({ ...st, pts: st.pts.map((v, i) => v + (i % 2 ? oy : ox)), raw: st.raw && st.raw.map(r => Array.isArray(r) ? r.map((v, i) => i === 0 ? v + ox : i === 1 ? v + oy : v) : r) })) }, { quick: false });
+  if (!inkSameCs(inkShiftCs(at(0, 0), dx, dy), at(dx, dy))) return null;
+  return { cs, p: new Path2D(toD(cs)) };
+}
 function designChanged(save = true, all = false) {
   if (all) designCache = new WeakMap(); else designCache.delete(designInk());
+  if (inkMoved) { if (!all && inkMoved.l === designInk()) designCache.set(inkMoved.l, inkMoved.e); inkMoved = null; }      // (moved whole: inkShifted)
   if (drag) { if (save) saveDirty = true; drawSoon(); return; }     // mid-drag: paint at the next frame, save when the pen lifts
   if (typeof adoptLayers === 'function') adoptLayers();      // (a stroke may have put a layer on an artboard or off one)
   draw();

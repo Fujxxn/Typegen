@@ -48,6 +48,9 @@ const ms = (t0) => +(performance.now() - t0).toFixed(1);
 // time a synchronous action, and the time until the next painted frame after it
 // every action is preceded by a pointer move, as a real click or key press is (the app holds background work while input comes)
 const touch = () => window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 600, clientY: 400 }));
+// a screen point (canvas px) on nothing: no layer's pixels, no stroke of drawing layer l, no artboard label, so a Move press
+// there moves the current drawing layer whole (a press on a stroke selects it: app-strokes.js)
+const emptyAt = l => { for (let y = 40; y < chh - 40; y += 23) for (let x = 40; x < cw - 40; x += 23) { const q = { x: (x - view.x) / view.z, y: (y - view.y) / view.z, sx: x, sy: y }; if (!pickStack(q).length && !(typeof boardLabelAt === 'function' && boardLabelAt(q)) && !(typeof strokeAt === 'function' && l && strokeAt(l, q) != null && strokeAt(l, q) !== false)) return [x, y]; } return null; };
 async function timed(fn) { touch(); const t0 = performance.now(); fn(); const sync = ms(t0); await frame(); return { sync, paint: ms(t0) }; }
 `;
 const SCENARIOS = {
@@ -161,13 +164,13 @@ const SCENARIOS = {
     proj.design.layers.push(JSON.parse(JSON.stringify({ ...ink0, cells: [...(ink0.cells || [])] }))); proj.design.active = ink0.id;
     await T.openProject(JSON.stringify(proj)); await idle(300); T.setTool('move');
     const ink = layerById(ink0.id); T.selectLayer(ink.id); designSel = null; draw(); await idle(1500); draw(); await frame();
-    { const b = inkBounds(ink), x0 = view.x + (b[0] + b[2]) / 2 * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
+    { const [x0, y0] = emptyAt(ink);
       ev('pointerdown', x0, y0); await frame();
       const m0 = fxStats.misses, ts = [];
-      for (let i = 1; i <= 24; i++) { const t0 = performance.now(); ev('pointermove', x0 + i * 15, y0); await frame(); ts.push(performance.now() - t0); }
+      for (let i = 1; i <= 24; i++) { const t0 = performance.now(); ev('pointermove', x0 + i * 6, y0); await frame(); ts.push(performance.now() - t0); }
       const s = sum(ts); out.inkWorst = s.worst; out.inkMean = s.mean; out.inkMisses = fxStats.misses - m0; out.inkTook = String(!!(drag && drag.k === 'move'));
       const before = ink.strokes[0].pts[0], off = drag && drag.off ? drag.off[0] : NaN;
-      ev('pointerup', x0 + 360, y0); await frame();
+      ev('pointerup', x0 + 144, y0); await frame();
       out.inkShifted = String(layerById(ink.id).strokes[0].pts[0] === before + off && off > 0) + ' by ' + off;      // (the strokes moved once, by what the drag showed)
       undo(); out.inkUndoBack = String(layerById(ink.id).strokes[0].pts[0] === before); }
     return out;`,
@@ -187,14 +190,44 @@ const SCENARIOS = {
       if (!b) continue;
       if (l.kind === 'ink') { T.selectLayer(l.id); designSel = null; } else T.selectLayer(l.id);
       draw(); await idle(600); draw(); await frame();
-      const x0 = view.x + (b[0] + b[2]) / 2 * view.z, y0 = view.y + (b[1] + b[3]) / 2 * view.z;
+      const [x0, y0] = l.kind === 'ink' ? emptyAt(l) : [view.x + (b[0] + b[2]) / 2 * view.z, view.y + (b[1] + b[3]) / 2 * view.z];
       ev('pointerdown', x0, y0); await frame();
       const m0 = fxStats.misses, ts = [], tag = font.design.layers.indexOf(l) + ':' + l.kind + ':' + l.name.split(' ').join('_').slice(0, 16);
       for (let i = 1; i <= 24; i++) { const t1 = performance.now(); ev('pointermove', x0 + i * 4, y0 + i * 2); await frame(); ts.push(performance.now() - t1); }
       out[tag] = 'worst ' + Math.max(...ts).toFixed(0) + ' mean ' + (ts.reduce((a, c) => a + c, 0) / ts.length).toFixed(0) + ' misses ' + (fxStats.misses - m0) + ' took ' + (drag ? drag.k : 'none');
+      const reused = l.kind === 'ink' && drag && drag.k === 'move';
       t0 = performance.now(); ev('pointerup', x0 + 96, y0 + 48); await frame(); out[tag] += ' release ' + ms(t0);
+      if (reused) {      // (the contours kept after the release, shifted or traced, against a full trace from nothing)
+        const L = layerById(l.id), kept = layerPath(L).cs, fresh = buildContours(L, { quick: false });
+        out[tag] += ' shifted ' + (typeof inkShiftCs === 'function' && inkSameCs(kept, fresh)) + (inkSameCs(kept, fresh) ? '' : ' MISMATCH');
+      }
       undo(); await idle(800);
     }
+    return out;`,
+  // a drawing layer moved whole keeps its traced contours, shifted, only when its brushes draw the same wherever they are
+  // (inkShifted, app-design.js): every Cyber sigil style and variation, and the plain pen, each as four strokes moved
+  // by (3, 0) and (0, 1); whenever the shift is taken it must equal a trace from nothing. -> per style: shift / trace
+  inkshift: `
+    const out = {}, bad = [];
+    setMode('design');
+    const sets = [['pen', null, '']];
+    for (const [k, vs] of Object.entries(BR.SIGIL_STYLES)) for (const v of vs) sets.push(['cybersigil', k + '|' + v, k + '|' + v + '|1']);
+    for (const [brush, name, sty] of sets) {
+      const strokes = [];
+      for (let i = 0; i < 4; i++) { const st = { w: 0.9, s: 1, seed: 100 + i, pts: [i * 2.3, 0.4, i * 2.3 + 0.8, 3.1, i * 2.3 + 1.7, 5.2, i * 2.3 + 0.6, 7.4] }; if (brush !== 'pen') st.brush = brush; if (sty) st.sty = sty; strokes.push(st); }
+      const g = { cells: new Set(), paths: [], strokes }, e = { cs: buildContours(g, { quick: false }) };
+      const res = [];
+      for (const [dx, dy] of [[3, 0], [0, 1]]) {
+        const m = inkShifted(g, e, dx, dy);
+        if (!m) { res.push('trace'); continue; }
+        const g2 = { cells: new Set(), paths: [], strokes: strokes.map(st => ({ ...st, pts: st.pts.map((v, i) => v + (i % 2 ? dy : dx)) })) };
+        const ok = inkSameCs(m.cs, buildContours(g2, { quick: false }));
+        res.push(ok ? 'shift' : 'WRONG');
+        if (!ok) bad.push((name || brush) + ' ' + dx + ',' + dy);
+      }
+      out[name || brush] = res.join('/');
+    }
+    out.wrong = bad.length ? bad.join('; ') : 'none';
     return out;`,
   // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
   // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
