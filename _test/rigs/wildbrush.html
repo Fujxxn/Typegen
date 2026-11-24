@@ -3,14 +3,37 @@
 <title>Wildstyle brush rig</title>
 <!-- The Wildstyle BRUSH through the real engine: each letter's stroke lines (TGWild.GLYPHS, leaned, a little hand wobble)
      drawn as strokes with the Wildstyle preset, filled as the app fills ink (non-zero). Opens from file://.
-     ?w=WORD&seed=N&faces=outlined|solid&width=1.6&depth=1.6 -->
+     ?w=WORD&seed=N&faces=outlined|solid&width=1.6&depth=1.6
+     ?ref=1: redraw the reference instead: every shard measured by _test/measure/wild_shards.py (training-data/wildstyle/
+     ref-strokes.js) drawn as one stroke, fat end first, at the reference's own size and place (960 x 381), black on white,
+     for _test/measure/wild_redraw.py. &shards={params}&block={params or 0} set the nodes' parameters (JSON). -->
 <style>body { margin: 0; background: #fff; } canvas { display: block; }</style>
 <canvas id="cv"></canvas>
 <script>window.window = window;</script>
 <script src="../../outline-seeds.js"></script><script src="../../rib-seeds.js"></script><script src="../../sigil-seeds.js"></script>
 <script src="../../snap-brain-data.js"></script><script src="../../helpers.js"></script><script src="../../brushes.js"></script>
 <script src="../../geonodes.js"></script><script src="../../wildstyle.js"></script><script src="../../locks.js"></script>
+<script>if (/[?&]ref=1/.test(location.search)) document.write('<script src="../../training-data/wildstyle/ref-strokes.js"><' + '/script>');</script>
 <script>
+  if (window.REF_STROKES) {      // redraw the reference: one stroke per measured shard
+    const q = new URLSearchParams(location.search), R = window.REF_STROKES, BR = Locks.live(), w = 10;
+    const sp = q.get('shards') ? JSON.parse(q.get('shards')) : {}, bp = q.get('block') ? JSON.parse(q.get('block')) : 0;
+    const nodes = [{ id: 's', type: 'stroke', params: {} }, { id: 'a', type: 'wildShards', params: { width: 1, spikes: 0, barbs: 0, ...sp } }];
+    if (bp) nodes.push({ id: 'b', type: 'wildBlock', params: bp });
+    nodes.push({ id: 'o', type: 'output', params: {} });
+    const brush = { id: 'ref', name: 'ref', nodes, links: nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id })) };
+    const cv = document.getElementById('cv'); cv.width = R.size[0]; cv.height = R.size[1];
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.beginPath();
+    R.strokes.forEach((st, i) => {
+      const pr = st.wid && !q.get('flat') ? st.wid.map(v => v / w) : st.pts.map(() => st.w / w);      // the pen's width along it (&flat=1: one width)
+      const r = BR.run(brush, [{ pts: st.pts, pr }], w, +(q.get('seed') || 1) + i);
+      for (const c of r.contours) for (const s of c) s[0] === 'M' ? g.moveTo(s[1], s[2]) : g.lineTo(s[1], s[2]);
+    });
+    g.fillStyle = '#000'; g.fill('nonzero'); window.done = true;
+  }
+</script>
+<script>
+  if (!window.REF_STROKES) {      // (not in ?ref=1: the word)
   const q = new URLSearchParams(location.search), word = (q.get('w') || 'NOSAK').toUpperCase(), seed = +(q.get('seed') || 3);
   const BR = Locks.live(), brush = JSON.parse(JSON.stringify(TGWild.BRUSHES[0]));
   const setP = (type, k, v) => { if (v != null) brush.nodes.find(n => n.type === type).params[k] = isNaN(+v) ? v : +v; };
@@ -36,4 +59,5 @@
   g.beginPath(); for (const c of contours) for (const s of c) s[0] === 'M' ? g.moveTo(s[1], s[2]) : g.lineTo(s[1], s[2]);
   g.fillStyle = '#000'; g.fill('nonzero');
   window.done = true;
+  }
 </script>

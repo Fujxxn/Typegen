@@ -20,7 +20,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 9527 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
-| `wildstyle.js` | 630 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
+| `wildstyle.js` | 691 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
 | `locks.js` | 759 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
@@ -182,7 +182,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 379–388  palettes: one colour per role  _(10 lines)_
   - 389–458  passes: piece + palette → draw ops  _(70 lines)_
   - 459–511  output: canvas and SVG  _(53 lines)_
-  - 512–630  brush nodes: the Wildstyle brush  _(119 lines)_
+  - 512–691  brush nodes: the Wildstyle brush  _(180 lines)_
 
 ### rib-gpu.js
 

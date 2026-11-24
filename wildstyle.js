@@ -532,24 +532,84 @@ function TGWildFactory() {
   const bar = (a, b, t) => { const u = unit(sub(b, a)), n = mul([-u[1], u[0]], t / 2), e = mul(u, t / 2); return [sub(sub(a, e), n), add(sub(b, mul(e, -1)), mul(n, -1)), add(add(b, e), n), add(sub(a, e), n)]; };      // a line as a thin box, square ends
   const seedOf = (seed, i) => (Math.floor(Math.abs(+seed || 0) * 9973) ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
 
+  // The reference's shard, measured (_test/measure/wild_shards.py over references/wildstyle/: 123 shards, medians): its
+  // width along its length, fat end (0) to thin end (1), as a share of its widest. Widest about a fifth of the way in,
+  // a knife-cut fat end at two thirds of that, a steady taper to a quarter at the thin end, then the needle.
+  const WEDGE = [0.633, 0.896, 0.917, 0.897, 0.885, 0.849, 0.774, 0.709, 0.618, 0.508, 0.39, 0.262];
+  const wedgeAt = t => { const x = Math.max(0, Math.min(WEDGE.length - 1, t * WEDGE.length - 0.5)), i = Math.floor(x), f = x - i; return WEDGE[i] + ((WEDGE[Math.min(i + 1, WEDGE.length - 1)] - WEDGE[i]) * f); };
+  // A wedge shard from P (fat end) to Q (thin end). h: half its widest; side -1..1: how the width is shared between the
+  // two sides (0 even; ±1 one side straight, all the width on the other); cut: the fat end cut on a slope (in widths);
+  // tip: a needle past Q.
+  // prof: the width along it, t 0..1 → share of h (default: the measured wedge; the Wildstyle brush passes the pen's
+  // pressure when it changes along the run).
+  function wedge(P, Q, h, side, cut, tip, prof) {
+    const v = sub(Q, P), L = len(v), u = unit(v), n = [-u[1], u[0]], left = [], right = [], N = 16, at = prof || wedgeAt;
+    for (let k = 0; k <= N; k++) {
+      const t = k / N, c = add(P, mul(u, L * t)), hw = h * at(t) * (k === 0 && !prof ? 0.92 : 1);
+      left.push(add(c, mul(n, hw * (1 + side))));
+      right.push(sub(c, mul(n, hw * (1 - side))));
+    }
+    if (cut) { const k = h * cut; left[0] = sub(left[0], mul(u, k > 0 ? k : 0)); right[0] = sub(right[0], mul(u, k < 0 ? -k : 0)); }      // the knife cut: one corner of the fat end runs further back
+    const mid = mul(add(left[N], right[N]), 0.5), out = [...left];
+    if (tip > 0) out.push(add(mid, mul(u, tip)));
+    return out.concat(right.reverse());
+  }
+
+  // A shard along the pen's own path: at each point its half-width (hw[k]), across the path's direction there.
+  function ribbon(pts, hw) {
+    const left = [], right = [];
+    pts.forEach((c, k) => {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], u = unit(sub(b, a)), n = [-u[1], u[0]];
+      left.push(add(c, mul(n, hw[k]))); right.push(sub(c, mul(n, hw[k])));
+    });
+    return left.concat(right.reverse());
+  }
+  // The corners of a line (Ramer-Douglas-Peucker): indices of the points kept.
+  function corners(pts, tol) {
+    const keep = new Set([0, pts.length - 1]), st = [[0, pts.length - 1]];
+    while (st.length) {
+      const [a, b] = st.pop(), A = pts[a], B = pts[b], d = sub(B, A), L = len(d) || 1e-9;
+      let far = -1, fd = tol;
+      for (let i = a + 1; i < b; i++) { const e = Math.abs(d[0] * (pts[i][1] - A[1]) - d[1] * (pts[i][0] - A[0])) / L; if (e > fd) { fd = e; far = i; } }
+      if (far > 0) { keep.add(far); st.push([a, far], [far, b]); }
+    }
+    return [...keep].sort((x, y) => x - y);
+  }
+
   const NODE_DEFS = {
     wildShards: {
       name: 'Wildstyle shards', in: 'path', out: 'shape',
-      hint: 'Every straight run of the line becomes a wildstyle shard: one side bowed out, free ends run to a point or cut like a knife, joints overlapped, a hook now and then (put Simplify before it)',
-      params: { width: nnum(1.6, 0.3, 5, 0.05), spikes: nnum(2.2, 0, 8, 0.1), belly: nnum(0.7, 0, 1, 0.05), barbs: nnum(0.22, 0, 1, 0.05) },
+      hint: 'Every straight run of the line becomes a wildstyle shard. Wedge (the reference\'s measured shard): fat where the run starts, cut like a knife, widest a fifth of the way in, tapering to a needle where it ends; one side straighter than the other. Bar: an even blade with a bowed belly (put Simplify before it)',
+      params: { shape: nopt('wedge', ['wedge', 'bar']), detail: nnum(1.4, 0, 5, 0.1), lop: nnum(0, 0, 1, 0.05), cut: nnum(0, 0, 1, 0.05), width: nnum(1.6, 0.3, 5, 0.05), spikes: nnum(2.2, 0, 8, 0.1), belly: nnum(0.7, 0, 1, 0.05), barbs: nnum(0.22, 0, 1, 0.05) },
       fn: (paths, p, w, seed) => {
         const contours = [];
         paths.forEach((q, li) => {
           if (!q || !q.pts || q.pts.length < 2) return;
-          const pts = q.pts, n = pts.length;
+          // the straight runs between the line's corners (detail 0: every point is a corner)
+          const idx = p.detail > 0 ? corners(q.pts, p.detail * w * 0.4) : q.pts.map((_, i) => i), pts = idx.map(i => q.pts[i]), n = pts.length;
           for (let i = 0; i < n - 1; i++) {
             const P = pts[i], Q = pts[i + 1];
             if (len(sub(Q, P)) < 1e-6) continue;
             const r = rng(seedOf(seed, li * 4099 + i)), first = i === 0, last = i === n - 2;
-            const pr = (((q.pr && q.pr[i]) || 1) + ((q.pr && q.pr[i + 1]) || 1)) / 2;
+            // the pen along the run: its pressure at each point, placed by how far along the run it is
+            const along = [], d = sub(Q, P), L2 = d[0] * d[0] + d[1] * d[1];
+            for (let j = idx[i]; j <= idx[i + 1]; j++) along.push([Math.max(0, Math.min(1, ((q.pts[j][0] - P[0]) * d[0] + (q.pts[j][1] - P[1]) * d[1]) / L2)), Math.max(0, (q.pr && q.pr[j]) || 1)]);
+            const prMax = Math.max(...along.map(a => a[1])), prMin = Math.min(...along.map(a => a[1]));
+            const felt = along.length >= 3 && prMax > prMin * 1.15;      // the pressure changes along the run: the shard follows it
+            const prof = felt ? (t => { let k = 0; while (k < along.length - 2 && along[k + 1][0] < t) k++; const [t0, v0] = along[k], [t1, v1] = along[k + 1]; return (t1 > t0 ? v0 + (v1 - v0) * Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : v1) / prMax; }) : null;
+            const pr = felt ? prMax : (((q.pr && q.pr[idx[i]]) || 1) + ((q.pr && q.pr[idx[i + 1]]) || 1)) / 2;
             const h = w / 2 * p.width * Math.max(0.3, pr || 1), hs = h * (first ? range(r, 0.55, 1) : 1), he = h * (last ? range(r, 0.55, 1) : range(r, 0.85, 1.05));
             const free = () => ({ kind: r() < 0.6 ? 'point' : 'slash', ext: w * p.spikes * range(r, 0.5, 1.2) });
             const join = hh => ({ kind: 'slash', ext: hh * 1.0 });
+            if (p.shape !== 'bar') {      // the wedge: fat at the run's start, a needle at its end (one per run; hooks below)
+              const sideK = (r() * 2 - 1) * (p.lop || 0), cut = (r() * 2 - 1) * (p.cut || 0), tipL = last ? w * p.spikes * range(r, 0.3, 0.8) : h * 0.6;
+              const run = q.pts.slice(idx[i], idx[i + 1] + 1);
+              const poly = felt ? ribbon(run, run.map((_, k) => h * Math.max(0, (q.pr[idx[i] + k] || 0)) / prMax)) : wedge(P, Q, h, sideK, cut, tipL, prof), u = unit(sub(Q, P));      // (with a pen: along its path, at its width)
+              contours.push(toContour(cw(poly)));
+              if (first && r() < p.barbs) { const sd = r() < 0.5 ? 1 : -1, nn = [-u[1], u[0]], base = add(P, mul(u, h * 0.8)), side = mul(nn, sd * h);
+                contours.push(toContour(cw([add(base, mul(side, 0.5)), add(add(base, mul(side, 2.0)), mul(u, -h * 2.2)), add(add(base, mul(side, 0.5)), mul(u, h * 1.6))]))); }
+              continue;
+            }
             const bl = r() < p.belly ? { t: range(r, 0.3, 0.7), k: range(r, 1.2, 1.7), side: r() < 0.5 ? 1 : -1 } : null;
             const b = shard(P, Q, hs, he, first ? free() : join(hs), last ? free() : join(he), bl, r);
             contours.push(toContour(cw(b.poly)));
@@ -566,7 +626,8 @@ function TGWildFactory() {
     wildBlock: {
       name: 'Wildstyle block', in: 'shape', out: 'shape',
       hint: 'The 3D block under the shards, pushed out along one direction: outlined (only its edges, white inside) or solid, with barcode hatching on its faces',
-      params: { depth: nnum(1.6, 0, 8, 0.05), angle: nnum(108, 0, 360, 5), faces: nopt('outlined', ['outlined', 'solid']), line: nnum(0.1, 0.02, 0.6, 0.01), hatch: nnum(0.35, 0, 1, 0.05) },
+      params: { depth: nnum(2, 0, 8, 0.05), angle: nnum(78, 0, 360, 5),      // (angle: the reference's block, measured: nearly straight down)
+                faces: nopt('outlined', ['outlined', 'solid']), line: nnum(0.1, 0.02, 0.6, 0.01), hatch: nnum(0.35, 0, 1, 0.05) },
       fn: (s, p, w, seed) => {
         const a = p.angle * Math.PI / 180, d = [Math.cos(a) * p.depth * w, Math.sin(a) * p.depth * w], t = Math.max(0.001, p.line * w);
         const front = (s.contours || []).map(flatContour).filter(P => P.length >= 3 && area(P) > 0);      // the ink pieces (holes pass through)
@@ -619,9 +680,9 @@ function TGWildFactory() {
   const BN = (id, type, x, y, params) => ({ id, type, x, y, params: params || {} }), BL = (from, to) => ({ from, to });
   const BRUSHES = [{
     id: 'wildstyle', name: 'Wildstyle',
-    note: 'Wildstyle graffiti: draw each letter as a few straight bars; every bar becomes a shard with a pointed or knife-cut end, and the block is pushed out under them. Simplify: how straight the runs are. Wildstyle shards: width, spikes (how far a free end runs out), belly, hooks. Wildstyle block: depth, angle, outlined or solid, hatching.',
-    nodes: [BN('n1', 'stroke', 20, 110), BN('n2', 'simplify', 200, 110, { detail: 1.4 }), BN('n3', 'wildShards', 380, 90), BN('n4', 'wildBlock', 560, 90), BN('n5', 'output', 740, 110)],
-    links: [BL('n1', 'n2'), BL('n2', 'n3'), BL('n3', 'n4'), BL('n4', 'n5')],
+    note: 'Wildstyle graffiti: draw each letter as a few straight bars; every bar becomes a shard with a pointed or knife-cut end, and the block is pushed out under them. Wildstyle shards: detail (how straight the runs are), width (with a pen, the pressure shapes each shard), spikes (how far a free end runs out), belly, hooks. Wildstyle block: depth, angle, outlined or solid, hatching.',
+    nodes: [BN('n1', 'stroke', 20, 110), BN('n3', 'wildShards', 240, 90), BN('n4', 'wildBlock', 460, 90), BN('n5', 'output', 680, 110)],
+    links: [BL('n1', 'n3'), BL('n3', 'n4'), BL('n4', 'n5')],
   }];
 
   return { build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette, NODE_DEFS, NODE_MENU, install, BRUSHES };

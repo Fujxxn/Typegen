@@ -57,3 +57,12 @@ test('install only adds: an engine that already has a type keeps its own', () =>
   assert.strictEqual(e.NODE_DEFS.wildShards, mine);
   assert.strictEqual(e.NODE_DEFS.wildBlock, W.NODE_DEFS.wildBlock);
 });
+
+test('with a pen the shard follows the pressure: wide where pressed, thin where light', () => {
+  const pts = Array.from({ length: 11 }, (_, i) => [i * 0.5, 2]), pr = pts.map((_, i) => (i < 5 ? 2 : 0.5));
+  const r = BR.run(graph([['wildShards', { barbs: 0 }]]), [{ pts, pr }], 0.5, 7);
+  const P = poly(r.contours[0]), across = x => { const ys = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) ys.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); } return Math.max(...ys) - Math.min(...ys); };
+  assert.ok(across(1) > across(4) * 3, 'pressed ' + across(1) + ' vs light ' + across(4));
+  const even = BR.run(graph([['wildShards', { barbs: 0 }]]), [{ pts, pr: pts.map(() => 1) }], 0.5, 7);      // a mouse: the measured wedge
+  assert.ok(even.contours.length === 1 && poly(even.contours[0]).length > 30);
+});
