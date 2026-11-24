@@ -546,6 +546,8 @@
       need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
       T.setMode('lettering'); need($('#exportBtn').title === 'Export PNG', 'the lettering Export button: ' + $('#exportBtn').title);
       T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
+      need(Object.keys(WIN).every(m => modeHookIn(m, 'ownsPlainKeys') === (m === '3d')), 'ownsPlainKeys: ' + Object.keys(WIN).map(m => modeHookIn(m, 'ownsPlainKeys')));
+      need(typeof MODES.lettering.keys === 'function' && !MODES.design.keys, 'keys hooks: lettering has none or design has one');
       const sbText = c => document.querySelector('.sb-' + c).textContent;
       T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
       T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));

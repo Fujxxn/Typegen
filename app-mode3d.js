@@ -34,6 +34,7 @@ defineMode('3d', {
   exportButton: () => ({ label: 'Export', title: 'Export' }),      // (PNG or .glb: its menu)
   exportItems: () => m3dExportItems(),
   fileExports: () => m3dExportItems(),
+  ownsPlainKeys: () => true,      // (the view takes keys without Ctrl; m3dPassKey lets the app's own through)
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {

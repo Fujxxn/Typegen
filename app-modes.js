@@ -20,6 +20,9 @@ const MODE_HOOKS = {
   exportButton: { required: true, about: '() → { label, title, run? }: the top bar Export button (run: no menu)' },
   exportItems: { required: true, about: '() → the Export button\'s menu rows' },
   fileExports: { required: true, about: '() → the File menu\'s export rows' },
+  // keys (app-ui.js, app-commands.js, app-hud.js)
+  ownsPlainKeys: { fallback: () => false, about: '() → true: the mode\'s own view takes keys without Ctrl (no app shortcuts, tool pie, Switcher)' },
+  keys: { fallback: () => false, about: '(e, k) → true when the mode handled the key (first look, after text fields and focused controls)' },
 };
 function defineMode(id, hooks) {
   const m = MODES[id] || (MODES[id] = { id });

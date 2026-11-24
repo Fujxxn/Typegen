@@ -365,6 +365,7 @@ function clearLetter(L) { checkpoint(); L.strokes = []; L.paths = []; pieceChang
 const cloneInk = L => JSON.parse(JSON.stringify({ strokes: L.strokes, paths: L.paths }));
 function copyDrawing(from, to) { const c = from.strokes ? cloneInk(from) : JSON.parse(JSON.stringify(from)); to.strokes = c.strokes; to.paths = c.paths; lcache.delete(to); }
 // true: the key is dealt with here
+defineMode('lettering', { keys: (e, k) => letteringKey(e, k) });      // (its keys come first, app-ui.js keydown)
 function letteringKey(e, k) {
   const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
   if (k === 'tab') { e.preventDefault(); return true; }
