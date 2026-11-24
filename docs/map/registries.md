@@ -130,6 +130,32 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | help | Shortcuts and gestures | ? | 485 |
 | help | Typegen  |  | 488 |
 
+## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
+
+What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the current mode's hook; a required hook a mode lacks fails at boot (`modesCheck`).
+
+| hook | kind | what it gives | line |
+|---|---|---|---|
+| `windows` | required | (id) → whether the window is offered in the mode | 13 |
+| `preset` | required | () → the name of its window layout in LAYOUT_PRESETS | 14 |
+| `status` | required | () → { sel, count, countTip, pos, posTip } for the status bar | 16 |
+| `picture` | required | (scale) → Promise of the PNG blob Print, Copy picture, JPEG / WebP use | 18 |
+| `quickExport` | required | () → Ctrl E | 19 |
+| `exportButton` | required | () → { label, title, run? }: the top bar Export button (run: no menu) | 20 |
+| `exportItems` | required | () → the Export button's menu rows | 21 |
+| `fileExports` | required | () → the File menu's export rows | 22 |
+| `ownsPlainKeys` | fallback | () → true: the mode's own view takes keys without Ctrl (no app shortcuts, tool pie, Switcher) | 24 |
+| `keys` | fallback | (e, k) → true when the mode handled the key (first look, after text fields and focused controls) | 25 |
+| `menus` | fallback | (name, items) → the menu bar menu `name` as the mode shows it | 27 |
+| `canvasMenu` | required | (e) → the right-click menu on the canvas | 28 |
+
+| mode | hooks (where each is given) |
+|---|---|
+| `font` | `canvasMenu` app-ui.js:373 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:565 · `status` app-status.js:84 · `picture` `quickExport` app-essentials.js:58 |
+| `lettering` | `canvasMenu` app-ui.js:374 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:564 · `status` app-status.js:80 · `picture` `quickExport` app-essentials.js:60 |
+| `design` | `canvasMenu` app-ui.js:375 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:563 · `status` app-status.js:66 · `picture` `quickExport` app-essentials.js:59 |
+| `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `menus` `canvasMenu` `ownsPlainKeys` app-mode3d.js:25 |
+
 ## Keyboard — every key test in the app files (144 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
