@@ -2307,6 +2307,57 @@
       need(res.hit5 && res.hitLast, 'a click on a copy did not pick the layer: ' + JSON.stringify(res));
       need(!res.hitPast, 'a click past the last copy picked the layer');
       res.ok = true;
+    } else if (scene === 'volume-gizmo') {
+      // Blender's rotate and move on a 3D (Volume) layer in design mode (app-volgizmo.js): the rings drawn round it with the
+      // Move tool; dragging the X ring changes Tilt in one undo step; R, X, 45, Enter sets Tilt + 45; R, Esc puts it back;
+      // R alone is Spin (Z); G, X, 100, Enter moves the text 100 px right; R and G keep their tools without a 3D layer
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-gizmo: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume gizmo', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lg1', bg: '#ffffff', layers: [
+        { id: 'Lg1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: -6, y: -3,
+          fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { tilt: 10, turn: -20, spin: 0 } }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const l = T.design.layers[0], v = () => l.fx.stack[0].v;
+      T.setTool('move'); T.selectLayer('Lg1'); T.refresh(); await wait(150);
+      need(vgTarget() && vgTarget().l === l, 'the 3D layer is not in hand');
+      const r = cv.getBoundingClientRect(), c = vgCentre(l);
+      const ptr = (type, q, more = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: r.left + q[0], clientY: r.top + q[1], button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, ...more }));
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      // drag the X ring a quarter round the centre
+      const ring = vgRing(TGVolume.clean(v()), c, 0), i0 = ring.findIndex(p => p[2] >= 0), p0 = ring[i0];
+      ptr('pointermove', p0); await wait(20);
+      need(vgHover === 0, 'the X ring is not under the pointer: hover ' + vgHover);
+      const h0 = T.hist.length, tilt0 = v().tilt;
+      ptr('pointerdown', p0); await wait(10);
+      const ang = Math.atan2(p0[1] - c[1], p0[0] - c[0]) + 0.6;
+      ptr('pointermove', [c[0] + Math.cos(ang) * 58, c[1] + Math.sin(ang) * 58]); await wait(10);
+      ptr('pointerup', [c[0] + Math.cos(ang) * 58, c[1] + Math.sin(ang) * 58]); await wait(30);
+      res.dragTilt = [tilt0, v().tilt];
+      need(Math.abs(v().tilt - tilt0) > 15 && v().turn === -20 && v().spin === 0, 'dragging the X ring did not turn Tilt alone: ' + JSON.stringify(v()));
+      need(T.hist.length === h0 + 1, 'the drag made ' + (T.hist.length - h0) + ' undo steps');
+      // R X 45 Enter
+      const t1 = v().tilt;
+      ptr('pointermove', [c[0] + 90, c[1]]); key('r'); key('x'); key('4'); key('5'); key('Enter'); await wait(20);
+      need(Math.abs(v().tilt - (((t1 + 45 + 180) % 360 + 360) % 360 - 180)) < 1e-6, 'R X 45 did not set Tilt: ' + t1 + ' -> ' + v().tilt);
+      // R Esc puts it back; R alone turns Spin
+      const before = JSON.stringify(v());
+      key('r'); ptr('pointermove', [c[0], c[1] + 90]); await wait(10);
+      need(v().spin !== 0, 'R alone did not turn Spin');
+      key('Escape'); await wait(10);
+      need(JSON.stringify(v()) === before, 'Esc did not put it back');
+      // G X 100 Enter
+      const x0 = l.x;
+      key('g'); key('x'); key('1'); key('0'); key('0'); key('Enter'); await wait(20);
+      need(Math.abs(l.x - (x0 + 100 / Z100)) < 1e-6, 'G X 100 did not move the text 100 px: ' + x0 + ' -> ' + l.x);
+      // undo takes the move away
+      T.undo(); await wait(50);
+      need(Math.abs(T.design.layers[0].x - x0) < 1e-6, 'undo did not take the move back');
+      // without a 3D layer, R picks the Rectangle tool as before
+      T.design.layers[0].fx.stack[0].on = false; T.refresh(); await wait(20);
+      key('r'); await wait(10);
+      res.toolAfterR = T.tool;
+      need(T.tool !== 'move', 'R without a 3D layer did not reach its tool');
+      T.design.layers[0].fx.stack[0].on = true; T.setTool('move'); T.selectLayer('Lg1'); T.refresh(); await wait(100);      // (the gizmo on screen for --shots)
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;

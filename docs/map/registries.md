@@ -133,7 +133,7 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | help | Shortcuts and gestures | ? | 483 |
 | help | Typegen  |  | 486 |
 
-## Keyboard — every key test in the app files (136 lines)
+## Keyboard — every key test in the app files (143 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -265,6 +265,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `ArrowUp` | app-stack.js:444 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
 | `ArrowRight` | app-stack.js:445 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
 | `ArrowLeft` | app-stack.js:446 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
+| `escape` | app-volgizmo.js:177 | `if (k === 'escape') return vgEnd(false);` |
+| `enter` | app-volgizmo.js:178 | `if (k === 'enter') return vgEnd(true);` |
+| `x` `y` `z` | app-volgizmo.js:179 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
+| `-` | app-volgizmo.js:185 | `if (/^[0-9.]$/.test(k) \|\| (k === '-' && !VG.typed)) { VG.typed += k; return vgApply(null, e); }` |
+| `backspace` | app-volgizmo.js:186 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
+| `g` | app-volgizmo.js:192 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
+| `r` | app-volgizmo.js:194 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
 | `F11` | app-essentials.js:369 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
 | `s` | app-essentials.js:373 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
 | `s` | app-essentials.js:374 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |
@@ -273,5 +280,5 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `e` | app-essentials.js:377 | `if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);` |
 | `c` | app-essentials.js:378 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
 | `g` | app-essentials.js:379 | `if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);` |
-| `Escape` | app-pick.js:166 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
+| `Escape` | app-pick.js:167 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:390 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |

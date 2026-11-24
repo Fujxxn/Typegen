@@ -151,6 +151,7 @@ function pickClose() {
 // the hovered row's layer, outlined on the canvas (drawDesignOverlay calls this)
 function drawPickOverlay() {
   if (typeof lmodDrawSel === 'function') lmodDrawSel();      // (the selected layer's Array copies, outlined: app-layermods.js)
+  if (typeof vgDraw === 'function') vgDraw();      // (a 3D layer's rotate gizmo: app-volgizmo.js)
   const l = pickHover && layerById(pickHover.id);
   if (!l || pickEl.hidden) return;
   const b = layerBox(l);

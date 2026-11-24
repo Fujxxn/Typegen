@@ -7,14 +7,14 @@
    No app state; needs TGGrowth (outline) and TGMesh3D. */
 (function () {
 'use strict';
-const DEF = { depth: 20, bevel: 3, round: 3, tilt: 18, turn: -24, persp: 35, light: 135, height: 45, shine: 35, side: '' };
+const DEF = { depth: 20, bevel: 3, round: 3, tilt: 18, turn: -24, spin: 0, persp: 35, light: 135, height: 45, shine: 35, side: '' };
 const num = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
 // settings: depth and bevel in % of the shape's larger side, angles in degrees, persp / shine in %, side: '' = auto
 function clean(v) {
   v = v && typeof v === 'object' ? v : {};
   const hex = s => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
   return { depth: num(v.depth, 0, 200, DEF.depth), bevel: num(v.bevel, 0, 50, DEF.bevel), round: Math.round(num(v.round, 0, 8, DEF.round)),
-    tilt: num(v.tilt, -89, 89, DEF.tilt), turn: num(v.turn, -89, 89, DEF.turn), persp: num(v.persp, 0, 100, DEF.persp),
+    tilt: num(v.tilt, -180, 180, DEF.tilt), turn: num(v.turn, -180, 180, DEF.turn), spin: num(v.spin, -180, 180, DEF.spin), persp: num(v.persp, 0, 100, DEF.persp),
     light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '' };
 }
 
@@ -225,19 +225,26 @@ function autoSide(face, w, h) {
   const c = [r, g, b].map(x => x / n / 255), lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
   return lum < 0.32 ? c.map(x => x + (0.3 - lum * 0.6)) : c.map(x => x * 0.62);
 }
-// The mesh turned (tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
+// The turn of a Volume as a function on vectors (x right, y up, z toward the viewer): spin about z, then tilt about x,
+// then turn about y, each right-handed, as Blender's XYZ Euler with the axes renamed; its gizmo (app-volgizmo.js) draws
+// its rings with the same turn
+function orient(opts) {
+  const o = clean(opts), r = d => d * Math.PI / 180, cs = Math.cos(r(o.spin)), ss = Math.sin(r(o.spin));
+  const ct = Math.cos(r(o.tilt)), st = Math.sin(r(o.tilt)), cu = Math.cos(r(o.turn)), su = Math.sin(r(o.turn));
+  return (x, y, z) => { const x1 = x * cs - y * ss, y1 = x * ss + y * cs, y2 = y1 * ct - z * st, z2 = y1 * st + z * ct; return [x1 * cu + z2 * su, y2, -x1 * su + z2 * cu]; };
+}
+// The mesh turned (spin about z, tilt about x, then turn about y, round the middle of its depth) and seen with perspective whose
 // strength is persp; the front face at no turn lands exactly on the crop. Returns { canvas, ox, oy } or null (no WebGL2).
 function render(m, face, w, h, opts, most = 8192, size = 0) {
   if (!m || !setup()) return null;
   const o = clean(opts), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2;
-  const tx = o.tilt * Math.PI / 180, ty = o.turn * Math.PI / 180, ct = Math.cos(tx), st = Math.sin(tx), cu = Math.cos(ty), su = Math.sin(ty);
   const dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2)), N = m.pos.length / 3;
   const P = new Float32Array(N * 3), Nr = new Float32Array(N * 3), UV = new Float32Array(N * 2), F = new Float32Array(N);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  const turn = (x, y, z) => { const y2 = y * ct - z * st, z2 = y * st + z * ct; return [x * cu + z2 * su, y2, -x * su + z2 * cu]; };
+  const turn = orient(o);
   for (let i = 0; i < N; i++) {
     const x = m.pos[i * 3] - cx, y = m.pos[i * 3 + 1] - cy, z = m.pos[i * 3 + 2];
-    const [X, Y, Z] = turn(x, y, z), s = dist / (dist - (Z - m.front));
+    const [X, Y, Z] = turn(x, y, z), s = dist / Math.max(dist * 0.2, dist - (Z - m.front));      // (turned right round, the back may come nearer than the camera: held off)
     const sx = cx + X * s, sy = -(cy + Y * s);      // (screen: y down)
     P[i * 3] = sx; P[i * 3 + 1] = sy; P[i * 3 + 2] = Z;
     const nn = turn(m.nrm[i * 3], m.nrm[i * 3 + 1], m.nrm[i * 3 + 2]);
@@ -295,6 +302,6 @@ function render(m, face, w, h, opts, most = 8192, size = 0) {
   return { canvas: out, ox: ox * k, oy: oy * k, k };
 }
 
-const TGVolume = { DEF, clean, mesh, render, available: () => !!setup() };
+const TGVolume = { DEF, clean, mesh, render, orient, available: () => !!setup() };
 if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
 })();

@@ -13,8 +13,14 @@ function ring() {
 test('clean keeps settings in range and fills defaults', () => {
   assert.deepStrictEqual(V.clean(), V.clean(V.DEF));
   const c = V.clean({ depth: 999, tilt: -500, round: 2.6, side: '#ABCDEF', shine: 'x' });
-  assert.strictEqual(c.depth, 200); assert.strictEqual(c.tilt, -89); assert.strictEqual(c.round, 3); assert.strictEqual(c.side, '#abcdef'); assert.strictEqual(c.shine, V.DEF.shine);
+  assert.strictEqual(c.depth, 200); assert.strictEqual(c.tilt, -180); assert.strictEqual(c.round, 3); assert.strictEqual(c.side, '#abcdef'); assert.strictEqual(c.shine, V.DEF.shine);
   assert.strictEqual(V.clean({ side: 'red' }).side, '');
+});
+test('orient: spin, tilt, turn are right-handed turns about z, x, y (x right, y up, z toward you)', () => {
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  assert.ok(near(V.orient({ spin: 90, tilt: 0, turn: 0 })(1, 0, 0), [0, 1, 0]));
+  assert.ok(near(V.orient({ spin: 0, tilt: 90, turn: 0 })(0, 1, 0), [0, 0, 1]));
+  assert.ok(near(V.orient({ spin: 0, tilt: 0, turn: 90 })(0, 0, 1), [1, 0, 0]));
 });
 test('mesh: extruded to the asked depth, the front face on the crop, the hole kept', () => {
   const { a, w, h } = ring(), m = V.mesh(a, w, h, { depth: 20, bevel: 3, round: 2 });
