@@ -27,7 +27,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 300 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `volume.js` | 307 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 201 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
@@ -84,7 +84,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 668 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 478 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
-| `app-volume.js` | 101 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
+| `app-volume.js` | 102 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-layermods.js` | 250 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-essentials.js` | 380 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 167 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
@@ -226,7 +226,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### volume.js
 
 - 21–181  the mesh  _(161 lines)_
-- 182–300  WebGL2  _(119 lines)_
+- 182–307  WebGL2  _(126 lines)_
 
 ### model-io.js
 
@@ -654,8 +654,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-volume.js
 
-- 13–81  the Volume modifier  _(69 lines)_
-- 82–101  the typeface's Volume  _(20 lines)_
+- 13–82  the Volume modifier  _(70 lines)_
+- 83–102  the typeface's Volume  _(20 lines)_
 
 ### app-layermods.js
 

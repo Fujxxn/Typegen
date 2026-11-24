@@ -656,8 +656,10 @@ cv.addEventListener('wheel', e => {
     toast('Thickness ' + ui.brushW.toFixed(2));
   } else if (e.ctrlKey || e.metaKey) {
     const p = gpos(e);
+    fxViewMoved();                     // (the view is moving: effects show their last result until it settles, app-fx.js)
     wheelZoom(e, [p.sx, p.sy]);
   } else {
+    fxViewMoved();
     view.user = true;
     view.x -= e.deltaX; view.y -= e.deltaY;
     draw();
@@ -762,6 +764,7 @@ function zoomDragMove(e) {
   const dx = e.clientX - drag.cx;
   if (Math.abs(dx) > 3) drag.moved = true;
   if (!drag.moved) return;
+  fxViewMoved();
   const z = clamp(drag.z0 * Math.exp(dx * 0.008), zoomMin(), zoomMax()), k = z / view.z;
   view.user = true;
   view.x = drag.sx - (drag.sx - view.x) * k;
@@ -771,7 +774,7 @@ function zoomDragMove(e) {
   drawSoon();
 }
 function zoomDragEnd(d) {
-  if (!d.moved) zoomStep(d.out ? -1 : 1, [d.sx, d.sy]); else draw();
+  if (!d.moved) zoomStep(d.out ? -1 : 1, [d.sx, d.sy]); else { fxViewSettle(); draw(); }      // (fxViewSettle: the sharp effects now, app-fx.js)
   cv.style.cursor = zoomKey ? 'zoom-in' : '';
 }
 

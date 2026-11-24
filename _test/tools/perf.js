@@ -88,6 +88,41 @@ const SCENARIOS = {
     t0 = performance.now(); draw(); out.paintAfterUndo = ms(t0);
     out.histChars = hist.reduce((n, s) => n + s.length, 0);
     return out;`,
+  // a few very heavy layers: a word repeated 14 times by an Array and given Volume (the volume-row scene), a word with a
+  // 40-copy Array and Layer Style (glow, bevel, shadow), and a big picture. Times the wheel zooming in and out (Ctrl +
+  // wheel on the canvas) and panning (plain wheel), each step's paint (worst and mean), and how long after the last step
+  // the sharp picture is on screen; then checks that what settles is the same as a paint from nothing kept.
+  heavy: `
+    const out = {};
+    const pic = document.createElement('canvas'); pic.width = 3000; pic.height = 2000;
+    { const g = pic.getContext('2d'), gr = g.createLinearGradient(0, 0, 3000, 2000); gr.addColorStop(0, '#2a6'); gr.addColorStop(1, '#a26'); g.fillStyle = gr; g.fillRect(0, 0, 3000, 2000); }
+    const proj = { app: 'typegen', version: 1, name: 'heavy', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lh1', bg: '#e6e6e6', layers: [
+      { id: 'Lh1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+        fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 14 } }, { type: 'volume', on: true }] } },
+      { id: 'Lh2', kind: 'text', name: 'Row', visible: true, locked: false, opacity: 1, text: 'go', color: '#2040ff', family: 'Inter, system-ui, sans-serif', size: 2, weight: 700, x: -30, y: 4,
+        fx: { element: [], layer: [{ type: 'outerGlow', on: true }, { type: 'bevel', on: true }, { type: 'dropShadow', on: true }], stack: [{ type: 'array', on: true, v: { count: 40 } }] } }] } };
+    await T.openProject(JSON.stringify(proj)); await idle(300);
+    T.selectLayer('Lh1'); T.refresh();
+    const fxPending = () => typeof fxSettlePending === 'function' && fxSettlePending();      // (a sharp paint still to come after a zoom or pan)
+    await idle(1000);
+    view.z = 30; view.x = cw / 2; view.y = chh / 2; draw(); await idle(400); draw(); await frame();
+    const r = cv.getBoundingClientRect(), wh = (dy, ctrl) => cv.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, ctrlKey: ctrl, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    const steps = async (n, f) => { const ts = []; for (let i = 0; i < n; i++) { const t0 = performance.now(); f(i); ts.push(performance.now() - t0); await frame(); } return ts; };
+    const sum = ts => ({ worst: +Math.max(...ts).toFixed(1), mean: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1) });
+    let t0 = performance.now(); draw(); out.paint = ms(t0);
+    const zin = sum(await steps(8, () => wh(-100, true))); out.zoomInWorst = zin.worst; out.zoomInMean = zin.mean;
+    const px = () => ctx.getImageData(0, 0, cv.width, cv.height).data, before = px();
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterZoomIn = ms(t0);
+    { const after = px(); let n = 0, m = 0; for (let i = 0; i < after.length; i += 4) { const d = Math.abs(after[i] - before[i]) + Math.abs(after[i + 1] - before[i + 1]) + Math.abs(after[i + 2] - before[i + 2]); if (d > 30) m++; if (d > 150) n++; }
+      out.standInVsSharp = (100 * m / (after.length / 4)).toFixed(2) + '% px differ, ' + (100 * n / (after.length / 4)).toFixed(2) + '% a lot'; }      // (the shown-meanwhile result lines up with the sharp one: blurrier, not moved)
+    const zout = sum(await steps(12, () => wh(100, true))); out.zoomOutWorst = zout.worst; out.zoomOutMean = zout.mean;
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterZoomOut = ms(t0);
+    const pan = sum(await steps(20, i => wh(i < 10 ? 60 : -60, false))); out.panWorst = pan.worst; out.panMean = pan.mean;
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterPan = ms(t0);
+    await idle(300); draw();
+    const hash = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
+    const settled = hash(); FX_CACHE.clear(); FX_CHAIN.clear(); fxCachePx = 0; draw(); out.settledSameAsFresh = String(settled === hash());
+    return out;`,
   // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
   // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
   warm: `

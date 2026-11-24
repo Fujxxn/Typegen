@@ -36,6 +36,26 @@ document.addEventListener('input', e => {
 document.addEventListener('input', () => { drawDefer = false; });
 document.addEventListener('change', e => { if (fxLiveField(e.target)) fxLiveSettle(220); }, true);      // (keys held on a slider: one full paint when they stop)
 for (const ev of ['pointerup', 'keyup']) document.addEventListener(ev, () => fxLiveSettle(220));
+/* ----- view moves: while the wheel zooms or the view pans, the last result is shown scaled and moved, sharp once it settles ----- */
+// A zoom step changes every key (styles are worked out at screen size), and a Volume, a long Array or a Material can take
+// hundreds of ms a pass. So while the view moves (fxViewMoved: the wheel, a pan or Z drag) a layer whose result is not kept
+// for the new zoom shows its last finished one (FX_LAST: kept relative to the layer's origin in device px, so it only
+// needs scaling by the zoom ratio) and nothing is worked out; FX_SETTLE_MS after the last move the sharp results are
+// worked out, one paint at a time: a paint stops starting new passes once it has used FX_FRAME_MS (a layer already started
+// is finished) and asks for another frame, so a design of many heavy layers sharpens layer by layer. Only the editor
+// canvas does this: exports, thumbnails and every other target always work out exact results.
+const fxView = { on: false, stale: false, timer: 0, frameEnd: 0 }, FX_SETTLE_MS = 150, FX_FRAME_MS = 12;
+const FX_LAST = new Map();      // layer id + scopes + extraKey -> { e: entry, k, n: the turn, sig: what it shows }; newest last
+function fxViewSettle() {
+  clearTimeout(fxView.timer);
+  if (typeof drag !== 'undefined' && drag && (drag.k === 'pan' || drag.k === 'zoom')) { fxView.timer = setTimeout(fxViewSettle, FX_SETTLE_MS); return; }      // (a hand still on the view)
+  fxView.on = false;
+  if (fxView.stale) drawSoon();
+}
+function fxViewMoved() { if (!designing()) return; fxView.on = true; clearTimeout(fxView.timer); fxView.timer = setTimeout(fxViewSettle, FX_SETTLE_MS); }
+const fxFrameStart = () => { fxView.stale = false; fxView.frameEnd = performance.now() + FX_FRAME_MS; };
+const fxSettlePending = () => fxView.on || fxView.stale;
+const fxTurnOf = (t, k) => [t.a, t.b, t.c, t.d].map(v => Math.round(v / k * 1000) / 1000).join(',');
 let fxCachePx = 0;
 const fxScratch = document.createElement('canvas');
 const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
@@ -167,6 +187,20 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   const put = e => { if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
   const hit = !forExport && FX_CACHE.get(key);
   if (hit) { fxStats.hits++; FX_CACHE.delete(key); FX_CACHE.set(key, hit); put(hit); return false; }
+  // the view is moving (or this paint has used its time): the last finished result, scaled by the zoom since, if it shows
+  // the same thing at the same turn
+  const main = !forExport && typeof cv !== 'undefined' && c.canvas === cv, lastId = main ? l.id + '|' + scopes.join('+') + '|' + extraKey : '';
+  const sig = main ? fxCacheKey(l, scopes.join('+'), 1, null, '') + '|' + fill : '';
+  if (main && (fxView.on || performance.now() > fxView.frameEnd)) {
+    const old = FX_LAST.get(lastId);
+    if (old && old.sig === sig && old.n === fxTurnOf(t, k)) {
+      const r = k / old.k, e = old.e;
+      put({ cv: e.cv, x: e.x * r, y: e.y * r, w: e.w * r, h: e.h * r });
+      fxView.stale = true;
+      if (!fxView.on) drawSoon();      // (settling: the next frame carries on)
+      return false;
+    }
+  }
   fxStats.misses++;
   // a value being dragged: worked out on fewer pixels (fxLive.budget, fitted to the time it took), not kept; full size on release
   const live = !forExport && fxLive.on && W * H * s * s > fxLive.budget, t0 = live ? performance.now() : 0;
@@ -225,6 +259,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
   if (keep && !moving) fxChainPut(chainId, { base, first, steps });
   if (live) fxLiveFit(performance.now() - t0);
   else if (keep && !moving && !later) fxCachePut(key, entry);      // (mid-drag results are used, not kept)
+  if (main && !live && !moving && !later && entry.cv) { FX_LAST.delete(lastId); FX_LAST.set(lastId, { e: entry, k, n: fxTurnOf(t, k), sig }); while (FX_LAST.size > 48) FX_LAST.delete(FX_LAST.keys().next().value); }
   if (sW * sH > 8e6) { fxScratch.width = 1; fxScratch.height = 1; }      // (a big scratch is let go at once)
   put(entry);
   return moving;

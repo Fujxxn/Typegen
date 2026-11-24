@@ -442,7 +442,7 @@ function matImage(l) {
   return e && e.key === key && e.canvas ? e : null;
 }
 function runDesignMat() {
-  if (drag) { matTimerD = setTimeout(runDesignMat, 200); return; }
+  if (drag || fxView.on) { matTimerD = setTimeout(runDesignMat, 200); return; }      // (never mid-drag, nor while the view zooms or pans: app-fx.js)
   for (const l of matQueue) if (matOn(l)) matCache.set(l, renderLayerMat(l));
   matQueue.clear();
   draw();

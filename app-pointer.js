@@ -603,6 +603,7 @@ cv.addEventListener('pointermove', e => {
   }
   switch (drag.k) {
     case 'pan':
+      fxViewMoved();
       view.user = true;
       view.x = drag.vx + e.clientX - drag.sx;
       view.y = drag.vy + e.clientY - drag.sy;
