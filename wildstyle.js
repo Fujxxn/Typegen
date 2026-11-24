@@ -381,7 +381,7 @@ function TGWildFactory() {
   // round each face), bottom / side (block faces), sideEdge, hatch, cut, rim (a band round the whole silhouette) with
   // rimLine (a line round that band), halo, swoosh. All widths in em. A role left out is not drawn.
   const PALETTES = {
-    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.005, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
+    ink: { fill: '#000000', slab: '#000000', edge: '#ffffff', edgeW: 0.009, bottom: '#ffffff', side: '#c8c8c8', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#000000', hatchW: 0.003, cut: '#ffffff', cutW: 0.006, rim: '#ffffff', rimW: 0.02, rimLine: '#000000', rimLineW: 0.005, halo: '#000000', haloW: 0.014 },
     acid: { fill: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, slab: { grad: ['#14f0f0', '#c8ff3c'], angle: 80 }, bottom: '#1e2a66', side: '#9aa6ea', hatch: '#1e2a66', hatchW: 0.004, cut: '#000000', cutW: 0.011, halo: '#000000', haloW: 0.02, swoosh: '#000000' },
     chrome: { fill: '#ffffff', slab: '#ffffff', edge: '#000000', edgeW: 0.007, bottom: '#000000', side: '#5a5a5a', sideEdge: '#000000', sideEdgeW: 0.004, hatch: '#ffffff', hatchW: 0.003, cut: '#000000', cutW: 0.004, halo: '#000000', haloW: 0.014 },
   };
@@ -424,7 +424,15 @@ function TGWildFactory() {
       if (fill) out.push({ t: 'fill', polys: [p], paint: fill });
       if (pal.edge) out.push({ t: 'stroke', polys: [p], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
     };
-    if (pc.plane) { polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); }); polys.forEach(face); }
+    if (pc.plane) {
+      polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); });
+      // shards that only touch (pieces of one shape drawn side by side) are one shape: their edges first, then their
+      // fills, so no white line runs between them; a shard that really overlaps the ones before it is parted by its edge
+      for (const grp of weldGroups(polys)) {
+        if (pal.edge) for (const i of grp) out.push({ t: 'stroke', polys: [polys[i]], w: pal.edgeW || 0.006, color: pal.edge, miter: 3 });
+        if (fill) for (const i of grp) out.push({ t: 'fill', polys: [polys[i]], paint: fill });
+      }
+    }
     else polys.forEach((p, i) => { const it = g && g.items[i]; if (it) block(it); face(p); });
   }
   // The lines that draw a block: each side face's back edge, and an upright edge only where the run of side faces
@@ -438,6 +446,26 @@ function TGWildFactory() {
       if (!on.has((s.i + 1) % s.n)) segs.push([B, B2]);
     }
     return segs;
+  }
+  // Shards that only touch, as groups of indices in painting order: a shard is welded to the one drawn just before it when
+  // their hulls meet but share less than an eighth of the smaller one's area (side by side, not one over the other), so a
+  // shape built from several strokes in a row is one shape, and a shape drawn later is parted from older ones.
+  function weldGroups(polys) {
+    const n = polys.length, H = polys.map(P => hull(P)), A = H.map(h => Math.abs(area(h))), B = H.map(h => boundsOf([h]));
+    const up = polys.map((_, i) => i), root = i => (up[i] === i ? i : (up[i] = root(up[i])));
+    const eps = Math.max(1e-4, 0.004);
+    for (let i = 0; i + 1 < n; i++) { const j = i + 1;
+      const a = B[i], b = B[j];
+      if (a[0] > b[2] + eps || b[0] > a[2] + eps || a[1] > b[3] + eps || b[1] > a[3] + eps) continue;
+      if (!A[i] || !A[j]) continue;
+      const meet = clipTo(grow(H[i], eps), H[j]);
+      if (meet.length < 3) continue;
+      const share = clipTo(H[i], H[j]), ov = share.length >= 3 ? Math.abs(area(share)) : 0;
+      if (ov < Math.min(A[i], A[j]) / 8) up[root(j)] = root(i);
+    }
+    const groups = [];
+    for (let i = 0; i < n; i++) { if (i && root(i) === root(i - 1)) groups[groups.length - 1].push(i); else groups.push([i]); }
+    return groups;
   }
   // A palette gradient laid across the piece's bounds.
   function gradIn(paint, b) {
@@ -700,7 +728,7 @@ function TGWildFactory() {
             if (p.shape !== 'bar') {      // the wedge: fat at the run's start, a needle at its end (one per run; hooks below)
               const sideK = (r() * 2 - 1) * (p.lop || 0), cut = (r() * 2 - 1) * (p.cut || 0), tipL = last ? w * p.spikes * range(r, 0.3, 0.8) : h * 0.6;
               const run = q.pts.slice(idx[i], idx[i + 1] + 1), runPr = run.map((_, k) => Math.max(0, (q.pr && q.pr[idx[i] + k]) || 1));
-              const poly = blade(run, runPr, h, Math.round(p.detail * 3), felt ? 0 : tipL, felt);      // (the blade along what was drawn)
+              const poly = blade(run, runPr, h, felt ? Math.round(p.detail * 0.7) : Math.round(p.detail * 3), felt ? 0 : tipL, felt);      // (the blade along what was drawn; a pen's line is trusted more: barely smoothed, so its corners stay sharp)
               if (!poly) continue;
               const u = unit(sub(run[Math.min(run.length - 1, 3)], run[0]));
               if (p.part > 0 && faces.length) contours.push(...parting(poly, faces, p.part * w));      // (the line first: B's face goes over it below)

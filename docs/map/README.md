@@ -20,9 +20,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 9527 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
-| `wildstyle.js` | 791 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
+| `wildstyle.js` | 819 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
+| `ribwork.js` | 772 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
-| `locks.js` | 759 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `locks.js` | 762 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
@@ -58,14 +59,14 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 743 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 805 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 926 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 924 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 688 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
-| `app-panels.js` | 629 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
+| `app-panels.js` | 632 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 343 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 634 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 973 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
-| `app-pvwork.js` | 221 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
+| `app-pvwork.js` | 223 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1192 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 406 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 772 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
@@ -181,9 +182,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 53–96  letters as stroke lines  _(44 lines)_
   - 97–378  stages: each adds one part of the piece  _(282 lines)_
   - 379–388  palettes: one colour per role  _(10 lines)_
-  - 389–461  passes: piece + palette → draw ops  _(73 lines)_
-  - 462–514  output: canvas and SVG  _(53 lines)_
-  - 515–791  brush nodes: the Wildstyle brush  _(277 lines)_
+  - 389–489  passes: piece + palette → draw ops  _(101 lines)_
+  - 490–542  output: canvas and SVG  _(53 lines)_
+  - 543–819  brush nodes: the Wildstyle brush  _(277 lines)_
+
+### ribwork.js
+
+- 517–686  Typegen side: Ribwork's painting as ink  _(170 lines)_
+- 687–772  the brush node and the Ribcage routing  _(86 lines)_
 
 ### rib-gpu.js
 
@@ -192,12 +198,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### locks.js
 
-  - 142–232  lock keys  _(91 lines)_
-  - 233–362  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
-  - 363–532  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
-  - 533–595  the lock table  _(63 lines)_
-  - 596–665  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
-  - 666–759  project files  _(94 lines)_
+  - 145–235  lock keys  _(91 lines)_
+  - 236–365  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
+  - 366–535  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
+  - 536–598  the lock table  _(63 lines)_
+  - 599–668  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
+  - 669–762  project files  _(94 lines)_
 
 ### cam3d.js
 
@@ -419,21 +425,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–926  UI wiring  _(921 lines)_
+- 6–924  UI wiring  _(919 lines)_
   - 20–88  tools  _(69 lines)_
   - 89–207  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
-  - 208–278  toolbar: tap to select, hold or right-click for the rest  _(71 lines)_
-  - 279–365  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
-  - 366–398  right-click on the canvas: everything you can do to this glyph  _(33 lines)_
-  - 399–427  main menu  _(29 lines)_
-  - 428–536  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(109 lines)_
-  - 537–552  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 553–602  style panel  _(50 lines)_
-  - 603–644  project files  _(42 lines)_
-  - 645–664  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 665–740  import an existing font as editable outlines  _(76 lines)_
-  - 741–769  add character dialog  _(29 lines)_
-  - 770–926  keyboard  _(157 lines)_
+  - 208–276  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
+  - 277–363  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
+  - 364–396  right-click on the canvas: everything you can do to this glyph  _(33 lines)_
+  - 397–425  main menu  _(29 lines)_
+  - 426–534  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(109 lines)_
+  - 535–550  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 551–600  style panel  _(50 lines)_
+  - 601–642  project files  _(42 lines)_
+  - 643–662  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 663–738  import an existing font as editable outlines  _(76 lines)_
+  - 739–767  add character dialog  _(29 lines)_
+  - 768–924  keyboard  _(157 lines)_
 
 ### app-dock.js
 
@@ -457,8 +463,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 6–28  circuit elements: picked on the brush status strip  _(23 lines)_
   - 29–77  ironwork elements: picked on the brush status strip  _(49 lines)_
   - 78–184  Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher)  _(107 lines)_
-  - 185–520  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(336 lines)_
-  - 521–629  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
+  - 185–523  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(339 lines)_
+  - 524–632  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
 
 ### app-prefs.js
 
@@ -487,8 +493,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pvwork.js
 
-- 23–80  the worker's side (this function's text is the worker)  _(58 lines)_
-- 81–221  the page's side  _(141 lines)_
+- 23–81  the worker's side (this function's text is the worker)  _(59 lines)_
+- 82–223  the page's side  _(142 lines)_
 
 ### app-design.js
 
