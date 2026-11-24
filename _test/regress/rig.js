@@ -539,6 +539,13 @@
       for (const [m, ids] of Object.entries(WIN)) for (const id of PANEL_IDS) need(winAvailableIn(id, m) === (ids.includes(id) || (m !== '3d' && !DESIGN_ONLY.has(id) && id !== 'material')), `window ${id} in ${m}: ${winAvailableIn(id, m)}`);
       need(modeHookIn('3d', 'preset') === '3D' && LAYOUT_PRESETS[modeHookIn('lettering', 'preset')], 'presets wrong');
       for (const m of Object.keys(WIN)) { const st = modeHookIn(m, 'status'); need(st && typeof st.sel === 'string' && st.sel, `status in ${m}: ` + JSON.stringify(st)); }
+      for (const m of Object.keys(WIN)) {
+        const b = modeHookIn(m, 'exportButton'), fx = modeHookIn(m, 'fileExports'), ex = modeHookIn(m, 'exportItems');
+        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
+      }
+      need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
+      T.setMode('lettering'); need($('#exportBtn').title === 'Export PNG', 'the lettering Export button: ' + $('#exportBtn').title);
+      T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
       const sbText = c => document.querySelector('.sb-' + c).textContent;
       T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
       T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));

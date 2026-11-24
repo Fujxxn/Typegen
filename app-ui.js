@@ -438,9 +438,7 @@ function menuItems(name) {
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       ...essentialsMenu('fileSave'),      // save as, snapshots (app-essentials.js)
       'sep',
-      font.mode !== 'font' ? { label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) } : { label: 'Export font (.otf)', kbd: 'Ctrl E', run: exportFont },
-      { label: font.mode === 'font' ? 'Export preview text as SVG' : 'Export SVG', run: exportSVG },
-      font.mode === 'font' && { label: 'Export this glyph as SVG', run: exportGlyphSVG },
+      ...modeHook('fileExports'),      // the mode's own exports (app-modes.js)
       ...essentialsMenu('fileExport'),
     ],
     edit: () => [
@@ -509,7 +507,7 @@ $$('#menuBar [data-menu]').forEach(b => {
 });
 
 $('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget); };
-$('#exportBtn').onclick = e => { if (font.mode === 'font') exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
+$('#exportBtn').onclick = e => { const b = modeHook('exportButton'); if (b.run) b.run(); else if (!justClosed('export')) exportMenu(e.currentTarget); };      // (the mode's Export button: a run, or its menu)
 $('#help').onclick = () => toggleHelp(false);
 function syncUndo() { $('#dUndo').disabled = !hist.length; $('#dRedo').disabled = !fut.length; }      // (the menu reads the history when it opens)
 // design mode's buttons on the bottom bar

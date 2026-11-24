@@ -553,9 +553,23 @@ function exportPNG(scale) {
     toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
   }, 'image/png');
 }
+// what each mode exports (app-modes.js): the top bar's Export button (exportButton: a run means no menu), its menu
+// (exportItems) and the File menu's rows (fileExports); 3D's in app-mode3d.js
+{
+  const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
+  const pngFile = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) }, { label: 'Export SVG', run: exportSVG }];
+  const pngButton = () => ({ label: 'Export PNG', title: 'Export PNG' });
+  defineMode('design', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  defineMode('font', {
+    exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),
+    exportItems: () => [{ label: 'Font (.otf)', run: exportFont }, { label: 'Preview text as SVG', run: exportSVG }],
+    fileExports: () => [{ label: 'Export font (.otf)', kbd: 'Ctrl E', run: exportFont }, { label: 'Export preview text as SVG', run: exportSVG }, { label: 'Export this glyph as SVG', run: exportGlyphSVG }],
+  });
+}
 function exportMenu(anchor) {
   const r = anchor.getBoundingClientRect();
-  openPop([...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }], r.left, r.bottom + 6, false, 'export');
+  openPop(modeHook('exportItems'), r.left, r.bottom + 6, false, 'export');
 }
 
 /* ----- switching modes, loading ----- */
@@ -587,9 +601,10 @@ function syncMode() {
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
   $('#wordChip').hidden = !on;
-  $('#exportBtn').title = on || des ? 'Export PNG' : 'Export font (.otf)';      // (an icon: the word is its tooltip)
-  $('#exportBtn').setAttribute('aria-label', $('#exportBtn').title);
-  $('#exportBtn').dataset.label = on || des ? 'Export PNG' : 'Export';
+  const eb = modeHook('exportButton');      // (an icon: the word is its tooltip)
+  $('#exportBtn').title = eb.title;
+  $('#exportBtn').setAttribute('aria-label', eb.title);
+  $('#exportBtn').dataset.label = eb.label;
   syncDesignBar();
   renderLayers();
   syncWord(); syncMaterial();

@@ -14,6 +14,12 @@ const MODE_HOOKS = {
   preset: { required: true, about: '() → the name of its window layout in LAYOUT_PRESETS' },
   // status bar (app-status.js)
   status: { required: true, about: '() → { sel, count, countTip, pos, posTip } for the status bar' },
+  // export, print, copy picture (app-lettering.js, app-essentials.js; the Export button in app-ui.js)
+  picture: { required: true, about: '(scale) → Promise of the PNG blob Print, Copy picture, JPEG / WebP use' },
+  quickExport: { required: true, about: '() → Ctrl E' },
+  exportButton: { required: true, about: '() → { label, title, run? }: the top bar Export button (run: no menu)' },
+  exportItems: { required: true, about: '() → the Export button\'s menu rows' },
+  fileExports: { required: true, about: '() → the File menu\'s export rows' },
 };
 function defineMode(id, hooks) {
   const m = MODES[id] || (MODES[id] = { id });

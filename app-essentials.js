@@ -45,22 +45,20 @@ let essGrab = null;                    // { resolve } while a picture is being c
   };
   toast = function (msg, ms) { if (essGrab && /^Exported/.test(msg)) return; return toast0.call(this, msg, ms); };
 }
-// The picture this mode exports, as a PNG blob: font mode gives the glyph sheet, the others their PNG export at 2x.
-function essPicture(scale = 2) {
-  if (in3d()) {                        // the 3D mode: its picture (app-mode3d.js), for Print and Copy picture
-    const c = m3dPicture(scale);
-    return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Nothing to show: the 3D scene is empty'));
-  }
-  if (!designing() && !lettering()) {
-    const c = essGlyphSheet();
-    return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Draw at least one glyph first'));
-  }
+// The picture this mode exports, as a PNG blob (Print, Copy picture, JPEG / WebP): each mode's `picture` hook
+// (app-modes.js). Font mode gives the glyph sheet, Design and Lettering their PNG export at 2x, 3D its own (app-mode3d.js).
+const essCanvasBlob = (c, empty) => c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error(empty));
+function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   return new Promise((resolve, reject) => {
     essGrab = { resolve };
     try { exportPNG(scale); } catch (err) { essGrab = null; return reject(err); }
     setTimeout(() => { if (essGrab) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
   });
 }
+defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
+defineMode('design', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
+defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
+function essPicture(scale = 2) { return modeHook('picture', scale); }
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
 
 /* ----- 3 Save as ----- */
@@ -74,7 +72,7 @@ function essSaveAs() {
 }
 
 /* ----- 6-8 exports ----- */
-function essQuickExport() { return designing() || lettering() ? exportPNG(2) : exportFont(); }
+function essQuickExport() { return modeHook('quickExport'); }      // Ctrl E: each mode's `quickExport` hook
 async function essExportAs(type, ext) {
   try {
     const img = await essBlobImage(await essPicture(2));

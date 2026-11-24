@@ -29,6 +29,11 @@ defineMode('3d', {
     const n = font.scene3d ? font.scene3d.objects.length : 0, s = F3D ? F3D.sel.size : 0;
     return { sel: `3D · ${n} object${n === 1 ? '' : 's'}` + (s ? ` · ${s} selected` : ''), count: '', pos: '' };
   },
+  picture: scale => essCanvasBlob(m3dPicture(scale), 'Nothing to show: the 3D scene is empty'),      // (Print, Copy picture)
+  quickExport: () => m3dExportPNG(),
+  exportButton: () => ({ label: 'Export', title: 'Export' }),      // (PNG or .glb: its menu)
+  exportItems: () => m3dExportItems(),
+  fileExports: () => m3dExportItems(),
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
@@ -36,7 +41,6 @@ function m3dSync() {
   syncOptRoom();                       // (the options bar's row: the view's in the mode, the tool options' out of it)
   if (in3d() && !m3dOn()) m3dEnter();
   else if (!in3d() && m3dOn()) m3dLeave();
-  if (in3d()) { const eb = $('#exportBtn'); eb.title = 'Export'; eb.setAttribute('aria-label', 'Export'); eb.dataset.label = 'Export'; }      // (PNG or .glb: m3dExportItems)
 }
 // the canvas under the view: Typegen's canvas colour, nothing of the design
 function m3dDraw() {
@@ -95,14 +99,6 @@ const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore
     }
     return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
   };
-  const baseExport = exportMenu;
-  exportMenu = function (anchor) {
-    if (!in3d()) return baseExport(anchor);
-    const r = anchor.getBoundingClientRect();
-    openPop(m3dExportItems(), r.left, r.bottom + 6, false, 'export');
-  };
-  const baseQuick = essQuickExport;
-  essQuickExport = function () { return in3d() ? m3dExportPNG() : baseQuick(); };
 }
 // keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
 // save as, snapshot, full screen; everything else stays the view's
