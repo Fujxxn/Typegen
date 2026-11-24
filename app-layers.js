@@ -393,7 +393,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask']];      // (effects: the Layer Style window, app-fx.js)
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
-const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); } };
+const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
 const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }

@@ -115,6 +115,7 @@ function cuePaint() {
   const over = CUE.over && layerById(CUE.over);
   if (over && over.visible && !drag) outline(over, CUE_BLUE, 2);
   if (CUE.row && !drag) for (const id of CUE.row.slice(0, 80)) { const l = layerById(id); if (l) outline(l, l.visible ? CUE_BLUE : 'rgba(13, 153, 255, 0.6)', 2, l.visible ? null : [5, 4]); }
+  cueToolPaint(g, X, Y, outline);       // what the tool in hand points at (app-cues-tools.js)
   // a lasso about to close: its first point ringed
   if (PLY && cueClosing()) { const q = PLY.pts[0]; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 8, 0, Math.PI * 2); g.lineWidth = 2; g.strokeStyle = CUE_GREEN; g.fillStyle = 'rgba(46, 204, 113, 0.3)'; g.fill(); g.stroke(); }
   // what is being worked on
@@ -128,8 +129,8 @@ function cuePaint() {
     if (f.img) { g.globalAlpha = a * 0.5; g.drawImage(f.img.cv, X(f.img.x), Y(f.img.y), f.img.w * view.z, f.img.h * view.z); g.globalAlpha = 1; }
     for (const b of f.boxes) {
       const x = X(b[0]), y = Y(b[1]), w = (b[2] - b[0]) * view.z, h = (b[3] - b[1]) * view.z, out = still ? 0 : (1 - a) * 5;
-      g.globalAlpha = a * 0.16; g.fillStyle = f.color; g.fillRect(x, y, w, h);
-      g.globalAlpha = a; g.strokeStyle = f.color; g.lineWidth = 2.5; g.strokeRect(x - out, y - out, w + 2 * out, h + 2 * out);
+      if (!f.thin) { g.globalAlpha = a * 0.16; g.fillStyle = f.color; g.fillRect(x, y, w, h); }
+      g.globalAlpha = a; g.strokeStyle = f.color; g.lineWidth = f.thin ? 1.5 : 2.5; g.strokeRect(x - out, y - out, w + 2 * out, h + 2 * out);
     }
     if (f.label) cueLabel(g, f, Math.min(1, a * 1.6));
     g.globalAlpha = 1;
@@ -158,6 +159,9 @@ const cueClosing = () => !!(PLY && PLY.pts.length > 2 && pselHover && Math.hypot
 // what the chip says now: { svg, text, tone } or null
 function cueChipNow() {
   if (CUE.busy) return { svg: 'spin', text: CUE.busy.text };
+  if (cueDrop) return cueDrop;          // a row dragged in Layers (app-cues-tools.js)
+  const said = !drag && !PSD ? cueSaidNow() : null;
+  if (said) return said;                // the tool just picked, the zoom, a size (app-cues-tools.js)
   if (PSD) {
     const d = PSD, word = { add: 'add', sub: 'sub', int: 'int' }[d.mode];
     if (d.k === 'box' && d.moved) { const b = pselBoxOf(d); return { svg: word, text: `${cuePx(b[2] - b[0])} × ${cuePx(b[3] - b[1])}` }; }
@@ -176,23 +180,25 @@ function cueChipNow() {
   }
   if (drag && drag.k === 'multi' && (drag.off[0] || drag.off[1])) return { svg: 'move', text: `${cuePx(drag.off[0])}, ${cuePx(drag.off[1])}` };
   if (drag && drag.k === 'band' && typeof msBandHits === 'function') { const n = msBandHits(drag).length; return n ? { svg: 'pick', text: n + (n > 1 ? ' layers' : ' layer') } : null; }
-  if (drag) return null;
+  if (drag) return cueDragChip(drag);   // (app-cues-tools.js)
   if (pselTool() && !pselBusy()) {
     const has = !!pselNow(), mode = !has ? 'new' : CUE_KEYS.shift && CUE_KEYS.alt ? 'int' : CUE_KEYS.shift ? 'add' : CUE_KEYS.alt ? 'sub' : pselUi.mode;
     if (mode !== 'new') return { svg: mode, text: { add: 'Add', sub: 'Subtract', int: 'Overlap' }[mode], tone: mode === 'sub' ? 'no' : undefined };
     if (has && pselHover && ['mrect', 'moval', 'lasso'].includes(tool) && pselInside(pselHover)) return { svg: 'move', text: 'Move the selection' };
     return null;
   }
+  const own = cueToolChip();            // what the tool in hand points at (app-cues-tools.js)
+  if (own) return own;
   if (tool === 'move' && CUE.over) { const l = layerById(CUE.over); if (l && l.locked) return { svg: 'no', text: 'Locked', tone: 'no' }; if (l && (CUE_KEYS.shift || CUE_KEYS.ctrl)) { const on = msIds().includes(l.id); return { svg: on ? 'sub' : 'add', text: on ? 'Take out of the selection' : 'Add ' + l.name }; } }
   return null;
 }
 let cueAt = [0, 0], cueIn = false;
 function cueChip() {
-  const c = cueOn() && cueIn ? cueChipNow() : null, key = c ? (c.svg || '') + '|' + c.text + '|' + (c.tone || '') : '';
+  const c = CUE.on && (cueIn || cueDrop) && !in3d() && !(typeof F3D !== 'undefined' && F3D) ? cueChipNow() : null, key = c ? [c.svg, c.icon, c.text, c.tone, c.color].join('|') : '';
   if (key !== CUE.chip) {
     CUE.chip = key;
     cueChipEl.hidden = !c;
-    if (c) { cueChipEl.className = 'cue-chip' + (c.tone ? ' ' + c.tone : ''); cueChipEl.innerHTML = (c.svg === 'spin' ? '<i class="cue-spin"></i>' : c.svg ? `<svg viewBox="0 0 16 16">${CUE_SVG[c.svg]}</svg>` : ''); cueChipEl.append(c.text); }
+    if (c) { cueChipEl.className = 'cue-chip' + (c.tone ? ' ' + c.tone : ''); cueChipEl.innerHTML = (c.color ? `<i class="cue-sw" style="background:${c.color}"></i>` : '') + (c.svg === 'spin' ? '<i class="cue-spin"></i>' : c.icon && ICONS[c.icon] ? icon(c.icon) : c.svg ? `<svg viewBox="0 0 16 16">${CUE_SVG[c.svg]}</svg>` : ''); cueChipEl.append(c.text); }
   }
   if (c) { const w = cueChipEl.offsetWidth; cueChipEl.style.transform = `translate(${Math.round(Math.min(cueAt[0] + 18, innerWidth - w - 8))}px, ${Math.round(Math.min(cueAt[1] + 20, innerHeight - 32))}px)`; }
 }
@@ -267,7 +273,7 @@ function cueMove(e) {
   cueAt = [e.clientX, e.clientY];
   cueIn = e.target === cv;
   Object.assign(CUE_KEYS, { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey || e.metaKey });
-  if (!cueOn()) return;
+  if (!cueOn()) { cueToolMove(e); setTimeout(cueChip, 0); return; }
   const can = cueIn && tool === 'move' && !drag && !spaceDown && !zoomKey && !textEd && !MT && !PST && !PSM && !PCR && !LM && !(typeof RT !== 'undefined' && RT) && !(typeof SEL !== 'undefined' && SEL) && !(typeof pickEl !== 'undefined' && !pickEl.hidden);
   if (!can) cueOverSet(null);
   else if (performance.now() >= cueNext) {
@@ -275,9 +281,10 @@ function cueMove(e) {
     cueNext = t0 + (took > 20 ? took * 12 : 45);      // (a heavy design: asked less often, never in the way of the pointer)
     cueOverSet(l && l !== s && !msIds().includes(l.id) ? l.id : null);
   }
+  cueToolMove(e);
   setTimeout(cueChip, 0);               // (after the tool in hand has taken the move)
 }
-addEventListener('pointerdown', () => { cueOverSet(null); setTimeout(cueChip, 0); }, true);
+addEventListener('pointerdown', () => { cueOverSet(null); cueToolSet(null); setTimeout(cueChip, 0); }, true);
 addEventListener('pointerup', () => setTimeout(cueSync, 0), true);
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   const was = JSON.stringify(CUE_KEYS);
@@ -295,7 +302,6 @@ lyList.addEventListener('pointerover', e => {
 lyList.addEventListener('pointerleave', () => cueRowSet(null));
 
 /* ---------------- after: what an action did ---------------- */
-const cueN = (n, one, many) => (n === 1 ? one : n + ' ' + (many || one + 's'));
 const cueSel = () => selLayers().map(l => l.id), cueNames = ids => (ids.length === 1 ? `“${(layerById(ids[0]) || {}).name || 'layer'}”` : ids.length + ' layers');
 // name -> [(args) => what it is about, taken before it runs; (was, args, result) => [label, ids, { color, boxes }] or null]
 const CUE_ACTIONS = {
@@ -370,7 +376,7 @@ function cueHistory(f, word) {
 document.addEventListener('DOMContentLoaded', () => {
   const put0 = pselPut, msd = msDraw, toast0 = toast, undo0 = undo, redo0 = redo;
   pselPut = function () { const was = pselNow(), r = put0.apply(this, arguments); cueSelection(was, pselNow()); return r; };
-  msDraw = function () { const r = msd.apply(this, arguments); if (CUE.flashes.length || CUE.over || CUE.row || CUE.busy || PLY) { if (!cueRaf) cueRaf = requestAnimationFrame(cueTick); } cueFrame(); cueChip(); return r; };
+  msDraw = function () { const r = msd.apply(this, arguments); if (CUE.flashes.length || CUE.over || CUE.row || CUE.busy || PLY || cueTool || (drag && drag.k === 'multi')) { if (!cueRaf) cueRaf = requestAnimationFrame(cueTick); } cueFrame(); cueChip(); return r; };
   undo = cueHistory(undo0, 'Undo'); redo = cueHistory(redo0, 'Redo');
   // a message that a layer is locked or hidden: that layer flashes
   toast = function (msg) {

@@ -559,6 +559,53 @@
         res.tracedForStroke = traced.join(',');
       } finally { buildContours = bc0; }
       res.ok = true; done();
+    } else if (scene === 'cues-tools') {
+      // action highlights, tool by tool (app-cues-tools.js): what each tool points at, the number while dragging, what is said
+      // once (tool, zoom, size, arrows, copied), rows dragged in Layers, settings, eyes and locks; every mode
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'cues-tools: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; CUE.on = true;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const key = (k, o, type = 'keydown') => document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...o }));
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      view.x = 150; view.y = 60; view.z = 16; ui.rulers = false; ui.snap = false; T.setTool('move');
+      const r = box(0, 0, '#ff0000'), ink = font.design.layers[0], txt = T.newTextLayer('Word', 8, 0); T.insertLayer(txt); ink.strokes.push({ w: 1, pts: [0, 12, 6, 12] }); designCache.delete(ink); designSel = null; renderLayers(); T.refresh(); await wait(80);
+      const cr = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
+      const at = (x, y, m) => { cueNext = cueToolNext = 0; ev('pointermove', x, y, { buttons: 0, ...m }); }, chip = keep => { if (!keep) cueSaid = null; cueChip(); return cueChipEl.hidden ? '' : cueChipEl.textContent; };
+      const lit = (x, y, c) => { cuePaint(); const R = Math.round(3 * dpr), d = cueCv.getContext('2d').getImageData((view.x + x * view.z) * dpr - R, (view.y + y * view.z) * dpr - R, 2 * R, 2 * R).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && (!c || (c === 'blue' ? d[i + 2] > d[i] + 60 : d[i] > d[i + 2] + 60))) return true; return false; };
+      const drawn = async (pts, f, m) => { ev('pointerdown', ...pts[0], m); for (const p of pts.slice(1)) { ev('pointermove', ...p, m); await wait(8); } const c = f(); ev('pointerup', ...pts[pts.length - 1], m); await wait(30); return c; };
+      // the tool picked
+      at(20, 20); setTool('brush'); need(chip(true) === 'Brush · Layer 1' && cueChipEl.querySelector('svg'), 'the tool picked is not said: ' + chip(true));
+      // each tool points at what it would work on
+      at(20, 20); need(chip() === '' && lyList.querySelector('.ly-row[data-id="' + ink.id + '"]').classList.contains('cue-over'), 'the layer the brush draws on is not lit: ' + chip());
+      ink.locked = true; at(20, 20.2); need(chip() === 'Layer 1 is locked' && cueChipEl.classList.contains('no'), 'a locked layer: ' + chip()); ink.locked = false;
+      selectLayer(r); setTool('brush'); at(20, 20); need(chip() === 'On a new layer', 'with a shape selected: ' + chip()); selectLayer(ink.id);
+      setTool('text'); at(txt.x + 0.5, txt.y + 0.5); need(chip() === 'Edit text' && cueTool.over === txt.id && lit(txt.x, txt.y + 0.8, 'blue'), 'text: ' + chip());
+      setTool('eraser'); at(3, 12); need(lit(3, 12, 'red'), 'the stroke the eraser would take is not lit'); at(2, 2); need(chip() === 'Rasterize first', 'the eraser on a shape: ' + chip());
+      setTool('bucket'); bucketSet({ color: '#00aa55' }); at(2, 2); need(chip() === 'Recolour' && cueChipEl.querySelector('.cue-sw'), 'the bucket on a shape: ' + chip()); at(30, 14); need(chip() === 'Fill area', 'the bucket on nothing: ' + chip()); at(2, 2, { altKey: true }); need(chip() === '#ff0000', 'Alt with the bucket: ' + chip());
+      font.design.boards = [{ id: 'B1', name: 'Page', x: 20, y: 0, w: 8, h: 8 }]; draw(); at(24, 4); need(chip() === 'Fill Page' && lit(20, 4, 'blue'), 'the bucket on an artboard: ' + chip());
+      setTool('board'); at(24, 4); need(chip() === 'Page', 'the artboard tool: ' + chip()); font.design.boards = []; draw();
+      setTool('move'); designSel = null; selectLayer(ink.id); at(3, 12); need(CUE.over || lit(3, 12, 'blue'), 'a stroke under the Move tool is not lit');
+      setTool('width'); at(3, 12); need(/^Thickness 1\.00/.test(chip()) && lit(3, 12, 'blue'), 'thickness: ' + chip());
+      ink.paths.push({ closed: true, nodes: [[0, 16], [4, 16], [4, 20]].map(([x, y]) => mkNode(x, y)) }); designCache.delete(ink); setTool('node'); at(0, 16); need(lit(0.35, 16, 'blue'), 'a point under Edit points is not ringed'); at(3, 17.2); need(lit(4, 18, 'blue'), 'a path under Edit points is not lit: ' + [!!cueTool, !!(cueTool && cueTool.paint), !!hitPath({ x: 3, y: 17.2 }), tool, cueIn, !!drag, G() === ink, chh]);
+      setTool('pen'); for (const p of [[10, 16], [14, 16], [14, 20]]) { ev('pointerdown', ...p); ev('pointerup', ...p); } at(10.1, 16.1); need(chip() === 'Close' && lit(10.4, 16), 'the pen about to close: ' + chip()); finishPen();
+      setTool('mrect'); at(5, 5); need(chip() === '', 'a selection tool with nothing to say: ' + chip());
+      // while dragging
+      setTool('shapes'); need(await drawn([[10, 8], [11, 9], [13, 10]], chip) === `${cuePx(3)} × ${cuePx(2)}`, 'a shape being drawn');
+      setTool('line'); selectLayer(ink.id); { const c = await drawn([[10, 22], [12, 22], [14, 22]], chip); need(/^\d+ · 0°$/.test(c), 'a line: ' + c); }
+      setTool('move'); selectLayer(r); { const c = await drawn([[0.8, 3.2], [1.8, 3.2], [2.8, 3.2]], chip); need(c === `${cuePx(2)}, 0`, 'a layer moved: ' + c); } undo();
+      setTool('board'); { const c = await drawn([[30, 0], [32, 2], [35, 5]], chip); need(/^\d+ × \d+$/.test(c), 'an artboard drawn: ' + c); } font.design.boards = []; setTool('move');
+      // said once: zoom, size, arrows, copied
+      at(20, 20); cueSaid = null; zoomStep(1, [200, 200]); need(/%$/.test(chip(true)), 'the zoom: ' + chip(true)); view.x = 150; view.y = 60; view.z = 16; draw();
+      nudgeSize(1); need(/^Size /.test(chip(true)), 'the size: ' + chip(true));
+      selectLayer(r); nudgeMedia(1, 0, false); nudgeMedia(1, 0, false); need(chip(true) === `Moved ${cuePx(2)}, 0`, 'the arrows: ' + chip(true)); copyAny(); need(CUE.last.label === 'Copied' && CUE.last.ids[0] === r, 'copied: ' + CUE.last.label);
+      // Layers: eyes, locks, a dragged row; settings
+      setLayer(r, { visible: false }); need(CUE.last.label === 'Hidden “#ff0000”', 'the eye: ' + CUE.last.label); setLayer(r, { visible: true }); setLayer(r, { locked: true }); need(CUE.last.label === 'Locked “#ff0000”', 'the lock: ' + CUE.last.label); setLayer(r, { locked: false });
+      msSet([r, txt.id]); groupSelected(); await wait(30); { const dt = new DataTransfer(); dt.setData('text/x-typegen-layer', ink.id); const go = (el, y) => { const b = el.getBoundingClientRect(); el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: b.left + 30, clientY: b.top + b.height * y })); }; go(lyList.querySelector('.ly-grp'), 0.8); need(chip() === 'Into Group 1', 'a row over a group: ' + chip()); go(lyList.querySelector('.ly-row[data-id="' + r + '"]'), 0.2); need(chip() === 'Above #ff0000 · in Group 1', 'a row over a row: ' + chip()); lyList.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: new DataTransfer() })); cueDropEnd(); need(chip() === '', 'the drop is over: ' + chip()); }
+      CUE.flashes.length = 0; selectLayer(r); propStart(); need(CUE.flashes.length === 1 && CUE.flashes[0].thin && lit(layerById(r).x, 2, 'blue'), 'a setting changed does not light its layer'); propEnd();
+      // another mode; off
+      T.setMode('font'); await wait(120); ev('pointermove', 2, 2, { buttons: 0 }); setTool('brush'); setTool('pen'); need(/^Pen/.test(chip(true)), 'the tool in Font mode: ' + chip(true)); zoomStep(1); need(/%$/.test(chip(true)), 'the zoom in Font mode'); T.setMode('design'); await wait(100);
+      cuesToggle(); setTool('text'); at(txt.x + 0.5, txt.y + 0.5); need(chip() === '' && !cueTool, 'off, and still shown'); cuesToggle();
+      res.ok = true;
     } else if (scene === 'cues') {
       // action highlights (app-cues.js): the layer under the pointer, a row under it, the chip for Shift / Alt and sizes, the
       // frame of a step, working, what an action did, undo, a selection's gain and loss, a refusal, off
@@ -571,7 +618,7 @@
       const r = box(0, 0, '#ff0000'), g = box(8, 0, '#00ff00'), b = box(16, 0, '#0000ff'); renderLayers(); T.refresh(); await wait(80);
       const cr = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
       const lit = (x, y, c) => { cuePaint(); const R = Math.round(3 * dpr), d = cueCv.getContext('2d').getImageData((view.x + x * view.z) * dpr - R, (view.y + y * view.z) * dpr - R, 2 * R, 2 * R).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60 && (!c || (c === 'blue' ? d[i + 2] > d[i] + 60 : d[i] > d[i + 2] + 60))) return true; return false; };
-      const chip = () => (cueChip(), cueChipEl.hidden ? '' : cueChipEl.textContent), row = id => lyList.querySelector('.ly-row[data-id="' + id + '"]');
+      const chip = () => (cueSaid = null, cueChip(), cueChipEl.hidden ? '' : cueChipEl.textContent), row = id => lyList.querySelector('.ly-row[data-id="' + id + '"]');
       // before: under the pointer, in Layers, and back
       selectLayer(b); cueNext = 0; ev('pointermove', 2, 2, { buttons: 0 }); need(CUE.over === r && lit(0, 2, 'blue') && row(r).classList.contains('cue-over'), 'the layer a press would take is not outlined: ' + CUE.over);
       cueNext = 0; ev('pointermove', 18, 2, { buttons: 0 }); need(CUE.over === null && !lit(0, 2), 'the selected layer is outlined too, or the last one still is');
