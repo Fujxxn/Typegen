@@ -246,6 +246,7 @@ function fxRelightPane(pane, l) {
     sl('Shadow softness', 'softness', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
     sl('Relief', 'relief', 25, 600, pct, v => Math.round(v * 100), v => v / 100),
     sl('Detail', 'detail', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Remove old light: how much of the photo’s own light is taken out before the new one goes on', 'delight', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
     pRow('', 'Light colour', pColor(() => (r() ? relightOf(l).colour : RELIGHT_DEF.colour), v => { make().colour = v; }, 'Light colour')),
     pRow('', 'Find light from the photo', dfBtn('Find light from the photo', find, 'Work out where the photo’s own light comes from and set the light there'))].filter(Boolean));
 }

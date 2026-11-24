@@ -70,7 +70,7 @@ const maskOut = new WeakMap();           // layer -> { alpha, pic, canvas, am }
 function maskSource(l, src, forExport) {
   if (l._depthView && !forExport) return depthView(l) || src;
   let pic = src;
-  if (typeof relightSource === 'function' && l.relight && l.relight.on) pic = relightSource(l, src) || src;
+  if (typeof relightSource === 'function' && l.relight && l.relight.on) pic = relightSource(l, src, forExport) || src;
   const a = maskAlpha(l);
   if (a === null) return null;
   if (!a) return pic;
@@ -467,12 +467,13 @@ picAddRow(10, l => ({ svg: picSvg('select'), label: 'Select object…', hint: 'C
 /* ---------------- relight ---------------- */
 // A picture can take a new light: l.relight = { on, type: 'sun' | 'point', angle, height (radians), x, y (a point
 // light's place, 0..1 on the picture), strength 0..2, colour, ambient 0..1, shadows 0..1, softness 0..1, relief (how deep
-// the scene is), detail 0..1, found: the photo's own light (Find light) }. Shading comes from the picture's depth map,
+// the scene is), detail 0..1, delight 0..1 (how much of the photo's own light is taken out first), found: the photo's own
+// light (Find light) }. Shading comes from the picture's depth map,
 // cleaned of its grain and lit with cast shadows and contact shadow (TGVisionMath.relightShade); the picture is darkened
-// where the light misses and brightened where it hits, in linear light, at most RELIGHT_MAX px and stretched, so every
-// pixel of the photo is kept. The file never changes.
+// where the light misses and brightened where it hits, in linear light, at most RELIGHT_MAX px (RELIGHT_LIVE while the
+// light is being changed) and stretched, so every pixel of the photo is kept. The file never changes.
 // Text and drawings above it can take the same light (the Light from picture effect, l.lightFrom).
-const RELIGHT_DEF = { on: true, type: 'sun', angle: -0.8, height: 50 * Math.PI / 180, x: 0.3, y: 0.3, strength: 0.8, colour: '#ffffff', ambient: 0.3, shadows: 0.8, softness: 0.4, relief: 2, detail: 0.25 };
+const RELIGHT_DEF = { on: true, type: 'sun', angle: -0.8, height: 50 * Math.PI / 180, x: 0.3, y: 0.3, strength: 0.8, colour: '#ffffff', ambient: 0.3, shadows: 0.8, softness: 0.4, relief: 2, detail: 0.25, delight: 0.5 };
 const NORMALS = new Map();               // media id -> { ver, n } (made again when the depth map changes)
 function normalsOf(id) {
   const f = depthFull(id);
@@ -485,34 +486,60 @@ function normalsOf(id) {
   NORMALS.set(id, { f, n });
   return n;
 }
-// the light-independent part of a relight, once per depth map: the cleaned height field, its broad form, contact
-// shadow, and which pixels of the photo are there (see-through ones are left out of the exposure)
-const RELIGHT_MAX = 768;                 // shading is worked out at most this size (smooth light: the result is stretched)
-const RELIGHT_PREP = new Map();          // media id -> { f, img, prep, alpha }
-function relightPrepOf(id) {
+// the light-independent part of a relight, once per depth map and size: the cleaned height field, its broad form, contact
+// shadow, the photo's own light (fitted from its brightness), and which pixels of the photo are there
+// Shading is worked out small while a light is being changed (RELIGHT_LIVE on the long side: every step of a drag stays
+// quick) and at RELIGHT_MAX once it has rested for RELIGHT_REST ms, or at once for an export; the result is stretched over
+// the photo either way. A shadow's edge is as sharp as that size allows: 1 px of it is ~3 px of a 12 MP photo.
+const RELIGHT_MAX = 1280, RELIGHT_LIVE = 512, RELIGHT_REST = 220;
+const RELIGHT_PREP = new Map();          // media id -> { f, img, by: { '<w>x<h>': { prep, alpha } } }
+const RELIGHT_LIN = new Float32Array(256).map((_, i) => Math.pow(i / 255, 2.2));
+const relightStats = { live: 0, sharp: 0, prep: 0 };      // (ms of the last of each: perf.js relight reads them)
+function relightPrepOf(id, size = RELIGHT_MAX) {
   const f = depthFull(id), m = MEDIA.get(id);
   if (!f || !m || m.status !== 'ready') return null;
-  const kept = RELIGHT_PREP.get(id);
-  if (kept && kept.f === f && kept.img === m.img) return kept;
-  const k = Math.min(1, RELIGHT_MAX / Math.max(f.w, f.h)), w = Math.max(1, Math.round(f.w * k)), h = Math.max(1, Math.round(f.h * k));
+  let kept = RELIGHT_PREP.get(id);
+  if (!kept || kept.f !== f || kept.img !== m.img) { kept = { f, img: m.img, by: {} }; RELIGHT_PREP.set(id, kept); }
+  const k = Math.min(1, size / Math.max(f.w, f.h)), w = Math.max(1, Math.round(f.w * k)), h = Math.max(1, Math.round(f.h * k)), tag = w + 'x' + h;
+  if (kept.by[tag]) return kept.by[tag];
+  const t0 = performance.now();
   const d = k < 1 || f.w !== w ? TGDepth.resize(f, w, h) : f;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.img, 0, 0, w, h);
-  const px = g.getImageData(0, 0, w, h).data, alpha = new Float32Array(w * h);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  const e = { f, img: m.img, prep: TGVisionMath.relightPrep(d), alpha };
-  RELIGHT_PREP.set(id, e);
+  const px = g.getImageData(0, 0, w, h).data, alpha = new Float32Array(w * h), lum = new Float32Array(w * h);
+  for (let i = 0; i < alpha.length; i++) { alpha[i] = px[i * 4 + 3] / 255; lum[i] = 0.2126 * RELIGHT_LIN[px[i * 4]] + 0.7152 * RELIGHT_LIN[px[i * 4 + 1]] + 0.0722 * RELIGHT_LIN[px[i * 4 + 2]]; }      // (linear light: what the own-light fit reads)
+  const e = { prep: TGVisionMath.relightPrep(d, { lum, alpha }), alpha, file: kept };
+  kept.by[tag] = e;
+  relightStats.prep = performance.now() - t0;
   return e;
 }
 const relightOf = l => ({ ...RELIGHT_DEF, ...l.relight });      // (older projects: the settings added since take their defaults)
-const relightKept = new WeakMap();       // layer -> { key, src, canvas }
-function relightSource(l, src) {
+const relightKept = new WeakMap();       // layer -> { key, src, P, canvas, small, lit, sharp }
+const relightDue = new Set();            // layers whose light has rested: their next paint is the sharp one
+let relightTimer = 0;
+function relightRest(l) {
+  relightDue.delete(l);
+  clearTimeout(relightTimer);
+  relightTimer = setTimeout(() => {
+    const ls = font.design.layers.filter(x => { const k = relightKept.get(x); return k && !k.sharp; });
+    if (!ls.length) return;
+    if (drag || relightDrag) return relightRest(ls[0]);      // (still in the hand: later)
+    for (const x of ls) relightDue.add(x);
+    maskBump();
+  }, RELIGHT_REST);
+}
+// exact: an export, which never waits for the light to rest
+function relightSource(l, src, exact) {
   const r = l.relight, id = l.media.id;
   if (!r || !r.on || l.depthOff) return null;
-  const P = depthReady(l) ? relightPrepOf(id) : (depthOf(id).then(m => { if (m) maskBump(); }), null);
+  if (!depthReady(l)) { depthOf(id).then(m => { if (m) maskBump(); }); return null; }
+  const f = depthFull(id), R = relightOf(l), key = JSON.stringify(R), kept = relightKept.get(l), sharp = !!exact || relightDue.has(l);
+  const same = kept && kept.key === key && kept.src === src && kept.P.file.f === f;
+  if (same && (kept.sharp || !sharp)) return kept.canvas;
+  const P = relightPrepOf(id, sharp ? RELIGHT_MAX : RELIGHT_LIVE);
   if (!P) return null;
-  const R = relightOf(l), key = JSON.stringify(R), kept = relightKept.get(l);
-  if (kept && kept.key === key && kept.src === src && kept.P === P) return kept.canvas;
+  relightDue.delete(l);
+  const t0 = performance.now(), isSharp = sharp || Math.max(P.prep.w, P.prep.h) >= Math.min(RELIGHT_MAX, Math.max(f.w, f.h));      // (a small picture: the quick size is all there is)
   const { w, h } = P.prep, col = [1, 3, 5].map(i => parseInt(R.colour.slice(i, i + 2), 16) / 255);
   const F = TGVisionMath.relightShade(P.prep, { ...R, colour: col }, P.alpha);
   const dark = new ImageData(w, h), bright = new ImageData(w, h);
@@ -546,7 +573,9 @@ function relightSource(l, src) {
   g.globalCompositeOperation = 'lighter'; g.drawImage(lit, 0, 0);
   g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
-  relightKept.set(l, { key, src, P, canvas: out, small, lit });
+  relightKept.set(l, { key, src, P, canvas: out, small, lit, sharp: isSharp });
+  relightStats[isSharp ? 'sharp' : 'live'] = performance.now() - t0;
+  if (!isSharp) relightRest(l);      // (worked out small: the sharp one follows once the light rests)
   return out;
 }
 // the photo's own light, from how bright it is where its surfaces face each way (TGVisionMath.estimateLight)

@@ -6260,6 +6260,35 @@
       need(px(f, 0.25, 0.5)[3] === 255 && px(f, 0.7, 0.5)[3] === 0, 'the reopened selection is wrong');
       T.selectLayer(top2.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'relight-look') {
+      // review, not a check: a real iPhone Portrait photo (its own depth map) relit several ways on one sheet that fills
+      // the window, for node _test/rigs/relight-look.js to photograph. ?look=a|b picks the lights, ?crop=x,y,w,h (shares
+      // of the photo) shows that part of every tile instead of the whole photo
+      T.view.user = true; await wait(250);
+      const bytesOf = url => new Promise((r2, j2) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => r2(new Uint8Array(x.response)); x.onerror = () => j2(new Error('cannot read ' + url)); x.send(); });
+      await T.addMediaFiles([new File([await bytesOf('_test/regress/fixtures/portrait-pug.heic')], 'IMG_0420.HEIC')], [0, 0]);
+      const l = T.design.layers.find(x => x.name === 'IMG_0420');
+      if (!l) throw new Error('relight-look: the photo was not placed: ' + $('#toast').textContent);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready' && depthReady(l), 60000, 'the photo or its depth is not ready');
+      const img = T.MEDIA.get(l.media.id).img, q = new URLSearchParams(location.search), look = q.get('look') || 'a', crop = (q.get('crop') || '0,0,1,1').split(',').map(Number);
+      const sets = {
+        a: [['the photo', null], ['sun from the left, low, hard shadows', { angle: Math.PI, height: 0.45, softness: 0, shadows: 1 }], ['sun from the right, low', { angle: 0, height: 0.45 }], ['warm lamp, top left', { type: 'point', x: 0.25, y: 0.2, colour: '#ffb060' }]],
+        b: [['from the right, old light kept', { angle: 0, height: 0.45, delight: 0 }], ['from the right, old light out', { angle: 0, height: 0.45, delight: 1 }], ['from above, hard, strong', { angle: -Math.PI / 2, height: 0.3, softness: 0, shadows: 1, strength: 1.2 }], ['blue, high, from the lower left', { angle: 2.4, height: 1.2, colour: '#80b0ff' }]],
+      }[look];
+      const W = innerWidth, H = innerHeight, sheet = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      Object.assign(sheet.style, { position: 'fixed', left: 0, top: 0, zIndex: 99999 });
+      const g = sheet.getContext('2d'), tw = W / 2, th = H / 2, pw = img.naturalWidth, ph = img.naturalHeight, times = [];
+      g.fillStyle = '#222'; g.fillRect(0, 0, W, H);
+      sets.forEach(([name, s], i) => {
+        l.relight = s ? { ...RELIGHT_DEF, on: true, ...s } : null;
+        const t0 = performance.now(), pic = (s && relightSource(l, img, true)) || img; times.push(Math.round(performance.now() - t0));
+        const sx = crop[0] * pw, sy = crop[1] * ph, sw = crop[2] * pw, sh = crop[3] * ph, k = Math.min(tw / sw, th / sh), x = (i % 2) * tw + (tw - sw * k) / 2, y = Math.floor(i / 2) * th + (th - sh * k) / 2;
+        g.imageSmoothingQuality = 'high'; g.drawImage(pic, sx, sy, sw, sh, x, y, sw * k, sh * k);
+        g.font = '15px sans-serif'; g.fillStyle = '#000'; g.fillRect(x, y, g.measureText(name).width + 12, 22); g.fillStyle = '#fff'; g.fillText(name, x + 6, y + 16);
+      });
+      document.body.append(sheet);
+      res.photo = pw + ' x ' + ph; res.ms = times; res.own = (() => { try { const P = relightPrepOf(l.media.id); return P && P.prep.own ? { angle: Math.round(P.prep.own.angle * 180 / Math.PI), share: +P.prep.own.share.toFixed(2) } : null; } catch (e) { return 'n/a'; } })();
+      res.ok = true; done();
     } else if (scene === 'relight') {
       // Relight (app-vision.js) with the stub sphere depth (?vision=stub-sphere): Picture tools > Relight works out depth and opens its
       // menu; Light on lights the picture from its normals (one side of the sphere brighter than the other); Find light; a point light's
@@ -6363,6 +6392,30 @@
       const proj = JSON.parse(T.serialize()), pl = proj.design.layers.find(x => x.id === l.id), pt = proj.design.layers.find(x => x.id === txt.id);
       need(pl.relight && pl.relight.on && pl.relight.type === 'sun' && Math.abs(pl.relight.angle - 2.0) < 1e-6 && pl.relight.found, 'the light was not saved: ' + JSON.stringify(pl.relight));
       need(pt.lightFrom && pt.lightFrom.on, 'Light from picture was not saved');
+      // Remove old light: in the pane, saved, clamped on load; a project saved before it had one opens with the default
+      await relightMenu();
+      need([...$$('#fxDlg .vfield')].some(f => /Remove old light/.test(f.title)), 'no Remove old light in the Relight pane');
+      l.relight.delight = 0.8;
+      { const p2 = JSON.parse(T.serialize()), r2 = p2.design.layers.find(x => x.id === l.id).relight;
+        need(r2.delight === 0.8, 'Remove old light was not saved: ' + JSON.stringify(r2));
+        r2.delight = 7; const p3 = JSON.parse(JSON.stringify(p2)); delete p3.design.layers.find(x => x.id === l.id).relight.delight;
+        need(cleanDesign(p2.design).layers.find(x => x.id === l.id).relight.delight === 1, 'a wild value was not clamped on load');
+        const old = cleanDesign(p3.design).layers.find(x => x.id === l.id);
+        need(old.relight && old.relight.on && old.relight.delight === undefined && relightOf(old).delight === RELIGHT_DEF.delight, 'a project saved before Remove old light does not open with the default: ' + JSON.stringify(old.relight)); }
+      // a changed light is worked out small at once and sharp once it rests; an export never waits
+      { const big = await pic(2400, 1800, '#808080', 'Big'); await T.addMediaFiles([big], [40, 0]);
+        const b = T.design.layers.find(x => x.kind === 'media' && x.name === 'Big'); T.mediaFrame(b);
+        await until(() => T.MEDIA.get(b.media.id)?.status === 'ready', 15000, 'the big picture did not load');
+        await detectDepth(b); await until(() => depthReady(b), 15000, 'no depth for the big picture');
+        fitView(); b.relight = { ...RELIGHT_DEF, on: true }; T.refresh(); await wait(20);      // (in view: what is not is not worked out)
+        const quick = relightKept.get(b);
+        need(quick && !quick.sharp && Math.max(quick.P.prep.w, quick.P.prep.h) === RELIGHT_LIVE, 'a changed light was not worked out small first: ' + (quick && quick.P.prep.w));
+        const ex = T.mediaFrame(b, true), exK = relightKept.get(b);
+        need(ex.width === 2400 && exK.sharp && Math.max(exK.P.prep.w, exK.P.prep.h) === RELIGHT_MAX, 'an export did not get the sharp light at once');
+        b.relight.angle = 1; T.refresh(); await wait(20);
+        need(!relightKept.get(b).sharp, 'a moved light was not worked out small');
+        await until(() => relightKept.get(b).sharp, 5000, 'the sharp light did not follow once the light rested');
+        res.relightMs = { live: Math.round(relightStats.live), sharp: Math.round(relightStats.sharp) }; }
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
     } else if (scene === 'fxdepth' || scene === 'fxdepth-fail') {

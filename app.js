@@ -316,7 +316,7 @@ function cleanLook(l, out) {
   if (rl && typeof rl === 'object') {
     out.relight = { on: !!rl.on, type: rl.type === 'point' ? 'point' : 'sun', angle: n(rl.angle, -10, 10, -0.8), height: n(rl.height, 0.05, 1.57, 0.87), x: n(rl.x, -1, 2, 0.3), y: n(rl.y, -1, 2, 0.3),
       strength: n(rl.strength, 0, 2, 0.6), colour: isHex(rl.colour) ? rl.colour : '#ffffff', ambient: n(rl.ambient, 0, 1, 0.35) };
-    for (const [k, lo, hi] of [['shadows', 0, 1], ['softness', 0, 1], ['relief', 0.25, 6], ['detail', 0, 1]]) if (rl[k] !== undefined) out.relight[k] = n(rl[k], lo, hi, RELIGHT_DEF[k]);      // (added later: absent in older files, the defaults then)
+    for (const [k, lo, hi] of [['shadows', 0, 1], ['softness', 0, 1], ['relief', 0.25, 6], ['detail', 0, 1], ['delight', 0, 1]]) if (rl[k] !== undefined) out.relight[k] = n(rl[k], lo, hi, RELIGHT_DEF[k]);      // (added later: absent in older files, the defaults then)
     if (rl.found && typeof rl.found === 'object') out.relight.found = { angle: n(rl.found.angle, -10, 10, -0.8), height: n(rl.found.height, 0, 1.57, 0.87) };
   }
   if (l.lightFrom && typeof l.lightFrom === 'object') out.lightFrom = { on: !!l.lightFrom.on };      // (a text or drawing lit like the picture below)

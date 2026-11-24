@@ -118,3 +118,88 @@ test('relightShade: grain stays out of the light, a block casts a shadow', () =>
   // the block's lit (left) face is brighter than its shadowed (right) face
   assert.ok(at(81, 75) > at(118, 75), 'the block is not lit from the left');
 });
+
+// Relight on a test room: a far wall (0.2), a box in front of it (0.8), a 2 px post, a small bump on the box and the same
+// bump on the wall, and a depth model's grain over it all. Light factors are read in linear light.
+const relightRoom = () => {
+  const w = 384, h = 256, data = new Float32Array(w * h);
+  let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let d = 0.2;
+    if (x >= 150 && x < 230 && y >= 75 && y < 180) d = 0.8;
+    if (x >= 300 && x < 302 && y >= 50 && y < 200) d = 0.8;
+    d += 0.05 * Math.exp(-((x - 190) ** 2 + (y - 100) ** 2) / 98) + 0.05 * Math.exp(-((x - 60) ** 2 + (y - 215) ** 2) / 98);
+    data[y * w + x] = d + (rnd() - 0.5) * 0.01;
+  }
+  return { w, h, data };
+};
+const RL = { type: 'sun', angle: Math.PI, height: 50 * Math.PI / 180, strength: 0.8, colour: [1, 1, 1], ambient: 0.3, shadows: 0, softness: 0.4, relief: 2, detail: 0.25 };
+const lin = v => Math.pow(v, 2.2);
+test('relight: no band of light or dark beside a thing in front of a wall', () => {
+  const dm = relightRoom(), prep = M.relightPrep(dm), F = M.relightShade(prep, RL), at = x => lin(F[(140 * dm.w + x) * 3]);
+  const wall = at(40), box = at(215);
+  for (let x = 90; x < 148; x++) assert.ok(Math.abs(at(x) / wall - 1) < 0.03, 'the wall ' + (150 - x) + ' px from the box is lit ' + (at(x) / wall).toFixed(2) + ' times the open wall');
+  for (let x = 152; x < 228; x++) assert.ok(Math.abs(at(x) / box - 1) < 0.03, 'the box ' + (x - 150) + ' px from its edge is lit ' + (at(x) / box).toFixed(2) + ' times its middle');
+  let worst = 0; for (let x = 232; x < 290; x++) worst = Math.max(worst, prep.ao[140 * dm.w + x] * 9);
+  assert.ok(worst < 0.05, 'the wall takes contact shadow from a box far in front of it: ' + worst);
+});
+test('relight: a wall facing the camera dims as the light sinks, and does not care which side it comes from', () => {
+  const dm = relightRoom(), prep = M.relightPrep(dm), f = r => lin(M.relightShade(prep, { ...RL, shadows: 1, ...r })[(20 * dm.w + 30) * 3]);
+  const low = f({ height: 20 * Math.PI / 180 }), mid = f({}), high = f({ height: 80 * Math.PI / 180 });
+  assert.ok(Math.abs(mid - 1) < 0.03, 'under the light at 50 degrees the wall is not as the photo has it: ' + mid);
+  assert.ok(low < mid - 0.15 && high > mid + 0.08, 'the wall does not follow the height of the light: ' + [low, mid, high].map(v => v.toFixed(2)));
+  for (const a of [0, 1.5, -1.5]) assert.ok(Math.abs(f({ angle: a }) - mid) < 0.02, 'the wall changes as the light turns: ' + f({ angle: a }));
+});
+test('relight: a coloured light tints what it lights and leaves the shadows neutral', () => {
+  const dm = relightRoom(), prep = M.relightPrep(dm), F = M.relightShade(prep, { ...RL, shadows: 1, colour: [1, 0.6, 0.3] }), rgb = x => [0, 1, 2].map(c => lin(F[(140 * dm.w + x) * 3 + c]));
+  const lit = rgb(40), shade = rgb(236);
+  assert.ok(lit[1] / lit[0] < 0.9 && lit[2] / lit[0] < 0.8, 'the lit wall is not tinted: ' + lit);
+  assert.ok(Math.abs(shade[1] / shade[0] - 1) < 0.01 && Math.abs(shade[2] / shade[0] - 1) < 0.01, 'the shadow is tinted: ' + shade);
+  assert.ok(shade[0] < lit[0] - 0.2, 'no shadow right of the box');
+});
+test('relight: a thin thing keeps its height; the hardest shadow has a hard edge and softness widens it', () => {
+  const dm = relightRoom(), prep = M.relightPrep(dm), w = dm.w, wallH = prep.d[120 * w + 280], boxH = prep.d[160 * w + 200];
+  assert.ok((Math.max(prep.d[120 * w + 300], prep.d[120 * w + 301]) - wallH) / (boxH - wallH) > 0.9, 'the 2 px post lost height in the cleaning');
+  const edge = soft => {
+    const F = M.relightShade(prep, { ...RL, shadows: 1, softness: soft }), v = x => lin(F[(140 * w + x) * 3]), lit = v(290);
+    let end = 231; while (end < 289 && v(end) < lit * 0.75) end++;
+    const mid = v(Math.round((231 + end) / 2)); let a = end, b = end;
+    while (a > 231 && (v(a) - mid) / (lit - mid) > 0.1) a--;
+    while (b < 289 && (v(b) - mid) / (lit - mid) < 0.9) b++;
+    return b - a;
+  };
+  assert.ok(edge(0) <= 2, 'at no softness the edge of the shadow is ' + edge(0) + ' px wide');
+  assert.ok(edge(1) >= edge(0) + 4, 'softness does not widen the edge: ' + edge(0) + ' -> ' + edge(1));
+});
+test('relight: the map is disparity: the same bump is more relief on the far wall than on the near box', () => {
+  const dm = relightRoom(), prep = M.relightPrep(dm), F = M.relightShade(prep, RL), w = dm.w;
+  const swing = (cx, cy) => { let mn = 9, mx = 0; for (let x = cx - 16; x <= cx + 16; x++) { const v = lin(F[(cy * w + x) * 3]); mn = Math.min(mn, v); mx = Math.max(mx, v); } return mx - mn; };
+  assert.ok(swing(60, 215) > swing(190, 100) * 1.1, 'far ' + swing(60, 215).toFixed(3) + ' against near ' + swing(190, 100).toFixed(3));
+  const c = 1 / (M.RELIGHT_FAR - 1), hgt = M.relightHeight(Float32Array.from([1, 0.5, 0]), 3, 1);
+  assert.ok(Math.abs(hgt[0] - 1) < 1e-6 && Math.abs((hgt[0] - hgt[2]) - (1 + c) * Math.log((1 + c) / c)) < 1e-5, 'height is not (1 + c) ln(map + c): ' + [...hgt]);
+});
+test('relight: the own light of the photo is found and can be taken out', () => {
+  // a grey ball lit from the left in the photo, relit from the right
+  const W = 300, H = 220, data = new Float32Array(W * H), lum = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x - 150) / 90, v = (y - 110) / 90, r2 = u * u + v * v, i = y * W + x;
+    if (r2 < 1) { const z = Math.sqrt(1 - r2); data[i] = 0.3 + 0.6 * z; lum[i] = 0.5 * (0.25 + 0.75 * Math.max(0, -0.77 * u + 0.64 * z)); } else { data[i] = 0.2; lum[i] = 0.4; }
+  }
+  const P = M.relightPrep({ w: W, h: H, data }, { lum });
+  assert.ok(P.own && Math.abs(Math.abs(P.own.angle) - Math.PI) < 0.3 && P.own.share > 0.1, 'the light from the left was not found: ' + JSON.stringify(P.own && { angle: P.own.angle, share: P.own.share }));
+  assert.strictEqual(M.relightPrep({ w: W, h: H, data }).own, null);      // (no brightness given: nothing to take out)
+  const side = F => { let a = 0, b = 0; for (let y = 95; y < 125; y++) for (let x = 0; x < 22; x++) { a += lum[y * W + 90 + x] * lin(F[(y * W + 90 + x) * 3]); b += lum[y * W + 188 + x] * lin(F[(y * W + 188 + x) * 3]); } return a / b; };
+  const r = { ...RL, angle: 0, height: 0.7, strength: 1 };
+  const kept = side(M.relightShade(P, { ...r, delight: 0 })), out = side(M.relightShade(P, { ...r, delight: 1 }));
+  assert.ok(out < kept * 0.7 && out < 0.6, 'the old lit side is still as bright: ' + kept.toFixed(2) + ' with the old light, ' + out.toFixed(2) + ' with it out');
+});
+test('bandSmooth: smooth inside a surface, no pull across a step, contact only from what stands a little above', () => {
+  const w = 200, h = 120, v = new Float32Array(w * h);
+  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // left: floor 0.2; middle: a step up to 0.8; right: a low kerb 0.3 on the floor
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[y * w + x] = (x < 80 ? 0.2 : x < 130 ? 0.8 : x < 170 ? 0.2 : 0.3) + (rnd() - 0.5) * 0.01;
+  const r = M.bandSmooth(v, w, h, 0.04, 3, true), at = (a, x) => a[60 * w + x];
+  for (const x of [40, 77, 79, 80, 82, 110, 128, 150]) assert.ok(Math.abs(at(r.mean, x) - (x < 80 ? 0.2 : x < 130 ? 0.8 : 0.2)) < 0.003, 'x ' + x + ' was pulled to ' + at(r.mean, x));
+  assert.ok(at(r.contact, 75) < 0.005, 'the floor beside the tall step takes contact shadow: ' + at(r.contact, 75));
+  assert.ok(at(r.contact, 168) > 0.008 && at(r.contact, 168) > 5 * at(r.contact, 75), 'the floor at the foot of the low kerb takes none: ' + at(r.contact, 168));
+});

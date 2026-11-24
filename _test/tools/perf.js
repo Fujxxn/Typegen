@@ -138,6 +138,33 @@ const SCENARIOS = {
     }
     out.histChars = hist.reduce((n, s) => n + s.length, 0) + fut.reduce((n, s) => n + s.length, 0);
     return out;`,
+  // Relight on a 12 MP picture (run with --query "?regress=1&vision=stub-sphere": the stub depth, no model): a light
+  // dragged round in 16 steps and then its strength in 16, each step's time (worked out and painted); then, once the
+  // light rests, how long the sharp pass took (relightStats; an older copy has none)
+  relight: `
+    const out = {};
+    setMode('design');
+    const c = document.createElement('canvas'); c.width = 4032; c.height = 3024;
+    { const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 4032, 3024); gr.addColorStop(0, '#b9a58c'); gr.addColorStop(1, '#5d6a78'); g.fillStyle = gr; g.fillRect(0, 0, 4032, 3024); g.fillStyle = '#c8553d'; g.beginPath(); g.arc(2016, 1512, 1100, 0, 7); g.fill(); }
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    await T.addMediaFiles([new File([blob], 'photo.jpg', { type: 'image/jpeg' })], [0, 0]);
+    const l = font.design.layers.find(x => x.kind === 'media');
+    mediaFrame(l);
+    for (let i = 0; i < 200 && !(MEDIA.get(l.media.id) && MEDIA.get(l.media.id).status === 'ready'); i++) await idle(50);
+    await detectDepth(l);
+    for (let i = 0; i < 200 && !depthReady(l); i++) await idle(50);
+    out.depth = String(depthReady(l));
+    T.selectLayer(l.id); if (typeof fitView === 'function') fitView();
+    let t0 = performance.now(); l.relight = { ...RELIGHT_DEF, on: true }; draw(); out.lightOn = ms(t0);
+    await idle(900); draw(); await frame();
+    const sum = ts => 'mean ' + (ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(0) + ' worst ' + Math.max(...ts).toFixed(0);
+    const steps = async f => { const ts = []; for (let i = 0; i < 16; i++) { touch(); const t = performance.now(); f(i); draw(); ts.push(performance.now() - t); await frame(); } return sum(ts); };
+    out.dragDirection = await steps(() => { l.relight.angle += 0.06; });
+    await idle(900); draw(); await frame();
+    out.dragStrength = await steps(i => { l.relight.strength = 0.5 + i * 0.03; });
+    await idle(900); draw(); await frame();
+    if (typeof relightStats !== 'undefined') { out.quickPass = Math.round(relightStats.live); out.sharpPass = Math.round(relightStats.sharp); out.prepOnce = Math.round(relightStats.prep); const k = relightKept.get(l); out.restedSharp = String(!!(k && k.sharp)) + ' at ' + (k && k.P.prep.w) + ' px'; }
+    return out;`,
   // a few very heavy layers: a word repeated 14 times by an Array and given Volume (the volume-row scene), a word with a
   // 40-copy Array and Layer Style (glow, bevel, shadow), and a big picture. Times the wheel zooming in and out (Ctrl +
   // wheel on the canvas) and panning (plain wheel), each step's paint (worst and mean), and how long after the last step
