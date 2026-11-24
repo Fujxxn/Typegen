@@ -53,14 +53,18 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 
 // The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
+// which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
+// artboards, 3D frames and shape layers are design mode's
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes'];
+defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
+defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
+defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
 let toolBeforeMove = null;
 function moveToolFor() { const was = tool; if (was === 'move' || was === 'text') return; setTool('move'); toolBeforeMove = was; }
 function setTool(t) {
   toolBeforeMove = null;                // (any tool picked by hand forgets it)
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
-  if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
-  if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
-  if ((t === 'board' || t === 'frame3d' || t === 'shapes') && !designing()) t = 'brush';                          // (artboards and 3D frames too)
+  if (!modeHook('toolOk', t)) t = 'brush';      // a tool the mode does not have: the Brush (each mode's `toolOk`, below)
   if (t !== 'board' && t !== 'move' && typeof clearBoardSel === 'function') clearBoardSel();
   if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();

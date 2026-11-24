@@ -186,14 +186,14 @@ function essEnsureGlyph(cp) {
   return true;
 }
 function essGoTo() {
-  if (designing() || lettering()) return toast('Go to character works in font mode');
+  if (!inFont()) return toast('Go to character works in font mode');
   const cp = essParseChar(prompt('Go to character (type it, or a code like U+00E9):', ''));
   if (cp == null || !(cp > 0 && cp <= 0x10ffff)) return;
   if (essEnsureGlyph(cp)) scheduleSave();
   selectGlyph(cp);
 }
 function essDuplicateGlyph() {
-  if (designing() || lettering()) return;
+  if (!inFont()) return;
   const g = G();
   if (isEmpty(g)) return toast('This glyph is empty');
   const cp = essParseChar(prompt(`Copy "${tileName(curCp)}" to which character?`, ''));
@@ -208,7 +208,7 @@ function essDuplicateGlyph() {
   toast(`Copied to "${String.fromCodePoint(cp)}"`);
 }
 function essCentreGlyph() {
-  if (designing() || lettering()) return;
+  if (!inFont()) return;
   const g = G(), b = glyphInkBounds(g);
   if (!b) return toast('This glyph is empty');
   const dc = Math.round((g.adv - (b.x1 - b.x0)) / 2 - b.x0);
@@ -329,7 +329,7 @@ function scaleDesign(k) {
 
 /* ----- the menus: app-ui.js menuItems() splices these in ----- */
 function essentialsMenu(name) {
-  const font_ = !designing() && !lettering();
+  const font_ = inFont();
   const at = () => { const r = $('#menuBar [data-menu="' + name + '"]')?.getBoundingClientRect(); return r ? [r.left + 40, r.bottom + 40] : [200, 120]; };
   return {
     fileSave: [
@@ -374,5 +374,5 @@ window.addEventListener('keydown', e => {
   if (k === 'n' && e.altKey) return run(newDesignCanvas);
   if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);
   if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);
-  if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);
+  if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);
 }, true);

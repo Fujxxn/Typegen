@@ -138,7 +138,7 @@ function drawStrokeLines(g) {
 // A stroke that was not drawn over the image's ink is left exactly as drawn. One that hops from one shape to the
 // next comes back as several strokes: the extra ones are returned.
 function magnetize(st) {
-  if (lettering() || designing()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
+  if (!inFont()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
   if (!ui.traceField || !ui.magnet || st.pts.length < 4) return null;
   const field = ui.traceField, map = { k: field.H / rows(), ox: 0, oy: -font.metrics.ascent };
   if (ui.magnetWidth) {
@@ -461,7 +461,7 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   if (designing() && (tool === 'brush' || tool === 'pen')) { const q = designSnapPt(p, e); p.x = q.x; p.y = q.y; }      // the stroke starts on a guide, edge or grid line near it (app-guides.js)
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
-  const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)
+  const framed = inFont();          // (only the font's glyph has a frame and guides to drag)
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
   const guideKey = framed && !drawsFree && nearGuide(p);
   if (guideKey) { checkpoint(); drag = { k: 'metric', key: guideKey }; return; }

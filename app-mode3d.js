@@ -42,6 +42,8 @@ defineMode('3d', {
   draw: () => m3dDraw(),      // (its view draws itself over the canvas)
   fit: () => {},      // (its own camera)
   inkBox: () => null,
+  toolOk: t => !DESIGN_TOOLS.includes(t),      // (no tool works on its view: the tool is only kept for leaving, by Font's rule)
+  pieTools: () => [], paletteTools: () => [],      // (its tools are the view's own shelf)
   ownsPlainKeys: () => true,      // (the view takes keys without Ctrl; m3dPassKey lets the app's own through)
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)

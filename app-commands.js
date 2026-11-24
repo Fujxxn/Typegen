@@ -33,8 +33,7 @@ function cmdGather() {
   const add = (group, label, run, kbd, on) => { const key = group + label; if (seen.has(key) || !run) return; seen.add(key); out.push({ group, label: String(label).trim(), run, kbd: kbd || '', on: !!on }); };
   const MENUS = [['file', 'File'], ['edit', 'Edit'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
   for (const [id, name] of MENUS) for (const it of menuItems(id)) if (it !== 'sep' && it.run && !it.disabled && !it.slider && !it.input) add(name, it.label, it.run, it.kbd, it.checked);
-  const tools = lettering() || designing() ? ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'width', 'shape', 'eraser'] : ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'];
-  for (const t of tools) if (TOOL_INFO[t] && !((t === 'text' || t === 'hand') && !designing())) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
+  for (const t of modeHook('paletteTools')) if (TOOL_INFO[t]) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
   add('Preferences', 'Brush locks', () => openPrefs('locks'), 'Ctrl K'); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
@@ -107,8 +106,11 @@ const pieEl = document.createElement('div');
 pieEl.id = 'toolPie'; pieEl.className = 'ui'; pieEl.hidden = true; pieEl.setAttribute('aria-hidden', 'true');
 document.body.append(pieEl);
 let pie = null;                         // { c: [x, y], tools, timer, shown, pick }
-const pieTools = () => designing() ? ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser']
-  : lettering() ? ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'] : ['move', 'pen', 'node', 'brush', 'line', 'width', 'pencil', 'eraser'];
+// each mode's tools in the command palette (`paletteTools`) and on the tool pie (`pieTools`), app-modes.js
+const pieTools = () => modeHook('pieTools');
+defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'width', 'shape', 'eraser'] });
+defineMode('lettering', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'] });
+defineMode('font', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'pencil', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'] });
 // the tool the pointer points at from the centre: the first is straight up, the rest go round clockwise
 function piePick() {
   const dx = cmdAt[0] - pie.c[0], dy = cmdAt[1] - pie.c[1];
