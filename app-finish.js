@@ -635,7 +635,7 @@ cv.addEventListener('pointerleave', () => { hover = null; if (!drag) draw(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('dblclick', e => {
   if (designing() && tool !== 'pen' && typeof f3dAt === 'function') { const f = f3dAt(gpos(e)); if (f && !f.locked) return f3dEnter(f); }      // work inside a 3D frame (app-frame3d.js)
-  if (designing() && tool !== 'pen') { const t = textAt(gpos(e)); if (t && !t.locked) { setTool('text'); designSel = t.id; return editText(t, false); } }      // edit text in place
+  if (designing() && tool !== 'pen') { const t = textAt(gpos(e)); if (t && !t.locked) { if (textEd && textEd.l === t) return; setTool('text'); designSel = t.id; return editText(t, false, gpos(e)); } }      // edit text in place, the caret where it was pressed
   if (tool === 'pen') return finishPen();          // double-click ends the outline
   if (tool !== 'node') return;
   const p = gpos(e), hn = hitNode(p);

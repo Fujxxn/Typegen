@@ -408,7 +408,7 @@ function paintLayer(c, l, forExport, plain) {
     }
   } else if (l.kind === 'text') {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
-    if (!l._editing || textLive(l)) {   // (while typed in, the editor shows it; a curve or hyphenated text stays drawn)
+    {                                   // (typed in or not, the text is drawn as it looks: the caret is drawn over it, app-text.js)
       const ol = noLayerFx ? { on: false } : layerOutline(l);
       textEcho(c, l, lined => textPaint(c, l, lined
         ? (t, x, y) => { c.lineWidth = Math.max(l.size * 0.03, 0.02) * TS; c.lineJoin = 'round'; c.strokeStyle = l.color || '#111111'; c.strokeText(t, x, y); }
@@ -471,7 +471,6 @@ function paintWarped(c, l, forExport, k) {
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
     fx = !!l.flipX; fy = !!l.flipY; moving = l.kind === 'media' && mediaMoves(l);
   } else {
-    if (l._editing) return { moving: false };
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
     const m = textPad(l) + Math.max(0, reach + 0.05 - l.size * 0.15);      // room for an outline, for letters that overhang and for the background (app-transform.js), and for grown parts (app-growth.js)
 
@@ -991,10 +990,11 @@ function mediaDragMove(p, e) {
     };
     const anchorAt = () => keepAnchor(fromC ? cx : side === 4 || side === 6 ? cx : ax, fromC ? cy : side === 5 || side === 7 ? cy : ay);
     if (l.kind === 'text' && r.bw) {      // a text box
-      // A corner resizes it in proportion: the box and the letters together, so the lines wrap just as before. Shift on a
-      // corner, or a side handle: the box alone, and the text flows again (dynamic text: the letters follow the box).
+      // A corner or a side changes the area alone: the letters keep their size and the text flows again (Figma's, and
+      // Photoshop's paragraph box; dynamic text: the letters follow the box). In a transform (Ctrl T) a corner resizes it in
+      // proportion instead, the box and the letters together, wrapping just as before; Shift there: the area alone again.
       let bw = side === 4 || side === 6 ? r.bw : span(px, ax, 0.3), bh = side === 5 || side === 7 ? r.bh : span(py, ay, 0.3);
-      if (!side && !e.shiftKey) { const k = Math.max(bw / r.bw, bh / r.bh, 0.02); bw = r.bw * k; bh = r.bh * k; scaleText(l, r, k); }
+      if (!side && tfActive(l) && !e.shiftKey) { const k = Math.max(bw / r.bw, bh / r.bh, 0.02); bw = r.bw * k; bh = r.bh * k; scaleText(l, r, k); }
       else scaleText(l, r, 1);
       l.bw = bw; l.bh = bh; l.pv = 1;
       if (fromC) place(bw, bh); else { l.x = left ? ax - bw : ax; l.y = top ? ay - bh : ay; }

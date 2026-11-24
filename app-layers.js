@@ -158,10 +158,11 @@ function layerRow(l) {
   });
   const thumb = layerThumb(l, row);
   row.append(eye, thumb, ...(l.userMask ? [lmThumb(l)] : []), name);
-  // a text layer's thumbnail (Photoshop's T): a click starts typing in it with all its text selected
+  // a text layer's thumbnail (Photoshop's T): a click selects the layer like the rest of the row; a double-click starts
+  // typing in it with all its text selected
   if (l.kind === 'text') {
-    thumb.title = 'Click to select all its text';
-    thumb.onclick = ev => {
+    thumb.title = 'Double-click to select all its text';
+    thumb.ondblclick = ev => {
       ev.stopPropagation();
       const t = layerById(l.id);
       if (!t) return;

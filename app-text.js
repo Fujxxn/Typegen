@@ -1046,7 +1046,7 @@ function textDown(p) {
   if (hit) {
     if (hit.locked) return toast(`“${hit.name}” is locked: unlock it in Layers to edit it`);
     designSel = hit.id; renderLayers();
-    return editText(hit, false);
+    return editText(hit, false, p);
   }
   // a click makes point text there; a drag makes a paragraph box of that size (a dashed outline follows the drag)
   const r = cv.getBoundingClientRect(), z = view.z, sx = r.left + view.x + p.x * z, sy = r.top + view.y + p.y * z;
@@ -1072,63 +1072,202 @@ function textDown(p) {
   };
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 }
-function editText(l, isNew) {
-  if (textEd && textEd.l === l) return;
+// Typing happens in place, as in every editor: the text stays drawn on the canvas as it will look (curves, Block, warp and
+// all), a blinking caret stands between the letters and a selection is shaded over them. Keys go to a hidden textarea
+// (it keeps the clipboard, undo of typing, input methods and Home / End), placed at the caret so an input method's window
+// opens beside it; where the caret and the selection are drawn is worked out from the letters as drawn (textCaretMap).
+// at: a point on the canvas to put the caret at; without it the whole text is selected.
+function editText(l, isNew, at) {
+  if (textEd && textEd.l === l) { if (at) textCaretTo(textHitIndex(l, at)); return; }
   commitText();
   if (!isNew) checkpoint();             // one undo step for the whole edit
   const ta = document.createElement('textarea');
   ta.className = 'text-edit'; ta.value = l.text; ta.spellcheck = false; ta.setAttribute('aria-label', 'Text');
+  ta.setAttribute('autocomplete', 'off'); ta.wrap = 'off';
   document.body.append(ta);
   l._editing = true;
-  textEd = { l, ta, isNew, before: l.text };
-  ta.addEventListener('input', () => { l.text = ta.value; placeTextEditor(); draw(); });
+  textEd = { l, ta, isNew, before: l.text, keep: false };
+  ta.addEventListener('input', () => { l.text = ta.value; caretBlinkRestart(); draw(); });
   ta.addEventListener('keydown', ev => {
     ev.stopPropagation();
-    if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); commitText(); }
+    if (ev.key === 'Escape' || (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); commitText(); return; }
+    if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {      // (a line up or down as the text is drawn, not as the hidden box would wrap it)
+      ev.preventDefault();
+      const back = ta.selectionDirection === 'backward', from = back ? ta.selectionStart : ta.selectionEnd, anchor = back ? ta.selectionEnd : ta.selectionStart;
+      const to = textLineStep(l, from, ev.key === 'ArrowUp' ? -1 : 1);
+      if (ev.shiftKey) textCaretTo(anchor, to); else textCaretTo(to);
+    }
   });
-  // (a press on one of the box's handles resizes it and the typing goes on: mediaDragEnd gives the focus back)
-  ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && document.activeElement !== ta && !(drag && drag.k === 'media' && drag.typing && drag.corner >= 0)) commitText(); }, 0));
-  // the typing box covers the inner half of the handles: a press there is the handle's
-  ta.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0 || designSel !== l.id || cornerAt(gpos(ev), l) < 0) return;
-    ev.preventDefault(); ev.stopPropagation();
-    try { cv.setPointerCapture(ev.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
-    mediaDown(gpos(ev), ev);
-  });
-  ta.addEventListener('pointermove', ev => { ta.style.cursor = !drag && designSel === l.id && cornerAt(gpos(ev), l) >= 0 ? designCursor(gpos(ev)) : ''; });
+  ta.addEventListener('keyup', () => placeTextEditor());
+  ta.addEventListener('blur', () => setTimeout(() => { if (textEd && textEd.ta === ta && !textEd.keep && document.activeElement !== ta && !(drag && drag.k === 'media' && drag.typing && drag.corner >= 0)) commitText(); }, 0));
   placeTextEditor();
   draw();
-  setTimeout(() => { ta.focus(); if (!isNew) ta.select(); });
-}
-// the editor sits exactly over the layer, in its font at the current zoom (drawDesignOverlay calls this every paint).
-// Text the typing box cannot show as drawn (textLive) stays on the canvas, and the box is a plain strip under it.
-function placeTextEditor() {
-  if (!textEd) return;
-  const { l, ta } = textEd, lay = textLayout(l), z = view.z, r = cv.getBoundingClientRect();
-  const live = textLive(l);
-  ta.classList.toggle('strip', live);
-  if (live) {
-    const b = quadBounds(l), rows = clamp(String(l.text).split('\n').length, 1, 6);
-    Object.assign(ta.style, {
-      left: (r.left + view.x + b[0] * z) + 'px', top: (r.top + view.y + b[3] * z + 6) + 'px',
-      width: Math.max((b[2] - b[0]) * z, 160) + 'px', height: (rows * 14 + 6) + 'px',
-      whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', transform: 'none', font: '', letterSpacing: '', lineHeight: '', color: '', textAlign: 'left',
-      textIndent: '', paddingLeft: '', paddingRight: '', textAlignLast: '',
-    });
-    return;
-  }
-  const al = l.align || 'left', just = al.startsWith('justify');
-  Object.assign(ta.style, {
-    left: (r.left + view.x + l.x * z) + 'px', top: (r.top + view.y + (l.y + lay.top) * z) + 'px',
-    width: (l.bw ? l.bw * z : Math.max(lay.w * z + l.size * z, 48)) + 'px', height: ((lay.h - lay.top) * z + 6) + 'px',
-    whiteSpace: l.bw ? 'pre-wrap' : 'pre', overflowWrap: l.bw ? 'anywhere' : 'normal',
-    // (turned or slanted text is typed in at its own angle, about the same centre)
-    transformOrigin: (lay.w * z / 2) + 'px ' + (lay.h * z / 2 - lay.top * z) + 'px', transform: tfOn(l) ? 'matrix(' + tfMat(l).join(',') + ',0,0)' : 'none',
-    font: textFont(l, l.size * z), letterSpacing: (l.tracking * l.size * z) + 'px', lineHeight: (lay.lh * z) + 'px',
-    color: l.color || '#111111', textAlign: just ? 'justify' : al,
-    textAlignLast: just ? ({ 'justify-center': 'center', 'justify-right': 'right', 'justify-all': 'justify' }[al] || 'left') : '',
-    textIndent: l.bw && l.indentFirst ? (l.indentFirst * z) + 'px' : '', paddingLeft: l.bw && l.indentL ? (l.indentL * z) + 'px' : '', paddingRight: l.bw && l.indentR ? (l.indentR * z) + 'px' : '',
+  setTimeout(() => {
+    if (!textEd || textEd.ta !== ta) return;
+    ta.focus();
+    if (at) textCaretTo(textHitIndex(l, at)); else ta.select();
+    caretBlinkRestart(); placeTextEditor();
   });
+}
+document.addEventListener('selectionchange', () => { if (textEd && document.activeElement === textEd.ta) { caretBlinkRestart(); placeTextEditor(); } });
+// the selection from place i to place j (j is where the caret is); i alone: the caret there
+function textCaretTo(i, j = i) {
+  if (!textEd) return;
+  textEd.ta.setSelectionRange(Math.min(i, j), Math.max(i, j), j < i ? 'backward' : 'forward');
+  caretBlinkRestart(); placeTextEditor();
+}
+
+/* ----- the caret: where each place between the letters is drawn ----- */
+// The text is painted once through textPaint onto a context that draws nothing but notes, for every letter drawn, its
+// left and right edges from the top of the font to its bottom (in canvas units, before the layer's turn). The letters
+// drawn are then matched to the text in order (a wrapped line's dropped space, a hyphen put in, a glyph layout's left-out
+// spaces are skipped), and every place between two characters (stops[i], i = 0 .. length) gets its caret: the left edge
+// of the character after it, else the right edge of the one before it, else an empty line's own place.
+const caretCv = document.createElement('canvas'), caretCx = caretCv.getContext('2d');
+let caretMemo = null;
+function textCaretMap(l) {
+  const lay = textLayout(l), src = String(l.text || ''), key = lay.key + '#' + l.x + ',' + l.y + '#' + src;
+  if (caretMemo && caretMemo.l === l && caretMemo.key === key) return caretMemo;
+  const recs = [];
+  if (lay.glyphs && lay.glyphs.some(q => q.cw)) {      // warped letters (strips): each letter's strips side by side
+    const gl = lay.glyphs;
+    for (let i = 0; i < gl.length;) {
+      let j = i + 1;
+      while (j < gl.length && gl[j].gi === gl[i].gi && gl[j].ch === gl[i].ch) j++;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let k = i; k < j; k++) {
+        const q = gl[k], cw = q.cw || q.hw || 0, size = q.size || l.size, hh = size * (q.sy || 1);
+        x0 = Math.min(x0, q.x - cw); x1 = Math.max(x1, q.x + cw);
+        y0 = Math.min(y0, q.mid ? q.y - hh / 2 : q.y - hh * 0.8); y1 = Math.max(y1, q.mid ? q.y + hh / 2 : q.y + hh * 0.2);
+      }
+      recs.push({ ch: gl[i].ch, a: [[l.x + x0, l.y + y0], [l.x + x0, l.y + y1]], b: [[l.x + x1, l.y + y0], [l.x + x1, l.y + y1]] });
+      i = j;
+    }
+  } else {
+    const c = caretCx, tp = (M, x, y) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f];
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    textPaint(c, l, (t, x, y) => {
+      const M = c.getTransform(), fm = c.measureText('Hg'), top = y - (fm.fontBoundingBoxAscent || 0), bot = y + (fm.fontBoundingBoxDescent || 0);
+      if (!t) { recs.push({ empty: [tp(M, x, top), tp(M, x, bot)] }); return; }
+      const long = t.length > 160;      // (a long line: letters measured one at a time, kerning between them left out)
+      let prev = 0;
+      for (let k = 0; k < t.length; k++) {
+        const w = long ? prev + c.measureText(t[k]).width : c.measureText(t.slice(0, k + 1)).width;
+        recs.push({ ch: t[k], a: [tp(M, x + prev, top), tp(M, x + prev, bot)], b: [tp(M, x + w, top), tp(M, x + w, bot)] });
+        prev = w;
+      }
+    });
+  }
+  const chars = new Array(src.length).fill(null), empty = [];
+  let p = 0, any = false;
+  const same = (a, b) => a === b || a.toLowerCase() === b.toLowerCase();
+  for (const r of recs) {
+    if (r.empty) {
+      if (any && src[p] === '\n') p++;      // (the Enter that ended the line before)
+      if (!empty[p]) empty[p] = r.empty;
+      any = true;
+      continue;
+    }
+    let j = p;
+    while (j < src.length && !same(src[j], r.ch) && /\s/.test(src[j])) j++;
+    if (j < src.length && same(src[j], r.ch)) { chars[j] = r; p = j + 1; any = true; }
+  }
+  const stops = [], top0 = l.y + (lay.top || 0);
+  for (let i = 0; i <= src.length; i++) {
+    stops.push(chars[i] ? chars[i].a : empty[i] ? empty[i] : i > 0 && chars[i - 1] ? chars[i - 1].b : i > 0 ? stops[i - 1] : [[l.x, top0], [l.x, top0 + l.size]]);
+  }
+  return (caretMemo = { l, key, chars, stops });
+}
+// the place between characters nearest a point on the canvas
+function textHitIndex(l, p) {
+  const m = textCaretMap(l), q = tfBack(l, p.x, p.y), qx = q[0], qy = q[1];
+  let best = 0, bd = Infinity;
+  m.stops.forEach((s, i) => {
+    const [a, b] = s, dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1e-9;
+    const t = clamp(((qx - a[0]) * dx + (qy - a[1]) * dy) / L, 0, 1), ex = a[0] + dx * t - qx, ey = a[1] + dy * t - qy, d = ex * ex + ey * ey;
+    if (d < bd - 1e-9) { bd = d; best = i; }
+  });
+  return best;
+}
+// the place a line up (dir -1) or down (1) from place i, as near the same spot across as there is
+function textLineStep(l, i, dir) {
+  const m = textCaretMap(l), [a, b] = m.stops[clamp(i, 0, m.stops.length - 1)];
+  const dx = b[0] - a[0], dy = b[1] - a[1], h = Math.hypot(dx, dy) || l.size, ux = dx / h, uy = dy / h;
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, tx = mx + ux * h * dir, ty = my + uy * h * dir;
+  let best = -1, bd = Infinity;
+  m.stops.forEach((t, k) => {
+    const cx = (t[0][0] + t[1][0]) / 2, cy = (t[0][1] + t[1][1]) / 2, along = (cx - mx) * ux + (cy - my) * uy;
+    if (along * dir < h * 0.5) return;      // (on this line, or the wrong way)
+    const d = Math.hypot(cx - tx, cy - ty);
+    if (d < bd) { bd = d; best = k; }
+  });
+  return best >= 0 ? best : dir < 0 ? 0 : m.stops.length - 1;
+}
+// the caret and the selection, drawn over the canvas
+const caretSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+caretSvg.id = 'textCaret'; caretSvg.setAttribute('aria-hidden', 'true'); caretSvg.style.display = 'none';
+caretSvg.innerHTML = '<g class="tc-sel"></g><line class="tc-bar blink"/>';
+document.body.append(caretSvg);
+const caretSel = caretSvg.firstChild, caretBar = caretSvg.lastChild;
+let caretSelKey = '';
+function caretBlinkRestart() { caretBar.classList.remove('blink'); void caretBar.getBoundingClientRect(); caretBar.classList.add('blink'); }
+// (drawDesignOverlay calls this every paint, so the caret follows a zoom, a pan or a turn of the box)
+function placeTextEditor() {
+  if (!textEd) { caretSvg.style.display = 'none'; caretSelKey = ''; return; }
+  const { l, ta } = textEd, m = textCaretMap(l), z = view.z, r = cv.getBoundingClientRect();
+  const S = (x, y) => { const q = tfPoint(l, x, y); return [r.left + view.x + q[0] * z, r.top + view.y + q[1] * z]; };
+  const a = Math.min(ta.selectionStart, ta.selectionEnd), b = Math.max(ta.selectionStart, ta.selectionEnd);
+  const at = clamp(ta.selectionDirection === 'backward' ? a : b, 0, m.stops.length - 1);
+  caretSvg.style.display = '';
+  const f = v => v.toFixed(1), selKey = [a, b, m.key, view.x, view.y, z, r.left, r.top, l.rot || 0, l.skx || 0, l.sky || 0].join('|');
+  if (selKey !== caretSelKey) {
+    caretSelKey = selKey;
+    // (Figma's: one band per line, not a box per letter, whose meeting edges showed as thin lines. Letters side by side on
+    // one line, each starting where the one before ends, are joined into one run; a curve's turned letters stay apart,
+    // and the shading is one layer, so where they overlap it is not darker)
+    const runs = [];
+    for (let i = a; i < b; i++) {
+      const c = m.chars[i];
+      if (!c) continue;
+      const r = runs[runs.length - 1], h = Math.hypot(c.a[1][0] - c.a[0][0], c.a[1][1] - c.a[0][1]) || 1;
+      const joins = r && Math.hypot(r.b[0][0] - c.a[0][0], r.b[0][1] - c.a[0][1]) < h * 0.08 && Math.hypot(r.b[1][0] - c.a[1][0], r.b[1][1] - c.a[1][1]) < h * 0.08;
+      if (joins) r.b = c.b; else runs.push({ a: c.a, b: c.b });
+    }
+    caretSel.innerHTML = runs.map(c => '<polygon points="' + [c.a[0], c.b[0], c.b[1], c.a[1]].map(q => S(q[0], q[1]).map(f).join(',')).join(' ') + '"/>').join('');
+  }
+  const [p0, p1] = m.stops[at].map(q => S(q[0], q[1]));
+  caretBar.setAttribute('x1', f(p0[0])); caretBar.setAttribute('y1', f(p0[1])); caretBar.setAttribute('x2', f(p1[0])); caretBar.setAttribute('y2', f(p1[1]));
+  caretBar.style.display = a === b ? '' : 'none';
+  Object.assign(ta.style, { left: f(p0[0]) + 'px', top: f(p0[1]) + 'px', height: Math.max(8, Math.hypot(p1[0] - p0[0], p1[1] - p0[1])) + 'px' });
+}
+// a press on the text being typed in (any tool): the caret there; dragged, a selection; twice, a word; three times, all
+function textCaretDown(p, e) {
+  if (!textEd || e.button !== 0) return false;
+  const l = textEd.l, ta = textEd.ta;
+  if (designSel === l.id && cornerAt(p, l) >= 0) return false;      // (the box's handles still resize it)
+  const lay = textLayout(l), pad = l.size * 0.3, q = tfBack(l, p.x, p.y);
+  if (q[0] < l.x - pad || q[0] > l.x + lay.w + pad || q[1] < l.y - pad || q[1] > l.y + lay.h + pad) return false;
+  e.preventDefault();
+  textEd.keep = true;
+  const i = textHitIndex(l, p), src = String(l.text);
+  let anchor = i;
+  if (e.detail === 2) {                 // a word (letters and digits), or the run of spaces / signs pressed on
+    const w = ch => /[\p{L}\p{N}_'’-]/u.test(ch), kind = w(src[i] || src[i - 1] || '');
+    let s = i, t = i;
+    while (s > 0 && w(src[s - 1]) === kind && src[s - 1] !== '\n') s--;
+    while (t < src.length && w(src[t]) === kind && src[t] !== '\n') t++;
+    textCaretTo(s, t); anchor = null;
+  } else if (e.detail >= 3) { textCaretTo(0, src.length); anchor = null; }
+  else if (e.shiftKey) { anchor = ta.selectionDirection === 'backward' ? ta.selectionEnd : ta.selectionStart; textCaretTo(anchor, i); }
+  else textCaretTo(i);
+  const move = ev => { if (anchor !== null) textCaretTo(anchor, textHitIndex(l, gpos(ev))); };
+  const up = () => {
+    removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+    ta.focus(); setTimeout(() => { if (textEd) { textEd.keep = false; textEd.ta.focus(); } }, 0);
+  };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+  ta.focus();
+  return true;
 }
 function commitText() {
   if (!textEd) return;
@@ -1136,6 +1275,7 @@ function commitText() {
   textEd = null;
   delete l._editing;
   ta.remove();
+  placeTextEditor();      // (the caret and selection go)
   if (!String(l.text).trim()) {         // nothing typed: no layer (and no history step for it)
     const i = layerIndex(l.id);
     if (i >= 0) font.design.layers.splice(i, 1);
@@ -1338,7 +1478,7 @@ function placeDynBar() {
   const ins = insets(), cl = r.left + ins.l - 6, cr = r.right - ins.r + 6, ct = r.top + ins.t - 10, cb = r.bottom - ins.b + 10;
   if (x1 < cl || x0 > cr || y1 < ct || y0 > cb) { dynBar.hidden = true; dynPopClose(); return; }
   const w = dynBar.offsetWidth, h = dynBar.offsetHeight;
-  const strip = textEd && textEd.l === l && textLive(l) ? textEd.ta.offsetHeight + 4 : 0;      // (the typing strip sits under the box: the bar goes under that)
+  const strip = 0;      // (typing happens on the text itself: nothing sits under the box)
   let top = y1 + (strip ? 8 : 20) + strip;
   if (!szEl.hidden) top = Math.max(top, y1 + 10 + szEl.offsetHeight + 6);      // (the size pill sits 10 px under the box: the bar goes under it)
   if (top + h > cb) top = y0 - h - 30;      // (no room below: above the box, clear of its turning handle)

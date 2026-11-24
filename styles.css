@@ -852,8 +852,16 @@ body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
 .p-tab { font-size: var(--fs-body); padding: 3px 8px; }
 #toast { top: calc(var(--top-h) + 12px); }
 /* typing text on the canvas */
-.text-edit { position: fixed; z-index: 30; margin: 0; padding: 0; border: 1px dashed var(--accent); outline: none; resize: none; overflow: hidden; background: transparent;
-  white-space: pre; caret-color: var(--accent); }
+/* typing on the canvas (app-text.js): the keys go to a hidden textarea at the caret; the caret and selection are drawn over the text */
+.text-edit { position: fixed; z-index: 30; width: 2px; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;
+  white-space: pre; color: transparent; caret-color: transparent; opacity: 0; pointer-events: none; font-size: 16px; }
+#textCaret { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; overflow: visible; }
+#textCaret .tc-sel { opacity: 0.32; }      /* (the shading as one layer: runs that overlap are not darker) */
+#textCaret .tc-sel polygon { fill: #0d99ff; stroke: #0d99ff; stroke-width: 0.5px; }
+/* (Photoshop's: a thin blue line, one screen pixel wide) */
+#textCaret .tc-bar { stroke: #1f7aff; stroke-width: 1px; stroke-linecap: butt; shape-rendering: crispEdges; }
+#textCaret .tc-bar.blink { animation: tc-blink 1.06s steps(1) infinite; }
+@keyframes tc-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 /* the Processor in Properties: a stack of cards */
 .ly-add { width: auto; height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; background: var(--canvas); color: var(--text); font-size: var(--fs-body); }
 .ly-add svg { width: 14px; height: 14px; }
@@ -968,7 +976,7 @@ body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-selec
 .p-tabs { flex: 1 1 auto; min-width: 0; }
 .p-tab { flex: 0 1 auto; min-width: 40px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 250px) {
-  #lyPlace, #lyAdd { display: none; }                                     /* (both are in the ⋯ menu) */
+  #lyPlace { display: none; }                                             /* (in the ⋯ menu; New layer's + stays) */
   .panel-head > .p-count { display: none; }
 }
 @container (max-width: 200px) { .panel-head > .p-fold { display: none; } }  /* (a double-click on the header folds too) */
@@ -1524,7 +1532,6 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 #fontPop .font-sep { height: 1px; margin: 4px 6px; background: var(--line); }
 #fontPop .font-note { padding: 4px 10px 5px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-body); }
 /* text that stays drawn on the canvas while it is typed (a curve, hyphens): the typing box is a plain strip under it */
-.text-edit.strip { z-index: 31; padding: 2px 5px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font: 11px/14px Inter, "Segoe UI", system-ui, sans-serif; overflow-y: auto; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); }
 
 /* the Dynamic Text bar (app-text.js): beside the selected text on the canvas. Three buttons, each naming what it holds
    and opening a panel (#dynPop): Shape, the shape's options, Spacing */

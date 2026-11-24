@@ -442,6 +442,8 @@ cv.addEventListener('pointerdown', e => {
   }
   if (e.button !== 0) return;
   if (designing() && guideDown(p, e)) return;                                       // a ruler: a new guide; the Move tool on a guide: move it
+  if (designing() && lmLineDown(p, e)) return;                                      // Mirror's line being drawn (app-layermods.js)
+  if (designing() && textCaretDown(p, e)) return;                                   // the text being typed in: the caret, a selection (app-text.js)
   if (designing() && (tool === 'board' || tool === 'move') && boardDown(p, e)) return;        // an artboard: draw, select, move, resize
   if (designing() && tool === 'board') return;
   if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)

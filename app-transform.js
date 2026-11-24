@@ -28,7 +28,8 @@ const tfActive = l => !!(l && tfModeId === l.id);
 const tfModeOf = l => (tfActive(l) ? tfMode : 'free');
 const tfModeName = m => TF_MODES.find(t => t[0] === m)[1];
 // the box's handles show (and take presses): while it is transformed, or a text box's frame with the Text tool or while typed in
-const boxHandles = l => tfActive(l) || !!(l && l.kind === 'text' && designing() && (tool === 'text' || (textEd && textEd.l === l))) || !!(l && l.kind === 'shape' && designing() && tool === 'shapes');
+// (a paragraph box keeps its frame handles under the Move tool too, as in Figma: its area can be changed any time after it is put down)
+const boxHandles = l => tfActive(l) || !!(l && l.kind === 'text' && designing() && (tool === 'text' || (tool === 'move' && l.bw) || (textEd && textEd.l === l))) || !!(l && l.kind === 'shape' && designing() && tool === 'shapes');
 function tfBegin(l) { if (tfActive(l)) return; tfStart = hist.length; tfMode = 'free'; tfModeId = l.id; }
 function setTfMode(m, l = selMedia()) {
   if (!l || l.locked) return;
