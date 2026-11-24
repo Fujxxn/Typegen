@@ -15,10 +15,14 @@ let designCache = new WeakMap();        // ink layer -> { cs, p }: its contours 
 let designSel = null;
 // design-mode view settings, kept in this browser: rulers, snapping, guides, focus artboards (ui.boardFocus, ui.rulers, ui.snap, ui.snapGrid, ui.showGuides, ui.lockGuides)
 const DESIGN_UI_KEY = 'typegen.designui.v1';
-try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; ui.snapGrid = !!o.snapGrid; ui.showGuides = o.showGuides !== false; ui.lockGuides = !!o.lockGuides; ui.boardFocus = !!o.boardFocus; } catch (e) { ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; ui.snapGrid = false; ui.showGuides = true; ui.lockGuides = false; ui.boardFocus = false; }
+// what snapping looks for, each on or off (View menu): guides and layout grids, other layers' edges and centres, artboards,
+// anchor and end points of drawings, text baselines; labels: the name of what was met, written beside the pointer
+const SNAP_KINDS = [['guides', 'Guides and layout grids'], ['layers', 'Layer edges and centres'], ['boards', 'Artboards'], ['points', 'Anchor and end points'], ['baselines', 'Text baselines']];
+function snapToClean(o) { const out = {}; for (const [k] of SNAP_KINDS) out[k] = !(o && o[k] === false); out.labels = !(o && o.labels === false); return out; }
+try { const o = JSON.parse(localStorage.getItem(DESIGN_UI_KEY)) || {}; ui.rulers = o.rulers !== false; ui.snap = o.snap !== false; ui.textBar = o.textBar !== false; ui.frameGrid = !!o.frameGrid; ui.snapGrid = !!o.snapGrid; ui.showGuides = o.showGuides !== false; ui.lockGuides = !!o.lockGuides; ui.boardFocus = !!o.boardFocus; ui.snapTo = snapToClean(o.snapTo); } catch (e) { ui.snapTo = snapToClean(null); ui.rulers = true; ui.snap = true; ui.textBar = true; ui.frameGrid = false; ui.snapGrid = false; ui.showGuides = true; ui.lockGuides = false; ui.boardFocus = false; }
 function setDesignUI(o) {
   Object.assign(ui, o);
-  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid, snapGrid: !!ui.snapGrid, showGuides: ui.showGuides !== false, lockGuides: !!ui.lockGuides, boardFocus: !!ui.boardFocus })); } catch (e) { /* storage off */ }
+  try { localStorage.setItem(DESIGN_UI_KEY, JSON.stringify({ rulers: ui.rulers, snap: ui.snap, textBar: ui.textBar, frameGrid: !!ui.frameGrid, snapGrid: !!ui.snapGrid, showGuides: ui.showGuides !== false, lockGuides: !!ui.lockGuides, boardFocus: !!ui.boardFocus, snapTo: ui.snapTo })); } catch (e) { /* storage off */ }
   draw();
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
@@ -697,6 +701,7 @@ function drawDesignOverlay() {
       else { const y = Math.round(view.y + g.y * view.z) + 0.5; ctx.moveTo(0, y); ctx.lineTo(cw, y); }
     }
     ctx.stroke();
+    drawSnapLabels(drag.guides);        // (what each line is, beside the pointer: app-guides.js)
   }
   drawGuides();                         // layout grids, guides, what a drag snapped to (app-guides.js)
   sizePillBegin();                      // (the size pill under the selection is a field at rest: app-status.js)
@@ -705,6 +710,7 @@ function drawDesignOverlay() {
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
   strokeSelOverlay();                   // the strokes of a drawing layer selected with the Move tool (app-strokes.js)
+  lmMirrorOverlay();                    // a Mirror's line on the design, and one being drawn (app-layermods.js)
   shpOverlay();                         // a shape's dot, its hints and the drag's guides; a shape being drawn (app-shapes.js)
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
   sizePillEnd();
@@ -833,25 +839,45 @@ function layerBox(l) {
   const b = x0 <= x1 ? [x0, y0, x1, y1] : null;
   return growOn(l) ? growBox(l, b) : b;
 }
+// Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both
+// ways at once (a drawing's anchors and stroke ends, a layer's centre), each with its why
+const snapAdd = (a, v, why) => { if (!Number.isFinite(v)) return; a.push(v); (a.why || (a.why = []))[a.length - 1] = why; };
 function snapTargets(skipId) {
-  const xs = [0], ys = [0];
+  const xs = [], ys = [], pts = [], to = ui.snapTo || snapToClean(null);
+  snapAdd(xs, 0, 'origin'); snapAdd(ys, 0, 'origin');
   for (const l of font.design.layers) {
     if (l.id === skipId || !l.visible) continue;
-    const b = layerBox(l);
-    if (!b) continue;
-    xs.push(b[0], (b[0] + b[2]) / 2, b[2]); ys.push(b[1], (b[1] + b[3]) / 2, b[3]);
+    const name = l.name || (l.kind === 'text' ? 'Text' : 'Layer');
+    if (to.layers) {
+      const b = layerBox(l);
+      if (b) {
+        snapAdd(xs, b[0], name + ' · left edge'); snapAdd(xs, (b[0] + b[2]) / 2, name + ' · centre'); snapAdd(xs, b[2], name + ' · right edge');
+        snapAdd(ys, b[1], name + ' · top edge'); snapAdd(ys, (b[1] + b[3]) / 2, name + ' · centre'); snapAdd(ys, b[3], name + ' · bottom edge');
+        pts.push({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, why: name + ' · centre point' });
+      }
+    }
+    if (to.baselines && l.kind === 'text' && !tfOn(l) && !warpOf(l)) {      // (a level text's baselines, line by line)
+      const lay = textLayout(l);
+      if (!lay.glyphs) for (const ln of lay.lines.slice(0, 40)) { const size = ln.size || l.size, lh = ln.lh || lay.lh; snapAdd(ys, l.y + lay.top + ln.y + (lh - size) / 2 + size * 0.8, name + ' · baseline'); }
+    }
+    if (to.points && l.kind === 'ink') {      // (a drawing's strokes' ends and its pen paths' anchor points; at most a few hundred a layer)
+      let n = 0;
+      for (const st of l.strokes || []) { const q = st.pts || []; if (q.length >= 2 && n < 400) { pts.push({ x: q[0], y: q[1], why: name + ' · end point' }, { x: q[q.length - 2], y: q[q.length - 1], why: name + ' · end point' }); n += 2; } }
+      for (const pt of l.paths || []) for (const nd of (pt.nodes || []).slice(0, 200)) if (Number.isFinite(nd.x) && n++ < 400) pts.push({ x: nd.x, y: nd.y, why: name + ' · anchor' });
+    }
   }
   guideTargets(xs, ys, null);           // guides, layout grids, artboards, the grid (app-guides.js)
-  return { xs, ys };
+  return { xs, ys, pts };
 }
 // the shift that brings one of `edges` onto a target within tol, and the target, or null
+// (why: what the target is, its label; edge: which of the edges met it, 0 first)
 function snapOne(edges, targets, tol) {
   let best = null;
-  for (const e of edges) for (const t of targets) { const d = t - e; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t }; }
-  if (targets.step > 0) for (const e of edges) {      // (the grid: its nearest line; a real target at the same distance wins)
+  edges.forEach((e, ei) => targets.forEach((t, i) => { const d = t - e; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t, why: (targets.why && targets.why[i]) || 'guide', edge: ei }; }));
+  if (targets.step > 0) edges.forEach((e, ei) => {      // (the grid: its nearest line; a real target at the same distance wins)
     const t = Math.round(e / targets.step) * targets.step, d = t - e;
-    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, t };
-  }
+    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d) - 1e-9)) best = { d, t, why: 'grid', edge: ei };
+  });
   return best;
 }
 
@@ -940,8 +966,9 @@ function mediaDragMove(p, e) {
       // (snapped by its outline on the canvas: a turned or distorted layer's own edges and centre, not its upright box's)
       const ddx = l.x - r.x, ddy = l.y - r.y, B = r.bb || [r.x, r.y, r.x + r.w, r.y + r.h];
       const sx = snapOne([B[0] + ddx, (B[0] + B[2]) / 2 + ddx, B[2] + ddx], T.xs, tol), sy = snapOne([B[1] + ddy, (B[1] + B[3]) / 2 + ddy, B[3] + ddy], T.ys, tol);
-      if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t }); }
-      if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t }); }
+      const own = ['left edge', 'centre', 'right edge'], ownY = ['top edge', 'centre', 'bottom edge'];
+      if (sx) { l.x += sx.d; drag.guides.push({ x: sx.t, why: own[sx.edge] + ' → ' + sx.why }); }
+      if (sy) { l.y += sy.d; drag.guides.push({ y: sy.t, why: ownY[sy.edge] + ' → ' + sy.why }); }
     }
   } else {                              // the opposite corner stays put; the dragged one snaps
     let [px, py] = tfBack(l, p.x, p.y, r.c);      // (a turned box is resized in its own upright frame)
@@ -950,8 +977,8 @@ function mediaDragMove(p, e) {
     const side = drag.corner >= 4 ? drag.corner : 0;      // (a side handle: 4 top, 5 right, 6 bottom, 7 left)
     if (snapping) {                     // (a side snaps along its own way only)
       const sx = side === 4 || side === 6 ? null : snapOne([px], T.xs, tol), sy = side === 5 || side === 7 ? null : snapOne([py], T.ys, tol);
-      if (sx) { px += sx.d; drag.guides.push({ x: sx.t }); }
-      if (sy) { py += sy.d; drag.guides.push({ y: sy.t }); }
+      if (sx) { px += sx.d; drag.guides.push({ x: sx.t, why: sx.why }); }
+      if (sy) { py += sy.d; drag.guides.push({ y: sy.t, why: sy.why }); }
     }
     const fromC = e.altKey, cx = r.x + r.w / 2, cy = r.y + r.h / 2;      // Alt: from the centre (and no snapping)
     const left = side ? side === 7 : drag.corner === 0 || drag.corner === 3, top = side ? side === 4 : drag.corner < 2;

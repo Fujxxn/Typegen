@@ -66,7 +66,7 @@ function guideDragMove(p, e) {
   snapShow = [];
   if (snapOn(e)) {
     const s = snapOne([v], g.axis === 'x' ? drag.T.xs : drag.T.ys, 6 / view.z);
-    if (s) { v += s.d; snapShow.push(g.axis === 'x' ? { x: s.t } : { y: s.t }); }
+    if (s) { v += s.d; snapShow.push(g.axis === 'x' ? { x: s.t, why: s.why } : { y: s.t, why: s.why }); }
   }
   g.at = snapPx(v);                     // (guides sit on whole design pixels)
   drawSoon();
@@ -97,12 +97,21 @@ function promptGuide(g) {
 /* ---------------- snapping ---------------- */
 const snapOn = e => designing() && ui.snap !== false && !(e && e.altKey);
 // the guides', layouts' and artboards' lines, added to the layers' edges by snapTargets (app-design.js)
+// (each with what it is, for the label: snapAdd in app-design.js; each kind only while it is on in View › Snap to)
 function guideTargets(xs, ys, skipBoard) {
-  if (ui.showGuides !== false) for (const g of guideList()) (g.axis === 'x' ? xs : ys).push(g.at);
+  const to = ui.snapTo || snapToClean(null), add = typeof snapAdd === 'function' ? snapAdd : (a, v) => a.push(v);
+  if (to.guides && ui.showGuides !== false) for (const g of guideList()) add(g.axis === 'x' ? xs : ys, g.at, 'guide');
   for (const b of font.design.boards || []) {
     if (b.id === skipBoard) continue;
-    xs.push(b.x, b.x + b.w / 2, b.x + b.w); ys.push(b.y, b.y + b.h / 2, b.y + b.h);
-    if (b.layout && ui.showGuides !== false) { const L = TGLayout.layoutLines([b.x, b.y, b.w, b.h], b.layout); xs.push(...L.xs); ys.push(...L.ys, ...L.base); }
+    const name = b.name || 'Artboard';
+    if (to.boards) {
+      add(xs, b.x, name + ' · left edge'); add(xs, b.x + b.w / 2, name + ' · centre'); add(xs, b.x + b.w, name + ' · right edge');
+      add(ys, b.y, name + ' · top edge'); add(ys, b.y + b.h / 2, name + ' · centre'); add(ys, b.y + b.h, name + ' · bottom edge');
+    }
+    if (to.guides && b.layout && ui.showGuides !== false) {
+      const L = TGLayout.layoutLines([b.x, b.y, b.w, b.h], b.layout);
+      for (const v of L.xs) add(xs, v, 'column'); for (const v of L.ys) add(ys, v, 'row'); for (const v of L.base) add(ys, v, 'baseline grid');
+    }
   }
   if (ui.snapGrid && ui.showGrid) xs.step = ys.step = gridStep();      // (the grid: snapOne rounds to its step)
 }
@@ -112,10 +121,15 @@ function designSnapPt(p, e, fallback = q => q, T) {
   snapShow = [];
   if (!snapOn(e)) return fallback(p);
   T = T || snapTargets(null);
-  const tol = 6 / view.z, sx = snapOne([p.x], T.xs, tol), sy = snapOne([p.y], T.ys, tol);
+  const tol = 6 / view.z;
+  // a point first (an anchor, a stroke's end, a centre): both ways at once, within the same reach
+  let pt = null, pd = tol * tol;
+  for (const q of T.pts || []) { const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2; if (d <= pd) { pd = d; pt = q; } }
+  if (pt) { snapShow.push({ x: pt.x, why: pt.why, pt: true }, { y: pt.y, pt: true }); return { ...p, x: pt.x, y: pt.y }; }
+  const sx = snapOne([p.x], T.xs, tol), sy = snapOne([p.y], T.ys, tol);
   if (!sx && !sy) return fallback(p);
   const q = fallback(p), out = { ...p, x: sx ? sx.t : q.x, y: sy ? sy.t : q.y };
-  if (sx) snapShow.push({ x: sx.t }); if (sy) snapShow.push({ y: sy.t });
+  if (sx) snapShow.push({ x: sx.t, why: sx.why }); if (sy) snapShow.push({ y: sy.t, why: sy.why });
   return out;
 }
 // an artboard being moved: the shift that puts one of its edges or its centre on a line
@@ -125,7 +139,7 @@ function boardSnapShift(b, e) {
   const xs = [0], ys = [0];
   guideTargets(xs, ys, b.id);
   const tol = 6 / view.z, sx = snapOne([b.x, b.x + b.w / 2, b.x + b.w], xs, tol), sy = snapOne([b.y, b.y + b.h / 2, b.y + b.h], ys, tol);
-  if (sx) snapShow.push({ x: sx.t }); if (sy) snapShow.push({ y: sy.t });
+  if (sx) snapShow.push({ x: sx.t, why: ['left edge', 'centre', 'right edge'][sx.edge] + ' → ' + sx.why }); if (sy) snapShow.push({ y: sy.t, why: ['top edge', 'centre', 'bottom edge'][sy.edge] + ' → ' + sy.why });
   return [sx ? sx.d : 0, sy ? sy.d : 0];
 }
 function boardSnapPt(p, e, skip) {
@@ -167,6 +181,9 @@ function drawGuides() {
     ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1; ctx.beginPath();
     for (const s of snapShow) if (s.x !== undefined) { ctx.moveTo(X(s.x), 0); ctx.lineTo(X(s.x), chh); } else { ctx.moveTo(0, Y(s.y)); ctx.lineTo(cw, Y(s.y)); }
     ctx.stroke();
+    const pt = snapShow.find(s => s.pt && s.x !== undefined), py = snapShow.find(s => s.pt && s.y !== undefined);
+    if (pt && py) { ctx.strokeStyle = SNAP_C; ctx.lineWidth = 1.5; ctx.strokeRect(X(pt.x) - 4, Y(py.y) - 4, 8, 8); }      // (a point met: a small square on it)
+    drawSnapLabels(snapShow);
   }
   if (drag && drag.k === 'guide') {     // the dragged guide's position, beside the pointer
     const g = guideList().find(x => x.id === drag.id);
@@ -388,6 +405,24 @@ function applyExtract(l, g, where, o) {
   toast([nG && `${nG} guide${nG > 1 ? 's' : ''}`, o.layout && board && `${g.cols}-column layout on “${board.name}”`, nT && `${nT} text box${nT > 1 ? 'es' : ''}`].filter(Boolean).join(' · ') || 'Nothing new to add');
 }
 
+// what was snapped to, written in the snap colour beside the pointer (Illustrator's smart guides): one line per line met
+function drawSnapLabels(list) {
+  if (!list || !list.length || (ui.snapTo && ui.snapTo.labels === false) || !mouseAt) return;
+  const seen = new Set(), rows = [];
+  for (const s of list) if (s.why && !seen.has(s.why)) { seen.add(s.why); rows.push(s.why); }
+  if (!rows.length) return;
+  ctx.save();
+  ctx.font = '600 11px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  const w = Math.max(...rows.map(t => ctx.measureText(t).width)) + 10, h = rows.length * 15 + 4;
+  let x = mouseAt[0] + 14, y = mouseAt[1] + 16;
+  if (x + w > cw - 4) x = mouseAt[0] - 14 - w;
+  if (y + h > chh - 4) y = mouseAt[1] - 16 - h;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = SNAP_C;
+  rows.forEach((t, i) => ctx.fillText(t, x + 5, y + 2 + 7.5 + i * 15));
+  ctx.restore();
+}
+
 /* ---------------- menus ---------------- */
 function guideMenuItems() {
   return [
@@ -395,6 +430,8 @@ function guideMenuItems() {
     { label: 'Lock guides', kbd: 'Ctrl Alt ;', checked: !!ui.lockGuides, run: () => setDesignUI({ lockGuides: !ui.lockGuides }) },
     { label: 'Snap', kbd: 'Ctrl Shift ;', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
     { label: 'Snap to grid', checked: !!ui.snapGrid, disabled: !ui.showGrid || ui.snap === false, run: () => setDesignUI({ snapGrid: !ui.snapGrid }) },
+    ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
+    { label: 'Snap labels', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
     { label: 'New guide…', run: () => promptGuide(null) },
     { label: 'Layout grid…', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
     { label: 'Clear guides', disabled: !guideList().length, run: clearGuides },

@@ -118,9 +118,12 @@ const fxZoom = k => Math.round(Math.log2(Math.max(k, 1e-3)) * 4);
 // what arrives after the first draw: the own font and installed fonts (text), the picture's frame, the material's picture,
 // the grown parts
 const FX_SKIP = new Set(['strokes', 'paths', 'cells', 'fx']);
+// (where a pass's pixels are on the design, for the pass in hand: fxPaint sets it before each one)
+let fxPassAt = null;
 function fxLateKey(l) {
   if (l === FX_TYPEFACE) return '';
   const out = [];
+  if (l.fx && Array.isArray(l.fx.stack) && l.fx.stack.some(x => x && x.type === 'mirror' && x.v && x.v.line === 'board')) { const b = boardOf(l); out.push(b ? [b.x, b.y, b.w, b.h].join(':') : 'noboard'); }      // (a Mirror on its artboard's middle: the board moving changes it)
   if (l.kind === 'text') out.push(ownToken, sysFonts.token);
   if (l.kind === 'media') { const f = mediaFrame(l, false); out.push(f ? tokenOf(f) : 'none'); }
   if (l.kind === 'frame3d') out.push(f3dStateKey(l));
@@ -325,6 +328,7 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur.data = cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data; cur.w = cur.canvas.width; cur.h = cur.canvas.height; }
       let data = cur.data, geo = look ? cur.geo || null : null;      // (geo: the pass before gave its surface's normals, a Volume: for a Material right after it)
       if (look && fillLeft < 1) data = fade();      // (fill fades the content once, before the first pass)
+      fxPassAt = { t, R, s, x0, y0, ox, oy };      // (where this pass's pixels are on the design: a Mirror on a line of the design reads it)
       const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t, geo) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
       if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null, geo: r.geo || null }; }
       if (r && r.later) later = true;      // (Material is being worked out in the background: a quick one is shown, kept no further)

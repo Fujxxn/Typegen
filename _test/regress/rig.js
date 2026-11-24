@@ -3034,6 +3034,31 @@
       key('f'); need(l().strokes.length === 6 && strokeSelNow().s[0] === 2, 'paste in front: ' + strokeSelNow().s);
       const x0 = l().strokes[2].pts[0]; key('ArrowRight', { ctrlKey: false }); need(l().strokes[2].pts[0] === x0 + 1 && l().strokes[1].pts[0] === x0, 'the arrow keys did not move the selected stroke alone: ' + xs());
       res.ok = true;
+    } else if (scene === 'snap') {
+      // snapping (app-guides.js, app-design.js): every target says what it is; a stroke's end snaps both ways at once; each
+      // kind turns off in View › Snap to; the label is drawn beside the pointer
+      const need = (ok, msg) => { if (!ok) throw new Error('snap: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'snap', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Sn1', bg: '#ffffff', layers: [
+        { id: 'Sn1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 1, pts: [-10, -3, -6, 3] }], paths: [] },
+        { id: 'Sn2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 4, y: -2 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const keep = { ...ui.snapTo }, snapOnWas = ui.snap;
+      setDesignUI({ snap: true, snapTo: snapToClean(null) });
+      const T1 = snapTargets(null);
+      need(T1.xs.why && T1.xs.why.some(w => /^Word · left edge$/.test(w)), 'no labelled edge for the text layer: ' + JSON.stringify(T1.xs.why));
+      need(T1.ys.why.some(w => /Word · baseline/.test(w)), 'no baseline for the text layer');
+      need(T1.pts.some(q => q.x === -6 && q.y === 3 && /end point/.test(q.why)), 'the stroke\'s end is not a point target');
+      const z = view.z, near = designSnapPt({ x: -6 + 2 / z, y: 3 - 2 / z }, null);
+      need(near.x === -6 && near.y === 3 && snapShow.some(s => /Ink · end point/.test(s.why || '')), 'a point near the stroke\'s end did not snap to it: ' + JSON.stringify([near, snapShow]));
+      const ed = designSnapPt({ x: 4 + 3 / z, y: 20 }, null);
+      need(ed.x === 4 && snapShow.some(s => s.why === 'Word · left edge'), 'no snap to the word\'s left edge: ' + JSON.stringify([ed, snapShow]));
+      setDesignUI({ snapTo: { ...ui.snapTo, layers: false, points: false } });
+      const off = designSnapPt({ x: 4 + 3 / z, y: 20 }, null), T2 = snapTargets(null);
+      need(off.x !== 4 && !T2.xs.why.some(w => /Word/.test(w || '')) && !T2.pts.length, 'turning layers and points off left them as targets');
+      setDesignUI({ snapTo: snapToClean(null) });
+      T.renderMenu && T.renderMenu();
+      setDesignUI({ snap: snapOnWas, snapTo: keep }); snapShow = [];
+      res.ok = true;
     } else if (scene === 'layermods') {
       // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
       // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,
@@ -3074,6 +3099,12 @@
       stk(1)[0].v.line = 'end'; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
       const word2 = look(1);
       need(Math.abs(word2.w / word0.w - 2) < 0.12 && Math.abs(word2.n / word0.n - 2) < 0.12 && Math.abs(word2.h - word0.h) <= 2, 'Mirror over the right edge did not double the word: ' + JSON.stringify([word0, word2]));
+      // Mirror on a line drawn on the design, a box's width past the word: the copy lands that far beyond the line
+      const qb = window.quadBounds(lay(1)), bw = qb[2] - qb[0];
+      Object.assign(stk(1)[0].v, { line: 'line', at: [qb[2] + bw, null] }); T.fxBump && T.fxBump(); T.refresh(); await wait(40);
+      const wordFar = look(1);
+      need(Math.abs(wordFar.n / word0.n - 2) < 0.12 && wordFar.w / word0.w > 3.3, 'Mirror on a drawn line did not put the copy past the line: ' + JSON.stringify([word0, wordFar]));
+      stk(1)[0].v.line = 'end'; T.fxBump && T.fxBump(); T.refresh(); await wait(20);
       // Solidify on the drawing, after the Array: a wall inside the edge (offset -1), then outside it (offset 1)
       T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
       await pick('Solidify'); esc(); await wait(10);

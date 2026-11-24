@@ -19,8 +19,11 @@ const LMOD = {
   },
   mirror: {
     name: 'Mirror', icon: '<path d="M8 1.5v13" stroke-dasharray="1.6 1.4"/><path d="M6 4 2 8l4 4zM10 4l4 4-4 4z"/>',
+    // line: 'centre' / 'start' / 'end' of the shape, 'board' the middle of its artboard, 'line' a line drawn on the canvas
+    // (at: [x of the upright line, y of the level line] in design units)
     clean: v => (v = v || {}, { use_axis: Array.isArray(v.use_axis) && v.use_axis.length === 2 ? v.use_axis.map(lmB) : [true, false],
-      line: ['centre', 'start', 'end'].includes(v.line) ? v.line : 'centre' }),
+      line: ['centre', 'start', 'end', 'board', 'line'].includes(v.line) ? v.line : 'centre',
+      at: Array.isArray(v.at) && v.at.length === 2 ? v.at.map(x => (Number.isFinite(+x) && x !== null ? +x : null)) : [null, null] }),
   },
   solidify: {
     name: 'Solidify', icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/>',
@@ -58,7 +61,14 @@ function lmodReach(s, l) {
     const n = v.count - 1, r = v.use_relative_offset ? v.relative_offset_displace : [0, 0], c = v.use_constant_offset ? v.constant_offset_displace.map(p => p / Z100) : [0, 0];
     return n * Math.max(Math.abs(r[0] * W + c[0]), Math.abs(r[1] * H + c[1]));
   }
-  if (s.type === 'mirror') return (v.line === 'centre' ? 0.5 : 1) * Math.max(W, H);
+  if (s.type === 'mirror') {
+    const at = lmMirrorAt(v, l);
+    if (at && l) {      // (a fold on a line of the design: the copy lands as far past it as the shape is short of it)
+      const q = quadBounds(l);
+      return Math.max(...[0, 1].map(i => (v.use_axis[i] && at[i] !== null ? Math.abs(2 * at[i] - q[i] - q[i + 2]) : 0)));
+    }
+    return (v.line === 'centre' ? 0.5 : 1) * Math.max(W, H);
+  }
   return v.thickness / Z100 * (1 + v.offset) / 2 + 0.2;
 }
 
@@ -179,13 +189,33 @@ function lmArray(data, w, h, v, k, t, l) {
 }
 
 /* ----- Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge ----- */
+// A fold may also be on a line of the design: the middle of the layer's artboard ('board'), or a line drawn on the canvas
+// ('line'). Those lines are upright and level in the design, not in the layer's own turn. -> [x, y] in design units (null:
+// no line that way), or null when the fold is the shape's own
+function lmMirrorAt(v, l) {
+  if (v.line === 'line') return v.at;
+  if (v.line !== 'board') return null;
+  const b = l && typeof boardOf === 'function' ? boardOf(l) : null;
+  return b ? [b.x + b.w / 2, b.y + b.h / 2] : null;
+}
 function lmMirror(data, w, h, v, t, l) {
-  const ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
+  let ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
   if (!e || (!v.use_axis[0] && !v.use_axis[1])) return null;
+  // (a line of the design: where it is in this pass's pixels, fxPassAt: fxPaint says where the pixels it hands on are)
+  const at = lmMirrorAt(v, l), F = at && typeof fxPassAt !== 'undefined' ? fxPassAt : null;
+  let lines = null;
+  if (F) {
+    const T = F.t, dev = (x, y) => [((T.a * x + T.c * y + T.e) - F.R[0]) * F.s - (F.x0 - F.ox), ((T.b * x + T.d * y + T.f) - F.R[1]) * F.s - (F.y0 - F.oy)];
+    const n = (x, y) => { const q = Math.hypot(x, y) || 1; return [x / q, y / q]; };
+    ax = [n(T.a, T.b), n(T.c, T.d)];
+    e = lmExtent(data, w, h, ax);
+    lines = [0, 1].map(i => { if (at[i] === null) return null; const p = dev(i ? 0 : at[0], i ? at[1] : 0); return p[0] * ax[i][0] + p[1] * ax[i][1]; });
+  }
   let cur = stkFrom(data, w, h), ox = 0, oy = 0;
   for (const i of [0, 1]) {
-    if (!v.use_axis[i]) continue;
-    const [nx, ny] = ax[i], [lo, hi] = e[i], L = v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
+    if (!v.use_axis[i] || (lines && lines[i] === null)) continue;
+    const [nx, ny] = ax[i], [lo, hi] = e[i], L = lines ? lines[i] + ox * nx + oy * ny : v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
+    if (lines && Math.abs(2 * L - lo - hi) * Math.max(cur.width, cur.height) > LM_MOST) continue;      // (a line too far off for the copy to be made)
     const M = [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * L * nx, 2 * L * ny];
     const cw = cur.width, ch = cur.height, pts = [[0, 0], [cw, 0], [0, ch], [cw, ch]];
     const xs = [], ys = [];
@@ -293,10 +323,78 @@ function lmodRows(l, s) {
     pRow('turns', 'Mirror across: X makes a flipped copy beside it, Y one below or above',
       tog('turns', 'Mirror across X (left and right)', () => v.use_axis[0], x => { v.use_axis[0] = x; }),
       tog('turns', 'Mirror across Y (up and down)', () => v.use_axis[1], x => { v.use_axis[1] = x; })),
-    pSelect('width', 'Mirror line: where the shape is folded over', [['centre', 'Middle of the shape'], ['start', 'Left / top edge'], ['end', 'Right / bottom edge']], () => v.line, x => { v.line = x; fxRev++; }),
+    pSelect('width', 'Mirror line: where the shape is folded over', [['centre', 'Middle of the shape'], ['start', 'Left / top edge'], ['end', 'Right / bottom edge'], ['board', 'Middle of the artboard'], ['line', 'A line I draw']], () => v.line,
+      x => { v.line = x; fxRev++; if (x === 'line' && v.at[0] === null && v.at[1] === null) lmLineStart(l, s); else redo(); }),
+    ...(v.line === 'line' ? [pRow('turns', 'Mirror line: drag a vertical or horizontal line on the canvas', pAction('turns', 'Draw the mirror line: drag up or down for a vertical line, across for a horizontal one', () => lmLineStart(l, s)))] : []),
+    ...(v.line === 'board' && !boardOf(l) ? [pRow('turns', 'This layer is on no artboard: it is folded over its own middle', mk('span', { className: 'ly-note', textContent: 'Not on an artboard' }))] : []),
   ];
   return [
     pSlider('width', 'Thickness: how thick the wall is (px at 100 %)', 1, 200, 1, () => v.thickness, x => { v.thickness = x; live(); }, x => Math.round(x) + ' px'),
     pSlider('size', 'Offset: -1 the wall inside the edge, 0 centred on it, 1 outside', -1, 1, 0.05, () => v.offset, x => { v.offset = x; live(); }, x => (+x).toFixed(2)),
   ];
+}
+
+/* ----- Mirror's own line: drawn on the canvas, shown while its layer is selected ----- */
+// lmLineStart puts the canvas in a step: the next drag draws the line (mostly up and down: an upright line, the layer
+// mirrored left and right; mostly across: a level one, mirrored up and down). Esc or a right-click leaves the step.
+let LM_LINE = null;      // { l, s, a: start point, b: where the pointer is } while the step is on
+function lmLineStart(l, s) {
+  LM_LINE = { l, s, a: null, b: null };
+  cv.style.cursor = 'crosshair';
+  toast('Drag a line on the canvas: up and down to mirror left and right, across to mirror up and down', 5000);
+  draw();
+}
+function lmLineEnd() { LM_LINE = null; cv.style.cursor = ''; draw(); }
+addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); lmLineEnd(); } }, true);
+// the canvas's pointerdown (app-pointer.js): true when the step took it
+function lmLineDown(p, e) {
+  if (!LM_LINE) return false;
+  if (e.button !== 0) { lmLineEnd(); return true; }
+  e.preventDefault();
+  const st = LM_LINE;
+  st.a = { x: p.x, y: p.y }; st.b = st.a;
+  const snapV = q => (typeof snapPoint === 'function' ? snapPoint(q) : q);
+  const move = ev => { st.b = gpos(ev); draw(); };
+  const up = ev => {
+    removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+    const b = gpos(ev), dx = Math.abs(b.x - st.a.x), dy = Math.abs(b.y - st.a.y);
+    if (ev.type === 'pointercancel' || Math.max(dx, dy) * view.z < 6) return lmLineEnd();
+    const l = layerById(st.l.id), s = l && l.fx && l.fx.stack && l.fx.stack.find(x => x === st.s || (x.type === 'mirror' && x.id && x.id === st.s.id));
+    if (l && s) {
+      checkpoint();
+      const v = s.v = LMOD.mirror.clean(s.v), upright = dy >= dx, c = snapV({ x: (st.a.x + b.x) / 2, y: (st.a.y + b.y) / 2 });
+      v.line = 'line';
+      if (upright) { v.at[0] = c.x; v.use_axis[0] = true; } else { v.at[1] = c.y; v.use_axis[1] = true; }
+      fxRev++; stkChanged(); if (typeof stkFill === 'function') stkFill(); scheduleSave();
+    }
+    lmLineEnd();
+  };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+  return true;
+}
+// drawn over the design (drawDesignOverlay): the line being dragged, and the selected layer's mirror lines, dashed
+function lmMirrorOverlay() {
+  const lines = [];
+  if (LM_LINE && LM_LINE.a) {
+    const { a, b } = LM_LINE, upright = Math.abs(b.y - a.y) >= Math.abs(b.x - a.x);
+    lines.push(upright ? { x: (a.x + b.x) / 2 } : { y: (a.y + b.y) / 2 });
+  }
+  const l = designSel && layerById(designSel);
+  if (l && l.fx && Array.isArray(l.fx.stack)) for (const s of l.fx.stack) {
+    if (!s || s.type !== 'mirror' || s.on === false) continue;
+    const v = LMOD.mirror.clean(s.v), at = lmMirrorAt(v, l);
+    if (!at) continue;
+    if (v.use_axis[0] && at[0] !== null) lines.push({ x: at[0] });
+    if (v.use_axis[1] && at[1] !== null) lines.push({ y: at[1] });
+  }
+  if (!lines.length) return;
+  const W = cw, H = chh;      // (the overlay is drawn in CSS px, as the guides are)
+  ctx.save();
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--accent') || '#4a8cff'; ctx.lineWidth = 1; ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  for (const g of lines) {
+    if (g.x !== undefined) { const x = Math.round(view.x + g.x * view.z) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    else { const y = Math.round(view.y + g.y * view.z) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  }
+  ctx.stroke(); ctx.restore();
 }
