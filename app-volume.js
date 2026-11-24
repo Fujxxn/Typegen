@@ -32,13 +32,12 @@ function volPass(data, w, h, s, k, l) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
   const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), m = volMesh(data, w, h, v, size);
   if (!m) return null;
-  // (a Material as the next modifier shades the solid's real surface: its normals are drawn too and handed on as geo)
-  const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], at = st.indexOf(s), next = at >= 0 ? st.slice(at + 1).find(x => x && x.on !== false) : null;
-  const r = TGVolume.render(m, data, w, h, v, 8192, size, !!next && next.type === 'material');
+  const r = TGVolume.render(m, data, w, h, v, 8192, size);
   if (!r) return null;
-  if (r.k === 1) return { canvas: r.canvas, ox: r.ox, oy: r.oy, geo: r.geo };
-  const big = cv0 => { if (!cv0) return null; const c = stkCanvas(cv0.width / r.k, cv0.height / r.k); c.getContext('2d').drawImage(cv0, 0, 0, c.width, c.height); return c; };      // (drawn smaller than asked: stretched back)
-  return { canvas: big(r.canvas), ox: r.ox / r.k, oy: r.oy / r.k, geo: big(r.geo) };
+  if (r.k === 1) return { canvas: r.canvas, ox: r.ox, oy: r.oy };
+  const c = stkCanvas(r.canvas.width / r.k, r.canvas.height / r.k);      // (drawn smaller than asked: stretched back)
+  c.getContext('2d').drawImage(r.canvas, 0, 0, c.width, c.height);
+  return { canvas: c, ox: r.ox / r.k, oy: r.oy / r.k };
 }
 // how far it reaches past the shape (units): turned and seen in perspective, a deep shape grows past its own box, by
 // about its depth (a share of its larger side) and a little more for the perspective
@@ -75,8 +74,8 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
     sl('turns', 'Light angle (as Photoshop\'s: 135° is from the top left)', 'light', -180, 180, '°'),
     sl('leading', 'Light height: 90° straight on, lower rakes across the sides', 'height', 0, 90, '°'),
     sl('opacity', 'Shine: the highlight on the bevel and sides', 'shine', 0, 100, '%'),
-    pRow('colour', 'Side colour (off: the face\'s own colour, shaded by the light)',
-      pToggle('fx', 'Own side colour: off uses the face\'s own colour, shaded by the light', () => !!v.side, x => { if (!undoable) touch(); v.side = x ? '#3a3a3a' : ''; fxRev++; redo(); }, false, undoable),
+    pRow('colour', 'Side colour (off: the face\'s own colour, darker)',
+      pToggle('fx', 'Own side colour: off uses the face\'s own colour, darker', () => !!v.side, x => { if (!undoable) touch(); v.side = x ? '#3a3a3a' : ''; fxRev++; redo(); }, false, undoable),
       ...(v.side ? [pColor(() => v.side, x => { v.side = x; live(); }, 'Side colour')] : [])),
   ];
 }

@@ -472,7 +472,9 @@ function f3dCameraFromView() {
 function f3dCameraLines() {
   const l = f3dLayer();
   if (!l || l.scene.inCam || !F3D.cam) return [];
-  const c = TGCam3D.create({ ...l.scene.camera, w: l.w, h: l.h }), k = 1.2, col = [0.05, 0.05, 0.05, 1];      // (the shot has the frame's shape, whatever the viewport's)
+  // the shot has the frame's shape, whatever the viewport's (the 3D mode: scene.shot, else the view's); drawn light on the dark view
+  const sh = l.id === M3D_ID ? (l.scene.shot || { w: F3D.el.clientWidth || 1, h: F3D.el.clientHeight || 1 }) : l;
+  const c = TGCam3D.create({ ...l.scene.camera, w: sh.w, h: sh.h }), k = 1.2, col = [0.78, 0.8, 0.84, 0.9];
   const ray = (x, y) => TGCam3D.rayAt(c, x, y), corners = [[0, 0], [c.w, 0], [c.w, c.h], [0, c.h]].map(([x, y]) => { const r = ray(x, y); return r.from.map((v, i) => v + r.dir[i] * k); });
   const eye = c.ortho ? null : ray(c.w / 2, c.h / 2).from, out = [];
   for (let i = 0; i < 4; i++) { out.push({ a: corners[i], b: corners[(i + 1) % 4], color: col }); if (eye) out.push({ a: eye, b: corners[i], color: col }); }

@@ -8,7 +8,8 @@
    edges and faces are drawn on a layer of their own over the frame. Shares one scope with the other app files. */
 
 let f3dMeMode = 'vert';      // the select mode last used (kept between objects and frames)
-const F3D_ME_COL = { edge: 'rgba(0, 0, 0, 0.85)', sel: '#ffa31a', face: 'rgba(255, 163, 26, 0.22)', vert: '#000000' };
+// Typegen's colours on its dark view: unselected wires and points light, the selection in Typegen blue (Blender: orange)
+const F3D_ME_COL = { edge: 'rgba(232, 232, 236, 0.55)', sel: '#0d99ff', face: 'rgba(13, 153, 255, 0.22)', vert: '#e8e8ec' };
 const f3dMeOn = () => !!(F3D && F3D.me);
 function f3dMeObj() {
   const l = f3dLayer();

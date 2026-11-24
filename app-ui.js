@@ -602,6 +602,7 @@ function openProject(text, opt) {
   const next = deserialize(text);
   const stored = Locks.importEmbedded(JSON.parse(text), opt);
   checkpoint();
+  if (typeof m3dOn === 'function' && m3dOn()) f3dLeave();      // (the 3D mode's view: it opens again on the new project's scene and camera)
   font = next;
   processor.reset();
   curCp = 65;
@@ -799,6 +800,7 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (menuName && !['control', 'shift', 'alt', 'meta', 'escape'].includes(k)) closeMenu();      // a shortcut pressed with a menu open runs, and the menu goes
   if (mod && k === 's') { e.preventDefault(); return saveProject(); }
+  if (in3d() && !mod && e.key !== 'F11') return;      // (the 3D mode: the view owns plain keys; font / design shortcuts never run there)
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
   if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen(); if (designing() && !popOpen && !textEd && !e.target.matches?.('input, select, textarea') && !document.querySelector('dialog[open]')) tfEnd(true); return; }      // (Esc: a transform is cancelled, app-transform.js)
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)

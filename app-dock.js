@@ -159,7 +159,7 @@ const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panel
 const panelEl = id => $('#p-' + id);
 // (the Material window is Lettering's: in Design a layer's material is one of its Effects, in Properties)
 // which windows a mode has: Material in Lettering; Layers, Properties, Colours in Design; Properties also in 3D
-const winAvailableIn = (id, m) => id === 'material' ? m === 'lettering' : id === 'props' && m === '3d' ? true : !DESIGN_ONLY.has(id) || m === 'design';
+const winAvailableIn = (id, m) => m === '3d' ? id === 'props' : id === 'material' ? m === 'lettering' : !DESIGN_ONLY.has(id) || m === 'design';      // (3D: Properties only)
 const available = id => winAvailableIn(id, font.mode);
 const shownIn = id => layout[id].open && available(id);
 let peek = false;                       // glyph picker shown temporarily in the centre of the screen

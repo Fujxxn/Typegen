@@ -4,12 +4,18 @@
    interface hides or shows it (kept in this browser). Shares one scope with the other app files. */
 
 const F3D_UI_KEY = 'typegen.f3d.ui';
-const F3D_UI_CSS = `.f3d-ui{position:absolute;z-index:3;display:flex;gap:1px;padding:2px;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font-size:var(--fs-small);color:var(--text);user-select:none}
-.f3d-ui button{height:22px;min-width:22px;padding:0 6px;border-radius:6px;display:grid;place-items:center;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
-.f3d-ui button:hover{background:var(--panel-2,#383838)}.f3d-ui button.on{background:var(--accent-fill);color:#fff}
+// Blender's layout and icons in Typegen's look: Inter on the app's type scale, frosted glass (the transform card's recipe,
+// with a soft top gloss, as the PSP's menus), the lit item in Typegen blue with a faint glow
+const F3D_UI_CSS = `.f3d-ui{position:absolute;z-index:3;display:flex;gap:1px;padding:3px;border-radius:10px;font:500 var(--fs-small)/1 Inter,"Segoe UI",system-ui,sans-serif;color:var(--text);user-select:none;
+background:linear-gradient(180deg,rgba(52,56,66,.58),rgba(22,24,30,.42));border:1px solid rgba(255,255,255,.14);
+box-shadow:0 10px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.2);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.f3d-ui button{height:22px;min-width:22px;padding:0 7px;border-radius:7px;display:grid;place-items:center;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background .1s var(--ease),box-shadow .1s var(--ease)}
+.f3d-ui button:hover{background:rgba(255,255,255,.09)}
+.f3d-ui button.on{background:linear-gradient(180deg,#2aa6ff,var(--accent-fill));color:#fff;box-shadow:0 0 10px rgba(13,153,255,.45),inset 0 1px 0 rgba(255,255,255,.35)}
 .f3d-ui svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.f3d-ui.col{flex-direction:column}.f3d-ui.col .sep{height:1px;margin:2px 3px;background:var(--border)}
-.f3d-nav{position:absolute;z-index:3;user-select:none}.f3d-nav canvas{display:block;width:84px;height:84px;cursor:grab;border-radius:50%}.f3d-nav canvas:hover{background:rgba(255,255,255,.06)}`;
+.f3d-ui.col{flex-direction:column}.f3d-ui.col .sep{height:1px;margin:2px 4px;background:rgba(255,255,255,.12)}
+.f3d-nav{position:absolute;z-index:3;user-select:none;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.07),rgba(20,22,28,.18) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.f3d-nav canvas{display:block;width:84px;height:84px;cursor:grab;border-radius:50%}.f3d-nav canvas:hover{background:rgba(255,255,255,.06)}`;
 const F3D_UI_ICONS = {
   select: '<path d="M3 3h4M3 3v4M13 3H9M13 3v4M3 13h4M3 13V9M13 13H9M13 13V9"/>',
   cursor: '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',

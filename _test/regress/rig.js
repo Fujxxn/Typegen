@@ -3104,6 +3104,55 @@
       need(addB && [...document.querySelectorAll('dialog[open] button')].some(x => /Replace/.test(x.textContent)), 'no Replace / Add to it ask');
       addB.click(); await pend; await wait(200);
       need(T.font.mode === '3d' && T.font.scene3d.objects.length === before * 2, 'Add to it did not add: ' + T.font.scene3d.objects.length);
+      // part F: review fixes
+      // F1 (Review Focus 3): opening a project while in the mode takes its camera and drops the old selection
+      need(m3dOn(), 'part F starts outside the mode');
+      F3D.sel = new Set([T.font.scene3d.objects[0].id]); F3D.active = T.font.scene3d.objects[0].id;
+      const pF = JSON.parse(T.serialize());
+      pF.scene3d = { objects: [{ id: 'oF', type: 'cone', name: 'Cone', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#00ff00' }], camera: f3dCamDefault(), inCam: false, camLock: false, view: { ...f3dCamDefault(), dist: 23 }, background: null };
+      await T.openProject(JSON.stringify(pF)); await wait(250);
+      need(m3dOn() && F3D.sel.size === 0 && !F3D.active, 'opening a project in the mode kept the old selection: ' + [...F3D.sel]);
+      need(Math.abs(F3D.cam.dist - 23) < 1e-6, 'opening a project in the mode kept the old camera: ' + F3D.cam.dist);
+      // F2: live link runs on the mode's scene
+      T.font.design.layers.push({ id: 'TtM', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', family: 'Inter, system-ui, sans-serif', size: 4, weight: 800, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -30, y: 14 });
+      f3dFromLayer('TtM'); await wait(500);
+      const wM = () => T.font.scene3d.objects.find(o => o.src && o.src.layer === 'TtM');
+      need(wM() && wM().src.key, 'From layer in the mode made no linked word');
+      const wide = o => { const b = TGGL3D.bounds([o]); return b[1][0] - b[0][0]; }, w0 = wide(wM());
+      T.font.design.layers.find(l => l.id === 'TtM').text = 'TGXY'; await wait(1000);
+      need(wide(wM()) > w0 * 1.4, 'the linked word in the mode did not follow its layer: ' + [w0, wide(wM())]);
+      // F3: an idle mode does not redraw (or re-key) its view every frame
+      { let n = 0; const fd = f3dFullDraw; f3dFullDraw = (...a) => { n++; return fd(...a); }; await wait(400); const idle = n; n = 0; draw(); f3dFullDraw = fd; need(idle <= 2 && n === 1, 'the view is not drawn by draw() alone: idle ' + idle + ', draw() ' + n); }
+      // F4: Print / Copy picture in the mode use the 3D picture, not the glyph sheet
+      { let n = 0, g = 0; const p0 = m3dPicture, s0 = essGlyphSheet; m3dPicture = (...a) => { n++; return p0(...a); }; essGlyphSheet = () => { g++; return null; };
+        try { essPicture(2).catch(() => {}); } finally { m3dPicture = p0; essGlyphSheet = s0; }
+        need(n === 1 && g === 0, 'the mode’s picture (print, copy) is not the 3D picture: ' + [n, g]); }
+      // F5: no font windows in the mode; font keys stay out even with a menu open
+      need(!['glyphs', 'style', 'preview'].some(id => available(id)), 'font windows are offered in the mode: ' + ['glyphs', 'style', 'preview'].filter(id => available(id)));
+      { const t0 = tool; openPop([{ label: 'x', run() {} }], 10, 10); kd('p', { code: 'KeyP' }); kd('Tab', { code: 'Tab' }); closePop(); await wait(30);
+        need(tool === t0 && !document.body.classList.contains('peek'), 'font keys reached the app in the mode: ' + tool); }
+      // F7: the File menu has the spec's New and Import model rows
+      { const fl = (menuItems('file') || []).filter(i => i && i !== 'sep').map(i => i.label);
+        need(fl.some(s => /^New/.test(s)) && fl.some(s => /Import model/.test(s)), 'the File menu lacks New / Import model: ' + fl); }
+      // F8: without WebGL 2 a project saved in the mode opens in Design, not a dead grey screen
+      { const saved = T.serialize(), av = TGGL3D.available; TGGL3D.available = () => false;
+        try { setMode('design'); await wait(60); await T.openProject(saved); await wait(200); need(T.font.mode === 'design' && !m3dOn() && !document.body.classList.contains('mode3d'), 'without WebGL 2 the project stayed in the 3D mode: ' + T.font.mode); }
+        finally { TGGL3D.available = av; } }
+      // part G: the look (Typegen's fonts and colours, subtle glass; Blender's icons and layout)
+      { setMode('3d'); await wait(150); draw(); await wait(60);
+        need(F3D.ui && F3D.ui.hdr && F3D.ui.shelf, 'no 3D header / shelf to check');
+        const cs = getComputedStyle(F3D.ui.hdr);
+        need(/blur/.test(cs.backdropFilter || cs.webkitBackdropFilter || '') && /Inter/.test(cs.fontFamily), 'the 3D header is not frosted glass in Inter: ' + [cs.backdropFilter, cs.fontFamily]);
+        const on = F3D.ui.shelf.querySelector('button.on'), bs = on && getComputedStyle(on);
+        need(bs && /13, 153, 255|12, 119, 216/.test(bs.boxShadow) && /gradient/.test(bs.backgroundImage), 'the active tool has no blue glow: ' + (bs && [bs.boxShadow, bs.backgroundImage]));
+        need(F3D_ME_COL.sel === '#0d99ff' && /13, 153, 255/.test(F3D_ME_COL.face), 'Edit Mode selection is not Typegen blue: ' + JSON.stringify(F3D_ME_COL));
+        const px = F3D.vp.getContext('2d').getImageData(2, 2, 1, 1).data;
+        need(Math.abs(px[0] - 0x1e) < 6 && Math.abs(px[1] - 0x1e) < 6 && Math.abs(px[2] - 0x1e) < 6, 'the 3D view’s backdrop is not Typegen’s canvas: ' + [...px]); }
+      { const sc = T.font.scene3d; sc.inCam = false; sc.shot = { w: 400, h: 200 }; const cl = f3dCameraLines();
+        need(cl.length && cl[0].color[0] > 0.5, 'the camera outline is too dark for the dark view: ' + (cl[0] && cl[0].color));
+        const P = cl.slice(0, 8).filter((x, i) => i % 2 === 0).map(x => TGCam3D.toScreen(F3D.cam, x.a)), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        const asp = (Math.max(...xs) - Math.min(...xs)) / Math.max(1e-6, Math.max(...ys) - Math.min(...ys));
+        need(asp > 1.3, 'the camera outline does not take the shot’s shape (2:1): ' + asp.toFixed(2)); }
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {
       // the open 3D frame and the design share the mouse (cam3d.js wheel router, app-frame3d.js f3dToDesign): a design scroll that

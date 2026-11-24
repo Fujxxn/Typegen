@@ -20,11 +20,12 @@ function f3dTraceLayer(src, k) {
   return { rings: rings.map(r => r.map(([x, y]) => [+((x - cx) * kk).toFixed(4), +(-(y - cy) * kk).toFixed(4)])), k: kk };
 }
 function f3dLinkSync() {
-  if (!designing() || (typeof drag !== 'undefined' && drag)) return;
+  if (!(designing() || in3d()) || (typeof drag !== 'undefined' && drag)) return;
   let changed = false;
-  for (const l of font.design.layers) {
-    if (l.kind !== 'frame3d') continue;
-    for (const o of l.scene.objects) {
+  // every frame's objects, and the 3D mode's scene (font.scene3d, app-mode3d.js)
+  const lists = font.design.layers.filter(l => l.kind === 'frame3d').map(l => l.scene.objects).concat(font.scene3d ? [font.scene3d.objects] : []);
+  for (const objs of lists) {
+    for (const o of objs) {
       const s = o.src;
       if (!s || !s.layer) continue;
       const src = layerById(s.layer);

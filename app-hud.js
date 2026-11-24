@@ -573,6 +573,7 @@ addEventListener('keydown', e => {
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a question box is up: it owns the keys)
   if (brushHud) return;                                    // the brush catalogue owns the keyboard while it is up
   if (!wingHud && kbdNav(e)) return;                       // a control has focus: Tab moves on from it (a11y.js)
+  if (in3d()) return;                                      // (the 3D mode: no Switcher, no glyph peek)
   const ventKey = e.code === 'Backquote' && e.altKey, tab = e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey;
   if (wingHud) {                                           // the card is up, held or pinned
     const own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -927,6 +928,7 @@ function brushHudClose() {
 }
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;     // (a question box is up: it owns the keys)
+  if (in3d() && !brushHud) return;                       // (the 3D mode: no brush catalogue)
   if (brushHud) {                                        // while the card is open it owns the keyboard
     const inSearch = e.target === $('#brushHud input');
     if (bHeld && e.code === 'KeyB') { e.preventDefault(); e.stopImmediatePropagation(); return; }   // the B that opened it, held or repeating: never typed

@@ -207,20 +207,3 @@ test('acrylic and gel tint what is behind them: white turns the colour, black st
     assert.ok(out[k] + out[k + 1] + out[k + 2] < 40, t + ': black behind stays black');
   }
 });
-
-test('given normals (a Volume\'s surface) are shaded in place of the height field\'s', () => {
-  // a 60 x 60 square; its given normals face left (toward a light from the left: -x) or right, tipped toward the viewer
-  const w = 80, h = 80, a = new Uint8ClampedArray(w * h);
-  for (let y = 10; y < 70; y++) for (let x = 10; x < 70; x++) a[y * w + x] = 255;
-  const facing = nx => { const n = new Uint8ClampedArray(w * h * 4), z = Math.sqrt(1 - nx * nx); for (let i = 0; i < w * h; i++) if (a[i]) { n[i * 4] = Math.round((nx + 1) * 127.5); n[i * 4 + 1] = 128; n[i * 4 + 2] = Math.round((z + 1) * 127.5); n[i * 4 + 3] = 255; } return n; };
-  const lum = out => { let s = 0; for (let y = 30; y < 50; y++) for (let x = 30; x < 50; x++) { const o = (y * w + x) * 4; s += out[o] + out[o + 1] + out[o + 2]; } return s; };
-  for (const type of ['plastic', 'gold']) {
-    const m = { ...mat(type), light: Math.PI, lightH: 30 * Math.PI / 180 };      // (light from the left, low)
-    const left = M.shade(a, w, h, 30, m, { normals: facing(-0.8) }), right = M.shade(a, w, h, 30, m, { normals: facing(0.8) }), none = M.shade(a, w, h, 30, m);
-    assert.ok(lum(left) > lum(right) * 1.15, `${type}: a face turned toward the light is not brighter: ${lum(left)} vs ${lum(right)}`);
-    assert.notDeepStrictEqual(Array.from(left.slice(0, 4 * w * h)), Array.from(none), `${type}: the given normals were not used`);
-  }
-  // a wrong-sized array is ignored: the same as none
-  const m = mat('plastic');
-  assert.deepStrictEqual(Array.from(M.shade(a, w, h, 30, m, { normals: new Uint8ClampedArray(8) })), Array.from(M.shade(a, w, h, 30, m)));
-});

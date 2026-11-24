@@ -18,6 +18,7 @@ const f3dPlugAll = (name, ...args) => f3dPlugins().flatMap(p => typeof p[name] =
 
 /* ---------------- the layer ---------------- */
 const F3D_COLOR = '#cccccc';
+const F3D_BACKDROP = '#1e1e1e';      // the view behind a scene while working in it: Typegen's canvas (styles.css --canvas), not Blender's grey
 const f3dId = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const f3dCamDefault = () => { const c = TGCam3D.create(); return { target: c.target, rot: c.rot, dist: c.dist, ortho: false, lens: c.lens }; };
 const f3dShape = (type, pos = [0, 0, 0]) => ({ id: f3dId(), type, name: TGGL3D.SHAPE_NAMES[type] || 'Object', pos: pos.slice(), rot: [0, 0, 0, 1], scale: [1, 1, 1], color: F3D_COLOR });
@@ -131,7 +132,7 @@ function f3dImage(l, k, forExport) {
   const key = [pw, ph, JSON.stringify(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key) return e.cv;
-  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: '#3d3d3d', ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
+  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: F3D_BACKDROP, ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
@@ -319,7 +320,7 @@ function f3dFullDraw(l) {
   const cap = 4096 / Math.max(pw, ph, 1);
   if (cap < 1) { pw *= cap; ph *= cap; }
   pw = Math.max(1, Math.round(pw)); ph = Math.max(1, Math.round(ph));
-  const s = f3dShot(), cam = { ...f3dViewState(l), zoom: F3D.cam.zoom || 1 }, opts = { selected: F3D.sel, active: F3D.active, editing: true, scale: pw / W, backdrop: '#3d3d3d', ...f3dEditOpts() };
+  const s = f3dShot(), cam = { ...f3dViewState(l), zoom: F3D.cam.zoom || 1 }, opts = { selected: F3D.sel, active: F3D.active, editing: true, scale: pw / W, backdrop: F3D_BACKDROP, ...f3dEditOpts() };
   const key = [pw, ph, JSON.stringify(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
   if (key === F3D.vpKey) return;
   F3D.vpKey = key;
@@ -330,7 +331,7 @@ function f3dFullDraw(l) {
   if (!gcv) return;
   g.drawImage(gcv, 0, 0);
   const outside = () => { g.beginPath(); g.rect(0, 0, pw, ph); g.rect(rx + rw, ry, -rw, rh); };      // (the viewport less the shot, by winding)
-  if (!opts.backdrop) { g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#3d3d3d'; outside(); g.fill(); g.restore(); }      // (a see-through shot shows the design under it only)
+  if (!opts.backdrop) { g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = F3D_BACKDROP; outside(); g.fill(); g.restore(); }      // (a see-through shot shows the design under it only)
   if (l.scene.inCam) {      // Blender's passepartout and camera frame
     g.fillStyle = 'rgba(0,0,0,0.5)'; outside(); g.fill();
     g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = Math.max(1, k);
@@ -359,9 +360,9 @@ function f3dFitToggle(on = !(F3D && F3D.fit)) {
 function f3dLoop() {
   if (!F3D) return;
   const l = f3dLayer();
-  if (F3D.id === M3D_ID) {      // the 3D mode: open while the mode is; the design draws nothing, so the viewport draws itself
+  if (F3D.id === M3D_ID) {      // the 3D mode: open while the mode is; the view is drawn by draw() (m3dDraw), as a frame's is
     if (font.mode !== '3d') return f3dLeave();
-    f3dPlace(); f3dFullDraw(l);
+    f3dPlace();
     F3D.raf = requestAnimationFrame(f3dLoop);
     return;
   }
@@ -398,14 +399,14 @@ function f3dTag() {
   F3D.chip.textContent = on3d ? '3D keys' : 'Design keys';
   F3D.chip.title = (on3d ? 'Keys go to the 3D frame' : 'Keys go to the design') + ' — Ctrl Space or click to switch';
   F3D.chip.setAttribute('aria-pressed', on3d ? 'true' : 'false');
-  Object.assign(F3D.chip.style, { background: on3d ? '#0c77d8' : '#5a5a5a', color: on3d ? '#ffffff' : '#e6e6e6' });
+  Object.assign(F3D.chip.style, { background: on3d ? 'linear-gradient(180deg, #2aa6ff, var(--accent-fill))' : 'rgba(255, 255, 255, 0.14)', color: on3d ? '#ffffff' : '#e6e6e6', boxShadow: on3d ? '0 0 8px rgba(13, 153, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.16)', backdropFilter: 'blur(12px)' });
   const fit = !!F3D.fit;
   // four corners pointing out (full screen) / in (back to the design); the lit icon is the lock
   const ico = fit ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4';
   F3D.fitBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ico}"/></svg>`;
   F3D.fitBtn.title = fit ? 'Full screen, locked: click to go back' : 'Full screen: fit the frame to the view and lock it there';
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
-  Object.assign(F3D.fitBtn.style, { background: fit ? '#0c77d8' : '#5a5a5a', color: fit ? '#ffffff' : '#e6e6e6' });
+  Object.assign(F3D.fitBtn.style, { background: fit ? 'linear-gradient(180deg, #2aa6ff, var(--accent-fill))' : 'rgba(255, 255, 255, 0.14)', color: fit ? '#ffffff' : '#e6e6e6', boxShadow: fit ? '0 0 8px rgba(13, 153, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.16)', backdropFilter: 'blur(12px)' });
   F3D.el.style.outline = F3D.id === M3D_ID ? 'none' : on3d ? '1px solid #0d99ff' : '1px dashed #8a8a8a';
   for (const p of f3dPlugins()) if (p.tag) p.tag();
 }

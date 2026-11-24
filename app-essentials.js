@@ -47,6 +47,10 @@ let essGrab = null;                    // { resolve } while a picture is being c
 }
 // The picture this mode exports, as a PNG blob: font mode gives the glyph sheet, the others their PNG export at 2x.
 function essPicture(scale = 2) {
+  if (in3d()) {                        // the 3D mode: its picture (app-mode3d.js), for Print and Copy picture
+    const c = m3dPicture(scale);
+    return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Nothing to show: the 3D scene is empty'));
+  }
   if (!designing() && !lettering()) {
     const c = essGlyphSheet();
     return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Draw at least one glyph first'));

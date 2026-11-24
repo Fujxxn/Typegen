@@ -163,6 +163,7 @@ function cmdMaximize() {
 addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && !e.altKey && k === 'p') { e.preventDefault(); e.stopImmediatePropagation(); return cmdOpen(); }      // (never the browser's Print)
+  if (in3d()) return;                  // (the 3D mode: no tool pie or pointer-scoped keys)
   if (!cmdBox.hidden || cmdTyping(e)) return;
   if (e.key === 'Escape' && document.querySelector('.panel.maxed')) cmdMaximize();
   if (kbdNav(e)) return;

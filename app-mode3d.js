@@ -23,15 +23,17 @@ function m3dLeave() { if (m3dOn()) f3dLeave(); }
 /* ---------------- the mode ---------------- */
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
+  if (in3d() && !TGGL3D.available()) { toast('3D mode needs WebGL 2: opened in Design'); return setMode('design'); }      // (a project saved in 3D, on a computer without it)
   syncOptRoom();                       // (the options bar's row: the view's in the mode, the tool options' out of it)
   if (in3d() && !m3dOn()) m3dEnter();
   else if (!in3d() && m3dOn()) m3dLeave();
   if (in3d()) { const eb = $('#exportBtn'); eb.title = 'Export'; eb.setAttribute('aria-label', 'Export'); eb.dataset.label = 'Export'; }      // (PNG or .glb: m3dExportItems)
 }
-// the canvas under the view: Blender's grey, nothing of the design
+// the canvas under the view: Typegen's canvas colour, nothing of the design
 function m3dDraw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#3d3d3d'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = F3D_BACKDROP; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (m3dOn() && F3D.cam) f3dFullDraw(m3dHost());      // (F3D.cam: not while the view is still being set up)      // (the view itself: redrawn only when its key changes, never every frame)
 }
 // Properties in the mode: the scene's own sections (app-frame3d-props.js), nothing of a design layer
 function m3dProps() {
@@ -78,7 +80,10 @@ const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore
     const items = base(name);
     if (!in3d() || !M3D_MENU_KEEP[name]) return items;
     const out = (items || []).filter(i => i === 'sep' || (i && M3D_MENU_KEEP[name].test(i.label || '')));
-    if (name === 'file') out.push('sep', ...m3dExportItems());
+    if (name === 'file') {
+      out.unshift({ label: 'New 3D scene', run: m3dNew }, { label: 'Import model (.obj, .glb)…', run: f3dImportPick }, 'sep');
+      out.push('sep', ...m3dExportItems());
+    }
     return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
   };
   const baseExport = exportMenu;
@@ -164,3 +169,11 @@ F3D_PLUGINS.push({
   menu() { return m3dOn() ? [{ label: 'Place in design', run: m3dPlace }] : [{ label: 'Open in 3D mode', run: () => m3dOpenFrame(f3dLayer()) }]; },
   objectMenu() { return this.menu(); },
 });
+// File › New 3D scene: the mode's scene back to Blender's cube (one undo step; the design and the font are untouched)
+function m3dNew() {
+  checkpoint();
+  m3dLeave();
+  font.scene3d = f3dClean(M3D_EMPTY());
+  if (in3d()) m3dEnter();
+  scheduleSave(); draw();
+}

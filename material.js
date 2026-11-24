@@ -436,14 +436,6 @@ function worley(x, y) {
   }
 }
 const ridge = (t, p) => Math.pow(1 - Math.abs(Math.sin(t * Math.PI)), p);   // thin bright lines where sin crosses zero
-// extra.normals: the surface's own normals, given (a Volume's turned mesh: RGBA, rgb = n * 0.5 + 0.5 with x right, y down,
-// z toward the viewer; a = cover), used where given in place of the ones the height field gives
-const givenNormals = (extra, w, h) => (extra && extra.normals && extra.normals.length === w * h * 4 ? extra.normals : null);
-function normalAt(NR, i, out) {
-  const x = NR[i * 4] / 127.5 - 1, y = NR[i * 4 + 1] / 127.5 - 1, z = NR[i * 4 + 2] / 127.5 - 1, l = Math.hypot(x, y, z) || 1;
-  out[0] = x / l; out[1] = y / l; out[2] = z / l;
-  return out;
-}
 function shadeReal(alpha, w, h, ppu, material, extra) {
   const n = w * h, out = new Uint8ClampedArray(n * 4), type = material.type, preset = PRESETS[type];
   const r0 = Math.max(0.03, sat(material.rough ?? preset.rough));
@@ -563,7 +555,6 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
     const G = (ndl / (ndl * (1 - kd) + kd)) * (ndv / (ndv * (1 - kd) + kd));
     return Math.min(D * G / (4 * ndv * Math.max(ndl, 0.02)), 60) * ndl * LIGHT;
   };
-  const NR = givenNormals(extra, w, h), NV = [0, 0, 1];
   const B = (i, j) => height[j] * k + bump[j] * 0.8 * (alpha[j] > 0 ? 1 : 0) + (alpha[j] > 0 ? 0 : bump[i] * 0.8);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, a = alpha[i];
@@ -571,13 +562,11 @@ function shadeReal(alpha, w, h, ppu, material, extra) {
     const xl = x > 0 ? B(i, i - 1) : 0, xr = x < w - 1 ? B(i, i + 1) : 0, yu = y > 0 ? B(i, i - w) : 0, yd = y < h - 1 ? B(i, i + w) : 0;
     let nx = -(xr - xl) * 0.5, ny = -(yd - yu) * 0.5, nz = 1;
     const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-    const own = NR && NR[i * 4 + 3] > 8;
-    if (own) [nx, ny, nz] = normalAt(NR, i, NV);
     const ndl = Math.max(0, nx * lx + ny * ly + nz * lz), ndh = Math.max(0, nx * hx + ny * hy + nz * hz), ndv = Math.max(0.02, nz);
     const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
     const ro = rgh[i], me = mtl[i], hgt = height[i], o = i * 4;
     const deep = sat(hgt / thick), toward = nx * sx + ny * sy;
-    const ao = own ? 1 : type === 'concrete' || type === 'leather' ? 0.5 + 0.5 * sat(hgt / (0.2 * ppu)) : 0.7 + 0.3 * sat(hgt / (0.18 * ppu));
+    const ao = type === 'concrete' || type === 'leather' ? 0.5 + 0.5 * sat(hgt / (0.2 * ppu)) : 0.7 + 0.3 * sat(hgt / (0.18 * ppu));
     const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;
     const fe = Math.pow(1 - ndv, 5);
     let spec, aniso = type === 'brushed';
@@ -728,7 +717,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
   const f0 = [mix(0.04, tint[0], metal), mix(0.04, tint[1], metal), mix(0.04, tint[2], metal)];
   const a2 = Math.pow(rough, 4), kd = (rough + 1) * (rough + 1) / 8;                   // GGX alpha squared, Smith k for direct light
   const env = [0, 0, 0], LIGHT = 3.0, thick = 0.55 * pxPerUnit;
-  const fh = Math.pow(1 - hz, 5), NR = givenNormals(extra, w, h), NV = [0, 0, 1];
+  const fh = Math.pow(1 - hz, 5);
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -737,8 +726,6 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       const xl = x > 0 ? height[i - 1] : 0, xr = x < w - 1 ? height[i + 1] : 0, yu = y > 0 ? height[i - w] : 0, yd = y < h - 1 ? height[i + w] : 0;
       let nx = -(xr - xl) * 0.5 * k, ny = -(yd - yu) * 0.5 * k, nz = 1;
       const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-      const own = NR && NR[i * 4 + 3] > 8;
-      if (own) [nx, ny, nz] = normalAt(NR, i, NV);
       const ndl = Math.max(0, nx * lx + ny * ly + nz * lz), ndh = Math.max(0, nx * hx + ny * hy + nz * hz), ndv = Math.max(0.02, nz);
       const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;                  // the viewer's ray, mirrored
       // key light: Cook-Torrance
@@ -750,7 +737,7 @@ function shadeLit(alpha, w, h, pxPerUnit, material, extra) {
       // reflections: the room, blurred by roughness, weighted by fresnel at this angle
       environment(rx, ry, rz, sx, sy, rough, env);
       const fe = Math.pow(1 - ndv, 5) * (1 - rough * 0.6);
-      const hgt = height[i], ao = own ? 1 : bone ? 0.4 + 0.6 * sat(hgt / (0.22 * pxPerUnit))      // dried bone: deep creases go dark
+      const hgt = height[i], ao = bone ? 0.4 + 0.6 * sat(hgt / (0.22 * pxPerUnit))      // dried bone: deep creases go dark
         : 0.7 + 0.3 * sat(hgt / (0.18 * pxPerUnit));                                   // creases and edges sit a little darker
       const hemi = (0.5 + 0.5 * -ny) * 0.55 + 0.25;                                    // sky light from above, bounce from below
       const o = i * 4;
