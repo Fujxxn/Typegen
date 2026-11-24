@@ -247,7 +247,9 @@ function cleanGrowth(g, n) {
 }
 // The modifier stack (app-stack.js): Layer Style effects as layerfx.js cleans them, and Typegen's own effects as modifiers,
 // their settings under one key (Colour & blur: a, Material: m, Growth: g), cleaned as the layer's own are.
-const STACK_LOOKS = { adj: 'a', material: 'm', growth: 'g', volume: 'v', array: 'v', mirror: 'v', solidify: 'v' };      // (Array, Mirror, Solidify: app-layermods.js)
+// (Array, Mirror, Solidify and every other LMOD modifier, app-layermods.js and app-layermods-blender.js: settings under v,
+// known to the stack through lmodOf, so one added there needs nothing here)
+const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : undefined)) });
 function cleanStackList(list) {
   const out = [];
   for (const s of Array.isArray(list) ? list : []) {

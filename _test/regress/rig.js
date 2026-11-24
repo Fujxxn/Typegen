@@ -2271,6 +2271,40 @@
         } finally { TGMaterial.shade = shade0; }
       }
       res.ok = true;
+    } else if (scene === 'stack-thumbs') {
+      // Add modifier's moving previews (app-stack-thumbs.js): every modifier in the menu makes one from its own code on a
+      // sample word; hovering a tile shows the card beside the menu and it moves; leaving or closing the menu stops it
+      const need = (ok, msg) => { if (!ok) throw new Error('stack-thumbs: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'thumbs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lt1', bg: '#ffffff', layers: [
+        { id: 'Lt1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.2, pts: [-9, -3, -3, 3] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      T.selectLayer('Lt1'); if (!T.layout.props.open) T.togglePanel('props', true); T.renderProps(); await wait(30);
+      document.querySelector('#lyProps .stk-add').click(); await wait(60);
+      const tiles = [...document.querySelectorAll('.stk-lib .stk-tile')].filter(t => t.dataset.id && t.dataset.id !== 'brush' && !t.dataset.id.startsWith('item:'));
+      need(tiles.length >= 20, 'the menu has only ' + tiles.length + ' modifier tiles');
+      const t0 = performance.now(), none = tiles.map(t => t.dataset.id).filter(id => !thumbMake(id));
+      res.made = tiles.length - none.length; res.ms = Math.round(performance.now() - t0);
+      need(!none.length, 'no preview for: ' + none.join(', '));
+      need(THUMB_FRAMES.get('array').sweep && THUMB_FRAMES.get('array').frames.length === 8 && THUMB_FRAMES.get('volume').frames.length === 8, 'Array or Volume does not sweep: ' + ['array', 'volume'].map(k => k + ' ' + (THUMB_FRAMES.get(k) ? THUMB_FRAMES.get(k).frames.length + (THUMB_FRAMES.get(k).sweep ? ' sweep' : '') : 'none')).join(', '));
+      const card = () => document.querySelector('.stk-thumb'), pix = () => { const c = card().firstChild; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
+      const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) > 40) n++; return n; };
+      const tile = id => tiles.find(t => t.dataset.id === id);
+      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      need(card() && !card().hidden && thumbType === 'array', 'hovering Array did not show its preview');
+      const r1 = card().getBoundingClientRect(), m1 = tile('array').getBoundingClientRect();
+      need(r1.right <= m1.left || r1.left >= m1.right || r1.top >= m1.bottom || r1.bottom <= m1.top, 'the preview covers the tile it shows');
+      thumbPaint(thumbAt + 100); const a = pix(); thumbPaint(thumbAt + 1000); const b = pix();      // (two moments of the round: the frames differ)
+      need(diff(a, b) > 200, 'the Array preview does not move: ' + diff(a, b) + ' px changed');
+      tile('dropShadow').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      need(thumbType === 'dropShadow', 'moving to Drop Shadow did not switch the preview');
+      tile('volume').focus(); await wait(400);
+      need(thumbType === 'volume' && !card().hidden, 'the arrow keys (focus) did not show Volume\'s preview');
+      document.querySelector('.stk-lib').dispatchEvent(new PointerEvent('pointerleave'));
+      need(card().hidden && !thumbRaf, 'leaving the menu did not stop the preview');
+      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      stkLibClose();
+      need(card().hidden && !thumbRaf, 'closing the menu did not stop the preview');
+      res.ok = true;
     } else if (scene === 'volume-type') {
       // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
       // Volume), it gives every glyph depth wherever it is drawn as type: the glyph editor, the preview strip, Lettering's word

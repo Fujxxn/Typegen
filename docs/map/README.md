@@ -52,7 +52,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `wildstyle.js` | 514 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
-| `app.js` | 1007 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1009 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 341 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 734 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 796 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -88,7 +88,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-volgizmo.js` | 195 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-layermods.js` | 256 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 530 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
-| `app-stack-thumbs.js` | 124 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile, or moving to it with the arrow keys, shows a small… |
+| `app-stack-thumbs.js` | 144 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile, or moving to it with the arrow keys, shows a small… |
 | `app-essentials.js` | 380 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 168 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 595 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
@@ -109,6 +109,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-boot.js` | 34 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `app-modes.js` | 49 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
 ## Sections
@@ -362,12 +363,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–546  state  _(498 lines)_
-- 547–595  history & persistence  _(49 lines)_
-- 596–914  geometry: glyph -> contours  _(319 lines)_
-  - 701–914  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 915–1007  change notifications  _(93 lines)_
-  - 917–1007  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
+- 49–548  state  _(500 lines)_
+- 549–597  history & persistence  _(49 lines)_
+- 598–916  geometry: glyph -> contours  _(319 lines)_
+  - 703–916  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 917–1009  change notifications  _(93 lines)_
+  - 919–1009  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(91 lines)_
 
 ### app-canvas.js
 
@@ -698,9 +699,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack-thumbs.js
 
-  - 21–53  the sample and the frames  _(33 lines)_
-  - 54–110  the card  _(57 lines)_
-  - 111–124  hooked onto the menu  _(14 lines)_
+  - 36–68  the sample and the frames  _(33 lines)_
+  - 69–130  the card  _(62 lines)_
+  - 131–144  hooked onto the menu  _(14 lines)_
 
 ### app-essentials.js
 
@@ -817,3 +818,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–34  boot  _(29 lines)_
+
+### app-modes.js
+
+- 1–49  the mode registry  _(49 lines)_

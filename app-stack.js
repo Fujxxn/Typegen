@@ -422,6 +422,7 @@ function stkLibOpen(l) {
       const t = mk('button', { type: 'button', className: 'stk-tile' + (have ? ' have' : ''), title: tip, innerHTML: stkSvg(icon) });
       t.append(mk('span', { textContent: name }));
       t.dataset.q = (name + ' ' + (words || '') + ' ' + title).toLowerCase();
+      t.dataset.id = id;      // (its moving preview: app-stack-thumbs.js)
       t.onclick = run;
       tiles.push(t);
     }
