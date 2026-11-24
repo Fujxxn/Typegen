@@ -1,0 +1,49 @@
+/* ---------------- the mode registry ---------------- */
+// Each mode (font.mode: 'design', 'font', 'lettering', '3d') says in one place what it shows and handles, as named
+// hooks, instead of `if (designing()) … else if (lettering()) … else <font>` checks spread over the app files, where a
+// new mode silently ran font mode's code. defineMode(id, hooks) adds hooks from any file (each concern's file keeps the
+// hooks of the modes it serves; app-mode3d.js holds all of the 3D mode's), and modeHook(name, …) calls the current
+// mode's. A hook in MODE_HOOKS is either required (missing: modesCheck() at boot names it, and calling it throws) or has
+// a fallback. A new mode: defineMode('<id>', { …every required hook… }), then `node _test/regress/ui.js modes`.
+// Feature gates (`designing()` meaning "this design-only feature exists") stay as they are: they are off in a new mode.
+// Spec: docs/superpowers/specs/2026-11-24-mode-registry-design.md
+const MODES = {};
+const MODE_HOOKS = {
+  // windows (app-dock.js)
+  windows: { required: true, about: '(id) → whether the window is offered in the mode' },
+  preset: { required: true, about: '() → the name of its window layout in LAYOUT_PRESETS' },
+};
+function defineMode(id, hooks) {
+  const m = MODES[id] || (MODES[id] = { id });
+  for (const k of Object.keys(hooks)) {
+    if (!MODE_HOOKS[k]) throw new Error(`defineMode('${id}'): unknown hook "${k}" (add it to MODE_HOOKS, app-modes.js)`);
+    m[k] = hooks[k];
+  }
+  return m;
+}
+function modeOf(id = font.mode) {
+  const m = MODES[id];
+  if (!m) throw new Error(`No mode "${id}" in MODES (app-modes.js)`);
+  return m;
+}
+function modeHook(name, ...args) {
+  const spec = MODE_HOOKS[name];
+  if (!spec) throw new Error(`modeHook: unknown hook "${name}"`);
+  return modeHookIn(font.mode, name, ...args);
+}
+function modeHookIn(id, name, ...args) {
+  const m = modeOf(id), spec = MODE_HOOKS[name];
+  const h = m[name] || (spec.required ? null : spec.fallback);
+  if (!h) throw new Error(`Mode "${id}" has no "${name}" hook (${spec.about}; app-modes.js)`);
+  return h(...args);
+}
+// every mode has every required hook: run at boot, so a half-made mode is caught before anything falls through
+function modesMissing() {
+  const out = [];
+  for (const id of Object.keys(MODES)) for (const [k, spec] of Object.entries(MODE_HOOKS)) if (spec.required && typeof MODES[id][k] !== 'function') out.push(id + '.' + k);
+  return out;
+}
+function modesCheck() {
+  const miss = modesMissing();
+  if (miss.length) { console.error('Typegen modes miss hooks:', miss.join(', ')); throw new Error('Modes miss hooks: ' + miss.join(', ')); }
+}

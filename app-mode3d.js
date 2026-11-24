@@ -21,6 +21,11 @@ function m3dEnter() {
 function m3dLeave() { if (m3dOn()) f3dLeave(); }
 
 /* ---------------- the mode ---------------- */
+// its entry in the mode registry (app-modes.js): what the mode shows and handles
+defineMode('3d', {
+  windows: id => id === 'props',      // (Properties only: its scene's sections)
+  preset: () => '3D',
+});
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
   if (in3d() && !TGGL3D.available()) { toast('3D mode needs WebGL 2: opened in Design'); return setMode('design'); }      // (a project saved in 3D, on a computer without it)

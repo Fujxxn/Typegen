@@ -158,8 +158,12 @@ const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panel
 
 const panelEl = id => $('#p-' + id);
 // (the Material window is Lettering's: in Design a layer's material is one of its Effects, in Properties)
-// which windows a mode has: Material in Lettering; Layers, Properties, Colours in Design; Properties also in 3D
-const winAvailableIn = (id, m) => m === '3d' ? id === 'props' : id === 'material' ? m === 'lettering' : !DESIGN_ONLY.has(id) || m === 'design';      // (3D: Properties only)
+// which windows a mode has, and its default window layout: each mode's `windows` and `preset` hooks (app-modes.js):
+// Material in Lettering; Layers, Properties, Colours in Design; Properties only in 3D (its entry: app-mode3d.js)
+defineMode('design', { windows: id => id !== 'material', preset: () => 'Design' });
+defineMode('font', { windows: id => id !== 'material' && !DESIGN_ONLY.has(id), preset: () => 'Font' });
+defineMode('lettering', { windows: id => id === 'material' || !DESIGN_ONLY.has(id), preset: () => 'Lettering' });
+const winAvailableIn = (id, m) => modeHookIn(m, 'windows', id);
 const available = id => winAvailableIn(id, font.mode);
 const shownIn = id => layout[id].open && available(id);
 let peek = false;                       // glyph picker shown temporarily in the centre of the screen
@@ -633,7 +637,7 @@ function foldWindow(id) {
   afterShow(id);
 }
 function resetLayout() {
-  applyPreset(designing() ? 'Design' : lettering() ? 'Lettering' : 'Font');
+  applyPreset(modeHook('preset'));
   for (const id of PANEL_IDS) { delete layout[id].w; delete layout[id].h; delete layout[id].folded; }
   relayout();
 }
@@ -648,7 +652,7 @@ for (const side of ['left', 'right']) { const z = document.createElement('div');
 // time: that mode's layout preset). Where windows dock is shared by all modes; only which are open is per mode.
 let modeOpen = {}, winMode = null;
 try { const saved = JSON.parse(localStorage.getItem(UI_KEY)); if (saved && saved.modeOpen && typeof saved.modeOpen === 'object') modeOpen = saved.modeOpen; } catch (e) { /* none */ }
-const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering', '3d': '3D' };
+const modePreset = mode => modeHookIn(mode, 'preset');
 // a mode's default windows that are docked nowhere go where its layout puts them: tabbed with a window of their group
 // that is docked already, or as a new place on that side (they would otherwise float at their old spot, over the docks)
 function dockLikePreset(name, ids) {
@@ -668,15 +672,15 @@ function modeWindows(mode) {
   if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
   if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];
-    const want = saved.length ? saved : LAYOUT_PRESETS[MODE_PRESET[mode]].open;      // (nothing of its own open there: its default layout)
+    const want = saved.length ? saved : LAYOUT_PRESETS[modePreset(mode)].open;      // (nothing of its own open there: its default layout)
     for (const id of PANEL_IDS) layout[id].open = want.includes(id);
-    if (!saved.length) dockLikePreset(MODE_PRESET[mode], want);
+    if (!saved.length) dockLikePreset(modePreset(mode), want);
     for (const id of want) { const at = slotOf(id); if (at) at.slot.active = id; }
   }
   else if (!Array.isArray(modeOpen[mode]) && !PANEL_IDS.some(id => layout[id].open && availableIn(id, mode))) {
     // starting in a mode never seen with its own windows, and none of them open: its default layout, once
-    for (const id of LAYOUT_PRESETS[MODE_PRESET[mode]].open) layout[id].open = true;
-    dockLikePreset(MODE_PRESET[mode], LAYOUT_PRESETS[MODE_PRESET[mode]].open);
+    for (const id of LAYOUT_PRESETS[modePreset(mode)].open) layout[id].open = true;
+    dockLikePreset(modePreset(mode), LAYOUT_PRESETS[modePreset(mode)].open);
   }
   winMode = mode;
   modeOpen[mode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, mode));

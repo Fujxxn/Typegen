@@ -521,6 +521,24 @@
       const t2 = T.design.layers.find(l => l.id === txt.id);
       need(t2 && t2.size === 4 && t2.bw === 40, 'undo did not bring the sizes back');
       res.facts = facts; res.suggest = essPct(sug); res.ok = true; done();
+    } else if (scene === 'modes') {
+      // the mode registry (app-modes.js): every mode has every required hook; a missing one or an unknown mode fails loudly
+      need(['design', 'font', 'lettering', '3d'].every(id => MODES[id]), 'a mode is not in MODES: ' + Object.keys(MODES));
+      need(modesMissing().length === 0, 'modes miss hooks: ' + modesMissing());
+      let threw = ''; try { modeOf('nope'); } catch (err) { threw = err.message; }
+      need(/nope/.test(threw), 'an unknown mode did not throw: ' + threw);
+      threw = ''; try { defineMode('font', { nope: () => 1 }); } catch (err) { threw = err.message; }
+      need(/unknown hook/.test(threw), 'an unknown hook was taken: ' + threw);
+      defineMode('zz-test', { windows: () => true });
+      need(modesMissing().some(s => s === 'zz-test.preset'), 'a half-made mode was not caught: ' + modesMissing());
+      threw = ''; try { modeHookIn('zz-test', 'preset'); } catch (err) { threw = err.message; }
+      need(/no "preset" hook/.test(threw), 'a missing hook did not throw: ' + threw);
+      delete MODES['zz-test'];
+      // windows: as before the registry
+      const WIN = { design: ['layers', 'props', 'colours', 'glyphs'], font: ['glyphs'], lettering: ['material', 'glyphs'], '3d': ['props'] };
+      for (const [m, ids] of Object.entries(WIN)) for (const id of PANEL_IDS) need(winAvailableIn(id, m) === (ids.includes(id) || (m !== '3d' && !DESIGN_ONLY.has(id) && id !== 'material')), `window ${id} in ${m}: ${winAvailableIn(id, m)}`);
+      need(modeHookIn('3d', 'preset') === '3D' && LAYOUT_PRESETS[modeHookIn('lettering', 'preset')], 'presets wrong');
+      res.modes = Object.keys(MODES); res.ok = true; done();
     } else if (scene === 'essentials') {
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);

@@ -7,6 +7,7 @@
 // headless checks screenshot at once: no entrance motion there (styles.css › motion)
 if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.add('no-motion');
 (function boot() {
+  modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
   let restored = false;
   try {
     const saved = localStorage.getItem(LS_KEY);
