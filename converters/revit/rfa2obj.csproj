@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>rfa2obj</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="RvtIO" Version="0.6.3" />
+  </ItemGroup>
+</Project>
