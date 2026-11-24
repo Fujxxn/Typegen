@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Ribwork loop rig: the working copy of Ribwork's model (ribwork-loop.js) against our loop reference, painted the
+     Ribwork way (each joint stroked, then filled white over the ones before). Opens from file://.
+       ?view=demo      Ribwork's own coil (its "Try a coil"), the reference left, the copy right, 736 x 981 each
+       ?view=profile   one stroke along the reference's measured centre line (spine-centre-0.json), 736 x 981, white:
+                       screenshot it and score it with python _test/measure/rib_profile.py <png> --tag <name>
+       &loop={json} overrides ribwork-loop.js's LOOP numbers   &w=<px> body width for the profile stroke   &model=orig to draw ribwork.js (Ribwork as shipped) instead
+     headless: msedge --headless=new --virtual-time-budget=20000 --allow-file-access-from-files
+               --screenshot=<abs png> --window-size=1472,981 <url> -->
+<html><head><meta charset="utf-8"><title>Ribwork loop rig</title>
+<style>body{margin:0;background:#fff;overflow:hidden}canvas,img{display:block;float:left;width:736px;height:981px}</style></head>
+<body><img id="ref" src="../../references/rib/rib-ref-loop.webp"><canvas id="cv" width="736" height="981"></canvas>
+<script src="../../ribwork.js"></script><script src="../../ribwork-loop.js"></script>
+<script>
+const q = new URLSearchParams(location.search), view = q.get('view') || 'demo';
+const M = q.get('model') === 'orig' ? (() => { const f = TGRibworkFactory.toString().replace('return { NODE_DEFS', 'return { geometry, defaults, referencePair, NODE_DEFS'); return (0, eval)('(' + f + ')')(); })() : TGRibworkLoop;
+const { geometry, defaults, referencePair } = M;
+if (q.get('loop') && M.LOOP) Object.assign(M.LOOP, JSON.parse(q.get('loop')));
+const CENTRE = [[240.0, 480.0], [241.7, 489.9], [243.3, 499.7], [244.9, 509.6], [246.6, 519.4], [248.4, 529.3], [250.3, 539.1], [252.4, 548.9], [254.7, 558.6], [257.0, 568.3], [259.3, 578.1], [261.6, 587.8], [263.9, 597.5], [266.3, 607.2], [268.9, 616.9], [271.8, 626.5], [274.9, 636.0], [278.5, 645.3], [282.4, 654.5], [286.8, 663.5], [291.4, 672.4], [296.1, 681.2], [301.1, 689.9], [306.3, 698.4], [311.6, 706.9], [317.3, 715.1], [323.3, 723.1], [329.6, 730.9], [336.4, 738.2], [343.7, 745.0], [351.6, 751.1], [360.2, 756.2], [369.3, 760.4], [378.7, 763.8], [388.4, 766.3], [398.2, 768.2], [408.1, 769.5], [418.1, 770.2], [428.1, 770.4], [438.1, 770.1], [448.0, 769.3], [457.9, 767.6], [467.6, 765.2], [477.1, 762.2], [486.4, 758.5], [495.5, 754.3], [504.3, 749.6], [512.9, 744.5], [521.3, 739.1], [529.5, 733.4], [537.5, 727.4], [545.4, 721.2], [552.9, 714.6], [560.2, 707.8], [567.3, 700.7], [573.9, 693.2], [580.1, 685.4], [585.8, 677.1], [590.8, 668.5], [595.1, 659.5], [598.7, 650.1], [601.7, 640.6], [604.2, 630.9], [606.2, 621.1], [607.9, 611.3], [609.2, 601.4], [610.3, 591.4], [611.2, 581.5], [611.9, 571.5], [612.3, 561.5], [612.3, 551.5], [612.0, 541.5], [611.3, 531.5], [610.5, 521.6], [609.5, 511.6], [608.3, 501.7], [607.1, 491.8], [605.8, 481.8], [604.5, 471.9], [603.2, 462.0], [602.0, 452.1], [600.5, 442.2], [598.9, 432.3], [597.1, 422.5], [595.2, 412.7], [593.4, 402.8], [591.7, 393.0], [590.4, 383.1], [589.2, 373.1], [588.1, 363.2], [587.1, 353.2], [586.1, 343.3], [585.4, 333.3], [584.8, 323.3], [584.6, 313.3], [584.8, 303.3], [585.6, 293.4], [587.1, 283.5], [589.3, 273.7], [592.0, 264.1], [595.1, 254.6], [598.3, 245.1], [601.5, 235.6], [604.8, 226.2], [608.2, 216.8], [611.9, 207.5], [615.8, 198.3], [620.1, 189.3], [624.8, 180.4], [629.9, 171.9], [635.5, 163.6], [641.5, 155.6], [647.9, 147.9], [654.6, 140.5], [661.7, 133.4], [669.1, 126.7], [677.0, 120.5], [684.9, 114.5], [693.1, 108.6], [701.2, 102.8]];
+function demo(anatomy=referencePair){
+ const tracks=[
+  [[161,326,.89],[167,278,.89],[185,197,.86],[223,127,.97],[270,66,.93],[336,47,.91],[399,78,.79],[443,146,.75],[467,213,.46],[500,256,.18]],
+  [[259,678,.55],[240,630,.92],[238,548,.96],[262,472,.99],[303,404,.95],[362,340,1],[420,302,.96],[468,270,.74],[514,250,.27]],
+  [[278,660,.64],[299,713,.81],[347,754,.96],[408,776,1],[473,776,.99],[530,743,.97],[576,677,.85],[616,603,.66],[621,538,.52],[605,465,.48],[579,386,.47],[561,308,.45],[549,246,.38],[573,183,.27],[620,133,.16],[686,104,.08]],
+  [[545,248,.38],[553,217,.63],[569,178,.58],[588,143,.42],[613,110,.27],[638,85,.07]]
+ ];
+ const strokes=tracks.slice(0,anatomy.detail===2?3:4).map((path,j)=>{
+  const points=[];
+  for(let i=0;i<path.length-1;i++){const a=path[Math.max(0,i-1)],b=path[i],c=path[i+1],d=path[Math.min(path.length-1,i+2)];
+   for(let k=0;k<20;k++){const t=k/20;points.push(b.map((v,n)=>.5*(2*v+(-a[n]+c[n])*t+(2*a[n]-5*v+4*c[n]-d[n])*t*t+(-a[n]+3*v-3*c[n]+d[n])*t*t*t)))}
+  }points.push(path.at(-1));if(j>0)points.reverse();return {points,seed:anatomy.column,anatomy:{...anatomy,tail:j<2?'plain':anatomy.tail},tailAtStart:j===2,settings:{...defaults,width:[248,290,231,61][j],spacing:[98,94,98,111][j],curl:78,twist:[67,75,62,20][j],taper:[12,33,36,72][j]}}
+ })
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(const stroke of strokes)geometry(stroke,b=>{for(const poly of b.polygons)for(const [x,y] of poly){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}});
+ const k=Math.min(1,718/(x1-x0),951/(y1-y0)),dx=Math.max(8-k*x0,Math.min(0,728-k*x1)),dy=9-k*y0;
+ return strokes.map(s=>({...s,settings:{...s.settings,width:s.settings.width*k},points:s.points.map(([x,y,p])=>[k*x+dx,k*y+dy,p])}));
+}
+
+</script><script>
+'use strict';
+const $=id=>document.getElementById(id),W=736,H=981,storageKey='ribwork.freehand.v1';
+const paper=$('paper'),live=$('live'),stable=document.createElement('canvas'),preview=$('preview');
+const keys=Object.keys(defaults),undoStack=[],redoStack=[];
+let scene=[],active=null,cursor=null,pending=0,dirty=true,lastWidth=0,lastHeight=0;
+const historyLimit=45,seedKey='ribwork.anatomy.v1';
+let selectedPair={...referencePair};
+
+const g = cv.getContext('2d');
+g.fillStyle = '#fff'; g.fillRect(0, 0, 736, 981);
+function paintStroke(s) {
+  geometry(s, b => { g.beginPath(); for (const p of b.polygons) { g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); }
+    g.strokeStyle = '#111'; g.lineWidth = b.ink * 2; g.lineJoin = 'round'; g.stroke(); g.fillStyle = 'white'; g.fill('nonzero'); });
+}
+if (view === 'profile') {
+  ref.style.display = 'none';
+  const w = +(q.get('w') || 190);
+  paintStroke({ points: CENTRE.map(c => [c[0], c[1], 1]), seed: referencePair.column, anatomy: { ...referencePair, tail: 'plain' }, tailAtStart: false,
+    settings: { ...defaults, width: w, curl: 78, twist: 62, taper: 20 } });
+} else for (const s of demo(referencePair)) paintStroke(s);
+document.title = 'done';
+</script></body></html>
