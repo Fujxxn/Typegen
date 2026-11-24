@@ -2913,6 +2913,31 @@
       need(F3D.el.getBoundingClientRect().top - document.querySelector('#modeSeg').getBoundingClientRect().bottom < 12, 'an empty strip sits between the menu bar and the 3D view: ' + Math.round(F3D.el.getBoundingClientRect().top));
       need(!shown('#optBar') && !shown('#zoomBtn') && !shown('#glyphChip'), 'font chrome shows in the mode: ' + ['#optBar', '#zoomBtn', '#glyphChip'].filter(shown));
       need(!/glyph|U[+]0/.test(statusEl.textContent) && /3D/.test(statusEl.textContent), 'the status bar does not talk about the 3D scene: ' + statusEl.textContent);
+      // part D: app-wide controls in the mode
+      need(m3dOn(), 'part D starts outside the mode');
+      const labels = m => (menuItems(m) || []).filter(i => i && i !== 'sep').map(i => i.label);
+      const fileL = labels('file'), editL = labels('edit'), viewL = labels('view');
+      need(!fileL.some(s => /New 3D frame|New wildstyle|Place image|Export SVG|Export JPEG|font|glyph|Trace/i.test(s)), 'design / font rows in the File menu: ' + fileL);
+      need(fileL.includes('Export PNG') && fileL.some(s => /\.glb/.test(s)) && fileL.includes('Open project…') && fileL.includes('Save project'), 'the File menu lacks the mode’s rows: ' + fileL);
+      need(!editL.some(s => /Scale design|transform|glyph|character/i.test(s)) && editL.includes('Undo'), 'design / font rows in the Edit menu: ' + editL);
+      need(!viewL.some(s => /Zoom|rulers|grid|reference|artboards/i.test(s)), 'design / font rows in the View menu: ' + viewL);
+      need($('#exportBtn').title === 'Export' && $('#exportBtn').dataset.label === 'Export', 'the Export button does not say Export: ' + $('#exportBtn').title);
+      { const c = m3dPicture(1), W = F3D.el.clientWidth, H = F3D.el.clientHeight;
+        need(c && c.width === W && c.height === H, 'the 3D picture is not the view’s size: ' + (c && [c.width, c.height]) + ' vs ' + [W, H]);
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let red = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 80 && d[i + 2] < 80) red++;
+        need(red > 200, 'the 3D picture does not show the red ball: ' + red); }
+      let calls = 0; const ex0 = m3dExportPNG; m3dExportPNG = () => { calls++; };
+      try {
+        kd('e', { ctrlKey: true }); await wait(60);
+        need(calls === 1, 'Ctrl E in the view did not reach the mode’s export: ' + calls);
+        $('#exportBtn').click(); await wait(80);
+        const rows = [...document.querySelectorAll('#pop button')].map(x => x.textContent);
+        need(rows.some(s => /PNG/.test(s)) && rows.some(s => /.glb/.test(s)), 'the Export button’s menu lacks PNG / .glb: ' + rows);
+        closePop();
+      } finally { m3dExportPNG = ex0; }
+      need(!F3D.ui || ![...F3D.ui.hdr.querySelectorAll('*')].some(b => /Design keys/.test(b.textContent)), 'Design keys offered in the mode');
+      need(!(menuItems('view') || []).some(i => i && /keys/i.test(i.label || '')), 'a keys row in the View menu');
       /* @mode3d-next */
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {

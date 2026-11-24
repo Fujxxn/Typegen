@@ -395,7 +395,7 @@ function attach(el, cam, opts = {}) {
   el.addEventListener('pointerdown', down3d, true);
   el.addEventListener('pointerenter', enter); el.addEventListener('pointerleave', leave);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('auxclick', onAux);
-  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, passWheel: o.passWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode, lock: !!o.lockKeys };      // (lock: keys stay 3D)
+  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, passWheel: o.passWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode, lock: !!o.lockKeys, passKey: o.passKey || null };      // (lock: keys stay 3D)
   FRAMES.add(frame);
   KEYS.frame = frame;
   setKeyMode('3d', frame);
@@ -429,6 +429,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('keydown', e => {
     const f = KEYS.frame;
     if (!f) return;
+    if (f.passKey && !f.busy() && f.passKey(e)) return;      // (attach's passKey: keys the page around the view keeps, e.g. Ctrl O)
     if (isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggleKeyMode(); return; }
     if (isPan(e) && !f.busy()) return;      // plain Space is the design's hand (the frame has no use for it unless a move is running)
     if (KEYS.mode !== '3d' && !f.busy()) return;

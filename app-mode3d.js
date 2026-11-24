@@ -26,6 +26,7 @@ function m3dSync() {
   syncOptRoom();                       // (the options bar's row: the view's in the mode, the tool options' out of it)
   if (in3d() && !m3dOn()) m3dEnter();
   else if (!in3d() && m3dOn()) m3dLeave();
+  if (in3d()) { const eb = $('#exportBtn'); eb.title = 'Export'; eb.setAttribute('aria-label', 'Export'); eb.dataset.label = 'Export'; }      // (PNG or .glb: m3dExportItems)
 }
 // the canvas under the view: Blender's grey, nothing of the design
 function m3dDraw() {
@@ -44,3 +45,56 @@ function m3dProps() {
   st.textContent = 'body.mode3d #optBar, body.mode3d #zoomBtn, body.mode3d #glyphChip { display: none !important; }';
   document.head.append(st);
 }
+
+/* ---------------- app-wide controls in the mode ---------------- */
+// the 3D picture: through the camera at its shot size, or the view as it is on screen; 2x, at most 4096 px a side
+function m3dPicture(k = 2) {
+  const sc = font.scene3d;
+  if (!sc || !sc.objects.some(o => !o.hidden)) return null;
+  const W = (F3D && F3D.el.clientWidth) || 1200, H = (F3D && F3D.el.clientHeight) || 800;
+  const cam = sc.inCam ? sc.camera : (m3dOn() ? f3dState(F3D.cam) : sc.view || sc.camera);
+  const s = sc.inCam && sc.shot ? sc.shot : { w: W, h: H }, fit = Math.min(1, 4096 / (Math.max(s.w, s.h) * k));
+  const pw = Math.max(1, Math.round(s.w * k * fit)), ph = Math.max(1, Math.round(s.h * k * fit));
+  const gcv = TGGL3D.render(sc, cam, pw, ph, { scale: k * fit });
+  if (!gcv) return null;
+  const c = document.createElement('canvas'); c.width = pw; c.height = ph;
+  c.getContext('2d').drawImage(gcv, 0, 0);
+  return c;
+}
+// Export: the picture as PNG, or the model as .glb (f3dExportGLB)
+function m3dExportPNG() {
+  const c = m3dPicture();
+  if (!c) return toast(font.scene3d && font.scene3d.objects.some(o => !o.hidden) ? '3D export needs WebGL 2' : 'Nothing to export');
+  const name = (font.name || 'Typegen').replace(/[^\w .-]+/g, '_') + '-3d.png';
+  c.toBlob(b => { if (b) { download(b, name, 'image/png'); toast(`Exported ${c.width} × ${c.height} px to ${name}`); } }, 'image/png');
+}
+const m3dExportItems = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: m3dExportPNG }, { label: 'Export model (.glb)', run: f3dExportGLB }];
+// menus: only what means something with no design or glyphs in view (File: projects, snapshots, print, the mode's
+// exports; Edit: undo, history, preferences; View: full screen); Window and Help as they are
+const M3D_MENU_KEEP = { file: /^(Open project|Save project|Take snapshot|Restore snapshot|Print)/, edit: /^(Undo|Redo|History|Preferences)/, view: /^Full screen/ };
+{
+  const base = menuItems;
+  menuItems = function (name) {
+    const items = base(name);
+    if (!in3d() || !M3D_MENU_KEEP[name]) return items;
+    const out = (items || []).filter(i => i === 'sep' || (i && M3D_MENU_KEEP[name].test(i.label || '')));
+    if (name === 'file') out.push('sep', ...m3dExportItems());
+    return out.filter((i, k, a) => i !== 'sep' || (k > 0 && k < a.length - 1 && a[k - 1] !== 'sep'));
+  };
+  const baseExport = exportMenu;
+  exportMenu = function (anchor) {
+    if (!in3d()) return baseExport(anchor);
+    const r = anchor.getBoundingClientRect();
+    openPop(m3dExportItems(), r.left, r.bottom + 6, false, 'export');
+  };
+  const baseQuick = essQuickExport;
+  essQuickExport = function () { return in3d() ? m3dExportPNG() : baseQuick(); };
+}
+// keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
+// save as, snapshot, full screen; everything else stays the view's
+const m3dPassKey = e => {
+  if (e.key === 'F11') return true;
+  if (!(e.ctrlKey || e.metaKey)) return false;
+  const k = e.key.toLowerCase();
+  return ['o', 'e', 'p', 'k'].includes(k) && !e.shiftKey && !e.altKey || k === 's' && (e.shiftKey || e.altKey);
+};

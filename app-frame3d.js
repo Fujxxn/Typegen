@@ -212,6 +212,7 @@ function f3dEnter(l) {
     onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => { if (!host) f3dLeave(); }, onKeyMode: () => f3dTag(),
     passWheel: host ? null : e => f3dToDesign(e, WheelEvent, { deltaX: e.deltaX, deltaY: e.deltaY, deltaZ: e.deltaZ, deltaMode: e.deltaMode }),
     lockKeys: host,      // (the 3D mode: keys always go to the 3D view, Ctrl Space does nothing)
+    passKey: host ? m3dPassKey : null,      // (… except the app's own: Ctrl O, Ctrl E, Ctrl P …)
   });
   el.focus({ preventScroll: true });
   for (const p of f3dPlugins()) if (p.enter) p.enter(l);
