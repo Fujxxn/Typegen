@@ -5663,6 +5663,7 @@
       back().value = 'flat'; back().dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
       need(TGDepthMesh.check(dmBuild(l)).open === 0 && [...pane().querySelectorAll('input[type=range]')].some(q => q.title === 'Back thickness'), 'Flat back is not closed or has no thickness');
       back().value = 'mirror'; back().dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+      download = () => {};                       // (nothing lands in Downloads)
       const glb = await dmExport(l, 'glb'), dv = new DataView(glb), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, dv.getUint32(12, true))));
       need(doc.images && doc.images.length === 1 && doc.meshes[0].primitives[0].attributes.TEXCOORD_0 >= 0, 'the .glb has no picture');
       need(/^vt /m.test(await dmExport(l, 'obj')), 'the .obj has no UVs');
@@ -5693,6 +5694,104 @@
       const q = dlg.querySelector('.fxdlg-search'); q.value = 'volumize'; q.dispatchEvent(new Event('input')); await wait(30);
       need(!rowOf('3D Model').hidden, 'search "volumize" does not find 3D Model');
       [...dlg.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); await wait(30);
+      res.ok = true;
+    } else if (scene === 'depthmod') {
+      // 3D Model modifier (app-depthmod.js): Add modifier › Surface on any layer. A cut-out picture becomes a full object, a whole
+      // photo an open relief, a text is blown up; a turn changes it without building again; the rotate gizmo takes it; it is
+      // saved, undone, and a Drop Shadow after it works; off it shows the layer as it was.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('depthmod: ' + msg); };
+      if (!TGGL3D.available()) { res.gl = false; res.ok = true; } else {
+        const pic = (w, h, label, cut) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#b0502a'; if (cut) { g.beginPath(); g.arc(w / 2, h / 2, h * 0.35, 0, 7); g.fill(); } else g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+        const ink = () => { draw(); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 110 && d[i + 1] < 110 && d[i + 2] < 90) n++; return n; };
+        await T.addMediaFiles([await pic(800, 600, 'Ball', true)], [0, 0]);
+        const l = font.design.layers.find(x => x.kind === 'media');
+        await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+        need(await detectDepth(l), 'no depth');
+        need(STK_SHELVES.some(([, e]) => e.includes('depth3d')), 'not in Add modifier');
+        selectLayer(l.id); setTool('move'); await wait(50);
+        const n0 = ink();
+        checkpoint(); stkMake(l).push(stkNew('depth3d')); stkChanged(); await wait(100);
+        const n1 = ink(), builds = DMOD_MESH.size;
+        need(n1 > n0 * 0.3 && n1 !== n0, 'the canvas did not change: ' + n0 + ' -> ' + n1);
+        need([...DMOD_MESH.values()].some(m => m && m.back === 'mirror'), 'a cut-out is not mirrored');
+        const s = l.fx.stack[0];
+        s.v.turn = 60; fxRev++; const n2 = ink();
+        need(n2 !== n1 && DMOD_MESH.size === builds, 'a turn built the mesh again or changed nothing: ' + builds + ' -> ' + DMOD_MESH.size);
+        need(vgTarget() && vgTarget().s === s, 'the rotate gizmo does not take it');
+        s.on = false; fxRev++; need(Math.abs(ink() - n0) < n0 * 0.02, 'off it does not show the picture as it was');
+        s.on = true;
+        l.fx.stack.push(stkNew('dropShadow')); fxRev++; draw();
+        const kept = JSON.parse(serialize()).design.layers.find(x => x.id === l.id);
+        need(kept.fx.stack[0].type === 'depth3d' && kept.fx.stack[0].v.turn === 60, 'not saved: ' + JSON.stringify(kept.fx));
+        stkShow(l, 0); await wait(60);
+        need([...document.querySelectorAll('.vol-looks button')].some(b => b.textContent === 'Three quarter'), 'no controls');
+        stkClose();
+        undo(); await wait(50);
+        need(!(font.design.layers.find(x => x.id === l.id).fx || {}).stack?.length, 'undo did not take it off');
+        await T.addMediaFiles([await pic(800, 600, 'Photo', false)], [900, 0]);
+        const p = font.design.layers.find(x => x.name === 'Photo');
+        await until(() => T.MEDIA.get(p.media.id)?.status === 'ready', 15000, 'the photo did not load');
+        need(await detectDepth(p), 'no depth for the photo');
+        view.x = cw / 2 - (p.x + p.w / 2) * view.z; view.y = chh / 2 - (p.y + p.h / 2) * view.z;
+        DMOD_MESH.clear(); stkMake(p).push(stkNew('depth3d')); fxRev++; draw(); await wait(60);
+        need([...DMOD_MESH.values()].some(m => m && m.back === 'open'), 'a whole photo is not open');
+        const t = newTextLayer('Puff', 0, 12); t.color = '#c03020'; font.design.layers.push(t); T.refresh(); await wait(50);
+        { const b = boxOf(t); view.x = cw / 2 - (b.x + b.w / 2) * view.z; view.y = chh / 2 - (b.y + b.h / 2) * view.z; }
+        DMOD_MESH.clear(); stkMake(t).push(stkNew('depth3d')); fxRev++; draw(); await wait(60);
+        need([...DMOD_MESH.keys()].some(k => k.startsWith('px|')) && [...DMOD_MESH.values()].some(m => m && m.back === 'mirror' && m.deep > 0.05), 'a text is not blown up');
+        res.ok = true;
+      }
+    } else if (scene === 'modelmats') {
+      // Dropped models wear their materials (app-frame3d-edit.js, model-io.js, gl3d.js): a .glb with colour, normal, roughness +
+      // metal and emissive pictures; an .obj whose .mtl names pictures, dropped as a .zip; an .obj that names none with loose
+      // pictures told apart by name; levels of detail; Properties shows the pictures; kept by a save; .glb out again has them.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('modelmats: ' + msg); };
+      const png = (color, w = 16) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, w); c.toBlob(b => b.arrayBuffer().then(a => r2(new Uint8Array(a))), 'image/png'); });
+      const base = await png('#2060d0'), nrm = await png('#8080ff'), orm = await png('#00ff00'), emi = await png('#300000');
+      const mesh = { pos: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], nrm: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], idx: [0, 1, 2, 0, 2, 3], uv: [0, 0, 1, 0, 1, 1, 0, 1] };
+      const files = { b: base, n: nrm, o: orm, e: emi }, o = { id: 'a', type: 'mesh', name: 'Tile', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ffffff', rough: 1, metal: 1, emissive: '#ffffff', material: 'Paint', mesh, maps: { normal: { id: 'n' }, rough: { id: 'o', ch: 'g' }, metal: { id: 'o', ch: 'b' }, emit: { id: 'e' } } };
+      const glb = TGModelIO.writeGLB([o], x => x.mesh, { textureOf: () => ({ bytes: files.b, mime: 'image/png' }), mapOf: (x, k) => x.maps[k] && { bytes: files[x.maps[k].id], mime: 'image/png' } });
+      const drop = async fs => { const dt = new DataTransfer(); for (const f of fs) dt.items.add(f); const r = cv.getBoundingClientRect(); window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: r.left + 300, clientY: r.top + 200, bubbles: true, cancelable: true })); };
+      await drop([new File([glb], 'tile.glb')]);
+      await until(() => F3D && f3dLayer() && f3dLayer().scene.objects.some(x => x.image), 15000, 'the .glb did not come in with its picture');
+      const L = () => f3dLayer(), a = L().scene.objects[0];
+      need(a.maps && a.maps.normal && a.maps.rough.ch === 'g' && a.maps.metal.ch === 'b' && a.maps.emit && a.emissive === '#ffffff', 'maps missing: ' + JSON.stringify(a.maps));
+      need(a.material === 'Paint', 'no material name');
+      await wait(300); renderProps(); await wait(50);
+      need(document.querySelectorAll('.f3p-pic').length === 5 && !document.querySelector('.f3p-pic.none'), 'Properties does not show its five pictures');
+      if (TGGL3D.available()) {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const cam = TGCam3D.create({ w: 64, h: 64 }); cam.rot = [0, 0, 0, 1]; cam.target = [0, 0, 0]; cam.dist = 3;
+        await until(() => F3D_MAPS.every(k => MEDIA.get(a.maps[k].id)?.status === 'ready'), 8000, 'the pictures did not load');
+        const g = c.getContext('2d'), px = ob => { g.clearRect(0, 0, 64, 64); g.drawImage(TGGL3D.render({ objects: [ob] }, cam, 64, 64), 0, 0); return [...g.getImageData(32, 32, 1, 1).data]; };
+        const on = px(a), off = px({ ...a, emissive: undefined, maps: undefined });
+        need(on[2] > 60 && on[2] > on[0], 'the colour picture is not drawn: ' + on);
+        need(on[0] > off[0] + 10 || Math.abs(on[2] - off[2]) > 8, 'the maps change nothing: ' + on + ' / ' + off);
+      }
+      const kept = f3dClean(JSON.parse(JSON.stringify(L().scene))).objects[0];
+      need(kept.maps && kept.maps.rough.id === a.maps.rough.id && kept.image && kept.emissive && kept.material === 'Paint', 'a save loses the material');
+      need(f3dPlaneIds(font.design).includes(a.maps.normal.id), 'a project file would leave the normal map out');
+      let out = null; const d0 = window.download; window.download = b => { out = b; };
+      const fn = download; download = b => { out = b; };
+      await f3dExportGLB(); download = fn; window.download = d0;
+      const back = out && TGModelIO.parseGLB(out);
+      need(back && back.textures.length === 4 && back.objects[0].maps.normal && back.objects[0].maps.emit, 'the .glb out has not its maps');
+      // a zip (stored): model, mtl and picture inside a folder
+      const enc = new TextEncoder(), zip = list => { const parts = [], dir = []; let at = 0; for (const [name, data] of list) { const n = enc.encode(name), h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true); parts.push(new Uint8Array(h.buffer), n, data); const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, n.length, true); c.setUint32(42, at, true); dir.push(new Uint8Array(c.buffer), n); at += 30 + n.length + data.length; } const size = dir.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, list.length, true); e.setUint16(10, list.length, true); e.setUint32(12, size, true); e.setUint32(16, at, true); return new File([...parts, ...dir, new Uint8Array(e.buffer)], 'box.zip'); };
+      const obj = 'mtllib m.mtl\no Box\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl red\nf 1/1/1 2/2/1 3/3/1 4/4/1\n';
+      L().scene.objects = [];
+      await drop([zip([['box/box.obj', enc.encode(obj)], ['box/m.mtl', enc.encode('newmtl red\nKd 1 0 0\nmap_Kd tex/red.png\n')], ['box/tex/red.png', await png('#ff0000')]])]);
+      await until(() => L().scene.objects.some(x => x.image && x.image.name === 'red.png'), 15000, 'the zipped .obj came in without its picture: ' + JSON.stringify(L().scene.objects.map(x => [x.name, x.image])));
+      // no material named: pictures told apart by name
+      L().scene.objects = [];
+      const bare = obj.replace(/mtllib.*\n|usemtl.*\n/g, '').replace('o Box', 'o Crate_LOD0') + 'o Crate_LOD1\nf 1/1/1 2/2/1 3/3/1\n';
+      await drop([new File([bare], 'crate.obj'), new File([base], 'crate_BaseColor.png', { type: 'image/png' }), new File([nrm], 'crate_Normal.png', { type: 'image/png' }), new File([orm], 'crate_ORM.png', { type: 'image/png' }), new File([emi], 'crate_AO.png', { type: 'image/png' })]);
+      await until(() => L().scene.objects.length === 2, 15000, 'the crate did not come in');
+      const k = L().scene.objects.find(x => /LOD0/.test(x.name)), k1 = L().scene.objects.find(x => /LOD1/.test(x.name));
+      need(k.image && /BaseColor/.test(k.image.name) && k.maps && k.maps.normal && k.maps.rough.ch === 'g' && k.metal === 1, 'loose pictures not matched: ' + JSON.stringify([k.image, k.maps]));
+      need(!k.hidden && k1.hidden, 'the lower level of detail is not hidden');
       res.ok = true;
     } else if (scene === 'behind') {
       // Behind Subject (app-depthfx.js): a layer's l.behind = { layer, near, far, feather, on } hides it where the photo below is

@@ -205,7 +205,7 @@ function parseOBJ(text, mtlText, opts) {
     else if (key === 'vt') { const a = rest.split(/\s+/).map(Number); T.push([a[0] || 0, a[1] || 0]); }
     else if (key === 'o' || (key === 'g' && opts.splitGroups)) start(rest || 'Object');
     // (another material part-way through: its faces are a part of their own, under the same name)
-    else if (key === 'usemtl') { if (!cur) start(opts.name || 'Object'); if (!cur.mat) cur.mat = rest; else if (cur.mat !== rest) { const same = groups.find(g => g.name === cur.name && g.mat === rest && g.part === (cur.part || cur)); if (same) cur = same; else { const head = cur.part || cur; start(head.name, rest); cur.part = head; head.split = true; } } }
+    else if (key === 'usemtl') { if (!cur) start(opts.name || 'Object'); if (!cur.mat) cur.mat = rest; else if (cur.mat !== rest) { const head = cur.part || cur, same = head.mat === rest ? head : groups.find(g => g.mat === rest && g.part === head); if (same) cur = same; else { start(head.name, rest); cur.part = head; head.split = true; } } }
     else if (key === 'f') {
       if (!cur) start(opts.name || 'Object');
       const corners = rest.split(/\s+/).map(tok => {
@@ -583,6 +583,57 @@ function writeGLB(objects, meshOf, opts) {
   return out.buffer;
 }
 
-const TGModelIO = { parseOBJ, parseMTL, parseGLB, parseGLTF, writeGLB, hexFromLinear, linearFromHex, decompose };
+/* ---------------- too many points ---------------- */
+// a mesh of at most `most` points: points close together, facing alike and near in the picture become one (a finer grid is
+// tried until it just fits). Returns the mesh itself when it fits already
+function reduce(mesh, most) {
+  const n = mesh.pos.length / 3;
+  if (n <= most) return mesh;
+  const P = mesh.pos, N = mesh.nrm, U = mesh.uv, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i++) { const c = i % 3; if (P[i] < lo[c]) lo[c] = P[i]; if (P[i] > hi[c]) hi[c] = P[i]; }
+  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1;
+  const run = res => {
+    const map = new Map(), to = new Uint32Array(n), k = res / size;
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor((P[i * 3] - lo[0]) * k), b = Math.floor((P[i * 3 + 1] - lo[1]) * k), c = Math.floor((P[i * 3 + 2] - lo[2]) * k);
+      let f = 0;
+      if (N) { const x = N[i * 3], y = N[i * 3 + 1], z = N[i * 3 + 2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z); f = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5); }
+      const u = U ? Math.floor(U[i * 2] * 24) * 64 + Math.floor(U[i * 2 + 1] * 24) : 0, key = ((a * 4099 + b) * 4099 + c) * 6 + f + ',' + u;
+      let t = map.get(key);
+      if (t === undefined) map.set(key, t = map.size);
+      to[i] = t;
+      if (map.size > most) return null;
+    }
+    return { to, count: map.size };
+  };
+  let best = null, a = 8, b = 2048;
+  while (b - a > Math.max(2, a * 0.04)) { const m = Math.round((a + b) / 2), r = run(m); if (r) { best = r; a = m; } else b = m; }
+  if (!best) best = run(a);
+  if (!best) return mesh;
+  const { to, count } = best, pos = new Float64Array(count * 3), nrm = new Float64Array(count * 3), uv = U ? new Float64Array(count * 2) : null, w = new Uint32Array(count);
+  for (let i = 0; i < n; i++) {
+    const t = to[i];
+    for (let c = 0; c < 3; c++) { pos[t * 3 + c] += P[i * 3 + c]; if (N) nrm[t * 3 + c] += N[i * 3 + c]; }
+    if (U) { uv[t * 2] += U[i * 2]; uv[t * 2 + 1] += U[i * 2 + 1]; }
+    w[t]++;
+  }
+  for (let t = 0; t < count; t++) {
+    for (let c = 0; c < 3; c++) pos[t * 3 + c] /= w[t];
+    if (uv) { uv[t * 2] /= w[t]; uv[t * 2 + 1] /= w[t]; }
+    if (N) { const l = Math.hypot(nrm[t * 3], nrm[t * 3 + 1], nrm[t * 3 + 2]) || 1; for (let c = 0; c < 3; c++) nrm[t * 3 + c] /= l; }
+  }
+  const idx = [], seen = new Set();
+  for (let t = 0; t < mesh.idx.length; t += 3) {
+    const x = to[mesh.idx[t]], y = to[mesh.idx[t + 1]], z = to[mesh.idx[t + 2]];
+    if (x === y || y === z || z === x) continue;
+    const s = x < y && x < z ? [x, y, z] : y < z ? [y, z, x] : [z, x, y], key = (s[0] * count + s[1]) * 1 + ',' + s[2];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    idx.push(x, y, z);
+  }
+  return { pos: Array.from(pos), nrm: N ? Array.from(nrm) : undefined, idx, ...(uv ? { uv: Array.from(uv) } : {}) };
+}
+
+const TGModelIO = { reduce, parseOBJ, parseMTL, parseGLB, parseGLTF, writeGLB, hexFromLinear, linearFromHex, decompose };
 if (typeof module !== 'undefined') module.exports = TGModelIO; else window.TGModelIO = TGModelIO;
 })();

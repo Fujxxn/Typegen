@@ -1705,6 +1705,14 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-cat.shown > .fxdlg-group { background: var(--panel-2); }
 .fxdlg-note { margin: 2px 0 10px; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .fxdlg-act { height: 24px; padding: 0 10px; font-size: 11px; }
+/* a 3D object's material pictures (app-frame3d-props.js) */
+.f3p-pics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
+.f3p-pic { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 12px; min-width: 0; height: auto; }
+.f3p-pic canvas { width: 100%; aspect-ratio: 1; border-radius: 4px; border: 1px solid var(--line); background: var(--panel-2); display: block; box-sizing: border-box; }
+.f3p-pic.none canvas { border-style: dashed; opacity: .5; }
+.f3p-pic:hover { color: var(--text); background: none; }
+.f3p-pic:hover canvas { border-color: var(--accent); }
+.f3p-mat { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
 .dm-preview { margin: 0 0 8px; }
 .dm-preview canvas { display: block; width: 100%; border-radius: 4px; cursor: ew-resize; touch-action: none; }
 .dm-exports { display: flex; gap: 6px; }

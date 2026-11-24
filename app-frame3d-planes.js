@@ -68,6 +68,9 @@ async function f3dPlaneFiles(files) {
   if (F3D && pics.length) f3dPlanesAdd(pics);
 }
 
+// a material's other pictures (o.maps): { id, name, ch: the channel read, scale: a normal map's strength }
+const F3D_MAPS = ['normal', 'rough', 'metal', 'emit'];
+
 /* ----- the picture a plane draws ----- */
 const F3D_PLANE_WAIT = new Set();
 function f3dPlaneImage(o) {
@@ -88,7 +91,7 @@ TGGL3D.setTextureSource(f3dPlaneImage);
 
 /* ----- project files carry the pictures of planes ----- */
 // picture files the planes use: every frame's, and the 3D mode's scene (font.scene3d)
-const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.layers || []).flatMap(l => l.kind === 'frame3d' && l.scene ? l.scene.objects : []), ...(scene3d && scene3d.objects || [])].filter(o => o.image).map(o => o.image.id))];
+const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.layers || []).flatMap(l => l.kind === 'frame3d' && l.scene ? l.scene.objects : []), ...(scene3d && scene3d.objects || [])].flatMap(o => [o.image, ...(o.maps ? F3D_MAPS.map(k => o.maps[k]) : [])]).filter(m => m && m.id).map(m => m.id))];
 {
   const prep = mediaPrepareEmbed, emb = mediaEmbed;
   mediaPrepareEmbed = async function () {
@@ -108,14 +111,21 @@ const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.
 
 F3D_PLUGINS.push({
   clean(raw, out) {
-    const byId = new Map((Array.isArray(raw.objects) ? raw.objects : []).filter(o => o && o.image).map(o => [o.id, o]));
+    const byId = new Map((Array.isArray(raw.objects) ? raw.objects : []).filter(o => o && (o.image || o.maps || o.emissive || o.material)).map(o => [o.id, o]));
+    const okId = x => x && typeof x.id === 'string' && /^[\w-]{1,40}$/.test(x.id), nm = x => (typeof x.name === 'string' ? x.name.slice(0, 60) : '');
     for (const o of out.objects) {
       const r = byId.get(o.id);
-      if (!r || o.type !== 'mesh' || !o.mesh || typeof r.image.id !== 'string' || !/^[\w-]{1,40}$/.test(r.image.id)) continue;
-      const uv = r.mesh && Array.isArray(r.mesh.uv) ? r.mesh.uv.map(Number) : null;
+      if (!r || o.type !== 'mesh' || !o.mesh) continue;
+      if (typeof r.material === 'string') o.material = r.material.slice(0, 60);
+      if (typeof r.emissive === 'string' && /^#[0-9a-f]{6}$/i.test(r.emissive)) o.emissive = r.emissive;
+      const maps = {};
+      for (const k of F3D_MAPS) { const m = r.maps && r.maps[k]; if (okId(m)) maps[k] = { id: m.id, name: nm(m), ...(/^[rgb]$/.test(m.ch || '') ? { ch: m.ch } : {}), ...(Number.isFinite(+m.scale) && m.scale != null ? { scale: +m.scale } : {}) }; }
+      if (!okId(r.image) && !Object.keys(maps).length) continue;
+      const uv = r.mesh && (Array.isArray(r.mesh.uv) || ArrayBuffer.isView(r.mesh.uv)) ? Array.from(r.mesh.uv, Number) : null;
       if (!uv || uv.length * 3 !== o.mesh.pos.length * 2 || !uv.every(Number.isFinite)) continue;
       o.mesh.uv = uv.map(v => +v.toFixed(5));
-      o.image = { id: r.image.id, name: typeof r.image.name === 'string' ? r.image.name.slice(0, 60) : '' };
+      if (okId(r.image)) o.image = { id: r.image.id, name: nm(r.image) };
+      if (Object.keys(maps).length) o.maps = maps;
       if (r.shadeless) o.shadeless = true;
     }
   },

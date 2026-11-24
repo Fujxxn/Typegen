@@ -95,8 +95,37 @@ function f3pObject(K, id) {
     // opacity: see-through parts (imported glass); 100 % keeps no alpha at all
     slider('f3dalpha', 'Opacity', 0, 100, 1, () => Math.round((O().alpha ?? 1) * 100), v => { const o = O(); if (v >= 100) delete o.alpha; else o.alpha = Math.max(2, v) / 100; }, v => Math.round(v) + '%'),
     K.strip(color('Colour', () => O().color || '#cccccc', v => { for (const o of f3dSelObjs()) o.color = v; }), tog('f3dsmooth', 'Shade smooth', () => !!O().smooth, v => { const o = O(); if (v) o.smooth = true; else delete o.smooth; })),
+    ...f3pPictures(K, id),
     ...(a.src ? f3pExtrude(K, id) : []),
   ];
+}
+// the material's pictures: one tile each, as the model wears them (empty ones dashed); a click picks another or takes it off
+const F3P_PICS = [['image', 'Colour', 'Base colour'], ['normal', 'Normal', 'Normal map: fine bumps'], ['rough', 'Rough', 'Roughness map'], ['metal', 'Metal', 'Metal map'], ['emit', 'Glow', 'Emissive map: what shines by itself']];
+function f3pPictures(K, id) {
+  const { L, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {}, a = O();
+  if (a.type !== 'mesh' || !a.mesh || !a.mesh.uv) return [];
+  const of = k => (k === 'image' ? O().image : O().maps && O().maps[k]), row = mk('div', { className: 'f3p-pics' });
+  const set = (k, v) => {
+    checkpoint();
+    const o = O();
+    if (k === 'image') { if (v) o.image = v; else delete o.image; } else {
+      o.maps = { ...(o.maps || {}) };
+      if (v) { o.maps[k] = { ...v, ...(k === 'rough' || k === 'metal' ? { ch: 'r' } : {}) }; if (k === 'rough') o.rough = 1; if (k === 'metal') o.metal = 1; if (k === 'emit') o.emissive = o.emissive || '#ffffff'; }
+      else { delete o.maps[k]; if (k === 'metal') o.metal = 0; if (k === 'emit') delete o.emissive; if (!Object.keys(o.maps).length) delete o.maps; }
+    }
+    f3dCache.clear(); f3dChanged(); renderProps();
+  };
+  const pick = k => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async () => { const f = i.files[0], p = f && await f3dStorePicture(f); if (p) set(k, { id: p.id, name: f.name.slice(0, 60) }); else if (f) toast('Could not read ' + f.name); }; i.click(); };
+  for (const [k, label, title] of F3P_PICS) {
+    const m = of(k), e = m && MEDIA.get(m.id), img = e && e.status === 'ready' && e.img;
+    const b = mk('button', { type: 'button', className: 'f3p-pic' + (m ? '' : ' none'), title: title + (m ? ': ' + (m.name || 'picture') : ': none, click to choose a picture') }), c = mk('canvas', { width: 64, height: 64 });
+    if (img) { const g = c.getContext('2d'), w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, q = Math.max(64 / w, 64 / h); g.drawImage(img, (64 - w * q) / 2, (64 - h * q) / 2, w * q, h * q); }
+    else if (m) { if (typeof f3dPlaneImage === 'function') f3dPlaneImage({ image: m }); setTimeout(() => { if (b.isConnected && MEDIA.get(m.id)?.status === 'ready') renderProps(); }, 600); }
+    b.append(c, mk('span', { textContent: label }));
+    b.onclick = () => { if (!m) return pick(k); const r = b.getBoundingClientRect(); openPop([{ label: 'Replace…', run: () => pick(k) }, { label: 'Remove', run: () => set(k, null) }], r.left, r.bottom + 2); };
+    row.append(b);
+  }
+  return [...(a.material ? [mk('div', { className: 'f3p-mat', textContent: a.material, title: 'Material' })] : []), row];
 }
 function f3pExtrude(K, id) {
   const { L, slider, pair } = K, S = () => (L().scene.objects.find(o => o.id === id) || {}).src || {};

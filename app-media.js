@@ -200,8 +200,8 @@ window.addEventListener('drop', async e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dropDepth = 0; document.body.classList.remove('dropping');
-  const files = [...e.dataTransfer.files];
   const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
+  const files = await f3dDropped(e.dataTransfer);                   // (a folder dropped: what is in it)
   if (files.some(f3dIsModel)) return f3dDropModels(files, at);      // (3D models, with their .mtl and picture files: app-frame3d-edit.js)
   const proj =files.find(f => /\.json$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
   if (proj) {

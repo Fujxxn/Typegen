@@ -266,13 +266,24 @@ float sunShadow(vec3 wp, float bias) {
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; in vec2 vUV; uniform sampler2D uTex; uniform float uTexOn, uShadeless; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
+in vec3 vN; in vec3 vW; in vec2 vUV; uniform sampler2D uTex; uniform float uTexOn, uShadeless; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform mat4 uView;
+uniform sampler2D uNrmT, uRghT, uMtlT, uEmiT; uniform vec4 uMapOn, uRghCh, uMtlCh; uniform vec3 uEmi;      // (o.maps: normal, roughness, metal and emissive pictures; uMapOn says which are there, x the normal's strength)
+ uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
 out vec4 o;
 ${SHADOW_GLSL}
 void main() {
   if (uFlat > 0.5) { o = vec4(uColor.rgb * uColor.a, uColor.a); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  float rough = clamp(uMat.x, 0.03, 1.0), metal = clamp(uMat.y, 0.0, 1.0);
+  if (uMapOn.x != 0.0) {                                      // a normal map: its own axes found from the picture's and the surface's slopes
+    vec3 p1 = mat3(uView) * dFdx(vW), p2 = mat3(uView) * dFdy(vW); vec2 t1 = dFdx(vUV), t2 = dFdy(vUV);
+    vec3 q2 = cross(p2, n), q1 = cross(n, p1), T = q2 * t1.x + q1 * t2.x, B = q2 * t1.y + q1 * t2.y; float inv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+    vec3 mp = texture(uNrmT, vUV).xyz * 2.0 - 1.0; mp.xy *= uMapOn.x;
+    n = normalize(mat3(T * inv, B * inv, n) * mp);
+  }
+  float rough = uMat.x, metal = uMat.y;
+  if (uMapOn.y > 0.5) rough *= dot(texture(uRghT, vUV), uRghCh);
+  if (uMapOn.z > 0.5) metal *= dot(texture(uMtlT, vUV), uMtlCh);
+  rough = clamp(rough, 0.03, 1.0); metal = clamp(metal, 0.0, 1.0);
   vec4 tx = uTexOn > 0.5 ? texture(uTex, vUV) : vec4(1.0);
   float a = uColor.a * tx.a;
   if (a < 0.004) discard;
@@ -293,6 +304,11 @@ void main() {
   }
   float sky = 0.5 + 0.5 * n.y;
   c += (dif + f0 * 0.5) * (0.22 + 0.14 * sky) * uPower * uSky;
+  if (metal > 0.0) {                                          // a metal has no colour of its own but what it mirrors: a soft studio (floor, horizon, light box above)
+    vec3 r = reflect(-V, n); float up = r.y * 0.5 + 0.5, box = smoothstep(0.55 - 0.3 * rough, 0.75 + 0.25 * rough, dot(r, normalize(vec3(-0.35, 0.75, 0.55))));
+    c += f0 * metal * (mix(0.12, 0.5, smoothstep(0.15, 0.9, up)) + 0.45 * box * (1.0 - 0.5 * rough)) * uPower * uSky;
+  }
+  c += uEmi * (uMapOn.w > 0.5 ? texture(uEmiT, vUV).rgb : vec3(1.0));
   o = vec4(c * a, a);
 }`;
 // shadow passes: depth only
@@ -339,7 +355,7 @@ function setup() {
   if (G || glFailed) return G;
   if (typeof document === 'undefined') { glFailed = true; return null; }
   const cv = document.createElement('canvas');
-  const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true });
+  const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true, stencil: true });
   if (!gl) { glFailed = true; return null; }
   const prog = (vs, fs) => {
     const p = gl.createProgram();
@@ -356,7 +372,7 @@ function setup() {
     const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
-    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', ...SH]), lu: loc(line, ['uVP']),
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', ...SH]), lu: loc(line, ['uVP']),
       du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
@@ -372,20 +388,25 @@ function gpuMesh(o) {
   if (m.uv) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, m.uv, gl.STATIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0); }
   const ib = gl.createBuffer(); bufs.push(ib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  const wvao = gl.createVertexArray(), we = wireEdges(src);
-  gl.bindVertexArray(wvao);
-  const wb = gl.createBuffer(); bufs.push(wb); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, src.pos, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aPos')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aPos'), 3, gl.FLOAT, false, 0, 0);
-  const wn = gl.createBuffer(); bufs.push(wn); gl.bindBuffer(gl.ARRAY_BUFFER, wn); gl.bufferData(gl.ARRAY_BUFFER, src.nrm, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aNrm')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aNrm'), 3, gl.FLOAT, false, 0, 0);
-  const wib = gl.createBuffer(); bufs.push(wib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, we, gl.STATIC_DRAW);
-  gl.bindVertexArray(null);
+  // the wire drawing is made the first time it is asked for (a big model's edges take a while)
+  const wire = () => {
+    if (out.wvao) return;
+    const wvao = gl.createVertexArray(), we = wireEdges(src);
+    gl.bindVertexArray(wvao);
+    const wb = gl.createBuffer(); bufs.push(wb); gl.bindBuffer(gl.ARRAY_BUFFER, wb); gl.bufferData(gl.ARRAY_BUFFER, src.pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aPos')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aPos'), 3, gl.FLOAT, false, 0, 0);
+    const wn = gl.createBuffer(); bufs.push(wn); gl.bindBuffer(gl.ARRAY_BUFFER, wn); gl.bufferData(gl.ARRAY_BUFFER, src.nrm, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(gl.getAttribLocation(G.main, 'aNrm')); gl.vertexAttribPointer(gl.getAttribLocation(G.main, 'aNrm'), 3, gl.FLOAT, false, 0, 0);
+    const wib = gl.createBuffer(); bufs.push(wib); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, we, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    out.wvao = wvao; out.wn = we.length;
+  };
   // a picture that tiles (UVs outside 0..1, as in imported models) repeats; pictures on planes stay clamped
   let rep = false;
   if (m.uv) for (let k = 0; k < m.uv.length; k++) if (m.uv[k] < -0.001 || m.uv[k] > 1.001) { rep = true; break; }
-  const out = { vao, n: m.idx.length, wvao, wn: we.length, bufs, rep };
+  const out = { vao, n: m.idx.length, wvao: null, wn: 0, wire, bufs, rep, uv: !!m.uv };
   meshes.set(key, out);
-  if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
+  if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); if (old.wvao) gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
 }
 // draw order: solid objects as they are, then see-through ones farthest first (by their place in view space, V)
@@ -589,14 +610,14 @@ function render(scene, camState, w, h, opts = {}) {
   gl.viewport(0, 0, w, h);
   const bg = scene.background ? hex(scene.background) : opts.backdrop ? hex(opts.backdrop) : [0, 0, 0, 0];
   gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clearDepth(1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const VP = new Float32Array(cam.viewProj), V = new Float32Array(cam.view);
   if (opts.editing) drawLines(overlayLines(cam, { editing: true }), VP, true);
   gl.useProgram(G.main);
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uView, false, V);
-  gl.uniform2f(u.uPx, 2 / w, 2 / h); gl.uniform1i(u.uTex, 2);
+  gl.uniform2f(u.uPx, 2 / w, 2 / h); gl.uniform1i(u.uTex, 2); gl.uniform1i(u.uNrmT, 3); gl.uniform1i(u.uRghT, 4); gl.uniform1i(u.uMtlT, 5); gl.uniform1i(u.uEmiT, 6);
   shadowUniforms(u, SHD, soft);
   if (ground) {                                               // the floor hides what is under it
     gl.useProgram(G.ground); gl.uniformMatrix4fv(G.gu.uVP, false, VP);
@@ -611,6 +632,7 @@ function render(scene, camState, w, h, opts = {}) {
   gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
   gl.uniform3fv(u.uSunCol, hex(light.color || '#ffffff').slice(0, 3)); gl.uniform3fv(u.uSky, hex(light.sky || '#ffffff').slice(0, 3));
   const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
+  let mark = 0;
   for (const o of drawOrder(scene.objects, V)) {
     if (o.hidden) continue;
     const see = (o.alpha ?? 1) < 1;
@@ -620,29 +642,47 @@ function render(scene, camState, w, h, opts = {}) {
     gl.uniform3f(u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
     gl.uniform2f(u.uMat, o.rough ?? 0.5, o.metal ?? 0);
     if (wire) {
-      gl.bindVertexArray(g.wvao); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1);
+      g.wire(); gl.bindVertexArray(g.wvao); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1);
       gl.uniform4fv(u.uColor, selected ? outCol : [0.08, 0.08, 0.08, 1]);
       gl.drawElements(gl.LINES, g.wn, gl.UNSIGNED_INT, 0);
       continue;
     }
     gl.bindVertexArray(g.vao);
     gl.enable(gl.CULL_FACE);
-    if (selected) {
-      gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform1f(u.uFlat, 1);
-      gl.uniform4fv(u.uColor, outCol);
-      gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
-    }
+    // a selected one marks where it is drawn (stencil), and its outline after it goes only round that: the silhouette, as
+    // Blender's, not every crease of a dense model
+    if (selected) { mark = mark % 255 + 1; gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
     gl.cullFace(gl.BACK); gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 0);
     if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE);
     const img = o.image ? o.image.canvas || (texSource ? texSource(o) : null) : null;      // (canvas: given outright, app-depthmod.js)
     gl.uniform1f(u.uTexOn, img ? 1 : 0); gl.uniform1f(u.uShadeless, o.shadeless ? 1 : 0);
     if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.bindSampler(2, g.rep ? repeatSampler() : null); gl.activeTexture(gl.TEXTURE0); }
+    // its other pictures (o.maps), each on a unit of its own; one still loading counts as not there
+    const mp = o.maps && g.uv ? o.maps : null, mapImg = (k, unit) => {
+      const m = mp && mp[k], im = m && texSource ? texSource({ image: m }) : null;
+      if (im) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gpuTex(im)); gl.bindSampler(unit, g.rep ? repeatSampler() : null); }
+      return !!im;
+    }, CH = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0] };
+    const onN = mapImg('normal', 3), onR = mapImg('rough', 4), onM = mapImg('metal', 5), onE = mapImg('emit', 6);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform4f(u.uMapOn, onN ? mp.normal.scale ?? 1 : 0, onR ? 1 : 0, onM ? 1 : 0, onE ? 1 : 0);
+    if (onR) gl.uniform4fv(u.uRghCh, CH[mp.rough.ch] || CH.r);
+    if (onM) gl.uniform4fv(u.uMtlCh, CH[mp.metal.ch] || CH.r);
+    gl.uniform3fv(u.uEmi, o.emissive ? hex(o.emissive).slice(0, 3) : [0, 0, 0]);
+    // (metal whose map is still loading: as if half, not black)
+    if (mp && mp.metal && !onM) gl.uniform2f(u.uMat, o.rough ?? 0.5, (o.metal ?? 0) * 0.3);
     // a picture replaces the colour (as Blender's FBX import and the picture planes); the object's opacity applies to both
     gl.uniform4fv(u.uColor, img ? [1, 1, 1, o.alpha ?? 1] : hex(o.color, o.alpha ?? 1));
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+    if (selected) {
+      gl.stencilFunc(gl.NOTEQUAL, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); gl.depthMask(false);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform1f(u.uFlat, 1); gl.uniform4fv(u.uColor, outCol);
+      gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.STENCIL_TEST); gl.depthMask(!see);
+    }
   }
   gl.bindVertexArray(null);
-  gl.depthMask(true); gl.bindSampler(2, null);
+  gl.depthMask(true); for (const k of [2, 3, 4, 5, 6]) gl.bindSampler(k, null);
   gl.disable(gl.CULL_FACE);
   if (ground) {                                               // the shadows it catches
     const U = G.gu;

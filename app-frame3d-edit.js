@@ -385,58 +385,166 @@ function f3dFromLayer(id) {
 }
 function f3dImportPick() {
   const input = document.createElement('input');
-  input.type = 'file'; input.multiple = true; input.accept = '.obj,.mtl,.glb,.gltf,.fbx,image/*';
+  input.type = 'file'; input.multiple = true; input.accept = '.obj,.mtl,.glb,.gltf,.bin,.fbx,.zip,image/*';
   input.onchange = () => f3dImportFiles([...input.files]);
   input.click();
 }
 // models (.obj + .mtl, .glb, .gltf, .fbx) with the picture files picked beside them: a model's pictures come from
 // the model itself (embedded) or from a picked file of the same name; parts with a picture get o.image (media store)
+const F3D_MOST = 150000;                   // points a mesh is brought down to at import (a project and its undo steps carry them)
+// what a loose picture file is, by its name: 'base', 'normal', 'rough', 'metal', 'emit' or null (an ambient occlusion, a height…)
+function f3dPicRole(name) {
+  const n = name.toLowerCase().replace(/\.[a-z]+$/, '');
+  if (/(^|[_\-. ])(normal|normalgl|normaldx|nrm|nor|nmap|n)([_\-. ]|$)|normal/.test(n)) return /dx|directx/.test(n) ? null : 'normal';
+  if (/metal+(ic|ness)?[_\- ]?rough|orm([_\-. ]|$)|(^|[_\-. ])orm/.test(n)) return 'orm';
+  if (/rough|(^|[_\-. ])(rgh|r)([_\-. ]|$)/.test(n)) return 'rough';
+  if (/metal|(^|[_\-. ])(mtl|m)([_\-. ]|$)/.test(n)) return 'metal';
+  if (/emis|emit|glow/.test(n)) return 'emit';
+  if (/(^|[_\-. ])ao([_\-. ]|$)|occlusion|height|displace|bump|spec|gloss|opacity|mask|cavity|curv|thick/.test(n)) return null;
+  if (/base|albedo|diff|colou?r|(^|[_\-. ])(col|bc|d|c)([_\-. ]|$)/.test(n)) return 'base';
+  return 'other';
+}
+// pictures dropped with a model that names none of them: matched to its parts by their names (a part, its material or the
+// model in the file's name; one set only: for every part)
+function f3dLoosePictures(objs, pics, modelName) {
+  const key = s => String(s || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, ''), sets = new Map();
+  const stem = n => key(n.replace(/\.[a-z]+$/i, '').replace(/[_\-. ](base[_\- ]?colou?r|albedo|diffuse|diff|colou?r|col|bc|normal(gl|dx)?|nrm|nor|rough(ness)?|rgh|metal(lic|ness)?|metal+(ic|ness)?[_\- ]?rough(ness)?|orm|emis(sive|sion)?|emit|glow|ao|height)([_\- ]?\d*[kK]?)$/i, ''));
+  for (const f of pics) {
+    let role = f3dPicRole(f.name);
+    if (!role) continue;
+    const s = stem(f.name), set = sets.get(s) || (sets.set(s, {}), sets.get(s));
+    if (role === 'other') role = set.base ? null : 'base';
+    if (role && (!set[role] || role === 'base')) set[role] = f;
+  }
+  const list = [...sets];
+  if (!list.length) return () => null;
+  const withBase = list.filter(([, s]) => s.base);
+  return (o, texName) => {      // (texName: a colour picture the model names itself: only the set it belongs to fills in the rest)
+    if (texName) { const s = stem(texName); return s.length > 1 && sets.get(s) || null; }
+    const names = [key(o.material), key(o.name)].filter(x => x.length > 1);
+    const hit = list.find(([s]) => s.length > 1 && names.some(n => n === s)) || list.find(([s]) => s.length > 2 && names.some(n => n.includes(s) || s.includes(n)));
+    if (hit) return hit[1];
+    const whole = list.find(([s]) => s && key(modelName).includes(s)) || (withBase.length === 1 ? withBase[0] : list.length === 1 ? list[0] : null);
+    return whole ? whole[1] : null;
+  };
+}
 async function f3dImportFiles(files) {
   if (!F3D || !files.length) return;
-  const mtl = files.find(f => /\.mtl$/i.test(f.name)), mtlText = mtl ? await mtl.text() : undefined, objs = [], notes = [];
-  const picked = new Map(files.filter(f => mediaKindOf(f) === 'image').map(f => [f.name.toLowerCase(), f]));
+  files = await f3dUnpack(files);
+  const mtlText = (await Promise.all(files.filter(f => /\.mtl$/i.test(f.name)).map(f => f.text()))).join('\n') || undefined, objs = [], notes = [];
+  const loose = files.filter(f => mediaKindOf(f) === 'image'), picked = new Map(loose.map(f => [f.name.toLowerCase(), f])), bins = new Map(files.map(f => [f.name.toLowerCase(), f]));
   const pics = new Map(), missing = new Set();          // (one stored picture per file name)
-  const withTextures = async (r, from) => {
+  const store = async (key, file) => { if (!pics.has(key)) pics.set(key, file ? await f3dStorePicture(file) : null); return pics.get(key); };
+  // (a picture is looked for by its file name; a .tga or .psd a model names is found as the .png or .jpg beside it)
+  const find = name => { const n = String(name || '').toLowerCase(), st = n.replace(/\.[a-z0-9]+$/, ''); return picked.get(n) || loose.find(f => f.name.toLowerCase().replace(/\.[a-z0-9]+$/, '') === st) || null; };
+  const wear = async (r, from) => {
+    const own = r.objects.some(o => o.tex != null || o.maps), guess = loose.length ? f3dLoosePictures(r.objects, loose, from) : null;
+    const get = async i => {
+      const t = i != null && r.textures && r.textures[i];
+      if (!t) return null;
+      const file = t.bytes ? new File([t.bytes], t.name || 'texture.png', { type: t.mime || 'image/png' }) : find(t.name), p = await store(from + '|' + t.name.toLowerCase() + (t.bytes ? '|' + i : ''), file);
+      if (!p) missing.add(t.name);
+      return p ? { id: p.id, name: String(t.name || '').slice(0, 60) } : null;
+    };
     for (const o of r.objects) {
-      const t = o.tex != null && r.textures && r.textures[o.tex];
-      delete o.tex;
-      if (!t || !o.mesh || !o.mesh.uv) { objs.push(o); continue; }
-      const key = from + '|' + t.name.toLowerCase();
-      if (!pics.has(key)) {
-        const file = t.bytes ? new File([t.bytes], t.name || 'texture.png', { type: t.mime || 'image/png' }) : picked.get(String(t.name).toLowerCase());
-        pics.set(key, file ? await f3dStorePicture(file) : null);
-        if (!file || !pics.get(key)) missing.add(t.name);
+      const tex = o.tex, maps = o.maps;
+      delete o.tex; delete o.maps;
+      if (o.mesh && o.mesh.uv) {
+        const base = await get(tex), out = {};
+        if (base) o.image = base;
+        for (const k of F3D_MAPS) { const m = maps && maps[k]; if (!m) continue; const p = await get(m.tex); if (p) out[k] = { ...p, ...(m.ch ? { ch: m.ch } : {}), ...(m.scale != null ? { scale: m.scale } : {}) }; else if (k === 'metal') o.metal = 0; else if (k === 'rough' && o.rough === 1) o.rough = 0.6; }
+        const tn = tex != null && r.textures[tex] ? r.textures[tex].name : '', set = guess && (tn ? guess(o, tn) : own ? null : guess(o));
+        if (set) {
+          const one = async f => { const p = f && await store('loose|' + f.name.toLowerCase(), f); return p ? { id: p.id, name: f.name.slice(0, 60) } : null; };
+          const b = await one(set.base), n = await one(set.normal), orm = await one(set.orm), rg = await one(set.rough), mt = await one(set.metal), em = await one(set.emit);
+          if (b && !o.image) o.image = b;
+          if (n && !out.normal) out.normal = n;
+          if (orm && !out.rough) { out.rough = { ...orm, ch: 'g' }; out.metal = { ...orm, ch: 'b' }; o.rough = 1; o.metal = 1; }
+          if (rg && !out.rough) { out.rough = { ...rg, ch: 'r' }; o.rough = 1; }
+          if (mt && !out.metal) { out.metal = { ...mt, ch: 'r' }; o.metal = 1; }
+          if (em && !out.emit) { out.emit = em; o.emissive = '#ffffff'; }
+        }
+        if (Object.keys(out).length) o.maps = out;
       }
-      const p = pics.get(key);
-      if (p) o.image = { id: p.id, name: String(t.name || '').slice(0, 60) };
+      const n = o.mesh ? o.mesh.pos.length / 3 : 0;
+      if (n > F3D_MOST) { o.mesh = TGModelIO.reduce(o.mesh, F3D_MOST); notes.push(`“${o.name}” brought down from ${n.toLocaleString()} to ${(o.mesh.pos.length / 3).toLocaleString()} points`); }
       objs.push(o);
     }
   };
   try {
     for (const f of files) {
-      if (/\.obj$/i.test(f.name)) objs.push(...TGModelIO.parseOBJ(await f.text(), mtlText, { name: f.name.replace(/\.obj$/i, '') }).objects);
-      else if (/\.glb$/i.test(f.name)) await withTextures(TGModelIO.parseGLB(await f.arrayBuffer()), f.name);
-      else if (/\.gltf$/i.test(f.name)) await withTextures(TGModelIO.parseGLTF(await f.text()), f.name);
-      else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: f.name.replace(/\.fbx$/i, '') }); notes.push(...r.notes); await withTextures(r, f.name); }
+      const base = f.name.replace(/\.[^.]+$/, '');
+      if (/\.obj$/i.test(f.name)) await wear(TGModelIO.parseOBJ(await f.text(), mtlText, { name: base }), base);
+      else if (/\.glb$/i.test(f.name)) await wear(TGModelIO.parseGLB(await f.arrayBuffer()), base);
+      else if (/\.gltf$/i.test(f.name)) {
+        const doc = JSON.parse(await f.text()), got = new Map();      // (its .bin files: picked or dropped with it)
+        for (const b of doc.buffers || []) if (b.uri && !/^data:/.test(b.uri)) { const n = decodeURIComponent(b.uri).split(/[\\/]/).pop(), bf = bins.get(n.toLowerCase()); if (!bf) throw new Error('its file ' + n + ' is missing: drop it with the model, or drop the whole folder'); got.set(b.uri, new Uint8Array(await bf.arrayBuffer())); }
+        await wear(TGModelIO.parseGLTF(doc, uri => got.get(uri)), base);
+      } else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: base }); notes.push(...r.notes); await wear(r, base); }
     }
-  } catch (err) { return toast('Could not read the model: ' + (err && err.message || err)); }
+  } catch (err) { return toast('Could not read the model: ' + (err && err.message || err), 7000); }
   if (!objs.length) return toast('No meshes found in that file');
+  // (the same thing at several levels of detail, …_LOD0, _LOD1: only the finest is shown, the rest are there hidden)
+  const lod = new Map();
+  for (const o of objs) { const m = /^(.*)[_\-. ]lod[_\-. ]?(\d+)(.*)$/i.exec(o.name || ''); if (m) { o.lodOf = m[1] + '|' + m[3]; o.lodN = +m[2]; lod.set(o.lodOf, Math.min(lod.has(o.lodOf) ? lod.get(o.lodOf) : 99, o.lodN)); } }
+  for (const o of objs) { if (o.lodOf != null && o.lodN > lod.get(o.lodOf)) o.hidden = true; delete o.lodOf; delete o.lodN; }
   if (!F3D) return;
   checkpoint();
   const L = f3dLayer(), added = f3dClean({ objects: objs.map(o => ({ ...o, type: 'mesh', id: f3dId() })) }).objects;
   if (!added.length) return toast('The model is too big or broken (up to 300,000 points per mesh)');
   L.scene.objects.push(...added);
-  F3D.sel = new Set(added.map(o => o.id)); F3D.active = added[added.length - 1].id;
+  const seen = added.filter(o => !o.hidden), show = seen.length ? seen : added;
+  F3D.sel = new Set(show.map(o => o.id)); F3D.active = show[show.length - 1].id;
   f3dChanged(); f3dSideSync();
-  F3D.nav.frame(TGGL3D.bounds(added));
-  const miss = [...missing], list = miss.slice(0, 3).join(', ') + (miss.length > 3 ? ', …' : '');
-  toast(`Imported ${added.length} object${added.length === 1 ? '' : 's'}` + (notes.length ? '; ' + notes.join('; ') : '') +
-    (miss.length ? `; picture${miss.length === 1 ? '' : 's'} not found: ${list} (pick ${miss.length === 1 ? 'it' : 'them'} with the model)` : ''));
+  F3D.nav.frame(TGGL3D.bounds(show));
+  const miss = [...missing], list = miss.slice(0, 3).join(', ') + (miss.length > 3 ? ', …' : ''), dressed = added.filter(o => o.image || o.maps).length;
+  toast(`Imported ${added.length} object${added.length === 1 ? '' : 's'}` + (dressed ? `, ${dressed} with pictures` : '') + (notes.length ? '; ' + notes.join('; ') : '') +
+    (miss.length ? `; picture${miss.length === 1 ? '' : 's'} not found: ${list} (drop the whole folder, or the model and its pictures together)` : ''), miss.length || notes.length ? 8000 : 3500);
   return true;
+}
+// .zip files among the files, replaced by what is in them
+async function f3dUnpack(files) {
+  const out = [];
+  for (const f of files) { if (!/\.zip$/i.test(f.name)) { out.push(f); continue; } try { out.push(...await f3dZip(f)); } catch (e) { toast('Could not read ' + f.name + ': ' + (e.message || e)); } }
+  return out;
+}
+async function f3dZip(file) {
+  const b = new Uint8Array(await file.arrayBuffer()), dv = new DataView(b.buffer), out = [];
+  let end = b.length - 22;
+  while (end >= 0 && dv.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('not a zip file');
+  let at = dv.getUint32(end + 16, true);
+  for (let i = dv.getUint16(end + 10, true); i > 0; i--) {
+    if (dv.getUint32(at, true) !== 0x02014b50) break;
+    const how = dv.getUint16(at + 10, true), size = dv.getUint32(at + 20, true), nl = dv.getUint16(at + 28, true), xl = dv.getUint16(at + 30, true), cl = dv.getUint16(at + 32, true), off = dv.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + nl)).split(/[\\/]/).pop();
+    at += 46 + nl + xl + cl;
+    if (!name || !/\.(obj|mtl|glb|gltf|bin|fbx|png|jpe?g|webp|avif|gif|tiff?)$/i.test(name) || /^\._/.test(name)) continue;
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = b.subarray(start, start + size);
+    if (how !== 0 && how !== 8) continue;
+    const data = how === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const ext = name.split('.').pop().toLowerCase();
+    out.push(new File([data], name, { type: { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff' }[ext] || '' }));
+  }
+  return out;
+}
+// the files of a drop, folders opened (a model's folder brings its pictures with it)
+async function f3dDropped(dt) {
+  const items = [...(dt.items || [])].filter(i => i.kind === 'file').map(i => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)), plain = [...dt.files];
+  if (!items.some(e => e && e.isDirectory)) return plain;
+  const out = [];
+  const walk = async (e, deep) => {
+    if (!e || out.length > 2000 || deep > 6) return;
+    if (e.isFile) { const f = await new Promise(r => e.file(r, () => r(null))); if (f) out.push(f); return; }
+    const rd = e.createReader();
+    for (;;) { const some = await new Promise(r => rd.readEntries(r, () => r([]))); if (!some.length) break; for (const x of some) await walk(x, deep + 1); }
+  };
+  for (const e of items) await walk(e, 0);
+  return out;
 }
 // model files dropped on the window (asked by the drop handler in app-media.js): inside a 3D frame or in 3D mode they
 // are added to that scene; anywhere else they get a new 3D frame where they landed, holding only the model
-const f3dIsModel = f => /\.(obj|glb|gltf|fbx)$/i.test(f.name);
+const f3dIsModel = f => /\.(obj|glb|gltf|fbx|zip)$/i.test(f.name);
 async function f3dDropModels(files, at) {
   if (F3D) return f3dImportFiles(files);
   if (!TGGL3D.available()) return toast('3D needs WebGL 2, which this browser has turned off');
@@ -454,15 +562,15 @@ async function f3dExportGLB() {
   const objs = l.scene.objects.filter(o => !o.hidden);
   if (!objs.length) return toast('Nothing to export');
   const bytes = new Map();                                  // (each picture once: the media store's file)
-  for (const o of objs) {
-    const id = o.image && o.image.id;
+  for (const m of objs.flatMap(o => [o.image, ...(o.maps ? F3D_MAPS.map(k => o.maps[k]) : [])])) {
+    const id = m && m.id;
     if (!id || bytes.has(id)) continue;
     let blob = MEDIA.get(id) && MEDIA.get(id).blob;
     if (!blob) { const rec = await mediaGet(id).catch(() => null); blob = rec && rec.blob; }
-    bytes.set(id, blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), mime: blob.type || 'image/png', name: o.image.name || '' } : null);
+    bytes.set(id, blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), mime: blob.type || 'image/png', name: m.name || '' } : null);
   }
   const textureOf = o => (o.image && bytes.get(o.image.id)) || null;
-  const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name, textureOf });
+  const buf = TGModelIO.writeGLB(objs, o => TGGL3D.geometry(o), { generator: 'Typegen', sceneName: l.name, textureOf, mapOf: (o, k) => (o.maps && o.maps[k] && bytes.get(o.maps[k].id)) || null });
   download(buf, (l.name || '3D frame').replace(/[^\w .-]+/g, '_') + '.glb', 'model/gltf-binary');
 }
 

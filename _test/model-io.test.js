@@ -255,3 +255,38 @@ test('glb of an opaque object has no alphaMode and no images', () => {
   assert.strictEqual(j.images, undefined);
   assert.strictEqual(IO.parseGLB(IO.writeGLB([o], x => x.mesh)).objects[0].alpha, undefined);
 });
+
+test('OBJ: UVs, pictures and see-through from the MTL, a part per material', () => {
+  const mtl = 'newmtl red\nKd 1 0 0\nmap_Kd -s 1 1 1 tex/Red Wall.png\nnorm red_normal.png\nmap_Pr red_rough.png\nd 0.5\nnewmtl blue\nKd 0 0 1\nKe 0 1 0\nmap_Ke glow.png\n';
+  const obj = 'mtllib a.mtl\no Box\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl red\nf 1/1/1 2/2/1 3/3/1\nusemtl blue\nf 1/1/1 3/3/1 4/4/1\nusemtl red\nf 2/2/1 3/3/1 4/4/1\n';
+  const r = IO.parseOBJ(obj, mtl, { name: 'x' });
+  assert.strictEqual(r.objects.length, 2);
+  const [a, b] = r.objects;
+  assert.strictEqual(a.mesh.idx.length, 6); assert.strictEqual(b.mesh.idx.length, 3);
+  assert.deepStrictEqual(r.textures.map(t => t.name), ['Red Wall.png', 'red_normal.png', 'red_rough.png', 'glow.png']);
+  assert.strictEqual(a.tex, 0); assert.strictEqual(a.maps.normal.tex, 1); assert.deepStrictEqual(a.maps.rough, { tex: 2, ch: 'r' }); assert.strictEqual(a.rough, 1);
+  assert.strictEqual(a.alpha, 0.5); assert.strictEqual(a.smooth, true);
+  assert.deepStrictEqual(a.mesh.uv.slice(0, 6), [0, 0, 1, 0, 1, 1]);
+  assert.strictEqual(b.maps.emit.tex, 3); assert.strictEqual(b.emissive, '#00ff00'); assert.strictEqual(b.material, 'blue');
+});
+test('GLB: normal, roughness, metal and emissive pictures round trip', () => {
+  const png = k => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, k]), files = { base: png(1), normal: png(2), orm: png(3), emit: png(4) };
+  const mesh = { pos: [0, 0, 0, 1, 0, 0, 0, 1, 0], nrm: [0, 0, 1, 0, 0, 1, 0, 0, 1], idx: [0, 1, 2], uv: [0, 0, 1, 0, 0, 1] };
+  const o = { id: 'a', type: 'mesh', name: 'T', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ffffff', rough: 1, metal: 1, emissive: '#ffffff', mesh, image: { id: 'base' }, maps: { normal: { id: 'normal', scale: 0.5 }, rough: { id: 'orm', ch: 'g' }, metal: { id: 'orm', ch: 'b' }, emit: { id: 'emit' } } };
+  const buf = IO.writeGLB([o], x => x.mesh, { textureOf: () => ({ bytes: files.base, mime: 'image/png' }), mapOf: (x, k) => x.maps[k] && { bytes: files[x.maps[k].id], mime: 'image/png' } }), r = IO.parseGLB(buf), b = r.objects[0];
+  const of = i => r.textures[i].bytes[4];
+  assert.strictEqual(of(b.tex), 1); assert.strictEqual(of(b.maps.normal.tex), 2); assert.strictEqual(b.maps.normal.scale, 0.5);
+  assert.strictEqual(of(b.maps.rough.tex), 3); assert.strictEqual(b.maps.rough.ch, 'g'); assert.strictEqual(b.maps.metal.tex, b.maps.rough.tex); assert.strictEqual(b.maps.metal.ch, 'b');
+  assert.strictEqual(of(b.maps.emit.tex), 4); assert.strictEqual(b.emissive, '#ffffff'); assert.strictEqual(r.textures.length, 4);
+});
+test('reduce brings a dense mesh down and keeps its shape', () => {
+  const n = 200, pos = [], nrm = [], uv = [], idx = [];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / n, t = u * Math.PI * 2, p = v * Math.PI, q = [Math.sin(p) * Math.cos(t), Math.sin(p) * Math.sin(t), Math.cos(p)]; pos.push(...q); nrm.push(...q); uv.push(u, v); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
+  const m = IO.reduce({ pos, nrm, uv, idx }, 8000), k = m.pos.length / 3;
+  assert.ok(k <= 8000 && k > 3000, 'points ' + k);
+  assert.ok(m.idx.every(i => i >= 0 && i < k) && m.uv.length === k * 2 && m.nrm.length === k * 3);
+  for (let i = 0; i < k; i++) { const r = Math.hypot(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); assert.ok(r > 0.97 && r < 1.001); }
+  const same = { pos, nrm, uv, idx };
+  assert.strictEqual(IO.reduce(same, 1e6), same);
+});
