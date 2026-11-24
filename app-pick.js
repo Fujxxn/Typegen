@@ -68,6 +68,21 @@ function pickStack(p) {
 }
 // the layer counted as selected: the selected picture or text box, else the current drawing layer
 const pickCurrent = () => selMedia() || (designSel ? null : designInk());
+// Auto-select for the tools that change what is already there, as Photoshop's Move tool does with Auto-Select: Layer
+// (the topmost layer with a pixel under the pointer becomes the current one). A press with the Eraser on a drawing or a
+// picture, or with Edit points / Thickness on a drawing, takes that layer first, so the tool works on what was pressed.
+// The current layer stays when its own pixels are there too (it can be worked on under others); locked layers and
+// empty canvas change nothing. Called before any tool sees the press (app-retouch.js's pointer-down).
+const AUTO_SELECT = { eraser: ['ink', 'media'], node: ['ink'], width: ['ink'] };
+function toolAutoSelect(e) {
+  const kinds = AUTO_SELECT[tool];
+  if (!kinds || !designing() || e.target !== cv || e.button !== 0 || spaceDown || zoomKey) return;
+  if ((typeof RT !== 'undefined' && RT) || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return;
+  const ok = l => !l.locked && kinds.includes(l.kind) && (l.kind !== 'media' || MEDIA.get(l.media.id)?.type === 'image');
+  const stack = pickStack(gpos(e)).filter(ok);
+  if (!stack.length || stack.includes(pickCurrent())) return;
+  selectLayer(stack[0].id);
+}
 let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
 // which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)
 function pickDown(p, e) {

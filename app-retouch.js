@@ -651,6 +651,7 @@ addEventListener('dblclick', e => {
 
 /* ---------------- pointer and keys ---------------- */
 addEventListener('pointerdown', e => {
+  toolAutoSelect(e);                    // the Eraser, Edit points or Thickness pressed on another layer's pixels: that layer first (app-pick.js)
   if (cropToolDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   if (rubWanted(e)) rtStart(currentLayer(), 'rub');
   const st = RT;

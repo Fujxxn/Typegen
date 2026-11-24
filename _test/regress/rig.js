@@ -6332,9 +6332,27 @@
       for (let x = 0; x < 288; x++) if (red(pxOf(img, x / 287, 0.5))) reds++;
       need(reds >= 0.8 * 120, 'the red square was squashed by the scale: ' + reds + ' px');
       // the Eraser tool on a picture: rubs it to see-through, Ctrl Z, Alt paints back, Enter keeps a new file
+      // (auto-select, app-pick.js: with the drawing layer current, a press on the picture's pixels takes the picture;
+      // with the picture current, a press on a drawing's stroke takes the drawing and rubs the stroke out)
+      const inkL = T.design.layers.find(x => x.kind === 'ink');
+      inkL.strokes.push({ pts: [l.x, l.y - 0.3 * l.h, l.x + l.w, l.y - 0.3 * l.h], w: 0.1 * l.h }); designCache.delete(inkL);
+      T.setTool('eraser'); T.selectLayer(l.id); T.refresh(); await wait(150);
+      pe('pointerdown', scr(l, 0.5, -0.3)); pe('pointerup', scr(l, 0.5, -0.3));
+      need(!RT && currentLayer() === inkL, 'the Eraser on a stroke did not take its drawing layer: ' + currentLayer().name);
+      need(!inkL.strokes.length, 'the Eraser did not rub the pressed stroke out');
+      inkL.strokes.push({ pts: [l.x, l.y - 0.3 * l.h, l.x + l.w, l.y - 0.3 * l.h], w: 0.1 * l.h }); designCache.delete(inkL); T.refresh(); await wait(150);
+      pe('pointerdown', scr(l, 0.5, -0.6)); pe('pointerup', scr(l, 0.5, -0.6));
+      need(currentLayer() === inkL && inkL.strokes.length === 1, 'a press on empty canvas changed the layer');
+      T.setTool('node'); T.selectLayer(l.id);
+      pe('pointerdown', scr(l, 0.5, -0.3)); pe('pointerup', scr(l, 0.5, -0.3));
+      need(currentLayer() === inkL, 'Edit points on a stroke did not take its drawing layer');
+      pe('pointerdown', scr(l, 0.5, 0.5)); pe('pointerup', scr(l, 0.5, 0.5));
+      need(currentLayer() === inkL, 'Edit points on a picture took the picture');
+      inkL.strokes.length = 0;
       T.setTool('eraser');
+      need(currentLayer() === inkL, 'the drawing layer is not current before the picture is rubbed');
       stroke(l, [0.3, 0.5], [0.7, 0.5]);
-      need(RT && RT.mode === 'rub', 'the Eraser tool did not start on the picture');
+      need(RT && RT.mode === 'rub' && currentLayer() === l, 'the Eraser tool did not take the picture and start on it');
       need(pxOf(RT.work, 0.5, 0.5)[3] < 40, 'the Eraser left the middle: alpha ' + pxOf(RT.work, 0.5, 0.5)[3]);
       need(pxOf(RT.work, 0.5, 0.1)[3] === 255, 'the Eraser rubbed far from the stroke');
       key('z', { ctrlKey: true });
