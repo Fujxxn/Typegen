@@ -2232,6 +2232,27 @@
         need(Math.abs(Math.abs(turned.angle) - 20) < 4, 'the copies of a layer turned 20° do not follow its turn: the row runs at ' + turned.angle.toFixed(1) + '°');
         res.sharp = { one: +one.soft.toFixed(3), row: +row.soft.toFixed(3), angle: +turned.angle.toFixed(1) };
       }
+      // a Material after a Volume shades the solid's real surface (the Volume's turned normals, handed on as geo), not a
+      // puffed-up version of its outline; anything between them (a Drop Shadow) ends the hand-over
+      {
+        const vt = { id: 'Lm4', kind: 'text', name: 'Solid', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 0, y: 0,
+          fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: TGVolume.clean({ depth: 60, tilt: 20, turn: -30, persp: 30 }) }, stkNew('material')] } };
+        await T.openProject(JSON.stringify({ ...proj, name: 'solid', design: { active: 'Lm4', bg: '#ffffff', layers: [vt] } })); await wait(150);
+        const seen = [], shade0 = TGMaterial.shade;
+        TGMaterial.shade = function (a, w, h, k, m, extra) { seen.push(!!(extra && extra.normals && extra.normals.length === w * h * 4)); return shade0.apply(this, arguments); };
+        try {
+          const pic = () => { T.refresh(); const c = T.designPNG(1); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
+          const real = pic();
+          need(seen.length && seen[seen.length - 1], 'the Material after the Volume was not given its normals: ' + JSON.stringify(seen));
+          const st = T.design.layers[0].fx.stack; st.splice(1, 0, TGLayerFx.make('dropShadow')); st[1].opacity = 0; seen.length = 0;
+          const puffed = pic();
+          need(seen.length && !seen[seen.length - 1], 'a Drop Shadow between them did not end the hand-over');
+          let diff = 0; const n = Math.min(real.length, puffed.length);
+          for (let i = 0; i < n; i += 4) if (Math.abs(real[i] - puffed[i]) + Math.abs(real[i + 1] - puffed[i + 1]) + Math.abs(real[i + 2] - puffed[i + 2]) > 60) diff++;
+          need(diff > 500, 'the Material looks the same on the real surface as on the puffed outline: ' + diff + ' px differ');
+          res.volMat = { differ: diff };
+        } finally { TGMaterial.shade = shade0; }
+      }
       res.ok = true;
     } else if (scene === 'volume-type') {
       // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
