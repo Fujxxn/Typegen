@@ -85,6 +85,7 @@ async function addColourImages(files) {
 function colourNow() {
   const l = currentLayer();
   if (colourTarget === 'bg') { const b = font.design.bg || '#ffffff'; return { ok: true, hex: b === 'transparent' ? '#ffffff' : b }; }
+  if (colourTarget === 'fill' && tool === 'bucket') return { ok: true, hex: BUCKET.color };      // (with the Paint bucket in hand: its colour, app-bucket.js)
   if (colourTarget === 'fill') return l.kind === 'media' ? { ok: false, why: 'Pictures have no fill colour' } : { ok: true, hex: l.color || '#111111' };
   if (colourTarget === 'outline') return l.kind === 'media' ? { ok: false, why: 'Pictures have no outline' } : { ok: true, hex: layerOutline(l).color };
   return { ok: true, hex: layerShadow(l).color };
@@ -93,6 +94,7 @@ function colourNow() {
 function applyColour(hex, live) {
   const now = colourNow();
   if (!now.ok) return toast(now.why);
+  if (colourTarget === 'fill' && tool === 'bucket') { bucketSet({ color: hex }); if (!live) { useRecent(hex); renderColours(); } return; }
   if (live) propStart(); else checkpoint();
   const l = currentLayer();
   if (colourTarget === 'bg') font.design.bg = hex;

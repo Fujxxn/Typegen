@@ -1621,6 +1621,19 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .ly-tog { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; border-radius: 6px; }
 #boardBar .ly-tog > svg { display: block; width: 15px; height: 15px; }
 #boardBar .ly-tog[data-label]::after { content: none; }
+#bucketBar { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+#bucketBar[hidden] { display: none; }
+#bucketBar .tb-num { display: flex; align-items: center; position: relative; }
+#bucketBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }
+#bucketBar input, #bucketBar select { height: 24px; background: var(--field); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; user-select: text; }
+#bucketBar .tb-num input { width: 60px; padding: 0 6px 0 20px; text-align: right; font-variant-numeric: tabular-nums; }
+#bucketBar input[type=color] { width: 28px; padding: 2px; }
+#bucketBar select { padding: 0 4px; max-width: 110px; }
+#bucketBar input:hover, #bucketBar select:hover { border-color: var(--line-2); }
+#bucketBar input:focus, #bucketBar select:focus { border-color: var(--accent); outline: none; }
+#bucketBar .ly-tog { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; border-radius: 6px; }
+#bucketBar .ly-tog > svg { display: block; width: 15px; height: 15px; }
+#bucketBar .ly-tog[data-label]::after { content: none; }
 /* the Depth icon on a picture's options bar: while it detects, the share done beside a cancel cross */
 #tfBar .pic-btn { width: auto; min-width: 26px; gap: 3px; padding: 0 5px; display: inline-flex; align-items: center; }
 .vis-bar { position: fixed; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-size: var(--fs-body); }

@@ -688,6 +688,7 @@ addEventListener('dblclick', e => {
 
 /* ---------------- pointer and keys ---------------- */
 addEventListener('pointerdown', e => {
+  if (rasterPress(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }      // text, a shape, a 3D frame…: asks to rasterize it (app-raster.js)
   if (toolAutoSelect(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }      // the Eraser, Edit points or Thickness pressed on another layer's pixels: that layer first (app-pick.js)
   if (cropToolDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   if (rubWanted(e)) rtStart(currentLayer(), 'rub');

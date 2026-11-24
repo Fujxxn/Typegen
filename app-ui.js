@@ -38,17 +38,18 @@ const ICONS = {
   frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
   shapes: '<rect x="2" y="2" width="12" height="12" rx="4"/><circle cx="11.2" cy="4.8" r="1.4"/>',
   crop: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
+  bucket: '<path d="M7.2 3.2l5.6 5.6-4.6 4.6a1.4 1.4 0 01-2 0L2.6 9.8a1.4 1.4 0 010-2z"/><path d="M2.4 8.8h10.4M7.2 3.2L5.4 1.4"/><path d="M14.2 10.6c.9 1.3 1.3 2 1.3 2.6a1.3 1.3 0 01-2.6 0c0-.6.4-1.3 1.3-2.6z" fill="currentColor" stroke="none"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'], bucket: ['Paint bucket — click to fill (Alt: take the colour)', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d'] };
+const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'crop'] };
 const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
@@ -56,7 +57,7 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
 // which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
 // artboards, 3D frames and shape layers are design mode's
-const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes', 'crop'];
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes', 'crop', 'bucket'];
 defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
 defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
 defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
@@ -390,6 +391,7 @@ function glyphMenu(e) {
     { label: 'Pixel starter shape', disabled: special, run: () => runAct('trace') },
     { label: 'Pixel starter for all empty glyphs', run: () => runAct('traceAll') },
     { label: 'Add to preview text', run: () => runAct('toPreview') },
+    { label: 'Rasterize into the design', disabled: empty, run: rasterToDesign },      // (app-raster.js)
     'sep',
     { label: 'Clear glyph', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
     !SET_CPS.has(curCp) && { label: 'Remove this character', run: () => runAct('remove') },
@@ -454,7 +456,7 @@ function menuItems(name) {
       { label: 'Redo', kbd: 'Ctrl Shift Z', disabled: !fut.length, run: redo },
       ...essentialsMenu('edit'),      // history, glyph tools (app-essentials.js)
       'sep',
-      designing() && { label: tfActive(selMedia()) ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Free transform', kbd: 'Ctrl T', disabled: !selMedia() || selMedia().locked, run: () => stepTfMode(1) },
+      designing() && { label: tfActive(selMedia()) ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Free transform', kbd: 'Ctrl T', disabled: selMedia() ? selMedia().locked : isEmpty(designInk()) && msIds().length < 2, run: () => (msIds().length > 1 || currentGroup() ? mtStart() : selMedia() ? stepTfMode(1) : stStart()) },
       designing() && tfActive(selMedia()) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
       designing() && tfActive(selMedia()) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
@@ -845,6 +847,7 @@ document.addEventListener('keydown', e => {
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
   if (k === 'c' && designing()) return setTool('crop');      // (design mode: C crops a picture, as in Photoshop; the font's grid pencil elsewhere)
+  if (k === 'g' && designing()) return setTool('bucket');      // (design mode: G is the Paint bucket, as in Photoshop; the font's grid fill elsewhere)
   if (k === 'u' && designing()) return setTool('shapes');      // (design mode: U makes shape layers, as in Photoshop; elsewhere the Shape brush)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');

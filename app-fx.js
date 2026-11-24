@@ -100,6 +100,7 @@ function fxFast(l) {
   const f = layerFx(l), on = f.layer.filter(s => s.on !== false);
   if (on.length && l.userMask && maskOn(l)) return false;      // (the styles follow the masked shape: app-layermask.js)
   if (f.stack.some(s => s.on !== false)) return false;
+  if (['media', 'frame3d', 'wild'].includes(l.kind) && on.some(s => s.type === 'stroke')) return false;      // (the old code draws no outline round these)
   return fxFill(l) >= 1 && !fxTypefaceAny(l) && !f.element.some(s => s.on !== false) && TGLayerFx.isPlain(on) && on.filter(s => s.type === 'dropShadow').length <= 1 && on.filter(s => s.type === 'stroke').length <= 1;
 }
 // does this layer need the Layer Style renderer for these scopes? (a fill below 100 % does, styles or not; a picture still

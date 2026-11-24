@@ -108,7 +108,7 @@ document.body.append(pieEl);
 let pie = null;                         // { c: [x, y], tools, timer, shown, pick }
 // each mode's tools in the command palette (`paletteTools`) and on the tool pie (`pieTools`), app-modes.js
 const pieTools = () => modeHook('pieTools');
-defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', 'pen', 'node', 'text', 'crop', 'brush', 'line', 'width', 'shape', 'eraser'] });
+defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', 'pen', 'node', 'text', 'crop', 'bucket', 'brush', 'line', 'width', 'shape', 'eraser'] });
 defineMode('lettering', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'] });
 defineMode('font', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'pencil', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'] });
 // the tool the pointer points at from the centre: the first is straight up, the rest go round clockwise

@@ -422,15 +422,16 @@ renderLyTop = function () {
 
 /* ---------------- merge, stamp, rasterize ---------------- */
 // the named layers as they show together, on nothing: { canvas, x, y, w, h (units) } cut to their pixels, or null. A group
-// only partly among them adds nothing of its own; a layer clipped to one that is not among them is drawn whole
-function layersPicture(ids) {
+// only partly among them adds nothing of its own; a layer clipped to one that is not among them is drawn whole. opts.flat: no
+// group adds anything; opts.uncut: not cut at the edge of its artboard (Rasterize: app-raster.js)
+function layersPicture(ids, opts = {}) {
   const keep = new Set(ids), ls = font.design.layers.filter(l => keep.has(l.id) && l.visible);
   if (!ls.length) return null;
   const all = font.design.layers, noclip = new Set();
   for (const l of ls) if (l.clip) { let i = all.indexOf(l) - 1; while (i > 0 && all[i].clip) i--; if (i < 0 || !keep.has(all[i].id)) noclip.add(l.id); }
   const full = new Map();
   const flat = g => { if (!full.has(g.id)) full.set(g.id, groupLayers(g.id).every(l => keep.has(l.id))); return !full.get(g.id); };
-  const o = { forExport: true, keep, noclip, flat, opaque: false };
+  const o = { forExport: true, keep, noclip, flat: opts.flat ? () => true : flat, uncut: !!opts.uncut, opaque: false };
   let b = null, native = Z100 * 2;
   for (const l of ls) {
     const r = l.adjust ? null : fxBoundsOf(l) || layerBounds(l);
@@ -489,12 +490,13 @@ function finishMerge(gone, put, at) {
   renderLayers(); draw(); scheduleSave();
 }
 let mergeBusy = false;
-async function mergeLayers(ls, name) {
+// pixels: always a picture, even where plain drawings would merge as a drawing
+async function mergeLayers(ls, name, pixels) {
   if (mergeBusy) return null;
   if (ls.length < 2 && !ls.some(l => l)) return null;
   if (ls.some(l => l.locked)) { toast('A locked layer is among them: unlock it to merge'); return null; }
   const top = ls[ls.length - 1];
-  if (ls.length > 1 && ls.every(plainInk) && ls.every(l => (l.color || '#111111') === (ls[0].color || '#111111')) && !ls.slice(1).some(inkCuts)) {
+  if (!pixels && ls.length > 1 && ls.every(plainInk) && ls.every(l => (l.color || '#111111') === (ls[0].color || '#111111')) && !ls.slice(1).some(inkCuts)) {
     checkpoint();
     const put = { ...top, id: layerId('L'), name: name || top.name, cells: new Set(ls.flatMap(l => [...l.cells])), strokes: ls.flatMap(l => l.strokes), paths: ls.flatMap(l => l.paths) };
     for (const k in put) if (k[0] === '_') delete put[k];
@@ -796,7 +798,7 @@ function layerMenuItems(short) {
     { label: g ? 'Merge group' : many ? 'Merge layers' : 'Merge down', kbd: many ? 'Ctrl E' : undefined, run: () => mergeSelected() },
     !short && { label: 'Merge visible', kbd: 'Ctrl Shift E', run: () => mergeVisible() },
     !short && { label: 'Stamp visible', kbd: 'Ctrl Alt Shift E', run: () => stampVisible() },
-    !many && { label: 'Rasterize layer', disabled: !!l.adjust || (l.kind === 'media' && l.media.type === 'image' && !lyHasFx(l) && !l.userMask && !tfOn(l) && !warpOf(l) && !meshOf(l)), run: () => rasterizeLayer(l.id) },
+    rasterRow(),                        // (Photoshop's Rasterize submenu: app-raster.js)
     many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },
   ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));
 }

@@ -408,6 +408,7 @@ function letterMenu(e) {
     { label: 'Flip vertical', run: act(() => { L.sy = -L.sy; L.placed = true; }) },
     { label: 'Reset placement', disabled: !L.placed && !L.rot && L.sx === 1 && L.sy === 1, run: act(() => { L.placed = false; L.rot = 0; L.sx = L.sy = 1; layoutPiece(); }) },
     'sep',
+    { label: 'Rasterize the word into the design', run: rasterToDesign },      // (app-raster.js)
     { label: 'Clear drawing', kbd: 'Del', disabled: !ink, run: () => clearLetter(L) },
   ].filter(Boolean), e.clientX, e.clientY);
 }

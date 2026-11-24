@@ -176,7 +176,7 @@ async function m3dOpenFrame(l) {
 // the rows: in the view's right-click and Object menus, Place in design; inside a frame, Open in 3D mode
 F3D_PLUGINS.push({
   name: '3D mode',
-  menu() { return m3dOn() ? [{ label: 'Place in design', run: m3dPlace }] : [{ label: 'Open in 3D mode', run: () => m3dOpenFrame(f3dLayer()) }]; },
+  menu() { return m3dOn() ? [{ label: 'Place in design', run: m3dPlace }, { label: 'Rasterize into the design', run: rasterToDesign }] : [{ label: 'Open in 3D mode', run: () => m3dOpenFrame(f3dLayer()) }]; },
   objectMenu() { return this.menu(); },
 });
 // File › New 3D scene: the mode's scene back to Blender's cube (one undo step; the design and the font are untouched)

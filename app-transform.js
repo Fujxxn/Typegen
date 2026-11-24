@@ -136,7 +136,6 @@ function tfMenuItems(l) {
     ...TF_MODES.map(([m, label]) => ({ label: m === 'free' ? 'Free transform' : `Transform: ${label}`, kbd: m === 'free' ? 'Ctrl T' : undefined, checked: tfActive(l) && cur === m, run: () => { setTool('move'); selectLayer(l.id); setTfMode(m, l); } })),
     tfActive(l) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
     tfActive(l) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
-    l.kind === 'text' && { label: 'Rasterize text', run: () => rasterThen(l, null, nl => { setTool('move'); selectLayer(nl.id); }) },
     { label: 'Flip horizontally', run: () => { checkpoint(); if (l.flipX) delete l.flipX; else l.flipX = true; draw(); scheduleSave(); } },
     { label: 'Flip vertically', run: () => { checkpoint(); if (l.flipY) delete l.flipY; else l.flipY = true; draw(); scheduleSave(); } },
     on && { label: 'Reset shape', run: () => { checkpoint(); delete l.rot; delete l.skx; delete l.sky; delete l.warp; delete l.mesh; draw(); layersSoon(); scheduleSave(); } },

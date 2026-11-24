@@ -135,7 +135,7 @@ const SG_OK = /^[\w-]{1,40}(\/[\w-]{1,40}){0,15}$/;
 function cleanStrokes(arr) {
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
-          const o = { w: clamp(+st.w || 1, 0.01, 8), pts: st.pts.map(Number).filter(Number.isFinite) };
+          const o = { w: clamp(+st.w || 1, 0.01, 512), pts: st.pts.map(Number).filter(Number.isFinite) };
           if (st.s) o.s = 1;
           if (st.traced) o.traced = 1;
           if (st.fit) o.fit = 1;

@@ -649,7 +649,7 @@ function drawItems(c, items, o) {
     if (!base.visible || (only && base.board !== only) || (o.keep && !o.keep.has(base.id))) continue;
     if (vr && !base.adjust && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
     const ghost = !forExport && typeof pickGhost === 'function' && pickGhost(ls.indexOf(base));      // (faint under the stack panel: app-pick.js)
-    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
+    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false && !o.uncut) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
     if (base.adjust) { c.save(); cut(c); adjustPaint(c, base, forExport); c.restore(); continue; }      // (an adjustment layer: what is below it, app-adjust.js)
     if (!clips.length) {
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
@@ -1124,6 +1124,7 @@ const CM_ICONS = {
   tf: '<path d="M4.5 3h7M4.5 13h7M3 4.5v7M13 4.5v7"/><rect x="1.5" y="1.5" width="3" height="3"/><rect x="11.5" y="1.5" width="3" height="3"/><rect x="1.5" y="11.5" width="3" height="3"/><rect x="11.5" y="11.5" width="3" height="3"/>',
   place: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6.2" r="1.2"/><path d="M2 12l4-3.5 3 2.5 2-1.6 3.5 2.6"/>',
   layer: '<path d="M8 2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 2-1M12.5 9.5v5M10 12h5"/>',
+  raster: '<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 6.2h11M2.5 9.8h11M6.2 2.5v11M9.8 2.5v11"/>',
   export: '<path d="M8 10V1.8M5 4.8l3-3 3 3"/><path d="M3 8.5v5.5h10V8.5"/>',
   board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
   more: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>',
@@ -1168,9 +1169,11 @@ function designMenu(e) {
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
+    { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
       { label: `Export PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
       { label: 'Export SVG', run: () => exportBoardSVG(bd) },
+      { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',
       { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },
       { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },

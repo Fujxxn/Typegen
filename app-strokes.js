@@ -160,6 +160,7 @@ function strokeMenuItems() {
     ...sgMenuItems(),
     { label: `Copy ${what}`, kbd: 'Ctrl C', run: strokeCopy },
     { label: `Move ${what} to a new layer`, kbd: 'Ctrl Shift J', run: strokeSeparate },
+    { label: `Rasterize ${what}`, run: rasterStrokes },
     { label: `Delete ${what}`, kbd: 'Del', danger: true, run: strokeDelete },
     'sep',
   ];
@@ -222,7 +223,7 @@ function strokeSelDraw(q) {
     if (q.l.paths[i].closed) ctx.closePath();
     ctx.stroke();
   }
-  if (x0 <= x1) {
+  if (x0 <= x1 && !ST) {                // (a Free Transform draws its own box: app-stroketf.js)
     ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(X(x0)) - 3.5, Math.round(Y(y0)) - 3.5, Math.round((x1 - x0) * view.z) + 7, Math.round((y1 - y0) * view.z) + 7);
   }

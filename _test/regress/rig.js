@@ -715,6 +715,133 @@
       selectLayer(inv.id); inkForDrawing(); need(!currentLayer().adjust, 'drawing goes on the adjustment layer');
       selectLayer(inv.id); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(30); need(!I(), 'Delete on an adjustment layer');
       res.ok = true;
+    } else if (scene === 'raster') {
+      // Rasterize (app-raster.js): each kind of layer, Layer Style, groups, artboards, adjustment layers, strokes, the question
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'raster: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      const until = async (f, ms, msg) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) need(false, msg); await wait(30); } };
+      const px = (x, y) => { const ds = designSel; designSel = null; draw(); designSel = ds; return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data].slice(0, 3); };
+      const is = (a, b, t = 6) => a.every((v, i) => Math.abs(v - b[i]) <= t);
+      const box = (x, y, color, w = 4) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h: w, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); return l; };
+      view.x = 250; view.y = 150; view.z = 20; T.setTool('move');
+      // a shape with a style and a mask: pixels, the style and the mask stay live
+      const a = box(0, 0, '#ff0000'); a.fx = { element: [], layer: [{ ...TGLayerFx.make('stroke'), color: '#0000ff', size: 0.5, position: 'outside', on: true }] }; a.opacity = 0.5; a.blend = 'multiply';
+      a.userMask = lmNew('reveal'); renderLayers();
+      selectLayer(a.id);
+      const was = [px(2, 2), px(-0.25, 2), px(5, 5)], s0 = hist.length;
+      const rows = rasterMenu(); need(rows[0].label === 'Shape' && !rows[0].disabled && !rows[1].disabled, 'the rows: ' + rows.map(r => r.label));
+      await rows[0].run(); await wait(60);
+      const p = currentLayer(); need(p.kind === 'media' && p.opacity === 0.5 && p.blend === 'multiply' && fxOn(p) && p.userMask && hist.length === s0 + 1, 'shape: ' + [p.kind, p.opacity, p.blend, fxOn(p), !!p.userMask, hist.length - s0]);
+      const now = [px(2, 2), px(-0.25, 2), px(5, 5)]; need(now.every((v, i) => is(v, was[i], 12)), 'it looks different: ' + JSON.stringify([was, now]));
+      need(rasterMenu()[0].disabled && !rasterMenu()[1].disabled, 'a picture with a style: ' + JSON.stringify(rasterMenu().map(r => r.disabled)));
+      await rasterSel(true); await wait(60); const p2 = currentLayer(); need(!fxOn(p2) && p2.w > p.w + 0.5 && p2.userMask, 'Layer Style was not rasterized: ' + [fxOn(p2), p.w, p2.w]); { const n2 = px(-0.25, 2); need(is(n2, was[1], 14), 'its stroke is gone: ' + n2); }
+      T.undo(); T.undo(); await wait(40); need(layerById(a.id) && layerById(a.id).kind === 'shape', 'undo');
+      // several, text, a drawing, a turned box, hidden and locked ones: All layers
+      const t = T.newTextLayer('Hi', 0, 12); T.insertLayer(t); const c = box(8, 0, '#00aa00'); c.rot = 30; const h = box(14, 0, '#00ffff'); h.visible = false; const k = box(20, 0, '#ff00ff'); k.locked = true;
+      const ink = font.design.layers.find(l => l.kind === 'ink'); ink.strokes.push({ w: 1, pts: [8, 12, 14, 12] }); designCache.delete(ink); renderLayers(); await wait(60);
+      const w2 = [px(10, 2), px(11, 12), px(22, 2)], s1 = hist.length; await rasterAll(); await wait(80);
+      need(font.design.layers.filter(l => l.kind === 'media').length === 5 && layerById(k.id).kind === 'shape' && hist.length === s1 + 1, 'All layers: ' + font.design.layers.map(l => l.kind + l.visible));
+      need(font.design.layers.filter(l => l.kind === 'ink').length === 1 && isEmpty(designInk()) && font.design.layers.find(l => l.name === '#00ffff').visible === false, 'no drawing layer left, or a hidden one shown');
+      { const n = [px(10, 2), px(11, 12), px(22, 2)]; need(n.every((v, i) => is(v, w2[i])), 'All layers changed the look: ' + JSON.stringify([w2, n])); }
+      T.undo(); await wait(40);
+      // a layer in a group: the group's opacity is not put in twice
+      const g1 = box(0, 20, '#000000'); renderLayers(); selectLayer(g1.id); groupSelected(); await wait(30); const grp = groupById(layerById(g1.id).group); grp.opacity = 0.5; grp.blend = 'source-over'; const v0 = px(2, 22);
+      await rasterizeLayers([layerById(g1.id)]); await wait(60); { const gl = font.design.layers.find(l => l.group === grp.id); need(is(px(2, 22), v0) && gl && gl.kind === 'media', 'a layer in a group: ' + [v0, px(2, 22), gl && gl.kind]); }
+      // an adjustment layer with what it changes
+      font.design = newDesign(); designSel = null; const d0 = box(0, 0, '#808000'); renderLayers(); selectLayer(d0.id); newAdjust('invert'); await wait(30); const ad = font.design.layers.find(l => l.adjust), v1 = px(2, 2);
+      selectLayer(ad.id); need(rasterMenu()[0].label === 'Adjustment and what it changes' && is(v1, [127, 127, 255]), 'the rows of an adjustment layer: ' + rasterMenu()[0].label + v1); await rasterMenu()[0].run(); await wait(80); need(!layerById(ad.id) && !layerById(d0.id) && is(px(2, 2), v1), 'an adjustment layer: ' + [v1, px(2, 2)]);
+      // strokes of a drawing: one undo step
+      font.design = newDesign(); designSel = null; const di = designInk(); di.strokes.push({ w: 1, pts: [0, 0, 5, 0] }, { w: 1, pts: [0, 4, 5, 4] }); designCache.delete(di); renderLayers(); await wait(40); hist.length = 0;
+      strokeSelect(di, [1]); await rasterStrokes(); await wait(60); need(di.strokes.length === 1 && font.design.layers.some(l => l.kind === 'media') && hist.length === 1, 'strokes: ' + [di.strokes.length, hist.length, font.design.layers.map(l => l.kind)]);
+      // an artboard: one picture of its layers
+      font.design = newDesign(); designSel = null; font.design.boards = [{ id: 'B1', name: 'Board', x: 0, y: 0, w: 10, h: 10 }]; box(1, 1, '#ff0000'); box(5, 1, '#00ff00', 6); renderLayers(); adoptLayers(); await rasterBoard(font.design.boards[0]); await wait(60);
+      { const ms = font.design.layers.filter(l => l.kind === 'media'); need(ms.length === 1 && ms[0].board === 'B1', 'artboard: ' + font.design.layers.map(l => l.kind)); }
+      // the Eraser on a shape asks, and rubs after a yes
+      font.design = newDesign(); designSel = null; const q = box(0, 0, '#ff0000'); renderLayers(); selectLayer(q.id); T.setTool('eraser'); await wait(40);
+      const r = cv.getBoundingClientRect(), pe = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z }));
+      pe('pointerdown', 2, 2); pe('pointerup', 2, 2); await until(() => document.querySelector('dialog.ask[open]'), 20000, 'the Eraser on a shape asked nothing');
+      [...document.querySelectorAll('dialog.ask button')].find(b => b.textContent === 'Rasterize').click(); await until(() => currentLayer().kind === 'media', 20000, 'Rasterize did not run'); need(T.tool === 'eraser', 'the Eraser was put away: ' + T.tool);
+      // a glyph into the design
+      T.setMode('font'); await wait(100); G().strokes.push({ w: 1, pts: [2, 2, 8, 8] }); await rasterToDesign(); await wait(60); need(designing() && currentLayer().kind === 'media' && /^Glyph/.test(currentLayer().name), 'a glyph: ' + currentLayer().name);
+    } else if (scene === 'bucket') {
+      // the Paint bucket (app-bucket.js): a picture's pixels, colours, closed areas, artboards, the canvas, Alt, the bar
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'bucket: ' + msg; throw new Error(window.__first); } };
+      const until = async (f, ms, msg) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) need(false, msg); await wait(30); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      view.x = 250; view.y = 150; view.z = 20;
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const r = () => cv.getBoundingClientRect(), click = (x, y, m) => { for (const type of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r().left + view.x + x * view.z, clientY: r().top + view.y + y * view.z, ...m })); };
+      const px = (x, y) => { const ds = designSel; designSel = null; draw(); designSel = ds; return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data].slice(0, 3); };
+      const is = (a, b, t = 6) => a.every((v, i) => Math.abs(v - b[i]) <= t), red = [224, 30, 90];
+      ui.showGrid = false;
+      key('g'); need(T.tool === 'bucket' && $('#toolbar [data-tool="bucket"]').classList.contains('on') && !bucketBar.hidden, 'G did not pick the Paint bucket: ' + T.tool);
+      bucketSet({ color: '#e01e5a', tol: 32, opacity: 1, mode: 'source-over', aa: true, contiguous: true, all: false });
+      // a closed ring: its inside becomes a layer under it; pressed again in another colour it is recoloured
+      const ink = designInk(); ink.strokes.push({ w: 1, pts: [0, 0, 10, 0, 10, 10, 0, 10, 0, 0] }); designCache.delete(ink); renderLayers(); await wait(80);
+      click(5, 5); await wait(60);
+      { const ls = font.design.layers; need(ls.length === 2 && ls[0].name === 'Fill 1' && ls[0].color === '#e01e5a' && ls[1] === ink && hist.length === 1, 'the ring: ' + ls.map(l => l.name) + hist.length); }
+      need(is(px(5, 5), red) && is(px(0.7, 5), red) && is(px(0, 5), [17, 17, 17]) && is(px(-2, 5), [255, 255, 255]), 'the ring is filled wrong: ' + JSON.stringify([px(5, 5), px(0.7, 5), px(0, 5), px(-2, 5)]));
+      bucketSet({ color: '#00ff00' }); click(5, 5); await wait(40); need(font.design.layers.length === 2 && font.design.layers[0].color === '#00ff00', 'pressed again: ' + font.design.layers.map(l => l.color));
+      click(0, 5); await wait(40); need(layerById(ink.id).color === '#00ff00', 'a drawing pressed: ' + layerById(ink.id).color);
+      T.undo(); T.undo(); T.undo(); await wait(40); need(font.design.layers.length === 1, 'undo: ' + font.design.layers.length);
+      // an open area: the canvas; Alt: a colour taken
+      click(-3, 5); await wait(40); need(font.design.bg === '#00ff00', 'the canvas: ' + font.design.bg); T.undo(); await wait(30);
+      click(0, 5, { altKey: true }); need(BUCKET.color === '#111111', 'Alt: ' + BUCKET.color);
+      // an artboard closes an area
+      font.design = newDesign(); designSel = null; font.design.boards = [{ id: 'B1', name: 'Board', x: 0, y: 0, w: 10, h: 10 }]; bucketSet({ color: '#0000ff' }); renderLayers(); draw(); click(5, 5); await wait(60);
+      { const f = font.design.layers.find(l => /^Fill/.test(l.name)); need(f && f.board === 'B1' && is(px(5, 5), [0, 0, 255]) && is(px(9.8, 9.8), [0, 0, 255]) && px(11, 5)[0] > 150, 'an artboard: ' + (f && f.board) + JSON.stringify([px(5, 5), px(9.8, 9.8), px(11, 5)])); }
+      // a picture: the pixels pressed; contiguous and not; undo
+      font.design = newDesign(); designSel = null; font.design.boards = [];
+      const c = document.createElement('canvas'); c.width = 120; c.height = 60; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 120, 60); g.fillStyle = '#000'; g.fillRect(58, 0, 4, 60);
+      const blob = await new Promise(x => c.toBlob(x)); await T.addMediaFiles([new File([blob], 'pic.png', { type: 'image/png' })], [5, 5]);
+      const l = font.design.layers.find(x => x.kind === 'media'); await until(() => MEDIA.get(l.media.id)?.status === 'ready', 8000, 'the picture did not load');
+      Object.assign(l, { x: 0, y: 0, w: 12, h: 6 }); T.setTool('bucket'); draw(); bucketSet({ color: '#e01e5a' });
+      const at = (l, X, Y) => { const t = rtCanvas(120, 60), tg = rtCtx(t); tg.drawImage(MEDIA.get(l.media.id).img, 0, 0); return [...tg.getImageData(X, Y, 1, 1).data].slice(0, 3); };
+      const id = l.media.id; click(2, 3); await until(() => l.media.id !== id, 20000, 'the picture was not filled');
+      need(is(at(l, 12, 30), red) && is(at(l, 60, 30), [0, 0, 0]) && is(at(l, 110, 30), [255, 255, 255]), 'the picture: ' + JSON.stringify([at(l, 12, 30), at(l, 60, 30), at(l, 110, 30)]));
+      T.undo(); await wait(60); const l2 = font.design.layers.find(x => x.kind === 'media'); need(l2.media.id === id, 'undo of a filled picture');
+      await until(() => MEDIA.get(id)?.status === 'ready', 8000, 'the picture did not come back'); bucketSet({ contiguous: false }); click(2, 3); await until(() => l2.media.id !== id, 20000, 'not filled again'); need(is(at(l2, 110, 30), red) && is(at(l2, 60, 30), [0, 0, 0]), 'not contiguous: ' + at(l2, 110, 30));
+      bucketSet({ contiguous: true });
+      // all layers: the picture filled only inside a ring drawn over it
+      { const ring = designInk(); ring.strokes = [{ w: 0.5, pts: [7, 1, 11, 1, 11, 5, 7, 5, 7, 1] }]; designCache.delete(ring); font.design.layers.splice(font.design.layers.indexOf(ring), 1); font.design.layers.push(ring); renderLayers(); draw(); await wait(80); bucketSet({ all: true, color: '#0000ff' }); const i0 = l2.media.id; click(9, 3); await until(() => l2.media.id !== i0, 20000, 'all layers: not filled'); need(is(at(l2, 90, 30), [0, 0, 255]) && is(at(l2, 115, 30), red), 'all layers: ' + JSON.stringify([at(l2, 90, 30), at(l2, 115, 30)])); bucketSet({ all: false }); }
+      // only inside a pixel selection (app-select.js)
+      if (typeof PSEL !== 'undefined') { const s = rtCanvas(40, 40), sg = s.getContext('2d'); sg.fillRect(0, 0, 40, 40); PSEL.set('tst', { id: 'tst', cv: s, hard: s, x: 0, y: 0, k: 10, w: 40, h: 40, b: [0, 0, 4, 4] }); font.design.pxsel = 'tst'; bucketSet({ color: '#00ff00' }); const i0 = l2.media.id; click(2, 3); await until(() => l2.media.id !== i0, 20000, 'in a selection: not filled'); need(is(at(l2, 20, 20), [0, 255, 0]) && is(at(l2, 50, 20), red) && is(at(l2, 20, 50), red), 'in a selection: ' + JSON.stringify([at(l2, 20, 20), at(l2, 50, 20), at(l2, 20, 50)])); delete font.design.pxsel; PSEL.delete('tst'); }
+      // a shape keeps being a shape
+      font.design = newDesign(); designSel = null; bucketSet({ color: '#e01e5a' }); const t = { id: layerId('S'), kind: 'shape', name: 's', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 4, h: 4, color: '#111111', shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(t); renderLayers(); click(2, 2); await wait(30); need(layerById(t.id).kind === 'shape' && layerById(t.id).color === '#e01e5a', 'a shape: ' + layerById(t.id).color);
+      need(T.tool === 'bucket', 'the bucket was put away: ' + T.tool); T.setMode('font'); await wait(60); need(T.tool !== 'bucket' && bucketBar.hidden, 'the bucket in font mode: ' + T.tool);
+      T.setMode('design'); await wait(60); { const b = $('#toolbar [data-slot="frame"]'); openFlyout(b); need([...$('#pop').querySelectorAll('button')].some(x => /^Crop/.test(x.textContent)) && !$('#toolbar [data-tool="crop"]'), 'Crop is not among the Frame tools'); closePop(); }
+    } else if (scene === 'stroketf') {
+      // Free Transform of strokes (app-stroketf.js): together, keeping their places; every handle, the bar, Esc, undo, the menu
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'stroketf: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; view.x = 250; view.y = 150; view.z = 20; T.setTool('move');
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })), near = (a, b, e = 0.05) => Math.abs(a - b) < e;
+      const L0 = designInk(); L0.strokes.push({ w: 1, pts: [0, 0, 4, 0] }, { w: 1, pts: [0, 4, 4, 4] }, { w: 1, pts: [20, 0, 20, 4] }); L0.paths.push({ closed: true, nodes: [[1, 1], [3, 1], [3, 3]].map(([x, y]) => ({ x, y, ix: x, iy: y, ox: x, oy: y, c: true })) }); designCache.delete(L0); renderLayers(); draw(); await wait(60);
+      const L = () => layerById(L0.id), r = cv.getBoundingClientRect(), pe = (type, p, m) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + p[0] * view.z, clientY: r.top + view.y + p[1] * view.z, ...m }));
+      const drg = async (a, b, m) => { pe('pointerdown', a, m); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m); pe('pointermove', b, m); pe('pointerup', b, m); await wait(30); };
+      // grouped, then Ctrl T on the group: the third stroke is not in it
+      strokeSelect(L(), [0, 1], [0]); key('g', { ctrlKey: true }); await wait(30); need(strokeSelCount() === 3, 'grouped: ' + strokeSelCount());
+      const gi = () => L().strokes.map((s, i) => i).filter(i => L().strokes[i].sg), third = () => JSON.stringify(L().strokes.find(s => !s.sg).pts), other = third();
+      key('t', { ctrlKey: true }); need(ST && ST.s.length === 2 && ST.p.length === 1, 'Ctrl T did not start'); need(!tfBar.hidden && tfBar.querySelectorAll('input').length === 7, 'no transform bar: ' + tfBar.querySelectorAll('input').length);
+      const b0 = ST.box.slice(), s0 = hist.length, w0 = b0[2] - b0[0], h0 = b0[3] - b0[1];
+      await drg([b0[2], b0[3]], [b0[2] + w0, b0[3] + h0]);
+      { const [a, b] = gi().map(i => L().strokes[i]); need(near(a.pts[2] - a.pts[0], 8) && near(b.pts[1] - a.pts[1], 8) && near(a.w, 2) && near(L().paths[0].nodes[0].x - a.pts[0], 2) && hist.length === s0 + 1, 'twice as large: ' + JSON.stringify([a, b, hist.length - s0])); }
+      need(third() === other, 'a stroke outside the selection changed');
+      // a side, one way only; undone inside it; then a turn
+      { const q = ST.q, y = (q[1][1] + q[2][1]) / 2; await drg([q[1][0], y], [q[1][0] + w0 * 2, y]); const [a, b] = gi().map(i => L().strokes[i]); need(near(a.pts[2] - a.pts[0], 16, 0.1) && near(b.pts[1] - a.pts[1], 8), 'a side: ' + JSON.stringify([a.pts, b.pts])); }
+      T.undo(); await wait(40); draw(); need(ST && gi().length === 2 && near(L().strokes[gi()[0]].pts[2] - L().strokes[gi()[0]].pts[0], 8) && strokeSelCount() === 3, 'Ctrl Z in the transform: ' + !!ST + strokeSelCount());
+      { const q = ST.q, m = stMid(q); await drg([q[2][0] + 0.8, q[2][1] + 0.8], [m[0] - (q[2][1] + 0.8 - m[1]), m[1] + (q[2][0] + 0.8 - m[0])], { shiftKey: true }); const a = L().strokes[gi()[0]].pts; need(near(a[0], a[2]) && near(Math.abs(a[3] - a[1]), 8), 'a quarter turn: ' + a); }
+      { const a = L().strokes[gi()[0]].pts[0], m = stMid(ST.q); await drg(m, [m[0] + 3, m[1]]); need(near(L().strokes[gi()[0]].pts[0], a + 3), 'moved: ' + L().strokes[gi()[0]].pts[0]); }
+      key('Escape'); await wait(40); need(!ST && near(L().strokes[gi()[0]].pts[2], 4) && near(L().strokes[gi()[0]].w, 1) && strokeSelCount() === 3, 'Esc did not put it back: ' + JSON.stringify(L().strokes));
+      key('t', { ctrlKey: true }); { const q = ST.q; await drg(q[1], [q[1][0] + 2, q[1][1] - 2], { ctrlKey: true }); const [a, b] = gi().map(i => L().strokes[i].pts); need(a[3] < -0.8 && near(b[3], 4, 0.6), 'distort: ' + [a, b]); } key('Escape'); await wait(40);
+      key('t', { ctrlKey: true }); { const q = ST.q; await drg(q[0], [q[0][0] + 1, q[0][1]], { ctrlKey: true, altKey: true }); need(near(ST.q[0][0], q[0][0] + 1) && near(ST.q[1][0], q[1][0] - 1) && near(ST.q[2][0], q[2][0]), 'perspective: ' + JSON.stringify(ST.q)); } key('Escape'); await wait(40);
+      // Flip from the menu, kept as one step
+      { const n = hist.length, f = strokeMenuItems()[0]; need(/^Transform 3 strokes/.test(f.label), 'no Transform row: ' + f.label); stCommand(stFlip(-1, 1)); await wait(30); need(!ST && hist.length === n + 1 && near(L().paths[0].nodes[2].x, 1) && near(L().paths[0].nodes[2].y, 3), 'flipped: ' + JSON.stringify(L().paths[0].nodes[2])); T.undo(); await wait(40); }
+      // nothing selected: the whole drawing; the bar's width
+      strokeSelClear(); key('t', { ctrlKey: true }); need(ST && ST.s.length === 3 && ST.whole, 'the whole drawing'); { const inp = tfBar.querySelector('input[aria-label^="Width"]'), w = stSize(ST.q)[0]; inp.focus(); inp.value = Math.round(w * Z100 * 2); inp.dispatchEvent(new Event('input')); inp.dispatchEvent(new Event('change')); inp.blur(); await wait(40); const xs = L().strokes.map(s => s.pts[0]); need(near(stSize(ST.q)[0], w * 2) && near(Math.max(...xs) - Math.min(...xs), 40, 0.3), 'the bar: ' + stSize(ST.q) + JSON.stringify(L().strokes)); }
+      key('Enter'); await wait(30); need(!ST, 'Enter'); { const k = JSON.stringify(L().strokes.map(s => s.pts)); T.undo(); redo(); await wait(40); need(JSON.stringify(L().strokes.map(s => s.pts)) === k, 'not kept'); }
+      // thick strokes stay thick after a reload
+      need(cleanStrokes([{ w: 20, pts: [0, 0, 1, 1] }])[0].w === 20, 'a thick stroke is thinned when loaded');
+      strokeSelect(L(), [0, 1], [0]); stStart(); draw();
     } else if (scene === 'layerops') {
       // merge, stamp, rasterize, arrange, align, distribute, Free Transform of several, copy and paste of several, the keys,
       // the Layer menu (app-groups.js)
@@ -6689,7 +6816,7 @@
       // a click with the tool on a picture starts it, a double-click inside crops
       T.setTool('move'); T.selectLayer(l.id);
       key('c');
-      need(T.tool === 'crop' && $('#toolbar [data-tool="crop"]').classList.contains('on'), 'C did not pick the Crop tool: ' + T.tool);
+      need(T.tool === 'crop' && $('#toolbar [data-slot="frame"]').classList.contains('on') && !$('#toolbar [data-tool="crop"]'), 'C did not pick the Crop tool: ' + T.tool);
       need(RT && RT.mode === 'crop', 'the Crop tool put no frame on the selected picture');
       pe('pointerdown', scr(l, 0, 0)); pe('pointermove', scr(l, 0.1, 0.1)); pe('pointermove', scr(l, 0.25, 0.25)); pe('pointerup', scr(l, 0.25, 0.25));
       need(Math.abs(RT.c.u0 - 0.25) < 0.01 && Math.abs(RT.c.v0 - 0.25) < 0.01 && RT.c.u1 === 1, 'the corner handle did not drag: ' + JSON.stringify(RT.c));
@@ -6700,7 +6827,7 @@
       T.setTool('crop');
       key('Escape');
       need(!RT && T.tool === 'move', 'Esc left the Crop tool on');
-      $('#toolbar [data-tool="crop"]').click();
+      { const fb = $('#toolbar [data-slot="frame"]'); openFlyout(fb); const row = [...$('#pop').querySelectorAll('button')].find(b => /^Crop/.test(b.textContent)); need(row, 'the Frame button does not list Crop'); row.click(); need(T.tool === 'crop', 'its Crop row did not pick the tool'); }
       if (RT) { RT = null; $('#visBar').hidden = true; }      // (as if no picture had been selected)
       pe('pointerdown', scr(l, 0.5, 0.5)); pe('pointerup', scr(l, 0.5, 0.5));
       need(RT && RT.mode === 'crop' && RT.layer === l, 'a click with the Crop tool did not start the crop');
