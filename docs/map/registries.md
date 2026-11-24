@@ -130,6 +130,52 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | help | Shortcuts and gestures | ? | 535 |
 | help | Typegen  |  | 538 |
 
+## Kinds — `KIND_HOOKS` / `defineKind` in app-kinds.js
+
+What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's hook; a required hook a kind lacks fails at boot (`kindsCheck`).
+
+| hook | | | | line |
+|---|---|---|---|---|
+| `noun` | value | required | what it is called in a sentence: "Text layer" | 27 |
+| `base` | value | required | the name a layer of it gets when a file gives none | 28 |
+| `letter` | value | required | the first letter of its ids | 29 |
+| `box` | value | required | true: placed by a box (x, y, w, h or a text layout), so every box-layer feature works on it | 30 |
+| `read` | function | required | (l, { num, txt }) → its own fields from a file, every value checked, or null (not a layer) | 32 |
+| `write` | function | required | (l) → its own fields for a file, in a fixed order (undo compares the text) | 33 |
+| `copy` | function | optional | (l) → the fields a copy must not share with the original | 34 |
+| `paint` | function | required | (l, c, o) → paint it on c in units, upright; true while it moves. o: { forExport, k: device px per unit, noLayerFx, sh, shadowOn, shadowOff } | 36 |
+| `texture` | function | optional | (l, k, forExport) → its box as a picture for a warp: { tex, moving }, null: not ready; undefined: paintWarped paints it upright itself | 37 |
+| `thumb` | function | optional | (l, g, k, d) → paint it upright in the Layers row (g in units, k px per unit, d px ratio); returns what the row keeps as its thumbnail's state | 38 |
+| `fxKey` | function | optional | (l) → what its picture depends on besides its JSON (late pictures, fonts), for kept style results | 39 |
+| `pad` | function | optional | (l, bb) → units its own painting reaches past its bounds bb | 40 |
+| `title` | function | optional | (l) → its tooltip in Layers | 42 |
+| `count` | value | required | the word the status bar counts it by | 43 |
+| `status` | function | optional | (l) → what the status bar says when it is selected | 44 |
+| `menu` | function | optional | (l, sub) → its own rows in the right-click menu | 45 |
+| `fill` | value | optional | true: l.color paints it (Colours window, Paint bucket) | 46 |
+| `rasterName` | function | optional | (l) → what Rasterize calls it | 47 |
+| `grow` | function | optional | (l, k, s) → k times the size it had in s = { w, h, size, bw, bh, units } | 49 |
+| `svgPath` | function | optional | (l) → { d, rule } when it can be one SVG path as it is, else null | 50 |
+| `shapeKey` | function | optional | (l) → a string that changes when its shape does. A kind with one can be grown and shaded | 52 |
+| `shapeFill` | function | optional | (l, g) → fill its shape on g (units, the fill style set) | 53 |
+| `shapeBox` | function | optional | (l) → [x0, y0, x1, y1] of its own shape, before its turn and warp, or null | 54 |
+
+| kind | given at |
+|---|---|
+| `unknown` | app-kinds.js:121 |
+| `ink` | app.js:72 |
+| `ink` | app-design.js:395 |
+| `adjust` | app-design.js:429 |
+| `unknown` | app-design.js:430 |
+| `adjust` | app-adjust.js:12 |
+| `text` | app-text.js:81 |
+| `media` | app-media.js:15 |
+| `frame3d` | app-frame3d.js:120 |
+| `shape` | app-shapes.js:13 |
+| `wild` | app-wild.js:16 |
+
+Looks (`defineLook`, checked and saved in this order): `color` app.js:276, `blend` app.js:277, `clip` app.js:278, `flipX` app.js:279, `flipY` app.js:280, `rot, skx, sky` app.js:281, `warp` app.js:282, `mesh` app.js:283, `fx` app.js:285, `fill` app.js:291, `bg` app.js:292, `adj` app.js:295, `material` app.js:298, `growth` app.js:307, `mask` app.js:308, `relight` app.js:309, `lightFrom` app.js:317, `occlude` app.js:318, `plane` app.js:319, `behind` app.js:325, `depthOff` app.js:326, `seeThru` app.js:327, `wildLook` app.js:328, `wildParts` app.js:329, `userMask` app.js:330, `adjust` app.js:332, `group` app.js:333, `gHid` app.js:334, `pin` app.js:335.
+
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
 What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the current mode's hook; a required hook a mode lacks fails at boot (`modesCheck`).

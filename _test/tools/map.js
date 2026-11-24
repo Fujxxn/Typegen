@@ -319,6 +319,22 @@ function build() {
       reg.push('', `## Menu bar — \`menuItems()\` in ${mAt.f}`, '', '| menu | item | shortcut | line |', '|---|---|---|---|');
       for (const m of menus) reg.push(`| ${m.menu} | ${md(m.label)} | ${m.kbd} | ${m.line} |`);
     }
+    // Kinds and looks: the hooks in KIND_HOOKS (app-kinds.js), every defineKind and defineLook call
+    const kAt = findApp(/^const KIND_HOOKS\s*=/);
+    if (kAt) {
+      const L = perFile[kAt.f].lines, rows = [], calls = [], looks = [];
+      for (let i = kAt.i + 1; i < L.length && !/^\};/.test(L[i]); i++) {
+        const m = L[i].match(/^\s+(\w+):\s*\{(.*?)about:\s*'(.*)'\s*\},?\s*$/);
+        if (m) rows.push(`| \`${m[1]}\` | ${/value: true/.test(m[2]) ? 'value' : 'function'} | ${/required: true/.test(m[2]) ? 'required' : 'optional'} | ${md(m[3].replace(/\\'/g, "'"))} | ${i + 1} |`);
+      }
+      for (const af of Object.keys(perFile).filter(f => /^app(-[a-z0-9-]+)?\.js$/.test(f))) perFile[af].lines.forEach((l, i) => {
+        const k = l.match(/^defineKind\('([^']+)'/), o = l.match(/^(?:for \(const k of \[([^\]]+)\]\) )?defineLook\((?:'([^']+)'|k)/);
+        if (k) calls.push(`| \`${k[1]}\` | ${af}:${i + 1} |`);
+        if (o) looks.push(`\`${o[2] || o[1].replace(/'/g, '')}\` ${af}:${i + 1}`);
+      });
+      reg.push('', `## Kinds — \`KIND_HOOKS\` / \`defineKind\` in ${kAt.f}`, '', 'What each kind of layer is and does. `kindHook(l, name, …)` calls the layer\'s hook; a required hook a kind lacks fails at boot (`kindsCheck`).', '',
+        '| hook | | | | line |', '|---|---|---|---|---|', ...rows, '', '| kind | given at |', '|---|---|', ...calls, '', 'Looks (`defineLook`, checked and saved in this order): ' + looks.join(', ') + '.');
+    }
     // Modes: the hooks in MODE_HOOKS (app-modes.js) and every defineMode call, with the hooks it gives
     const hAt = findApp(/^const MODE_HOOKS\s*=/);
     if (hAt) {
