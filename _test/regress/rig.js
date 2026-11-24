@@ -2410,6 +2410,7 @@
       const ar = tile('array').getBoundingClientRect(), px = ar.left + 30, py = ar.top + ar.height / 2;
       tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: px, clientY: py })); await wait(400);
       need(card() && !card().hidden && thumbType === 'array', 'hovering Array did not show its preview');
+      need(+getComputedStyle(card()).zIndex > +getComputedStyle(document.querySelector('.stk-lib')).zIndex, 'the preview is drawn under the menu');
       need(tiles.every(t => THUMB_TIPS[t.dataset.id]), 'not every modifier has a use-case line: ' + tiles.map(t => t.dataset.id).filter(id => !THUMB_TIPS[id]));
       need(card().querySelector('p').textContent === THUMB_TIPS.array && !card().querySelector('p').hidden, 'the card does not show Array’s use-case line');
       const r1 = card().getBoundingClientRect();

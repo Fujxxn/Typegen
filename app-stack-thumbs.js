@@ -8,7 +8,7 @@
 
 const THUMB_ON = !/[?&]regress/.test(location.search) || /[?&]thumbs=on/.test(location.search);
 const THUMB_W = 132, THUMB_H = 88, THUMB_K = 30;      // (the card in CSS px; the sample is drawn at 100 %: 30 device px per unit)
-const THUMB_CSS = `.stk-thumb{position:fixed;z-index:60;pointer-events:none;padding:5px;border-radius:10px;background:linear-gradient(145deg,rgba(40,44,52,.55),rgba(20,22,28,.35));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+const THUMB_CSS = `.stk-thumb{position:fixed;z-index:65;pointer-events:none;padding:5px;border-radius:10px;background:linear-gradient(145deg,rgba(40,44,52,.55),rgba(20,22,28,.35));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 30px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
 .stk-thumb canvas{display:block;width:${THUMB_W}px;height:${THUMB_H}px;border-radius:6px;background:#e4e4e4}
 .stk-thumb p{margin:5px 2px 1px;width:${THUMB_W - 4}px;font-size:var(--fs-small,11px);line-height:14px;color:rgba(255,255,255,.92)}`;
 // what each one is good for, under its preview: one plain line
