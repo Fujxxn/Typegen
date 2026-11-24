@@ -201,7 +201,9 @@ window.addEventListener('drop', async e => {
   e.preventDefault();
   dropDepth = 0; document.body.classList.remove('dropping');
   const files = [...e.dataTransfer.files];
-  const proj = files.find(f => /\.json$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
+  const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
+  if (files.some(f3dIsModel)) return f3dDropModels(files, at);      // (3D models, with their .mtl and picture files: app-frame3d-edit.js)
+  const proj =files.find(f => /\.json$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
   if (proj) {
     try { await openProjectChecked(await proj.text()); toast('Opened ' + proj.name); } catch (err) { toast('That file is not a Typegen project'); }
     return;
@@ -213,8 +215,7 @@ window.addEventListener('drop', async e => {
     $('#fontIn').dispatchEvent(new Event('change'));
     return;
   }
-  const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
-  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, HEIC, GIF, WebP, AVIF, DNG, TIFF, SVG…) or videos (MOV, MP4, WebM…)');
+  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, HEIC, GIF, WebP, AVIF, DNG, TIFF, SVG…), videos (MOV, MP4, WebM…) or 3D models (OBJ, GLB, FBX)');
 });
 
 /* ----- project files ----- */

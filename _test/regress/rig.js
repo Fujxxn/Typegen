@@ -3635,6 +3635,21 @@
         res.fbx.real = { parts: objs().length, size: (b => [0, 1, 2].map(k => +(b[1][k] - b[0][k]).toFixed(3)))(TGGL3D.bounds(objs())) };
         F3D.nav.frame(TGGL3D.bounds(objs())); await wait(300);
       }
+      // dropping a model file on the window: outside a frame it makes a new 3D frame holding only the model (no start
+      // cube); inside a frame it adds to that frame, even with its picture file dropped beside it
+      const dropOn = (el, files) => { const dt = new DataTransfer(); for (const f of files) dt.items.add(f); const r = cv.getBoundingClientRect();
+        el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
+      const frames = () => T.font.design.layers.filter(l => l.kind === 'frame3d');
+      f3dLeave(); await wait(60);
+      need(!F3D && frames().length === 1, 'could not leave the frame before the drop');
+      dropOn(window, [await file('two-mats.fbx')]);
+      await until(() => frames().length === 2 && F3D && f3dLayer().scene.objects.length === 2, 4000, 'a model dropped on the design did not make a 3D frame with its 2 parts: ' + $('#toast').textContent);
+      need(f3dLayer().scene.objects.every(o => /^Cube\.(Blue|Red)$/.test(o.name)), 'the dropped model\'s frame holds something else: ' + f3dLayer().scene.objects.map(o => o.name));
+      const png = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = c.height = 8; c.toBlob(b => r2(new File([b], 'checker.png', { type: 'image/png' }))); });
+      dropOn(F3D.el, [await file('external-tex.fbx'), png]);
+      await until(() => f3dLayer().scene.objects.length === 3, 4000, 'a model dropped inside a frame was not added to it: ' + $('#toast').textContent);
+      need(frames().length === 2 && f3dLayer().scene.objects[2].image && !T.font.design.layers.some(l => l.kind === 'media'), 'the picture dropped with the model did not go on its part');
+      res.fbx.dropped = f3dLayer().scene.objects.map(o => o.name);
     } else if (scene === 'frame3d-tools') {
       // inside a 3D frame (app-frame3d-edit.js): Blender's transform (Ctrl snap, Shift fine, X axis, Shift Z plane, typed
       // numbers with Tab, R snapped to 5 degrees, S typed), H / Alt H, the 3D cursor (Shift right-click) and Shift A there,
