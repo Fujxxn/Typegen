@@ -676,7 +676,8 @@ const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = 600;
 // canvas, which works in 32-bit floats, starts to shake drawings that sit far from the origin.) Past either end of a ladder
 // the wheel steps 10% and + / - double or halve. Font and lettering modes keep 5% .. 2000%.
 const DESIGN_ZOOM_MIN = Z100 * 1e-5, DESIGN_ZOOM_MAX = Z100 * 256;
-const zoomMin = () => designing() ? DESIGN_ZOOM_MIN : ZOOM_MIN, zoomMax = () => designing() ? DESIGN_ZOOM_MAX : ZOOM_MAX;
+const zoomMin = () => modeHook('zoomRange')[0], zoomMax = () => modeHook('zoomRange')[1];      // (each mode's `zoomRange` hook: Design's below, the others 5% .. 2000%)
+defineMode('design', { zoomRange: () => [DESIGN_ZOOM_MIN, DESIGN_ZOOM_MAX] });
 const ZOOM_LEVELS = [5, 10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2000];
 // the wheel's ladder: about 10% apart everywhere, every ZOOM_LEVELS level on it
 const WHEEL_LEVELS = [5, 6, 7, 8, 9, 10, 11, 12.5, 14, 15, 17, 20, 22, 25, 28, 30, 33, 37, 40, 45, 50, 55, 60, 67, 75, 83, 90, 100, 110, 125, 140,
@@ -721,9 +722,13 @@ function zoomStep(dir, at = zoomCentre(), levels = ZOOM_LEVELS) {          // ne
   zoomToPct(next || (dir > 0 ? hi : lo), at);
 }
 // the ink on the canvas, in units: [x0, y0, x1, y1], or null when nothing is drawn
-function inkBox() {
-  if (designing()) return designBox();
-  const cs = lettering() ? null : gpath(curCp).cs;
+// (each mode's `inkBox` hook, app-modes.js: Design designBox, Font the glyph below, Lettering and 3D none)
+function inkBox() { return modeHook('inkBox'); }
+defineMode('design', { inkBox: () => designBox() });
+defineMode('lettering', { inkBox: () => null });
+defineMode('font', { inkBox: glyphInkBox });
+function glyphInkBox() {
+  const cs = gpath(curCp).cs;
   if (!cs) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) {

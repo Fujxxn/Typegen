@@ -14,6 +14,11 @@ const MODE_HOOKS = {
   preset: { required: true, about: '() → the name of its window layout in LAYOUT_PRESETS' },
   // status bar (app-status.js)
   status: { required: true, about: '() → { sel, count, countTip, pos, posTip } for the status bar' },
+  // drawing and the view (app-canvas.js, app-finish.js)
+  draw: { required: true, about: '() → paint the canvas (draw() calls it after its shared preamble)' },
+  fit: { required: true, about: '() → fit the view to the work (Zoom to fit, window resize)' },
+  inkBox: { required: true, about: '() → the ink in canvas units [x0, y0, x1, y1], or null (Zoom to drawing)' },
+  zoomRange: { fallback: () => [ZOOM_MIN, ZOOM_MAX], about: '() → [min, max] zoom' },
   // export, print, copy picture (app-lettering.js, app-essentials.js; the Export button in app-ui.js)
   picture: { required: true, about: '(scale) → Promise of the PNG blob Print, Copy picture, JPEG / WebP use' },
   quickExport: { required: true, about: '() → Ctrl E' },

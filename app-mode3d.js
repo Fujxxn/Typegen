@@ -36,6 +36,9 @@ defineMode('3d', {
   fileExports: () => m3dExportItems(),
   menus: (name, items) => m3dMenus(name, items),
   canvasMenu: () => {},      // (the canvas lies under its view, which has its own: f3dMenu)
+  draw: () => m3dDraw(),      // (its view draws itself over the canvas)
+  fit: () => {},      // (its own camera)
+  inkBox: () => null,
   ownsPlainKeys: () => true,      // (the view takes keys without Ctrl; m3dPassKey lets the app's own through)
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)

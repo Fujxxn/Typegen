@@ -552,6 +552,7 @@
       // (the 3D File menu itself: UI scene mode3d, part D)
       T.setMode('font'); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 })); await wait(50);
       need([...document.querySelectorAll('#pop button')].some(b => /Copy glyph/.test(b.textContent)), 'font right-click menu: ' + $('#pop').textContent.slice(0, 80)); closePop();
+      need(modeHookIn('3d', 'inkBox') === null && modeHookIn('lettering', 'inkBox') === null && modeHookIn('design', 'zoomRange')[1] > modeHookIn('font', 'zoomRange')[1], 'inkBox / zoomRange hooks');
       const sbText = c => document.querySelector('.sb-' + c).textContent;
       T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
       T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));

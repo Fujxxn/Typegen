@@ -112,10 +112,13 @@ function resizeCanvas() {
   cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
 }
 
-function fitView() {
-  if (in3d()) return;                  // (the 3D mode has its own camera)
-  if (lettering()) return fitLettering();
-  if (designing()) return fitDesign();
+// fit the view: each mode's `fit` hook (app-modes.js): Design fitDesign, Lettering fitLettering, 3D none (its own
+// camera, app-mode3d.js), Font the glyph below
+function fitView() { return modeHook('fit'); }
+defineMode('font', { fit: fitGlyph });
+defineMode('design', { fit: () => fitDesign() });
+defineMode('lettering', { fit: () => fitLettering() });
+function fitGlyph() {
   const g = G(), m = font.metrics, h = rows();
   const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;   // area not covered by docked UI
   view.z = clamp(Math.min((aw - 220) / g.adv, (ah - 60) / h), 4, 70);
@@ -199,8 +202,13 @@ function draw() {
   if (typeof syncToolRoom === 'function') syncToolRoom();      // (the floating tools stand clear of the rulers when those are shown)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
-  if (in3d()) return m3dDraw();                     // (the 3D mode: its view draws itself over the canvas, app-mode3d.js)
-  if (lettering()) return drawLettering();
+  return modeHook('draw');                          // the mode's own paint (app-modes.js): Lettering drawLettering, 3D m3dDraw, Font and Design below
+}
+defineMode('font', { draw: () => drawEditor() });
+defineMode('design', { draw: () => drawEditor() });
+defineMode('lettering', { draw: () => drawLettering() });
+// the glyph editor (Font) or the design canvas (Design): one paint, design mode's layers where it differs
+function drawEditor() {
   const g = G(), m = font.metrics, z = view.z, des = designing();
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
   if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);
