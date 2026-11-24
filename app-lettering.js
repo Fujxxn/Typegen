@@ -365,6 +365,7 @@ function clearLetter(L) { checkpoint(); L.strokes = []; L.paths = []; pieceChang
 const cloneInk = L => JSON.parse(JSON.stringify({ strokes: L.strokes, paths: L.paths }));
 function copyDrawing(from, to) { const c = from.strokes ? cloneInk(from) : JSON.parse(JSON.stringify(from)); to.strokes = c.strokes; to.paths = c.paths; lcache.delete(to); }
 // true: the key is dealt with here
+defineMode('lettering', { keys: (e, k) => letteringKey(e, k) });      // (its keys come first, app-ui.js keydown)
 function letteringKey(e, k) {
   const mod = e.ctrlKey || e.metaKey, L = selL && piece().letters.includes(selL) ? selL : null;
   if (k === 'tab') { e.preventDefault(); return true; }
@@ -535,10 +536,11 @@ $('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
 function letteringPNG(scale) {
   const want = 30 * scale, r = renderPiece(want, 1.1, 16e6);
   if (!r) return null;
-  const pad = fontFxOn() ? Math.ceil(TGLayerFx.reach(font.fx.filter(s => s.on !== false)) * 2 * r.ppu) + 2 : 0;
+  const pad = fontFxOn() ? Math.ceil((TGLayerFx.reach((font.fx || []).filter(s => s.on !== false)) * 2 + (fontVolOn() ? volReach({ v: font.volume.v }, FX_TYPEFACE) : 0)) * r.ppu) + 2 : 0;      // (volReach: the typeface's Volume, app-volume.js)
   const out = document.createElement('canvas'); out.width = r.canvas.width + 2 * pad; out.height = r.canvas.height + 2 * pad;
   const g = out.getContext('2d');
-  typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev);
+  VOL_UNIT = r.ppu;      // (the typeface's Volume: this run is drawn in px, app-volume.js)
+  try { typefaceFxPaint(g, gg => { shadowOf(gg, r.ppu); gg.drawImage(r.canvas, pad, pad); }, true, 'png|' + scale + '|' + out.width + 'x' + out.height + '|' + fxRev); } finally { VOL_UNIT = 1; }
   out.ppu = r.ppu;
   return out;
 }
@@ -552,9 +554,23 @@ function exportPNG(scale) {
     toast(got < scale - 0.01 ? `Exported at ${got.toFixed(1)}× to stay within size limits` : `Exported ${out.width} × ${out.height} px to ${fileBase()}.png`);
   }, 'image/png');
 }
+// what each mode exports (app-modes.js): the top bar's Export button (exportButton: a run means no menu), its menu
+// (exportItems) and the File menu's rows (fileExports); 3D's in app-mode3d.js
+{
+  const pngMenu = () => [...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }];
+  const pngFile = () => [{ label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) }, { label: 'Export SVG', run: exportSVG }];
+  const pngButton = () => ({ label: 'Export PNG', title: 'Export PNG' });
+  defineMode('design', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
+  defineMode('font', {
+    exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),
+    exportItems: () => [{ label: 'Font (.otf)', run: exportFont }, { label: 'Preview text as SVG', run: exportSVG }],
+    fileExports: () => [{ label: 'Export font (.otf)', kbd: 'Ctrl E', run: exportFont }, { label: 'Export preview text as SVG', run: exportSVG }, { label: 'Export this glyph as SVG', run: exportGlyphSVG }],
+  });
+}
 function exportMenu(anchor) {
   const r = anchor.getBoundingClientRect();
-  openPop([...[1, 2, 4].map(s => ({ label: `PNG at ${s}×`, run: () => exportPNG(s) })), { label: 'SVG (vector)', run: exportSVG }], r.left, r.bottom + 6, false, 'export');
+  openPop(modeHook('exportItems'), r.left, r.bottom + 6, false, 'export');
 }
 
 /* ----- switching modes, loading ----- */
@@ -576,25 +592,29 @@ function pieceLoaded() {
   syncMode();
 }
 function syncMode() {
-  const on = lettering(), des = designing();
+  const on = lettering(), des = designing(), m3 = in3d();
   document.body.classList.toggle('lettering', on);
   document.body.classList.toggle('design', des);
+  document.body.classList.toggle('mode3d', m3);
   modeWindows(font.mode);              // each mode its own open windows (app-dock.js)
-  if (on || des) peek = false;
+  if (on || des || m3) peek = false;
   applyPanels();
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
   $('#wordChip').hidden = !on;
-  $('#exportBtn').title = on || des ? 'Export PNG' : 'Export font (.otf)';      // (an icon: the word is its tooltip)
-  $('#exportBtn').setAttribute('aria-label', $('#exportBtn').title);
-  $('#exportBtn').dataset.label = on || des ? 'Export PNG' : 'Export';
+  const eb = modeHook('exportButton');      // (an icon: the word is its tooltip)
+  $('#exportBtn').title = eb.title;
+  $('#exportBtn').setAttribute('aria-label', eb.title);
+  $('#exportBtn').dataset.label = eb.label;
   syncDesignBar();
   renderLayers();
   syncWord(); syncMaterial();
   if (on) scheduleMaterial();
+  m3dSync();                           // the 3D mode's view opens or closes with the mode (app-mode3d.js)
 }
 function setMode(mode) {
   if (font.mode === mode) return;
+  if (mode === '3d' && !TGGL3D.available()) { toast('3D mode needs WebGL 2'); return; }
   finishPen();
   font.mode = mode;
   sel = null;

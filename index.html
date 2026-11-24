@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261123-sxbsnc">
+
+<link rel="stylesheet" href="styles.css?v=20261124-uc7l10">
 </head>
 <body>
 
@@ -18,8 +19,8 @@
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
-    <div id="modeSeg" role="group" aria-label="Mode" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
-      <button data-mode="design" title="Design: one endless canvas of layers" aria-label="Design" data-label="Design"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 11c1.4-3.6 3.8-5 6-5.8"/><circle cx="11" cy="5.2" r=".9" fill="currentColor"/></svg></button><button data-mode="font" title="Font: a typeface, glyph by glyph" aria-label="Font" data-label="Font"><svg viewBox="0 0 16 16"><path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M14 9.5v3.5M14 10.6a1.6 1.6 0 10-.1 2.3"/></svg></button><button data-mode="lettering" title="Lettering: one hand-drawn word with materials" aria-label="Lettering" data-label="Lettering"><svg viewBox="0 0 16 16"><path d="M1.8 11.5c1.6-.6 2.7-3.2 3-5.7.2-1.7-1.5-1.7-1.5 0 0 2.6 1.7 5.2 3.1 5.2 1.3 0 1.7-2.1 2.5-2.1s.8 2.1 2.1 2.1c1 0 1.8-1 2.7-2.1"/></svg></button>
+    <div id="modeSeg" role="group" aria-label="Mode" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials. 3D: build models in a full-window 3D view">
+      <button data-mode="design" title="Design: one endless canvas of layers" aria-label="Design" data-label="Design"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 11c1.4-3.6 3.8-5 6-5.8"/><circle cx="11" cy="5.2" r=".9" fill="currentColor"/></svg></button><button data-mode="font" title="Font: a typeface, glyph by glyph" aria-label="Font" data-label="Font"><svg viewBox="0 0 16 16"><path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M14 9.5v3.5M14 10.6a1.6 1.6 0 10-.1 2.3"/></svg></button><button data-mode="lettering" title="Lettering: one hand-drawn word with materials" aria-label="Lettering" data-label="Lettering"><svg viewBox="0 0 16 16"><path d="M1.8 11.5c1.6-.6 2.7-3.2 3-5.7.2-1.7-1.5-1.7-1.5 0 0 2.6 1.7 5.2 3.1 5.2 1.3 0 1.7-2.1 2.5-2.1s.8 2.1 2.1 2.1c1 0 1.8-1 2.7-2.1"/></svg></button><button data-mode="3d" title="3D: build models in a full-window 3D view" aria-label="3D" data-label="3D"><svg viewBox="0 0 16 16"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg></button>
     </div>
   </div>
   <div class="mb-right">
@@ -50,7 +51,8 @@
   <button data-tool="move" data-g="1" title="Move glyph (V)"></button>
   <button data-slot="vector" data-g="2" class="has-more" title="Pen — hold or right-click for more"></button>
   <button data-tool="text" data-g="2" class="design-only" title="Text (T)"></button>
-  <button data-tool="board" data-g="2" class="design-only" title="Artboard (Shift V)"></button>
+  <button data-tool="shapes" data-g="2" class="design-only" title="Shape layer (U)"></button>
+  <button data-slot="frame" data-g="2" class="design-only has-more" title="Artboard (Shift V) — hold or right-click for more"></button>
   <button data-slot="draw" data-g="3" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
   <button data-slot="grid" data-g="3" class="has-more" title="Grid tools — hold or right-click for more"></button>
   <button data-tool="eraser" data-g="3" title="Eraser (E)"></button>
@@ -200,63 +202,6 @@
   </div>
 </section>
 
-<section class="panel ui" id="p-circuit" hidden>
-  <header class="panel-head">
-    <span class="p-title p-ico" title="Circuit elements"><svg viewBox="0 0 16 16"><path d="M2 8h3.5l2-3H12M7.5 8H14M2 11.5h5l1.5 2H14"/><circle cx="12.8" cy="5" r="1"/></svg><span class="sr">Circuit elements</span></span>
-    <span class="spacer"></span>
-    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
-  <div class="panel-body pad">
-    <div class="el-grid" id="circuitEls"></div>
-    <p class="muted" id="circuitHint"></p>
-    <div id="circuitRows"></div>
-    <label class="row check" title="Via where traces join"><input id="circuitVia" type="checkbox"><span class="row-ico" title="Via where traces join" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M2 8h3M11 8h3M8 2v3"/></svg></span><span class="sr">Via where traces join</span></label>
-  </div>
-</section>
-
-<section class="panel ui" id="p-iron" hidden>
-  <header class="panel-head">
-    <span class="p-title p-ico" title="Ironwork elements"><svg viewBox="0 0 16 16"><path d="M3.5 14V5.5a3 3 0 016 0c0 1.6-1.2 2.4-2.4 2.4S5.5 7 5.5 6M12.5 14V3"/><path d="M3.5 10.5h9"/></svg><span class="sr">Ironwork elements</span></span>
-    <span class="spacer"></span>
-    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
-  <div class="panel-body pad">
-    <div class="el-grid" id="ironEls"></div>
-    <p class="muted" id="ironHint"></p>
-    <div class="el-grid" id="ironMotifs" hidden></div>
-    <div class="el-grid" id="ironGates" hidden></div>
-    <label class="row check" title="Mirror left and right"><input id="ironMirror" type="checkbox"><span class="row-ico" title="Mirror left and right" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/></svg></span><span class="sr">Mirror left and right</span></label>
-    <label class="row check" title="Curl free scroll ends"><input id="ironCurl" type="checkbox"><span class="row-ico" title="Curl free scroll ends" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 13c0-6 4-10 8-10a3 3 0 010 6c-1.5 0-2.5-1-2.5-2.2"/></svg></span><span class="sr">Curl free scroll ends</span></label>
-    <label class="row check" title="Cap free bar tops"><input id="ironTops" type="checkbox"><span class="row-ico" title="Cap free bar tops" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 14V5.5M11 14V5.5M3.3 5.5h3.4M9.3 5.5h3.4"/></svg></span><span class="sr">Cap free bar tops</span></label>
-    <label class="row check" title="Collars at joins"><input id="ironCollars" type="checkbox"><span class="row-ico" title="Collars at joins" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/><rect x="6" y="6" width="4" height="4" rx="1"/></svg></span><span class="sr">Collars at joins</span></label>
-  </div>
-</section>
-
-<section class="panel ui" id="p-wing" hidden>
-  <header class="panel-head">
-    <span class="p-title p-ico" title="Wing blade"><svg viewBox="0 0 16 16"><path d="M2 14L14 2c-1 5.5-4 9-8.6 10.6z"/><path d="M5.4 12.6L9 7"/></svg><span class="sr">Wing blade</span></span>
-    <span class="spacer"></span>
-    <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
-  </header>
-  <div class="panel-body pad">
-    <div class="el-grid" id="wingEls"></div>
-    <p class="muted" id="wingHint"></p>
-    <div class="el-grid sub" id="wingDesigns" hidden></div>
-    <div class="el-grid sub" id="wingPanels" hidden></div>
-    <div id="wingRows"></div>
-    <div class="p-sub">Look</div>
-    <div class="el-grid" id="wingLooks"></div>
-    <div class="p-sub">Blade end</div>
-    <div class="el-grid" id="wingTips"></div>
-    <div class="p-sub">Blade edge</div>
-    <div class="el-grid" id="wingEdges"></div>
-    <div class="p-sub">Switches</div>
-    <label class="row check" title="Draw the piece in hand as a bite: its shape is taken out of everything drawn before it"><input id="wingNeg" type="checkbox"><span class="row-ico" title="Cut: draw bites instead of ink" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4.5" cy="11.5" r="2"/><circle cx="11.5" cy="11.5" r="2"/><path d="M5.8 10L12 2.5M10.2 10L4 2.5"/></svg></span><span class="sr">Cut: draw bites instead of ink</span></label>
-    <label class="row check" title="Mirror left and right"><input id="wingMirror" type="checkbox"><span class="row-ico" title="Mirror left and right" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2v12" stroke-dasharray="1.5 1.5"/><path d="M6 4L2.5 11.5H6zM10 4l3.5 7.5H10z"/></svg></span><span class="sr">Mirror left and right</span></label>
-    <div id="wingChecks"></div>
-  </div>
-</section>
-
 <section class="panel ui" id="p-layers" hidden>
   <header class="panel-head">
     <span class="p-title p-ico" title="Layers (Y)" aria-label="Layers" data-label="Layers"><svg viewBox="0 0 16 16"><path d="M8 2l6 3.2-6 3.2-6-3.2z"/><path d="M2 8.2l6 3.2 6-3.2M2 11l6 3.2 6-3.2"/></svg></span>
@@ -340,7 +285,7 @@
       <div><kbd>Ctrl</kbd> <kbd>P</kbd></div><div>Search commands: type a few letters of any menu item, tool, window, mode or brush; <kbd>Enter</kbd> runs it</div>
       <div><kbd>`</kbd> hold</div><div>The tool pie: the tools in a ring round the pointer; let go over one to take it. A quick flick in a tool's direction takes it without the ring showing</div>
       <div><kbd>\</kbd></div><div>Hide or show the whole interface. <kbd>Shift</kbd> <kbd>\</kbd>: the window in use fills the work area, and back</div>
-      <div>Layers</div><div>Drag down the eyes to show or hide several layers in one stroke; drag a layer's % to change its opacity; <b>fx</b> on a row opens its effects. <kbd>Ctrl</kbd> <kbd>D</kbd> copies the layer; <kbd>Del</kbd> with the pointer over Layers removes it</div>
+      <div>Layers</div><div>Drag down the eyes to show or hide several layers in one stroke; Ctrl + click an eye to zoom to that layer; drag a layer's % to change its opacity; <b>fx</b> on a row opens its effects. <kbd>Ctrl</kbd> <kbd>D</kbd> copies the layer; <kbd>Del</kbd> with the pointer over Layers removes it</div>
       <div><kbd>Ctrl</kbd> <kbd>Z</kbd> · <kbd>Ctrl</kbd> <kbd>S</kbd></div><div>Undo · save project</div>
     </div>
     <p class="muted">Press <kbd>Esc</kbd> or click anywhere to close.</p>
@@ -372,11 +317,17 @@
       <div id="pfRows" class="pf-rows"><div class="pf-space"></div></div>
     </section>
     <section class="pf-page" data-page="interface" hidden>
-      <header class="pf-head"><div><h4>Interface</h4><p>How buttons and settings are labelled. Names is the default; every icon also shows its name when you hover over it.</p></div></header>
+      <header class="pf-head"><div><h4>Interface</h4><p>How buttons and settings are labelled, and how large the windows are. Every icon also shows its name when you hover over it.</p></div></header>
       <div class="pf-opt">
         <span class="pf-opt-name">Labels</span>
         <div id="pfLabels" class="pf-seg" role="radiogroup" aria-label="Labels">
           <button type="button" data-labels="words" role="radio">Names</button><button type="button" data-labels="both" role="radio">Icons and names</button><button type="button" data-labels="icons" role="radio">Icons only</button>
+        </div>
+      </div>
+      <div class="pf-opt">
+        <span class="pf-opt-name">Density</span>
+        <div id="pfDensity" class="pf-seg" role="radiogroup" aria-label="Density" title="How large the windows' rows, fields and icons are">
+          <button type="button" data-density="compact" role="radio">Compact</button><button type="button" data-density="comfy" role="radio">Comfortable</button>
         </div>
       </div>
     </section>
@@ -425,16 +376,25 @@
 <script src="sigil-seeds.js?v=20261120c"></script>
 <script src="seedlib.js?v=20261123-sk5q1h"></script>
 <script src="helpers.js?v=20261120-locks1"></script>
-<script src="brushes.js?v=20261122-rboxv5"></script>
+<script src="brushes.js?v=20261123-t74tk4"></script>
+<script src="geonodes.js?v=20261123-geo1"></script>
 <script src="rib-gpu.js?v=20261122-rqy0i8"></script>
-<script src="locks.js?v=20261122-qx7xrp"></script>
+<script src="locks.js?v=20261123-t8sssy"></script>
 <script src="engines/forks.js" onerror="this.remove()"></script>
 <script src="engines/token.js" onerror="this.remove()"></script>
-<script src="a11y.js?v=20261122-r7is15"></script>
+<script src="cam3d.js?v=20261124-u6tecz"></script>
+<script src="mods3d.js?v=20261123-t95k9u"></script>
+<script src="gl3d.js?v=20261123-t95k9u"></script>
+<script src="mesh3d.js?v=20261124-u7npel"></script>
+<script src="meshedit.js?v=20261123-t99n76"></script>
+<script src="volume.js?v=20261124-u8e5fz"></script>
+<script src="model-io.js?v=20261123-mio1"></script>
+<script src="photomatch.js?v=20261123-pm1"></script>
+<script src="a11y.js?v=20261123-t8wlvy"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
 <script src="processor.js?v=20261123-sjr6gz"></script>
 <script src="lettering.js?v=20261123-sngl33"></script>
-<script src="material.js?v=20261123-srmph3"></script>
+<script src="material.js?v=20261124-u89b6q"></script>
 <script src="growth.js?v=20261123-sh5sbf"></script>
 <script src="shapetool.js?v=20261119e"></script>
 <script src="sweepfill.js?v=20261119e"></script>
@@ -442,50 +402,81 @@
 <script src="sweephud.js?v=20261119e"></script>
 <script src="snap-brain-data.js?v=20261119d"></script>
 <script src="vision.js?v=20261123-se11hi"></script>
-<script src="vision-math.js?v=20261123-se11hi"></script>
+<script src="vision-math.js?v=20261124-uce595"></script>
 <script src="depth.js?v=20261122-s95k82"></script>
 <script src="ios-media.js?v=20261123-sar55o"></script>
 <script src="seethru.js?v=20261123-sbcx2w"></script>
-<script src="layerfx.js?v=20261123-silpqa"></script>
+<script src="retouch.js?v=20261123-rt1"></script>
+<script src="layerfx.js?v=20261123-szzzz1"></script>
 <script src="layerfx-gpu.js?v=20261123-sje7l6"></script>
 <script src="layout-grid.js?v=20261123-sfne79"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
-<script src="app.js?v=20261123-sx13c6"></script>
-<script src="app-canvas.js?v=20261123-st41ig"></script>
-<script src="app-pointer.js?v=20261123-sh5rzt"></script>
-<script src="app-finish.js?v=20261123-stlkc4"></script>
+
+<script src="liveshape.js?v=20261123-t74bdg"></script>
+<script src="wildstyle.js?v=20261123-t8p760"></script>
+<script src="app-modes.js?v=20261124-ua20ty"></script>
+<script src="app.js?v=20261124-uc7kzf"></script>
+<script src="app-canvas.js?v=20261124-u9u2wq"></script>
+<script src="app-pointer.js?v=20261124-ua27fa"></script>
+<script src="app-finish.js?v=20261124-u9u2wr"></script>
 
 <script src="app-glyph.js?v=20261123-ss0k35"></script>
-<script src="app-ui.js?v=20261123-sv20es"></script>
-<script src="app-dock.js?v=20261123-sjr6gz"></script>
+<script src="app-ui.js?v=20261124-ua27fa"></script>
+<script src="app-dock.js?v=20261124-u8n5wd"></script>
 <script src="app-scrub.js?v=20261123-svrtus"></script>
-<script src="app-panels.js?v=20261121-pnshqv"></script>
-<script src="app-prefs.js?v=20261123-sjr6gz"></script>
-<script src="app-lettering.js?v=20261123-sngl32"></script>
-<script src="app-hud.js?v=20261122-qxc7fn"></script>
-<script src="app-pvwork.js?v=20261122-qx6kqj"></script>
-<script src="app-design.js?v=20261123-sy5ayo"></script>
-<script src="app-transform.js?v=20261123-sy5ayp"></script>
-<script src="app-layers.js?v=20261123-sxbsnc"></script>
+
+<script src="app-panels.js?v=20261123-swuvwy"></script>
+<script src="app-prefs.js?v=20261123-swxtpl"></script>
+<script src="app-lettering.js?v=20261124-u946ui"></script>
+<script src="app-hud.js?v=20261124-u7o428"></script>
+<script src="app-pvwork.js?v=20261123-t8sssy"></script>
+<script src="app-design.js?v=20261124-uc7kr9"></script>
+<script src="app-transform.js?v=20261124-uc7kwn"></script>
+<script src="app-layers.js?v=20261124-uc7ku1"></script>
 
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
-<script src="app-text.js?v=20261122-s1q3le"></script>
+<script src="app-text.js?v=20261123-t9o99p"></script>
 <script src="app-colours.js?v=20261123-sildvq"></script>
-<script src="app-status.js?v=20261123-sf67g7"></script>
-<script src="app-media.js?v=20261123-sal8nn"></script>
-<script src="app-depth.js?v=20261123-sxf9yl"></script>
-<script src="app-vision.js?v=20261123-sxbsnc"></script>
-<script src="app-depthfx.js?v=20261123-sy5ayo"></script>
+
+<script src="app-status.js?v=20261124-u8yk21"></script>
+<script src="app-media.js?v=20261123-sxmupv"></script>
+<script src="app-depth.js?v=20261124-uc7kod"></script>
+<script src="app-vision.js?v=20261124-uc7ky0"></script>
+<script src="app-depthfx.js?v=20261124-uc7kps"></script>
 <script src="app-guides.js?v=20261123-sfne79"></script>
-<script src="app-boards.js?v=20261123-swp83z"></script>
-<script src="app-svg.js?v=20261123-sy5ayp"></script>
+<script src="app-boards.js?v=20261123-sx38ti"></script>
+<script src="app-svg.js?v=20261124-uc7kvd"></script>
+<script src="app-retouch.js?v=20261123-rt2"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261123-sjwg7t"></script>
+<script src="app-commands.js?v=20261124-ua27fa"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
-<script src="app-fx.js?v=20261123-sy5ayp"></script>
-<script src="app-essentials.js?v=20261123-ss0k35"></script>
-<script src="app-pick.js?v=20261123-stvf28"></script>
-<script src="app-boot.js?v=20261123-sngl32"></script>
+
+<script src="app-fx.js?v=20261124-uc7ksn"></script>
+<script src="app-stack.js?v=20261124-u8cltr"></script>
+<script src="app-volume.js?v=20261124-u89b6q"></script>
+<script src="app-volgizmo.js?v=20261124-vg1"></script>
+<script src="app-layermods.js?v=20261124-u9d81r"></script>
+<script src="app-layermods-blender.js?v=20261124-u8371e"></script>
+<script src="app-stack-thumbs.js?v=20261124-u96wp5"></script>
+<script src="app-essentials.js?v=20261124-ua27fa"></script>
+<script src="app-pick.js?v=20261124-u7w3tb"></script>
+<script src="app-frame3d.js?v=20261124-u8n6mv"></script>
+<script src="app-frame3d-edit.js?v=20261124-u85jox"></script>
+<script src="app-frame3d-select.js?v=20261123-f3ds1"></script>
+<script src="app-frame3d-guides.js?v=20261123-t7s9qq"></script>
+<script src="app-frame3d-link.js?v=20261123-f3dl1"></script>
+<script src="app-frame3d-ops.js?v=20261123-t93yr3"></script>
+<script src="app-frame3d-gizmo.js?v=20261123-t99n76"></script>
+<script src="app-frame3d-ui.js?v=20261124-u8s2vy"></script>
+<script src="app-frame3d-planes.js?v=20261123-tafucm"></script>
+<script src="app-frame3d-match.js?v=20261124-u6als4"></script>
+<script src="app-frame3d-props.js?v=20261124-u6mzun"></script>
+<script src="app-frame3d-mesh.js?v=20261124-u834mv"></script>
+<script src="app-frame3d-mods.js?v=20261123-t988p3"></script>
+<script src="app-mode3d.js?v=20261124-ua1rzy"></script>
+<script src="app-shapes.js?v=20261123-t74bdg"></script>
+<script src="app-wild.js?v=20261123-t8ajjt"></script>
+<script src="app-boot.js?v=20261124-u8179a"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>
 <script>if (/regress/.test(location.search)) { const t = Date.now(); document.write('<script src="_test/regress/cases.js?t=' + t + '"><'+'/script><script src="_test/regress/rig.js?t=' + t + '"><'+'/script>'); }      // (test mode only: always the scripts on disk, never a cached copy)</script>

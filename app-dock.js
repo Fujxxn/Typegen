@@ -65,8 +65,12 @@ const slotMin = (c, w) => { const id = c.vis.includes(c.slot.active) ? c.slot.ac
 const fitsAlone = c => c.slot.ids.length === 1 && PANEL_FIT.has(c.slot.ids[0]);
 // Every open place gets its minimum first; only the room left over is shared by the places' weights (f), so no window
 // is squeezed below its content and the column still adds up exactly.
+// A window with nothing to show (Properties of a layer that has no settings there) folds to its header, and its
+// height goes to the places round it; it opens again by itself when there is something (emptyPanels, renderProps).
+const emptyPanels = new Set();
+const slotEmpty = c => emptyPanels.has(c.vis.includes(c.slot.active) ? c.slot.active : c.vis[0]);
 function slotHeights(cols, total, w = 0) {
-  const open = cols.map(c => !c.slot.folded);
+  const open = cols.map(c => !c.slot.folded && !slotEmpty(c));
   const mins = () => cols.map((c, k) => open[k] ? slotMin(c, w) : SLOT_HEAD);
   const sum = a => a.reduce((x, y) => x + y, 0);
   // when they do not all fit, the least needed fold first (Colours before Layers and Properties), lowest first among
@@ -87,8 +91,7 @@ function slotHeights(cols, total, w = 0) {
 }
 const freshPanels = () => ({
   glyphs: { open: false, x: 80, y: 80 }, style: { open: false, x: 400, y: 80 }, preview: { open: false, x: 16, y: -1 },
-  brush: { open: false, x: 70, y: 70 }, circuit: { open: false, x: 16, y: 64 }, iron: { open: false, x: 16, y: 64 },
-  wing: { open: false, x: 16, y: 64 }, material: { open: false, x: 16, y: 110 },
+  brush: { open: false, x: 70, y: 70 }, material: { open: false, x: 16, y: 110 },
   layers: { open: true, x: 400, y: 70 }, props: { open: true, x: 400, y: 300 }, colours: { open: true, x: 400, y: 120 },
 });
 // the layouts Window > Layout offers; a saved one is a copy of { panels, docks }
@@ -97,6 +100,7 @@ const LAYOUT_PRESETS = {
   Design: { open: ['colours', 'props', 'layers'], docks: { left: [], right: [['props', 'colours'], ['layers']] }, f: { right: [1, 1.5] } },
   Font: { open: ['glyphs', 'style', 'preview'], docks: { left: [['glyphs']], right: [['style'], ['preview']] }, f: { right: [1.3, 1] } },
   Lettering: { open: ['material'], docks: { left: [], right: [['material']] } },
+  '3D': { open: ['props'], docks: { left: [], right: [['props']] } },      // (the 3D mode: Properties holds the scene's sections)
   Photoshop: { open: ['colours', 'props', 'layers', 'glyphs'], docks: { left: [], right: [['colours'], ['props'], ['layers', 'glyphs']] }, f: { right: [0.62, 1.6, 1.1] } },
   Minimal: { open: [], docks: { left: [], right: [] } },
 };
@@ -154,7 +158,13 @@ const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ panel
 
 const panelEl = id => $('#p-' + id);
 // (the Material window is Lettering's: in Design a layer's material is one of its Effects, in Properties)
-const available = id => id === 'material' ? lettering() : !DESIGN_ONLY.has(id) || designing();
+// which windows a mode has, and its default window layout: each mode's `windows` and `preset` hooks (app-modes.js):
+// Material in Lettering; Layers, Properties, Colours in Design; Properties only in 3D (its entry: app-mode3d.js)
+defineMode('design', { windows: id => id !== 'material', preset: () => 'Design' });
+defineMode('font', { windows: id => id !== 'material' && !DESIGN_ONLY.has(id), preset: () => 'Font' });
+defineMode('lettering', { windows: id => id === 'material' || !DESIGN_ONLY.has(id), preset: () => 'Lettering' });
+const winAvailableIn = (id, m) => modeHookIn(m, 'windows', id);
+const available = id => winAvailableIn(id, font.mode);
 const shownIn = id => layout[id].open && available(id);
 let peek = false;                       // glyph picker shown temporarily in the centre of the screen
 function slotOf(id) {
@@ -555,10 +565,10 @@ function deleteLayout(name) {
 const WINDOW_KEYS = { layers: 'Y', brush: 'N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
 const windowKey = id => (id === 'preview' && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool in Design; M opens Material in Lettering)
 function windowMenuItems() {
-  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours', circuit: 'Circuit elements', iron: 'Ironwork elements', wing: 'Wing blade' };
+  const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours' };
   const saved = Object.keys(savedLayouts());
   return [
-    ...PANEL_IDS.filter(id => available(id) && !['circuit', 'iron', 'wing'].includes(id)).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
+    ...PANEL_IDS.filter(available).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
     'sep',
     ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
     ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),
@@ -587,7 +597,7 @@ function syncOptBar() {
 // An options bar with nothing to offer (a tool without options) is not shown, and its row goes to the canvas and the columns.
 let optRoomRaf = 0;
 function syncOptRoom() {
-  const shown = [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');
+  const shown = in3d() ? !!optBar.querySelector('.f3d-bar') : [...optBar.children].some(c => c.id !== 'optTool' && !c.hidden && getComputedStyle(c).display !== 'none');      // (the 3D mode: the bar holds its menus, app-frame3d-ui.js)
   if (optBar.hidden === !shown) return;
   optBar.hidden = !shown;
   TOP_H = BAR_H + (shown ? OPT_H : 0);
@@ -627,7 +637,7 @@ function foldWindow(id) {
   afterShow(id);
 }
 function resetLayout() {
-  applyPreset(designing() ? 'Design' : lettering() ? 'Lettering' : 'Font');
+  applyPreset(modeHook('preset'));
   for (const id of PANEL_IDS) { delete layout[id].w; delete layout[id].h; delete layout[id].folded; }
   relayout();
 }
@@ -642,7 +652,7 @@ for (const side of ['left', 'right']) { const z = document.createElement('div');
 // time: that mode's layout preset). Where windows dock is shared by all modes; only which are open is per mode.
 let modeOpen = {}, winMode = null;
 try { const saved = JSON.parse(localStorage.getItem(UI_KEY)); if (saved && saved.modeOpen && typeof saved.modeOpen === 'object') modeOpen = saved.modeOpen; } catch (e) { /* none */ }
-const MODE_PRESET = { design: 'Design', font: 'Font', lettering: 'Lettering' };
+const modePreset = mode => modeHookIn(mode, 'preset');
 // a mode's default windows that are docked nowhere go where its layout puts them: tabbed with a window of their group
 // that is docked already, or as a new place on that side (they would otherwise float at their old spot, over the docks)
 function dockLikePreset(name, ids) {
@@ -658,19 +668,19 @@ function dockLikePreset(name, ids) {
 }
 function modeWindows(mode) {
   if (winMode === mode) return;
-  const availableIn = (id, m) => id === 'material' ? m === 'lettering' : !DESIGN_ONLY.has(id) || m === 'design';      // (Layers, Properties, Colours: Design only)
+  const availableIn = winAvailableIn;
   if (winMode) modeOpen[winMode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, winMode));
   if (winMode) {                        // (the first call is the app starting: the windows saved last session stay as they are)
     const saved = Array.isArray(modeOpen[mode]) ? modeOpen[mode].filter(id => layout[id] && availableIn(id, mode)) : [];
-    const want = saved.length ? saved : LAYOUT_PRESETS[MODE_PRESET[mode]].open;      // (nothing of its own open there: its default layout)
+    const want = saved.length ? saved : LAYOUT_PRESETS[modePreset(mode)].open;      // (nothing of its own open there: its default layout)
     for (const id of PANEL_IDS) layout[id].open = want.includes(id);
-    if (!saved.length) dockLikePreset(MODE_PRESET[mode], want);
+    if (!saved.length) dockLikePreset(modePreset(mode), want);
     for (const id of want) { const at = slotOf(id); if (at) at.slot.active = id; }
   }
   else if (!Array.isArray(modeOpen[mode]) && !PANEL_IDS.some(id => layout[id].open && availableIn(id, mode))) {
     // starting in a mode never seen with its own windows, and none of them open: its default layout, once
-    for (const id of LAYOUT_PRESETS[MODE_PRESET[mode]].open) layout[id].open = true;
-    dockLikePreset(MODE_PRESET[mode], LAYOUT_PRESETS[MODE_PRESET[mode]].open);
+    for (const id of LAYOUT_PRESETS[modePreset(mode)].open) layout[id].open = true;
+    dockLikePreset(modePreset(mode), LAYOUT_PRESETS[modePreset(mode)].open);
   }
   winMode = mode;
   modeOpen[mode] = PANEL_IDS.filter(id => layout[id].open && availableIn(id, mode));

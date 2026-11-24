@@ -23,7 +23,7 @@ function setDesignUI(o) {
 }                   // id of the media layer selected (Move tool or the Layers panel), or null
 const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
-const isBox = l => l.kind === 'media' || l.kind === 'text';
+const isBox = l => l.kind === 'media' || l.kind === 'text' || l.kind === 'frame3d' || l.kind === 'shape' || l.kind === 'wild';
 const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
@@ -101,7 +101,7 @@ function inkBounds(l) {
 // outside the view is skipped, so a canvas of thousands of layers costs only what is in view.
 function layerReach(l) {
   let r = 0;
-  if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2;      // (Layer Style: shadows, glows, strokes)
+  if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2 + fxStackReach(l);      // (Layer Style: shadows, glows, strokes; the stack's passes add up)
   if (l.adj && !l.adj.off && l.adj.blur > 0) r += l.adj.blur * 3;
   if (l.material && l.material.type !== 'none') r += 2;
   return r;
@@ -172,7 +172,7 @@ function fitDesign() {
     view.x = Math.round(ins.l + aw / 2); view.y = Math.round(ins.t + ah / 2);
   } else {
     const w = Math.max(b[2] - b[0], 1), h = Math.max(b[3] - b[1], 1);
-    view.z = clamp(Math.min((aw - 160) / w, (ah - 160) / h), 3, 70);
+    view.z = clamp(Math.min((aw - 160) / w, (ah - 160) / h), DESIGN_ZOOM_MIN, 70);
     view.x = Math.round(ins.l + aw / 2 - (b[0] + b[2]) / 2 * view.z);
     view.y = Math.round(ins.t + ah / 2 - (b[1] + b[3]) / 2 * view.z);
   }
@@ -275,14 +275,15 @@ function filterOf(l, k) {
 // renderer and fxPaint apply them); fxScope: the style scopes paintLayer applies (a clip group's base: element only).
 let fxNoFx = false, fxScope = null;
 function paintLayer(c, l, forExport, plain) {
-  if (l.plane && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
+  if (l.plane && !l.depthOff && typeof planeSync === 'function') planeSync(l);      // (laid on a photo's surface: its corners follow the surface, app-depthfx.js)
   if (!plain && !fxNoFx && fxWants(l, fxScope || ['typeface', 'element', 'layer'])) {
     const scopes = fxScope || ['typeface', 'element', 'layer'];
     return fxPaint(c, l, forExport, scopes, g => { const was = fxNoFx; fxNoFx = true; try { return paintLayer(g, l, forExport); } finally { fxNoFx = was; } }, l.opacity);
   }
-  if (!plain && l.behind && l.behind.on && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport), forExport); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
+  if (!plain && l.behind && l.behind.on && !l.depthOff && typeof behindPaint === 'function') { const r = behindPaint(c, l, g => paintLayer(g, l, forExport), forExport); if (r !== undefined) return r; }      // (behind a photo's nearer part, app-depthfx.js)
   const t = c.getTransform(), k = Math.hypot(t.a, t.b);         // device pixels per unit (shadows and filters work in device pixels)
-  if (!plain && isBox(l) && (warpOf(l) || meshOf(l))) { const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
+  if (!plain && isBox(l) && ((warpOf(l) && !(l.plane && l.depthOff)) || meshOf(l))) {      // (Depth effects off: a layer on a surface lies flat)
+ const done = paintWarped(c, l, forExport, k); if (done) return done.moving; }
   c.save();
   if (!plain && !fxNoFx) c.globalAlpha *= l.opacity;
   if (!plain && isBox(l) && tfOn(l)) { const [cx, cy] = tfCentre(l), m = tfMat(l); c.translate(cx, cy); c.transform(m[0], m[1], m[2], m[3], 0, 0); c.translate(-cx, -cy); }      // turned / slanted about its centre
@@ -326,6 +327,12 @@ function paintLayer(c, l, forExport, plain) {
         if (gr && gr.add) { c.fillStyle = l.color || '#111111'; c.fill(gr.add, 'nonzero'); }
       });
     }
+  } else if (l.kind === 'frame3d') {
+    moving = f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null);      // (a 3D frame: app-frame3d.js)
+  } else if (l.kind === 'wild') {
+    wildPaint(c, l);                    // (a wildstyle piece: app-wild.js)
+  } else if (l.kind === 'shape') {
+    shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null);      // (a live shape: app-shapes.js)
   } else {
     const src = mediaFrame(l, forExport);
     if (src) {
@@ -358,11 +365,11 @@ function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
   if (!map) return null;
   let tex, tw, th, u0 = 0, v0 = 0, u1 = 1, v1 = 1, moving = false, fx = false, fy = false;
-  if (l.kind === 'media') {
-    tex = mediaFrame(l, forExport);
+  if (l.kind === 'media' || l.kind === 'frame3d' || l.kind === 'shape' || l.kind === 'wild') {
+    tex = l.kind === 'media' ? mediaFrame(l, forExport) : l.kind === 'shape' ? shpImage(l, Math.max(k, 1)) : l.kind === 'wild' ? wildImage(l, Math.max(k, 1)) : f3dImage(l, Math.max(k, 1), forExport);
     if (!tex) return null;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
-    fx = !!l.flipX; fy = !!l.flipY; moving = mediaMoves(l);
+    fx = !!l.flipX; fy = !!l.flipY; moving = l.kind === 'media' && mediaMoves(l);
   } else {
     if (l._editing) return { moving: false };
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
@@ -407,7 +414,7 @@ function paintWarped(c, l, forExport, k) {
     const p00 = P[j * (N + 1) + i], p10 = P[j * (N + 1) + i + 1], p01 = P[(j + 1) * (N + 1) + i], p11 = P[(j + 1) * (N + 1) + i + 1];
     tri(p00, p10, p11); tri(p00, p11, p01);
   }
-  if ((l.occlude || (l.plane && l.plane.occlude)) && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
+  if (!l.depthOff && (l.occlude || (l.plane && l.plane.occlude)) && typeof occludeCut === 'function') occludeCut(g2, l);      // text on a surface, hidden where the photo is nearer (app-vision.js)
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
   if (!fxNoFx) c.globalAlpha *= l.opacity;
@@ -438,7 +445,7 @@ function matImage(l) {
   return e && e.key === key && e.canvas ? e : null;
 }
 function runDesignMat() {
-  if (drag) { matTimerD = setTimeout(runDesignMat, 200); return; }
+  if (drag || fxView.on) { matTimerD = setTimeout(runDesignMat, 200); return; }      // (never mid-drag, nor while the view zooms or pans: app-fx.js)
   for (const l of matQueue) if (matOn(l)) matCache.set(l, renderLayerMat(l));
   matQueue.clear();
   draw();
@@ -588,8 +595,10 @@ function drawDesignOverlay() {
   drawGuides();                         // layout grids, guides, what a drag snapped to (app-guides.js)
   sizePillBegin();                      // (the size pill under the selection is a field at rest: app-status.js)
   if (typeof drawBoardsOverlay === 'function') drawBoardsOverlay();      // artboard names, the selected board's handles (app-boards.js)
+  if (drag && drag.k === 'f3dnew') f3dNewOverlay();                     // a 3D frame being drawn (app-frame3d.js)
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
+  shpOverlay();                         // a shape's dot, its hints and the drag's guides; a shape being drawn (app-shapes.js)
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
   sizePillEnd();
   drawRulers();
@@ -600,6 +609,7 @@ function drawSelection() {
   tfCheck();                            // (a transform whose layer is no longer selected has ended: app-transform.js)
   const l = selMedia();
   if (!l || !l.visible) return;
+  if (typeof F3D !== 'undefined' && F3D && F3D.fit && F3D.id === l.id) return;      // (a 3D frame at full screen: no outline or size over its viewport)
   const k = mediaCorners(l);
   ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5;
   const ol = worldOutline(l).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
@@ -661,7 +671,7 @@ function drawRulers() {
   const top = TOP_H, left0 = insets().l - 12, z = view.z, upx = Z100;      // (under the options bar, right of the tools and the left dock column)
   // a labelled tick every 1, 2 or 5 x 10^n design px, at least 64 screen px apart
   let step = 1;
-  for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e7) { step = e; break; } }
+  for (let e = 1; ; e *= 10) { const s = [1, 2, 5].map(m => m * e).find(v => v / upx * z >= 64); if (s) { step = s; break; } if (e > 1e15) { step = e; break; } }
   while (step / 10 >= 1 && step / 10 / upx * z >= 64) step /= 10;
   const sub = step / (String(step)[0] === '5' ? 5 : String(step)[0] === '2' ? 4 : 10);
   ctx.save();
@@ -955,6 +965,9 @@ function duplicateLayer(id) {
   const copy = l.kind === 'ink'
     ? { ...l, id: layerId('L'), cells: new Set(l.cells), strokes: JSON.parse(JSON.stringify(l.strokes)), paths: JSON.parse(JSON.stringify(l.paths)) }
     : l.kind === 'text' ? { ...l, id: layerId('T'), x: l.x + 1, y: l.y + 1, autoName: false }
+    : l.kind === 'frame3d' ? { ...l, id: layerId('F'), scene: JSON.parse(JSON.stringify(l.scene)), x: l.x + 1, y: l.y + 1 }
+    : l.kind === 'shape' ? { ...l, id: layerId('S'), shape: JSON.parse(JSON.stringify(l.shape)), x: l.x + 1, y: l.y + 1 }
+    : l.kind === 'wild' ? { ...l, id: layerId('W'), wild: JSON.parse(JSON.stringify(l.wild)), x: l.x + 1, y: l.y + 1 }
     : { ...l, id: layerId('M'), media: { ...l.media }, ...(l.mask ? { mask: JSON.parse(JSON.stringify(l.mask)) } : {}), x: l.x + 1, y: l.y + 1 };
   for (const k of ['relight', 'lightFrom', 'occlude', 'plane', 'behind', 'fx', 'adj', 'material']) if (l[k] && typeof l[k] === 'object') copy[k] = JSON.parse(JSON.stringify(l[k]));      // (the copy's own settings: changing one never changes the other)
   copy.name = l.name + ' copy';
@@ -992,6 +1005,24 @@ function newDesignCanvas() {
   fitView(); renderLayers(); draw(); scheduleSave();
 }
 
+// right-click on the canvas: a row of icons for the everyday actions, a short list, the rest one step away
+const CM_ICONS = {
+  copy: '<rect x="5.5" y="5.5" width="8.5" height="8.5" rx="1.3"/><path d="M3.5 10.5H3A1.2 1.2 0 011.8 9.3V3A1.2 1.2 0 013 1.8h6.3a1.2 1.2 0 011.2 1.2v.5"/>',
+  paste: '<rect x="2.5" y="3" width="11" height="11.5" rx="1.3"/><path d="M5.5 3V1.8h5V3"/><path d="M5.5 7.5h5M5.5 10.5h3.5"/>',
+  flipH: '<path d="M8 1.5v13" stroke-dasharray="1.4 1.6"/><path d="M5.8 4L2 12h3.8zM10.2 4L14 12h-3.8z"/>',
+  flipV: '<path d="M1.5 8h13" stroke-dasharray="1.4 1.6"/><path d="M4 5.8L12 2v3.8zM4 10.2L12 14v-3.8z"/>',
+  fit: '<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><rect x="5" y="5" width="6" height="6" rx="1"/>',
+  trash: '<path d="M2.5 4h11M6 4V2.3h4V4M4 4l.7 9.7h6.6L12 4"/><path d="M6.8 6.6v4.6M9.2 6.6v4.6"/>',
+  tf: '<path d="M4.5 3h7M4.5 13h7M3 4.5v7M13 4.5v7"/><rect x="1.5" y="1.5" width="3" height="3"/><rect x="11.5" y="1.5" width="3" height="3"/><rect x="1.5" y="11.5" width="3" height="3"/><rect x="11.5" y="11.5" width="3" height="3"/>',
+  place: '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6.2" r="1.2"/><path d="M2 12l4-3.5 3 2.5 2-1.6 3.5 2.6"/>',
+  layer: '<path d="M8 2l6 3-6 3-6-3z"/><path d="M2 8.2l6 3 2-1M12.5 9.5v5M10 12h5"/>',
+  export: '<path d="M8 10V1.8M5 4.8l3-3 3 3"/><path d="M3 8.5v5.5h10V8.5"/>',
+  board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
+  more: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>',
+  play: '<path d="M5 3l8 5-8 5z"/>',
+  pause: '<path d="M5.5 3v10M10.5 3v10"/>',
+};
+const cmSvg = k => `<svg viewBox="0 0 16 16">${CM_ICONS[k]}</svg>`;
 function designMenu(e) {
   const ga = guideAt(gpos(e));      // a guide: its own menu
   if (ga) return openPop([
@@ -1000,41 +1031,64 @@ function designMenu(e) {
     'sep', ...guideMenuItems(),
   ], e.clientX, e.clientY);
   const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
+  const x = e.clientX, y = e.clientY, sub = items => () => openPop(items.filter(Boolean), x, y);
+  const pick = () => { setTool('move'); selectLayer(l.id); };
+  const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
+  const boxOk = l && isBox(l) && !l.locked;
+  const tf = boxOk ? tfMenuItems(l).filter(it => it !== 'sep' && !/^Flip/.test(it.label)) : [];
   openPop([
-    bd && { label: `Export “${bd.name}” PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
-    bd && { label: `Export “${bd.name}” SVG`, run: () => exportBoardSVG(bd) },
-    bd && { label: 'Colour label…', run: () => boardColorMenu(bd, e.clientX, e.clientY) },
-    bd && { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
-    bd && { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
-    bd && 'sep',
-    l && { label: `Select “${l.name}”`, run: () => { setTool('move'); selectLayer(l.id); } },
-    l && l.kind === 'media' && l.media.type !== 'image' && { label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
-    l && l.kind === 'text' && { label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
-    (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { setTool('move'); selectLayer(l.id); openFx({ kind: 'layer', layer: l }, 'depth'); } },
-    depthIsPic(l) && { label: 'Extract layout grid…', run: () => { setTool('move'); selectLayer(l.id); extractLayout(l); } },
-    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { setTool('move'); selectLayer(l.id); seeThru(l, e.clientX, e.clientY); } },
-    l && { label: `Delete “${l.name}”`, run: () => deleteLayer(l.id) },
-    l && 'sep',
-    ...(l && l === selMedia() ? tfMenuItems(l) : []),
-    { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
-    { label: 'New layer', run: addInkLayer },
-    { label: 'New artboard', kbd: 'Shift V', run: () => setTool('board') },
-    { label: 'New guide…', run: () => promptGuide(null) },
-    (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
-    { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+    { icons: [
+      l ? { svg: cmSvg('copy'), label: `Copy “${l.name}”`, kbd: 'Ctrl C', run: () => { pick(); copyAny(); } }
+        : { svg: cmSvg('copy'), label: 'Copy layer drawing', kbd: 'Ctrl C', disabled: isEmpty(ink), run: copyAny },
+      { svg: cmSvg('paste'), label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
+      boxOk && { svg: cmSvg('flipH'), label: 'Flip horizontally', run: flip('flipX') },
+      boxOk && { svg: cmSvg('flipV'), label: 'Flip vertically', run: flip('flipY') },
+      { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
+      l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
+        : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
+        : { svg: cmSvg('trash'), label: `Clear “${ink.name}”`, kbd: 'Del', danger: true, disabled: isEmpty(ink), run: () => runAct('clear') },
+    ] },
+    l && l.kind === 'media' && l.media.type !== 'image' && { svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) },
+    l && l.kind === 'text' && { icon: 'text', label: 'Edit text', run: () => { setTool('text'); editText(l, false); } },
+    ...(l && l.kind === 'wild' && !l.locked ? wildMenu(l, sub) : []),      // (a wildstyle piece: app-wild.js)
+    l && l.kind === 'frame3d' && !l.locked && { label: 'Work inside the 3D frame', kbd: 'Enter', run: () => f3dEnter(l) },
+    l && l.kind === 'frame3d' && { label: 'Open in 3D mode', run: () => m3dOpenFrame(l) },      // (a copy of its objects: app-mode3d.js)
+    l && l.kind === 'frame3d' && !l.locked && { label: 'Background', more: true, run: sub([null, '#ffffff', '#d9d9d9', '#3d3d3d', '#111111'].map(c => ({ label: c ? c : 'None (see-through)', checked: (l.scene.background || null) === c, run: () => { checkpoint(); layerById(l.id).scene.background = c; draw(); scheduleSave(); renderLayers(); } }))) },
+    (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
+    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
+    pmPicItem(l),      // (app-frame3d-match.js)
+    tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
+    bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
+      { label: `Export PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
+      { label: 'Export SVG', run: () => exportBoardSVG(bd) },
+      'sep',
+      { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },
+      { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
+      { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
+    ]) },
     'sep',
-    { label: selMedia() ? `Copy “${selMedia().name}”` : 'Copy layer drawing', kbd: 'Ctrl C', disabled: !selMedia() && isEmpty(ink), run: copyAny },
-    { label: 'Paste', kbd: 'Ctrl V', run: pasteMenu },
-    'sep',
-    { label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
-    { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
-    'sep',
-    { label: 'Export PNG at 2×', disabled: empty, run: () => exportDesignPNG(2) },
-    { label: 'Export SVG', disabled: empty, run: exportDesignSVG },
-    { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', disabled: empty, run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
-    { label: 'Copy drawing as SVG', disabled: empty, run: () => copySVG(null) },
-    { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
-  ].filter(Boolean), e.clientX, e.clientY);
+    { svg: cmSvg('place'), label: 'Place image…', run: () => $('#mediaIn').click() },
+    { svg: cmSvg('layer'), label: 'New layer', run: addInkLayer },
+    { svg: cmSvg('export'), label: 'Export', more: true, disabled: empty, run: sub([
+      { label: 'PNG at 2×', run: () => exportDesignPNG(2) },
+      { label: 'SVG', run: exportDesignSVG },
+      'sep',
+      { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
+      { label: 'Copy drawing as SVG', run: () => copySVG(null) },
+    ]) },
+    { svg: cmSvg('more'), label: 'More', more: true, run: sub([
+      l && { label: `Select “${l.name}”`, run: pick },
+      depthIsPic(l) && { label: 'Extract layout grid…', run: () => { pick(); extractLayout(l); } },
+      l && 'sep',
+      { label: 'New artboard', kbd: 'Shift V', run: () => setTool('board') },
+      { label: 'New guide…', run: () => promptGuide(null) },
+      (font.design.boards || []).length && { label: 'Layout grid…', run: () => openLayoutDlg(bd) },
+      { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
+      'sep',
+      { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
+      (l || bd) && { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+    ]) },
+  ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && a[i - 1] && a[i - 1].icons)), x, y);      // (no rule right under the icons)
 }
 
 // Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent

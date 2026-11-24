@@ -112,9 +112,13 @@ function resizeCanvas() {
   cv.width = Math.round(cw * dpr); cv.height = Math.round(chh * dpr);
 }
 
-function fitView() {
-  if (lettering()) return fitLettering();
-  if (designing()) return fitDesign();
+// fit the view: each mode's `fit` hook (app-modes.js): Design fitDesign, Lettering fitLettering, 3D none (its own
+// camera, app-mode3d.js), Font the glyph below
+function fitView() { return modeHook('fit'); }
+defineMode('font', { fit: fitGlyph });
+defineMode('design', { fit: () => fitDesign() });
+defineMode('lettering', { fit: () => fitLettering() });
+function fitGlyph() {
   const g = G(), m = font.metrics, h = rows();
   const ins = insets(), aw = cw - ins.l - ins.r, ah = chh - ins.t - ins.b;   // area not covered by docked UI
   view.z = clamp(Math.min((aw - 220) / g.adv, (ah - 60) / h), 4, 70);
@@ -123,7 +127,7 @@ function fitView() {
   view.y = Math.round(ins.t + (ah - h * view.z) / 2 + m.ascent * view.z);
   syncZoom();
 }
-const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent = $('#dZoom').textContent = (Math.abs(p - Math.round(p)) < 0.05 ? Math.round(p) : p.toFixed(1)) + '%'; };
+const syncZoom = () => { const p = view.z / 30 * 100; $('#zoomBtn').textContent = $('#dZoom').textContent = (p < 1 ? +p.toPrecision(2) : Math.abs(p - Math.round(p)) < 0.05 || p >= 1000 ? Math.round(p) : p.toFixed(1)) + '%'; };
 
 /* ----- the canvas background: kept in its own canvas, copied in each frame ----- */
 // Fill, frame label, white frame, tracing image, reference letter and grid sit under the ink and only change when the
@@ -192,12 +196,19 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
 }
 
 function draw() {
+  if (drawDefer) return drawSoon();                 // (a dragged value: one paint per screen frame, however many input events arrive)
   cancelFrame();                                   // (a paint waiting for its frame is replaced by this one)
   if (typeof statusSoon === 'function') statusSoon();      // (status bar and window counts, at most ten times a second)
   if (typeof syncToolRoom === 'function') syncToolRoom();      // (the floating tools stand clear of the rulers when those are shown)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
-  if (lettering()) return drawLettering();
+  return modeHook('draw');                          // the mode's own paint (app-modes.js): Lettering drawLettering, 3D m3dDraw, Font and Design below
+}
+defineMode('font', { draw: () => drawEditor() });
+defineMode('design', { draw: () => drawEditor() });
+defineMode('lettering', { draw: () => drawLettering() });
+// the glyph editor (Font) or the design canvas (Design): one paint, design mode's layers where it differs
+function drawEditor() {
   const g = G(), m = font.metrics, z = view.z, des = designing();
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;
   if (des) paintDesignBackground(); else paintBackground(g, m, z, fx, fy, fw, fh);
@@ -207,7 +218,7 @@ function draw() {
   ctx.translate(view.x, view.y);
   ctx.scale(z, z);
   ctx.fillStyle = '#111';
-  if (des) drawDesignLayers(ctx);
+  if (des) { fxFrameStart(); drawDesignLayers(ctx); }      // (fxFrameStart: this paint's time for new effect passes, app-fx.js)
   else if (ui.fxEdit !== false && fontFxOn()) typefaceFxPaint(ctx, g => { g.fillStyle = '#111'; g.fill(gpath(curCp).p, 'nonzero'); }, false, 'ed|' + curCp + '|' + tokenOf(gpath(curCp)));      // (the typeface's styles, app-fx.js; View › Show effects while editing)
   else ctx.fill(gpath(curCp).p, 'nonzero');
   if (drag?.k === 'line') {

@@ -384,6 +384,7 @@ function visionOverlay() {
   relightOverlay();
   surfaceOverlay();
   eraseOverlay();
+  if (typeof retouchOverlay === 'function') retouchOverlay();
   const st = SEL;
   if (!st) return;
   if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer) { setTimeout(() => { if (SEL === st) selEnd(null); }); return; }
@@ -465,11 +466,13 @@ picAddRow(10, l => ({ svg: picSvg('select'), label: 'Select object…', hint: 'C
 
 /* ---------------- relight ---------------- */
 // A picture can take a new light: l.relight = { on, type: 'sun' | 'point', angle, height (radians), x, y (a point
-// light's place, 0..1 on the picture), strength 0..2, colour, ambient 0..1, found: the photo's own light (Find light) }.
-// Shading comes from the normals of the picture's depth map; the picture is darkened where the light misses and
-// brightened where it hits, at the mask's size and stretched, so every pixel of the photo is kept. The file never changes.
+// light's place, 0..1 on the picture), strength 0..2, colour, ambient 0..1, shadows 0..1, softness 0..1, relief (how deep
+// the scene is), detail 0..1, found: the photo's own light (Find light) }. Shading comes from the picture's depth map,
+// cleaned of its grain and lit with cast shadows and contact shadow (TGVisionMath.relightShade); the picture is darkened
+// where the light misses and brightened where it hits, in linear light, at most RELIGHT_MAX px and stretched, so every
+// pixel of the photo is kept. The file never changes.
 // Text and drawings above it can take the same light (the Light from picture effect, l.lightFrom).
-const RELIGHT_DEF = { on: true, type: 'sun', angle: -0.8, height: 50 * Math.PI / 180, x: 0.3, y: 0.3, strength: 0.6, colour: '#ffffff', ambient: 0.35 };
+const RELIGHT_DEF = { on: true, type: 'sun', angle: -0.8, height: 50 * Math.PI / 180, x: 0.3, y: 0.3, strength: 0.8, colour: '#ffffff', ambient: 0.3, shadows: 0.8, softness: 0.4, relief: 2, detail: 0.25 };
 const NORMALS = new Map();               // media id -> { ver, n } (made again when the depth map changes)
 function normalsOf(id) {
   const f = depthFull(id);
@@ -482,34 +485,42 @@ function normalsOf(id) {
   NORMALS.set(id, { f, n });
   return n;
 }
-// the direction the light comes from at a picture point (u, v), with how much of it arrives there (k): a sun is the same
-// everywhere; a point light is somewhere above the picture and fades with distance
-function lightAt(r, u, v, asp) {
-  if (r.type !== 'point') return { ...TGVisionMath.lightDir(r.angle, r.height), k: 1 };
-  const lx = r.x - u, ly = (r.y - v) * asp, lz = 0.05 + 0.5 * Math.sin(r.height), len = Math.hypot(lx, ly, lz) || 1;
-  return { x: lx / len, y: ly / len, z: lz / len, k: 1 / (1 + 3 * (lx * lx + ly * ly)) };
+// the light-independent part of a relight, once per depth map: the cleaned height field, its broad form, contact
+// shadow, and which pixels of the photo are there (see-through ones are left out of the exposure)
+const RELIGHT_MAX = 768;                 // shading is worked out at most this size (smooth light: the result is stretched)
+const RELIGHT_PREP = new Map();          // media id -> { f, img, prep, alpha }
+function relightPrepOf(id) {
+  const f = depthFull(id), m = MEDIA.get(id);
+  if (!f || !m || m.status !== 'ready') return null;
+  const kept = RELIGHT_PREP.get(id);
+  if (kept && kept.f === f && kept.img === m.img) return kept;
+  const k = Math.min(1, RELIGHT_MAX / Math.max(f.w, f.h)), w = Math.max(1, Math.round(f.w * k)), h = Math.max(1, Math.round(f.h * k));
+  const d = k < 1 || f.w !== w ? TGDepth.resize(f, w, h) : f;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.img, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, alpha = new Float32Array(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
+  const e = { f, img: m.img, prep: TGVisionMath.relightPrep(d), alpha };
+  RELIGHT_PREP.set(id, e);
+  return e;
 }
+const relightOf = l => ({ ...RELIGHT_DEF, ...l.relight });      // (older projects: the settings added since take their defaults)
 const relightKept = new WeakMap();       // layer -> { key, src, canvas }
 function relightSource(l, src) {
   const r = l.relight, id = l.media.id;
-  if (!r || !r.on) return null;
-  const n = depthReady(l) ? normalsOf(id) : (depthOf(id).then(m => { if (m) maskBump(); }), null);
-  if (!n) return null;
-  const key = JSON.stringify(r) + ':' + n.w, kept = relightKept.get(l);
-  if (kept && kept.key === key && kept.src === src && kept.n === n) return kept.canvas;
-  const { w, h } = n, asp = h / w, col = [1, 3, 5].map(i => parseInt(r.colour.slice(i, i + 2), 16) / 255);
+  if (!r || !r.on || l.depthOff) return null;
+  const P = depthReady(l) ? relightPrepOf(id) : (depthOf(id).then(m => { if (m) maskBump(); }), null);
+  if (!P) return null;
+  const R = relightOf(l), key = JSON.stringify(R), kept = relightKept.get(l);
+  if (kept && kept.key === key && kept.src === src && kept.P === P) return kept.canvas;
+  const { w, h } = P.prep, col = [1, 3, 5].map(i => parseInt(R.colour.slice(i, i + 2), 16) / 255);
+  const F = TGVisionMath.relightShade(P.prep, { ...R, colour: col }, P.alpha);
   const dark = new ImageData(w, h), bright = new ImageData(w, h);
-  const sun = r.type !== 'point' ? lightAt(r, 0, 0, asp) : null, sMid = r.ambient + (1 - r.ambient) * 0.5;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, L = sun || lightAt(r, (x + 0.5) / w, (y + 0.5) / h, asp);
-    const d = n.data[i * 3] * L.x + n.data[i * 3 + 1] * L.y + n.data[i * 3 + 2] * L.z;
-    const S = r.ambient + (1 - r.ambient) * (d > 0 ? d : 0) * L.k;
-    // F: what the light does to the photo here; 1 (unchanged) where the shading is middling, so a strength of 0 is the
-    // photo itself and the light only adds its own shape
+  for (let i = 0; i < w * h; i++) {
     for (let c = 0; c < 3; c++) {
-      const F = 1 - r.strength + r.strength * S * col[c] / sMid;
-      dark.data[i * 4 + c] = Math.min(F, 1) * 255;
-      bright.data[i * 4 + c] = Math.max(F - 1, 0) * 255;
+      const v = F[i * 3 + c];
+      dark.data[i * 4 + c] = Math.min(v, 1) * 255;
+      bright.data[i * 4 + c] = Math.min(Math.max(v - 1, 0), 1) * 255;
     }
     dark.data[i * 4 + 3] = bright.data[i * 4 + 3] = 255;
   }
@@ -535,7 +546,7 @@ function relightSource(l, src) {
   g.globalCompositeOperation = 'lighter'; g.drawImage(lit, 0, 0);
   g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, W, H);
   g.globalCompositeOperation = 'source-over';
-  relightKept.set(l, { key, src, n, canvas: out, small, lit });
+  relightKept.set(l, { key, src, P, canvas: out, small, lit });
   return out;
 }
 // the photo's own light, from how bright it is where its surfaces face each way (TGVisionMath.estimateLight)
@@ -555,7 +566,7 @@ function pictureLightBelow(layer) {
   const ls = font.design.layers, i = ls.indexOf(layer);
   for (let j = i - 1; j >= 0; j--) {
     const p = ls[j];
-    if (p.kind !== 'media' || !p.visible || (p.board || null) !== (layer.board || null) || !p.relight) continue;
+    if (p.kind !== 'media' || !p.visible || (p.board || null) !== (layer.board || null) || !p.relight || p.depthOff) continue;
     const r = p.relight;
     if (r.on) return r.type === 'point' ? seenLight(p, (r.x - 0.5) * p.w, (r.y - 0.5) * p.h, r.height) : seenLight(p, Math.cos(r.angle), Math.sin(r.angle), r.height);
     if (r.found) return seenLight(p, Math.cos(r.found.angle), Math.sin(r.found.angle), r.found.height);
@@ -573,7 +584,7 @@ function seenLight(p, dx, dy, height) {
 // before every draw: each layer with Light from picture takes that light into its material and its drop shadow
 function visionLightSync() {
   for (const l of font.design.layers) {
-    if (!l.lightFrom || !l.lightFrom.on) { if (l.material && 'lightH' in l.material) delete l.material.lightH; continue; }      // (off or removed: back to the usual light height)
+    if (!l.lightFrom || !l.lightFrom.on || l.depthOff) { if (l.material && 'lightH' in l.material) delete l.material.lightH; continue; }      // (off or removed: back to the usual light height)
     const L = pictureLightBelow(l);
     if (!L) continue;
     const m = l.material;

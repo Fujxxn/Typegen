@@ -35,30 +35,36 @@ const ICONS = {
   hand: '<path d="M5 8.5V4a1 1 0 012 0v3.5V3a1 1 0 012 0v4.5V4a1 1 0 012 0v5.5c0 2.8-1.8 4.5-4 4.5-1.6 0-2.6-.7-3.4-2L2.4 9.3a1 1 0 011.6-1.1L5 9.5"/>',
   text: '<path d="M3 3.5h10M8 3.5V13M6 13h4"/>',
   board: '<path d="M4.5 1.5v13M11.5 1.5v13M1.5 4.5h13M1.5 11.5h13"/>',
+  frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
+  shapes: '<rect x="2" y="2" width="12" height="12" rx="4"/><circle cx="11.2" cy="4.8" r="1.4"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
-  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
+  move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'] };
-const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil' };
+const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d'] };
+const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
 // The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
+// which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
+// artboards, 3D frames and shape layers are design mode's
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes'];
+defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
+defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
+defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
 let toolBeforeMove = null;
 function moveToolFor() { const was = tool; if (was === 'move' || was === 'text') return; setTool('move'); toolBeforeMove = was; }
 function setTool(t) {
   toolBeforeMove = null;                // (any tool picked by hand forgets it)
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
-  if ((lettering() || designing()) && ['pencil', 'rect', 'fill'].includes(t)) t = 'brush';     // the pixel grid belongs to the font
-  if (t === 'text' && !designing()) t = 'brush';                                                // (text layers are design mode's)
-  if (t === 'board' && !designing()) t = 'brush';                                               // (artboards too)
+  if (!modeHook('toolOk', t)) t = 'brush';      // a tool the mode does not have: the Brush (each mode's `toolOk`, below)
   if (t !== 'board' && t !== 'move' && typeof clearBoardSel === 'function') clearBoardSel();
   if (t !== 'text' && typeof commitText === 'function') commitText();
   if (t !== 'pen') finishPen();
@@ -70,13 +76,14 @@ function setTool(t) {
     const name = b.dataset.slot ? slotTool[b.dataset.slot] : b.dataset.tool;
     b.innerHTML = icon(name);
     b.classList.toggle('on', name === t);
-    if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]} (${TOOL_INFO[name][1]}) — hold or right-click for more`;
+    if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]}${TOOL_INFO[name][1] ? ` (${TOOL_INFO[name][1]})` : ''} — hold or right-click for more`;
     if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
   });
   cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
   draw();
   if (typeof syncOptBar === 'function') syncOptBar();
+  if (designing() && layout.props && layout.props.open && typeof renderProps === 'function') renderProps();      // (Type shows what the Dynamic text bar does not, and that bar goes with the tool)
 }
 
 /* ----- one shared popup: main menu, right-click menu, tool flyouts ----- */
@@ -124,6 +131,21 @@ function openPop(items, x, y, above = false, owner = null) {
       setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
+    if (it.icons) {                     // a row of icon buttons (the everyday actions of a right-click menu)
+      const row = document.createElement('div');
+      row.className = 'pop-icons';
+      for (const ic of it.icons.filter(Boolean)) {
+        const b = document.createElement('button'), tip = ic.kbd ? `${ic.label} (${ic.kbd})` : ic.label;
+        b.innerHTML = ic.svg; b.title = tip; b.setAttribute('aria-label', tip);
+        b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
+        b.disabled = !!ic.disabled;
+        if (ic.danger) b.classList.add('danger');
+        b.onclick = () => { closePop(); ic.run(); };
+        row.append(b);
+      }
+      pop.append(row);
+      continue;
+    }
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
     mark.className = 'mi';
     if (it.svg) mark.innerHTML = it.svg; else if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
@@ -135,6 +157,7 @@ function openPop(items, x, y, above = false, owner = null) {
     label.textContent = it.label;
     b.append(mark, label);
     if (it.kbd) { const k = document.createElement('kbd'); k.textContent = it.kbd; b.append(k); }
+    if (it.more) { const c = document.createElement('span'); c.className = 'mchev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.append(c); b.setAttribute('aria-haspopup', 'menu'); }
     b.disabled = !!it.disabled;
     if (it.hint) b.title = it.hint;
     b.onclick = () => { closePop(); it.run(); };
@@ -349,8 +372,12 @@ function runAct(name) {
 
 cv.addEventListener('contextmenu', e => {
   if (e.altKey) return;                 // Alt + right-drag is brush size
-  if (lettering()) return letterMenu(e);
-  if (designing()) return designMenu(e);
+  modeHook('canvasMenu', e);            // each mode's own (app-modes.js): Lettering letterMenu, Design designMenu, Font below
+});
+defineMode('font', { canvasMenu: glyphMenu });
+defineMode('lettering', { canvasMenu: e => letterMenu(e) });
+defineMode('design', { canvasMenu: e => designMenu(e) });
+function glyphMenu(e) {
   const empty = isEmpty(G()), special = isPUA(curCp) || curCp === 32;
   openPop([
     { label: 'Copy glyph', kbd: 'Ctrl C', run: () => runAct('copy') },
@@ -367,7 +394,7 @@ cv.addEventListener('contextmenu', e => {
     { label: 'Clear glyph', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
     !SET_CPS.has(curCp) && { label: 'Remove this character', run: () => runAct('remove') },
   ].filter(Boolean), e.clientX, e.clientY);
-});
+}
 
 /* ----- main menu ----- */
 
@@ -405,6 +432,8 @@ function menuItems(name) {
     file: () => [
       { label: 'New design canvas', kbd: 'Ctrl Alt N', run: newDesignCanvas },
       designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
+      designing() && { label: 'New 3D frame', run: newFrame3d },
+      designing() && { label: 'New wildstyle piece…', run: () => newWildLayer() },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },
       { label: 'Import a font to edit…', run: () => $('#fontIn').click() },
@@ -417,9 +446,7 @@ function menuItems(name) {
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       ...essentialsMenu('fileSave'),      // save as, snapshots (app-essentials.js)
       'sep',
-      font.mode !== 'font' ? { label: 'Export PNG', kbd: 'Ctrl E', run: () => exportPNG(2) } : { label: 'Export font (.otf)', kbd: 'Ctrl E', run: exportFont },
-      { label: font.mode === 'font' ? 'Export preview text as SVG' : 'Export SVG', run: exportSVG },
-      font.mode === 'font' && { label: 'Export this glyph as SVG', run: exportGlyphSVG },
+      ...modeHook('fileExports'),      // the mode's own exports (app-modes.js)
       ...essentialsMenu('fileExport'),
     ],
     edit: () => [
@@ -437,7 +464,7 @@ function menuItems(name) {
       !designing() && { label: 'Show effects while editing', checked: ui.fxEdit !== false, run: () => { ui.fxEdit = ui.fxEdit === false; draw(); } },      // (the typeface's Layer Style in the glyph editor)
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
-      designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); } },
+      designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); renderLayers(); } },
       designing() && { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus },
       designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)
@@ -465,7 +492,7 @@ function menuItems(name) {
       { label: 'Typegen ' + ($('#buildTag').textContent || '').trim(), disabled: true, run: () => {} },
     ],
   }[name];
-  return items ? items().filter(Boolean) : [];
+  return items ? modeHook('menus', name, items().filter(Boolean)) : [];      // (as the mode shows it: 3D keeps only what means something there)
 }
 function syncMenuBar() { $$('#menuBar [data-menu]').forEach(b => { const open = b.dataset.menu === menuName; b.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); }); }
 function openMenu(name) {
@@ -488,7 +515,7 @@ $$('#menuBar [data-menu]').forEach(b => {
 });
 
 $('#zoomBtn').onclick = e => { if (!justClosed('zoom')) zoomMenu(e.currentTarget); };
-$('#exportBtn').onclick = e => { if (font.mode === 'font') exportFont(); else if (!justClosed('export')) exportMenu(e.currentTarget); };
+$('#exportBtn').onclick = e => { const b = modeHook('exportButton'); if (b.run) b.run(); else if (!justClosed('export')) exportMenu(e.currentTarget); };      // (the mode's Export button: a run, or its menu)
 $('#help').onclick = () => toggleHelp(false);
 function syncUndo() { $('#dUndo').disabled = !hist.length; $('#dRedo').disabled = !fut.length; }      // (the menu reads the history when it opens)
 // design mode's buttons on the bottom bar
@@ -581,6 +608,7 @@ function openProject(text, opt) {
   const next = deserialize(text);
   const stored = Locks.importEmbedded(JSON.parse(text), opt);
   checkpoint();
+  if (typeof m3dOn === 'function' && m3dOn()) f3dLeave();      // (the 3D mode's view: it opens again on the new project's scene and camera)
   font = next;
   processor.reset();
   curCp = 65;
@@ -778,11 +806,12 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (menuName && !['control', 'shift', 'alt', 'meta', 'escape'].includes(k)) closeMenu();      // a shortcut pressed with a menu open runs, and the menu goes
   if (mod && k === 's') { e.preventDefault(); return saveProject(); }
+  if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') return;      // (a mode whose own view owns plain keys, the 3D mode: font / design shortcuts never run there)
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
   if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen(); if (designing() && !popOpen && !textEd && !e.target.matches?.('input, select, textarea') && !document.querySelector('dialog[open]')) tfEnd(true); return; }      // (Esc: a transform is cancelled, app-transform.js)
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)
   if (kbdNav(e)) return;                // a control has focus: Tab, arrows, Enter and Space are its own (a11y.js)
-  if (lettering() && letteringKey(e, k)) return;
+  if (modeHook('keys', e, k)) return;      // the mode's own keys first (Lettering: letteringKey)
   if (k === 'tab') {                   // hold to peek at the glyphs, tap to keep the picker open
     e.preventDefault();
     if (e.repeat || layout.glyphs.open) return;
@@ -814,6 +843,7 @@ document.addEventListener('keydown', e => {
   // the pointer; with the brush in hand F is also the held Body stroke (HOLD_KEYS), so a tap is told from a hold on key-up.
   if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
+  if (k === 'u' && designing()) return setTool('shapes');      // (design mode: U makes shape layers, as in Photoshop; elsewhere the Shape brush)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');
   if (designing() && k === 't' && !e.shiftKey) return setTool('text');

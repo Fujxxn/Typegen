@@ -39,11 +39,13 @@ function pickStack(p) {
   const ls = font.design.layers, key = [p.x, p.y, view.z, ls.length, hist.length, designSel, font.design.active].join('|'), now = performance.now();
   if (pickMemo && pickMemo.key === key && now - pickMemo.t < 120) return pickMemo.out;
   const r = (PICK_R + 0.5) / view.z, out = [], baseHit = new Map();
-  const near = l => { const b = layerBox(l); return b && p.x >= b[0] - r && p.x <= b[2] + r && p.y >= b[1] - r && p.y <= b[3] + r; };
+  // (a layer with an Array is hit on any of its copies: app-layermods.js)
+  const copies = l => (typeof lmodCopies === 'function' ? lmodCopies(l) : [[0, 0]]);
+  const near = (l, o) => { const b = layerBox(l); return b && p.x - o[0] >= b[0] - r && p.x - o[0] <= b[2] + r && p.y - o[1] >= b[1] - r && p.y - o[1] <= b[3] + r; };
   const hits = l => {
     if (baseHit.has(l)) return baseHit.get(l);
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;
-    const h = (!bd || bd.clip === false || (p.x >= bd.x && p.x <= bd.x + bd.w && p.y >= bd.y && p.y <= bd.y + bd.h)) && near(l) && pickHits(l, p);
+    const h = (!bd || bd.clip === false || (p.x >= bd.x && p.x <= bd.x + bd.w && p.y >= bd.y && p.y <= bd.y + bd.h)) && copies(l).some(o => near(l, o) && pickHits(l, { x: p.x - o[0], y: p.y - o[1] }));
     baseHit.set(l, h);
     return h;
   };
@@ -59,7 +61,7 @@ function pickStack(p) {
     if (hits(l)) out.push(l);
   }
   if (!out.length) {                    // between a text box's letters: the box itself
-    for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && ls[i].kind === 'text' && inOutline(ls[i], p.x, p.y)) { out.push(ls[i]); break; }
+    for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && (ls[i].kind === 'text' || ls[i].kind === 'frame3d') && copies(ls[i]).some(o => inOutline(ls[i], p.x - o[0], p.y - o[1]))) { out.push(ls[i]); break; }
   }
   pickMemo = { key, t: now, out };
   return out;
@@ -148,6 +150,8 @@ function pickClose() {
 }
 // the hovered row's layer, outlined on the canvas (drawDesignOverlay calls this)
 function drawPickOverlay() {
+  if (typeof lmodDrawSel === 'function') lmodDrawSel();      // (the selected layer's Array copies, outlined: app-layermods.js)
+  if (typeof vgDraw === 'function') vgDraw();      // (a 3D layer's rotate gizmo: app-volgizmo.js)
   const l = pickHover && layerById(pickHover.id);
   if (!l || pickEl.hidden) return;
   const b = layerBox(l);

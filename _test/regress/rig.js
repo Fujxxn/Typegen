@@ -301,7 +301,9 @@
       closePop(); if (fxWin) closeFx(true);
       T.selectLayer(l.id); T.refresh(); await wait(30);
       document.querySelector('#tfBar .pic-btn').click(); await wait(30);
-      const r = [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
+      const find = () => [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
+      for (let t = 0; t < 3000 && !find(); t += 50) { await wait(50); if (fxWin) fxRender(); }      // (some rows show once the depth is ready)
+      const r = find();
       need(r, 'no ' + name + ' row in Layer Style');
       r.querySelector('.fxdlg-name').click(); await wait(30);
     };
@@ -490,6 +492,87 @@
       none('the catalogue (list)');
       click($('#brushHud .bh-view button[data-view=grid]')); await wait(300);
       res.ok = true;
+    } else if (scene === 'scaledesign') {
+      // Edit > Scale design…: every layer, artboard and guide at the typed percent, about the origin; one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('scaledesign: ' + msg); };
+      const P = window.prompt; let asked = '';
+      T.setMode('design'); await wait(200);
+      const d = T.design;
+      T.checkpoint();
+      const txt = Object.assign(T.newTextLayer('Hello there', 10, 20), { bw: 40, bh: 12, size: 4, indentL: 2 });
+      T.insertLayer(txt);
+      const shp = { id: 'Mshp1', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, shape: TGLiveShape.clean({}), x: -30, y: 6, w: 20, h: 10 };
+      T.insertLayer(shp);
+      const ink = d.layers.find(l => l.kind === 'ink');
+      ink.strokes.push({ w: 1.2, pts: [0, 0, 10, 4, 20, 0], s: 1 });
+      ink.paths.push({ closed: true, nodes: [{ x: 2, y: 2, ix: 2, iy: 2, ox: 2, oy: 2 }, { x: 8, y: 2, ix: 8, iy: 2, ox: 8, oy: 2 }, { x: 8, y: 8, ix: 8, iy: 8, ox: 8, oy: 8 }] });
+      d.boards = [{ id: 'B1', name: 'Board', x: -40, y: -40, w: 100, h: 80, locked: false, layout: { cols: 3, colGut: 2, rows: 1, rowGut: 0, m: [4, 4, 4, 4] } }];
+      d.guides = [{ id: 'G1', axis: 'x', at: 30 }];
+      T.refresh(); await wait(60);
+      need(JSON.stringify(T.menuItems('edit')).includes('Scale design'), 'no Scale design… in the Edit menu');
+      window.prompt = q => { asked = q; return '50'; };
+      const steps = T.hist.length;
+      essScaleDesign(); await wait(80);
+      window.prompt = P;
+      need(/percent/.test(asked), 'Scale design did not ask for a percent');
+      const st = ink.strokes[ink.strokes.length - 1], nd = ink.paths[ink.paths.length - 1].nodes[1], b = d.boards[0];
+      const facts = { text: [txt.x, txt.y, txt.bw, txt.bh, txt.size, txt.indentL], shape: [shp.x, shp.y, shp.w, shp.h], stroke: [st.w, ...st.pts], node: [nd.x, nd.y], board: [b.x, b.y, b.w, b.h, b.layout.colGut, b.layout.m[0]], guide: d.guides[0].at };
+      need(JSON.stringify(facts.text) === '[5,10,20,6,2,1]', 'text not halved: ' + facts.text);
+      need(JSON.stringify(facts.shape) === '[-15,3,10,5]', 'shape not halved: ' + facts.shape);
+      need(JSON.stringify(facts.stroke) === '[0.6,0,0,5,2,10,0]', 'stroke not halved: ' + facts.stroke);
+      need(JSON.stringify(facts.node) === '[4,1]', 'path not halved: ' + facts.node);
+      need(JSON.stringify(facts.board) === '[-20,-20,50,40,1,2]', 'artboard not halved: ' + facts.board);
+      need(facts.guide === 15, 'guide not halved: ' + facts.guide);
+      need(T.hist.length === steps + 1, 'not one undo step');
+      // the suggestion: a stretched picture's own pixel size
+      d.layers.push({ id: 'Mpic1', kind: 'media', name: 'pic', visible: true, locked: false, opacity: 1, media: { id: 'nopic', type: 'image', name: 'pic', pw: 1448, ph: 1086 }, x: 0, y: 0, w: 4099.74, h: 3074.8 });
+      const sug = essScaleSuggest(); d.layers.pop();
+      need(Math.abs(sug * 4099.74 - 1448 / 30) < 1e-6, 'the suggestion does not give the picture its own size: ' + sug);
+      T.undo(); await wait(60);
+      const t2 = T.design.layers.find(l => l.id === txt.id);
+      need(t2 && t2.size === 4 && t2.bw === 40, 'undo did not bring the sizes back');
+      res.facts = facts; res.suggest = essPct(sug); res.ok = true; done();
+    } else if (scene === 'modes') {
+      // the mode registry (app-modes.js): every mode has every required hook; a missing one or an unknown mode fails loudly
+      need(['design', 'font', 'lettering', '3d'].every(id => MODES[id]), 'a mode is not in MODES: ' + Object.keys(MODES));
+      need(modesMissing().length === 0, 'modes miss hooks: ' + modesMissing());
+      let threw = ''; try { modeOf('nope'); } catch (err) { threw = err.message; }
+      need(/nope/.test(threw), 'an unknown mode did not throw: ' + threw);
+      threw = ''; try { defineMode('font', { nope: () => 1 }); } catch (err) { threw = err.message; }
+      need(/unknown hook/.test(threw), 'an unknown hook was taken: ' + threw);
+      defineMode('zz-test', { windows: () => true });
+      need(modesMissing().some(s => s === 'zz-test.preset'), 'a half-made mode was not caught: ' + modesMissing());
+      threw = ''; try { modeHookIn('zz-test', 'preset'); } catch (err) { threw = err.message; }
+      need(/no "preset" hook/.test(threw), 'a missing hook did not throw: ' + threw);
+      delete MODES['zz-test'];
+      // windows: as before the registry
+      const WIN = { design: ['layers', 'props', 'colours', 'glyphs'], font: ['glyphs'], lettering: ['material', 'glyphs'], '3d': ['props'] };
+      for (const [m, ids] of Object.entries(WIN)) for (const id of PANEL_IDS) need(winAvailableIn(id, m) === (ids.includes(id) || (m !== '3d' && !DESIGN_ONLY.has(id) && id !== 'material')), `window ${id} in ${m}: ${winAvailableIn(id, m)}`);
+      need(modeHookIn('3d', 'preset') === '3D' && LAYOUT_PRESETS[modeHookIn('lettering', 'preset')], 'presets wrong');
+      for (const m of Object.keys(WIN)) { const st = modeHookIn(m, 'status'); need(st && typeof st.sel === 'string' && st.sel, `status in ${m}: ` + JSON.stringify(st)); }
+      for (const m of Object.keys(WIN)) {
+        const b = modeHookIn(m, 'exportButton'), fx = modeHookIn(m, 'fileExports'), ex = modeHookIn(m, 'exportItems');
+        need(b && b.title && b.label && fx.length && fx.every(i => i.label && i.run) && ex.length && ex.every(i => i.label && i.run), `exports in ${m}: ` + JSON.stringify([b, fx.map(i => i.label)]));
+      }
+      need(modeHookIn('font', 'exportButton').run === exportFont && !modeHookIn('design', 'exportButton').run, 'the Export button runs a menu in font mode or none in design');
+      T.setMode('lettering'); need($('#exportBtn').title === 'Export PNG', 'the lettering Export button: ' + $('#exportBtn').title);
+      T.setMode('font'); need($('#exportBtn').title === 'Export font (.otf)' && $('#exportBtn').dataset.label === 'Export', 'the font Export button: ' + $('#exportBtn').title);
+      need(Object.keys(WIN).every(m => modeHookIn(m, 'ownsPlainKeys') === (m === '3d')), 'ownsPlainKeys: ' + Object.keys(WIN).map(m => modeHookIn(m, 'ownsPlainKeys')));
+      need(typeof MODES.lettering.keys === 'function' && !MODES.design.keys, 'keys hooks: lettering has none or design has one');
+      need(modeHookIn('font', 'menus', 'edit', [1, 2]).length === 2 && modeHookIn('3d', 'menus', 'help', [1]).length === 1, 'menus hook: a menu was changed that should not be');
+      // (the 3D File menu itself: UI scene mode3d, part D)
+      T.setMode('font'); cv.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 })); await wait(50);
+      need([...document.querySelectorAll('#pop button')].some(b => /Copy glyph/.test(b.textContent)), 'font right-click menu: ' + $('#pop').textContent.slice(0, 80)); closePop();
+      need(modeHookIn('3d', 'inkBox') === null && modeHookIn('lettering', 'inkBox') === null && modeHookIn('design', 'zoomRange')[1] > modeHookIn('font', 'zoomRange')[1], 'inkBox / zoomRange hooks');
+      need(!modeHookIn('font', 'toolOk', 'text') && modeHookIn('design', 'toolOk', 'text') && !modeHookIn('lettering', 'toolOk', 'fill') && modeHookIn('font', 'toolOk', 'fill'), 'toolOk hooks');
+      need(modeHookIn('3d', 'pieTools').length === 0 && !modeHookIn('lettering', 'paletteTools').includes('hand') && modeHookIn('design', 'paletteTools').includes('hand'), 'pie / palette tools');
+      need(['design', 'lettering', 'font'].every(m => typeof MODES[m].svg === 'function'), 'svg hooks');
+      const sbText = c => document.querySelector('.sb-' + c).textContent;
+      T.setMode('font'); syncStatus(); need(/glyphs$/.test(sbText('count')) && sbText('sel').includes('wide'), 'font status bar: ' + sbText('sel') + ' | ' + sbText('count'));
+      T.setMode('design'); syncStatus(); need(/of \d+\)$/.test(sbText('sel')) || /artboard/.test(sbText('sel')), 'design status bar: ' + sbText('sel'));
+      T.setMode('lettering'); syncStatus(); need(/word|letter/.test(sbText('sel')), 'lettering status bar: ' + sbText('sel'));
+      T.setMode('font'); await wait(50);
+      res.modes = Object.keys(MODES); res.ok = true; done();
     } else if (scene === 'essentials') {
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
@@ -1203,9 +1286,12 @@
       need(after > before + 400, 'the text does not show on the canvas (' + before + ' -> ' + after + ' dark px)');
       // Properties: Type section; the Processor: add a drop shadow and a material
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Type'), 'no Type section in Properties');
-      const sizeRow = $$('#lyProps .ly-prow').find(r => r.querySelector('.ly-ico[data-label="Size"]'));
-      sizeRow.querySelector('input[type=range]').value = 120; sizeRow.querySelector('input[type=range]').dispatchEvent(new Event('input', { bubbles: true }));
-      need(Math.abs(tl.size * 30 - 120) < 0.6, 'the Size slider did not size the text: ' + tl.size * 30);
+      // font, style and size are on the options bar only (Properties > Type does not repeat them)
+      need(!$$('#lyProps .ly-prow').some(r => r.querySelector('.ly-ico[data-label="Size"], .ly-ico[data-label="Font"]')), 'Properties > Type repeats the options bar (font / size)');
+      const sizeIn = $('#textBar input[type=number]');
+      need(sizeIn, 'no Size field on the text options bar');
+      sizeIn.value = 120; sizeIn.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(tl.size * 30 - 120) < 0.6, 'the options bar Size did not size the text: ' + tl.size * 30);
       T.openFx({ kind: 'layer', layer: tl }); await wait(30);      // (effects: the Layer Style window, app-fx.js)
       const tickFx = name => { const r = [...document.querySelectorAll('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name); need(r, 'the Layer Style window has no "' + name + '"'); r.querySelector('input[type=checkbox]').click(); };
       tickFx('Drop Shadow'); tickFx('Material');
@@ -1481,6 +1567,17 @@
       T.refresh(); renderLayers(); await wait(30);
       need($$('#layerList .ly-frame').length === 2, 'the Layers panel does not list both artboards: ' + $$('#layerList .ly-frame').length);
       need($$('#layerList .ly-row.ly-in').some(r => r.dataset.id === ink.id), 'the board\'s layer is not under its row');
+      // layers of two boards interleaved in the stack (an old project, a layer moved across): each board still shows once,
+      // with all its layers under it, and a clipped layer stays on its base
+      const b2 = bs()[1], mkInk = (n, on, clip) => { const l = newInkLayer(n); l.board = on.id; if (clip) l.clip = true; T.design.layers.push(l); return l; };
+      const i1 = mkInk('A1', b), i2 = mkInk('B1', b2), i4 = mkInk('B1 clip', b, true), i3 = mkInk('A2', b);
+      renderLayers(); await wait(30);
+      need($$('#layerList .ly-frame').length === 2, 'interleaved layers repeat an artboard in the Layers panel: ' + $$('#layerList .ly-frame').length + ' artboard rows');
+      const st = T.design.layers, ix = l => st.indexOf(l);
+      need(i4.board === b2.id && ix(i4) === ix(i2) + 1, 'a clipped layer was parted from the layer it is clipped to');
+      need(Math.abs(ix(i1) - ix(i3)) === 1 || st.slice(Math.min(ix(i1), ix(i3)), Math.max(ix(i1), ix(i3))).every(l => l.board === b.id), 'a board\'s layers are not together in the stack');
+      for (const l of [i1, i2, i3, i4]) st.splice(ix(l), 1);
+      renderLayers(); await wait(30);
       // the board moves; its layer goes with it
       T.setTool('board'); await wait(20);
       const ob = layerBounds(ink), [mx, my] = scr(b.x + 0.3, b.y + 0.3);
@@ -1597,6 +1694,14 @@
       T.design.bg = '#202020'; T.refresh(); await wait(30);
       res.dark = at(...out);
       need(res.dark.join() === res.on.out.join(), 'on a dark canvas the pasteboard is not the same dark colour: ' + res.dark + ' vs ' + res.on.out);
+      // a selected board: the toggle sits on the options bar (lit while on) and the bottom bar's button steps aside
+      T.setTool('move'); await wait(20); selectBoard(b.id); await wait(30);
+      const fb = () => [...$('#boardBar').querySelectorAll('button')].find(x => x.title.startsWith('Focus artboards'));
+      need(fb() && fb().classList.contains('on') && $('#dFocus').hidden, 'no Focus button on the artboard bar, or the bottom one still shows');
+      fb().click(); await wait(30);
+      need(!ui.boardFocus && fb() && !fb().classList.contains('on'), 'the artboard bar Focus button did not turn it off');
+      clearBoardSel(); await wait(30);
+      need(!$('#dFocus').hidden, 'the bottom bar Focus button did not come back once the board was let go');
       res.ok = true;
     } else if (scene === 'pickstack') {
       // the Move tool picks by pixels: a picture's see-through half lets the press through to the one below; clicks on one
@@ -2010,7 +2115,7 @@
       need(T.layerFx(l2).layer.some(s => s.type === 'colorOverlay'), 'Preview on lost the new style');
       btn('Cancel').click(); await wait(30);
       T.renderProps();
-      need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title)), 'Properties still has an Effects section');
+      need(![...document.querySelectorAll('#lyProps .ly-sechead')].some(h => /Effects/.test(h.title) && !/stack of modifiers/.test(h.title)), 'Properties still has the old Effects section');
       // the Brush group: the Processor's nodes on the brush in hand, session only (processor.js inside the window)
       const procCount = () => T.font.brushes.reduce((n, b) => n + T.BR.processorOf(b.id).length, 0);
       need(!document.querySelector('#p-processor'), 'the old Processor window is still there');
@@ -2025,6 +2130,1789 @@
       need(procCount() === 0, 'Cancel did not take the Taper node away: ' + procCount());
       T.applyPreset('Font'); T.applyPreset('Lettering'); T.applyPreset('Photoshop'); T.applyPreset('Design');
       T.openFx({ kind: 'layer', layer: l2 }, 'dropShadow'); await wait(30);
+      res.ok = true;
+    } else if (scene === 'volume') {
+      // Volume (app-volume.js, volume.js): the modifier gives a drawing and a text layer real depth outside 3D frames: added
+      // from Add modifier › Surface as one undo step, its controls (looks, sliders), the shape grows sides past its own
+      // outline in a darker colour, Front with no depth gives the layer back, saved in the project, a Drop Shadow after it
+      const need = (ok, msg) => { if (!ok) throw new Error('volume: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lv1', bg: '#ffffff', layers: [
+        { id: 'Lv1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.2, pts: [-9, -3, -3, 3] }, { w: 2.2, pts: [-9, 3, -3, -3] }], paths: [] },
+        { id: 'Lv2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: 1, y: -3 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const add = () => document.querySelector('#lyProps .stk-add');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { add().click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name + ': ' + [...lib.querySelectorAll('.stk-tile')].map(b => b.textContent)); t.click(); await wait(60); };
+      const count = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0, dark = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[3 + i] > 0 && d[i] + d[i + 1] + d[i + 2] < 700) ink++; if (d[i + 3] > 0 && Math.max(d[i], d[i + 1], d[i + 2]) < 150 && d[i] + d[i + 1] + d[i + 2] > 30) dark++; } return { ink, dark, w: c.width, h: c.height }; };
+      need(!!window.TGVolume, 'TGVolume is not loaded');
+      res.gl = TGVolume.available();
+      const before = count();
+      for (const i of [0, 1]) {
+        T.selectLayer(lay(i).id); T.renderProps(); await wait(30);
+        const h0 = T.hist.length;
+        await pick('Volume');
+        need(stk(i).length === 1 && stk(i)[0].type === 'volume', 'Volume was not added to ' + lay(i).name + ': ' + JSON.stringify(stk(i)));
+        need(T.hist.length === h0 + 1, 'adding made ' + (T.hist.length - h0) + ' undo steps');
+        need(pop() && !pop().hidden && pop().querySelectorAll('.vfield').length >= 9, 'its controls are missing');
+        need(pop().querySelectorAll('.vol-looks button').length === 6, 'the looks are missing');
+        esc(); await wait(10);
+      }
+      T.refresh(); await wait(50);
+      const solid = count();
+      res.before = before; res.solid = solid;
+      need(res.gl, 'no WebGL2 in this run');
+      need(solid.ink > before.ink * 1.08, 'the sides added no ink: ' + JSON.stringify([before, solid]));
+      need(solid.dark > before.dark + 200, 'no darker sides: ' + before.dark + ' -> ' + solid.dark);
+      // Front with no depth: the layer as it was (within the trace's edge)
+      for (const i of [0, 1]) Object.assign(stk(i)[0].v, { tilt: 0, turn: 0, persp: 0, depth: 0, bevel: 0 });
+      T.refresh(); await wait(50);
+      const flat = count();
+      res.flat = flat;
+      need(Math.abs(flat.ink - before.ink) < before.ink * 0.12 && flat.dark < 2000, 'Front, no depth is not the layer: ' + JSON.stringify([before, flat]));
+      for (const i of [0, 1]) stk(i)[0].v = TGVolume.clean({ depth: 40, tilt: 20, turn: -30, persp: 45 });
+      // saved and loaded back
+      const json = T.projectJSON();
+      await T.openProject(json); await wait(150);
+      need(stk(1).length === 1 && stk(1)[0].v.depth === 40 && stk(1)[0].v.turn === -30, 'Volume did not load back: ' + JSON.stringify(stk(1)));
+      // a Drop Shadow after it falls from the solid shape
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      await pick('Drop Shadow'); esc(); await wait(10);
+      need(stk(1)[1].type === 'dropShadow', 'Drop Shadow did not go after Volume');
+      T.refresh(); await wait(50);
+      res.shadowed = count();
+      // drawn sharp zoomed in: a text's work box (its pad for echoes and overhangs plus the Volume's reach) passed the pixel
+      // budget, so the whole layer was worked out at a quarter size and stretched; now the box is cut to where the word is.
+      // A black word zoomed in four times, Volume in front with no depth: as sharp as the word alone
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'volume sharp', design: { active: 'Lv9', bg: '#ffffff', layers: [
+          { id: 'Lv9', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#111111', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        const cvz = $('#cv'), rz = cvz.getBoundingClientRect(), lz = () => T.design.layers[0];
+        zoomToLayer(lz()); zoomAt(rz.left + rz.width / 2, rz.top + rz.height / 2, 4); T.refresh(); await wait(400); T.refresh(); await wait(40);
+        // ink on the canvas past the rulers: solid (near black) and soft (the edge between it and the white page)
+        const screen = () => { T.refresh(); const d = cvz.getContext('2d').getImageData(0, 0, cvz.width, cvz.height).data, m = Math.round(40 * cvz.width / rz.width); let solid = 0, soft = 0;
+          for (let y = m; y < cvz.height; y++) for (let x = m; x < cvz.width; x++) { const k = (y * cvz.width + x) * 4, v = d[k] + d[k + 1] + d[k + 2]; if (v < 120) solid++; else if (v < 600) soft++; }
+          return { solid, soft: soft / Math.max(1, solid) }; };
+        const plain = screen();
+        stkMake(lz()).push({ type: 'volume', on: true, v: TGVolume.clean({ depth: 0, bevel: 0, tilt: 0, turn: 0, persp: 0 }) }); T.refresh(); await wait(400); T.refresh(); await wait(40);
+        const vol = screen();
+        res.sharp = { plain: +plain.soft.toFixed(3), volume: +vol.soft.toFixed(3), solid: [plain.solid, vol.solid] };
+        need(plain.solid > 20000 && vol.solid > plain.solid * 0.8, 'the zoomed-in word is missing: ' + JSON.stringify(res.sharp));
+        need(vol.soft < plain.soft * 1.25, 'a Volume on a word zoomed in is drawn blurred: edge pixels per ink pixel ' + plain.soft.toFixed(3) + ' plain, ' + vol.soft.toFixed(3) + ' with Volume');
+      }
+      // a clean outline on a clean font: the outline is traced at the half-cover line between pixels (not along the pixel
+      // steps), from an area-averaged picture; a black word zoomed in eight times, Volume in front with no depth, against the
+      // word alone: the pixels where they differ, per edge pixel, is the mean outline error in screen px (0.23 before)
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'volume smooth', design: { active: 'Lv8', bg: '#ffffff', layers: [
+          { id: 'Lv8', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#111111', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        const cvs = $('#cv'), rs = cvs.getBoundingClientRect(), ls = () => T.design.layers[0];
+        const maskOf = () => { T.refresh(); const d = cvs.getContext('2d').getImageData(0, 0, cvs.width, cvs.height).data, m = new Uint8Array(cvs.width * cvs.height), g = Math.round(40 * cvs.width / rs.width);
+          for (let y = g; y < cvs.height; y++) for (let x = g; x < cvs.width; x++) { const k = y * cvs.width + x; m[k] = d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2] < 380 ? 1 : 0; } return m; };
+        zoomToLayer(ls()); zoomAt(rs.left + rs.width * 0.4, rs.top + rs.height / 2, 8); T.refresh(); await wait(300);
+        const m0 = maskOf();
+        stkMake(ls()).push({ type: 'volume', on: true, v: TGVolume.clean({ depth: 0, bevel: 0, tilt: 0, turn: 0, persp: 0 }) }); T.refresh(); await wait(500); T.refresh(); await wait(60);
+        const m1 = maskOf(), Wd = cvs.width; let diff = 0, edge = 0;
+        for (let k = Wd; k < m0.length - Wd; k++) { if (m0[k] !== m1[k]) diff++; if (m0[k] && (!m0[k - 1] || !m0[k + 1] || !m0[k - Wd] || !m0[k + Wd])) edge++; }
+        res.outline = { err: +(diff / Math.max(1, edge)).toFixed(3), edge };
+        need(edge > 1000 && diff / edge < 0.16, 'the Volume\'s outline is rough on a clean font: mean error ' + (diff / Math.max(1, edge)).toFixed(3) + ' px over ' + edge + ' edge px');
+      }
+    } else if (scene === 'layermods') {
+      // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
+      // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,
+      // Solidify makes it a wall along its edge (offset -1 inside it, 1 outside); saved and loaded; a Volume under an Array extrudes the row
+      const need = (ok, msg) => { if (!ok) throw new Error('layermods: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'layermods', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lm1', bg: '#ffffff', layers: [
+        { id: 'Lm1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.4, pts: [-14, -3, -10, 3] }, { w: 2.4, pts: [-14, 3, -12, 0] }], paths: [] },
+        { id: 'Lm2', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 4, y: -2 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { document.querySelector('#lyProps .stk-add').click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name + ': ' + [...lib.querySelectorAll('.stk-tile')].map(b => b.textContent)); t.click(); await wait(60); };
+      // one layer drawn alone: its ink pixels and their box (device px)
+      const look = i => { const keep = T.design.layers.map(l => l.visible); T.design.layers.forEach((l, j) => { l.visible = j === i; }); T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; T.design.layers.forEach((l, j) => { l.visible = keep[j]; }); T.refresh();
+        let n = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (d[k + 3] > 128 && d[k] + d[k + 1] + d[k + 2] < 650) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        return { n, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
+      const ink0 = look(0), word0 = look(1);
+      // Array on the drawing
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      let h0 = T.hist.length;
+      await pick('Array');
+      need(stk(0).length === 1 && stk(0)[0].type === 'array' && T.hist.length === h0 + 1, 'Array was not added in one step: ' + JSON.stringify(stk(0)));
+      const cnt = pop() && pop().querySelector('input[title^="Count"]');
+      need(cnt, 'the Array card has no Count field');
+      esc(); await wait(10); T.refresh(); await wait(40);
+      const ink2 = look(0);
+      need(Math.abs(ink2.w / ink0.w - 2) < 0.12 && Math.abs(ink2.n / ink0.n - 2) < 0.15, 'Array (2) did not make a row twice as wide: ' + JSON.stringify([ink0, ink2]));
+      stk(0)[0].v.count = 3; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
+      const ink3 = look(0);
+      need(Math.abs(ink3.w / ink0.w - 3) < 0.15, 'Count 3 did not make it three times as wide: ' + JSON.stringify([ink0, ink3]));
+      // Mirror on the word, folded over its right edge
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      h0 = T.hist.length; await pick('Mirror'); esc(); await wait(10);
+      need(stk(1)[0] && stk(1)[0].type === 'mirror' && T.hist.length === h0 + 1, 'Mirror was not added in one step');
+      stk(1)[0].v.line = 'end'; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
+      const word2 = look(1);
+      need(Math.abs(word2.w / word0.w - 2) < 0.12 && Math.abs(word2.n / word0.n - 2) < 0.12 && Math.abs(word2.h - word0.h) <= 2, 'Mirror over the right edge did not double the word: ' + JSON.stringify([word0, word2]));
+      // Solidify on the drawing, after the Array: a wall inside the edge (offset -1), then outside it (offset 1)
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      await pick('Solidify'); esc(); await wait(10);
+      need(stk(0).map(s => s.type).join() === 'array,solidify', 'Solidify did not go after Array: ' + stk(0).map(s => s.type));
+      stk(0)[1].v.thickness = 6; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      const hollow = look(0);
+      need(hollow.n < ink3.n * 0.85 && hollow.n > ink3.n * 0.2 && Math.abs(hollow.w - ink3.w) <= 3, 'Solidify inward did not hollow the row: ' + JSON.stringify([ink3, hollow]));
+      stk(0)[1].v.offset = 1; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      const thick = look(0);
+      need(thick.n < ink3.n && thick.w > ink3.w + 4 && thick.h > ink3.h + 4, 'Solidify outward (offset 1) did not put the wall outside the edge: ' + JSON.stringify([ink3, thick]));
+      res.sizes = { ink0, ink2, ink3, word0, word2, hollow, thick };
+      // saved and loaded back
+      await T.openProject(T.projectJSON()); await wait(150);
+      need(stk(0).map(s => s.type).join() === 'array,solidify' && stk(0)[0].v.count === 3 && stk(0)[1].v.offset === 1 && stk(1)[0].v.line === 'end', 'the modifiers did not load back: ' + JSON.stringify([stk(0), stk(1)]));
+      // a Volume under the Array extrudes the whole row
+      stk(0).splice(1, 1); T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      await pick('Volume'); esc(); await wait(10);
+      stk(0)[1].v = TGVolume.clean({ depth: 30, tilt: 15, turn: -25, persp: 30 }); T.fxBump && T.fxBump(); T.refresh(); await wait(80);
+      const solid = look(0);
+      need(solid.w > ink3.w * 0.8 && solid.n > ink3.n * 0.9, 'a Volume under the Array did not extrude the row: ' + JSON.stringify([ink3, solid]));
+      res.solid = solid;
+      // drawn sharp on screen: a long Array is worked out at full size (its reach used to pad the work box past the pixel budget,
+      // so the whole row was made smaller and stretched, blurred); and its copies step along a turned layer's own axis
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'yes', design: { active: 'Lm3', bg: '#ffffff', layers: [{ id: 'Lm3', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#0000ff', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        { const cv = $('#cv'), r = cv.getBoundingClientRect(); zoomToLayer(T.design.layers[0]); zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.25); T.refresh(); await wait(60); }
+        const yl = () => T.design.layers.find(l => l.id === 'Lm3');
+        const screen = () => { T.refresh(); const cv = $('#cv'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let dark = 0, grey = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+          for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) { const k = (y * cv.width + x) * 4, R = d[k], G = d[k + 1], B = d[k + 2];      // (the word is pure blue on white: grey rulers and grid are not it)
+            if (B < 230 || Math.abs(R - G) > 12 || R > 225) continue;
+            if (R < 40) { dark++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; } else grey++; }
+          const mx = sx / dark, my = sy / dark, cxx = sxx / dark - mx * mx, cyy = syy / dark - my * my, cxy = sxy / dark - mx * my;
+          return { dark, soft: grey / Math.max(1, dark), angle: 0.5 * Math.atan2(2 * cxy, cxx - cyy) * 180 / Math.PI }; };
+        const one = screen();
+        stkMake(yl()).push({ type: 'array', on: true, v: { count: 13 } }); T.refresh(); await wait(80);
+        const row = screen();
+        need(row.dark > one.dark * 2.5 && row.soft < one.soft * 1.3, 'a 13-copy Array is drawn blurred: edge pixels per ink pixel ' + one.soft.toFixed(3) + ' alone, ' + row.soft.toFixed(3) + ' in the row; ink ' + one.dark + ' alone, ' + row.dark + ' in the row');
+        stkMake(yl())[0].v.count = 3; yl().rot = 20; T.refresh(); await wait(80);
+        const turned = screen();
+        need(Math.abs(Math.abs(turned.angle) - 20) < 4, 'the copies of a layer turned 20° do not follow its turn: the row runs at ' + turned.angle.toFixed(1) + '°');
+        res.sharp = { one: +one.soft.toFixed(3), row: +row.soft.toFixed(3), angle: +turned.angle.toFixed(1) };
+      }
+      // a Material after a Volume shades the solid's real surface (the Volume's turned normals, handed on as geo), not a
+      // puffed-up version of its outline; anything between them (a Drop Shadow) ends the hand-over
+      {
+        const vt = { id: 'Lm4', kind: 'text', name: 'Solid', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 0, y: 0,
+          fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: TGVolume.clean({ depth: 60, tilt: 20, turn: -30, persp: 30 }) }, stkNew('material')] } };
+        await T.openProject(JSON.stringify({ ...proj, name: 'solid', design: { active: 'Lm4', bg: '#ffffff', layers: [vt] } })); await wait(150);
+        const seen = [], shade0 = TGMaterial.shade;
+        TGMaterial.shade = function (a, w, h, k, m, extra) { seen.push(!!(extra && extra.normals && extra.normals.length === w * h * 4)); return shade0.apply(this, arguments); };
+        try {
+          const pic = () => { T.refresh(); const c = T.designPNG(1); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
+          const real = pic();
+          need(seen.length && seen[seen.length - 1], 'the Material after the Volume was not given its normals: ' + JSON.stringify(seen));
+          const st = T.design.layers[0].fx.stack; st.splice(1, 0, TGLayerFx.make('dropShadow')); st[1].opacity = 0; seen.length = 0;
+          const puffed = pic();
+          need(seen.length && !seen[seen.length - 1], 'a Drop Shadow between them did not end the hand-over');
+          let diff = 0; const n = Math.min(real.length, puffed.length);
+          for (let i = 0; i < n; i += 4) if (Math.abs(real[i] - puffed[i]) + Math.abs(real[i + 1] - puffed[i + 1]) + Math.abs(real[i + 2] - puffed[i + 2]) > 60) diff++;
+          need(diff > 500, 'the Material looks the same on the real surface as on the puffed outline: ' + diff + ' px differ');
+          res.volMat = { differ: diff };
+        } finally { TGMaterial.shade = shade0; }
+      }
+      res.ok = true;
+    } else if (scene === 'blendermods') {
+      // Blender's 13 newer modifiers (app-layermods-blender.js): each added from Add modifier on a text layer, one undo
+      // step, its card has controls, and the layer's pixels change (then it is taken off again); Wave on a shape layer too;
+      // all 13 on one stack are saved and loaded with their settings, and draw the same after loading
+      const need = (ok, msg) => { if (!ok) throw new Error('blendermods: ' + msg); };
+      const NAMES = { screw: 'Screw', build: 'Build', remesh: 'Remesh', subsurf: 'Subdivision Surface', decimate: 'Decimate', weld: 'Weld', wireframe: 'Wireframe',
+        displace: 'Displace', wave: 'Wave', simpledeform: 'Simple Deform', cast: 'Cast', warp: 'Warp', explode: 'Explode' };
+      const proj = { app: 'typegen', version: 1, name: 'blendermods', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lb1', bg: '#ffffff', layers: [
+        { id: 'Lb1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'Ag', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: -6, y: -3 },
+        { id: 'Lb2', kind: 'shape', name: 'Shape', visible: true, locked: false, opacity: 1, x: 8, y: -3, w: 6, h: 4, color: '#e0402a', shape: {} }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = i => T.design.layers[i], stk = i => T.layerFx(lay(i)).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      const pick = async name => { document.querySelector('#lyProps .stk-add').click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name); t.click(); await wait(60); };
+      // one layer drawn alone (the whole design's PNG with the others hidden), as ink: how far each pixel is from the white page
+      const look = i => { const keep = T.design.layers.map(l => l.visible); T.design.layers.forEach((l, j) => { l.visible = j === i; }); T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; T.design.layers.forEach((l, j) => { l.visible = keep[j]; }); T.refresh();
+        const a = new Uint8Array(c.width * c.height); for (let k = 0; k < a.length; k++) a[k] = 255 - Math.min(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]); return { w: c.width, h: c.height, a }; };
+      // how many pixels differ, compared inside each picture's own ink box (so room added round it does not count); ink
+      // boxes of different sizes: every pixel of the bigger one's area differs
+      const inkBox = p => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.a[y * p.w + x] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
+      const differ = (p, q) => {
+        const [px, py, w, h] = inkBox(p), [qx, qy, w2, h2] = inkBox(q);
+        if (Math.abs(w - w2) > 1 || Math.abs(h - h2) > 1) return Math.max(w * h, w2 * h2);
+        let n = 0; for (let y = 0; y < Math.min(h, h2); y++) for (let x = 0; x < Math.min(w, w2); x++) if (Math.abs(p.a[(py + y) * p.w + px + x] - q.a[(qy + y) * q.w + qx + x]) > 40) n++;
+        return n; };
+      const base = look(0);
+      need(base.a.some(x => x > 128), 'the word draws nothing');
+      T.selectLayer(lay(0).id); T.renderProps(); await wait(30);
+      res.changed = {};
+      for (const [type, name] of Object.entries(NAMES)) {
+        const h0 = T.hist.length;
+        await pick(name);
+        need(stk(0).length === 1 && stk(0)[0].type === type && T.hist.length === h0 + 1, name + ' was not added in one step: ' + JSON.stringify(stk(0).map(s => s.type)));
+        const p = pop();
+        need(p && p.querySelectorAll('input, select, button.ly-tog').length > 0, name + '\'s card shows no controls');
+        esc(); await wait(10);
+        if (type === 'weld') stk(0)[0].v.merge_threshold = 60;      // (the word's gaps are wider than the default)
+        if (type === 'subsurf') stk(0)[0].v.levels = 4;
+        T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+        const n = differ(base, look(0));
+        res.changed[type] = n;
+        need(n > 200, name + ' did not change the word: ' + n + ' px differ');
+        lay(0).fx.stack = []; T.fxBump && T.fxBump(); T.refresh(); T.renderProps(); await wait(20);
+      }
+      need(differ(base, look(0)) < 20, 'taking the modifiers off did not give the plain word back');
+      // a shape layer takes them too
+      const shape0 = look(1);
+      T.selectLayer(lay(1).id); T.renderProps(); await wait(30);
+      await pick('Wave'); esc(); await wait(10);
+      stk(1)[0].v.height = 20; T.fxBump && T.fxBump(); T.refresh(); await wait(60);
+      res.shapeWave = differ(shape0, look(1));
+      need(stk(1)[0].type === 'wave' && res.shapeWave > 200, 'Wave on a shape layer changed nothing: ' + res.shapeWave);
+      // every one on the word, saved and loaded: same settings, same picture
+      const tweak = { screw: { steps: 5 }, build: { factor: 0.97 }, remesh: { voxel_size: 3 }, decimate: { ratio: 0.95 }, weld: { merge_threshold: 4 }, wireframe: { use_replace: false },
+        displace: { strength: 3, seed: 7 }, wave: { height: 3 }, simpledeform: { angle: 20 }, cast: { factor: 0.2 }, warp: { strength: 0.3 }, explode: { spread: 0.05, seed: 3 } };
+      lay(0).fx = { element: [], layer: [], stack: Object.keys(NAMES).map(t => { const s = { type: t, on: true, v: LMOD[t].clean(tweak[t] || {}) }; return s; }) };
+      T.fxBump && T.fxBump(); T.refresh(); await wait(100);
+      const before = look(0), saved = JSON.stringify(stk(0));
+      await T.openProject(T.projectJSON()); await wait(250);
+      need(JSON.stringify(stk(0)) === saved, 'the stack did not load back as saved: ' + stk(0).map(s => s.type));
+      T.refresh(); await wait(100);
+      res.reload = differ(before, look(0));
+      need(res.reload < 20, 'after loading, the stack draws differently: ' + res.reload + ' px differ');
+      res.ok = true;
+    } else if (scene === 'stack-thumbs') {
+      // Add modifier's moving previews (app-stack-thumbs.js): every modifier in the menu makes one from its own code on a
+      // sample word; hovering a tile shows the card (with what it is good for) at the pointer, following it, and it moves; leaving or closing the menu stops it
+      const need = (ok, msg) => { if (!ok) throw new Error('stack-thumbs: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'thumbs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lt1', bg: '#ffffff', layers: [
+        { id: 'Lt1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#e0402a', cells: [], strokes: [{ w: 2.2, pts: [-9, -3, -3, 3] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      T.selectLayer('Lt1'); if (!T.layout.props.open) T.togglePanel('props', true); T.renderProps(); await wait(30);
+      document.querySelector('#lyProps .stk-add').click(); await wait(60);
+      const tiles = [...document.querySelectorAll('.stk-lib .stk-tile')].filter(t => t.dataset.id && t.dataset.id !== 'brush' && !t.dataset.id.startsWith('item:'));
+      need(tiles.length >= 20, 'the menu has only ' + tiles.length + ' modifier tiles');
+      const t0 = performance.now(), none = tiles.map(t => t.dataset.id).filter(id => !thumbMake(id));
+      res.made = tiles.length - none.length; res.ms = Math.round(performance.now() - t0);
+      need(!none.length, 'no preview for: ' + none.join(', '));
+      need(THUMB_FRAMES.get('array').sweep && THUMB_FRAMES.get('array').frames.length === THUMB_N && THUMB_FRAMES.get('volume').frames.length === THUMB_N, 'Array or Volume does not sweep: ' + ['array', 'volume'].map(k => k + ' ' + (THUMB_FRAMES.get(k) ? THUMB_FRAMES.get(k).frames.length + (THUMB_FRAMES.get(k).sweep ? ' sweep' : '') : 'none')).join(', '));
+      const card = () => document.querySelector('.stk-thumb'), pix = () => { const c = card().firstChild; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
+      const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) > 40) n++; return n; };
+      const tile = id => tiles.find(t => t.dataset.id === id);
+      const ar = tile('array').getBoundingClientRect(), px = ar.left + 30, py = ar.top + ar.height / 2;
+      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: px, clientY: py })); await wait(400);
+      need(card() && !card().hidden && thumbType === 'array', 'hovering Array did not show its preview');
+      need(tiles.every(t => THUMB_TIPS[t.dataset.id]), 'not every modifier has a use-case line: ' + tiles.map(t => t.dataset.id).filter(id => !THUMB_TIPS[id]));
+      need(card().querySelector('p').textContent === THUMB_TIPS.array && !card().querySelector('p').hidden, 'the card does not show Array’s use-case line');
+      const r1 = card().getBoundingClientRect();
+      need(Math.abs(r1.left - (px + 14)) <= 1 || Math.abs(r1.right - (px - 14)) <= 1, 'the preview does not sit at the pointer: card ' + Math.round(r1.left) + ', pointer ' + Math.round(px));
+      need(!(px >= r1.left && px <= r1.right && py >= r1.top && py <= r1.bottom), 'the preview covers the pointer');
+      tile('array').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: px + 40, clientY: py }));
+      need(Math.abs(card().getBoundingClientRect().left - r1.left - 40) <= 1 || card().getBoundingClientRect().left !== r1.left, 'the preview does not follow the pointer');
+      thumbPaint(thumbAt + 100); const a = pix(); thumbPaint(thumbAt + 1000); const b = pix();      // (two moments of the round: the frames differ)
+      need(diff(a, b) > 200, 'the Array preview does not move: ' + diff(a, b) + ' px changed');
+      tile('dropShadow').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      need(thumbType === 'dropShadow', 'moving to Drop Shadow did not switch the preview');
+      tile('volume').focus(); await wait(400);
+      need(thumbType === 'volume' && !card().hidden, 'the arrow keys (focus) did not show Volume\'s preview');
+      document.querySelector('.stk-lib').dispatchEvent(new PointerEvent('pointerleave'));
+      need(card().hidden && !thumbRaf, 'leaving the menu did not stop the preview');
+      tile('array').dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); await wait(400);
+      stkLibClose();
+      need(card().hidden && !thumbRaf, 'closing the menu did not stop the preview');
+      res.ok = true;
+    } else if (scene === 'volume-type') {
+      // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
+      // Volume), it gives every glyph depth wherever it is drawn as type: the glyph editor, the preview strip, Lettering's word
+      // and its PNG; Cancel puts it back, OK keeps it, saved in the project
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-type: ' + msg); };
+      const inkOf = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] < 700) n++; return n; };
+      T.setMode('font'); await wait(200);
+      const cp = 'A'.codePointAt(0); T.selectGlyph(cp); await wait(50);
+      T.G().strokes.push({ w: 1.8, pts: [1, -1, 3, -9, 5, -1] }, { w: 1.4, pts: [1.8, -4, 4.2, -4] }); T.refresh(); await wait(80);
+      T.togglePanel('preview', true); $('#pvText').value = 'AAA'; $('#pvText').dispatchEvent(new Event('input', { bubbles: true })); T.refresh(); await wait(150);
+      const snap = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.slice();
+      const changed = (a, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; if (d.length !== a.length) return 1e9; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - a[i]) + Math.abs(d[i + 1] - a[i + 1]) + Math.abs(d[i + 2] - a[i + 2]) > 60) n++; return n; };
+      const ed0 = snap($('#cv')), pv0 = snap($('#pvCanvas'));
+      const openVol = async () => { T.openFx({ kind: 'typeface' }); await wait(40);
+        const r = [...$('#fxDlg').querySelectorAll('.fxdlg-name')].find(b => b.textContent === 'Volume'); need(r, 'the typeface\'s Layer Style window has no Volume'); r.click(); await wait(40); };
+      await openVol();
+      need(T.font.volume && T.font.volume.on, 'Volume was not turned on: ' + JSON.stringify(T.font.volume));
+      need($('#fxDlg .fxdlg-pane').querySelectorAll('.vfield').length >= 9 && $('#fxDlg .fxdlg-pane').querySelectorAll('.vol-looks button').length === 6, 'its controls are missing');
+      T.closeFx(false); await wait(30);
+      need(!T.font.volume, 'Cancel kept the Volume');
+      await openVol();
+      $$('#fxDlg .vol-looks button').find(b => b.textContent === 'Deep block').click(); await wait(30);
+      need(T.font.volume.v.depth === 60, 'the Deep block look did not set the depth');
+      T.closeFx(true); await wait(30);
+      T.refresh(); await wait(150);
+      res.editor = changed(ed0, $('#cv')); res.strip = changed(pv0, $('#pvCanvas'));
+      need(TGVolume.available(), 'no WebGL2 in this run');
+      need(res.editor > 3000, 'the glyph editor shows no depth: ' + res.editor + ' px changed');
+      need(res.strip > 100, 'the preview strip shows no depth: ' + res.strip + ' px changed');
+      // saved and loaded back
+      const json = T.projectJSON();
+      need(/"volume":\{"on":true/.test(json), 'the typeface\'s Volume is not in the project file');
+      await T.openProject(json); await wait(200);
+      need(T.font.volume && T.font.volume.v.depth === 60, 'the Volume did not load back: ' + JSON.stringify(T.font.volume));
+      // Lettering's word, on screen and as a PNG
+      T.setMode('lettering'); await wait(300);
+      const p = T.piece; window.TGLettering.retext(p, 'SK', () => 6); T.layoutPiece && T.layoutPiece();
+      for (const L of p.letters) L.strokes.push({ w: 1.6, pts: [1, -1, 2.5, -7, 4, -1] });
+      T.pieceChanged(); T.refresh(); await wait(200);
+      const lt1 = snap($('#cv'));
+      T.font.volume.on = false; T.refresh(); await wait(150);
+      const lt0 = changed(lt1, $('#cv'));
+      const png0 = letteringPNG(1);
+      T.font.volume.on = true; T.refresh(); await wait(150);
+      const png1 = letteringPNG(1);
+      res.word = lt0; res.png = [png0 && [png0.width, png0.height, inkOf(png0)], png1 && [png1.width, png1.height, inkOf(png1)]];
+      need(lt0 > 2000, 'Lettering\'s word shows no depth: ' + lt0 + ' px changed');
+      window.__volPng = png1 && png1.toDataURL(); window.__volPng0 = png0 && png0.toDataURL();
+      need(png0 && png1 && inkOf(png1) > inkOf(png0) * 1.1 && png1.width >= png0.width, 'the word\'s PNG has no depth or no room for it: ' + JSON.stringify(res.png));
+      res.ok = true;
+    } else if (scene === 'volume-row') {
+      // Volume on a long row (a word repeated by an Array): depth and bevel follow the letters, not the row's length, so
+      // the bevel never folds thin strokes inside out (no spikes, no front face larger than the letters)
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-row: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume row', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lr1', bg: '#e6e6e6', layers: [
+        { id: 'Lr1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+          fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 14 } }, { type: 'volume', on: true }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      T.selectLayer('Lr1'); T.refresh(); await wait(200);
+      const box = on => { T.layerFx(T.design.layers[0]).stack[1].on = on; T.refresh();
+        const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] > 120 && d[i + 1] < 90 && d[i + 2] < 90) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+        return { w: x1 - x0 + 1, h: y1 - y0 + 1, n }; };
+      const flat = box(false), solid = box(true);
+      res.flat = flat; res.solid = solid;
+      need(solid.n > flat.n * 1.03, 'no depth: ' + JSON.stringify([flat, solid]));
+      need(solid.h < flat.h * 2.2, 'the solid row is far taller than the letters (spikes or a huge bevel): ' + JSON.stringify([flat, solid]));
+      need(solid.n < flat.n * 4, 'the solid covers far more than the letters: ' + JSON.stringify([flat, solid]));
+      res.ok = true;
+    } else if (scene === 'array-select') {
+      // a layer with an Array is picked on any of its copies (Move tool, app-pick.js) and its selection outline goes round
+      // every copy (lmodCopies / lmodBox, app-layermods.js); the step is the one the Array drew with
+      const need = (ok, msg) => { if (!ok) throw new Error('array-select: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'array select', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'La1', bg: '#ffffff', layers: [
+        { id: 'La1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+          fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 6 } }, { type: 'volume', on: true }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const l = T.design.layers[0];
+      T.selectLayer('La1'); T.refresh(); await wait(200);
+      const own = layerBox(l), all = lmodBox(l), offs = lmodCopies(l);
+      res.own = own.map(v => +v.toFixed(2)); res.all = all.map(v => +v.toFixed(2)); res.copies = offs.length;
+      need(offs.length === 6, 'copies: ' + offs.length);
+      const W = own[2] - own[0];
+      need(all[2] - all[0] > W * 4, 'the outline does not go round the copies: ' + JSON.stringify([own, all]));
+      // a click in the middle of the 5th copy, and between letters of the last one, picks the layer; past the end does not
+      const mid = o => ({ x: (own[0] + own[2]) / 2 + o[0], y: (own[1] + own[3]) / 2 + o[1] });
+      const hit = q => pickStack({ ...q, sx: view.x + q.x * view.z, sy: view.y + q.y * view.z }).includes(l);
+      res.hit5 = hit(mid(offs[4])); res.hitLast = hit(mid(offs[5]));
+      const past = { x: all[2] + W, y: (own[1] + own[3]) / 2 };
+      res.hitPast = hit(past);
+      need(res.hit5 && res.hitLast, 'a click on a copy did not pick the layer: ' + JSON.stringify(res));
+      need(!res.hitPast, 'a click past the last copy picked the layer');
+      res.ok = true;
+    } else if (scene === 'volume-gizmo') {
+      // Blender's rotate and move on a 3D (Volume) layer in design mode (app-volgizmo.js): the rings drawn round it with the
+      // Move tool; dragging the X ring changes Tilt in one undo step; R, X, 45, Enter sets Tilt + 45; R, Esc puts it back;
+      // R alone is Spin (Z); G, X, 100, Enter moves the text 100 px right; R and G keep their tools without a 3D layer
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-gizmo: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'volume gizmo', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lg1', bg: '#ffffff', layers: [
+        { id: 'Lg1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: -6, y: -3,
+          fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { tilt: 10, turn: -20, spin: 0 } }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(300);
+      const l = T.design.layers[0], v = () => l.fx.stack[0].v;
+      T.setTool('move'); T.selectLayer('Lg1'); T.refresh(); await wait(150);
+      need(vgTarget() && vgTarget().l === l, 'the 3D layer is not in hand');
+      const r = cv.getBoundingClientRect(), c = vgCentre(l);
+      const ptr = (type, q, more = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: r.left + q[0], clientY: r.top + q[1], button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, ...more }));
+      const key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      // drag the X ring a quarter round the centre
+      const ring = vgRing(TGVolume.clean(v()), c, 0), i0 = ring.findIndex(p => p[2] >= 0), p0 = ring[i0];
+      ptr('pointermove', p0); await wait(20);
+      need(vgHover === 0, 'the X ring is not under the pointer: hover ' + vgHover);
+      const h0 = T.hist.length, tilt0 = v().tilt;
+      ptr('pointerdown', p0); await wait(10);
+      const ang = Math.atan2(p0[1] - c[1], p0[0] - c[0]) + 0.6;
+      ptr('pointermove', [c[0] + Math.cos(ang) * 58, c[1] + Math.sin(ang) * 58]); await wait(10);
+      ptr('pointerup', [c[0] + Math.cos(ang) * 58, c[1] + Math.sin(ang) * 58]); await wait(30);
+      res.dragTilt = [tilt0, v().tilt];
+      need(Math.abs(v().tilt - tilt0) > 15 && v().turn === -20 && v().spin === 0, 'dragging the X ring did not turn Tilt alone: ' + JSON.stringify(v()));
+      need(T.hist.length === h0 + 1, 'the drag made ' + (T.hist.length - h0) + ' undo steps');
+      // R X 45 Enter
+      const t1 = v().tilt;
+      ptr('pointermove', [c[0] + 90, c[1]]); key('r'); key('x'); key('4'); key('5'); key('Enter'); await wait(20);
+      need(Math.abs(v().tilt - (((t1 + 45 + 180) % 360 + 360) % 360 - 180)) < 1e-6, 'R X 45 did not set Tilt: ' + t1 + ' -> ' + v().tilt);
+      // R Esc puts it back; R alone turns Spin
+      const before = JSON.stringify(v());
+      key('r'); ptr('pointermove', [c[0], c[1] + 90]); await wait(10);
+      need(v().spin !== 0, 'R alone did not turn Spin');
+      key('Escape'); await wait(10);
+      need(JSON.stringify(v()) === before, 'Esc did not put it back');
+      // G X 100 Enter
+      const x0 = l.x;
+      key('g'); key('x'); key('1'); key('0'); key('0'); key('Enter'); await wait(20);
+      need(Math.abs(l.x - (x0 + 100 / Z100)) < 1e-6, 'G X 100 did not move the text 100 px: ' + x0 + ' -> ' + l.x);
+      // undo takes the move away
+      T.undo(); await wait(50);
+      need(Math.abs(T.design.layers[0].x - x0) < 1e-6, 'undo did not take the move back');
+      // without a 3D layer, R picks the Rectangle tool as before
+      T.design.layers[0].fx.stack[0].on = false; T.refresh(); await wait(20);
+      key('r'); await wait(10);
+      res.toolAfterR = T.tool;
+      need(T.tool !== 'move', 'R without a 3D layer did not reach its tool');
+      T.design.layers[0].fx.stack[0].on = true; T.setTool('move'); T.selectLayer('Lg1'); T.refresh(); await wait(100);      // (the gizmo on screen for --shots)
+      res.ok = true;
+    } else if (scene === 'array-transform') {
+      // Free transform (Ctrl T) on a layer with an Array: its own corner scales it as on a plain layer, and the outline round
+      // every copy has handles too: its corner scales the layer (and so the whole row) about the opposite corner, one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('array-transform: ' + msg); };
+      const mk = withArray => ({ app: 'typegen', version: 1, name: 'array tf', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: withArray ? 'Lt2' : 'Lt1', bg: '#ffffff', layers: [
+        { id: withArray ? 'Lt2' : 'Lt1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -20, y: -2,
+          fx: { element: [], layer: [], stack: withArray ? [{ type: 'array', on: true, v: { count: 4 } }] : [] } }] } });
+      const r = cv.getBoundingClientRect();
+      const ptr = (type, q, more = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: r.left + q[0], clientY: r.top + q[1], button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, ...more }));
+      const ctrlT = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true }));
+      const run = async withArray => {
+        await T.openProject(JSON.stringify(mk(withArray))); await wait(300);
+        tfEnd(false); T.setTool('move'); T.selectLayer(withArray ? 'Lt2' : 'Lt1'); T.refresh(); await wait(100);
+        ctrlT(); await wait(30);
+        const l = T.design.layers[0], size0 = l.size, k = mediaCorners(l), c = k[2];
+        const out = { active: tfActive(l), corners: k.map(q => q.map(Math.round)), size0 };
+        const pp = { x: (c[0] - view.x) / view.z, y: (c[1] - view.y) / view.z, sx: c[0], sy: c[1] }; out.cornerAt = cornerAt(pp, l); out.boxH = boxHandles(l); out.sel = selMedia() && selMedia().id;
+        ptr('pointermove', c); await wait(10); ptr('pointerdown', c); await wait(10);
+        out.dragAfterDown = T.drag ? T.drag.k + ':' + T.drag.corner : null;
+        ptr('pointermove', [c[0] + 60, c[1] + 30]); await wait(10); out.sizeMid = T.design.layers[0].size; out.dragMid = T.drag ? T.drag.k : null; ptr('pointermove', [c[0] + 120, c[1] + 60]); await wait(10);
+        ptr('pointerup', [c[0] + 120, c[1] + 60]); await wait(30);
+        out.size1 = T.design.layers[0].size; out.drag = !!T.drag;
+        return out;
+      };
+      res.array = await run(true); 
+      // the whole row: its outline has handles in Free transform; dragging its bottom-right corner scales the layer about the top-left
+      { const l = T.design.layers[0], b0 = lmodBox(l), k = lmodCorners(l), c = k[2], s0 = l.size, h0 = T.hist.length;
+        res.rowHandles = k.length;
+        ptr('pointerdown', c); await wait(10); ptr('pointermove', [c[0] + 80, c[1] + 10]); await wait(10); ptr('pointerup', [c[0] + 80, c[1] + 10]); await wait(30);
+        const b1 = lmodBox(T.design.layers[0]), f = T.design.layers[0].size / s0;
+        res.row = { f: +f.toFixed(3), b0: b0.map(v => +v.toFixed(2)), b1: b1.map(v => +v.toFixed(2)) };
+        need(f > 1.05, 'the row corner did not scale the layer: ' + JSON.stringify(res.row));
+        need(Math.abs(b1[0] - b0[0]) < 0.3 && Math.abs(b1[1] - b0[1]) < 0.3, 'the row did not keep its top-left corner: ' + JSON.stringify(res.row));
+        need(Math.abs((b1[2] - b1[0]) / (b0[2] - b0[0]) - f) < 0.08, 'the row did not grow with the layer: ' + JSON.stringify(res.row));
+        need(T.hist.length === h0 + 1, 'the row scale made ' + (T.hist.length - h0) + ' undo steps'); }
+      res.plain = await run(false);
+      need(res.plain.size1 > res.plain.size0, 'the plain layer did not scale: ' + JSON.stringify(res.plain));
+      need(res.array.active, 'Ctrl T did not start Free transform on the arrayed layer');
+      need(res.array.size1 > res.array.size0, 'the arrayed layer did not scale: ' + JSON.stringify(res.array));
+      res.ok = true;
+    } else if (scene === 'stack') {
+      // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
+      // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;
+      // the Layer Style window still opens and keeps its own styles
+      const need = (ok, msg) => { if (!ok) throw new Error('stack: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'stack', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
+        { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      T.renderProps(); await wait(30);
+      const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack, pop = () => document.querySelector('.stk-pop:not(.stk-lib)');
+      const add = () => document.querySelector('#lyProps .stk-add');
+      const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      need(add(), 'Properties has no Add modifier button');
+      const pick = async name => { add().click(); await wait(30); const lib = document.querySelector('.stk-lib'); need(lib, 'the library did not open');
+        const t = [...lib.querySelectorAll('.stk-tile')].find(b => b.textContent === name); need(t, 'the library has no ' + name); t.click(); await wait(40); };
+      add().click(); await wait(30);
+      const shelves = [...document.querySelectorAll('.stk-lib .stk-shelf h5')].map(h => h.textContent);
+      need(['Edges & depth', 'Shadows', 'Glow & sheen', 'Fills', 'Surface', 'Colour & light', 'Brush'].every(s => shelves.includes(s)), 'shelves missing: ' + shelves);
+      const q = document.querySelector('.stk-lib-q'); q.value = 'halo'; q.dispatchEvent(new Event('input')); await wait(10);
+      need([...document.querySelectorAll('.stk-lib .stk-tile')].filter(t => !t.hidden).map(t => t.textContent).join() === 'Outer Glow', 'search for halo did not find only Outer Glow');
+      q.value = ''; esc(); await wait(10);
+      need(!document.querySelector('.stk-lib'), 'Esc did not close the library');
+      const h0 = T.hist.length;
+      await pick('Stroke');
+      need(stk().length === 1 && stk()[0].type === 'stroke', 'Stroke was not added to the stack');
+      need(T.hist.length === h0 + 1, 'adding made ' + (T.hist.length - h0) + ' undo steps');
+      need(pop() && !pop().hidden && pop().querySelector('b').textContent === 'Stroke', 'its controls did not open');
+      need(pop().querySelectorAll('.vfield, select').length >= 3, 'its controls are empty');
+      esc(); await wait(10);
+      need(pop().hidden, 'Esc did not close the controls');
+      await pick('Stroke');
+      need(stk().length === 2, 'a second Stroke was not added');
+      const names = [...document.querySelectorAll('#lyProps .stk-mod .stk-label')].map(e => e.textContent);
+      need(names.join() === 'Stroke 1,Stroke 2', 'cards: ' + names);
+      document.querySelector('#cv').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(10);
+      need(pop().hidden, 'a click on the canvas did not close the controls');
+      // each stroke goes round the result above it: the second (red) sits outside the first (black)
+      Object.assign(stk()[0], { size: 0.25, color: '#000000' }); Object.assign(stk()[1], { size: 0.25, color: '#ff0000' }); T.refresh();
+      const reds = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, k = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) n++; if (d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40) k++; } return [n, k, c.width]; };
+      const [r2, k2, w2] = reds();
+      need(r2 > 50 && k2 > 50, 'two strokes: red ' + r2 + ', black ' + k2);
+      stk()[1].on = false; T.refresh();
+      const [r1, , w1] = reds();
+      need(r1 === 0 && w1 <= w2, 'hiding the second stroke left red ' + r1 + ' / width ' + w1 + ' vs ' + w2);
+      stk()[1].on = true; T.refresh(); T.renderProps(); await wait(20);
+      // reorder by keys: Alt+Down on the first card
+      const first = document.querySelector('#lyProps .stk-card[data-i="0"] .stk-name');
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true })); await wait(20);
+      need(stk()[0].color === '#ff0000' && stk()[1].color === '#000000', 'Alt+Down did not move the card');
+      // saved and loaded back
+      const json = T.projectJSON();
+      need(/"stack":\[/.test(json), 'the stack is not in the project file');
+      await T.openProject(json); await wait(150);
+      need(stk().length === 2 && stk()[0].color === '#ff0000', 'the stack did not load back: ' + JSON.stringify(stk()));
+      // undo takes a modifier away
+      T.renderProps(); await wait(20);
+      const h1 = T.hist.length; await pick('Drop Shadow');
+      need(stk().length === 3 && T.hist.length === h1 + 1, 'Drop Shadow was not added as one step');
+      T.undo(); await wait(40); T.renderProps(); await wait(20);
+      need(stk().length === 2, 'undo did not take the Drop Shadow away');
+      need(!pop() || pop().hidden, 'the controls stayed open on a modifier that is gone');
+      // the Layer Style window is still there and keeps its own list
+      T.openFx({ kind: 'layer', layer: lay() }); await wait(40);
+      need($('#fxDlg').open && [...$('#fxDlg').querySelectorAll('.fxdlg-name')].some(b => b.textContent === 'Drop Shadow'), 'the Layer Style window did not open with its list');
+      T.closeFx(false); await wait(20);
+      need(stk().length === 2, 'the Layer Style window changed the stack');
+      // Typegen's own effects as modifiers, each over the result above it
+      const ink = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, r = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i] + d[i + 1] + d[i + 2] < 600) n++; if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) r++; } return [n, r]; };
+      T.renderProps(); await wait(20);
+      const [n0, red0] = ink();
+      await pick('Material'); await wait(40);
+      need(stk()[2].type === 'material' && stk()[2].m.type === 'chrome', 'Material was not added as chrome: ' + JSON.stringify(stk()[2]));
+      need(pop() && !pop().hidden && pop().querySelectorAll('.ly-matseg button').length > 5, 'the Material controls show no material choices');
+      need(![...pop().querySelectorAll('button')].some(b => /^More material/.test(b.title)), 'the Material controls send to the Material window');
+      T.refresh();
+      const [, red1] = ink();
+      need(red0 > 50 && red1 < red0 / 4, 'Material did not shade the strokes above it: red ' + red0 + ' -> ' + red1);
+      esc(); await wait(10);
+      await pick('Colour & blur'); await wait(30);
+      need(stk()[3].type === 'adj' && stk()[3].a.saturate === 120, 'Colour & blur was not added');
+      need(pop().querySelectorAll('.vfield').length >= 6, 'the Colour & blur controls are missing');
+      esc(); await wait(10);
+      await pick('Growth'); await wait(30);
+      need(stk()[4].type === 'growth' && stk()[4].g, 'Growth was not added');
+      need(![...pop().querySelectorAll('button')].some(b => /^Bake/.test(b.title)), 'the Growth controls offer Bake');
+      for (const p of Object.values(stk()[4].g.parts)) p.on = false;
+      stk()[4].g.parts.blades = { ...stk()[4].g.parts.blades, on: true }; stk()[4].color = '#00aa00'; T.refresh();
+      const greens = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] < 60) n++; return n; };
+      const g1 = greens();
+      need(g1 > 50, 'Growth grew no green blades: ' + g1);
+      const greensAt = sc => { const c = T.designPNG(sc), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] < 60) n++; return n; };
+      const g2 = greensAt(2);
+      need(g2 / g1 > 3.2 && g2 / g1 < 4.8, 'Growth changed with the size it was drawn at: ' + g1 + ' px at 1x, ' + g2 + ' px at 2x');
+      stk()[4].on = false; T.refresh();
+      need(greens() === 0, 'hiding Growth left its blades');
+      stk()[4].on = true; T.refresh();
+      const json2 = T.projectJSON();
+      await T.openProject(json2); await wait(150);
+      need(stk().map(s => s.type).join() === 'stroke,stroke,material,adj,growth', 'the stack did not load back: ' + stk().map(s => s.type));
+      need(stk()[2].m.type === 'chrome' && stk()[4].g.parts.blades.on && stk()[4].color === '#00aa00', 'the modifiers lost settings on load');
+      need(greens() > 50, 'after loading, Growth draws nothing');
+      // for the screenshot: the Add modifier menu open over the stack
+      T.renderProps(); await wait(20);
+      add().click(); await wait(60);
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 9 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+    } else if (scene === 'wild') {
+      // wildstyle pieces (app-wild.js, wildstyle.js): File › New wildstyle piece makes a box layer that paints; its settings
+      // survive a save and reopen; colours / parts / variation change it as one undo step each; a copy is its own; SVG out
+      const need = (ok, msg) => { if (!ok) throw new Error('wild: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'wild', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lw1', bg: '#ffffff', layers: [
+        { id: 'Lw1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(typeof menuItems === 'function' && menuItems('file').some(i => i && /wildstyle/i.test(i.label)), 'File has no New wildstyle piece');
+      const h0 = T.hist.length;
+      newWildLayer('NOSAK'); await wait(60);
+      const wl = () => T.font.design.layers.find(l => l.kind === 'wild');
+      need(wl() && wl().wild.text === 'NOSAK' && T.hist.length === h0 + 1, 'no wildstyle layer, or not one undo step');
+      const ink = () => { const g = $('#cv').getContext('2d'), d = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) n++; return n; };
+      T.refresh(); await wait(30);
+      res.inked = ink();
+      need(res.inked > 2000, 'the piece did not paint: ' + res.inked);
+      const id = wl().id;
+      wildSet(id, { palette: 'chrome' }); wildSet(id, { off: ['halo', 'swoosh'] }); wildSet(id, { seed: 42 });
+      need(wl().wild.palette === 'chrome' && wl().wild.off.length === 2 && wl().wild.seed === 42 && T.hist.length === h0 + 4, 'settings did not change as one undo step each');
+      const saved = T.serialize ? T.serialize() : null;
+      if (saved) {
+        await T.openProject(typeof saved === 'string' ? saved : JSON.stringify(saved)); await wait(100);
+        need(wl() && wl().wild.palette === 'chrome' && wl().wild.seed === 42 && wl().wild.off.includes('halo'), 'the project did not keep the piece: ' + JSON.stringify(wl() && wl().wild));
+      }
+      { // the painted piece stays inside its box (painted alone, offscreen, 1000 px wide, the box at (100, 100))
+        const l = wl(), K = 1000 / l.w, cv = document.createElement('canvas'); cv.width = 1200; cv.height = Math.ceil(l.h * K + 200);
+        const g = cv.getContext('2d'); g.setTransform(K, 0, 0, K, 100 - l.x * K, 100 - l.y * K); wildPaint(g, l);
+        const d = g.getImageData(0, 0, cv.width, cv.height).data;
+        let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+        for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        res.fit = { ink: [x0 - 100, y0 - 100, x1 - 100, y1 - 100], box: [0, 0, 1000, Math.round(l.h * K)] };
+        need(x0 >= 97 && y0 >= 97 && x1 <= 103 + 1000 && y1 <= 103 + l.h * K, 'the piece spills out of its box: ' + JSON.stringify(res.fit));
+      }
+      duplicateLayer(wl().id); await wait(20);
+      const both = T.font.design.layers.filter(l => l.kind === 'wild');
+      need(both.length === 2 && both[0].wild !== both[1].wild, 'the copy shares its settings');
+      const svg = wildSvg(both[0]);
+      need(/^<svg /.test(svg) && svg.length > 2000, 'no SVG');
+      res.ok = true;
+    } else if (scene === 'frame3d-match') {
+      // Photo match (app-frame3d-match.js, photomatch.js, gl3d.js shadows): a floor photo taken by a known camera; right-click
+      // the picture › Photo match makes a 3D frame over it; dragging pin 1 is one undo step; the pins put on the photo's
+      // rectangle find the camera again (height, fit); the cube stands on the floor; Move slides along it; the navigation
+      // can't move the matched camera; the floor catches a shadow (see-through black under the cube); the project keeps it
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-match: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'match', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lm1', bg: '#ffffff', layers: [
+        { id: 'Lm1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      // the photo: camera 1.6 m up, turned 20°, looking 28° down, focal 800 px; 0.5 m tiles, a 2 x 1.5 m mat in the middle
+      const PW = 960, PH = 640, F = 800, d = Math.PI / 180, yaw = 20 * d, tilt = 28 * d;
+      const fwd = [Math.cos(tilt) * Math.sin(yaw), Math.cos(tilt) * Math.cos(yaw), -Math.sin(tilt)], right = [Math.cos(yaw), -Math.sin(yaw), 0];
+      const up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]];
+      const eye = [-fwd[0] * 4, -fwd[1] * 4, 1.6];
+      const P = p => { const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = v[0] * fwd[0] + v[1] * fwd[1] + v[2] * fwd[2]; return z <= 0.05 ? null : [PW / 2 + F * (v[0] * right[0] + v[1] * right[1]) / z, PH / 2 - F * (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / z]; };
+      const photo = await new Promise(res2 => {
+        const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d');
+        g.fillStyle = '#9fb3c4'; g.fillRect(0, 0, PW, PH);
+        for (let i = -16; i < 16; i++) for (let j = -16; j < 16; j++) {
+          const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => P([a * 0.5, b * 0.5, 0]));
+          if (q.some(x => !x)) continue;
+          g.fillStyle = (i + j) & 1 ? '#c9b79c' : '#b8a586'; g.beginPath(); q.forEach((x, k) => k ? g.lineTo(...x) : g.moveTo(...x)); g.closePath(); g.fill();
+        }
+        const mat = [[-1, 0.75, 0], [1, 0.75, 0], [1, -0.75, 0], [-1, -0.75, 0]].map(P);
+        g.fillStyle = '#5b6f8a'; g.beginPath(); mat.forEach((x, k) => k ? g.lineTo(...x) : g.moveTo(...x)); g.closePath(); g.fill();
+        c.toBlob(b => res2(new File([b], 'floor.png', { type: 'image/png' })), 'image/png');
+      });
+      const truth = [[-1, 0.75, 0], [1, 0.75, 0], [1, -0.75, 0], [-1, -0.75, 0]].map(P).map(([x, y]) => [x / PW, y / PH]);
+      await T.addMediaFiles([photo], [0, 0]); await wait(200);
+      const pic = T.font.design.layers.find(l => l.kind === 'media');
+      need(pic, 'the photo did not arrive');
+      const item = pmPicItem(pic);
+      need(item && /Photo match/.test(item.label), 'the picture has no Photo match item');
+      const h0 = T.hist.length;
+      item.run(); await wait(120);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d');
+      need(fr() && F3D && F3D.id === fr().id, 'Photo match did not open a 3D frame');
+      const L = fr();
+      need(Math.abs(L.x - pic.x) < 1e-6 && Math.abs(L.w - pic.w) < 1e-6 && Math.abs(L.h - pic.h) < 1e-6, 'the frame does not cover the picture');
+      need(T.font.design.layers.indexOf(L) === T.font.design.layers.indexOf(pic) + 1, 'the frame is not just above the picture');
+      need(L.scene.match && L.scene.ground && L.scene.light.type === 'sun' && L.scene.background === null, 'the frame is not matched / grounded / sunlit / see-through');
+      need(T.layout.props.open && document.querySelector('#lyProps .f3p-sec[data-key="f3d-photo"] .ly-pbody'), 'Properties did not open on Photo match');
+      need(!document.querySelector('.f3d-side'), 'the old sidebar is still drawn inside the frame');
+      await wait(80);
+      need(F3D.pmSvg && F3D.pmSvg.querySelectorAll('circle').length >= 8, 'the pins are not shown');
+      // drag pin 1 onto the mat's first corner, by pointer, as by hand: one undo step
+      const el = F3D.el, r = el.getBoundingClientRect(), W = el.clientWidth, H = el.clientHeight;
+      const pe = (t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y, pointerId: 7 }));
+      const c0 = L.scene.match.corners[0].slice(), hd = T.hist.length;
+      pe('pointerdown', c0[0] * W, c0[1] * H); pe('pointermove', (c0[0] + truth[0][0]) / 2 * W, (c0[1] + truth[0][1]) / 2 * H); pe('pointermove', truth[0][0] * W, truth[0][1] * H); pe('pointerup', truth[0][0] * W, truth[0][1] * H); await wait(40);
+      const m = fr().scene.match;
+      need(Math.hypot(m.corners[0][0] - truth[0][0], m.corners[0][1] - truth[0][1]) < 0.003, 'pin 1 did not follow the pointer: ' + m.corners[0] + ' pinning ' + pmPinning() + ' hit ' + JSON.stringify(pmHit([c0[0] * W, c0[1] * H])) + ' size ' + W + 'x' + H);
+      need(T.hist.length === hd + 1, 'the pin drag made ' + (T.hist.length - hd) + ' undo steps');
+      // the other pins and the mat's size by data: the camera found again
+      m.corners = truth.map(p => p.slice()); m.W = 2; m.D = 1.5; m.lockD = true; pmApply(fr()); f3dChanged(false); await wait(40);
+      const S = pmSolve(fr()), v = TGPhotoMatch.view(S.r);
+      res.match = { err: +S.r.err.toFixed(2), height: +v.height.toFixed(3), tilt: +v.tilt.toFixed(2), fov: +v.fov.toFixed(2), trueFov: +(2 * Math.atan(PH / 2 / F) / d).toFixed(2) };
+      need(S.r.err < 1.5 && Math.abs(v.height - 1.6) < 0.05 && Math.abs(v.tilt - 28) < 1, 'the camera was not found again: ' + JSON.stringify(res.match));
+      // the cube (1 m) stands on the floor, inside the mat; the frame's camera puts the mat's corner on the pin
+      const cube = fr().scene.objects[0], cb = TGGL3D.bounds([cube]);
+      need(Math.abs(cb[0][2]) < 1e-6, 'the cube does not stand on the floor: ' + cb[0][2]);
+      const cam = TGCam3D.create({ ...fr().scene.camera, w: W, h: H }), s0 = TGCam3D.toScreen(cam, S.r.corners[0]);
+      need(Math.hypot(s0[0] / W - truth[0][0], s0[1] / H - truth[0][1]) < 0.004, 'the frame camera misses pin 1');
+      // navigation can't move the matched camera
+      const before = JSON.stringify(fr().scene.camera);
+      el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -120, clientX: r.left + W / 2, clientY: r.top + H / 2 })); await wait(40);
+      need(JSON.stringify(fr().scene.camera) === before, 'the wheel moved the matched camera');
+      // Move slides along the floor
+      const kk = (key, more = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || 'Key' + key.toUpperCase(), bubbles: true, cancelable: true, ...more }));
+      F3D.sel = new Set([cube.id]); F3D.active = cube.id;
+      const cs = TGCam3D.toScreen(F3D.cam, cube.pos);
+      F3D.last = [cs[0], cs[1]];
+      kk('g'); need(F3D.modal && F3D.modal.con && F3D.modal.con.plane && F3D.modal.con.axis === 'z', 'Move did not start on the floor');
+      el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + cs[0] + 40, clientY: r.top + cs[1] - 30, pointerId: 3 }));
+      const mv = fr().scene.objects[0].pos.slice();
+      kk('Enter', { code: 'Enter' }); await wait(20);
+      need(Math.hypot(mv[0] - cube.pos[0], mv[1] - cube.pos[1]) >= 0 && Math.abs(fr().scene.objects[0].pos[2] - 0.5) < 1e-6, 'Move left the floor: ' + fr().scene.objects[0].pos);
+      kk('z', { ctrlKey: true }); await wait(30);
+      // the floor catches a shadow: see-through black pixels in the frame's own picture (the photo is a layer under it)
+      const img = f3dImage(fr(), PW / fr().w, true);
+      need(img, 'the frame drew nothing');
+      const px = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+      let shadow = 0, solid = 0;
+      for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a > 250) solid++; else if (a > 25 && px[i] < 8 && px[i + 1] < 8 && px[i + 2] < 8) shadow++; }
+      res.pixels = { solid, shadow };
+      need(solid > 200 && shadow > 200, 'no cube or no shadow on the floor: ' + JSON.stringify(res.pixels));
+      // softness 0 vs 1 changes the shadow; no ground: no shadow pixels
+      fr().scene.ground = null; const img2 = f3dImage(fr(), PW / fr().w, true), px2 = img2.getContext('2d').getImageData(0, 0, img2.width, img2.height).data;
+      let sh2 = 0; for (let i = 0; i < px2.length; i += 4) if (px2[i + 3] > 25 && px2[i + 3] < 250) sh2++;
+      need(sh2 < shadow / 4, 'with no ground the shadow stayed: ' + sh2);
+      fr().scene.ground = { shadow: 0.6, contact: 0.6 }; T.refresh();
+      // the width from its value field in Properties: the camera refits, one undo step; back to 2 m
+      T.renderProps(); await wait(60);
+      const wf = document.querySelector('#lyProps input[title^="Width W"]'), hw = T.hist.length;
+      need(wf, 'Photo match has no width field');
+      wf.value = '3'; wf.dispatchEvent(new Event('input', { bubbles: true })); wf.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(fr().scene.match.W === 3 && T.hist.length === hw + 1 && Math.abs(pmSolve(fr()).r.W - 3) < 1e-6, 'the width field did not refit in one step');
+      fr().scene.match.W = 2; pmApply(fr()); f3dChanged(false);
+      // the pins stay on top of whatever the frame shows
+      const C1 = fr().scene.match.corners[1], top = document.elementFromPoint(r.left + C1[0] * W, r.top + C1[1] * H);
+      need(top && top.tagName === 'circle' && F3D.pmSvg.contains(top), 'pin 2 is covered: ' + (top && top.tagName));
+      // the light colours came from the picture (blue-grey sky, beige floor): not white
+      need(fr().scene.light.sky && fr().scene.light.sky !== '#ffffff' && fr().scene.light.color, 'the light colours were not read from the picture: ' + JSON.stringify(fr().scene.light));
+      // sun from a shadow: a 1 m post at (0.6, -0.4) whose shadow the sun at 120° around, 40° high would cast; three clicks
+      const sunD = [Math.cos(40 * d) * Math.cos(120 * d), Math.cos(40 * d) * Math.sin(120 * d), Math.sin(40 * d)], foot = [0.6, -0.4, 0], top3 = [0.6, -0.4, 1];
+      const tip = [top3[0] - sunD[0] / sunD[2], top3[1] - sunD[1] / sunD[2], 0];
+      pmSunStart();
+      need(F3D.pmSun, 'Sun from a shadow did not start');
+      for (const p of [foot, top3, tip]) { const q = TGCam3D.toScreen(F3D.cam, p); pe('pointermove', q[0], q[1]); pe('pointerdown', q[0], q[1]); pe('pointerup', q[0], q[1]); await wait(10); }
+      const LT = fr().scene.light;
+      res.sun = { az: LT.azimuth, el: LT.elevation };
+      need(!F3D.pmSun && Math.abs(LT.azimuth - 120) < 1 && Math.abs(LT.elevation - 40) < 1, 'the sun from a shadow is off: ' + JSON.stringify(res.sun));
+      // the magnifier shows while a pin is dragged, and goes on release
+      const c1 = fr().scene.match.corners[0];
+      pe('pointerdown', c1[0] * W, c1[1] * H); pe('pointermove', c1[0] * W + 2, c1[1] * H + 1);
+      need(F3D.pmLoupe && F3D.pmLoupe.style.display === 'block', 'no magnifier while dragging a pin');
+      pe('pointermove', c1[0] * W, c1[1] * H); pe('pointerup', c1[0] * W, c1[1] * H); await wait(20);
+      need(F3D.pmLoupe.style.display === 'none', 'the magnifier stayed after the drag');
+      kk('z', { ctrlKey: true }); await wait(20);
+      // a picture card (Images as Planes) casts a shadow only where the picture is: half see-through, about half the shadow
+      if (typeof f3dPlaneFiles === 'function') {
+        const card = see => new Promise(r2 => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, see ? 64 : 128, 128); c.toBlob(b => r2(new File([b], see ? 'half.png' : 'full.png', { type: 'image/png' })), 'image/png'); });
+        const shadowOf = async see => {
+          for (const o of fr().scene.objects) o.hidden = true;
+          await f3dPlaneFiles([await card(see)]); await wait(250);
+          const pl = fr().scene.objects[fr().scene.objects.length - 1];
+          pl.scale = [1.2, 1.2, 1.2]; pmToGround(pl, false); T.refresh(); await wait(250);
+          const im = f3dImage(fr(), PW / fr().w, true), q = im.getContext('2d').getImageData(0, 0, im.width, im.height).data;
+          let n = 0; for (let i = 0; i < q.length; i += 4) if (q[i + 3] > 25 && q[i + 3] < 250 && q[i] < 8 && q[i + 1] < 8 && q[i + 2] < 8) n++;
+          fr().scene.objects = fr().scene.objects.filter(o => o.id !== pl.id);
+          return n;
+        };
+        const full = await shadowOf(false), half = await shadowOf(true);
+        for (const o of fr().scene.objects) delete o.hidden;
+        res.cardShadow = { full, half };
+        need(full > 500 && half < full * 0.75 && half > full * 0.2, 'a half see-through card does not cast about half the shadow: ' + JSON.stringify(res.cardShadow));
+      }
+      // the project keeps it
+      const json = T.projectJSON();
+      await T.openProject(json); await wait(200);
+      const back = T.font.design.layers.find(l => l.kind === 'frame3d');
+      need(back && back.scene.match && back.scene.match.W === 2 && back.scene.ground && back.scene.light.soft != null, 'the project lost the match');
+      need(pmSolve(back) && pmSolve(back).r.err < 1.5, 'the reopened match does not solve');
+      // a photo uploaded onto a new frame: it goes just under the frame, the frame takes its shape, Photo match starts
+      newFrame3d(); await wait(60);
+      const nf = F3D && layerById(F3D.id);
+      need(nf && !nf.scene.match, 'no new frame to upload into');
+      need(await pmUpload(photo), 'the upload did not finish');
+      const upf = layerById(nf.id), ls2 = T.font.design.layers, under = ls2[ls2.indexOf(upf) - 1];
+      need(under && under.kind === 'media' && Math.abs(under.w - upf.w) < 1e-6 && Math.abs(upf.h / upf.w - PH / PW) < 1e-6, 'the photo is not under the frame in its shape');
+      need(upf.scene.match && F3D && F3D.id === upf.id && upf.scene.light.sky, 'Photo match did not start on the uploaded photo');
+      if (F3D) f3dLeave();
+      T.deleteLayer(upf.id); T.deleteLayer(under.id); await wait(40);
+      f3dEnter(back); await wait(60); F3D.sel = new Set([back.scene.objects[0].id]); F3D.active = back.scene.objects[0].id; f3dChanged(false); pmShowSection(); await wait(150);
+      res.ok = true;
+    } else if (scene === 'geonodes') {
+      // geometry nodes (geonodes.js): every one is in the live engine, a frozen engine built from source and the Add menu;
+      // each node card pictures it (ink, not blank); a brush made of them draws in the app; all thumbnails laid out for --shots
+      const need = (ok, msg) => { if (!ok) throw new Error('geonodes: ' + msg); };
+      const G = window.TGGeoNodes, types = Object.keys(G.DEFS), menu = BR.NODE_MENU.flatMap(r => r[1]);
+      need(types.length === 35, 'not 35 nodes: ' + types.length);
+      for (const t of types) need(BR.NODE_DEFS[t] && menu.includes(t), t + ' missing from the live engine or its menu');
+      const c = Locks.current(), frozen = Locks.engineFor(c.engine.id, c.data.id);
+      need(frozen && frozen !== BR && frozen.NODE_DEFS.geoEven === G.DEFS.geoEven, 'a frozen engine did not get the nodes');
+      const sheet = document.createElement('div');
+      sheet.style.cssText = 'position:fixed;inset:40px;z-index:99999;background:#1d1d1f;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:10px;font:11px sans-serif;color:#ddd';
+      for (const t of types) {
+        const cv = nodeUI._test.thumbPaint(t, {}, null), g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++;
+        need(n > 0.01 * cv.width * cv.height, t + ' has a blank thumbnail');
+        const cell = document.createElement('div'); cv.style.cssText = 'width:84px;height:56px;display:block;background:#2c2c2e';
+        cell.append(cv, document.createTextNode(G.DEFS[t].name)); sheet.append(cell);
+      }
+      const b = { id: 'geotest', name: 'Geo test', nodes: [{ id: 's', type: 'stroke', x: 0, y: 0, params: {} }, { id: 'a', type: 'geoStar', x: 0, y: 0, params: {} },
+        { id: 'f', type: 'geoFill', x: 0, y: 0, params: {} }, { id: 'k', type: 'geoBlock', x: 0, y: 0, params: {} }, { id: 'o', type: 'output', x: 0, y: 0, params: {} }],
+        links: [{ from: 's', to: 'a' }, { from: 'a', to: 'f' }, { from: 'f', to: 'k' }, { from: 'k', to: 'o' }] };
+      need(BR.sanitizeBrush(b).nodes.length === 5, 'sanitizeBrush dropped a geometry node');
+      const pts = []; for (let i = 0; i <= 20; i++) pts.push(100 + i * 20, 400 - 120 * Math.sin(i / 20 * Math.PI));
+      const ink = previewInk([{ w: 30, pts, s: 1, brush: b.id, seed: 7 }], [b]);
+      need(ink.length > 10, 'a geometry-node brush drew too little: ' + ink.length);
+      document.body.append(sheet);
+      res.ok = true;
+    } else if (scene === 'shapes') {
+      // shape layers (app-shapes.js, liveshape.js): U and the toolbar button pick the tool, which drags a box; four handles, each one
+      // undo step: Corners in = rounder (a stop, then a circle), Sides right = more, Tail out = speech bubble (back in: none), Hole out;
+      // a click on a handle opens the panel on its row, whose chips work; Esc closes; the project keeps it; SVG has it as a path
+      const need = (ok, msg) => { if (!ok) throw new Error('shapes: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'shapes', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ls1', bg: '#ffffff', layers: [
+        { id: 'Ls1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const cvs = $('#cv'), cr = cvs.getBoundingClientRect();
+      const ev = (type, x, y, more = {}) => cvs.dispatchEvent(new PointerEvent(type, { clientX: cr.left + x, clientY: cr.top + y, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 4, bubbles: true, cancelable: true, ...more }));
+      const dragOn = async (pts, more = {}) => { ev('pointerdown', pts[0][0], pts[0][1], more); for (const p of pts.slice(1)) { ev('pointermove', p[0], p[1], more); await wait(5); } const z = pts[pts.length - 1]; ev('pointerup', z[0], z[1], more); await wait(30); };
+      const line = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+      // the tool: U in design mode; a dragged box with Shift is square
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', bubbles: true })); await wait(20);
+      need(T.tool === 'shapes', 'U did not pick the Shape layer tool: ' + T.tool);
+      T.setTool('move'); const btn = $('#toolbar [data-tool="shapes"]');
+      need(btn && btn.offsetWidth > 0 && btn.querySelector('svg'), 'the toolbar has no Shape layer button'); btn.click(); await wait(10);
+      need(T.tool === 'shapes' && btn.classList.contains('on'), 'the toolbar button did not pick the Shape layer tool');
+      const h0 = T.hist.length;
+      await dragOn(line([300, 250], [430, 360]), { shiftKey: true });
+      const sh = () => T.font.design.layers.find(l => l.kind === 'shape');
+      need(sh(), 'dragging a box made no shape layer');
+      need(Math.abs(sh().w - sh().h) < 1e-6 && Math.abs(sh().w * T.view.z - 130) < 2, 'Shift did not make a 130 px square: ' + sh().w * T.view.z + ' x ' + sh().h * T.view.z);
+      need(T.hist.length === h0 + 1 && shpTarget() === sh(), 'a new shape is not one undo step, or not selected with its dot');
+      const hs = () => shpHandles(sh()), cen = () => { const l = sh(); return [T.view.x + (l.x + l.w / 2) * T.view.z, T.view.y + (l.y + l.h / 2) * T.view.z]; };
+      need(['corners', 'sides', 'tail', 'hole'].every(id => hs()[id]), 'a shape does not have its four handles');
+      const R = () => Math.max(shpGeom(sh()).dot.r * T.view.z, 30), inward = px => { const d = hs().corners, c = cen(), l = Math.hypot(d[0] - c[0], d[1] - c[1]); return [d[0] + (c[0] - d[0]) / l * px, d[1] + (c[1] - d[1]) / l * px]; };
+      // Corners: in = rounder, into a stop, one undo step; all the way in: a circle
+      let h = T.hist.length;
+      await dragOn(line(hs().corners, inward(0.7 * 0.5 * R())));
+      res.round = sh().shape.v;
+      need(TGLiveShape.STOPS.v.includes(sh().shape.v) && sh().shape.v < 0, 'Corners in did not stop at a rounder stop: ' + sh().shape.v);
+      need(T.hist.length === h + 1, 'the drag made ' + (T.hist.length - h) + ' undo steps');
+      await dragOn(line(hs().corners, inward(200)));
+      need(sh().shape.v === -1.3 && shpName(sh()) === 'Circle', 'Corners all the way in is not a circle: ' + sh().shape.v + ' ' + shpName(sh()));
+      // Sides: two steps right = two more sides
+      { const q = hs().sides; await dragOn(line(q, [q[0] + 2 * SHP_STEP, q[1]])); }
+      need(sh().shape.n === 6, 'Sides two steps right did not give 6: ' + sh().shape.n);
+      // Tail: drag out = a speech bubble; dragged back inside = none
+      sh().shape = { ...sh().shape, n: 4, v: -0.5 };
+      { const c = cen(); await dragOn(line(hs().tail, [c[0] - 30, c[1] + 140])); }
+      need(sh().shape.tail && shpName(sh()) === 'Speech bubble', 'the Tail handle gave no speech bubble: ' + shpName(sh()));
+      { const c = cen(); await dragOn(line(hs().tail, [c[0] + 5, c[1] + 10])); }
+      need(!sh().shape.tail, 'letting go of the tail inside the shape kept it');
+      // Hole: from the middle out a third of the way: a thick hole
+      { const c = cen(), d = hs().corners, a = Math.atan2(d[1] - c[1], d[0] - c[0]), g = shpGeom(sh()), rr = TGLiveShape.rayHit(g.cs.body, [g.b.cx, g.b.cy], a) * T.view.z;
+        await dragOn(line(hs().hole, [c[0] + Math.cos(a) * rr * 0.36, c[1] + Math.sin(a) * rr * 0.36])); }
+      need(sh().shape.hole === 0.35, 'the Hole handle did not make a thick hole: ' + sh().shape.hole);
+      // a click on a handle: the panel on its row; its chips work; Esc closes
+      { const q = hs().hole; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
+      const P = $('#shpPanel');
+      need(P && P.classList.contains('show') && P.querySelector('.sp-row.hot').dataset.c === 'hole', 'a click on the Hole handle did not open the panel on Hole');
+      need(P.querySelectorAll('.sp-row .sp-ic svg').length === 7, 'the panel rows have no icons');
+      need(P.querySelectorAll('[data-r="presets"] button canvas').length === TGLiveShape.PRESETS.length, 'the panel has no ready-made shapes');
+      need(getComputedStyle(P).backdropFilter.includes('blur'), 'the panel is not frosted glass');
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="presets"] button')].find(b => b.title === 'Flower').click(); await wait(20);
+      need(shpName(sh()) === 'Flower' && T.hist.length === h + 1, 'the Flower preset gave ' + shpName(sh()));
+      [...P.querySelectorAll('[data-r="cE"] button')].find(b => b.textContent === 'Zigzag').click(); await wait(20);
+      need(shpName(sh()) === 'Seal', 'Edge Zigzag on a circle is not a seal: ' + shpName(sh()));
+      T.undo(); T.undo(); await wait(20);
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="cH"] button')].find(b => b.textContent === 'None').click();
+      [...P.querySelectorAll('[data-r="cO"] button')].find(b => b.textContent === 'Medium').click(); await wait(20);
+      need(sh().shape.hole === 0 && sh().shape.notch === 0.4 && T.hist.length === h + 2, 'the Hole None / Notch Medium chips did not work, one undo step each');
+      { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); await wait(30); }
+      need(P.classList.contains('show') && P.querySelector('.sp-row.hot').dataset.c === 'corners', 'a click on Corners did not move the panel to its row');
+      h = T.hist.length;
+      [...P.querySelectorAll('[data-r="cV"] button')].find(b => b.textContent === 'Star').click(); await wait(20);
+      need(sh().shape.v === 0.38 && T.hist.length === h + 1, 'the Star chip did not make a star in one undo step');
+      need(P.querySelector('[data-r="name"]').textContent === shpName(sh()), 'the panel does not name the shape');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
+      need(!P.classList.contains('show'), 'Esc did not close the panel');
+      T.undo(); await wait(20);
+      need(sh().shape.v === -0.5, 'Ctrl Z did not take the star back: ' + sh().shape.v);
+      res.name = shpName(sh());
+      const again = JSON.parse(T.serialize()), ls = again.design.layers.find(l => l.kind === 'shape');
+      need(ls && ls.shape && ls.shape.notch === 0.4 && ls.color, 'the project does not keep the shape');
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      need(sh() && sh().shape.notch === 0.4, 'loading lost the shape');
+      need(svgVector(sh()) && /^M[\d.\- L]+Z$/.test(svgD(sh())), 'SVG does not write the shape as a path');
+      const png = T.designPNG(1), px = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let ink = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200 && px[i] > 200 && px[i + 1] < 140) ink++;
+      need(ink > 2000, 'the shape is not in the picture: ' + ink + ' orange pixels');
+      // for the screenshot: a hole back on, the panel open on Corners, the Sides handle hovered
+      T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5], edge: 'wave', ea: 0.45, ec: 14 }; await wait(20);
+      { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); const r = hs().sides; ev('pointermove', r[0], r[1], { buttons: 0 }); await wait(40); }
+      res.pixels = ink;
+    } else if (scene === 'frame3d') {
+      // 3D frames (app-frame3d.js, gl3d.js, cam3d.js): File › New 3D frame, drawn by WebGL into its box, working inside it
+      // (Shift A, G / R / S with an axis and a typed number, X, undo), its keys kept from the design, the camera saved, Esc
+      // leaves, double-click enters, the project keeps it, PNG export draws it
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'frame3d', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lf1', bg: '#ffffff', layers: [
+        { id: 'Lf1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      const h0 = T.hist.length;
+      const item = T.menuItems('file').find(i => i && i.label === 'New 3D frame');
+      need(item, 'File has no New 3D frame'); item.run(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), objs = () => fr().scene.objects;
+      need(fr() && objs().length === 1 && objs()[0].type === 'cube', 'the new frame does not hold the default cube');
+      need(T.hist.length === h0 + 1, 'a new frame made ' + (T.hist.length - h0) + ' undo steps');
+      need(F3D && F3D.id === fr().id && document.activeElement === F3D.el, 'the new frame did not open for work');
+      const el = F3D.el, r = el.getBoundingClientRect();
+      need(r.width > 100 && r.height > 60, 'the frame overlay has no size: ' + r.width + 'x' + r.height);
+      // as by hand, with real clicks (pointer down, up, then the click that blurs a clicked control: app-ui.js): the start cube
+      // comes selected; with nothing selected G says so; a click on the cube selects it, G moves it with the pointer and a
+      // click confirms. Key modes: 3D keys while the frame is pointed at or clicked, Design keys when the pointer leaves;
+      // Ctrl Space or the chip flips them; clicks on panels keep the frame open; keys never depend on the focus
+      need(F3D.sel.size === 1 && F3D.sel.has(objs()[0].id) && F3D.active === objs()[0].id, 'the start cube is not selected');
+      need(TGCam3D.keyMode() === '3d' && F3D.chip.textContent === '3D keys', 'a new frame does not start in 3D keys');
+      const cubeId = objs()[0].id, kk = (key, more = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || 'Key' + key.toUpperCase(), bubbles: true, cancelable: true, ...more }));
+      kk('a', { altKey: true });
+      kk('g');
+      need(!F3D.modal && /Nothing selected/.test(F3D.text.textContent), 'G with nothing selected gave no word: ' + F3D.text.textContent);
+      const c0 = TGCam3D.toScreen(F3D.cam, [0, 0, 0]), ptr = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, clientX: r.left + x, clientY: r.top + y, pointerId: 3 }));
+      const realClick = (x, y) => { ptr('pointerdown', x, y); ptr('pointerup', x, y); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: r.left + x, clientY: r.top + y })); };
+      realClick(c0[0], c0[1]); await wait(20);
+      need(F3D.sel.has(cubeId) && F3D.active === cubeId, 'a click on the cube did not select it');
+      res.focusAfterClick = document.activeElement === el ? 'frame' : (document.activeElement.id || document.activeElement.tagName);
+      const hg = T.hist.length;
+      kk('g'); need(F3D.modal && F3D.modal.kind === 'move', 'G after a real click did not start a move (focus: ' + res.focusAfterClick + ')');
+      ptr('pointermove', c0[0] + 30, c0[1]);
+      const moved = objs()[0].pos.slice();
+      need(Math.hypot(...moved) > 0.1, 'the cube did not follow the pointer');
+      realClick(c0[0] + 30, c0[1]); await wait(20);
+      need(!F3D.modal && T.hist.length === hg + 1 && objs()[0].pos.every((v, i) => Math.abs(v - moved[i]) < 1e-9), 'a click did not confirm the move as one undo step');
+      kk('z', { ctrlKey: true }); await wait(30);
+      need(T.hist.length === hg && objs()[0].pos.every(v => Math.abs(v) < 1e-9), 'Ctrl Z did not take the move back');
+      // Ctrl Space: Design keys, so B reaches the design; the frame stays open; Ctrl Space again: 3D keys
+      const space = () => kk(' ', { code: 'Space', ctrlKey: true });
+      space(); await wait(10);
+      need(TGCam3D.keyMode() === 'design' && F3D.chip.textContent === 'Design keys', 'Ctrl Space did not switch to Design keys');
+      kk('b'); await wait(10);
+      need(T.tool === 'brush' && F3D, 'in Design keys B did not reach the design, or the frame closed: ' + T.tool);
+      T.setTool('move');
+      kk('g'); need(!F3D.modal, 'in Design keys G still went to the frame');
+      space(); await wait(10);
+      need(TGCam3D.keyMode() === '3d', 'Ctrl Space did not switch back to 3D keys');
+      // the chip flips too; the pointer leaving gives Design keys, coming back 3D keys
+      F3D.chip.click(); need(TGCam3D.keyMode() === 'design' && F3D, 'the chip did not switch, or closed the frame');
+      el.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.left + 5, clientY: r.top + 5 }));
+      need(TGCam3D.keyMode() === '3d', 'pointing at the frame did not give 3D keys');
+      el.dispatchEvent(new PointerEvent('pointerleave', { clientX: r.left - 5, clientY: r.top - 5 }));
+      need(TGCam3D.keyMode() === 'design', 'the pointer leaving did not give Design keys');
+      $('#layerList .ly-row').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      need(F3D, 'a click on the Layers panel closed the frame');
+      el.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.left + 5, clientY: r.top + 5 }));
+      need(TGCam3D.keyMode() === '3d', 'coming back did not give 3D keys');
+      const k = (key, more = {}) => { el.dispatchEvent(new KeyboardEvent('keydown', { key, code: more.code || (key.length === 1 ? (/[0-9]/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase()) : key), bubbles: true, cancelable: true, ...more })); };
+      const toolBefore = T.tool;
+      k('b'); k('v'); k('p'); await wait(20);
+      need(T.tool === toolBefore, 'a design key reached the design from inside the frame: ' + T.tool);
+      k('A', { shiftKey: true, code: 'KeyA' }); await wait(30);
+      const sph = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].find(b => /UV Sphere/.test(b.textContent));
+      need(sph, 'Shift A did not open the add menu'); sph.click(); await wait(40);
+      need(objs().length === 2 && objs()[1].type === 'sphere' && F3D.sel.has(objs()[1].id), 'the sphere was not added and selected');
+      need(T.hist.length === h0 + 2, 'adding made more than one undo step');
+      el.focus();
+      k('g'); k('x'); k('2'); k('Enter'); await wait(20);
+      const sp = () => objs().find(o => o.type === 'sphere');
+      need(Math.abs(sp().pos[0] - 2) < 1e-9 && Math.abs(sp().pos[1]) < 1e-9 && Math.abs(sp().pos[2]) < 1e-9, 'G X 2 put the sphere at ' + sp().pos);
+      need(T.hist.length === h0 + 3, 'the move made ' + (T.hist.length - h0 - 2) + ' undo steps');
+      k('z', { ctrlKey: true }); await wait(40);
+      need(F3D && Math.abs(sp().pos[0]) < 1e-9, 'Ctrl Z inside the frame did not undo the move');
+      k('r'); k('z'); k('9'); k('0'); k('Enter'); await wait(20);
+      const q = sp().rot, ang = 2 * Math.acos(Math.min(1, Math.abs(q[3]))) * 180 / Math.PI;
+      need(Math.abs(ang - 90) < 1e-6 && Math.abs(q[0]) < 1e-9 && Math.abs(q[1]) < 1e-9, 'R Z 90 gave ' + q);
+      k('s'); k('3'); k('Enter'); await wait(20);
+      need(sp().scale.every(v => Math.abs(v - 3) < 1e-9), 'S 3 gave ' + sp().scale);
+      k('s'); k('5'); k('Escape'); await wait(20);
+      need(F3D && sp().scale.every(v => Math.abs(v - 3) < 1e-9), 'Esc during a scale did not put it back, or left the frame');
+      const hc = T.hist.length, d0 = fr().scene.camera.dist;
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, clientX: r.left + 50, clientY: r.top + 50 }));
+      await wait(20);
+      need(Math.abs(fr().scene.camera.dist / d0 - 1.2) < 1e-9, 'the wheel did not zoom the frame camera');
+      k('7', { code: 'Numpad7', location: 3 }); await wait(400);
+      need(T.hist.length === hc, 'navigating made undo steps');
+      k('x'); await wait(20);
+      need(objs().length === 1, 'X did not delete the sphere');
+      // full screen, locked (the icon above the frame): the frame fills the view and stays fitted; unlock or leave restores the view
+      const v0 = { x: T.view.x, y: T.view.y, z: T.view.z }, hf = T.hist.length;
+      const fb = F3D.fitBtn.getBoundingClientRect(), er = F3D.el.getBoundingClientRect();
+      need(fb.width > 0 && fb.bottom <= er.top + 1 && fb.right > er.right - 30, 'the full-screen icon is not above the frame’s top-right corner');
+      F3D.fitBtn.click(); await wait(60);
+      need(F3D && F3D.fit && F3D.fitBtn.getAttribute('aria-pressed') === 'true', 'the full-screen icon did not lock the frame to the view');
+      const fitted = () => { const q = F3D.el.getBoundingClientRect(), c = cv.getBoundingClientRect(), F = f3dFullBox(), s = f3dShot(), v = f3dFitView(fr());
+        if (Math.abs(q.left - c.left - F.x) > 1 || Math.abs(q.top - c.top - F.y) > 1 || Math.abs(q.width - F.w) > 1 || Math.abs(q.height - F.h) > 1) return -1;
+        return s.w / (fr().w * v.z); };
+      need(Math.abs(fitted() - 1) < 0.01, 'the fitted frame does not fill the view: ' + fitted());
+      const tb = $('#toolbar').getBoundingClientRect(), er2 = F3D.el.getBoundingClientRect(), s2 = f3dShot();
+      need(s2.x <= 0.5 && s2.y <= 0.5 && s2.x + s2.w >= er2.width - 0.5 && s2.y + s2.h >= er2.height - 0.5, 'the shot does not cover the viewport: ' + JSON.stringify(s2));
+      need(getComputedStyle($('#toolbar')).visibility === 'hidden', 'the design tools still float over the full-screen viewport');
+      if (!fr().scene.inCam) { k('0', { code: 'Numpad0', location: 3 }); await wait(500); }
+      const step = () => { cancelAnimationFrame(F3D.raf); f3dLoop(); };      // (one turn of the frame's loop: animation frames hardly run on the harness's virtual time)
+      step();
+      need(fr().scene.inCam && Math.abs(F3D.cam.zoom - Math.max(s2.w, s2.h) / Math.max(F3D.cam.w, F3D.cam.h)) < 1e-3, 'the camera view is not zoomed to the shot: ' + F3D.cam.zoom);
+      { const vd = F3D.vp.getContext('2d').getImageData(2, Math.round(F3D.vp.height / 2), 1, 1).data; need(vd[3] === 255, 'the viewport does not reach its left edge: ' + [...vd]); }
+      T.view.z *= 0.5; T.view.x += 200; step(); await wait(30);
+      need(Math.abs(fitted() - 1) < 0.01, 'the lock did not hold the fit after a zoom / pan: ' + fitted());
+      need(T.hist.length === hf, 'fitting made undo steps');
+      F3D.fitBtn.click(); await wait(30);
+      need(!F3D.fit && Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.x - v0.x) < 1e-6, 'unlocking did not put the view back');
+      F3D.fitBtn.click(); await wait(30);
+      need(F3D.fit, 'the icon did not lock again');
+      k('Escape'); await wait(30);
+      need(Math.abs(T.view.z - v0.z) < 1e-9 && Math.abs(T.view.y - v0.y) < 1e-6, 'leaving a locked frame did not put the view back');
+      need(!F3D && !document.querySelector('.f3d-edit'), 'Esc did not leave the frame'); need(getComputedStyle($('#toolbar')).visibility !== 'hidden', 'the tools did not come back after leaving');
+      const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 60 && d[i] < 245 && Math.abs(d[i] - d[i + 2]) < 30) lit++;
+      need(lit > 500, 'the frame draws no cube into the picture: ' + lit + ' grey pixels');
+      res.pixels = lit;
+      const b = fr(), sx = T.view.x + (b.x + b.w / 2) * T.view.z, sy = T.view.y + (b.y + b.h / 2) * T.view.z, cr = $('#cv').getBoundingClientRect();
+      $('#cv').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: cr.left + sx, clientY: cr.top + sy }));
+      await wait(40);
+      need(F3D && F3D.id === fr().id, 'double-click on the frame did not enter it');
+      f3dLeave();
+      const again = JSON.parse(T.serialize()), lf = again.design.layers.find(l => l.kind === 'frame3d');
+      need(lf && lf.scene.objects.length === 1 && lf.scene.camera && Math.abs(lf.scene.camera.dist / d0 - 1.2) < 1e-9, 'the project does not keep the frame and its camera');
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      need(fr() && objs()[0].type === 'cube' && fr().scene.camera.dist > 0, 'loading lost the frame');
+      res.objects = objs().length; res.view = fr().scene.camera.ortho ? 'ortho' : 'persp';
+      // the 3D frame tool: hold the artboard icon, pick 3D frame, drag a box; a click makes the default 480 x 320
+      f3dLeave(); T.setTool('move'); await wait(20);
+      const slot = $('#toolbar [data-slot="frame"]');
+      need(slot && slot.innerHTML.includes('M4.5 1.5v13'), 'the toolbar has no artboard slot');
+      slot.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); await wait(450);
+      const items = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].map(b => b.textContent.trim());
+      need(items.some(t => /^Artboard/.test(t)) && items.some(t => /^3D frame/.test(t)), 'holding the artboard icon shows ' + items);
+      [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].find(b => /^3D frame/.test(b.textContent.trim())).click();
+      slot.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); await wait(20);
+      need(T.tool === 'frame3d', 'picking 3D frame did not take the tool: ' + T.tool);
+      need(slot.innerHTML.includes('M8 1.8l5.5'), 'the slot does not show the 3D frame icon');
+      const n0 = T.font.design.layers.filter(l => l.kind === 'frame3d').length, cvr = $('#cv').getBoundingClientRect();
+      const at = (u, v) => [cvr.left + T.view.x + u * T.view.z, cvr.top + T.view.y + v * T.view.z];
+      const pe = (type, xy) => $('#cv').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: xy[0], clientY: xy[1], pointerId: 1 }));
+      pe('pointerdown', at(40, 10)); pe('pointermove', at(46, 13)); pe('pointermove', at(52, 18)); pe('pointerup', at(52, 18)); await wait(60);
+      const drawn = T.font.design.layers.filter(l => l.kind === 'frame3d');
+      need(drawn.length === n0 + 1, 'dragging with the 3D frame tool made ' + (drawn.length - n0) + ' frames');
+      const nf = drawn[drawn.length - 1];
+      need(Math.abs(nf.x - 40) < 1e-6 && Math.abs(nf.y - 10) < 1e-6 && Math.abs(nf.w - 12) < 1e-6 && Math.abs(nf.h - 8) < 1e-6, 'the frame is not the dragged box: ' + [nf.x, nf.y, nf.w, nf.h]);
+      need(F3D && F3D.id === nf.id, 'the drawn frame did not open for work');
+      f3dLeave(); T.setTool('frame3d');
+      pe('pointerdown', at(-30, -30)); pe('pointerup', at(-30, -30)); await wait(60);
+      const clicked = T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
+      need(clicked.id !== nf.id && Math.abs(clicked.w * T.view.z - Math.min(480, cw * 0.5)) < 1e-6 && Math.abs(clicked.x + clicked.w / 2 + 30) < 1e-6, 'a click did not make the default frame there');
+      f3dLeave();
+      f3dEnter(fr()); await wait(30);
+      for (const t of ['sphere', 'torus', 'cone']) f3dAdd(t);
+      const os = objs(); os[1].pos = [3, 0, 0]; os[2].pos = [-3, 0, 0]; os[3].pos = [0, 3, 0]; os[3].color = '#ff7a3d'; T.refresh(); await wait(60);
+      res.ok = true;
+    } else if (scene === 'mode3d') {
+      // the 3D mode (app-mode3d.js): its own scene (font.scene3d), shown full-window through the frame code; Place in
+      // design / Open in 3D mode as copies. Parts: A the scene in the project, B the host, C the mode, D controls, E copies
+      const need = (ok, msg) => { if (!ok) throw new Error('mode3d: ' + msg); };
+      const base = { app: 'typegen', version: 1, name: 'm3d', brushes: T.font.brushes, brushVersion: 40, glyphs: {}, design: { active: null, bg: '#ffffff', layers: [] } };
+      await T.openProject(JSON.stringify({ ...base, mode: 'design' })); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      // part A: the scene in the project
+      need(T.font.scene3d && T.font.scene3d.objects.length === 1 && T.font.scene3d.objects[0].type === 'cube', 'a project without scene3d did not get the start cube');
+      need(T.font.scene3d.inCam === false, 'the mode scene starts looking through the camera');
+      const sc = { objects: [{ id: 'oA', type: 'sphere', name: 'Ball', pos: [1, 2, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#ff0000' }], camera: f3dCamDefault(), inCam: false, background: null };
+      await T.openProject(JSON.stringify({ ...base, mode: '3d', scene3d: sc })); await wait(300);
+      need(T.font.mode === '3d', 'mode 3d not kept on load');
+      need(T.font.scene3d.objects[0].id === 'oA' && T.font.scene3d.objects[0].pos[1] === 2, 'scene3d not loaded');
+      const round = JSON.parse(T.serialize());
+      need(round.scene3d && round.scene3d.objects[0].name === 'Ball' && round.mode === '3d', 'scene3d / mode not saved');
+      need(f3dPlaneIds({ layers: [] }, { objects: [{ image: { id: 'm1' } }] }).includes('m1'), 'f3dPlaneIds ignores scene3d');
+      // part B: the host (the frame code on the mode's scene)
+      m3dEnter(); await wait(120);
+      need(m3dOn() && F3D.fit && F3D.el.isConnected, 'the mode scene was not entered full-window');
+      need(f3dLayer().scene === T.font.scene3d, 'f3dLayer is not the mode scene');
+      const vr = F3D.el.getBoundingClientRect(), cr = cv.getBoundingClientRect();
+      need(vr.width > cr.width * 0.6 && vr.height > cr.height * 0.6, 'the viewport does not fill the canvas: ' + [vr.width, vr.height, cr.width, cr.height]);
+      need(TGCam3D.keyMode() === '3d', 'keys do not go to the 3D view in the mode');
+      const kd = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? 'Key' + k.toUpperCase() : k), bubbles: true, cancelable: true, ...more }));
+      kd('Escape'); await wait(30);
+      need(m3dOn(), 'Esc left the mode scene');
+      cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: cr.left + 5, clientY: cr.top + 5 })); await wait(30);
+      need(m3dOn(), 'a canvas click left the mode scene');
+      need(!T.drag, 'a canvas click in the mode started a design drag');
+      need(!F3D.tag.isConnected || F3D.tag.style.display === 'none', 'the frame label shows in the mode');
+      need(!F3D.fitBtn.isConnected || F3D.fitBtn.style.display === 'none', 'the full-screen icon shows in the mode');
+      // Review Focus 1: add, then undo inside the mode
+      const n0 = T.font.scene3d.objects.length; f3dAdd('cube'); await wait(30);
+      need(T.font.scene3d.objects.length === n0 + 1 && F3D.active, 'Shift A add did not reach the mode scene');
+      const added = F3D.active;
+      kd('z', { ctrlKey: true }); await wait(80);
+      need(T.font.scene3d.objects.length === n0 && m3dOn() && !F3D.sel.has(added) && F3D.active !== added, 'undo did not restore the scene / keep the mode / drop the selection: ' + T.font.scene3d.objects.length);
+      need(f3dLayer().scene === T.font.scene3d, 'after undo f3dLayer is not the new mode scene');
+      // part C: the mode
+      setMode('design'); await wait(80);
+      need(!F3D && !document.body.classList.contains('mode3d'), 'leaving the mode left the scene open');
+      const b3 = document.querySelector('#modeSeg button[data-mode="3d"]');
+      need(b3 && /3D/.test(b3.title), 'no 3D mode button');
+      b3.click(); await wait(150);
+      need(T.font.mode === '3d' && m3dOn() && document.body.classList.contains('mode3d') && b3.classList.contains('on'), 'the 3D button did not enter the mode');
+      need(!layout.layers.open && layout.props.open, 'the mode does not show Properties alone');
+      { const pp = document.querySelectorAll('#lyProps .ly-sec2'), f3 = document.querySelectorAll('#lyProps .f3p-sec'); need(f3.length > 0 && pp.length === f3.length, 'Properties does not show only the scene’s sections: ' + pp.length + ' / ' + f3.length); }
+      need(getComputedStyle($('#toolbar')).visibility === 'hidden', 'the design toolbar shows in the mode');
+      // Review Focus 2: switching mode mid-move cancels it
+      const o0 = T.font.scene3d.objects[0]; F3D.sel = new Set([o0.id]); F3D.active = o0.id;
+      const p0 = JSON.stringify(o0.pos);
+      kd('g'); await wait(20);
+      need(F3D.modal, 'G did not start a move');
+      setMode('design'); await wait(80);
+      need(!F3D && JSON.stringify(T.font.scene3d.objects[0].pos) === p0, 'switching mode mid-move left it half-applied');
+      // Review Focus 3: a project saved in the mode opens in it (the boot path)
+      setMode('3d'); await wait(120);
+      const saved3 = T.serialize(); setMode('design'); await wait(80);
+      await T.openProject(saved3); await wait(200);
+      need(T.font.mode === '3d' && m3dOn(), 'a project saved in the mode did not open in it');
+      await wait(150);
+      const shown = s => { const e = document.querySelector(s); return !!(e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden'); };
+      need(shown('#p-props') && document.querySelectorAll('#lyProps .f3p-sec').length > 0, 'Properties is not shown after opening a project in the mode: ' + JSON.stringify({ open: layout.props.open, empty: emptyPanels.has('props'), w: document.querySelector('#p-props').offsetWidth, vis: getComputedStyle(document.querySelector('#p-props')).visibility, disp: getComputedStyle(document.querySelector('#p-props')).display, secs: document.querySelectorAll('#lyProps .f3p-sec').length, win: typeof winMode !== 'undefined' && winMode }));
+      need(document.querySelector('#lyProps [data-key="f3d-list"]') && !/null/.test(lyProps.textContent), 'Properties lacks the object list or shows null: ' + lyProps.textContent.slice(0, 120));
+      need(Math.abs(F3D.el.getBoundingClientRect().top - $('#optBar').getBoundingClientRect().bottom) < 3, 'the 3D view does not start right under the options bar (its menus): ' + Math.round(F3D.el.getBoundingClientRect().top));
+      need([...$('#optBar').children].every(c => c.classList.contains('f3d-bar') || !c.offsetWidth) && !shown('#zoomBtn') && !shown('#glyphChip'), 'font chrome shows in the mode: ' + [...$('#optBar').children].filter(c => c.offsetWidth && !c.classList.contains('f3d-bar')).map(c => c.id || c.className).concat(['#zoomBtn', '#glyphChip'].filter(shown)));
+      need(!/glyph|U[+]0/.test(statusEl.textContent) && /3D/.test(statusEl.textContent), 'the status bar does not talk about the 3D scene: ' + statusEl.textContent);
+      // part D: app-wide controls in the mode
+      need(m3dOn(), 'part D starts outside the mode');
+      const labels = m => (menuItems(m) || []).filter(i => i && i !== 'sep').map(i => i.label);
+      const fileL = labels('file'), editL = labels('edit'), viewL = labels('view');
+      need(!fileL.some(s => /New 3D frame|New wildstyle|Place image|Export SVG|Export JPEG|font|glyph|Trace/i.test(s)), 'design / font rows in the File menu: ' + fileL);
+      need(fileL.includes('Export PNG') && fileL.some(s => /\.glb/.test(s)) && fileL.includes('Open project…') && fileL.includes('Save project'), 'the File menu lacks the mode’s rows: ' + fileL);
+      need(!editL.some(s => /Scale design|transform|glyph|character/i.test(s)) && editL.includes('Undo'), 'design / font rows in the Edit menu: ' + editL);
+      need(!viewL.some(s => /Zoom|rulers|grid|reference|artboards/i.test(s)), 'design / font rows in the View menu: ' + viewL);
+      need($('#exportBtn').title === 'Export' && $('#exportBtn').dataset.label === 'Export', 'the Export button does not say Export: ' + $('#exportBtn').title);
+      { const c = m3dPicture(1), W = F3D.el.clientWidth, H = F3D.el.clientHeight;
+        need(c && c.width === W && c.height === H, 'the 3D picture is not the view’s size: ' + (c && [c.width, c.height]) + ' vs ' + [W, H]);
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let red = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 80 && d[i + 2] < 80) red++;
+        need(red > 200, 'the 3D picture does not show the red ball: ' + red); }
+      let calls = 0; const ex0 = m3dExportPNG; m3dExportPNG = () => { calls++; };
+      try {
+        kd('e', { ctrlKey: true }); await wait(60);
+        need(calls === 1, 'Ctrl E in the view did not reach the mode’s export: ' + calls);
+        $('#exportBtn').click(); await wait(80);
+        const rows = [...document.querySelectorAll('#pop button')].map(x => x.textContent);
+        need(rows.some(s => /PNG/.test(s)) && rows.some(s => /.glb/.test(s)), 'the Export button’s menu lacks PNG / .glb: ' + rows);
+        closePop();
+      } finally { m3dExportPNG = ex0; }
+      need(!F3D.ui || ![...F3D.ui.hdr.querySelectorAll('*')].some(b => /Design keys/.test(b.textContent)), 'Design keys offered in the mode');
+      need(!(menuItems('view') || []).some(i => i && /keys/i.test(i.label || '')), 'a keys row in the View menu');
+      // part E: Place in design / Open in 3D mode, as copies
+      need(m3dOn(), 'part E starts outside the mode');
+      const rowsOf = f => { const r = []; const o0 = openPop; openPop = items => { r.push(...items.filter(i => i && i !== 'sep').map(i => i.label)); }; try { f(); } finally { openPop = o0; } return r; };
+      need(rowsOf(() => f3dMenu(10, 10)).includes('Place in design') && !rowsOf(() => f3dMenu(10, 10)).some(s => /Leave 3D frame|Full screen/.test(s)), 'the view’s right-click menu lacks Place in design or offers frame rows: ' + rowsOf(() => f3dMenu(10, 10)));
+      const ids3 = T.font.scene3d.objects.map(o => o.id), nL = T.font.design.layers.length, hE = T.hist.length;
+      T.font.scene3d.inCam = false; delete T.font.scene3d.shot;
+      m3dPlace(); await wait(200);
+      const placed = T.font.design.layers[T.font.design.layers.length - 1];
+      need(T.font.mode === 'design' && !m3dOn() && T.font.design.layers.length === nL + 1 && placed.kind === 'frame3d', 'Place in design made no frame');
+      need(placed.scene.objects.length === ids3.length && placed.scene.objects.every(o => !ids3.includes(o.id)) && placed.scene.inCam, 'the frame is not a fresh-id copy looking through the camera');
+      need(Math.abs(placed.w / placed.h - T.font.scene3d.shot.w / T.font.scene3d.shot.h) < 0.02, 'the frame does not take the shot’s shape');
+      need(T.hist.length === hE + 1, 'Place in design is not one undo step: ' + (T.hist.length - hE));
+      placed.scene.objects[0].pos = [9, 9, 9];
+      need(T.font.scene3d.objects[0].pos[0] !== 9, 'the frame is linked to the mode scene');
+      // Review Focus 5: a matched frame, opened into an empty mode scene (no ask)
+      placed.scene.match = pmClean({ corners: [[0.2, 0.6], [0.8, 0.6], [0.95, 0.9], [0.05, 0.9]], W: 2, D: 2 }); placed.scene.ground = { shadow: 0.5, contact: 0.5 };
+      T.font.scene3d.objects = [];
+      need(rowsOf(() => { f3dEnter(placed); f3dMenu(10, 10); }).includes('Open in 3D mode'), 'a frame’s right-click menu lacks Open in 3D mode');
+      f3dLeave();
+      await m3dOpenFrame(placed); await wait(200);
+      need(T.font.mode === '3d' && m3dOn() && T.font.scene3d.objects.length === placed.scene.objects.length, 'Open in 3D mode did not bring the objects');
+      need(!T.font.scene3d.match && !T.font.scene3d.ground, 'Photo match data crossed into the mode');
+      need(placed.scene.match && placed.scene.objects[0].pos[0] === 9, 'the frame was changed');
+      need(T.font.scene3d.objects.every(o => !placed.scene.objects.some(p => p.id === o.id)), 'the objects kept the frame’s ids');
+      // into a scene that has objects: the ask, Add to it
+      setMode('design'); await wait(80);
+      const before = T.font.scene3d.objects.length;
+      const pend = m3dOpenFrame(placed); await wait(80);
+      const addB = [...document.querySelectorAll('dialog[open] button')].find(x => /Add to it/.test(x.textContent));
+      need(addB && [...document.querySelectorAll('dialog[open] button')].some(x => /Replace/.test(x.textContent)), 'no Replace / Add to it ask');
+      addB.click(); await pend; await wait(200);
+      need(T.font.mode === '3d' && T.font.scene3d.objects.length === before * 2, 'Add to it did not add: ' + T.font.scene3d.objects.length);
+      // part F: review fixes
+      // F1 (Review Focus 3): opening a project while in the mode takes its camera and drops the old selection
+      need(m3dOn(), 'part F starts outside the mode');
+      F3D.sel = new Set([T.font.scene3d.objects[0].id]); F3D.active = T.font.scene3d.objects[0].id;
+      const pF = JSON.parse(T.serialize());
+      pF.scene3d = { objects: [{ id: 'oF', type: 'cone', name: 'Cone', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#00ff00' }], camera: f3dCamDefault(), inCam: false, camLock: false, view: { ...f3dCamDefault(), dist: 23 }, background: null };
+      await T.openProject(JSON.stringify(pF)); await wait(250);
+      need(m3dOn() && F3D.sel.size === 0 && !F3D.active, 'opening a project in the mode kept the old selection: ' + [...F3D.sel]);
+      need(Math.abs(F3D.cam.dist - 23) < 1e-6, 'opening a project in the mode kept the old camera: ' + F3D.cam.dist);
+      // F2: live link runs on the mode's scene
+      T.font.design.layers.push({ id: 'TtM', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', family: 'Inter, system-ui, sans-serif', size: 4, weight: 800, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -30, y: 14 });
+      f3dFromLayer('TtM'); await wait(500);
+      const wM = () => T.font.scene3d.objects.find(o => o.src && o.src.layer === 'TtM');
+      need(wM() && wM().src.key, 'From layer in the mode made no linked word');
+      const wide = o => { const b = TGGL3D.bounds([o]); return b[1][0] - b[0][0]; }, w0 = wide(wM());
+      T.font.design.layers.find(l => l.id === 'TtM').text = 'TGXY'; await wait(1000);
+      need(wide(wM()) > w0 * 1.4, 'the linked word in the mode did not follow its layer: ' + [w0, wide(wM())]);
+      // F3: an idle mode does not redraw (or re-key) its view every frame
+      { let n = 0; const fd = f3dFullDraw; f3dFullDraw = (...a) => { n++; return fd(...a); }; await wait(400); const idle = n; n = 0; draw(); f3dFullDraw = fd; need(idle <= 2 && n === 1, 'the view is not drawn by draw() alone: idle ' + idle + ', draw() ' + n); }
+      // F4: Print / Copy picture in the mode use the 3D picture, not the glyph sheet
+      { let n = 0, g = 0; const p0 = m3dPicture, s0 = essGlyphSheet; m3dPicture = (...a) => { n++; return p0(...a); }; essGlyphSheet = () => { g++; return null; };
+        try { essPicture(2).catch(() => {}); } finally { m3dPicture = p0; essGlyphSheet = s0; }
+        need(n === 1 && g === 0, 'the mode’s picture (print, copy) is not the 3D picture: ' + [n, g]); }
+      // F5: no font windows in the mode; font keys stay out even with a menu open
+      need(!['glyphs', 'style', 'preview'].some(id => available(id)), 'font windows are offered in the mode: ' + ['glyphs', 'style', 'preview'].filter(id => available(id)));
+      { const t0 = tool; openPop([{ label: 'x', run() {} }], 10, 10); kd('p', { code: 'KeyP' }); kd('Tab', { code: 'Tab' }); closePop(); await wait(30);
+        need(tool === t0 && !document.body.classList.contains('peek'), 'font keys reached the app in the mode: ' + tool); }
+      // F7: the File menu has the spec's New and Import model rows
+      { const fl = (menuItems('file') || []).filter(i => i && i !== 'sep').map(i => i.label);
+        need(fl.some(s => /^New/.test(s)) && fl.some(s => /Import model/.test(s)), 'the File menu lacks New / Import model: ' + fl); }
+      // F8: without WebGL 2 a project saved in the mode opens in Design, not a dead grey screen
+      { const saved = T.serialize(), av = TGGL3D.available; TGGL3D.available = () => false;
+        try { setMode('design'); await wait(60); await T.openProject(saved); await wait(200); need(T.font.mode === 'design' && !m3dOn() && !document.body.classList.contains('mode3d'), 'without WebGL 2 the project stayed in the 3D mode: ' + T.font.mode); }
+        finally { TGGL3D.available = av; } }
+      // part G: the look — Design mode's places and flat style (docs/superpowers/specs/2026-11-24-3d-ui-design-style.md);
+      // Blender's icons and menus; Typegen's fonts and colours
+      { setMode('3d'); await wait(200); draw(); await wait(60);
+        need(F3D.ui && F3D.ui.hdr && F3D.ui.shelf, 'no 3D header / shelf to check');
+        const ob = $('#optBar'), flat = e => { const s = getComputedStyle(e); return !/blur/.test(s.backdropFilter || s.webkitBackdropFilter || '') && !/gradient/.test(s.backgroundImage); };
+        need(ob.contains(F3D.ui.hdr) && ob.offsetHeight > 20 && getComputedStyle(ob).display !== 'none', 'the 3D menus are not in the options bar');
+        need(/View/.test(F3D.ui.hdr.textContent) && /Add/.test(F3D.ui.hdr.textContent) && /Inter/.test(getComputedStyle(F3D.ui.hdr.querySelector('button')).fontFamily), 'the options bar lacks the 3D menus in Inter: ' + F3D.ui.hdr.textContent);
+        need(F3D.el.getBoundingClientRect().top >= ob.getBoundingClientRect().bottom - 1, 'the 3D view does not start under the options bar');
+        const tb = [...F3D.ui.shelf.querySelectorAll('button')], r0 = tb[0].getBoundingClientRect();
+        need(tb.length === 5 && Math.round(r0.width) === 30 && Math.round(r0.height) === 30, 'the tools are not Design’s 30 px stack: ' + [tb.length, r0.width, r0.height]);
+        need(Math.abs(r0.top - (ob.getBoundingClientRect().bottom + 6)) < 8 && r0.left < 40, 'the tools are not where Design’s tools sit: ' + [Math.round(r0.left), Math.round(r0.top)]);
+        const on = F3D.ui.shelf.querySelector('button.on'), bs = on && getComputedStyle(on);
+        need(bs && bs.backgroundColor === 'rgb(12, 119, 216)' && (bs.boxShadow === 'none' || !/13, 153, 255/.test(bs.boxShadow)), 'the active tool is not a plain blue fill: ' + (bs && [bs.backgroundColor, bs.boxShadow]));
+        need([F3D.ui.hdr, F3D.ui.shelf, F3D.ui.nav, ...tb].every(flat), 'glass or gradients left on the 3D interface');
+        need(F3D_ME_COL.sel === '#0d99ff' && /13, 153, 255/.test(F3D_ME_COL.face), 'Edit Mode selection is not Typegen blue: ' + JSON.stringify(F3D_ME_COL));
+        const px = F3D.vp.getContext('2d').getImageData(2, 2, 1, 1).data;
+        need(Math.abs(px[0] - 0x1e) < 6 && Math.abs(px[1] - 0x1e) < 6 && Math.abs(px[2] - 0x1e) < 6, 'the 3D view’s backdrop is not Typegen’s canvas: ' + [...px]); }
+      // a frame worked inside: one slim flat row at its top edge (menus, then the tools), no glow on its chips
+      { setMode('design'); await wait(100);
+        need(!document.querySelector('.f3d-bar, .f3d-stack'), 'the 3D menus or tools stayed after leaving the 3D mode');
+        newFrame3d({ x: -200, y: -150, w: 400, h: 300 }); await wait(150);
+        need(F3D && F3D.ui && F3D.el.contains(F3D.ui.hdr) && F3D.ui.hdr.contains(F3D.ui.shelf), 'the frame’s tools are not in one row with its menus');
+        const rr = F3D.ui.hdr.getBoundingClientRect(), fr = F3D.el.getBoundingClientRect();
+        need(rr.height <= 28 && rr.top - fr.top < 10, 'the frame’s row is not slim and at its top edge: ' + [rr.height, rr.top - fr.top]);
+        need(getComputedStyle(F3D.ui.hdr).backgroundColor === 'rgb(44, 44, 44)' && !/blur/.test(getComputedStyle(F3D.ui.hdr).backdropFilter || ''), 'the frame’s row is not a flat panel');
+        need(!/13, 153, 255/.test(getComputedStyle(F3D.chip).boxShadow) && !/gradient/.test(getComputedStyle(F3D.chip).backgroundImage), 'the keys chip still glows');
+        f3dLeave(); setMode('3d'); await wait(150); }
+      { const sc = T.font.scene3d; sc.inCam = false; sc.shot = { w: 400, h: 200 }; const cl = f3dCameraLines();
+        need(cl.length && cl[0].color[0] > 0.5, 'the camera outline is too dark for the dark view: ' + (cl[0] && cl[0].color));
+        const P = cl.slice(0, 8).filter((x, i) => i % 2 === 0).map(x => TGCam3D.toScreen(F3D.cam, x.a)), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        const asp = (Math.max(...xs) - Math.min(...xs)) / Math.max(1e-6, Math.max(...ys) - Math.min(...ys));
+        need(asp > 1.3, 'the camera outline does not take the shot’s shape (2:1): ' + asp.toFixed(2)); }
+      res.ok = true;
+    } else if (scene === 'frame3d-mouse') {
+      // the open 3D frame and the design share the mouse (cam3d.js wheel router, app-frame3d.js f3dToDesign): a design scroll that
+      // carries the frame under the pointer keeps scrolling the design; after a pause the wheel over the frame zooms its camera;
+      // Space + drag and the Hand tool pan the design over the frame without closing it; Space's release reaches the design
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-mouse: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'frame3d-mouse', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lf1', bg: '#ffffff', layers: [
+        { id: 'Lf1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2 in this browser');
+      T.menuItems('file').find(i => i && i.label === 'New 3D frame').run(); await wait(60);
+      need(F3D, 'the new frame did not open');
+      const el = F3D.el, cvr = $('#cv').getBoundingClientRect();
+      const mid = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const whl = (target, xy, dy) => target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: dy, clientX: xy[0], clientY: xy[1] }));
+      const dist = () => F3D.cam.dist, vy = () => T.view.y;
+      // 1. a design scroll begun beside the frame, then over it at once: the design goes on scrolling, the camera stays
+      const out = [cvr.left + 8, cvr.top + 8];
+      let d0 = dist(), y0 = vy();
+      whl($('#cv'), out, 40);
+      need(vy() !== y0, 'a wheel on the canvas did not scroll the design');
+      const y1 = vy();
+      whl(el, mid(), 40);
+      need(vy() !== y1 && dist() === d0, 'a design scroll that reached the frame zoomed its camera (dist ' + d0 + ' -> ' + dist() + ', view.y ' + y1 + ' -> ' + vy() + ')');
+      need(F3D, 'the frame closed during the scroll');
+      // 2. after a pause, a wheel begun over the frame zooms its camera and leaves the design where it is
+      await wait(450);
+      d0 = dist(); y0 = vy();
+      whl(el, mid(), -40); await wait(30);
+      need(dist() !== d0 && vy() === y0, 'a fresh wheel over the frame did not zoom the camera (dist ' + d0 + ' -> ' + dist() + ')');
+      // 3. Space held over the frame (3D keys): the design takes it, a press on the frame pans the design, the frame stays open
+      need(TGCam3D.keyMode() === '3d', 'not in 3D keys');
+      const key = (type, code, k) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { key: k, code, bubbles: true, cancelable: true }));
+      key('keydown', 'Space', ' ');
+      need(spaceDown, 'Space over the frame did not reach the design');
+      const p0 = mid(), x0 = T.view.x, sel0 = [...F3D.sel].join();
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p0[0], clientY: p0[1], pointerId: 7 }));
+      need(T.drag && T.drag.k === 'pan', 'Space + press on the frame did not start a design pan (drag ' + (T.drag && T.drag.k) + ')');
+      need(F3D && [...F3D.sel].join() === sel0, 'the press closed the frame or changed its selection');
+      $('#cv').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p0[0] + 50, clientY: p0[1], pointerId: 7 }));
+      $('#cv').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: p0[0] + 50, clientY: p0[1], pointerId: 7 }));
+      need(Math.abs(T.view.x - x0 - 50) < 1e-6, 'the design did not pan with the pointer: ' + (T.view.x - x0));
+      key('keyup', 'Space', ' ');
+      need(!spaceDown, 'Space released over the frame left the design hand held');
+      // 4. Hand tool: same; without it a press on the frame is the 3D frame's again
+      T.setTool('hand');
+      const p1 = mid();
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: p1[0], clientY: p1[1], pointerId: 8 }));
+      need(T.drag && T.drag.k === 'pan' && F3D, 'the Hand tool on the frame did not pan the design');
+      $('#cv').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: p1[0], clientY: p1[1], pointerId: 8 }));
+      T.setTool('move');
+      res.ok = true;
+    } else if (scene === 'endless') {
+      // design mode's endless canvas (app-finish.js): zoom past the old 5% .. 2000% both ways (wheel ladder, + / -, drag),
+      // 0.001% .. 25600%, the readout, Fit for a drawing spread far apart; Ctrl + click a layer's eye fits that layer
+      // without hiding it or making an undo step; font mode keeps its limits
+      const need = (ok, msg) => { if (!ok) throw new Error('endless: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'endless', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Le1', bg: '#ffffff', layers: [
+        { id: 'Le1', kind: 'ink', name: 'Near', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1, pts: [-2, 0, 2, 0] }], paths: [] },
+        { id: 'Le2', kind: 'ink', name: 'Far', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1, pts: [90000, 40000, 90004, 40000] }], paths: [] },
+        { id: 'Le3', kind: 'ink', name: 'Empty', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const pct = () => T.view.z / 30 * 100, readout = () => $('#zoomBtn').textContent;
+      zoomToPct(5, [400, 300]);
+      for (let i = 0; i < 120; i++) zoomStep(-1, [400, 300], WHEEL_LEVELS);
+      need(pct() < 0.01 && pct() > 0, 'the wheel stopped zooming out at ' + pct() + '%');
+      for (let i = 0; i < 400; i++) zoomStep(-1, [400, 300], WHEEL_LEVELS);
+      need(Math.abs(pct() - 0.001) < 1e-9, 'zooming out did not stop at 0.001%: ' + pct());
+      need(readout() === '0.001%', 'the readout shows ' + readout());
+      res.minReadout = readout();
+      zoomToPct(2000, [400, 300]);
+      zoomStep(1, [400, 300]); need(Math.abs(pct() - 4000) < 1e-6, '+ past 2000% went to ' + pct());
+      for (let i = 0; i < 40; i++) zoomStep(1, [400, 300]);
+      need(Math.abs(pct() - 25600) < 1e-6, 'zooming in did not stop at 25600%: ' + pct());
+      need(readout() === '25600%', 'the readout shows ' + readout());
+      zoomStep(-1, [400, 300]); need(Math.abs(pct() - 12800) < 1e-6, '- from 25600% went to ' + pct());
+      for (let i = 0; i < 12; i++) zoomStep(-1, [400, 300]);
+      need(pct() <= 2000 && pct() >= 5, 'stepping back did not rejoin the ladder: ' + pct());
+      // Fit takes in layers 90000 units apart
+      T.setMode('design'); fitView(); await wait(20);
+      const sp = p => [T.view.x + p[0] * T.view.z, T.view.y + p[1] * T.view.z];
+      const a = sp([0, 0]), b = sp([90002, 40000]);
+      need(a[0] > 0 && a[0] < cw && b[0] > 0 && b[0] < cw && a[1] > 0 && a[1] < chh && b[1] > 0 && b[1] < chh, 'Fit does not show both ends: ' + a + ' / ' + b);
+      res.fitPct = +pct().toPrecision(3);
+      // Ctrl + click on the far layer's eye
+      const h0 = T.hist.length, row = id => $(`#layerList .ly-row[data-id="${id}"]`), eye = id => row(id).querySelector('.ly-btn');
+      const press = (el, ctrl) => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, ctrlKey: ctrl })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); };
+      press(eye('Le2'), true); await wait(20);
+      const c = sp([90002, 40000]), ins = insets(), mx = ins.l + (cw - ins.l - ins.r) / 2, my = ins.t + (chh - ins.t - ins.b) / 2;
+      need(Math.abs(c[0] - mx) < 1 && Math.abs(c[1] - my) < 1, 'Ctrl + click did not centre the far layer: ' + c + ' vs ' + [mx, my]);
+      need(pct() > 100, 'Ctrl + click did not zoom in on the far layer: ' + pct() + '%');
+      need(T.font.design.layers.every(l => l.visible) && T.hist.length === h0, 'Ctrl + click changed visibility or made an undo step');
+      res.farPct = Math.round(pct());
+      // from the keyboard: Ctrl + Enter on the eye (a click with no pointer)
+      eye('Le1').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, detail: 0 })); await wait(20);
+      const n = sp([0, 0]);
+      need(Math.abs(n[0] - mx) < 1 && Math.abs(n[1] - my) < 1, 'Ctrl + Enter on an eye did not bring the near layer into view');
+      const toasts0 = document.querySelectorAll('.toast').length;
+      press(eye('Le3'), true); await wait(20);
+      need(Math.abs(sp([0, 0])[0] - mx) < 1, 'an empty layer moved the view');
+      // a plain press still hides
+      press(eye('Le1'), false); await wait(20);
+      need(!T.font.design.layers.find(l => l.id === 'Le1').visible && T.hist.length === h0 + 1, 'a plain click on the eye did not hide the layer');
+      // font mode keeps 5% .. 2000%
+      T.setMode('font'); await wait(30);
+      zoomSet(0.001); need(Math.abs(T.view.z - ZOOM_MIN) < 1e-9, 'font mode zoomed below 5%');
+      zoomSet(1e6); need(Math.abs(T.view.z - ZOOM_MAX) < 1e-9, 'font mode zoomed past 2000%');
+      T.setMode('design'); await wait(30);
+      res.ok = true;
+    } else if (scene === 'frame3d-tools') {
+      // inside a 3D frame (app-frame3d-edit.js): Blender's transform (Ctrl snap, Shift fine, X axis, Shift Z plane, typed
+      // numbers with Tab, R snapped to 5 degrees, S typed), H / Alt H, the 3D cursor (Shift right-click) and Shift A there,
+      // Ctrl C / Ctrl V, the N sidebar, Shift Z wireframe, From layer (extruded, re-extruded from the sidebar), .glb export
+      // and import, saved and loaded
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-tools: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'tools', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lt1', bg: '#ffffff', layers: [
+        { id: 'Lt1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.2, pts: [-30, 10, -26, 4, -22, 10] }], paths: [] },
+        { id: 'Tt1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'TG', family: 'Inter, system-ui, sans-serif', size: 4, weight: 800, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -30, y: 14 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      newFrame3d(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), objs = () => fr().scene.objects, el = F3D.el, r = el.getBoundingClientRect();
+      const cube = () => objs().find(o => o.type === 'cube');
+      const key = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? (/[0-9]/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()) : k), bubbles: true, cancelable: true, ...more }));
+      const keyup = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true, cancelable: true, ...more }));
+      const mv = (x, y, more = {}) => el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, buttons: 0, clientX: r.left + x, clientY: r.top + y, pointerId: 5, ...more }));
+      const c0 = TGCam3D.toScreen(F3D.cam, [0, 0, 0]);
+      const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+      // Ctrl: the move snaps to whole units (perspective view: grid 1)
+      F3D.last = c0.slice(0, 2); key('g'); key('Control', { code: 'ControlLeft', ctrlKey: true }); mv(c0[0] + 73, c0[1] + 21, { ctrlKey: true });
+      need(cube().pos.every(v => near(v, Math.round(v))), 'Ctrl did not snap the move to the grid: ' + cube().pos);
+      need(cube().pos.some(v => v !== 0), 'the snapped move went nowhere');
+      key('Escape'); keyup('Control');
+      need(cube().pos.every(v => v === 0), 'Esc did not cancel');
+      // X: along global X only, and the cube stays under the pointer along the axis
+      F3D.last = c0.slice(0, 2); key('g'); key('x'); mv(c0[0] + 60, c0[1] + 10);
+      need(cube().pos[0] !== 0 && cube().pos[1] === 0 && cube().pos[2] === 0, 'G X moved off the X axis: ' + cube().pos);
+      need(F3D.modal.con && F3D.modal.con.axis === 'x' && !F3D.modal.con.local, 'X did not lock to global X');
+      const sx = TGCam3D.toScreen(F3D.cam, cube().pos), d1 = Math.hypot(sx[0] - c0[0] - 60, sx[1] - c0[1] - 10);
+      const ax = TGCam3D.toScreen(F3D.cam, [1, 0, 0]), dir = [ax[0] - c0[0], ax[1] - c0[1]], dl = Math.hypot(...dir), perp = Math.abs((60 * dir[1] - 10 * dir[0]) / dl);
+      need(Math.abs(d1 - perp) < 1, 'the cube is not where the pointer meets the X axis: ' + d1 + ' vs ' + perp);
+      key('Escape');
+      // Shift Z: on the XY plane
+      F3D.last = c0.slice(0, 2); key('g'); key('Z', { shiftKey: true, code: 'KeyZ' }); mv(c0[0] + 40, c0[1] - 30);
+      need(F3D.modal.con && F3D.modal.con.plane && cube().pos[2] === 0 && (cube().pos[0] || cube().pos[1]), 'Shift Z did not keep the move on the XY plane: ' + cube().pos);
+      key('Escape');
+      // typed numbers with Tab
+      const h0 = T.hist.length;
+      key('g'); key('1'); key('Tab', { code: 'Tab' }); key('2'); key('Tab', { code: 'Tab' }); key('-'); key('3'); key('Enter');
+      need(cube().pos.join() === '1,2,-3' && T.hist.length === h0 + 1, 'G 1 Tab 2 Tab -3 gave ' + cube().pos);
+      // Shift: fine
+      F3D.last = c0.slice(0, 2); key('g'); mv(c0[0] + 100, c0[1]); const coarse = cube().pos[0] - 1; key('Escape');
+      F3D.last = c0.slice(0, 2); key('g'); key('Shift', { code: 'ShiftLeft', shiftKey: true }); mv(c0[0] + 100, c0[1], { shiftKey: true }); const fine = cube().pos[0] - 1; key('Escape'); keyup('Shift');
+      need(near(fine, coarse / 10, 1e-6), 'Shift did not slow the move to a tenth: ' + fine + ' vs ' + coarse);
+      // R with Ctrl: whole 5 degrees; R Z 90 typed
+      const cc = TGCam3D.toScreen(F3D.cam, cube().pos); F3D.last = [cc[0] + 80, cc[1]];
+      key('r'); key('Control', { code: 'ControlLeft', ctrlKey: true }); mv(cc[0] + 60, cc[1] + 57, { ctrlKey: true });
+      need(near(F3D.modal.value / 5, Math.round(F3D.modal.value / 5), 1e-6) && F3D.modal.value !== 0, 'Ctrl did not snap the turn to 5 degrees: ' + F3D.modal.value);
+      key('Escape'); keyup('Control');
+      key('r'); key('z'); key('9'); key('0'); key('Enter');
+      const q = cube().rot; need(near(2 * Math.acos(q[3]) * 180 / Math.PI, 90, 1e-6) && near(q[2], Math.SQRT1_2, 1e-9), 'R Z 90 gave ' + q);
+      key('s'); key('2'); key('Enter');
+      need(cube().scale.every(v => near(v, 2)), 'S 2 gave ' + cube().scale);
+      // H / Alt H
+      key('h'); need(cube().hidden && !F3D.sel.size, 'H did not hide the cube');
+      key('h', { altKey: true }); need(!cube().hidden && F3D.sel.has(cube().id), 'Alt H did not bring it back selected');
+      // the 3D cursor: Shift right-click on empty space, then Shift A adds there
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 2, buttons: 2, shiftKey: true, clientX: r.left + 30, clientY: r.top + 30, pointerId: 5 }));
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true, clientX: r.left + 30, clientY: r.top + 30 }));
+      const cur = fr().scene.cursor;
+      need(cur && cur.some(v => Math.abs(v) > 0.01) && document.querySelector('#pop').hidden, 'Shift right-click did not place the cursor, or opened the menu');
+      f3dAdd('cone');
+      const cone = objs().find(o => o.type === 'cone');
+      need(cone.pos.every((v, i) => near(v, cur[i], 1e-5)), 'Shift A did not add at the cursor');
+      // Ctrl C / Ctrl V
+      const n0 = objs().length; key('c', { ctrlKey: true }); key('v', { ctrlKey: true });
+      need(objs().length === n0 + 1 && objs()[n0].name === 'Cone.001', 'Ctrl C / V did not paste a copy named Cone.001: ' + objs().map(o => o.name));
+      // N: Properties opens on the frame's sections (app-frame3d-props.js); Location X from its value field, one undo step
+      if (T.layout.props.open) T.togglePanel('props', false);
+      key('n'); await wait(200);
+      const field = title => document.querySelector(`#lyProps input[title="${title}"]`), setField = async (f, v) => { f.value = String(v); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); await wait(20); };
+      need(T.layout.props.open && field('Location X (metres)'), 'N did not open Properties on the 3D object');
+      need(!document.querySelector('.f3d-side'), 'the old sidebar is still drawn inside the frame');
+      const h1 = T.hist.length;
+      await setField(field('Location X (metres)'), 4.5);
+      need(near(objs().find(o => o.id === F3D.active).pos[0], 4.5) && T.hist.length === h1 + 1, 'Properties did not move the object to X 4.5 in one step: ' + JSON.stringify({ x: objs().find(o => o.id === F3D.active).pos, steps: T.hist.length - h1 }));
+      // Shift Z: wireframe
+      key('Z', { shiftKey: true, code: 'KeyZ' }); need(F3D.shading === 'wire', 'Shift Z did not switch to wireframe');
+      T.refresh(); await wait(30);
+      key('Z', { shiftKey: true, code: 'KeyZ' }); need(F3D.shading === 'solid', 'Shift Z did not switch back');
+      // From layer: the text layer extruded, standing up; deeper from the sidebar
+      f3dFromLayer('Tt1'); await wait(20);
+      const word = objs().find(o => o.type === 'mesh' && o.src);
+      need(word && word.mesh.idx.length > 300 && word.name === 'Word', 'From layer did not make the word in 3D');
+      const b = TGGL3D.bounds([word]);
+      need(near(b[1][2] - b[0][2], 2 + 2 * 0.02, 0.05) && b[1][1] - b[0][1] < 0.5, 'the word does not stand up 2 units tall: ' + JSON.stringify(b));
+      const vol0 = word.mesh.pos.length;
+      F3D.sel = new Set([word.id]); F3D.active = word.id; f3dChanged(false); await wait(150);
+      const depth = field('Extrude depth');
+      need(depth, 'Properties has no extrude depth for the word');
+      await setField(depth, 0.4);
+      const w2 = objs().find(o => o.id === word.id), b2 = TGGL3D.bounds([w2]);
+      need(w2.src.extrude === 0.4 && near(b2[1][1] - b2[0][1], 2 * (0.4 + 0.02), 0.01), 'the sidebar depth did not re-extrude: ' + (b2[1][1] - b2[0][1]));
+      // live link (app-frame3d-link.js): the source text changed, the 3D word follows, same depth and place
+      need(w2.src.layer === 'Tt1' && w2.src.key, 'the word does not remember its layer');
+      const wide0 = b2[1][0] - b2[0][0];
+      T.font.design.layers.find(l => l.id === 'Tt1').text = 'TGXY'; await wait(900);
+      const w3 = objs().find(o => o.id === word.id), b3 = TGGL3D.bounds([w3]);
+      need(b3[1][0] - b3[0][0] > wide0 * 1.4 && w3.src.extrude === 0.4 && w3.pos.every((v, i) => v === w2.pos[i]), 'the word did not follow its layer: ' + (b3[1][0] - b3[0][0]) + ' vs ' + wide0);
+      // .glb out and back in
+      const glb = TGModelIO.writeGLB(objs().filter(o => !o.hidden), o => TGGL3D.geometry(o), {});
+      const back = TGModelIO.parseGLB(glb).objects;
+      need(back.length === objs().filter(o => !o.hidden).length, 'the .glb holds ' + back.length + ' objects');
+      const before = objs().length;
+      await f3dImportFiles([new File([glb], 'scene.glb')]); await wait(30);
+      need(objs().length === before + back.length, 'importing the .glb added ' + (objs().length - before));
+      // saved and loaded: the word keeps its outline and depth, imported meshes keep their points
+      const again = JSON.parse(T.serialize()); f3dLeave();
+      await T.openProject(JSON.stringify(again)); await wait(100);
+      const lw = objs().find(o => o.id === word.id), imported = objs().filter(o => o.type === 'mesh' && !o.src);
+      need(lw && lw.src.extrude === 0.4 && lw.src.layer === 'Tt1' && lw.mesh.idx.length === objs().find(o => o.id === word.id).mesh.idx.length, 'loading lost the word or its link');
+      need(imported.length >= 4 && imported.every(o => o.mesh.pos.length > 0), 'loading lost the imported meshes');
+      const png = T.designPNG(1), d = png.getContext('2d').getImageData(0, 0, png.width, png.height).data;
+      let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) lit++;
+      need(lit > 2000, 'the frame draws little: ' + lit);
+      res.objects = objs().length; res.wordTris = lw.mesh.idx.length / 3;
+      // the camera shot: a new frame looks through its camera with the lock on (navigating moves the camera); lock off,
+      // navigating leaves the camera view and the camera stays; Numpad 0 goes back through it; Ctrl Alt Numpad 0 sets it
+      // from the view; the canvas always shows the camera
+      f3dLeave(); newFrame3d(); await wait(60);
+      const f2 = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), el2 = F3D.el, r2 = el2.getBoundingClientRect();
+      need(f2().scene.inCam && f2().scene.camLock, 'a new frame is not in its camera view with the lock on');
+      const wheel = () => el2.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, clientX: r2.left + 40, clientY: r2.top + 40 }));
+      const camD = () => f2().scene.camera.dist, d0c = camD();
+      wheel(); need(Math.abs(camD() / d0c - 1.2) < 1e-9, 'with the lock on the wheel did not move the camera');
+      f2().scene.camLock = false;
+      const shot = JSON.stringify(f2().scene.camera);
+      wheel();
+      need(!f2().scene.inCam && JSON.stringify(f2().scene.camera) === shot && f2().scene.view, 'lock off: navigating did not leave the camera view, or moved the camera');
+      const img = () => { const c = f3dImage(f2(), 2, true), g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < g.length; i += 97) h = (h * 31 + g[i]) >>> 0; return h; };
+      const pic0 = img(); wheel(); wheel();
+      need(img() === pic0, 'the exported picture followed the view instead of the camera');
+      key('0', { code: 'Numpad0', location: 3 }); await until(() => !F3D.cam.anim && !F3D.camMoving, 5000, 'the camera move never ended');
+      need(f2().scene.inCam && Math.abs(F3D.cam.dist - f2().scene.camera.dist) < 1e-6, 'Numpad 0 did not look through the camera: ' + JSON.stringify({ inCam: f2().scene.inCam, view: F3D.cam.dist, cam: f2().scene.camera.dist, moving: F3D.camMoving, anim: !!F3D.cam.anim, mode: TGCam3D.keyMode() }));
+      key('0', { code: 'Numpad0', location: 3 }); await until(() => !F3D.cam.anim && !F3D.camMoving, 5000, 'the camera move never ended');
+      need(!f2().scene.inCam && Math.abs(F3D.cam.dist - f2().scene.camera.dist) > 0.1, 'Numpad 0 again did not go back to the view: ' + JSON.stringify({ inCam: f2().scene.inCam, view: F3D.cam.dist, cam: f2().scene.camera.dist, last: F3D.lastView && F3D.lastView.dist, moving: F3D.camMoving, anim: !!F3D.cam.anim }));
+      const hc = T.hist.length;
+      key('0', { code: 'Numpad0', location: 3, ctrlKey: true, altKey: true });
+      need(f2().scene.inCam && Math.abs(f2().scene.camera.dist - F3D.cam.dist) < 1e-9 && T.hist.length === hc + 1, 'Ctrl Alt Numpad 0 did not set the camera from the view as one undo step');
+      need(img() !== pic0, 'after setting the camera the picture did not change');
+      // box select (app-frame3d-select.js): drag from empty space selects what the box takes in, Ctrl takes away, a click on
+      // empty space clears, B then drag starts a box anywhere; the pivot point (.): Individual Origins turns each in place,
+      // 3D Cursor swings them round the cursor
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fb = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), ob = () => fb().scene.objects, elb = F3D.el, rb = elb.getBoundingClientRect();
+        f3dCursorSet([3, 0, 0], false); f3dAdd('sphere'); f3dCursorSet([0, 0, 0], false);
+        const P = (type, x, y, more = {}) => elb.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: rb.left + x, clientY: rb.top + y, pointerId: 11, ...more }));
+        const dragBox = (x0, y0, x1, y1, more) => { P('pointerdown', x0, y0, more); P('pointermove', (x0 + x1) / 2, (y0 + y1) / 2, more); P('pointermove', x1, y1, more); P('pointerup', x1, y1, more); };
+        F3D.sel.clear(); F3D.active = null; f3dChanged(false);
+        dragBox(2, 2, rb.width - 2, rb.height - 2);
+        need(F3D.sel.size === 2, 'a box over the whole frame selected ' + F3D.sel.size + ' of 2');
+        dragBox(2, 2, rb.width - 2, rb.height - 2, { ctrlKey: true });
+        need(F3D.sel.size === 0, 'Ctrl + box did not take them away');
+        const sc = TGCam3D.toScreen(F3D.cam, [3, 0, 0]);
+        dragBox(sc[0] + 10, sc[1] + 10, sc[0] - 10, sc[1] - 10);
+        need(F3D.sel.size === 1 && ob().find(o => F3D.sel.has(o.id)).type === 'sphere', 'a box round the sphere did not select only the sphere: ' + JSON.stringify({ sel: ob().filter(o => F3D.sel.has(o.id)).map(o => o.type), sphere: sc.slice(0, 2).map(Math.round), cube: TGCam3D.toScreen(F3D.cam, [0, 0, 0]).slice(0, 2).map(Math.round), cubeCorner: TGCam3D.toScreen(F3D.cam, [1, -1, 1]).slice(0, 2).map(Math.round) }));
+        P('pointerdown', 3, 3); P('pointerup', 3, 3);
+        need(F3D.sel.size === 0, 'a click on empty space did not clear the selection');
+        const c0b = TGCam3D.toScreen(F3D.cam, [0, 0, 0]);
+        key('b'); dragBox(c0b[0], c0b[1], c0b[0] + 12, c0b[1] + 12);
+        need(F3D.sel.size === 1 && ob().find(o => F3D.sel.has(o.id)).type === 'cube', 'B then a box starting on the cube did not box-select it');
+        // the pivot point
+        F3D.sel = new Set(ob().map(o => o.id)); F3D.active = ob()[0].id; f3dChanged(false);
+        key('.', { code: 'Period' }); await wait(20);
+        const ind = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].find(b => /Individual Origins/.test(b.textContent));
+        need(ind, 'the . key did not open the pivot menu'); ind.click(); await wait(20);
+        need(fb().scene.pivot === 'individual', 'Individual Origins was not kept');
+        const p0 = ob().map(o => o.pos.slice());
+        key('r'); key('z'); key('9'); key('0'); key('Enter');
+        need(ob().every((o, i) => o.pos.every((v, k) => Math.abs(v - p0[i][k]) < 1e-9)) && ob().every(o => Math.abs(o.rot[2] - Math.SQRT1_2) < 1e-9), 'Individual Origins: R Z 90 moved them or did not turn each');
+        fb().scene.pivot = 'cursor'; f3dCursorSet([0, 5, 0], false);
+        key('r'); key('z'); key('9'); key('0'); key('Enter');
+        const sp = ob().find(o => o.type === 'sphere').pos;
+        need(Math.hypot(sp[0] - 5, sp[1] - 8) < 1e-6, '3D Cursor pivot: the sphere did not swing round (0, 5): ' + sp);
+        const saved = JSON.parse(T.serialize()).design.layers.filter(l => l.kind === 'frame3d').pop();
+        need(saved.scene.pivot === 'cursor', 'the pivot point is not saved');
+      }
+      // Join, Apply, Set Origin, Convert (app-frame3d-ops.js): nothing moves on screen; the transform changes as Blender's
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fo = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), oo = () => fo().scene.objects;
+        const B = os => TGGL3D.bounds(os), same = (a, b, e = 1e-4) => a && b && [0, 1].every(i => a[i].every((v, k) => Math.abs(v - b[i][k]) < e));
+        f3dCursorSet([3, 0, 1], false); f3dAdd('sphere'); f3dCursorSet([0, 0, 0], false);
+        const cube = oo()[0], sph = oo()[1];
+        Object.assign(cube, { rot: TGCam3D.math.qAxis([0, 0, 1], 0.6), scale: [2, 1, 0.5] }); Object.assign(sph, { scale: [0.5, 0.5, 0.5] });
+        const before = B(oo()), hj = T.hist.length;
+        F3D.sel = new Set([cube.id, sph.id]); F3D.active = cube.id; f3dChanged(false);
+        key('j', { ctrlKey: true });
+        need(oo().length === 1 && oo()[0].id === cube.id && oo()[0].type === 'mesh' && T.hist.length === hj + 1, 'Ctrl J did not join into the active cube in one step');
+        need(same(B(oo()), before), 'joining moved things: ' + JSON.stringify(B(oo())) + ' vs ' + JSON.stringify(before));
+        need(oo()[0].scale.join() === '2,1,0.5', 'the joined object lost the active one\'s transform');
+        const j = oo()[0];
+        f3dApply({ scale: true });
+        need(oo()[0].scale.join() === '1,1,1' && same(B(oo()), before), 'Apply Scale moved it or kept the scale');
+        f3dApply({ rot: true });
+        need(oo()[0].rot.join() === '0,0,0,1' && same(B(oo()), before), 'Apply Rotation moved it or kept the turn');
+        f3dOrigin('bounds');
+        const ctr = before[0].map((v, k) => (v + before[1][k]) / 2);
+        need(oo()[0].pos.every((v, k) => Math.abs(v - ctr[k]) < 1e-4) && same(B(oo()), before), 'Origin to Geometry did not put the origin at the middle without moving the shape');
+        f3dCursorSet([1, 2, 3], false); f3dOrigin('cursor');
+        need(oo()[0].pos.join() === '1,2,3' && same(B(oo()), before), 'Origin to 3D Cursor did not put the origin at the cursor without moving the shape');
+        f3dApply({ loc: true });
+        need(oo()[0].pos.join() === '0,0,0' && same(B(oo()), before), 'Apply Location moved it');
+        f3dGeometryToOrigin();
+        const g = B(oo());
+        need(g[0].every((v, k) => Math.abs(v + g[1][k]) < 1e-4), 'Geometry to Origin did not centre the shape on the origin');
+        key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); key('z', { ctrlKey: true }); await wait(30);
+        need(oo().length === 2 && oo().map(o => o.type).join() === 'cube,sphere', 'undoing did not bring back the cube and the sphere: ' + oo().map(o => o.type));
+      }
+      // the gizmos (app-frame3d-gizmo.js): press a handle and drag, letting go confirms (one undo step)
+      {
+        f3dLeave(); newFrame3d(); await wait(60);
+        const fz = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), oz = () => fz().scene.objects[0], elz = F3D.el, rz = elz.getBoundingClientRect();
+        const Pz = (type, xy) => elz.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: rz.left + xy[0], clientY: rz.top + xy[1], pointerId: 13 }));
+        const dragPart = (pick, by) => { const p = f3dGzParts().find(pick); need(p, 'no such gizmo part'); const at = p.b || (p.pts ? p.pts[6] : p.ring ? [p.at[0] + p.r, p.at[1]] : p.at); Pz('pointermove', at); Pz('pointerdown', at); Pz('pointermove', [at[0] + by[0] / 2, at[1] + by[1] / 2]); Pz('pointermove', [at[0] + by[0], at[1] + by[1]]); Pz('pointerup', [at[0] + by[0], at[1] + by[1]]); };
+        const hz = T.hist.length;
+        dragPart(p => p.kind === 'move' && p.axis === 'x' && p.type === 'arrow', [40, 0]);
+        need(!F3D.modal && oz().pos[0] !== 0 && oz().pos[1] === 0 && oz().pos[2] === 0 && T.hist.length === hz + 1, 'dragging the X arrow did not move along X only, in one step: ' + oz().pos);
+        const x1 = oz().pos[0];
+        dragPart(p => p.kind === 'move' && p.type === 'circle', [0, -30]);
+        need(oz().pos[2] !== 0 || oz().pos[1] !== 0, 'the centre circle did not move it in the view');
+        fz().scene.gizmo = 'rotate'; f3dChanged(false);
+        dragPart(p => p.kind === 'rotate' && p.axis === 'z', [30, 30]);
+        const qz = oz().rot;
+        need(Math.abs(qz[0]) < 1e-9 && Math.abs(qz[1]) < 1e-9 && Math.abs(qz[2]) > 1e-4, 'the Z ring did not turn about Z only: ' + qz);
+        fz().scene.gizmo = 'scale'; f3dChanged(false);
+        dragPart(p => p.kind === 'scale' && p.axis === 'y', [25, 25]);
+        const sz = oz().scale;
+        need(sz[0] === 1 && sz[2] === 1 && sz[1] !== 1, 'the Y handle did not scale Y only: ' + sz);
+        fz().scene.gizmo = 'none'; f3dChanged(false);
+        need(!f3dGzParts().length, 'None still shows handles');
+        fz().scene.gizmo = 'all'; f3dChanged(false);
+        need(f3dGzParts().some(p => p.kind === 'move') && f3dGzParts().some(p => p.kind === 'rotate') && f3dGzParts().some(p => p.kind === 'scale'), 'All does not show every gizmo');
+        res.gizmoX = +x1.toFixed(3);
+      }
+      // the Blender interface in the frame (app-frame3d-ui.js): header menus, tool shelf, navigation gizmo; off and on
+      {
+        f3dLeave(); try { localStorage.removeItem('typegen.f3d.ui'); } catch (e) { } newFrame3d(); await wait(80);
+        const fu = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), U = F3D.ui;
+        need(U && U.hdr.isConnected && U.shelf.isConnected && U.nav.isConnected, 'the Blender interface is not shown in a new frame');
+        { const L = fu(), cr = $('#cv').getBoundingClientRect(), er = F3D.el.getBoundingClientRect(), want = [cr.left + T.view.x + L.x * T.view.z, cr.top + T.view.y + L.y * T.view.z, L.w * T.view.z, L.h * T.view.z];
+          need([er.left, er.top, er.width, er.height].every((v, i) => Math.abs(v - want[i]) < 1.5), 'the work overlay is not on its frame: ' + [er.left, er.top, er.width, er.height].map(Math.round) + ' vs ' + want.map(Math.round)); }
+        const names = [...U.hdr.children].filter(b => b.tagName === 'BUTTON').slice(0, 5).map(b => b.textContent);      // (the mode button first: app-frame3d-mesh.js)
+        need(names.join() === 'Object Mode ▾,View,Select,Add,Object', 'header menus: ' + names);
+        [...U.hdr.children].find(b => b.textContent === 'View').click(); await wait(20);
+        const items = [...document.querySelectorAll('#pop button, #pop [role="menuitem"]')].map(b => b.textContent);
+        need(items.some(t => /Frame All/.test(t)) && items.some(t => /Set Camera from View/.test(t)), 'the View menu lacks its items: ' + items.slice(0, 6));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        const tool = k => U.toolBtns.find(b => b.dataset.tool === k);
+        need(tool('move').classList.contains('on'), 'the Move tool is not on in a new frame');
+        tool('rotate').click(); need(fu().scene.gizmo === 'rotate' && tool('rotate').classList.contains('on'), 'the Rotate tool did not take the rotate gizmo');
+        tool('select').click(); need(fu().scene.gizmo === 'none', 'the Select tool did not hide the gizmo');
+        tool('cursor').click();
+        const eu = F3D.el, ru = eu.getBoundingClientRect();
+        eu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: ru.left + 30, clientY: ru.top + ru.height - 30, pointerId: 15 }));
+        eu.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, buttons: 0, clientX: ru.left + 30, clientY: ru.top + ru.height - 30, pointerId: 15 }));
+        need(fu().scene.cursor && fu().scene.cursor.some(v => Math.abs(v) > 0.01), 'the Cursor tool did not place the 3D cursor');
+        tool('move').click();
+        fu().scene.camLock = true;
+        const z = f3dBallSpots().find(s => s.axis === 'z' && s.s > 0), br = U.ball.getBoundingClientRect(), at = [br.left + z.x * br.width / 84, br.top + z.y * br.height / 84];
+        U.ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: at[0], clientY: at[1], pointerId: 16 }));
+        U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, buttons: 0, clientX: at[0], clientY: at[1], pointerId: 16 }));
+        await until(() => F3D.cam.axis === 'top' && !F3D.cam.anim, 5000, 'clicking Z on the navigation ball did not give the top view: ' + F3D.cam.axis);
+        const q0 = F3D.cam.rot.slice(), cb = U.ball.getBoundingClientRect(), c0 = [cb.left + 20, cb.top + 42];
+        U.ball.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, buttons: 1, clientX: c0[0], clientY: c0[1], pointerId: 17 }));
+        U.ball.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
+        U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
+        need(F3D.cam.rot.some((v, i) => Math.abs(v - q0[i]) > 1e-3), 'dragging the axis ball did not orbit');
+        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && U.hdr.querySelectorAll(':scope > button:not(.f3d-mode)').length === 4, 'the interface is not the streamlined set: menus, five tools, the ball');
+        f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
+        f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
+      }
+      // Images as Planes (app-frame3d-planes.js): Blender's size, facing and UVs; the picture drawn; kept through save and project files
+      {
+        f3dLeave(); newFrame3d(); await wait(80);
+        const fp = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
+        TGCam3D.stopAnim(F3D.cam, true); F3D.cam.rot = TGCam3D.math.qLookAlong([0, 1, 0], [0, 0, 1]); TGCam3D.update(F3D.cam);
+        const pc = Object.assign(document.createElement('canvas'), { width: 300, height: 200 }), pg = pc.getContext('2d');
+        pg.fillStyle = '#e02020'; pg.fillRect(0, 0, 300, 200); pg.fillStyle = '#2040e0'; pg.fillRect(0, 0, 300, 100);
+        const blob = await new Promise(r => pc.toBlob(r, 'image/png'));
+        await f3dPlaneFiles([new File([blob], 'flag.png', { type: 'image/png' })]);
+        const po = fp().scene.objects.find(o => o.image);
+        need(po && po.name === 'flag' && po.mesh.uv && po.mesh.uv.length === 8, 'Image as Plane did not add a plane with UVs');
+        const dims = TGGL3D.dimensions(po);
+        need(Math.abs(dims[0] - 1.5) < 1e-6 && Math.abs(dims[1] - 1) < 1e-6, 'the plane is not 1 m tall and as wide as the picture: ' + dims);
+        const nrm = TGGL3D.qApply(po.rot, [0, 0, 1]);
+        need(Math.abs(nrm[1] + 1) < 1e-6, 'from the front view the plane does not face -Y: ' + nrm.map(v => v.toFixed(3)));
+        need(Math.abs(TGGL3D.qApply(po.rot, [0, 1, 0])[2] - 1) < 1e-6, 'the picture is not upright');
+        po.shadeless = true; fp().scene.objects = fp().scene.objects.filter(o => o === po);
+        const cam = { target: [0, 0, 0], rot: TGCam3D.math.qLookAlong([0, 1, 0], [0, 0, 1]), dist: 4, ortho: true, lens: 50 };
+        await until(() => { const g = TGGL3D.render(fp().scene, cam, 120, 120, {}); return g && MEDIA.get(po.image.id).status === 'ready'; }, 3000, 'the picture did not load');
+        const g = TGGL3D.render(fp().scene, cam, 120, 120, {}), px = (x, y) => { const c = document.createElement('canvas'); c.width = c.height = 120; const cx = c.getContext('2d'); cx.drawImage(g, 0, 0); return [...cx.getImageData(x, y, 1, 1).data]; };
+        const top = px(60, 52), bot = px(60, 68);
+        need(top[2] > 180 && top[0] < 80 && bot[0] > 180 && bot[2] < 80, 'the plane does not draw its picture upright: top ' + top + ' bottom ' + bot);
+        const back = JSON.parse(JSON.stringify(fp().scene)), kept = f3dClean(back).objects.find(o => o.id === po.id);
+        need(kept && kept.image && kept.image.id === po.image.id && kept.mesh.uv.length === 8 && kept.shadeless, 'saving lost the plane\'s picture, UVs or Shadeless');
+        await mediaPrepareEmbed();
+        const emb = mediaEmbed(T.font.design);
+        need(emb && emb[po.image.id] && /^data:image\//.test(emb[po.image.id].url), 'a project file would not carry the plane\'s picture');
+        res.planeDims = dims.map(v => +v.toFixed(3));
+      }
+      // Modifiers (mods3d.js, app-frame3d-mods.js): Array, Mirror, Solidify on an object, edited in Properties, saved, applied
+      {
+        f3dLeave(); newFrame3d(); await wait(80);
+        const fm = () => T.font.design.layers.filter(l => l.kind === 'frame3d').pop(), sc = () => fm().scene;
+        sc().objects = [f3dShape('cube')]; const cid = sc().objects[0].id;
+        F3D.sel = new Set([cid]); F3D.active = cid; f3dChanged(false);
+        const cube = () => sc().objects.find(o => o.id === cid), dimsM = () => TGGL3D.dimensions(cube()).map(v => +v.toFixed(4));
+        const hm = T.hist.length;
+        f3mAdd('array');
+        need(cube().mods && cube().mods.length === 1 && cube().mods[0].type === 'array' && T.hist.length === hm + 1, 'Add Modifier > Array did not add one modifier in one step');
+        need(dimsM().join() === '4,2,2', 'a default Array (2 copies, one size apart) is not 4 m long: ' + dimsM());
+        need(f3dPlugAll('menu').some(it => it.label === 'Add Modifier'), 'the right-click menu has no Add Modifier');
+        if (!T.layout.props.open) T.togglePanel('props', true);
+        T.renderProps(); await wait(40);
+        const msec = document.querySelector('#lyProps .f3p-sec[data-key="f3d-mods"]');
+        need(msec && msec.querySelectorAll('.f3m-card').length === 1, 'Properties has no Modifiers section with the Array card');
+        const cnt = msec.querySelector('input[title="Count"]');
+        need(cnt, 'the Array card has no Count field');
+        cnt.value = '3'; cnt.dispatchEvent(new Event('input', { bubbles: true })); cnt.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+        need(cube().mods[0].count === 3 && dimsM()[0] === 6, 'Count 3 did not make the row 6 m long: ' + dimsM());
+        // picking follows the evaluated mesh: the third copy (x 3 .. 5) is hit
+        const hit = TGGL3D.rayHit(cube(), [4, 0, 10], [0, 0, -1]);
+        need(hit > 8.9 && hit < 9.1, 'clicking the third copy did not hit the object: ' + JSON.stringify(hit));
+        f3mAdd('mirror'); f3mAdd('solidify');
+        cube().mods[1].use_axis = [false, true, false]; cube().pos = [0, 0, 0]; cube().mods[2].thickness = 0.2;
+        need(dimsM().join() === '6,2,2', 'Mirror across Y of a centred row or a 0.2 inward Solidify changed its size: ' + dimsM());
+        // hide / show, move up, remove: the cards' buttons
+        T.renderProps(); await wait(30);
+        const card = i => document.querySelectorAll('#lyProps .f3m-card')[i], btn = (i, t) => [...card(i).querySelectorAll('.f3m-head button')].find(b => b.title.startsWith(t));
+        need(document.querySelectorAll('#lyProps .f3m-card').length === 3, 'Properties does not show three modifier cards');
+        btn(0, 'Shown').click(); await wait(20);
+        need(cube().mods[0].show === false && dimsM()[0] === 2, 'hiding the Array did not give the single cube back: ' + dimsM());
+        T.renderProps(); await wait(20); btn(0, 'Hidden').click(); await wait(20);
+        need(cube().mods[0].show !== false && dimsM()[0] === 6, 'showing the Array again did not bring the row back');
+        T.renderProps(); await wait(20); btn(2, 'Move up').click(); await wait(20);
+        need(cube().mods.map(m => m.type).join() === 'array,solidify,mirror', 'Move up did not reorder: ' + cube().mods.map(m => m.type));
+        // kept through save and load
+        const back = f3dClean(JSON.parse(JSON.stringify(sc()))).objects.find(o => o.id === cid);
+        need(back && back.mods && back.mods.map(m => m.type).join() === 'array,solidify,mirror' && back.mods[0].count === 3 && back.mods[1].thickness === 0.2, 'saving lost the modifiers: ' + JSON.stringify(back && back.mods));
+        T.renderProps(); await wait(20); btn(2, 'Remove').click(); await wait(20);
+        need(cube().mods.length === 2, 'Remove did not take the Mirror off');
+        // Apply the first: it becomes the shape, the rest stays live
+        const tris0 = TGGL3D.geometry(cube()).idx.length;
+        T.renderProps(); await wait(20); btn(0, 'Apply').click(); await wait(20);
+        need(cube().type === 'mesh' && cube().mods.length === 1 && cube().mods[0].type === 'solidify' && dimsM()[0] === 6 && TGGL3D.geometry(cube()).idx.length === tris0, 'Apply did not bake the Array and keep Solidify live: ' + JSON.stringify({ t: cube().type, m: cube().mods, d: dimsM() }));
+        // Convert to Mesh applies the rest
+        F3D.sel = new Set([cid]); f3dConvert();
+        need(!cube().mods && cube().type === 'mesh' && TGGL3D.geometry(cube()).idx.length === tris0 && dimsM()[0] === 6, 'Convert to Mesh did not apply the modifiers: ' + JSON.stringify({ m: cube().mods, n: TGGL3D.geometry(cube()).idx.length, tris0 }));
+        res.mods = dimsM();
+      }
+      // a clean canvas for the screenshot: only the first frame
+      f3dLeave(); T.font.design.layers = T.font.design.layers.filter(l => l.kind !== 'frame3d' || l === fr()); T.refresh(); await wait(30);
+      f3dEnter(fr()); key('n'); F3D.sel = new Set([lw.id]); F3D.active = lw.id; f3dChanged(false); f3dSideSync();
+      F3D.nav.frame(TGGL3D.bounds(objs())); await wait(400); T.refresh(); await wait(60);
+      // for the screenshot: a Move locked to X, its glowing axis line
+      { const sc = TGCam3D.toScreen(F3D.cam, lw.pos); F3D.last = sc.slice(0, 2); key('g'); key('x'); F3D.el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 0, clientX: F3D.el.getBoundingClientRect().left + sc[0] + 40, clientY: F3D.el.getBoundingClientRect().top + sc[1], pointerId: 9 })); need(F3D.glow && F3D.modal && F3D.modal.con, 'the axis line layer is missing'); }
+      res.ok = true;
+    } else if (scene === 'frame3d-mesh') {
+      // Object / Edit Mode (app-frame3d-mesh.js): Tab turns the cube into a welded mesh (8 vertices, 6 faces, all
+      // selected); face select, a click picks the face under the pointer; E extrudes along its normal (one undo step
+      // with the move), G Z on vertices, X › Faces, M merges, the header's mode button, saved and loaded, Tab back
+      const need = (ok, msg) => { if (!ok) throw new Error('frame3d-mesh: ' + msg); };
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'mesh', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: null, bg: '#ffffff', layers: [] } })); await wait(200);
+      need(TGGL3D.available(), 'no WebGL 2');
+      newFrame3d(); await wait(60);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), ob = () => fr().scene.objects[0], el = F3D.el, r = el.getBoundingClientRect();
+      const key = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? (/[0-9]/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase()) : k), bubbles: true, cancelable: true, ...more }));
+      const ptr = (type, x, y, more = {}) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y, pointerId: 7, ...more }));
+      const click = (x, y, more) => { ptr('pointerdown', x, y, more); ptr('pointerup', x, y, more); };
+      F3D.sel = new Set([ob().id]); F3D.active = ob().id;
+      const h0 = T.hist.length;
+      key('Tab', { code: 'Tab' });
+      need(F3D.me && ob().type === 'mesh' && ob().mesh.pos.length === 24 && new Set(ob().mesh.fg).size === 6, 'Tab did not make an 8-vertex, 6-face mesh: ' + ob().type);
+      need(F3D.me.sel.size === 8 && T.hist.length === h0 + 1, 'Edit Mode did not start with everything selected, as one undo step');
+      need(/Edit Mode/.test(F3D.text.textContent) && /Faces 6\/6/.test(F3D.text.textContent), 'the tag does not say Edit Mode: ' + F3D.text.textContent);
+      const modeBtn = F3D.ui && F3D.ui.hdr.querySelector('.f3d-mode');
+      need(!F3D.ui || (modeBtn && /Edit Mode/.test(modeBtn.textContent)), 'the header has no mode button');
+      need(F3D.meCv && F3D.meCv.isConnected, 'no vertex / edge layer over the frame');
+      // face select; click the top face (seen from above: the default view looks down on the cube)
+      fr().scene.gizmo = 'none';      // (the gizmo sits on the selection's centre and would take the click)
+      key('3', { code: 'Digit3' });
+      const top = TGCam3D.toScreen(F3D.cam, [0, 0, 1]);
+      click(top[0], top[1]);
+      const tv = [...F3D.me.sel].map(i => ob().mesh.pos[i * 3 + 2]);
+      need(F3D.me.sel.size === 4 && tv.every(z => Math.abs(z - 1) < 1e-6), 'the click did not pick the top face: ' + tv);
+      // E: extrude, moving along the face's normal; typed 1, Enter
+      const h1 = T.hist.length;
+      key('e'); need(F3D.modal && F3D.modal.con && F3D.modal.con.axis === 'z', 'E did not start a move along the normal');
+      key('1'); key('Enter');
+      const zs = ob().mesh.pos.filter((v, i) => i % 3 === 2);
+      need(ob().mesh.pos.length === 36 && Math.max(...zs) > 1.999 && Math.max(...zs) < 2.001 && new Set(ob().mesh.fg).size === 10, 'E 1 did not make a box twice as tall: top ' + Math.max(...zs));
+      need(T.hist.length === h1 + 1, 'extrude and its move are not one undo step: ' + (T.hist.length - h1));
+      // G Z on the selected vertices
+      key('g'); key('z'); key('0'); key('.'); key('5'); key('Enter');
+      need(Math.abs(Math.max(...ob().mesh.pos.filter((v, i) => i % 3 === 2)) - 2.5) < 1e-6, 'G Z .5 did not lift the face');
+      // undo goes back through them, Edit Mode stays
+      key('z', { ctrlKey: true }); need(F3D.me && Math.abs(Math.max(...ob().mesh.pos.filter((v, i) => i % 3 === 2)) - 2) < 1e-6, 'Ctrl Z did not undo the move');
+      key('y', { ctrlKey: true });
+      // M › At Center on the top face: a pyramid
+      key('m'); await wait(20);
+      const merge = [...document.querySelectorAll('#pop button, #pop [role="menuitem"], #pop .item')].find(b => /At Center/.test(b.textContent));
+      need(merge, 'M did not open the merge menu'); merge.click(); await wait(20);
+      need(ob().mesh.pos.length === 27 && F3D.me.sel.size === 1, 'merge at centre did not make one tip: ' + ob().mesh.pos.length / 3);
+      // X › Faces on vertex select: the tip and its faces go
+      key('1', { code: 'Digit1' }); key('x'); await wait(20);
+      const vb = [...document.querySelectorAll('#pop button, #pop [role="menuitem"], #pop .item')].find(b => /^\s*Vertices/.test(b.textContent));
+      need(vb, 'X did not open the delete menu'); vb.click(); await wait(20);
+      need(ob().mesh.pos.length === 24, 'deleting the tip left ' + ob().mesh.pos.length / 3 + ' vertices');
+      // saved and loaded: the faces stay
+      const back = f3dClean(JSON.parse(JSON.stringify(fr().scene))).objects[0];
+      need(back.mesh.fg && back.mesh.fg.length === back.mesh.idx.length / 3, 'saving lost the faces');
+      // A, Tab back to Object Mode; G moves the object again
+      key('a'); need(F3D.me.sel.size === 8, 'A did not select all');
+      key('Tab', { code: 'Tab' }); need(!F3D.me && F3D.sel.has(ob().id), 'Tab did not go back to Object Mode');
+      key('g'); key('x'); key('1'); key('Enter'); need(ob().pos[0] === 1, 'G in Object Mode did not move the object');
+      key('Tab', { code: 'Tab' }); key('2', { code: 'Digit2' }); await wait(60); T.refresh(); await wait(60);
       res.ok = true;
     } else if (scene === 'fxkeys') {
       // the ways into the Layer Style window (app-fx.js): a tap of F over a thing opens its element styles, Shift+F its layer's, over a
@@ -2441,6 +4329,15 @@
       await type('plain');
       const plain = ls().filter(l => l.kind === 'text').find(l => l !== box);
       need(plain && !plain.bw, 'a click made a text box');
+      // a click on a text layer's thumbnail in Layers: typing in it, all its text selected
+      T.setTool('move'); await wait(60);
+      const th = $(`#layerList .ly-row[data-id="${plain.id}"] .ly-thumb`);
+      need(th, 'no thumbnail on the text layer\'s row');
+      th.click(); await wait(80);
+      const ta2 = $('.text-edit');
+      need(ta2 && document.activeElement === ta2, 'a click on the text thumbnail did not start typing');
+      need(ta2.selectionStart === 0 && ta2.selectionEnd === 'plain'.length, 'the text is not all selected: ' + ta2.selectionStart + '..' + ta2.selectionEnd);
+      ta2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
       // Move tool: the right-bottom corner dragged left narrows the box; the size of the letters stays
       T.selectLayer(box.id); T.setTool('move'); await wait(60); await ctrlT();
       const size0 = box.size, bw0 = box.bw, z = T.view.z;
@@ -2461,8 +4358,14 @@
       res.after = { bw: Math.round(box.bw * z) };
       // dynamic text: with Fit on, the size is worked out from the box; more text or a smaller box makes the letters smaller
       T.selectLayer(box.id); await wait(80);
+      // with the Dynamic text bar on, Type leaves out what the bars hold (the font is on the options bar, the shape on
+      // the Dynamic text bar); with it off, the shape menu is back in Type
+      const barOn = T.ui.textBar !== false;
+      T.ui.textBar = true; T.renderProps();
+      need(!$$('#lyProps select').some(b => /^Dynamic text/.test(b.title)) && !$('#lyProps .ly-prow .font-pick, #lyProps [title="Font"]'), 'Properties > Type repeats the options bar or the Dynamic text bar');
+      T.ui.textBar = false; T.renderProps();
       const dynSel = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title));
-      need(dynSel, 'no Dynamic text menu in Properties > Type');
+      need(dynSel, 'no Dynamic text menu in Properties > Type (Dynamic text bar off)');
       const setDyn = async v => { const el = $$('#lyProps select').find(b => /^Dynamic text/.test(b.title)); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); await wait(80); };
       box.bw = 12; box.bh = 6; box.text = 'Fit me'; await setDyn('fit');
       const lay1 = T.textLayout(box), s1 = box.size;
@@ -2574,6 +4477,7 @@
       T.selectLayer(box.id); await wait(80);
       need($$('#lyProps .ly-sechead').some(h => h.dataset.label === 'Letters'), 'no Letters section in Properties');
       // the Dynamic Text bar: beside the selected text on the canvas; a press sets the shape, with what belongs to it
+      T.ui.textBar = barOn !== false;
       T.setTool('move'); T.refresh(); await wait(80);
       const bar = $('#dynBar'), bb = () => bar.getBoundingClientRect();
       const menu = async id => { const m = bar.querySelector('button[data-menu="' + id + '"]'); need(m, 'the Dynamic Text bar has no ' + id + ' button'); m.click(); await wait(80); return $('#dynPop'); };
@@ -2599,7 +4503,7 @@
       need(!box.shape && !box.fit && !bar.querySelector('button[data-menu="opts"]'), 'the bar did not turn dynamic text off');
       delete box.blockFill;
       // paragraph settings: justify stretches every line but the last to the box; a box too small leaves lines out
-      await setDyn('');
+      delete box.shape; delete box.fit;      // (already off by the bar; Properties shows no shape menu while the bar is on)
       Object.assign(box, { text: 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen', size: 1, bw: 12, bh: 40, align: 'justify' });
       const jl = T.textLayout(box);
       need(jl.lines.length > 2 && !jl.over, 'the paragraph did not wrap in its box');
@@ -2803,7 +4707,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
@@ -3417,6 +5321,20 @@
       need(f && f.tagName !== 'IMG' && f.width === 800 && f.height === 600, 'the relit picture is not drawn at full size');
       const a = px(f, 0.65, 0.35)[0], b = px(f, 0.35, 0.65)[0];
       need(Math.abs(a - b) > 20, 'one side of the sphere is not lit more than the other: ' + a + ' / ' + b);
+      // the new light settings are saved; Depth effects (the switch at the top of Depth Map) turns them all off and back on
+      l.relight.shadows = 0.5; l.relight.relief = 1.5;
+      { const back = JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id).relight;
+        need(back.shadows === 0.5 && back.relief === 1.5 && back.detail === RELIGHT_DEF.detail, 'the light settings were not saved: ' + JSON.stringify(back)); }
+      await fxRowRun(l, 'Relight');
+      { const sw = () => [...$$('#fxDlg .fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === 'Depth effects');
+        need(sw(), 'no Depth effects switch in Depth Map');
+        sw().querySelector('input[type=checkbox]').click(); await wait(80);
+        need(l.depthOff === true && T.mediaFrame(l).tagName === 'IMG', 'Depth effects off still draws the light');
+        need(!$$('#fxDlg .fxdlg-row .fxdlg-name').some(e => e.textContent === 'Relight'), 'Depth effects off still lists Relight');
+        need(JSON.parse(T.serialize()).design.layers.find(x => x.id === l.id).depthOff === true, 'Depth effects off was not saved');
+        sw().querySelector('input[type=checkbox]').click(); await wait(80);
+        need(!l.depthOff && l.relight.on && T.mediaFrame(l).tagName !== 'IMG', 'Depth effects on did not bring the light back');
+        closeFx(true); }
       // Find light
       await relightMenu();
       wbtn('Find light').click(); await wait(150);
@@ -3874,6 +5792,107 @@
       await until(() => (window.__visionCalls || 0) > calls && DEPTH.get(l.media.id)?.status === 'ready', 15000, 'Detect again did not work the depth out again');
       T.selectLayer(l.id); T.refresh();
       res.ok = true; res.layers = T.design.layers.map(x => x.name);
+    } else if (scene === 'retouch') {
+      // Retouch tools (app-retouch.js): Spot healing takes a red square out when the stroke ends and Ctrl Z brings it back;
+      // Clone stamp copies the blue square (Alt+click sets the source); Done keeps a new picture file (one undo step back);
+      // Content-aware fill (Enter fills, Enter again keeps); Content-aware move carries the red square elsewhere and fills its
+      // place; Crop keeps the middle with the box in place, and past the picture fills the margin; Content-aware scale
+      // narrows the picture and keeps the red square whole
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const mkPic = () => new Promise(r2 => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d');
+        for (let y = 0; y < 600; y += 20) { g.fillStyle = (y / 20) & 1 ? '#e8e2d0' : '#d8d0bc'; g.fillRect(0, y, 800, 20); }
+        g.fillStyle = '#ff0000'; g.fillRect(340, 270, 120, 60); g.fillStyle = '#0030ff'; g.fillRect(100, 100, 60, 60);
+        c.toBlob(b => r2(new File([b], 'Photo.png', { type: 'image/png' })), 'image/png'); });
+      const pxOf = (src, fx, fy) => { const c = document.createElement('canvas'); c.width = src.naturalWidth || src.width; c.height = src.naturalHeight || src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); return g.getImageData(Math.floor(fx * (c.width - 1)), Math.floor(fy * (c.height - 1)), 1, 1).data; };
+      const red = p => p[0] > 200 && p[1] < 60 && p[2] < 60, blue = p => p[2] > 200 && p[0] < 60;
+      const item = label => $$('#pop button').find(b => b.textContent.includes(label));
+      const bar = label => $$('#visBar button').find(b => (b.title + b.textContent).includes(label));
+      const scr = (l, bu, bv) => { const k = mediaCorners(l), r = cv.getBoundingClientRect(); const x = k[0][0] + (k[1][0] - k[0][0]) * bu + (k[3][0] - k[0][0]) * bv, y = k[0][1] + (k[1][1] - k[0][1]) * bu + (k[3][1] - k[0][1]) * bv; return [r.left + x, r.top + y]; };
+      const pe = (type, [x, y], alt) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!alt, bubbles: true, pointerId: 1, isPrimary: true }));
+      const stroke = (l, a, b, alt) => { const n = 10; pe('pointerdown', scr(l, ...a), alt); for (let i = 1; i <= n; i++) pe('pointermove', scr(l, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n), alt); pe('pointerup', scr(l, ...b), alt); };
+      const key = (k, o = {}) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+      const idle = () => until(() => !RT || !RT.busy, 20000, 'the retouch step stayed busy').then(() => need(RT, 'the retouch step ended by itself (current layer: ' + (currentLayer() && currentLayer().id) + ', layer ' + l.id + ')'));
+      await T.addMediaFiles([await mkPic()], [0, 0]);
+      let l = T.design.layers.find(x => x.kind === 'media');
+      T.mediaFrame(l);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(200);
+      const open = async label => { await fxRowRun(l, label); await until(() => RT && !$('#visBar').hidden, 5000, label + ' did not start'); };
+      // spot healing
+      await open('Spot healing');
+      for (let i = 0; i < 8; i++) key(']');
+      stroke(l, [0.44, 0.5], [0.56, 0.5]);
+      await idle();
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'Spot healing left the red: ' + [...pxOf(RT.work, 0.5, 0.5)]);
+      need(!red(pxOf(RT.work, 0.44, 0.5)), 'Spot healing left red at the side');
+      key('z', { ctrlKey: true });
+      need(red(pxOf(RT.work, 0.5, 0.5)), 'Ctrl Z did not bring the red back');
+      // clone stamp
+      bar('Clone stamp').click();
+      pe('pointerdown', scr(l, 0.1625, 0.217), true); pe('pointerup', scr(l, 0.1625, 0.217), true);
+      need(RT.src, 'Alt+click set no source');
+      stroke(l, [0.75, 0.8], [0.76, 0.8]);
+      need(blue(pxOf(RT.work, 0.755, 0.8)), 'Clone stamp copied no blue: ' + [...pxOf(RT.work, 0.755, 0.8)]);
+      const id0 = l.media.id;
+      key('Enter');
+      await until(() => !RT && l.media.id !== id0, 15000, 'Done kept no new picture');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the new picture did not load');
+      need(blue(pxOf(T.MEDIA.get(l.media.id).img, 0.755, 0.8)), 'the kept picture has no copied blue');
+      T.undo(); await wait(100);
+      l = T.design.layers.find(x => x.kind === 'media');
+      need(l.media.id === id0, 'undo did not go back to the old picture');
+      T.mediaFrame(l); await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the old picture did not load');
+      // content-aware fill
+      await open('Content-aware fill');
+      for (let i = 0; i < 8; i++) key(']');
+      stroke(l, [0.43, 0.5], [0.57, 0.5]);
+      need(red(pxOf(RT.work, 0.5, 0.5)), 'fill ran before Enter');
+      key('Enter'); await idle();
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'Content-aware fill left the red');
+      // content-aware move: the red back first (Ctrl Z), paint over it, drag it down
+      key('z', { ctrlKey: true });
+      bar('Content-aware move').click();
+      stroke(l, [0.43, 0.5], [0.57, 0.5]);
+      stroke(l, [0.5, 0.5], [0.5, 0.8]);
+      await idle();
+      need(red(pxOf(RT.work, 0.5, 0.8)), 'the red square did not arrive: ' + [...pxOf(RT.work, 0.5, 0.8)]);
+      need(!red(pxOf(RT.work, 0.5, 0.5)), 'its old place was not filled');
+      key('Escape');
+      need(!RT, 'Esc did not end the step');
+      // crop
+      const b0 = { x: l.x, y: l.y, w: l.w, h: l.h };
+      await open('Crop');
+      RT.c = { u0: 0.25, v0: 0.25, u1: 0.75, v1: 0.75 }; rtBar();
+      const idc = l.media.id;
+      key('Enter');
+      await until(() => !RT && l.media.id !== idc, 15000, 'Crop kept nothing');
+      need(l.media.pw === 400 && l.media.ph === 300, 'cropped to ' + l.media.pw + ' x ' + l.media.ph);
+      need(Math.abs(l.w - b0.w / 2) < 1e-6 && Math.abs(l.x + l.w / 2 - (b0.x + b0.w / 2)) < 1e-6, 'the box did not follow the crop');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the cropped picture did not load');
+      need(red(pxOf(T.MEDIA.get(l.media.id).img, 0.5, 0.5)), 'the crop lost the middle');
+      // crop past the picture, filled
+      await open('Crop');
+      RT.c = { u0: -0.2, v0: 0, u1: 1, v1: 1 }; rtBar();
+      need(bar('Content-aware').classList.contains('on'), 'content-aware fill is not on for a crop past the picture');
+      key('Enter');
+      await until(() => !RT && l.media.pw === 480, 20000, 'the grown crop was not kept');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the grown picture did not load');
+      need(pxOf(T.MEDIA.get(l.media.id).img, 0.05, 0.5)[3] === 255, 'the new margin is not filled');
+      // content-aware scale
+      await open('Content-aware scale');
+      const inp = $('#visBar input[type=range]');
+      need(inp, 'no width slider');
+      inp.value = 60; inp.dispatchEvent(new Event('change'));
+      await until(() => RT && RT.plan && !RT.busy, 20000, 'no scale plan');
+      key('Enter');
+      await until(() => !RT && l.media.pw === 288, 20000, 'the scaled picture was not kept: ' + l.media.pw);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the scaled picture did not load');
+      const img = T.MEDIA.get(l.media.id).img; let reds = 0;
+      for (let x = 0; x < 288; x++) if (red(pxOf(img, x / 287, 0.5))) reds++;
+      need(reds >= 0.8 * 120, 'the red square was squashed by the scale: ' + reds + ' px');
+      await open('Crop'); RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
+      res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
   }

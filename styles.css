@@ -239,6 +239,12 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu .mi { width: 16px; height: 16px; display: grid; place-items: center; flex: none; }
 .menu .mi svg { width: 16px; height: 16px; }
 .menu .ml { flex: 1; }
+.menu .mchev { color: var(--text-dim, #888); font-size: 14px; line-height: 1; }
+.menu .pop-icons { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line, var(--border)); }
+.menu .pop-icons button { width: 28px; height: 26px; padding: 0; justify-content: center; flex: none; }
+.menu .pop-icons button svg { width: 16px; height: 16px; }
+.menu .pop-icons button:disabled { opacity: 0.35; }
+.menu .pop-icons button.danger:hover:not(:disabled) { background: rgba(220, 60, 60, 0.35); }
 .menu hr, dialog hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .menu .row { padding: 2px 8px; }
 .menu .row > span { width: 60px; }
@@ -403,20 +409,6 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .el-grid button:hover { color: var(--text); }
 .el-grid button.on { background: var(--accent-fill); color: #fff; }
 .el-grid svg { width: 30px; height: 30px; stroke-width: 1.8; }
-#circuitHint { margin: 8px 0 6px; min-height: 32px; }
-#p-circuit .row > span { width: 70px; }
-#ironHint { margin: 8px 0 6px; min-height: 44px; }
-#p-wing { width: 264px; max-height: calc(100vh - 150px); }
-#wingHint { margin: 8px 0 6px; min-height: 44px; }
-#p-wing .el-grid.sub { margin: 0 0 8px; padding-top: 8px; border-top: 1px solid rgba(128, 128, 128, 0.25); }
-#p-wing .el-grid[hidden], #p-wing .row[hidden] { display: none; }
-#p-wing .el-grid span { font-size: var(--fs-small); }
-#p-wing .p-sub { margin: 10px 0 5px; font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-#wingChecks { display: grid; grid-template-columns: 1fr 1fr; }
-#wingChecks .row > span, #p-wing .row.check > span { width: auto; }
-#p-iron .row:not(.check) > span { width: 86px; }
-#ironMotifs, #ironGates { margin: 0 0 8px; padding-top: 8px; border-top: 1px solid rgba(128, 128, 128, 0.25); }
-#ironMotifs[hidden], #ironGates[hidden] { display: none; }
 
 /* ---------- help, dialog, toast ---------- */
 #help { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, 0.5); }
@@ -1061,11 +1053,9 @@ body:not(.lbl-icons) .ly-tools > :only-child { grid-column: 1 / -1; justify-self
 .seg button { padding: 3px 0; }
 body:not(.lbl-icons) .seg button[data-label] { font-size: var(--fs-body); }
 .muted { line-height: 14px; }
-#circuitHint, #ironHint, #wingHint { display: none; }
 .el-grid { gap: 3px; margin-bottom: 4px; }
 .el-grid button { padding: 4px 0 2px; gap: 1px; }
 .el-grid svg { width: 24px; height: 24px; }
-#p-wing .p-sub { margin: 6px 0 3px; }
 /* glyphs: smaller tiles, more per row */
 .set-title { padding: 6px 10px 3px; font-size: var(--fs-small); }
 .tiles { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; padding: 0 8px; }
@@ -1286,8 +1276,7 @@ body:not(.lbl-icons) .panel .row.check > .sr, body:not(.lbl-icons) .panel .row.c
 .panel-body.pad { padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .panel-body.pad > .seg, .panel-body.pad > .el-grid { margin-bottom: 6px; }
 .panel-body.pad > .p-sub { margin: 10px 0 2px; }
-#p-wing .p-sub, .p-sub { font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
-#wingRows, #circuitRows, #wingChecks { display: flex; flex-direction: column; gap: 4px; }
+.p-sub { font-size: var(--fs-small); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.5); }
 #lyProps { padding: 4px 10px 12px; }
 .ly-sec2 { border-bottom: 0; padding: 0 0 10px; }
 .ly-sechead { height: 26px; margin-top: 2px; padding: 0; }
@@ -1460,13 +1449,12 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 /* ---------- scrubbable fields: half width, tiny names ----------
    A value field takes half a row, so two settings sit side by side; an odd one out takes the whole row. The name inside
    is a short form (Opac, Blur, X, Y, ...); the full name is the tooltip. Dropdowns, colours and ticks keep a row each. */
-.panel-body.pad, .ly-pbody, .proc-card.open, #wingRows, #circuitRows { flex-flow: row wrap; align-content: flex-start; }
-.panel-body.pad > *, .ly-pbody > *, .proc-card > *, #wingRows > *, #circuitRows > * { flex: 1 1 100%; min-width: 0; }
-.panel-body.pad > .row.vf, #wingRows > .row.vf, #circuitRows > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
-#wingRows, #circuitRows { flex-direction: row; }
+.panel-body.pad, .ly-pbody, .proc-card.open { flex-flow: row wrap; align-content: flex-start; }
+.panel-body.pad > *, .ly-pbody > *, .proc-card > * { flex: 1 1 100%; min-width: 0; }
+.panel-body.pad > .row.vf, .ly-pbody > .ly-prow:has(.vfield), .proc-card > .ly-prow:has(.vfield) { flex: 1 1 calc(50% - 4px); min-width: 78px; }
 .ly-name { line-height: 22px; }
 /* a long name (Brightness, Saturation) gets a whole row, so no word is ever cut; in a field too narrow for name and value the name is left out (it is the tooltip) */
-.panel-body.pad > .row.vf:has(.vfield[data-long]), #wingRows > .row.vf:has(.vfield[data-long]), #circuitRows > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
+.panel-body.pad > .row.vf:has(.vfield[data-long]), .ly-pbody > .ly-prow:has(.vfield[data-long]), .proc-card > .ly-prow:has(.vfield[data-long]) { flex-basis: 100%; }
 .vfield { container-type: inline-size; }
 @container (max-width: 80px) { .vfield[data-name]::before { content: none; } }
 /* the top of Layers, as in Photoshop: the blend mode takes the room, then "Opacity" and its small box at their own width */
@@ -1474,6 +1462,11 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .ly-top .vfield { container-type: normal; }
 .ly-top .vfield[data-name]::before { flex: none; }
 .ly-top > .ly-prow select { padding: 0 16px 0 6px; }
+/* a narrow Layers column: the blend mode keeps room for its whole name ("Multiply", "Overlay"), and Opacity drops its
+   word (the field still drags; the name is its tooltip) */
+.ly-top { container-type: inline-size; }
+.ly-top > .ly-prow:has(select) { min-width: 84px; }
+@container (max-width: 270px) { .ly-top .vfield[data-name]::before { content: none; } }
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
@@ -1579,10 +1572,13 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .col-img-bar .icon-btn { width: 18px; height: 18px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.6); color: #fff; }
 .col-img-bar .icon-btn svg { width: 10px; height: 10px; }
 
-/* Layers: duplicate and delete on every row, small and quiet until the row is pointed at */
-#p-layers .ly-row .ly-act { width: 16px; opacity: 0.35; }
+/* Layers: duplicate, delete, lock and opacity take room only while the row is pointed at (or has the keys): the
+   rest of the time the name has the row. A locked layer keeps its lock, a layer below 100% its opacity. */
+#p-layers .ly-row .ly-act { width: 16px; }
 #p-layers .ly-row .ly-act svg { width: 12px; height: 12px; }
-#p-layers .ly-row:hover .ly-act, #p-layers .ly-row:focus-within .ly-act { opacity: 1; }
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-act,
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-btn:not(.locked):last-child,
+#p-layers .ly-row:not(:hover):not(:focus-within) .ly-op:not(.set) { display: none; }
 #p-layers .ly-row .ly-act[title="Delete"]:hover { color: #ff6b6b; }
 /* Colours: what is coloured as four small icons; the picture's main colours; the recent row under a hairline */
 #colourBody .col-targets { display: flex; width: max-content; gap: 1px; margin-bottom: 6px; }
@@ -1762,3 +1758,120 @@ body.lbl-icons .fxdlg-pane > .ly-tog { margin-left: 30px; }
 .pick-pop svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .pick-pop .pp-row { height: 27px; }
 .pick-pop .pp-thumb { width: 30px; height: 21px; flex: none; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); }
+/* density: Comfortable draws what is inside every window 12% larger (rows, fields, icons, type). The header keeps its
+   size: the docks lay out by it. (Edit > Preferences > Interface; app-prefs.js setDensity) */
+body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
+/* retouch step (app-retouch.js) */
+.vis-bar .vis-sep { width: 1px; align-self: stretch; margin: 2px 3px; background: var(--line); }
+.vis-bar .rt-chip { width: auto; padding: 0 5px; font-size: var(--fs-body); }
+.vis-bar .rt-sl { display: flex; align-items: center; gap: 4px; margin: 0 4px; color: var(--muted); }
+.vis-bar .rt-sl input { width: 90px; }
+.vis-bar .rt-sl span:last-child { min-width: 30px; text-align: right; color: var(--fg, inherit); }
+
+/* ---------------- the modifier stack (Properties › Effects, app-stack.js) ---------------- */
+.ly-pbody.stk-list { gap: 2px; }
+.stk-card { display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid transparent; }
+.stk-card:hover { background: rgba(255, 255, 255, 0.07); }
+.stk-card.open { border-color: var(--accent); background: var(--accent-fill); }
+.stk-card.off .stk-name { opacity: 0.45; }
+.stk-card.stk-fixed { background: transparent; }
+.stk-card.dragging { opacity: 0.5; }
+.stk-card.drop-above { box-shadow: 0 -2px 0 var(--accent); }
+.stk-card.drop-below { box-shadow: 0 2px 0 var(--accent); }
+.stk-grip { flex: none; width: 8px; height: 14px; cursor: grab; opacity: 0.4; background: radial-gradient(circle, currentColor 1px, transparent 1.2px) 0 0 / 4px 4px; }
+.stk-grip:hover { opacity: 0.8; }
+.stk-fixed .stk-eye { margin-left: 10px; }
+.stk-card button { height: 22px; padding: 0 3px; border-radius: 4px; background: none; }
+.stk-card button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.stk-eye, .stk-x { flex: none; width: 22px; color: var(--muted); }
+.stk-eye:disabled { opacity: 0.35; }
+.stk-x { opacity: 0; }
+.stk-card:hover .stk-x, .stk-card:focus-within .stk-x { opacity: 1; }
+.stk-card svg, .stk-pop svg { width: 14px; height: 14px; flex: none; }
+.stk-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; text-align: left; font-size: var(--fs-body); color: var(--text); }
+.stk-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-note { color: var(--muted); font-size: var(--fs-small); }
+.stk-sw { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.stk-sep { height: 1px; margin: 2px 4px; background: var(--border); }
+.stk-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; margin-top: 2px; border: 1px dashed var(--border); border-radius: 6px; background: none; color: var(--muted); font-size: var(--fs-body); }
+.stk-add:hover { color: var(--text); border-color: var(--muted); background: rgba(255, 255, 255, 0.04); }
+.stk-add svg { width: 12px; height: 12px; }
+.stk-pop { position: fixed; z-index: 60; width: 248px; max-height: calc(100vh - 16px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.stk-pop[hidden] { display: none; }
+.stk-pop-head { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; }
+.stk-pop-head b { flex: 1; min-width: 0; font-size: var(--fs-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-pop-head button { width: 22px; height: 22px; padding: 0; background: none; color: var(--muted); border-radius: 4px; display: grid; place-items: center; }
+.stk-pop-head button:hover { color: var(--text); background: var(--panel-2); }
+.stk-pop-body { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 10px; overflow: auto; }
+/* Add modifier: a wide menu, one column per kind, a row per effect with its icon (Blender's Add Modifier) */
+.stk-lib { width: auto; max-width: calc(100vw - 16px); }
+.stk-lib .stk-pop-head { cursor: default; gap: 12px; padding: 6px 8px 6px 12px; }
+.stk-lib .stk-pop-head b { flex: none; }
+.stk-lib-q { flex: 1; min-width: 160px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--canvas); color: var(--text); font-size: var(--fs-body); }
+.stk-cols { display: flex; flex-wrap: wrap; align-items: flex-start; padding: 6px 4px 8px; overflow: auto; }
+.stk-shelf { width: 150px; padding: 0 4px; }
+.stk-shelf + .stk-shelf { border-left: 1px solid var(--border); }
+.stk-shelf[hidden] { display: none; }
+.stk-shelf h5 { margin: 2px 6px 4px; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
+.stk-tiles { display: flex; flex-direction: column; gap: 1px; }
+.stk-tile { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; border-radius: 4px; background: none; color: var(--text); font-size: var(--fs-body); text-align: left; }
+.stk-tile svg { color: var(--muted); }
+.stk-tile:hover, .stk-tile:focus-visible { background: var(--accent-fill); outline: none; }
+.stk-tile:hover svg, .stk-tile:focus-visible svg { color: var(--text); }
+.stk-tile[hidden] { display: none; }
+.stk-tile span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk-tile.have { box-shadow: inset 2px 0 0 var(--accent); }
+/* Material, Growth, Colour & blur as modifiers: their thumbnail rows take the width */
+.stk-pop-body.stk-look .ly-matseg { flex-wrap: wrap; }
+/* its controls: the Layer Style window's rows (visible sliders, names in their own column), narrower */
+.stk-pop:not(.stk-lib) { width: 280px; }
+.stk-pop-body > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body.lbl-icons .stk-pop-body > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) .stk-pop-body > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stk-pop-body > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 8px; height: 24px; cursor: default; }
+.stk-pop-body > .ly-prow > .vfield[data-name]::before { content: none; }
+.stk-pop-body > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
+.stk-pop-body > .ly-prow > .vfield > output { flex: none; width: 50px; max-width: none; }
+.stk-pop-body > .ly-prow > select { height: 24px; }
+.stk-pop-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+.stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
+
+/* ---------------- shape layer panel (app-shapes.js): frosted glass, ready-made shapes, then one row per setting ---------------- */
+#shpPanel { position: fixed; z-index: 60; width: 236px; padding: 12px 14px 10px; display: none; color: var(--text); font-size: var(--fs-small);
+  background: rgba(30, 30, 34, 0.76); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+#shpPanel.show { display: block; animation: sp-in 160ms var(--ease-pop); }
+@keyframes sp-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+#shpPanel button { color: inherit; }
+#shpPanel .sp-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 20px; margin-bottom: 10px; font-size: var(--fs-main); }
+#shpPanel .sp-hd b { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#shpPanel .sp-hd button { width: 20px; height: 20px; padding: 0; border-radius: 50%; color: var(--muted); font-size: 15px; line-height: 1; }
+#shpPanel .sp-hd button:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+#shpPanel .sp-presets { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+#shpPanel .sp-presets button { display: flex; align-items: center; justify-content: center; height: 26px; padding: 0; border-radius: 7px; opacity: 0.75; }
+#shpPanel .sp-presets button:hover { background: rgba(255, 255, 255, 0.09); opacity: 1; }
+#shpPanel .sp-presets button.on { background: rgba(13, 153, 255, 0.28); opacity: 1; }
+#shpPanel .sp-row { margin: 0 -8px; padding: 7px 8px; border-radius: 10px; transition: background 140ms var(--ease); }
+#shpPanel .sp-row.hot { background: rgba(255, 255, 255, 0.06); }
+#shpPanel .sp-t { display: flex; align-items: center; gap: 8px; height: 18px; }
+#shpPanel .sp-t b { font-weight: 500; margin-right: auto; cursor: pointer; }
+#shpPanel .sp-t i { font-style: normal; color: var(--muted); }
+#shpPanel .sp-ic { display: inline-flex; color: var(--muted); }
+#shpPanel .sp-row.hot .sp-ic, #shpPanel .sp-row.hot .sp-t i { color: var(--accent); }
+#shpPanel .sp-more { display: none; }
+#shpPanel .sp-row.hot .sp-more { display: block; }
+#shpPanel input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 14px; margin: 6px 0 0; padding: 0; background: none; }
+#shpPanel input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+#shpPanel input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+#shpPanel input[type=color] { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+#shpPanel input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+#shpPanel input[type=color]::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%; }
+#shpPanel .sp-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+#shpPanel .sp-chips button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-size: var(--fs-tiny); }
+#shpPanel .sp-chips button:hover { background: rgba(255, 255, 255, 0.14); }
+#shpPanel .sp-chips button.on { background: var(--accent-fill); }
+#shpPanel .sp-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; color: var(--muted); }
+#shpPanel .sp-step { display: inline-flex; align-items: center; gap: 2px; }
+#shpPanel .sp-step button { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.07); }
+#shpPanel .sp-step button:hover { background: rgba(255, 255, 255, 0.14); }
+#shpPanel .sp-step span { min-width: 22px; text-align: center; font-weight: 600; color: var(--text); }

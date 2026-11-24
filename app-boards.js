@@ -73,7 +73,7 @@ function boardsBackground(c, dark) {
   }
 }
 
-/* ----- focus mode (the Focus artboards button by the grid button, or View › Focus artboards): the canvas round the boards
+/* ----- focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards
    is a flat dark pasteboard, as in Photoshop and Figma; whatever reaches past a board is dimmed under it. Screen only: exports never draw it. ----- */
 const boardFocusOn = () => !!ui.boardFocus && designing() && boardList().length > 0;
 const pasteboardGrey = () => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#1e1e1e';      // the app's own dark canvas colour, on a light or dark design
@@ -98,7 +98,7 @@ function boardFocusMask() {
 }
 function toggleBoardFocus() {
   setDesignUI({ boardFocus: !ui.boardFocus });
-  syncDesignBar();
+  syncDesignBar(); syncBoardBar();
   if (!boardList().length) toast(ui.boardFocus ? 'Focus artboards on (shows once there is an artboard)' : 'Focus artboards off');
 }
 
@@ -198,15 +198,33 @@ function layerBounds(l) {
 // (it is where the next stroke on that board goes). true: something changed
 function adoptLayers() {
   if (!designing() || drag) return false;
-  let changed = false;
+  let changed = false, base;
   for (const l of font.design.layers) {
     let id = l.board && boardById(l.board) ? l.board : undefined;
     const bb = l.kind === 'ink' && isEmpty(l) ? null : layerBounds(l);
     if (bb) { const f = boardAt({ x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2 }); id = f ? f.id : undefined; }
+    if (l.clip && base) id = base.board;      // (a clipped layer goes with the layer it is clipped to)
+    else base = l;
     if (l.board !== id) { if (id) l.board = id; else delete l.board; changed = true; }
   }
+  if (boardsTogether()) changed = true;
   if (changed) layersSoon();
   return changed;
+}
+// A board's layers sit together in the stack, as in Photoshop's artboard groups, so the Layers panel shows each board
+// once with all its layers under it. Layers left apart (one moved onto another board, an old project) join their
+// board's topmost layer, keeping their order; layers on no board stay where they are. A clip group moves whole, on
+// its base's board. true: the stack changed
+function boardsTogether() {
+  const ls = font.design.layers, units = [];
+  for (const l of ls) { if (l.clip && units.length) units[units.length - 1].push(l); else units.push([l]); }
+  const top = new Map(), kids = new Map();
+  units.forEach((u, i) => { const b = u[0].board; if (b) { top.set(b, i); if (!kids.has(b)) kids.set(b, []); kids.get(b).push(...u); } });
+  const out = [];
+  units.forEach((u, i) => { const b = u[0].board; if (!b) out.push(...u); else if (top.get(b) === i) out.push(...kids.get(b)); });
+  if (out.every((l, i) => l === ls[i])) return false;
+  ls.splice(0, ls.length, ...out);
+  return true;
 }
 // A stroke started on a board goes onto a drawing layer of that board, one started off every board onto a free one:
 // the current layer when it already belongs there (or is empty), else the top such layer, else a new one (put right
@@ -364,6 +382,7 @@ const BB_ICONS = {
   export: '<path d="M8 2v8M5 5l3-3 3 3"/><path d="M2.5 10v3.5h11V10"/>',
   color: '<rect x="3" y="3" width="10" height="10" rx="2.5"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>',
+  focus: '<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><rect x="4.5" y="4.5" width="7" height="7" rx=".5"/>',
 };
 function bbButton(icon, title, run, on, disabled) {
   const b = document.createElement('button');
@@ -398,6 +417,7 @@ function bbPreset(w, h, set, disabled) {
 function syncBoardBar() {
   const b = selBoard(), show = designing() && (tool === 'board' || (tool === 'move' && !!b));
   boardBar.hidden = !show;
+  const df = $('#dFocus'); if (df) df.hidden = show && !!b;      // a selected board carries Focus on this bar; the bottom bar's button comes back otherwise
   if (!show || (boardBar.contains(document.activeElement) && document.activeElement.matches('input, select'))) return;
   const remember = (w, h) => { boardNext = [w, h]; try { localStorage.setItem(BOARD_UI_KEY, JSON.stringify({ w, h })); } catch (e) { /* storage off */ } };
   if (!b) {                             // no board selected: the size a click places
@@ -420,6 +440,7 @@ function syncBoardBar() {
     bbButton('swap', 'Portrait / landscape', () => size(h, w), undefined, lk),
     bbButton('clip', b.clip !== false ? 'Clip content: its layers are cut at the edge (click to let them show past it)' : 'Clip content', () => setBoard(b, { clip: b.clip === false }), b.clip !== false),
     bbButton(lk ? 'lock' : 'unlock', lk ? 'Size locked: click to allow resizing' : 'Lock size', () => setBoard(b, { locked: !lk }), lk),
+    bbButton('focus', 'Focus artboards: dark canvas round them', toggleBoardFocus, !!ui.boardFocus),
     bbButton('export', `Export PNG (${w} × ${h} px)`, () => exportBoardPNG(b)),
     bbButton('remove', 'Delete artboard', () => deleteBoard(b.id)));
 }

@@ -45,18 +45,20 @@ let essGrab = null;                    // { resolve } while a picture is being c
   };
   toast = function (msg, ms) { if (essGrab && /^Exported/.test(msg)) return; return toast0.call(this, msg, ms); };
 }
-// The picture this mode exports, as a PNG blob: font mode gives the glyph sheet, the others their PNG export at 2x.
-function essPicture(scale = 2) {
-  if (!designing() && !lettering()) {
-    const c = essGlyphSheet();
-    return c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error('Draw at least one glyph first'));
-  }
+// The picture this mode exports, as a PNG blob (Print, Copy picture, JPEG / WebP): each mode's `picture` hook
+// (app-modes.js). Font mode gives the glyph sheet, Design and Lettering their PNG export at 2x, 3D its own (app-mode3d.js).
+const essCanvasBlob = (c, empty) => c ? new Promise(r => c.toBlob(r, 'image/png')) : Promise.reject(new Error(empty));
+function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   return new Promise((resolve, reject) => {
     essGrab = { resolve };
     try { exportPNG(scale); } catch (err) { essGrab = null; return reject(err); }
     setTimeout(() => { if (essGrab) { essGrab = null; reject(new Error('Nothing to export')); } }, 8000);
   });
 }
+defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
+defineMode('design', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
+defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
+function essPicture(scale = 2) { return modeHook('picture', scale); }
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
 
 /* ----- 3 Save as ----- */
@@ -70,7 +72,7 @@ function essSaveAs() {
 }
 
 /* ----- 6-8 exports ----- */
-function essQuickExport() { return designing() || lettering() ? exportPNG(2) : exportFont(); }
+function essQuickExport() { return modeHook('quickExport'); }      // Ctrl E: each mode's `quickExport` hook
 async function essExportAs(type, ext) {
   try {
     const img = await essBlobImage(await essPicture(2));
@@ -184,14 +186,14 @@ function essEnsureGlyph(cp) {
   return true;
 }
 function essGoTo() {
-  if (designing() || lettering()) return toast('Go to character works in font mode');
+  if (!inFont()) return toast('Go to character works in font mode');
   const cp = essParseChar(prompt('Go to character (type it, or a code like U+00E9):', ''));
   if (cp == null || !(cp > 0 && cp <= 0x10ffff)) return;
   if (essEnsureGlyph(cp)) scheduleSave();
   selectGlyph(cp);
 }
 function essDuplicateGlyph() {
-  if (designing() || lettering()) return;
+  if (!inFont()) return;
   const g = G();
   if (isEmpty(g)) return toast('This glyph is empty');
   const cp = essParseChar(prompt(`Copy "${tileName(curCp)}" to which character?`, ''));
@@ -206,7 +208,7 @@ function essDuplicateGlyph() {
   toast(`Copied to "${String.fromCodePoint(cp)}"`);
 }
 function essCentreGlyph() {
-  if (designing() || lettering()) return;
+  if (!inFont()) return;
   const g = G(), b = glyphInkBounds(g);
   if (!b) return toast('This glyph is empty');
   const dc = Math.round((g.adv - (b.x1 - b.x0)) / 2 - b.x0);
@@ -269,9 +271,65 @@ function essStats() {
   alert(lines.join('\n'));
 }
 
+/* ----- Scale design: every layer, artboard and guide made bigger or smaller together ----- */
+// For a design whose parts came out far too big (a 3D frame made while zoomed far out gives the photo dropped on it
+// that size, and Fit then zooms out so far that every new box is as big): one undo step, about the origin, then Fit.
+// The percent offered first puts the first stretched picture back to its own pixel size.
+function essScaleSuggest() {
+  for (const l of font.design.layers) {
+    if (l.kind !== 'media' || l.media.type !== 'image' || !(l.w > 0)) continue;
+    const k = l.media.pw / Z100 / l.w;
+    if (Math.abs(k - 1) > 0.02) return k;
+  }
+  return 0.5;
+}
+const essPct = k => +(k * 100).toPrecision(4);
+function essScaleDesign() {
+  if (!designing()) return;
+  const s = prompt('Scale the whole design (every layer, artboard and guide) to what percent?\n' + (essScaleSuggest() !== 0.5 ? 'The suggested size puts your picture back to its real pixel size.' : '50 halves it, 200 doubles it.'), String(essPct(essScaleSuggest())));
+  if (s == null) return;
+  const pct = parseFloat(String(s).replace(',', '.').replace('%', ''));
+  if (!(pct > 0) || pct === 100) { if (s.trim()) toast('Type a percent, e.g. 50'); return; }
+  checkpoint();
+  scaleDesign(pct / 100);
+  fitView(); draw(); layersSoon(); scheduleSave();
+  toast(`Design scaled to ${essPct(pct / 100)}%`);
+}
+// k times the size, about the origin: places, sizes, stroke widths, text sizes and spacing in units, warps, layout grids
+function scaleDesign(k) {
+  const d = font.design, r3 = v => Math.round(v * k * 1000) / 1000, at = (x, y) => [x * k, y * k];
+  for (const b of d.boards || []) {
+    Object.assign(b, { x: r3(b.x), y: r3(b.y), w: r3(b.w), h: r3(b.h) });
+    const L = b.layout;
+    if (L) { L.colGut = r3(L.colGut); L.rowGut = r3(L.rowGut); L.m = L.m.map(r3); if (L.base) { L.base = r3(L.base); L.baseOff = r3(L.baseOff || 0); } }
+  }
+  for (const g of d.guides || []) g.at = r3(g.at);
+  for (const l of d.layers) {
+    if (l.kind === 'ink') {
+      l.strokes = l.strokes.map(st => ({ ...st, pts: st.pts.map(r3), ...(st.w != null ? { w: r3(st.w) } : {}) }));
+      l.paths = l.paths.map(pt => ({ ...pt,
+        ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
+        ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])), ...(st.w != null ? { w: r3(st.w) } : {}) })) } : {}),
+        ...(pt.grow ? { grow: growTagMap(pt.grow, at) } : {}),
+        nodes: pt.nodes.map(n => ({ ...n, x: r3(n.x), y: r3(n.y), ix: r3(n.ix), iy: r3(n.iy), ox: r3(n.ox), oy: r3(n.oy) })) }));
+      delete l._tc;
+      designCache.delete(l);
+      continue;
+    }
+    l.x = r3(l.x); l.y = r3(l.y);
+    if (l.kind === 'text') {
+      l.size = Math.round(l.size * k * 10000) / 10000;
+      if (l.bw) l.bw = r3(l.bw);
+      if (l.bh) l.bh = r3(l.bh);
+      for (const key of TEXT_UNITS) if (l[key] != null && Number.isFinite(+l[key])) l[key] = r3(+l[key]);
+    } else { l.w = r3(l.w); l.h = r3(l.h); }
+    if (warpOf(l)) l.warp = l.warp.map(r3);      // (distort corners are kept in units)
+  }
+}
+
 /* ----- the menus: app-ui.js menuItems() splices these in ----- */
 function essentialsMenu(name) {
-  const font_ = !designing() && !lettering();
+  const font_ = inFont();
   const at = () => { const r = $('#menuBar [data-menu="' + name + '"]')?.getBoundingClientRect(); return r ? [r.left + 40, r.bottom + 40] : [200, 120]; };
   return {
     fileSave: [
@@ -288,6 +346,7 @@ function essentialsMenu(name) {
     ],
     edit: [
       { label: 'History…', disabled: !hist.length && !fut.length, run: () => setTimeout(() => essHistoryMenu(...at()), 0) },
+      designing() && { label: 'Scale design…', run: essScaleDesign },
       font_ && 'sep',
       font_ && { label: 'Go to character…', kbd: 'Ctrl G', run: essGoTo },
       font_ && { label: 'Duplicate glyph to…', disabled: isEmpty(G()), run: essDuplicateGlyph },
@@ -315,5 +374,5 @@ window.addEventListener('keydown', e => {
   if (k === 'n' && e.altKey) return run(newDesignCanvas);
   if (k === 'e' && !e.shiftKey && !e.altKey) return run(essQuickExport);
   if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);
-  if (k === 'g' && !e.shiftKey && !e.altKey && !designing() && !lettering()) return run(essGoTo);
+  if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);
 }, true);

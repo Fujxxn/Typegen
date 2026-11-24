@@ -96,3 +96,25 @@ test('planeQuad: frontal plane gives a rectangle; a floor receding upward narrow
   const cx = f.reduce((s, p) => s + p[0], 0) / 4;
   assert.ok(Math.abs(cx - 0.5) < 0.01, 'not centred ' + cx);
 });
+
+// Relight: a depth model's grain must not turn into speckled light, and a raised block casts its shadow away from the light
+test('relightShade: grain stays out of the light, a block casts a shadow', () => {
+  const w = 200, h = 150, data = new Float32Array(w * h);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const block = x >= 80 && x < 120 && y >= 55 && y < 95 ? 0.5 : 0;       // (a raised square in the middle)
+    data[y * w + x] = 0.3 + block + (rnd() - 0.5) * 0.02;                   // (+ the model's grain)
+  }
+  const prep = M.relightPrep({ w, h, data });
+  const F = M.relightShade(prep, { type: 'sun', angle: Math.PI, height: 0.5, strength: 1, ambient: 0.3, shadows: 1, softness: 0.3, relief: 2, detail: 0.25 });
+  const at = (x, y) => F[(y * w + x) * 3];
+  // flat floor far from the block: even light (the grain was ±1 % of depth)
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 10; y < 40; y++) for (let x = 10; x < 60; x++) { const v = at(x, y); s += v; s2 += v * v; n++; }
+  const sd = Math.sqrt(s2 / n - (s / n) ** 2);
+  assert.ok(sd < 0.01, 'the floor is speckled: sd ' + sd);
+  // light from the left (angle π): the floor just right of the block is in its shadow, the floor left of it is lit
+  assert.ok(at(135, 75) < at(65, 75) - 0.1, 'no cast shadow right of the block: ' + at(135, 75) + ' vs ' + at(65, 75));
+  // the block's lit (left) face is brighter than its shadowed (right) face
+  assert.ok(at(81, 75) > at(118, 75), 'the block is not lit from the left');
+});

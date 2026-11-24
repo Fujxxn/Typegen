@@ -129,6 +129,12 @@ function fxDepthRows(cat, row, sh, l) {
   if (!isPic && !fxPicBelow(l)) return;
   const dp = (key, kind = 'dpane') => () => { fxWin.shown = { kind, key }; fxTouch(); fxRender(); draw(); };
   cat('depthmap', 'Depth Map', dp(null, 'depth'), sh.kind === 'depth');
+  // one switch for all of them on this layer: off keeps every setting but draws none (Relight, Plane Projection, Behind
+  // Subject, Light from Picture, hiding behind nearer things); on brings them back as they were
+  const allOn = !l.depthOff;
+  row('Depth effects', { word: 'depthoff', check: allOn, on: false, shown: false, show: () => { fxTouch(); if (l.depthOff) delete l.depthOff; else l.depthOff = true; fxRender(); draw(); },
+    toggle: v => { if (v) delete l.depthOff; else l.depthOff = true; } }).title = allOn ? 'Depth effects are on for this layer: untick to turn them all off (their settings are kept)' : 'Depth effects are off for this layer: tick to turn them back on';
+  if (l.depthOff) return;      // (off: their rows wait until it is on again)
   const above = !isPic || !!fxPicBelow(l);           // (a text, a drawing, or a picture with a photo below it)
   if (isPic) {
     const on = !!(l.relight && l.relight.on);
@@ -153,13 +159,11 @@ function fxDepthRows(cat, row, sh, l) {
       show: () => { if (!it.has(l)) it.add(l); fxWin.scope = 'layer'; fxWin.shown = { kind: 'item', key: 'lightFrom' }; fxTouch(); fxRender(); draw(); } });
   }
 }
-// the Picture category: the photo's own tools (what is not depth): select object, remove background, erase, detect again, its mask
-const PIC_TOOL_ORDERS = [10, 20, 60, 65];        // (PIC_ROWS orders: select, remove background, erase, detect again)
+// the Picture category: the photo's own tools (what is not depth): every PIC_ROWS row (select object, remove background, erase, retouch, detect again), its mask
 function fxPicRows(cat, row, sh, l) {
   if (!depthIsPic(l)) return;
   cat('picture', 'Picture');
-  for (const { order, row: mkRow } of PIC_ROWS) {
-    if (!PIC_TOOL_ORDERS.includes(order)) continue;
+  for (const { row: mkRow } of PIC_ROWS) {
     const it = mkRow(l, 0, 0);
     if (!it) continue;
     // (each is its own undo step: the window closes, keeping what it changed, and the tool runs as from the old menu)
@@ -222,7 +226,7 @@ function fxRelightPane(pane, l) {
     return;
   }
   const r = () => l.relight, make = () => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: false }; return l.relight; };
-  const sl = (title, k, min, max, fmt, toV, fromV) => pSlider('', title, min, max, 1, () => toV(r() ? r()[k] : RELIGHT_DEF[k]), v => { make()[k] = fromV(v); }, fmt);
+  const sl = (title, k, min, max, fmt, toV, fromV) => pSlider('', title, min, max, 1, () => toV(r() ? relightOf(l)[k] : RELIGHT_DEF[k]), v => { make()[k] = fromV(v); }, fmt);
   const deg = v => v + '°', rad = v => v * Math.PI / 180, toDeg = v => Math.round(v * 180 / Math.PI), pct = v => v + '%';
   const type = r() ? r().type : 'sun';
   const find = async () => {
@@ -236,6 +240,11 @@ function fxRelightPane(pane, l) {
     sl('Height', 'height', 5, 90, deg, toDeg, rad),
     sl('Strength', 'strength', 0, 200, pct, v => Math.round(v * 100), v => v / 100),
     sl('Ambient', 'ambient', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Shadows', 'shadows', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Shadow softness', 'softness', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Relief', 'relief', 25, 600, pct, v => Math.round(v * 100), v => v / 100),
+    sl('Detail', 'detail', 0, 100, pct, v => Math.round(v * 100), v => v / 100),
+    pRow('', 'Light colour', pColor(() => (r() ? relightOf(l).colour : RELIGHT_DEF.colour), v => { make().colour = v; }, 'Light colour')),
     pRow('', 'Find light from the photo', dfBtn('Find light from the photo', find, 'Work out where the photo’s own light comes from and set the light there'))].filter(Boolean));
 }
 function fxPlanePane(pane, l) {

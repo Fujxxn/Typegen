@@ -138,7 +138,7 @@ function drawStrokeLines(g) {
 // A stroke that was not drawn over the image's ink is left exactly as drawn. One that hops from one shape to the
 // next comes back as several strokes: the extra ones are returned.
 function magnetize(st) {
-  if (lettering() || designing()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
+  if (!inFont()) return null;        // the tracing image is fitted to a glyph frame, not to a letter of a piece
   if (!ui.traceField || !ui.magnet || st.pts.length < 4) return null;
   const field = ui.traceField, map = { k: field.H / rows(), ox: 0, oy: -font.metrics.ascent };
   if (ui.magnetWidth) {
@@ -424,6 +424,7 @@ const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 
 
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
+  if (in3d()) return;                  // (the 3D mode: the canvas under its view draws nothing and takes no tool)
   try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
   if (zoomKey && e.button === 0) return zoomDragStart(e);          // Z held: a zoom, not a stroke
   if (lettering() && !letteringDown(e)) return;
@@ -443,6 +444,9 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && guideDown(p, e)) return;                                       // a ruler: a new guide; the Move tool on a guide: move it
   if (designing() && (tool === 'board' || tool === 'move') && boardDown(p, e)) return;        // an artboard: draw, select, move, resize
   if (designing() && tool === 'board') return;
+  if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)
+  if (designing() && shpDotDown(p, e)) return;                                      // the selected shape's dot (app-shapes.js)
+  if (designing() && tool === 'shapes') { const s = selMedia(); if (!(s && s.kind === 'shape' && cornerAt(p, s) >= 0 && mediaDown(p, e))) shpNewDown(p, e); return; }      // a shape layer: drag its box; the selected one's frame handles resize it
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') {                                             // place or edit text; a handle of the selected text box resizes it
     const s = selMedia();
@@ -457,7 +461,7 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
   if (designing() && (tool === 'brush' || tool === 'pen')) { const q = designSnapPt(p, e); p.x = q.x; p.y = q.y; }      // the stroke starts on a guide, edge or grid line near it (app-guides.js)
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
-  const framed = !lettering() && !designing();          // (design mode has no frame and no guides to drag)
+  const framed = inFont();          // (only the font's glyph has a frame and guides to drag)
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
   const guideKey = framed && !drawsFree && nearGuide(p);
   if (guideKey) { checkpoint(); drag = { k: 'metric', key: guideKey }; return; }
@@ -576,6 +580,9 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'zoom') return zoomDragMove(e);
   if (drag && drag.k === 'media') return mediaDragMove(gpos(e), e);
   if (drag && drag.k === 'board') return boardDragMove(gpos(e), e);
+  if (drag && drag.k === 'f3dnew') return f3dNewMove(gpos(e), e);
+  if (drag && drag.k === 'shpdot') return shpDotMove(gpos(e), e);
+  if (drag && drag.k === 'shpnew') return shpNewMove(gpos(e), e);
   if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
@@ -590,11 +597,13 @@ cv.addEventListener('pointermove', e => {
     const bc = !zoomKey && !spaceDown && designing() ? guideCursor(p) || boardCursor(p) : null;
     cv.style.cursor = bc ? bc : zoomKey ? 'zoom-in' : (spaceDown || tool === 'hand') ? 'grab' : (lettering() || designing()) ? (tool === 'move' ? (designing() ? designCursor(p) : 'default') : tool === 'text' && designing() && textTarget() && cornerAt(p, selMedia()) >= 0 ? designCursor(p) : tool === 'width' && hitStroke(p) ? 'ns-resize' : 'crosshair') : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearEdge(p)) ? 'ew-resize' : (tool !== 'shape' && tool !== 'sweep' && tool !== 'paint' && nearGuide(p)) ? 'ns-resize'
       : tool === 'move' ? 'move' : tool === 'width' ? (hitStroke(p) ? 'ns-resize' : 'default') : 'crosshair';
+    if (designing() && shpHover(p)) cv.style.cursor = 'grab';      // the selected shape's dot (app-shapes.js)
     drawSoon();
     return;
   }
   switch (drag.k) {
     case 'pan':
+      fxViewMoved();
       view.user = true;
       view.x = drag.vx + e.clientX - drag.sx;
       view.y = drag.vy + e.clientY - drag.sy;

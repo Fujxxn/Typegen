@@ -61,12 +61,16 @@ function paintThumb(c, l, row, W, H, d) {
   g.scale(k, k);
   if (l.kind === 'media') { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = src ? 'ok' : 'missing'; }
   else if (l.kind === 'text') { textPaint(g, l, (t, x, y) => { g.fillStyle = l.color || '#111111'; g.fillText(t, x, y); }); row._thumb = 'ok'; }
+  else if (l.kind === 'frame3d') { const src = f3dImage(l, k * d, true); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); row._thumb = 'ok'; }
+  else if (l.kind === 'wild') { wildPaint(g, l); row._thumb = 'ok'; }
+  else if (l.kind === 'shape') { g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd'); row._thumb = 'ok'; }
   else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); }
 }
 
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
+  if (in3d() && !drag && layout.props.open) return renderProps();      // (the 3D mode: Properties only, its scene's sections)
   if (!designing() || drag) return;
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
@@ -108,13 +112,14 @@ function layerRow(l) {
   row.dataset.id = l.id;
   row.draggable = true;
   const eye = document.createElement('button');
-  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = l.visible ? 'Hide' : 'Show';
-  // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step)
-  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); eyeSweep(l); });
-  eye.onclick = ev => { ev.stopPropagation(); if (!ev.detail) setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
+  eye.className = 'ly-btn'; eye.innerHTML = lyIcon(l.visible ? 'eye' : 'eyeOff'); eye.title = (l.visible ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)';
+  // a press on an eye starts a sweep: every row the pointer then crosses is shown or hidden like the first (one undo step);
+  // Ctrl + click (or Ctrl + Enter on it) brings the layer into view instead
+  eye.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); eyeSweep(l); });
+  eye.onclick = ev => { ev.stopPropagation(); if (ev.detail) return; if (ev.ctrlKey || ev.metaKey) return zoomToLayer(layerById(l.id)); setLayer(l.id, { visible: !l.visible }); };      // (from the keyboard; a mouse press is the sweep's)
   const name = document.createElement('span');
   name.className = 'ly-name'; name.textContent = l.name;
-  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
+  name.title = (l.kind === 'ink' ? 'Drawing layer' : l.kind === 'text' ? 'Text layer' : l.kind === 'frame3d' ? '3D frame (double-click it on the canvas to work inside)' : l.kind === 'shape' ? 'Shape: ' + shpName(l) : l.kind === 'wild' ? 'Wildstyle: ' + l.wild.text : { image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name) + ' (double-click to rename)';
   name.ondblclick = ev => { ev.stopPropagation(); renameLayer(l, name); };
   // from the keyboard: the name is the row's button. Enter / Space selects, F2 renames, Up / Down step between layers, the menu key opens the layer menu
   name.tabIndex = 0; name.setAttribute('role', 'button'); name.setAttribute('aria-pressed', l === cur ? 'true' : 'false');
@@ -128,7 +133,21 @@ function layerRow(l) {
       if (to) to.focus();
     }
   });
-  row.append(eye, layerThumb(l, row), name);
+  const thumb = layerThumb(l, row);
+  row.append(eye, thumb, name);
+  // a text layer's thumbnail (Photoshop's T): a click starts typing in it with all its text selected
+  if (l.kind === 'text') {
+    thumb.title = 'Click to select all its text';
+    thumb.onclick = ev => {
+      ev.stopPropagation();
+      const t = layerById(l.id);
+      if (!t) return;
+      if (t.locked) return toast(`“${t.name}” is locked: unlock it in Layers to edit it`);
+      if (tool !== 'text') setTool('text');
+      selectLayer(t.id);
+      if (textEd && textEd.l === t) { textEd.ta.focus(); textEd.ta.select(); } else editText(t, false);
+    };
+  }
   if (l.kind === 'media' && l.media.type !== 'image') {
     const play = document.createElement('button');
     play.className = 'ly-btn'; play.innerHTML = lyIcon(l.paused ? 'play' : 'pause'); play.title = l.paused ? 'Play' : 'Pause';
@@ -197,7 +216,7 @@ const boardRowsUsed = new Set();      // (rows handed out in this render)
 const boardRowOf = new WeakMap();      // artboard -> its row, kept while its name, size and selection stay
 function boardRow(b) {
   const [pw0, ph0] = boardPx(b), key = [b.name, pw0, ph0, selBoard() === b, b.color || ''].join(''), had = boardRowOf.get(b);
-  if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a board shown twice, its layers apart: a second row)
+  if (had && had._key === key && !boardRowsUsed.has(had)) { boardRowsUsed.add(had); return had; }      // (a row is handed out once a render; boardsTogether keeps a board's layers in one run)
   const row = boardRowBuild(b);
   row._key = key; boardRowOf.set(b, row); boardRowsUsed.add(row);
   return row;
@@ -245,7 +264,7 @@ function eyeSweep(first) {
     if (l.visible === want) return;
     l.visible = want;
     const row = [...lyList.children].find(r => r.dataset.id === l.id);
-    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = want ? 'Hide' : 'Show'; } }
+    if (row) { row.classList.toggle('off', !want); const eye = row.querySelector('.ly-btn'); if (eye) { eye.innerHTML = lyIcon(want ? 'eye' : 'eyeOff'); eye.title = (want ? 'Hide' : 'Show') + ' (Ctrl: zoom to it)'; } }
     draw();
   };
   put(first);
@@ -292,6 +311,7 @@ function layerMenu(x, y) {
     { label: 'Copy as SVG', run: () => copySVG(l) },
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => openFx({ kind: 'layer', layer: l }, 'depth') },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
+    pmPicItem(l),      // (app-frame3d-match.js)
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
     { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',
@@ -407,24 +427,28 @@ const pxOf = v => Math.round(v * Z100) + 'px';
 const pct = v => v + '%';
 
 function renderProps() {
+  if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {
-    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text')) continue;
+    if ((k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
     head.onclick = () => { if (lyFolded.has(k)) lyFolded.delete(k); else lyFolded.add(k); renderProps(); };
-    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' }, ...sectionRows(k, l, ink))])));
+    out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' + (k === 'stack' ? ' stk-list' : '') }, ...(k === 'stack' ? stackRows(l) : sectionRows(k, l, ink)))])));
   }
+  if (typeof f3dPropSections === 'function') out.push(...f3dPropSections(l));      // (a 3D frame's own sections: app-frame3d-props.js)
   lyProps.replaceChildren(...out);
+  if (typeof stkSync === 'function') stkSync();      // (a modifier's window follows its card: app-stack.js)
+  if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }      // (nothing to show: the place folds to its header)
 }
 function sectionRows(key, l, ink) {
   const body = [];
   if (key === 'type') {
-    // Photoshop's Character and Paragraph panels in one: the font on a row of its own, then two fields a row, each named
-    // by its icon (the name is the tooltip), then switches as strips. What a row needs decides whether it shows: paragraph
-    // settings want a box, the curve's settings a curve, and a size is not set where Dynamic Text works it out.
+    // Photoshop's Character and Paragraph panels, less what the bars hold: two fields a row, each named by its icon (the
+    // name is the tooltip), then switches as strips. What a row needs decides whether it shows: paragraph settings want
+    // a box, the curve's settings a curve.
     const live = () => { if (textEd && textEd.l === l) placeTextEditor(); };
     const bare = row => { row.classList.add('ly-bare'); return row; };
     const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
@@ -432,18 +456,18 @@ function sectionRows(key, l, ink) {
     const px = (icon, title, k, min, max) => pSlider(icon, title, min, max, 1, () => Math.round((l[k] || 0) * Z100), v => { if (v) l[k] = v / Z100; else delete l[k]; }, v => v + 'px');
     const flag = (icon, title, k) => pToggle(icon, title, () => !!l[k], v => { if (v) l[k] = true; else delete l[k]; live(); });
     const wordGap = pSlider('wordgap', 'Word gap: extra space between words', -20, 200, 1, () => Math.round((l.wordGap || 0) * 100), v => { if (v) l.wordGap = v / 100; else delete l.wordGap; }, pct);
-    body.push(bare(pRow('font', 'Font', fontPicker(() => l.family, v => { checkpoint(); l.family = v; delete l.style; live(); propDone(); }))));
-    body.push(pair(bare(pSelect('weight', 'Style', textStyleOpts(l), () => textStyleValue(l), v => { Object.assign(l, textStyleProps(l, v)); live(); })),
-      dyn ? wordGap : pSlider('size', 'Size', 4, 400, 1, () => Math.round(l.size * Z100), v => { l.size = v / Z100; }, v => v + 'px')));
-    body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
+    // Font, style, size, italic, colour and left / centre / right are on the options bar, which shows whenever a text
+    // layer is selected; shape, its main settings and spacing are on the Dynamic text bar while it shows (dynBarOn).
+    // Here: what neither bar has.
+    const bar = dynBarOn();
+    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
     const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
-    body.push(tools(pToggle('italic', 'Italic', () => !!l.italic, v => { l.italic = v; delete l.style; live(); }),
-      align('left', 'Align left'), align('center', 'Align center'), align('right', 'Align right'),
-      ...(curve ? [align('justify', 'Justify: spread every line over its whole curve')]
-        : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [])));
+    const just = curve ? [align('justify', 'Justify: spread every line over its whole curve')]
+        : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
+    if (just.length) body.push(tools(...just));
     if (box && !curve && !block && !warp) {
       body.push(pair(px('indentl', 'Indent left', 'indentL', 0, 300), px('indentr', 'Indent right', 'indentR', 0, 300)));
-      body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), dyn ? null : wordGap));
+      body.push(pair(px('indentf', 'Indent first line (negative: a hanging indent)', 'indentFirst', -300, 300), wordGap));
       body.push(pair(px('spaceb', 'Space before a paragraph', 'spaceBefore', 0, 200), px('spacea', 'Space after a paragraph', 'spaceAfter', 0, 200)));
     }
     const valign = (v, title) => pToggle('v' + v, title, () => (l.valign || 'top') === v, () => { if (v === 'top') delete l.valign; else l.valign = v; });
@@ -451,23 +475,25 @@ function sectionRows(key, l, ink) {
       ...(box && !curve && !block && !warp ? [flag('hyph', 'Hyphenate: long words may break at a syllable', 'hyphenate'), flag('hang', 'Hanging punctuation: quotes, commas and full stops at a line end sit outside the box', 'hang')] : []),
       ...(box && (!dyn || block) ? [valign('top', 'Top of the box'), valign('middle', 'Middle of the box'), valign('bottom', 'Bottom of the box')] : []),
       pAction('convert', box ? 'Convert to point text: no box, one line per Enter' : 'Convert to paragraph text: a box the lines wrap in', () => { checkpoint(); textConvert(l); live(); propDone(); })));
+    if (dyn && !(box && !curve && !block && !warp)) body.push(pair(wordGap));
     // Dynamic Text: the size is worked out from the box (Block) or from a curve inscribed in it
-    body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve, Warp stretches the letters to fill an outline; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
+    if (!bar) body.push(bare(pSelect('fit', 'Dynamic text: Block gives each line its own size so every line fills the box, Fit uses one size for all, Circle, Arch and Bow run the text along a curve, Warp stretches the letters to fill an outline; drag a corner with the Move tool', TEXT_SHAPES, () => dyn || '', v => { textSetShape(l, v); live(); })));
     const lineGap = title => pSlider('linegap', title, -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct);
     if (block) {
       body.push(pair(lineGap('Line gap: extra space between lines'),
-        bare(pSelect('blockfill', 'Fill: how a line is made to fill the box', [['', 'Size each line'], ['stretch', 'Stretch each line'], ['letters', 'Stretch a few letters'], ['space', 'Space the letters']], () => l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }))));
-      body.push(pair(bare(pSelect('bend', 'Sides: the lines follow a slanted or curved side', TEXT_BENDS, () => l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } })),
+        bar ? null : bare(pSelect('blockfill', 'Fill: how a line is made to fill the box', [['', 'Size each line'], ['stretch', 'Stretch each line'], ['letters', 'Stretch a few letters'], ['space', 'Space the letters']], () => l.blockFill || '', v => { if (v) l.blockFill = v; else delete l.blockFill; }))));
+      if (!bar) body.push(pair(bare(pSelect('bend', 'Sides: the lines follow a slanted or curved side', TEXT_BENDS, () => l.bend || '', v => { if (v) l.bend = v; else { delete l.bend; delete l.bendAmt; } })),
         l.bend ? pSlider('bendamt', 'Bend: how far the side comes in', 5, 90, 1, () => Math.round((l.bendAmt == null ? 0.5 : l.bendAmt) * 100), v => { l.bendAmt = v / 100; }, pct) : null));
       body.push(tools(flag('emph', 'Weight by emphasis: a larger line is heavier too', 'emph')));
     }
-    if (warp) body.push(pair(bare(pSelect('warp', 'Outline: the shape the letters stretch to fill', TEXT_WARPS, () => l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; live(); })),
-      pSlider('warpamt', 'Amount: how far the outline departs from the box', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pct)), pair(lineGap('Line gap: extra space between lines'), l.warp === 'stack' ? tools(pAction('shuffle', 'Shuffle: tilt the seams between the lines another way', () => { checkpoint(); l.warpSeed = ((l.warpSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
+    if (warp && !bar) body.push(pair(bare(pSelect('warp', 'Outline: the shape the letters stretch to fill', TEXT_WARPS, () => l.warp || 'lens', v => { if (v === 'lens') delete l.warp; else l.warp = v; live(); })),
+      pSlider('warpamt', 'Amount: how far the outline departs from the box', 5, 100, 1, () => Math.round((l.warpAmt == null ? 0.8 : l.warpAmt) * 100), v => { l.warpAmt = v / 100; }, pct)));
+    if (warp) body.push(pair(lineGap('Line gap: extra space between lines'), l.warp === 'stack' ? tools(pAction('shuffle', 'Shuffle: tilt the seams between the lines another way', () => { checkpoint(); l.warpSeed = ((l.warpSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
     if (dyn === 'stair') body.push(pair(lineGap('Line gap: extra space between the steps')));
-    if (dyn === 'wave') body.push(pair(pSlider('waves', 'Waves: how many across the box', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1))));
-    if (dyn === 'spiral') body.push(pair(pSlider('turns', 'Turns: how many times round', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1))));
+    if (dyn === 'wave' && !bar) body.push(pair(pSlider('waves', 'Waves: how many across the box', 5, 60, 1, () => Math.round((l.waves || 1) * 10), v => { l.waves = v / 10; }, v => (v / 10).toFixed(1))));
+    if (dyn === 'spiral' && !bar) body.push(pair(pSlider('turns', 'Turns: how many times round', 10, 80, 1, () => Math.round((l.turns || 3) * 10), v => { l.turns = v / 10; }, v => (v / 10).toFixed(1))));
     if (curve) body.push(pair(pSlider('linegap', 'Line gap: extra space between lines on the curve', -50, 200, 1, () => Math.round((l.lineGap || 0) * 100), v => { if (v) l.lineGap = v / 100; else delete l.lineGap; }, pct),
-      bare(pSelect('pathpos', 'Position: where the letters sit against the curve', [['above', 'Above'], ['center', 'Centre'], ['below', 'Below']], () => l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
+      bar ? null : bare(pSelect('pathpos', 'Position: where the letters sit against the curve', [['above', 'Above'], ['center', 'Centre'], ['below', 'Below']], () => l.pathPos || 'above', v => { if (v === 'above') delete l.pathPos; else l.pathPos = v; }))));
   } else if (key === 'letters') {
     // on any text: each letter moved by chance (scatter), copies of the text behind it (echo), a box filled with the
     // text over and over (texture), and the layer above shown only inside the letters (mask)

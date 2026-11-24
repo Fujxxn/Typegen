@@ -110,6 +110,7 @@ function mediaFrame(l, forExport) {
   const e = MEDIA.get(l.media.id);
   if (!e) { mediaLoad(l.media.id); return null; }
   if (e.status !== 'ready') return null;
+  if (!forExport && typeof retouchFrame === 'function') { const w = retouchFrame(l); if (w) return w; }      // (a retouch step's working copy: app-retouch.js)
   if (e.type === 'image') return maskSource(l, e.img, forExport);      // (relit, through its mask, or as its depth view: app-vision.js)
   if (e.type === 'video') return e.video.readyState >= 2 ? e.video : null;
   const t = (l.paused ? (l._pt || 0) : performance.now()) % e.total, fs = e.frames;

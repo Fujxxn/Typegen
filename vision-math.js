@@ -300,6 +300,157 @@ function planeQuad(p, cx, cy, w, h, focal = 1, aspect = 1) {
   return q.every(Boolean) ? q : null;
 }
 
-const TGVisionMath = { resizeMask, combine, grow, feather, fillHoles, invert, bbox, normals, lightDir, shadeLambert, estimateLight, fitPlane, planeDepthAt, planeQuad, solve };
+/* ---------------- relight ---------------- */
+// A photo lit again from its depth map. A depth model's map has a fine grain; read straight as a surface, every grain
+// faces its own way and the light turns into noise. So the map is first smoothed where it is flat and kept sharp where
+// it jumps (a self-guided filter: an object's edge is a big step, the grain a small one), the form is lit from a
+// broad version of it with a chosen share of the finer one (detail), shadows are cast across the height field towards
+// the light (soft, wider further from what casts them), creases take contact shadow, and the result is a factor per
+// pixel and channel in linear light, handed back already in sRGB (factor ^ 1/2.2), so a canvas multiply of the photo by
+// it is the right physical change of light.
+
+// box mean, separable running sums, edges clamped; r in pixels
+function boxBlur(src, w, h, r) {
+  r = Math.max(0, Math.round(r));
+  if (!r) return Float32Array.from(src);
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h), n = 2 * r + 1;
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    let s = 0;
+    for (let i = -r; i <= r; i++) s += src[o + Math.min(w - 1, Math.max(0, i))];
+    for (let x = 0; x < w; x++) {
+      tmp[o + x] = s / n;
+      s += src[o + Math.min(w - 1, x + r + 1)] - src[o + Math.max(0, x - r)];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let i = -r; i <= r; i++) s += tmp[Math.min(h - 1, Math.max(0, i)) * w + x];
+    for (let y = 0; y < h; y++) {
+      out[y * w + x] = s / n;
+      s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+    }
+  }
+  return out;
+}
+// the guided filter (He, Sun, Tang) with the map as its own guide: flat where the map varies less than √eps inside
+// the window, unchanged across bigger steps
+function selfGuided(p, w, h, r, eps) {
+  const pp = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i++) pp[i] = p[i] * p[i];
+  const m = boxBlur(p, w, h, r), m2 = boxBlur(pp, w, h, r), a = new Float32Array(p.length), b = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i++) { const v = Math.max(0, m2[i] - m[i] * m[i]); a[i] = v / (v + eps); b[i] = m[i] - a[i] * m[i]; }
+  const ma = boxBlur(a, w, h, r), mb = boxBlur(b, w, h, r), out = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i++) out[i] = ma[i] * p[i] + mb[i];
+  return out;
+}
+// the light-independent part, worked out once per depth map: the cleaned height field, its broad form and the contact
+// shadow (where the surface sits below its surroundings)
+function relightPrep(dm) {
+  const { w, h } = dm, big = Math.max(w, h);
+  let d = selfGuided(dm.data, w, h, Math.max(2, Math.round(big * 0.012)), 0.03 * 0.03);
+  d = selfGuided(d, w, h, Math.max(1, Math.round(big * 0.006)), 0.015 * 0.015);
+  d = boxBlur(boxBlur(d, w, h, 1), w, h, 1);                                  // (the last of the grain)
+  let form = d;
+  for (let k = 0; k < 3; k++) form = boxBlur(form, w, h, Math.max(2, Math.round(big * 0.012)));      // (~gaussian, a few % of the picture)
+  const around = boxBlur(boxBlur(d, w, h, Math.round(big * 0.03)), w, h, Math.round(big * 0.03));
+  const ao = new Float32Array(w * h);
+  for (let i = 0; i < ao.length; i++) ao[i] = Math.max(0, around[i] - d[i]);
+  return { w, h, d, form, ao: boxBlur(ao, w, h, 1) };
+}
+// normals of a height field z = k · map (k in pixels per unit of depth), central differences `step` pixels apart
+function heightNormals(z, w, h, k, step) {
+  const out = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const xl = Math.max(0, x - step), xr = Math.min(w - 1, x + step), yu = Math.max(0, y - step), yd = Math.min(h - 1, y + step);
+    const gx = (z[y * w + xr] - z[y * w + xl]) * k / Math.max(1, xr - xl), gy = (z[yd * w + x] - z[yu * w + x]) * k / Math.max(1, yd - yu);
+    const len = Math.hypot(gx, gy, 1), o = (y * w + x) * 3;
+    out[o] = -gx / len; out[o + 1] = -gy / len; out[o + 2] = 1 / len;
+  }
+  return out;
+}
+// r: { type 'sun' | 'point', angle, height (radians), x, y (point light, 0..1), strength 0..2, ambient 0..1, colour [r, g, b]
+// 0..1, shadows 0..1, softness 0..1, relief (depth of the scene in picture half-widths), detail 0..1 }; alpha (optional,
+// 0..1 per pixel) leaves see-through pixels out of the exposure. → Float32Array w·h·3, the sRGB factor to multiply by
+const GAMMA_N = 4096, GAMMA_LUT = new Float32Array(GAMMA_N + 1).map((_, i) => Math.pow(i * 4 / GAMMA_N, 1 / 2.2));      // (F ^ 1/2.2, F in 0..4)
+function relightShade(prep, r, alpha) {
+  const { w, h, d, form, ao } = prep, big = Math.max(w, h), N = w * h;
+  const relief = r.relief == null ? 2 : r.relief, kz = relief * (w - 1) / 2;      // (pixels of height per unit of depth)
+  const detail = r.detail == null ? 0.3 : r.detail, shadows = r.shadows == null ? 0.8 : r.shadows;
+  const soft = r.softness == null ? 0.4 : r.softness, amb = r.ambient == null ? 0.35 : r.ambient;
+  const col = r.colour || [1, 1, 1], strength = r.strength == null ? 0.6 : r.strength;
+  // (what a change of strength, ambient, colour or detail leaves alone is kept on prep: the normals by relief, the
+  // shadows by the light's place, relief and softness)
+  if (!prep._n || prep._n.kz !== kz) prep._n = { kz, nF: heightNormals(form, w, h, kz, Math.max(1, Math.round(big / 300))), nD: heightNormals(d, w, h, kz, 1) };
+  const { nF, nD } = prep._n;
+  const point = r.type === 'point';
+  const sun = lightDir(r.angle || 0, r.height == null ? 0.8 : r.height);
+  const lx = (r.x == null ? 0.3 : r.x) * (w - 1), ly = (r.y == null ? 0.3 : r.y) * (h - 1);
+  const lz = kz + Math.sin(r.height == null ? 0.8 : r.height) * big * 0.8;       // (a point light hangs above the nearest thing)
+  // (a depth map's near-far range is squeezed: read at the shading's relief, things would stand most of a picture tall
+  // and their shadows run off the picture; shadows take a fifth of that height, about what a photo shows)
+  const kh = kz * 0.2, wrap = 0.12, hardness = 2 + (1 - soft) * 22, reach = big * 0.45, S = new Float32Array(N);
+  const shKey = [point, r.angle, r.height, r.x, r.y, soft, kz].join(':');
+  if (shadows > 0 && (!prep._sh || prep._sh.key !== shKey)) prep._sh = { key: shKey, s: castShadows() };
+  const shS = shadows > 0 ? prep._sh.s : null;
+  // cast shadows: from each pixel, march towards the light over the height field; the ray's lowest clearance over the
+  // distance gone gives a penumbra that widens with distance (the soft-shadow trick of sphere tracing). Traced on a grid
+  // q pixels apart (shadows are soft) and filled in between.
+  function castShadows() {
+    const q = big > 400 ? 2 : 1, gw = Math.ceil(w / q), gh = Math.ceil(h / q), gs = new Float32Array(gw * gh);
+    const bias = kh * 0.01 + 0.5, sl = Math.hypot(sun.x, sun.y);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const x = Math.min(w - 1, gx * q), y = Math.min(h - 1, gy * q), z0 = d[y * w + x] * kh;
+      let dx, dy, dz, maxT;
+      if (point) { dx = lx - x; dy = ly - y; const len = Math.hypot(dx, dy); if (len < 1e-6) { gs[gy * gw + gx] = 1; continue; } dz = (lz * 0.2 - z0) / len; dx /= len; dy /= len; maxT = Math.min(len, reach); }
+      else { if (sl < 1e-4) { gs[gy * gw + gx] = 1; continue; } dx = sun.x / sl; dy = sun.y / sl; dz = sun.z / sl; maxT = reach; }
+      let res = 1, t = 1.5;
+      while (t < maxT) {
+        const sx = Math.round(x + dx * t), sy = Math.round(y + dy * t);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) break;
+        const v = hardness * (z0 + dz * t + bias - d[sy * w + sx] * kh) / t;
+        if (v < res) { res = v; if (res <= 0) { res = 0; break; } }
+        t += Math.max(1, t * 0.06);
+      }
+      gs[gy * gw + gx] = res;
+    }
+    const sh = new Float32Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fx = Math.min(gw - 1, x / q), fy = Math.min(gh - 1, y / q), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+      sh[y * w + x] = (gs[y0 * gw + x0] * (1 - ax) + gs[y0 * gw + x1] * ax) * (1 - ay) + (gs[y1 * gw + x0] * (1 - ax) + gs[y1 * gw + x1] * ax) * ay;
+    }
+    return boxBlur(boxBlur(sh, w, h, 1), w, h, 1);
+  }
+  let sum = 0, cnt = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 3;
+    let nx = nF[o] * (1 - detail) + nD[o] * detail, ny = nF[o + 1] * (1 - detail) + nD[o + 1] * detail, nz = nF[o + 2] * (1 - detail) + nD[o + 2] * detail;
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    let Lx = sun.x, Ly = sun.y, Lz = sun.z, fall = 1;
+    if (point) {
+      Lx = lx - x; Ly = ly - y; Lz = lz - d[i] * kz;
+      const dist = Math.hypot(Lx, Ly, Lz); Lx /= dist; Ly /= dist; Lz /= dist;
+      const near = lz - kz * 0.5, q = dist / Math.max(1, near);
+      fall = 1 / (q * q);                                                       // (inverse square, 1 straight under the light)
+      fall = fall / (1 + fall * 0.15);                                          // (no blinding spot right under it)
+    }
+    const dot = nx * Lx + ny * Ly + nz * Lz, diff = Math.max(0, (dot + wrap) / (1 + wrap));
+    const cav = Math.min(1, ao[i] * 9);                                         // (contact shadow: 0 open, 1 deep crease)
+    const lit = diff * fall * (shS ? 1 - shadows * (1 - Math.min(1, Math.max(0, shS[i]))) : 1) * (1 - 0.5 * cav);
+    const s = amb * (1 - 0.7 * cav) + (1 - amb) * lit;
+    S[i] = s;
+    const a = alpha ? alpha[i] : 1;
+    if (a > 0.5) { sum += s; cnt++; }
+  }
+  // exposure: the new light is scaled so the picture's mean stays where it was; strength blends towards it
+  const ref = Math.max(1e-3, cnt ? sum / cnt : 0.5), out = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) {
+    const rel = S[i] * col[c] / ref, F = Math.max(0, 1 + strength * (rel - 1));
+    out[i * 3 + c] = F >= 4 ? GAMMA_LUT[GAMMA_N] : GAMMA_LUT[Math.round(F * GAMMA_N / 4)];
+  }
+  return out;
+}
+
+const TGVisionMath = { resizeMask, combine, grow, feather, fillHoles, invert, bbox, normals, lightDir, shadeLambert, estimateLight, fitPlane, planeDepthAt, planeQuad, solve, boxBlur, selfGuided, relightPrep, relightShade };
 if (typeof module !== 'undefined') module.exports = TGVisionMath; else window.TGVisionMath = TGVisionMath;
 })();

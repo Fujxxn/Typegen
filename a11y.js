@@ -14,7 +14,8 @@
   const shown = el => !el.closest('[hidden]') && el.getClientRects().length > 0;
   const focusables = box => [...box.querySelectorAll(FOCUSABLE)].filter(shown);
   const NAV_KEYS = new Set(['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
-  const inControl = t => !!(t && t !== document.body && t.closest && t.closest('button, a, summary, [tabindex], [role="menu"]'));
+  // (an open 3D frame, .f3d-edit, is focusable but is part of the canvas: Space there is still the design's hand)
+  const inControl = t => { const c = t && t !== document.body && t.closest && t.closest('button, a, summary, [tabindex], [role="menu"]'); return !!c && !c.classList.contains('f3d-edit'); };
 
   // true: this key belongs to the control that has focus (moving between controls, pressing one), not to the canvas
   window.kbdNav = e => NAV_KEYS.has(e.key) && inControl(e.target);

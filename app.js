@@ -72,19 +72,21 @@ const newInkLayer = name => ({ id: layerId('L'), kind: 'ink', name, visible: tru
 const newDesign = () => { const l = newInkLayer('Layer 1'); return { layers: [l], active: l.id, bg: '#ffffff', boards: [] }; };      // boards: artboards (app-boards.js)
 // A layer's look, kept only once set (the defaults are in app-design.js): color (ink), blend (a canvas composite mode),
 // clip (shown only inside the layer below), flipX / flipY (media), shadow, outline (ink), adj (brightness, contrast...).
-const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
+const LOOK_KEYS = ['color', 'blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'warp', 'mesh', 'fx', 'fill', 'bg', 'adj', 'material', 'growth', 'mask', 'relight', 'lightFrom', 'occlude', 'plane', 'behind', 'depthOff', 'seeThru'];      // (rot, skx, sky: a picture's or text's turn and slant, degrees)
 const BLEND_IDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // a layer's styles, both scopes (empty lists when it has none), and the first style of a type in one scope (made when asked)
-const layerFx = l => ({ element: (l.fx && l.fx.element) || [], layer: (l.fx && l.fx.layer) || [] });
+// stack: the modifier stack (Properties › Effects, app-stack.js): styles in order, each drawn over the result of the ones above it
+const layerFx = l => ({ element: (l.fx && l.fx.element) || [], layer: (l.fx && l.fx.layer) || [], stack: (l.fx && l.fx.stack) || [] });
 function fxFirst(l, type, scope = 'layer', make) {
   let s = layerFx(l)[scope].find(x => x.type === type);
   if (!s && make) { l.fx = layerFx(l); s = { ...TGLayerFx.make(type), ...make }; l.fx[scope].push(s); }
   return s || null;
 }
 let fxRev = 0;                          // Layer Style: bumped by every saved edit, so kept style results are made again (app-fx.js)
-const fxOn = l => !!(l.fx && (l.fx.element.some(s => s.on !== false) || l.fx.layer.some(s => s.on !== false)));
+const fxOn = l => !!(l.fx && ['element', 'layer', 'stack'].some(k => (l.fx[k] || []).some(s => s.on !== false)));
 const designing = () => font.mode === 'design';
+const in3d = () => font.mode === '3d';      // the 3D mode (app-mode3d.js)
 let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
 function designInk() {
@@ -101,12 +103,20 @@ function designInk() {
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
+  if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
   o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
+    : l.kind === 'shape'
+    ? { id: l.id, kind: 'shape', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }
+    : l.kind === 'wild'
+    ? { id: l.id, kind: 'wild', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, wild: l.wild }
+    : l.kind === 'frame3d'
+    ? { id: l.id, kind: 'frame3d', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, x: l.x, y: l.y, w: l.w, h: l.h, scene: l.scene }
     : { id: l.id, kind: 'media', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, paused: !!l.paused, media: l.media, x: l.x, y: l.y, w: l.w, h: l.h })) };
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
@@ -235,6 +245,31 @@ function cleanGrowth(g, n) {
   }
   return out;
 }
+// The modifier stack (app-stack.js): Layer Style effects as layerfx.js cleans them, and Typegen's own effects as modifiers,
+// their settings under one key (Colour & blur: a, Material: m, Growth: g), cleaned as the layer's own are.
+// (Array, Mirror, Solidify and every other LMOD modifier, app-layermods.js and app-layermods-blender.js: settings under v,
+// known to the stack through lmodOf, so one added there needs nothing here)
+const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : undefined)) });
+function cleanStackList(list) {
+  const out = [];
+  for (const s of Array.isArray(list) ? list : []) {
+    if (out.length >= 32) break;
+    if (!s || typeof s !== 'object') continue;
+    const key = STACK_LOOKS[s.type];
+    if (!key) { const c = TGLayerFx.cleanStack([s])[0]; if (c) out.push(c); continue; }
+    if (s.type === 'volume') { out.push({ type: 'volume', on: s.on !== false, v: TGVolume.clean(s.v) }); continue; }
+    if (typeof lmodOf === 'function' && lmodOf(s.type)) { out.push({ type: s.type, on: s.on !== false, v: lmodOf(s.type).clean(s.v) }); continue; }
+    const o = {};
+    cleanLook({ [s.type]: s[key] }, o);
+    const v = o[s.type];
+    if (!v) continue;
+    delete v.off;
+    const c = { type: s.type, on: s.on !== false, [key]: v };
+    if (s.type === 'growth' && isHex(s.color)) c.color = s.color;
+    out.push(c);
+  }
+  return out;
+}
 function cleanLook(l, out) {
   const n = (v, lo, hi, d) => Number.isFinite(+v) ? clamp(+v, lo, hi) : d;
   if (isHex(l.color)) out.color = l.color;
@@ -247,7 +282,9 @@ function cleanLook(l, out) {
   for (const k of ['rot', 'skx', 'sky']) { const v = +l[k]; if (Number.isFinite(v) && v) out[k] = k === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, -80, 80); }
   // Layer Style (layerfx.js): element and layer styles. A file saved before them carries its shadow / outline over into layer scope.
   const fx = l.fx && typeof l.fx === 'object' ? { element: TGLayerFx.clean(l.fx.element), layer: TGLayerFx.clean(l.fx.layer) } : { element: [], layer: TGLayerFx.clean(TGLayerFx.fromOld(l.shadow, l.outline)) };
-  if (fx.element.length || fx.layer.length) out.fx = fx;
+  const stack = l.fx && typeof l.fx === 'object' ? cleanStackList(l.fx.stack) : [];
+  if (stack.length) fx.stack = stack;
+  if (fx.element.length || fx.layer.length || stack.length) out.fx = fx;
   if (Number.isFinite(+l.fill) && +l.fill < 1) out.fill = clamp(+l.fill, 0, 1);      // (fill opacity: fades the content, not its styles)
   const bg = l.bg;                       // a text layer's background (TEXT_BG_DEF in app-text.js)
   if (bg && typeof bg === 'object') out.bg = { on: !!bg.on, color: isHex(bg.color) ? bg.color : '#ecffc4', opacity: n(bg.opacity, 0, 1, 1), area: ['box', 'text', 'lines'].includes(bg.area) ? bg.area : 'text',
@@ -270,6 +307,7 @@ function cleanLook(l, out) {
   if (rl && typeof rl === 'object') {
     out.relight = { on: !!rl.on, type: rl.type === 'point' ? 'point' : 'sun', angle: n(rl.angle, -10, 10, -0.8), height: n(rl.height, 0.05, 1.57, 0.87), x: n(rl.x, -1, 2, 0.3), y: n(rl.y, -1, 2, 0.3),
       strength: n(rl.strength, 0, 2, 0.6), colour: isHex(rl.colour) ? rl.colour : '#ffffff', ambient: n(rl.ambient, 0, 1, 0.35) };
+    for (const [k, lo, hi] of [['shadows', 0, 1], ['softness', 0, 1], ['relief', 0.25, 6], ['detail', 0, 1]]) if (rl[k] !== undefined) out.relight[k] = n(rl[k], lo, hi, RELIGHT_DEF[k]);      // (added later: absent in older files, the defaults then)
     if (rl.found && typeof rl.found === 'object') out.relight.found = { angle: n(rl.found.angle, -10, 10, -0.8), height: n(rl.found.height, 0, 1.57, 0.87) };
   }
   if (l.lightFrom && typeof l.lightFrom === 'object') out.lightFrom = { on: !!l.lightFrom.on };      // (a text or drawing lit like the picture below)
@@ -279,6 +317,7 @@ function cleanLook(l, out) {
   const bh = l.behind;                   // hidden behind a photo's nearer part (app-depthfx.js)
   if (bh && typeof bh === 'object' && typeof bh.layer === 'string' && /^[\w-]{1,40}$/.test(bh.layer))
     out.behind = { layer: bh.layer, near: n(bh.near, 0, 1, 1), far: n(bh.far, 0, 1, 0.5), feather: n(bh.feather, 0, 0.5, 0.05), on: bh.on !== false };
+  if (l.depthOff === true) out.depthOff = true;      // (Depth effects off: everything depth-driven on it kept but not drawn, app-depthfx.js)
   const pl = l.plane;                    // laid on a photo's surface (app-depthfx.js)
   if (pl && typeof pl === 'object' && typeof pl.layer === 'string' && /^[\w-]{1,40}$/.test(pl.layer) && pl.plane && ['a', 'b', 'c'].every(k => Number.isFinite(+pl.plane[k]))) {
     out.plane = { layer: pl.layer, plane: { a: n(pl.plane.a, -50, 50, 0), b: n(pl.plane.b, -50, 50, 0), c: n(pl.plane.c, -50, 50, 0) }, occlude: !!pl.occlude };
@@ -352,6 +391,12 @@ function cleanDesign(od) {
       if (typeof m.id !== 'string' || !/^[\w-]{1,40}$/.test(m.id) || !['image', 'anim', 'video'].includes(m.type)) continue;
       out = { kind: 'media', paused: !!l.paused, media: { id: m.id, type: m.type, name: txt(m.name, 'media'), pw: Math.max(1, num(m.pw, 100)), ph: Math.max(1, num(m.ph, 100)) },
         x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else if (l.kind === 'shape') {        // a live shape (app-shapes.js, liveshape.js)
+      out = { kind: 'shape', shape: TGLiveShape.clean(l.shape), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else if (l.kind === 'wild') {         // a wildstyle piece (app-wild.js, wildstyle.js)
+      out = { kind: 'wild', wild: wildClean(l.wild), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
+    } else if (l.kind === 'frame3d') {      // a 3D frame (app-frame3d.js)
+      out = { kind: 'frame3d', scene: f3dClean(l.scene), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) };
     } else if (l.kind === 'text') {
       out = { kind: 'text', text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
         family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
@@ -364,7 +409,7 @@ function cleanDesign(od) {
       Object.assign(out, textExtras(l, out));
     } else out = ink(l, 'Layer');
     Object.assign(out, { id: typeof l.id === 'string' && /^[\w-]{1,40}$/.test(l.id) ? l.id : layerId(out.kind === 'ink' ? 'L' : 'M'),
-      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
+      name: txt(l.name, out.kind === 'ink' ? 'Layer' : out.kind === 'text' ? 'Text' : out.kind === 'frame3d' ? '3D frame' : out.kind === 'shape' ? 'Shape' : out.kind === 'wild' ? 'Wildstyle' : out.media.name), visible: l.visible !== false, locked: !!l.locked, opacity: clamp(num(l.opacity, 1), 0, 1) });
     if (out.kind === 'ink') out.adv = 24;
     cleanLook(l, out);
     if (typeof l.board === 'string' && (d.boards || []).some(b => b.id === l.board)) out.board = l.board;
@@ -435,9 +480,11 @@ function deserialize(str) {
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
-  f.mode = ['lettering', 'design'].includes(o.mode) ? o.mode : 'font';
+  f.mode = ['lettering', 'design', '3d'].includes(o.mode) ? o.mode : 'font';
+  f.scene3d = f3dClean(o.scene3d || M3D_EMPTY());      // the 3D mode's scene (app-mode3d.js); a project without one starts with Blender's cube
   if (o.design) f.design = cleanDesign(o.design);
-  if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }      // the typeface's own styles (every glyph, wherever it is drawn)
+  if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }
+  if (o.volume) { const vo = volCleanFont(o.volume); if (vo) f.volume = vo; }      // the typeface's own styles (every glyph, wherever it is drawn)
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)
@@ -456,13 +503,19 @@ let clipboard = null;
 const ui = { brushW: 1.2, nib: 'ink', nibAngle: -0.7, steady: 0.5, showGrid: true, showRef: true, magnet: true, magnetWidth: true, kind: '', latch: '', element: '', iron: '', wing: 'auto', neg: false, mirror: false, turns: 1, paintW: 1.4, paintBlade: true, ribStyle: 'mixed', ribLoop: 'mixed', ribMeet: 'auto', shapeSmooth: 0.7, shapeFat: 0.14, shapeCut: false, sigilStyle: 'blade', precise: false, sigilVar: { thorn: 'spike', scroll: 'hook', web: 'lobes' }, sigilGrow: 0.6 };   // latch: the stroke kind picked in the status strip; kind: latch, or the key held right now
 // (ribDefault: only for a ribcage brush whose ribs node has no style; onLoaded: frozen engines arrived from IndexedDB
 //  after the first draw, which drew those strokes live - clear the caches and draw again)
-Locks.attach(() => font, { ribDefault: 'claws', onLoaded: () => { lockSamplesClear(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
+// RIB_KEY_DEFAULT: the Ribcage style a stroke with no style is keyed by; the picture worker (app-pvwork.js) is given the
+// same one, or its keys differ from the page's and every Ribcage picture falls back to the page (a 1.5 s stall)
+const RIB_KEY_DEFAULT = 'claws';
+Locks.attach(() => font, { ribDefault: RIB_KEY_DEFAULT, onLoaded: () => { lockSamplesClear(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
 const view = { x: 0, y: 0, z: 30 };
 const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
 let sel = null;                        // node tool selection: { path, node | null }
 
-const G = () => designing() ? designInk() : lettering() ? letterG() : font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+// what the tools draw on: each mode's `ink` hook (app-modes.js): Design its ink layer, Lettering the active letter,
+// Font (and 3D, which draws nothing on it) the current glyph
+const fontGlyph = () => font.glyphs[curCp] || (font.glyphs[curCp] = newGlyph(curCp));
+const G = () => modeHook('ink');
 const isEmpty = g => !g || (g.cells.size === 0 && g.strokes.length === 0 && g.paths.length === 0);
 const rows = () => font.metrics.ascent + font.metrics.descent;
 const brushId = () => {                 // id of the node brush in use, if any
@@ -877,6 +930,7 @@ const slantTan = () => Math.tan(font.style.slant * Math.PI / 180);
 // (SIDE_MS), the save comes when the pen lifts (endDrag -> flushDeferred). A plain draw() call always paints at once
 // and replaces a paint still waiting for its frame.
 let frameReq = 0, sideAt = 0, previewDirty = false, saveDirty = false;
+let drawDefer = false;      // (true while a value field's input event is handled: its draw() waits for the next frame, app-fx.js)
 const tilesDirty = new Set(), SIDE_MS = 100;
 function drawSoon() {
   if (frameReq) return;
@@ -899,10 +953,25 @@ function flushDeferred() {
   if (saveDirty) { saveDirty = false; scheduleSave(); }
 }
 
-function glyphChanged(cp = curCp) {
-  if (designing()) return designChanged();
-  ownFontDirty = true;
-  if (lettering()) return pieceChanged(active);
+// a change to what is drawn: each mode's `changed` hook (app-modes.js) with what changed: 'glyph' (one glyph or the
+// work in hand), 'redraw' (everything drawn again, nothing saved), 'font' (the whole font: redrawn and saved)
+function glyphChanged(cp = curCp) { return modeHook('changed', 'glyph', cp); }
+function redrawAll() { return modeHook('changed', 'redraw'); }
+function fontChanged() { return modeHook('changed', 'font'); }
+defineMode('design', { ink: () => designInk(), changed: what => { if (what === 'font') ownFontDirty = true; return what === 'glyph' ? designChanged() : designChanged(what === 'font', true); } });
+defineMode('lettering', { ink: () => letterG(), changed: what => { if (what !== 'redraw') ownFontDirty = true; return pieceChanged(what === 'glyph' ? active : undefined); } });
+defineMode('font', { ink: fontGlyph, changed: (what, cp) => glyphsChanged(what, cp) });
+// Font mode (and 3D): the glyph's tile, the editor and the preview strip
+function glyphsChanged(what, cp = curCp) {
+  if (what !== 'redraw') ownFontDirty = true;
+  if (what === 'glyph') return glyphRedraw(cp);
+  cache.clear();
+  for (const cp of tiles.keys()) updateTile(cp);
+  draw();
+  drawPreview();
+  if (what === 'font') scheduleSave();
+}
+function glyphRedraw(cp) {
   cache.delete(cp);
   if (drag) {                             // mid-drag: paint at the next frame, the rest later (see redraw pacing above)
     tilesDirty.add(cp); previewDirty = true; saveDirty = true;
@@ -910,24 +979,6 @@ function glyphChanged(cp = curCp) {
     return;
   }
   updateTile(cp);
-  draw();
-  drawPreview();
-  scheduleSave();
-}
-function redrawAll() {                  // every glyph drawn again, nothing saved (fontChanged without the save)
-  if (designing()) return designChanged(false, true);
-  if (lettering()) return pieceChanged();
-  cache.clear();
-  for (const cp of tiles.keys()) updateTile(cp);
-  draw();
-  drawPreview();
-}
-function fontChanged() {
-  ownFontDirty = true;
-  if (designing()) return designChanged(true, true);
-  if (lettering()) return pieceChanged();
-  cache.clear();
-  for (const cp of tiles.keys()) updateTile(cp);
   draw();
   drawPreview();
   scheduleSave();

@@ -88,6 +88,41 @@ const SCENARIOS = {
     t0 = performance.now(); draw(); out.paintAfterUndo = ms(t0);
     out.histChars = hist.reduce((n, s) => n + s.length, 0);
     return out;`,
+  // a few very heavy layers: a word repeated 14 times by an Array and given Volume (the volume-row scene), a word with a
+  // 40-copy Array and Layer Style (glow, bevel, shadow), and a big picture. Times the wheel zooming in and out (Ctrl +
+  // wheel on the canvas) and panning (plain wheel), each step's paint (worst and mean), and how long after the last step
+  // the sharp picture is on screen; then checks that what settles is the same as a paint from nothing kept.
+  heavy: `
+    const out = {};
+    const pic = document.createElement('canvas'); pic.width = 3000; pic.height = 2000;
+    { const g = pic.getContext('2d'), gr = g.createLinearGradient(0, 0, 3000, 2000); gr.addColorStop(0, '#2a6'); gr.addColorStop(1, '#a26'); g.fillStyle = gr; g.fillRect(0, 0, 3000, 2000); }
+    const proj = { app: 'typegen', version: 1, name: 'heavy', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lh1', bg: '#e6e6e6', layers: [
+      { id: 'Lh1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'yes', color: '#ff2020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: -30, y: -2,
+        fx: { element: [], layer: [], stack: [{ type: 'array', on: true, v: { count: 14 } }, { type: 'volume', on: true }] } },
+      { id: 'Lh2', kind: 'text', name: 'Row', visible: true, locked: false, opacity: 1, text: 'go', color: '#2040ff', family: 'Inter, system-ui, sans-serif', size: 2, weight: 700, x: -30, y: 4,
+        fx: { element: [], layer: [{ type: 'outerGlow', on: true }, { type: 'bevel', on: true }, { type: 'dropShadow', on: true }], stack: [{ type: 'array', on: true, v: { count: 40 } }] } }] } };
+    await T.openProject(JSON.stringify(proj)); await idle(300);
+    T.selectLayer('Lh1'); T.refresh();
+    const fxPending = () => typeof fxSettlePending === 'function' && fxSettlePending();      // (a sharp paint still to come after a zoom or pan)
+    await idle(1000);
+    view.z = 30; view.x = cw / 2; view.y = chh / 2; draw(); await idle(400); draw(); await frame();
+    const r = cv.getBoundingClientRect(), wh = (dy, ctrl) => cv.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, ctrlKey: ctrl, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    const steps = async (n, f) => { const ts = []; for (let i = 0; i < n; i++) { const t0 = performance.now(); f(i); ts.push(performance.now() - t0); await frame(); } return ts; };
+    const sum = ts => ({ worst: +Math.max(...ts).toFixed(1), mean: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1) });
+    let t0 = performance.now(); draw(); out.paint = ms(t0);
+    const zin = sum(await steps(8, () => wh(-100, true))); out.zoomInWorst = zin.worst; out.zoomInMean = zin.mean;
+    const px = () => ctx.getImageData(0, 0, cv.width, cv.height).data, before = px();
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterZoomIn = ms(t0);
+    { const after = px(); let n = 0, m = 0; for (let i = 0; i < after.length; i += 4) { const d = Math.abs(after[i] - before[i]) + Math.abs(after[i + 1] - before[i + 1]) + Math.abs(after[i + 2] - before[i + 2]); if (d > 30) m++; if (d > 150) n++; }
+      out.standInVsSharp = (100 * m / (after.length / 4)).toFixed(2) + '% px differ, ' + (100 * n / (after.length / 4)).toFixed(2) + '% a lot'; }      // (the shown-meanwhile result lines up with the sharp one: blurrier, not moved)
+    const zout = sum(await steps(12, () => wh(100, true))); out.zoomOutWorst = zout.worst; out.zoomOutMean = zout.mean;
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterZoomOut = ms(t0);
+    const pan = sum(await steps(20, i => wh(i < 10 ? 60 : -60, false))); out.panWorst = pan.worst; out.panMean = pan.mean;
+    t0 = performance.now(); await idle(20); while (performance.now() - t0 < 10000 && fxPending()) await frame(); out.sharpAfterPan = ms(t0);
+    await idle(300); draw();
+    const hash = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
+    const settled = hash(); FX_CACHE.clear(); FX_CHAIN.clear(); fxCachePx = 0; draw(); out.settledSameAsFresh = String(settled === hash());
+    return out;`,
   // the picture jobs (Switcher previews, hold-B brush pictures) worked out from nothing kept, nobody touching anything:
   // how long the page was held at a stretch while they ran. In the second session they are all kept: nothing to do.
   warm: `
@@ -134,6 +169,66 @@ const SCENARIOS = {
     for (const e of brushEntries()) { const t0 = performance.now(); try { brushThumb(c, e); } catch (x) {} out['thumb:' + e.key] = ms(t0); }
     const b = font.brushes.find(x => x.id === 'cybersigil');
     for (const [id] of SIGIL_STYLE_LIST) { const t0 = performance.now(); sigilPreviewD(b, id, ''); out['preview:' + id] = ms(t0); }
+    return out;`,
+  // drawing: on each brush, a letter with 8 strokes already in it, then a ninth drawn as a pen would (one move per
+  // screen frame): how long each move takes to reach the screen (median / worst), and letting go (the finished stroke)
+  stroke: `
+    const out = {};
+    T.setMode('font'); T.setTool('brush');
+    const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, s = Math.min(r.width, r.height) / 5;
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'pen', pressure: 0.5, buttons: type === 'pointerup' ? 0 : 1, button: 0, clientX: x, clientY: y }));
+    const path = (k, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([cx + s * (Math.cos(k * 1.3) * (t * 2 - 1) + Math.sin(t * 3 + k) * 0.25), cy + s * (Math.sin(k * 1.3) * (t * 2 - 1) * 0.8 + (k % 3 - 1) * 0.5)]); } return pts; };
+    const stroke = async (k, timeIt) => {
+      const pts = path(k, 40), t = [];
+      ev('pointerdown', pts[0][0], pts[0][1]); await frame();
+      for (let i = 1; i < pts.length; i++) { const t0 = performance.now(); ev('pointermove', pts[i][0], pts[i][1]); await frame(); t.push(performance.now() - t0); }
+      const t0 = performance.now(); ev('pointerup', pts[pts.length - 1][0], pts[pts.length - 1][1]); await frame(); const up = performance.now() - t0;
+      return { t, up };
+    };
+    const only = (/[?&]nibs=([a-z,]+)/.exec(location.search) || [])[1];      // (--query ?nibs=cybersigil,ribcage: those brushes only)
+    for (const nib of ['ink', 'brush:cybersigil', 'brush:ironwork', 'brush:wingblade', 'brush:ribcage'].filter(n => !only || only.split(',').includes(n.replace('brush:', '')))) {
+      if (nib !== 'ink' && !font.brushes.some(b => 'brush:' + b.id === nib)) continue;
+      const g = font.glyphs[curCp]; if (g) { g.strokes = []; g.cells = new Set(); } T.ui.nib = nib; T.setTool('brush'); T.refresh && T.refresh();
+      for (let k = 0; k < 8; k++) await stroke(k, false);
+      const { t, up } = await stroke(8, true); t.sort((a, b) => a - b);
+      out[nib.replace('brush:', '')] = Math.round(t[t.length >> 1]) + ' / ' + Math.round(t[t.length - 1]) + ' / up ' + Math.round(up);
+    }
+    return out;`,
+  // panning a working design: 24 layers (Cyber sigil ink with Layer Styles and a modifier stack, text with styles, a big
+  // photo), dragged with the Hand as a hand would (one move per screen frame), fitted to the screen and zoomed in:
+  // each move's time to the screen (median / worst)
+  pan: `
+    const out = {};
+    const F = TGLayerFx, glow = () => ({ ...F.make('outerGlow'), size: 0.4, spread: 0.2 }), ish = () => ({ ...F.make('innerShadow'), size: 0.2 }), ds = () => ({ ...F.make('dropShadow'), size: 0.5, distance: 0.3 }), stk = () => ({ ...F.make('stroke'), size: 0.15 });
+    const layers = [];
+    for (let i = 0; i < 12; i++) {
+      const x = (i % 4) * 14 - 21, y = Math.floor(i / 4) * 12 - 12;
+      layers.push({ id: 'L' + i, kind: 'ink', name: 'Ink ' + i, visible: true, locked: false, opacity: 1, cells: [], paths: [],
+        strokes: [{ w: 1.2, brush: 'cybersigil', seed: i + 1, pts: [x - 4, y - 3, x - 1, y + 2, x + 2, y - 2, x + 4, y + 3] }, { w: 1, brush: 'cybersigil', seed: i + 7, pts: [x - 3, y + 3, x + 3, y - 3] }],
+        fx: { element: [ish()], layer: [glow(), ds()], stack: i % 3 ? [] : [{ type: 'stroke', on: true, a: stk() }] } });
+      layers.push({ id: 'T' + i, kind: 'text', name: 'Text ' + i, visible: true, locked: false, opacity: 1, text: 'Type ' + i, family: 'Inter, system-ui, sans-serif', size: 2, weight: 800, x: x - 4, y: y + 5, fx: { element: [], layer: [ds()] } });
+    }
+    await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'pan', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L0', bg: '#ffffff', layers } }));
+    try {      // a photo-sized picture under it all
+      const c = document.createElement('canvas'); c.width = 2400; c.height = 1600; const g = c.getContext('2d');
+      for (let i = 0; i < 400; i++) { g.fillStyle = 'hsl(' + (i * 37 % 360) + ',60%,' + (30 + i % 50) + '%)'; g.fillRect((i * 97) % 2400, (i * 53) % 1600, 180, 120); }
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      await T.addMediaFiles([new File([blob], 'photo.jpg', { type: 'image/jpeg' })]);
+    } catch (e) { out.photo = 'not added: ' + e.message; }
+    await idle(1500); await frame();
+    T.setTool('hand');
+    const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const ev = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1, button: 0, clientX: x, clientY: y }));
+    const pan = async () => {
+      const t = []; ev('pointerdown', cx, cy); await frame();
+      for (let i = 1; i <= 60; i++) { const t0 = performance.now(); ev('pointermove', cx + Math.sin(i / 10) * 200, cy + Math.cos(i / 13) * 120); await frame(); t.push(performance.now() - t0); }
+      ev('pointerup', cx, cy); await frame();
+      t.sort((a, b) => a - b); return Math.round(t[t.length >> 1]) + ' / ' + Math.round(t[t.length - 1]);
+    };
+    T.zoomFit ? T.zoomFit() : (typeof zoomToFit === 'function' && zoomToFit()); await frame(); await idle(500);
+    out.fitted = await pan(); out.fitted2 = await pan();
+    view.z *= 3; draw(); await idle(500);
+    out.zoomedIn = await pan(); out.zoomedIn2 = await pan();
     return out;`,
   // startup, and the first / second opening of every panel, card and mode (each timed to the next painted frame)
   ui: `

@@ -319,6 +319,45 @@ function build() {
       reg.push('', `## Menu bar — \`menuItems()\` in ${mAt.f}`, '', '| menu | item | shortcut | line |', '|---|---|---|---|');
       for (const m of menus) reg.push(`| ${m.menu} | ${md(m.label)} | ${m.kbd} | ${m.line} |`);
     }
+    // Modes: the hooks in MODE_HOOKS (app-modes.js) and every defineMode call, with the hooks it gives
+    const hAt = findApp(/^const MODE_HOOKS\s*=/);
+    if (hAt) {
+      const L = perFile[hAt.f].lines, hooks = [];
+      for (let i = hAt.i + 1; i < L.length && !/^\};/.test(L[i]); i++) {
+        const m = L[i].match(/^\s+(\w+):\s*\{\s*(required: true|fallback: [^,]+(?:, [^,]+)?),\s*about:\s*'(.*)'\s*\},?\s*$/);
+        if (m) hooks.push({ name: m[1], kind: m[2].startsWith('required') ? 'required' : 'fallback', about: m[3].replace(/\\'/g, "'"), line: i + 1 });
+      }
+      const calls = [];
+      for (const af of Object.keys(perFile).filter(f => /^app(-[a-z0-9-]+)?\.js$/.test(f))) {      // (app-mode3d.js too)
+        const src = perFile[af].lines.join('\n');
+        for (const m of src.matchAll(/defineMode\('([^']+)',\s*\{/g)) {
+          if (src.slice(src.lastIndexOf('\n', m.index) + 1, m.index).includes('//')) continue;      // (in a comment)
+          // the object's own keys (depth 1): `name:` or a method `name(`; strings and // comments skipped
+          let d = 1, i = m.index + m[0].length, key = '', want = true;
+          const names = [];
+          for (; i < src.length && d > 0; i++) {
+            const c = src[i];
+            if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) break; key = ''; continue; }
+            if (c === "'" || c === '"' || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1; i = j; key = ''; continue; }
+            if (/\w/.test(c)) { if (d === 1) key += c; continue; }
+            if (d === 1 && key && want && (c === ':' || c === '(')) { names.push(key); want = false; }
+            if (d === 1 && c === ',') want = true;      // (a key comes only after the start or a comma)
+            if (c === '{' || c === '(' || c === '[') d++;
+            else if (c === '}' || c === ')' || c === ']') d--;
+            if (!/\s/.test(c)) key = '';
+          }
+          calls.push({ id: m[1], at: af + ':' + (src.slice(0, m.index).split('\n').length), names: [...new Set(names)] });
+        }
+      }
+      if (hooks.length) {
+        reg.push('', `## Modes — \`MODE_HOOKS\` / \`defineMode\` in ${hAt.f}`, '',
+          'What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the current mode\'s hook; a required hook a mode lacks fails at boot (`modesCheck`).', '',
+          '| hook | kind | what it gives | line |', '|---|---|---|---|');
+        for (const h of hooks) reg.push(`| \`${h.name}\` | ${h.kind} | ${md(h.about)} | ${h.line} |`);
+        reg.push('', '| mode | hooks (where each is given) |', '|---|---|');
+        for (const id of [...new Set(calls.map(c => c.id))]) reg.push(`| \`${id}\` | ${calls.filter(c => c.id === id).map(c => c.names.map(n => '`' + n + '`').join(' ') + ' ' + c.at).join(' · ')} |`);
+      }
+    }
     // Keys: every line in the app files that tests a key, with the code that follows the test.
     const keys = [];
     for (const af of appSrc) perFile[af].lines.forEach((l, i) => {

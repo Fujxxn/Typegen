@@ -29,7 +29,9 @@ function svgSave(text, name, what) {
 }
 
 /* ----- design mode ----- */
-const svgVector = l => l.kind === 'ink' && !matImage(l) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);      // (Layer Style beyond a plain shadow and outline: a picture)
+
+const svgVector = l => (l.kind === 'ink' ? !matImage(l) : l.kind === 'shape' && shpUpright(l) && !l.material) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
+const svgD = l => (l.kind === 'shape' ? shpSvgD(l) : toD(layerPath(l).cs));      // (a live shape: its contours, app-shapes.js)      // (Layer Style beyond a plain shadow and outline: a picture)
 const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
 
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
@@ -58,7 +60,7 @@ function svgRaster(area, paint, ppu) {
 
 // An ink layer as paths: outline under the fill, shadow as a filter on the group, opacity on the group.
 function svgInk(l, defs, id) {
-  const d = toD(layerPath(l).cs);
+  const d = svgD(l);
   if (!d) return '';
   const ol = layerOutline(l), sh = layerShadow(l), parts = [];
   let filt = '';
@@ -69,7 +71,7 @@ function svgInk(l, defs, id) {
     filt = ` filter="url(#${fid})"`;
   }
   if (ol.on) parts.push(`<path d="${d}" fill="none" stroke="${svgEsc(ol.color)}" stroke-width="${svgN(ol.width * 2)}" stroke-linejoin="round" stroke-linecap="round"/>`);
-  parts.push(`<path d="${d}" fill="${svgEsc(l.color || '#111111')}" fill-rule="nonzero"/>`);
+  parts.push(`<path d="${d}" fill="${svgEsc(l.color || '#111111')}" fill-rule="${l.kind === 'shape' ? 'evenodd' : 'nonzero'}"/>`);
   const op = l.opacity < 1 ? ` opacity="${svgN(l.opacity)}"` : '';
   return `<g id="ink${id}" data-name="${svgEsc(l.name || 'Layer')}"${op}${filt}${svgBlend(l)}>\n${parts.join('\n')}\n</g>`;
 }
@@ -100,7 +102,7 @@ function svgDesignBody(area, only, defs) {
     else if (svgVector(base) && base.opacity >= 1 && !layerOutline(base).on) {
       // clipped layers show only on the base's ink: a clipPath of that ink (each clipped layer keeps its own look)
       const cid = `clip${++n}`;
-      defs.push(`<clipPath id="${cid}"><path d="${toD(layerPath(base).cs)}" clip-rule="nonzero"/></clipPath>`);
+      defs.push(`<clipPath id="${cid}"><path d="${svgD(base)}" clip-rule="${base.kind === 'shape' ? 'evenodd' : 'nonzero'}"/></clipPath>`);
       out = [svgInk(base, defs, ++n), `<g clip-path="url(#${cid})">`, ...clips.map(one), '</g>'].join('\n');
     } else {                            // a picture or text base: the group as one picture, as the canvas draws it
       out = raster(g => {
@@ -230,8 +232,8 @@ function exportGlyphSVG() {
   svgSave(svgDoc(-pad, -pad, w + 2 * pad, m.ascent + m.descent + 2 * pad, body, [], null), name, 'the glyph');
 }
 
-function exportSVG() {
-  if (designing()) return exportDesignSVG();
-  if (lettering()) return exportLetteringSVG();
-  return exportFontSVG();
-}
+// SVG export: each mode's `svg` hook (app-modes.js): the design, the word, Font's preview text; 3D has none (PNG / .glb)
+function exportSVG() { return modeHook('svg'); }
+defineMode('design', { svg: () => exportDesignSVG() });
+defineMode('lettering', { svg: () => exportLetteringSVG() });
+defineMode('font', { svg: () => exportFontSVG() });
