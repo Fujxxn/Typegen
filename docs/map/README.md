@@ -27,14 +27,14 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `mesh3d.js` | 327 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 307 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `volume.js` | 320 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `model-io.js` | 407 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
 | `photomatch.js` | 244 | [photomatch.md](photomatch.md) | TGPhotoMatch: a camera found from a picture, so 3D objects stand on the picture's floor. Pin the four corners of a real rectangle on the fl… |
 | `a11y.js` | 201 | [a11y.md](a11y.md) | Typegen accessibility: reaching the interface from the keyboard. Loaded before the app and the node editor, so their key handlers can ask k… |
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 110 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
-| `material.js` | 860 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
+| `material.js` | 873 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 596 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
@@ -82,30 +82,31 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 203 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
-| `app-fx.js` | 668 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 478 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
-| `app-volume.js` | 102 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
+| `app-fx.js` | 702 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
+| `app-stack.js` | 487 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-volume.js` | 104 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 195 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
-| `app-layermods.js` | 250 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods.js` | 256 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods-blender.js` | 530 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-essentials.js` | 380 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 168 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 564 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 565 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 484 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
 | `app-frame3d-link.js` | 66 | [app-frame3d-link.md](app-frame3d-link.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): live link. An object made with Shift A > From layer keeps its source layer (o.s… |
 | `app-frame3d-ops.js` | 147 | [app-frame3d-ops.md](app-frame3d-ops.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): object operations as Blender's. Ctrl J joins the selected objects into the acti… |
 | `app-frame3d-gizmo.js` | 134 | [app-frame3d-gizmo.md](app-frame3d-gizmo.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's transform gizmos. Move: an arrow per axis, a square per plane, the ce… |
-| `app-frame3d-ui.js` | 196 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
+| `app-frame3d-ui.js` | 202 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 130 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-frame3d-match.js` | 461 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the picture's floor (or two… |
 | `app-frame3d-props.js` | 162 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
-| `app-frame3d-mesh.js` | 482 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
+| `app-frame3d-mesh.js` | 483 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
 | `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
 | `app-mode3d.js` | 179 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 395 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 99 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-boot.js` | 31 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
+| `app-boot.js` | 34 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
@@ -227,7 +228,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### volume.js
 
 - 21–181  the mesh  _(161 lines)_
-- 182–307  WebGL2  _(126 lines)_
+- 182–320  WebGL2  _(139 lines)_
 
 ### model-io.js
 
@@ -270,7 +271,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 175–247  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
   - 248–327  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
   - 328–415  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
-  - 416–860  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(445 lines)_
+  - 416–873  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(458 lines)_
 
 ### growth.js
 
@@ -637,26 +638,26 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-fx.js
 
-- 10–267  drawing  _(258 lines)_
+- 10–301  drawing  _(292 lines)_
   - 20–38  live values: while a setting is dragged, styles are worked out smaller, then at full size on release  _(19 lines)_
-  - 39–267  view moves: while the wheel zooms or the view pans, the last result is shown scaled and moved, sharp once it settles  _(229 lines)_
-- 268–668  the Layer Style window  _(401 lines)_
-  - 593–612  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
-  - 613–655  what the keys open: the thing under the pointer  _(43 lines)_
-  - 656–662  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
-  - 663–668  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
+  - 39–301  view moves: while the wheel zooms or the view pans, the last result is shown scaled and moved, sharp once it settles  _(263 lines)_
+- 302–702  the Layer Style window  _(401 lines)_
+  - 627–646  the Brush group: the brush in hand's Processor nodes (processor.js), session only  _(20 lines)_
+  - 647–689  what the keys open: the thing under the pointer  _(43 lines)_
+  - 690–696  the typeface's styles on glyphs drawn as type: the preview strip, the glyph editor, Lettering's word  _(7 lines)_
+  - 697–702  exports: how far the styles reach past the drawing (units), so a PNG / SVG leaves room for them  _(6 lines)_
 
 ### app-stack.js
 
-- 13–478  the modifier stack  _(466 lines)_
-  - 163–308  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(146 lines)_
-  - 309–387  a modifier's controls: a small window beside Properties  _(79 lines)_
-  - 388–478  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
+- 13–487  the modifier stack  _(475 lines)_
+  - 164–317  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(154 lines)_
+  - 318–396  a modifier's controls: a small window beside Properties  _(79 lines)_
+  - 397–487  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(91 lines)_
 
 ### app-volume.js
 
-- 13–82  the Volume modifier  _(70 lines)_
-- 83–102  the typeface's Volume  _(20 lines)_
+- 13–84  the Volume modifier  _(72 lines)_
+- 85–104  the typeface's Volume  _(20 lines)_
 
 ### app-volgizmo.js
 
@@ -667,13 +668,32 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layermods.js
 
-- 10–217  the three modifiers  _(208 lines)_
-  - 33–66  shared  _(34 lines)_
-  - 67–117  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(51 lines)_
-  - 118–133  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
-  - 134–159  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(26 lines)_
-  - 160–217  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
-- 218–250  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(33 lines)_
+- 10–218  the three modifiers  _(209 lines)_
+  - 33–67  shared  _(35 lines)_
+  - 68–118  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(51 lines)_
+  - 119–134  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
+  - 135–160  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(26 lines)_
+  - 161–218  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 219–256  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(38 lines)_
+
+### app-layermods-blender.js
+
+- 12–142  shared  _(131 lines)_
+- 143–306  Generate  _(164 lines)_
+  - 145–176  Screw: copies turned round a point below the shape (a ring, a fan, a spiral with Screw)  _(32 lines)_
+  - 177–205  Build: only part of the shape shown, growing across, down, from the middle or piece by piece  _(29 lines)_
+  - 206–223  Remesh: the shape rebuilt from blocks (voxels), square or melted smooth  _(18 lines)_
+  - 224–232  Subdivision Surface: corners and bumps rounded off, more with each level  _(9 lines)_
+  - 233–246  Decimate: fewer, bigger faces: the shape as flat low-poly triangles  _(14 lines)_
+  - 247–272  Weld: gaps and notches narrower than the distance closed up  _(26 lines)_
+  - 273–306  Wireframe: the shape as a grid of struts, with its edge  _(34 lines)_
+- 307–530  Deform  _(224 lines)_
+  - 309–330  Displace: every pixel pushed by a noise texture  _(22 lines)_
+  - 331–360  Wave: ripples across, down, or out from the middle in rings  _(30 lines)_
+  - 361–410  Simple Deform: twist (a swirl round the middle), bend (into an arc), taper, stretch  _(50 lines)_
+  - 411–451  Cast: the outline pulled toward a circle or a square (or pushed away from it)  _(41 lines)_
+  - 452–476  Warp: what is round one point pulled over to another  _(25 lines)_
+  - 477–530  Explode: the shape broken into shards flying out from the middle, each turned  _(54 lines)_
 
 ### app-essentials.js
 
@@ -700,13 +720,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-frame3d.js
 
 - 7–18  plugins  _(12 lines)_
-- 19–119  the layer  _(101 lines)_
-- 120–161  drawing  _(42 lines)_
-- 162–564  working inside a frame  _(403 lines)_
-  - 274–421  fit to view, locked  _(148 lines)_
-  - 422–444  selecting  _(23 lines)_
-  - 445–478  keys  _(34 lines)_
-  - 479–564  adding, duplicating, deleting  _(86 lines)_
+- 19–120  the layer  _(102 lines)_
+- 121–162  drawing  _(42 lines)_
+- 163–565  working inside a frame  _(403 lines)_
+  - 275–422  fit to view, locked  _(148 lines)_
+  - 423–445  selecting  _(23 lines)_
+  - 446–479  keys  _(34 lines)_
+  - 480–565  adding, duplicating, deleting  _(86 lines)_
 
 ### app-frame3d-edit.js
 
@@ -728,7 +748,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-ui.js
 
-- 90–196  building it  _(107 lines)_
+- 96–202  building it  _(107 lines)_
 
 ### app-frame3d-planes.js
 
@@ -754,12 +774,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-frame3d-mesh.js
 
-- 31–67  going in and out  _(37 lines)_
-- 68–155  what is seen  _(88 lines)_
-- 156–244  selecting  _(89 lines)_
-- 245–323  changing the mesh  _(79 lines)_
-- 324–361  the header: mode button and select modes  _(38 lines)_
-- 362–482  the plugin  _(121 lines)_
+- 32–68  going in and out  _(37 lines)_
+- 69–156  what is seen  _(88 lines)_
+- 157–245  selecting  _(89 lines)_
+- 246–324  changing the mesh  _(79 lines)_
+- 325–362  the header: mode button and select modes  _(38 lines)_
+- 363–483  the plugin  _(121 lines)_
 
 ### app-frame3d-mods.js
 
@@ -789,4 +809,4 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-boot.js
 
-- 6–31  boot  _(26 lines)_
+- 6–34  boot  _(29 lines)_

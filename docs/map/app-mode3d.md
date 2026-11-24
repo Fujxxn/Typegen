@@ -17,7 +17,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-mode3d
 ## the mode  (23–50)
 
 - `m3dSync` :25 — the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
-- `m3dDraw` :33 — the canvas under the view: Blender's grey, nothing of the design
+- `m3dDraw` :33 — the canvas under the view: Typegen's canvas colour, nothing of the design
 - `m3dProps` :39 — Properties in the mode: the scene's own sections (app-frame3d-props.js), nothing of a design layer
 
 ## app-wide controls in the mode  (51–106)

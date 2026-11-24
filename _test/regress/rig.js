@@ -2131,6 +2131,25 @@
       need(stk(1)[1].type === 'dropShadow', 'Drop Shadow did not go after Volume');
       T.refresh(); await wait(50);
       res.shadowed = count();
+      // drawn sharp zoomed in: a text's work box (its pad for echoes and overhangs plus the Volume's reach) passed the pixel
+      // budget, so the whole layer was worked out at a quarter size and stretched; now the box is cut to where the word is.
+      // A black word zoomed in four times, Volume in front with no depth: as sharp as the word alone
+      {
+        await T.openProject(JSON.stringify({ ...proj, name: 'volume sharp', design: { active: 'Lv9', bg: '#ffffff', layers: [
+          { id: 'Lv9', kind: 'text', name: 'Yes', visible: true, locked: false, opacity: 1, text: 'yes', color: '#111111', family: 'Inter, system-ui, sans-serif', size: 2.4, weight: 600, x: 0, y: 0 }] } })); await wait(150);
+        const cvz = $('#cv'), rz = cvz.getBoundingClientRect(), lz = () => T.design.layers[0];
+        zoomToLayer(lz()); zoomAt(rz.left + rz.width / 2, rz.top + rz.height / 2, 4); T.refresh(); await wait(400); T.refresh(); await wait(40);
+        // ink on the canvas past the rulers: solid (near black) and soft (the edge between it and the white page)
+        const screen = () => { T.refresh(); const d = cvz.getContext('2d').getImageData(0, 0, cvz.width, cvz.height).data, m = Math.round(40 * cvz.width / rz.width); let solid = 0, soft = 0;
+          for (let y = m; y < cvz.height; y++) for (let x = m; x < cvz.width; x++) { const k = (y * cvz.width + x) * 4, v = d[k] + d[k + 1] + d[k + 2]; if (v < 120) solid++; else if (v < 600) soft++; }
+          return { solid, soft: soft / Math.max(1, solid) }; };
+        const plain = screen();
+        stkMake(lz()).push({ type: 'volume', on: true, v: TGVolume.clean({ depth: 0, bevel: 0, tilt: 0, turn: 0, persp: 0 }) }); T.refresh(); await wait(400); T.refresh(); await wait(40);
+        const vol = screen();
+        res.sharp = { plain: +plain.soft.toFixed(3), volume: +vol.soft.toFixed(3), solid: [plain.solid, vol.solid] };
+        need(plain.solid > 20000 && vol.solid > plain.solid * 0.8, 'the zoomed-in word is missing: ' + JSON.stringify(res.sharp));
+        need(vol.soft < plain.soft * 1.25, 'a Volume on a word zoomed in is drawn blurred: edge pixels per ink pixel ' + plain.soft.toFixed(3) + ' plain, ' + vol.soft.toFixed(3) + ' with Volume');
+      }
     } else if (scene === 'layermods') {
       // Array, Mirror, Solidify outside 3D frames (app-layermods.js): from Add modifier › Generate on a drawing and a text
       // layer, one undo step each; Array makes the row its count long, Mirror (line on the right edge) doubles the width,

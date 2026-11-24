@@ -110,6 +110,26 @@ function fxCacheKey(l, scope, k, t, rel = '', withFx = true) {
 // the last pass results of a few layers (fxPaint): { base: what the layer looked like before its styles, first: its plain
 // crop, steps: [{ sig: the passes so far, cur, ox, oy, fillLeft }] }; newest last
 const FX_CHAIN = new Map();
+// where a layer's own pixels are inside a work box past the budget (fxPaint): painted plain at scale q, the box of what
+// shows, grown by two small-paint pixels (a faint edge may vanish at that scale), relative to the view's origin t.e / t.f;
+// { box: null } when nothing shows; keep: false while the content moves (a GIF, a video)
+const FX_TIGHT = new Map(), fxTightCv = document.createElement('canvas');
+function fxTight(t, R, q, paintPlain) {
+  const W = R[2] - R[0], H = R[3] - R[1], sw = Math.max(1, Math.ceil(W * q)), sh = Math.max(1, Math.ceil(H * q));
+  if (fxTightCv.width !== sw || fxTightCv.height !== sh) { fxTightCv.width = sw; fxTightCv.height = sh; }
+  const g = fxTightCv.getContext('2d', { willReadFrequently: true });
+  Object.assign(g, { globalCompositeOperation: 'source-over', globalAlpha: 1, filter: 'none', shadowColor: 'transparent' });
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, sw, sh);
+  g.setTransform(t.a * q, t.b * q, t.c * q, t.d * q, (t.e - R[0]) * q, (t.f - R[1]) * q);
+  const moving = paintPlain(g, { x: R[0], y: R[1], s: q });
+  const d = g.getImageData(0, 0, sw, sh).data;
+  let x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (sw * sh > 1e6) { fxTightCv.width = 1; fxTightCv.height = 1; }
+  if (x1 < 0) return { box: null, keep: !moving };
+  const m = 2 / q + 2;
+  return { box: [R[0] + x0 / q - m - t.e, R[1] + y0 / q - m - t.f, R[0] + (x1 + 1) / q + m - t.e, R[1] + (y1 + 1) / q + m - t.f], keep: !moving };
+}
 function fxChainPut(id, v) { FX_CHAIN.delete(id); FX_CHAIN.set(id, v); while (FX_CHAIN.size > 3) FX_CHAIN.delete(FX_CHAIN.keys().next().value); }
 function fxCachePut(key, v) {
   FX_CACHE.set(key, v); fxCachePx += v.px;
@@ -179,9 +199,23 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       : [Math.max(R[0], B[0]), Math.max(R[1], B[1]), Math.min(R[2], B[2]), Math.min(R[3], B[3])];
   }
   R = [Math.floor(R[0]), Math.floor(R[1]), Math.ceil(R[2]), Math.ceil(R[3])];
-  const W = R[2] - R[0], H = R[3] - R[1];
+  let W = R[2] - R[0], H = R[3] - R[1];
   if (W <= 0 || H <= 0) return false;
-  let s = Math.min(1, Math.sqrt((forExport ? FX_BUDGET.export : FX_BUDGET.screen) / (W * H)));      // (past the budget: worked out smaller)
+  const most = forExport ? FX_BUDGET.export : FX_BUDGET.screen;
+  // Past the budget the box is mostly room the layer might use (a text's pad for echoes and overhangs, the passes' reach),
+  // and zoomed in it would be worked out smaller and stretched, blurred. Where its pixels really are is found on a small
+  // paint (kept per content, zoom and box) and the box cut to that, so a word worked out whole is at full size.
+  if (W * H > most) {
+    const tk = fxCacheKey(l, scopes.join('+'), k, t, [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H].join(','), false) + '|' + fill + extraKey;
+    let tb = FX_TIGHT.get(tk);
+    if (!tb) { tb = fxTight(t, R, Math.sqrt(most / (W * H)), paintPlain); if (tb.keep) { FX_TIGHT.set(tk, tb); while (FX_TIGHT.size > 64) FX_TIGHT.delete(FX_TIGHT.keys().next().value); } }
+    if (tb.box) {
+      R = [Math.max(R[0], Math.floor(tb.box[0] + t.e)), Math.max(R[1], Math.floor(tb.box[1] + t.f)), Math.min(R[2], Math.ceil(tb.box[2] + t.e)), Math.min(R[3], Math.ceil(tb.box[3] + t.f))];
+      W = R[2] - R[0]; H = R[3] - R[1];
+      if (W <= 0 || H <= 0) return false;
+    }
+  }
+  let s = Math.min(1, Math.sqrt(most / (W * H)));      // (past the budget: worked out smaller)
   const rel = [Math.round(R[0] - t.e), Math.round(R[1] - t.f), W, H, Math.round(s * 1000)].join(',');
   const key = fxCacheKey(l, scopes.join('+'), k, t, rel) + '|' + (forExport ? 'x' : 's') + extraKey;
   const put = e => { if (e.cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= opacity; c.imageSmoothingEnabled = true; c.drawImage(e.cv, t.e + e.x, t.f + e.y, e.w, e.h); c.restore(); } };
@@ -242,10 +276,10 @@ function fxPaint(c, l, forExport, scopes, paintPlain, opacity = 1, fill = fxFill
       if (had && had.sig === sig) { steps.push(had); ({ ox, oy, fillLeft } = had); cur = had.cur; continue; }
       unsure = unsure || !!had;      // (from here on, nothing kept is used)
       if (!cur.data) { const cc = cur.canvas.getContext('2d', { willReadFrequently: true }); cur.data = cc.getImageData(0, 0, cur.canvas.width, cur.canvas.height).data; cur.w = cur.canvas.width; cur.h = cur.canvas.height; }
-      let data = cur.data;
+      let data = cur.data, geo = look ? cur.geo || null : null;      // (geo: the pass before gave its surface's normals, a Volume: for a Material right after it)
       if (look && fillLeft < 1) data = fade();      // (fill fades the content once, before the first pass)
-      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
-      if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null }; }
+      const r = look ? stkLookPass(data, cur.w, cur.h, styles[0], k * s, l, forExport, t, geo) : fxRun(data, cur.w, cur.h, styles, k * s, fillLeft, forExport);
+      if (r) { fillLeft = 1; ox += r.ox; oy += r.oy; cur = { canvas: r.canvas, data: null, geo: r.geo || null }; }
       if (r && r.later) later = true;      // (Material is being worked out in the background: a quick one is shown, kept no further)
       steps.push(later ? { sig: null } : { sig, cur, ox, oy, fillLeft });
     }
