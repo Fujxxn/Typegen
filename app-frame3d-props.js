@@ -67,7 +67,7 @@ function f3dPropSections(l) {
   const K = f3pKit(l), { L, sec } = K, inside = F3D && F3D.id === l.id, out = [];
   if (inside) { const a = f3pActive(); if (a) out.push(sec('f3d-obj', 'Object: the active object (Item)', 'f3dobj', () => f3pObject(K, a.id))); }
   out.push(sec('f3d-light', 'Light: sun, shadows and colours', 'f3dlight', () => f3pLight(K)));
-  for (const p of F3D_PLUGINS) if (typeof p.props === 'function') out.push(...(p.props(l, K) || []));
+  for (const p of (l.id === M3D_ID ? F3D_PLUGINS.filter(p => !p.frameOnly) : F3D_PLUGINS)) if (typeof p.props === 'function') out.push(...(p.props(l, K) || []));
   out.push(sec('f3d-view', 'View and world: lens, projection, background', 'f3dview', () => f3pView(K, inside)));
   if (inside) out.push(sec('f3d-list', `Objects (${L().scene.objects.length})`, 'f3dlist', () => f3pList(K)));
   return out;

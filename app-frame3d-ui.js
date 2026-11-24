@@ -52,7 +52,7 @@ function f3dUiMenus() {
       'sep',
       { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
       { label: 'Wireframe', kbd: 'Z', checked: F3D.shading === 'wire', run: () => { F3D.shading = F3D.shading === 'wire' ? 'solid' : 'wire'; f3dChanged(false); } },
-      { label: TGCam3D.keyMode() === '3d' ? 'Design keys' : '3D keys', kbd: 'Ctrl Space', run: () => TGCam3D.toggleKeyMode() },
+      ...(F3D.id === M3D_ID ? [] : [{ label: TGCam3D.keyMode() === '3d' ? 'Design keys' : '3D keys', kbd: 'Ctrl Space', run: () => TGCam3D.toggleKeyMode() }]),      // (none in the 3D mode: no design to hand keys to)
       { label: 'Blender interface', checked: true, run: f3dUiToggle },
     ],
     Select: () => [

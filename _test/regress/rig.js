@@ -2841,6 +2841,27 @@
       const round = JSON.parse(T.serialize());
       need(round.scene3d && round.scene3d.objects[0].name === 'Ball' && round.mode === '3d', 'scene3d / mode not saved');
       need(f3dPlaneIds({ layers: [] }, { objects: [{ image: { id: 'm1' } }] }).includes('m1'), 'f3dPlaneIds ignores scene3d');
+      // part B: the host (the frame code on the mode's scene)
+      m3dEnter(); await wait(120);
+      need(m3dOn() && F3D.fit && F3D.el.isConnected, 'the mode scene was not entered full-window');
+      need(f3dLayer().scene === T.font.scene3d, 'f3dLayer is not the mode scene');
+      const vr = F3D.el.getBoundingClientRect(), cr = cv.getBoundingClientRect();
+      need(vr.width > cr.width * 0.6 && vr.height > cr.height * 0.6, 'the viewport does not fill the canvas: ' + [vr.width, vr.height, cr.width, cr.height]);
+      need(TGCam3D.keyMode() === '3d', 'keys do not go to the 3D view in the mode');
+      const kd = (k, more = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: more.code || (k.length === 1 ? 'Key' + k.toUpperCase() : k), bubbles: true, cancelable: true, ...more }));
+      kd('Escape'); await wait(30);
+      need(m3dOn(), 'Esc left the mode scene');
+      cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: cr.left + 5, clientY: cr.top + 5 })); await wait(30);
+      need(m3dOn(), 'a canvas click left the mode scene');
+      need(!F3D.tag.isConnected || F3D.tag.style.display === 'none', 'the frame label shows in the mode');
+      need(!F3D.fitBtn.isConnected || F3D.fitBtn.style.display === 'none', 'the full-screen icon shows in the mode');
+      // Review Focus 1: add, then undo inside the mode
+      const n0 = T.font.scene3d.objects.length; f3dAdd('cube'); await wait(30);
+      need(T.font.scene3d.objects.length === n0 + 1 && F3D.active, 'Shift A add did not reach the mode scene');
+      const added = F3D.active;
+      kd('z', { ctrlKey: true }); await wait(80);
+      need(T.font.scene3d.objects.length === n0 && m3dOn() && !F3D.sel.has(added) && F3D.active !== added, 'undo did not restore the scene / keep the mode / drop the selection: ' + T.font.scene3d.objects.length);
+      need(f3dLayer().scene === T.font.scene3d, 'after undo f3dLayer is not the new mode scene');
       /* @mode3d-next */
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {

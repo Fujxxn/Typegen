@@ -395,7 +395,7 @@ function attach(el, cam, opts = {}) {
   el.addEventListener('pointerdown', down3d, true);
   el.addEventListener('pointerenter', enter); el.addEventListener('pointerleave', leave);
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onUp); el.addEventListener('auxclick', onAux);
-  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, passWheel: o.passWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode };
+  const frame = { el, left: () => o.onLeave && o.onLeave(), key: onKey, keyup: onKeyUp, wheel: onWheel, passWheel: o.passWheel, busy: () => !!g || !!(o.busy && o.busy()), drop: () => { if (g) { cancel(cam, g); g = null; changed(); } }, onMode: o.onKeyMode, lock: !!o.lockKeys };      // (lock: keys stay 3D)
   FRAMES.add(frame);
   KEYS.frame = frame;
   setKeyMode('3d', frame);
@@ -414,6 +414,7 @@ function attach(el, cam, opts = {}) {
 const KEYS = { frame: null, mode: 'design' };
 function setKeyMode(mode, frame = KEYS.frame) {
   if (!frame || KEYS.frame !== frame) return;
+  if (frame.lock && mode !== '3d') return;      // (attach's lockKeys: a view with no design around it, e.g. Typegen's 3D mode)
   if (KEYS.mode === mode) return;
   KEYS.mode = mode;
   if (frame.onMode) frame.onMode(mode);

@@ -417,6 +417,7 @@ function pmDropSelected() {
 /* ---------------- the plugin ---------------- */
 F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box select)
   name: 'Photo match',
+  frameOnly: true,      // (needs a picture under a frame on the design: never in the 3D mode)
   clean(raw, out) {
     const m = pmClean(raw.match);
     if (m) out.match = m;

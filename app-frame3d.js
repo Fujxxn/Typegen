@@ -10,9 +10,11 @@
 // camLock(cam) puts the navigation camera back (true: it changed); tag(); pointer(type, e, xy) / key(e) (true: handled);
 // menu() right-click rows; added(o) a new object; moveCon(kind) the default Move constraint; editOpts() / editKey() drawing
 // options while working inside; tabs() + side(tab, kit) its own sidebar (N) tabs.
+// A plugin with frameOnly: true (Photo match) works only in a frame on the design, never in the 3D mode (app-mode3d.js).
 const F3D_PLUGINS = [];
-function f3dPlug(name, ...args) { for (const p of F3D_PLUGINS) { const r = typeof p[name] === 'function' && p[name](...args); if (r) return r; } return null; }
-const f3dPlugAll = (name, ...args) => F3D_PLUGINS.flatMap(p => typeof p[name] === 'function' ? p[name](...args) || [] : []);
+const f3dPlugins = () => F3D && F3D.id === M3D_ID ? F3D_PLUGINS.filter(p => !p.frameOnly) : F3D_PLUGINS;
+function f3dPlug(name, ...args) { for (const p of f3dPlugins()) { const r = typeof p[name] === 'function' && p[name](...args); if (r) return r; } return null; }
+const f3dPlugAll = (name, ...args) => f3dPlugins().flatMap(p => typeof p[name] === 'function' ? p[name](...args) || [] : []);
 
 /* ---------------- the layer ---------------- */
 const F3D_COLOR = '#cccccc';
@@ -46,6 +48,7 @@ function f3dClean(sc) {
   if (TGCam3D.AXIS_VIEWS[c.axis]) camera.axis = c.axis;
   const shot = f3dCleanShot(sc);
   const out = { objects, camera, ...shot, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
+  if (sc.shot && +sc.shot.w > 0 && +sc.shot.h > 0) out.shot = { w: +sc.shot.w, h: +sc.shot.h };      // (the camera picture's size: the 3D mode's camera frame, Place in design, PNG)
   const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
   if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };
   if (Array.isArray(sc.cursor) && sc.cursor.length === 3 && sc.cursor.every(Number.isFinite)) out.cursor = sc.cursor.map(Number);
@@ -158,16 +161,18 @@ function f3dPaint(c, l, forExport, k, shadowOn) {
 
 /* ---------------- working inside a frame ---------------- */
 let F3D = null;
-const f3dLayer = () => F3D && layerById(F3D.id);
+// the frame being worked inside, or the 3D mode's stand-in for its scene (m3dHost, app-mode3d.js: F3D.id === M3D_ID)
+const f3dLayer = () => F3D && (F3D.id === M3D_ID ? m3dHost() : layerById(F3D.id));
 function f3dEnter(l) {
   if (!l || l.kind !== 'frame3d' || l.locked) return;
-  if (!f3dUpright(l)) { toast('Reset the frame’s turn and distortion to work inside it'); return; }
+  const host = l.id === M3D_ID;      // (the 3D mode's scene: full window, nothing to leave to)
+  if (!host && !f3dUpright(l)) { toast('Reset the frame’s turn and distortion to work inside it'); return; }
   if (!TGGL3D.available()) { toast('3D frames need WebGL 2'); return; }
   if (F3D) f3dLeave();
-  setTool('move'); selectLayer(l.id);
+  if (!host) { setTool('move'); selectLayer(l.id); }
   const el = document.createElement('div');
   el.className = 'f3d-edit';
-  el.setAttribute('aria-label', '3D frame: ' + l.name);
+  el.setAttribute('aria-label', host ? '3D view' : '3D frame: ' + l.name);
   Object.assign(el.style, { position: 'absolute', zIndex: 5, outline: '1px solid #0d99ff', cursor: 'default', touchAction: 'none' });
   const tag = document.createElement('div'), chip = document.createElement('button'), text = document.createElement('span');
   Object.assign(tag.style, { position: 'absolute', zIndex: 5, display: 'flex', alignItems: 'center', gap: '6px', font: '11px Inter, system-ui, sans-serif', color: '#0d99ff', whiteSpace: 'nowrap', pointerEvents: 'none' });
@@ -190,11 +195,12 @@ function f3dEnter(l) {
   // Space held or the Hand tool: a press on the frame pans the design, as anywhere else on the canvas (the middle button
   // stays the 3D orbit). Registered before the camera's own listeners, so they never see it.
   el.addEventListener('pointerdown', e => {
-    if (!F3D || F3D.modal || e.button !== 0 || !(spaceDown || tool === 'hand')) return;
+    if (!F3D || host || F3D.modal || e.button !== 0 || !(spaceDown || tool === 'hand')) return;
     e.stopImmediatePropagation(); e.preventDefault();
     f3dToDesign(e, PointerEvent, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, buttons: e.buttons, pressure: e.pressure });
   }, true);
-  F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, vp, vpKey: '', sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: null };
+  F3D = { id: l.id, el, tag, chip, fitBtn: fit, text, vp, vpKey: '', sel: new Set(), active: null, modal: null, last: [0, 0], place: '', fit: host ? { mode: true } : null };
+  if (host) { tag.style.display = 'none'; fit.style.display = 'none'; el.style.outline = 'none'; }      // (no frame label, full-screen icon or outline)
   f3dPlace();
   const cam = TGCam3D.create({ ...f3dViewState(l), w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) });
   F3D.cam = cam;
@@ -203,11 +209,12 @@ function f3dEnter(l) {
     bounds: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects); },
     selected: () => { const L = f3dLayer(); return L && TGGL3D.bounds(L.scene.objects.filter(o => F3D.sel.has(o.id))); },
     selectionCentre: () => f3dCentre(),
-    onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => f3dLeave(), onKeyMode: () => f3dTag(),
-    passWheel: e => f3dToDesign(e, WheelEvent, { deltaX: e.deltaX, deltaY: e.deltaY, deltaZ: e.deltaZ, deltaMode: e.deltaMode }),
+    onKey: f3dKey, onKeyUp: f3dModalKeyUp, onPointer: f3dPointer, busy: () => !!(F3D && F3D.modal), onLeave: () => { if (!host) f3dLeave(); }, onKeyMode: () => f3dTag(),
+    passWheel: host ? null : e => f3dToDesign(e, WheelEvent, { deltaX: e.deltaX, deltaY: e.deltaY, deltaZ: e.deltaZ, deltaMode: e.deltaMode }),
+    lockKeys: host,      // (the 3D mode: keys always go to the 3D view, Ctrl Space does nothing)
   });
   el.focus({ preventScroll: true });
-  for (const p of F3D_PLUGINS) if (p.enter) p.enter(l);
+  for (const p of f3dPlugins()) if (p.enter) p.enter(l);
   f3dTag();
   f3dLoop();
   draw();
@@ -216,12 +223,13 @@ function f3dLeave() {
   if (!F3D) return;
   const f = F3D;
   if (f.modal) f3dModalEnd(false);
+  const plugs = f.id === M3D_ID ? F3D_PLUGINS.filter(p => !p.frameOnly) : F3D_PLUGINS;
   F3D = null;
-  if (f.fit) f3dFitRestore(f.fit);
+  if (f.fit && !f.fit.mode) f3dFitRestore(f.fit);
   f3dToolsShown(true);
   f.nav.detach(); f.el.remove(); f.tag.remove(); f.fitBtn.remove();
   cancelAnimationFrame(f.raf);
-  for (const p of F3D_PLUGINS) if (p.leave) p.leave(f);
+  for (const p of plugs) if (p.leave) p.leave(f);
   for (const k of [...f3dCache.keys()]) if (k.startsWith(f.id + ':')) f3dCache.delete(k);
   draw();
 }
@@ -279,6 +287,12 @@ function f3dFullBox() {
 function f3dShot() {
   const l = f3dLayer();
   if (!F3D || !F3D.fit || !l) return { x: 0, y: 0, w: F3D ? F3D.el.clientWidth : 1, h: F3D ? F3D.el.clientHeight : 1 };
+  if (F3D.fit.mode) {      // the 3D mode: no frame box; through the camera, its frame at the shot's shape, fitted with a margin
+    const W = F3D.el.clientWidth || 1, H = F3D.el.clientHeight || 1;
+    if (!l.scene.inCam) return { x: 0, y: 0, w: W, h: H };
+    const a = l.scene.shot ? l.scene.shot.w / l.scene.shot.h : W / H, k = 0.9 * Math.min(W / a, H), w = k * a, h = k;
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  }
   const F = f3dFullBox(), b = boxOf(l);
   return { x: view.x + b.x * view.z - F.x, y: view.y + b.y * view.z - F.y, w: b.w * view.z, h: b.h * view.z };
 }
@@ -324,7 +338,7 @@ function f3dFullDraw(l) {
 }
 function f3dFitApply() {
   const l = f3dLayer();
-  if (!l) return false;
+  if (!l || F3D.fit && F3D.fit.mode) return false;      // (the 3D mode leaves the design's view alone)
   const v = f3dFitView(l);
   if (Math.abs(v.z - view.z) <= 1e-9 * v.z && Math.abs(v.x - view.x) < 0.01 && Math.abs(v.y - view.y) < 0.01) return false;
   view.z = v.z; view.x = v.x; view.y = v.y; view.user = true;
@@ -336,7 +350,7 @@ function f3dFitRestore(prev) {
   syncZoom(); draw();
 }
 function f3dFitToggle(on = !(F3D && F3D.fit)) {
-  if (!F3D || !!F3D.fit === on) return;
+  if (!F3D || !!F3D.fit === on || F3D.fit && F3D.fit.mode) return;      // (the 3D mode is always full window)
   if (on) { F3D.fit = { x: view.x, y: view.y, z: view.z, user: view.user }; f3dFitApply(); }
   else { const prev = F3D.fit; F3D.fit = null; f3dFitRestore(prev); }
   f3dPlace(); f3dTag(); draw();
@@ -344,6 +358,12 @@ function f3dFitToggle(on = !(F3D && F3D.fit)) {
 function f3dLoop() {
   if (!F3D) return;
   const l = f3dLayer();
+  if (F3D.id === M3D_ID) {      // the 3D mode: open while the mode is; the design draws nothing, so the viewport draws itself
+    if (font.mode !== '3d') return f3dLeave();
+    f3dPlace(); f3dFullDraw(l);
+    F3D.raf = requestAnimationFrame(f3dLoop);
+    return;
+  }
   if (!l || !designing() || !l.visible || l.locked || !f3dUpright(l)) return f3dLeave();
   if (F3D.fit && !drag && f3dFitApply()) draw();
   f3dPlace();
@@ -385,8 +405,8 @@ function f3dTag() {
   F3D.fitBtn.title = fit ? 'Full screen, locked: click to go back' : 'Full screen: fit the frame to the view and lock it there';
   F3D.fitBtn.setAttribute('aria-pressed', fit ? 'true' : 'false');
   Object.assign(F3D.fitBtn.style, { background: fit ? '#0c77d8' : '#5a5a5a', color: fit ? '#ffffff' : '#e6e6e6' });
-  F3D.el.style.outline = on3d ? '1px solid #0d99ff' : '1px dashed #8a8a8a';
-  for (const p of F3D_PLUGINS) if (p.tag) p.tag();
+  F3D.el.style.outline = F3D.id === M3D_ID ? 'none' : on3d ? '1px solid #0d99ff' : '1px dashed #8a8a8a';
+  for (const p of f3dPlugins()) if (p.tag) p.tag();
 }
 const f3dSelObjs = () => { const l = f3dLayer(); return l ? l.scene.objects.filter(o => F3D.sel.has(o.id)) : []; };
 function f3dCentre() {
@@ -468,7 +488,7 @@ function f3dAdd(type) {
   checkpoint();
   const L = f3dLayer(), o = f3dShape(type, f3dCursor());
   L.scene.objects.push(o);
-  for (const p of F3D_PLUGINS) if (p.added) p.added(o);
+  for (const p of f3dPlugins()) if (p.added) p.added(o);
   F3D.sel = new Set([o.id]); F3D.active = o.id;
   f3dChanged();
   F3D.el.focus({ preventScroll: true });
@@ -534,7 +554,7 @@ function f3dToDesign(e, Kind, more) {
   try { cv.dispatchEvent(new Kind(e.type, { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ...more })); }
   finally { f3dPassing = false; }
 }
-document.addEventListener('pointerdown', e => { if (F3D && e.target === cv && !f3dPassing) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
+document.addEventListener('pointerdown', e => { if (F3D && F3D.id !== M3D_ID && e.target === cv && !f3dPassing) f3dLeave(); }, true);      // a click on the design canvas outside the frame closes it; panels, tools and menus keep it open (in Design keys)
 window.addEventListener('keydown', e => {
   if (F3D || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing()) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
