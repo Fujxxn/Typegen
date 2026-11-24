@@ -2733,6 +2733,13 @@
       need(T.BR.NODE_DEFS.wildShards && T.BR.NODE_DEFS.wildBlock, 'the engine has no Wildstyle nodes');
       { const wb = T.font.brushes.find(b => b.id === 'wildstyle'), r = T.BR.run(wb, [{ pts: [[0, 3], [1.5, 0.5], [3, 2.6], [4.6, 0.2]], pr: [1, 1, 1, 1] }], 0.5, 3);
         res.brushPieces = r.contours.length; need(r.contours.length > 6, 'the Wildstyle brush drew ' + r.contours.length + ' pieces'); }
+      { // a project saved at brushVersion 41 before the preset existed (no wildBrush mark) gets it; one with the mark keeps it deleted
+        const bare = T.font.brushes.filter(b => b.id !== 'wildstyle');
+        await T.openProject(JSON.stringify({ ...proj, brushes: bare, brushVersion: 41 })); await wait(100);
+        need(T.font.brushes.some(b => b.id === 'wildstyle'), 'an old project saved at 41 did not get the Wildstyle brush');
+        await T.openProject(JSON.stringify({ ...proj, brushes: bare, brushVersion: 41, wildBrush: 1 })); await wait(100);
+        need(!T.font.brushes.some(b => b.id === 'wildstyle'), 'a deleted Wildstyle brush came back');
+        await T.openProject(JSON.stringify(proj)); await wait(100); }
       const h0 = T.hist.length;
       newWildLayer('NOSAK'); await wait(60);
       const wl = () => T.font.design.layers.find(l => l.kind === 'wild');

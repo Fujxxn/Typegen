@@ -102,7 +102,7 @@ function designInk() {
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 function serialize(embed) {
   Locks.lockAll(font);
-  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 41, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 41, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
@@ -478,7 +478,9 @@ function deserialize(str) {
       const b = BR.defaultBrushes().find(x => x.id === 'dotmatrix');
       if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
     }
-    if (!(o.brushVersion >= 41)) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);      // the Wildstyle preset arrived in 41 (add-only)
+    // the Wildstyle preset (add-only): a project saved without the wildBrush mark gets it once; one saved with the mark but
+    // without the brush had it deleted on purpose. (Not keyed by brushVersion: a project saved at 41 before the preset existed would never get it.)
+    if (!o.wildBrush) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
   }
   f.forksApplied = Locks.cleanApplied(o.forksApplied);
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
