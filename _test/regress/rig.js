@@ -634,7 +634,7 @@
       selectLayer(red); newAdjust('invert'); await wait(40); need(col(px(4.3, 4.3), [0, 255, 255]) && col(px(8.3, 8.3), RED), 'an adjustment is not kept to the selection: ' + px(8.3, 8.3)); T.undo(); await wait(30);
       // menus
       need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
-      need($$('#toolbar [data-slot="objects"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="objects"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
+      need($$('#toolbar [data-slot="select"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="select"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
       res.ok = true;
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
@@ -813,6 +813,47 @@
       selectLayer(inv.id); inkForDrawing(); need(!currentLayer().adjust, 'drawing goes on the adjustment layer');
       selectLayer(inv.id); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(30); need(!I(), 'Delete on an adjustment layer');
       res.ok = true;
+    } else if (scene === 'toolgroups') {
+      // the toolbar's combined buttons (SLOT_LIST, app-ui.js) and the retouch tools on it (RT_TOOLS, app-retouch.js)
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'toolgroups: ' + msg; throw new Error(window.__first); } };
+      const until = async (f, ms, msg) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) need(false, msg); await wait(30); } };
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const shown = () => $$('#toolbar button[data-tool], #toolbar button[data-slot]').filter(b => b.offsetParent).map(b => b.dataset.slot || b.dataset.tool), B = s => $('#toolbar [data-slot="' + s + '"]');
+      const menu = () => [...$('#pop').querySelectorAll('button')].map(b => b.querySelector('.ml').textContent.split(' — ')[0]);
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; view.x = 250; view.y = 150; view.z = 20; T.setTool('brush');
+      need(shown().join() === 'go,select,vector,text,shapes,frame,draw,erase', 'design mode shows ' + shown());
+      need([...$$('#toolbar > button')].filter(b => b.offsetParent).length === 8, 'other buttons on the bar');
+      // a first click takes the tool, a second one opens its tools, one of them is taken and shown on the button
+      B('select').click(); need(T.tool === 'mrect' && pop.hidden, 'the first click: ' + T.tool); B('select').click(); need(!pop.hidden && menu().length === 11 && pop.querySelectorAll('hr').length === 2, 'the dropdown: ' + menu());
+      need([...pop.querySelectorAll('[aria-checked="true"]')].length === 1 && /^Rectangular/.test(pop.querySelector('[aria-checked="true"] .ml').textContent), 'the tool in hand is not marked');
+      [...pop.querySelectorAll('button')].find(b => /^Polygonal/.test(b.textContent)).click(); need(T.tool === 'plasso' && B('select').classList.contains('on') && /^Polygonal lasso/.test(B('select').title), 'picked: ' + T.tool + B('select').title);
+      key('L', { shiftKey: true }); need(T.tool === 'mlasso', 'Shift L: ' + T.tool); key('m'); need(T.tool === 'mrect', 'M: ' + T.tool); key('W', { shiftKey: true }); need(T.tool === 'osel', 'Shift W: ' + T.tool);
+      T.setTool('move'); B('go').click(); need(menu().join() === 'Move,Hand', 'Move: ' + menu()); closePop(); key('h'); need(B('go').classList.contains('on') && /^Hand/.test(B('go').title), 'H: ' + B('go').title); key('v'); need(/^Move \(V\)/.test(B('go').title), 'V: ' + B('go').title);
+      T.setTool('pen'); B('vector').click(); need(menu().join() === 'Pen,Edit points,Thickness', 'Pen: ' + menu()); closePop();
+      T.setTool('board'); B('frame').click(); need(menu().join() === 'Artboard,3D frame,Crop,Focus artboards', 'Artboard: ' + menu()); { const f = !!ui.boardFocus; [...pop.querySelectorAll('button')].pop().click(); need(!!ui.boardFocus !== f, 'Focus artboards did not switch'); toggleBoardFocus(); }
+      T.setTool('brush'); openFlyout(B('draw')); need(menu().slice(0, 3).join() === 'Brush,Line,Paint bucket', 'Brush: ' + menu().slice(0, 4)); closePop();
+      T.setTool('eraser'); B('erase').click(); need(menu().join() === 'Eraser,Clone stamp,Healing brush,Spot healing', 'Eraser: ' + menu()); closePop();
+      // the right-click menu and the corner tick open it too
+      T.setTool('move'); B('erase').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); need(!pop.hidden && T.tool === 'move', 'a right-click'); closePop();
+      await wait(350); { const r = B('erase').getBoundingClientRect(); B('erase').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: r.right - 3, clientY: r.bottom - 3 })); need(!pop.hidden && T.tool === 'move', 'the corner tick: ' + T.tool); closePop(); }
+      // the Clone stamp on a picture: Alt + click, paint; Spot healing goes on in the same step; another tool keeps it all
+      const c = document.createElement('canvas'); c.width = 200; c.height = 100; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 100); g.fillStyle = '#f00'; g.fillRect(0, 0, 60, 100);
+      const blob = await new Promise(x => c.toBlob(x)); await T.addMediaFiles([new File([blob], 'pic.png', { type: 'image/png' })], [5, 5]);
+      const l = font.design.layers.find(x => x.kind === 'media'); await until(() => MEDIA.get(l.media.id)?.status === 'ready', 20000, 'the picture did not load');
+      Object.assign(l, { x: 0, y: 0, w: 20, h: 10 }); T.setTool('move'); selectLayer(font.design.layers.find(x => x.kind === 'ink').id); draw(); await wait(60);
+      const r = cv.getBoundingClientRect(), pe = (type, x, y, m) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m }));
+      key('s'); need(T.tool === 'stamp' && B('erase').classList.contains('on'), 'S: ' + T.tool);
+      { const n = font.design.layers.length; pe('pointerdown', -5, 5); pe('pointerup', -5, 5); need(!RT && font.design.layers.length === n && !hist.length === !hist.length && /Click a picture/.test($('#toast').textContent), 'a press off the picture: ' + $('#toast').textContent); }
+      pe('pointerdown', 3, 5, { altKey: true }); pe('pointerup', 3, 5, { altKey: true }); need(RT && RT.mode === 'stamp' && RT.layer === l && RT.src && currentLayer() === l, 'Alt + click: ' + (RT && RT.mode));
+      pe('pointerdown', 15, 5); pe('pointermove', 15.2, 5); pe('pointerup', 15.2, 5); const at = (cv2, X, Y) => [...rtCtx(cv2).getImageData(X, Y, 1, 1).data];
+      need(at(RT.work, 150, 50)[0] > 200 && at(RT.work, 150, 50)[1] < 80, 'not stamped: ' + at(RT.work, 150, 50));
+      key('j'); need(T.tool === 'spot' && RT && RT.mode === 'spot' && RT.edits === 1, 'J: ' + T.tool + (RT && RT.mode)); key('j'); need(T.tool === 'heal' && RT.mode === 'heal', 'J again: ' + T.tool);
+      const id = l.media.id; T.setTool('move'); await until(() => !RT && l.media.id !== id, 20000, 'another tool did not keep it'); need(/ retouched\.png$/.test(l.media.name), 'kept as ' + l.media.name);
+      await until(() => MEDIA.get(l.media.id)?.status === 'ready', 20000, 'the new file did not load'); key('s'); pe('pointerdown', 15, 2); pe('pointerup', 15, 2); need(RT && RT.src, 'where it copied from is forgotten'); key('Escape'); need(!RT, 'Esc');
+      // font and lettering: only their own tools
+      T.setMode('font'); await wait(100); need(T.tool === 'brush' && shown().join() === 'go,vector,draw,grid,erase', 'font mode: ' + T.tool + ' ' + shown()); need(!B('erase').classList.contains('has-more') && B('vector').classList.contains('has-more') && /^Move glyph \(V\)/.test(B('go').title), 'font mode: ticks ' + B('go').title);
+      T.setTool('eraser'); B('erase').click(); need(pop.hidden, 'a dropdown of one tool'); openFlyout(B('draw')); need(!menu().includes('Paint bucket'), 'the bucket in font mode'); closePop();
+      T.setMode('design'); await wait(60); T.setTool('stamp'); T.setMode('font'); await wait(60); need(T.tool === 'brush' && /^Eraser/.test(B('erase').title), 'the stamp in font mode: ' + T.tool + B('erase').title); T.setMode('design'); await wait(60); T.setTool('mrect'); B('select').click();
     } else if (scene === 'raster') {
       // Rasterize (app-raster.js): each kind of layer, Layer Style, groups, artboards, adjustment layers, strokes, the question
       const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'raster: ' + msg; throw new Error(window.__first); } };
@@ -872,7 +913,7 @@
       const px = (x, y) => { const ds = designSel; designSel = null; draw(); designSel = ds; return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data].slice(0, 3); };
       const is = (a, b, t = 6) => a.every((v, i) => Math.abs(v - b[i]) <= t), red = [224, 30, 90];
       ui.showGrid = false;
-      key('g'); need(T.tool === 'bucket' && $('#toolbar [data-tool="bucket"]').classList.contains('on') && !bucketBar.hidden, 'G did not pick the Paint bucket: ' + T.tool);
+      key('g'); need(T.tool === 'bucket' && $('#toolbar [data-slot="draw"]').classList.contains('on') && !bucketBar.hidden, 'G did not pick the Paint bucket: ' + T.tool);
       bucketSet({ color: '#e01e5a', tol: 32, opacity: 1, mode: 'source-over', aa: true, contiguous: true, all: false });
       // a closed ring: its inside becomes a layer under it; pressed again in another colour it is recoloured
       const ink = designInk(); ink.strokes.push({ w: 1, pts: [0, 0, 10, 0, 10, 10, 0, 10, 0, 0] }); designCache.delete(ink); renderLayers(); await wait(80);
@@ -1213,7 +1254,7 @@
       need(tb.left - canvasLeft > 0 && tb.left - canvasLeft < 32 && tb.width <= 32 && tb.height > tb.width * 3, 'the tools are not a column floating over the left edge of the canvas');      // (Blender's viewport toolbar: no strip of its own)
       need(shown($('#optBar')) && $('#optBar').getBoundingClientRect().top >= 31, 'no options bar under the menu bar');
       for (const id of ids) need(!shown($('#' + id)), '#' + id + ' is still in the toolbar (it belongs in the menus)');
-      for (const t of ['hand', 'move', 'text']) need(shown($('#toolbar [data-tool="' + t + '"]')), 'the ' + t + ' tool is not in the toolbar');
+      for (const t of ['[data-slot="go"]', '[data-slot="select"]', '[data-tool="text"]']) need(shown($('#toolbar ' + t)), t + ' is not in the toolbar');
       const labels = n => T.menuItems(n).filter(x => x !== 'sep').map(x => x.label);
       need(labels('edit').includes('Undo') && labels('view').includes('Zoom in') && labels('view').includes('Show grid'), 'undo / zoom / grid are not in the menus');
       for (const id of ['glyphChip', 'styleBtn', 'previewBtn']) need(!shown($('#' + id)), '#' + id + ' (a font button) is on the bar');
@@ -1972,7 +2013,7 @@
         const sb = $('#statusBar');
         need(sb && /of \d+/.test(sb.textContent) && /drawing/.test(sb.textContent) && !/Design|%/.test(sb.textContent), 'the status bar does not show the selection and counts, or still repeats the mode or zoom: ' + (sb && sb.textContent));      // (mode and zoom are in the menu bar)
         need($('#p-layers .p-count') && $('#p-layers .p-count').textContent === String(T.design.layers.length), 'Layers shows no layer count');
-        need(/\(V\)/.test($$('#toolbar [data-tool="move"]')[0].title), 'the Move tool names no key in its tooltip');      // (keys are in the tooltip, not on the button)
+        need(/\(V\)/.test($$('#toolbar [data-slot="go"]')[0].title), 'the Move tool names no key in its tooltip');      // (keys are in the tooltip, not on the button)
         res.status = sb.textContent;
       } finally {
         if (desc.w) Object.defineProperty(window, 'innerWidth', desc.w); else delete window.innerWidth;
@@ -5417,7 +5458,7 @@
       need(walk[walk.length - 1] === (act().closest('.panel, #toolbar') || {}).id, 'Shift F6 from the canvas does not land on the last part');
       act().blur();
       // with a control in focus, Tab / Space / Enter / arrows are left to it
-      const pen = $('#toolbar [data-slot="vector"]'), move = $('#toolbar [data-tool="move"]');
+      const pen = $('#toolbar [data-slot="vector"]'), move = $('#toolbar [data-slot="go"]');
       move.focus();
       for (const k of ['Tab', 'Enter', ' ', 'ArrowLeft']) need(!keyOn(move, k, { code: k === ' ' ? 'Space' : k }).defaultPrevented || k === 'ArrowLeft', k + ' on a focused button was taken by the canvas');
       need(inside('#toolbar') && act() !== move, 'an arrow key did not step along the toolbar');

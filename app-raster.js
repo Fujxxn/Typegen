@@ -80,7 +80,7 @@ function rasterDone(cur, many, to) {
   groupsTogether();
   const id = x => to.get(x) || x;
   if (many.length > 1) { if (many.some(x => isBox(layerById(id(x)) || {}))) moveToolFor(); msSet(many.map(id)); }
-  else if (cur && to.has(cur.id)) { if (tool !== 'crop' && tool !== 'eraser' && tool !== 'bucket') moveToolFor(); selectLayer(id(cur.id)); }
+  else if (cur && to.has(cur.id)) { if (tool !== 'crop' && !RT_TOOLS[tool] && tool !== 'bucket') moveToolFor(); selectLayer(id(cur.id)); }
   renderLayers(); draw(); scheduleSave();
 }
 
@@ -147,12 +147,12 @@ const rasterNeeds = l => !!l && !l.locked && (isBox(l) && l.kind !== 'media' || 
 // the Eraser or the Crop tool pressed on text, a shape, a 3D frame, a video… true: the press is taken by the question.
 // (the Eraser on a drawing or a picture under it, when the layer above is not the selected one: as before)
 function rasterPress(e) {
-  if (!designing() || (tool !== 'eraser' && tool !== 'crop') || e.target !== cv || e.button !== 0 || spaceDown || zoomKey || RT) return false;
+  if (!designing() || (!RT_TOOLS[tool] && tool !== 'crop') || e.target !== cv || e.button !== 0 || spaceDown || zoomKey || RT) return false;
   if ((typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL) || (typeof LM !== 'undefined' && LM)) return false;
   const p = gpos(e), stack = pickStack(p), top = stack[0];
   if (!rasterNeeds(top) || !pickHits(top, p)) return false;
-  if (tool === 'crop' ? stack.some(x => rtToolPic(x)) : top !== selMedia() && stack.some(x => !x.locked && (x.kind === 'ink' || rtToolPic(x)))) return false;
-  rasterAsk(top, RT_NAMES[tool === 'crop' ? 'crop' : 'rub']).then(nl => { if (!nl) return; if (tool === 'crop') { selectLayer(nl.id); cropToolStart(nl); } });
+  if (tool !== 'eraser' ? stack.some(x => rtToolPic(x)) : top !== selMedia() && stack.some(x => !x.locked && (x.kind === 'ink' || rtToolPic(x)))) return false;
+  rasterAsk(top, RT_NAMES[RT_TOOLS[tool] || 'crop']).then(nl => { if (!nl) return; selectLayer(nl.id); if (tool === 'crop') cropToolStart(nl); });
   return true;
 }
 

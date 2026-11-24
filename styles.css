@@ -839,7 +839,8 @@ body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
 .tool-drop { position: fixed; z-index: 24; pointer-events: none; border: 1px dashed var(--accent); border-radius: 5px; background: rgba(13, 153, 255, 0.08); opacity: 0.55; }
 .tool-drop.on { border-style: solid; background: rgba(13, 153, 255, 0.22); opacity: 1; }
 #toolbar #styleBtn, #toolbar #previewBtn, #toolbar #procBtn, #toolbar #brainBtn, #toolbar #matBtn, #toolbar #dUndo, #toolbar #dRedo, #toolbar #dGrid,
-#toolbar #dZoomOut, #toolbar #dZoom, #toolbar #dZoomIn, #toolbar #dLayers, #toolbar #dFit { display: none !important; }
+#toolbar #dZoomOut, #toolbar #dZoom, #toolbar #dZoomIn, #toolbar #dLayers, #toolbar #dFit, #toolbar #dFocus { display: none !important; }
+#pop button[aria-checked="true"] .mi svg { color: var(--accent); }
 #menuBar #buildTag { display: none; }
 /* docked windows: flush, hairlines between, Figma headers */
 .panel.dock-left, .panel.dock-right { border-radius: 0; box-shadow: none; border: 0; }

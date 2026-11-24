@@ -57,24 +57,47 @@ const TOOL_INFO = {
   lasso: ['Lasso', 'Shift L'], plasso: ['Polygonal lasso', 'Shift L'], mlasso: ['Magnetic lasso', 'Shift L'],
   osel: ['Object selection — click a thing, or drag round it', 'Shift W'], qsel: ['Quick selection — paint over it', 'Shift W'], wand: ['Magic wand', 'Shift W'], sbrush: ['Selection brush', 'Shift W'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
+  stamp: ['Clone stamp — Alt + click where to copy from, then paint', 'S'], heal: ['Healing brush — copies and blends in; Alt + click where from', 'J'], spot: ['Spot healing — paint over a spot', 'J'],      // on a picture (app-retouch.js)
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { marquee: ['mrect', 'moval', 'mrow', 'mcol'], lassos: ['lasso', 'plasso', 'mlasso'], objects: ['osel', 'qsel', 'wand', 'sbrush'], vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'crop'] };
-const slotTool = { marquee: 'mrect', lassos: 'lasso', objects: 'osel', vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
+// One toolbar button per kind of tool; its dropdown lists the specific ones, a list in a list being a section of its own.
+// slotTool: the tool each button shows (the one last used), and, for the keys that step through one kind of selection, the
+// last of each selection section (SLOT_PARTS; app-select.js).
+const SLOT_PARTS = { marquee: ['mrect', 'moval', 'mrow', 'mcol'], lassos: ['lasso', 'plasso', 'mlasso'], objects: ['osel', 'qsel', 'wand', 'sbrush'] };
+const SLOT_LIST = { go: [['move', 'hand']], select: Object.values(SLOT_PARTS), vector: [['pen', 'node', 'width']], draw: [['brush', 'line', 'bucket', 'shape']], grid: [['pencil', 'rect', 'fill']], frame: [['board', 'frame3d', 'crop']], erase: [['eraser'], ['stamp', 'heal', 'spot']] };
+const SLOTS = Object.fromEntries(Object.entries(SLOT_LIST).map(([k, v]) => [k, v.flat()]));
+const slotTool = { go: 'move', select: 'mrect', marquee: 'mrect', lassos: 'lasso', objects: 'osel', vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board', erase: 'eraser' };
+// the tools of a button that the mode has, and the one it shows
+const slotTools = s => SLOTS[s].filter(t => modeHook('toolOk', t));
+const slotShows = s => { const ts = slotTools(s); return ts.includes(slotTool[s]) ? slotTool[s] : ts[0] || SLOTS[s][0]; };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
 // The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
 // which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
 // artboards, 3D frames and shape layers are design mode's
-const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = [...SLOTS.marquee, ...SLOTS.lassos, ...SLOTS.objects, 'text', 'board', 'frame3d', 'shapes', 'crop', 'bucket'];
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = [...SLOTS.select, 'text', 'board', 'frame3d', 'shapes', 'crop', 'bucket', 'stamp', 'heal', 'spot'];
 defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
 defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
 defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
 let toolBeforeMove = null;
 function moveToolFor() { const was = tool; if (was === 'move' || was === 'text') return; setTool('move'); toolBeforeMove = was; }
+// the toolbar's buttons: what each shows, which is in hand, its tooltip (the mode may have only some of a button's tools)
+function syncTools() {
+  $$('#toolbar [data-tool], #toolbar [data-slot]').forEach(b => {
+    const s = b.dataset.slot, name = s ? slotShows(s) : b.dataset.tool, more = s && slotTools(s).length > 1;
+    b.innerHTML = icon(name);
+    b.classList.toggle('on', name === tool);
+    if (s) {
+      const [label, key] = name === 'move' && inFont() ? ['Move glyph', 'V'] : TOOL_INFO[name];
+      b.classList.toggle('has-more', more);
+      b.title = `${label.split(' — ')[0]}${key ? ` (${key})` : ''}${more ? ' — click again for more' : label.includes(' — ') ? ' — ' + label.split(' — ')[1] : ''}`;
+    }
+    if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
+  });
+}
 function setTool(t) {
   toolBeforeMove = null;                // (any tool picked by hand forgets it)
   if (t === 'sweep' || t === 'paint') t = 'shape';      // Sweep & fill and Paint & sharpen are now parts of the one Shape tool
@@ -84,15 +107,9 @@ function setTool(t) {
   if (t !== 'pen') finishPen();
   if (t !== 'node') sel = null;
   tool = t;
-  for (const s in SLOTS) if (SLOTS[s].includes(t)) slotTool[s] = t;
+  for (const o of [SLOTS, SLOT_PARTS]) for (const s in o) if (o[s].includes(t)) slotTool[s] = t;
   if (window.SweepHUD) { if (t === 'shape' && SweepHUD.wanted()) SweepHUD.show(); else if (t !== 'shape') SweepHUD.hide(); }      // the how-to panel goes with the Shape tool
-  $$('#toolbar [data-tool], #toolbar [data-slot]').forEach(b => {
-    const name = b.dataset.slot ? slotTool[b.dataset.slot] : b.dataset.tool;
-    b.innerHTML = icon(name);
-    b.classList.toggle('on', name === t);
-    if (b.dataset.slot) b.title = `${TOOL_INFO[name][0]}${TOOL_INFO[name][1] ? ` (${TOOL_INFO[name][1]})` : ''} — hold or right-click for more`;
-    if (TOOL_INFO[name]) b.dataset.key = TOOL_INFO[name][1];          // (the key is named in the tooltip, not on the button)
-  });
+  syncTools();
   cv.style.cursor = t === 'hand' ? 'grab' : t === 'move' ? 'move' : t === 'text' ? 'text' : 'crosshair';
   syncElements();
   draw();
@@ -248,7 +265,13 @@ function shapeMenuItems() {
 }
 function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
   const slot = btn.dataset.slot, r = anchor.getBoundingClientRect();
-  const items = SLOTS[slot].filter(t => t !== 'shape').map(t => ({ icon: t, label: TOOL_INFO[t][0], kbd: TOOL_INFO[t][1], run: () => setTool(t) }));      // (Tribal shapes is listed with the brush styles)
+  const row = t => { const [label, hint] = TOOL_INFO[t][0].split(' — '); return { icon: t, label, hint, kbd: TOOL_INFO[t][1], checked: tool === t, run: () => setTool(t) }; }, items = [];
+  for (const part of SLOT_LIST[slot]) {      // (Tribal shapes is listed with the brush styles)
+    const ts = part.filter(t => t !== 'shape' && modeHook('toolOk', t));
+    if (ts.length && items.length) items.push('sep');
+    items.push(...ts.map(row));
+  }
+  if (slot === 'frame') items.push('sep', { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus });
   if (slot === 'draw') {
     items.push('sep');
     for (const [id, label] of NIBS) items.push({ label, checked: tool !== 'shape' && ui.nib === id, run: () => { ui.nib = id; setTool('brush'); } });
@@ -283,7 +306,13 @@ $$('#toolbar [data-slot]').forEach(b => {
   });
   b.addEventListener('pointerup', cancel);
   b.addEventListener('pointerleave', cancel);
-  b.addEventListener('click', () => { if (held) { held = false; return; } setTool(slotTool[b.dataset.slot]); });
+  // a click takes the tool it shows; a click on the one in hand, or on the corner tick, opens the dropdown
+  b.addEventListener('click', e => {
+    if (held) { held = false; return; }
+    const s = b.dataset.slot, t = slotShows(s), r = b.getBoundingClientRect(), tick = e.detail > 0 && e.clientX > r.right - 10 && e.clientY > r.bottom - 10;
+    if (slotTools(s).length > 1 && (t === tool || tick)) { if (!justClosed(s)) { openFlyout(b); if (e.detail && pop.contains(document.activeElement)) document.activeElement.blur(); } return; }
+    setTool(t);
+  });
   b.addEventListener('contextmenu', e => { e.preventDefault(); cancel(); openFlyout(b); });
   b.setAttribute('aria-haspopup', 'menu');                   // (from the keyboard: the menu key, Shift F10 or Alt + Down)
 });
@@ -547,7 +576,7 @@ $('#dLayers').onclick = () => togglePanel('layers');
 function syncDesignBar() {
   $('#dGrid').classList.toggle('on', !!ui.showGrid);
   $('#dFocus').classList.toggle('on', !!ui.boardFocus);
-  $('#toolbar [data-tool="move"]').title = designing() ? 'Move (V)' : 'Move glyph (V)';
+  syncTools();
 }
 
 /* ----- panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js ----- */
@@ -861,6 +890,8 @@ document.addEventListener('keydown', e => {
   if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }
   if (k === 'c' && designing()) return setTool('crop');      // (design mode: C crops a picture, as in Photoshop; the font's grid pencil elsewhere)
   if (k === 'g' && designing()) return setTool('bucket');      // (design mode: G is the Paint bucket, as in Photoshop; the font's grid fill elsewhere)
+  if (k === 's' && designing() && !e.shiftKey) return setTool('stamp');      // (design mode: S and J as in Photoshop; elsewhere the typeface style, the Shape brush)
+  if (k === 'j' && designing()) return setTool(tool === 'spot' ? 'heal' : 'spot');
   if (k === 'u' && designing()) return setTool('shapes');      // (design mode: U makes shape layers, as in Photoshop; elsewhere the Shape brush)
   if (TOOL_KEYS[k]) return setTool(TOOL_KEYS[k]);
   if (k === 's') return togglePanel('style');

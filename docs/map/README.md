@@ -56,15 +56,16 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `bucket.js` | 121 | [bucket.md](bucket.md) | TGBucket: the Paint bucket's pixel maths, as Photoshop's: which pixels are like the one pressed (within a tolerance, joined to it or anywhe… |
+| `pixsel.js` | 309 | [pixsel.md](pixsel.md) | TGPixSel: the pixel maths of selections (Photoshop's selection tools). Pictures are straight RGBA, selections are one byte per pixel (0 out… |
 | `adjust.js` | 246 | [adjust.md](adjust.md) | TGAdjust: adjustment layers as data and as pixel maths (Photoshop's Adjustments, by the same names). An adjustment is { type, ...settings }… |
 | `adjust-gpu.js` | 70 | [adjust-gpu.md](adjust-gpu.md) | TGAdjustGpu: an adjustment (adjust.js) worked out by WebGL2, on a whole canvas at once. Reads the same tables the processor does. run(canva… |
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
-| `app.js` | 1037 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1040 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 742 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 808 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 238 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 931 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 975 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 689 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 632 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -75,8 +76,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-design.js` | 1236 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 406 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 778 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
-| `app-layermask.js` | 464 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
+| `app-layermask.js` | 505 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-adjust.js` | 149 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
+| `app-select.js` | 1033 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `app-fonts.js` | 198 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1353 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 261 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
@@ -88,7 +90,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-guides.js` | 411 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 450 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 256 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
-| `app-retouch.js` | 785 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
+| `app-retouch.js` | 816 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 205 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 368 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
@@ -401,6 +403,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 12–47  layouts  _(36 lines)_
 - 48–225  reading a picture  _(178 lines)_
 
+### pixsel.js
+
+  - 14–55  magic wand  _(42 lines)_
+  - 56–85  colour range, grow, similar  _(30 lines)_
+  - 86–167  quick selection  _(82 lines)_
+  - 168–237  magnetic lasso  _(70 lines)_
+  - 238–309  modify  _(72 lines)_
+
 ### adjust.js
 
   - 16–62  the adjustments: names, settings, defaults  _(47 lines)_
@@ -415,12 +425,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–579  state  _(531 lines)_
-- 580–628  history & persistence  _(49 lines)_
-- 629–947  geometry: glyph -> contours  _(319 lines)_
-  - 734–947  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 948–1037  change notifications  _(90 lines)_
-  - 950–1037  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–582  state  _(534 lines)_
+- 583–631  history & persistence  _(49 lines)_
+- 632–950  geometry: glyph -> contours  _(319 lines)_
+  - 737–950  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 951–1040  change notifications  _(90 lines)_
+  - 953–1040  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -463,21 +473,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–931  UI wiring  _(926 lines)_
-  - 20–91  tools  _(72 lines)_
-  - 92–210  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
-  - 211–279  toolbar: tap to select, hold or right-click for the rest  _(69 lines)_
-  - 280–366  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
-  - 367–400  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
-  - 401–429  main menu  _(29 lines)_
-  - 430–539  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(110 lines)_
-  - 540–555  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 556–605  style panel  _(50 lines)_
-  - 606–647  project files  _(42 lines)_
-  - 648–667  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 668–743  import an existing font as editable outlines  _(76 lines)_
-  - 744–772  add character dialog  _(29 lines)_
-  - 773–931  keyboard  _(159 lines)_
+- 6–975  UI wiring  _(970 lines)_
+  - 20–120  tools  _(101 lines)_
+  - 121–239  one shared popup: main menu, right-click menu, tool flyouts  _(119 lines)_
+  - 240–320  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
+  - 321–407  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
+  - 408–441  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
+  - 442–470  main menu  _(29 lines)_
+  - 471–581  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(111 lines)_
+  - 582–597  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 598–647  style panel  _(50 lines)_
+  - 648–689  project files  _(42 lines)_
+  - 690–709  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 710–785  import an existing font as editable outlines  _(76 lines)_
+  - 786–814  add character dialog  _(29 lines)_
+  - 815–975  keyboard  _(161 lines)_
 
 ### app-dock.js
 
@@ -571,19 +581,41 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layermask.js
 
-- 18–39  the mask as data  _(22 lines)_
-- 40–71  the owner's frame: where its mask's points are on the canvas  _(32 lines)_
-- 72–179  painting a mask: its alpha is how much shows  _(108 lines)_
-- 180–206  the mask goes with its layer  _(27 lines)_
-- 207–250  commands: add, remove, disable, invert, apply  _(44 lines)_
-- 251–279  the thumbnail in the Layers window  _(29 lines)_
-- 280–464  painting a mask on the canvas  _(185 lines)_
+- 20–44  the mask as data  _(25 lines)_
+- 45–76  the owner's frame: where its mask's points are on the canvas  _(32 lines)_
+- 77–212  painting a mask: its alpha is how much shows  _(136 lines)_
+- 213–239  the mask goes with its layer  _(27 lines)_
+- 240–283  commands: add, remove, disable, invert, apply  _(44 lines)_
+- 284–312  the thumbnail in the Layers window  _(29 lines)_
+- 313–505  painting a mask on the canvas  _(193 lines)_
 
 ### app-adjust.js
 
 - 12–44  drawing one  _(33 lines)_
 - 45–76  making one  _(32 lines)_
 - 77–149  its settings, in Properties  _(73 lines)_
+
+### app-select.js
+
+- 22–120  the selection  _(99 lines)_
+- 121–172  the pixels a tool reads  _(52 lines)_
+- 173–208  marching ants  _(36 lines)_
+- 209–487  the tools on the canvas  _(279 lines)_
+  - 312–322  selection brush  _(11 lines)_
+  - 323–329  magic wand  _(7 lines)_
+  - 330–359  quick selection  _(30 lines)_
+  - 360–408  polygonal and magnetic lasso  _(49 lines)_
+  - 409–487  object selection: the select model (vision.js), read once per picture  _(79 lines)_
+- 488–575  Select menu: all, inverse, modify, grow, transform…  _(88 lines)_
+  - 550–575  saved selections  _(26 lines)_
+- 576–682  what a selection does to layers  _(107 lines)_
+- 683–713  Color range  _(31 lines)_
+- 714–773  Select and mask  _(60 lines)_
+- 774–816  Transform selection  _(43 lines)_
+- 817–861  over the canvas: what is in hand  _(45 lines)_
+- 862–893  the options bar  _(32 lines)_
+- 894–993  menus and keys  _(100 lines)_
+- 994–1033  once everything is loaded: what it adds to other parts  _(40 lines)_
 
 ### app-fonts.js
 
@@ -680,18 +712,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-retouch.js
 
-- 33–67  the worker  _(35 lines)_
-- 68–144  shared: starting, ending, keeping  _(77 lines)_
-- 145–370  the retouch step: stamp, heal, spot, fill, move  _(226 lines)_
-  - 213–271  clone stamp and healing brush  _(59 lines)_
-  - 272–320  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
-  - 321–370  content-aware move  _(50 lines)_
-- 371–475  crop  _(105 lines)_
-- 476–549  content-aware scale  _(74 lines)_
-- 550–624  what the canvas shows  _(75 lines)_
-- 625–688  the Eraser and Crop tools on a picture  _(64 lines)_
-- 689–777  pointer and keys  _(89 lines)_
-- 778–785  Picture tools rows  _(8 lines)_
+- 34–68  the worker  _(35 lines)_
+- 69–147  shared: starting, ending, keeping  _(79 lines)_
+- 148–373  the retouch step: stamp, heal, spot, fill, move  _(226 lines)_
+  - 216–274  clone stamp and healing brush  _(59 lines)_
+  - 275–323  spot healing and content-aware fill: patches from the surroundings  _(49 lines)_
+  - 324–373  content-aware move  _(50 lines)_
+- 374–478  crop  _(105 lines)_
+- 479–552  content-aware scale  _(74 lines)_
+- 553–627  what the canvas shows  _(75 lines)_
+- 628–718  the Eraser and Crop tools on a picture  _(91 lines)_
+- 719–808  pointer and keys  _(90 lines)_
+- 809–816  Picture tools rows  _(8 lines)_
 
 ### app-seethru.js
 

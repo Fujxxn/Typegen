@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261124-v2fg06">
+<link rel="stylesheet" href="styles.css?v=20261124-tg2">
 </head>
 <body>
 
@@ -46,19 +46,15 @@
 <div class="chip ui" id="toolbar" role="toolbar" aria-label="Tools" aria-orientation="vertical">
   <button id="glyphChip" data-g="0" title="Glyphs — click, or hold Tab to peek"><span id="glyphChipChar">A</span><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 5.5l3-3 3 3"/></svg></button>
   <span class="sep"></span>
-  <button data-tool="hand" data-g="1" class="design-only" title="Hand — pan the canvas (H, or hold Space)"></button>
-  <button data-tool="move" data-g="1" title="Move glyph (V)"></button>
-  <button data-slot="marquee" data-g="1" class="design-only has-more" title="Rectangular marquee (M) — hold or right-click for more"></button>
-  <button data-slot="lassos" data-g="1" class="design-only has-more" title="Lasso (Shift L) — hold or right-click for more"></button>
-  <button data-slot="objects" data-g="1" class="design-only has-more" title="Object selection (Shift W) — hold or right-click for more"></button>
+  <button data-slot="go" data-g="1" class="has-more" title="Move glyph (V)"></button>
+  <button data-slot="select" data-g="1" class="design-only has-more" title="Rectangular marquee (M) — click again for more"></button>
   <button data-slot="vector" data-g="2" class="has-more" title="Pen — hold or right-click for more"></button>
   <button data-tool="text" data-g="2" class="design-only" title="Text (T)"></button>
   <button data-tool="shapes" data-g="2" class="design-only" title="Shape layer (U)"></button>
   <button data-slot="frame" data-g="2" class="design-only has-more" title="Artboard (Shift V) — hold or right-click for more"></button>
   <button data-slot="draw" data-g="3" class="has-more" title="Brush — hold or right-click for brush styles and thickness"></button>
   <button data-slot="grid" data-g="3" class="has-more" title="Grid tools — hold or right-click for more"></button>
-  <button data-tool="bucket" data-g="3" class="design-only" title="Paint bucket (G)"></button>
-  <button data-tool="eraser" data-g="3" title="Eraser (E)"></button>
+  <button data-slot="erase" data-g="3" class="has-more" title="Eraser (E) — click again for more"></button>
   <span class="sep"></span>
   <!-- design mode: history, grid and zoom for the endless canvas -->
   <button id="dUndo" class="design-only" title="Undo (Ctrl Z)"><svg viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 010 8H7"/></svg></button>
@@ -260,7 +256,7 @@
       <div><kbd>Tab</kbd> with Cyber sigil</div><div>The Switcher: hold and scroll to pick a style. Blade is the original stroke, Precise keeps it exactly where you draw, Bramble grows thorned spines, scroll vines and webbing from what you draw, Spire grows barbed spires, sparkles, bead chains and star swags in the same ink line, Marble grows a marbled web of rounded ink cells around the stroke, Snap draws solid blade lettering whose strokes snap to the baseline, x-height and cap lines, to 15-degree angles, to one width and onto each other. With Snap, how you finish a stroke picks its end: flick off quickly for a needle lash, pause a moment (about a third of a second) before lifting for a blunt round end. It stays until you pick another.</div>
       <div><kbd>Shift</kbd> <kbd>Tab</kbd> with Cyber sigil</div><div>The Variant Switcher: variations of the style in hand. While either is up, <kbd>Shift</kbd> (or <kbd>←</kbd> <kbd>→</kbd>) moves between the Style and Variation tabs without letting Tab go. Click in the card, or double tap and hold Tab, to keep it open after Tab is let go; <kbd>Esc</kbd>, a tap on Tab or a click outside puts it away.</div>
       <div><kbd>1</kbd> – <kbd>5</kbd></div><div>Brush size presets, hairline to trunk</div>
-      <div>Hold a tool</div><div>More tools and brush thickness</div>
+      <div>Click a tool again</div><div>The other tools of its button (also: hold it, right-click it, or click its corner tick)</div>
       <div>Right-click</div><div>Glyph actions: copy, flip, fit, starter shape, clear</div>
       <div>Lettering mode</div><div>Type a word, then draw over the guide letters: a stroke goes to the letter it starts on. With Move (<kbd>V</kbd>): drag a letter, drag a corner to scale (<kbd>Shift</kbd> stretches), drag the round handle to turn (<kbd>Shift</kbd> snaps), drag the lines between letters to kern (<kbd>Alt</kbd> + <kbd>←</kbd> <kbd>→</kbd>). <kbd>M</kbd> opens materials. Right-click a letter for more.</div>
       <div>Drag frame edges</div><div>Glyph width, ascender and descender</div>
@@ -275,6 +271,7 @@
       <div><kbd>L</kbd> <kbd>E</kbd> <kbd>V</kbd></div><div>Line, eraser, move</div>
       <div><kbd>C</kbd> <kbd>R</kbd> <kbd>G</kbd></div><div>Grid pencil, block, fill (pixel-style letters)</div>
       <div><kbd>G</kbd> <kbd>C</kbd> in design mode</div><div>Paint bucket (click to fill; <kbd>Alt</kbd> takes a colour) · Crop (under the Artboard button)</div>
+      <div><kbd>S</kbd> <kbd>J</kbd> in design mode</div><div>Clone stamp (<kbd>Alt</kbd> + click where to copy from) · Healing brushes: <kbd>J</kbd> again for the next</div>
       <div><kbd>Ctrl</kbd> <kbd>T</kbd> on strokes</div><div>Free transform of the selected strokes or groups together, or of the whole drawing; <kbd>Enter</kbd> keeps, <kbd>Esc</kbd> puts back</div>
       <div><kbd>S</kbd> <kbd>T</kbd></div><div>Style panel, preview panel</div>
       <div>Drag a panel title</div><div>Float it, or drop on a screen edge to dock</div>
@@ -434,7 +431,7 @@
 <script src="app-finish.js?v=20261124-sg3"></script>
 
 <script src="app-glyph.js?v=20261123-ss0k35"></script>
-<script src="app-ui.js?v=20261124-rbk2"></script>
+<script src="app-ui.js?v=20261124-tg2"></script>
 <script src="app-dock.js?v=20261124-v1uk03"></script>
 <script src="app-scrub.js?v=20261123-svrtus"></script>
 
@@ -462,9 +459,9 @@
 <script src="app-guides.js?v=20261124-v0zvcn"></script>
 <script src="app-boards.js?v=20261124-v0zvcm"></script>
 <script src="app-svg.js?v=20261124-v0zvcn"></script>
-<script src="app-retouch.js?v=20261124-v1uk03"></script>
+<script src="app-retouch.js?v=20261124-tg2"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261124-v1uk03"></script>
+<script src="app-commands.js?v=20261124-tg2"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
 <script src="app-fx.js?v=20261124-rbk2"></script>
 <script src="app-stack.js?v=20261124-uxr623"></script>
@@ -474,7 +471,7 @@
 <script src="app-layermods-blender.js?v=20261124-u8371e"></script>
 <script src="app-stack-thumbs.js?v=20261124-uxr623"></script>
 <script src="app-essentials.js?v=20261124-ua27fa"></script>
-<script src="app-pick.js?v=20261124-uylggv"></script>
+<script src="app-pick.js?v=20261124-tg2"></script>
 <script src="app-frame3d.js?v=20261124-up4uko"></script>
 <script src="app-frame3d-edit.js?v=20261124-uyfbqz"></script>
 <script src="app-frame3d-select.js?v=20261123-f3ds1"></script>
@@ -498,7 +495,7 @@
 <script src="app-multisel.js?v=20261124-v0c5dm"></script>
 <script src="app-groups.js?v=20261124-rbk2"></script>
 <script src="app-strokegroups.js?v=20261124-sg3"></script>
-<script src="app-raster.js?v=20261124-rbk2"></script>
+<script src="app-raster.js?v=20261124-tg2"></script>
 <script src="app-bucket.js?v=20261124-v2cfak"></script>
 <script src="app-stroketf.js?v=20261124-v1qpe5"></script>
 <script src="app-boot.js?v=20261124-u8x8yi"></script>

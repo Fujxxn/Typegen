@@ -14,6 +14,7 @@
    node _test/regress/ui.js retouch */
 
 let RT = null;                           // the step: { layer, mode, W, H, work, ... } (see rtStart, cropStart, scaleStart)
+const RT_TOOLS = { eraser: 'rub', stamp: 'stamp', heal: 'heal', spot: 'spot' };      // the toolbar's tools that work on a picture, and the step each starts
 const RT_PAINT_MODES = ['stamp', 'heal', 'spot', 'fill', 'move', 'rub'];
 const RT_NAMES = { stamp: 'Clone stamp', heal: 'Healing brush', spot: 'Spot healing', fill: 'Content-aware fill', move: 'Content-aware move', rub: 'Eraser', crop: 'Crop', scale: 'Content-aware scale' };
 Object.assign(VI, {
@@ -66,6 +67,7 @@ function rtCall(m, transfer = []) {
 }
 
 /* ---------------- shared: starting, ending, keeping ---------------- */
+Object.assign(ICONS, { stamp: VI.stamp, heal: VI.heal, spot: VI.spot });
 const rtCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const rtCtx = c => c.getContext('2d', { willReadFrequently: true });
 // the working copy as it is before a stroke (for its undo, and what the stamp copies from): one canvas per step, used
@@ -86,6 +88,7 @@ function rtOthersOff() { if (typeof SEL !== 'undefined' && SEL) selEnd(null); if
 function rtEnd() {
   const st = RT;
   if (!st) return;
+  rtSrcKeep(st);
   if (st.restore) st.restore();
   RT = null;
   if (visBar) visBar.hidden = true;
@@ -174,7 +177,7 @@ function rtBar() {
     : st.mode === 'fill' ? 'Paint what should go · Alt paints back · Enter fills it'
     : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] size · kept when you move on'
     : painted ? 'Drag the painted part to move it · Alt paints back' : 'Paint round what to move, then drag it';
-  const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; rtBar(); draw(); }, st.mode === m, st.busy));
+  const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; if (st.viaTool) rtToolShow(m); rtBar(); draw(); }, st.mode === m, st.busy));
   const extra = (st.mode === 'stamp' || st.mode === 'heal') ? [btn('align', 'Aligned: the source follows each stroke (off: every stroke starts from the source again)', () => { st.aligned = !st.aligned; st.offset = null; rtBar(); }, st.aligned, st.busy)]
     : st.mode === 'fill' ? [btn('fill', 'Fill it (Enter)', () => rtFillRun(st), false, st.busy || !painted)]
     : st.mode === 'rub' ? [btn('soft', 'Soft edge (off: a hard edge)', () => { st.rubHard = !st.rubHard; rtBar(); }, !st.rubHard, st.busy)] : [];
@@ -628,16 +631,38 @@ function cropOverlay(st) {
 // is kept or cancelled the Move tool comes back. Which layer a press means is worked out in app-pick.js (toolAutoSelect, there).
 const rtToolPic = l => (l && l.kind === 'media' && l.visible !== false && !l.locked && rtImage(l) ? l : null);
 function rubWanted(e) {
-  if (RT || e.target !== cv || e.button !== 0 || spaceDown || !designing() || tool !== 'eraser') return false;
+  if (RT || e.target !== cv || e.button !== 0 || spaceDown || !designing() || !RT_TOOLS[tool]) return false;
   if ((typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return false;
   const l = rtToolPic(currentLayer()), p = gpos(e);
   return !!l && inOutline(l, p.x, p.y);      // (a press off the picture is not a rub of it)
 }
-// The Eraser needs no Done: what was rubbed is kept when the work moves on (another layer, another tool). Other steps
-// end as before, keeping nothing.
+// The toolbar's tools need no Done: what was rubbed, stamped or healed is kept when the work moves on (another layer,
+// another tool). Steps started from the picture menus end as before, keeping nothing.
 function rubLeave(st) {
   if (st.busy) return;
-  if (st.mode === 'rub' && st.edits && font.design.layers.includes(st.layer)) rtKeep(st, st.work, 'erased', true); else rtEnd();
+  rtSrcKeep(st);
+  if ((st.mode === 'rub' || st.viaTool) && st.edits && font.design.layers.includes(st.layer)) rtKeep(st, st.work, rtSuffix(st), true); else rtEnd();
+}
+const rtSuffix = st => (st.mode === 'rub' ? 'erased' : 'retouched');
+// where the Clone stamp / Healing brush copies from, per layer: still there when the tool comes back to it
+let rtSrcLast = null;
+function rtSrcKeep(st) { if (st && st.src) rtSrcLast = { id: st.layer.id, W: st.W, H: st.H, src: st.src }; }
+function rtToolStart(l, mode) {
+  rtStart(l, mode);
+  const st = RT;
+  if (!st || st.layer !== l || !RT_PAINT_MODES.includes(st.mode)) return null;
+  st.viaTool = true;
+  const k = rtSrcLast;
+  if (!st.src && k && k.id === l.id && k.W === st.W && k.H === st.H) { st.src = k.src; rtBar(); }
+  return st;
+}
+// the bar's mode buttons, in a step a toolbar tool started: the toolbar follows
+function rtToolShow(m) { const t = Object.keys(RT_TOOLS).find(k => RT_TOOLS[k] === m); if (t && t !== tool) setTool(t); }
+// a press with the Clone stamp or a Healing brush where there is no picture to work on. true: taken (nothing is drawn)
+function rtNoPic(e) {
+  if (RT || !['stamp', 'heal', 'spot'].includes(tool) || !designing() || e.target !== cv || e.button !== 0 || spaceDown || zoomKey) return false;
+  toast(`Click a picture to use the ${RT_NAMES[RT_TOOLS[tool]]}`);
+  return true;
 }
 // rubbing one picture, the Eraser pressed on another layer's pixels: the first is kept, the pressed one becomes the
 // current layer, and a picture takes the press's dab
@@ -647,14 +672,16 @@ async function rubHop(l, e) {
   for (let i = 0; st.busy && RT === st && i < 300; i++) await new Promise(r => setTimeout(r, 30));      // (it is being kept already: after that)
   if (RT === st) {
     if (st.busy) return;
-    if (st.edits) { if (!await rtKeep(st, st.work, 'erased', true)) return; } else rtEnd();
+    rtSrcKeep(st);
+    if (st.edits) { if (!await rtKeep(st, st.work, rtSuffix(st), true)) return; } else rtEnd();
   }
-  if (RT || tool !== 'eraser' || !designing() || !font.design.layers.includes(l) || l.locked) return;
+  if (RT || RT_TOOLS[tool] !== st.mode || !designing() || !font.design.layers.includes(l) || l.locked) return;
   selectLayer(l.id);
   if (l.kind !== 'media') return;
-  rtStart(l, 'rub');
-  const n = RT;
-  if (!n || n.layer !== l || alt) return;
+  const n = rtToolStart(l, st.mode);
+  if (!n) return;
+  if (alt && n.mode !== 'rub') { const p = rtPx(n, at); n.src = { X: p.X, Y: p.Y }; n.offset = null; rtBar(); draw(); return; }
+  if (alt || n.mode !== 'rub') return;
   const p = rtPx(n, at), snap = rtSnap(n);
   n.stroke = { snap, rub: true, from: null, hard: n.rubHard ? 0.92 : 0.35, off: [0, 0], r: rtRadius(n), last: [p.X, p.Y], dabs: [], box: [Infinity, Infinity, -Infinity, -Infinity] };
   stampDab(n, p.X, p.Y); stampEnd(n); rtBar(); draw();
@@ -665,7 +692,10 @@ function cropToolBack(st) { if (st && st.mode === 'crop' && tool === 'crop') set
 function rtToolChanged(t) {
   if (t === 'crop') { const l = rtToolPic(currentLayer()); if (l && !(RT && RT.mode === 'crop')) cropToolStart(l); return; }
   if (RT && RT.mode === 'crop' && RT.viaTool && !RT.busy) rtEnd();
-  else if (RT && RT.mode === 'rub' && t !== 'eraser' && t !== 'hand') rubLeave(RT);      // (another tool: what was rubbed is kept)
+  else if (RT && RT_PAINT_MODES.includes(RT.mode) && (RT.viaTool || RT.mode === 'rub') && t !== 'hand') {
+    if (RT_TOOLS[t]) { if (RT.mode !== RT_TOOLS[t] && !RT.busy) { RT.mode = RT_TOOLS[t]; RT.viaTool = true; rtBar(); draw(); } }      // (from one to the next: the same step goes on)
+    else rubLeave(RT);                  // (another tool: what was done is kept)
+  }
 }
 // a press with the Crop tool and no crop on: the picture under it gets the frame. true: the press is taken
 function cropToolDown(e) {
@@ -691,7 +721,8 @@ addEventListener('pointerdown', e => {
   if (rasterPress(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }      // text, a shape, a 3D frame…: asks to rasterize it (app-raster.js)
   if (toolAutoSelect(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }      // the Eraser, Edit points or Thickness pressed on another layer's pixels: that layer first (app-pick.js)
   if (cropToolDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
-  if (rubWanted(e)) rtStart(currentLayer(), 'rub');
+  if (rubWanted(e)) rtToolStart(currentLayer(), RT_TOOLS[tool]);
+  if (rtNoPic(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   const st = RT;
   if (!st || st.mode === 'scale' || e.target !== cv || e.button === 1 || spaceDown || tool === 'hand') return;      // (a pan stays a pan)
   e.stopImmediatePropagation(); e.preventDefault();

@@ -76,11 +76,11 @@ const pickCurrent = () => selMedia() || (designSel ? null : designInk());
 // Locked layers and empty canvas change nothing. Called before any tool sees the press (app-retouch.js's pointer-down).
 // While a picture is being rubbed, a press on another layer keeps what was rubbed and carries on there (rubHop,
 // app-retouch.js). true: the press is taken.
-const AUTO_SELECT = { eraser: ['ink', 'media'], node: ['ink'], width: ['ink'] };
+const AUTO_SELECT = { eraser: ['ink', 'media'], stamp: ['media'], heal: ['media'], spot: ['media'], node: ['ink'], width: ['ink'] };
 function toolAutoSelect(e) {
   const kinds = AUTO_SELECT[tool];
   if (!kinds || !designing() || e.target !== cv || e.button !== 0 || spaceDown || zoomKey) return;
-  const rub = typeof RT !== 'undefined' && RT && RT.mode === 'rub' && tool === 'eraser' ? RT : null;
+  const rub = typeof RT !== 'undefined' && RT && RT_TOOLS[tool] && RT.mode === RT_TOOLS[tool] && (RT.viaTool || RT.mode === 'rub') ? RT : null;
   if ((typeof RT !== 'undefined' && RT && !rub) || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return;
   const ok = l => !l.locked && kinds.includes(l.kind) && (l.kind !== 'media' || MEDIA.get(l.media.id)?.type === 'image');
   const p = gpos(e), stack = pickStack(p).filter(ok), top = stack[0], cur = rub ? rub.layer : pickCurrent(), ls = font.design.layers;
