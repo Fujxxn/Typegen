@@ -31,7 +31,7 @@ let cmdItems = [], cmdShown = [], cmdSel = 0, cmdFrom = null;
 function cmdGather() {
   const out = [], seen = new Set();
   const add = (group, label, run, kbd, on) => { const key = group + label; if (seen.has(key) || !run) return; seen.add(key); out.push({ group, label: String(label).trim(), run, kbd: kbd || '', on: !!on }); };
-  const MENUS = [['file', 'File'], ['edit', 'Edit'], ['layer', 'Layer'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
+  const MENUS = [['file', 'File'], ['edit', 'Edit'], ['layer', 'Layer'], ['select', 'Select'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
   for (const [id, name] of MENUS) for (const it of menuItems(id)) if (it !== 'sep' && it.run && !it.disabled && !it.slider && !it.input) add(name, it.label, it.run, it.kbd, it.checked);
   for (const t of modeHook('paletteTools')) if (TOOL_INFO[t]) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
@@ -108,7 +108,7 @@ document.body.append(pieEl);
 let pie = null;                         // { c: [x, y], tools, timer, shown, pick }
 // each mode's tools in the command palette (`paletteTools`) and on the tool pie (`pieTools`), app-modes.js
 const pieTools = () => modeHook('pieTools');
-defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', 'pen', 'node', 'text', 'crop', 'bucket', 'brush', 'line', 'width', 'shape', 'eraser'] });
+defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', ...PSEL_TOOLS, 'pen', 'node', 'text', 'crop', 'bucket', 'brush', 'line', 'width', 'shape', 'eraser'] });
 defineMode('lettering', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'] });
 defineMode('font', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'pencil', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'] });
 // the tool the pointer points at from the centre: the first is straight up, the rest go round clockwise

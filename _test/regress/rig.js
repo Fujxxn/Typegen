@@ -559,6 +559,104 @@
         res.tracedForStroke = traced.join(',');
       } finally { buildContours = bc0; }
       res.ok = true; done();
+    } else if (scene === 'pixsel') {
+      // pixel selections (app-select.js): marquees, lassos, wand, quick selection, selection brush with real presses; add, take
+      // away, overlap; moved, inverted, modified, transformed, refined, undone, saved; masks, layer via copy / cut, copy and
+      // paste, Delete, fill, adjustment mask, painting a mask inside it; the keys and the Select menu
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'pixsel: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      if (!layout.layers.open) T.togglePanel('layers');
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const box = (x, y, color, w = 4, h = w) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x, y, w, h, color, shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(l); designSel = l.id; return l.id; };
+      view.x = 150; view.y = 150; view.z = 20; T.setTool('move');
+      const red = box(0, 0, '#ff0000', 10), blue = box(14, 0, '#0000ff', 6); renderLayers(); T.refresh(); await wait(60);
+      const L = id => layerById(id), cr = cv.getBoundingClientRect();
+      const ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
+      const drag2 = async (pts, m) => { ev('pointerdown', ...pts[0], m); for (const p of pts.slice(1)) { ev('pointermove', ...p, m); await wait(4); } ev('pointerup', ...pts[pts.length - 1], m); await wait(20); };
+      const on = (x, y) => { const s = pselNow(); if (!s || x < s.b[0] || y < s.b[1] || x >= s.b[2] || y >= s.b[3]) return 0; return pselCtx(s.cv).getImageData(Math.floor((x - s.x) * s.k), Math.floor((y - s.y) * s.k), 1, 1).data[3]; };
+      const is = (pts, v, what) => { for (const [x, y] of pts) need(v ? on(x, y) > 200 : on(x, y) < 30, what + ': ' + [x, y] + ' is ' + on(x, y)); };
+      const px = (x, y) => { const ds = designSel, ms = MS; designSel = null; MS = new Set(); draw(); designSel = ds; MS = ms; return [...ctx.getImageData(Math.round((view.x + x * view.z) * dpr), Math.round((view.y + y * view.z) * dpr), 1, 1).data]; };
+      const col = (a, b, t = 6) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= t), WHITE = [255, 255, 255], RED = [255, 0, 0];
+      // rectangular marquee, the ants, one undo step, undo and redo
+      key('m'); need(tool === 'mrect' && !$('#pselBar').hidden, 'M did not take the marquee');
+      const h0 = T.hist.length; await drag2([[1, 1], [3, 3], [6, 5]]);
+      is([[1.2, 1.2], [5.8, 4.8]], 1, 'a marquee'); is([[0.8, 1.2], [6.2, 2]], 0, 'outside a marquee'); need(T.hist.length === h0 + 1, 'a marquee is not one undo step');
+      { draw(); const g = antsCv.getContext('2d'), d = g.getImageData(0, 0, antsCv.width, antsCv.height).data; let n = 0, far = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { n++; const x = ((i >> 2) % antsCv.width) / dpr, y = Math.floor((i >> 2) / antsCv.width) / dpr; const ux = (x - view.x) / view.z, uy = (y - view.y) / view.z; if (Math.min(Math.abs(ux - 1), Math.abs(ux - 6)) > 0.2 && Math.min(Math.abs(uy - 1), Math.abs(uy - 5)) > 0.2) far++; } need(!antsCv.hidden && n > 250 && !far, 'the marching ants: ' + n + ' px, ' + far + ' away from the edge'); }
+      T.undo(); need(!pselNow(), 'undo of a selection'); T.redo ? T.redo() : redo(); need(pselNow(), 'redo of a selection'); is([[2, 2]], 1, 'redone');
+      // add, take away, overlap
+      await drag2([[8, 1], [9, 2], [10, 3]], { shiftKey: true }); is([[2, 2], [9, 2]], 1, 'Shift adds'); is([[7, 2]], 0, 'Shift adds');
+      await drag2([[0, 0], [1, 1], [4, 2.5]], { altKey: true }); is([[2, 2]], 0, 'Alt takes away'); is([[2, 3], [5, 2]], 1, 'Alt takes away');
+      await drag2([[4, 0], [5, 1], [20, 10]], { altKey: true, shiftKey: true }); is([[2, 3]], 0, 'the overlap'); is([[5, 2], [9, 2]], 1, 'the overlap');
+      // moved by its inside, nudged, a click lets it go, reselected
+      await drag2([[5, 2], [5, 4], [5, 7]]); is([[5, 7]], 1, 'moved'); is([[5, 2]], 0, 'moved'); key('ArrowRight', { shiftKey: true }); need(Math.abs(pselNow().b[0] - (4 + 10 / Z100)) < 0.05, 'Shift arrow nudges ten pixels: ' + pselNow().b[0]);
+      await drag2([[30, 1], [30, 1]]); need(!pselNow(), 'a click lets it go'); key('d', { ctrlKey: true, shiftKey: true }); need(pselNow(), 'Ctrl Shift D'); key('d', { ctrlKey: true }); need(!pselNow() && font.design.layers.length === 3, 'Ctrl D with a selection deselects, not duplicates');
+      // ellipse, square with Shift, feather
+      setTool('moval'); await drag2([[0, 0], [3, 3], [8, 8]]); is([[4, 4], [4, 0.3]], 1, 'ellipse'); is([[0.4, 0.4], [7.6, 7.6]], 0, 'ellipse corners'); key('d', { ctrlKey: true });
+      setTool('mrect'); await drag2([[0, 0], [3, 1], [6, 2]], { shiftKey: true }); need(Math.abs(pselNow().w - pselNow().h) < 0.05 && Math.abs(pselNow().w - 6) < 0.05, 'Shift makes a square: ' + [pselNow().w, pselNow().h]); key('d', { ctrlKey: true });
+      pselUi.feather = 30; await drag2([[2, 2], [4, 4], [8, 8]]); need(on(2, 5) > 80 && on(2, 5) < 180 && on(5, 5) > 240 && on(1.2, 5) > 5, 'feather: ' + [on(1.2, 5), on(2, 5), on(5, 5)]); pselUi.feather = 0; key('d', { ctrlKey: true });
+      setTool('mrow'); await drag2([[3, 4], [3, 4]]); need(pselNow() && pselNow().w > 19 && pselNow().h < 0.1, 'single row: ' + [pselNow() && pselNow().w, pselNow() && pselNow().h]); key('d', { ctrlKey: true });
+      // lasso, polygonal lasso (clicks, Backspace, closed on its start), magnetic lasso round the blue box
+      key('L', { shiftKey: true }); need(tool === 'lasso', 'Shift L'); await drag2([[0, 0], [4, 0], [8, 0], [8, 4], [8, 8], [4, 8], [0, 8], [0, 4]]); is([[1, 1], [7, 7]], 1, 'lasso'); is([[8.5, 1]], 0, 'lasso'); key('d', { ctrlKey: true });
+      key('L', { shiftKey: true }); need(tool === 'plasso', 'Shift L again'); for (const p of [[0, 0], [6, 0], [9, 9]]) { ev('pointerdown', ...p); ev('pointerup', ...p); } key('Backspace'); need(PLY && PLY.pts.length === 2, 'Backspace takes the last corner'); for (const p of [[0, 6], [0.1, 0.1]]) { ev('pointerdown', ...p); ev('pointerup', ...p); } await wait(20); need(!PLY && pselNow(), 'closed on its start'); is([[1, 1]], 1, 'polygonal'); is([[5, 5]], 0, 'polygonal'); key('d', { ctrlKey: true });
+      setTool('mlasso'); selectLayer(blue); { const c = [[14.3, 0.2], [19.8, 0.3], [19.7, 5.8], [14.2, 5.7]]; ev('pointerdown', ...c[0]); ev('pointerup', ...c[0]); for (const q of c.slice(1)) { ev('pointermove', ...q); ev('pointerdown', ...q); ev('pointerup', ...q); } ev('pointerdown', 14.05, 0.05); ev('pointerup', 14.05, 0.05); } await wait(30);
+      need(pselNow() && !PLY, 'the magnetic lasso did not close'); { const b = pselNow().b; need(Math.abs(b[0] - 14) < 0.25 && Math.abs(b[1]) < 0.25 && Math.abs(b[2] - 20) < 0.25 && Math.abs(b[3] - 6) < 0.25, 'the magnetic lasso is off the edge: ' + b); } key('d', { ctrlKey: true });
+      // magic wand: one layer, all layers; grow and similar
+      setTool('wand'); selectLayer(red); ev('pointerdown', 5, 5); ev('pointerup', 5, 5); await wait(20); is([[0.5, 0.5], [9.5, 9.5]], 1, 'wand'); is([[15, 3], [11, 3]], 0, 'wand'); key('d', { ctrlKey: true });
+      pselUi.all = true; ev('pointerdown', 12, 3); ev('pointerup', 12, 3); await wait(20); is([[12, 3], [12, 12 - 7]], 1, 'wand on all layers'); is([[5, 5], [16, 3]], 0, 'wand on all layers'); pselUi.all = false; key('d', { ctrlKey: true });
+      setTool('mrect'); await drag2([[1, 1], [2, 2], [3, 3]]); selectLayer(red); pselGrow(true); is([[9, 9]], 1, 'grow'); is([[15, 3]], 0, 'grow'); key('d', { ctrlKey: true });
+      // quick selection: a stroke inside the red box takes it, not the blue one
+      setTool('qsel'); pselUi.size = 40; pselUi.all = true; await drag2([[2, 2], [4, 4], [8, 8]]); is([[3, 7], [7, 3], [5, 5]], 1, "quick selection"); is([[12, 5], [16, 3]], 0, 'quick selection');
+      await drag2([[15, 2], [17, 3], [19, 4]]); is([[5, 5], [17, 2]], 1, "the next stroke adds"); pselUi.all = false; key('d', { ctrlKey: true });
+      // selection brush: paints, adds, Alt takes away; [ ] size
+      setTool('sbrush'); pselUi.size = 60; pselUi.hard = 1; await drag2([[2, 5], [5, 5], [8, 5]]); is([[5, 5], [5, 5.8]], 1, 'selection brush'); is([[5, 6.5]], 0, 'selection brush'); await drag2([[5, 5], [5.05, 5]], { altKey: true }); is([[5, 5]], 0, 'Alt takes away'); is([[2, 5]], 1, 'Alt takes away'); { const z = pselUi.size; key(']'); need(pselUi.size > z, ']'); } key('d', { ctrlKey: true });
+      // select menu: all, inverse, modify, transform, color range, select and mask
+      setTool('mrect'); await drag2([[2, 2], [4, 4], [6, 6]]); key('I', { ctrlKey: true, shiftKey: true }); is([[1, 1], [16, 3]], 1, 'inverse'); is([[4, 4]], 0, 'inverse'); key('I', { ctrlKey: true, shiftKey: true }); is([[4, 4]], 1, 'inverse twice');
+      pselModify('expand', 30); need(Math.abs(pselNow().b[0] - 1) < 0.08, 'expand: ' + pselNow().b); pselModify('contract', 30); need(Math.abs(pselNow().b[0] - 2) < 0.1, 'contract: ' + pselNow().b); pselModify('border', 20); is([[2, 4]], 1, 'border'); is([[4, 4]], 0, 'border'); T.undo();
+      pstStart(); need(PST && antsCv.hidden !== undefined, 'transform'); draw(); ev('pointerdown', 6, 6); ev('pointermove', 8, 8); ev('pointermove', 10, 10); ev('pointerup', 10, 10); key('Enter'); await wait(20); need(Math.abs(pselNow().b[2] - 10) < 0.2 && Math.abs(pselNow().b[0] - 2) < 0.2, 'transform selection: ' + pselNow().b); T.undo();
+      psmStart(); need(PSM && !$('#psmBar').hidden, 'select and mask'); PSM.shift = 30; PSM.out = 'sel'; key('Enter'); await wait(30); need(!PSM && Math.abs(pselNow().b[0] - 1) < 0.1, 'shift edge: ' + pselNow().b); key('d', { ctrlKey: true });
+      pcrStart(); draw(); ev('pointerdown', 16, 3); ev('pointerup', 16, 3); await wait(20); need(PCR.a, 'color range took no colour'); key('Enter'); await wait(20); is([[16, 3]], 1, 'color range'); is([[5, 5], [12, 5]], 0, 'color range'); key('d', { ctrlKey: true });
+      setTool('mrect'); selectLayer(red); key('a', { ctrlKey: true }); is([[0.5, 0.5], [19, 5]], 1, 'Ctrl A'); key('d', { ctrlKey: true });
+      // Ctrl + click a thumbnail; saved and loaded
+      renderLayers(); lyList.querySelector('.ly-row[data-id="' + blue + '"] .ly-thumb').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })); is([[15, 1]], 1, 'Ctrl + click on a thumbnail'); is([[5, 5]], 0, 'Ctrl + click on a thumbnail');
+      pselSave('Blue'); key('d', { ctrlKey: true }); font = keepState(deserialize(serialize())); afterLoad(false); await wait(30); need(font.design.channels.length === 1 && !pselNow(), 'saved selections'); await pselLoad(font.design.channels[0]); is([[15, 1]], 1, 'loaded'); key('d', { ctrlKey: true });
+      // a mask from it, on a shape; kept through saving, with the shape
+      await drag2([[0, 0], [2, 2], [5, 10]]); selectLayer(red); $('#lyMask').click(); await wait(60); need(L(red).userMask && L(red).userMask.ops[0].k === 'm' && !pselNow(), 'the mask button'); need(col(px(2.3, 5.3), RED) && col(px(7.3, 5.3), WHITE), 'a mask from a selection: ' + [px(2.3, 5.3), px(7.3, 5.3)]);
+      L(red).x += 3; need(col(px(5.3, 5.3), RED) && col(px(10.3, 5.3), WHITE), 'it goes with its layer'); L(red).x -= 3;
+      font = keepState(deserialize(serialize())); afterLoad(false); LM_BMP.clear(); LM_KEPT.clear(); await wait(40); need(col(px(2.3, 5.3), RED) && col(px(7.3, 5.3), WHITE), 'the mask was not kept'); await mediaPrepareEmbed(); { const m = mediaEmbed(font.design); need(m && m['psel-store'] && Object.keys(m['psel-store'].sel).length >= 2, 'a project file does not carry the selections'); } if (LM) lmEnd(); delete L(red).userMask;
+      // Delete hides on any layer; painting a mask stays inside a selection
+      await drag2([[2, 2], [4, 4], [6, 6]]); selectLayer(red); key('Delete'); await wait(20); need(L(red) && L(red).userMask && col(px(4.3, 4.3), WHITE) && col(px(8.3, 8.3), RED), 'Delete'); T.undo(); await wait(20); need(!L(red).userMask && pselNow(), 'undo of Delete');
+      lmStart(L(red)) ; L(red).userMask = lmNew('reveal'); lmPush(L(red), { k: 'a', v: 0, o: 1, p: (F => [[0, 0], [10, 0], [10, 10], [0, 10]].flatMap(q => F.from(q[0], q[1])))(lmFrame(L(red))) }); need(col(px(4.3, 4.3), WHITE) && col(px(8.3, 8.3), RED), 'painting a mask goes past the selection: ' + [px(4.3, 4.3), px(8.3, 8.3)]); if (LM) lmEnd(); delete L(red).userMask;
+      // layer via copy and cut, copy and paste, fill, adjustment
+      selectLayer(red); key('j', { ctrlKey: true }); await until(() => !pselDoing, 8000, 'Layer via copy'); await wait(60); { const n = currentLayer(); need(n.kind === 'media' && Math.abs(n.x - 2) < 0.1 && Math.abs(n.w - 4) < 0.1 && !pselNow() && L(red), 'Layer via copy: ' + [n.kind, n.x, n.w, !!pselNow(), pselDoing, tool, ($('#toast') || {}).textContent, font.design.layers.map(q => q.name)]); } T.undo(); await wait(30);
+      need(pselNow(), 'undo of Layer via copy brings the selection back'); selectLayer(red); key('j', { ctrlKey: true, shiftKey: true }); await until(() => !pselDoing, 8000, 'Layer via cut'); await wait(60); { const n = currentLayer(); need(n.kind === 'media' && L(red).userMask, 'Layer via cut'); n.x += 30; need(col(px(4.3, 4.3), WHITE) && col(px(8.3, 8.3), RED), 'cut leaves no hole'); } T.undo(); await wait(30);
+      selectLayer(red); await pselCopy(); const n0 = font.design.layers.length; await pasteOurs(); await wait(60); need(font.design.layers.length === n0 + 1 && currentLayer().name === 'Pasted' && Math.abs(currentLayer().x - 2) < 0.1, 'paste in place: ' + [font.design.layers.length - n0, currentLayer().name, currentLayer().x, !!pselClip]); T.undo(); await wait(30);
+      selectLayer(red); await pselFill('#00ff00'); await wait(60); need(col(px(4.3, 4.3), [0, 255, 0]) && col(px(8.3, 8.3), RED), 'fill'); T.undo(); await wait(30);
+      selectLayer(red); newAdjust('invert'); await wait(40); need(col(px(4.3, 4.3), [0, 255, 255]) && col(px(8.3, 8.3), RED), 'an adjustment is not kept to the selection: ' + px(8.3, 8.3)); T.undo(); await wait(30);
+      // menus
+      need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
+      need($$('#toolbar [data-slot="objects"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="objects"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
+      res.ok = true;
+    } else if (scene === 'pixsel-object') {
+      // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
+      // flipped picture, and on all layers
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'pixsel-object: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0;
+      const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 800; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#8e44ad'; g.fillRect(0, 0, 800, 400); c.toBlob(b => r2(new File([b], 'P.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([pic], [0, 0]); const l = currentLayer(); l.x = 0; l.y = 0; l.w = 20; l.h = 10; view.x = 120; view.y = 150; view.z = 20; T.refresh(); await wait(60);
+      const cr = cv.getBoundingClientRect(), ev = (t, x, y, m) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointermove' && !PSD || t === 'pointerup' ? 0 : 1, clientX: cr.left + view.x + x * view.z, clientY: cr.top + view.y + y * view.z, ...m }));
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })), changed = async id => until(() => (pselNow() || {}).id !== id, 15000, 'nothing was selected');
+      const mid = () => { const s = pselNow(); return [(s.b[0] + s.b[2]) / 2, (s.b[1] + s.b[3]) / 2, s.w, s.h].map(v => Math.round(v * 10) / 10); };
+      key('W', { shiftKey: true }); need(tool === 'osel', 'Shift W');
+      ev('pointerdown', 5, 5); ev('pointerup', 5, 5); await changed(undefined); { const m = mid(); need(Math.abs(m[0] - 5) < 0.4 && Math.abs(m[1] - 5) < 0.4 && Math.abs(m[2] - 6) < 1, 'a click took ' + m); }
+      ev('pointermove', 15, 5); await until(() => POB && POB.hover && Math.abs(POB.hover.u - 0.75) < 0.02, 15000, 'no hover');
+      { const id = pselNow().id, c0 = window.__visionCalls; ev('pointerdown', 15, 5, { shiftKey: true }); ev('pointerup', 15, 5, { shiftKey: true }); await changed(id); need(window.__visionCalls === c0, 'a click on the lit thing asked the model again'); const m = mid(); need(Math.abs(m[0] - 10) < 0.5 && m[2] > 14, 'Shift did not add: ' + m); }
+      { const id = pselNow().id; ev('pointerdown', 2, 1); ev('pointermove', 4, 3); ev('pointermove', 9, 8); ev('pointerup', 9, 8); await changed(id); const m = mid(); need(Math.abs(m[0] - 5.5) < 0.4 && Math.abs(m[2] - 7) < 0.5 && Math.abs(m[3] - 7) < 0.6, 'a box took ' + m); }
+      { pselUi.objBy = 'lasso'; const id = pselNow().id; ev('pointerdown', 10, 1); for (const p of [[14, 1], [18, 1], [18, 9], [10, 1.2]]) ev('pointermove', ...p); ev('pointerup', 10, 1.2); await changed(id); const s = pselNow(); need(s.b[0] > 9.5 && pselCtx(s.cv).getImageData(Math.floor((11 - s.x) * s.k), Math.max(0, Math.floor((7 - s.y) * s.k)), 1, 1).data[3] < 40, 'a lasso takes what is outside it'); pselUi.objBy = 'rect'; }
+      key('d', { ctrlKey: true }); l.flipX = true; T.refresh(); ev('pointerdown', 12, 5); ev('pointerup', 12, 5); await changed(undefined); { const m = mid(); need(Math.abs(m[0] - 12) < 0.5, 'on a flipped picture a click took ' + m); } delete l.flipX;
+      key('d', { ctrlKey: true }); pselUi.all = true; ev('pointerdown', 5, 5); ev('pointerup', 5, 5); await changed(undefined); { const m = mid(); need(Math.abs(m[0] - 5) < 0.5 && Math.abs(m[1] - 5) < 0.5, 'on all layers a click took ' + m); } pselUi.all = false; key('d', { ctrlKey: true });
+      selectLayer(l.id); await pselSubject(); { const m = mid(); need(Math.abs(m[0] - 10) < 0.4 && Math.abs(m[1] - 5) < 0.4 && m[2] > 9 && m[2] < 14, 'Select subject took ' + m); }
+      { const a = pselNow(); pselAware(); await until(() => RT && RT.edits > 0 && !RT.busy, 20000, 'content-aware fill did not run'); rtEnd(); need(pselNow() === a, 'content-aware fill lost the selection'); }
+      res.ok = true;
     } else if (scene === 'groups') {
       // layer groups (app-groups.js): made, nested, hidden, faded, blended, folded, dragged, duplicated, ungrouped, deleted,
       // saved; and a design of more than 200 layers surviving undo and reopening
@@ -5323,7 +5421,9 @@
       move.focus();
       for (const k of ['Tab', 'Enter', ' ', 'ArrowLeft']) need(!keyOn(move, k, { code: k === ' ' ? 'Space' : k }).defaultPrevented || k === 'ArrowLeft', k + ' on a focused button was taken by the canvas');
       need(inside('#toolbar') && act() !== move, 'an arrow key did not step along the toolbar');
-      move.focus(); keyOn(move, 'ArrowDown'); need(act() === pen, 'Down on Move did not reach the next tool');
+      const next = $$('#toolbar button').filter(b => b.offsetParent);
+      move.focus(); keyOn(move, 'ArrowDown'); need(act() === next[next.indexOf(move) + 1], 'Down on Move did not reach the next tool');
+      pen.focus();
       // pressed from the keyboard, a button keeps focus; clicked with the mouse, it gives it back to the canvas
       pen.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); need(act() === pen, 'a button pressed from the keyboard lost focus');
       await wait(30);                    // (states follow the app's own marks a moment later: a11y.js watches them)
@@ -5398,7 +5498,7 @@
       const same = (a, b, what) => need(JSON.stringify(a) === JSON.stringify(b), 'menubar: ' + what + ' is ' + JSON.stringify(a) + ', wanted ' + JSON.stringify(b));
       const bar = mk($('#menuBar')), title = n => mk($('#menuBar [data-menu=' + n + ']')), popLabels = () => $$('#pop button .ml').map(e => e.textContent), popOpen = () => !$('#pop').hidden;
       need(!$('#chipLeft') && !$('#chipRight') && !$('#menuBtn'), 'menubar: the old chips or logo button are still there');
-      same($$('#menuBar [data-menu]').map(b => b.getAttribute('aria-label')), ['File', 'Edit', 'Layer', 'View', 'Window', 'Help'], 'titles');      // (icons: the word is the name)
+      same($$('#menuBar [data-menu]').map(b => b.getAttribute('aria-label')), ['File', 'Edit', 'Layer', 'Select', 'View', 'Window', 'Help'], 'titles');      // (icons: the word is the name)
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {

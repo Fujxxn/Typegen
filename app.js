@@ -107,7 +107,7 @@ function serialize(embed) {
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   const look = (l, o) => { for (const k of LOOK_KEYS) if (l[k] !== undefined) o[k] = l[k]; if (l.board) o.board = l.board; return o; };      // (board: the artboard it is on)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
+  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...(font.design.pxsel ? { pxsel: font.design.pxsel } : {}), ...((font.design.channels || []).length ? { channels: font.design.channels } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(l => look(l, l.kind === 'ink'
     ? { id: l.id, kind: 'ink', name: l.name, visible: l.visible, locked: l.locked, opacity: l.opacity, cells: [...l.cells], strokes: l.strokes, paths: l.paths }
     : l.kind === 'text'
     ? { id: l.id, kind: 'text', name: l.name, autoName: !!l.autoName, visible: l.visible, locked: l.locked, opacity: l.opacity, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }
@@ -396,6 +396,9 @@ function cleanDesign(od) {
   d.layers = [];
   const groups = cleanGroups(od.groups);      // layer groups (app-groups.js)
   if (groups.length) d.groups = groups;
+  if (typeof od.pxsel === 'string' && PSEL.has(od.pxsel)) d.pxsel = od.pxsel;      // the pixel selection (app-select.js): this session's only
+  const channels = cleanChannels(od.channels);      // saved selections
+  if (channels.length) d.channels = channels;
   for (const l of od.layers.slice(0, 20000)) {      // (it was 200: undo, reopening and the autosave all read back through here, and lost every layer past it)
     if (!l || typeof l !== 'object') continue;
     let out;

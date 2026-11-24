@@ -1,6 +1,6 @@
 # Layers: Typegen against Photoshop 2026
 
-Compared 2026-11-24. Photoshop's side was read from files that ship readable with it: `Default Keyboard Shortcuts.kys`
+Compared 2026-11-24; selections added the same day. Photoshop's side was read from files that ship readable with it: `Default Keyboard Shortcuts.kys`
 (every layer command and key), `TypeLibrary.tlb` (the layer, mask, group and adjustment terms), the Adjustments panel's
 descriptors (`Required/UXP/com.adobe.photoshop.adjustments-panel/js/adjustments.js`), `Delete All Empty Layers.jsx`,
 `Flatten All Masks.jsx` and Generator's `getDocumentInfo.jsx` (how groups are records in a flat list:
@@ -20,6 +20,7 @@ behaviour are Photoshop's, the code is Typegen's own.
 | 7 | Align, distribute | Only by eye or snapping | Eight buttons on the options bar; a group counts as one |
 | 8 | Clipped layers' blend | A clipped Multiply or Screen layer drew as Normal: no shading inside a shape | Blends with its base |
 | 9 | Copy and paste of several | Ctrl C took one layer | All, with their groups |
+| 11 | Pixel selections | No way to say which pixels: no cut-outs, local corrections or masks from a shape or colour | Marquees, lassos (polygonal, magnetic), Object, Quick, Wand and Brush selection, the Select menu, Select and mask; feeding masks, adjustments, Layer via copy / cut, Fill and Content-aware fill |
 | 10 | Stacking keys | Bring forward / to front had no keys | Photoshop's keys, and a Layer menu |
 
 ## Known differences
@@ -32,7 +33,7 @@ behaviour are Photoshop's, the code is Typegen's own.
 ## Still missing (slows work, does not stop it), most useful first
 
 1. PSD in and out (no handoff to or from Photoshop with layers).
-2. Pixel selections (marquee, lasso, magic wand) as the source of Layer Via Copy / Cut and of a mask.
+2. Moving selected pixels directly with the Move tool (Layer via cut does it in two steps); hair refinement in Select and mask; Sky and Focus area.
 3. The other ten blend modes (Linear Burn, Linear Dodge, Vivid / Linear / Pin Light, Hard Mix, Subtract, Divide, Darker / Lighter Colour, Dissolve).
 4. Smart object instances (one source, many copies that follow it).
 5. Blend If.

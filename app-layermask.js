@@ -5,6 +5,8 @@
           { k: 'a', v, o, p, only }   an area (rectangle, ellipse, lasso); only: keep nothing outside it
           { k: 'g', p, v0, v1, radial }  a gradient over the whole mask
           { k: 'f', v } fill, { k: 'i' } invert
+          { k: 'm', v, id, p }   a pixel selection: its pixels ('sel:<id>' in the media store) laid by three corners; a stroke or
+                                 area with `in: { id, p }` shows only inside those pixels (app-select.js)
    so it stays sharp at any zoom, costs little to save, and undoes with everything else. Points are in the owner's own
    frame (lmFrame): fractions of a picture's or shape's box (text: of its size), so the mask moves, turns, stretches and
    warps with it; canvas units for drawings, adjustment layers and groups, which shift them when they are moved.
@@ -25,12 +27,15 @@ function cleanUserMask(m) {
   const out = { on: m.on !== false, density: n(m.density, 0, 1, 1), feather: n(m.feather, 0, 1000, 0), base: m.base === 'hide' ? 'hide' : 'reveal', ops: [] };
   for (const o of Array.isArray(m.ops) ? m.ops.slice(-LM_MAX_OPS) : []) {
     if (!o || typeof o !== 'object') continue;
+    const had = out.ops.length, inn = o.in && typeof o.in === 'object' && typeof o.in.id === 'string' && /^[\w-]{1,40}$/.test(o.in.id) && pts(o.in.p, 6);      // (painted inside a selection)
     const v = +o.v ? 1 : 0, op = n(o.o, 0, 1, 1);
     if (o.k === 'f') out.ops.push({ k: 'f', v });
     else if (o.k === 'i') out.ops.push({ k: 'i' });
     else if (o.k === 'b') { const p = pts(o.p, 2); if (p) out.ops.push({ k: 'b', v, o: op, w: n(o.w, 1e-6, 1e5, 1), h: n(o.h, 0, 1, 1), p }); }
+    else if (o.k === 'm') { const p = pts(o.p, 6); if (p && typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id)) out.ops.push({ k: 'm', v, o: op, id: o.id, p: p.slice(0, 6) }); }      // (a selection's pixels, by their corners: app-select.js)
     else if (o.k === 'a') { const p = pts(o.p, 6); if (p) out.ops.push({ k: 'a', v, o: op, p, ...(o.only ? { only: true } : {}) }); }
     else if (o.k === 'g') { const p = pts(o.p, 4); if (p) out.ops.push({ k: 'g', p: p.slice(0, 4), v0: n(o.v0, 0, 1, 1), v1: n(o.v1, 0, 1, 0), ...(o.radial ? { radial: true } : {}) }); }
+    if (inn && out.ops.length > had) out.ops[had].in = { id: o.in.id, p: inn.slice(0, 6) };
   }
   return out;
 }
@@ -71,12 +76,40 @@ function lmFrame(o) {
 
 /* ---------------- painting a mask: its alpha is how much shows ---------------- */
 const lmHuge = g => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); };
+// a selection's pixels as a canvas (null: still being read from the store; drawn again when it is there)
+const LM_BMP = new Map();
+function lmBitmap(id) {
+  if (LM_BMP.has(id)) return LM_BMP.get(id);
+  const m = SELMAP.get(id);
+  if (!m) { if (!selLoading.has(id) && !selMissing.has(id)) { selLoading.add(id); selOf(id).then(r => { selLoading.delete(id); if (!r) selMissing.add(id); LM_KEPT.clear(); draw(); layersSoon(); }); } return null; }
+  const c = pselFromBytes(m.data, m.w, m.h);
+  LM_BMP.set(id, c);
+  while (LM_BMP.size > 40) LM_BMP.delete(LM_BMP.keys().next().value);
+  return c;
+}
+function lmBitmapAt(g, c, p, F) {      // laid by its corners: top left, top right, bottom left
+  const o = F.to(p[0], p[1]), x = F.to(p[2], p[3]), y = F.to(p[4], p[5]);
+  g.transform((x[0] - o[0]) / c.width, (x[1] - o[1]) / c.width, (y[0] - o[0]) / c.height, (y[1] - o[1]) / c.height, o[0], o[1]);
+  g.drawImage(c, 0, 0);
+}
 function lmOp(g, op, F) {
+  if (op.in) {                          // painted inside a selection: on a canvas of its own, cut by it, then put down
+    const c = lmBitmap(op.in.id);
+    if (!c) return;
+    const s = document.createElement('canvas'); s.width = g.canvas.width; s.height = g.canvas.height;
+    const h = s.getContext('2d');
+    h.setTransform(g.getTransform());
+    lmOp(h, { ...op, in: undefined, v: 1 }, F);
+    h.save(); h.globalCompositeOperation = 'destination-in'; lmBitmapAt(h, c, op.in.p, F); h.restore();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = op.v ? 'source-over' : 'destination-out'; g.drawImage(s, 0, 0); g.restore();
+    return;
+  }
   const t = g.getTransform(), kd = Math.hypot(t.a, t.b);
   g.save();
   g.fillStyle = g.strokeStyle = '#fff';
   if (op.k === 'f') { g.globalCompositeOperation = 'copy'; g.globalAlpha = op.v ? 1 : 0; lmHuge(g); }
   else if (op.k === 'i') { g.globalCompositeOperation = 'source-out'; lmHuge(g); }
+  else if (op.k === 'm') { const c = lmBitmap(op.id); if (c) { g.globalCompositeOperation = op.v ? 'source-over' : 'destination-out'; g.globalAlpha = op.o; lmBitmapAt(g, c, op.p, F); } }
   else if (op.k === 'g') {
     const A = F.to(op.p[0], op.p[1]), B = F.to(op.p[2], op.p[3]);
     const gr = op.radial ? g.createRadialGradient(A[0], A[1], 0, A[0], A[1], Math.max(1e-6, Math.hypot(B[0] - A[0], B[1] - A[1]))) : g.createLinearGradient(A[0], A[1], B[0], B[1]);
@@ -180,7 +213,7 @@ function lmPaint(c, l, forExport) {
 /* ---------------- the mask goes with its layer ---------------- */
 const lmMapPts = (p, at) => { const out = new Array(p.length); for (let i = 0; i + 1 < p.length; i += 2) { const q = at(p[i], p[i + 1]); out[i] = Math.round(q[0] * 1e4) / 1e4; out[i + 1] = Math.round(q[1] * 1e4) / 1e4; } return out; };
 // the ops with their points through `at` and their widths times k (new objects: the old ones may be on an undo)
-const lmMapOps = (ops, at, k = 1) => ops.map(op => ({ ...op, ...(op.p ? { p: lmMapPts(op.p, at) } : {}), ...(op.w ? { w: op.w * k } : {}) }));
+const lmMapOps = (ops, at, k = 1) => ops.map(op => ({ ...op, ...(op.p ? { p: lmMapPts(op.p, at) } : {}), ...(op.in ? { in: { id: op.in.id, p: lmMapPts(op.in.p, at) } } : {}), ...(op.w ? { w: op.w * k } : {}) }));
 function lmMap(o, at, k = 1) { if (o && o.userMask && o.userMask.ops.length) o.userMask = { ...o.userMask, ops: lmMapOps(o.userMask.ops, at, k), ...(k !== 1 ? { feather: o.userMask.feather * k } : {}) }; }
 const lmShift = (o, dx, dy) => { if (dx || dy) lmMap(o, (x, y) => [x + dx, y + dy]); };
 // a layer replaced by another kind of layer in its place (text made a picture): the mask in the new one's frame
@@ -311,6 +344,14 @@ function lmCheck() {
   if (!o || !o.userMask || !sel || sel.id !== o.id || textEd || (typeof F3D !== 'undefined' && F3D)) { setTimeout(lmEnd, 0); return null; }
   return o;
 }
+// a step's bar at the top of the part of the canvas in view: under the options bar and rulers, between the windows
+function barPlace(el) {
+  const r = cv.getBoundingClientRect(), s = insets();
+  if (toolsAt === 'left') s.l = Math.max(s.l, 52 + (ui.rulers ? RULER : 0));      // (clear of the tools)
+  el.style.maxWidth = Math.round(Math.max(260, r.width - s.l - s.r - 16)) + 'px';
+  el.style.left = Math.round(r.left + (s.l + r.width - s.r) / 2) + 'px';
+  el.style.top = Math.round(r.top + Math.max(s.t, TOP_H) + 8 + (ui.rulers ? RULER : 0)) + 'px';
+}
 let lmBarEl = null;
 function lmBar() {
   const o = LM && lmOwner(LM.id);
@@ -318,7 +359,7 @@ function lmBar() {
   if (!lmBarEl) { lmBarEl = mk('div', { id: 'lmBar', className: 'vis-bar' }); lmBarEl.addEventListener('pointerdown', e => e.stopPropagation()); document.body.append(lmBarEl); }
   lmBarEl.hidden = false;
   const r = cv.getBoundingClientRect();
-  lmBarEl.style.maxWidth = Math.round(r.width - 72) + 'px'; lmBarEl.style.left = Math.round(r.left + 24 + r.width / 2) + 'px'; lmBarEl.style.top = Math.round(r.top + 8 + (ui.rulers ? RULER : 0)) + 'px';
+  barPlace(lmBarEl);
   const btn = (svg, title, on, run) => { const b = mk('button', { className: 'ly-btn' + (on ? ' on' : ''), type: 'button', title, innerHTML: lmSvg(svg) }); b.setAttribute('aria-label', title); b.onclick = () => { run(); lmBar(); draw(); }; return b; };
   const chip = (word, title, on, run) => { const b = mk('button', { className: 'ly-btn rt-chip' + (on ? ' on' : ''), type: 'button', title, textContent: word }); b.onclick = () => { run(); lmBar(); draw(); }; return b; };
   const sl = (name, title, min, max, get, set, fmt) => {

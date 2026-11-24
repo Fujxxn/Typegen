@@ -38,26 +38,38 @@ const ICONS = {
   frame3d: '<path d="M8 1.8l5.5 3.1v6.2L8 14.2l-5.5-3.1V4.9z"/><path d="M2.5 4.9L8 8l5.5-3.1M8 8v6.2"/>',
   shapes: '<rect x="2" y="2" width="12" height="12" rx="4"/><circle cx="11.2" cy="4.8" r="1.4"/>',
   crop: '<path d="M4.5 1.5v10h10M1.5 4.5h10v10"/>',
+  mrect: '<rect x="2" y="3" width="12" height="10" stroke-dasharray="2.2 1.6"/>', moval: '<ellipse cx="8" cy="8" rx="6.2" ry="5" stroke-dasharray="2.2 1.6"/>',
+  mrow: '<path d="M1.5 8h13" stroke-dasharray="2.2 1.6"/><path d="M4 5.5v5M12 5.5v5"/>', mcol: '<path d="M8 1.5v13" stroke-dasharray="2.2 1.6"/><path d="M5.5 4h5M5.5 12h5"/>',
+  lasso: '<path d="M4.6 10.4C2.9 9.6 1.8 8.3 1.8 6.8c0-2.6 2.8-4.6 6.2-4.6s6.2 2 6.2 4.6-2.8 4.6-6.2 4.6c-.7 0-1.4-.1-2-.2"/><circle cx="4.9" cy="11" r="1.3"/><path d="M4.3 12.2c.3 1-.2 1.7-1 2.1"/>',
+  plasso: '<path d="M5 11L2 5.5l6-3.2 6 3-3 5.5z"/><circle cx="5" cy="11" r="1.2"/><path d="M4.4 12.1c.2.9-.2 1.6-.9 2"/>',
+  mlasso: '<path d="M5 11L2 5.5l6-3.2 6 3-2 3.7"/><path d="M9 9.5v2.2a2.3 2.3 0 004.6 0V9.5M9 10.7h1.5M12.1 10.7h1.5"/><circle cx="5" cy="11" r="1.2"/>',
+  osel: '<path d="M2 5V2h3M11 2h3v3M2 11v3h3"/><path d="M8 7l6.2 2.4-2.6 1 -1 2.6z" fill="currentColor"/><circle cx="6.3" cy="6" r="1.6"/>',
+  qsel: '<path d="M13.8 2.2L8.2 7.8"/><path d="M8.4 7.6c-1.2-.4-2.3.1-2.6 1.3-.2.8-.8 1.1-1.5 1.1 1 1.3 4.2 1.4 4.9-.6.2-.7-.1-1.4-.8-1.8z"/><path d="M2 8a6 6 0 016-6M2 11.5c.5 1.6 2.4 2.7 5 2.7" stroke-dasharray="1.8 1.5"/>',
+  wand: '<path d="M2.5 13.5L9 7"/><path d="M11.5 1.5v3M11.5 7.5v3M8 6h2M13 6h2M9 3.5l1.2 1.2M14 3.5l-1.2 1.2M14 8.5l-1.2-1.2"/>',
+  sbrush: '<path d="M13.5 2.5L8 8"/><path d="M8.2 7.8c-1.1-.4-2.1.1-2.4 1.2-.2.8-.7 1-1.4 1 .9 1.3 4 1.4 4.6-.6.2-.6-.2-1.3-.8-1.6z"/><path d="M1.8 13.8h12" stroke-dasharray="2 1.6"/>',
   bucket: '<path d="M7.2 3.2l5.6 5.6-4.6 4.6a1.4 1.4 0 01-2 0L2.6 9.8a1.4 1.4 0 010-2z"/><path d="M2.4 8.8h10.4M7.2 3.2L5.4 1.4"/><path d="M14.2 10.6c.9 1.3 1.3 2 1.3 2.6a1.3 1.3 0 01-2.6 0c0-.6.4-1.3 1.3-2.6z" fill="currentColor" stroke="none"/>',
   sweep: '<path d="M1.5 12C5 4 10 2.5 14.5 3"/><path d="M1.5 4C6 4.5 11 7 14.5 13"/><path d="M5.2 6.6c1.6 1 2.5 1.3 4.4.3" stroke-width="2.6"/>',
 };
 const icon = name => `<svg viewBox="0 0 16 16">${ICONS[name]}</svg>`;
 const TOOL_INFO = {
   move: ['Move', 'V'], hand: ['Hand', 'H'], text: ['Text', 'T'], board: ['Artboard', 'Shift V'], frame3d: ['3D frame — drag a box', ''], shapes: ['Shape layer — drag a box, then drag its dot (Alt: tail, Ctrl: hole, Ctrl Alt: notch)', 'U'], crop: ['Crop — click a picture, drag the handles, Enter', 'C'], pencil: ['Grid pencil', 'C'], rect: ['Grid block', 'R'], fill: ['Grid fill', 'G'], bucket: ['Paint bucket — click to fill (Alt: take the colour)', 'G'],
+  mrect: ['Rectangular marquee', 'M'], moval: ['Elliptical marquee', 'Shift M'], mrow: ['Single row marquee', ''], mcol: ['Single column marquee', ''],      // pixel selections (app-select.js)
+  lasso: ['Lasso', 'Shift L'], plasso: ['Polygonal lasso', 'Shift L'], mlasso: ['Magnetic lasso', 'Shift L'],
+  osel: ['Object selection — click a thing, or drag round it', 'Shift W'], qsel: ['Quick selection — paint over it', 'Shift W'], wand: ['Magic wand', 'Shift W'], sbrush: ['Selection brush', 'Shift W'],
   brush: ['Brush', 'B'], line: ['Line', 'L'], eraser: ['Eraser', 'E'],
   pen: ['Pen — vector outline', 'P'], node: ['Edit points', 'A'], width: ['Thickness — drag on a stroke', 'W'],
   shape: ['Brush — Tribal shapes (paint; click a gap to fill; Shift-drag: line; Alt: carve)', 'K'],
   sweep: ['Shape', 'K'], paint: ['Shape', 'K'],
 };
-const SLOTS = { vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'crop'] };
-const slotTool = { vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
+const SLOTS = { marquee: ['mrect', 'moval', 'mrow', 'mcol'], lassos: ['lasso', 'plasso', 'mlasso'], objects: ['osel', 'qsel', 'wand', 'sbrush'], vector: ['pen', 'node'], draw: ['brush', 'line', 'width', 'shape'], grid: ['pencil', 'rect', 'fill'], frame: ['board', 'frame3d', 'crop'] };
+const slotTool = { marquee: 'mrect', lassos: 'lasso', objects: 'osel', vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board' };
 const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick and thin'], ['flat', 'Calligraphy nib']];       // which tool each grouped button currently shows
 
 // The Move tool taken automatically (a picture was placed, or a picture's row was clicked) remembers the drawing tool it
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
 // which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
 // artboards, 3D frames and shape layers are design mode's
-const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = ['text', 'board', 'frame3d', 'shapes', 'crop', 'bucket'];
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = [...SLOTS.marquee, ...SLOTS.lassos, ...SLOTS.objects, 'text', 'board', 'frame3d', 'shapes', 'crop', 'bucket'];
 defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
 defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
 defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });
@@ -461,6 +473,7 @@ function menuItems(name) {
       designing() && tfActive(selMedia()) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
     ],
+    select: () => selectMenuItems(),     // pixel selections (app-select.js)
     layer: () => layerMenuItems(),       // groups, masks, adjustment layers, merge, arrange, align (app-groups.js)
     view: () => [
       { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
