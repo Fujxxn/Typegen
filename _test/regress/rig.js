@@ -2388,7 +2388,7 @@
       const t0 = performance.now(), none = tiles.map(t => t.dataset.id).filter(id => !thumbMake(id));
       res.made = tiles.length - none.length; res.ms = Math.round(performance.now() - t0);
       need(!none.length, 'no preview for: ' + none.join(', '));
-      need(THUMB_FRAMES.get('array').sweep && THUMB_FRAMES.get('array').frames.length === 8 && THUMB_FRAMES.get('volume').frames.length === 8, 'Array or Volume does not sweep: ' + ['array', 'volume'].map(k => k + ' ' + (THUMB_FRAMES.get(k) ? THUMB_FRAMES.get(k).frames.length + (THUMB_FRAMES.get(k).sweep ? ' sweep' : '') : 'none')).join(', '));
+      need(THUMB_FRAMES.get('array').sweep && THUMB_FRAMES.get('array').frames.length === THUMB_N && THUMB_FRAMES.get('volume').frames.length === THUMB_N, 'Array or Volume does not sweep: ' + ['array', 'volume'].map(k => k + ' ' + (THUMB_FRAMES.get(k) ? THUMB_FRAMES.get(k).frames.length + (THUMB_FRAMES.get(k).sweep ? ' sweep' : '') : 'none')).join(', '));
       const card = () => document.querySelector('.stk-thumb'), pix = () => { const c = card().firstChild; return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
       const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]) > 40) n++; return n; };
       const tile = id => tiles.find(t => t.dataset.id === id);
