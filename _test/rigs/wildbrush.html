@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Wildstyle brush rig</title>
+<!-- The Wildstyle BRUSH through the real engine: each letter's stroke lines (TGWild.GLYPHS, leaned, a little hand wobble)
+     drawn as strokes with the Wildstyle preset, filled as the app fills ink (non-zero). Opens from file://.
+     ?w=WORD&seed=N&faces=outlined|solid&width=1.6&depth=1.6 -->
+<style>body { margin: 0; background: #fff; } canvas { display: block; }</style>
+<canvas id="cv"></canvas>
+<script>window.window = window;</script>
+<script src="../../outline-seeds.js"></script><script src="../../rib-seeds.js"></script><script src="../../sigil-seeds.js"></script>
+<script src="../../snap-brain-data.js"></script><script src="../../helpers.js"></script><script src="../../brushes.js"></script>
+<script src="../../geonodes.js"></script><script src="../../wildstyle.js"></script><script src="../../locks.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), word = (q.get('w') || 'NOSAK').toUpperCase(), seed = +(q.get('seed') || 3);
+  const BR = Locks.live(), brush = JSON.parse(JSON.stringify(TGWild.BRUSHES[0]));
+  const setP = (type, k, v) => { if (v != null) brush.nodes.find(n => n.type === type).params[k] = isNaN(+v) ? v : +v; };
+  setP('wildBlock', 'faces', q.get('faces')); setP('wildShards', 'width', q.get('width')); setP('wildBlock', 'depth', q.get('depth'));
+  const H = 6, w = 0.5, lean = 1.2, adv = 4.2;      // letter height, stroke width, slant, advance (units)
+  let x = 0, k = 0, contours = [];
+  const wob = () => (Math.sin(++k * 12.9898) * 43758.5453 % 1) * 0.12;
+  for (const ch of word) {
+    const g = TGWild.GLYPHS[ch]; if (!g) { x += adv * 0.6; continue; }
+    for (const line of g) {
+      const pts = line.map(([gx, gy]) => [x + gx * adv + (1 - gy) * lean + wob(), gy * H + wob()]);
+      const r = BR.run(brush, [{ pts, pr: pts.map(() => 1) }], w, seed + k);
+      contours.push(...r.contours);
+    }
+    x += adv * 0.78;
+  }
+  let b = [1e9, 1e9, -1e9, -1e9];
+  for (const c of contours) for (const s of c) { b[0] = Math.min(b[0], s[1]); b[1] = Math.min(b[1], s[2]); b[2] = Math.max(b[2], s[1]); b[3] = Math.max(b[3], s[2]); }
+  const W = 960, pad = 1, sc = W / (b[2] - b[0] + 2 * pad), cv = document.getElementById('cv');
+  cv.width = W; cv.height = Math.ceil((b[3] - b[1] + 2 * pad) * sc);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(sc, 0, 0, sc, (pad - b[0]) * sc, (pad - b[1]) * sc);
+  g.beginPath(); for (const c of contours) for (const s of c) s[0] === 'M' ? g.moveTo(s[1], s[2]) : g.lineTo(s[1], s[2]);
+  g.fillStyle = '#000'; g.fill('nonzero');
+  window.done = true;
+</script>

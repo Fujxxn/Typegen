@@ -2728,6 +2728,11 @@
         { id: 'Lw1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(200);
       need(typeof menuItems === 'function' && menuItems('file').some(i => i && /wildstyle/i.test(i.label)), 'File has no New wildstyle piece');
+      // the Wildstyle brush: in a new project's brush list, its nodes in the live engine, and a stroke drawn with it makes ink
+      need(T.font.brushes.some(b => b.id === 'wildstyle'), 'no Wildstyle brush in the brush list');
+      need(T.BR.NODE_DEFS.wildShards && T.BR.NODE_DEFS.wildBlock, 'the engine has no Wildstyle nodes');
+      { const wb = T.font.brushes.find(b => b.id === 'wildstyle'), r = T.BR.run(wb, [{ pts: [[0, 3], [1.5, 0.5], [3, 2.6], [4.6, 0.2]], pr: [1, 1, 1, 1] }], 0.5, 3);
+        res.brushPieces = r.contours.length; need(r.contours.length > 6, 'the Wildstyle brush drew ' + r.contours.length + ' pieces'); }
       const h0 = T.hist.length;
       newWildLayer('NOSAK'); await wait(60);
       const wl = () => T.font.design.layers.find(l => l.kind === 'wild');

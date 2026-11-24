@@ -54,7 +54,7 @@ function newFont() {
     metrics: { ascent: 12, descent: 4, cap: 10, xh: 7 },
     style: { shape: 'block', radius: 0, roundInner: true, cellScale: 0.86, width: 1, slant: 0, tracking: 0 },
     glyphs: {},
-    brushes: BR.defaultBrushes(),
+    brushes: BR.defaultBrushes().concat(wildBrushes()),      // (the Wildstyle brush lives in wildstyle.js, outside the lock-hashed engine)
     mode: 'design',                   // 'design' (the primary mode: a new project starts here), 'font' or 'lettering'
     piece: LT.newPiece(),             // the hand-drawn word of lettering mode
     design: newDesign(),              // design mode: one endless canvas of layers (app-design.js, app-layers.js, app-media.js)
@@ -102,7 +102,7 @@ function designInk() {
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 function serialize(embed) {
   Locks.lockAll(font);
-  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 40, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 41, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
@@ -190,6 +190,9 @@ function cleanPaths(arr) {
 // engine reads the brush against its own NODE_DEFS when it draws (Locks.brushFor: unknown nodes left out and bridged,
 // missing params defaulted by paramsOf). (BR.sanitizeBrush clamped, which redrew e.g. the Ribcage preset's outline line
 // 0.0065 as 0.01 after every load.)
+// The Wildstyle preset brush (wildstyle.js: its nodes are plugged into every engine by Locks' wire, like geonodes.js),
+// a fresh copy each time so a project never shares the table.
+function wildBrushes() { return typeof TGWild !== 'undefined' && TGWild.BRUSHES ? JSON.parse(JSON.stringify(TGWild.BRUSHES)) : []; }
 function rawBrush(b) {
   if (!b || typeof b.id !== 'string' || !Array.isArray(b.nodes) || !Array.isArray(b.links)) return null;
   const nodes = [];
@@ -475,6 +478,7 @@ function deserialize(str) {
       const b = BR.defaultBrushes().find(x => x.id === 'dotmatrix');
       if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
     }
+    if (!(o.brushVersion >= 41)) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);      // the Wildstyle preset arrived in 41 (add-only)
   }
   f.forksApplied = Locks.cleanApplied(o.forksApplied);
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)

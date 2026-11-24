@@ -22,7 +22,7 @@
      3. draw(ctx, ops, m) / svg(ops, opts) put the ops on a 2D canvas or into an SVG string.
 
    No DOM. Seeded: the same text, seed and options always give the same piece. Test: node --test _test/wildstyle.test.js */
-(function (root) {
+function TGWildFactory() {
   'use strict';
 
   /* ---------------- small maths ---------------- */
@@ -508,7 +508,123 @@
       + (defs.length ? `<defs>${defs.join('')}</defs>` : '') + (background ? `<rect x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" fill="${background}"/>` : '') + body.join('') + '</svg>';
   }
 
-  const api = { build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  root.TGWild = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+
+  /* ---------------- brush nodes: the Wildstyle brush ---------------- */
+  // The same shard and block, as brush nodes for Typegen's engine (plugged in by install(engine), like geonodes.js:
+  // brushes.js is lock-hashed, so these only ADD node types an engine lacks and every locked look stays as it was).
+  // The engine runs a brush on one stroke at a time and draws its shape in one colour: a line is { pts, pr }, a shape
+  // { contours, blobs }, a contour [['M', x, y], ['L', x, y]...], clockwise = ink. Sizes are in stroke widths (w).
+  //   Wildstyle shards (path → shape): every straight run of the line (put Simplify before it) becomes a shard: a belly
+  //     bowed out on one side, free ends run to a point or cut like a knife, joints overlapped, now and then a hook.
+  //   Wildstyle block (shape → shape): the 3D block under the shards, swept along one direction; outlined (the faces'
+  //     edges as thin lines, white inside: the ink treatment) or solid, with barcode hatching on its faces.
+  const nnum = (def, min, max, step) => ({ def, min, max, step }), nopt = (def, options) => ({ def, options });
+  const cw = P => (area(P) > 0 ? P : P.slice().reverse());      // clockwise on the page (y down, positive area): ink
+  const toContour = P => P.map((c, k) => [k ? 'L' : 'M', c[0], c[1]]);
+  const flatContour = c => { const out = []; let cur = [0, 0];
+    for (const g of c) {
+      if (g[0] === 'M' || g[0] === 'L') { cur = [g[1], g[2]]; out.push(cur); }
+      else if (g[0] === 'Q') { for (let k = 1; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push([u * u * cur[0] + 2 * u * t * g[1] + t * t * g[3], u * u * cur[1] + 2 * u * t * g[2] + t * t * g[4]]); } cur = [g[3], g[4]]; }
+      else if (g[0] === 'C') { for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; out.push([u * u * u * cur[0] + 3 * u * u * t * g[1] + 3 * u * t * t * g[3] + t * t * t * g[5], u * u * u * cur[1] + 3 * u * u * t * g[2] + 3 * u * t * t * g[4] + t * t * t * g[6]]); } cur = [g[5], g[6]]; }
+    }
+    if (out.length > 1 && len(sub(out[0], out[out.length - 1])) < 1e-9) out.pop();
+    return out; };
+  const bar = (a, b, t) => { const u = unit(sub(b, a)), n = mul([-u[1], u[0]], t / 2), e = mul(u, t / 2); return [sub(sub(a, e), n), add(sub(b, mul(e, -1)), mul(n, -1)), add(add(b, e), n), add(sub(a, e), n)]; };      // a line as a thin box, square ends
+  const seedOf = (seed, i) => (Math.floor(Math.abs(+seed || 0) * 9973) ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+
+  const NODE_DEFS = {
+    wildShards: {
+      name: 'Wildstyle shards', in: 'path', out: 'shape',
+      hint: 'Every straight run of the line becomes a wildstyle shard: one side bowed out, free ends run to a point or cut like a knife, joints overlapped, a hook now and then (put Simplify before it)',
+      params: { width: nnum(1.6, 0.3, 5, 0.05), spikes: nnum(2.2, 0, 8, 0.1), belly: nnum(0.7, 0, 1, 0.05), barbs: nnum(0.22, 0, 1, 0.05) },
+      fn: (paths, p, w, seed) => {
+        const contours = [];
+        paths.forEach((q, li) => {
+          if (!q || !q.pts || q.pts.length < 2) return;
+          const pts = q.pts, n = pts.length;
+          for (let i = 0; i < n - 1; i++) {
+            const P = pts[i], Q = pts[i + 1];
+            if (len(sub(Q, P)) < 1e-6) continue;
+            const r = rng(seedOf(seed, li * 4099 + i)), first = i === 0, last = i === n - 2;
+            const pr = (((q.pr && q.pr[i]) || 1) + ((q.pr && q.pr[i + 1]) || 1)) / 2;
+            const h = w / 2 * p.width * Math.max(0.3, pr || 1), hs = h * (first ? range(r, 0.55, 1) : 1), he = h * (last ? range(r, 0.55, 1) : range(r, 0.85, 1.05));
+            const free = () => ({ kind: r() < 0.6 ? 'point' : 'slash', ext: w * p.spikes * range(r, 0.5, 1.2) });
+            const join = hh => ({ kind: 'slash', ext: hh * 1.0 });
+            const bl = r() < p.belly ? { t: range(r, 0.3, 0.7), k: range(r, 1.2, 1.7), side: r() < 0.5 ? 1 : -1 } : null;
+            const b = shard(P, Q, hs, he, first ? free() : join(hs), last ? free() : join(he), bl, r);
+            contours.push(toContour(cw(b.poly)));
+            for (const [isFree, C, dir, hh] of [[first, P, -1, hs], [last, Q, 1, he]]) {      // a hook out of one side, pointing back
+              if (!isFree || r() > p.barbs) continue;
+              const sd = r() < 0.5 ? 1 : -1, base = sub(C, mul(b.u, dir * hh * 1.6)), side = mul(b.n, sd * hh);
+              contours.push(toContour(cw([add(base, mul(side, 0.5)), add(add(base, mul(side, 2.2)), mul(b.u, -dir * hh * 2.6)), add(add(base, mul(side, 0.5)), mul(b.u, dir * hh * 2.2))])));
+            }
+          }
+        });
+        return { contours, blobs: [] };
+      },
+    },
+    wildBlock: {
+      name: 'Wildstyle block', in: 'shape', out: 'shape',
+      hint: 'The 3D block under the shards, pushed out along one direction: outlined (only its edges, white inside) or solid, with barcode hatching on its faces',
+      params: { depth: nnum(1.6, 0, 8, 0.05), angle: nnum(108, 0, 360, 5), faces: nopt('outlined', ['outlined', 'solid']), line: nnum(0.1, 0.02, 0.6, 0.01), hatch: nnum(0.35, 0, 1, 0.05) },
+      fn: (s, p, w, seed) => {
+        const a = p.angle * Math.PI / 180, d = [Math.cos(a) * p.depth * w, Math.sin(a) * p.depth * w], t = Math.max(0.001, p.line * w);
+        const front = (s.contours || []).map(flatContour).filter(P => P.length >= 3 && area(P) > 0);      // the ink pieces (holes pass through)
+        const out = [];
+        front.forEach((P, pi) => {
+          const sides = [];
+          for (let i = 0; i < P.length; i++) {
+            const A = P[i], B = P[(i + 1) % P.length], e = sub(B, A), nrm = [e[1], -e[0]];      // outward on a clockwise piece (y down)
+            if (nrm[0] * d[0] + nrm[1] * d[1] > 1e-12 && len(e) > 1e-9) sides.push({ i, A, B });
+          }
+          if (p.faces === 'solid') { for (const f of sides) out.push(toContour(cw([f.A, f.B, add(f.B, d), add(f.A, d)]))); }
+          else {
+            const on = new Set(sides.map(f => f.i));
+            for (const f of sides) {
+              out.push(toContour(cw(bar(add(f.A, d), add(f.B, d), t))));                                    // the back edge
+              if (!on.has((f.i - 1 + P.length) % P.length)) out.push(toContour(cw(bar(f.A, add(f.A, d), t))));      // an upright where the run starts
+              if (!on.has((f.i + 1) % P.length)) out.push(toContour(cw(bar(f.B, add(f.B, d), t))));                // and where it stops
+            }
+          }
+          const r = rng(seedOf(seed, 7919 + pi));
+          for (const f of sides) {                                                                           // barcode hatching
+            const L = len(sub(f.B, f.A));
+            if (L < w * 0.8 || r() > p.hatch) continue;
+            let u = range(r, 0.1, 0.6);
+            for (let k = 0, n = Math.round(range(r, 5, 14)); k < n && u < 0.95; k++) {
+              const c = lerp(f.A, f.B, u);
+              out.push(toContour(cw(bar(c, add(c, mul(d, range(r, 0.8, 1))), t * 0.6))));
+              u += range(r, 0.09, 0.22) * w / L;
+            }
+          }
+        });
+        return { ...s, contours: out.concat(s.contours || []) };      // (the block first, the shards over it)
+      },
+    },
+  };
+  const NODE_MENU = [['Draw the line', ['wildShards']], ['Shape effects', ['wildBlock']]];
+  // Plug the nodes into an engine (a TGBrush instance): only types it lacks are added. Safe to call more than once.
+  function install(e) {
+    if (!e || !e.NODE_DEFS || e.__wildNodes) return e;
+    for (const k in NODE_DEFS) if (!Object.prototype.hasOwnProperty.call(e.NODE_DEFS, k)) e.NODE_DEFS[k] = NODE_DEFS[k];
+    if (Array.isArray(e.NODE_MENU)) for (const [g, types] of NODE_MENU) {
+      let row = e.NODE_MENU.find(x => x[0] === g);
+      if (!row) e.NODE_MENU.push(row = [g, []]);
+      for (const ty of types) if (!row[1].includes(ty) && e.NODE_DEFS[ty] === NODE_DEFS[ty]) row[1].push(ty);
+    }
+    try { Object.defineProperty(e, '__wildNodes', { value: true }); } catch (x) { /* a frozen engine object */ }
+    return e;
+  }
+  // The Wildstyle preset: the line simplified into straight runs, each run a shard, the block under them.
+  const BN = (id, type, x, y, params) => ({ id, type, x, y, params: params || {} }), BL = (from, to) => ({ from, to });
+  const BRUSHES = [{
+    id: 'wildstyle', name: 'Wildstyle',
+    note: 'Wildstyle graffiti: draw each letter as a few straight bars; every bar becomes a shard with a pointed or knife-cut end, and the block is pushed out under them. Simplify: how straight the runs are. Wildstyle shards: width, spikes (how far a free end runs out), belly, hooks. Wildstyle block: depth, angle, outlined or solid, hatching.',
+    nodes: [BN('n1', 'stroke', 20, 110), BN('n2', 'simplify', 200, 110, { detail: 1.4 }), BN('n3', 'wildShards', 380, 90), BN('n4', 'wildBlock', 560, 90), BN('n5', 'output', 740, 110)],
+    links: [BL('n1', 'n2'), BL('n2', 'n3'), BL('n3', 'n4'), BL('n4', 'n5')],
+  }];
+
+  return { build, paint, draw, svg, stage, STAGES, PIPELINE, PASSES, PASS_ORDER, PALETTES, GLYPHS, faces, silhouette, NODE_DEFS, NODE_MENU, install, BRUSHES };
+}
+if (typeof window !== 'undefined') window.TGWild = TGWildFactory();
+if (typeof module === 'object' && module.exports) { module.exports = TGWildFactory(); module.exports.factory = TGWildFactory; }

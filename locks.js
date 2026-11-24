@@ -116,11 +116,12 @@ window.TGLocks = function () {
   let BUILDS = 0;                     // engine instances built from source (Locks.builds(): the perf check counts them)
   // Ribcage on the graphics card (rib-gpu.js): every engine that has the setter gets the field provider, the live one
   // and frozen ones alike. An engine from before the setter has none and draws on the CPU as it always did.
-  // Geometry nodes (geonodes.js) are plugged into every engine here too: they only add node types an engine lacks, so
+  // Geometry nodes (geonodes.js) and the Wildstyle brush's nodes (wildstyle.js) are plugged into every engine here too: they only add node types an engine lacks, so
   // what an engine already draws never changes.
   const wire = e => {
     try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ }
     try { if (e && typeof window !== 'undefined' && window.TGGeoNodes) window.TGGeoNodes.install(e); } catch (x) { /* the engine's own nodes still draw */ }
+    try { if (e && typeof window !== 'undefined' && window.TGWild) window.TGWild.install(e); } catch (x) { /* the Wildstyle brush's nodes (wildstyle.js) are missing: it draws nothing */ }
     return e;
   };
   function build(spec) {

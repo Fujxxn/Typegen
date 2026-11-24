@@ -20,8 +20,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
 | `brushes.js` | 9527 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
+| `wildstyle.js` | 630 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
-| `locks.js` | 758 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
+| `locks.js` | 759 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 640 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
@@ -51,9 +52,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `layerfx-gpu.js` | 346 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
 | `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
-| `wildstyle.js` | 514 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
-| `app.js` | 1019 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1023 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-pointer.js` | 740 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 804 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
@@ -65,7 +65,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-prefs.js` | 343 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 634 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
 | `app-hud.js` | 973 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
-| `app-pvwork.js` | 219 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
+| `app-pvwork.js` | 221 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1158 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 405 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 771 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
@@ -174,6 +174,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 476–489  Draw the line: line in, shape out  _(14 lines)_
   - 490–616  Shape effects: shape in, shape out  _(127 lines)_
 
+### wildstyle.js
+
+  - 28–52  small maths  _(25 lines)_
+  - 53–96  letters as stroke lines  _(44 lines)_
+  - 97–378  stages: each adds one part of the piece  _(282 lines)_
+  - 379–388  palettes: one colour per role  _(10 lines)_
+  - 389–458  passes: piece + palette → draw ops  _(70 lines)_
+  - 459–511  output: canvas and SVG  _(53 lines)_
+  - 512–630  brush nodes: the Wildstyle brush  _(119 lines)_
+
 ### rib-gpu.js
 
   - 382–503  the context  _(122 lines)_
@@ -181,12 +191,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### locks.js
 
-  - 141–231  lock keys  _(91 lines)_
-  - 232–361  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
-  - 362–531  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
-  - 532–594  the lock table  _(63 lines)_
-  - 595–664  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
-  - 665–758  project files  _(94 lines)_
+  - 142–232  lock keys  _(91 lines)_
+  - 233–362  snapshot store: memory (sync) + IndexedDB (async)  _(130 lines)_
+  - 363–532  drawing: each stroke with the engine its lock key resolves to (Task 10)  _(170 lines)_
+  - 533–595  the lock table  _(63 lines)_
+  - 596–665  disk mirror (autoupdate.py's endpoint)  _(70 lines)_
+  - 666–759  project files  _(94 lines)_
 
 ### cam3d.js
 
@@ -354,27 +364,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 12–47  layouts  _(36 lines)_
 - 48–225  reading a picture  _(178 lines)_
 
-### wildstyle.js
-
-  - 28–52  small maths  _(25 lines)_
-  - 53–96  letters as stroke lines  _(44 lines)_
-  - 97–378  stages: each adds one part of the piece  _(282 lines)_
-  - 379–388  palettes: one colour per role  _(10 lines)_
-  - 389–458  passes: piece + palette → draw ops  _(70 lines)_
-  - 459–514  output: canvas and SVG  _(56 lines)_
-
 ### app-modes.js
 
 - 1–79  the mode registry  _(79 lines)_
 
 ### app.js
 
-- 49–561  state  _(513 lines)_
-- 562–610  history & persistence  _(49 lines)_
-- 611–929  geometry: glyph -> contours  _(319 lines)_
-  - 716–929  vector outlines: paths of nodes with bezier handles  _(214 lines)_
-- 930–1019  change notifications  _(90 lines)_
-  - 932–1019  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–565  state  _(517 lines)_
+- 566–614  history & persistence  _(49 lines)_
+- 615–933  geometry: glyph -> contours  _(319 lines)_
+  - 720–933  vector outlines: paths of nodes with bezier handles  _(214 lines)_
+- 934–1023  change notifications  _(90 lines)_
+  - 936–1023  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -485,8 +486,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pvwork.js
 
-- 23–79  the worker's side (this function's text is the worker)  _(57 lines)_
-- 80–219  the page's side  _(140 lines)_
+- 23–80  the worker's side (this function's text is the worker)  _(58 lines)_
+- 81–221  the page's side  _(141 lines)_
 
 ### app-design.js
 
