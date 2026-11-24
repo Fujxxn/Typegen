@@ -71,17 +71,23 @@ const pickCurrent = () => selMedia() || (designSel ? null : designInk());
 // Auto-select for the tools that change what is already there, as Photoshop's Move tool does with Auto-Select: Layer
 // (the topmost layer with a pixel under the pointer becomes the current one). A press with the Eraser on a drawing or a
 // picture, or with Edit points / Thickness on a drawing, takes that layer first, so the tool works on what was pressed.
-// The current layer stays when its own pixels are there too (it can be worked on under others); locked layers and
-// empty canvas change nothing. Called before any tool sees the press (app-retouch.js's pointer-down).
+// A layer above the current one always wins; one below it only where the current layer is not (off a drawing's ink,
+// outside a picture's box: so a hole just rubbed in a picture does not hand the Eraser to what shows through it).
+// Locked layers and empty canvas change nothing. Called before any tool sees the press (app-retouch.js's pointer-down).
+// While a picture is being rubbed, a press on another layer keeps what was rubbed and carries on there (rubHop,
+// app-retouch.js). true: the press is taken.
 const AUTO_SELECT = { eraser: ['ink', 'media'], node: ['ink'], width: ['ink'] };
 function toolAutoSelect(e) {
   const kinds = AUTO_SELECT[tool];
   if (!kinds || !designing() || e.target !== cv || e.button !== 0 || spaceDown || zoomKey) return;
-  if ((typeof RT !== 'undefined' && RT) || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return;
+  const rub = typeof RT !== 'undefined' && RT && RT.mode === 'rub' && tool === 'eraser' ? RT : null;
+  if ((typeof RT !== 'undefined' && RT && !rub) || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return;
   const ok = l => !l.locked && kinds.includes(l.kind) && (l.kind !== 'media' || MEDIA.get(l.media.id)?.type === 'image');
-  const stack = pickStack(gpos(e)).filter(ok);
-  if (!stack.length || stack.includes(pickCurrent())) return;
-  selectLayer(stack[0].id);
+  const p = gpos(e), stack = pickStack(p).filter(ok), top = stack[0], cur = rub ? rub.layer : pickCurrent(), ls = font.design.layers;
+  if (!top || top === cur) return;
+  if (cur && ls.indexOf(top) < ls.indexOf(cur) && (stack.includes(cur) || (isBox(cur) && ok(cur) && inOutline(cur, p.x, p.y)))) return;
+  if (rub) { rubHop(top, e); return true; }
+  selectLayer(top.id);
 }
 let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
 // which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)

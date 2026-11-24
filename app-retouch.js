@@ -68,6 +68,13 @@ function rtCall(m, transfer = []) {
 /* ---------------- shared: starting, ending, keeping ---------------- */
 const rtCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const rtCtx = c => c.getContext('2d', { willReadFrequently: true });
+// the working copy as it is before a stroke (for its undo, and what the stamp copies from): one canvas per step, used
+// again by every stroke, so a press on a big photo does not wait for a new full-size canvas
+function rtSnap(st) {
+  const c = st.snapKept || (st.snapKept = rtCanvas(st.W, st.H)), g = c.getContext('2d');
+  g.globalCompositeOperation = 'copy'; g.drawImage(st.work, 0, 0); g.globalCompositeOperation = 'source-over';
+  return c;
+}
 // the picture file of a layer, ready, as { m, img, W, H }; null (with a note) when it can't be retouched
 function rtPicture(l) {
   const m = MEDIA.get(l.media.id);
@@ -163,7 +170,7 @@ function rtBar() {
     : st.mode === 'heal' ? (st.src ? 'Paint: blends in when you let go · Alt+click: copy from elsewhere' : 'Alt+click where to copy from')
     : st.mode === 'spot' ? 'Paint over a spot: healed when you let go · [ ] size'
     : st.mode === 'fill' ? 'Paint what should go · Alt paints back · Enter fills it'
-    : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] size'
+    : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] size · kept when you move on'
     : painted ? 'Drag the painted part to move it · Alt paints back' : 'Paint round what to move, then drag it';
   const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; rtBar(); draw(); }, st.mode === m, st.busy));
   const extra = (st.mode === 'stamp' || st.mode === 'heal') ? [btn('align', 'Aligned: the source follows each stroke (off: every stroke starts from the source again)', () => { st.aligned = !st.aligned; st.offset = null; rtBar(); }, st.aligned, st.busy)]
@@ -544,7 +551,7 @@ const retouchFrame = l => (RT && RT.layer === l && RT.work ? RT.work : null);
 function retouchOverlay() {
   const st = RT;
   if (!st) return;
-  if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) { setTimeout(() => { if (RT === st) rtEnd(); }); return; }
+  if (!font.design.layers.includes(st.layer) || currentLayer() !== st.layer || (typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) { setTimeout(() => { if (RT === st) rubLeave(st); }); return; }
   ctx.save();
   if (st.mode === 'crop') cropOverlay(st);
   else if (RT_PAINT_MODES.includes(st.mode)) paintOverlay(st);
@@ -616,12 +623,39 @@ function cropOverlay(st) {
 /* ---------------- the Eraser and Crop tools on a picture ---------------- */
 // The toolbar's Eraser (E) on a picture rubs it to see-through: the first press starts the retouch step in its Eraser
 // mode. The Crop tool (C, design mode) puts the crop frame on the selected picture, or on the one clicked; when the crop
-// is kept or cancelled the Move tool comes back.
+// is kept or cancelled the Move tool comes back. Which layer a press means is worked out in app-pick.js (toolAutoSelect, there).
 const rtToolPic = l => (l && l.kind === 'media' && l.visible !== false && !l.locked && rtImage(l) ? l : null);
 function rubWanted(e) {
   if (RT || e.target !== cv || e.button !== 0 || spaceDown || !designing() || tool !== 'eraser') return false;
   if ((typeof ERASE !== 'undefined' && ERASE) || (typeof SEL !== 'undefined' && SEL)) return false;
-  return !!rtToolPic(currentLayer());
+  const l = rtToolPic(currentLayer()), p = gpos(e);
+  return !!l && inOutline(l, p.x, p.y);      // (a press off the picture is not a rub of it)
+}
+// The Eraser needs no Done: what was rubbed is kept when the work moves on (another layer, another tool). Other steps
+// end as before, keeping nothing.
+function rubLeave(st) {
+  if (st.busy) return;
+  if (st.mode === 'rub' && st.edits && font.design.layers.includes(st.layer)) rtKeep(st, st.work, 'erased', true); else rtEnd();
+}
+// rubbing one picture, the Eraser pressed on another layer's pixels: the first is kept, the pressed one becomes the
+// current layer, and a picture takes the press's dab
+async function rubHop(l, e) {
+  const st = RT, at = { clientX: e.clientX, clientY: e.clientY }, alt = e.altKey;
+  if (!st) return;
+  for (let i = 0; st.busy && RT === st && i < 300; i++) await new Promise(r => setTimeout(r, 30));      // (it is being kept already: after that)
+  if (RT === st) {
+    if (st.busy) return;
+    if (st.edits) { if (!await rtKeep(st, st.work, 'erased', true)) return; } else rtEnd();
+  }
+  if (RT || tool !== 'eraser' || !designing() || !font.design.layers.includes(l) || l.locked) return;
+  selectLayer(l.id);
+  if (l.kind !== 'media') return;
+  rtStart(l, 'rub');
+  const n = RT;
+  if (!n || n.layer !== l || alt) return;
+  const p = rtPx(n, at), snap = rtSnap(n);
+  n.stroke = { snap, rub: true, from: null, hard: n.rubHard ? 0.92 : 0.35, off: [0, 0], r: rtRadius(n), last: [p.X, p.Y], dabs: [], box: [Infinity, Infinity, -Infinity, -Infinity] };
+  stampDab(n, p.X, p.Y); stampEnd(n); rtBar(); draw();
 }
 function cropToolStart(l) { cropStart(l); if (RT && RT.mode === 'crop' && RT.layer === l) RT.viaTool = true; }
 function cropToolBack(st) { if (st && st.mode === 'crop' && tool === 'crop') setTool('move'); }
@@ -629,6 +663,7 @@ function cropToolBack(st) { if (st && st.mode === 'crop' && tool === 'crop') set
 function rtToolChanged(t) {
   if (t === 'crop') { const l = rtToolPic(currentLayer()); if (l && !(RT && RT.mode === 'crop')) cropToolStart(l); return; }
   if (RT && RT.mode === 'crop' && RT.viaTool && !RT.busy) rtEnd();
+  else if (RT && RT.mode === 'rub' && t !== 'eraser' && t !== 'hand') rubLeave(RT);      // (another tool: what was rubbed is kept)
 }
 // a press with the Crop tool and no crop on: the picture under it gets the frame. true: the press is taken
 function cropToolDown(e) {
@@ -651,7 +686,7 @@ addEventListener('dblclick', e => {
 
 /* ---------------- pointer and keys ---------------- */
 addEventListener('pointerdown', e => {
-  toolAutoSelect(e);                    // the Eraser, Edit points or Thickness pressed on another layer's pixels: that layer first (app-pick.js)
+  if (toolAutoSelect(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }      // the Eraser, Edit points or Thickness pressed on another layer's pixels: that layer first (app-pick.js)
   if (cropToolDown(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
   if (rubWanted(e)) rtStart(currentLayer(), 'rub');
   const st = RT;
@@ -666,7 +701,7 @@ addEventListener('pointerdown', e => {
   }
   const inPic = p.u >= 0 && p.u <= 1 && p.v >= 0 && p.v <= 1;
   if (st.mode === 'rub') {               // Alt paints the picture back from the file it started as
-    const snap = rtCanvas(st.W, st.H); snap.getContext('2d').drawImage(st.work, 0, 0);
+    const snap = rtSnap(st);
     st.stroke = { snap, rub: !e.altKey, from: e.altKey ? st.img : null, hard: st.rubHard ? 0.92 : 0.35, off: [0, 0], r: rtRadius(st), last: [p.X, p.Y], dabs: [], box: [Infinity, Infinity, -Infinity, -Infinity] };
     stampDab(st, p.X, p.Y); draw();
     return;
@@ -675,7 +710,7 @@ addEventListener('pointerdown', e => {
     if (e.altKey) { if (inPic) { st.src = { X: p.X, Y: p.Y }; st.offset = null; rtBar(); draw(); } return; }
     if (!st.src) { toast('Alt+click where to copy from first'); return; }
     if (!st.offset || !st.aligned) st.offset = [st.src.X - p.X, st.src.Y - p.Y];
-    const snap = rtCanvas(st.W, st.H); snap.getContext('2d').drawImage(st.work, 0, 0);
+    const snap = rtSnap(st);
     st.stroke = { snap, off: st.offset.slice(), r: rtRadius(st), last: [p.X, p.Y], dabs: [], box: [Infinity, Infinity, -Infinity, -Infinity] };
     stampDab(st, p.X, p.Y); draw();
     return;
@@ -710,7 +745,7 @@ addEventListener('pointermove', e => {
     const h = cropHit(st, st.hover[0], st.hover[1]);
     cv.style.cursor = h === 'move' ? 'move' : h ? ({ n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' }[h] + '-resize') : 'crosshair';
   }
-  draw();
+  drawSoon();                           // (one paint a frame, however many moves the mouse sends)
 }, true);
 addEventListener('pointerup', e => {
   const st = RT;

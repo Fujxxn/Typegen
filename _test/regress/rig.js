@@ -6334,9 +6334,11 @@
       // the Eraser tool on a picture: rubs it to see-through, Ctrl Z, Alt paints back, Enter keeps a new file
       // (auto-select, app-pick.js: with the drawing layer current, a press on the picture's pixels takes the picture;
       // with the picture current, a press on a drawing's stroke takes the drawing and rubs the stroke out)
+      for (const q of T.design.layers.filter(q => q.kind === 'media' && q !== l)) T.design.layers.splice(T.design.layers.indexOf(q), 1);      // (a first run after a code change can leave a stray copy of the first picture on top)
       const inkL = T.design.layers.find(x => x.kind === 'ink');
       inkL.strokes.push({ pts: [l.x, l.y - 0.3 * l.h, l.x + l.w, l.y - 0.3 * l.h], w: 0.1 * l.h }); designCache.delete(inkL);
       T.setTool('eraser'); T.selectLayer(l.id); T.refresh(); await wait(150);
+      await until(() => { if (!layerBox(inkL)) designCache.delete(inkL); pickMemo = null; const [cx, cy] = scr(l, 0.5, -0.3); return !!layerBox(inkL) && pickStack(gpos({ clientX: cx, clientY: cy })).includes(inkL); }, 15000, 'the test stroke was never drawn');      // (the brush engine may still be loading)
       pe('pointerdown', scr(l, 0.5, -0.3)); pe('pointerup', scr(l, 0.5, -0.3));
       need(!RT && currentLayer() === inkL, 'the Eraser on a stroke did not take its drawing layer: ' + currentLayer().name);
       need(!inkL.strokes.length, 'the Eraser did not rub the pressed stroke out');
@@ -6361,6 +6363,36 @@
       stroke(l, [0.45, 0.5], [0.55, 0.5], true);
       need(pxOf(RT.work, 0.5, 0.5)[3] > 215, 'Alt did not paint the picture back: alpha ' + pxOf(RT.work, 0.5, 0.5)[3]);
       need(pxOf(RT.work, 0.32, 0.5)[3] < 40, 'Alt painted back more than its stroke');
+      // no Done needed: a press on another picture keeps the first and carries on there; another tool keeps that one too
+      const idh = l.media.id;
+      await T.addMediaFiles([await mkPic()], [l.x + 4 * l.w, l.y]);
+      const l2 = T.design.layers.find(x => x.kind === 'media' && x !== l);
+      T.mediaFrame(l2);
+      await until(() => T.MEDIA.get(l2.media.id)?.status === 'ready', 15000, 'the second picture did not load');
+      T.setTool('eraser'); T.selectLayer(l.id); T.refresh(); await wait(150);
+      pe('pointerdown', scr(l2, 0.5, 0.5)); pe('pointerup', scr(l2, 0.5, 0.5));
+      await until(() => RT && RT.layer === l2, 15000, 'the Eraser did not hop to the picture pressed');
+      need(l.media.id !== idh && / erased\.png$/.test(l.media.name), 'the first picture was not kept on the hop: ' + l.media.name);
+      need(currentLayer() === l2 && pxOf(RT.work, 0.5, 0.5)[3] < 40, 'the press did not rub the second picture: alpha ' + pxOf(RT.work, 0.5, 0.5)[3]);
+      const id2 = l2.media.id;
+      T.setTool('move');
+      await until(() => !RT && l2.media.id !== id2, 15000, 'another tool did not keep what was rubbed');
+      // a picture above the current one wins the press; a hole rubbed in the current one does not hand over to what is below
+      Object.assign(l2, { x: l.x + l.w * 0.6, y: l.y + l.h * 0.6, w: l.w * 0.3, h: l.h * 0.3 });
+      T.design.layers.splice(T.design.layers.indexOf(l2), 1); T.design.layers.push(l2);
+      T.setTool('eraser'); T.selectLayer(l.id); T.refresh(); await wait(150);
+      pe('pointerdown', scr(l2, 0.5, 0.5)); pe('pointerup', scr(l2, 0.5, 0.5));
+      need(RT && RT.layer === l2 && currentLayer() === l2, 'the Eraser on a picture above the current one did not take it');
+      key('Escape');
+      T.design.layers.splice(T.design.layers.indexOf(l2), 1); T.design.layers.unshift(l2);
+      T.selectLayer(l.id); T.refresh(); await wait(150);
+      pe('pointerdown', scr(l, 0.5, 0.5)); pe('pointerup', scr(l, 0.5, 0.5));      // (the middle of l was rubbed out above: a hole)
+      need(RT && RT.layer === l, 'a press in the current picture\'s hole handed the Eraser to a layer below');
+      key('Escape');
+      T.design.layers.splice(T.design.layers.indexOf(l2), 1); T.selectLayer(l.id); T.refresh(); await wait(100);
+      T.setTool('eraser');
+      stroke(l, [0.3, 0.2], [0.7, 0.2]);
+      need(RT && RT.mode === 'rub' && RT.layer === l, 'the Eraser did not start again');
       const idr = l.media.id;
       key('Enter');
       await until(() => !RT && l.media.id !== idr, 15000, 'the Eraser kept nothing');
