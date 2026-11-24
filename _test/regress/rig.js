@@ -5619,6 +5619,66 @@
       need(Math.abs(p2.behind.far - 0.75) < 1e-9 && !(p2.mask && p2.mask.parts.length), 'the sign\'s sliders edited the wrong band');
       btn('OK').click(); await wait(30);
       res.ok = true;
+    } else if (scene === 'depthmodel') {
+      // 3D Model (app-depthmesh.js, depthmesh.js): Layer Style › Depth Map › 3D Model on a picture. A cut-out starts as a full
+      // object (Back: Mirrored), closed, with its own opaque texture; a whole photo starts open. Sliders change the model; Back
+      // Flat closes it and Split goes; Put in a new 3D frame: one undo step, the model with its picture, kept by a save; .glb has
+      // the picture, .obj UVs, .stl its triangles; Shift A › Depth Model adds one inside a 3D frame.
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('depthmodel: ' + msg); };
+      const pic = (w, h, label, cut) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#b0502a'; if (cut) { g.beginPath(); g.arc(w / 2, h / 2, h * 0.35, 0, 7); g.fill(); } else g.fillRect(0, 0, w, h); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      const dlg = $('#fxDlg'), pane = () => dlg.querySelector('.fxdlg-pane');
+      const rowOf = name => [...dlg.querySelectorAll('.fxdlg-row')].find(x => x.querySelector('.fxdlg-name').textContent === name);
+      const open = async l => { T.openFx({ kind: 'layer', layer: l }); await wait(50); need(rowOf('3D Model'), 'no 3D Model row'); rowOf('3D Model').querySelector('.fxdlg-name').click(); await until(() => pane().querySelector('canvas'), 15000, 'no preview: ' + pane().textContent); };
+      const slide = (title, v) => { const x = [...pane().querySelectorAll('input[type=range]')].find(q => q.title === title); need(x, 'no slider ' + title); x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); };
+      await T.addMediaFiles([await pic(800, 600, 'Ball', true)], [0, 0]);
+      const l = T.design.layers.find(x => x.kind === 'media');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+      const h0 = hist.length, n0 = T.design.layers.length;
+      await open(l);
+      const back = () => pane().querySelector('select');
+      need(back().value === 'mirror', 'a cut-out does not start mirrored: ' + back().value);
+      const m0 = dmBuild(l), c0 = TGDepthMesh.check(m0);
+      need(c0.open === 0 && c0.volume > 0, 'the full object is not closed: ' + JSON.stringify(c0));
+      slide('Thickness', 190); await wait(30);
+      need(TGDepthMesh.check(dmBuild(l)).volume > c0.volume * 1.3, 'Thickness did not thicken it');
+      need(![...pane().querySelectorAll('input[type=range]')].some(q => q.title === 'Split at depth jumps'), 'Split shown on a closed model');
+      const px = dmTexCanvas(l).getContext('2d').getImageData(0, 0, 1, 1).data;
+      need(px[3] === 255, 'the texture is see-through');
+      back().value = 'flat'; back().dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+      need(TGDepthMesh.check(dmBuild(l)).open === 0 && [...pane().querySelectorAll('input[type=range]')].some(q => q.title === 'Back thickness'), 'Flat back is not closed or has no thickness');
+      back().value = 'mirror'; back().dispatchEvent(new Event('change', { bubbles: true })); await wait(60);
+      const glb = await dmExport(l, 'glb'), dv = new DataView(glb), doc = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, dv.getUint32(12, true))));
+      need(doc.images && doc.images.length === 1 && doc.meshes[0].primitives[0].attributes.TEXCOORD_0 >= 0, 'the .glb has no picture');
+      need(/^vt /m.test(await dmExport(l, 'obj')), 'the .obj has no UVs');
+      const stl = await dmExport(l, 'stl');
+      need(new DataView(stl).getUint32(80, true) === dmBuild(l).idx.length / 3, 'the .stl misses triangles');
+      const F = await dmToFrame(l); await wait(50);
+      need(F && font.design.layers.includes(F) && F.scene.objects.length === 1, 'no 3D frame');
+      need(hist.length === h0 + 1, 'the 3D frame is not one undo step: ' + (hist.length - h0));
+      need(!dlg.classList.contains('open') || !fxWin, 'the window stayed open');
+      const sc = f3dClean(JSON.parse(JSON.stringify(F.scene))), o = sc.objects[0];
+      need(o && o.image && o.mesh.uv && o.mesh.uv.length * 3 === o.mesh.pos.length * 2, 'the model lost its picture in a save');
+      need(T.MEDIA.get(o.image.id) && o.image.id !== l.media.id, 'a cut-out model does not wear its own texture');
+      f3dEnter(F); await wait(50);
+      const rows = F3D_PLUGINS.flatMap(p => p.add ? p.add(0, 0) : []);
+      need(rows.some(q => q.label === 'Depth Model'), 'no Shift A › Depth Model');
+      await dmAddToFrame(l.id);
+      need(F.scene.objects.length === 2 && F.scene.objects[1].type === 'mesh', 'Depth Model did not add one');
+      f3dLeave(); await wait(50);
+      undo(); undo(); await wait(50);
+      need(font.design.layers.length === n0, 'undo did not take the frame back');
+      await T.addMediaFiles([await pic(800, 600, 'Photo', false)], [900, 0]);
+      const p = font.design.layers.find(x => x.kind === 'media' && x.name === 'Photo'); need(p, 'no Photo: ' + font.design.layers.map(x => x.name));
+      await until(() => T.MEDIA.get(p.media.id)?.status === 'ready', 15000, 'the photo did not load');
+      await open(p);
+      need(back().value === 'open', 'a whole photo does not start open: ' + back().value);
+      slide('Depth', 100); await wait(30);
+      need(dmBuild(p) && TGDepthMesh.check(dmBuild(p)).open > 0, 'no open model');
+      const q = dlg.querySelector('.fxdlg-search'); q.value = 'volumize'; q.dispatchEvent(new Event('input')); await wait(30);
+      need(!rowOf('3D Model').hidden, 'search "volumize" does not find 3D Model');
+      [...dlg.querySelectorAll('button')].find(b => b.textContent === 'Cancel').click(); await wait(30);
+      res.ok = true;
     } else if (scene === 'behind') {
       // Behind Subject (app-depthfx.js): a layer's l.behind = { layer, near, far, feather, on } hides it where the photo below is
       // within that depth band: stub depth = a floor (0.2 at the top .. 0.8 at the bottom) with a near disc (0.98) at (0.75, 0.5).

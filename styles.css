@@ -1705,6 +1705,9 @@ dialog.fxdlg[open] { display: flex; flex-direction: column; }
 .fxdlg-cat.shown > .fxdlg-group { background: var(--panel-2); }
 .fxdlg-note { margin: 2px 0 10px; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .fxdlg-act { height: 24px; padding: 0 10px; font-size: 11px; }
+.dm-preview { margin: 0 0 8px; }
+.dm-preview canvas { display: block; width: 100%; border-radius: 4px; cursor: ew-resize; touch-action: none; }
+.dm-exports { display: flex; gap: 6px; }
 .fxdlg-chk { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .fxdlg-pane > .ly-prow > .fxdlg-note { margin: 0; }
 .fxdlg-count { min-width: 14px; padding: 0 3px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center; letter-spacing: 0; }

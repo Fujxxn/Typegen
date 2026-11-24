@@ -422,7 +422,7 @@ function writeGLB(objects, meshOf, opts) {
       pbr.baseColorTexture = { index: ti };
       pbr.baseColorFactor = [1, 1, 1, alpha];                 // (the picture replaces the colour, as Typegen draws it)
     }
-    materials.push({ name: o.material || o.name || 'Material', pbrMetallicRoughness: pbr, ...(alpha < 1 ? { alphaMode: 'BLEND' } : {}) });
+    materials.push({ name: o.material || o.name || 'Material', pbrMetallicRoughness: pbr, ...(alpha < 1 ? { alphaMode: 'BLEND' } : {}), ...(pic && pic.doubleSided ? { doubleSided: true } : {}) });
     meshes.push({ name: o.name || 'Mesh', primitives: [{ attributes, indices: a0 + 2, material: materials.length - 1, mode: 4 }] });
     const t = o.pos || [0, 0, 0], r = o.rot || [0, 0, 0, 1], s = o.scale || [1, 1, 1], rl = Math.hypot(r[0], r[1], r[2], r[3]) || 1;
     const node = { name: o.name || 'Object', mesh: meshes.length - 1 };

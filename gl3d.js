@@ -81,7 +81,8 @@ function meshKey(o) {
   const P = o.mesh && o.mesh.pos;
   if (!P || !P.length) return 'mesh:empty';
   let h = 2166136261;
-  const step = Math.max(1, Math.floor(P.length / 4096));
+  let step = Math.max(1, Math.floor(P.length / 4096));
+  if (step > 1 && step % 3 === 0) step++;      // (never a multiple of 3: that would read only the x of every point)
   for (let i = 0; i < P.length; i += step) { h ^= Math.round(P[i] * 1e5); h = Math.imul(h, 16777619); }
   const U = o.mesh.uv;
   if (U) for (let i = 0; i < U.length; i++) { h ^= Math.round(U[i] * 1e5); h = Math.imul(h, 16777619); }

@@ -140,6 +140,7 @@ function fxDepthRows(cat, row, sh, l) {
     const on = !!(l.relight && l.relight.on);
     row('Relight', { word: 'relight', check: on, on, shown: sh.kind === 'dpane' && sh.key === 'relight', show: dp('relight'),
       toggle: v => { if (!l.relight) l.relight = { ...RELIGHT_DEF, on: v }; else l.relight.on = v; fxWin.shown = { kind: 'dpane', key: 'relight' }; } });
+    row('3D Model', { word: 'dmesh', shown: sh.kind === 'dpane' && sh.key === 'dmesh', show: dp('dmesh') });      // (app-depthmesh.js)
   }
   if (isPic && !above) {
     row('Plane Projection', { word: 'plane', shown: sh.kind === 'dpane' && sh.key === 'plane', show: dp('plane') });
@@ -177,6 +178,7 @@ function fxPicRows(cat, row, sh, l) {
 function fxDepthPane(pane, l, sh) {
   if (sh.kind === 'dpane' && sh.key === 'relight') return fxRelightPane(pane, l);
   if (sh.kind === 'dpane' && sh.key === 'plane') return fxPlanePane(pane, l);
+  if (sh.kind === 'dpane' && sh.key === 'dmesh') return fxDmeshPane(pane, l, sh);
   if (sh.kind === 'dpane' && sh.key === 'behind' && !fxPicBelow(l)) { pane.append(dfNote('Put this picture above a photo to hide it behind the photo’s subject.')); return; }
   if (sh.kind === 'dpane' && sh.key === 'mask') return fxMaskPane(pane, l);
   const behindMode = !depthIsPic(l) || (sh.kind === 'dpane' && sh.key === 'behind');      // (a picture above a photo: its own band is the header's, Behind Subject its own pane)

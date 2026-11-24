@@ -358,7 +358,7 @@ const FX_WORDS = { blend: 'blending options opacity fill mode', bevel: 'emboss 3
   material: 'metal chrome gel surface shading texture', growth: 'thorns blades bones grow spikes', adj: 'colour color blur hue saturation brightness contrast adjust',
   lightFrom: 'light picture photo relight depth', bg: 'background box highlight plate', brush: 'brush processor nodes',
   relight: 'light lamp sun picture photo depth', plane: 'surface perspective wall floor sign projection depth vanishing',
-  behind: 'depth subject behind occlude person front near far', depthoff: 'depth off disable all switch effects', mask: 'mask cutout hide', pic: 'picture photo image' };
+  behind: 'depth subject behind occlude person front near far', depthoff: 'depth off disable all switch effects', mask: 'mask cutout hide', dmesh: '3d model depth mesh relief volume volumize extrude print stl obj glb export', pic: 'picture photo image' };
 const fxCatsShut = (() => { try { return new Set(JSON.parse(localStorage.getItem('typegen.fxcats')) || []); } catch (e) { return new Set(); } })();
 const fxFold = (id, shut) => { if (shut) fxCatsShut.add(id); else fxCatsShut.delete(id); try { localStorage.setItem('typegen.fxcats', JSON.stringify([...fxCatsShut])); } catch (e) { /* storage off */ } };
 const FX_BLENDS = TGLayerFx.BLENDS.map(b => [b, b === 'normal' ? 'Normal' : b.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())]);
