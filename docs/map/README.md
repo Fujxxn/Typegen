@@ -134,7 +134,6 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-boot.js` | 34 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
-| `app-kinds.js` | 70 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… _(not in index.html)_ |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… _(not in index.html)_ |
@@ -1045,10 +1044,6 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–34  boot  _(29 lines)_
-
-### app-kinds.js
-
-- 23–70  the kind registry  _(48 lines)_
 
 ### ribwork-loop.js
 

@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..', '..'), EDGE = process.env.EDGE || 'C:
 const args = process.argv.slice(2), shots = args.includes('--shots'), pick = args.find(a => !a.startsWith('--'));
 const SCENES = [
 
-  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['modes', ''], ['essentials', ''], ['scaledesign', ''], ['undokeep', ''], ['multisel', ''], ['groups', ''], ['layermask', ''], ['adjust', ''], ['layerops', ''], ['cues', ''], ['cues-tools', ''], ['pixsel', ''], ['pixsel-object', ''], ['toolgroups', ''], ['cursors', ''], ['raster', ''], ['bucket', ''], ['stroketf', ''], ['procmods', ''],['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['artboard', ''], ['boardfocus', ''], ['boardcolor', ''], ['pickstack', ''], ['distort', ''], ['tfmodes', ''], ['tfhint', ''], ['tflabel', ''], ['tftext', ''], ['tftextsize', ''], ['reach', ''], ['design', ''], ['layers', ''], ['looks', ''], ['growth', ''], ['growth-ui', ''], ['growth-bake', ''], ['growth-letter', ''], ['growth-look', ''], ['growth-look-gel', ''], ['liquid', ''], ['liquid-text', ''], ['real-mat', ''],['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''], ['depth', ''], ['depth-fail', ''], ['ios', ''], ['ios-depth', ''], ['mask', ''], ['cutout', ''], ['cutout-fail', ''], ['select', ''], ['relight', ''], ['surface', ''], ['surface-curved', ''], ['plane', ''], ['behind', ''], ['fxdepth', ''], ['fxdepth-fail', ''], ['depthmodel', ''], ['depthmod', ''], ['erase', ''], ['retouch', ''], ['fxold', ''], ['fxdraw', ''], ['fxgpu', ''], ['fxwin', ''], ['fxkeys', ''], ['fxtype', ''], ['fxsvg', ''], ['fxreview', ''], ['stack', ''], ['stack-thumbs', ''], ['volume', ''], ['volume-type', ''], ['volume-row', ''], ['array-select', ''], ['volume-gizmo', ''], ['array-transform', ''], ['snap', ''], ['strokes', ''], ['strokegroups', ''], ['layermods', ''], ['blendermods', ''], ['frame3d', ''], ['fbx', ''], ['modelmats', ''], ['frame3d-tools', ''], ['frame3d-mesh', ''], ['frame3d-match', ''], ['frame3d-mouse', ''], ['mode3d', ''], ['endless', ''], ['shapes', ''], ['wild', ''], ['wildbrush', ''], ['ribwork', ''], ['wildref', ''], ['wildref-spines', ''], ['wildref-mouse', ''], ['geonodes', ''],
+  ['prefs', ''], ['nopadlocks', ''], ['toast', ''], ['toggle', ''], ['menubar', ''], ['modes', ''], ['gallery', ''], ['essentials', ''], ['scaledesign', ''], ['undokeep', ''], ['multisel', ''], ['groups', ''], ['layermask', ''], ['adjust', ''], ['layerops', ''], ['cues', ''], ['cues-tools', ''], ['pixsel', ''], ['pixsel-object', ''], ['toolgroups', ''], ['cursors', ''], ['raster', ''], ['bucket', ''], ['stroketf', ''], ['procmods', ''],['a11y', ''], ['layer-ink', ''], ['textbox', ''], ['transform', ''], ['artboard', ''], ['boardfocus', ''], ['boardcolor', ''], ['pickstack', ''], ['distort', ''], ['tfmodes', ''], ['tfhint', ''], ['tflabel', ''], ['tftext', ''], ['tftextsize', ''], ['reach', ''], ['design', ''], ['layers', ''], ['looks', ''], ['growth', ''], ['growth-ui', ''], ['growth-bake', ''], ['growth-letter', ''], ['growth-look', ''], ['growth-look-gel', ''], ['liquid', ''], ['liquid-text', ''], ['real-mat', ''],['windows', ''], ['windows-robust', ''], ['overflow', ''], ['text', ''], ['icons-font', ''], ['icons-lettering', ''], ['import', ''], ['import-yes', ''], ['import-no', ''], ['import-fail', ''], ['depth', ''], ['depth-fail', ''], ['ios', ''], ['ios-depth', ''], ['mask', ''], ['cutout', ''], ['cutout-fail', ''], ['select', ''], ['relight', ''], ['surface', ''], ['surface-curved', ''], ['plane', ''], ['behind', ''], ['fxdepth', ''], ['fxdepth-fail', ''], ['depthmodel', ''], ['depthmod', ''], ['erase', ''], ['retouch', ''], ['fxold', ''], ['fxdraw', ''], ['fxgpu', ''], ['fxwin', ''], ['fxkeys', ''], ['fxtype', ''], ['fxsvg', ''], ['fxreview', ''], ['stack', ''], ['stack-thumbs', ''], ['volume', ''], ['volume-type', ''], ['volume-row', ''], ['array-select', ''], ['volume-gizmo', ''], ['array-transform', ''], ['snap', ''], ['strokes', ''], ['strokegroups', ''], ['layermods', ''], ['blendermods', ''], ['frame3d', ''], ['fbx', ''], ['modelmats', ''], ['frame3d-tools', ''], ['frame3d-mesh', ''], ['frame3d-match', ''], ['frame3d-mouse', ''], ['mode3d', ''], ['endless', ''], ['shapes', ''], ['wild', ''], ['wildbrush', ''], ['ribwork', ''], ['wildref', ''], ['wildref-spines', ''], ['wildref-mouse', ''], ['geonodes', ''],
 ];
 // the picture-model scenes (vision.js): which stub each one runs with (never a download)
 const VISION_STUB = { mask: 'stub', 'pixsel-object': 'stub', cutout: 'stub', 'cutout-fail': 'fail', select: 'stub', relight: 'stub-sphere', surface: 'stub-plane-blob', 'surface-curved': 'stub-sphere', plane: 'stub-plane-blob', behind: 'stub-plane-blob', fxdepth: 'stub-plane-blob', 'fxdepth-fail': 'fail', depthmodel: 'stub-sphere', depthmod: 'stub-sphere', erase: 'stub', retouch: 'stub' };
@@ -17,6 +17,18 @@ const run = (scene, unlock, extra) => {
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* edge may still hold it */ }
   return r;
 };
+// the picture baseline (scene gallery): every tile's hash against gallery-baseline.json. --write: kept as the new baseline
+const galleryCheck = text => {
+  const file = path.join(__dirname, 'gallery-baseline.json');
+  let t = null; try { t = JSON.parse(text).tiles; } catch (e) { /* the scene failed: its ERROR is printed above */ }
+  if (!t) { process.exitCode = 1; return; }
+  if (args.includes('--write')) { fs.writeFileSync(file, JSON.stringify(t, null, 1) + '\n'); console.log('   gallery: baseline written, ' + Object.keys(t).length + ' tiles'); return; }
+  const was = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  if (!was) { console.log('ERROR gallery: no baseline (node _test/regress/ui.js gallery --write)'); process.exitCode = 1; return; }
+  const diff = [...new Set([...Object.keys(was), ...Object.keys(t)])].filter(k => was[k] !== t[k]);
+  console.log(diff.length ? 'ERROR gallery: ' + diff.length + ' tiles differ: ' + diff.join(', ') : '   gallery: ' + Object.keys(t).length + ' tiles, all as the baseline');
+  if (diff.length) process.exitCode = 1;
+};
 for (const [scene, unlock] of SCENES) {
   if (pick && !pick.split(',').includes(scene)) continue;
   const tag = scene + (unlock ? '-unlock-' + unlock.split('|')[1] : '');
@@ -25,6 +37,7 @@ for (const [scene, unlock] of SCENES) {
   if (!m) console.log('status', r.status, r.error && r.error.message, (r.stdout||'').length, (r.stderr||'').slice(0,200));
   const text = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : 'NO OUTPUT ' + (r.stderr || '').slice(0, 300);
   console.log('== ' + tag + '\n' + text);
+  if (scene === 'gallery') galleryCheck(text);
   if (shots) {
     const file = path.join(__dirname, 'ui-shots', tag + '.png');
     run(scene, unlock, ['--screenshot=' + file, '--window-size=1280,800']);

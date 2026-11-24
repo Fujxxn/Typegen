@@ -1304,6 +1304,68 @@
       T.setMode('lettering'); syncStatus(); need(/word|letter/.test(sbText('sel')), 'lettering status bar: ' + sbText('sel'));
       T.setMode('font'); await wait(50);
       res.modes = Object.keys(MODES); res.ok = true; done();
+    } else if (scene === 'gallery') {
+      // the picture baseline: each kind of layer with each look, drawn as an export into a canvas of its own and hashed, and
+      // what a project saves and an SVG holds (hashed too). ui.js compares with gallery-baseline.json (--write makes it).
+      // Not here: 3D frames and Volume (software GL differs between machines; scenes frame3d, volume), own-font text
+      T.view.user = true; T.setMode('design'); await wait(150);
+      const tint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c; };
+      const photo = tint(120, 80, g => { const a = g.createLinearGradient(0, 0, 120, 80); a.addColorStop(0, '#f3b562'); a.addColorStop(1, '#2d4f8e'); g.fillStyle = a; g.fillRect(0, 0, 120, 80); g.fillStyle = '#c8553d'; g.fillRect(30, 20, 40, 30); g.clearRect(90, 50, 20, 20); });
+      const S = (t, o = {}) => ({ ...TGLayerFx.make(t), opacity: 1, ...o }), base = (id, kind, o) => ({ id, kind, name: id, visible: true, locked: false, opacity: 1, ...o });
+      const ink = (o = {}, id = 'Ga') => base(id, 'ink', { color: '#111111', cells: [], strokes: [{ w: 1.6, pts: [-4, -2, -1, 2, 2, -2, 4, 1] }], paths: [], ...o });
+      const text = (o = {}, id = 'Gt') => base(id, 'text', { text: 'Ab gy', color: '#2a6fe0', family: 'Arial, Helvetica, sans-serif', size: 3, weight: 700, italic: false, tracking: 0, leading: 1.2, align: 'left', x: -4, y: -2, ...o });
+      const pic = (o = {}, id = 'Gm') => base(id, 'media', { paused: false, media: { id: 'galpic', type: 'image', name: 'p.png', pw: 120, ph: 80 }, x: -4, y: -2.7, w: 8, h: 5.4, ...o });
+      const shape = (o = {}, id = 'Gs') => base(id, 'shape', { x: -3.5, y: -3, w: 7, h: 6, color: '#e86a4a', shape: TGLiveShape.clean({ n: 5 }), ...o });
+      const wild = (o = {}, id = 'Gw') => base(id, 'wild', { x: -4, y: -3, w: 8, h: 6, wild: wildClean({ text: 'AB', seed: 4 }), ...o });
+      const adjust = (a, o = {}, id = 'Gj') => base(id, 'ink', { cells: [], strokes: [], paths: [], adjust: a, userMask: { on: true, density: 1, feather: 0, base: 'reveal', ops: [] }, ...o });
+      const mask = ops => ({ on: true, density: 1, feather: 0.1, base: 'reveal', ops });
+      const fx = (...layer) => ({ element: [], layer }), stack = (...st) => ({ element: [], layer: [], stack: st });
+      const group = (id, o = {}) => ({ id, name: id, parent: null, visible: true, opacity: 1, open: true, ...o });
+      const mat = (type, o = {}) => ({ ...window.TGLettering.newMaterial(), ...TGMaterial.PRESETS[type], type, ...o });
+      const TILES = {
+        ink: [[ink()]], inkHole: [[ink({ strokes: [{ w: 1.6, pts: [-4, 0, 4, 0] }, { w: 0.6, pts: [0, -2, 0, 2], neg: true }], paths: [{ closed: true, nodes: [[-3, -3], [3, -3], [0, -1]].map(([x, y]) => ({ x, y, ix: x, iy: y, ox: x, oy: y })) }] })]],
+        inkTurned: [[ink({ blend: 'multiply', opacity: 0.6 })]], textPoint: [[text()]], textBox: [[text({ bw: 6, text: 'One two three four', size: 1.4, align: 'justify' })]], textArch: [[text({ bw: 8, bh: 4, shape: 'arch', text: 'ARCHED' })]],
+        textWarp: [[text({ bw: 8, bh: 5, shape: 'warp', warp: 'disc', warpAmt: 0.6, text: 'WARP' })]], textEcho: [[text({ echoN: 3, echoX: 0.4, echoY: 0.4, echoFade: 0.4 })]], textBg: [[text({ bg: { on: true, color: '#ecffc4', area: 'text', shape: 'rect', padX: 0.3, padY: 0.2 } })]], textTurned: [[text({ rot: 20, skx: 10 })]],
+        picture: [[pic()]], pictureAdj: [[pic({ adj: { brightness: 120, contrast: 90, saturate: 60, hue: 30, blur: 0, grayscale: 0, invert: 0 } })]], pictureFlip: [[pic({ flipX: true, rot: 15 })]], pictureWarp: [[pic({ warp: [0.5, 0.4, -0.6, 0.2, 0.3, -0.5, 0, 0.4] })]],
+        pictureMesh: [[pic({ mesh: Array.from({ length: 32 }, (_, i) => (i % 5 === 0 ? 0.08 : 0)) })]], shape: [[shape()]], shapeWave: [[shape({ shape: TGLiveShape.clean(TGLiveShape.PRESETS[3] && TGLiveShape.PRESETS[3].shape || { n: 24 }), rot: 12 })]], wild: [[wild()]], wildTurned: [[wild({ rot: 30, opacity: 0.7 })]],
+        blends: [[pic(), ...['multiply', 'screen', 'overlay', 'color-dodge', 'difference', 'luminosity'].map((b, i) => shape({ blend: b, x: -4 + i * 1.35, y: -2.7, w: 1.3, h: 5.4 }, 'Gb' + i))]], clip: [[ink({ strokes: [{ w: 4, pts: [-3, 0, 3, 0] }] }), pic({ clip: true }, 'Gc1'), shape({ clip: true, blend: 'multiply', opacity: 0.8 }, 'Gc2')]],
+        maskBrush: [[pic({ userMask: mask([{ k: 'b', v: 0, o: 1, w: 0.2, h: 0.5, p: [0.2, 0.2, 0.8, 0.8] }]) })]], maskArea: [[shape({ userMask: mask([{ k: 'a', v: 0, o: 1, p: [0, 0, 0.5, 0, 0.5, 1, 0, 1] }]) })]], maskGrad: [[ink({ userMask: mask([{ k: 'g', p: [-4, 0, 4, 0], v0: 1, v1: 0 }]) })]], maskText: [[text({ userMask: mask([{ k: 'a', v: 1, o: 1, only: true, p: [0, 0, 1, 0, 1, 1, 0, 1] }]) })]],
+        groupPass: [[ink({ group: 'G1' }), pic({ group: 'G1', blend: 'multiply' })], [group('G1')]], groupBlend: [[pic(), shape({ group: 'G1' }), ink({ group: 'G1', color: '#ffffff' }, 'Gi2')], [group('G1', { blend: 'multiply', opacity: 0.5 })]], groupMask: [[pic(), shape({ group: 'G1' }), ink({ group: 'G2' }, 'Gi2')], [group('G1', { userMask: mask([{ k: 'a', v: 0, o: 1, p: [-4, -4, 0, -4, 0, 4, -4, 4] }]) }), group('G2', { parent: 'G1', opacity: 0.7 })]],
+        adjustLevels: [[pic(), adjust({ type: 'levels', ch: { rgb: { inBlack: 40, gamma: 1.3, inWhite: 220 }, r: { outWhite: 200 } } })]], adjustInvertGroup: [[pic(), shape({ group: 'G1' }), adjust(TGAdjust.create('invert'), { group: 'G1' })], [group('G1', { blend: 'source-over' })]], adjustHue: [[pic(), adjust(TGAdjust.clean({ ...TGAdjust.create('hueSaturation'), type: 'hueSaturation', hue: 60, saturation: 20 }))]],
+        fill: [[shape({ fill: 0.4, fx: fx(S('dropShadow', { distance: 0.4, size: 0.3 }), S('stroke', { color: '#00aa55', size: 0.2 })) })]], shadowPlain: [[ink({ fx: fx(S('dropShadow', { distance: 0.4, size: 0.3 })) })]], bevel: [[text({ fx: fx(S('bevel', { size: 0.3 })) })]], gradient: [[ink({ fx: fx(S('gradientOverlay')) })]], glow: [[pic({ fx: fx(S('innerShadow', { distance: 0.3, size: 0.3 }), S('outerGlow', { size: 0.5 })) })]], element: [[shape({ fx: { element: [S('colorOverlay', { color: '#3355ff' })], layer: [S('satin')] } })]],
+        stackArray: [[shape({ w: 2, h: 2, x: -3.5, y: -1, fx: stack({ type: 'array', on: true, v: lmodOf('array').clean({}) }) })]], stackLook: [[text({ fx: stack({ type: 'adj', on: true, a: { hue: 90, saturate: 150, brightness: 100, contrast: 100, blur: 0, grayscale: 0, invert: 0 } }, { type: 'dropShadow', ...S('dropShadow', { distance: 0.4 }) }) })]],
+        matInk: [[ink({ material: mat('chrome') })]], matText: [[text({ material: mat('plastic') })]], growInk: [[ink({ growth: TGGrowth.newGrowth('bone', 7) })]], growText: [[text({ growth: TGGrowth.newGrowth('gelBlades', 5) })]],
+        board: [[pic({ board: 'B1', x: -1 }), ink({ board: 'B1' })], [], [{ id: 'B1', name: 'Board', x: -3, y: -3, w: 6, h: 6, locked: false }]], hidden: [[pic({ visible: false }), shape({ opacity: 0.5 })]],
+      };
+      const open = async (layers, groups = [], boards = []) => {
+        const ls = layers.some(l => l.kind === 'ink' && !l.adjust) ? layers : [...layers, base('Gz', 'ink', { cells: [], strokes: [], paths: [] })];
+        await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'gallery', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: (ls.find(l => l.kind === 'ink' && !l.adjust) || {}).id, bg: '#ffffff', layers: ls, groups, boards } }));
+        MEDIA.set('galpic', { status: 'ready', type: 'image', img: photo, pw: 120, ph: 80 });
+      };
+      const sum = u8 => { let h = 2166136261; for (let i = 0; i < u8.length; i++) h = Math.imul(h ^ u8[i], 16777619); return (h >>> 0).toString(16); };
+      const only = new URLSearchParams(location.search).get('only'), tiles = {}, sheet = Object.assign(document.createElement('canvas'), { width: 8 * 160, height: Math.ceil((Object.keys(TILES).length) / 8) * 160 }), sg = sheet.getContext('2d');
+      const draw1 = () => { const c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 160, 160); g.setTransform(16, 0, 0, 16, 80, 80); T.drawDesignLayers(g, true); return c; };
+      let n = 0;
+      for (const [name, t] of Object.entries(TILES)) {
+        const at = n++;
+        if (only && !only.split(',').includes(name)) continue;
+        await open(...t); await wait(40);
+        draw1(); if (/^(mat|grow|stack)/.test(name)) await wait(400);      // (a material or grown parts arrive after the first draw)
+        const c = draw1();
+        tiles[name] = sum(c.getContext('2d').getImageData(0, 0, 160, 160).data);
+        sg.drawImage(c, (at % 8) * 160, Math.floor(at / 8) * 160);
+      }
+      // what is saved: every kind, twice through (undo compares this text)
+      await open([pic(), shape({ rot: 5, fx: fx(S('stroke')) }), wild(), text({ bw: 5, hyphenate: true, indentL: 0.2 }), ink({ userMask: mask([{ k: 'f', v: 0 }]), group: 'G1' }), adjust(TGAdjust.create('invert'))], [group('G1', { opacity: 0.4 })], [{ id: 'B1', name: 'Board', x: -30, y: -3, w: 6, h: 6, locked: false }]);
+      const saved = () => JSON.stringify(JSON.parse(T.serialize()).design);
+      tiles['saved json'] = sum(new TextEncoder().encode(saved()));
+      const first = saved(); await T.openProject(T.serialize()); need(saved() === first, 'gallery: a project read and saved again is not the same');
+      let svg = ''; const dl = window.download; window.download = d => { svg = d; };
+      try { await exportDesignSVG(); await wait(300); } finally { window.download = dl; }
+      tiles['svg paths'] = sum(new TextEncoder().encode(typeof svg === 'string' ? svg.replace(/data:image[^"]*/g, '').replace(/id="[^"]*"/g, '') : 'no svg'));
+      tiles['layer rows'] = sum(new TextEncoder().encode([...document.querySelectorAll('#layerList .ly-name')].map(e => e.textContent + '|' + e.title).join('\n')));
+      Object.assign(sheet.style, { position: 'fixed', left: 0, top: 0, zIndex: 99999, background: '#fff', maxWidth: '100vw', maxHeight: '100vh' }); document.body.append(sheet);
+      res.tiles = tiles; res.ok = true; done();
     } else if (scene === 'essentials') {
       // app-essentials.js: title dot, glyph tools (go to, duplicate, centre), glyph sheet, snapshots, JPEG / WebP export, history
       const got = [], dl = window.download, lim = (p, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('locks: essentials: stuck at ' + what)), 15000))]);
