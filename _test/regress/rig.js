@@ -532,6 +532,131 @@
       const t2 = T.design.layers.find(l => l.id === txt.id);
       need(t2 && t2.size === 4 && t2.bw === 40, 'undo did not bring the sizes back');
       res.facts = facts; res.suggest = essPct(sug); res.ok = true; done();
+    } else if (scene === 'undokeep') {
+      // undo and redo keep the worked-out ink of every drawing layer the step did not change (designKeep / designReuse):
+      // nothing is traced again for a change to another layer, and only the changed layer for a new stroke
+      const need = (ok, msg) => { if (!ok) throw new Error('undokeep: ' + msg); };
+      T.setMode('design'); await wait(200);
+      const d = T.design, mk = (name, oy) => { const l = newInkLayer(name); for (let i = 0; i < 6; i++) l.strokes.push({ w: 0.6, s: 1, seed: 100 + i, brush: 'cybersigil', pts: [i * 1.4, oy, i * 1.4 + 0.5, oy + 1.2, i * 1.4 + 0.2, oy + 2.4] }); return l; };
+      const a = mk('A', 0), b = mk('B', 5); d.layers.push(a, b);
+      const txt = T.newTextLayer('Hello', 10, 20); T.insertLayer(txt);
+      T.refresh(); await wait(120);
+      need(designCache.has(a) && designCache.has(b), 'the drawing layers were not traced by the first paint');
+      const bc0 = buildContours; let traced = []; buildContours = function (g) { traced.push(g && g.name); return bc0.apply(this, arguments); };
+      const inks = () => T.design.layers.filter(l => l.id === a.id || l.id === b.id);      // (the two made here)
+      try {
+        T.checkpoint(); T.design.layers.find(l => l.id === txt.id).opacity = 0.5; draw(); await wait(60);
+        traced = []; T.undo(); await wait(60);
+        need(!traced.length, 'undo of a text change traced drawing layers again: ' + traced);
+        need(inks().length === 2 && inks().every(l => designCache.has(l)), 'undo did not keep the ink of the unchanged drawing layers: ' + T.design.layers.map(l => l.kind + ':' + l.name + ':' + (l.strokes ? l.strokes.length : '-') + ':' + designCache.has(l)).join(' '));
+        need(T.design.layers.find(l => l.id === txt.id).opacity === 1, 'undo did not put the opacity back');
+        traced = []; redo(); await wait(60);
+        need(!traced.length, 'redo of a text change traced drawing layers again: ' + traced);
+        T.checkpoint(); const b2 = T.design.layers.find(l => l.id === b.id); b2.strokes.push({ w: 0.6, s: 1, seed: 7, brush: 'cybersigil', pts: [0, 9, 1, 10, 2, 9] }); designCache.delete(b2); draw(); await wait(60);
+        traced = []; T.undo(); await wait(60);
+        need(traced.length && !traced.includes('A'), 'undo of a stroke on B traced A again: ' + traced);
+        need(T.design.layers.find(l => l.id === b.id).strokes.length === 6, 'undo did not take the stroke away');
+        res.tracedForStroke = traced.join(',');
+      } finally { buildContours = bc0; }
+      res.ok = true; done();
+    } else if (scene === 'multisel') {
+      // several layers selected (app-multisel.js): Ctrl / Shift + click and a dragged box in the Layers window and on the
+      // canvas, then moved together, duplicated and deleted, each one undo step
+      const need = (ok, msg) => { if (!ok) throw new Error('multisel: ' + msg); };
+      T.setMode('design'); await wait(200);
+      if (!layout.layers.open) T.togglePanel('layers');
+      const mkT = (s, y) => { const t = T.newTextLayer(s, 0, y); T.insertLayer(t); return t.id; };
+      const a = mkT('Alpha', 0), b = mkT('Bravo', 6), c = mkT('Charlie', 12);
+      T.setTool('move'); view.x = 200; view.y = 150; view.z = 20; T.refresh(); renderLayers(); await wait(150);
+      const rowOf = id => lyList.querySelector('.ly-row[data-id="' + id + '"]'), click = (id, mods) => rowOf(id).querySelector('.ly-name').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...mods }));
+      const ids = () => [a, b, c].filter(i => msIds().includes(i)).join(), L = id => T.design.layers.find(l => l.id === id);
+      // the Layers window
+      click(a, {}); need(!msIds().length && currentLayer().id === a, 'a plain click did not select one layer');
+      click(c, { ctrlKey: true }); need(ids() === [a, c].join(), 'Ctrl + click did not add a row: ' + ids());
+      need(rowOf(c).classList.contains('on') && rowOf(a).classList.contains('sel') && !rowOf(b).classList.contains('sel'), 'the rows do not show the selection');
+      click(c, { ctrlKey: true }); need(!msIds().length && currentLayer().id === a, 'Ctrl + click did not take the row away');
+      click(a, {}); click(c, { shiftKey: true }); need(ids() === [a, b, c].join(), 'Shift + click did not select the range: ' + ids());
+      { const lr = lyList.getBoundingClientRect(), rb = rowOf(b).getBoundingClientRect(), ra = rowOf(a).getBoundingClientRect(), pe = (t, el, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, clientX: x, clientY: y }));
+        click(a, {});
+        pe('pointerdown', lyList, lr.left + 20, lr.bottom - 6); pe('pointermove', window, lr.left + 40, (rb.top + rb.bottom) / 2); await wait(30);
+        need(!!document.querySelector('.ly-band'), 'no box is drawn in the Layers list');
+        pe('pointerup', window, lr.left + 40, (rb.top + rb.bottom) / 2);
+        need(msIds().includes(c) && msIds().includes(b) && !msIds().includes(a) && !document.querySelector('.ly-band'), 'the box in the Layers list did not select the rows it crossed: ' + ids() + ' / rows ' + [ra.top, rb.top, lr.bottom].map(Math.round));
+        pe('pointerdown', lyList, lr.left + 20, lr.bottom - 6); pe('pointerup', window, lr.left + 20, lr.bottom - 6);
+        need(!msIds().length, 'a click on the empty part of the list did not end the selection'); }
+      // the canvas
+      const r = cv.getBoundingClientRect(), sx = x => r.left + view.x + x * view.z, sy = y => r.top + view.y + y * view.z;
+      const ev = (t, x, y, mods) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: sx(x), clientY: sy(y), ...mods }));
+      const mid = id => { const q = quadBounds(L(id)); return [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; };
+      ev('pointerdown', ...mid(a), {}); ev('pointerup', ...mid(a), {}); await wait(40);
+      need(currentLayer().id === a && !msIds().length, 'a click on a layer did not select it alone');
+      ev('pointerdown', ...mid(b), { shiftKey: true }); ev('pointerup', ...mid(b), { shiftKey: true }); await wait(40);
+      need(ids() === [a, b].join(), 'Shift + click on the canvas did not add the layer: ' + ids());
+      ev('pointerdown', ...mid(b), { ctrlKey: true }); ev('pointerup', ...mid(b), { ctrlKey: true }); await wait(40);
+      need(!msIds().length && currentLayer().id === a, 'Ctrl + click on the canvas did not take the layer away: ' + ids());
+      const qb = quadBounds(L(b)), qc = quadBounds(L(c));
+      ev('pointerdown', -4, qb[1] - 1.5, {}); need(drag && drag.k === 'band', 'a press on nothing did not start a box: ' + (drag && drag.k));
+      ev('pointermove', qc[2] + 2, qc[3] + 1, {}); await wait(40); ev('pointerup', qc[2] + 2, qc[3] + 1, {}); await wait(40);
+      need(ids() === [b, c].join(), 'the box on the canvas did not select the layers it touched: ' + ids());
+      const steps = T.hist.length, b0 = [L(b).x, L(b).y], c0 = [L(c).x, L(c).y], a0 = [L(a).x, L(a).y];
+      ev('pointerdown', ...mid(c), {}); need(drag && drag.k === 'multi', 'a press on one of them did not take them all: ' + (drag && drag.k));
+      { const m = mid(c); ev('pointermove', m[0] + 3, m[1] + 2, {}); await wait(40); ev('pointerup', m[0] + 3, m[1] + 2, {}); await wait(60); }
+      const near = (v, w) => Math.abs(v - w) < 1e-6;
+      need(near(L(b).x, b0[0] + 3) && near(L(b).y, b0[1] + 2) && near(L(c).x, c0[0] + 3) && near(L(c).y, c0[1] + 2) && near(L(a).x, a0[0]), 'they did not move together: ' + [L(b).x - b0[0], L(c).x - c0[0], L(a).x - a0[0]]);
+      need(T.hist.length === steps + 1 && ids() === [b, c].join(), 'the move is not one undo step, or the selection was lost');
+      T.undo(); await wait(60);
+      need(near(L(b).x, b0[0]) && near(L(c).y, c0[1]), 'undo did not put them back');
+      msSet([b, c]); const n0 = T.design.layers.length;
+      duplicateLayer(b); await wait(40);
+      need(T.design.layers.length === n0 + 2 && msIds().length === 2 && !msIds().includes(b), 'Duplicate did not copy both and select the copies');
+      const s2 = T.hist.length;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(40);
+      need(T.design.layers.length === n0 && T.hist.length === s2 + 1 && !msIds().length, 'Delete did not remove both in one step');
+      msSet([a, c]); moveLayer(c, 0); await wait(30);
+      { const order = T.design.layers.map(l => l.id); need([order.indexOf(a), order.indexOf(c)].sort().join() === '0,1', 'the rows did not move as a block: ' + order.map(i => T.design.layers.find(l => l.id === i).name)); }
+      res.ok = true; done();
+    } else if (scene === 'procmods') {
+      // brush shape nodes as modifiers (app-procmods.js): each one changes a layer's pixels, the Add modifier menu lists
+      // them, and a project keeps them
+      const need = (ok, msg) => { if (!ok) throw new Error('procmods: ' + msg); };
+      T.setMode('design'); await wait(200);
+      pmInstall();
+      need(pmTypes.includes('node-dots') && pmTypes.includes('node-compress'), 'Dot matrix and Compress are not modifiers: ' + pmTypes);
+      need(STK_SHELVES.some(s => s[0] === 'Brush nodes' && s[1].includes('node-dots')), 'no Brush nodes column in Add modifier');
+      // each node on a filled shape: something comes back, and it is not the shape unchanged
+      const sc = document.createElement('canvas'); sc.width = 240; sc.height = 150;
+      { const g = sc.getContext('2d'); g.fillStyle = '#c02040'; g.beginPath(); g.roundRect(40, 30, 160, 90, 14); g.fill(); g.clearRect(100, 60, 40, 30); }
+      const src = sc.getContext('2d').getImageData(0, 0, 240, 150).data, facts = {};
+      for (const id of pmTypes) {
+        const v = lmodOf(id).clean({}), t0 = performance.now(), r = lmodOf(id).pass(src.slice(), 240, 150, v, 30);
+        if (!r) { facts[id] = 'nothing'; continue; }
+        const out = r.canvas.getContext('2d').getImageData(r.ox, r.oy, 240, 150).data;
+        let diff = 0, ink = 0; for (let i = 3; i < out.length; i += 4) { if (Math.abs(out[i] - src[i]) > 40) diff++; if (out[i] > 127) ink++; }
+        facts[id] = 'changed ' + diff + ' px, ink ' + ink + ', ' + Math.round(performance.now() - t0) + ' ms';
+        need(ink > 0, lmodOf(id).name + ' left nothing of the shape');
+      }
+      need(/^changed [1-9]/.test(facts['node-dots']) && /^changed [1-9]/.test(facts['node-compress']), 'Dot matrix / Compress did not change the shape: ' + JSON.stringify(facts));
+      // on a text layer, through the stack
+      const txt = T.newTextLayer('Dots', 0, 0); txt.size = 5; T.insertLayer(txt); selectLayer(txt.id);
+      view.x = 200; view.y = 200; view.z = 30; T.refresh(); await wait(300);
+      const hash = () => { draw(); const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 5) h = (h * 31 + d[i]) >>> 0; return h; };
+      const plain = hash();
+      T.checkpoint(); stkMake(txt).push(stkNew('node-dots')); stkChanged(); await wait(300);
+      const dotted = hash();
+      need(dotted !== plain, 'Dot matrix in the stack did not change the picture');
+      need(stkName(txt, stkOf(txt)[0]) === 'Dot matrix', 'the card is not named after the node: ' + stkName(txt, stkOf(txt)[0]));
+      stkOf(txt)[0].v.p.spacing = 0.5; fxRev++; await wait(100);
+      need(hash() !== dotted, 'a changed setting did not change the picture');
+      const rows = stkLookRows(txt, stkOf(txt)[0]);
+      need(rows.length >= 5, 'the modifier has no controls: ' + rows.length);
+      // kept by a project, values checked
+      stkOf(txt)[0].v.p.spacing = 99;
+      const back = JSON.parse(T.serialize()).design.layers.find(l => l.id === txt.id);
+      need(back.fx.stack[0].type === 'node-dots', 'the project does not keep the modifier');
+      await T.openProject(T.serialize()); await wait(300);
+      const t2 = T.design.layers.find(l => l.id === txt.id);
+      need(t2 && t2.fx.stack[0] && t2.fx.stack[0].type === 'node-dots' && t2.fx.stack[0].v.p.spacing === 2, 'not read back, or not clamped: ' + JSON.stringify(t2 && t2.fx.stack[0]));
+      res.facts = facts; res.ok = true; done();
     } else if (scene === 'modes') {
       // the mode registry (app-modes.js): every mode has every required hook; a missing one or an unknown mode fails loudly
       need(['design', 'font', 'lettering', '3d'].every(id => MODES[id]), 'a mode is not in MODES: ' + Object.keys(MODES));
@@ -2720,7 +2845,7 @@
       // for the screenshot: the Add modifier menu open over the stack
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
-      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 9 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 10 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
     } else if (scene === 'wildref' || scene === 'wildref-spines' || scene === 'wildref-mouse') {      // (-spines: wild_spines.py's centre-line strokes; -mouse: the same with even pressure, each stroke only its own size, as a mouse draws)
       // the reference redrawn IN THE APP: every shard measured from references/wildstyle/ (training-data/wildstyle/ref-strokes.js,
       // _test/measure/wild_shards.py) as one Wildstyle stroke with its measured pressure, on a design drawing layer, rim on;

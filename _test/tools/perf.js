@@ -93,6 +93,51 @@ const SCENARIOS = {
     t0 = performance.now(); draw(); out.paintAfterUndo = ms(t0);
     out.histChars = hist.reduce((n, s) => n + s.length, 0);
     return out;`,
+  // undo and redo on a design like the user's: three drawing layers of Cyber sigil strokes (48, 144, 144) each with a
+  // Volume, a word with Layer Style, a plain word. Each of: a text layer's opacity changed, a stroke added to a big
+  // drawing layer, a text layer moved -> undo, then redo. Per step: the key's own time (sync), to its painted frame,
+  // and where the sync time went (parts of undo / afterLoad, wrapped here).
+  undo: `
+    const out = {};
+    const sty = undefined;      // (Blaydz: Cyber sigil's own stroke)
+    const inkL = (id, n, ox, oy) => ({ id, kind: 'ink', name: id, visible: true, locked: false, opacity: 1, cells: [], paths: [],
+      strokes: Array.from({ length: n }, (_, i) => ({ w: 0.6, s: 1, seed: 100 + i, brush: 'cybersigil', sty, pts: [ox + (i % 24) * 1.1, oy + Math.floor(i / 24) * 3, ox + (i % 24) * 1.1 + 0.5, oy + Math.floor(i / 24) * 3 + 1.2, ox + (i % 24) * 1.1 + 0.2, oy + Math.floor(i / 24) * 3 + 2.4] })),
+      fx: { element: [], layer: [], stack: [{ type: 'volume', on: true }] } });
+    const proj = { app: 'typegen', version: 1, name: 'undo', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Li2', bg: '#e6e6e6', layers: [
+      inkL('Li1', 48, -30, -22), inkL('Li2', 144, -30, -14), inkL('Li3', 144, -30, 6),
+      { id: 'Lt1', kind: 'text', name: 'Row', visible: true, locked: false, opacity: 1, text: 'go', color: '#2040ff', family: 'Inter, system-ui, sans-serif', size: 2, weight: 700, x: 2, y: -22,
+        fx: { element: [], layer: [{ type: 'outerGlow', on: true }, { type: 'bevel', on: true }, { type: 'dropShadow', on: true }], stack: [{ type: 'array', on: true, v: { count: 12 } }] } },
+      { id: 'Lt2', kind: 'text', name: 'Plain', visible: true, locked: false, opacity: 1, text: 'hi', color: '#202020', family: 'Inter, system-ui, sans-serif', size: 3, weight: 600, x: 2, y: -16 }] } };
+    await T.openProject(JSON.stringify(proj)); await idle(300);
+    setMode('design'); T.setTool('move'); if (typeof fitView === 'function') fitView();
+    draw(); await idle(3000); draw(); await frame(); await idle(500);
+    let t0 = performance.now(); draw(); out.paint = ms(t0);
+    // where the time goes: global functions wrapped (function declarations of the classic scripts can be reassigned)
+    const parts = {}, wrap = (name, get, set) => { try { const f = get(); set(function () { const t = performance.now(); try { return f.apply(this, arguments); } finally { parts[name] = (parts[name] || 0) + performance.now() - t; } }); } catch (e) { /* a const: left alone */ } };
+    wrap('serialize', () => serialize, f => { serialize = f; }); wrap('deserialize', () => deserialize, f => { deserialize = f; });
+    wrap('designKeep', () => designKeep, f => { designKeep = f; }); wrap('designReuse', () => designReuse, f => { designReuse = f; });
+    wrap('glyphPanel', () => buildGlyphPanel, f => { buildGlyphPanel = f; }); wrap('syncInputs', () => syncInputs, f => { syncInputs = f; });
+    wrap('syncGlyphUI', () => syncGlyphUI, f => { syncGlyphUI = f; }); wrap('preview', () => drawPreview, f => { drawPreview = f; });
+    wrap('pieceLoaded', () => pieceLoaded, f => { pieceLoaded = f; }); wrap('draw', () => draw, f => { draw = f; });
+    wrap('buildContours', () => buildContours, f => { buildContours = f; }); wrap('renderLayers', () => renderLayers, f => { renderLayers = f; });
+    wrap('renderProps', () => renderProps, f => { renderProps = f; }); wrap('lockAll', () => Locks.lockAll, f => { Locks.lockAll = f; });
+    wrap('preload', () => Locks.preload, f => { Locks.preload = f; }); wrap('nodeUI', () => nodeUI.refresh, f => { nodeUI.refresh = f; });
+    const step = async (tag, f) => {
+      for (const k in parts) delete parts[k];
+      const m0 = fxStats.misses; touch(); const t = performance.now(); f(); const sync = ms(t); await frame(); const paint = ms(t);
+      out[tag] = 'sync ' + sync + ' painted ' + paint + ' fxMisses ' + (fxStats.misses - m0) + ' [' + Object.entries(parts).filter(e => e[1] >= 1).sort((a, b) => b[1] - a[1]).map(e => e[0] + ' ' + e[1].toFixed(0)).join(', ') + ']';
+      await idle(1500); draw(); await frame();
+    };
+    const edits = { opacity: () => { layerById('Lt2').opacity = 0.5; }, stroke: () => { layerById('Li2').strokes.push({ w: 0.6, s: 1, seed: 7, brush: 'cybersigil', sty, pts: [-20, -20, -18, -17, -19, -15] }); designCache.delete(layerById('Li2')); },
+      moveText: () => { layerById('Lt2').x += 3; } };
+    for (const [name, edit] of Object.entries(edits)) {
+      checkpoint(); edit(); draw(); await idle(1500); draw(); await frame();
+      await step(name + 'Undo', () => undo());
+      await step(name + 'Redo', () => redo());
+      await step(name + 'Undo2', () => undo());
+    }
+    out.histChars = hist.reduce((n, s) => n + s.length, 0) + fut.reduce((n, s) => n + s.length, 0);
+    return out;`,
   // a few very heavy layers: a word repeated 14 times by an Array and given Volume (the volume-row scene), a word with a
   // 40-copy Array and Layer Style (glow, bevel, shadow), and a big picture. Times the wheel zooming in and out (Ctrl +
   // wheel on the canvas) and panning (plain wheel), each step's paint (worst and mean), and how long after the last step
