@@ -194,14 +194,27 @@ const boardKids = id => font.design.layers.filter(l => l.board === id);
 function layerBounds(l) {
   return isBox(l) ? quadBounds(l) : inkBounds(l);      // (ink bounds are kept with the ink: app-design.js)
 }
+// A pinned layer (l.pin) keeps its artboard wherever its middle is: a design opened from a PSD, whose layers run past the
+// edge. It lets go when it is moved so far that it no longer touches its board (not when it never did: what it was like
+// when first seen is in PIN_AT), or its board is gone. true: keep its board
+const PIN_AT = new WeakMap();
+function pinHolds(l) {
+  if (!l.pin) return false;
+  const b = l.board && boardById(l.board), bb = b && !(!isBox(l) && isEmpty(l)) ? layerBounds(l) : null, at = bb ? bb.map(v => Math.round(v * 1e4)).join() : '';
+  if (b && (!bb || !PIN_AT.has(l) || PIN_AT.get(l) === at || (bb[2] > b.x && bb[0] < b.x + b.w && bb[3] > b.y && bb[1] < b.y + b.h))) { PIN_AT.set(l, at); return true; }
+  delete l.pin;
+  return false;
+}
 // every layer joins the top board under the middle of its bounds, or none; an empty drawing layer keeps its board
 // (it is where the next stroke on that board goes). true: something changed
 function adoptLayers() {
   if (!designing() || drag) return false;
   let changed = groupsTogether(), base;      // (a group's layers are one run: app-groups.js)
   groupBoardReset();
+  const held = new Set(font.design.layers.filter(pinHolds));
   for (const l of font.design.layers) {
     let id = l.board && boardById(l.board) ? l.board : undefined;
+    if (held.has(l) && !(l.clip && base)) { base = l; continue; }
     const bb = l.kind === 'ink' && isEmpty(l) ? null : layerBounds(l);
     if (bb) { const f = boardAt({ x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2 }); id = f ? f.id : undefined; }
     const gb = groupBoardOf(l);      // (a group's layers are all on the group's artboard)

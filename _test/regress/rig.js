@@ -1367,6 +1367,58 @@
       need(plainInk({ ...L('Ko'), adjust: undefined }) && !plainInk({ ...L('Ko'), zzLook: { amt: 1 } }) && !plainInk(L('Ka')), 'plain drawings: wrong');
       delete LOOKS.zzLook; LOOK_KEYS.splice(LOOK_KEYS.indexOf('zzLook'), 1);
       res.kinds = Object.keys(KINDS); res.looks = LOOK_KEYS.length; res.ok = true; done();
+    } else if (scene === 'bigproject') {
+      // project files of any size: past the limit a project saves as a .typegen (a zip: project.json and the pictures beside
+      // it), opened again on an empty store with every picture, depth map and selection; a small one stays a .typegen.json;
+      // a file cut short or not a project is refused and what is open stays
+      const need = (ok, msg) => { if (!ok) throw new Error('bigproject: ' + msg); };
+      const until = async (f, ms, msg) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('bigproject: ' + msg); await wait(30); } };
+      T.setMode('design'); await wait(150);
+      const pic = (w, h, color, label) => new Promise(r2 => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(w * 0.3, h * 0.3, w * 0.4, h * 0.4); c.toBlob(b => r2(new File([b], label + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic(300, 200, '#1abc9c', 'One'), await pic(120, 90, '#c0392b', 'Two')], [0, 0]); await wait(150);
+      const pics = () => T.design.layers.filter(l => l.kind === 'media'), [a, b] = pics();
+      for (const l of pics()) T.mediaFrame(l);
+      await until(() => pics().every(l => T.MEDIA.get(l.media.id)?.status === 'ready'), 15000, 'the pictures did not load');
+      await detectDepth(a); await until(() => depthReady(a), 15000, 'no depth');
+      await mediaPut('sel:bigsel', { w: 8, h: 8, data: new Uint8Array(64).fill(200) });
+      b.userMask = { on: true, density: 1, feather: 0, base: 'hide', ops: [{ k: 'm', v: 1, o: 1, id: 'bigsel', p: [0, 0, 1, 0, 0, 1] }] };
+      const got = []; const dl = window.download; window.download = (data, name, type) => { got.push({ data, name, type }); };
+      const said = () => $('#toast').textContent;
+      try {
+        await saveProject();
+        need(got[0].name.endsWith('.typegen.json') && JSON.parse(await got[0].data.text()).media[a.media.id].url.startsWith('data:'), 'a small project did not save as a .typegen.json: ' + got[0].name);
+        window.TYPEGEN_PACK_MIN = 200;
+        await saveProject();
+        need(/\.typegen$/.test(got[1].name) && got[1].data.type === 'application/zip' && /with its pictures/.test(said()), 'a large project did not save as a .typegen: ' + got[1].name + ' ' + said());
+        essSaveAsName = 'Other name'; await saveProject();
+        need(got.length === 3, 'Save as saved nothing');
+      } finally { window.download = dl; delete window.TYPEGEN_PACK_MIN; }
+      const zip = await TGZip.open(got[1].data), inner = JSON.parse(await (await zip.blob('project.json')).text());
+      need(zip.has('media/' + a.media.id) && zip.has('media/' + b.media.id) && inner.media[a.media.id].url === 'media/' + a.media.id && inner.media[a.media.id].type === 'image/png', 'the container holds: ' + zip.names);
+      need(inner.media['psel-store'] && inner.media['psel-store'].sel.bigsel, 'the selection\'s pixels are not in it');
+      res.container = { names: zip.names.length, bytes: got[1].data.size };
+      const ids = [a.media.id, b.media.id], img = id => { const c = document.createElement('canvas'), m = T.MEDIA.get(id); c.width = m.pw; c.height = m.ph; const g = c.getContext('2d'); g.drawImage(m.img, 0, 0); return [...g.getImageData(3, 3, 1, 1).data].join(); };
+      const colours = ids.map(img);
+      const forget = async () => { await mediaStore('readwrite', s => s.clear()); T.MEDIA.clear(); DEPTH.clear(); CUT.clear(); SELMAP.clear(); SELURL.clear(); };
+      for (const [what, file] of [['.typegen', new File([got[1].data], 'p.typegen')], ['.typegen.json', new File([got[0].data], 'p.typegen.json')]]) {
+        await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'empty', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {} })); await forget();
+        await openProjectFile(file);
+        await until(() => ids.every(id => { const l = pics().find(x => x.media.id === id); if (l) T.mediaFrame(l); return T.MEDIA.get(id)?.status === 'ready'; }), 15000, what + ': a picture did not come back');
+        need(ids.map(img).join('|') === colours.join('|'), what + ': the pictures changed');
+        const l = pics().find(x => x.media.id === ids[0]);
+        await depthOf(ids[0]); await until(() => depthReady(l), 8000, what + ': the depth map did not come back');
+        await selOf('bigsel'); await until(() => !!SELMAP.get('bigsel'), 8000, what + ': the selection did not come back');
+        const m = SELMAP.get('bigsel'); need(m.w === 8 && Math.abs(m.data[9] - 200) < 3, what + ': the selection changed');
+      }
+      // refused: cut short, another zip, a picture left out, no project at all; nothing open changes
+      const before = T.serialize(), bytes = new Uint8Array(await got[1].data.arrayBuffer());
+      const says = async f => { try { await openProjectFile(f); return 'opened'; } catch (err) { return projectSays(err); } };
+      need(/not complete/.test(await says(new File([bytes.slice(0, bytes.length - 400)], 'c.typegen'))), 'a file cut short: ' + await says(new File([bytes.slice(0, bytes.length - 400)], 'c.typegen')));
+      need(/not a Typegen project/.test(await says(new File([await TGZip.write([{ name: 'a.txt', blob: new Blob(['x']) }])], 'a.zip'))), 'another zip was taken');
+      need(/“One.*” is missing/.test(await says(new File([await TGZip.write([{ name: 'project.json', blob: await zip.blob('project.json') }])], 'm.typegen'))), 'a picture left out was not said');
+      need(/not a Typegen project/.test(await says(new File(['hello'], 'h.typegen'))) && /not a Typegen project/.test(await says(new File([bytes.slice(0, 2)], 'pk.typegen'))), 'a text file was taken');
+      need(T.serialize() === before, 'a refused file changed the open project');
+      res.ok = true; done();
     } else if (scene === 'gallery') {
       // the picture baseline: each kind of layer with each look, drawn as an export into a canvas of its own and hashed, and
       // what a project saves and an SVG holds (hashed too). ui.js compares with gallery-baseline.json (--write makes it).
@@ -2443,6 +2495,22 @@
       need(Math.abs(res.carried[0] - 50) < 2 && Math.abs(res.carried[1] - 30) < 2, 'the layer did not move with its board: ' + res.carried);
       need(ink.board === b.id, 'the layer left its board when the board moved');
       need(JSON.parse(T.serialize()).design.layers.some(l => l.id === ink.id && l.board === b.id), 'the layer\'s board is not saved');
+      // pinned: a layer whose middle is off its board stays on it until it is moved so far that it no longer touches it
+      {
+        const P0 = { app: 'typegen', version: 1, name: 'pin', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {} }, sh = (id, x, o = {}) => ({ id, kind: 'shape', name: id, visible: true, locked: false, opacity: 1, x, y: 2, w: 10, h: 4, shape: {}, ...o });
+        await T.openProject(JSON.stringify({ ...P0, design: { active: 'Pi', bg: '#ffffff', boards: [{ id: 'PB', name: 'One', x: 0, y: 0, w: 10, h: 10 }, { id: 'PC', name: 'Two', x: 12, y: 0, w: 10, h: 10 }], groups: [{ id: 'PG', name: 'G', parent: null, visible: true, opacity: 1, open: true }],
+          layers: [sh('Pa', 8, { board: 'PB', pin: true }), sh('Pb', 8, { board: 'PB' }), sh('Pc', 40, { board: 'PB', pin: true }), sh('Pd', 9, { board: 'PB', pin: true, group: 'PG' }), sh('Pe', 30, { group: 'PG' }), sh('Pf', 9, { board: 'gone', pin: true }), { id: 'Pi', kind: 'ink', name: 'Pi', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } }));
+        await wait(100); adoptLayers();
+        const L = id => T.design.layers.find(l => l.id === id), on = id => (L(id).board || '-') + (L(id).pin ? '*' : '');
+        need(['Pa', 'Pb', 'Pc', 'Pd', 'Pe', 'Pf'].map(on).join() === 'PB*,PC,PB*,PB*,PB,PC', 'pins at first: ' + ['Pa', 'Pb', 'Pc', 'Pd', 'Pe', 'Pf'].map(on));
+        L('Pa').x = 9.5; adoptLayers(); need(on('Pa') === 'PB*', 'a pinned layer that still touches its board left it: ' + on('Pa'));
+        duplicateLayer('Pc'); adoptLayers(); need(on(T.design.layers[T.design.layers.indexOf(L('Pc')) + 1].id) === 'PB*', 'a duplicate lost its pin'); undo(); adoptLayers();
+        need(on('Pc') === 'PB*', 'undo lost a pin: ' + on('Pc'));
+        await T.openProject(T.serialize()); await wait(50); adoptLayers(); need(on('Pa') === 'PB*' && on('Pc') === 'PB*', 'a pin was not saved: ' + on('Pa') + on('Pc'));
+        L('Pa').x = 13; adoptLayers(); need(on('Pa') === 'PC', 'a pinned layer moved onto another board did not join it: ' + on('Pa'));
+        L('Pc').x = 44; adoptLayers(); need(on('Pc') === '-', 'a pinned layer moved off everything kept its board: ' + on('Pc'));
+        const d = L('Pd'); deleteBoard('PB'); adoptLayers(); need(!d.pin && on('Pd') !== 'PB', 'a pin outlived its board');
+      }
       res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;

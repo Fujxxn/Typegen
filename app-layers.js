@@ -332,6 +332,7 @@ function layerMenu(x, y) {
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
     pmPicItem(l),      // (app-frame3d-match.js)
     { label: l.locked ? 'Unlock' : 'Lock', run: () => setLayer(l.id, { locked: !l.locked }) },
+    ...(boardOf(l) ? [{ label: `Keep on “${boardOf(l).name}”`, checked: !!l.pin, run: () => setLayer(l.id, { pin: l.pin ? undefined : true }) }] : []),      // (wherever its middle is: app-boards.js)
     { label: l.visible ? 'Hide' : 'Show', run: () => setLayer(l.id, { visible: !l.visible }) },
     'sep',
     { label: `Delete “${l.name}”`, kbd: 'Del', run: () => deleteLayer(l.id) },

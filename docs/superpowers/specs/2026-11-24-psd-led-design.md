@@ -150,8 +150,9 @@ groups, clipping, blends, adjustments, an artboard) and `ui.js gallery --write` 
   scenes' facts unchanged, `gallery` and the 35 letters pixel-exact.
 
 **Pinned artboards.** `adoptLayers` gives each layer the artboard under the middle of its bounds after every change, which
-would take layers off their board in most PSDs. A layer (or a root group) may carry `pin: true`: its `board` then stays until
-the user drags it onto another board or out of all boards, or picks a board for it. The rest of `adoptLayers` is as today.
+would take layers off their board in most PSDs. A layer may carry `pin: true`: its `board` then stays until it is moved
+so far that it no longer touches its board, the board is deleted, or the user unpins it (the layer menu's *Keep on*). A
+group with a pinned layer is on that layer's board. The rest of `adoptLayers` is as today.
 
 **Project file.** Pictures are saved today as base64 inside one JSON string, which fails at a few hundred MB (a string
 limit). Projects with more than 50 MB of media save as a container instead: a zip (stored, not deflated) with
@@ -290,7 +291,8 @@ object; from phase 6 they mix with filters in one list; all of them work on laye
 - Order of phases 2-8 (smart objects first: 103 of 131 files).
 - Pinned artboards, live data in the media store, the 7-day cleanup of import records, Place as a masked group, the
   approximation of CMYK adjustments, single-style text editable already in phase 1.
-- The work happens on `main` in the main folder, as the project's other work does, not in a worktree.
+- The work happens in a worktree (branch `psd-led`), merged into `main` at the end of each phase: on 2026-11-24 three other
+  sessions were editing the same files in the main folder.
 - `adjust` as a kind of its own in the registry only, with no change to saved files.
 
 ## Left to the builder

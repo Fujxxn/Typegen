@@ -107,7 +107,7 @@ const loadApp = () => win && win.loadFile(path.join(ROOT.dir, 'index.html'));
 
 /* ---------------- saving: every download the app starts (project, .otf, PNG) asks where, in a native dialog ---------------- */
 const FILTERS = {
-  json: { name: 'Typegen project', extensions: ['json'] }, png: { name: 'PNG picture', extensions: ['png'] },
+  json: { name: 'Typegen project', extensions: ['json'] }, typegen: { name: 'Typegen project', extensions: ['typegen'] }, png: { name: 'PNG picture', extensions: ['png'] },
   otf: { name: 'OpenType font', extensions: ['otf'] }, svg: { name: 'SVG picture', extensions: ['svg'] },
 };
 function watchDownloads() {
@@ -116,7 +116,7 @@ function watchDownloads() {
     const test = arg('save-to');                          // (checks only) save without asking, into this folder
     if (test) { item.setSavePath(path.join(test, name)); return; }
     let dir = state.saveDir;
-    if (!dir || !fs.existsSync(dir)) dir = ROOT.live && fs.existsSync(path.join(ROOT.dir, 'projects')) && ext === 'json' ? path.join(ROOT.dir, 'projects') : app.getPath('documents');
+    if (!dir || !fs.existsSync(dir)) dir = ROOT.live && fs.existsSync(path.join(ROOT.dir, 'projects')) && (ext === 'json' || ext === 'typegen') ? path.join(ROOT.dir, 'projects') : app.getPath('documents');
     item.setSaveDialogOptions({ title: 'Save', defaultPath: path.join(dir, name), filters: FILTERS[ext] ? [FILTERS[ext], { name: 'All files', extensions: ['*'] }] : [] });
     item.once('done', (ev, how) => { if (how === 'completed') { state.saveDir = path.dirname(item.getSavePath()); saveState(); } });
   });

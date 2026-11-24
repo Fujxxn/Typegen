@@ -7,7 +7,7 @@
 /* ---------------- media ---------------- */
 // A media layer (app.js) names its file by media.id. The file itself (a Blob) lives in IndexedDB 'typegen-media', so
 // the autosave and the undo history stay small; a saved project file carries every file it uses as a data: URL
-// (mediaPrepareEmbed + mediaEmbed), and opening one stores them again (mediaImport).
+// (projectFile: mediaPrepareEmbed + mediaEmbed), and opening one stores them again (openProjectFile, mediaImport).
 // Kinds: 'image' (any still the browser reads: PNG, JPEG, WebP, AVIF, SVG, BMP, ICO...), 'anim' (an animated GIF,
 // WebP, PNG or AVIF, decoded frame by frame with the browser's ImageDecoder and played on the canvas) and 'video'
 // (MP4, WebM, MOV, Ogg... whatever this browser plays; muted and looping).
@@ -240,9 +240,9 @@ window.addEventListener('drop', async e => {
   const r = cv.getBoundingClientRect(), at = [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z];
   const files = await f3dDropped(e.dataTransfer);                   // (a folder dropped: what is in it)
   if (files.some(f3dIsModel)) return f3dDropModels(files, at);      // (3D models, with their .mtl and picture files: app-frame3d-edit.js)
-  const proj =files.find(f => /\.json$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
+  const proj = files.find(f => /\.(json|typegen)$/i.test(f.name)), fnt = files.find(f => /\.(otf|ttf|woff)$/i.test(f.name));
   if (proj) {
-    try { await openProjectChecked(await proj.text()); toast('Opened ' + proj.name); } catch (err) { toast('That file is not a Typegen project'); }
+    try { await openProjectFile(proj); toast('Opened ' + proj.name); } catch (err) { toast(projectSays(err)); }
     return;
   }
   if (fnt) {
@@ -257,41 +257,85 @@ window.addEventListener('drop', async e => {
 
 /* ----- project files ----- */
 const blobToDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
-// before saveProject: every file the canvas uses, read as a data: URL (serialize is synchronous)
+// A project file carries its pictures and videos in one of two forms. Small: a .typegen.json, the files as data: URLs inside
+// the JSON. Past PROJECT_PACK_MIN bytes of them a JSON string would not hold them: a .typegen, a zip (zipfile.js) with
+// project.json and the files beside it (media/<id>), where an entry's url is the file's name in the zip.
+// mediaPack: while such a file is being written, the files it takes (id → blob); null: data: URLs.
+const PROJECT_PACK_MIN = 50e6, PACK_INLINE = 64e3;
+let mediaPack = null;
+// media file `id` ready to go into a project file: its bytes in the pack, or as a data: URL (serialize is synchronous)
+async function mediaReady(id) {
+  let e = MEDIA.get(id);
+  if (!e || !e.blob) { const rec = await mediaGet(id).catch(() => null); if (!rec || !rec.blob) return; e = e || {}; e.blob = rec.blob; if (!MEDIA.has(id)) MEDIA.set(id, Object.assign(e, { status: 'error' })); }
+  if (mediaPack) mediaPack.set(id, e.blob);
+  else if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
+}
+const mediaUrl = id => { if (mediaPack) return mediaPack.has(id) ? 'media/' + id : null; const e = MEDIA.get(id); return (e && e.dataUrl) || null; };
+// before a project is written: every file the canvas uses
 async function mediaPrepareEmbed() {
-  let bytes = 0;
-  for (const l of font.design.layers) {
-    if (l.kind !== 'media') continue;
-    const id = l.media.id;
-    let e = MEDIA.get(id);
-    if (!e || !e.blob) { const rec = await mediaGet(id).catch(() => null); if (!rec) continue; e = e || {}; e.blob = rec.blob; if (!MEDIA.has(id)) MEDIA.set(id, Object.assign(e, { status: 'error' })); }
-    if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
-    bytes += e.blob.size;
-  }
+  for (const l of font.design.layers) if (l.kind === 'media') await mediaReady(l.media.id);
   await visionPrepareEmbed(font.design.layers);      // (each picture's depth map, cutout, selections: app-vision.js)
-  if (bytes > 50e6) toast(`This project carries ${Math.round(bytes / 1e6)} MB of pictures and videos: the file will be large`, 5000);
 }
 function mediaEmbed(design) {
   const o = {};
   let any = false;
   for (const l of design.layers) {
-    const e = l.kind === 'media' && MEDIA.get(l.media.id);
-    if (e && e.dataUrl) { o[l.media.id] = { url: e.dataUrl, name: l.media.name, ...o[l.media.id], ...visionEmbedFor(l, o[l.media.id]) }; any = true; }
+    const url = l.kind === 'media' && mediaUrl(l.media.id);
+    if (url) { o[l.media.id] = { url, name: l.media.name, ...(mediaPack ? { type: mediaPack.get(l.media.id).type } : {}), ...o[l.media.id], ...visionEmbedFor(l, o[l.media.id]) }; any = true; }
   }
   return any ? o : null;
 }
-// after openProject: store the files a project carries, then draw them
-async function mediaImport(map) {
+// the project as a file: { blob, ext }
+let projectBusy = null;                 // (one at a time: a second save waits for the first)
+function projectFile() { return (projectBusy = (projectBusy || Promise.resolve()).catch(() => {}).then(projectFileNow)); }
+async function projectFileNow() {
+  await Locks.preload(font);
+  mediaPack = new Map();
+  try {
+    await mediaPrepareEmbed();
+    const bytes = [...mediaPack.values()].reduce((n, b) => n + b.size, 0);
+    if (bytes > (window.TYPEGEN_PACK_MIN ?? PROJECT_PACK_MIN)) {      // (TYPEGEN_PACK_MIN: for checks)
+      const o = JSON.parse(serialize(true)), files = [...mediaPack].map(([id, blob]) => ({ name: 'media/' + id, blob }));
+      // what else is long in an entry (a depth map, a cutout, a selection's pixels) goes beside the JSON too
+      const out = async (h, k, name) => { if (typeof h[k] === 'string' && h[k].length > PACK_INLINE && h[k].startsWith('data:')) { files.push({ name, blob: await (await fetch(h[k])).blob() }); h[k] = name; } };
+      for (const id in o.media || {}) { const m = o.media[id]; for (const k of ['depth', 'cut']) await out(m, k, `media/${id}.${k}`); for (const s in m.sel || {}) await out(m.sel, s, `media/${id}.sel.${s}`); }
+      return { blob: await TGZip.write([{ name: 'project.json', blob: new Blob([JSON.stringify(o)]) }, ...files]), ext: '.typegen' };
+    }
+  } finally { mediaPack = null; }
+  await mediaPrepareEmbed();
+  return { blob: new Blob([projectJSON()], { type: 'application/json' }), ext: '.typegen.json' };
+}
+// (a JSON error, or any other that is not about the file, says only that it is not a project)
+const projectSays = err => (/^(That file|The file)/.test(err && err.message || '') ? err.message : 'That file is not a Typegen project');
+// A project file opened: either form. Throws, with a message to show, when it is neither; what is open is not touched then
+async function openProjectFile(file) {
+  const h = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (!(h[0] === 0x50 && h[1] === 0x4b)) return openProjectChecked(await file.text());
+  const zip = await TGZip.open(file);
+  if (!zip.has('project.json')) throw new Error('That file is not a Typegen project');
+  const text = await (await zip.blob('project.json', { check: true })).text(), o = JSON.parse(text);
+  for (const id in o.media || {}) if (/^media\//.test(o.media[id].url || '') && !zip.has(o.media[id].url)) throw new Error('The file is not complete: the picture “' + String(o.media[id].name || id).slice(0, 40) + '” is missing');
+  return openProjectChecked(text, zip);
+}
+// after openProject: store the files a project carries, then draw them. zip: the container they are in (TGZip.open)
+async function mediaImport(map, zip) {
+  const bad = [], file = async (ref, type) => { const b = await zip.blob(ref, { check: true }); return new Blob([b], { type: type || b.type }); };
   for (const id in map) {
-    const m = map[id];
-    if (!/^[\w-]{1,40}$/.test(id) || !m || typeof m.url !== 'string' || !m.url.startsWith('data:')) continue;
+    const m = map[id], packed = zip && m && typeof m.url === 'string' && m.url.startsWith('media/');
+    if (!/^[\w-]{1,40}$/.test(id) || !m || typeof m.url !== 'string' || !(packed || m.url.startsWith('data:'))) continue;
     try {
-      const blob = await (await fetch(m.url)).blob();
+      const blob = packed ? await file(m.url, typeof m.type === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(m.type) ? m.type : '') : await (await fetch(m.url)).blob();
       await mediaPut(id, { blob, name: String(m.name || 'media').slice(0, 40), kind: blob.type.startsWith('video/') ? 'video' : 'image' });
       MEDIA.delete(id);                 // loaded again from the store on the next draw
+      if (zip) {                        // (what was put beside the JSON, back as it is in the other form)
+        const back = async (h, k) => { if (typeof h[k] === 'string' && h[k].startsWith('media/')) h[k] = await blobToDataUrl(await file(h[k], 'image/png')); };
+        for (const k of ['depth', 'cut']) await back(m, k);
+        for (const s in (m.sel && typeof m.sel === 'object' ? m.sel : {})) await back(m.sel, s);
+      }
       await visionImport(id, m);         // (its depth map, cutout, selections: app-vision.js)
-    } catch (err) { /* left as missing */ }
+    } catch (err) { bad.push(String(m.name || id).slice(0, 40)); }
   }
+  if (bad.length) toast(`Could not read ${bad.length === 1 ? `“${bad[0]}”` : bad.length + ' pictures'} from the project file`, 7000);
   draw();
 }
 

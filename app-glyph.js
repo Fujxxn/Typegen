@@ -235,4 +235,8 @@ function exportFont() {
   toast(`Exported ${count} glyphs to ${fileBase()}.otf`);
 }
 const projectJSON = () => serialize(true);         // a .typegen.json: the project plus the frozen engines its locks use
-const saveProject = async () => { await Locks.preload(font); await mediaPrepareEmbed(); download(projectJSON(), fileBase() + '.typegen.json', 'application/json'); toast('Project saved'); };
+const saveProject = async () => {       // (a .typegen.json, or past 50 MB of pictures a .typegen: app-media.js)
+  const f = await projectFile();
+  download(f.blob, fileBase() + f.ext, f.blob.type);
+  toast(f.ext === '.typegen' ? `Project saved with its pictures (${Math.round(f.blob.size / 1e6)} MB)` : 'Project saved');
+};

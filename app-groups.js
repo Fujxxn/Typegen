@@ -95,6 +95,8 @@ function groupBoardOf(l) {
   const r = l.group ? rootGroup(l) : null;
   if (!r) return undefined;
   if (!groupBoardKept) { groupBoardKept = new Map(); setTimeout(() => { groupBoardKept = null; }, 0); }
+  const pinned = groupBoardKept.has(r.id) ? null : groupLayers(r.id).find(x => x.pin && x.board && boardById(x.board));
+  if (pinned) groupBoardKept.set(r.id, pinned.board);
   if (!groupBoardKept.has(r.id)) { const b = groupBounds(r.id), f = b && boardAt({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); groupBoardKept.set(r.id, b ? (f ? f.id : null) : undefined); }
   return groupBoardKept.get(r.id);
 }

@@ -332,6 +332,7 @@ defineLook('userMask', { raster: 'keep', clean: v => cleanUserMask(v) || undefin
 defineLook('adjust', {});               // an adjustment layer's settings (app-adjust.js)
 defineLook('group', { raster: 'keep', plain: true });      // its layer group (app-groups.js)
 defineLook('gHid', { plain: true });    // hidden by its group
+defineLook('pin', { raster: 'keep', plain: true, clean: flag });      // kept on its artboard wherever its middle is (app-boards.js)
 // Design mode's layers read from a file, every value checked. A canvas saved before layers ({ cells, strokes, paths })
 // becomes one ink layer.
 // A text layer's optional settings (an installed font's style, paragraph, Dynamic Text), each checked; only those set.

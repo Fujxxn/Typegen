@@ -659,12 +659,12 @@ function openProject(text, opt) {
   processor.reset();
   curCp = 65;
   afterLoad();
-  if (next._media) { mediaImport(next._media); delete next._media; }     // pictures and videos the file carries
+  if (next._media) { mediaImport(next._media, opt && opt.zip); delete next._media; }     // pictures and videos the file carries
   return stored;
 }
 // A project can carry its own brush code. Code this browser does not know (not in IndexedDB, not in engines/) is only used if
 // the user trusts the file; declined, those keys draw with the current code and show the padlock warning.
-async function openProjectChecked(text) {
+async function openProjectChecked(text, zip) {
   let skip = [], o = null;
   try { o = JSON.parse(text); } catch (err) { /* not a project: openProject says so */ }
   if (o && o.engines && typeof o.engines === 'object') {
@@ -674,17 +674,17 @@ async function openProjectChecked(text) {
       if (unknown.length && !await askDialog({ text: 'This project includes its own brush code. Only use it if you trust the file.', yes: 'Use it', no: 'Draw with current code', focus: 'no', primary: 'no' })) skip = unknown;
     } catch (err) { console.warn('locks: could not check the brush code in this project, none of it is used', err); skip = Object.keys(o.engines); }
   }
-  return openProject(text, { skip });
+  return openProject(text, { skip, zip });
 }
 $('#fileIn').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   try {
-    await openProjectChecked(await file.text());
+    await openProjectFile(file);
     toast('Opened ' + file.name);
   } catch (err) {
-    toast('That file is not a Typegen project');
+    toast(projectSays(err));
   }
 });
 

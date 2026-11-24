@@ -96,15 +96,11 @@ const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.
   const prep = mediaPrepareEmbed, emb = mediaEmbed;
   mediaPrepareEmbed = async function () {
     await prep();
-    for (const id of f3dPlaneIds(font.design)) {
-      let e = MEDIA.get(id);
-      if (!e || !e.blob) { const rec = await mediaGet(id).catch(() => null); if (!rec) continue; e = e || {}; e.blob = rec.blob; if (!MEDIA.has(id)) MEDIA.set(id, Object.assign(e, { status: 'error' })); }
-      if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
-    }
+    for (const id of f3dPlaneIds(font.design)) await mediaReady(id);
   };
   mediaEmbed = function (design) {
     const o = emb(design) || {};
-    for (const id of f3dPlaneIds(design)) { const e = MEDIA.get(id); if (e && e.dataUrl && !o[id]) o[id] = { url: e.dataUrl, name: 'plane' }; }
+    for (const id of f3dPlaneIds(design)) { const url = mediaUrl(id); if (url && !o[id]) o[id] = { url, name: 'plane', ...(mediaPack ? { type: mediaPack.get(id).type } : {}) }; }
     return Object.keys(o).length ? o : null;
   };
 }
