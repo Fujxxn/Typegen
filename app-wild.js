@@ -110,7 +110,7 @@ const WILD_LOOKS = [['ink', 'Ink: black, white rim'], ['acid', 'Acid: gradient, 
 const inkUsesWild = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(s => s.brush === 'wildstyle'));
 const wildLookOn = l => !!(l && l.kind === 'ink' && WILD_LOOKS.some(x => x[0] === l.wildLook) && inkUsesWild(l));
 const WILD_EM = 14.8;      // the reference: a letter's height is 14.8 shards' widest (wild_shards.py: em 193 px, widest 13 px)
-const wildDepth = () => (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined' && +new URLSearchParams(location.search).get('wilddepth')) || 0.13;      // the block's depth in em: the reference's blocks show 20-30 px under shards a 193 px letter tall (?wilddepth= for measuring)
+const wildDepth = () => (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined' && +new URLSearchParams(location.search).get('wilddepth')) || 0.28;      // the block's depth in em: the reference's block and rim reach a median 0.30 em below its lowest black (wild_shards.py); ?wilddepth= for measuring
 const WILD_INK_KEPT = new WeakMap();
 // The layer as a TGWild piece: every Wildstyle stroke's shards, in drawing order, in em (one letter height), with the
 // block and hatching worked out by wildstyle.js; kept until the strokes or the look change.

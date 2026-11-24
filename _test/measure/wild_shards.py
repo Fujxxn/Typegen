@@ -129,8 +129,8 @@ def shards(gray, eps=1.2, min_area=40):
 
 
 def holes(gray, min_area=12):
-    """The white inside the black (slits, the curl of the 2, cut lines): every white region the black closes all round,
-    as centre-line carve strokes (neg: 1), drawn after the shards."""
+    """The white inside the black (slits, the curl of the 2, cut lines, parting lines): every white region the black closes
+    all round, and every narrow one it nearly closes, as centre-line carve strokes (neg: 1), drawn after the shards."""
     import wild_spines
     black = (gray < 110).astype(np.uint8)
     cs, hier = cv2.findContours(black, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
@@ -139,6 +139,12 @@ def holes(gray, min_area=12):
         if h[3] >= 0 and cv2.contourArea(c) >= min_area:      # (a child contour: a hole in a black region)
             cv2.drawContours(m, [c], -1, 1, -1)
     m &= (1 - black)
+    # and the white the black nearly closes: slits open to an edge, cut lines, parting lines (closing the black over gaps
+    # up to 5 px finds them; regions under 15 px are specks)
+    slit = cv2.morphologyEx(black, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))) & (1 - black)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(slit, 8)
+    for i in range(1, n):
+        if st[i, cv2.CC_STAT_AREA] >= 15: m[lab == i] = 1
     out = wild_spines.spines(gray, spur=0.4, step=2, mask=m)
     for st in out: st['neg'] = 1
     return out
