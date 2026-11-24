@@ -577,11 +577,12 @@ function pieceLoaded() {
   syncMode();
 }
 function syncMode() {
-  const on = lettering(), des = designing();
+  const on = lettering(), des = designing(), m3 = in3d();
   document.body.classList.toggle('lettering', on);
   document.body.classList.toggle('design', des);
+  document.body.classList.toggle('mode3d', m3);
   modeWindows(font.mode);              // each mode its own open windows (app-dock.js)
-  if (on || des) peek = false;
+  if (on || des || m3) peek = false;
   applyPanels();
   if ((on || des) && ['pencil', 'rect', 'fill'].includes(tool)) setTool('brush');             // the pixel grid belongs to the font
   $$('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === font.mode));
@@ -593,9 +594,11 @@ function syncMode() {
   renderLayers();
   syncWord(); syncMaterial();
   if (on) scheduleMaterial();
+  m3dSync();                           // the 3D mode's view opens or closes with the mode (app-mode3d.js)
 }
 function setMode(mode) {
   if (font.mode === mode) return;
+  if (mode === '3d' && !TGGL3D.available()) { toast('3D mode needs WebGL 2'); return; }
   finishPen();
   font.mode = mode;
   sel = null;

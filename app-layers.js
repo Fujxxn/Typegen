@@ -70,6 +70,7 @@ function paintThumb(c, l, row, W, H, d) {
 function renderLayers() {
   clearTimeout(lyTimer);
   syncTfBar();
+  if (in3d() && !drag && layout.props.open) return renderProps();      // (the 3D mode: Properties only, its scene's sections)
   if (!designing() || drag) return;
   if (typeof adoptLayers === 'function') adoptLayers();      // (a layer placed, pasted or moved: on which artboard it now is)
   if (!layout.layers.open) { if (layout.props.open) renderProps(); return; }
@@ -428,6 +429,7 @@ const pxOf = v => Math.round(v * Z100) + 'px';
 const pct = v => v + '%';
 
 function renderProps() {
+  if (in3d()) return m3dProps();      // (the 3D mode: only its scene's sections, app-mode3d.js)
   const l = currentLayer(), ink = l.kind === 'ink';
   const out = [];
   for (const [k, title] of LY_SECTIONS) {

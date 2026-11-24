@@ -35,7 +35,7 @@ const f3pFolded = k => lyFolded.has(k);
 
 /* ---------------- the kit: Properties' own controls, wired to a frame ---------------- */
 function f3pKit(l) {
-  const L = () => layerById(l.id) || l;
+  const L = () => l.id === M3D_ID ? m3dHost() : layerById(l.id) || l;      // (the 3D mode's scene: read afresh, an undo replaces it)
   const sec = (key, title, icon, rows) => {
     const folded = lyFolded.has(key);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>` });
@@ -147,7 +147,7 @@ let f3pT = 0;
 function f3dPropsSoon() {
   clearTimeout(f3pT);
   f3pT = setTimeout(() => {
-    if (!designing() || !layout.props || !layout.props.open || propGesture) return;
+    if (!(designing() || in3d()) || !layout.props || !layout.props.open || propGesture) return;
     const a = document.activeElement;
     if (a && lyProps.contains(a) && a.matches('input:not([type=range]):not([type=color]), select')) return;
     renderProps();

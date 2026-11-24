@@ -2874,6 +2874,7 @@
       need(m3dOn(), 'Esc left the mode scene');
       cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: cr.left + 5, clientY: cr.top + 5 })); await wait(30);
       need(m3dOn(), 'a canvas click left the mode scene');
+      need(!T.drag, 'a canvas click in the mode started a design drag');
       need(!F3D.tag.isConnected || F3D.tag.style.display === 'none', 'the frame label shows in the mode');
       need(!F3D.fitBtn.isConnected || F3D.fitBtn.style.display === 'none', 'the full-screen icon shows in the mode');
       // Review Focus 1: add, then undo inside the mode
@@ -2883,6 +2884,28 @@
       kd('z', { ctrlKey: true }); await wait(80);
       need(T.font.scene3d.objects.length === n0 && m3dOn() && !F3D.sel.has(added) && F3D.active !== added, 'undo did not restore the scene / keep the mode / drop the selection: ' + T.font.scene3d.objects.length);
       need(f3dLayer().scene === T.font.scene3d, 'after undo f3dLayer is not the new mode scene');
+      // part C: the mode
+      setMode('design'); await wait(80);
+      need(!F3D && !document.body.classList.contains('mode3d'), 'leaving the mode left the scene open');
+      const b3 = document.querySelector('#modeSeg button[data-mode="3d"]');
+      need(b3 && /3D/.test(b3.title), 'no 3D mode button');
+      b3.click(); await wait(150);
+      need(T.font.mode === '3d' && m3dOn() && document.body.classList.contains('mode3d') && b3.classList.contains('on'), 'the 3D button did not enter the mode');
+      need(!layout.layers.open && layout.props.open, 'the mode does not show Properties alone');
+      { const pp = document.querySelectorAll('#lyProps .ly-sec2'), f3 = document.querySelectorAll('#lyProps .f3p-sec'); need(f3.length > 0 && pp.length === f3.length, 'Properties does not show only the scene’s sections: ' + pp.length + ' / ' + f3.length); }
+      need(getComputedStyle($('#toolbar')).visibility === 'hidden', 'the design toolbar shows in the mode');
+      // Review Focus 2: switching mode mid-move cancels it
+      const o0 = T.font.scene3d.objects[0]; F3D.sel = new Set([o0.id]); F3D.active = o0.id;
+      const p0 = JSON.stringify(o0.pos);
+      kd('g'); await wait(20);
+      need(F3D.modal, 'G did not start a move');
+      setMode('design'); await wait(80);
+      need(!F3D && JSON.stringify(T.font.scene3d.objects[0].pos) === p0, 'switching mode mid-move left it half-applied');
+      // Review Focus 3: a project saved in the mode opens in it (the boot path)
+      setMode('3d'); await wait(120);
+      const saved3 = T.serialize(); setMode('design'); await wait(80);
+      await T.openProject(saved3); await wait(200);
+      need(T.font.mode === '3d' && m3dOn(), 'a project saved in the mode did not open in it');
       /* @mode3d-next */
       res.ok = true;
     } else if (scene === 'frame3d-mouse') {

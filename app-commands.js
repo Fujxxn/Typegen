@@ -35,7 +35,7 @@ function cmdGather() {
   for (const [id, name] of MENUS) for (const it of menuItems(id)) if (it !== 'sep' && it.run && !it.disabled && !it.slider && !it.input) add(name, it.label, it.run, it.kbd, it.checked);
   const tools = lettering() || designing() ? ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'width', 'shape', 'eraser'] : ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'];
   for (const t of tools) if (TOOL_INFO[t] && !((t === 'text' || t === 'hand') && !designing())) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
-  for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering']]) add('Mode', name, () => setMode(m), '', font.mode === m);
+  for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
   add('Preferences', 'Brush locks', () => openPrefs('locks'), 'Ctrl K'); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
   if (designing()) { add('Layer', 'New layer', addInkLayer); add('Layer', 'Duplicate layer', () => duplicateLayer(currentLayer().id), 'Ctrl D'); add('Layer', 'Delete layer', () => deleteLayer(currentLayer().id)); }

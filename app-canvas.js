@@ -113,6 +113,7 @@ function resizeCanvas() {
 }
 
 function fitView() {
+  if (in3d()) return;                  // (the 3D mode has its own camera)
   if (lettering()) return fitLettering();
   if (designing()) return fitDesign();
   const g = G(), m = font.metrics, h = rows();
@@ -198,6 +199,7 @@ function draw() {
   if (typeof syncToolRoom === 'function') syncToolRoom();      // (the floating tools stand clear of the rulers when those are shown)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
+  if (in3d()) return m3dDraw();                     // (the 3D mode: its view draws itself over the canvas, app-mode3d.js)
   if (lettering()) return drawLettering();
   const g = G(), m = font.metrics, z = view.z, des = designing();
   const fx = view.x, fy = view.y - m.ascent * z, fw = g.adv * z, fh = rows() * z;

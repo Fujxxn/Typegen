@@ -86,6 +86,7 @@ function fxFirst(l, type, scope = 'layer', make) {
 let fxRev = 0;                          // Layer Style: bumped by every saved edit, so kept style results are made again (app-fx.js)
 const fxOn = l => !!(l.fx && ['element', 'layer', 'stack'].some(k => (l.fx[k] || []).some(s => s.on !== false)));
 const designing = () => font.mode === 'design';
+const in3d = () => font.mode === '3d';      // the 3D mode (app-mode3d.js)
 let ownFontDirty = true;                // the glyphs changed: "This font" text is built again (app-text.js)
 // the ink layer being drawn on: the active one, else the top ink layer (a canvas always keeps one; see deleteLayer)
 function designInk() {

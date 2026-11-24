@@ -18,3 +18,21 @@ function m3dEnter() {
   f3dEnter(m3dHost());
 }
 function m3dLeave() { if (m3dOn()) f3dLeave(); }
+
+/* ---------------- the mode ---------------- */
+// the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
+function m3dSync() {
+  if (in3d() && !m3dOn()) m3dEnter();
+  else if (!in3d() && m3dOn()) m3dLeave();
+}
+// the canvas under the view: Blender's grey, nothing of the design
+function m3dDraw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#3d3d3d'; ctx.fillRect(0, 0, cv.width, cv.height);
+}
+// Properties in the mode: the scene's own sections (app-frame3d-props.js), nothing of a design layer
+function m3dProps() {
+  const out = typeof f3dPropSections === 'function' ? f3dPropSections(m3dHost()) : [];
+  lyProps.replaceChildren(...out);
+  if (!out.length !== emptyPanels.has('props')) { if (out.length) emptyPanels.delete('props'); else emptyPanels.add('props'); layoutSoon(); }
+}

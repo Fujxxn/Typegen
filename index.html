@@ -18,8 +18,8 @@
   </div>
   <div class="mb-mid">
     <input id="fontName" spellcheck="false" title="Font family name" aria-label="Font family name">
-    <div id="modeSeg" role="group" aria-label="Mode" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials">
-      <button data-mode="design" title="Design: one endless canvas of layers" aria-label="Design" data-label="Design"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 11c1.4-3.6 3.8-5 6-5.8"/><circle cx="11" cy="5.2" r=".9" fill="currentColor"/></svg></button><button data-mode="font" title="Font: a typeface, glyph by glyph" aria-label="Font" data-label="Font"><svg viewBox="0 0 16 16"><path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M14 9.5v3.5M14 10.6a1.6 1.6 0 10-.1 2.3"/></svg></button><button data-mode="lettering" title="Lettering: one hand-drawn word with materials" aria-label="Lettering" data-label="Lettering"><svg viewBox="0 0 16 16"><path d="M1.8 11.5c1.6-.6 2.7-3.2 3-5.7.2-1.7-1.5-1.7-1.5 0 0 2.6 1.7 5.2 3.1 5.2 1.3 0 1.7-2.1 2.5-2.1s.8 2.1 2.1 2.1c1 0 1.8-1 2.7-2.1"/></svg></button>
+    <div id="modeSeg" role="group" aria-label="Mode" title="Design: one endless canvas to draw on. Font: a typeface, glyph by glyph. Lettering: one hand-drawn word with materials. 3D: build models in a full-window 3D view">
+      <button data-mode="design" title="Design: one endless canvas of layers" aria-label="Design" data-label="Design"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5 11c1.4-3.6 3.8-5 6-5.8"/><circle cx="11" cy="5.2" r=".9" fill="currentColor"/></svg></button><button data-mode="font" title="Font: a typeface, glyph by glyph" aria-label="Font" data-label="Font"><svg viewBox="0 0 16 16"><path d="M2 13L5.5 3h1L10 13M3.3 9.6h5.4"/><path d="M14 9.5v3.5M14 10.6a1.6 1.6 0 10-.1 2.3"/></svg></button><button data-mode="lettering" title="Lettering: one hand-drawn word with materials" aria-label="Lettering" data-label="Lettering"><svg viewBox="0 0 16 16"><path d="M1.8 11.5c1.6-.6 2.7-3.2 3-5.7.2-1.7-1.5-1.7-1.5 0 0 2.6 1.7 5.2 3.1 5.2 1.3 0 1.7-2.1 2.5-2.1s.8 2.1 2.1 2.1c1 0 1.8-1 2.7-2.1"/></svg></button><button data-mode="3d" title="3D: build models in a full-window 3D view" aria-label="3D" data-label="3D"><svg viewBox="0 0 16 16"><path d="M8 1.8 13.5 5v6L8 14.2 2.5 11V5z"/><path d="M2.5 5 8 8.2 13.5 5M8 8.2v6"/></svg></button>
     </div>
   </div>
   <div class="mb-right">
@@ -412,9 +412,9 @@
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
 <script src="liveshape.js?v=20261123-t74bdg"></script>
 <script src="wildstyle.js?v=20261123-t8p760"></script>
-<script src="app.js?v=20261123-tafu0f"></script>
-<script src="app-canvas.js?v=20261123-t5i8jd"></script>
-<script src="app-pointer.js?v=20261123-t6dyjh"></script>
+<script src="app.js?v=20261124-u6eql3"></script>
+<script src="app-canvas.js?v=20261124-u6eqwl"></script>
+<script src="app-pointer.js?v=20261124-u6h57y"></script>
 <script src="app-finish.js?v=20261123-t6dyjh"></script>
 
 <script src="app-glyph.js?v=20261123-ss0k35"></script>
@@ -423,12 +423,12 @@
 <script src="app-scrub.js?v=20261123-svrtus"></script>
 <script src="app-panels.js?v=20261123-swuvwy"></script>
 <script src="app-prefs.js?v=20261123-swxtpl"></script>
-<script src="app-lettering.js?v=20261123-t8zelu"></script>
+<script src="app-lettering.js?v=20261124-u6doc9"></script>
 <script src="app-hud.js?v=20261122-qxc7fn"></script>
 <script src="app-pvwork.js?v=20261123-t8sssy"></script>
 <script src="app-design.js?v=20261123-t87rkh"></script>
 <script src="app-transform.js?v=20261123-t6dyjh"></script>
-<script src="app-layers.js?v=20261123-t986yi"></script>
+<script src="app-layers.js?v=20261124-u6g6ze"></script>
 
 <script src="app-fonts.js?v=20261122-r3c22v"></script>
 <script src="app-text.js?v=20261123-t9o99p"></script>
@@ -442,7 +442,7 @@
 <script src="app-svg.js?v=20261123-t6dyjh"></script>
 <script src="app-retouch.js?v=20261123-rt2"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
-<script src="app-commands.js?v=20261123-sjwg7t"></script>
+<script src="app-commands.js?v=20261124-u6er1m"></script>
 <script src="app-growth.js?v=20261123-sh5s76"></script>
 <script src="app-fx.js?v=20261124-u6fj4z"></script>
 <script src="app-stack.js?v=20261123-tagnrc"></script>
@@ -460,10 +460,10 @@
 <script src="app-frame3d-ui.js?v=20261124-u6acxn"></script>
 <script src="app-frame3d-planes.js?v=20261123-tafucm"></script>
 <script src="app-frame3d-match.js?v=20261124-u6als4"></script>
-<script src="app-frame3d-props.js?v=20261124-u6alxw"></script>
+<script src="app-frame3d-props.js?v=20261124-u6g760"></script>
 <script src="app-frame3d-mesh.js?v=20261123-t99n76"></script>
 <script src="app-frame3d-mods.js?v=20261123-t988p3"></script>
-<script src="app-mode3d.js?v=20261124-m3d01"></script>
+<script src="app-mode3d.js?v=20261124-u6f25a"></script>
 <script src="app-shapes.js?v=20261123-t74bdg"></script>
 <script src="app-wild.js?v=20261123-t8ajjt"></script>
 <script src="app-boot.js?v=20261123-sngl32"></script>
