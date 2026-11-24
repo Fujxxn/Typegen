@@ -6172,7 +6172,51 @@
       const img = T.MEDIA.get(l.media.id).img; let reds = 0;
       for (let x = 0; x < 288; x++) if (red(pxOf(img, x / 287, 0.5))) reds++;
       need(reds >= 0.8 * 120, 'the red square was squashed by the scale: ' + reds + ' px');
-      await open('Crop'); RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
+      // the Eraser tool on a picture: rubs it to see-through, Ctrl Z, Alt paints back, Enter keeps a new file
+      T.setTool('eraser');
+      stroke(l, [0.3, 0.5], [0.7, 0.5]);
+      need(RT && RT.mode === 'rub', 'the Eraser tool did not start on the picture');
+      need(pxOf(RT.work, 0.5, 0.5)[3] < 40, 'the Eraser left the middle: alpha ' + pxOf(RT.work, 0.5, 0.5)[3]);
+      need(pxOf(RT.work, 0.5, 0.1)[3] === 255, 'the Eraser rubbed far from the stroke');
+      key('z', { ctrlKey: true });
+      need(pxOf(RT.work, 0.5, 0.5)[3] === 255, 'Ctrl Z did not bring the rubbed part back');
+      stroke(l, [0.3, 0.5], [0.7, 0.5]);
+      stroke(l, [0.45, 0.5], [0.55, 0.5], true);
+      need(pxOf(RT.work, 0.5, 0.5)[3] > 215, 'Alt did not paint the picture back: alpha ' + pxOf(RT.work, 0.5, 0.5)[3]);
+      need(pxOf(RT.work, 0.32, 0.5)[3] < 40, 'Alt painted back more than its stroke');
+      const idr = l.media.id;
+      key('Enter');
+      await until(() => !RT && l.media.id !== idr, 15000, 'the Eraser kept nothing');
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the erased picture did not load');
+      need(pxOf(T.MEDIA.get(l.media.id).img, 0.32, 0.5)[3] < 40 && / erased\.png$/.test(l.media.name), 'the erased picture was not kept: ' + l.media.name);
+      // the Crop tool: C puts the frame on the selected picture, a corner bracket drags, Esc hands Move back,
+      // a click with the tool on a picture starts it, a double-click inside crops
+      T.setTool('move'); T.selectLayer(l.id);
+      key('c');
+      need(T.tool === 'crop' && $('#toolbar [data-tool="crop"]').classList.contains('on'), 'C did not pick the Crop tool: ' + T.tool);
+      need(RT && RT.mode === 'crop', 'the Crop tool put no frame on the selected picture');
+      pe('pointerdown', scr(l, 0, 0)); pe('pointermove', scr(l, 0.1, 0.1)); pe('pointermove', scr(l, 0.25, 0.25)); pe('pointerup', scr(l, 0.25, 0.25));
+      need(Math.abs(RT.c.u0 - 0.25) < 0.01 && Math.abs(RT.c.v0 - 0.25) < 0.01 && RT.c.u1 === 1, 'the corner handle did not drag: ' + JSON.stringify(RT.c));
+      pe('pointerdown', scr(l, 1, 0.6)); pe('pointermove', scr(l, 0.9, 0.6)); pe('pointermove', scr(l, 0.75, 0.6)); pe('pointerup', scr(l, 0.75, 0.6));
+      need(Math.abs(RT.c.u1 - 0.75) < 0.01 && Math.abs(RT.c.v0 - 0.25) < 0.01, 'the side did not drag: ' + JSON.stringify(RT.c));
+      key('Escape');
+      need(!RT && T.tool === 'move', 'Esc did not end the crop and hand Move back: ' + T.tool);
+      T.setTool('crop');
+      key('Escape');
+      need(!RT && T.tool === 'move', 'Esc left the Crop tool on');
+      $('#toolbar [data-tool="crop"]').click();
+      if (RT) { RT = null; $('#visBar').hidden = true; }      // (as if no picture had been selected)
+      pe('pointerdown', scr(l, 0.5, 0.5)); pe('pointerup', scr(l, 0.5, 0.5));
+      need(RT && RT.mode === 'crop' && RT.layer === l, 'a click with the Crop tool did not start the crop');
+      RT.c = { u0: 0, v0: 0, u1: 0.5, v1: 1 }; rtBar();
+      const pw0 = l.media.pw, idk = l.media.id, [dx, dy] = scr(l, 0.25, 0.5);
+      cv.dispatchEvent(new MouseEvent('dblclick', { clientX: dx, clientY: dy, bubbles: true }));
+      await until(() => !RT && l.media.id !== idk, 15000, 'a double-click did not crop');
+      need(l.media.pw === Math.round(pw0 / 2) && T.tool === 'move', 'double-click crop: ' + l.media.pw + ' of ' + pw0 + ', tool ' + T.tool);
+      await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the cropped picture did not load');
+      T.selectLayer(l.id); key('c');
+      await until(() => RT && RT.mode === 'crop', 5000, 'no crop frame for the screenshot');
+      RT.c = { u0: 0.1, v0: 0.15, u1: 0.85, v1: 0.9 }; rtBar(); draw();      // (left on for the screenshot)
       res.ok = true;
     } else throw new Error('unknown ui scene ' + scene);
     done();
