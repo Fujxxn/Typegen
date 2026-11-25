@@ -14,7 +14,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /* ----- the styles ----- */
 const TYPES = ['bevel', 'stroke', 'innerShadow', 'innerGlow', 'satin', 'colorOverlay', 'gradientOverlay', 'patternOverlay', 'outerGlow', 'dropShadow'];
 const MULTI = new Set(['stroke', 'innerShadow', 'colorOverlay', 'gradientOverlay', 'dropShadow']);
-const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+  'dissolve', 'linear-burn', 'darker-color', 'linear-dodge', 'lighter-color', 'vivid-light', 'linear-light', 'pin-light', 'hard-mix', 'subtract', 'divide'];      // (the second row: not a canvas's own, blend.js)
 const DEFAULTS = {
   bevel: { style: 'inner', technique: 'smooth', depth: 1, dir: 'up', size: 0.17, soften: 0, angle: 120, altitude: 30, global: true,
     gloss: 'linear', hiBlend: 'screen', hiColor: '#ffffff', hiOpacity: 0.75, shBlend: 'multiply', shColor: '#000000', shOpacity: 0.75,
@@ -203,6 +204,10 @@ const SEP = {
   'hard-light': (b, s) => (s <= 0.5 ? b * 2 * s : SEP.screen(b, 2 * s - 1)),
   'soft-light': (b, s) => { if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b); const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b); return b + (2 * s - 1) * (d - b); },
   difference: (b, s) => Math.abs(b - s), exclusion: (b, s) => b + s - 2 * b * s,
+  'linear-burn': (b, s) => b + s - 1, 'linear-dodge': (b, s) => b + s, 'linear-light': (b, s) => b + 2 * s - 1,
+  'vivid-light': (b, s) => (s <= 0.5 ? SEP['color-burn'](b, 2 * s) : SEP['color-dodge'](b, 2 * s - 1)),
+  'pin-light': (b, s) => (s <= 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1)), 'hard-mix': (b, s) => (b + s >= 0.9999 ? 1 : 0),
+  subtract: (b, s) => b - s, divide: (b, s) => (s <= 0 ? (b > 0 ? 1 : 0) : b / s),
 };
 function blendPx(mode, base, top) {
   if (SEP[mode]) return [0, 1, 2].map(i => clamp(SEP[mode](base[i], top[i]), 0, 1));
@@ -210,7 +215,16 @@ function blendPx(mode, base, top) {
   if (mode === 'saturation') return setLum(setSat(base, satOf(top)), lumOf(base));
   if (mode === 'color') return setLum(top, lumOf(base));
   if (mode === 'luminosity') return setLum(base, lumOf(top));
+  if (mode === 'darker-color') return (lumOf(top) < lumOf(base) ? top : base).slice();
+  if (mode === 'lighter-color') return (lumOf(top) > lumOf(base) ? top : base).slice();
   return top.slice();
+}
+
+// Dissolve's grain: 0..1 for a pixel, always the same one
+function grain(x, y) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) & 0xffff) / 65536;
 }
 
 /* ----- built-in patterns (64 x 64 RGBA, made by code) ----- */
@@ -275,7 +289,8 @@ function render(job) {
   // one layer laid over: colour fn(i) -> [r,g,b], alpha m[i] * opacity, blend mode against what is there
   function over(m, colour, opacity, mode) {
     for (let i = 0; i < N; i++) {
-      const s = m[i] * opacity;
+      let s = m[i] * opacity;
+      if (mode === 'dissolve') s = grain(i % W, Math.floor(i / W)) < s ? 1 : 0;
       if (s <= 0) continue;
       const c = colour(i), ab = A[i];
       const cs = mode === 'normal' || ab <= 0 ? c : (() => { const bl = blendPx(mode, [R[i], G[i], B[i]], c); return c.map((v, q) => (1 - ab) * v + ab * bl[q]); })();
@@ -391,7 +406,7 @@ function render(job) {
   return { data, w: W, h: H, ox: pad, oy: pad };
 }
 
-return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanStack, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, blendPx, sampleGradient, render };
+return { TYPES, MULTI, BLENDS, DEFAULTS, PATTERNS, make, clean, cleanStack, cleanLight, fromOld, ORDER, reach, isPlain, edt, blur, SEP, blendPx, grain, sampleGradient, render };
 }
 const TGLayerFx = TGLayerFxFactory();
 if (typeof module !== 'undefined') module.exports = TGLayerFx;

@@ -26,11 +26,10 @@ test('a layer: place in units, opacity, fill, blend, clip, hidden, on its pinned
   assert.deepStrictEqual(p.guides, [{ axis: 'x', at: 2 }]);
 });
 
-test('blend modes: Photoshop\'s names, dodge and burn the right way round, the nearest for those not there', async () => {
+test('blend modes: Photoshop\'s names, dodge and burn the right way round, Photoshop’s own ones too', async () => {
   const p = await plan({ layers: [['a', 'div '], ['b', 'idiv'], ['c', 'smud'], ['d', 'lbrn'], ['e', 'diss'], ['f', 'norm'], ['g', 'fdiv']].map(([n, b]) => L(n, { blend: b })) });
-  assert.deepStrictEqual('abcdefg'.split('').map(n => by(p, n).out.blend), ['color-dodge', 'color-burn', 'exclusion', 'multiply', undefined, undefined, 'color-dodge']);
-  assert.deepStrictEqual([by(p, 'd').out.psBlend, by(p, 'a').out.psBlend], ['lbrn', undefined]);
-  assert.ok(p.report.some(r => r.layer === 'd' && /Linear Burn is drawn as multiply/.test(r.says)));
+  assert.deepStrictEqual('abcdefg'.split('').map(n => by(p, n).out.blend), ['color-dodge', 'color-burn', 'exclusion', 'linear-burn', 'dissolve', undefined, 'divide']);
+  assert.ok(!p.report.length, JSON.stringify(p.report));
 });
 
 test('masks: the painted and the vector one together; only the painted one of a shape', async () => {
@@ -70,7 +69,7 @@ test('styles: each kind, in units, the global light resolved, several of one', a
   const b = of('bevel')[0];
   assert.deepStrictEqual([b.style, b.technique, b.dir, b.angle, b.altitude, b.depth, b.size, b.soften, b.shOpacity], ['emboss', 'hard', 'up', 45, 60, 2.5, 0.2, 0.1, 0.5]);
   const g = of('gradientOverlay')[0];
-  assert.deepStrictEqual([g.gradient.stops, g.style, g.angle, g.scale, g.reverse, g.blend], [[[0, '#ff0000'], [1, '#0000ff']], 'radial', -160, 1.5, true, 'screen']);
+  assert.deepStrictEqual([g.gradient.stops, g.style, g.angle, g.scale, g.reverse, g.blend], [[[0, '#ff0000'], [1, '#0000ff']], 'radial', -160, 1.5, true, 'linear-dodge']);
   assert.strictEqual(of('colorOverlay')[0].on, false);
   assert.deepStrictEqual(TGLayerFx.clean(st).map(s => [s.type, s.size]), st.map(s => [s.type, s.size === undefined ? TGLayerFx.make(s.type).size : s.size]), 'layerfx.js keeps them as they are');
 });

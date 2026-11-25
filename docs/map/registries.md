@@ -165,9 +165,9 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 |---|---|
 | `unknown` | app-kinds.js:121 |
 | `ink` | app.js:72 |
-| `ink` | app-design.js:395 |
-| `adjust` | app-design.js:429 |
-| `unknown` | app-design.js:430 |
+| `ink` | app-design.js:399 |
+| `adjust` | app-design.js:433 |
+| `unknown` | app-design.js:434 |
 | `adjust` | app-adjust.js:12 |
 | `text` | app-text.js:87 |
 | `media` | app-media.js:15 |
@@ -175,7 +175,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `shape` | app-shapes.js:13 |
 | `wild` | app-wild.js:16 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:276, `blend` app.js:277, `clip` app.js:278, `flipX` app.js:279, `flipY` app.js:280, `rot, skx, sky` app.js:281, `warp` app.js:282, `mesh` app.js:283, `fx` app.js:285, `fill` app.js:291, `bg` app.js:292, `adj` app.js:295, `material` app.js:298, `growth` app.js:307, `mask` app.js:308, `relight` app.js:309, `lightFrom` app.js:317, `occlude` app.js:318, `plane` app.js:319, `behind` app.js:325, `depthOff` app.js:326, `seeThru` app.js:327, `wildLook` app.js:328, `wildParts` app.js:329, `userMask` app.js:330, `adjust` app.js:332, `group` app.js:333, `gHid` app.js:334, `pin` app.js:335, `psd` app-psd.js:16, `psBlend` app-psd.js:19.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:276, `blend` app.js:277, `clip` app.js:278, `flipX` app.js:279, `flipY` app.js:280, `rot, skx, sky` app.js:281, `warp` app.js:282, `mesh` app.js:283, `fx` app.js:285, `fill` app.js:291, `bg` app.js:292, `adj` app.js:295, `material` app.js:298, `growth` app.js:307, `mask` app.js:308, `relight` app.js:309, `lightFrom` app.js:317, `occlude` app.js:318, `plane` app.js:319, `behind` app.js:325, `depthOff` app.js:326, `seeThru` app.js:327, `wildLook` app.js:328, `wildParts` app.js:329, `userMask` app.js:330, `adjust` app.js:332, `group` app.js:333, `gHid` app.js:334, `pin` app.js:335, `fillPs` app-blend.js:11, `psd` app-psd.js:16.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -208,12 +208,12 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:961 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:688 · `inkBox` app-finish.js:735 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:254 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 |
-| `lettering` | `ink` `changed` app.js:962 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:736 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:77 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:963 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:737 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:81 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:961 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:688 · `inkBox` app-finish.js:735 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 |
+| `lettering` | `ink` `changed` app.js:962 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:736 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:963 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:737 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (230 lines)
+## Keyboard — every key test in the app files (229 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -319,35 +319,35 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `0` | app-layermask.js:476 | `else if (/^[0-9]$/.test(k)) { take(); LM.o = k === '0' ? 1 : +k / 10; }` |
 | `\\` | app-layermask.js:477 | `else if (k === '\\') { take(); LM.red = !LM.red; }` |
 | `delete` `backspace` | app-layermask.js:478 | `else if (k === 'delete' \|\| k === 'backspace') { take(); return lmDelete(o); }` |
-| `Delete` `Backspace` | app-adjust.js:147 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.…` |
-| `Enter` | app-select.js:1055 | `const num = (label, title, key, lo, hi, scale = 1) => { const i = mk('input', { type: 'number', min: lo, max:…` |
-| `feather` | app-select.js:1093 | `{ label: 'Modify', more: true, disabled: !s, run: sub(Object.entries(PSEL_MODIFY).map(([k, v]) => ({ label: v…` |
-| `enter` `escape` | app-select.js:1126 | `if (PSM && (k === 'enter' \|\| k === 'escape')) return run(() => psmEnd(k === 'enter'));` |
-| `enter` `escape` | app-select.js:1127 | `if (PCR && (k === 'enter' \|\| k === 'escape')) return run(() => pcrEnd(k === 'enter'));` |
-| `enter` `escape` | app-select.js:1128 | `if (PST && (k === 'enter' \|\| k === 'escape')) return run(() => pstEnd(k === 'enter'));` |
-| `enter` | app-select.js:1131 | `if (k === 'enter') return run(plyDone);` |
-| `escape` | app-select.js:1132 | `if (k === 'escape') return run(() => { PLY = null; draw(); });` |
-| `backspace` `delete` | app-select.js:1133 | `if (k === 'backspace' \|\| k === 'delete') return run(plyBack);` |
-| `escape` | app-select.js:1135 | `if (PSD && k === 'escape') return run(() => { PSD = null; draw(); });` |
-| `a` | app-select.js:1139 | `if (k === 'a' && !sh && !al && (st \|\| selMedia())) return run(pselAll);` |
-| `d` | app-select.js:1140 | `if (k === 'd' && !sh && !al && s) return run(pselNone);` |
-| `d` | app-select.js:1141 | `if (k === 'd' && sh && !al) return run(pselAgain);` |
-| `i` | app-select.js:1142 | `if (k === 'i' && sh && !al) return run(pselInverse);` |
-| `h` | app-select.js:1143 | `if (k === 'h' && !sh && !al && s) return run(() => { pselUi.shown = !pselUi.shown; draw(); });` |
-| `r` | app-select.js:1145 | `if (k === 'r' && al && !sh) return run(psmStart);` |
-| `j` | app-select.js:1146 | `if (k === 'j' && !al) return run(() => pselVia(sh));` |
-| `c` | app-select.js:1147 | `if (k === 'c' && !al) return run(() => pselCopy(sh));` |
-| `x` | app-select.js:1148 | `if (k === 'x' && !al && !sh) return run(() => pselCopy(false, true));` |
-| `F6` | app-select.js:1151 | `if (e.key === 'F6' && sh && s) return run(() => pselModifyAsk('feather', cmdAt[0], cmdAt[1]));` |
-| `F5` | app-select.js:1152 | `if (e.key === 'F5' && sh && s) return run(() => pselColor(c => pselFill(c)));` |
-| `m` | app-select.js:1154 | `if (k === 'm') return run(() => (sh ? pselCycle('marquee') : PSEL_SLOTS.marquee.includes(tool) ? undefined : …` |
-| `l` | app-select.js:1155 | `if (k === 'l' && sh) return run(() => pselCycle('lassos'));` |
-| `w` | app-select.js:1156 | `if (k === 'w' && sh) return run(() => pselCycle('objects'));` |
-| `delete` `backspace` | app-select.js:1157 | `if ((k === 'delete' \|\| k === 'backspace') && s && !['node', 'pen'].includes(tool)) return run(() => pselClear…` |
-| `n` | app-select.js:1159 | `if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);` |
-| `[` `]` | app-select.js:1161 | `if (k === '[' \|\| k === ']') return run(() => pselSize(k === ']' ? 1 : -1));` |
-| `{` `}` | app-select.js:1162 | `if (tool === 'sbrush' && (k === '{' \|\| k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.…` |
-| `Escape` | app-text.js:1528 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `Delete` `Backspace` | app-adjust.js:149 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && i > 0 && i < P.length - 1) { e.preventDefault(); e.…` |
+| `Enter` | app-select.js:1066 | `const num = (label, title, key, lo, hi, scale = 1) => { const i = mk('input', { type: 'number', min: lo, max:…` |
+| `feather` | app-select.js:1104 | `{ label: 'Modify', more: true, disabled: !s, run: sub(Object.entries(PSEL_MODIFY).map(([k, v]) => ({ label: v…` |
+| `enter` `escape` | app-select.js:1153 | `if (PSM && (k === 'enter' \|\| k === 'escape')) return run(() => psmEnd(k === 'enter'));` |
+| `enter` `escape` | app-select.js:1154 | `if (PCR && (k === 'enter' \|\| k === 'escape')) return run(() => pcrEnd(k === 'enter'));` |
+| `enter` `escape` | app-select.js:1155 | `if (PST && (k === 'enter' \|\| k === 'escape')) return run(() => pstEnd(k === 'enter'));` |
+| `d` | app-select.js:1156 | `if (mod && k === 'd' && !sh && !al && pselDeselectKey(e, run)) return;` |
+| `enter` | app-select.js:1159 | `if (k === 'enter') return run(plyDone);` |
+| `escape` | app-select.js:1160 | `if (k === 'escape') return run(() => { PLY = null; draw(); });` |
+| `backspace` `delete` | app-select.js:1161 | `if (k === 'backspace' \|\| k === 'delete') return run(plyBack);` |
+| `escape` | app-select.js:1163 | `if (PSD && k === 'escape') return run(() => { PSD = null; draw(); });` |
+| `a` | app-select.js:1167 | `if (k === 'a' && !sh && !al && (st \|\| selMedia())) return run(pselAll);` |
+| `d` | app-select.js:1168 | `if (k === 'd' && sh && !al) return run(pselAgain);` |
+| `i` | app-select.js:1169 | `if (k === 'i' && sh && !al) return run(pselInverse);` |
+| `h` | app-select.js:1170 | `if (k === 'h' && !sh && !al && s) return run(() => { pselUi.shown = !pselUi.shown; draw(); });` |
+| `r` | app-select.js:1172 | `if (k === 'r' && al && !sh) return run(psmStart);` |
+| `j` | app-select.js:1173 | `if (k === 'j' && !al) return run(() => pselVia(sh));` |
+| `c` | app-select.js:1174 | `if (k === 'c' && !al) return run(() => pselCopy(sh));` |
+| `x` | app-select.js:1175 | `if (k === 'x' && !al && !sh) return run(() => pselCopy(false, true));` |
+| `F6` | app-select.js:1178 | `if (e.key === 'F6' && sh && s) return run(() => pselModifyAsk('feather', cmdAt[0], cmdAt[1]));` |
+| `F5` | app-select.js:1179 | `if (e.key === 'F5' && sh && s) return run(() => pselColor(c => pselFill(c)));` |
+| `m` | app-select.js:1181 | `if (k === 'm') return run(() => (sh ? pselCycle('marquee') : PSEL_SLOTS.marquee.includes(tool) ? undefined : …` |
+| `l` | app-select.js:1182 | `if (k === 'l' && sh) return run(() => pselCycle('lassos'));` |
+| `w` | app-select.js:1183 | `if (k === 'w' && sh) return run(() => pselCycle('objects'));` |
+| `delete` `backspace` | app-select.js:1184 | `if ((k === 'delete' \|\| k === 'backspace') && s && !['node', 'pen'].includes(tool)) return run(() => pselClear…` |
+| `n` | app-select.js:1186 | `if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);` |
+| `[` `]` | app-select.js:1188 | `if (k === '[' \|\| k === ']') return run(() => pselSize(k === ']' ? 1 : -1));` |
+| `{` `}` | app-select.js:1189 | `if (tool === 'sbrush' && (k === '{' \|\| k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.…` |
+| `Escape` | app-text.js:1539 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:134 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:140 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:149 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
@@ -360,10 +360,9 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `]` | app-vision.js:1051 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
 | `[` | app-vision.js:1052 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `grow` | app-depthfx.js:277 | `const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] …` |
-| `Enter` | app-retouch.js:800 | `if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); els…` |
-| `Escape` | app-retouch.js:801 | `else if (k === 'Escape') rtEnd();` |
-| `]` | app-retouch.js:803 | `else if (k === ']' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.min(300, st.size * 1.25); draw(); }` |
-| `[` | app-retouch.js:804 | `else if (k === '[' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.max(2, st.size / 1.25); draw(); }` |
+| `Enter` | app-retouch.js:808 | `if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); els…` |
+| `Escape` | app-retouch.js:809 | `else if (k === 'Escape') rtEnd();` |
+| `]` `[` | app-retouch.js:811 | `else if ((k === ']' \|\| k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);` |
 | `depthMask` `mask` | app-seethru.js:173 | `const copy = JSON.parse(JSON.stringify(l, (k, v) => (k.startsWith('_') \|\| k === 'depthMask' \|\| k === 'mask' ?…` |
 | `ArrowDown` `ArrowUp` | app-commands.js:97 | `if (e.key === 'ArrowDown' \|\| e.key === 'ArrowUp') { e.preventDefault(); if (cmdShown.length) { cmdSel = (cmdS…` |
 | `Enter` | app-commands.js:98 | `else if (e.key === 'Enter') { e.preventDefault(); if (cmdShown[cmdSel]) cmdRun(cmdShown[cmdSel]); }` |
@@ -372,16 +371,16 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-commands.js:170 | `if (e.key === 'Escape' && document.querySelector('.panel.maxed')) cmdMaximize();` |
 | `Backquote` | app-commands.js:172 | `if (e.code === 'Backquote' && !mod && !e.altKey && !e.shiftKey) { // hold ': the tool pie` |
 | `\|` | app-commands.js:180 | `if (e.key === '\|' && !mod && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); return cmdMaximiz…` |
-| `d` | app-commands.js:182 | `if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush')) { e.preventDefault…` |
-| `delete` `backspace` | app-commands.js:183 | `if ((k === 'delete' \|\| k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefaul…` |
-| `Backquote` | app-commands.js:185 | `addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);` |
-| `mesh` | app-fx.js:134 | `const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) \|\| k[0] === '_' ? undefined : k === 'me…` |
-| `Escape` | app-fx.js:576 | `if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = fxWin.q = ''; fxFilte…` |
-| `Enter` | app-fx.js:577 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
-| `ArrowDown` | app-fx.js:578 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
-| `color` | app-fx.js:628 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
-| `Escape` | app-fx.js:672 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
-| `Enter` | app-fx.js:673 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
+| `d` | app-commands.js:182 | `if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush') && !e.target.closes…` |
+| `delete` `backspace` | app-commands.js:184 | `if ((k === 'delete' \|\| k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefaul…` |
+| `Backquote` | app-commands.js:186 | `addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);` |
+| `mesh` | app-fx.js:135 | `const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) \|\| k[0] === '_' ? undefined : k === 'me…` |
+| `Escape` | app-fx.js:577 | `if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = fxWin.q = ''; fxFilte…` |
+| `Enter` | app-fx.js:578 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
+| `ArrowDown` | app-fx.js:579 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
+| `color` | app-fx.js:629 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
+| `Escape` | app-fx.js:673 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:674 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
 | `volume` | app-stack.js:46 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (lmodOf(k) && lmodOf(k).icon)…` |
 | `ArrowUp` `ArrowDown` `Delete` | app-stack.js:112 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
 | `Enter` | app-stack.js:442 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
@@ -419,22 +418,22 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `x` | app-strokes.js:195 | `else if (mod && !e.shiftKey && k === 'x') { take(); if (strokeCopy()) { clipOurs = true; layerClip = null; st…` |
 | `Escape` | app-multisel.js:250 | `if (e.key === 'Escape') { if (MT) return; take(); msClear(); } // (MT: Free Transform of several, its own Esc…` |
 | `Delete` `Backspace` | app-multisel.js:251 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }` |
-| `enter` `escape` | app-groups.js:830 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
-| `delete` `backspace` | app-groups.js:831 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
-| `g` `j` | app-groups.js:835 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
-| `g` | app-groups.js:836 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
-| `g` | app-groups.js:837 | `if (k === 'g' && al && !sh) return run(clipSel);` |
-| `j` | app-groups.js:838 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
-| `n` | app-groups.js:839 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
-| `a` | app-groups.js:840 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
-| `,` | app-groups.js:841 | `if (k === ',' && !sh && !al) return run(hideSel);` |
-| `/` | app-groups.js:842 | `if (k === '/' && !sh && !al) return run(lockSel);` |
-| `BracketRight` | app-groups.js:843 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
-| `BracketLeft` | app-groups.js:844 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
-| `e` | app-groups.js:845 | `if (k === 'e' && sh && al) return run(stampVisible);` |
-| `e` | app-groups.js:846 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
-| `e` | app-groups.js:847 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
-| `t` | app-groups.js:848 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
+| `enter` `escape` | app-groups.js:834 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
+| `delete` `backspace` | app-groups.js:835 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
+| `g` `j` | app-groups.js:839 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
+| `g` | app-groups.js:840 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
+| `g` | app-groups.js:841 | `if (k === 'g' && al && !sh) return run(clipSel);` |
+| `j` | app-groups.js:842 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
+| `n` | app-groups.js:843 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
+| `a` | app-groups.js:844 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
+| `,` | app-groups.js:845 | `if (k === ',' && !sh && !al) return run(hideSel);` |
+| `/` | app-groups.js:846 | `if (k === '/' && !sh && !al) return run(lockSel);` |
+| `BracketRight` | app-groups.js:847 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
+| `BracketLeft` | app-groups.js:848 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
+| `e` | app-groups.js:849 | `if (k === 'e' && sh && al) return run(stampVisible);` |
+| `e` | app-groups.js:850 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
+| `e` | app-groups.js:851 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
+| `t` | app-groups.js:852 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
 | `s` | app-strokegroups.js:25 | `const sgOk = l => { const P = sgPath(l); return P.length ? (k, i) => sgIn((k === 's' ? l.strokes : l.paths)[i…` |
 | `Escape` | app-strokegroups.js:408 | `if (e.key === 'Escape' && pop.hidden && sgIsoNow()) return run(sgIsoExit);` |
 | `f` `b` | app-strokegroups.js:409 | `if (mod && !sh && !al && (k === 'f' \|\| k === 'b') && strokeClip && clipOurs && !layerClip) return run(() => s…` |
@@ -445,7 +444,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-stroketf.js:313 | `if (e.key === 'Escape' && pop.hidden) return run(() => stEnd(true));` |
 | `t` | app-stroketf.js:316 | `if (mod && k === 't' && plain) return run(() => {});` |
 | `t` | app-stroketf.js:317 | `} else if (mod && k === 't' && plain && !msIds().length && !currentGroup() && !currentLayer().adjust) {` |
-| `x` `y` `mesh` `_editing` | app-typeholo.js:426 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' : '') + holoTargets().length + '#' + sys…` |
-| `Enter` | app-typeholo.js:600 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
-| `Escape` | app-typeholo.js:664 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
-| `KeyT` | app-typeholo.js:778 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
+| `x` `y` `mesh` `_editing` | app-typeholo.js:446 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' : '') + holoTargets().length + '#' + sys…` |
+| `Enter` | app-typeholo.js:621 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
+| `Escape` | app-typeholo.js:685 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
+| `KeyT` | app-typeholo.js:799 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |

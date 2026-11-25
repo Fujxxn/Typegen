@@ -46,7 +46,7 @@ function syncBucketBar() {
   col.setAttribute('aria-label', 'Fill colour');
   col.addEventListener('input', () => bucketSet({ color: col.value }));
   col.addEventListener('change', () => { useRecent(col.value); if (typeof renderColours === 'function') renderColours(); });
-  const mode = mk('select', { title: 'Mode' }, ...BLENDS.map(([v, t]) => mk('option', { value: v, textContent: t })));
+  const mode = mk('select', { title: 'Mode' }, ...BLENDS.map(o => (o ? mk('option', { value: o[0], textContent: o[1] }) : mk('hr', {}))));
   mode.value = BUCKET.mode; mode.setAttribute('aria-label', 'Mode');
   mode.addEventListener('change', () => bucketSet({ mode: mode.value }));
   bucketBar.replaceChildren(col, mode,
@@ -190,7 +190,11 @@ async function bucketPictureRun(l, at) {
     const t = rtCanvas(W, H), tg = rtCtx(t), im = tg.createImageData(W, H);
     for (let p = 0, i = 0; p < cov.length; p++, i += 4) if (cov[p]) { im.data[i] = rgb[0]; im.data[i + 1] = rgb[1]; im.data[i + 2] = rgb[2]; im.data[i + 3] = cov[p]; }
     tg.putImageData(im, 0, 0);
-    g.globalCompositeOperation = BUCKET.mode; g.globalAlpha = BUCKET.opacity;
+    if (TGBlend.isOwn(BUCKET.mode)) {      // (not a canvas's own: blend.js)
+      for (let i = 3; i < im.data.length; i += 4) im.data[i] = Math.round(im.data[i] * BUCKET.opacity);
+      TGBlend.top(im.data, g.getImageData(0, 0, W, H).data, W, H, BUCKET.mode);
+      tg.putImageData(im, 0, 0);
+    } else { g.globalCompositeOperation = BUCKET.mode; g.globalAlpha = BUCKET.opacity; }
     g.drawImage(t, 0, 0);
   }
   // kept as a new picture file; its depth map and cutout still fit

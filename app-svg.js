@@ -32,7 +32,8 @@ function svgSave(text, name, what) {
 
 const svgVector = l => !maskOn(l) && !!kindHook(l, 'svgPath') && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on);
 const svgD = l => (kindHook(l, 'svgPath') || { d: '' }).d, svgRule = l => (kindHook(l, 'svgPath') || { rule: 'nonzero' }).rule;      // (a live shape: its contours, app-shapes.js)      // (Layer Style beyond a plain shadow and outline: a picture)
-const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${l.blend}"` : '');
+const svgMode = b => { const m = TGBlend.NEAREST[b] || b; return m === 'source-over' ? 'normal' : m; };      // (CSS has no more: the nearest)
+const svgBlend = l => (l.blend && l.blend !== 'source-over' ? ` style="mix-blend-mode:${svgMode(l.blend)}"` : '');
 
 // One layer (or a clip group, when `group` is given) drawn alone at ppu, cropped to the pixels it covers: an <image>.
 // area: [x0, y0, x1, y1] in units that surely holds it. null: nothing showed (or the canvas was blocked by a picture).

@@ -31,8 +31,10 @@ function adjustPaint(c, l, forExport) {
     else {
       const t = scratchFor(c, 3);
       t.setTransform(1, 0, 0, 1, 0, 0);
-      if (blend) { t.drawImage(run(null), 0, 0); t.globalCompositeOperation = blend; }
-      t.drawImage(run(l.adjust), 0, 0);
+      const own = blendOwn(l);
+      if (blend) { t.drawImage(run(null), 0, 0); if (!own) t.globalCompositeOperation = blend; }
+      if (own) blendPaint(t, own, S => { S.setTransform(1, 0, 0, 1, 0, 0); S.drawImage(run(l.adjust), 0, 0); }, { forExport });
+      else t.drawImage(run(l.adjust), 0, 0);
       if (mask) { t.globalCompositeOperation = 'destination-in'; t.drawImage(maskCanvas(c, l, forExport), 0, 0); }
       out = t.canvas;
     }

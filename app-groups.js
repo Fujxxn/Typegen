@@ -38,7 +38,7 @@ function cleanGroups(list, n) {
     const o = { id: g.id, name: typeof g.name === 'string' ? g.name.slice(0, 40) : 'Group', visible: g.visible !== false, opacity: Number.isFinite(+g.opacity) ? clamp(+g.opacity, 0, 1) : 1, open: g.open !== false };
     if (typeof g.parent === 'string') o.parent = g.parent;
     if (BLEND_IDS.includes(g.blend)) o.blend = g.blend;
-    if (LOOKS.psBlend && LOOKS.psBlend.clean(g.psBlend)) o.psBlend = g.psBlend;      // (a Photoshop blend drawn as the nearest: app-psd.js)
+    if (typeof g.psBlend === 'string') psBlendNow(o, g);      // (app-psd.js)
     const m = cleanUserMask(g.userMask); if (m) o.userMask = m;
     out.push(o);
   }
@@ -285,6 +285,8 @@ function drawGroup(c, it, clips, o) {
   moving = drawItems(S, it.items, { ...o, opaque: false });
   if (mask) { S.save(); S.setTransform(1, 0, 0, 1, 0, 0); S.globalCompositeOperation = 'destination-in'; S.drawImage(maskCanvas(c, g, o.forExport), 0, 0); S.restore(); }
   for (const l of clips) if (drawClipped(S, l, o.forExport)) moving = true;
+  const own = blendOwn(g);      // (a blend mode a canvas does not have: app-blend.js)
+  if (own) { blendPaint(c, own, s => { s.setTransform(1, 0, 0, 1, 0, 0); s.globalAlpha = g.opacity; s.drawImage(S.canvas, 0, 0); s.globalAlpha = 1; }, { forExport: o.forExport }); return moving; }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.globalAlpha *= g.opacity; c.globalCompositeOperation = g.blend || 'source-over';
   c.drawImage(S.canvas, 0, 0);
   c.restore();
@@ -300,6 +302,8 @@ function drawClipped(g, l, forExport) {
     g.restore();
     return moving;
   }
+  const own = blendOwn(l);
+  if (own) return blendPaint(g, own, S => paintLayer(S, l, forExport), { l, forExport, op: 'source-atop' });
   const t = scratchFor(g, 2);
   t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.drawImage(g.canvas, 0, 0); t.restore();
   t.save(); t.globalCompositeOperation = l.blend; moving = paintLayer(t, l, forExport); t.restore();

@@ -108,10 +108,15 @@ float sep(int md, float b, float s) {
   if (md == 7) return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / s);
   if (md == 8) return hard(b, s);
   if (md == 9) { if (s <= 0.5) return b - (1.0 - 2.0 * s) * b * (1.0 - b); float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b); return b + (2.0 * s - 1.0) * (d - b); }
-  if (md == 10) return abs(b - s); if (md == 11) return b + s - 2.0 * b * s; return s; }
+  if (md == 10) return abs(b - s); if (md == 11) return b + s - 2.0 * b * s;
+  if (md == 16) return b + s - 1.0; if (md == 17) return b + s; if (md == 19) return b + 2.0 * s - 1.0;
+  if (md == 18) { if (s <= 0.5) return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / (2.0 * s)); return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0, b / (2.0 - 2.0 * s)); }
+  if (md == 20) return s <= 0.5 ? min(b, 2.0 * s) : max(b, 2.0 * s - 1.0); if (md == 21) return b + s >= 0.9999 ? 1.0 : 0.0;
+  if (md == 22) return b - s; if (md == 23) return s <= 0.0 ? (b > 0.0 ? 1.0 : 0.0) : b / s; return s; }
 vec3 blend(int md, vec3 b, vec3 s) {
   if (md == 12) return setL(setS(s, satOf(b)), lum(b)); if (md == 13) return setL(setS(b, satOf(s)), lum(b));
   if (md == 14) return setL(s, lum(b)); if (md == 15) return setL(b, lum(s));
+  if (md == 24) return lum(s) < lum(b) ? s : b; if (md == 25) return lum(s) > lum(b) ? s : b;
   return clamp(vec3(sep(md, b.r, s.r), sep(md, b.g, s.g), sep(md, b.b, s.b)), 0.0, 1.0); }
 void main() { ivec2 p = P(); vec4 B = texelFetch(acc, p, 0); vec4 mm = texelFetch(m, p, 0); float s = (ch == 1 ? mm.g : mm.r) * op;
   if (s <= 0.0) { o = B; return; }
@@ -131,7 +136,8 @@ void main() { ivec2 p = P(); vec4 B = texelFetch(acc, p, 0); vec4 mm = texelFetc
   out: `uniform sampler2D acc;
 void main() { ivec2 p = P(); vec4 c = texelFetch(acc, ivec2(p.x, S.y - 1 - p.y), 0); vec4 b = floor(c * 255.0 + 0.5) / 255.0; o = vec4(b.rgb * b.a, b.a); }`,
 };
-const BLEND_ID = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
+const BLEND_ID = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+  'linear-burn', 'linear-dodge', 'vivid-light', 'linear-light', 'pin-light', 'hard-mix', 'subtract', 'divide', 'darker-color', 'lighter-color'];
 const CURVE_ID = ['linear', 'cone', 'cove', 'ring', 'gaussian', 'halfround'];
 
 function compile() {
@@ -167,6 +173,7 @@ function ready() {
 /* ----- one job ----- */
 function render(job) {
   if (MODE === 'off' || !ready()) return null;
+  if ((job.styles || []).some(s => s && s.on !== false && Object.keys(s).some(n => /blend$/i.test(n) && s[n] === 'dissolve'))) return null;      // (its grain: the processor)
   const t0 = performance.now(), F = TGLayerFx, k = job.k || 1;      // (a top-level const of layerfx.js: shared by name, not on window)
   const styles = F.ORDER((job.styles || []).filter(s => s && s.on !== false));
   const pad = Math.ceil(F.reach(styles) * k) + 2, W = job.w + 2 * pad, H = job.h + 2 * pad, N = W * H;

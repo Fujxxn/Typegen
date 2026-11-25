@@ -897,6 +897,61 @@
       const ink = font.design.layers.find(x => x.kind === 'ink'); view.y = -300; ink.strokes.push({ w: 2, pts: [0, 25, 10, 25] }); designCache.delete(ink); ink.userMask = { ...lmNew('reveal'), ops: [{ k: 'a', v: 0, o: 1, p: [0, 22, 5, 22, 5, 28, 0, 28] }] };
       need(is(px(3, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask: ' + [px(3, 25), px(8, 25)]); shiftLayers([ink], 2, 0); need(is(px(5, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask did not move with the ink');
       res.ok = true;
+    } else if (scene === 'blend') {
+      // blend modes a canvas does not have (app-blend.js): every mode on a layer, faded, with Fill, clipped, as a clip group's base,
+      // as a group, masked, on an adjustment, cut by its artboard, over nothing; the menu, undo, saved; the bucket; SVG; on screen as
+      // in an export; the graphics card draws what the processor does (?blendgpu=on, where there is one)
+      const need = (ok, msg) => { if (!ok) throw new Error('blend: ' + msg); };
+      T.setMode('design'); await wait(150); T.setTool('move');
+      const fresh = () => { font.design = Object.assign(newDesign(), { layers: [] }); designSel = null; MS = new Set(); hist.length = 0; };
+      const box = (color, o = {}) => { const l = { id: layerId('S'), kind: 'shape', name: color, visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 4, h: 4, color, shape: TGLiveShape.clean({ n: 4, v: 0, round: 0 }), ...o }; font.design.layers.push(l); return l; };
+      const shot = (forExport = true, bg = null, z = 10, w = 60, h = 60) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true }); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } g.setTransform(z, 0, 0, z, 0, 0); T.drawDesignLayers(g, forExport); return (x, y) => [...g.getImageData(x, y, 1, 1).data]; };
+      const is = (p, x, y, c, why, t = 2) => { const v = p(x, y); need(c.every((n, i) => Math.abs(v[i] - n) <= t), why + ': ' + v + ' not ' + c); };
+      const b = [0x40, 0x80, 0xc0], s = [0xe0, 0x50, 0x80], hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''), mix = (u, v, a) => u.map((x, i) => x + (v[i] - x) * a), of = (m, f = 1) => TGBlend.px(m, b.map(v => v / 255), s.map(v => v / 255), f).map(v => v * 255);
+      const MODES = TGBlend.OWN.filter(m => m !== 'dissolve');
+      for (const m of MODES) {
+        fresh(); box(hex(b)); const top = box(hex(s), { blend: m, w: 2 }); top.y = 1; top.h = 2;
+        let p = shot(); is(p, 10, 20, of(m), m); is(p, 10, 5, b, m + ' beside it'); is(p, 30, 20, b, m + ' past it'); is(p, 50, 50, [0, 0, 0, 0], m + ' on nothing');
+        is(shot(false, '#ffffff'), 10, 20, of(m), m + ' on screen');
+        top.opacity = 0.5; is(shot(), 10, 20, mix(b, of(m), 0.5), m + ' half', 3);
+        top.opacity = 1; top.x = 3; p = shot(); is(p, 45, 20, [...s, 255], m + ' over nothing: its own colour'); is(p, 35, 20, of(m), m + ' over the first');
+        top.x = 0; top.fill = 0.5; top.fillPs = true; is(shot(), 10, 20, TGBlend.hasFill(m) ? of(m, 0.5) : mix(b, of(m), 0.5), m + ' fill', 3);
+      }
+      // an old Fill on Colour burn keeps its look; a new one is Photoshop's
+      fresh(); box(hex(b)); { const l = box(hex(s), { blend: 'color-burn', fill: 0.5 }); is(shot(), 10, 20, mix(b, of('color-burn'), 0.5), 'an old fill', 3); l.fillPs = true; is(shot(), 10, 20, of('color-burn', 0.5), 'a new fill', 3); }
+      // Dissolve: whole pixels, about half of them, the same after a pan
+      fresh(); box('#ff0000', { blend: 'dissolve', opacity: 0.5, w: 6, h: 6 });
+      { const grab = (e, z = 10) => { const c = Object.assign(document.createElement('canvas'), { width: 180, height: 180 }), g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(30, 0, 0, 30, e, 0); T.drawDesignLayers(g, true); return g.getImageData(0, 0, 180, 180).data; }, A = grab(0), B2 = grab(-7); let on = 0, part = 0, same = 0; for (let y = 5; y < 170; y++) for (let x = 5; x < 160; x++) { const v = A[(y * 180 + x) * 4 + 3]; if (v === 255) on++; else if (v) part++; if (A[(y * 180 + x + 7) * 4 + 3] === B2[(y * 180 + x) * 4 + 3]) same++; } need(Math.abs(on / (165 * 155) - 0.5) < 0.03 && !part && same === 165 * 155, 'dissolve: ' + [on / (165 * 155), part, same]); }
+      // clipped; a clip group's base; a group; masked; an adjustment; cut by its artboard
+      fresh(); box(hex(b)); box(hex(s), { blend: 'linear-burn', clip: true, x: 2, w: 4 }); { const p = shot(); is(p, 30, 20, of('linear-burn'), 'clipped'); is(p, 50, 20, [0, 0, 0, 0], 'clipped: past its base'); is(p, 10, 20, b, 'clipped: beside it'); }
+      fresh(); box(hex(b)); box('#ffffff', { blend: 'linear-burn' }); box(hex(s), { clip: true, w: 2 }); { const p = shot(); is(p, 10, 20, of('linear-burn'), 'a base with a clipped layer'); is(p, 30, 20, b, 'its white part'); }
+      fresh(); font.design.groups = [{ id: 'G1', name: 'G', visible: true, opacity: 0.5, open: true, blend: 'subtract' }]; box(hex(b)); box(hex(s), { group: 'G1', w: 2 }); is(shot(), 10, 20, mix(b, of('subtract'), 0.5), 'a group', 3);
+      fresh(); box(hex(b)); box(hex(s), { blend: 'vivid-light', userMask: { on: true, density: 1, feather: 0, base: 'reveal', ops: [{ k: 'a', v: 0, o: 1, p: [0, 0, 0.5, 0, 0.5, 1, 0, 1] }] } }); { const p = shot(); is(p, 10, 20, b, 'masked out'); is(p, 30, 20, of('vivid-light'), 'masked: the rest'); }
+      fresh(); box(hex(b)); { const a = { ...newInkLayer('Inv'), adjust: TGAdjust.create('invert'), userMask: lmNew('reveal'), blend: 'linear-dodge' }; font.design.layers.push(a); is(shot(), 10, 20, [255, 255, 255], 'an adjustment'); a.opacity = 0.5; is(shot(), 10, 20, mix(b, [255, 255, 255], 0.5), 'an adjustment, half', 3); }
+      fresh(); font.design.boards = [{ id: 'B1', name: 'B', x: 0, y: 0, w: 2, h: 6, locked: false }]; box(hex(b)); { const l = box(hex(s), { blend: 'subtract', board: 'B1', pin: true, w: 4 }); const p = shot(); is(p, 10, 20, of('subtract'), 'on its board'); is(p, 30, 20, b, 'cut by its board'); }
+      // a clip group with Layer Style on the base
+      fresh(); box(hex(b)); box('#ffffff', { blend: 'linear-burn', x: 1, w: 2, fx: { element: [], layer: [{ ...TGLayerFx.make('colorOverlay'), color: hex(s) }] } }); box('#00ff00', { clip: true, x: 1, w: 1 }); is(shot(), 25, 20, of('linear-burn'), 'a styled clip group', 3);
+      // the menu, undo, saved, SVG
+      fresh(); box(hex(b)); const l0 = box(hex(s)); selectLayer(l0.id); if (!layout.layers.open) T.togglePanel('layers'); renderLayers(); await wait(60);
+      const sel = document.querySelector('.ly-top select, #layersPanel select') || [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'linear-burn') && x.offsetParent);
+      need(sel && [...sel.options].length === 27 && sel.querySelectorAll('hr').length === 5, 'the menu: ' + (sel && sel.options.length)); sel.value = 'linear-burn'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(layerById(l0.id).blend === 'linear-burn' && hist.length === 1, 'the menu did not set it'); is(shot(), 10, 20, of('linear-burn'), 'from the menu');
+      { const o = JSON.parse(T.serialize()); need(o.design.layers.some(l => l.blend === 'linear-burn'), 'not saved'); undo(); need(!layerById(l0.id).blend, 'undo'); redo(); need(layerById(l0.id).blend === 'linear-burn', 'redo'); }
+      { const o = JSON.parse(T.serialize()); const t = o.design.layers.find(l => l.blend === 'linear-burn'); t.blend = 'multiply'; t.psBlend = 'lbrn'; need(deserialize(JSON.stringify(o)).design.layers.find(l => l.id === t.id).blend === 'linear-burn', 'a design saved with the nearest one'); t.psBlend = 'fsub'; need(deserialize(JSON.stringify(o)).design.layers.find(l => l.id === t.id).blend === 'multiply', 'another blend picked since'); }
+      need(/mix-blend-mode:multiply/.test(svgBlend({ blend: 'linear-burn' })) && /mix-blend-mode:normal/.test(svgBlend({ blend: 'dissolve' })) && /mix-blend-mode:screen/.test(svgBlend({ blend: 'screen' })), 'SVG');
+      // the graphics card
+      res.gpu = !!TGBlendGpu.run(Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), 'subtract', 1, [0, 0, 4, 4], [1, 0, 0, 1, 0, 0]);
+      if (res.gpu) {
+        const W = 64, H = 40, mk = seed => { const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(W, H); let r = seed; for (let i = 0; i < im.data.length; i++) { r = (r * 1103515245 + 12345) & 0x7fffffff; im.data[i] = i % 4 === 3 ? [255, 255, 180, 0][(r >> 16) & 3] : (r >> 16) & 255; } g.putImageData(im, 0, 0); return c; }, S = mk(5), K = mk(9);
+        for (const m of [...TGBlend.OWN, 'color-burn', 'color-dodge', 'difference']) for (const f of [1, 0.4]) {
+          if (f < 1 && !TGBlend.hasFill(m)) continue;
+          const r = [3, 2, 50, 30], g = TGBlendGpu.run(S, K, m, f, r, [1, 0, 0, 1, 3, 2]), c = Object.assign(document.createElement('canvas'), { width: 50, height: 30 }); c.getContext('2d', { willReadFrequently: true }).drawImage(g, 0, 0);
+          const G = c.getContext('2d').getImageData(0, 0, 50, 30).data, C = S.getContext('2d').getImageData(...r); TGBlend.top(C.data, K.getContext('2d').getImageData(...r).data, 50, 30, m, f, [1, 0, 0, 1, 3, 2]);
+          let bad = 0; for (let i = 0; i < G.length; i += 4) { const a = C.data[i + 3]; if (Math.abs(G[i + 3] - a) > 1) bad++; else if (a) for (let j = 0; j < 3; j++) if (Math.abs(G[i + j] - C.data[i + j]) > (a < 255 ? 5 : 2)) { bad++; break; } }
+          need(bad <= (m === 'hard-mix' || /color$/.test(m) ? 12 : 6), 'the graphics card, ' + m + ' ' + f + ': ' + bad + ' pixels differ');
+        }
+      }
+      res.ok = true; done();
     } else if (scene === 'adjust') {
       // adjustment layers (app-adjust.js): made from the menu, change what is below only, clipped, masked, in a group, faded,
       // blended; settings in Properties; saved; exported; drawing goes on a layer above
@@ -1424,7 +1479,7 @@
       need(JSON.stringify((T.design.guides || []).map(g => [g.axis, g.at])) === '[["x",2],["y",1]]', 'guides: ' + JSON.stringify(T.design.guides));
       need(T.design.layers.map(l => l.name).join() === 'White,Red,Base,Clip,Mul,Past,Burn,Shadow,Grad,Tri,Text,Smart,Adj,Hidden' || T.design.layers.map(l => l.name).join().startsWith('White,Red,Base,Clip,Mul,Past,Burn,Shadow,Grad,Tri,Text,Smart,Adj,Hidden'), 'layers: ' + T.design.layers.map(l => l.name));
       need(L('Past').board === T.design.boards[0].id && L('Past').pin, 'a layer past the edge is not on its board');
-      need(L('Burn').blend === 'multiply' && L('Burn').psBlend === 'lbrn' && R.rows.some(r => r.layer === 'Burn' && /Linear Burn/.test(r.says)), 'Linear Burn: ' + L('Burn').blend);
+      need(L('Burn').blend === 'linear-burn' && !R.rows.some(r => r.layer === 'Burn'), 'Linear Burn: ' + L('Burn').blend);
       need(!L('Hidden').visible && L('Clip').clip && L('Red').group && T.design.groups[0].name === 'Group' && !T.design.groups[0].blend, 'hidden, clip or group');
       const check = what => {
         const p = shot(), eq = (x, y, c, why) => need(p(x, y).split(',').every((v, i) => Math.abs(v - c[i]) <= 3), what + ': ' + why + ' at ' + x + ',' + y + ' is ' + p(x, y));

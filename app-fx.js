@@ -93,7 +93,8 @@ const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefa
 // how far one pass reaches past what it is given (units): a Layer Style list, or one of Typegen's own effects as a modifier
 const fxListReach = (a, l) => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0], l) : TGLayerFx.reach(a));
 const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s], l) : 0), 0) : 0);
-const fxFill = l => (l.fill == null ? 1 : l.fill);
+let fxFillFull = null;      // (a layer being painted at full fill: its blend mode takes the fill, app-blend.js)
+const fxFill = l => (l.fill == null || l === fxFillFull ? 1 : l.fill);
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat
 // outside stroke, the content at full fill
 function fxFast(l) {
@@ -368,7 +369,7 @@ const FX_WORDS = { blend: 'blending options opacity fill mode', bevel: 'emboss 3
   behind: 'depth subject behind occlude person front near far', depthoff: 'depth off disable all switch effects', mask: 'mask cutout hide', dmesh: '3d model depth mesh relief volume volumize extrude print stl obj glb export', pic: 'picture photo image' };
 const fxCatsShut = (() => { try { return new Set(JSON.parse(localStorage.getItem('typegen.fxcats')) || []); } catch (e) { return new Set(); } })();
 const fxFold = (id, shut) => { if (shut) fxCatsShut.add(id); else fxCatsShut.delete(id); try { localStorage.setItem('typegen.fxcats', JSON.stringify([...fxCatsShut])); } catch (e) { /* storage off */ } };
-const FX_BLENDS = TGLayerFx.BLENDS.map(b => [b, b === 'normal' ? 'Normal' : b.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())]);
+const FX_BLENDS = BLENDS.map(b => b && [b[0] === 'source-over' ? 'normal' : b[0], b[1]]);
 const FX_CURVES = ['linear', 'Linear', 'cone', 'Cone', 'cove', 'Cove', 'ring', 'Ring', 'gaussian', 'Gaussian', 'halfround', 'Half round'];
 // what each style's settings pane shows: [key, kind, label]
 const FX_FIELDS = {
@@ -402,7 +403,7 @@ function fxList(make) {
   if (make) t.layer.fx = layerFx(t.layer);
   return layerFx(t.layer)[fxWin.scope];
 }
-const FX_SNAP_KEYS = ['fx', 'fill', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth', 'mask', 'relight', 'behind', 'plane', 'warp', 'depthOff'];
+const FX_SNAP_KEYS = ['fx', 'fill', 'fillPs', 'blend', 'opacity', 'material', 'adj', 'bg', 'lightFrom', 'growth', 'mask', 'relight', 'behind', 'plane', 'warp', 'depthOff'];
 function fxSnapshot() {
   const t = fxWin.target, s = { typeface: JSON.stringify(font.fx || null), volume: JSON.stringify(font.volume || null), light: JSON.stringify(font.design.light || null) };
   if (t.layer) s.layer = JSON.stringify(Object.fromEntries(FX_SNAP_KEYS.map(k => [k, t.layer[k] === undefined ? null : t.layer[k]])));
@@ -646,9 +647,9 @@ function fxRows(s, fields, owner) {
 }
 function fxBlendRows(l) {
   const live = () => { fxRev++; draw(); };
-  return [pSelect('blend', 'Blend mode', BLEND_IDS.map((b, i) => [b, FX_BLENDS[i][1]]), () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
+  return [pSelect('blend', 'Blend mode', BLENDS, () => l.blend || 'source-over', v => { if (v === 'source-over') delete l.blend; else l.blend = v; }),
     pSlider('opacity', 'Opacity: the layer and its styles', 0, 100, 1, () => Math.round(l.opacity * 100), v => { l.opacity = v / 100; live(); }, v => v + '%'),
-    pSlider('opacity', 'Fill: the content only, not its styles', 0, 100, 1, () => Math.round((l.fill == null ? 1 : l.fill) * 100), v => { if (v >= 100) delete l.fill; else l.fill = v / 100; live(); }, v => v + '%')];
+    pSlider('opacity', 'Fill: the content only, not its styles', 0, 100, 1, () => Math.round((l.fill == null ? 1 : l.fill) * 100), v => { if (v >= 100) { delete l.fill; delete l.fillPs; } else { l.fill = v / 100; l.fillPs = true; } live(); }, v => v + '%')];
 }
 // patterns to pick: the built-in ones and every picture in the project
 function fxPatternChoices() {

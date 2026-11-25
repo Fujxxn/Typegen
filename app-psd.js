@@ -14,11 +14,10 @@
 
 const isPsdFile = f => /\.(psd|psb)$/i.test(f && f.name || '');
 defineLook('psd', { plain: true, clean: v => (isObj(v) && ['text', 'smart', 'shape'].includes(v.type) && LAYER_ID.test(v.id || '') && LAYER_ID.test(v.media || '') ? { type: v.type, id: v.id, media: v.media } : undefined) });
-// a blend mode Typegen does not have yet, by Photoshop's key: the nearest one is drawn
-// (valid while the layer still has that nearest one: psBlendOf)
-defineLook('psBlend', { raster: 'keep', plain: true, clean: v => (typeof v === 'string' && TGPsdMap.BLEND[v] && TGPsdMap.BLEND[v][1] ? v : undefined) });
-
-const psBlendOf = o => (o && o.psBlend && TGPsdMap.BLEND[o.psBlend] && TGPsdMap.BLEND[o.psBlend][0] === (o.blend || 'source-over') ? o.psBlend : null);
+// a design saved on 25 November 2026 holds modes Typegen had not got yet as the nearest one, with Photoshop's key beside it
+const PS_NEAR = { lbrn: 'multiply', lddg: 'screen', vLit: 'hard-light', lLit: 'hard-light', pLit: 'overlay', hMix: 'hard-light', dkCl: 'darken', lgCl: 'lighten', fsub: 'difference', fdiv: 'color-dodge', diss: 'source-over' };
+function psBlendNow(o, raw) { if (PS_NEAR[raw.psBlend] && PS_NEAR[raw.psBlend] === (o.blend || 'source-over')) o.blend = TGPsdMap.BLEND[raw.psBlend][0]; }
+{ const was = layerIn; layerIn = function (l) { const o = was.apply(this, arguments); if (o && l && typeof l.psBlend === 'string') psBlendNow(o, l); return o; }; }
 
 /* ---------------- the workers ---------------- */
 // Several, each with every n-th layer: reading and packing pictures is what takes the time. Each opens the file itself and

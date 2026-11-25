@@ -294,9 +294,13 @@ function paintDesignBackground() {
 }
 
 /* ----- a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip ----- */
-const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['darken', 'Darken'], ['lighten', 'Lighten'],
-  ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'], ['hard-light', 'Hard light'], ['soft-light', 'Soft light'], ['difference', 'Difference'],
-  ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
+// Photoshop's, in its order and its groups (null: a line between two)
+const BLENDS = [['source-over', 'Normal'], ['dissolve', 'Dissolve'], null,
+  ['darken', 'Darken'], ['multiply', 'Multiply'], ['color-burn', 'Colour burn'], ['linear-burn', 'Linear burn'], ['darker-color', 'Darker colour'], null,
+  ['lighten', 'Lighten'], ['screen', 'Screen'], ['color-dodge', 'Colour dodge'], ['linear-dodge', 'Linear dodge (add)'], ['lighter-color', 'Lighter colour'], null,
+  ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light'], ['vivid-light', 'Vivid light'], ['linear-light', 'Linear light'], ['pin-light', 'Pin light'], ['hard-mix', 'Hard mix'], null,
+  ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['subtract', 'Subtract'], ['divide', 'Divide'], null,
+  ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
 const SHADOW_DEF = { on: false, color: '#000000', opacity: 0.35, blur: 0.5, x: 0.2, y: 0.3 };
 const OUTLINE_DEF = { on: false, color: '#0d99ff', width: 0.3 };
 const ADJ_DEF = { brightness: 100, contrast: 100, saturate: 100, hue: 0, blur: 0, grayscale: 0, invert: 0 };
@@ -628,7 +632,9 @@ function drawItems(c, items, o) {
     const ghost = !forExport && typeof pickGhost === 'function' && pickGhost(ls.indexOf(base));      // (faint under the stack panel: app-pick.js)
     const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false && !o.uncut) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
     if (base.adjust) { c.save(); cut(c); adjustPaint(c, base, forExport); c.restore(); continue; }      // (an adjustment layer: what is below it, app-adjust.js)
+    const own = blendOwn(base);      // (a blend mode a canvas does not have: app-blend.js)
     if (!clips.length) {
+      if (own) { c.save(); cut(c); if (blendPaint(c, own, S => paintLayer(S, base, forExport), { l: base, forExport })) moving = true; c.restore(); continue; }
       c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
       if (paintLayer(c, base, forExport)) moving = true;
       c.restore();
@@ -641,12 +647,15 @@ function drawItems(c, items, o) {
     for (const l of clips) if (drawClipped(g, l, forExport)) gm = true;      // (each with its own blend: app-groups.js)
     if (gm) moving = true;
     if (groupFx) {
-      c.save(); cut(c); c.globalCompositeOperation = base.blend || 'source-over';
-      fxPaint(c, base, forExport, ['layer'], (gg, o) => { gg.save(); gg.setTransform(o.s, 0, 0, o.s, -o.x * o.s, -o.y * o.s); gg.drawImage(g.canvas, 0, 0); gg.restore(); return gm; }, 1, fxFill(base), clips.map(fxContentKey).join('|'));
+      const put = S =>
+      fxPaint(S, base, forExport, ['layer'], (gg, o) => { gg.save(); gg.setTransform(o.s, 0, 0, o.s, -o.x * o.s, -o.y * o.s); gg.drawImage(g.canvas, 0, 0); gg.restore(); return gm; }, 1, fxFill(base), clips.map(fxContentKey).join('|'));
+      c.save(); cut(c);
+      if (own) blendPaint(c, own, put, { l: base, forExport }); else { c.globalCompositeOperation = base.blend || 'source-over'; put(c); }
       c.restore();
       continue;
     }
     c.save(); cut(c);
+    if (own) { blendPaint(c, own, S => { S.setTransform(1, 0, 0, 1, 0, 0); S.drawImage(g.canvas, 0, 0); }, { forExport }); c.restore(); continue; }
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = base.blend || 'source-over';
     c.drawImage(g.canvas, 0, 0);

@@ -428,7 +428,7 @@ function pToggle(icon, title, get, set, disabled, undoable = true) {
 }
 const pAction = (icon, title, run) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[icon]}</svg>`, onclick: run }); b.setAttribute('aria-label', title); b.dataset.label = shortName(title); return b; };
 function pSelect(icon, title, opts, get, set) {
-  const sel = mk('select', { title }, ...opts.map(([v, t]) => mk('option', { value: v, textContent: t })));
+  const sel = mk('select', { title }, ...opts.map(o => (o ? mk('option', { value: o[0], textContent: o[1] }) : mk('hr', {}))));      // (null: a line)
   sel.value = get(); sel.setAttribute('aria-label', title);
   sel.addEventListener('change', () => { checkpoint(); set(sel.value); propDone(); });
   return pRow(icon, title, sel);

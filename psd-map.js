@@ -18,7 +18,7 @@ function TGPsdMapFactory() {
   const BLEND = {
     norm: ['source-over'], 'mul ': ['multiply'], scrn: ['screen'], over: ['overlay'], dark: ['darken'], lite: ['lighten'], 'div ': ['color-dodge'], idiv: ['color-burn'], hLit: ['hard-light'], sLit: ['soft-light'], diff: ['difference'], smud: ['exclusion'],
     'hue ': ['hue'], 'sat ': ['saturation'], colr: ['color'], 'lum ': ['luminosity'], pass: ['source-over'],
-    lbrn: ['multiply', 'Linear Burn'], lddg: ['screen', 'Linear Dodge'], vLit: ['hard-light', 'Vivid Light'], lLit: ['hard-light', 'Linear Light'], pLit: ['overlay', 'Pin Light'], hMix: ['hard-light', 'Hard Mix'], dkCl: ['darken', 'Darker Color'], lgCl: ['lighten', 'Lighter Color'], fsub: ['difference', 'Subtract'], fdiv: ['color-dodge', 'Divide'], diss: ['source-over', 'Dissolve'],
+    lbrn: ['linear-burn'], lddg: ['linear-dodge'], vLit: ['vivid-light'], lLit: ['linear-light'], pLit: ['pin-light'], hMix: ['hard-mix'], dkCl: ['darker-color'], lgCl: ['lighter-color'], fsub: ['subtract'], fdiv: ['divide'], diss: ['dissolve'],
   };
   const LONG = { Nrml: 'norm', normal: 'norm', Mltp: 'mul ', multiply: 'mul ', Scrn: 'scrn', screen: 'scrn', Ovrl: 'over', overlay: 'over', Drkn: 'dark', darken: 'dark', Lghn: 'lite', lighten: 'lite', CDdg: 'div ', colorDodge: 'div ', CBrn: 'idiv', colorBurn: 'idiv', HrdL: 'hLit', hardLight: 'hLit', SftL: 'sLit', softLight: 'sLit', Dfrn: 'diff', difference: 'diff', Xclu: 'smud', exclusion: 'smud', 'H   ': 'hue ', hue: 'hue ',
     Strt: 'sat ', saturation: 'sat ', 'Clr ': 'colr', color: 'colr', Lmns: 'lum ', luminosity: 'lum ', linearBurn: 'lbrn', linearDodge: 'lddg', vividLight: 'vLit', linearLight: 'lLit', pinLight: 'pLit', hardMix: 'hMix', darkerColor: 'dkCl', lighterColor: 'lgCl', blendSubtraction: 'fsub', blendDivide: 'fdiv', Dslv: 'diss', dissolve: 'diss' };
@@ -136,7 +136,6 @@ function TGPsdMapFactory() {
         const g = { id: id('G'), name: name(L.name || 'Group'), visible: L.visible, opacity: r4(L.opacity / 255), open: L.section === 1, L, mask: maskOf(L) };
         if (ctx.group) g.parent = ctx.group;
         if (L.groupBlend !== 'pass') g.blend = blend;
-        if (lacks) g.psBlend = L.groupBlend;
         groups.push(g);
         if (L.tags.lfx2 || L.tags.lmfx || L.tags.lfxs) { const fx = await doc.read(L, 'fx').catch(() => null); if (fx && fx.on && fx.list.some(f => f.on)) says('styles on a group are left out'); }
         if (L.fill < 255) says('a group’s fill opacity is left out');
@@ -146,8 +145,7 @@ function TGPsdMapFactory() {
       const out = { id: '', kind: 'media', name: name(L.name || 'Layer'), visible: L.visible && ctx.shown, locked: L.locked.all || L.locked.position, opacity: r4(L.opacity / 255), ...place(ctx) };
       if (L.visible && !ctx.shown) out.gHid = true;
       if (blend !== 'source-over') out.blend = blend;
-      if (lacks) out.psBlend = L.blend;
-      if (L.fill < 255) out.fill = r4(L.fill / 255);
+      if (L.fill < 255) { out.fill = r4(L.fill / 255); out.fillPs = true; }
       if (L.clip) out.clip = true;
       const fx = await doc.read(L, 'fx').catch(e => { says('its styles could not be read'); return null; });
       if (fx) { const st = styles(fx, doc, z, says); if (st.length) out.fx = { element: [], layer: st }; }
