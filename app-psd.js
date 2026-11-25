@@ -81,9 +81,11 @@ function psdWorkers(file, o, n, on) {
 let PSD_JOB = null, PSD_REPORT = null, psdSeq = 0;      // (PSD_JOB: the import in hand)
 const psdNum = (v, d) => (Number.isFinite(+v) ? +v : d);
 // file: a .psd or .psb. place: into the design as one group, at: [x, y] its middle (units). -> the report, or null
-async function psdImport(file, { place = false, at = null } = {}) {
+// into(design, report): the design it makes is given there instead of opened (a smart object's contents: app-smart.js)
+async function psdImport(file, { place = false, at = null, into = null } = {}) {
   if (PSD_JOB) { toast('A Photoshop file is being opened already'); return null; }
-  if (!place && essDirty && !/[?&]regress/.test(location.search) && !await askDialog({ text: `Open “${file.name}” as a new design? The one that is open has changes that are not saved to a file (Undo brings it back).`, yes: 'Open', no: 'Keep working', focus: 'yes' })) return null;
+  if (!place && !into) smartDoneAll();
+  if (!place && !into && essDirty && !/[?&]regress/.test(location.search) && !await askDialog({ text: `Open “${file.name}” as a new design? The one that is open has changes that are not saved to a file (Undo brings it back).`, yes: 'Open', no: 'Keep working', focus: 'yes' })) return null;
   if (!designing()) setMode('design');
   const t0 = Date.now(), base = t0.toString(36) + (psdSeq++).toString(36), name = file.name.replace(/\.(psd|psb)$/i, '').slice(0, 40), keys = [], opens = projectOpens;
   const job = PSD_JOB = { name: file.name, cancel: null, keys, stop: null }, put = (id, rec) => { keys.push(id); return mediaPut(id, { ...rec, from: 'psd', t: t0 }); };
@@ -149,6 +151,7 @@ async function psdImport(file, { place = false, at = null } = {}) {
       return o;
     });
     const clean = cleanDesign({ layers: raw, groups, boards: plan.boards, guides: plan.guides, active: null });
+    if (into) { alive(); committed = true; psdCard(1); PSD_REPORT = { name: file.name, layers: raw.length, stored, live, ms: Date.now() - t0, rows: report }; into(clean, report); return PSD_REPORT; }
     // what is in hand is finished first: a step of its own undo would take this one's place
     for (let n = 0; psdBusy(); n++) { if (!n) psdCard(0.97, 'Finish what you are doing to see it'); await new Promise(r => setTimeout(r, 150)); alive(); }
     commitText(); finishPen();
@@ -253,11 +256,11 @@ async function psdLiveOf(id) {
 }
 // project files carry it, and the files of smart objects, beside the pictures
 {
-  const prep = mediaPrepareEmbed, emb = mediaEmbed, lives = () => font.design.layers.filter(psdLive).map(l => l.psd.id);
-  mediaPrepareEmbed = async function () { await prep.apply(this, arguments); for (const id of lives()) { const v = await psdLiveOf(id); if (v && v.src) await mediaReady(v.src.key); } };
+  const prep = mediaPrepareEmbed, emb = mediaEmbed, lives = d => d.layers.filter(psdLive).map(l => l.psd.id);
+  mediaPrepareEmbed = async function (design = font.design) { await prep.call(this, design); for (const id of lives(design)) { const v = await psdLiveOf(id); if (v && v.src) await mediaReady(v.src.key); } };
   mediaEmbed = function (design) {
     const o = emb.apply(this, arguments), live = {}, more = {};
-    for (const id of lives()) { const v = PSD_LIVE.get(id); if (!v) continue; live[id] = v; if (v.src && mediaUrl(v.src.key)) more[v.src.key] = { url: mediaUrl(v.src.key), name: v.src.name || 'smart object', ...(mediaPack ? { type: mediaPack.get(v.src.key).type } : {}) }; }
+    for (const id of lives(design)) { const v = PSD_LIVE.get(id); if (!v) continue; live[id] = v; if (v.src && mediaUrl(v.src.key)) more[v.src.key] = { url: mediaUrl(v.src.key), name: v.src.name || 'smart object', ...(mediaPack ? { type: mediaPack.get(v.src.key).type } : {}) }; }
     if (!Object.keys(live).length) return o;
     return { ...(o || {}), ...more, 'psd-store': { url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', name: 'psd', live } };
   };
@@ -292,7 +295,8 @@ async function psdEdit(l, ask = true) {
   if (!psdLive(l) || l.locked) return false;
   const v = await psdLiveOf(l.psd.id);
   if (!v) { toast('What Photoshop knew about this layer is not in this browser any more'); return false; }
-  if (v.type !== 'text') { toast(v.type === 'smart' ? 'Smart objects cannot be edited here yet: this is its picture' : 'Photoshop shapes cannot be edited here yet: this is its picture'); return false; }
+  if (v.type === 'smart') return smartEdit(l);
+  if (v.type !== 'text') { toast('Photoshop shapes cannot be edited here yet: this is its picture'); return false; }
   const t = v.data, no = !isObj(t) || !Array.isArray(t.runs) || !Array.isArray(t.m) ? 'what Photoshop knew about it cannot be read' : l.w && l.h && v.w && v.h && Math.abs((l.w / v.w) / (l.h / v.h) - 1) > 0.01 ? 'it was stretched' : psdTextNo(t);
   if (no) { toast(`This text stays a picture for now: ${no}`, 5000); return false; }
   const r = t.runs[0], changes = [r.bold && 'faux bold', r.italic && 'faux italic', r.underline && 'the underline', r.strike && 'the strikethrough', r.caps === 'small' && 'small capitals', r.stroke && 'its outline', r.kern && 'hand kerning', (l.flipX || l.flipY) && 'its flip', (l.warp || l.mesh) && 'its distortion', l.mask && 'its picture mask', t.paragraphs[0] && (t.paragraphs[0].first || t.paragraphs[0].start || t.paragraphs[0].end) && 'the indents'].filter(Boolean);
@@ -322,7 +326,7 @@ async function psdEdit(l, ask = true) {
   toast(`“${nl.name}” can be edited now`);
   return true;
 }
-const psdMenu = l => (psdLive(l) && !l.locked ? [{ label: l.psd.type === 'text' ? 'Make editable text' : l.psd.type === 'smart' ? 'Smart object (a picture for now)' : 'Shape (a picture for now)', run: () => psdEdit(l) }] : []);
+const psdMenu = l => (psdLive(l) && !l.locked && l.psd.type === 'smart' ? [{ label: 'Edit contents', kbd: 'Enter', run: () => smartEdit(l) }, { label: 'Replace contents…', run: () => smartPick(l) }] : psdLive(l) && !l.locked ? [{ label: l.psd.type === 'text' ? 'Make editable text' : 'Shape (a picture for now)', run: () => psdEdit(l) }] : []);
 { const menu = KINDS.media.menu; defineKind('media', { menu: (l, sub) => [...menu(l, sub), ...psdMenu(l)] }); }
 // a double-click on a text Photoshop stored (app-finish.js). true: taken
 function psdDouble(p) {
@@ -340,17 +344,19 @@ if (navigator.locks) navigator.locks.request('typegen-window', { mode: 'shared' 
 const psdAlone = async () => { try { return navigator.locks ? (await navigator.locks.query()).held.filter(k => k.name === 'typegen-window').length <= 1 : false; } catch (e) { return false; } };
 async function psdCleanup(days = 7) {
   if (!await psdAlone()) return 0;
-  const named = [serialize(), localStorage.getItem(LS_KEY) || ''];
+  const named = [serialize(), projectText(), ...SMARTS.map(s => JSON.stringify(designOut(s.design))), ...SMARTS.flatMap(s => [...s.hist, ...s.fut]), localStorage.getItem(LS_KEY) || ''];
   for (const s of await essSnapList().catch(() => [null])) { if (!s) return 0; named.push(typeof s.data === 'string' ? s.data : ''); }      // (snapshots not readable: nothing is deleted)
   if (layerClip) named.push(layerClip.layer);
   if (layersClip) named.push(layersClip.json);
   for (const h of [...hist, ...fut]) named.push(h);
   const says = id => named.some(t => t.includes('"' + id + '"')), keys = (await mediaStore('readonly', s => s.getAllKeys())) || [], old = [];
-  for (const k of keys) { const r = await mediaGet(k).catch(() => null); if (r && r.from === 'psd' && Date.now() - r.t > days * 864e5 && !says(String(k).replace(/^(sel|psd|depth|cut):/, ''))) old.push(k); }
+  // (the contents of smart objects in use name pictures, and other smart objects, of their own)
+  { const left = new Set(keys.filter(k => String(k).startsWith('smart:'))); for (let more = true; more;) { more = false; for (const k of left) if (says(String(k).slice(6))) { left.delete(k); more = true; const r = await mediaGet(k).catch(() => null); if (r && r.json) named.push(r.json); } } }
+  for (const k of keys) { const r = await mediaGet(k).catch(() => null); if (r && (r.from === 'psd' || r.from === 'smart') && Date.now() - r.t > days * 864e5 && !says(String(k).replace(/^(sel|psd|depth|cut|smart):/, ''))) old.push(k); }
   // (the file of a smart object is named by its live data)
   const liveKeys = keys.filter(k => String(k).startsWith('psd:') && !old.includes(k));
   for (const k of liveKeys) { const r = await mediaGet(k).catch(() => null); if (r && r.json) named.push(r.json); }
-  const gone = old.filter(k => !says(String(k).replace(/^(sel|psd|depth|cut):/, '')));
+  const gone = old.filter(k => !says(String(k).replace(/^(sel|psd|depth|cut|smart):/, '')));
   for (const k of gone) await mediaStore('readwrite', s => s.delete(k)).catch(() => {});
   return gone.length;
 }

@@ -277,9 +277,9 @@ async function mediaReady(id) {
 }
 const mediaUrl = id => { if (mediaPack) return mediaPack.has(id) ? 'media/' + id : null; const e = MEDIA.get(id); return (e && e.dataUrl) || null; };
 // before a project is written: every file the canvas uses
-async function mediaPrepareEmbed() {
-  for (const l of font.design.layers) if (l.kind === 'media') await mediaReady(l.media.id);
-  await visionPrepareEmbed(font.design.layers);      // (each picture's depth map, cutout, selections: app-vision.js)
+async function mediaPrepareEmbed(design = font.design) {
+  for (const l of design.layers) if (l.kind === 'media') await mediaReady(l.media.id);
+  await visionPrepareEmbed(design.layers);      // (each picture's depth map, cutout, selections: app-vision.js)
 }
 function mediaEmbed(design) {
   const o = {};
@@ -305,7 +305,7 @@ async function projectFileNow() {
     same();
     const bytes = [...pack.values()].reduce((n, b) => n + b.size, 0);
     if (bytes > (window.TYPEGEN_PACK_MIN ?? PROJECT_PACK_MIN)) {      // (TYPEGEN_PACK_MIN: for checks)
-      const mark = essChanges, o = JSON.parse(serialize(true)), files = [...pack].map(([id, blob]) => ({ name: 'media/' + id, blob }));
+      const mark = essChanges, o = JSON.parse(projectText(true)), files = [...pack].map(([id, blob]) => ({ name: 'media/' + id, blob }));
       mediaPack = null;
       // what else is long in an entry (a depth map, a cutout, a selection's pixels) goes beside the JSON too
       const out = async (h, k, name) => { if (typeof h[k] === 'string' && h[k].length > PACK_INLINE && h[k].startsWith('data:')) { files.push({ name, blob: await (await fetch(h[k])).blob() }); h[k] = name; } };
@@ -331,7 +331,7 @@ async function mediaGather() {
   }
 }
 const MEDIA_LOST = new Set();           // (pictures that were missing before: said once)
-const mediaIds = () => [...new Set([...font.design.layers.filter(l => l.kind === 'media').map(l => l.media.id), ...(typeof f3dPlaneIds === 'function' ? f3dPlaneIds(font.design) : [])])];
+let mediaIds = (design = font.design) => [...new Set([...design.layers.filter(l => l.kind === 'media').map(l => l.media.id), ...(typeof f3dPlaneIds === 'function' ? f3dPlaneIds(design) : [])])];
 // (a JSON error, or any other that is not about the file, says only that it is not a project)
 const projectSays = err => (/^(That file|The file)/.test(err && err.message || '') ? err.message : 'That file is not a Typegen project');
 // A project file opened: either form. Throws, with a message to show, when it is neither; what is open is not touched then
@@ -360,6 +360,7 @@ async function mediaImport(map, zip) {
         for (const s in (m.sel && typeof m.sel === 'object' ? m.sel : {})) await back(m.sel, s);
       }
       await visionImport(id, m);         // (its depth map, cutout, selections: app-vision.js)
+      if (m.smart && typeof m.smart === 'object') await smartImport(m.smart);      // (the contents of smart objects: app-smart.js)
       if (m.live && typeof m.live === 'object') await psdImportLive(m.live);      // (what Photoshop knew about layers: app-psd.js)
     } catch (err) { bad.push(String(m.name || id).slice(0, 40)); }
   }

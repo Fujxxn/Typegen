@@ -1233,11 +1233,11 @@ document.addEventListener('DOMContentLoaded', () => {
   pasteOurs = function () { if (pselClip && designing()) return pselPaste(); return paste0.apply(this, arguments); };
   scaleDesign = function () { delete font.design.pxsel; const r = scale0.apply(this, arguments); for (const c of font.design.channels || []) for (const k of ['x', 'y', 'w', 'h']) c[k] *= arguments[0]; return r; };
   // project files carry the pixels of masks and saved selections, beside the pictures
-  const ids = () => [...new Set([...[...font.design.layers, ...(font.design.groups || [])].flatMap(o => ((o.userMask && o.userMask.ops) || []).flatMap(op => [op.k === 'm' ? op.id : null, op.in ? op.in.id : null])), ...(font.design.channels || []).map(c => c.id)].filter(Boolean))];
-  mediaPrepareEmbed = async function () { await prep0.apply(this, arguments); for (const id of ids()) if (!SELURL.has(id)) { const m = await selOf(id); if (m) SELURL.set(id, maskToPng(m)); } };
+  const ids = d => [...new Set([...[...d.layers, ...(d.groups || [])].flatMap(o => ((o.userMask && o.userMask.ops) || []).flatMap(op => [op.k === 'm' ? op.id : null, op.in ? op.in.id : null])), ...(d.channels || []).map(c => c.id)].filter(Boolean))];
+  mediaPrepareEmbed = async function (design = font.design) { await prep0.call(this, design); for (const id of ids(design)) if (!SELURL.has(id)) { const m = await selOf(id); if (m) SELURL.set(id, maskToPng(m)); } };
   mediaEmbed = function (design) {
     const o = emb0.apply(this, arguments), sel = {};
-    for (const id of ids()) if (SELURL.has(id)) sel[id] = SELURL.get(id);
+    for (const id of ids(design)) if (SELURL.has(id)) sel[id] = SELURL.get(id);
     if (!Object.keys(sel).length) return o;
     return { ...(o || {}), 'psel-store': { url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', name: 'selections', sel } };
   };

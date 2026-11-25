@@ -2283,3 +2283,9 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 .hx-list.glass button { border-radius: 6px; }
 .hx-list.glass button:hover { background: rgba(255, 255, 255, 0.14); }
 .hx-list.glass button.on { background: rgba(13, 153, 255, 0.6); color: #fff; font-weight: 500; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+
+/* ----- a smart object's contents open (app-smart.js) ----- */
+.smart-bar .sm-out { opacity: 0.6; }
+.smart-bar .sm-sep { opacity: 0.4; }
+.smart-bar .sm-now { font-weight: 600; margin-right: 8px; }
+.smart-bar button.on { background: var(--accent); color: #fff; }

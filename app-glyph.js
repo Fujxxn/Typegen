@@ -234,7 +234,7 @@ function exportFont() {
   download(otf.toArrayBuffer(), fileBase() + '.otf', 'font/otf');
   toast(`Exported ${count} glyphs to ${fileBase()}.otf`);
 }
-const projectJSON = () => serialize(true);         // a .typegen.json: the project plus the frozen engines its locks use
+const projectJSON = () => projectText(true);         // a .typegen.json: the project plus the frozen engines its locks use
 const saveProject = async name => {     // (a .typegen.json, or past 50 MB of pictures a .typegen: app-media.js)
   const base = name || fileBase();
   let f;

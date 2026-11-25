@@ -94,9 +94,9 @@ TGGL3D.setTextureSource(f3dPlaneImage);
 const f3dPlaneIds = (design, scene3d = font.scene3d) => [...new Set([...(design.layers || []).flatMap(l => l.kind === 'frame3d' && l.scene ? l.scene.objects : []), ...(scene3d && scene3d.objects || [])].flatMap(o => [o.image, ...(o.maps ? F3D_MAPS.map(k => o.maps[k]) : [])]).filter(m => m && m.id).map(m => m.id))];
 {
   const prep = mediaPrepareEmbed, emb = mediaEmbed;
-  mediaPrepareEmbed = async function () {
-    await prep();
-    for (const id of f3dPlaneIds(font.design)) await mediaReady(id);
+  mediaPrepareEmbed = async function (design = font.design) {
+    await prep(design);
+    for (const id of f3dPlaneIds(design)) await mediaReady(id);
   };
   mediaEmbed = function (design) {
     const o = emb(design) || {};

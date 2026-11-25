@@ -132,7 +132,7 @@ async function essSnapTx(mode, fn) {
 const essSnapList = () => essSnapTx('readonly', s => s.getAll()).then(a => (a || []).sort((x, y) => y.t - x.t));
 async function essSnapshot(kind = 'manual', quiet = false) {
   try {
-    const data = serialize();
+    const data = projectText();
     const list = await essSnapList();
     if (kind === 'auto' && list.find(x => x.kind === 'auto')?.data === data) return;      // nothing changed since the last backup
     await essSnapTx('readwrite', s => s.add({ t: Date.now(), kind, mode: font.mode, name: (font.name || '').trim() || 'Untitled', data }));

@@ -104,13 +104,17 @@ function designInk() {
 
 // embed: a project file (saveProject) also carries the frozen engines, helpers and data its locks use (Locks.embed);
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
+// a design as it is saved
+const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...((d.boards || []).length ? { boards: d.boards } : {}), ...((d.groups || []).length ? { groups: d.groups } : {}), ...(d.pxsel ? { pxsel: d.pxsel } : {}), ...((d.channels || []).length ? { channels: d.channels } : {}), ...((d.guides || []).length ? { guides: d.guides } : {}), ...(d.light ? { light: d.light } : {}), layers: d.layers.map(layerOut) });
+// the whole project as text, for saving (while a smart object's contents are open font.design is theirs: app-smart.js)
+let projectText = embed => serialize(embed);
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 41, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
-  o.design = { active: font.design.active, bg: font.design.bg, swatches: font.design.swatches, ...((font.design.boards || []).length ? { boards: font.design.boards } : {}), ...((font.design.groups || []).length ? { groups: font.design.groups } : {}), ...(font.design.pxsel ? { pxsel: font.design.pxsel } : {}), ...((font.design.channels || []).length ? { channels: font.design.channels } : {}), ...((font.design.guides || []).length ? { guides: font.design.guides } : {}), ...(font.design.light ? { light: font.design.light } : {}), layers: font.design.layers.map(layerOut) };
+  o.design = designOut(font.design);
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
     const g = font.glyphs[cp];
@@ -594,7 +598,7 @@ function scheduleSave() {
   fxRev++;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(LS_KEY, serialize()); saveFailed = false; }
+    try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
     catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
       if (!saveFailed && typeof toast === 'function') toast('This project is too big to keep between sessions here: use File › Save project to keep it', 9000);
       saveFailed = true;

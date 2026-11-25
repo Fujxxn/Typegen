@@ -2,6 +2,7 @@
 // training-data/psd/set.txt (files.txt with --all; one path a line, not versioned) in headless Edge, draws it and compares.
 //   node _test/measure/psd.js [--all] [--max <MB, 150>] [--only <text in the name>] [--side <px, 1024>] [--pictures] [--worst]
 // mean: mean difference 0-255 over RGB; bad: share of 32 px tiles whose mean difference is over 12. Target: mean <= 3, bad <= 2 %.
+// --live: every smart object turned live first (app-smart.js; those with a PDF or smart filters stay pictures, unless --filters)
 // --pictures: passes/psd/<name>.png, Photoshop | Typegen | difference. --worst: for the worst tile, which layer it comes from.
 // Writes passes/psd/score.json and score.md. Read-only for the PSDs.
 'use strict';
@@ -29,6 +30,24 @@ const PAGE = `(async () => {
   for (let n = 0; n < 1200; n++) { let wait = 0; for (const l of font.design.layers) if (inView(l)) { T.mediaFrame(l); const s = (T.MEDIA.get(l.media.id) || {}).status; if (s !== 'ready' && s !== 'error') wait++; } if (!wait) break; await sleep(50); }
   out.lost = font.design.layers.filter(l => inView(l) && (T.MEDIA.get(l.media.id) || {}).status !== 'ready').length;
   out.decodeMs = Math.round(performance.now() - t0);
+  if (${args.includes('--live')}) {
+    // each layer's own change: which of them look different live
+    out.smart = { live: 0, pdf: 0, filters: 0, fail: [] };
+    const done = new Set();
+    for (const l0 of font.design.layers.slice()) {
+      const l = font.design.layers.find(x => x.id === l0.id);
+      if (!l || !psdLive(l) || l.psd.type !== 'smart' || done.has(l.id)) continue;
+      try {
+        const t = await smartPsdTarget(l);
+        if (!t) { out.smart.fail.push(l.name + ': no place'); continue; }
+        for (const x of font.design.layers) if (t.has(x)) done.add(x.id);
+        if (/filters/.test(t.lost) && !${args.includes('--filters')}) { out.smart.filters++; continue; }
+        const rec = await t.rec();
+        out.smart.live += smartGive(t, rec, { w: rec.w, h: rec.h });
+      } catch (e) { if (/PDF/.test(e.message)) out.smart.pdf++; else out.smart.fail.push(l.name + ': ' + e.message); }
+    }
+    for (let n = 0; n < 600; n++) { let wait = 0; for (const e of SMART.values()) if (e.status === 'ready') for (const l of smartDesign(e).layers) if (l.kind === 'media' && l.visible) { T.mediaFrame(l); const s = (T.MEDIA.get(l.media.id) || {}).status; if (s !== 'ready' && s !== 'error') wait++; } if (!wait) break; await sleep(50); }
+  }
   const F = Math.max(1, Math.ceil(Math.max(doc.w, doc.h) / SIDE)), full = doc.w * doc.h <= 45e6 ? F : 1, k = full / F, mk = (w = C.w, h = C.h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // drawn at the document's own size (a big one smaller) and averaged down by whole factors, as the reference is
   const down = c => {
@@ -87,7 +106,7 @@ const PAGE = `(async () => {
     if (r.picture) { fs.writeFileSync(path.join(out, path.basename(f).replace(/[^\w.-]+/g, '_') + '.jpg'), Buffer.from(r.picture.split(',')[1], 'base64')); delete r.picture; }
     r.s = Math.round((Date.now() - t0) / 1000); r.path = f;
     rows.push(r);
-    console.log(r.fail ? `FAIL ${r.file}: ${r.fail}` : `${r.mean <= 3 && r.bad <= 2 ? 'ok  ' : 'off '} mean ${String(r.mean).padStart(6)} bad ${String(r.bad).padStart(5)}%  ${r.file}  ${r.mode} ${r.size} ${r.layers} layers, ${r.live} live${r.lost ? ', ' + r.lost + ' LOST' : ''}  open ${(r.openMs / 1000).toFixed(1)} s draw ${r.drawMs} ms`);
+    console.log(r.fail ? `FAIL ${r.file}: ${r.fail}` : `${r.mean <= 3 && r.bad <= 2 ? 'ok  ' : 'off '} mean ${String(r.mean).padStart(6)} bad ${String(r.bad).padStart(5)}%  ${r.file}  ${r.mode} ${r.size} ${r.layers} layers, ${r.live} live${r.smart ? ' SMART ' + JSON.stringify(r.smart).slice(0, 200) : ''}${r.lost ? ', ' + r.lost + ' LOST' : ''}  open ${(r.openMs / 1000).toFixed(1)} s draw ${r.drawMs} ms`);
     if (r.worstLayers) for (const w of r.worstLayers) console.log('       ' + JSON.stringify(w));
   }
   const ok = rows.filter(r => !r.fail && r.mean <= 3 && r.bad <= 2).length;
