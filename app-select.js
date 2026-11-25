@@ -311,6 +311,19 @@ function pselMove(s, dx, dy) {
   pselPut(n, true);
 }
 
+/* ----- the brush's size: [ ] and Alt + scroll (Quick selection, Selection brush) ----- */
+function pselSize(d) {
+  pselUi.size = clamp(Math.round(pselUi.size + d * Math.max(1, Math.round(pselUi.size * 0.12))), 1, 600);
+  pselBar(); draw();
+  if (typeof cueSay === 'function') cueSay('Size ' + pselUi.size + ' px', 'size', { ms: 800 });
+}
+cv.addEventListener('wheel', e => {
+  if (!designing() || !e.altKey || e.ctrlKey || e.metaKey || (tool !== 'qsel' && tool !== 'sbrush') || pselBusy()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  pselHover = gpos(e);
+  const by = e.deltaY || e.deltaX;      // (some systems turn Alt + scroll sideways)
+  if (by) pselSize(by < 0 ? 1 : -1);
+}, { capture: true, passive: false });
 /* ----- selection brush ----- */
 function pselBrushArea(pts) {
   const r = pselUi.size / Z100 / 2, b = pselPolyBox(pts), soft = r * 2 * (1 - pselUi.hard) / 4;
@@ -479,7 +492,7 @@ function pobBox(st, h) {
   return pselPolyBox([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => [M[0] * x * kx + M[2] * y * ky + M[4], M[1] * x * kx + M[3] * y * ky + M[5]]));
 }
 const pobSrcCorners = src => [[0, 0], [src.w, 0], [src.w, src.h], [0, src.h]].map(([x, y]) => [src.M[0] * x + src.M[2] * y + src.M[4], src.M[1] * x + src.M[3] * y + src.M[5]]);
-function pobLight(st, h) { if (!st) return; st.hover = h; pobPaint(); if (typeof cueChip === 'function') cueChip(); }
+function pobLight(st, h) { if (!st) return; st.hover = h; if (h && h.a && h.a.soft) pobFineHover(st, h); pobPaint(); if (typeof cueChip === 'function') cueChip(); }
 // the pointer moved: still on the lit thing, on another one already found, or a new one to look for once it rests
 function pobHover(p) {
   clearTimeout(pobTimer);
@@ -513,11 +526,12 @@ async function pobSeek(p) {
   if (f) return pobLight(st, f);
   const seq = ++st.seq;
   st.seek = performance.now();
-  const a = await TGVision.run('selectMask', { embed: st.embed, points: [{ x: u, y: v, on: true }] }).catch(() => null);
+  const a = await TGVision.run('selectMask', { embed: st.embed, points: [{ x: u, y: v, on: true }], whole: true }).catch(() => null);
+  const fine = a && seq === st.seq ? await pobFine(st, a) : null;
   if (seq === st.seq) st.seek = 0;
-  if (!pobLive(st) || seq !== st.seq || pobAt === null || !a) return;
-  const h = { a, u, v };
-  h.px = TGPixSel.bounds(a.data, a.w, a.h, 128);
+  if (!pobLive(st) || seq !== st.seq || pobAt === null || !fine) return;
+  const h = { a: fine, u, v };
+  h.px = TGPixSel.bounds(fine.data, fine.w, fine.h, 128);
   pobLight(st, h.px ? h : { none: true, u, v });
 }
 cv.addEventListener('pointerleave', () => { clearTimeout(pobTimer); pobAt = null; if (POB && !PSD) { POB.seq++; POB.seek = 0; POB.hover = null; pobPaint(); } });
@@ -540,8 +554,8 @@ function pobAllToggle() { pselUi.objAll = !pselUi.objAll; if (pselUi.objAll) { i
 // every object as one picture: a fill each, a line where one ends
 function pobAllCv(all) {
   if (all.cv || !all.list.length) return all.cv;
-  const { w, h } = all.list[0].a, ids = new Uint8Array(w * h), c = pselCanvas(w, h), g = pselCtx(c), im = g.createImageData(w, h), d = im.data;
-  [...all.list].sort((a, b) => b.area - a.area).forEach((o, n) => { const m = o.a.data; for (let i = 0; i < m.length; i++) if (m[i] > 127) ids[i] = n + 1; });
+  const flat = o => o.flat || o.a, { w, h } = flat(all.list[0]), ids = new Uint8Array(w * h), c = pselCanvas(w, h), g = pselCtx(c), im = g.createImageData(w, h), d = im.data;
+  [...all.list].sort((a, b) => b.area - a.area).forEach((o, n) => { const m = flat(o).data; for (let i = 0; i < m.length; i++) if (m[i] > 127) ids[i] = n + 1; });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, n = ids[i];
     if (!n) continue;
@@ -611,22 +625,32 @@ async function pobPick(d, still) {
     let a, pts = null, lit = null;
     if (still) {
       if (u < 0 || v < 0 || u > 1 || v > 1) return d.mode === 'new' ? pselPut(null) : undefined;
-      if (pobOn(st.hover, u, v)) { lit = st.hover; a = lit.a; }
-      else { a = await pobAsk({ embed: st.embed, points: [{ x: u, y: v, on: true }] }); if (a) lit = { a, u, v }; }
+      if (pobOn(st.hover, u, v)) { lit = await pobFineHover(st, st.hover); a = lit.a; }
+      else { a = await pobAsk({ embed: st.embed, points: [{ x: u, y: v, on: true }], whole: true }); if (a) { a = await pobFine(st, a); lit = { a, u, v }; } }
     } else {
       const b = pselPolyBox(outline.map(([x, y]) => pobIn(st, { x, y }))).map(t => clamp(t, 0, 1));
       if (b[2] - b[0] < 0.005 || b[3] - b[1] < 0.005) return none(ask.b);
       if (pselUi.objBy === 'lasso') pts = d.pts;
       a = await pobAsk({ embed: st.embed, points: [], box: b });
+      if (a) a = await pobFine(st, a);
     }
     if (!a) return;
-    const up = maskUpsample(a, st.src.cv, Math.min(1400, Math.max(st.src.w, st.src.h)));
-    let area = pselOnSource(st.src, TGPixSel.contrast(TGPixSel.fillHoles(up.data, up.w, up.h, up.w * up.h * 0.0006), 0.35), up.w, up.h);
+    let area = pselOnSource(st.src, a.data, a.w, a.h);      // (what was lit is what is taken, pixel for pixel)
     if (area && pts) area = pselJoin(area, pselPoly(pts, 0), 'int');      // (a lasso: nothing outside it)
     if (!area) { none(ask.b); if (still && d.mode === 'new') pselPut(null); return; }
     pselAdd(area, d.mode);
     if (lit && pselNow()) { lit.taken = pselNow().id; st.hover = lit; }
   } finally { if (POA === ask) POA = null; pobPaint(); pobCue(); }
+}
+// the model's mask on the picture's own edges, at the size it is read at
+const pobFine = (st, a) => Promise.resolve(maskFine(a, st.src.cv, 1e6)).catch(() => a);
+// one of Show all objects' finds: its edge is worked out when it is first lit or taken
+async function pobFineHover(st, h) {
+  if (!h.a.soft) return h;
+  const a = await pobFine(st, h.a);
+  if (h.a !== a) { h.flat = h.a; h.a = a; h.cv = null; h.id = 0; h.px = TGPixSel.bounds(a.data, a.w, a.h, 128) || h.px; }
+  if (POB === st && st.hover === h) { pobSig = ''; pobPaint(); }
+  return h;
 }
 async function pobAsk(job) { try { return await TGVision.run('selectMask', job); } catch (err) { toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000); return null; } }
 // Select › Subject: what stands out, by the background-removal model
@@ -1040,7 +1064,7 @@ function pselBar() {
   if (tool === 'osel') out.push(btn('<rect x="2.5" y="3.5" width="11" height="9" stroke-dasharray="2 1.5"/>', 'A dragged box', pselUi.objBy === 'rect', () => { pselUi.objBy = 'rect'; }), btn(ICONS.lasso, 'A dragged lasso', pselUi.objBy === 'lasso', () => { pselUi.objBy = 'lasso'; }), btn('<rect x="1.5" y="2.5" width="6" height="6" rx="1.5" fill="currentColor" fill-opacity=".35"/><circle cx="11.6" cy="5.4" r="2.6" fill="currentColor" fill-opacity=".35"/><path d="M5.5 14l3.2-4.6 3.2 4.6z" fill="currentColor" fill-opacity=".35"/>', 'Show all objects (N)', pselUi.objAll, pobAllToggle));
   if (['mrect', 'moval', 'lasso', 'plasso', 'mlasso'].includes(tool)) out.push(num('F', 'Feather (px)', 'feather', 0, 250));
   if (tool === 'wand') out.push(num('T', 'Tolerance (0 to 255)', 'tol', 0, 255), flag('Contiguous', 'Only what is joined to the press', 'contiguous'));
-  if (tool === 'qsel' || tool === 'sbrush') out.push(num('◯', 'Brush size, px ([ and ])', 'size', 1, 600));
+  if (tool === 'qsel' || tool === 'sbrush') out.push(num('◯', 'Brush size, px (Alt + scroll, or [ and ])', 'size', 1, 600));
   if (tool === 'sbrush') out.push(num('H', 'Hardness % (Shift [ and ])', 'hard', 0, 100, 100));
   if (['moval', 'lasso', 'plasso', 'mlasso', 'wand'].includes(tool)) out.push(flag('Anti-alias', 'Smooth the edge', 'aa'));
   if (['wand', 'qsel', 'osel', 'mlasso'].includes(tool)) out.push(flag('All layers', 'Read everything as it shows, not one layer', 'all'));
@@ -1134,7 +1158,7 @@ addEventListener('keydown', e => {
   if (!st) return;
   if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);
   if (tool === 'qsel' || tool === 'sbrush') {
-    if (k === '[' || k === ']') return run(() => { const d = k === ']' ? 1 : -1; pselUi.size = clamp(Math.round(pselUi.size + d * Math.max(1, Math.round(pselUi.size * 0.12))), 1, 600); pselBar(); draw(); });
+    if (k === '[' || k === ']') return run(() => pselSize(k === ']' ? 1 : -1));
     if (tool === 'sbrush' && (k === '{' || k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.hard + (k === '}' ? 0.1 : -0.1)) * 10) / 10, 0, 1); pselBar(); });
   }
   const a = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];

@@ -45,7 +45,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `paintshape.js` | 276 | [paintshape.md](paintshape.md) | Paint & sharpen: crisp tribal shapes from loose painting. You colour the shape in with a fat round brush - any wobble, overlap, hesitation.… |
 | `sweephud.js` | 305 | [sweephud.md](sweephud.md) | How-to HUD: a small corner panel that plays, step by step, how each of the four reference designs is made with the Sweep & fill tool (J) - … |
 | `snap-brain-data.js` | 3 | — | The Snap brain, trained only on the reference letters by reward and punishment (_test/snap-brain-*.js) and sh… **Generated data; never grep-print it.** |
-| `vision.js` | 429 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
+| `pixedge.js` | 306 | [pixedge.md](pixedge.md) | TGPixEdge: a model's coarse mask settled on the picture's own edges. A model answers on a small grid (256 cells across), so its edge is off… |
+| `vision.js` | 476 | [vision.md](vision.md) | Typegen vision engine (TGVision): runs every picture model in the browser — depth, select object, background removal, erase — through one l… |
 | `vision-math.js` | 610 | [vision-math.md](vision-math.md) | Typegen vision maths (TGVisionMath): pure pixel maths for the picture features, no DOM, no model. - masks { w, h, data: Uint8ClampedArray }… |
 | `depth.js` | 129 | [depth.md](depth.md) | Typegen depth engine (TGDepth): how near each part of a picture is. The model (Depth Anything V2 Small, run in the browser by transformers.… |
 | `ios-media.js` | 374 | [ios-media.md](ios-media.md) | TGIos: iPhone / iPad files made readable for the canvas. Chrome and Electron draw JPEG, PNG, GIF, WebP and AVIF themselves; the rest of wha… |
@@ -84,7 +85,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layers.js` | 775 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 507 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-adjust.js` | 151 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
-| `app-select.js` | 1193 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
+| `app-select.js` | 1217 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 230 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
 | `app-text.js` | 1635 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
@@ -92,7 +93,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 444 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1106 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1134 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 471 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
@@ -139,7 +140,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-cues.js` | 422 | [app-cues.md](app-cues.md) | Typegen app: action highlights in design mode: what is about to happen, what is happening, what just happened. Nothing stays on screen: eac… |
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-psd.js` | 358 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
-| `app-typeholo.js` | 891 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright hologram over the canvas that holds every setting a text layer has, all of them … |
+| `app-typeholo.js` | 791 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright hologram over the canvas that holds every setting a text layer has, all of them … |
+| `app-typeholo-look.js` | 248 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -356,17 +358,26 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 88–249  2. the pocket under a click -> an exact outline  _(162 lines)_
 - 250–277  3. editing lines  _(28 lines)_
 
+### pixedge.js
+
+- 16–65  sizes  _(50 lines)_
+- 66–98  colours near by  _(33 lines)_
+- 99–179  the minimum cut  _(81 lines)_
+- 180–243  one size  _(64 lines)_
+- 244–278  the last pixel  _(35 lines)_
+- 279–306  all of it  _(28 lines)_
+
 ### vision.js
 
-- 21–37  the model table  _(17 lines)_
-- 38–66  the model's files, in IndexedDB  _(29 lines)_
-- 67–124  loading  _(58 lines)_
-- 125–190  stubs (tests)  _(66 lines)_
-- 191–429  running  _(239 lines)_
-  - 214–223  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(10 lines)_
-  - 224–249  cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²)  _(26 lines)_
-  - 250–371  select: SlimSAM. selectEmbed reads the picture once (about a second); selectMask is quick for every click  _(122 lines)_
-  - 372–429  erase: LaMa → the 512 × 512 picture with the masked part filled in from its surroundings  _(58 lines)_
+- 21–40  the model table  _(20 lines)_
+- 41–69  the model's files, in IndexedDB  _(29 lines)_
+- 70–127  loading  _(58 lines)_
+- 128–193  stubs (tests)  _(66 lines)_
+- 194–476  running  _(283 lines)_
+  - 217–226  depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size  _(10 lines)_
+  - 227–252  cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²)  _(26 lines)_
+  - 253–418  select: SAM 2.1. selectEmbed reads the picture once (about half a second); selectMask is quick for every click  _(166 lines)_
+  - 419–476  erase: LaMa → the 512 × 512 picture with the masked part filled in from its surroundings  _(58 lines)_
 
 ### vision-math.js
 
@@ -655,24 +666,25 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 22–122  the selection  _(101 lines)_
 - 123–175  the pixels a tool reads  _(53 lines)_
 - 176–211  marching ants  _(36 lines)_
-- 212–646  the tools on the canvas  _(435 lines)_
-  - 314–324  selection brush  _(11 lines)_
-  - 325–331  magic wand  _(7 lines)_
-  - 332–361  quick selection  _(30 lines)_
-  - 362–410  polygonal and magnetic lasso  _(49 lines)_
-  - 411–523  object selection: the select model (vision.js), read once per picture  _(113 lines)_
-  - 524–552  show all objects  _(29 lines)_
-  - 553–646  what is lit  _(94 lines)_
-- 647–734  Select menu: all, inverse, modify, grow, transform…  _(88 lines)_
-  - 709–734  saved selections  _(26 lines)_
-- 735–841  what a selection does to layers  _(107 lines)_
-- 842–872  Color range  _(31 lines)_
-- 873–932  Select and mask  _(60 lines)_
-- 933–975  Transform selection  _(43 lines)_
-- 976–1019  over the canvas: what is in hand  _(44 lines)_
-- 1020–1052  the options bar  _(33 lines)_
-- 1053–1153  menus and keys  _(101 lines)_
-- 1154–1193  once everything is loaded: what it adds to other parts  _(40 lines)_
+- 212–670  the tools on the canvas  _(459 lines)_
+  - 314–326  the brush's size: [ ] and Alt + scroll (Quick selection, Selection brush)  _(13 lines)_
+  - 327–337  selection brush  _(11 lines)_
+  - 338–344  magic wand  _(7 lines)_
+  - 345–374  quick selection  _(30 lines)_
+  - 375–423  polygonal and magnetic lasso  _(49 lines)_
+  - 424–537  object selection: the select model (vision.js), read once per picture  _(114 lines)_
+  - 538–566  show all objects  _(29 lines)_
+  - 567–670  what is lit  _(104 lines)_
+- 671–758  Select menu: all, inverse, modify, grow, transform…  _(88 lines)_
+  - 733–758  saved selections  _(26 lines)_
+- 759–865  what a selection does to layers  _(107 lines)_
+- 866–896  Color range  _(31 lines)_
+- 897–956  Select and mask  _(60 lines)_
+- 957–999  Transform selection  _(43 lines)_
+- 1000–1043  over the canvas: what is in hand  _(44 lines)_
+- 1044–1076  the options bar  _(33 lines)_
+- 1077–1177  menus and keys  _(101 lines)_
+- 1178–1217  once everything is loaded: what it adds to other parts  _(40 lines)_
 
 ### app-fonts.js
 
@@ -724,13 +736,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 96–134  the three endings  _(39 lines)_
 - 135–165  the Picture tools button and menu  _(31 lines)_
 - 166–169  depth  _(4 lines)_
-- 170–248  background removal  _(79 lines)_
-- 249–466  select object  _(218 lines)_
-  - 358–466  the step's bar and what it draws  _(109 lines)_
-- 467–667  relight  _(201 lines)_
-- 668–781  text on a surface  _(114 lines)_
-- 782–1038  erase  _(257 lines)_
-- 1039–1106  project files  _(68 lines)_
+- 170–275  background removal  _(106 lines)_
+- 276–494  select object  _(219 lines)_
+  - 386–494  the step's bar and what it draws  _(109 lines)_
+- 495–695  relight  _(201 lines)_
+- 696–809  text on a surface  _(114 lines)_
+- 810–1066  erase  _(257 lines)_
+- 1067–1134  project files  _(68 lines)_
 
 ### app-depthfx.js
 
@@ -1100,22 +1112,28 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-typeholo.js
 
-- 22–891  the Text window (hologram)  _(870 lines)_
-  - 30–46  what it edits  _(17 lines)_
-  - 47–62  colour as hue, saturation, brightness  _(16 lines)_
-  - 63–185  fields: a number, a choice, a strip of switches  _(123 lines)_
-  - 186–217  the soft pop  _(32 lines)_
-  - 218–317  the panes: the spine (always), the side (a row's finer settings), the stage (while typing)  _(100 lines)_
-  - 318–380  rows: built when which fields there are changes, else only their values  _(63 lines)_
-  - 381–444  shown, placed, kept in step with the text (asked every paint: placeDynBar is wrapped below)  _(64 lines)_
-  - 445–656  scrubbing  _(212 lines)_
-  - 657–719  motion  _(63 lines)_
-  - 720–782  the Letter pane: the letter at the caret, with the lines it stands between  _(63 lines)_
-  - 783–828  the scans: the text now, and as it was a few changes ago, each dimmer, bluer and more smeared  _(46 lines)_
-  - 829–850  the sheet behind: a row for each letter of the text: the letter, its code, its width in thousandths of the size  _(22 lines)_
-  - 851–866  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
-  - 867–880  typing is heard here  _(14 lines)_
-  - 881–891  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
+- 23–791  the Text window (hologram)  _(769 lines)_
+  - 31–47  what it edits  _(17 lines)_
+  - 48–63  colour as hue, saturation, brightness  _(16 lines)_
+  - 64–186  fields: a number, a choice, a strip of switches  _(123 lines)_
+  - 187–218  the soft pop  _(32 lines)_
+  - 219–328  the panes: the spine (always), the side (a row's finer settings), the stage (while typing)  _(110 lines)_
+  - 329–397  rows: built when which fields there are changes, else only their values  _(69 lines)_
+  - 398–461  shown, placed, kept in step with the text (asked every paint: placeDynBar is wrapped below)  _(64 lines)_
+  - 462–673  scrubbing  _(212 lines)_
+  - 674–750  motion  _(77 lines)_
+  - 751–766  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
+  - 767–780  typing is heard here  _(14 lines)_
+  - 781–791  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
+
+### app-typeholo-look.js
+
+- 8–248  the Text window: its look  _(241 lines)_
+  - 10–33  symbols: a field's id -> the drawing (18 x 14) for how far along it stands (u, 0..1) and the text  _(24 lines)_
+  - 34–49  the font's name in its own letters, and a letter of the text beside it  _(16 lines)_
+  - 50–130  the Letter pane: the letter at the caret, with the lines it stands between  _(81 lines)_
+  - 131–225  the word: a relief that turns, its letters raised out of a field of lines; under it, how it was  _(95 lines)_
+  - 226–248  the sheet behind: a row for each letter of the text: the letter, its code, its width in thousandths of the size  _(23 lines)_
 
 ### app-boot.js
 

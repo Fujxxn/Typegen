@@ -2019,132 +2019,177 @@ body.cue-busy #cv { cursor: progress !important; }
 #toolbar .has-more:active { background-image: linear-gradient(#fff, #fff); background-repeat: no-repeat; background-position: left bottom; background-size: 100% 3px; animation: cue-hold 0.32s linear; }      /* (held: its list opens when the line is full) */
 html.no-motion #toolbar .has-more:active { animation: none; }
 
-/* ---------------- the Text window: a hologram (app-typeholo.js) ----------------
+/* ---------------- the Text window: a hologram (app-typeholo.js, app-typeholo-look.js) ----------------
+   Colours mean: red the window, cyan (--hx-cy) what is set, blue (--hx-bl) what is live (scrubbed, open, typed).
    --e (0..1) how lively the typing is, --hit a pane's or a row's own last knock, --cutx a slip to the side when a letter is
-   taken away: set every frame while anything moves. */
-#holo { --hx: #ff5a52; --hx-hi: #ff8f82; --hx-text: #ffe3dd; --hx-dim: #f08a80; --hx-cy: #3ee2d4; --hx-bl: #7480ff; --hx-bg: rgba(40, 5, 10, 0.88);
+   taken away, --px --py where the pointer is: set every frame while anything moves. */
+#holo { --hx: #ff5a52; --hx-hi: #ff9a8e; --hx-core: #ffd9d2; --hx-text: #ffeeea; --hx-dim: #f29a91; --hx-cy: #4ff0e2; --hx-bl: #98a3ff;
   position: fixed; z-index: 29; width: 132px; pointer-events: none; perspective: 700px; perspective-origin: 50% 30%;
   font: 12px/16px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-stretch: 88%; color: var(--hx-text); transition: opacity 0.12s; }
 #holo[hidden] { display: none; }
 #holo.busy { opacity: 0.22; }
 #holo.busy * { pointer-events: none !important; }
 .hx-rig { position: relative; width: 132px; transform-origin: 0 0; transform-style: preserve-3d; will-change: transform; }
-/* a pane */
+
+/* a pane, from the back: a shade on the canvas, (ghosts,) the glass, its glow, its lines, a flash, what stands on it */
 .hx-pane { position: relative; pointer-events: auto; transform-style: preserve-3d; will-change: transform; }
-.hx-pane > .hx-bg, .hx-pane > .hx-glow { position: absolute; inset: 0; clip-path: var(--cut); pointer-events: none; }
-.hx-bg { background: repeating-linear-gradient(rgba(255, 90, 82, 0.05) 0 1px, transparent 1px 3px), linear-gradient(245deg, rgba(128, 18, 26, 0.6), transparent 55%), var(--hx-bg); }
-.hx-glow { background: radial-gradient(120% 70% at 100% 0, rgba(255, 110, 96, 0.55), transparent 70%); opacity: calc(var(--e, 0) * 0.45 + var(--hit, 0) * 0.5); }
-.hx-edge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transform: translateX(calc(var(--cutx, 0px) * 0.35)); filter: drop-shadow(0 0 3px rgba(255, 70, 64, 0.65)); }
-.hx-edge .l { stroke: var(--hx); stroke-width: 1; opacity: 0.85; }
+.hx-shade { position: absolute; inset: 6px; background: rgba(16, 0, 5, 0.46); box-shadow: 0 0 20px 8px rgba(16, 0, 5, 0.46); pointer-events: none; }
+/* clear glass: what is behind it shows, darkened; denser only under the words at either side */
+.hx-bg { position: absolute; inset: 0; clip-path: var(--cut); pointer-events: none; -webkit-backdrop-filter: brightness(0.36) saturate(1.35) blur(1.2px); backdrop-filter: brightness(0.36) saturate(1.35) blur(1.2px);
+  background: repeating-linear-gradient(rgba(255, 120, 110, 0.045) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(46, 4, 10, 0.74) 0, rgba(60, 6, 13, 0.6) 34%, rgba(84, 9, 18, 0.4) 55%, rgba(50, 5, 12, 0.66) 78%, rgba(90, 10, 18, 0.74) 100%); }
+.hx-side > .hx-bg, .hx-tile > .hx-bg { background: repeating-linear-gradient(rgba(255, 120, 110, 0.045) 0 1px, transparent 1px 3px), linear-gradient(200deg, rgba(104, 12, 22, 0.6), rgba(42, 4, 10, 0.68) 60%); }
+.hx-glow { position: absolute; inset: 0; clip-path: var(--cut); pointer-events: none; background: radial-gradient(120% 70% at 100% 0, rgba(255, 130, 116, 0.6), transparent 70%); opacity: calc(var(--e, 0) * 0.45 + var(--hit, 0) * 0.5); }
+.hx-edge, .hx-bloom, .hx-gh { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; }
+.hx-edge { transform: translateX(calc(var(--cutx, 0px) * 0.35)); }
+.hx-edge .l { stroke: var(--hx-hi); stroke-width: 0.6; opacity: 0.8; stroke-linecap: butt; }
+.hx-edge .k { stroke: var(--hx-core); stroke-width: 1.3; stroke-linecap: square; stroke-linejoin: miter; }
 .hx-edge .s { fill: var(--hx); stroke: none; }
-.hx-edge .t { stroke: var(--hx-hi); stroke-width: 1; opacity: 0.7; }
-.hx-body { position: relative; transform-style: preserve-3d; }
+.hx-edge .c { stroke: #ffe9e4; stroke-width: 1; opacity: 0.75; }
+.hx-edge .t { stroke: var(--hx-hi); stroke-width: 0.8; opacity: 0.6; }
+/* the glow: tight, then wide; louder while typing */
+.hx-bloom { opacity: calc(0.55 + var(--e, 0) * 0.45 + var(--hit, 0) * 0.2); }
+.hx-bloom .b1 { stroke: #ff4a42; stroke-width: 2.4; filter: blur(1.6px); opacity: 0.8; }
+.hx-bloom .b2 { fill: #ff5048; stroke: #ff5048; stroke-width: 5; filter: blur(4px); opacity: 0.9; }
+.hx-bloom .b3 { stroke: #ff2e2a; stroke-width: 11; filter: blur(9px); opacity: 0.32; }
+/* the ghosts: the spine's outline standing behind it, further and fainter, shifting with the pointer */
+.hx-gh { transform: translate3d(calc(var(--n) * (-7px + var(--px, 0) * -9px - var(--tilt, 0) * 11px)), calc(var(--n) * (3px + var(--py, 0) * -7px)), calc(var(--n) * -34px)); }
+.hx-gh path { fill: rgba(255, 70, 64, 0.07); stroke: var(--hx); stroke-width: 0.8; }
+.hx-gh.g1 { --n: 1; opacity: 0.6; } .hx-gh.g2 { --n: 2; opacity: 0.38; } .hx-gh.g3 { --n: 3; opacity: 0.22; }
+.hx-body { position: relative; }
 .hx-spine > .hx-body { padding: 0 5px 11px 0; transform: translateX(var(--cutx, 0px)); }
 .hx-tile > .hx-body { padding: 2px; }
 
 /* a row of the spine: the field that stands there, a notch at its edge when it hides more (lit: one of those is set) */
 .hx-g { position: relative; padding: 0 5px 0 9px; }
-.hx-g > .hx-hit { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, rgba(255, 140, 128, 0.75), transparent 85%); opacity: calc(var(--hit, 0) * 0.55); }
-.hx-notch { position: absolute; left: 0; top: 8px; width: 0; height: 0; border: 3.5px solid transparent; border-right-color: var(--hx); border-left-width: 0; opacity: 0; transition: opacity 0.1s, transform 0.12s var(--ease-pop); transform: translateX(1px); }
-.hx-g.more > .hx-notch { opacity: 0.6; }
+.hx-g > .hx-hit { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, rgba(255, 170, 160, 0.8), transparent 85%); opacity: calc(var(--hit, 0) * 0.55); }
+.hx-notch { position: absolute; left: 0; top: calc(50% - 3.5px); width: 0; height: 0; border: 3.5px solid transparent; border-right-color: var(--hx); border-left-width: 0; opacity: 0; transition: opacity 0.1s, transform 0.12s var(--ease-pop); transform: translateX(1px); }
+.hx-g.more > .hx-notch { opacity: 0.55; }
 .hx-g.lit > .hx-notch { opacity: 1; border-right-color: var(--hx-cy); filter: drop-shadow(0 0 3px var(--hx-cy)); }
-.hx-g.open > .hx-notch { opacity: 1; transform: translateX(-3px); }
-.hx-g.open { background: linear-gradient(90deg, rgba(255, 90, 82, 0.28), transparent 70%); }
-.hx-top { height: 22px; padding: 0; margin-bottom: 4px; }
+.hx-g.open > .hx-notch { opacity: 1; border-right-color: var(--hx-bl); filter: drop-shadow(0 0 4px var(--hx-bl)); transform: translateX(-3px) scale(1.2); }
+.hx-g.open { background: linear-gradient(90deg, rgba(116, 128, 255, 0.34), transparent 70%); }
+.hx-top { height: 22px; padding: 0; margin-bottom: 3px; }
 .hx-top > .hx-notch { display: none; }
-.hx-name { display: block; height: 22px; padding: 0 20px 0 9px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #2a0307; background: linear-gradient(90deg, var(--hx), var(--hx-hi)); font-weight: 600; letter-spacing: 0.04em; cursor: grab; clip-path: polygon(0 0, 100% 0, 100% 100%, 13px 100%, 0 calc(100% - 13px)); padding-left: 12px; touch-action: none; }
+.hx-name { display: block; height: 22px; padding: 0 20px 0 12px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #2a0307; background: linear-gradient(90deg, var(--hx), var(--hx-hi)); font-weight: 600; letter-spacing: 0.04em; cursor: grab; clip-path: polygon(0 0, 100% 0, 100% 100%, 13px 100%, 0 calc(100% - 13px)); touch-action: none; }
 .hx-name:active { cursor: grabbing; }
-.hx-g.hx-col > .hx-main { margin-left: 24px; }
-#holo .hx-swatch { position: absolute; left: 10px; top: 3px; width: 19px; height: 16px; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% 70%, 75% 100%, 0 100%); }
+.hx-g.hx-col > .hx-main { margin-left: 25px; }
+#holo .hx-swatch { position: absolute; left: 11px; top: 4px; width: 20px; height: 16px; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% 70%, 75% 100%, 0 100%); }
 #holo .hx-swatch::-webkit-color-swatch-wrapper { padding: 0; }
-#holo .hx-swatch::-webkit-color-swatch { border: 1px solid var(--hx); border-radius: 0; }
+#holo .hx-swatch::-webkit-color-swatch { border: 1px solid var(--hx-hi); border-radius: 0; }
 
-/* the side: what a row hides, thrown out beside it */
-.hx-side { position: absolute; right: calc(100% + 9px); width: 162px; padding: 6px 8px 9px; z-index: 2; animation: hx-throw 0.2s var(--ease-pop); transform-origin: 100% 12px; }
-.hx-side::before { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 12px; }      /* (the way over to it) */
-.hx-side::after { content: ''; position: absolute; left: 100%; top: 15px; width: 9px; height: 1px; background: var(--hx); box-shadow: 0 0 5px var(--hx); pointer-events: none; }
-#holo.flip .hx-side { right: auto; left: calc(100% + 14px); transform-origin: 0 12px; }
-#holo.flip .hx-side::before { left: auto; right: 100%; width: 16px; }
-#holo.flip .hx-side::after { left: auto; right: 100%; width: 14px; }
-@keyframes hx-throw { 0% { clip-path: inset(0 0 96% 92%); opacity: 0.3; filter: brightness(2.5); } 45% { clip-path: inset(0 -20px 96% -2px); opacity: 1; } 70% { opacity: 0.65; } 100% { clip-path: inset(-20px); opacity: 1; filter: none; } }
-#holo .hx-x { width: 100%; height: 22px; margin-top: 5px; padding: 0; border-radius: 0; color: var(--hx-dim); background: rgba(255, 90, 82, 0.1); line-height: 22px; }
+/* the side: what a row hides, thrown out beside it on a beam of light with dust in it */
+.hx-side { position: absolute; right: calc(100% + 26px); width: 162px; padding: 6px 8px 9px; z-index: 2; transform-origin: 100% 12px; }
+.hx-side > *:not(.hx-beam) { animation: hx-throw 0.24s var(--ease-pop) backwards; }
+.hx-side::before { content: ''; position: absolute; left: 100%; top: 0; bottom: 0; width: 28px; }      /* (the way over to it) */
+.hx-beam { position: absolute; left: 100%; top: 0; bottom: 0; width: 27px; overflow: hidden; pointer-events: none; animation: hx-beam 0.2s var(--ease-pop) backwards; transform-origin: 100% var(--ry, 15px);
+  background: linear-gradient(270deg, rgba(176, 186, 255, 0.75), rgba(255, 110, 100, 0.28) 45%, rgba(255, 90, 82, 0.1)); clip-path: polygon(100% calc(var(--ry, 15px) - 3px), 100% calc(var(--ry, 15px) + 3px), 0 100%, 0 0); }
+.hx-beam b { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: 1.5px; height: 1.5px; border-radius: 50%; background: #fff; opacity: 0; animation: hx-dust 1.9s var(--d) linear infinite; }
+#holo.flip .hx-side { right: auto; left: calc(100% + 30px); transform-origin: 0 12px; }
+#holo.flip .hx-side::before { left: auto; right: 100%; width: 32px; }
+#holo.flip .hx-beam { left: auto; right: 100%; width: 31px; animation: none; background: linear-gradient(90deg, rgba(176, 186, 255, 0.75), rgba(255, 110, 100, 0.28) 45%, rgba(255, 90, 82, 0.1)); clip-path: polygon(0 calc(var(--ry, 15px) - 3px), 0 calc(var(--ry, 15px) + 3px), 100% 100%, 100% 0); }
+#holo.flip .hx-notch { left: auto; right: 4px; border-left-width: 3.5px; border-right-width: 0; border-left-color: var(--hx); }
+#holo.flip .hx-g.lit > .hx-notch { border-left-color: var(--hx-cy); }
+#holo.flip .hx-g.open > .hx-notch { border-left-color: var(--hx-bl); transform: translateX(3px) scale(1.2); }
+@keyframes hx-throw { 0% { clip-path: inset(0 0 96% 92%); opacity: 0.3; } 45% { clip-path: inset(0 -20px 96% -2px); opacity: 1; } 70% { opacity: 0.6; } 100% { clip-path: inset(-30px); opacity: 1; } }
+@keyframes hx-beam { from { clip-path: polygon(100% calc(var(--ry, 15px) - 1px), 100% calc(var(--ry, 15px) + 1px), 0 calc(var(--ry, 15px) + 1px), 0 calc(var(--ry, 15px) - 1px)); opacity: 0.2; } }
+@keyframes hx-dust { 0% { transform: translate(14px, 0); opacity: 0; } 25% { opacity: 0.9; } 75% { opacity: 0.6; } 100% { transform: translate(-16px, -6px); opacity: 0; } }
+#holo .hx-x { width: 100%; height: 22px; margin-top: 5px; padding: 0; border-radius: 0; color: var(--hx-dim); background: rgba(255, 90, 82, 0.12); line-height: 22px; }
 #holo .hx-x:hover { color: #2a0307; background: var(--hx); }
 
-/* the stage: the letter, the scans, the sheet; out only while typing */
-.hx-stage { position: absolute; right: calc(100% + 12px); top: 0; width: 130px; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: none; opacity: 0; transform: translate3d(34px, 0, -120px) rotateY(34deg); transform-style: preserve-3d; transition: opacity 0.22s, transform 0.34s var(--ease-pop); visibility: hidden; transition-behavior: allow-discrete; }
-.hx-stage.on { opacity: 1; transform: none; visibility: visible; }
+/* the stage: the letter, the word as a relief, how it was, the sheet; out only while typing */
+.hx-stage { position: absolute; right: calc(100% + 14px); top: 0; width: 130px; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: none; opacity: 0; transform: translate3d(34px, 0, -120px) rotateY(34deg); transform-style: preserve-3d; transition: opacity 0.22s, transform 0.34s var(--ease-pop), visibility 0s 0.34s; visibility: hidden; }
+.hx-stage.on { opacity: 1; transform: none; visibility: visible; transition: opacity 0.22s, transform 0.34s var(--ease-pop), visibility 0s; }
 .hx-stage * { pointer-events: none; }
-#holo.flip .hx-stage { right: auto; left: calc(100% + 16px); align-items: flex-start; }
+#holo.flip .hx-stage { right: auto; left: calc(100% + 18px); align-items: flex-start; }
 .hx-stage .hx-tile { width: 96px; }
 .hx-stage .hx-tile canvas { display: block; width: 92px; height: 110px; }
-.hx-stage > canvas:last-child { width: 126px; height: 117px; }
-.hx-sheet { position: absolute; right: 74px; top: -12px; width: 92px; height: 250px; transform: translateZ(-70px); -webkit-mask: linear-gradient(#000 55%, transparent 98%); mask: linear-gradient(#000 55%, transparent 98%); }
-#holo.flip .hx-sheet { right: auto; left: 74px; }
+.hx-stage > canvas:last-child { width: 126px; height: 133px; }
+.hx-sheet { position: absolute; right: 116px; top: -12px; width: 92px; height: 268px; transform: translateZ(-70px); -webkit-mask: linear-gradient(#000 82%, transparent 97%); mask: linear-gradient(#000 82%, transparent 97%); }
+#holo.flip .hx-sheet { right: auto; left: 116px; }
 
-/* a field: its name, its value, where the value stands on its line */
+/* a field: its name small, its value large; at rest a few ticks and a mark, its line burns only when it is worked */
 .hx-row { display: flex; gap: 8px; }
 .hx-row > * { flex: 1 1 0; min-width: 0; }
-.hx-f { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 5px; height: 22px; padding: 0 3px; cursor: ew-resize; touch-action: none; }
-#holo .hx-f:focus-visible, #holo .hx-flag:focus-visible, #holo .hx-name:focus-visible, #holo .hx-x:focus-visible, #holo .hx-swatch:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: -1px; }
-.hx-l { color: var(--hx-dim); font-size: 10.5px; white-space: nowrap; }
-.hx-v { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-f { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 23px; padding: 0 2px; cursor: ew-resize; touch-action: none; }
+#holo .hx-f:focus-visible, #holo .hx-flag:focus-visible, #holo .hx-name:focus-visible, #holo .hx-x:focus-visible, #holo .hx-swatch:focus-visible { outline: 1px solid var(--hx-bl); outline-offset: -1px; }
+.hx-l { display: flex; align-items: center; gap: 4px; color: var(--hx-dim); font-size: 10px; font-weight: 300; letter-spacing: 0.02em; white-space: nowrap; }
+.hx-ic { flex: none; width: 18px; height: 14px; overflow: visible; stroke: var(--hx-hi); stroke-width: 1.1; stroke-linecap: square; fill: none; }
+.hx-ic .d { opacity: 0.45; stroke-width: 0.7; }
+.hx-ic .f { fill: currentColor; stroke: none; }
+.hx-v { color: var(--hx-text); font-size: 14.5px; font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-v small { margin-left: 1px; font-size: 9px; opacity: 0.6; }
+.hx-side .hx-v { font-size: 13px; }
+.hx-f.big { height: 34px; }
+.hx-f.big .hx-v { font-size: 25px; line-height: 30px; letter-spacing: -0.01em; }
+.hx-f.big .hx-v small { font-size: 10px; }
+.hx-f.wide { height: 33px; }
 .hx-f.wide .hx-l { display: none; }
-.hx-f.wide .hx-v { flex: 1; font-size: 13px; }
-.hx-p { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: rgba(255, 90, 82, 0.28); }
-.hx-p::before { content: ''; position: absolute; inset: 0; background: var(--hx); transform-origin: 0 0; transform: scaleX(var(--p, 0)); transition: transform 0.16s var(--ease-pop); }
-.hx-p::after { content: ''; position: absolute; left: calc(var(--p, 0) * (100% - 3px)); bottom: 0; width: 3px; height: 5px; background: var(--hx); transition: left 0.16s var(--ease-pop); }
-.hx-f.set .hx-v { color: #fff; }
+.hx-f.wide .hx-v { flex: 1; font-size: 16px; line-height: 30px; height: 30px; font-weight: 400; }
+.hx-samp { flex: none; max-width: 34px; height: 30px; overflow: hidden; color: var(--hx-hi); font-size: 25px; line-height: 30px; text-shadow: 0 0 7px rgba(255, 90, 82, 0.8); }
+.hx-p { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: repeating-linear-gradient(90deg, rgba(255, 140, 130, 0.42) 0 1px, transparent 1px calc((100% - 1px) / 8)); }
+.hx-p::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--hx) 30%); transform-origin: 0 0; transform: scaleX(var(--p, 0)); opacity: 0; transition: opacity 0.12s; }
+.hx-p::after { content: ''; position: absolute; left: calc(var(--p, 0) * (100% - 2px)); bottom: 0; width: 2px; height: 5px; background: var(--hx-hi); transition: left 0.16s var(--ease-pop); }
+.hx-f:hover .hx-p::before, .hx-f:focus-visible .hx-p::before { opacity: 1; }
+.hx-f.set .hx-v { color: var(--hx-cy); }
+.hx-f.set .hx-ic { stroke: var(--hx-cy); color: var(--hx-cy); }
 .hx-f.set .hx-p::after { background: var(--hx-cy); box-shadow: 0 0 5px var(--hx-cy); }
-.hx-f:hover { background: linear-gradient(90deg, rgba(255, 90, 82, 0.24), rgba(255, 90, 82, 0.05)); }
+.hx-f:hover { background: linear-gradient(90deg, rgba(255, 110, 100, 0.2), transparent); }
 .hx-f:hover .hx-l { color: var(--hx-text); }
-.hx-f.scrub { background: linear-gradient(90deg, rgba(255, 90, 82, 0.5) calc(var(--p, 0) * 100%), rgba(255, 90, 82, 0.1) 0); }
+.hx-f.scrub { background: linear-gradient(90deg, rgba(104, 116, 255, 0.08), rgba(104, 116, 255, 0.62)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat; }
 .hx-f.scrub .hx-v, .hx-f.scrub .hx-l { color: #fff; }
+.hx-f.scrub .hx-v { text-shadow: 0 0 9px var(--hx-bl); }
+.hx-f.scrub .hx-ic { stroke: #fff; color: #fff; }
+.hx-f.scrub .hx-p::before { opacity: 1; background: var(--hx-bl); }
 .hx-f.scrub .hx-p::before, .hx-f.scrub .hx-p::after { transition: none; }
-.hx-f.scrub .hx-p::after { height: 22px; width: 2px; background: var(--hx-cy); box-shadow: 0 0 8px var(--hx-cy); }
-.hx-f.off { opacity: 0.45; cursor: default; }
+.hx-f.scrub .hx-p::after { height: 23px; width: 2px; background: #dfe3ff; box-shadow: 0 0 9px 1px var(--hx-bl); }
+.hx-f.big.scrub .hx-p::after { height: 34px; }
+.hx-f.wide.scrub .hx-p::after { height: 33px; }
+.hx-f.off { opacity: 0.5; cursor: default; }
 body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 .hx-v.roll { animation: hx-roll 0.15s var(--ease-pop); }
-@keyframes hx-roll { from { transform: translateY(-5px); opacity: 0.35; text-shadow: 0 5px 0 rgba(62, 226, 212, 0.7); } }
-#holo .hx-edit { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 4px; border: 1px solid var(--hx-cy); border-radius: 0; background: #1c0306; color: #fff; font: inherit; text-align: right; outline: none; }
+@keyframes hx-roll { from { transform: translateY(-4px); opacity: 0.4; text-shadow: 0 5px 0 rgba(152, 163, 255, 0.8); } }
+#holo .hx-edit { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 4px; border: 1px solid var(--hx-bl); border-radius: 0; background: #12061c; color: #fff; font: inherit; font-size: 13px; text-align: right; outline: none; box-shadow: 0 0 8px rgba(116, 128, 255, 0.7); }
 
 /* the colour area (saturation across, brightness up) and the hues under it */
 .hx-area { --hue: hsl(calc(var(--h, 0) * 1deg) 100% 50%); padding: 2px 1px 5px; touch-action: none; }
 .hx-pad { position: relative; height: 96px; cursor: crosshair; }
-.hx-pad::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000, #000), linear-gradient(90deg, #fff, var(--hue)); box-shadow: inset 0 0 0 1px rgba(255, 90, 82, 0.75); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
-.hx-hue { position: relative; height: 10px; margin-top: 6px; cursor: ew-resize; background: linear-gradient(90deg, #f00, #ff0 16.67%, #0f0 33.33%, #0ff 50%, #00f 66.67%, #f0f 83.33%, #f00); box-shadow: 0 0 0 1px rgba(255, 90, 82, 0.75); }
+.hx-pad::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000, #000), linear-gradient(90deg, #fff, var(--hue)); box-shadow: inset 0 0 0 1px rgba(255, 140, 130, 0.7); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+.hx-hue { position: relative; height: 10px; margin-top: 6px; cursor: ew-resize; background: linear-gradient(90deg, #f00, #ff0 16.67%, #0f0 33.33%, #0ff 50%, #00f 66.67%, #f0f 83.33%, #f00); box-shadow: 0 0 0 1px rgba(255, 140, 130, 0.7); }
 .hx-pad > .hx-dot { position: absolute; left: calc(var(--s, 0) * 100%); top: calc((1 - var(--b, 0)) * 100%); width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--c); border: 1.5px solid #fff; box-shadow: 0 0 0 1px #000, 0 0 9px rgba(255, 255, 255, 0.5); pointer-events: none; transition: width 0.12s var(--ease-pop), height 0.12s var(--ease-pop), margin 0.12s var(--ease-pop); }
-.hx-area.scrub .hx-pad > .hx-dot { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; }
+.hx-area.scrub .hx-pad > .hx-dot { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; box-shadow: 0 0 0 1px #000, 0 0 12px 2px var(--hx-bl); }
 .hx-hue > .hx-dot { position: absolute; left: calc(var(--h, 0) / 360 * 100%); top: -3px; width: 5px; height: 16px; margin-left: -2.5px; background: var(--hue); border: 1.5px solid #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
-#holo .hx-pad:focus-visible, #holo .hx-hue:focus-visible { outline: 1px solid var(--hx-cy); outline-offset: 1px; }
+#holo .hx-pad:focus-visible, #holo .hx-hue:focus-visible { outline: 1px solid var(--hx-bl); outline-offset: 1px; }
 
-/* strips of switches, swept */
-.hx-flags { display: flex; align-items: center; height: 25px; touch-action: none; }
-#holo .hx-flag { flex: 1 1 0; min-width: 0; height: 20px; padding: 0; border: 0; border-radius: 0; color: var(--hx-dim); font-weight: 500; line-height: 20px; display: flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; background: rgba(255, 90, 82, 0.1); box-shadow: inset -1px 0 0 rgba(40, 5, 10, 0.9); transition: background 0.1s, color 0.1s; }
+/* strips of switches, swept: on is red where that is how it starts, cyan where it was set */
+.hx-flags { display: flex; align-items: center; gap: 2px; height: 26px; touch-action: none; }
+#holo .hx-flag { flex: 1 1 0; min-width: 0; height: 21px; padding: 0; border: 0; border-radius: 0; color: var(--hx-dim); font-weight: 400; line-height: 21px; display: flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; background: rgba(255, 110, 100, 0.09); box-shadow: inset 0 -1px 0 rgba(255, 140, 130, 0.35); transition: background 0.1s, color 0.1s; }
 #holo .hx-flag svg { width: 15px; height: 15px; }
-#holo .hx-flag:hover { color: #fff; background: rgba(255, 90, 82, 0.32); }
-#holo .hx-flag.on { color: #2a0307; background: var(--hx); box-shadow: inset -1px 0 0 rgba(40, 5, 10, 0.9), 0 0 7px rgba(255, 70, 64, 0.6); }
+#holo .hx-flag:hover { color: #fff; background: rgba(255, 110, 100, 0.3); }
+#holo .hx-flag.on { color: #2a0307; background: var(--hx); box-shadow: 0 0 7px rgba(255, 70, 64, 0.7); }
+#holo .hx-flag.on.chg { color: #03201d; background: var(--hx-cy); box-shadow: 0 0 8px rgba(79, 240, 226, 0.65); }
+#holo .hx-flag.chg:not(.on) { color: var(--hx-cy); box-shadow: inset 0 0 0 1px var(--hx-cy); }
 #holo .hx-flag.b { font-weight: 800; }
 #holo .hx-flag.i { font-style: italic; }
 #holo .hx-flag.u { text-decoration: underline; text-underline-offset: 2px; }
 .hx-flags.chips { flex-wrap: wrap; height: auto; gap: 3px; padding: 3px 0; }
-#holo .chips .hx-flag { flex: 1 0 auto; padding: 0 5px; font-size: 10.5px; box-shadow: none; }
-#holo .chips .hx-flag.on { font-weight: 600; }
-.hx-list { position: fixed; z-index: 60; max-height: 320px; overflow-y: auto; padding: 4px; background: rgba(40, 5, 10, 0.96); border-top: 4px solid #ff5a52; box-shadow: 0 0 0 1px #ff5a52, 0 0 14px rgba(255, 70, 64, 0.45); font: 12px/18px Bahnschrift, "Segoe UI", sans-serif; color: #ffe3dd; animation: hx-unfold 0.12s var(--ease-pop); transform-origin: 0 0; }
+#holo .chips .hx-flag { flex: 1 0 auto; padding: 0 5px; font-size: 10.5px; }
+.hx-list { position: fixed; z-index: 60; max-height: 320px; overflow-y: auto; padding: 4px; background: rgba(40, 5, 10, 0.94); border-top: 3px solid #ff5a52; box-shadow: 0 0 0 0.6px #ff9a8e, 0 0 18px rgba(255, 60, 54, 0.5), 0 0 30px 4px rgba(16, 0, 5, 0.4); font: 12px/18px Bahnschrift, "Segoe UI", sans-serif; color: #ffeeea; animation: hx-unfold 0.12s var(--ease-pop); transform-origin: 0 0; }
 .hx-list button { display: block; width: 100%; padding: 2px 8px; border-radius: 0; text-align: left; white-space: nowrap; }
-.hx-list button:hover { background: rgba(255, 90, 82, 0.35); }
+.hx-list button:hover { background: rgba(116, 128, 255, 0.5); }
 .hx-list button.on { background: #ff5a52; color: #2a0307; font-weight: 600; }
 @keyframes hx-unfold { from { transform: scaleY(0.1); opacity: 0.4; } }
 #hxLink { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 26; pointer-events: none; overflow: visible; opacity: 0; }
-#hxLink .a { stroke: #ff5a52; stroke-width: 1; opacity: 0.45; }
-#hxLink .b { stroke: #8b94ff; stroke-width: 2; filter: drop-shadow(0 0 4px #7480ff); }
-#hxLink circle { fill: #c9cdff; stroke: none; filter: drop-shadow(0 0 5px #7480ff); }
+#hxLink .a { stroke: #7480ff; stroke-width: 0.8; opacity: 0.6; }
+#hxLink .b { stroke: #aab2ff; stroke-width: 2; filter: drop-shadow(0 0 4px #7480ff); }
+#hxLink circle { fill: #e3e6ff; stroke: none; filter: drop-shadow(0 0 5px #7480ff); }
 
 /* it comes on: a line of light that opens, flickers, holds; it goes: back to a line */
-#holo.in .hx-spine { animation: hx-on 0.42s var(--ease-pop) backwards; }
-@keyframes hx-on { 0% { clip-path: inset(0 0 99% 96%); opacity: 0; } 30% { clip-path: inset(0 0 -2px 96%); opacity: 1; filter: brightness(2.6); } 60% { clip-path: inset(-9px -20px -9px 40%); opacity: 0.55; } 70% { opacity: 1; } 82% { opacity: 0.7; } 100% { clip-path: inset(-300px -20px -300px -400px); opacity: 1; filter: none; } }
+#holo.in .hx-spine > *:not(.hx-gh) { animation: hx-on 0.42s var(--ease-pop) backwards; }
+#holo.in .hx-gh { animation: hx-ghost 0.6s 0.25s var(--ease-pop) backwards; }
+@keyframes hx-on { 0% { clip-path: inset(0 0 99% 96%); opacity: 0; } 30% { clip-path: inset(0 0 -2px 96%); opacity: 1; } 60% { clip-path: inset(-9px -20px -9px 40%); opacity: 0.55; } 70% { opacity: 1; } 82% { opacity: 0.7; } }
+@keyframes hx-ghost { from { opacity: 0; transform: none; } }
 #holo.out { opacity: 0; transform: scaleX(0.04); transform-origin: 100% 0; transition: opacity 0.16s, transform 0.16s cubic-bezier(0.6, 0, 1, 0.6); }
 #holo.out * { pointer-events: none !important; }
 /* at rest: a band of light climbs it now and then */
-.hx-spine > .hx-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 46%, rgba(255, 140, 128, 0.14) 50%, transparent 51%) 0 100% / 100% 260%; animation: hx-band 7s linear infinite; }
+.hx-spine > .hx-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 46%, rgba(255, 160, 150, 0.16) 50%, transparent 51%) 0 100% / 100% 260%; animation: hx-band 7s linear infinite; }
 @keyframes hx-band { from { background-position: 0 100%; } 60%, to { background-position: 0 -10%; } }
 @media (prefers-reduced-motion: reduce) { #holo *, #holo { animation: none !important; transition: none !important; } }
