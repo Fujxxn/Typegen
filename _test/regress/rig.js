@@ -1388,6 +1388,102 @@
       need(plainInk({ ...L('Ko'), adjust: undefined }) && !plainInk({ ...L('Ko'), zzLook: { amt: 1 } }) && !plainInk(L('Ka')), 'plain drawings: wrong');
       delete LOOKS.zzLook; LOOK_KEYS.splice(LOOK_KEYS.indexOf('zzLook'), 1);
       res.kinds = Object.keys(KINDS); res.looks = LOOK_KEYS.length; res.ok = true; done();
+    } else if (scene === 'psd') {
+      // a Photoshop file opened (app-psd.js): layers, groups, masks, clipping, blends, styles, adjustments, fills, shapes, guides and
+      // artboards as Photoshop has them; one undo step; saved, and reopened on an empty store; placed as one group; cancelled and broken
+      // files leave nothing behind; a one-style text becomes editable; what retouching and moving do to live data; the cleanup
+      const need = (ok, msg) => { if (!ok) throw new Error('psd: ' + msg); };
+      const until = async (f, ms, msg) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('psd: ' + msg); await wait(30); } };
+      const bytesOf = url => new Promise((r2, j2) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => r2(new Uint8Array(x.response)); x.onerror = () => j2(new Error('no ' + url)); x.send(); });
+      const A = await bytesOf('_test/regress/fixtures/psd/design.psd'), fileA = () => new File([A], 'design.psd'), said = () => $('#toast').textContent;
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const L = n => T.design.layers.find(l => l.name === n), dbKeys = async () => (await mediaStore('readonly', s => s.getAllKeys())) || [];
+      const ready = () => until(() => T.design.layers.filter(l => l.kind === 'media').every(l => { T.mediaFrame(l); return T.MEDIA.get(l.media.id)?.status === 'ready'; }), 15000, 'the pictures did not load');
+      const shot = (w = 300, h = 150, x = 0, y = 0) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.setTransform(Z100, 0, 0, Z100, -x * Z100, -y * Z100); T.drawDesignLayers(g, true, (T.design.boards[0] || {}).id); return (px, py) => [...g.getImageData(px, py, 1, 1).data].slice(0, 3).join(); };
+      const before = T.serialize(), keys0 = (await dbKeys()).length, steps0 = hist.length;
+      const R = await psdImport(fileA());
+      need(R, 'not opened: ' + said());
+      need(hist.length === steps0 + 1, 'not one undo step: ' + (hist.length - steps0));
+      need(T.design.boards.length === 1 && T.design.boards[0].w === 10 && T.design.boards[0].h === 5 && T.design.boards[0].name === 'design', 'the artboard: ' + JSON.stringify(T.design.boards));
+      need(JSON.stringify((T.design.guides || []).map(g => [g.axis, g.at])) === '[["x",2],["y",1]]', 'guides: ' + JSON.stringify(T.design.guides));
+      need(T.design.layers.map(l => l.name).join() === 'White,Red,Base,Clip,Mul,Past,Burn,Shadow,Grad,Tri,Text,Smart,Adj,Hidden' || T.design.layers.map(l => l.name).join().startsWith('White,Red,Base,Clip,Mul,Past,Burn,Shadow,Grad,Tri,Text,Smart,Adj,Hidden'), 'layers: ' + T.design.layers.map(l => l.name));
+      need(L('Past').board === T.design.boards[0].id && L('Past').pin, 'a layer past the edge is not on its board');
+      need(L('Burn').blend === 'multiply' && L('Burn').psBlend === 'lbrn' && R.rows.some(r => r.layer === 'Burn' && /Linear Burn/.test(r.says)), 'Linear Burn: ' + L('Burn').blend);
+      need(!L('Hidden').visible && L('Clip').clip && L('Red').group && T.design.groups[0].name === 'Group' && !T.design.groups[0].blend, 'hidden, clip or group');
+      const check = what => {
+        const p = shot(), eq = (x, y, c, why) => need(p(x, y).split(',').every((v, i) => Math.abs(v - c[i]) <= 3), what + ': ' + why + ' at ' + x + ',' + y + ' is ' + p(x, y));
+        eq(15, 30, [255, 255, 255], 'the mask hides the left half'); eq(45, 30, [255, 0, 0], 'the mask shows the right half');
+        eq(110, 20, [0, 0, 255], 'the base'); eq(145, 20, [0, 255, 0], 'clipped onto the base'); eq(180, 20, [255, 255, 255], 'clipped off the base');
+        eq(110, 60, [0, 0, 0], 'multiply over blue'); eq(110, 85, [255, 255, 0], 'multiply over white'); eq(290, 30, [255, 0, 255], 'past the edge, inside');
+        eq(235, 65, [0, 128, 128], 'the styled layer'); eq(235, 87, [255, 0, 0], 'its shadow, below (the global light is from above)'); eq(235, 47, [255, 255, 255], 'no shadow above');
+        eq(150, 130, [255, 255, 255], 'the gradient outside its mask'); need(Math.abs(p(250, 130).split(',')[0] - 212) < 6, what + ': the gradient inside its mask: ' + p(250, 130));
+        eq(175, 85, [255, 128, 0], 'a shape with no pixels'); eq(185, 95, [255, 255, 255], 'the hole in it'); eq(168, 95, [0, 0, 0], 'its stroke, outside'); eq(164, 95, [255, 255, 255], 'past its stroke');
+        eq(75, 10, [0, 0, 0], 'inverted where the adjustment’s mask shows'); eq(75, 30, [255, 255, 255], 'not inverted elsewhere'); eq(100, 125, [90, 60, 30], 'the smart object’s picture');
+      };
+      await ready(); check('opened');
+      res.layers = T.design.layers.length; res.rows = R.rows.length;
+      // the live data
+      need(L('Text').psd && L('Text').psd.type === 'text' && L('Smart').psd.type === 'smart' && L('Tri').psd.type === 'shape', 'live data: ' + JSON.stringify([L('Text').psd, L('Smart').psd]));
+      { const v = await psdLiveOf(L('Smart').psd.id); need(v && v.src && (await mediaGet(v.src.key)).blob.size === 70, 'the smart object’s file was not kept'); }
+      // saved as a project, reopened on an empty store
+      const ids = T.design.layers.filter(l => l.kind === 'media').map(l => l.media.id);
+      for (const min of [1, 1e12]) {
+        window.TYPEGEN_PACK_MIN = min;
+        const f = await projectFile(); delete window.TYPEGEN_PACK_MIN;
+        await mediaStore('readwrite', s => s.clear()); T.MEDIA.clear(); SELMAP.clear(); SELURL.clear(); PSD_LIVE.clear();
+        await openProjectFile(new File([f.blob], 'p' + f.ext)); while (mediaComing) await mediaComing;
+        await selOf(L('Red').userMask.ops[0].id); for (const n of ['Grad', 'Adj']) await selOf(L(n).userMask.ops[0].id); maskVer++;
+        await ready(); check('reopened from ' + f.ext);
+        need(psdLive(L('Text')) && (await psdLiveOf(L('Text').psd.id)).data.text === 'Word', 'the live data did not come back from ' + f.ext);
+        const v = await psdLiveOf(L('Smart').psd.id); need((await mediaGet(v.src.key))?.blob.size === 70, 'the smart object’s file did not come back from ' + f.ext);
+      }
+      need(JSON.stringify(T.design.layers.filter(l => l.kind === 'media').map(l => l.media.id)) === JSON.stringify(ids), 'the pictures’ ids changed');
+      // moving keeps the live data, retouching drops it
+      L('Smart').x += 1; need(psdLive(L('Smart')), 'moving dropped the live data'); L('Smart').x -= 1;
+      { const m = L('Smart').media; L('Smart').media = { ...m, id: 'other' }; need(!psdLive(L('Smart')), 'a retouched layer still has live data'); L('Smart').media = m; }
+      need(kindHook(L('Text'), 'menu', () => () => {}).some(r => /Make editable/.test(r.label)), 'no Make editable row');
+      // Make editable: not without its font, then with it
+      await psdEdit(L('Text'), false); need(L('Text').kind === 'media' && /not installed/.test(said()), 'a text without its font was made editable: ' + said());
+      setFontList([{ f: 'Test Face', s: 'Bold', w: 700, i: 0, v: 0, z: 1, id: 0, p: 'TestFace-Bold' }], 'test', 1); for (const f of sysFonts.fams.get('Test Face')) { f.state = 'ready'; f.loading = Promise.resolve(); }
+      const t0 = L('Text'), steps = hist.length;
+      need(await psdEdit(t0, false), 'the text was not made editable: ' + said());
+      const t = L('Text');
+      need(t.kind === 'text' && t.text === 'Word' && t.family === 'sys:Test Face' && t.style === 'Bold' && Math.abs(t.size - 1) < 1e-6 && t.color === '#0080ff' && Math.abs(t.tracking - 0.1) < 1e-6 && t.leading === 1.5 && t.align === 'left' && t.board === t0.board && t.pin && !t.psd, 'the editable text: ' + JSON.stringify(t));
+      { const lay = textLayout(t), base = t.y + (lay.top || 0) + (lay.lh - t.size) / 2 + t.size * 0.8; need(Math.abs(base - 4) < 0.02 && Math.abs(t.x - 10 / 30) < 1e-3, 'its baseline is not where Photoshop has it: ' + base + ' ' + t.x); }
+      need(hist.length === steps + 1, 'Make editable is not one undo step'); undo(); need(L('Text').kind === 'media', 'undo did not bring the picture back');
+      // one undo step takes the whole file away
+      while (hist.length > steps0) undo();
+      need(JSON.stringify(JSON.parse(T.serialize()).design.layers.map(l => l.name)) === JSON.stringify(JSON.parse(before).design.layers.map(l => l.name)), 'undo did not take the file away');
+      // placed: one group, cut at the edge; dropped: the same
+      const n0 = T.design.layers.length, P = await psdImport(fileA(), { place: true, at: [50, 50] });
+      need(P && T.design.groups.some(g => g.name === 'design' && !g.parent && g.userMask) && T.design.layers.length >= n0 + 14 && !(T.design.boards || []).some(b => b.name === 'design'), 'not placed as one group');
+      { const g = T.design.groups.find(x => x.name === 'design'); need(T.design.layers.filter(l => l.name === 'Red').every(l => inGroup(l, g.id)) && Math.abs(L('White').x - 45) < 1e-6 && Math.abs(L('White').y - 47.5) < 1e-6, 'not placed round the point: ' + L('White').x); }
+      await ready();
+      { const c = Object.assign(document.createElement('canvas'), { width: 340, height: 60 }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 340, 60); g.setTransform(30, 0, 0, 30, -45 * 30, -47.5 * 30); T.drawDesignLayers(g, true); const at = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3).join(); need(at(290, 30) === '255,0,255' && at(320, 30) === '255,255,255', 'the group is not cut at the document’s edge: ' + at(290, 30) + ' ' + at(320, 30)); }
+      undo();
+      { const n = T.design.layers.length; await T.addMediaFiles([fileA()], [0, 0]); need(T.design.layers.length >= n + 14, 'a dropped .psd was not placed'); undo(); }
+      // artboards, 16-bit
+      const B = await psdImport(new File([await bytesOf('_test/regress/fixtures/psd/boards.psd')], 'boards.psd'));
+      need(B && T.design.boards.map(b => b.name + Math.round(b.x * 30)).join() === 'One0,Two110', 'artboards: ' + JSON.stringify(T.design.boards));
+      need(L('In one').board === T.design.boards[0].id && L('In two').board === T.design.boards[1].id && B.rows.some(r => /16-bit/.test(r.says)), 'layers on their artboards');
+      adoptLayers(); need(L('In one').board === T.design.boards[0].id, 'a layer over two boards left its own');
+      undo();
+      // broken and cancelled: nothing stored, nothing changed
+      const keys1 = (await dbKeys()).sort().join(), state = T.serialize();
+      for (const [b, want] of [[A.slice(0, 900), /could not be opened/], [new TextEncoder().encode('hello'), /not a Photoshop file/], [A.slice(0, A.length - 60000 > 0 ? A.length - 60000 : 1500), /could not|not complete|shows/]]) { const r = await psdImport(new File([b], 'bad.psd')); if (r) { undo(); continue; } need(want.test(said()), 'a broken file said: ' + said()); }
+      { const job = psdImport(fileA()), J = PSD_JOB; let n = 0; need(J, 'no import in hand'); J.keys.push = function (k) { Array.prototype.push.call(this, k); if (++n === 3) J.cancel(); }; need(await job === null && /not opened/.test(said()), 'cancel: ' + said()); }
+      await wait(50);
+      need(T.serialize() === state, 'a cancelled or broken import changed the design');
+      { const now = (await dbKeys()).sort().join(); need(now === keys1, 'a cancelled import left records: ' + now.length + ' / ' + keys1.length); }
+      need(!document.getElementById('psdCard'), 'the progress card stayed');
+      // the cleanup: only marked, old and unnamed ones
+      await mediaStore('readwrite', s => s.clear());
+      const old = Date.now() - 8 * 864e5, put = (k, o) => mediaPut(k, { blob: new Blob(['x']), ...o });
+      await put('oldfree', { from: 'psd', t: old }); await put('newfree', { from: 'psd', t: Date.now() }); await put('oldother', {}); await put('oldused', { from: 'psd', t: old }); await put('sel:oldmask', { from: 'psd', t: old }); await put('oldsrc', { from: 'psd', t: old }); await mediaPut('psd:oldlive', { json: '{"src":{"key":"oldsrc"}}', from: 'psd', t: old });
+      T.design.layers.push({ id: 'Zz', kind: 'media', name: 'z', visible: true, locked: false, opacity: 1, media: { id: 'oldused', type: 'image', name: 'z', pw: 1, ph: 1 }, x: 0, y: 0, w: 1, h: 1, psd: { type: 'smart', id: 'oldlive', media: 'oldused' }, userMask: { on: true, density: 1, feather: 0, base: 'hide', ops: [{ k: 'm', v: 1, o: 1, id: 'oldmask', p: [0, 0, 1, 0, 0, 1] }] } });
+      hist.length = 0; fut.length = 0; localStorage.removeItem(LS_KEY);
+      need(await psdCleanup() === 1, 'the cleanup deleted the wrong number'); need((await dbKeys()).sort().join() === 'newfree,oldother,oldsrc,oldused,psd:oldlive,sel:oldmask', 'the cleanup left: ' + (await dbKeys()));
+      res.ok = true; done();
     } else if (scene === 'bigproject') {
       // project files of any size: past the limit a project saves as a .typegen (a zip: project.json and the pictures beside
       // it), opened again on an empty store with every picture, depth map and selection; a small one stays a .typegen.json;
@@ -5952,7 +6048,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…', 'Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

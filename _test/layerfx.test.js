@@ -11,7 +11,7 @@ test('clean drops junk', () => {
   const out = F.clean([{ type: 'nope' }, { type: 'stroke', size: 999, color: 'red' }, 5]);
   assert.strictEqual(out.length, 1);
   assert.strictEqual(out[0].type, 'stroke');
-  assert.strictEqual(out[0].size, 5);
+  assert.strictEqual(out[0].size, 9);
   assert.strictEqual(out[0].color, '#000000');
 });
 test('clean caps multiples', () => {

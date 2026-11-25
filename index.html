@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261125-vmci6i">
+<link rel="stylesheet" href="styles.css?v=20261125-vn3sl5">
 </head>
 <body>
 
@@ -366,10 +366,10 @@
 </dialog>
 
 <div id="toast" aria-hidden="true" hidden></div><!-- (read out through a11y.js's announce(), which screen readers hear reliably) -->
-<input type="file" id="fileIn" accept=".json,.typegen,application/json" hidden>
+<input type="file" id="fileIn" accept=".json,.typegen,.psd,.psb,application/json" hidden>
 <input type="file" id="fontIn" accept=".otf,.ttf,.woff" hidden>
 <input type="file" id="traceIn" accept="image/*,.heic,.heif,.dng,.tif,.tiff" hidden>
-<input type="file" id="mediaIn" accept="image/*,video/*,.gif,.apng,.avif,.svg,.webp,.mkv,.mov,.m4v,.heic,.heif,.heics,.heifs,.dng,.tif,.tiff,.mp4" multiple hidden>
+<input type="file" id="mediaIn" accept="image/*,video/*,.gif,.apng,.avif,.svg,.webp,.mkv,.mov,.m4v,.heic,.heif,.heics,.heifs,.dng,.tif,.tiff,.mp4,.psd,.psb" multiple hidden>
 
 <script src="version.js"></script>
 <script src="vendor/opentype.min.js"></script>
@@ -414,7 +414,7 @@
 <script src="ios-media.js?v=20261123-sar55o"></script>
 <script src="seethru.js?v=20261123-sbcx2w"></script>
 <script src="retouch.js?v=20261123-rt1"></script>
-<script src="layerfx.js?v=20261123-szzzz1"></script>
+<script src="layerfx.js?v=20261125-vn3sl4"></script>
 <script src="layerfx-gpu.js?v=20261123-sje7l6"></script>
 <script src="layout-grid.js?v=20261123-sfne79"></script>
 <!-- the app: one shared scope across these files, in this order (see the top of app.js) -->
@@ -425,16 +425,19 @@
 <script src="adjust.js?v=20261124-v0zvcn"></script>
 <script src="adjust-gpu.js?v=20261124-v0zvcn"></script>
 <script src="app-modes.js?v=20261124-ua20ty"></script>
+<script src="psd.js?v=20261125-psd1"></script>
+<script src="psd-map.js?v=20261125-psd1"></script>
+<script src="psd-draw.js?v=20261125-psd1"></script>
 <script src="zipfile.js?v=20261125-zip1"></script>
 <script src="app-kinds.js?v=20261125-vmoa9d"></script>
 <script src="app.js?v=20261125-v4uian"></script>
 <script src="app-canvas.js?v=20261124-u9u2wq"></script>
 <script src="app-cursors.js?v=20261124-v41xn3"></script>
 <script src="app-pointer.js?v=20261124-v49nqx"></script>
-<script src="app-finish.js?v=20261124-v49nqw"></script>
+<script src="app-finish.js?v=20261125-vn3sl4"></script>
 
 <script src="app-glyph.js?v=20261125-vmoa9d"></script>
-<script src="app-ui.js?v=20261125-vmoa9e"></script>
+<script src="app-ui.js?v=20261125-vn3sl4"></script>
 <script src="app-dock.js?v=20261124-v1uk03"></script>
 <script src="app-scrub.js?v=20261123-svrtus"></script>
 
@@ -455,7 +458,7 @@
 <script src="app-colours.js?v=20261125-v4pbwk"></script>
 
 <script src="app-status.js?v=20261125-v4pbwl"></script>
-<script src="app-media.js?v=20261125-vmoa9d"></script>
+<script src="app-media.js?v=20261125-vn3sl4"></script>
 <script src="app-depth.js?v=20261124-uc7kod"></script>
 <script src="app-vision.js?v=20261124-v49nqy"></script>
 <script src="app-depthfx.js?v=20261124-v49nqw"></script>
@@ -473,7 +476,7 @@
 <script src="app-layermods.js?v=20261125-v4pbwl"></script>
 <script src="app-layermods-blender.js?v=20261124-u8371e"></script>
 <script src="app-stack-thumbs.js?v=20261124-uxr623"></script>
-<script src="app-essentials.js?v=20261125-vmoa9d"></script>
+<script src="app-essentials.js?v=20261125-vn3sl4"></script>
 <script src="app-pick.js?v=20261124-tg1"></script>
 <script src="app-frame3d.js?v=20261125-v4pbwk"></script>
 <script src="app-frame3d-edit.js?v=20261124-uyfbqz"></script>
@@ -496,13 +499,14 @@
 <script src="app-strokes.js?v=20261124-rbk2"></script>
 <script src="app-procmods.js?v=20261124-uxgr0t"></script>
 <script src="app-multisel.js?v=20261124-v0c5dm"></script>
-<script src="app-groups.js?v=20261125-vmoa9d"></script>
+<script src="app-groups.js?v=20261125-vn3sl4"></script>
 <script src="app-strokegroups.js?v=20261125-v4pp0s"></script>
 <script src="app-raster.js?v=20261125-v4pbwl"></script>
 <script src="app-bucket.js?v=20261125-v4pbwk"></script>
 <script src="app-stroketf.js?v=20261124-v3xda3"></script>
 <script src="app-cues.js?v=20261125-vmci6h"></script>
 <script src="app-cues-tools.js?v=20261125-v4pp0s"></script>
+<script src="app-psd.js?v=20261125-psd1"></script>
 <script src="app-boot.js?v=20261125-v4munp"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>

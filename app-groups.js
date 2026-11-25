@@ -38,6 +38,7 @@ function cleanGroups(list, n) {
     const o = { id: g.id, name: typeof g.name === 'string' ? g.name.slice(0, 40) : 'Group', visible: g.visible !== false, opacity: Number.isFinite(+g.opacity) ? clamp(+g.opacity, 0, 1) : 1, open: g.open !== false };
     if (typeof g.parent === 'string') o.parent = g.parent;
     if (BLEND_IDS.includes(g.blend)) o.blend = g.blend;
+    if (LOOKS.psBlend && LOOKS.psBlend.clean(g.psBlend)) o.psBlend = g.psBlend;      // (a Photoshop blend drawn as the nearest: app-psd.js)
     const m = cleanUserMask(g.userMask); if (m) o.userMask = m;
     out.push(o);
   }

@@ -177,6 +177,8 @@ function mediaPlayState(l) {
 /* ----- placing files ----- */
 // at: the canvas point (units) to centre the first file on; null = the middle of the view
 async function addMediaFiles(files, at) {
+  const psd = [...files].filter(isPsdFile);      // (Photoshop files: as groups, app-psd.js)
+  if (psd.length) { for (const f of psd) await psdImport(f, { place: true, at }); files = [...files].filter(f => !psd.includes(f)); if (!files.length) return true; }
   const { keep, live } = TGIos.pairs(files);      // (no .AAE edit notes; a Live Photo gives its photo: ios-media.js)
   const ok = keep.map(f => [f, mediaKindOf(f)]).filter(x => x[1]);
   if (!ok.length) return files.some(f => /\.aae$/i.test(f.name)) ? (toast('.AAE files only hold Photos edits: drop the photo itself'), true) : false;
@@ -357,6 +359,7 @@ async function mediaImport(map, zip) {
         for (const s in (m.sel && typeof m.sel === 'object' ? m.sel : {})) await back(m.sel, s);
       }
       await visionImport(id, m);         // (its depth map, cutout, selections: app-vision.js)
+      if (m.live && typeof m.live === 'object') await psdImportLive(m.live);      // (what Photoshop knew about layers: app-psd.js)
     } catch (err) { bad.push(String(m.name || id).slice(0, 40)); }
   }
   if (bad.length) toast(`Could not read ${bad.length === 1 ? `“${bad[0]}”` : bad.length + ' pictures'} from the project file`, 7000);

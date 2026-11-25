@@ -189,6 +189,7 @@ class Fonts(unittest.TestCase):
         self.lib.scan()
         self.assertGreater(self.lib.rev, rev1)
         self.assertEqual(sorted(f['f'] for f in self.lib.fonts), ['Alpha Sans', 'Beta Serif'])
+        self.assertTrue(all(isinstance(f['p'], str) for f in self.lib.fonts))      # (each face's PostScript name, for Photoshop files)
         at = self.lib.file(self.lib.rev, [f['id'] for f in self.lib.fonts if f['f'] == 'Beta Serif'][0])
         self.assertEqual(au.font_bytes(*at), tiny_font('Beta Serif'))
         self.assertIsNone(self.lib.file(rev1, 0), 'an id from an older list is refused')

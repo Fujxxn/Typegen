@@ -36,7 +36,7 @@ const ENUMS = {
   source: ['edge', 'center'], gloss: ['linear', 'cone', 'cove', 'ring', 'gaussian', 'halfround'],
 };
 const NUM = {
-  size: [0, 5], distance: [0, 5], soften: [0, 1], choke: [0, 1], spread: [0, 1], opacity: [0, 1], hiOpacity: [0, 1], shOpacity: [0, 1],
+  size: [0, 9], distance: [0, 9], soften: [0, 1], choke: [0, 1], spread: [0, 1], opacity: [0, 1], hiOpacity: [0, 1], shOpacity: [0, 1],
   angle: [-180, 180], altitude: [0, 90], depth: [0.01, 10], scale: [0.1, 10],
 };
 const CURVES = ['linear', 'cone', 'cove', 'ring', 'gaussian', 'halfround'];

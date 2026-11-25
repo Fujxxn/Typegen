@@ -354,6 +354,7 @@ function essentialsMenu(name) {
     ],
     help: [
       { label: 'Project statistics', run: essStats },
+      { label: 'Photoshop file report…', disabled: !PSD_REPORT, run: psdReport },
     ],
   }[name]?.filter(Boolean) || [];
 }

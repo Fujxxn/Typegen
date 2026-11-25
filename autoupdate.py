@@ -429,8 +429,8 @@ def store_engine(root, body):
 
 
 # ---------------- installed fonts: the list and the bytes, for the app's font menu ----------------
-# GET /fonts?rev=<n>           -> {"rev": n} when nothing changed, else {"rev": n, "fonts": [{f, s, w, i, v, z, id}]}
-#                                 (family, style, weight, italic, variable, file size, id for /fontfile)
+# GET /fonts?rev=<n>           -> {"rev": n} when nothing changed, else {"rev": n, "fonts": [{f, s, w, i, v, z, id, p}]}
+#                                 (family, style, weight, italic, variable, file size, id for /fontfile, PostScript name)
 # GET /fontfile?rev=<n>&id=<i> -> that font's bytes (one face of a .ttc comes out as a font file of its own)
 # The font folders are looked at again every second while the app keeps asking, so a font installed while Typegen is
 # open is in its menu a moment later. Names come from each file's own name table (no third-party library).
@@ -468,7 +468,7 @@ def _font_names(nm):
         _fmt, count, str_off = struct.unpack('>HHH', nm[:6])
         for j in range(count):
             pid, eid, lid, nid, ln, off = struct.unpack('>6H', nm[6 + 12 * j:18 + 12 * j])
-            if nid not in (1, 2, 16, 17):
+            if nid not in (1, 2, 6, 16, 17):
                 continue
             raw = nm[str_off + off:str_off + off + ln]
             if pid == 3 or pid == 0:
@@ -521,7 +521,7 @@ def font_faces(path):
                     if len(os2) >= 64:
                         w = min(1000, max(1, struct.unpack('>H', os2[4:6])[0]))
                         it = struct.unpack('>H', os2[62:64])[0] & 1
-                out.append({'f': fam[:100], 's': sty[:60], 'w': w, 'i': it, 'v': 1 if b'fvar' in tabs else 0, 'k': k if tag == b'ttcf' else -1})
+                out.append({'f': fam[:100], 's': sty[:60], 'w': w, 'i': it, 'v': 1 if b'fvar' in tabs else 0, 'k': k if tag == b'ttcf' else -1, 'p': (names.get(6) or '')[:100]})
     except (OSError, struct.error, ValueError):
         pass
     return out
@@ -559,7 +559,7 @@ class FontLibrary:
         try:
             with open(self.cache, encoding='utf-8') as fh:
                 for path, mt, size, faces in json.load(fh):
-                    if isinstance(faces, list) and all(isinstance(f, dict) and isinstance(f.get('f'), str) and isinstance(f.get('s'), str) for f in faces):
+                    if isinstance(faces, list) and all(isinstance(f, dict) and isinstance(f.get('f'), str) and isinstance(f.get('s'), str) and 'p' in f for f in faces):
                         self.parsed[(path, mt, size)] = faces
         except (OSError, ValueError, TypeError):
             pass
@@ -590,7 +590,7 @@ class FontLibrary:
                 if key in seen:
                     continue
                 seen.add(key)
-                fonts.append({'f': f['f'], 's': f['s'], 'w': f['w'], 'i': f['i'], 'v': f['v'], 'z': ent[2], 'id': len(where)})
+                fonts.append({'f': f['f'], 's': f['s'], 'w': f['w'], 'i': f['i'], 'v': f['v'], 'z': ent[2], 'id': len(where), 'p': f.get('p', '')})
                 where.append((ent[0], f['k']))
         with self.lock:
             self.sig, self.parsed, self.fonts, self.where = sig, parsed, fonts, where

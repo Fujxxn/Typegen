@@ -486,6 +486,7 @@ function menuItems(name) {
       ui.traceImg && ui.magnet && { label: '   …also take thickness and tips from it', checked: ui.magnetWidth, run: () => { ui.magnetWidth = !ui.magnetWidth; } },
       'sep',
       { label: 'Open project…', kbd: 'Ctrl O', run: () => $('#fileIn').click() },
+      { label: 'Open Photoshop file…', run: psdPick },
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       ...essentialsMenu('fileSave'),      // save as, snapshots (app-essentials.js)
       'sep',
@@ -681,6 +682,7 @@ $('#fileIn').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  if (isPsdFile(file)) return psdImport(file);      // (app-psd.js)
   try {
     await openProjectFile(file);
     toast('Opened ' + file.name);
