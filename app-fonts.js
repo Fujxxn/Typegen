@@ -106,12 +106,44 @@ function loadSysFace(e) {
     } catch (err) { e.state = sysFonts.fams.get(e.f)?.includes(e) ? 'failed' : ''; }
   })());
 }
+// OpenType features (l.ot): a copy of the face with them always on (fontfeat.js), made once for each set. The plain face
+// draws until the copy is ready, and when the font has none of them.
+const sysFaceBytes = async e => (e.data ? (await e.data.blob()).arrayBuffer() : (await fontFetch(`/fontfile?rev=${sysFonts.rev}&id=${e.id}`)).arrayBuffer());
+function sysFeatCss(e, on) {
+  if (typeof TGFontFeat === 'undefined') return e.css;
+  const key = on.slice().sort().join(), made = (e.baked || (e.baked = new Map()));
+  if (!made.has(key)) {
+    const b = { css: e.css + 'f' + made.size, ok: false };
+    made.set(key, b);
+    (async () => {
+      try {
+        const buf = TGFontFeat.bake(await sysFaceBytes(e), on);
+        if (!buf) return;
+        const face = new FontFace(b.css, buf, e.v ? { weight: '1 1000' } : {});
+        await face.load();
+        document.fonts.add(face);
+        b.ok = true;
+        sysTokenSoon();
+      } catch (er) { /* the plain face */ }
+    })();
+  }
+  const b = made.get(key);
+  return b.ok ? b.css : e.css;
+}
+// what a face can do: its OpenType feature tags (null until its file has been read; then() is called once it has)
+function sysFaceTags(e, then) {
+  if (!e || (e.z || 0) > 3e7 || typeof TGFontFeat === 'undefined') return [];
+  if (e.tags) return e.tags;
+  if (!e.tagsWait) e.tagsWait = sysFaceBytes(e).then(b => TGFontFeat.tags(b), () => []).then(t => { e.tags = t; });
+  if (then) e.tagsWait.then(then);
+  return null;
+}
 // the CSS font shorthand for an installed font (the face starts loading; until it has, the stand-in draws)
 function sysFontCss(l, px) {
   const e = sysFaceOf(l.family, l.style, l.weight, l.italic);
   if (!e) return `${l.italic ? 'italic ' : ''}${l.weight} ${px}px Inter, system-ui, sans-serif`;
   loadSysFace(e);
-  return `${l.italic && !e.i ? 'italic ' : ''}${e.v ? l.weight : 'normal'} ${px}px "${e.css}", Inter, sans-serif`;
+  return `${l.italic && !e.i ? 'italic ' : ''}${e.v ? l.weight : 'normal'} ${px}px "${l.ot && l.ot.length ? sysFeatCss(e, l.ot) : e.css}", Inter, sans-serif`;
 }
 const fontLabel = fam => fam === 'own' ? (font.name || 'This font') + ' (yours)'
   : isSysFont(fam) ? fam.slice(4) + (sysFonts.seen && !sysFonts.fams.has(fam.slice(4)) ? ' (missing)' : '')

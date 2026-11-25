@@ -5641,6 +5641,78 @@
       need(!$('.panel.maxed'), 'Shift \\ again did not put the window back');
       res.pie = names; res.ok = true;
       done();
+    } else if (scene === 'typeholo') {
+      // the Text window (app-typeholo.js): slim, a row's finer settings beside it, fields scrubbed / typed / swept, one undo
+      // step each, typing answered; and the Character settings it sets (width, caps, rules, baseline…), saved
+      const need = (ok, msg) => { if (!ok) throw new Error('typeholo: ' + msg); };
+      HOLO.on = true; HOLO.k = 1; HOLO.x = 900; HOLO.y = 100;
+      const P = (type, el, x, y, o = {}) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 7, bubbles: true, cancelable: true, ...o }));
+      const mid = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+      T.setTool('text'); holoSync(true);
+      need(!holo.hidden && hxName.textContent === 'Next text', 'not shown with the Text tool: ' + hxName.textContent);
+      need(hxGroups.get('echo').el.hidden, 'Echo shown with no text selected');
+      const l = T.newTextLayer('Hello Type', 2, 2); T.insertLayer(l); T.selectLayer(l.id); T.setTool('move'); T.refresh(); holoSync(true);
+      const spine = hxSpine.el.getBoundingClientRect();
+      need(hxSpine.el.offsetWidth <= 140 && hxSpine.el.offsetHeight <= 320 && hxSpine.el.offsetHeight > hxSpine.el.offsetWidth * 1.8, 'the window is not slim and upright: ' + hxSpine.el.offsetWidth + ' x ' + hxSpine.el.offsetHeight);
+      const F = id => document.querySelector('#holo .hx-f[data-f="' + id + '"]'), steps = () => T.hist.length;
+      const open = async g => { hxOpen(null); hxOpen(hxGroups.get(g)); await wait(20); };
+      const scrub = (id, dx, o = {}) => { const el = F(id); need(el, 'no field ' + id); const [x, y] = mid(el.querySelector('.hx-l')); P('pointerdown', el.querySelector('.hx-l'), x, y); for (let i = 1; i <= 5; i++) P('pointermove', window, x + dx * i / 5, y, o); P('pointerup', window, x + dx, y); };
+      // hidden until its row is open, then every field of it is there
+      need(!F('hs') && !F('wgap') && !F('ex'), 'finer settings show before their row is open');
+      // a scrub is one undo step; Shift goes 10x as far
+      let n = steps();
+      scrub('size', 40);
+      need(Math.round(l.size * 30) === 112 && steps() === n + 1, 'Size scrubbed: ' + l.size * 30 + ', steps ' + (steps() - n));
+      scrub('size', -4, { shiftKey: true });
+      need(Math.round(l.size * 30) === 72, 'Shift scrub: ' + l.size * 30);
+      document.querySelector('#dUndo').click(); need(Math.round(T.design.layers.find(q => q.id === l.id).size * 30) === 112, 'undo');
+      const L = () => T.design.layers.find(q => q.id === l.id);
+      T.refresh(); holoSync(true);
+      await open('size');
+      need(F('hs') && F('vs') && F('shift') && F('script'), 'Size does not open its finer settings');
+      const w0 = T.textLayout(L()).w;
+      scrub('hs', 30); const k = L().hs; need(k > 1.05, 'Width: ' + k);
+      need(Math.abs(T.textLayout(L()).w / w0 - k) < 0.03, 'the text is not as much wider as its letters: ' + T.textLayout(L()).w / w0 + ' vs ' + k);
+      scrub('shift', 20); need(L().shift > 0, 'Baseline');
+      // double-click a name: the default; a click on a value: typed, sums too
+      F('hs').querySelector('.hx-l').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); need(L().hs === undefined, 'a double-click did not put Width back');
+      const val = F('vs').querySelector('.hx-v'), [vx, vy] = mid(val); P('pointerdown', val, vx, vy); P('pointerup', window, vx, vy);
+      const ed = F('vs').querySelector('.hx-edit'); need(ed, 'a click on a value does not type'); ed.value = '100*1.5'; ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      need(L().vs === 1.5, 'typed sum: ' + L().vs);
+      // a name is scrubbed too, and wheel and keys step
+      const fam = L().family; scrub('font', 60); need(L().family !== fam, 'the font did not change with a drag');
+      n = L().tracking; F('track').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })); need(Math.abs(L().tracking - n - 0.005) < 1e-6, 'wheel: ' + L().tracking);
+      F('track').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true })); need(Math.abs(L().tracking - n - 0.055) < 1e-6, 'arrow: ' + L().tracking);
+      await wait(600);
+      // a strip is swept: pressed on the first, over the third
+      const flags = [...document.querySelectorAll('#holo [data-g="case"] .hx-main .hx-flag')], [ax, ay] = mid(flags[2]); n = steps();
+      P('pointerdown', flags[2], ax, ay); P('pointerup', window, ax, ay);
+      need(L().caps === 'all' && steps() === n + 1, 'All caps'); need(T.textLayout(L()).lines[0].t === 'HELLO TYPE', 'not laid out in capitals: ' + T.textLayout(L()).lines[0].t);
+      for (const set of [q => { q.under = q.strike = q.fauxB = true; q.script = 'super'; q.nokern = q.noliga = true; q.ot = ['ss01']; }]) holoOnce(set);
+      T.refresh();
+      const o = JSON.parse(T.serialize()).design.layers.find(q => q.id === l.id);
+      need(o.vs === 1.5 && o.caps === 'all' && o.under && o.strike && o.fauxB && o.script === 'super' && o.nokern && o.noliga && o.ot[0] === 'ss01' && o.shift > 0, 'not saved: ' + JSON.stringify(o));
+      // every group opens, and everything in it is a field
+      let fields = 0; const seen = new Set();
+      holoOnce(q => { q.echoN = 2; textSetShape(q, 'block'); hxBgSet(q, 'on', true); });
+      for (const g of hxGroups.keys()) { await open(g); for (const el of document.querySelectorAll('#holo .hx-f')) if (!seen.has(el.dataset.f)) { seen.add(el.dataset.f); fields++; need(el.getAttribute('role') === 'slider' && el.getAttribute('aria-valuetext') && el.getAttribute('aria-label'), 'a field with no name or value: ' + el.dataset.f); } }
+      need(fields >= 38, 'fields: ' + fields); res.fields = fields;
+      // typing: the stage comes out, the window answers, and goes back when a row is looked at
+      hxOpen(null); document.documentElement.classList.remove('no-motion'); HOLO.vol = 0.4;
+      T.setTool('text'); editText(L(), false); await wait(60);
+      const ta = document.querySelector('.text-edit'); let pops = 0; const pop0 = hxPop; hxPop = function () { pops++; return pop0.apply(this, arguments); };
+      ta.value += 'x'; ta.setSelectionRange(ta.value.length, ta.value.length); ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'x' }));
+      need(pops === 1 && HX.heat > 0 && HX.ch.toLowerCase() === 'x', 'typing is not answered: ' + [pops, HX.heat, HX.ch]);
+      need(hxStage.classList.contains('on'), 'the stage is not out while typing');
+      const moved = [...hxPanes.values()].some(p => p.wait.length || p.vz); need(moved, 'the panes do not move');
+      ta.value = ta.value.slice(0, -1); ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); need(pops === 2 && HX.cut > 0, 'a letter taken away is not answered');
+      // scrubbed while typing: the typing goes on
+      scrub('size', 0); scrub('lead', 12); need(document.querySelector('.text-edit') && L().leading !== 1.2, 'a scrub ended the typing');
+      await open('size'); need(!hxStage.classList.contains('on'), 'the stage stays out over an open row');
+      hxPop = pop0; HOLO.vol = 0; document.documentElement.classList.add('no-motion');
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      holoToggle(false); need(holo.classList.contains('out'), 'it does not close'); holoToggle(true);
+      res.size = [Math.round(spine.width), Math.round(spine.height)]; res.ok = true;
     } else if (scene === 'textbox') {
       T.view.user = true; await wait(250);      // (the view is the test's from here: it must not re-fit itself under the pointer positions)
       // the Text tool: a click makes plain text, a drag makes a text box whose lines wrap; the Move tool's corner changes its width

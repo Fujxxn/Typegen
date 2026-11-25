@@ -52,7 +52,13 @@
 // mix: [family, ...] deals every letter a font from the layer's and these (mixSeed: another deal): see textMix.
 // LETTERS, on any text: jitRot (degrees), jitShift (em), jitSize (0..1) move each letter by chance, a different way
 // for each jitSeed. echoN copies of the text behind it, each echoX / echoY further off and echoFade as opaque as the
-// one before, drawn as outlines with echoLine. repeat: a paragraph box is filled to its bottom with the text over and
+// one before, drawn as outlines with echoLine.
+// CHARACTER, on any text (Photoshop's Character panel): hs, vs the letters' width and height (1: the font's own; a warped or
+// stretched line keeps only the width's part in its proportions), shift (units: baseline shift, up), script 'super' | 'sub'
+// (58% of the size, a third up or down), caps 'all' | 'small', under / strike (rules, not on warped text), fauxB (bold drawn
+// on), nokern, noliga, ot (OpenType features that are off by default, installed fonts only: fontfeat.js). hs is taken in
+// where letters are measured (textMeasure), so every layout knows it; the rest is drawing (textPaint).
+// repeat: a paragraph box is filled to its bottom with the text over and
 // over (a texture: clip it to a shape with the layer's Clip switch).
 const TEXT_FONTS = [
   ['Inter, system-ui, sans-serif', 'Inter'], ['Arial, Helvetica, sans-serif', 'Arial'], ['"Helvetica Neue", Helvetica, Arial, sans-serif', 'Helvetica'],
@@ -82,7 +88,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   read(l, { num }) {
     const out = { text: String(l.text || '').slice(0, 4000), autoName: !!l.autoName,
       family: typeof l.family === 'string' && l.family.length <= 120 ? l.family : 'Inter, system-ui, sans-serif',
-      size: clamp(num(l.size, 2.4), 0.1, 400), weight: [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(+l.weight) ? +l.weight : 600, italic: !!l.italic,
+      size: clamp(num(l.size, 2.4), 0.1, 400), weight: +l.weight >= 1 && +l.weight <= 1000 ? Math.round(+l.weight) : 600, italic: !!l.italic,
       tracking: clamp(num(l.tracking, 0), -0.5, 2), leading: clamp(num(l.leading, 1.2), 0.5, 4), align: ['left', 'center', 'right', 'justify', 'justify-center', 'justify-right', 'justify-all'].includes(l.align) ? l.align : 'left',
       x: num(l.x, 0), y: num(l.y, 0) };
     if (num(l.bw, 0) > 0) out.bw = clamp(num(l.bw, 0), 0.2, 4000);      // (a text box: its lines wrap at this width)
@@ -91,7 +97,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
     return Object.assign(out, textExtras(l, out));
   },
   write: l => ({ autoName: !!l.autoName, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }),
-  copy: l => ({ autoName: false, ...(l.mix ? { mix: l.mix.slice() } : {}) }),
+  copy: l => ({ autoName: false, ...(l.ot ? { ot: l.ot.slice() } : {}), ...(l.mix ? { mix: l.mix.slice() } : {}) }),
   paint(l, c, { noLayerFx, sh, shadowOn, shadowOff }) {
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     {                                   // (typed in or not, the text is drawn as it looks: the caret is drawn over it, app-text.js)
@@ -175,11 +181,74 @@ function textStyleProps(t, v) {
 }
 
 const textMeasure = document.createElement('canvas').getContext('2d');
+// (what it measures is as wide as the letters are drawn: the font's width times the layer's hs, set by textSetFont)
+const textMeasureRaw = textMeasure.measureText.bind(textMeasure);
+let textMeasureHs = 1;
+textMeasure.measureText = t => {
+  const m = textMeasureRaw(t), k = textMeasureHs;
+  return k === 1 ? m : { width: m.width * k, actualBoundingBoxLeft: m.actualBoundingBoxLeft * k, actualBoundingBoxRight: m.actualBoundingBoxRight * k, actualBoundingBoxAscent: m.actualBoundingBoxAscent, actualBoundingBoxDescent: m.actualBoundingBoxDescent,
+    fontBoundingBoxAscent: m.fontBoundingBoxAscent, fontBoundingBoxDescent: m.fontBoundingBoxDescent, emHeightAscent: m.emHeightAscent, emHeightDescent: m.emHeightDescent };
+};
 const textCache = new WeakMap();
+// the letters' scale (hs, vs) and how far above the line they sit, for a size (up)
+const SCRIPT_SIZE = 0.583, SCRIPT_SHIFT = 0.333;
+const textHs = l => (l.hs || 1) * (l.script ? SCRIPT_SIZE : 1);
+const textVs = l => (l.vs || 1) * (l.script ? SCRIPT_SIZE : 1);
+const textUp = (l, size) => (l.shift || 0) + (l.script === 'super' ? SCRIPT_SHIFT * size : l.script === 'sub' ? -SCRIPT_SHIFT * size : 0);
+const textSet = (g, k, v) => { if (k in g && g[k] !== v) g[k] = v; };
 function textSetFont(g, l, px) {
   g.font = textFont(l, px);
-  g.letterSpacing = (l.tracking * px) + 'px';
+  g.letterSpacing = (l.tracking * px || (l.noliga ? 0.001 : 0)) + 'px';      // (any letter spacing at all: the browser joins no letters)
   g.wordSpacing = ((l.wordGap || 0) * px) + 'px';
+  textSet(g, 'fontKerning', l.nokern ? 'none' : 'auto');
+  textSet(g, 'fontVariantCaps', l.caps === 'small' ? 'small-caps' : 'normal');
+  if (g === textMeasure) textMeasureHs = textHs(l);
+}
+// the text as it is set: All caps letter by letter (a letter whose capital is two letters stays, so places in the text agree)
+const textShown = l => (l.caps === 'all' ? Array.from(String(l.text || ''), ch => { const u = ch.toUpperCase(); return u.length === ch.length ? u : ch; }).join('') : l.text);
+// from the top of a line's letters down to their baseline, in the font g has now (px)
+const textBaseMemo = new Map();
+function textBaseOff(g) {
+  const k = g.font + '|' + fontToken() + '|' + ownToken;
+  let v = textBaseMemo.get(k);
+  if (v === undefined) {
+    const was = g.textBaseline;
+    g.textBaseline = 'top'; const a = g.measureText('H').actualBoundingBoxAscent;
+    g.textBaseline = 'alphabetic'; v = g.measureText('H').actualBoundingBoxAscent - a;
+    g.textBaseline = was;
+    if (textBaseMemo.size > 400) textBaseMemo.clear();
+    textBaseMemo.set(k, v);
+  }
+  return v;
+}
+// c's fillText / strokeText lent to fill / stroke while run draws (a how(t, x, y) draws with its own context's)
+function textLend(c, fill, stroke, run) {
+  const own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k)), keep = [c.fillText, c.strokeText];
+  c.fillText = fill.bind(null, keep[0].bind(c)); c.strokeText = stroke.bind(null, keep[1].bind(c));
+  try { run(); } finally {
+    if (own[0]) c.fillText = keep[0]; else delete c.fillText;
+    if (own[1]) c.strokeText = keep[1]; else delete c.strokeText;
+  }
+}
+// Faux bold: each letter's edge drawn on too, in its own colour; an outline is as much wider
+const FAUX_BOLD = 0.035;
+const textFaux = (c, how) => (t, x, y, px) => {
+  const st = c.strokeText.bind(c);
+  textLend(c, (fill, s, a, b) => {
+    fill(s, a, b);
+    c.save();
+    c.shadowColor = 'transparent'; c.strokeStyle = c.fillStyle; c.lineWidth = px * FAUX_BOLD; c.lineJoin = 'round';
+    st(s, a, b);
+    c.restore();
+  }, (stroke, s, a, b) => { c.lineWidth += px * FAUX_BOLD; stroke(s, a, b); }, () => how(t, x, y));
+};
+// Underline, strikethrough: a bar drawn the way the letters are (filled, outlined)
+let textNoRules = false;                // (the caret's map: letters only)
+function textRules(c, l, how, x0, x1, base, px) {
+  if (textNoRules || x1 <= x0) return;
+  const th = px * 0.06 * (l.fauxB ? 1.5 : 1), bar = y => textLend(c, () => c.fillRect(x0, y, x1 - x0, th), () => c.strokeRect(x0, y, x1 - x0, th), () => how(' ', x0, base));
+  if (l.under) bar(base + px * 0.1);
+  if (l.strike) bar(base - px * 0.28);
 }
 // punctuation that may hang outside the box at a line's start / end (Photoshop's Roman Hanging Punctuation)
 const HANG_L = /^['"‘“(]+/, HANG_R = /[.,;:!?'"’”)–—-]+$/;
@@ -731,7 +800,7 @@ function textJitter(l, lay) {
     for (const ln of lay.lines) {
       const size = ln.size || l.size, lh = ln.lh || lay.lh, sx = ln.sx || 1;
       textSetFont(g, textLineFont(l, ln.wt), size * TS);
-      g.wordSpacing = (((l.wordGap || 0) * size + (ln.ws || 0)) * TS) + 'px';
+      g.wordSpacing = (((l.wordGap || 0) * size + (ln.ws || 0) / textHs(l)) * TS) + 'px';
       let pre = '', x0 = 0;
       for (const ch of textSeg ? Array.from(textSeg.segment(ln.t), q => q.segment) : Array.from(ln.t)) {
         pre += ch;
@@ -776,11 +845,13 @@ function textEcho(c, l, paint) {
 function textLayout(l) {
   if (l.family === 'own') ensureOwnFont();
   const dyn = textDyn(l);
-  const key = [l.text, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
+  const key = [textShown(l), l.hs || 1, l.vs || 1, l.shift || 0, l.script || '', l.caps || '', !!l.nokern, !!l.noliga, l.ot ? l.ot.join() : '', !!l.under, !!l.strike, !!l.fauxB, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
     l.waves || 0, l.turns || 0, l.warp || '', l.warpAmt == null ? '' : l.warpAmt, l.warpSeed || 0, l.blockFill || '', !!l.emph, l.bend || '', l.bendAmt == null ? '' : l.bendAmt, l.jitRot || 0, l.jitShift || 0, l.jitSize || 0, l.jitSeed || 0, !!l.repeat, textMixOn(l) ? l.mix.join(';') + '#' + (l.mixSeed || 0) : '',
     l.wordGap || 0, l.lineGap || 0, l.pathPos || '', l.indentL || 0, l.indentR || 0, l.indentFirst || 0, l.spaceBefore || 0, l.spaceAfter || 0, !!l.hyphenate, !!l.hang, l.valign || ''].join('|');
   let e = textCache.get(l);
   if (e && e.key === key) return e;
+  const real = l;
+  if (l.caps === 'all') l = Object.assign(Object.create(real), { text: textShown(real) });      // (laid out in capitals; what is worked out goes back to the layer)
   if (dyn === 'block') e = textBlockLayout(l, key);
   else if (dyn === 'stair') e = textStairLayout(l, key);
   else if (dyn === 'warp') e = textWarpLayout(l, key);
@@ -821,8 +892,11 @@ function textLayout(l) {
     }
     e = { key, lines, w, h, lh, top, over, pad: 0 };
   }
+  if (l !== real) { for (const k of ['size', 'bh', 'pv']) if (Object.prototype.hasOwnProperty.call(l, k)) real[k] = l[k]; l = real; }
   if (textMixOn(l)) e = textMix(l, e);
   if (textJit(l)) e = textJitter(l, e);
+  const more = Math.abs(textUp(l, l.size)) + Math.max(0, textVs(l) - 1) * l.size;      // (letters moved off their line, or taller than it)
+  if (more > 1e-6) e = { ...e, pad: (e.pad || 0) + more };
   textCache.set(l, e);
   return e;
 }
@@ -856,7 +930,7 @@ function warpDrawLetter(c, how, ch, x, y) {
 // gl[i0..i1): the strips of one letter. st: { B, half } shared by a textPaint call (B: its space to the screen; half:
 // how far a stroke reaches past the letter, learnt from the first letter).
 function textWarpRun(c, l, how, gl, i0, i1, st) {
-  const q0 = gl[i0], size = q0.size || l.size, fx = q0.fx || 1, B = st.B;
+  const q0 = gl[i0], size = q0.size || l.size, fx = (q0.fx || 1) * textHs(l), B = st.B;
   const scr = (x, y) => Math.hypot(B.a * x + B.c * y, B.b * x + B.d * y);      // a length of this space on the screen
   // samples along the letter: U across it (before fx), O where its baseline is, X and Y its across and up there
   const sm = [];
@@ -931,6 +1005,8 @@ function textPaint(c, l, how) {
   c.scale(1 / TS, 1 / TS);
   textSetFont(c, l, px);
   c.textAlign = 'left';
+  const hs = textHs(l), vs = textVs(l), rules = l.under || l.strike, plain = hs === 1 && vs === 1 && !l.shift && !l.script && !rules;
+  if (l.fauxB) { const h0 = textFaux(c, how); how = (t, x, y, p) => h0(t, x, y, p || px); }
   if (lay.glyphs) {
     // a glyph: at its own place and angle, in its own size and weight when it has them (scattered Block lines), scaled
     // (k: a spiral's shrinking, scatter's sizes; sx: a stretched line). mid: drawn about its middle, else on its baseline.
@@ -950,8 +1026,17 @@ function textPaint(c, l, how) {
       c.save();
       c.translate(q.x * TS, q.y * TS); c.rotate(q.a);
       if (q.k || q.sx) c.scale((q.k || 1) * (q.sx || 1), q.k || 1);
-      c.textBaseline = q.mid ? 'top' : 'alphabetic';
-      how(q.ch, -q.hw * TS / fx, q.mid ? -size / 2 * TS : 0);
+      if (plain) {
+        c.textBaseline = q.mid ? 'top' : 'alphabetic';
+        how(q.ch, -q.hw * TS / fx, q.mid ? -size / 2 * TS : 0, size * TS);
+      } else {                          // (drawn about its place on the line: scaled there, moved off it)
+        const bo = q.mid ? textBaseOff(c) : 0, top = q.mid ? -size / 2 * TS : 0;
+        c.translate(0, top + bo - textUp(l, size) * TS); c.scale(hs, vs);
+        c.textBaseline = q.mid ? 'top' : 'alphabetic';
+        const x0 = -q.hw * TS / fx / hs;
+        how(q.ch, x0, -bo, size * TS);
+        if (rules) textRules(c, l, how, x0 - 0.5, -x0 + 0.5, 0, size * TS);
+      }
       c.restore();
     }
   } else {
@@ -959,10 +1044,17 @@ function textPaint(c, l, how) {
     for (const ln of lay.lines) {
       const size = ln.size || l.size, lh = ln.lh || lay.lh;      // (Block: a size, and with emphasis a weight, for each line)
       if (ln.size || ln.wt) textSetFont(c, textLineFont(l, ln.wt), size * TS);
-      c.wordSpacing = (((l.wordGap || 0) * size + ln.ws) * TS) + 'px';
+      c.wordSpacing = (((l.wordGap || 0) * size + ln.ws / hs) * TS) + 'px';
       const x = ln.x * TS, y = (lay.top + ln.y + (lh - size) / 2) * TS;
-      if (ln.sx) { c.save(); c.translate(x, y); c.scale(ln.sx, 1); how(ln.t, 0, 0); c.restore(); }      // (a stretched line)
-      else how(ln.t, x, y);
+      if (!plain) {
+        const bo = textBaseOff(c);
+        c.save();
+        c.translate(x, y + bo - textUp(l, size) * TS); c.scale((ln.sx || 1) * hs, vs);
+        how(ln.t, 0, -bo, size * TS);
+        if (rules && ln.t.trim()) textRules(c, l, how, 0, c.measureText(ln.t.trimEnd()).width, 0, size * TS);
+        c.restore();
+      } else if (ln.sx) { c.save(); c.translate(x, y); c.scale(ln.sx, 1); how(ln.t, 0, 0, size * TS); c.restore(); }      // (a stretched line)
+      else how(ln.t, x, y, size * TS);
     }
   }
   c.restore();
@@ -1194,6 +1286,7 @@ function textCaretMap(l) {
   } else {
     const c = caretCx, tp = (M, x, y) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f];
     c.setTransform(1, 0, 0, 1, 0, 0);
+    textNoRules = true;
     textPaint(c, l, (t, x, y) => {
       const M = c.getTransform(), fm = c.measureText('Hg'), top = y - (fm.fontBoundingBoxAscent || 0), bot = y + (fm.fontBoundingBoxDescent || 0);
       if (!t) { recs.push({ empty: [tp(M, x, top), tp(M, x, bot)] }); return; }
@@ -1205,6 +1298,7 @@ function textCaretMap(l) {
         prev = w;
       }
     });
+    textNoRules = false;
   }
   const chars = new Array(src.length).fill(null), empty = [];
   let p = 0, any = false;
