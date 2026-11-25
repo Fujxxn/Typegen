@@ -775,7 +775,7 @@ async function pselVia(cut) {           // Layer via copy / cut
     const hold = pselNow(), step = hist.length;
     if (cut) pselClear(true); else checkpoint();
     if (top.group) put.group = top.group;
-    if (top.board) put.board = top.board;
+    boardCarry(top, put);
     font.design.layers.splice(font.design.layers.indexOf(top) + 1, 0, put);
     if (hold) pselLast = hold.id;
     delete font.design.pxsel;

@@ -266,6 +266,8 @@ let mediaPack = null;
 // media file `id` ready to go into a project file: its bytes in the pack, or as a data: URL (serialize is synchronous)
 async function mediaReady(id) {
   let e = MEDIA.get(id);
+  // (a file on disk that was moved or changed since cannot be read any more: the stored copy)
+  if (e && e.blob && !(mediaPack ? mediaPack.has(id) : e.dataUrl)) { try { await e.blob.slice(0, 1).arrayBuffer(); } catch (err) { e.blob = null; } }
   if (!e || !e.blob) { const rec = await mediaGet(id).catch(() => null); if (!rec || !rec.blob) return; e = e || {}; e.blob = rec.blob; if (!MEDIA.has(id)) MEDIA.set(id, Object.assign(e, { status: 'error' })); }
   if (mediaPack) mediaPack.set(id, e.blob);
   else if (!e.dataUrl) e.dataUrl = await blobToDataUrl(e.blob);
@@ -285,26 +287,48 @@ function mediaEmbed(design) {
   }
   return any ? o : null;
 }
-// the project as a file: { blob, ext }
-let projectBusy = null;                 // (one at a time: a second save waits for the first)
+// the project as a file: { blob, ext, mark: what essChanges was when it was read }. One at a time: a second save waits for
+// the first. Waits for pictures an opened file is still bringing in; throws when a picture cannot be read or another
+// project is opened meanwhile (a file without some of its pictures is never made)
+let projectBusy = null, mediaComing = null, projectOpens = 0;      // (projectOpens: openProject counts)
 function projectFile() { return (projectBusy = (projectBusy || Promise.resolve()).catch(() => {}).then(projectFileNow)); }
 async function projectFileNow() {
+  const n0 = projectOpens, same = () => { if (projectOpens !== n0) throw new Error('another project was opened while it was being saved'); };
+  while (mediaComing) await mediaComing;
   await Locks.preload(font);
-  mediaPack = new Map();
+  const pack = mediaPack = new Map();
   try {
-    await mediaPrepareEmbed();
-    const bytes = [...mediaPack.values()].reduce((n, b) => n + b.size, 0);
+    await mediaGather();
+    same();
+    const bytes = [...pack.values()].reduce((n, b) => n + b.size, 0);
     if (bytes > (window.TYPEGEN_PACK_MIN ?? PROJECT_PACK_MIN)) {      // (TYPEGEN_PACK_MIN: for checks)
-      const o = JSON.parse(serialize(true)), files = [...mediaPack].map(([id, blob]) => ({ name: 'media/' + id, blob }));
+      const mark = essChanges, o = JSON.parse(serialize(true)), files = [...pack].map(([id, blob]) => ({ name: 'media/' + id, blob }));
+      mediaPack = null;
       // what else is long in an entry (a depth map, a cutout, a selection's pixels) goes beside the JSON too
       const out = async (h, k, name) => { if (typeof h[k] === 'string' && h[k].length > PACK_INLINE && h[k].startsWith('data:')) { files.push({ name, blob: await (await fetch(h[k])).blob() }); h[k] = name; } };
       for (const id in o.media || {}) { const m = o.media[id]; for (const k of ['depth', 'cut']) await out(m, k, `media/${id}.${k}`); for (const s in m.sel || {}) await out(m.sel, s, `media/${id}.sel.${s}`); }
-      return { blob: await TGZip.write([{ name: 'project.json', blob: new Blob([JSON.stringify(o)]) }, ...files]), ext: '.typegen' };
+      return { blob: await TGZip.write([{ name: 'project.json', blob: new Blob([JSON.stringify(o)]) }, ...files]), ext: '.typegen', mark };
     }
-  } finally { mediaPack = null; }
-  await mediaPrepareEmbed();
-  return { blob: new Blob([projectJSON()], { type: 'application/json' }), ext: '.typegen.json' };
+  } finally { if (mediaPack === pack) mediaPack = null; }
+  await mediaGather();
+  same();
+  return { mark: essChanges, blob: new Blob([projectJSON()], { type: 'application/json' }), ext: '.typegen.json' };
 }
+// every file the project uses made ready, again while one more came in meanwhile (a picture dropped during a save)
+async function mediaGather() {
+  for (let n = 0; n < 20; n++) {
+    await mediaPrepareEmbed();
+    const miss = mediaIds().filter(id => !mediaUrl(id));
+    if (!miss.length) return;
+    for (const id of miss) {
+      const e = MEDIA.get(id), rec = e && e.blob ? null : await mediaGet(id).catch(() => null);
+      if (!(e && e.blob) && !(rec && rec.blob) && !MEDIA_LOST.has(id)) { MEDIA_LOST.add(id); toast('A picture of this project is not in this browser any more: it is saved without it', 6000); }
+    }
+    if (miss.every(id => MEDIA_LOST.has(id))) return;
+  }
+}
+const MEDIA_LOST = new Set();           // (pictures that were missing before: said once)
+const mediaIds = () => [...new Set([...font.design.layers.filter(l => l.kind === 'media').map(l => l.media.id), ...(typeof f3dPlaneIds === 'function' ? f3dPlaneIds(font.design) : [])])];
 // (a JSON error, or any other that is not about the file, says only that it is not a project)
 const projectSays = err => (/^(That file|The file)/.test(err && err.message || '') ? err.message : 'That file is not a Typegen project');
 // A project file opened: either form. Throws, with a message to show, when it is neither; what is open is not touched then

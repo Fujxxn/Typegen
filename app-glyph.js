@@ -235,8 +235,11 @@ function exportFont() {
   toast(`Exported ${count} glyphs to ${fileBase()}.otf`);
 }
 const projectJSON = () => serialize(true);         // a .typegen.json: the project plus the frozen engines its locks use
-const saveProject = async () => {       // (a .typegen.json, or past 50 MB of pictures a .typegen: app-media.js)
-  const f = await projectFile();
-  download(f.blob, fileBase() + f.ext, f.blob.type);
+const saveProject = async name => {     // (a .typegen.json, or past 50 MB of pictures a .typegen: app-media.js)
+  const base = name || fileBase();
+  let f;
+  try { f = await projectFile(); } catch (err) { console.error(err); return toast('The project was not saved: ' + (err && err.message || err), 8000); }
+  download(f.blob, base + f.ext, f.blob.type);
+  if (f.mark === essChanges) essSetDirty(false);      // (nothing changed while it was written)
   toast(f.ext === '.typegen' ? `Project saved with its pictures (${Math.round(f.blob.size / 1e6)} MB)` : 'Project saved');
 };

@@ -8,7 +8,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-kinds.
 
 ## the kind registry  (23–91)
 
-- `KINDS` :24 [table]
+- `KINDS` :24 [table] — (no prototype: a file's kind may be any word)
 - `KIND_HOOKS` :25 [table]
 - `defineKind` :56
 - `kindId` :64

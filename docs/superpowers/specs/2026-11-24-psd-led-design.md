@@ -151,7 +151,7 @@ groups, clipping, blends, adjustments, an artboard) and `ui.js gallery --write` 
 
 **Pinned artboards.** `adoptLayers` gives each layer the artboard under the middle of its bounds after every change, which
 would take layers off their board in most PSDs. A layer may carry `pin: true`: its `board` then stays until it is moved
-so far that it no longer touches its board, the board is deleted, or the user unpins it (the layer menu's *Keep on*). A
+on its board so far that it no longer touches it (one that never did stays), the board is deleted, or the user unpins it (the layer menu's *Keep on*). A
 group with a pinned layer is on that layer's board. The rest of `adoptLayers` is as today.
 
 **Project file.** Pictures are saved today as base64 inside one JSON string, which fails at a few hundred MB (a string

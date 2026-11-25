@@ -21,7 +21,7 @@
 'use strict';
 
 /* ---------------- the kind registry ---------------- */
-const KINDS = {};
+const KINDS = Object.create(null);      // (no prototype: a file's kind may be any word)
 const KIND_HOOKS = {
   // what it is
   noun: { value: true, required: true, about: 'what it is called in a sentence: "Text layer"' },
@@ -47,7 +47,7 @@ const KIND_HOOKS = {
   rasterName: { fallback: l => kindHook(l, 'noun'), about: '(l) → what Rasterize calls it' },
   // its size and its outline
   grow: { fallback: (l, k, s) => { if (s.w != null) l.w = s.w * k; if (s.h != null) l.h = s.h * k; }, about: '(l, k, s) → k times the size it had in s = { w, h, size, bw, bh, units }' },
-  svgPath: { fallback: () => null, about: '(l) → { d, rule } when it can be one SVG path as it is, else null' },
+  svgPath: { fallback: () => null, about: '(l) → { d (a getter: made when read), rule } when it can be one SVG path as it is, else null' },
   // its shape, for what works on shapes: Growth, Material, masks of it (app-growth.js, app-design.js)
   shapeKey: { about: '(l) → a string that changes when its shape does. A kind with one can be grown and shaded' },
   shapeFill: { about: '(l, g) → fill its shape on g (units, the fill style set)' },
@@ -95,7 +95,7 @@ const isInk = l => !!l && l.kind === 'ink' && !l.adjust;
 // 'live' (that too, unless Layer Style is rasterized as well) | 'bake' (into the pixels, the default), plain: whether a
 // layer carrying it may still be merged as a plain drawing (a value, or v => bool; default false) }
 // The order of the calls is the order they are checked and saved in.
-const LOOKS = {}, LOOK_KEYS = [];
+const LOOKS = Object.create(null), LOOK_KEYS = [];
 const LOOK_SPEC = ['clean', 'raster', 'plain'];
 function defineLook(key, spec) {
   for (const k of Object.keys(spec)) if (!LOOK_SPEC.includes(k)) throw new Error(`defineLook('${key}'): unknown "${k}" (${LOOK_SPEC.join(', ')}; app-kinds.js)`);

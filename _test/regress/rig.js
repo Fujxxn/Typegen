@@ -1348,6 +1348,7 @@
       await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'kinds', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Ka', bg: '#ffffff', layers: LS } })); await wait(250);
       MEDIA.set('kpic', { status: 'ready', type: 'image', img: Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), pw: 4, ph: 4 });
       const L = id => T.design.layers.find(l => l.id === id), out = () => JSON.parse(T.serialize()).design.layers;
+      need(['constructor', 'toString', '__proto__', 'hasOwnProperty'].every(k => kindIn({ kind: k }) === 'unknown'), 'a kind named like an object\'s own method was taken for one');
       need(T.design.layers.length === 9 && L('Ko').kind === 'ink' && L('Ko').strokes.length === 1, 'a layer with no kind is not a drawing');
       need(kindId(L('Kj')) === 'adjust' && !isInk(L('Kj')) && isInk(L('Ka')) && !isInk(L('Ku')), 'adjustment or unknown layers count as drawings');
       const first = JSON.stringify(out());
@@ -1410,8 +1411,27 @@
         window.TYPEGEN_PACK_MIN = 200;
         await saveProject();
         need(/\.typegen$/.test(got[1].name) && got[1].data.type === 'application/zip' && /with its pictures/.test(said()), 'a large project did not save as a .typegen: ' + got[1].name + ' ' + said());
-        essSaveAsName = 'Other name'; await saveProject();
-        need(got.length === 3, 'Save as saved nothing');
+        await saveProject('Other name');
+        need(got.length === 3 && got[2].name === 'Other name.typegen', 'Save as took another name: ' + got.map(g => g.name));
+        // two at once, under their own names; a change while one is written keeps the dot; what is dropped meanwhile is in it
+        await Promise.all([saveProject('First'), saveProject('Second')]);
+        need(got[3].name === 'First.typegen' && got[4].name === 'Second.typegen', 'two saves mixed up their names: ' + got.slice(3).map(g => g.name));
+        essSetDirty(true); await saveProject(); need(!essDirty, 'a save left the dot on'); got.pop();
+        { const write = TGZip.write; TGZip.write = async e => { checkpoint(); return write(e); };
+          try { await saveProject(); } finally { TGZip.write = write; }
+          need(essDirty, 'a change made while the file was written was marked as saved'); got.pop(); }
+        { const prep = visionPrepareEmbed; let once = false; visionPrepareEmbed = async ls => { if (!once) { once = true; await T.addMediaFiles([await pic(50, 50, '#8e44ad', 'Three')], [5, 5]); } return prep(ls); };
+          try { await saveProject(); } finally { visionPrepareEmbed = prep; }
+          const three = pics().find(l => l.name === 'Three'), z = await TGZip.open(got.pop().data);
+          need(three && z.has('media/' + three.media.id), 'a picture dropped while saving is not in the file'); deleteLayer(three.id); }
+        // another project opened while saving: not saved, and said; a failed save says so and leaves the next one right
+        { const write = Locks.preload; Locks.preload = async f => { T.openProject(T.serialize()); return write(f); };
+          try { mediaPack = null; await saveProject(); } finally { Locks.preload = write; }
+          need(got.length === 5 && /not saved/.test(said()), 'a project opened during a save: ' + got.length + ' ' + said()); }
+        { const write = TGZip.write; TGZip.write = async () => { throw new Error('no room'); };
+          try { await saveProject(); } finally { TGZip.write = write; }
+          need(got.length === 5 && /not saved: no room/.test(said()), 'a failed save said: ' + said());
+          await saveProject(); need(got.length === 6 && /\.typegen$/.test(got.pop().name), 'a save after a failed one'); }
       } finally { window.download = dl; delete window.TYPEGEN_PACK_MIN; }
       const zip = await TGZip.open(got[1].data), inner = JSON.parse(await (await zip.blob('project.json')).text());
       need(zip.has('media/' + a.media.id) && zip.has('media/' + b.media.id) && inner.media[a.media.id].url === 'media/' + a.media.id && inner.media[a.media.id].type === 'image/png', 'the container holds: ' + zip.names);
@@ -1423,6 +1443,7 @@
       for (const [what, file] of [['.typegen', new File([got[1].data], 'p.typegen')], ['.typegen.json', new File([got[0].data], 'p.typegen.json')]]) {
         await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'empty', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {} })); await forget();
         await openProjectFile(file);
+        if (what === '.typegen') { const n = got.length; window.download = (data, name) => { got.push({ data, name }); }; window.TYPEGEN_PACK_MIN = 200; try { await saveProject(); } finally { window.download = dl; delete window.TYPEGEN_PACK_MIN; } const z = await TGZip.open(got[n].data); need(ids.every(id => z.has('media/' + id)), 'a save before the pictures had come in left some out'); got.length = n; }
         await until(() => ids.every(id => { const l = pics().find(x => x.media.id === id); if (l) T.mediaFrame(l); return T.MEDIA.get(id)?.status === 'ready'; }), 15000, what + ': a picture did not come back');
         need(ids.map(img).join('|') === colours.join('|'), what + ': the pictures changed');
         const l = pics().find(x => x.media.id === ids[0]);
@@ -2528,7 +2549,10 @@
         need(on('Pc') === 'PB*', 'undo lost a pin: ' + on('Pc'));
         await T.openProject(T.serialize()); await wait(50); adoptLayers(); need(on('Pa') === 'PB*' && on('Pc') === 'PB*', 'a pin was not saved: ' + on('Pa') + on('Pc'));
         L('Pa').x = 13; adoptLayers(); need(on('Pa') === 'PC', 'a pinned layer moved onto another board did not join it: ' + on('Pa'));
-        L('Pc').x = 44; adoptLayers(); need(on('Pc') === '-', 'a pinned layer moved off everything kept its board: ' + on('Pc'));
+        L('Pc').x = 44; adoptLayers(); need(on('Pc') === 'PB*', 'a pinned layer that never touched its board left it: ' + on('Pc'));
+        { const b = boardById('PB'); b.x += 3; for (const id of ['Pc', 'Pd']) L(id).x += 3; adoptLayers(); need(on('Pc') === 'PB*' && on('Pd') === 'PB*', 'a moved board lost its pinned layers'); b.x -= 3; for (const id of ['Pc', 'Pd']) L(id).x -= 3; adoptLayers();
+          b.w = 4; adoptLayers(); need(on('Pd') === 'PB*', 'a board made smaller lost its pinned layer: ' + on('Pd')); b.w = 10; adoptLayers(); }
+        { const keep = L('Pd'), made = await mergeLayers([keep]); need(made && made.board === 'PB' && made.pin, 'a merged pinned layer lost its board: ' + (made && made.board)); undo(); adoptLayers(); }
         const d = L('Pd'); deleteBoard('PB'); adoptLayers(); need(!d.pin && on('Pd') !== 'PB', 'a pin outlived its board');
       }
       res.ok = true;

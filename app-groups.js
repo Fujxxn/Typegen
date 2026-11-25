@@ -518,7 +518,7 @@ async function mergeLayers(ls, name, pixels) {
     checkpoint();
     if (single) { put.opacity = o0; for (const k of ['blend', 'clip']) if (single[k] !== undefined) put[k] = single[k]; }
     if (top.group) { const set = new Set(ls.map(l => l.id)), ch = groupChain(top); const g = ch.reverse().find(x => !groupLayers(x.id).every(l => set.has(l.id))); if (single) put.group = top.group; else if (g) put.group = g.id; }
-    if (top.board) put.board = top.board;
+    boardCarry(top, put);
     finishMerge(ls, put, font.design.layers.indexOf(top) + 1);
     toast(single ? `“${put.name}” is a picture now` : `Merged ${ls.length} layers`);
     return put;
@@ -546,7 +546,7 @@ async function stampVisible() {
     const put = await pictureLayer(pic, 'Stamp'), top = ls[ls.length - 1];
     if (!font.design.layers.includes(top)) return;
     checkpoint();
-    if (top.board) put.board = top.board;
+    boardCarry(top, put);
     finishMerge([], put, font.design.layers.indexOf(top) + 1);
   } catch (e) { toast('Could not stamp it: ' + (e && e.message || e)); } finally { mergeBusy = false; }
 }

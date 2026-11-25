@@ -416,7 +416,7 @@ defineKind('ink', {
   title: () => 'Drawing layer',
   status: l => { const n = l.strokes.length + l.paths.length; return `${l.name} · ${n} stroke${n === 1 ? '' : 's'}`; },
   rasterName: () => 'Drawing',
-  svgPath: l => (matImage(l) ? null : { d: toD(layerPath(l).cs), rule: 'nonzero' }),
+  svgPath: l => (matImage(l) ? null : { get d() { return toD(layerPath(l).cs); }, rule: 'nonzero' }),
   thumb(l, g, k, d, row) { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); return row._thumb; },
   shapeKey: l => 'i' + inkShapeKey(l),
   shapeFill: (l, g) => g.fill(layerPath(l).p, 'nonzero'),

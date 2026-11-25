@@ -195,16 +195,23 @@ function layerBounds(l) {
   return isBox(l) ? quadBounds(l) : inkBounds(l);      // (ink bounds are kept with the ink: app-design.js)
 }
 // A pinned layer (l.pin) keeps its artboard wherever its middle is: a design opened from a PSD, whose layers run past the
-// edge. It lets go when it is moved so far that it no longer touches its board (not when it never did: what it was like
-// when first seen is in PIN_AT), or its board is gone. true: keep its board
+// edge. It lets go only when it touched its board and is moved on it so far that it no longer does (a board moved, resized
+// or scaled takes it along; one that never touched stays), or its board is gone. PIN_AT: where it was on its board when last
+// seen, and whether it touched. true: keep its board
 const PIN_AT = new WeakMap();
 function pinHolds(l) {
   if (!l.pin) return false;
-  const b = l.board && boardById(l.board), bb = b && !(!isBox(l) && isEmpty(l)) ? layerBounds(l) : null, at = bb ? bb.map(v => Math.round(v * 1e4)).join() : '';
-  if (b && (!bb || !PIN_AT.has(l) || PIN_AT.get(l) === at || (bb[2] > b.x && bb[0] < b.x + b.w && bb[3] > b.y && bb[1] < b.y + b.h))) { PIN_AT.set(l, at); return true; }
-  delete l.pin;
-  return false;
+  const b = l.board && boardById(l.board);
+  if (!b) { delete l.pin; return false; }
+  const bb = !isBox(l) && isEmpty(l) ? null : layerBounds(l), was = PIN_AT.get(l);
+  if (!bb) return true;
+  const r = v => Math.round(v * 1e3), at = [r(bb[0] - b.x), r(bb[1] - b.y)].join(), size = [r(b.w), r(b.h)].join(), touch = bb[2] > b.x && bb[0] < b.x + b.w && bb[3] > b.y && bb[1] < b.y + b.h;
+  if (!touch && was && was.touch && was.size === size && was.at !== at) { delete l.pin; PIN_AT.delete(l); return false; }
+  PIN_AT.set(l, { at, size, touch });
+  return true;
 }
+// a picture that takes a layer's place takes its artboard, pinned or not
+function boardCarry(from, to) { for (const k of ['board', 'pin']) if (from[k] !== undefined) to[k] = from[k]; }
 // every layer joins the top board under the middle of its bounds, or none; an empty drawing layer keeps its board
 // (it is where the next stroke on that board goes). true: something changed
 function adoptLayers() {

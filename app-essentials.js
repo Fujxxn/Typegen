@@ -39,9 +39,6 @@ let essGrab = null;                    // { resolve } while a picture is being c
   const dl0 = download, toast0 = toast;
   download = function (data, filename, type) {
     if (essGrab && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
-    const ext = /\.typegen(\.json)?$/i.exec(filename);
-    if (ext) setTimeout(() => essSetDirty(false), 0);
-    if (essSaveAsName && ext) { filename = essSaveAsName + ext[0]; essSaveAsName = ''; }
     return dl0.call(this, data, filename, type);
   };
   toast = function (msg, ms) { if (essGrab && /^Exported/.test(msg)) return; return toast0.call(this, msg, ms); };
@@ -63,13 +60,11 @@ function essPicture(scale = 2) { return modeHook('picture', scale); }
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
 
 /* ----- 3 Save as ----- */
-let essSaveAsName = '';
 function essSaveAs() {
   const v = prompt('Save project as:', fileBase());
   if (v == null) return;
   const base = v.trim().replace(/\.typegen(\.json)?$/i, '').replace(/[\\/:*?"<>|]+/g, '') || fileBase();
-  essSaveAsName = base;                 // (its ending: which form the project takes)
-  saveProject();
+  saveProject(base);                    // (its ending: which form the project takes)
 }
 
 /* ----- 6-8 exports ----- */

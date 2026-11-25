@@ -112,7 +112,7 @@ async function rasterizeText(l) {
   mediaPut(id, { blob: file, name: file.name, kind: 'image' }).catch(() => toast('Shown but not kept for next time: browser storage is full or turned off'));
   const nl = { id: layerId('M'), kind: 'media', name: l.name || 'Text', visible: l.visible, locked: false, opacity: l.opacity, paused: false,
     media: { id, type: 'image', name: file.name, pw: e.pw, ph: e.ph }, x: b.x - m + x0 / ppu, y: b.y - m + y0 / ppu, w: out.width / ppu, h: out.height / ppu };
-  for (const k of ['blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'mesh', 'shadow', 'adj', 'board']) if (l[k] !== undefined) nl[k] = JSON.parse(JSON.stringify(l[k]));
+  for (const k of ['blend', 'clip', 'flipX', 'flipY', 'rot', 'skx', 'sky', 'mesh', 'shadow', 'adj', 'board', 'pin']) if (l[k] !== undefined) nl[k] = JSON.parse(JSON.stringify(l[k]));
   if (warpOf(l)) nl.warp = l.warp.slice();
   if (l.group) nl.group = l.group;
   if (tfOn(l)) {                        // (cropped off centre: slid so the letters stay exactly where the turn and slant put them)

@@ -654,12 +654,13 @@ function openProject(text, opt) {
   const next = deserialize(text);
   const stored = Locks.importEmbedded(JSON.parse(text), opt);
   checkpoint();
+  projectOpens++;                      // (a save in hand of the one that was open stops: projectFileNow)
   if (typeof m3dOn === 'function' && m3dOn()) f3dLeave();      // (the 3D mode's view: it opens again on the new project's scene and camera)
   font = next;
   processor.reset();
   curCp = 65;
   afterLoad();
-  if (next._media) { mediaImport(next._media, opt && opt.zip); delete next._media; }     // pictures and videos the file carries
+  if (next._media) { const m = next._media; delete next._media; const done = mediaImport(m, opt && opt.zip).finally(() => { if (mediaComing === done) mediaComing = null; }); mediaComing = done; }     // pictures and videos the file carries (a save waits for them)
   return stored;
 }
 // A project can carry its own brush code. Code this browser does not know (not in IndexedDB, not in engines/) is only used if
