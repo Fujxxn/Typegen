@@ -437,7 +437,7 @@ const dprOf = c => c === ctx ? dpr : 1;
 // texture; it is laid through the four corners as a mesh of triangles, each an affine piece of the perspective mapping,
 // onto a canvas of the target's size; that canvas then goes onto c in one piece, so opacity, adjustments and the shadow
 // apply to the whole shape and not to each triangle. null: nothing to draw yet (the picture is still loading).
-const warpTex = document.createElement('canvas'), warpOut = document.createElement('canvas');
+let warpTex = document.createElement('canvas'), warpOut = document.createElement('canvas');      // (let: a smart object drawn inside a paint has its own, app-smart.js)
 function paintWarped(c, l, forExport, k) {
   const b = boxOf(l), map = boxMap(l);      // (through the warp grid too, when it has one)
   if (!map) return null;
@@ -1111,6 +1111,7 @@ function setLayer(id, props, undoable = true) {
 // an empty canvas in design mode; the font and the lettering piece are kept (undo brings it back)
 function newDesignCanvas() {
   if (!designEmpty() && !confirm('Start a new design canvas? The current drawing goes (Undo brings it back).')) return;
+  smartDoneAll();
   checkpoint();
   font.design = newDesign(); designCache = new WeakMap(); designSel = null;
   if (!designing()) setMode('design');

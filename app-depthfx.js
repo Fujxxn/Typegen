@@ -89,7 +89,7 @@ function picMaskCut(g, pic, mask) {
 // paint l through its band: paint() draws it plain onto a scratch canvas with c's transform, the band is cut, the rest goes on c.
 // -> what paint() returned, or undefined when nothing is cut (the caller then paints as usual)
 let behindBusy = null;
-const behindScratch = document.createElement('canvas'), behindSmall = document.createElement('canvas');
+let behindScratch = document.createElement('canvas'), behindSmall = document.createElement('canvas');      // (let: app-smart.js)
 function behindPaint(c, l, paint, forExport) {
   const bh = l.behind;
   if (!bh || !bh.on || behindBusy === l) return undefined;

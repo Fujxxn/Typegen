@@ -81,7 +81,7 @@ function fxLastPut(id, v) {
 const fxSettlePending = () => fxView.on || fxView.stale;
 const fxTurnOf = (t, k) => [t.a, t.b, t.c, t.d].map(v => Math.round(v / k * 1000) / 1000).join(',');
 let fxCachePx = 0;
-const fxScratch = document.createElement('canvas');
+let fxScratch = document.createElement('canvas');      // (let: app-smart.js)
 const fxLight = () => font.design.light || { angle: 120, altitude: 30 };
 // the typeface's styles reach a layer only when it is the typeface itself (FX_TYPEFACE) or text set in this font ('own')
 const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
@@ -147,7 +147,8 @@ const FX_CHAIN = new Map();
 // where a layer's own pixels are inside a work box past the budget (fxPaint): painted plain at scale q, the box of what
 // shows, grown by two small-paint pixels (a faint edge may vanish at that scale), relative to the view's origin t.e / t.f;
 // { box: null } when nothing shows; keep: false while the content moves (a GIF, a video)
-const FX_TIGHT = new Map(), fxTightCv = document.createElement('canvas');
+const FX_TIGHT = new Map();
+let fxTightCv = document.createElement('canvas');
 function fxTight(t, R, q, paintPlain) {
   const W = R[2] - R[0], H = R[3] - R[1], sw = Math.max(1, Math.ceil(W * q)), sh = Math.max(1, Math.ceil(H * q));
   if (fxTightCv.width !== sw || fxTightCv.height !== sh) { fxTightCv.width = sw; fxTightCv.height = sh; }

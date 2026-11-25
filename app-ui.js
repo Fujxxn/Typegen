@@ -443,6 +443,7 @@ function glyphMenu(e) {
 
 function startNew(withStarter) {
   if (!confirm('Start a new font? Save your project first if you want to keep the current one.')) return;
+  smartDoneAll();
   checkpoint();
   font = newFont();
   font.mode = 'font';                   // (a new project opens in design mode; this one is a font)
@@ -654,6 +655,7 @@ $('#pvSize').addEventListener('input', drawPreview);
 function openProject(text, opt) {
   const next = deserialize(text);
   const stored = Locks.importEmbedded(JSON.parse(text), opt);
+  smartDoneAll();                       // (a smart object's contents open: kept, and left; app-smart.js)
   checkpoint();
   projectOpens++;                      // (a save in hand of the one that was open stops: projectFileNow)
   if (typeof m3dOn === 'function' && m3dOn()) f3dLeave();      // (the 3D mode's view: it opens again on the new project's scene and camera)

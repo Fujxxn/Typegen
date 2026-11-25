@@ -24,7 +24,15 @@
 const SMART = new Map();
 const SMART_DEEP = 8;                   // smart objects inside smart objects
 const SMART_PX = { side: 8192, area: 16e6, export: 100e6, keep: 160e6 };
-let smartDepth = 0, smartTick = 0, smartLoads = 0;
+let smartDepth = 0, smartTick = 0, smartPaint = 0, smartInkRev = 0, smartInkKey = '';
+// (drawings inside follow the project's brushes, font style and locks: pictures of them are made again when those change)
+function smartInk() { smartInkRev++; designCache = new WeakMap(); }
+function smartInkCheck() {
+  const k = JSON.stringify([font.brushes, font.style, font.locks, font.unlocked]);
+  if (k !== smartInkKey) { if (smartInkKey) { smartInkRev++; for (const e of SMART.values()) if (e.d) for (const l of e.d.layers) designCache.delete(l); } smartInkKey = k; }
+}
+// a paint begins: what was found out during the last one (how far each version has arrived, a GIF's frame) counts no more
+function smartBegin() { if (!smartDepth) { smartPaint++; smartInkCheck(); } }
 function smartOf(v) {
   let e = SMART.get(v);
   if (!e) { SMART.set(v, e = { status: 'loading', pics: new Map() }); smartLoad(v, e); }
@@ -33,15 +41,26 @@ function smartOf(v) {
 async function smartLoad(v, e) {
   const rec = await mediaGet('smart:' + v).catch(() => null);
   if (SMART.get(v) !== e || e.status === 'ready') return;
-  smartSet(e, rec && rec.json);
-  smartLoads++;
+  smartSet(e, rec && rec.json, v);
   draw(); layersSoon();
 }
-function smartSet(e, json) {
-  let rec = null;
-  try { rec = TGSmart.cleanRec(typeof json === 'string' ? JSON.parse(json) : null); } catch (err) { /* not readable */ }
-  Object.assign(e, rec ? { status: 'ready', rec, json, d: null, page: null } : { status: 'lost' });
-  e.pics.clear();
+// (v given: it comes from the store or a file. Its design is read at once, so one that cannot be is lost here, not while something
+// is drawn; and one that holds itself, through others, in a file made by hand is lost too)
+function smartSet(e, json, v) {
+  let rec = null, d = null;
+  try { rec = TGSmart.cleanRec(typeof json === 'string' ? JSON.parse(json) : null); if (rec && v) { d = cleanDesign(JSON.parse(JSON.stringify(rec.design))); if (smartHolds(d, v)) rec = null; } } catch (err) { rec = null; }
+  Object.assign(e, rec ? { status: 'ready', rec, json, d, page: d ? TGSmart.page(d) || [0, 0, rec.w, rec.h] : null } : { status: 'lost', rec: null, d: null });
+  e.pics.clear(); e.sigAt = -1;
+}
+function smartHolds(d, v, seen = new Set()) {
+  for (const r of TGSmart.refs(d)) {
+    if (r === v) return true;
+    if (seen.has(r)) continue;
+    seen.add(r);
+    const e = SMART.get(r);
+    if (e && e.status === 'ready' && smartHolds(e.rec.design, v, seen)) return true;
+  }
+  return false;
 }
 // a new version, or (the same v) a working one written again
 function smartPut(rec, v = layerId('v')) {
@@ -52,20 +71,27 @@ function smartPut(rec, v = layerId('v')) {
 }
 // the design of a version, read (checked) once
 function smartDesign(e) {
-  if (!e.d) { e.d = cleanDesign(e.rec.design); e.page = TGSmart.page(e.d) || [0, 0, e.rec.w, e.rec.h]; }
+  if (!e.d) { e.d = cleanDesign(JSON.parse(JSON.stringify(e.rec.design))); e.page = TGSmart.page(e.d) || [0, 0, e.rec.w, e.rec.h]; }
   return e.d;
 }
 // f() with another design as the one the app works on: only to draw or read it, never across an await
+const smartRoom = [];                   // the scratch canvases of each depth (a style, a warp or a cut is half done on the outer ones)
 function smartWith(d, f) {
-  const was = { design: font.design, drag, fxNoFx, fxScope, fxFillFull, lmInside, designSel, MS, grpSel, LM };
-  font.design = d; drag = null; fxNoFx = false; fxScope = null; fxFillFull = null; lmInside = null; designSel = null; MS = new Set(); grpSel = null; LM = null;
+  const was = { design: font.design, drag, fxNoFx, fxScope, fxFillFull, fxPassAt, lmInside, designSel, MS, grpSel, LM, warpTex, warpOut, fxScratch, fxTightCv, behindScratch, behindSmall };
+  const mine = smartRoom[smartDepth] || (smartRoom[smartDepth] = Array.from({ length: 6 }, () => document.createElement('canvas')));
+  font.design = d; drag = null; fxNoFx = false; fxScope = null; fxFillFull = null; fxPassAt = null; lmInside = null; designSel = null; MS = new Set(); grpSel = null; LM = null;
+  [warpTex, warpOut, fxScratch, fxTightCv, behindScratch, behindSmall] = mine;
   smartDepth++;
-  try { return f(); } finally { smartDepth--; font.design = was.design; drag = was.drag; fxNoFx = was.fxNoFx; fxScope = was.fxScope; fxFillFull = was.fxFillFull; lmInside = was.lmInside; designSel = was.designSel; MS = was.MS; grpSel = was.grpSel; LM = was.LM; }
+  try { return f(); } finally {
+    smartDepth--; font.design = was.design;
+    ({ drag, fxNoFx, fxScope, fxFillFull, fxPassAt, lmInside, designSel, MS, grpSel, LM, warpTex, warpOut, fxScratch, fxTightCv, behindScratch, behindSmall } = was);
+  }
 }
 // what its picture depends on besides its text: pictures, fonts, masks and the contents of others, as they arrive
 function smartSig(e) {
   if (smartDepth >= SMART_DEEP) return 'deep';
-  const d = smartDesign(e), out = [];
+  if (e.sigAt === smartPaint && !e.moves) return e.sig;
+  const d = smartDesign(e), out = [smartInkRev];
   smartWith(d, () => {
     for (const o of [...d.layers, ...(d.groups || [])]) {
       for (const op of (o.userMask && o.userMask.ops) || []) for (const id of [op.id, op.in && op.in.id]) if (id) out.push(SELMAP.has(id) ? 1 : 0);
@@ -75,9 +101,11 @@ function smartSig(e) {
       const m = matOn(o) && matImage(o), g = growResult(o);
       if (matOn(o)) out.push(m ? tokenOf(m.canvas) : 'm');
       if (g) out.push(g.key || 'g');
+      if (o.fx && (o.fx.stack || []).some(t => t && t.type === 'depth3d')) out.push(LMOD.depth3d.key(o));
     }
   });
-  return out.join();
+  e.sigAt = smartPaint;
+  return (e.sig = out.join());
 }
 // the scale its picture is made at: the page's own pixels, or a step of √2 from there, so a zoom does not make it at every step
 const smartScale = s => Z100 * Math.pow(2, Math.ceil(Math.log2(Math.max(s, 1e-4) / Z100) * 2 - 1e-6) / 2);
@@ -89,8 +117,8 @@ function smartPic(v, s, forExport) {
   const [x, y, w, h] = e.page, most = forExport ? SMART_PX.export : SMART_PX.area;
   s = Math.min(smartScale(s), SMART_PX.side * (forExport ? 2 : 1) / Math.max(w, h), Math.sqrt(most / (w * h)));
   const key = s.toPrecision(6), sig = smartSig(e), had = e.pics.get(key);
-  if (had && had.sig === sig) { had.t = ++smartTick; return had; }
-  const c = had && !had.moving ? had.cv : document.createElement('canvas');
+  if (had && (had.moving ? had.at === smartPaint && had.sig === sig : had.sig === sig)) { had.t = ++smartTick; return had; }
+  const c = had ? had.cv : document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
   const g = c.getContext('2d'), kx = c.width / w, ky = c.height / h;
   let moving = false;
@@ -100,7 +128,7 @@ function smartPic(v, s, forExport) {
     smartWarmLayers(kx, true);
     moving = drawItems(g, layerTree(), { forExport: true, vr: null, opaque: false });
   });
-  const p = { cv: c, sig: moving ? null : sig, moving, t: ++smartTick, s };
+  const p = { cv: c, sig, moving, at: smartPaint, t: ++smartTick, s };      // (a moving one counts for one paint)
   e.pics.set(key, p);
   smartTrim();
   return p;
@@ -119,9 +147,12 @@ function smartWarmLayers(k, forExport, vr = null) { for (const l of font.design.
 {
   const draw0 = drawDesignLayers;
   drawDesignLayers = function (c, forExport) {
+    smartBegin();
     if (font.design.layers.some(l => l.kind === 'smart')) { const t = c.getTransform(); smartWarmLayers(Math.hypot(t.a, t.b) || 1, forExport, forExport ? null : visibleRect(c)); }
     return draw0.apply(this, arguments);
   };
+  const pic0 = layersPicture;
+  layersPicture = function () { smartBegin(); return pic0.apply(this, arguments); };
 }
 
 /* ---------------- the kind ---------------- */
@@ -295,7 +326,7 @@ function smartReplaceClip(l) {
   return smartOnce(async () => {
     const T = await smartFind(l);
     if (!T || !await smartLoss(T, 'Replace contents')) return null;
-    const o = JSON.parse(j), d = cleanDesign({ layers: o.layers.map(x => ({ ...x, group: x.group && o.groups.some(g => g.id === x.group) ? x.group : undefined })), groups: o.groups, boards: [], bg: 'transparent' }), rec = smartRec('Contents', d);
+    const o = JSON.parse(j), d = cleanDesign({ layers: o.layers.map(x => ({ ...x, group: x.group && o.groups.some(g => g.id === x.group) ? x.group : undefined })), groups: o.groups, boards: [], bg: 'transparent', light: font.design.light }), rec = smartRec('Contents', d);
     if (!rec) throw new Error('what was copied shows nothing');
     const n = smartGive(T, rec);
     toast(n > 1 ? `${n} copies show the new contents` : 'Contents replaced');
@@ -323,7 +354,7 @@ function smartMake(ls = selLayers()) {
   commitText(); finishPen();
   const ids = new Set(ls.map(l => l.id)), gs = groupList().filter(g => { const k = groupLayers(g.id); return k.length && k.every(l => ids.has(l.id)); }), top = ls[ls.length - 1], chain = groupChain(top).filter(g => !gs.includes(g)), cur = currentGroup();
   // one layer alone: its blend, opacity, fill, clipping stay outside, as Photoshop keeps them
-  const OUT = ['blend', 'clip', 'fill', 'fillPs'], d = cleanDesign({ layers: JSON.parse(JSON.stringify(ls.map(layerOut))).map(l => { if (!gs.some(g => g.id === l.group)) delete l.group; delete l.board; if (only) { l.opacity = 1; l.visible = true; for (const k of OUT) delete l[k]; } return l; }), groups: JSON.parse(JSON.stringify(gs)).map(g => { if (!gs.some(x => x.id === g.parent)) delete g.parent; return g; }), boards: [], bg: 'transparent' });
+  const OUT = ['blend', 'clip', 'fill', 'fillPs'], d = cleanDesign({ layers: JSON.parse(JSON.stringify(ls.map(layerOut))).map(l => { if (!gs.some(g => g.id === l.group)) delete l.group; delete l.board; if (only) { l.opacity = 1; l.visible = true; for (const k of OUT) delete l[k]; } return l; }), groups: JSON.parse(JSON.stringify(gs)).map(g => { if (!gs.some(x => x.id === g.parent)) delete g.parent; return g; }), boards: [], bg: 'transparent', light: font.design.light });
   for (let i = 0; i < ls.length; i++) if (ls[i].group && gs.some(g => g.id === ls[i].group)) { const x = d.layers.find(y => y.id === ls[i].id); if (x) x.group = ls[i].group; }
   if (d.layers[0] && d.layers[0].clip) delete d.layers[0].clip;
   const rec = smartRec((cur && gs.includes(cur) ? cur.name : top.name || 'Contents').slice(0, 40), d);
@@ -367,6 +398,8 @@ async function smartOpenUp(l) {
   if ((bent || looks) && !await askDialog({ text: `Convert to layers? ${[bent && 'Its turn, stretch or distortion', looks && 'its styles and mask'].filter(Boolean).join(' and ').replace(/^./, c => c.toUpperCase())} cannot go with them.`, yes: 'Convert', no: 'Keep it', focus: 'no' })) return null;
   if (!font.design.layers.includes(l)) return null;
   const d = cleanDesign(JSON.parse(JSON.stringify(e.rec.design))), page = TGSmart.page(d) || [0, 0, e.rec.w, e.rec.h], s = Math.sqrt(k * (l.h / l.smart.h));
+  const light = JSON.stringify(d.light || null) !== JSON.stringify(font.design.light || null) ? TGLayerFx.cleanLight(d.light || {}) : null;      // (lit by its own light: those angles stay)
+  if (light) for (const q of d.layers) for (const list of ['element', 'layer', 'stack']) for (const t of (q.fx && q.fx[list]) || []) if (t && t.global) { t.global = false; t.angle = light.angle; if (t.altitude !== undefined && light.altitude !== undefined) t.altitude = light.altitude; }
   if (Math.abs(s - 1) > 1e-4) smartWith(d, () => scaleDesign(s));
   const real = d.layers.filter(q => q.kind !== 'ink' || q.adjust || !isEmpty(q)), o = layersOut(real, d.groups || []), names = real.map(q => [q.name, q.group]), dx = l.x + l.w / 2 - (page[0] + page[2] / 2) * s, dy = l.y + l.h / 2 - (page[1] + page[3] / 2) * s;
   if (!real.length) return toast('There is nothing in it');
@@ -421,6 +454,9 @@ function smartMenuItems(l = currentLayer()) {
 const SMARTS = [];
 function smartClear() {
   commitText(); finishPen();
+  rtOthersOff();
+  if (RT) rtEnd();
+  PSM = PCR = PST = null; MT = null;
   if (F3D) f3dLeave();
   if (LM) lmEnd();
   designSel = null; boardSel = null; MS = new Set(); grpSel = null; sel = null; drag = null;
@@ -433,13 +469,15 @@ function smartSync() {
 function smartEdit(l) {
   if (!designing() || !smartCan(l)) return Promise.resolve(false);
   if (l.locked) { toast('This layer is locked'); return Promise.resolve(false); }
+  if (smartHold || PSD_JOB) { toast('Wait until what is coming in is there'); return Promise.resolve(false); }
+  if (smartSaving) { toast('Wait until the project is saved'); return Promise.resolve(false); }
   if (SMARTS.length >= SMART_DEEP) { toast('Smart objects can be nested eight deep'); return Promise.resolve(false); }
   if (psdBusy()) { toast('Finish what you are doing first'); return Promise.resolve(false); }
   return smartOnce(async () => {
-    const T = await smartFind(l), home = font.design, opens = projectOpens;
+    const T = await smartFind(l), opens = projectOpens;
     if (!T || !await smartLoss(T, 'Edit contents')) return false;
     const rec = await T.rec();
-    if (opens !== projectOpens || font.design !== home && !font.design.layers.some(T.has) || psdBusy()) return false;
+    if (opens !== projectOpens || psdBusy() || smartHold || smartSaving) { if (psdBusy()) toast('Finish what you are doing first'); return false; }
     if (!font.design.layers.some(T.has)) return false;
     const d = cleanDesign(JSON.parse(JSON.stringify(rec.design)));
     if (!TGSmart.page(d)) d.boards = [{ id: layerId('B'), name: rec.name, x: 0, y: 0, w: rec.w, h: rec.h, locked: false }];
@@ -455,10 +493,12 @@ function smartEdit(l) {
     return true;
   });
 }
-const smartText = () => JSON.stringify(designOut(font.design));
+// (what is shown: which layer is current, a selection, a folded group or a guide is no edit)
+const smartText = () => { const d = designOut(font.design); return JSON.stringify([d.layers, (d.groups || []).map(g => ({ ...g, open: undefined })), d.boards || [], d.light || null]); };
 // the contents as they stand, as a version's record
 function smartNow(s) {
-  const p = TGSmart.page(font.design), d = JSON.parse(smartText());
+  const p = TGSmart.page(font.design), d = JSON.parse(JSON.stringify(designOut(font.design)));
+  delete d.pxsel;
   if (!p) { const r = smartRec(s.name, cleanDesign(JSON.parse(JSON.stringify(d)))); if (r) { delete r.at; return { ...r, name: s.name }; } d.boards = [{ id: layerId('B'), name: s.name, x: 0, y: 0, w: s.from.w, h: s.from.h }]; return { name: s.name, ...s.from, design: d }; }      // (its artboard deleted: what there is)
   return { name: s.name, w: p[2], h: p[3], design: d };
 }
@@ -481,6 +521,16 @@ function smartDone(keep = true) {
   return true;
 }
 function smartDoneAll() { while (SMARTS.length) smartDone(true); }
+// what is coming in or being written: pictures being read (they land in the design that is open), a project being saved
+let smartHold = 0, smartSaving = 0;
+// what is in hand finished first (rubbed or stamped work is kept, as when another tool is taken), then out. -> whether it is out
+async function smartFinish() {
+  if (!SMARTS.length) return false;
+  if (smartHold || PSD_JOB) { toast('Wait until what is coming in is there'); return false; }
+  if (RT) { const st = RT; rubLeave(st); for (let i = 0; RT === st && i < 400; i++) await new Promise(r => setTimeout(r, 25)); if (RT === st) return false; }
+  if (psdBusy() && !fxWin) { toast('Finish what you are doing first'); return false; }
+  return smartDone(true);
+}
 async function smartCancel() {
   const s = SMARTS[SMARTS.length - 1];
   if (!s) return;
@@ -496,7 +546,9 @@ projectText = function (embed, temp) {
     for (let i = SMARTS.length - 1; i >= 0; i--) {
       const s = SMARTS[i];
       if (smartText() === s.text0) { font.design = s.design; continue; }
-      const rec = smartNow(s), v = smartPut(rec, temp ? s.v0 : layerId('v'));
+      // (written once per state: the autosave's working version, or one of its own for a snapshot or a file)
+      const text = smartText() + (temp ? '' : 'f'), kept = s[temp ? 'auto' : 'file'], rec = kept && kept.text === text ? kept.rec : smartNow(s), v = kept && kept.text === text ? kept.v : smartPut(rec, temp ? s.v0 : layerId('v'));
+      s[temp ? 'auto' : 'file'] = { text, rec, v };
       font.design = { ...s.design, layers: s.design.layers.some(s.T.has) ? smartApply(s.design.layers, s.T, v, { w: rec.w, h: rec.h }, s.from) : s.design.layers };
     }
     return serialize(embed);
@@ -514,22 +566,30 @@ function smartBar() {
   if (smartBarEl.dataset.k === key && !smartBarEl.hidden) return;
   smartBarEl.dataset.k = key; smartBarEl.hidden = false;
   const span = (t, cls) => mk('span', { textContent: t, className: cls || '' }), bt = (t, title, run, cls) => mk('button', { type: 'button', textContent: t, title, className: cls || '', onclick: run });
-  smartBarEl.replaceChildren(span((font.name || '').trim() || 'Untitled', 'sm-out'), ...SMARTS.flatMap((s, i) => [span('›', 'sm-sep'), span(s.name, i === SMARTS.length - 1 ? 'sm-now' : 'sm-out')]), bt('Cancel', 'Leave without the changes', smartCancel), bt('Done', 'Every copy shows it (Ctrl S)', () => smartDone(true), 'on'));
+  smartBarEl.replaceChildren(span((font.name || '').trim() || 'Untitled', 'sm-out'), ...SMARTS.flatMap((s, i) => [span('›', 'sm-sep'), span(s.name, i === SMARTS.length - 1 ? 'sm-now' : 'sm-out')]), bt('Cancel', 'Leave without the changes', smartCancel), bt('Done', 'Every copy shows it (Ctrl S)', smartFinish, 'on'));
 }
 {
   const overlay0 = drawDesignOverlay;
   drawDesignOverlay = function () { const r = overlay0.apply(this, arguments); if (SMARTS.length || !smartBarEl.hidden) smartBar(); return r; };
   const mode0 = setMode;
-  setMode = function (mode) { if (SMARTS.length && mode !== 'design' && mode !== font.mode) smartDoneAll(); return mode0.apply(this, arguments); };
-  const open0 = openProject;
-  openProject = function () { smartDoneAll(); return open0.apply(this, arguments); };
+  setMode = function (mode) {
+    if (SMARTS.length && mode !== 'design' && mode !== font.mode) { if (RT) { smartFinish().then(ok => { if (ok) setMode(mode); }); return; } smartDoneAll(); }
+    return mode0.apply(this, arguments);
+  };
   const file0 = projectFile;
-  projectFile = function () { smartDoneAll(); return file0.apply(this, arguments); };
+  projectFile = async function () {
+    while (SMARTS.length) { for (let i = 0; smartHold && i < 400; i++) await new Promise(r => setTimeout(r, 25)); if (RT) { if (!await smartFinish()) break; } else smartDone(true); }
+    smartSaving++;
+    try { return await file0.apply(this, arguments); } finally { smartSaving--; }
+  };
+  // pictures on their way: they go in when they are read, where they were dropped
+  const held = f => async function () { smartHold++; try { return await f.apply(this, arguments); } finally { setTimeout(() => { smartHold--; }, 0); } };
+  addMediaFiles = held(addMediaFiles); pictureLayer = held(pictureLayer);
 }
 window.addEventListener('keydown', e => {
   const typing = e.target.closest?.('input, textarea, select, [contenteditable="true"], dialog');
-  if (SMARTS.length && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's' && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); smartDone(true); return; }
-  if (typing || F3D || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing() || psdBusy() || LM) return;
+  if (SMARTS.length && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's' && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); smartFinish(); return; }
+  if (typing || F3D || (e.target.closest && kbdNav(e)) || e.key !== 'Enter' || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !designing() || psdBusy() || LM) return;
   const l = selMedia();
   if (l && l.kind === 'smart' && !tfActive(l) && tool === 'move' && !document.querySelector('#pop:not([hidden])')) { e.preventDefault(); smartEdit(l); }
 }, true);
@@ -576,11 +636,17 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 // after an open: what a project carries (asked by mediaImport)
 async function smartImport(map) {
-  for (const v in map) {
-    const rec = /^[\w-]{1,40}$/.test(v) && TGSmart.cleanRec(map[v]);
-    if (!rec || (SMART.get(v) && SMART.get(v).status === 'ready')) continue;
-    smartPut(rec, v);
-    await SMART.get(v).kept;
+  const recs = {}, to = new Map();
+  for (const v in map) { const rec = /^[\w-]{1,40}$/.test(v) && TGSmart.cleanRec(map[v]); if (rec) recs[v] = rec; }
+  // one that is here already under that name with other contents (a file made by hand): the file's gets a name of its own
+  for (const v in recs) { const had = await mediaGet('smart:' + v).catch(() => null); if (had && typeof had.json === 'string' && had.json !== JSON.stringify(recs[v])) to.set(v, layerId('v')); else if (had) recs[v].had = true; }
+  const name = l => { if (l && l.kind === 'smart' && l.smart && to.has(l.smart.v)) l.smart = { ...l.smart, v: to.get(l.smart.v) }; };
+  if (to.size) { for (const v in recs) for (const l of Array.isArray(recs[v].design.layers) ? recs[v].design.layers : []) name(l); for (const l of font.design.layers) name(l); }
+  for (const v in recs) {
+    const { had, ...rec } = recs[v], id = to.get(v) || v;
+    if (!had) await mediaPut('smart:' + id, { json: JSON.stringify(rec), from: 'smart', t: Date.now() }).catch(() => {});
+    const e = SMART.get(id);
+    if (!e || e.status !== 'ready') { const n = { pics: new Map(), status: 'loading' }; SMART.set(id, n); smartSet(n, JSON.stringify(rec), id); }
   }
   draw(); layersSoon();
 }

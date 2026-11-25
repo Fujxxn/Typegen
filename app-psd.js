@@ -84,8 +84,8 @@ const psdNum = (v, d) => (Number.isFinite(+v) ? +v : d);
 // into(design, report): the design it makes is given there instead of opened (a smart object's contents: app-smart.js)
 async function psdImport(file, { place = false, at = null, into = null } = {}) {
   if (PSD_JOB) { toast('A Photoshop file is being opened already'); return null; }
-  if (!place && !into) smartDoneAll();
   if (!place && !into && essDirty && !/[?&]regress/.test(location.search) && !await askDialog({ text: `Open “${file.name}” as a new design? The one that is open has changes that are not saved to a file (Undo brings it back).`, yes: 'Open', no: 'Keep working', focus: 'yes' })) return null;
+  if (!place && !into) smartDoneAll();
   if (!designing()) setMode('design');
   const t0 = Date.now(), base = t0.toString(36) + (psdSeq++).toString(36), name = file.name.replace(/\.(psd|psb)$/i, '').slice(0, 40), keys = [], opens = projectOpens;
   const job = PSD_JOB = { name: file.name, cancel: null, keys, stop: null }, put = (id, rec) => { keys.push(id); return mediaPut(id, { ...rec, from: 'psd', t: t0 }); };

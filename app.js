@@ -505,7 +505,7 @@ const ui = { brushW: 1.2, nib: 'ink', nibAngle: -0.7, steady: 0.5, showGrid: tru
 // RIB_KEY_DEFAULT: the Ribcage style a stroke with no style is keyed by; the picture worker (app-pvwork.js) is given the
 // same one, or its keys differ from the page's and every Ribcage picture falls back to the page (a 1.5 s stall)
 const RIB_KEY_DEFAULT = 'claws';
-Locks.attach(() => font, { ribDefault: RIB_KEY_DEFAULT, onLoaded: () => { lockSamplesClear(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
+Locks.attach(() => font, { ribDefault: RIB_KEY_DEFAULT, onLoaded: () => { lockSamplesClear(); smartInk(); redrawAll(); lockRepaint(); lockRefreshHud(); } });
 const view = { x: 0, y: 0, z: 30 };
 const hist = [], fut = [];
 let penPath = null;                    // vector outline being drawn with the pen
