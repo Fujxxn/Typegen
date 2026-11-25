@@ -482,7 +482,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('pointerdown', e => {
   if (!(stkOpen || stkLibEl) || !e.target.closest) return;
-  if (e.target.closest('.stk-pop, .stk-card .stk-name, .stk-add, #pop, .menu')) return;
+  if (e.target.closest('.stk-pop, .stk-card .stk-name, .stk-add, .con-card, #pop, .menu')) return;
   stkLibClose(); stkClose();
 }, true);
 addEventListener('resize', () => { stkLibPlace(); stkPlace(); });

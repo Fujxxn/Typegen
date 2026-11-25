@@ -4099,6 +4099,65 @@
       need(res.array.active, 'Ctrl T did not start Free transform on the arrayed layer');
       need(res.array.size1 > res.array.size0, 'the arrayed layer did not scale: ' + JSON.stringify(res.array));
       res.ok = true;
+    } else if (scene === 'console') {
+      // the Modifier console (app-console.js): its button in Properties, a bay per modifier, the tray (search, click, drag),
+      // pulling out, reordering, the light, the settings window, keys, undo; hidden in the other modes
+      const need = (ok, msg) => { if (!ok) throw new Error('console: ' + msg); };
+      await T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'console', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Ln1', bg: '#ffffff', layers: [
+        { id: 'Ln1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: 1.6, pts: [-4, -2, 4, 2] }], paths: [] }] } })); await wait(200);
+      T.renderProps(); await wait(30);
+      const $1 = q => document.querySelector(q), types = () => T.layerFx(T.design.layers[0]).stack.map(s => s.type).join();
+      const mid = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+      const ptr = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1 }));
+      const drag = async (el, x, y) => { const [a, b] = mid(el); ptr(el, 'pointerdown', a, b); for (let i = 1; i <= 4; i++) ptr(el, 'pointermove', a + (x - a) * i / 4, b + (y - b) * i / 4); const held = !!$1('.con-held'); ptr(el, 'pointerup', x, y); await wait(40); return held; };
+      need(!$1('.con') || $1('.con').hidden, 'open by itself');
+      need($1('#lyProps .stk-console'), 'no button in Properties');
+      $1('#lyProps .stk-console').click(); await wait(40);
+      need($1('.con') && !$1('.con').hidden, 'did not open');
+      need(document.querySelectorAll('.con-bay').length === 5, 'not five bays');
+      $1('.con-bay.next .con-empty').click(); await wait(40);
+      const tile = id => $1('.con-tile[data-id="' + id + '"]');
+      need(tile('stroke') && tile('wave') && tile('volume') && !tile('brush'), 'the tray lacks cards');
+      const q = $1('.con-q'); q.value = 'halo'; q.dispatchEvent(new Event('input')); await wait(10);
+      need([...document.querySelectorAll('.con-tile')].filter(t => !t.hidden).map(t => t.dataset.id).join() === 'outerGlow', 'search for halo');
+      q.value = ''; q.dispatchEvent(new Event('input'));
+      const h0 = T.hist.length;
+      tile('stroke').click(); await wait(40);
+      need(types() === 'stroke' && T.hist.length === h0 + 1, 'a click did not plug it in as one step: ' + types());
+      tile('dropShadow').click(); await wait(40); tile('bevel').click(); await wait(40);
+      need(types() === 'stroke,dropShadow,bevel', types());
+      need(document.querySelectorAll('.con-bay.full').length === 3, 'bays filled: ' + document.querySelectorAll('.con-bay.full').length);
+      need(await drag(tile('satin'), ...mid($1('.con-bay:nth-child(2)'))), 'nothing in hand');
+      need(types() === 'stroke,satin,dropShadow,bevel', 'dragged into bay 2: ' + types());
+      await drag(tile('array'), 60, 300);
+      need(types() === 'stroke,satin,dropShadow,bevel' && !$1('.con-held'), 'let go off the console: ' + types());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
+      need(!$1('.con-tray'), 'Esc did not close the tray');
+      const card = i => $1('.con-card[data-i="' + i + '"]');
+      await drag(card(0), ...mid($1('.con-bay:nth-child(4)')));
+      need(types() === 'satin,dropShadow,bevel,stroke', 'reordered: ' + types());
+      const h1 = T.hist.length; await drag(card(1), 60, 300);
+      need(types() === 'satin,bevel,stroke' && T.hist.length === h1 + 1, 'pulled out: ' + types());
+      T.undo(); await wait(60);
+      need(types() === 'satin,dropShadow,bevel,stroke' && document.querySelectorAll('.con-bay.full').length === 4, 'undone: ' + types());
+      $1('.con-bay:nth-child(3) .con-led').click(); await wait(40);
+      need(T.layerFx(T.design.layers[0]).stack[2].on === false && $1('.con-bay:nth-child(3) .con-led').getAttribute('aria-pressed') === 'false', 'the light did not turn it off');
+      const pop = $1('.stk-pop:not(.stk-lib)'), c2 = card(2);
+      ptr(c2, 'pointerdown', ...mid(c2)); ptr(c2, 'pointerup', ...mid(c2)); c2.click(); await wait(40);
+      need(!pop.hidden && pop.querySelector('b').textContent === 'Bevel & Emboss', 'its settings did not open');
+      need(pop.getBoundingClientRect().right <= $1('.con').getBoundingClientRect().left, 'the settings are not beside the console');
+      const c3 = card(2); ptr(c3, 'pointerdown', ...mid(c3)); ptr(c3, 'pointerup', ...mid(c3)); c3.click(); await wait(40);
+      need(pop.hidden, 'a second click did not close them');
+      card(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true })); await wait(40);
+      need(types() === 'dropShadow,satin,bevel,stroke', 'Alt ↓: ' + types());
+      card(0).dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })); await wait(40);
+      need(types() === 'satin,bevel,stroke' && T.design.layers.length === 1, 'Delete: ' + types());
+      $1('#modeSeg button[data-mode="font"]') && $1('#modeSeg button[data-mode="font"]').click(); await wait(80);
+      if (T.font.mode === 'font') need($1('.con').hidden, 'still there in font mode');
+      $1('#modeSeg button[data-mode="design"]') && $1('#modeSeg button[data-mode="design"]').click(); await wait(80);
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm', ctrlKey: true, altKey: true, bubbles: true })); await wait(40);
+      need($1('.con').hidden, 'Ctrl Alt M did not put it away');
+      res.ok = true;
     } else if (scene === 'stack') {
       // the modifier stack (app-stack.js): Properties › Effects, Add modifier's library, the same effect twice, each drawn over
       // the result above it, its controls window (Esc / a click elsewhere closes it), reorder, saved in the project, undo;
