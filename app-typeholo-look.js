@@ -1,5 +1,5 @@
 /* Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the
-   pictures of its stage: the letter (put together from slices), the word as a turning relief, the scans of how it was, the
+   pictures of its stage: the letter (its impact), the word as a turning relief, the scans of how it was, the
    sheet of its letters. All of it is read from the text.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
@@ -35,10 +35,10 @@ const HX_IC = {
 const HX_SYMBOLS = /wingding|webding|symbol|marlett|mdl2|fluent|emoji|barcode|dingbat|ornament|icons?\b|outlook|reference specialty/i;      // (fonts with no letters: their names in the window's own)
 function hxFontFace(el, t) {
   const fam = t.family, name = el.querySelector('.hx-v'), samp = el.querySelector('.hx-samp');
-  let css = fam === 'own' ? '"TG Own", Bahnschrift' : fam;
+  let css = fam === 'own' ? (ownHv ? '' : '"TG Own", Bahnschrift') : fam;      // (a font of enormous glyphs: its name in the window's own letters)
   if (isSysFont(fam)) {
     const e = hxFace(t);
-    css = e ? `"${t.ot && t.ot.length ? sysFeatCss(e, t.ot) : e.css}", Bahnschrift` : 'Bahnschrift';
+    css = e && e.hv ? '' : e ? `"${t.ot && t.ot.length ? sysFeatCss(e, t.ot) : e.css}", Bahnschrift` : 'Bahnschrift';
     if (e && !e.state) loadSysFace(e);      // (drawn in it once it has come: the list's token makes the window look again)
   }
   name.style.fontFamily = HX_SYMBOLS.test(fam) ? '' : css;
@@ -91,41 +91,70 @@ function hxTint(colour) {
   hxTints.set(colour, c);
   return c;
 }
-const HX_SLICES = Array.from({ length: 16 }, (q, i) => { const r = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return (r - Math.floor(r)) * 2 - 1; });
+// The impact: a letter comes at the pane (80 ms), hits the line and is stopped by it: it squashes and springs back, burns
+// white and cools, its middle is torn sideways for a moment, a ring runs out along the line and sparks jump off it. One
+// tone throughout (the window's red to white). A letter taken away goes up in scan lines. HX.beam (0..1, 600 ms) is the clock.
+const HX_RND = Array.from({ length: 48 }, (q, i) => { const r = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return r - Math.floor(r); });
+const HX_HIT = 80;
 let hxLetterRest = '';
 function hxLetter() {
-  const t = holoT(), q = hxGlyphMake(t), rest = HX.beam >= 1 && !HX.flash && !HX.cut && HX.pop === 1 ? q.key : '';
+  const t = holoT(), q = hxGlyphMake(t), rest = HX.beam >= 1 && !HX.flash && !HX.cut ? q.key : '';
   if (rest && rest === hxLetterRest) return;      // (nothing in it moves)
   hxLetterRest = rest;
-  const W = 92, H = 110, g = hxFitCanvas(hxLetterCv, W, H), e = HX.flash, cut = HX.cut;
+  const W = 92, H = 110, g = hxFitCanvas(hxLetterCv, W, H), T = HX.beam * 600, k = HX.cut > 0 || HX.beam >= 1 ? 1e4 : T - HX_HIT, mid = W / 2;
+  // how hard it is still feeling it: out of one spring
+  const ring = k < 0 ? 0 : Math.exp(-k / 75) * Math.cos(k / 26), hot = k < 0 ? 0 : Math.exp(-k / 130);
   g.lineWidth = 0.5;
-  g.strokeStyle = 'rgba(255,90,84,.13)';
+  g.strokeStyle = 'rgba(255,90,84,.12)';
   g.beginPath(); for (let x = 2; x < W; x += 11) { g.moveTo(x, 0); g.lineTo(x, 92); } for (let y = 4; y < 92; y += 11) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
-  const line = (y, a) => { g.strokeStyle = `rgba(62,226,212,${a})`; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
-  line(q.cap, 0.4); line(q.xh, 0.24); line(q.desc, 0.24); line(q.base, 0.85);
-  // a light behind the letter, blue as a scan's hot spot: brighter just after a key
-  const rg = g.createRadialGradient(W / 2, 46, 2, W / 2, 46, 30 + e * 16);
-  rg.addColorStop(0, `rgba(86,98,255,${0.4 + e * 0.6})`); rg.addColorStop(1, 'rgba(50,60,255,0)');
-  g.fillStyle = rg; g.fillRect(0, 0, W, 92);
+  const line = (y, al) => { g.strokeStyle = `rgba(255,170,160,${al})`; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
+  line(q.cap, 0.3); line(q.xh, 0.18); line(q.desc, 0.18); line(q.base, 0.6);
+  // light on the line it stands on
+  const lg = g.createRadialGradient(mid, q.base, 1, mid, q.base, 40 + hot * 26);
+  lg.addColorStop(0, `rgba(255,96,86,${0.22 + hot * 0.5})`); lg.addColorStop(1, 'rgba(255,70,64,0)');
+  g.fillStyle = lg; g.fillRect(0, 0, W, 92);
   g.save();
+  g.beginPath(); g.rect(0, 0, W, 92); g.clip();
+  const red = hxTint('#ff6a5f'), pale = hxTint('#ffe1da');
+  // a piece of the letter (rows from..to of it) about its place on the line: sx sy stretched there, dx aside, dy lifted
+  const piece = (c, al, sx, sy, dx = 0, dy = 0, from = 0, to = 1) => {
+    if (al <= 0.003) return;
+    g.globalAlpha = Math.min(1, al);
+    const w = W * sx, h = 92 * sy, top = q.base - q.base * sy + dy;
+    g.drawImage(c, 0, hxMask.height * from, hxMask.width, hxMask.height * (to - from), mid - w / 2 + dx, top + h * from, w, h * (to - from) + 0.25);
+  };
   g.globalCompositeOperation = 'lighter';
-  const s = HX.pop, sx = W * s, off = e * 5 + cut * 9, x0 = (W - sx) / 2, y0 = (92 - 92 * s) / 2;
-  const put = (col, dx, a) => { g.globalAlpha = a; g.drawImage(hxTint(col), x0 + dx, y0, sx, 92 * s); };
-  if (off > 0.05) { put('#19d8cc', -off, 0.75 * Math.min(1, off)); put('#ff2d55', off, 0.75 * Math.min(1, off)); }
-  if (cut > 0.05) for (let i = 0; i < 3; i++) put('#4a5cff', (Math.random() - 0.5) * 22 * cut, 0.5 * cut);
-  if (HX.beam < 0.8 && !cut) {          // put together: slices come in from both sides, the top ones first
-    const n = HX_SLICES.length, sh = hxMask.height / n, red = hxTint('#ff6a5f'), pale = hxTint('#ffd0c4');
-    for (let i = 0; i < n; i++) {
-      const u = clamp(HX.beam / 0.5 - i / n * 0.6, 0, 1), left = Math.pow(1 - u, 3), dx = HX_SLICES[i] * 64 * left;
-      const dr = (c, a, d) => { g.globalAlpha = a; g.drawImage(c, 0, i * sh, hxMask.width, sh, x0 + d, y0 + i * 92 * s / n, sx, 92 * s / n + 0.3); };
-      if (left > 0.02) { dr(hxTint('#5b6bff'), 0.7 * left, dx * 1.6); dr(hxTint('#19d8cc'), 0.5 * left, dx * 0.5); }
-      dr(red, 1 - left * 0.6, dx); dr(pale, 0.35 + 0.5 * e, dx);
+  if (HX.cut > 0 && HX.gone && HX.beam < 1) {      // taken away: its lines come off one by one and rise
+    const n = 30, u = T / 420;
+    for (let i = 0; i < n; i++) { const own = clamp(u * 1.7 - HX_RND[i] * 0.7, 0, 1); g.globalAlpha = (1 - own) ** 2; if (g.globalAlpha > 0.01) { const sh = HX.gone.height / n, up = own * own * 26 * (0.4 + HX_RND[i + 8]); g.drawImage(HX.gone, 0, i * sh, HX.gone.width, sh * (1 - own * 0.7), mid - W / 2 * (1 + own * 0.12), i * 92 / n - up, W * (1 + own * 0.12), 92 / n * (1 - own * 0.7)); } }
+    piece(red, clamp(u * 1.4 - 0.5, 0, 1), 1, 1); piece(pale, 0.3 * clamp(u * 1.4 - 0.5, 0, 1), 1, 1);
+  } else if (k < 0) {                   // on its way: from in front of the pane, faster and faster
+    const u = (T / HX_HIT) ** 2.4, s = 1.75 - 0.75 * u;
+    for (let i = 3; i >= 1; i--) piece(red, 0.1 * u, s + i * 0.09, s + i * 0.09, 0, -(1 - u) * 9);
+    piece(red, 0.25 + 0.75 * u, s, s, 0, -(1 - u) * 9);
+    piece(pale, 0.6 * u, s, s, 0, -(1 - u) * 9);
+  } else {
+    const sx = 1 + ring * 0.11, sy = 1 - ring * 0.16, torn = k < 90 ? (1 - k / 90) ** 2 : 0;
+    if (torn > 0.01) {                  // the tear: three bands of it thrown aside
+      const cuts = [0, 0.2 + HX_RND[q.adv % 11] * 0.1, 0.42, 0.55 + HX_RND[q.adv % 7] * 0.1, 0.78, 1];
+      for (let i = 0; i < 5; i++) { const dx = [0, 7, -9, 5, 0][i] * torn; piece(red, 1, sx, sy, dx, 0, cuts[i], cuts[i + 1]); piece(pale, 0.35 + hot * 0.65, sx, sy, dx, 0, cuts[i], cuts[i + 1]); }
+    } else { piece(red, 1, sx, sy); piece(pale, 0.32 + hot * 0.65, sx, sy); }
+    if (k < 600) {
+      const out = 1 - (1 - clamp(k / 420, 0, 1)) ** 3;
+      g.globalAlpha = Math.max(0, 1 - k / 420) * 0.8; g.strokeStyle = '#ffd4cb'; g.lineWidth = 0.4 + 1.1 * (1 - out);
+      g.beginPath(); g.ellipse(mid, q.base, 6 + 62 * out, (6 + 62 * out) * 0.22, 0, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = hot; g.fillStyle = '#fff4f1'; const fw = W * clamp(0.25 + k / 110, 0, 1); g.fillRect(mid - fw / 2, q.base - 0.7, fw, 1.4);
+      g.fillStyle = '#ffe1da';
+      for (let i = 0; i < 16; i++) {    // sparks
+        const life = 180 + HX_RND[i + 16] * 260, s = k / life;
+        if (s >= 1) continue;
+        const ang = -Math.PI * (0.12 + 0.76 * HX_RND[i]), v = 26 + HX_RND[i + 32] * 34, x = mid + (HX_RND[(i * 3) % 48] - 0.5) * 30 + Math.cos(ang) * v * s, y = q.base + Math.sin(ang) * v * s * 0.9 + 26 * s * s, z = 0.7 + 0.9 * HX_RND[(i * 5) % 48];
+        g.globalAlpha = (1 - s) ** 1.4 * 0.95; g.fillRect(x, y, z, z);
+      }
     }
-  } else { put('#ff6a5f', 0, 1); put('#ffd0c4', 0, 0.35 + 0.5 * e); }
+  }
   g.restore();
-  g.strokeStyle = `rgba(128,140,255,${0.55 + 0.45 * e})`; g.lineWidth = 1;
-  g.beginPath(); g.arc(W / 2, 46, 25 + (1 - Math.min(1, HX.beam)) * 22, 0, Math.PI * 2); g.globalAlpha = HX.beam < 1 ? 1 - HX.beam : 0.35; g.stroke(); g.globalAlpha = 1;
-  if (HX.beam < 1) { const y = 92 * HX.beam, lg = g.createLinearGradient(0, y - 16, 0, y); lg.addColorStop(0, 'rgba(120,132,255,0)'); lg.addColorStop(1, 'rgba(160,170,255,.5)'); g.fillStyle = lg; g.fillRect(0, y - 16, W, 16); g.fillStyle = '#e3e6ff'; g.fillRect(0, y, W, 0.8); }
+  g.globalAlpha = 1;
   g.font = '300 10px Bahnschrift, "Segoe UI", sans-serif'; g.textBaseline = 'alphabetic';
   g.fillStyle = '#ffb3a9'; g.textAlign = 'left'; g.fillText(q.code, 5, 105);
   g.fillStyle = '#ffe3dd'; g.textAlign = 'right'; g.fillText(q.ch ? q.adv : '', W - 10, 105);

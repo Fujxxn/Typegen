@@ -347,7 +347,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `n` | app-select.js:1186 | `if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);` |
 | `[` `]` | app-select.js:1188 | `if (k === '[' \|\| k === ']') return run(() => pselSize(k === ']' ? 1 : -1));` |
 | `{` `}` | app-select.js:1189 | `if (tool === 'sbrush' && (k === '{' \|\| k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.…` |
-| `Escape` | app-text.js:1539 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `Escape` | app-text.js:1549 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:134 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:140 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:149 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
@@ -445,6 +445,6 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `t` | app-stroketf.js:316 | `if (mod && k === 't' && plain) return run(() => {});` |
 | `t` | app-stroketf.js:317 | `} else if (mod && k === 't' && plain && !msIds().length && !currentGroup() && !currentLayer().adjust) {` |
 | `x` `y` `mesh` `_editing` | app-typeholo.js:446 | `const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' : '') + holoTargets().length + '#' + sys…` |
-| `Enter` | app-typeholo.js:621 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
-| `Escape` | app-typeholo.js:685 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
-| `KeyT` | app-typeholo.js:799 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
+| `Enter` | app-typeholo.js:640 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
+| `Escape` | app-typeholo.js:704 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
+| `KeyT` | app-typeholo.js:818 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |

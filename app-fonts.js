@@ -92,12 +92,19 @@ function sysFaceOf(family, style, weight, italic) {
     return d(b) < d(a) ? b : a;
   });
 }
+// While a scrub flies through the fonts nothing is loaded but the face it rests on (sysFaceOnly(face) says which may be;
+// null: any). A font of enormous glyphs is never given to the browser, which would stand still for seconds at every size of
+// it: it is drawn from its outlines (heavyfont.js; e.hv is its id there).
+let sysFaceOnly = null;
 function loadSysFace(e) {
   if (e.state) return e.loading;
+  if (sysFaceOnly && !sysFaceOnly(e)) return undefined;
   e.state = 'loading';
   return (e.loading = (async () => {
     try {
-      const buf = e.data ? await (await e.data.blob()).arrayBuffer() : await (await fontFetch(`/fontfile?rev=${sysFonts.rev}&id=${e.id}`)).arrayBuffer();
+      const buf = await sysFaceBytes(e);
+      if (typeof TGFontFeat !== 'undefined') e.tags = TGFontFeat.tags(buf);
+      if (typeof TGHeavyFont !== 'undefined' && TGHeavyFont.heavy(buf)) { e.hv = TGHeavyFont.add(opentype.parse(buf)); e.tags = []; e.state = 'ready'; sysTokenSoon(); return; }
       const face = new FontFace(e.css, buf, e.v ? { weight: '1 1000' } : {});
       await face.load();
       document.fonts.add(face);
@@ -132,10 +139,10 @@ function sysFeatCss(e, on) {
 }
 // what a face can do: its OpenType feature tags (null until its file has been read; then() is called once it has)
 function sysFaceTags(e, then) {
-  if (!e || (e.z || 0) > 3e7 || typeof TGFontFeat === 'undefined') return [];
+  if (!e || e.state === 'failed' || typeof TGFontFeat === 'undefined') return [];
   if (e.tags) return e.tags;
-  if (!e.tagsWait) e.tagsWait = sysFaceBytes(e).then(b => TGFontFeat.tags(b), () => []).then(t => { e.tags = t; });
-  if (then) e.tagsWait.then(then);
+  const w = loadSysFace(e);             // (its file is read once: the tags come with the face)
+  if (w && then && !e.tagsAsked) { e.tagsAsked = true; w.then(then); }
   return null;
 }
 // the CSS font shorthand for an installed font (the face starts loading; until it has, the stand-in draws)
@@ -143,6 +150,7 @@ function sysFontCss(l, px) {
   const e = sysFaceOf(l.family, l.style, l.weight, l.italic);
   if (!e) return `${l.italic ? 'italic ' : ''}${l.weight} ${px}px Inter, system-ui, sans-serif`;
   loadSysFace(e);
+  if (e.hv) return `${l.italic && !e.i ? 'italic ' : ''}${px}px "TGHV${e.hv}", Inter, sans-serif`;
   return `${l.italic && !e.i ? 'italic ' : ''}${e.v ? l.weight : 'normal'} ${px}px "${l.ot && l.ot.length ? sysFeatCss(e, l.ot) : e.css}", Inter, sans-serif`;
 }
 const fontLabel = fam => fam === 'own' ? (font.name || 'This font') + ' (yours)'
@@ -178,7 +186,7 @@ function openFontPop(owner, get, set) {
       if (!en.isIntersecting) continue;
       io.unobserve(en.target);
       const e = sysFaceOf('sys:' + en.target.dataset.fam, '', 400, false);
-      if (e && (e.z || 0) < 4e6) Promise.resolve(loadSysFace(e)).then(() => { if (e.state === 'ready') en.target.style.fontFamily = `"${e.css}", Inter, sans-serif`; });
+      if (e && (e.z || 0) < 4e6) Promise.resolve(loadSysFace(e)).then(() => { if (e.state === 'ready' && !e.hv) en.target.style.fontFamily = `"${e.css}", Inter, sans-serif`; });
     }
   }, { root: list, rootMargin: '80px' });
   let active = -1, rows = [];

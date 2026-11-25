@@ -89,9 +89,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 153 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
 | `app-select.js` | 1244 | [app-select.md](app-select.md) | Typegen app: pixel selections, as Photoshop's, in design mode. One selection for the whole canvas, on no layer, shown by marching ants, mad… |
+| `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
-| `app-fonts.js` | 230 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 1646 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
+| `app-text.js` | 1656 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 261 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 444 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -143,8 +144,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-cues.js` | 422 | [app-cues.md](app-cues.md) | Typegen app: action highlights in design mode: what is about to happen, what is happening, what just happened. Nothing stays on screen: eac… |
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-psd.js` | 357 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
-| `app-typeholo.js` | 812 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
-| `app-typeholo-look.js` | 251 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
+| `app-typeholo.js` | 831 | [app-typeholo.md](app-typeholo.md) | Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer has, all of them sc… |
+| `app-typeholo-look.js` | 280 | [app-typeholo-look.md](app-typeholo-look.md) | Typegen app: how the Text window (app-typeholo.js) looks: the symbols of its rows, which move with their value, and the pictures of its sta… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -691,18 +692,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-fonts.js
 
-- 14–230  installed fonts  _(217 lines)_
-  - 152–230  the font menu: a button that names the font; pressed, a list to search  _(79 lines)_
+- 14–238  installed fonts  _(225 lines)_
+  - 160–238  the font menu: a button that names the font; pressed, a list to search  _(79 lines)_
 
 ### app-text.js
 
-- 10–1646  text layers  _(1637 lines)_
-  - 905–1061  warped letters: drawn once, laid down in slices  _(157 lines)_
-  - 1062–1180  the background: a panel behind the text  _(119 lines)_
-  - 1181–1259  typing on the canvas  _(79 lines)_
-  - 1260–1443  the caret: where each place between the letters is drawn  _(184 lines)_
-  - 1444–1483  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
-  - 1484–1646  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
+- 10–1656  text layers  _(1647 lines)_
+  - 915–1071  warped letters: drawn once, laid down in slices  _(157 lines)_
+  - 1072–1190  the background: a panel behind the text  _(119 lines)_
+  - 1191–1269  typing on the canvas  _(79 lines)_
+  - 1270–1453  the caret: where each place between the letters is drawn  _(184 lines)_
+  - 1454–1493  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
+  - 1494–1656  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
 
 ### app-colours.js
 
@@ -1115,7 +1116,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-typeholo.js
 
-- 24–812  the Text window (hologram)  _(789 lines)_
+- 24–831  the Text window (hologram)  _(808 lines)_
   - 38–54  what it edits  _(17 lines)_
   - 55–70  colour as hue, saturation, brightness  _(16 lines)_
   - 71–193  fields: a number, a choice, a strip of switches  _(123 lines)_
@@ -1123,20 +1124,20 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 227–348  the panes: the spine (always), the side (a row's finer settings), the stage (while typing)  _(122 lines)_
   - 349–417  rows: built when which fields there are changes, else only their values  _(69 lines)_
   - 418–482  shown, placed, kept in step with the text (asked every paint: placeDynBar is wrapped below)  _(65 lines)_
-  - 483–694  scrubbing  _(212 lines)_
-  - 695–771  motion  _(77 lines)_
-  - 772–787  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
-  - 788–801  typing is heard here  _(14 lines)_
-  - 802–812  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
+  - 483–713  scrubbing  _(231 lines)_
+  - 714–790  motion  _(77 lines)_
+  - 791–806  the line from the caret to the Letter pane, a spark running along it after each key  _(16 lines)_
+  - 807–820  typing is heard here  _(14 lines)_
+  - 821–831  in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text  _(11 lines)_
 
 ### app-typeholo-look.js
 
-- 8–251  the Text window: its look  _(244 lines)_
+- 8–280  the Text window: its look  _(273 lines)_
   - 10–33  symbols: a field's id -> the drawing (18 x 14) for how far along it stands (u, 0..1) and the text  _(24 lines)_
   - 34–49  the font's name in its own letters, and a letter of the text beside it  _(16 lines)_
-  - 50–133  the Letter pane: the letter at the caret, with the lines it stands between  _(84 lines)_
-  - 134–228  the word: a relief that turns, its letters raised out of a field of lines; under it, how it was  _(95 lines)_
-  - 229–251  the sheet behind: a row for each letter of the text: the letter, its code, its width in thousandths of the size  _(23 lines)_
+  - 50–162  the Letter pane: the letter at the caret, with the lines it stands between  _(113 lines)_
+  - 163–257  the word: a relief that turns, its letters raised out of a field of lines; under it, how it was  _(95 lines)_
+  - 258–280  the sheet behind: a row for each letter of the text: the letter, its code, its width in thousandths of the size  _(23 lines)_
 
 ### app-boot.js
 
