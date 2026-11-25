@@ -2296,3 +2296,58 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
   background-size: 100% 100%; }
 .gr-stop { position: absolute; top: 8px; width: 11px; height: 11px; margin-left: -5.5px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); cursor: grab; }
 .gr-stop.on { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ----- Arcade: the Switcher's skin (app-switchskin.js), a game select screen. The card is 720 x 540 of its own px, scaled
+   to fit; the same elements as the plain card, each put in its place ----- */
+#wingHud.sw-arc { display: block; width: 720px; height: 540px; padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: #000; transform-origin: 0 0; box-shadow: 0 0 0 4px #000, 0 18px 50px rgba(0, 0, 0, 0.5); color: #000; font-family: "Segoe UI", Inter, system-ui, sans-serif; }
+#wingHud.sw-arc.pinned { border: 0; box-shadow: 0 0 0 4px #000, 0 0 0 7px #fdf95c, 0 18px 50px rgba(0, 0, 0, 0.5); }
+#wingHud.sw-arc .sw-part, #wingHud.sw-arc .sw-goo { position: absolute; pointer-events: none; }
+#wingHud.sw-arc .sw-bg, #wingHud.sw-arc .sw-back { left: 0; top: 0; width: 720px; height: 540px; display: block; }
+#wingHud.sw-arc canvas.sw-goo { left: 0; top: 0; width: 424px; height: 540px; background: none; border-radius: 0; }
+#wingHud.sw-arc .sw-back, #wingHud.sw-arc .sw-ring { stroke: none; }
+#wingHud.sw-arc .wh-side { position: static; width: auto; }
+#wingHud.sw-arc .wh-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+/* the plate on the hub: the live sample, and the choice's symbol on black */
+#wingHud.sw-arc .sw-plate { left: 10px; top: 217px; width: 236px; height: 108px; z-index: 2; }
+#wingHud.sw-arc .sw-plate::before { content: ""; position: absolute; inset: 0; background: #000; border-radius: 9px; transform: skewX(-6deg); }
+#wingHud.sw-arc .sw-plate i { position: absolute; right: 8px; top: 33px; width: 42px; height: 42px; color: #fff; }
+#wingHud.sw-arc .sw-plate i svg { width: 42px; height: 42px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+#wingHud.sw-arc .wh-side canvas { position: absolute; z-index: 3; left: 14px; top: 222px; width: 176px; height: 98px; background: #fff; border-radius: 6px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+/* the choices: their faces ride on the balls */
+#wingHud.sw-arc .wh-list { position: absolute; inset: 0; z-index: 5; width: auto; max-height: none; overflow: visible; padding: 0; pointer-events: none; display: block; }
+#wingHud.sw-arc .wh-list button, #wingHud.sw-arc .wh-list button.on { position: absolute; left: 0; top: 0; width: 108px; height: 108px; padding: 0; border: 0; border-radius: 50%; background: none; color: #000; pointer-events: auto; transform-origin: 50% 50%; transition: none; }
+#wingHud.sw-arc .wh-list button:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+#wingHud.sw-arc .wh-list svg.sw-face { width: 108px; height: 108px; display: block; overflow: visible; }
+#wingHud.sw-arc .sw-face text { font-family: "Segoe UI Black", "Arial Black", Inter, sans-serif; font-weight: 900; text-anchor: middle; fill: #000; stroke: #d3dad6; stroke-width: 5.5; paint-order: stroke; stroke-linejoin: round; }
+#wingHud.sw-arc .sw-face svg { width: 32px; height: 32px; overflow: visible; }
+#wingHud.sw-arc .sw-face svg.o { color: #d3dad6; }
+#wingHud.sw-arc .sw-face svg.o * { stroke: #d3dad6; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+#wingHud.sw-arc .sw-face svg.i { stroke-width: 2.4; }
+#wingHud.sw-arc .sw-ringbox { left: 0; top: 0; z-index: 4; }
+#wingHud.sw-arc .sw-ring { position: absolute; left: 0; top: 0; overflow: visible; will-change: transform; }
+#wingHud.sw-arc .sw-ring text { font: italic 900 7.5px "Arial Black", "Segoe UI Black", Inter, sans-serif; fill: #000; }
+/* the silver panels, off the right edge */
+#wingHud.sw-arc .sw-title, #wingHud.sw-arc .sw-nm, #wingHud.sw-arc .wh-title.wh-cats { background: #cacfcb; box-shadow: 0 0 0 4px #000, 0 0 0 5.5px #868d89, 0 0 0 11px #000; border-radius: 26px 0 0 26px; }
+#wingHud.sw-arc .sw-title { left: 372px; right: 0; top: 50px; height: 96px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; border-radius: 22px 0 0 22px; color: #000; }
+#wingHud.sw-arc .sw-title > div { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#wingHud.sw-arc .sw-box { flex: none; width: 68px; height: 68px; padding: 11px; border: 5px solid #000; border-radius: 12px; color: #000; }
+#wingHud.sw-arc .sw-type { display: block; }
+#wingHud.sw-arc .sw-nm { left: 434px; right: 0; top: 182px; height: 66px; padding: 11px 0 0 24px; }
+#wingHud.sw-arc .wh-title.wh-cats { position: absolute; z-index: 1; left: 434px; right: 0; top: 274px; height: 66px; margin: 0; padding: 9px 12px 23px 18px; gap: 4px; display: flex; }
+#wingHud.sw-arc .wh-cats button { flex: 0 1 auto; min-width: 0; height: 34px; padding: 0 10px; border: 0; border-radius: 12px; color: #000; font: 900 17px/1 "Segoe UI Black", "Arial Black", Inter, sans-serif; overflow: hidden; text-overflow: ellipsis; }
+#wingHud.sw-arc .wh-cats button:hover { background: rgba(0, 0, 0, 0.12); color: #000; }
+#wingHud.sw-arc .wh-cats button.on { background: #000; color: #fdf95c; font-weight: 900; }
+#wingHud.sw-arc .sw-cap { left: 0; top: 0; z-index: 2; }
+#wingHud.sw-arc .sw-cap b { position: absolute; left: 458px; white-space: nowrap; font: italic 900 9.5px/1 "Arial Black", "Segoe UI Black", Inter, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; color: #000; transform: scaleX(1.42); transform-origin: 0 0; }
+#wingHud.sw-arc .sw-cap .c1 { top: 232px; }
+#wingHud.sw-arc .sw-cap .c2 { top: 325px; }
+/* which of how many, and how to leave */
+#wingHud.sw-arc .wh-keys { position: absolute; left: 424px; width: 276px; top: 364px; height: 44px; padding: 7px 0 0 44px; border-radius: 0 12px 12px 0; background: #000; color: #cacfcb; line-height: 1; }
+#wingHud.sw-arc .wh-keys b { display: block; white-space: nowrap; font: 900 12px/1.2 "Arial Black", "Segoe UI Black", Inter, sans-serif; text-transform: uppercase; transform: scaleX(1.28); transform-origin: 0 0; }
+#wingHud.sw-arc .wh-keys span { display: block; margin-top: 1px; font-size: 11px; line-height: 1.2; color: #9fa6a2; }
+#wingHud.sw-arc .sw-no { left: 382px; top: 350px; width: 72px; height: 72px; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; z-index: 1; }
+/* the foot */
+#wingHud.sw-arc .sw-mark { left: 396px; top: 454px; width: 104px; color: #3f78ab; text-align: center; }
+#wingHud.sw-arc .sw-mark > span { display: inline-block; transform: skewX(-14deg); }
+#wingHud.sw-arc .sw-mark small { display: block; width: 92px; margin: 6px auto 0; border-radius: 6px; background: #3f78ab; color: #01020c; font: 900 9px/13px "Arial Black", "Segoe UI Black", Inter, sans-serif; letter-spacing: 0.08em; }
+#wingHud.sw-arc .wh-side p { position: absolute; left: 506px; top: 438px; width: 202px; height: 96px; margin: 0; display: flex; align-items: center; color: #8fc0ea; font-size: 12px; line-height: 1.32; font-weight: 600; }

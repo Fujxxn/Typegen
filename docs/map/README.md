@@ -12,6 +12,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 
 | File | Lines | Map | What it is |
 |---|---|---|---|
+| `version.js` | 1 | — |  **Generated data; never grep-print it.** |
 | `outline-seeds.js` | 5 | — | Seeds chopped out of the F-055 outline references (both scans) by training-data/seeds/extract2.py. Do not edi… **Generated data; never grep-print it.** |
 | `rib-seeds.js` | 7 | — | Seeds chopped out of the Ribcage loop reference by training-data/ribseeds/extract.py. Do not edit by hand: re… **Generated data; never grep-print it.** |
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
@@ -81,9 +82,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-dock.js` | 689 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 127 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 633 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
-| `app-prefs.js` | 347 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
+| `app-prefs.js` | 348 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 640 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
-| `app-hud.js` | 973 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-hud.js` | 975 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 223 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1239 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 407 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
@@ -594,8 +596,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 6–70  brush locks: Edit > Preferences > Brush locks (locks.js)  _(65 lines)_
   - 71–238  Preferences (Edit > Preferences…, Ctrl K): a modal window with a page list; one page so far, Brush locks  _(168 lines)_
-  - 239–304  Interface: labels as names (the default), icons and names, or icons only  _(66 lines)_
-  - 305–347  brush node editor (nodes-ui.js)  _(43 lines)_
+  - 239–305  Interface: labels as names (the default), icons and names, or icons only  _(67 lines)_
+  - 306–348  brush node editor (nodes-ui.js)  _(43 lines)_
 
 ### app-lettering.js
 
@@ -612,8 +614,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-hud.js
 
   - 6–224  wing blade: icons, animated tooltips, hold-a-key switcher  _(219 lines)_
-  - 225–630  Switcher previews: worked out in idle time, kept between sessions  _(406 lines)_
-  - 631–973  hold B: every brush, each with a picture of what it is for  _(343 lines)_
+  - 225–632  Switcher previews: worked out in idle time, kept between sessions  _(408 lines)_
+  - 633–975  hold B: every brush, each with a picture of what it is for  _(343 lines)_
+
+### app-switchskin.js
+
+- 15–27  the skin setting  _(13 lines)_
+- 28–71  the lettering  _(44 lines)_
+- 72–96  the layout  _(25 lines)_
+- 97–136  the still parts  _(40 lines)_
+- 137–246  the balls: metaballs in WebGL  _(110 lines)_
+- 247–297  motion  _(51 lines)_
+- 298–371  dressing the card (asked by wingHudDraw)  _(74 lines)_
 
 ### app-pvwork.js
 

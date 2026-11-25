@@ -138,7 +138,7 @@ function showWingTip(anchor, o) {
     el.style.top = Math.min(innerHeight - h - 8, $('#brushBar').getBoundingClientRect().bottom + 10) + 'px';
   }
   cancelAnimationFrame(wingTipRaf);
-  const cvs = el.querySelector('canvas'), stamp = {};
+  const cvs = el.querySelector('.wh-side canvas'), stamp = {};
   el._stamp = stamp;
   const t0 = performance.now(), span = ['slider', 'chip'].includes(o.tip.g) ? 2600 : o.tip.g === 'switch' ? 1800 : 2100;
   const loop = now => { if (el.hidden || el._stamp !== stamp) return; try { wingScenePaint(cvs, o.tip, ((now - t0) % span) / span); } catch (err) { /* never break the app */ } wingTipRaf = requestAnimationFrame(loop); };
@@ -498,6 +498,7 @@ function wingHudStep(d) {
 var wingMouse = { x: innerWidth / 2, y: innerHeight / 2 };
 addEventListener('pointermove', e => { wingMouse = { x: e.clientX, y: e.clientY }; }, true);
 const wingHudKeys = h => {
+  const worn = switchSkinKeys(); if (worn) return worn;      // (app-switchskin.js: the Arcade skin)
   const cats = h.cats && h.cats.length > 1;
   return wingHudPinned
     ? 'scroll or <kbd>↑</kbd><kbd>↓</kbd> to switch' + (cats ? '<br><kbd>Shift</kbd> next tab' : '') + '<br><kbd>Esc</kbd> or <kbd>Tab</kbd> to close'
@@ -539,14 +540,15 @@ function wingHudDraw() {
     });
   }
   [...list.children].forEach((bt, i) => { bt.className = i === h.idx ? 'on' : ''; });
+  switchSkinDraw(el, h, fresh);                          // the Arcade skin, when it is on (app-switchskin.js)
   if (fresh) {                                           // placed once, beside the pointer, kept on screen
-    const w = el.offsetWidth, hh = el.offsetHeight;
+    const { width: w, height: hh } = el.getBoundingClientRect();
     el.style.left = (wingMouse.x + 18 + w <= innerWidth - 8 ? wingMouse.x + 18 : Math.max(8, wingMouse.x - 18 - w)) + 'px';
     el.style.top = clamp(wingMouse.y - hh / 2, BAR_H + 8, innerHeight - hh - 8) + 'px';
   }
   const on = list.querySelector('.on');
   if (on) list.scrollTop = clamp(on.offsetTop - list.clientHeight / 2 + on.offsetHeight / 2, 0, list.scrollHeight);
-  const cvs = el.querySelector('canvas'), stamp = {};
+  const cvs = el.querySelector('.wh-side canvas'), stamp = {};
   el._stamp = stamp;
   if (h.preview) {
     if (!h.ready || h.ready(cur[0])) { h.preview(cvs, cur[0]); return; }

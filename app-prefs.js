@@ -277,9 +277,10 @@ function openPrefs(page = 'locks') {
   prefsRender();
 }
 $('#pfRows').addEventListener('scroll', () => { if (pf.items.length) prefsPaint(); }, { passive: true });
-// Skins: the Text window's (app-typeholo.js, loaded later)
-const skinsSync = () => { const b = $('#pfCyber'); if (b && typeof holoSkin === 'string') b.setAttribute('aria-checked', holoSkin === 'cyber' ? 'true' : 'false'); };
+// Skins: the Text window's (app-typeholo.js) and the Switcher's (app-switchskin.js), both loaded later
+const skinsSync = () => { const s = $('#pfArcade'); if (s && typeof swSkinOn === 'boolean') s.setAttribute('aria-checked', swSkinOn ? 'true' : 'false'); const b = $('#pfCyber'); if (b && typeof holoSkin === 'string') b.setAttribute('aria-checked', holoSkin === 'cyber' ? 'true' : 'false'); };
 $('#pfCyber').onclick = () => { setSkin(holoSkin === 'cyber' ? 'glass' : 'cyber'); skinsSync(); };
+$('#pfArcade').onclick = () => { setSwitchSkin(!swSkinOn); skinsSync(); };
 $('#pfSearch').addEventListener('input', e => { pf.q = e.target.value; $('#pfRows').scrollTop = 0; prefsRender(); });
 $$('#pfFilter button').forEach(b => { b.onclick = () => { pf.filter = b.dataset.filter; $$('#pfFilter button').forEach(x => x.classList.toggle('on', x === b)); $('#pfRows').scrollTop = 0; prefsRender(); }; });
 $('#pfUnlockShown').onclick = prefsUnlockShown;

@@ -5971,6 +5971,43 @@
         (res.moves = res.moves || {})[name] = [+(d1 / p0[2]).toFixed(2), +(d2 / p0[2]).toFixed(2)];
       }
       res.ok = true;
+    } else if (scene === 'switchskin') {
+      // the Arcade skin of the Switcher and the Variant Switcher (app-switchskin.js): the same card, keys, wheel and clicks
+      const need = (ok, msg) => { if (!ok) throw new Error('switchskin: ' + msg); };
+      const hud = () => $('#wingHud'), open = shiftKey => key('keydown', { key: 'Tab', shiftKey }), shut = () => { key('keyup', { key: 'Tab' }); if (wingHud) wingHudClose(); };
+      open(false); need(wingHud && !hud().classList.contains('sw-arc'), 'the skin is on under ?regress without being asked for'); shut();
+      setSwitchSkin(true); open(false); await wait(60);
+      need(hud().classList.contains('sw-arc') && $('#wingHud .sw-goo') && $('#wingHud .sw-ring'), 'the skin did not dress the card');
+      const faces = () => $$('#wingHud .wh-list button'), names = faces().map(b => b.getAttribute('aria-label'));
+      need(names.join() === SIGIL_STYLE_LIST.map(x => x[1]).join(), 'the balls are not the styles: ' + names);
+      // every ball answers a click where it is seen, and the card stays inside the window
+      const r = hud().getBoundingClientRect(); need(r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, 'the card is off the window: ' + JSON.stringify(r));
+      for (let i = 0; i < names.length; i++) {
+        const b = faces()[i].getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        need(hit && hit.closest('button') === faces()[i], names[i] + ' cannot be pressed: ' + (hit && (hit.id || hit.className.baseVal || hit.className)));
+        click(faces()[i]); await wait(20);
+        need(T.ui.sigilStyle === SIGIL_STYLE_LIST[i][0] && faces()[i].classList.contains('on'), 'a click on ' + names[i] + ' did not take it');
+      }
+      hud().dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+      need(T.ui.sigilStyle === SIGIL_STYLE_LIST[names.length - 2][0], 'the wheel did not step: ' + T.ui.sigilStyle);
+      const pv = $('#wingHud .wh-side canvas'); need(pv.getContext('2d').getImageData(0, 0, 1, 1).data[3] === 255, 'the live sample is not drawn on the plate');
+      T.ui.sigilStyle = 'blade'; shut(); open(true); await wait(40);      // Shift + Tab: the variations
+      need(wingHud.key === 'sigilvar' && faces().length === 2 && SW.tintTo === 1, 'Shift Tab did not show the variations: ' + wingHud.key + ' ' + faces().length);
+      click($$('#wingHud .wh-cats button')[0]); await wait(20); need(wingHud.key === 'sigil' && faces().length === names.length, 'the Style tab did not go back');
+      shut(); need(hud().hidden, 'letting Tab go did not close it');
+      // more choices than are seen at once: the one in hand is always seen
+      T.ui.nib = 'brush:' + T.font.brushes.find(b => BR.wingNode(b)).id; T.setTool('brush'); open(false); await wait(20);
+      const n = wingHud.list.length; need(n > SW_SEEN, 'the wing list is short');
+      for (let i = 0; i < n; i++) { wingHudStep(1); need(SW.to[wingHud.idx].seen && SW.to.filter(x => x.seen).length === SW_SEEN, 'step ' + i + ': the choice is out of sight'); }
+      shut();
+      // Preferences › Skins › Arcade takes it off and puts it back
+      T.ui.nib = 'brush:cybersigil'; T.setTool('brush');
+      openPrefs('skins'); need($('#pfArcade').getAttribute('aria-checked') === 'true', 'Preferences does not show it on');
+      click($('#pfArcade')); need(!swSkinOn, 'Preferences did not switch it off'); $('#prefsDlg').close();
+      open(false); await wait(30);
+      need(!hud().classList.contains('sw-arc') && !hud().querySelector('.sw-part, .sw-goo') && faces().length === names.length && faces()[0].querySelector('span') && !faces()[0].style.transform, 'the plain card did not come back whole');
+      shut(); setSwitchSkin(true); open(false); await wait(60);
+      res.switchskin = { names, webgl: !!swGoo.gl, card: [Math.round(r.width), Math.round(r.height)] };
     } else if (scene === 'typeholo') {
       // the Text window (app-typeholo.js): slim, a row's finer settings beside it, fields scrubbed / typed / swept, one undo
       // step each, typing answered; and the Character settings it sets (width, caps, rules, baseline…), saved
