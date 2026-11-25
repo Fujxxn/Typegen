@@ -141,25 +141,35 @@ const textCurve = l => { const d = textDyn(l); return d && d !== 'block' && d !=
 const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || textDyn(l) === 'stair' || textDyn(l) === 'warp' || textJit(l) || textMixOn(l) || (l.bw && (l.hyphenate || l.hang || l.spaceBefore || l.spaceAfter)));
 
 // the font you are designing, as a web font ("This font"): built from the glyphs when a text layer asks for it
-let ownFace = null, ownBuilding = false, ownToken = 0;
+// (its glyphs are worked out a few at a time, so the app goes on meanwhile; letters of very many points, as sigils have, are
+// drawn from their outlines instead: heavyfont.js, ownHv. Not while a scrub flies past it: sysFaceOnly, app-fonts.js)
+let ownFace = null, ownBuilding = false, ownToken = 0, ownHv = 0;
+const OWN_HEAVY = 1200;                 // commands a letter, on average
 function ensureOwnFont() {
-  if (ownBuilding || (ownFace && !ownFontDirty)) return;
+  if (ownBuilding || (ownFace && !ownFontDirty) || (sysFaceOnly && !sysFaceOnly('own'))) return;
   ownBuilding = true;
   setTimeout(async () => {
     try {
+      ownFontDirty = false;             // (a glyph changed from here on: built again after)
+      let t = performance.now();
+      for (const cp of Object.keys(font.glyphs)) { if (font.glyphs[cp] && !isEmpty(font.glyphs[cp])) gpath(+cp); if (performance.now() - t > 12) { await new Promise(r => setTimeout(r)); t = performance.now(); } }
       const { otf, count } = buildOpenType();
       if (!count) throw new Error('no glyphs');
-      const face = new FontFace('TG Own', otf.toArrayBuffer());
-      await face.load();
-      if (ownFace) document.fonts.delete(ownFace);
-      document.fonts.add(face);
-      ownFace = face; ownFontDirty = false; ownToken++;
-    } catch (e) { ownFontDirty = false; ownToken++; }
+      let cmds = 0;
+      for (let i = 0; i < otf.glyphs.length; i++) cmds += otf.glyphs.get(i).path.commands.length;
+      const big = typeof TGHeavyFont !== 'undefined' && cmds / count > OWN_HEAVY, face = big ? null : new FontFace('TG Own', otf.toArrayBuffer());
+      if (face) await face.load();
+      if (ownFace && ownFace.family) document.fonts.delete(ownFace);
+      if (ownHv) TGHeavyFont.drop(ownHv);
+      ownHv = big ? TGHeavyFont.add(otf) : 0;
+      if (face) document.fonts.add(face);
+      ownFace = face || {}; ownToken++;
+    } catch (e) { ownToken++; }
     ownBuilding = false;
     draw(); layersSoon();
   }, 300);
 }
-const familyCss = l => l.family === 'own' ? '"TG Own", Inter, sans-serif' : l.family;
+const familyCss = l => l.family === 'own' ? `"${ownHv ? 'TGHV' + ownHv : 'TG Own'}", Inter, sans-serif` : l.family;
 const textFont = (l, px) => isSysFont(l.family) ? sysFontCss(l, px) : `${l.italic ? 'italic ' : ''}${l.weight} ${px}px ${familyCss(l)}`;
 
 // the styles a text layer's font offers, for one menu: an installed family's own faces (a variable face adds the

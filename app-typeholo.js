@@ -490,10 +490,28 @@ function hxGo(f, el, v) {               // set a field to v (a choice: to its pl
   q = f.kind === 'num' ? +(Math.round(q / f.step) * f.step).toFixed(3) : Math.round(q);
   q = clamp(q, lo, hi);
   if (q === hxAt(f, t)) return false;
+  hxFontFly(f);
   if (f.own) { f.set(t, q); holoSync(true); } else { const opt = f.kind === 'num' ? q : f.opts(t)[q][0]; holoSet(x => f.set(x, opt)); }
   hxTick(clamp((q - lo) / (((f.soft || hi) - lo) || 1), 0, 1));
   hxStep(el);
   return true;
+}
+// Scrubbing the font: the names fly past and no font is loaded until it rests (110 ms) or is let go. Loading each one flown
+// past meant hundreds of files read and handed to the browser behind the scrub, and everything waiting on them.
+let hxFontRest = 0;
+function hxFontFly(f) {
+  if (!f.font) return;
+  sysFaceOnly = () => false;
+  clearTimeout(hxFontRest);
+  hxFontRest = setTimeout(hxFontLand, 110);
+}
+function hxFontLand() {
+  if (!hxFontRest) return;
+  clearTimeout(hxFontRest); hxFontRest = 0;
+  const t = holoT(), e = hxFace(t);
+  sysFaceOnly = holoScrub ? x => x === e || (x === 'own' && t.family === 'own') : null;
+  if (e) loadSysFace(e);
+  draw(); holoSync(true);
 }
 hxRig.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
@@ -527,6 +545,7 @@ function hxScrubDown(e, el) {
     if (document.pointerLockElement) document.exitPointerLock();
     el.classList.remove('scrub'); document.body.classList.remove('hx-scrubbing');
     holoScrub = null;
+    if (f.font) { if (hxFontRest) hxFontLand(); sysFaceOnly = null; }
     if (s.moved) { if (!f.own) holoEnd(); }
     else if (ev.type === 'pointerup' && s.value) { if (f.kind === 'num') hxType(el, f); else hxList(el, f); }
   };
@@ -718,11 +737,11 @@ function holoTyped(kind, ch) {
   if (!holoOpen || !hxCyber()) return;
   hxKeySound(kind, ch);
   HX.link = 1;
-  if (kind === 'del') { HX.cut = 1; HX.heat = Math.min(1, HX.heat + 0.06); }
+  if (kind === 'del') { HX.cut = 1; HX.gone = document.createElement('canvas'); HX.gone.width = hxMask.width; HX.gone.height = hxMask.height; HX.gone.getContext('2d').drawImage(hxTint('#ff8a7e'), 0, 0); HX.heat = Math.min(1, HX.heat + 0.06); }
   else { HX.flash = 1; HX.heat = Math.min(1, HX.heat + 0.14); }
   hxStageSync(true);
   HX.roll += kind === 'del' ? -1 : 1; HX.beam = 0; HX.pop = kind === 'del' ? 0.8 : 0.55; HX.vpop = 9;
-  if (!hxStill()) for (const p of hxPanes.values()) p.wait.push({ t: performance.now() + p.dist * 38, v: (kind === 'enter' ? 30 : kind === 'space' ? 13 : 18) * (kind === 'del' ? -0.7 : 1) * (p.id === 'letter' ? 1.5 : p.id === 'spine' ? 0.5 : 1 - p.dist * 0.14) });
+  if (!hxStill()) for (const p of hxPanes.values()) p.wait.push({ t: performance.now() + (kind === 'del' ? 0 : HX_HIT) + p.dist * 38, v: (kind === 'enter' ? 30 : kind === 'space' ? 13 : 18) * (kind === 'del' ? -0.7 : 1) * (p.id === 'letter' ? 1.5 : p.id === 'spine' ? 0.5 : 1 - p.dist * 0.14) });
   hxWake();
 }
 function hxWake() { if (!HX.raf && holoOpen) { HX.last = performance.now(); HX.raf = requestAnimationFrame(hxFrame); } }
@@ -734,7 +753,7 @@ function hxFrame(now) {
   HX.last = now;
   let busy = false;
   const fall = (k, secs) => { HX[k] *= Math.exp(-dt / secs); if (HX[k] < 0.004) HX[k] = 0; else busy = true; };
-  fall('heat', 1.1); fall('flash', 0.16); fall('cut', 0.2); fall('link', 0.5);
+  fall('heat', 1.1); fall('flash', 0.16); fall('cut', 0.35); fall('link', 0.5);
   if (HX.beam < 1) { HX.beam = Math.min(1, HX.beam + dt / 0.6); busy = true; }
   HX.vpop += ((1 - HX.pop) * 420 - HX.vpop * 22) * dt; HX.pop += HX.vpop * dt;
   if (Math.abs(1 - HX.pop) > 0.002 || Math.abs(HX.vpop) > 0.02) busy = true; else { HX.pop = 1; HX.vpop = 0; }

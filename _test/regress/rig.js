@@ -5662,6 +5662,44 @@
       need(!$('.panel.maxed'), 'Shift \\ again did not put the window back');
       res.pie = names; res.ok = true;
       done();
+    } else if (scene === 'heavyfont') {
+      // fonts with enormous glyphs (heavyfont.js): an installed one is drawn from its outlines, at any size, with nothing
+      // standing still; a scrub through the fonts loads none of those it flies past; a sigil font as This font
+      const need = (ok, msg) => { if (!ok) throw new Error('heavyfont: ' + msg); };
+      const teeth = n => { const p = new opentype.Path(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, q = 300 + (i % 2) * 9, x = Math.round(400 + Math.cos(a) * q), y = Math.round(350 + Math.sin(a) * q); if (i) p.lineTo(x, y); else p.moveTo(x, y); } p.close(); return p; };
+      const make = (n, chars) => new opentype.Font({ familyName: 'T', styleName: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, glyphs: [new opentype.Glyph({ name: '.notdef', unicode: 0, advanceWidth: 500, path: new opentype.Path() }), ...[...chars].map(ch => new opentype.Glyph({ name: 'g' + ch, unicode: ch.charCodeAt(0), advanceWidth: 800, path: teeth(n) }))] }).toArrayBuffer();
+      let read = 0;
+      const put = (name, buf) => { sysFonts.fams.set(name, [{ f: name, s: 'Regular', w: 400, i: 0, v: 0, z: buf.byteLength, id: name, css: 'TGT' + name.replace(/ /g, ''), state: '', data: { blob: async () => { read++; return new Blob([buf]); } } }]); sysFonts.names.push(name); };
+      const small = make(12, 'ABCDEFGH');
+      put('Giant', make(9000, 'ABCDEFGH')); for (let i = 0; i < 30; i++) put('Plain ' + i, small);
+      sysFonts.seen = true;
+      const l = T.newTextLayer('ABC', 2, 2); l.family = 'Arial, Helvetica, sans-serif'; T.insertLayer(l); T.selectLayer(l.id); T.setTool('move');
+      HOLO.on = true; holoSync(true);
+      let worst = 0, last = performance.now(), stop = false;
+      (async () => { while (!stop) { await wait(4); const t = performance.now(); worst = Math.max(worst, t - last); last = t; } })();
+      l.family = 'sys:Giant'; T.refresh(); await wait(500);
+      const e = sysFonts.fams.get('Giant')[0];
+      need(e.hv && e.state === 'ready', 'a font of enormous glyphs is given to the browser: ' + e.state + ' ' + e.hv);
+      need(Math.abs(T.textLayout(l).w - 3 * 0.8 * l.size) < 0.05 * l.size, 'its width: ' + T.textLayout(l).w / l.size);
+      worst = 0;
+      for (let k = 0; k < 8; k++) { l.size = 1.5 + k * 0.6; T.refresh(); await wait(10); }
+      need(worst < 400, 'the app stood still for ' + Math.round(worst) + ' ms while it was resized'); res.resize = Math.round(worst);
+      const c = document.createElement('canvas'), g = c.getContext('2d'), ink = (font, t) => { c.width = 300; c.height = 120; g.font = font; g.textBaseline = 'alphabetic'; g.fillText(t, 10, 90); const d = g.getImageData(0, 0, 300, 120).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i]; return s; };
+      need(ink('80px TGHV' + e.hv + ', Arial', 'A') > 100000, 'nothing is drawn');
+      need(Math.abs(ink('80px TGHV' + e.hv + ', Arial', 'Z') - ink('80px Arial', 'Z')) < 2000, 'a letter it does not have is not the next font\'s');
+      { c.width = 300; g.font = '80px TGHV' + e.hv; g.textBaseline = 'top'; const t = g.measureText('A'); g.textBaseline = 'alphabetic'; const b = g.measureText('A'); need(b.actualBoundingBoxAscent > t.actualBoundingBoxAscent + 40 && Math.abs(b.width - 64) < 1, 'measured: ' + [t.actualBoundingBoxAscent, b.actualBoundingBoxAscent, b.width]); }
+      // flown past: nothing read; rested on: that one
+      const el = document.querySelector('#holo .hx-f[data-f="font"]'), f = hxFieldEls.get(el), list = hxFonts(), i0 = list.indexOf('sys:Plain 0'); read = 0;
+      for (let i = 0; i < 25; i++) { hxGo(f, el, i0 + i); await wait(8); }
+      need(read === 0, read + ' fonts read while scrubbing past them');
+      await wait(350); need(read === 1 && sysFonts.fams.get('Plain 24')[0].state === 'ready' && !sysFaceOnly, 'the font rested on was not loaded: ' + read);
+      // a sigil-like font of one's own: built with nothing standing still, drawn from its outlines
+      for (const ch of 'ABC') { const G1 = T.font.glyphs[ch.charCodeAt(0)] = newGlyph(12); const cmds = []; for (let i = 0; i < 2000; i++) { const a = i / 2000 * Math.PI * 2, q = 4 + (i % 2) * 0.3; cmds.push({ x: 4 + Math.cos(a) * q * 0.8, y: -5 + Math.sin(a) * q, hi: null, ho: null }); } G1.paths = cleanPaths([{ nodes: cmds, closed: true, fill: true }]); }
+      { const t = performance.now(); gpath(65); res.glyphMs = Math.round(performance.now() - t); const t2 = performance.now(); buildOpenType(); res.buildMs = Math.round(performance.now() - t2); } await wait(20);
+      worst = 0; l.family = 'own'; ownFontDirty = true; T.refresh(); for (let i = 0; i < 100 && (ownBuilding || !ownFace); i++) await wait(30);
+      { const t = performance.now(); for (let k = 0; k < 5; k++) { l.size = 1.5 + k * 0.6; draw(); } res.own = { hv: ownHv, draws: Math.round(performance.now() - t) }; }
+      need(ownHv && res.buildMs < 300 && res.own.draws < 400, 'a font of the user with letters of very many points: ' + JSON.stringify(res));
+      stop = true; res.ok = true;
     } else if (scene === 'textspace') {
       // a space typed at the end is seen: the caret goes on, in point text, in a box, scattered, on a curve, centred
       const need = (ok, msg) => { if (!ok) throw new Error('textspace: ' + msg); };
