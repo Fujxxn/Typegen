@@ -10,6 +10,7 @@
    It answers typing: each letter pops (a soft sound, HOLO.vol), knocks the rows from the top down, and a stage projects
    beside it while the typing goes on: the letter, the text as it is and was, a sheet of its letters. Everything shown is
    read from the text.
+     colours      hxColour (three fields) and hxArea (the area and the hues under it)
      settings     HT_GROUPS: a row (main) and what it hides (rows), made of num / pick / flags (one entry is one field)
      motion       HX: springs per pane and row, energy of the last keys; one frame loop that stops when all is at rest
      pictures     hxLetter, hxScans, hxSheet: canvases
@@ -68,7 +69,10 @@ const hxPx = (id, label, title, key, min, max, o = {}) => hxNum(id, label, title
 const hxPct = (id, label, title, key, min, max, def = 0, o = {}) => hxNum(id, label, title, min, max, 1, t => Math.round((t[key] == null ? def / 100 : t[key]) * 100), (t, v) => hxPut(t, key, v / 100, def / 100), { def, unit: '%', ...o });
 const hxFlag = (id, name, key, show) => ({ id, name, show, get: t => !!t[key], set: (t, v) => hxPut(t, key, v, false) });
 const hxIcon = k => `<svg viewBox="0 0 16 16">${PI[k] || DYN_ICONS[k] || ''}</svg>`;
-const hxColour = (key, get, put) => ['Hue', 'Sat', 'Bright'].map((n, i) => hxNum(key + n, n, n === 'Sat' ? 'Colour: saturation' : n === 'Hue' ? 'Colour: hue' : 'Colour: brightness', 0, i ? 100 : 360, 1, t => hexHsb(get(t))[i], (t, v) => { const c = hexHsb(get(t)).slice(); c[i] = v; put(t, hsbHex(c[0] % 360.001, c[1], c[2])); }, { unit: i ? '%' : '°', px: i ? 2 : 1, def: i === 2 ? 7 : 0 }));
+// a colour: its hue, saturation, brightness (def: the colour a double-click puts back)
+const hxColour = (key, get, put, def = '#111111') => ['Hue', 'Sat', 'Bright'].map((n, i) => hxNum(key + n, n, n === 'Sat' ? 'Colour: saturation' : n === 'Hue' ? 'Colour: hue' : 'Colour: brightness', 0, i ? 100 : 360, 1, t => hexHsb(get(t))[i], (t, v) => { const c = hexHsb(get(t)).slice(); c[i] = v; put(t, hsbHex(c[0] % 360.001, c[1], c[2])); }, { unit: i ? '%' : '°', px: i ? 2 : 1, def: hexHsb(def)[i] }));
+// a colour area: saturation across, brightness up, at the colour's hue; under it the hues
+const hxArea = (key, get, put) => ({ kind: 'area', id: key + 'Area', title: 'Colour area: saturation across, brightness up', get: t => hexHsb(get(t)), set: (t, c) => put(t, hsbHex(...c)) });
 const hxBg = t => ({ ...TEXT_BG_DEF, ...t.bg });
 const hxBgSet = (t, k, v) => { t.bg = { ...TEXT_BG_DEF, on: true, ...t.bg, [k]: v }; };
 const hxDyn = t => (t === TEXT_DEF ? '' : textDyn(t) || '');
@@ -130,7 +134,7 @@ const HT_GROUPS = [
     hxFlow(t) ? [hxPx('inl', 'Left', 'Indent left', 'indentL', 0, 60000, { soft: 300 }), hxPx('inr', 'Right', 'Indent right', 'indentR', 0, 60000, { soft: 300 })] : null,
     hxFlow(t) ? [hxPx('inf', 'First line', 'Indent of the first line (below 0: a hanging indent)', 'indentFirst', -60000, 60000, { soft: 300 })] : null,
   ] },
-  { id: 'colour', title: 'Colour', main: () => ({ ...HT_COLOUR[0], swatch: 1 }), rows: () => [[HT_COLOUR[1]], [HT_COLOUR[2]]] },
+  { id: 'colour', title: 'Colour', main: () => ({ ...HT_COLOUR[0], swatch: 1 }), rows: () => [[HT_AREA], [HT_COLOUR[1], HT_COLOUR[2]]] },
   { id: 'shape', title: 'Shape', layer: 1, main: () => hxPick('shape', 'Shape', 'Shape: how the text fills its box', () => TEXT_SHAPES.map(([v, n]) => [v, n.replace(' (one size)', '')]), q => hxDyn(q), (q, v) => textSetShape(q, v), { def: '' }), rows: t => {
     const d = hxDyn(t), out = [];
     if (d === 'warp') out.push([hxPick('warp', 'Outline', 'The outline the letters fill', () => TEXT_WARPS, q => q.warp || 'lens', (q, v) => hxPut(q, 'warp', v, 'lens'), { def: 'lens' })], [hxPct('wamt', 'Amount', 'How far the outline departs from the box', 'warpAmt', 5, 100, 80)]);
@@ -162,16 +166,17 @@ const HT_GROUPS = [
   { id: 'panel', title: 'Background', layer: 1, main: () => hxPick('bgarea', 'Panel', 'A panel behind the text: what it covers', () => [['', 'Off'], ['box', 'Box'], ['text', 'Text'], ['lines', 'Lines']], q => (q.bg && q.bg.on ? hxBg(q).area : ''), (q, v) => { if (!v) { if (q.bg) hxBgSet(q, 'on', false); } else { hxBgSet(q, 'on', true); hxBgSet(q, 'area', v); } }, { def: '' }), rows: t => {
     if (!t.bg || !t.bg.on) return [];
     const u = (id, label, title, k, min, max) => hxNum(id, label, title, min, max, 1, q => Math.round(hxBg(q)[k] * Z100), (q, v) => hxBgSet(q, k, v / Z100), { unit: 'px', def: Math.round(TEXT_BG_DEF[k] * Z100) });
-    const c = hxColour('bg', q => hxBg(q).color, (q, v) => hxBgSet(q, 'color', v));
+    const get = q => hxBg(q).color, put = (q, v) => hxBgSet(q, 'color', v), c = hxColour('bg', get, put, TEXT_BG_DEF.color);
     return [[hxPick('bgshape', 'Form', 'Its form', () => TEXT_BG_SHAPES, q => hxBg(q).shape, (q, v) => hxBgSet(q, 'shape', v), { def: 'rect' })],
       ['slant', 'burst'].includes(hxBg(t).shape) ? [hxNum('bgamt', 'Amount', 'How slanted, how spiky', 0, 100, 1, q => Math.round(hxBg(q).amt * 100), (q, v) => hxBgSet(q, 'amt', v / 100), { unit: '%', def: 50 })] : null,
-      [c[0], c[1]], [c[2], hxNum('bgo', 'Alpha', 'Opacity', 0, 100, 1, q => Math.round(hxBg(q).opacity * 100), (q, v) => hxBgSet(q, 'opacity', v / 100), { unit: '%', def: 100 })],
+      [hxArea('bg', get, put)], [c[0], c[1]], [c[2], hxNum('bgo', 'Alpha', 'Opacity', 0, 100, 1, q => Math.round(hxBg(q).opacity * 100), (q, v) => hxBgSet(q, 'opacity', v / 100), { unit: '%', def: 100 })],
       [u('bgpx', 'Pad X', 'Room left and right', 'padX', -100, 600), u('bgpy', 'Pad Y', 'Room above and below', 'padY', -100, 600)],
       [u('bgr', 'Round', 'Corner rounding', 'radius', 0, 300), u('bgl', 'Line', 'Outline', 'line', 0, 100)],
       [u('bgdx', 'Drop X', 'Offset shadow across', 'dropX', -200, 200), u('bgdy', 'Drop Y', 'Offset shadow down', 'dropY', -200, 200)]];
   } },
 ];
 const hxAlign = ([v, icon, title]) => ({ id: v, name: hxIcon(icon), title, get: q => (q.align || 'left') === v, set: q => { q.align = v; } });
+const HT_AREA = hxArea('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 const HT_COLOUR = hxColour('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 // the window's own values (not part of the drawing), hidden behind its name
 const HT_OWN = { id: 'own', title: 'This window', rows: () => [[hxNum('hk', 'Size', 'Size of this window', 70, 160, 1, () => Math.round(HOLO.k * 100), (t, v) => { HOLO.k = v / 100; holoPlace(); holoSave(); }, { unit: '%', def: 100, own: 1 })],
@@ -314,6 +319,12 @@ function hxSideAt() {
 const hxFieldEls = new Map();           // element -> field
 const hxShown = (f, t) => { const v = f.get(t); if (f.kind === 'pick') { const o = (f.opts(t) || []).find(([k]) => k === v); return o ? o[1] : f.font ? fontLabel(v) : String(v); } return (Number.isInteger(v) ? v : +(+v).toFixed(2)) + (f.unit || ''); };
 function hxFieldEl(f) {
+  if (f.kind === 'area') {
+    const pad = mk('div', { className: 'hx-pad', tabIndex: 0 }, mk('i', { className: 'hx-dot' })), hue = mk('div', { className: 'hx-hue', tabIndex: 0 }, mk('i', { className: 'hx-dot' })), el = mk('div', { className: 'hx-area' }, pad, hue);
+    pad.setAttribute('role', 'slider'); pad.setAttribute('aria-label', f.title); hue.setAttribute('role', 'slider'); hue.setAttribute('aria-label', 'Colour: hue'); hue.setAttribute('aria-valuemin', 0); hue.setAttribute('aria-valuemax', 360); pad.setAttribute('aria-valuemin', 0); pad.setAttribute('aria-valuemax', 100);
+    hxFieldEls.set(el, f);
+    return el;
+  }
   if (f.kind === 'flags') {
     const el = mk('div', { className: 'hx-flags' + (f.chips ? ' chips' : ''), title: f.title });
     el.setAttribute('role', f.radio ? 'radiogroup' : 'group'); el.setAttribute('aria-label', f.title);
@@ -333,6 +344,12 @@ function hxFieldEl(f) {
   return el;
 }
 function hxFieldSync(el, f, t) {
+  if (f.kind === 'area') {
+    const [h, s, b] = f.get(t), [pad, hue] = el.children;
+    el.style.setProperty('--h', h); el.style.setProperty('--s', s / 100); el.style.setProperty('--b', b / 100); el.style.setProperty('--c', hsbHex(h, s, b));
+    pad.setAttribute('aria-valuenow', s); pad.setAttribute('aria-valuetext', `saturation ${s}%, brightness ${b}%`); hue.setAttribute('aria-valuenow', h); hue.setAttribute('aria-valuetext', h + '°');
+    return;
+  }
   if (f.kind === 'flags') {
     [...el.children].forEach((b, i) => { const on = !!f.list[i].get(t); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     return;
@@ -355,7 +372,7 @@ function hxRowsInto(p, rows, t) {
     p.sig = sig;
     for (const el of p.list || []) hxFieldEls.delete(el);
     p.host.replaceChildren(...rows.map(r => mk('div', { className: 'hx-row' }, ...r.map(hxFieldEl))));
-    p.list = [...p.host.querySelectorAll('.hx-f, .hx-flags')];
+    p.list = [...p.host.querySelectorAll('.hx-f, .hx-flags, .hx-area')];
   }
   const fs = rows.flat();
   p.list.forEach((el, i) => { hxFieldEls.set(el, fs[i]); hxFieldSync(el, fs[i], t); });
@@ -447,6 +464,7 @@ hxRig.addEventListener('pointerdown', e => {
   if (!e.target.closest('.hx-x')) e.preventDefault();      // (a press never takes the keys from the text being typed)
   const fl = e.target.closest('.hx-flags'), el = e.target.closest('.hx-f');
   if (fl) return hxSweep(e, fl);
+  if (e.target.closest('.hx-area')) return hxAreaDown(e);
   if (el) return hxScrubDown(e, el);
   if (e.target.closest('.hx-x')) return;
   if (e.target.closest('.hx-name')) hxMoveDown(e);
@@ -476,6 +494,34 @@ function hxScrubDown(e, el) {
   };
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
 }
+// the colour area: pressed, the colour is the one there; dragged, it follows (Shift: one way only, Alt: a tenth)
+function hxAreaSet(f, el, c) {
+  const [h, s, b] = f.get(holoT()), q = [Math.round(clamp(c[0], 0, 360)), Math.round(clamp(c[1], 0, 100)), Math.round(clamp(c[2], 0, 100))];
+  if (q[0] === h && q[1] === s && q[2] === b) return;
+  holoSet(t => f.set(t, q));
+  hxTick(q[2] / 100); hxStep(el);
+}
+function hxAreaDown(e) {
+  const el = e.target.closest('.hx-area'), f = hxFieldEls.get(el), hue = !!e.target.closest('.hx-hue'), box = (hue ? el.children[1] : el.children[0]).getBoundingClientRect();
+  if (!f) return;
+  hxListClose();
+  let [h, s, b] = f.get(holoT()), x = e.clientX, y = e.clientY, axis = '', ax = 0, ay = 0;
+  const at = ev => { if (hue) h = (ev.clientX - box.left) / box.width * 360; else { if (axis !== 'y') s = (ev.clientX - box.left) / box.width * 100; if (axis !== 'x') b = 100 - (ev.clientY - box.top) / box.height * 100; } };
+  const hold = () => { h = clamp(h, 0, 360); s = clamp(s, 0, 100); b = clamp(b, 0, 100); hxAreaSet(f, el, [h, s, b]); };
+  holoScrub = { f, el, moved: true };
+  holoStart(); el.classList.add('scrub');
+  if (!e.altKey) at(e);
+  hold();
+  const move = ev => {
+    const dx = ev.clientX - x, dy = ev.clientY - y;
+    x = ev.clientX; y = ev.clientY; ax += Math.abs(dx); ay += Math.abs(dy);
+    if (!ev.shiftKey) { axis = ''; ax = ay = 0; } else if (!axis && ax + ay > 4) axis = ax >= ay ? 'x' : 'y';
+    if (ev.altKey) { if (hue) h += dx / box.width * 36; else { if (axis !== 'y') s += dx / box.width * 10; if (axis !== 'x') b -= dy / box.height * 10; } } else at(ev);
+    hold();
+  };
+  const up = () => { removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); holoScrub = null; el.classList.remove('scrub'); holoEnd(); };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+}
 // a strip of switches: the one pressed is turned, and those the pointer passes over follow it (one of them only: it follows the pointer)
 function hxSweep(e, el) {
   const f = hxFieldEls.get(el), first = e.target.closest('.hx-flag');
@@ -496,8 +542,17 @@ function hxSweep(e, el) {
   put(first);
 }
 hxRig.addEventListener('wheel', e => {
-  const el = e.target.closest('.hx-f'), f = el && hxFieldEls.get(el);
+  const el = e.target.closest('.hx-f'), f = el && hxFieldEls.get(el), hu = e.target.closest('.hx-hue');
   e.preventDefault(); e.stopPropagation();
+  if (hu) {                             // (the hues: a wheel turns them)
+    const af = hxFieldEls.get(hu.parentNode), c = af.get(holoT()).slice();
+    if (!holoBurst) holoStart();
+    clearTimeout(holoBurst);
+    c[0] = (c[0] + (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1) * (e.shiftKey ? 10 : 2) + 360) % 360;
+    hxAreaSet(af, hu.parentNode, c);
+    holoBurst = setTimeout(holoEnd, 450);
+    return;
+  }
   if (!f || f.off) return;
   if (!f.own && !holoBurst) holoStart();
   clearTimeout(holoBurst);
@@ -505,6 +560,17 @@ hxRig.addEventListener('wheel', e => {
   if (!f.own) holoBurst = setTimeout(holoEnd, 450);
 }, { passive: false });
 hxRig.addEventListener('keydown', e => {
+  const ar = e.target.closest && e.target.closest('.hx-area'), af = ar && hxFieldEls.get(ar), ad = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (af && ad && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault(); e.stopPropagation();
+    if (!holoBurst) holoStart();
+    clearTimeout(holoBurst);
+    const c = af.get(holoT()).slice(), k = e.shiftKey ? 10 : 1;
+    if (e.target.classList.contains('hx-hue')) c[0] += (ad[0] + ad[1]) * k; else { c[1] += ad[0] * k; c[2] += ad[1] * k; }
+    hxAreaSet(af, ar, c);
+    holoBurst = setTimeout(holoEnd, 450);
+    return;
+  }
   const el = e.target.closest && e.target.closest('.hx-f'), f = el === e.target && hxFieldEls.get(el);
   if (!f || f.off || e.ctrlKey || e.metaKey) return;
   const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];

@@ -5692,6 +5692,18 @@
       T.refresh();
       const o = JSON.parse(T.serialize()).design.layers.find(q => q.id === l.id);
       need(o.vs === 1.5 && o.caps === 'all' && o.under && o.strike && o.fauxB && o.script === 'super' && o.nokern && o.noliga && o.ot[0] === 'ss01' && o.shift > 0, 'not saved: ' + JSON.stringify(o));
+      // the colour area: the text's, and the panel's; one undo step a drag
+      for (const [g, key, get] of [['colour', 'ink', () => L().color], ['panel', 'bg', () => L().bg.color]]) {
+        if (g === 'panel') holoOnce(q => hxBgSet(q, 'on', true));
+        holoOnce(q => { if (g === 'panel') hxBgSet(q, 'color', '#ff0000'); else q.color = '#ff0000'; });
+        await open(g);
+        const pad = document.querySelector('#holo .hx-pad'), hue = document.querySelector('#holo .hx-hue'); need(pad && hue, g + ': no colour area');
+        const b = pad.getBoundingClientRect(), hb = hue.getBoundingClientRect(); n = steps();
+        P('pointerdown', pad, b.left + b.width * 0.2, b.top + b.height * 0.9); P('pointermove', window, b.left + b.width * 0.5, b.top + b.height * 0.5); P('pointerup', window, b.left + b.width * 0.5, b.top + b.height * 0.5);
+        const c = hexHsb(get()); need(Math.abs(c[0]) <= 1 && Math.abs(c[1] - 50) <= 2 && Math.abs(c[2] - 50) <= 2 && steps() === n + 1, g + ': colour area ' + c + ', steps ' + (steps() - n));
+        P('pointerdown', hue, hb.left + hb.width * 0.5, hb.top + 4); P('pointerup', window, hb.left + hb.width * 0.5, hb.top + 4); need(Math.abs(hexHsb(get())[0] - 180) <= 3, g + ': hues ' + hexHsb(get()));
+        pad.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true })); need(Math.abs(hexHsb(get())[1] - 60) <= 2, g + ': arrow keys'); await wait(600);
+      }
       // every group opens, and everything in it is a field
       let fields = 0; const seen = new Set();
       holoOnce(q => { q.echoN = 2; textSetShape(q, 'block'); hxBgSet(q, 'on', true); });
