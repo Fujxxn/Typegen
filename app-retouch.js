@@ -155,8 +155,16 @@ function rtStart(l, mode) {
   const work = rtCanvas(p.W, p.H);
   rtCtx(work).drawImage(p.img, 0, 0);
   const k = Math.min(1, 1024 / Math.max(p.W, p.H));
-  RT = { layer: l, mode, W: p.W, H: p.H, img: p.img, work, paint: rtCanvas(p.W * k, p.H * k), size: 20, hard: 0.35, aligned: true, src: null, offset: null, undo: [], edits: 0, busy: false };
+  RT = { layer: l, mode, W: p.W, H: p.H, img: p.img, work, paint: rtCanvas(p.W * k, p.H * k), size: rtSize, hard: 0.35, aligned: true, src: null, offset: null, undo: [], edits: 0, busy: false };
   rtBar(); draw();
+}
+// the brush's size (its radius on screen): [ ] and Alt + scroll (sizeWheel, app-select.js). Before a picture is pressed:
+// the size the next step starts with
+let rtSize = 20;
+function rtResize(d) {
+  const r = clamp((RT ? RT.size : rtSize) * Math.pow(1.12, d), 2, 300);
+  if (RT) RT.size = r; else rtSize = r;
+  draw(); sizeSaid(r * 2);
 }
 function rtBar() {
   const st = RT;
@@ -171,11 +179,11 @@ function rtBar() {
   if (st.mode === 'scale') return scaleBar(st, btn);
   const painted = rtPainted(st);
   const tip = st.busy ? 'Working…'
-    : st.mode === 'stamp' ? (st.src ? 'Paint to copy · Alt+click: copy from elsewhere · [ ] size' : 'Alt+click where to copy from')
+    : st.mode === 'stamp' ? (st.src ? 'Paint to copy · Alt+click: copy from elsewhere · [ ] or Alt + scroll: size' : 'Alt+click where to copy from')
     : st.mode === 'heal' ? (st.src ? 'Paint: blends in when you let go · Alt+click: copy from elsewhere' : 'Alt+click where to copy from')
-    : st.mode === 'spot' ? 'Paint over a spot: healed when you let go · [ ] size'
+    : st.mode === 'spot' ? 'Paint over a spot: healed when you let go · [ ] or Alt + scroll: size'
     : st.mode === 'fill' ? 'Paint what should go · Alt paints back · Enter fills it'
-    : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] size · kept when you move on'
+    : st.mode === 'rub' ? 'Rub the picture away · Alt paints it back · [ ] or Alt + scroll: size · kept when you move on'
     : painted ? 'Drag the painted part to move it · Alt paints back' : 'Paint round what to move, then drag it';
   const modes = RT_PAINT_MODES.map(m => btn(m, RT_NAMES[m], () => { st.mode = m; if (st.viaTool) rtToolShow(m); rtBar(); draw(); }, st.mode === m, st.busy));
   const extra = (st.mode === 'stamp' || st.mode === 'heal') ? [btn('align', 'Aligned: the source follows each stroke (off: every stroke starts from the source again)', () => { st.aligned = !st.aligned; st.offset = null; rtBar(); }, st.aligned, st.busy)]
@@ -800,8 +808,7 @@ addEventListener('keydown', e => {
   if (k === 'Enter') { if (st.mode === 'crop') cropApply(st); else if (st.mode === 'scale') scaleApply(st); else rtDone(st); }
   else if (k === 'Escape') rtEnd();
   else if (mod && k.toLowerCase() === 'z' && RT_PAINT_MODES.includes(st.mode)) rtUndo(st);
-  else if (k === ']' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.min(300, st.size * 1.25); draw(); }
-  else if (k === '[' && RT_PAINT_MODES.includes(st.mode)) { st.size = Math.max(2, st.size / 1.25); draw(); }
+  else if ((k === ']' || k === '[') && RT_PAINT_MODES.includes(st.mode)) rtResize(k === ']' ? 2 : -2);
   else return;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);

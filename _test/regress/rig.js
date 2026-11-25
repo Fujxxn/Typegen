@@ -697,7 +697,18 @@
       {      // Alt + scroll sizes the brush in hand, and it stays in hand
         const roll = dy => { cv.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, altKey: true, deltaY: dy, clientX: cr.left + 200, clientY: cr.top + 200 })); }, w0 = ui.brushW;
         for (const t of ['qsel', 'sbrush']) { setTool(t); pselUi.size = 40; roll(-100); need(pselUi.size === 45 && tool === t, t + ' Alt + scroll up: ' + pselUi.size + ' ' + tool); roll(100); need(pselUi.size === 40, t + ' Alt + scroll down: ' + pselUi.size); }
+        for (const t of ['osel', 'mrect', 'lasso', 'wand', 'bucket']) { setTool(t); roll(-100); need(tool === t, t + ': Alt + scroll took the drawing brush'); }
+        for (const t of ['stamp', 'heal', 'spot']) { setTool(t); const r0 = rtSize; roll(-100); need(tool === t && rtSize > r0, t + ' Alt + scroll: ' + tool + rtSize); roll(100); need(Math.abs(rtSize - r0) < 1e-6, t + ' and back'); }
+        setTool('eraser'); roll(-100); need(tool === 'eraser', 'eraser: Alt + scroll took the drawing brush');
+        { setTool('brush'); roll(-100); need(tool === 'brush' && ui.brushW > w0, 'the drawing brush still sizes'); ui.brushW = w0; }
         need(ui.brushW === w0, 'Alt + scroll left the drawing brush alone');
+        // Ctrl D: lets go of a selection in every tool; never copies a layer while one is there, with a selection tool, or in a step
+        const n = () => font.design.layers.length, n0 = n(), sel = () => { pselAll(); need(pselNow(), 'Ctrl D: nothing to let go of'); };
+        for (const t of ['move', 'brush', 'osel', 'qsel', 'mrect', 'wand', 'text', 'stamp', 'bucket']) { setTool(t); sel(); key('d', { ctrlKey: true }); need(!pselNow() && n() === n0, t + ': Ctrl D with a selection: ' + !!pselNow() + ' ' + n()); }
+        for (const t of PSEL_TOOLS) { setTool(t); key('d', { ctrlKey: true }); need(n() === n0, t + ': Ctrl D with nothing selected copied the layer'); }
+        sel(); psmStart(); key('d', { ctrlKey: true }); need(PSM && pselNow() && n() === n0, 'Ctrl D in Select and mask'); key('Escape'); pselNone();
+        sel(); { setTool('move'); const el = document.createElement('div'), s0 = pselNow().id; $('#p-brush').append(el); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true, cancelable: true })); el.remove(); need(pselNow() && pselNow().id === s0 && n() === n0, 'Ctrl D in the node editor let the selection go or copied the layer'); } pselNone();
+        setTool('move'); selectLayer(red); key('d', { ctrlKey: true }); need(n() === n0 + 1, 'Ctrl D with no selection copies the layer'); undo(); await wait(20); need(n() === n0, 'undone'); selectLayer(red);
       }
       setTool('sbrush'); pselUi.size = 60; pselUi.hard = 1; await drag2([[2, 5], [5, 5], [8, 5]]); is([[5, 5], [5, 5.8]], 1, 'selection brush'); is([[5, 6.5]], 0, 'selection brush'); await drag2([[5, 5], [5.05, 5]], { altKey: true }); is([[5, 5]], 0, 'Alt takes away'); is([[2, 5]], 1, 'Alt takes away'); { const z = pselUi.size; key(']'); need(pselUi.size > z, ']'); } key('d', { ctrlKey: true });
       // select menu: all, inverse, modify, transform, color range, select and mask

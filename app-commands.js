@@ -3,7 +3,7 @@
    - the tool pie (hold `): the tools in a ring round the pointer; let go over one to take it. A quick flick in a
      tool's direction, let go before the ring has even shown, takes it too (a marking menu)
    - Shift \ : the window in use fills the work area, and back
-   - keys that depend on where the pointer is: Ctrl D copies the layer (Design; the node editor copies a node), Del over
+   - keys that depend on where the pointer is: Ctrl D copies the layer (Design, with no selection; the node editor copies a node), Del over
      the Layers window removes the layer in hand
    - right-click on a glyph tile: what the canvas menu offers for that glyph
    None of this changes the Switcher (hold Tab), the Variant Switcher (Shift Tab), hold B or the held stroke keys.
@@ -179,7 +179,8 @@ addEventListener('keydown', e => {
   }
   if (e.key === '|' && !mod && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); return cmdMaximize(); }
   // where the pointer is decides what a key means
-  if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush')) { e.preventDefault(); e.stopImmediatePropagation(); return duplicateLayer(currentLayer().id); }
+  if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush') && !e.target.closest?.('#p-brush')) {      // (a pixel selection, a selection tool or a step takes Ctrl D first: pselDeselectKey, app-select.js)
+    e.preventDefault(); e.stopImmediatePropagation(); return duplicateLayer(currentLayer().id); }
   if ((k === 'delete' || k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefault(); e.stopImmediatePropagation(); return deleteLayer(currentLayer().id); }
 }, true);
 addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);

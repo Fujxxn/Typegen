@@ -378,7 +378,7 @@ function lmBar() {
     sep(),
     ...(LM.tool === 'grad' ? [] : [chip('Hide', 'Paint hides (X swaps)', !LM.only && !LM.v, () => { LM.v = 0; LM.only = false; }), chip('Reveal', 'Paint reveals (X swaps)', !LM.only && !!LM.v, () => { LM.v = 1; LM.only = false; }),
       area && chip('Keep only', 'Keep what is inside the area, hide the rest', LM.only, () => { LM.only = true; })].filter(Boolean)),
-    ...(LM.tool === 'brush' ? [sl('Size', 'Brush size ([ and ])', 1, 600, () => LM.w, v => { LM.w = v; }, v => v + ' px'), sl('Hard', 'Hardness (Shift [ and ])', 0, 100, () => Math.round(LM.h * 100), v => { LM.h = v / 100; }, v => v + '%')] : []),
+    ...(LM.tool === 'brush' ? [sl('Size', 'Brush size (Alt + scroll, or [ and ])', 1, 600, () => LM.w, v => { LM.w = v; }, v => v + ' px'), sl('Hard', 'Hardness (Shift [ and ])', 0, 100, () => Math.round(LM.h * 100), v => { LM.h = v / 100; }, v => v + '%')] : []),
     ...(LM.tool === 'grad' || LM.only ? [] : [sl('Opacity', 'Opacity (keys 1 to 0)', 1, 100, () => Math.round(LM.o * 100), v => { LM.o = v / 100; }, v => v + '%')]),
     sep(),
     own('Feather', 'Soften the mask’s edges', 'feather', 250, v => v, v => v, v => v + ' px'),

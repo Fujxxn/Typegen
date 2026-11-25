@@ -311,18 +311,29 @@ function pselMove(s, dx, dy) {
   pselPut(n, true);
 }
 
-/* ----- the brush's size: [ ] and Alt + scroll (Quick selection, Selection brush) ----- */
-function pselSize(d) {
-  pselUi.size = clamp(Math.round(pselUi.size + d * Math.max(1, Math.round(pselUi.size * 0.12))), 1, 600);
-  pselBar(); draw();
-  if (typeof cueSay === 'function') cueSay('Size ' + pselUi.size + ' px', 'size', { ms: 800 });
+/* ----- the brush's size: [ ] and Alt + scroll ----- */
+const sizeSaid = px => { if (typeof cueSay === 'function') cueSay('Size ' + Math.round(px) + ' px', 'size', { ms: 800 }); };
+const sizeStep = (w, d, lo, hi) => clamp(Math.round(w + d * Math.max(1, Math.round(w * 0.12))), lo, hi);
+function pselSize(d) { pselUi.size = sizeStep(pselUi.size, d, 1, 600); pselBar(); draw(); sizeSaid(pselUi.size); }
+// Alt + scroll over the canvas sizes the brush in hand, whichever that is: a mask's, a retouch step's (Clone stamp, Healing,
+// Spot healing, Eraser on a picture, Content-aware), Erase's, Quick selection's, the Selection brush's. A tool or a step with
+// no brush takes the scroll and does nothing; only a tool that draws ink (or Move, shapes, text…) goes on to the drawing
+// brush (app-finish.js). true: the scroll is taken.
+function sizeWheel(d) {
+  if (LM) { if (LM.tool === 'brush') { LM.w = sizeStep(LM.w, d, 1, 600); lmBar(); draw(); sizeSaid(LM.w); } return true; }
+  if (RT) { if (RT_PAINT_MODES.includes(RT.mode)) rtResize(d); return true; }
+  if (ERASE) { if (!ERASE.object) { ERASE.size = sizeStep(ERASE.size, d, 3, 300); draw(); sizeSaid(ERASE.size * 2); } return true; }
+  if (SEL || SURF) return true;
+  if (tool === 'qsel' || tool === 'sbrush') { pselSize(d); return true; }
+  if (RT_TOOLS[tool]) { if (tool !== 'eraser' || selMedia()) rtResize(d); return true; }      // (no picture pressed yet: the size it starts with)
+  return pselTool() || tool === 'bucket' || tool === 'crop';
 }
 cv.addEventListener('wheel', e => {
-  if (!designing() || !e.altKey || e.ctrlKey || e.metaKey || (tool !== 'qsel' && tool !== 'sbrush') || pselBusy()) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  pselHover = gpos(e);
+  if (!designing() || !e.altKey || e.ctrlKey || e.metaKey || textEd || (typeof F3D !== 'undefined' && F3D)) return;
   const by = e.deltaY || e.deltaX;      // (some systems turn Alt + scroll sideways)
-  if (by) pselSize(by < 0 ? 1 : -1);
+  if (!sizeWheel(by < 0 ? 1 : by > 0 ? -1 : 0)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (tool === 'qsel' || tool === 'sbrush') pselHover = gpos(e);
 }, { capture: true, passive: false });
 /* ----- selection brush ----- */
 function pselBrushArea(pts) {
@@ -1117,15 +1128,32 @@ addEventListener('contextmenu', e => {
 }, true);
 // the next tool of a slot when one of it is in hand (Photoshop's Shift + letter), else the one last used
 function pselCycle(slot) { const list = PSEL_SLOTS[slot]; setTool(list.includes(tool) ? list[(list.indexOf(tool) + 1) % list.length] : slotTool[slot]); }
+// Ctrl D: lets the selection go whenever there is one, whatever the tool, and with strokes or layers selected too. With a
+// selection tool in hand and nothing selected, or in the middle of a step, it does nothing: never a copy of the layer by
+// surprise (Ctrl J copies it). Otherwise the key is Duplicate's (app-commands.js). true: taken
+function pselDeselectKey(e, run) {
+  if (textEd || (typeof F3D !== 'undefined' && F3D)) return false;
+  const step = PSM || PCR || PST || PSD || (pselBusy() && !LM), none = () => {
+    if (PLY) { PLY = null; draw(); }
+    if (POB) { POB.hover = null; pobPaint(); if (typeof cueChip === 'function') cueChip(); }      // (what is only lit can look selected)
+  };
+  if (step) run(() => {});
+  else if (pselNow()) run(() => { none(); pselNone(); });
+  else if (LM || pselTool()) run(() => { const was = !!PLY; none(); if (!was) { const w = 'Nothing is selected. Ctrl J copies the layer'; if (typeof cueOn === 'function' && cueOn()) cueSay(w, 'no', { ms: 1400 }); else toast(w); } });
+  else return false;
+  return true;
+}
 addEventListener('keydown', e => {
-  if (!designing() || document.querySelector('dialog[open]')) return;
+  if (!designing() || e.defaultPrevented || document.querySelector('dialog[open]')) return;      // (defaultPrevented: the node editor took it)
   const t = e.target;
   if (t && (t.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox'))) return;
+  if (t && t.closest && t.closest('#p-brush')) return;      // (a node in hand by the keyboard: its own Del, Ctrl D, arrows)
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), sh = e.shiftKey, al = e.altKey;
   const run = f => { e.preventDefault(); e.stopImmediatePropagation(); if (typeof closeMenu === 'function') closeMenu(); closePop(); f(); };
   if (PSM && (k === 'enter' || k === 'escape')) return run(() => psmEnd(k === 'enter'));
   if (PCR && (k === 'enter' || k === 'escape')) return run(() => pcrEnd(k === 'enter'));
   if (PST && (k === 'enter' || k === 'escape')) return run(() => pstEnd(k === 'enter'));
+  if (mod && k === 'd' && !sh && !al && pselDeselectKey(e, run)) return;
   if (pselBusy()) return;
   if (PLY) {
     if (k === 'enter') return run(plyDone);
@@ -1137,7 +1165,6 @@ addEventListener('keydown', e => {
   const s = pselNow(), st = pselTool();
   if (mod) {
     if (k === 'a' && !sh && !al && (st || selMedia())) return run(pselAll);
-    if (k === 'd' && !sh && !al && s) return run(pselNone);
     if (k === 'd' && sh && !al) return run(pselAgain);
     if (k === 'i' && sh && !al) return run(pselInverse);
     if (k === 'h' && !sh && !al && s) return run(() => { pselUi.shown = !pselUi.shown; draw(); });
