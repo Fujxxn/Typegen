@@ -25,7 +25,7 @@ _(no section markers)_
 - `list` :68 — [where, colour], with both colours where two stops share a place
 - `ends` :77
 - `style` :78
-- `diamond` :100
+- `diamond` :102 — a square tile big enough for the whole box (and what a stroke reaches past it)
 - `css` :114
 - `svg` :119
 - `fromPs` :127

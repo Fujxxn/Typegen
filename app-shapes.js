@@ -15,7 +15,7 @@ defineKind('shape', { noun: 'Shape', base: 'Shape', letter: 'S', box: true,
   write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, shape: l.shape }),
   copy: l => ({ shape: JSON.parse(JSON.stringify(l.shape)) }),
   paint(l, c, { noLayerFx, sh, shadowOn }) { shpPaint(c, l, noLayerFx ? null : layerOutline(l), sh.on ? shadowOn : null); },
-  texture(l, k) { const tex = shpImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
+  texture: (l, k) => vecImage(l, Math.max(k, 1), g => shpPaint(g, l, null, null)),
   count: 'shape', fill: true,
   title: l => 'Shape: ' + shpName(l),
   svgPath: l => (shpUpright(l) && !l.material && vecSvgOk(l) ? { get d() { return shpSvgD(l); }, rule: 'evenodd' } : null),
@@ -64,23 +64,10 @@ function shpHits(l, x, y) {          // in the shape itself (its tail too), or i
 // drawn into c (units); shadowOn: the layer's shadow, under the outline
 function shpPaint(c, l, ol, shadowOn) {
   const p = shpPathOf(l);
-  if (shadowOn) shadowOn();
-  if (ol && ol.on) { c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(p); c.shadowColor = 'transparent'; }
-  vecFill(c, vecStyle(c, l.paint, l.color || SHP_COLOR, vecBox(l)), p);      // (its colour, gradient or pattern: app-vector.js)
-  if (strokeOn(l)) vecStroke(c, l.stroke, p, vecBox(l));
+  if (ol && ol.on) { if (shadowOn) shadowOn(); c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(p); c.shadowColor = 'transparent'; shadowOn = null; }
+  // (its colour, gradient or pattern, and its stroke: app-vector.js)
+  shapeWhole(c, strokeOn(l) && (c.globalAlpha < 1 || !!shadowOn), shadowOn, g => { vecFill(g, vecStyle(g, l.paint, l.color || SHP_COLOR, vecBox(l)), p); if (strokeOn(l)) vecStroke(g, l.stroke, p, vecBox(l)); });
 }
-// the shape on a canvas the size of its box, k device pixels per unit (for warped and distorted shapes)
-function shpImage(l, k) {
-  const cap = 4096 / Math.max(l.w * k, l.h * k, 1), kk = k * Math.min(1, cap);
-  const cv2 = document.createElement('canvas');
-  cv2.width = Math.max(1, Math.round(l.w * kk)); cv2.height = Math.max(1, Math.round(l.h * kk));
-  const g = cv2.getContext('2d');
-  g.setTransform(kk, 0, 0, kk, -l.x * kk, -l.y * kk);
-  vecFill(g, vecStyle(g, l.paint, l.color || SHP_COLOR, vecBox(l)), shpPathOf(l));
-  if (strokeOn(l)) vecStroke(g, l.stroke, shpPathOf(l), vecBox(l));
-  return cv2;
-}
-
 /* ---------------- the four handles ---------------- */
 // Each handle has one job and its own icon, the same icon as its row in the panel:
 //   corners  just inside the top-right corner   drag in: rounder, out: pointier (stops on a named track)

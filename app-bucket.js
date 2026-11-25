@@ -135,7 +135,7 @@ function bucketColour(l) {
   const mix = was => { const a = hexToRgb(isHex(was) ? was : '#111111'), b = hexToRgb(BUCKET.color); return rgbToHex(...a.map((v, i) => Math.round(v + (b[i] - v) * BUCKET.opacity))); };
   const over = l.fx && ['layer', 'element'].flatMap(k => l.fx[k] || []).filter(s => s.type === 'colorOverlay' && s.on !== false).pop();
   const was = over ? over.color : l.color || '#111111', hex = mix(was);
-  if (was === hex) return;
+  if (was === hex && (over || !l.paint)) return;
   checkpoint();
   if (over) over.color = hex; else { l.color = hex; if (l.paint) delete l.paint; }
   fxRev++;

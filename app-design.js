@@ -987,13 +987,14 @@ function mediaDragMove(p, e) {
       return drawSoon();
     }
     let w, h;
+    const thinW = r.w < 0.05, thinH = r.h < 0.05;      // (a straight line: the side it has none of does not count)
     if (side) {                         // a side: stretched one way (Shift: both, in proportion; text always keeps its shape)
       const across = side === 5 || side === 7;
-      w = across ? span(px, ax, 0.1) : r.w; h = across ? r.h : span(py, ay, 0.1);
+      w = across && !thinW ? span(px, ax, 0.1) : r.w; h = across || thinH ? r.h : span(py, ay, 0.1);
       if (e.shiftKey || l.kind === 'text') { const k = across ? w / r.w : h / r.h; w = r.w * k; h = r.h * k; }
     } else {
-      w = span(px, ax, 0.1); h = span(py, ay, 0.1);
-      if (!e.shiftKey || l.kind === 'text') { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
+      w = thinW ? r.w : span(px, ax, 0.1); h = thinH ? r.h : span(py, ay, 0.1);
+      if ((!e.shiftKey || l.kind === 'text') && !thinW && !thinH) { const k = Math.max(w / r.w, h / r.h); w = r.w * k; h = r.h * k; }      // (text always keeps its shape)
     }
     place(w, h);
     if (l.kind === 'text') scaleText(l, r, w / r.w); else { l.w = w; l.h = h; }      // (point text: its size, and the spacing measured in units with it)

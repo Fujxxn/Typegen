@@ -349,7 +349,7 @@ async function psdCleanup(days = 7) {
   if (layerClip) named.push(layerClip.layer);
   if (layersClip) named.push(layersClip.json);
   for (const h of [...hist, ...fut]) named.push(h);
-  const says = id => named.some(t => t.includes('"' + id + '"')), keys = (await mediaStore('readonly', s => s.getAllKeys())) || [], old = [];
+  const says = id => named.some(t => t.includes('"' + id + '"') || t.includes('"media:' + id + '"')), keys = (await mediaStore('readonly', s => s.getAllKeys())) || [], old = [];
   // (the contents of smart objects in use name pictures, and other smart objects, of their own)
   { const left = new Set(keys.filter(k => String(k).startsWith('smart:'))); for (let more = true; more;) { more = false; for (const k of left) if (says(String(k).slice(6))) { left.delete(k); more = true; const r = await mediaGet(k).catch(() => null); if (r && r.json) named.push(r.json); } } }
   for (const k of keys) { const r = await mediaGet(k).catch(() => null); if (r && (r.from === 'psd' || r.from === 'smart') && Date.now() - r.t > days * 864e5 && !says(String(k).replace(/^(sel|psd|depth|cut|smart):/, ''))) old.push(k); }

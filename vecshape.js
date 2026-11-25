@@ -128,9 +128,25 @@ function TGVecFactory() {
     if (out.length > 2 && Math.hypot(a[2] - z[2], a[3] - z[3]) < 1e-3) { out[0] = [z[0], z[1], a[2], a[3], a[4], a[5]]; out.pop(); }
     return out;
   }
-  const nodes = (v, b) => subsOf(v, b).map(s => ({ closed: s.closed, op: s.op, ...(s.same ? { same: true } : {}), nodes: s.pts.map(p => ({ x: p[2], y: p[3], ix: p[0], iy: p[1], ox: p[4], oy: p[5], c: Math.abs((p[2] - p[0]) * (p[5] - p[3]) - (p[3] - p[1]) * (p[4] - p[2])) > 1e-3 || (p[0] === p[2] && p[1] === p[3]) || (p[4] === p[2] && p[5] === p[3]) })) }));
+  const nodesOf = subs => subs.map(s => ({ closed: s.closed, op: s.op, ...(s.same ? { same: true } : {}), nodes: s.pts.map(p => ({ x: p[2], y: p[3], ix: p[0], iy: p[1], ox: p[4], oy: p[5], c: Math.abs((p[2] - p[0]) * (p[5] - p[3]) - (p[3] - p[1]) * (p[4] - p[2])) > 1e-3 || (p[0] === p[2] && p[1] === p[3]) || (p[4] === p[2] && p[5] === p[3]) })) }));
+  const nodes = (v, b) => nodesOf(subsOf(v, b));
+  // how far a mitred corner’s tip reaches, in half stroke widths (1: none past the stroke); limit: the miter limit
+  function miter(subs, limit) {
+    let most = 1;
+    for (const s of subs) {
+      const p = s.pts, n = p.length, dir = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y); return l > 1e-9 ? [x / l, y / l] : null; };
+      for (let i = 0; i < n; i++) {
+        if (!s.closed && (i === 0 || i === n - 1)) continue;
+        const q = p[i], a = p[(i + n - 1) % n], b = p[(i + 1) % n], at = [q[2], q[3]], u = dir([q[0], q[1]], at) || dir([a[4], a[5]], at) || dir([a[2], a[3]], at), v = dir(at, [q[4], q[5]]) || dir(at, [b[0], b[1]]) || dir(at, [b[2], b[3]]);
+        if (!u || !v) continue;
+        const half = Math.acos(Math.min(1, Math.max(-1, -(u[0] * v[0] + u[1] * v[1])))) / 2, r = 1 / Math.max(1e-6, Math.sin(half));
+        if (r <= limit && r > most) most = r;
+      }
+    }
+    return most;
+  }
   const fromNodes = paths => fromUnits(paths.filter(p => p.nodes.length >= 2).map(p => ({ op: p.op || 'add', closed: p.closed !== false, ...(p.same ? { same: true } : {}), pts: p.nodes.map(n => [n.ix, n.iy, n.x, n.y, n.ox, n.oy]) })));
-  const api = { OPS, clean, parts, d, toPath, fromUnits, bounds, fromPs, nodes, fromNodes, radius, rect, ellipse };
+  const api = { OPS, clean, parts, d, toPath, fromUnits, bounds, fromPs, nodes, nodesOf, fromNodes, miter, radius, rect, ellipse };
   return api;
 }
 const TGVec = TGVecFactory();

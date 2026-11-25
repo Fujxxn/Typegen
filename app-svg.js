@@ -185,7 +185,7 @@ async function copySVG(l) {
     if (!b) return toast('Draw something before copying');
     what = 'the drawing';
   }
-  const pad = 0.5, area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
+  const pad = 0.5 + strokeReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
   const { body, lost } = svgDesignBody(area, pick, defs);
   if (!body.length) return toast('Nothing to copy there');
   const svg = svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, null);

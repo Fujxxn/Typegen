@@ -87,28 +87,28 @@ function TGPaintFactory() {
     if (p.kind !== 'gradient') return null;
     const [x0, y0, x1, y1] = ends(p, b), r = Math.hypot(x1 - x0, y1 - y0) || 1e-6;
     let f;
+    if (Math.hypot(x1 - x0, y1 - y0) < 1e-6) return rgba(at(p, 1));      // (both ends in one place: its last colour, as Photoshop’s)
     if (p.style === 'radial') f = g.createRadialGradient(x0, y0, 0, x0, y0, r);
     else if (p.style === 'angle' && g.createConicGradient) f = g.createConicGradient(Math.atan2(y1 - y0, x1 - x0), x0, y0);
     else if (p.style === 'reflected') f = g.createLinearGradient(2 * x0 - x1, 2 * y0 - y1, x1, y1);
-    else if (p.style === 'diamond' && typeof document !== 'undefined') return diamond(g, p, x0, y0, x1, y1);
+    else if (p.style === 'diamond' && typeof document !== 'undefined') return diamond(g, p, x0, y0, x1, y1, b);
     else f = g.createLinearGradient(x0, y0, x1, y1);
     if (p.style === 'reflected') { const L = list(p); for (const [k, c] of L.slice().reverse()) f.addColorStop(0.5 - k / 2, c); for (const [k, c] of L) f.addColorStop(0.5 + k / 2, c); }
     else for (const [k, c] of list(p, p.style === 'angle')) f.addColorStop(Math.min(1, Math.max(0, k)), c);      // (Photoshop turns it the other way)
     return f;
   }
   let diaCv = null, diaKey = '';
-  function diamond(g, p, x0, y0, x1, y1) {
-    const N = 512, key = JSON.stringify([p.stops, p.smooth]);
+  // a square tile big enough for the whole box (and what a stroke reaches past it)
+  function diamond(g, p, x0, y0, x1, y1, b) {
+    const r = Math.hypot(x1 - x0, y1 - y0), far = Math.max(...[[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(q => Math.hypot(q[0] - x0, q[1] - y0))) * 1.25 + r * 0.25, M = Math.pow(2, Math.ceil(Math.log2(Math.max(1.02, Math.min(256, far / r))))), N = 1024, key = JSON.stringify([p.stops, p.smooth, M]);
     if (key !== diaKey) {
       diaCv = document.createElement('canvas'); diaCv.width = diaCv.height = N; diaKey = key;
-      const c = diaCv.getContext('2d'), im = c.createImageData(N, N), R = ramp(p, 1024);
-      for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { const t = Math.min(1, (Math.abs(x + 0.5 - N / 2) + Math.abs(y + 0.5 - N / 2)) / (N / 2 - 2)), k = Math.round(t * 1024) * 4; for (let j = 0; j < 4; j++) im.data[i + j] = R[k + j]; }
+      const c = diaCv.getContext('2d'), im = c.createImageData(N, N), R = ramp(p, 1024), unit = N / 2 / M;
+      for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { const t = Math.min(1, (Math.abs(x + 0.5 - N / 2) + Math.abs(y + 0.5 - N / 2)) / unit), k = Math.round(t * 1024) * 4; for (let j = 0; j < 4; j++) im.data[i + j] = R[k + j]; }
       c.putImageData(im, 0, 0);
     }
-    // (past the diamond’s tips its last colour goes on: the square is laid 64 times as large as the fill could need, its edge colour repeated)
-    const f = g.createPattern(diaCv, 'no-repeat'), r = Math.hypot(x1 - x0, y1 - y0), k = r / (N / 2 - 2);
+    const f = g.createPattern(diaCv, 'no-repeat'), k = r / (N / 2 / M);
     f.setTransform(new DOMMatrix().translate(x0, y0).rotate(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI).scale(k, k).translate(-N / 2, -N / 2));
-    f.rest = rgba(at(p, 1));
     return f;
   }
   function css(p) {

@@ -30,14 +30,22 @@ defineLook('paint', { raster: 'bake', clean: TGPaint.clean });
 defineLook('stroke', { raster: 'bake', clean: strokeClean });
 const strokeOn = l => !!(l.stroke && l.stroke.on && l.stroke.w > 0 && l.stroke.opacity > 0);
 // units the stroke reaches past the outline
-const strokeReach = l => (strokeOn(l) ? l.stroke.w * { inside: 0, center: 0.5, outside: 1 }[l.stroke.align] * (l.stroke.join === 'miter' && l.vec && l.vec.t === 'path' ? Math.min(l.stroke.miter, 4) : l.stroke.join === 'miter' ? 1.5 : 1) : 0);
+const strokeReach = l => (strokeOn(l) ? l.stroke.w * { inside: 0, center: 0.5, outside: 1 }[l.stroke.align] * (l.stroke.cap === 'square' ? 1.42 : 1) * (l.stroke.join === 'miter' ? shapeMiter(l) : 1) : 0);
+// how far its sharpest corner’s tip goes (half widths); kept with its geometry
+function shapeMiter(l) {
+  const g = l.kind === 'vec' ? vecGeom(l) : l.kind === 'shape' ? shpGeom(l) : null;
+  if (!g) return 1;
+  if (!g.miter || g.miter[0] !== l.stroke.miter) g.miter = [l.stroke.miter, TGVec.miter(l.kind === 'vec' ? g.parts.flatMap(p => p.subs) : [g.cs.outer, g.cs.inner].filter(Boolean).map(c => ({ closed: true, pts: c.map(p => [p[0], p[1], p[0], p[1], p[0], p[1]]) })), l.stroke.miter)];
+  return g.miter[1];
+}
+const strokeReachAll = () => font.design.layers.reduce((m, l) => (l.visible && l.stroke ? Math.max(m, strokeReach(l)) : m), 0);
 const VEC_COLOR = '#e86a4a', vecColor = l => l.color || (l.kind === 'shape' ? SHP_COLOR : VEC_COLOR);
 // a pattern's tile on a canvas: Layer Style's own, or a picture of the project
 const vecTiles = new Map();
 function vecTile(name) {
   if (name.startsWith('media:')) { const f = mediaFrame({ kind: 'media', media: { id: name.slice(6) }, paused: true }); return f || null; }
   if (!vecTiles.has(name)) {
-    const p = TGLayerFx.PATTERNS[name];
+    const p = Object.prototype.hasOwnProperty.call(TGLayerFx.PATTERNS, name) && TGLayerFx.PATTERNS[name];
     let c = null;
     if (p) { c = document.createElement('canvas'); c.width = p.w; c.height = p.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0); }
     vecTiles.set(name, c);
@@ -48,7 +56,6 @@ function vecTile(name) {
 const vecStyle = (c, p, color, b) => (p ? (p.kind === 'none' ? null : TGPaint.style(c, p, b, vecTile) || (p.kind === 'pattern' ? 'rgba(128,128,128,0.35)' : color)) : color);
 function vecFill(c, style, path, rule = 'evenodd') {
   if (!style) return;
-  if (style.rest) { c.fillStyle = style.rest; c.fill(path, rule); }      // (a diamond: past its tips)
   c.fillStyle = style; c.fill(path, rule);
 }
 // the stroke s along path (closed: it has an inside); b: the box its gradient runs over
@@ -63,7 +70,7 @@ function vecStroke(c, s, path, b, closed = true) {
   c.lineWidth = s.w * (in2 ? 2 : 1); c.lineCap = s.cap; c.lineJoin = s.join; c.miterLimit = s.miter;
   if (s.dash.length) { c.setLineDash(s.dash.map(d => d * s.w)); c.lineDashOffset = s.off * s.w; }
   const st = vecStyle(c, s.paint, s.color, b);
-  if (st) { c.strokeStyle = st.rest || st; if (st.rest) c.stroke(path); c.strokeStyle = st; c.stroke(path); }
+  if (st) { c.strokeStyle = st; c.stroke(path); }
   c.restore();
 }
 
@@ -72,12 +79,32 @@ const vecKept = new Map();
 function vecGeom(l) {
   const key = [l.x, l.y, l.w, l.h, JSON.stringify(l.vec)].join('|'), e = vecKept.get(l.id);
   if (e && e.key === key) return e;
-  const parts = TGVec.parts(l.vec, l).map(p => { const d = TGVec.d(p); return { op: p.op, d, path: new Path2D(d), closed: p.subs.some(s => s.closed) }; }), g = { key, parts, d: parts.map(p => p.d).join(''), open: parts.every(p => !p.closed), simple: parts.length === 1 && parts[0].op === 'add' };
+  const parts = TGVec.parts(l.vec, l).map(p => { const d = TGVec.d(p); return { op: p.op, d, path: new Path2D(d), subs: p.subs, box: TGVec.bounds(p.subs), closed: p.subs.some(s => s.closed) }; }), g = { key, parts, d: parts.map(p => p.d).join(''), open: parts.every(p => !p.closed), simple: parts.length === 1 && parts[0].op === 'add' };
   vecKept.set(l.id, g);
   if (vecKept.size > 600) vecKept.delete(vecKept.keys().next().value);
   return g;
 }
 const vecBox = l => ({ x: l.x, y: l.y, w: l.w, h: l.h });
+// do its parts touch one another, or cut one another (then it is one outline, not several)
+function vecJoined(g) {
+  if (g.joined === undefined) g.joined = g.parts.length > 1 && (g.parts.some(p => p.op !== 'add') || g.parts.some((p, i) => g.parts.some((q, k) => k > i && p.box && q.box && p.box[0] < q.box[2] && q.box[0] < p.box[2] && p.box[1] < q.box[3] && q.box[1] < p.box[3])));
+  return g.joined;
+}
+// the outline of the parts put together, traced (for its stroke), or null
+function vecUnion(g, l) {
+  if (g.union === undefined) {
+    const m = 0.2, w = l.w + 2 * m, h = l.h + 2 * m, k = Math.min(240, Math.sqrt(4e6 / (w * h))), c = document.createElement('canvas');
+    c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+    const q = c.getContext('2d', { willReadFrequently: true });
+    q.setTransform(k, 0, 0, k, -(l.x - m) * k, -(l.y - m) * k);
+    vecMask(q, g, l);
+    const px = q.getImageData(0, 0, c.width, c.height).data, a = new Uint8ClampedArray(c.width * c.height);
+    for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3];
+    const paths = TGGrowth.outline(a, c.width, c.height, { x0: l.x - m, y0: l.y - m, ppu: k }).filter(p => p.nodes.length > 2), d = paths.map(p => TGVec.d({ subs: [{ closed: true, pts: p.nodes.map(n => [n.ix, n.iy, n.x, n.y, n.ox, n.oy]) }] })).join('');
+    g.union = d ? new Path2D(d) : null;
+  }
+  return g.union;
+}
 // its parts put together, as a mask on S (a scratch context with c's transform)
 function vecMask(S, g, l) {
   S.fillStyle = '#000';
@@ -86,42 +113,48 @@ function vecMask(S, g, l) {
   S.globalCompositeOperation = 'source-over';
 }
 function vecPaintOn(c, l) {
-  const g = vecGeom(l), b = vecBox(l), style = g.open && !l.paint ? null : vecStyle(c, l.paint, vecColor(l), b);
-  if (style) {
-    if (g.simple || (g.parts.every(p => p.op === 'add') && !l.paint)) for (const p of g.parts) { if (p.closed) vecFill(c, style, p.path); }
+  const g = vecGeom(l), b = vecBox(l), line = l.vec.t === 'line', mi = line ? null : matImage(l), gr = line ? null : growResult(l), style = line ? null : vecStyle(c, l.paint, vecColor(l), b);
+  if (mi) paintMat(c, mi);
+  else if (style || (gr && gr.add)) growFill(c, gr, () => {
+    if (!style) { /* grown parts only */ }
+    else if (g.simple || (!vecJoined(g) && !l.paint) || (g.parts.every(p => p.op === 'add') && !l.paint)) for (const p of g.parts) vecFill(c, style, p.path);
     else {
       const S = scratchFor(c, 6);
       vecMask(S, g, l);
       S.globalCompositeOperation = 'source-in';
-      const st = vecStyle(S, l.paint, vecColor(l), b), r = strokeReach(l) + 1;
-      if (st.rest) { S.fillStyle = st.rest; S.fillRect(b.x - r, b.y - r, b.w + 2 * r, b.h + 2 * r); S.globalCompositeOperation = 'source-atop'; }
-      S.fillStyle = st; S.fillRect(b.x - r, b.y - r, b.w + 2 * r, b.h + 2 * r);
+      const r = strokeReach(l) + 1;
+      S.fillStyle = vecStyle(S, l.paint, vecColor(l), b); S.fillRect(b.x - r, b.y - r, b.w + 2 * r, b.h + 2 * r);
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(S.canvas, 0, 0); c.restore();
     }
-  }
-  if (strokeOn(l)) for (const p of g.parts) vecStroke(c, l.stroke, p.path, b, p.closed);
+    if (gr && gr.add) vecFill(c, style || vecColor(l), gr.add, 'nonzero');
+  });
+  if (!strokeOn(l)) return;
+  const one = vecJoined(g) && vecUnion(g, l);
+  if (one) vecStroke(c, l.stroke, one, b, true);
+  else for (const p of g.parts) vecStroke(c, l.stroke, p.path, b, p.closed);
 }
-// with the layer's plain shadow or old outline: painted whole first, so the shadow is of all of it
+// with the layer's plain shadow or old outline, or see-through with a stroke over its fill: painted whole first
 function vecPaint(l, c, { noLayerFx, sh, shadowOn }) {
   if (l.flipX || l.flipY) { const x = l.x + l.w / 2, y = l.y + l.h / 2; c.translate(x, y); c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); c.translate(-x, -y); }
-  const ol = noLayerFx ? null : layerOutline(l);
+  const ol = noLayerFx ? null : layerOutline(l), many = strokeOn(l) || vecGeom(l).parts.length > 1;
   if (ol && ol.on) { if (sh.on) shadowOn(); c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; for (const p of vecGeom(l).parts) c.stroke(p.path); c.shadowColor = 'transparent'; }
-  else if (sh.on) {
-    if (vecGeom(l).simple && !strokeOn(l) && !(l.paint && l.paint.kind === 'none')) { shadowOn(); return vecPaintOn(c, l); }
-    const S = scratchFor(c, 7), a = c.globalAlpha, f = c.filter;
-    vecPaintOn(S, l);
-    shadowOn(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = a; c.filter = f; c.drawImage(S.canvas, 0, 0); c.restore();
-    return;
-  }
-  vecPaintOn(c, l);
+  shapeWhole(c, many && (c.globalAlpha < 1 || (sh.on && !(ol && ol.on))), sh.on && !(ol && ol.on) ? shadowOn : null, g => vecPaintOn(g, l));
+}
+// paint(g), on a scratch first when whole: then it fades and casts its shadow as one
+function shapeWhole(c, whole, shadowOn, paint) {
+  if (!whole) { if (shadowOn) shadowOn(); return paint(c); }
+  const S = scratchFor(c, 7);
+  paint(S);
+  if (shadowOn) shadowOn();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(S.canvas, 0, 0); c.restore();
 }
 // on a canvas the size of its box and what its stroke reaches past it (for distorted ones)
-function vecImage(l, k) {
+function vecImage(l, k, paint = g => vecPaintOn(g, l)) {
   const m = strokeReach(l) ? strokeReach(l) + 1 / k : 0, w = l.w + 2 * m, h = l.h + 2 * m, kk = k * Math.min(1, 4096 / Math.max(w * k, h * k, 1)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * kk)); c.height = Math.max(1, Math.round(h * kk));
   const g = c.getContext('2d');
   g.setTransform(c.width / w, 0, 0, c.height / h, -(l.x - m) * c.width / w, -(l.y - m) * c.height / h);
-  vecPaintOn(g, l);
+  paint(g);
   return { tex: c, pad: m };
 }
 // can it be one path in an SVG, with its fill and stroke (defs: gradients)
@@ -129,12 +162,12 @@ function vecSvgOk(l) {
   if (!shpUpright(l) || (l.material && l.material.type !== 'none')) return false;
   if (l.paint && l.paint.kind !== 'none' && !(l.paint.kind === 'gradient' && ['linear', 'radial', 'reflected'].includes(l.paint.style))) return false;
   if (strokeOn(l) && (l.stroke.align !== 'center' || (l.stroke.paint && l.stroke.paint.kind !== 'gradient') || (l.stroke.paint && !['linear', 'radial', 'reflected'].includes(l.stroke.paint.style)))) return false;
-  return l.kind !== 'vec' || vecGeom(l).parts.every(p => p.op === 'add') && (vecGeom(l).simple || !l.paint);
+  return l.kind !== 'vec' || vecGeom(l).simple || (!vecJoined(vecGeom(l)) && !l.paint);
 }
 // the fill and stroke of a shape as SVG attributes (app-svg.js)
 function vecSvgLook(l, defs, id) {
   const b = vecBox(l), grad = (p, k) => { const d = p && p.kind === 'gradient' && TGPaint.svg(p, b, k); if (d) defs.push(d); return d ? `url(#${k})` : null; };
-  let out = `fill="${l.paint ? (l.paint.kind === 'none' ? 'none' : grad(l.paint, 'pf' + id)) : l.kind === 'vec' && vecGeom(l).open ? 'none' : svgEsc(vecColor(l))}"`;
+  let out = `fill="${l.paint ? (l.paint.kind === 'none' ? 'none' : grad(l.paint, 'pf' + id)) : l.kind === 'vec' && l.vec.t === 'line' ? 'none' : svgEsc(vecColor(l))}"`;
   if (strokeOn(l)) { const s = l.stroke; out += ` stroke="${s.paint ? grad(s.paint, 'ps' + id) || 'none' : svgEsc(s.color)}" stroke-width="${svgN(s.w)}" stroke-linecap="${s.cap}" stroke-linejoin="${s.join}" stroke-miterlimit="${svgN(s.miter)}"${s.opacity < 1 ? ` stroke-opacity="${svgN(s.opacity)}"` : ''}${s.dash.length ? ` stroke-dasharray="${s.dash.map(d => svgN(d * s.w)).join(' ')}" stroke-dashoffset="${svgN(s.off * s.w)}"` : ''}`; }
   return out;
 }
@@ -152,12 +185,13 @@ defineKind('vec', { noun: 'Vector shape', base: 'Shape', letter: 'V', box: true,
   count: 'vector shape', fill: true,
   title: l => 'Vector shape: ' + vecName(l),
   status: l => `${l.name} · ${vecName(l).toLowerCase()}`,
-  menu: l => (l.locked ? [] : [l.vec.t !== 'path' && { label: 'Convert to path', run: () => vecToPath(l) }, { label: 'Edit points', kbd: 'A', run: () => { selectLayer(l.id); setTool('node'); } }].filter(Boolean)),
+  menu: l => (l.locked ? [] : [l.vec.t !== 'path' && { label: 'Convert to path', run: () => vecToPath(l) }, l.visible && { label: 'Edit points', kbd: 'A', run: () => { selectLayer(l.id); setTool('node'); } }].filter(Boolean)),
   rasterName: () => 'Shape',
   grow(l, k, s) { const r = k / (l.w / s.w || 1); if (s.w != null) l.w = s.w * k; if (s.h != null) l.h = s.h * k; if (l.vec.t === 'rect') l.vec = { ...l.vec, r: l.vec.r.map(v => v * r) }; },
   svgPath: l => (vecSvgOk(l) ? { get d() { return vecGeom(l).d; }, rule: 'evenodd' } : null),
   shapeKey: l => 'v' + vecGeom(l).key,
-  shapeFill(l, g) { const q = vecGeom(l); if (q.simple) g.fill(q.parts[0].path, 'evenodd'); else for (const p of q.parts) g.fill(p.path, 'evenodd'); },
+  shapeFill(l, g) { const q = vecGeom(l), f = g.fillStyle; if (q.simple) g.fill(q.parts[0].path, 'evenodd'); else { vecMask(g, q, l); g.fillStyle = f; } },
+  shapeBox: l => [l.x, l.y, l.x + l.w, l.y + l.h],
 });
 { const menu = KINDS.shape.menu; defineKind('shape', { menu: (l, sub) => [...(menu ? menu(l, sub) : []), ...(l.locked ? [] : [{ label: 'Convert to path', run: () => vecToPath(l) }])] }); }
 
@@ -181,6 +215,16 @@ function vecUnits(l) {
   const at = (x, y) => { if (l.flipX) x = 2 * cx - x; if (l.flipY) y = 2 * cy - y; if (map) [x, y] = map((x - l.x) / l.w, (y - l.y) / l.h); return tfPoint(l, x, y, [cx, cy]); };
   return subs.map(s => ({ ...s, pts: s.pts.map(p => [...at(p[0], p[1]), ...at(p[2], p[3]), ...at(p[4], p[5])]) }));
 }
+// a gradient's ends as they are seen, for the same layer in another box (no turn, no mirror)
+function paintMoved(pt, l, box) {
+  if (!pt || pt.kind !== 'gradient') return pt;
+  const F = f => { const q = gradAt(l, f); return [(q[0] - box.x) / box.w, (q[1] - box.y) / box.h]; };
+  return TGPaint.clean({ ...pt, from: F(pt.from), to: F(pt.to) });
+}
+function vecPaintsMoved(n, l, box) {
+  if (l.paint) n.paint = paintMoved(l.paint, l, box);
+  if (l.stroke && l.stroke.paint) n.stroke = { ...l.stroke, paint: paintMoved(l.stroke.paint, l, box) };
+}
 function vecToPath(l) {
   if (!l || l.locked || !['vec', 'shape'].includes(l.kind)) return null;
   const u = TGVec.fromUnits(vecUnits(l));
@@ -190,6 +234,7 @@ function vecToPath(l) {
   if (n !== l) { delete n.shape; font.design.layers[font.design.layers.indexOf(l)] = n; }
   const was = { ...l };
   Object.assign(n, u.box, { vec: u.v });
+  vecPaintsMoved(n, was, u.box);
   for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY']) delete n[k];
   if (was.userMask) lmCarry(was, n);
   selectLayer(n.id); renderLayers(); draw(); scheduleSave();
@@ -206,8 +251,8 @@ function vecCombine(op) {
   const n = { ...base, id: layerId('V'), kind: 'vec', name: base.name, color: vecColor(base), ...u.box, vec: u.v };
   delete n.shape;
   for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY', 'userMask']) delete n[k];
-  if (base.userMask) lmCarry(base, (n.userMask = null, n));
-  if (!n.userMask) delete n.userMask;
+  vecPaintsMoved(n, base, u.box);
+  if (base.userMask) lmCarry(base, n);
   all.splice(all.indexOf(order[order.length - 1]) + 1, 0, n);
   font.design.layers = all.filter(l => !order.includes(l));
   MS = new Set(); grpSel = null;
@@ -215,9 +260,9 @@ function vecCombine(op) {
   return n;
 }
 /* ----- fill layers ----- */
-function newFillLayer(kind) {
+function newFillLayer(kind, at) {
   if (!designing()) return null;
-  const b = (font.design.boards || []).find(x => x.id === boardHere()) || boardOf(currentLayer()) || (font.design.boards || [])[0], d = b ? [b.x, b.y, b.x + b.w, b.y + b.h] : designBox() || [(-view.x) / view.z, (-view.y) / view.z, (cw - view.x) / view.z, (chh - view.y) / view.z];
+  const b = at ? boardAt({ x: at[0], y: at[1] }) : (font.design.boards || []).find(x => x.id === boardHere()) || boardOf(currentLayer()) || (font.design.boards || [])[0], d = b ? [b.x, b.y, b.x + b.w, b.y + b.h] : designBox() || [(-view.x) / view.z, (-view.y) / view.z, (cw - view.x) / view.z, (chh - view.y) / view.z];
   const names = { color: 'Colour Fill', gradient: 'Gradient Fill', pattern: 'Pattern Fill' }, used = new Set(font.design.layers.map(l => l.name));
   let n = 1;
   while (used.has(names[kind] + ' ' + n)) n++;
@@ -267,10 +312,12 @@ const VEC_DOT = 4.5;
 function vecTarget() {
   if (!designing() || (tool !== 'move' && !VEC_TOOLS[tool])) return null;
   const l = selMedia();
-  return l && l.kind === 'vec' && l.vec.t === 'rect' && l.visible && !l.locked && shpUpright(l) && !tfActive(l) && !msIds().length && Math.min(l.w, l.h) * view.z > 44 ? l : null;
+  return l && l.kind === 'vec' && (l.vec.t === 'line' || (l.vec.t === 'rect' && Math.min(l.w, l.h) * view.z > 44)) && l.visible && !l.locked && shpUpright(l) && !tfActive(l) && !msIds().length ? l : null;
 }
 const VEC_IN = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+const vecLineEnds = l => (l.vec.a ? [[l.x, l.y + l.h], [l.x + l.w, l.y]] : [[l.x, l.y], [l.x + l.w, l.y + l.h]]);
 function vecDots(l) {
+  if (l.vec.t === 'line') return vecLineEnds(l).map(scr);
   const r = TGVec.radius(l.vec.r, l), C = [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]], m = Math.min(l.w, l.h) / 2;
   return C.map((c, i) => { const k = Math.max(Math.min(r[i], m), 14 / view.z); return scr([c[0] + VEC_IN[i][0] * k, c[1] + VEC_IN[i][1] * k]); });
 }
@@ -282,8 +329,16 @@ function vecDotAt(p) {
 }
 function vecDotMove(p, e) {
   const d = drag, l = layerById(d.id);
-  if (!l || l.kind !== 'vec' || l.vec.t !== 'rect') return;
+  if (!l || l.kind !== 'vec' || !['rect', 'line'].includes(l.vec.t)) return;
   if (!d.moved) { if (Math.hypot(p.sx - d.sx, p.sy - d.sy) < 3) return; d.moved = true; checkpoint(); }
+  if (l.vec.t === 'line') {               // an end of a line (Shift: 45°)
+    const o = d.ends[1 - d.i];
+    let x = p.x, y = p.y;
+    if (e.shiftKey) { const r = Math.hypot(x - o[0], y - o[1]), a = Math.round(Math.atan2(y - o[1], x - o[0]) / (Math.PI / 4)) * Math.PI / 4; x = o[0] + Math.cos(a) * r; y = o[1] + Math.sin(a) * r; }
+    Object.assign(l, { x: Math.min(x, o[0]), y: Math.min(y, o[1]), w: Math.max(1e-3, Math.abs(x - o[0])), h: Math.max(1e-3, Math.abs(y - o[1])), vec: { t: 'line', a: (x - o[0]) * (y - o[1]) < 0 ? 1 : 0 } });
+    d.read = Math.round(Math.hypot(x - o[0], y - o[1]) * Z100) + ' px';
+    return drawSoon();
+  }
   const dv = ((p.x - d.at[0]) * VEC_IN[d.i][0] + (p.y - d.at[1]) * VEC_IN[d.i][1]) / 2, v = clamp(d.r0[d.i] + dv, 0, Math.min(l.w, l.h) / 2), px = Math.round(v * Z100) / Z100;
   l.vec = { ...l.vec, r: d.r0.map((x, i) => (e.altKey && i !== d.i ? x : px)) };
   d.read = Math.round(px * Z100) + ' px';
@@ -294,7 +349,7 @@ let vecHot = -1;
   const down0 = shpDotDown, hover0 = shpHover, over0 = shpOverlay;
   shpDotDown = function (p, e) {
     const h = vecDotAt(p);
-    if (h) { drag = { k: 'vecr', id: h.l.id, i: h.i, at: [p.x, p.y], sx: p.sx, sy: p.sy, r0: TGVec.radius(h.l.vec.r, h.l), moved: false, read: '' }; draw(); return true; }
+    if (h) { drag = { k: 'vecr', id: h.l.id, i: h.i, at: [p.x, p.y], sx: p.sx, sy: p.sy, r0: h.l.vec.t === 'rect' ? TGVec.radius(h.l.vec.r, h.l) : null, ends: h.l.vec.t === 'line' ? vecLineEnds(h.l) : null, moved: false, read: '' }; draw(); return true; }
     return down0.apply(this, arguments);
   };
   shpHover = function (p) { const h = vecDotAt(p), i = h ? h.i : -1; if (i !== vecHot) { vecHot = i; drawSoon(); } return !!h || hover0.apply(this, arguments); };
@@ -307,10 +362,10 @@ let vecHot = -1;
       ctx.save(); shpPill(`${Math.round(b.w * Z100)} × ${Math.round(b.h * Z100)}`, q[0], q[1] + 16, false); ctx.restore();
     }
     const l = drag && drag.k === 'vecr' ? layerById(drag.id) : drag ? null : vecTarget();
-    if (l && l.kind === 'vec' && l.vec.t === 'rect') {
+    if (l && l.kind === 'vec' && ['rect', 'line'].includes(l.vec.t)) {
       ctx.save();
-      vecDots(l).forEach((q, i) => { const on = drag ? drag.i === i : vecHot === i; ctx.beginPath(); ctx.arc(q[0], q[1], VEC_DOT, 0, 7); ctx.fillStyle = on ? '#0d99ff' : '#fff'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#0d99ff'; ctx.stroke(); });
-      if (drag && drag.read) { const q = vecDots(l)[drag.i]; shpPill(drag.read, q[0], q[1] + 14, false); }
+      vecDots(l).forEach((q, i) => { const on = drag ? (drag.ends ? Math.hypot(drag.ends[1 - drag.i][0] - (q[0] - view.x) / view.z, drag.ends[1 - drag.i][1] - (q[1] - view.y) / view.z) > 1e-6 : drag.i === i) : vecHot === i; ctx.beginPath(); ctx.arc(q[0], q[1], VEC_DOT, 0, 7); ctx.fillStyle = on ? '#0d99ff' : '#fff'; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#0d99ff'; ctx.stroke(); });
+      if (drag && drag.read) { const q = vecDots(l)[drag.ends ? 0 : drag.i]; shpPill(drag.read, q[0], q[1] + 14, false); }
       ctx.restore();
     }
     gradOverlay();
@@ -332,8 +387,22 @@ const gradLayer = () => { const l = designing() && tool === 'gradient' ? selMedi
 const gradOf = l => (l && l.paint && l.paint.kind === 'gradient' ? l.paint : null);
 let gradStop = 0;                       // the stop in hand (its colour and place are in Properties)
 // the line's two ends on screen, the way the layer is turned
-function gradEnds(l, g = gradOf(l)) { return [g.from, g.to].map(f => scr(tfPoint(l, l.x + f[0] * l.w, l.y + f[1] * l.h))); }
-const gradFrac = (l, x, y) => { const q = tfBack(l, x, y); return [(q[0] - l.x) / l.w, (q[1] - l.y) / l.h].map(v => Math.round(v * 1e4) / 1e4); };
+function gradAt(l, f) {
+  let x = l.x + f[0] * l.w, y = l.y + f[1] * l.h;
+  if (l.flipX) x = 2 * l.x + l.w - x;
+  if (l.flipY) y = 2 * l.y + l.h - y;
+  const map = (warpOf(l) || meshOf(l)) && boxMap(l);
+  if (map) [x, y] = map((x - l.x) / l.w, (y - l.y) / l.h);
+  return tfPoint(l, x, y);
+}
+function gradEnds(l, g = gradOf(l)) { return [g.from, g.to].map(f => scr(gradAt(l, f))); }
+const gradFrac = (l, x, y) => {
+  let q = tfBack(l, x, y);
+  if (warpOf(l) && !meshOf(l)) { const inv = quadInverse(l); if (inv) { const s = inv(q[0], q[1]); q = [l.x + s[0] * l.w, l.y + s[1] * l.h]; } }
+  if (l.flipX) q = [2 * l.x + l.w - q[0], q[1]];
+  if (l.flipY) q = [q[0], 2 * l.y + l.h - q[1]];
+  return [(q[0] - l.x) / l.w, (q[1] - l.y) / l.h].map(v => Math.round(v * 1e4) / 1e4);
+};
 function gradDown(p, e) {
   if (tool !== 'gradient' || !designing()) return false;
   let l = gradLayer();
@@ -382,7 +451,7 @@ function gradMove(p, e) {
     l.paint = TGPaint.clean({ ...d.g0, stops: d.gone ? stops : [...stops, s] });
     if (!d.gone) gradStop = l.paint.stops.findIndex(q => q[0] === s[0] && q[1] === s[1]);
   } else {
-    const o = d.part === 'from' ? g.to : g.from, w = tfPoint(l, l.x + o[0] * l.w, l.y + o[1] * l.h);
+    const o = d.part === 'from' ? g.to : g.from, w = gradAt(l, o);
     snap(w[0], w[1]);
     l.paint = { ...g, [d.part]: gradFrac(l, x, y) };
   }
@@ -390,7 +459,7 @@ function gradMove(p, e) {
 }
 function gradEnd(d) {
   if (d.part === 'new' && !d.id && d.moved) {
-    const l = newFillLayer('gradient');
+    const l = newFillLayer('gradient', d.from);
     if (l) { l.paint = TGPaint.clean({ ...l.paint, from: gradFrac(l, ...d.from), to: gradFrac(l, ...d.to) }); gradStop = 0; }
   } else if (d.part === 'new' && d.id && !d.moved) { const l = layerById(d.id); if (l && !gradOf(l)) { checkpoint(); l.paint = TGPaint.make('linear', vecColor(l), '#ffffff'); } }      // (a click: a gradient to start with)
   if (d.gone) gradStop = 0;
@@ -429,36 +498,67 @@ cv.addEventListener('dblclick', e => {
 
 /* ---------------- points: the Edit points and Pen tools ---------------- */
 const VEC_INK = new WeakMap();
-const vecPts = l => JSON.stringify([l.x, l.y, l.w, l.h, l.vec]);
+const vecPts = l => JSON.stringify([l.x, l.y, l.w, l.h, l.vec, l.rot, l.skx, l.sky, l.flipX, l.flipY, l.warp, l.mesh]);
+const vecInkLayer = () => { const l = designing() && (tool === 'node' || tool === 'pen') ? currentLayer() : null; return l && l.kind === 'vec' ? l : null; };
+const vecInkNone = () => ({ adv: 24, cells: new Set(), strokes: [], paths: [] });
+// the stand-in: the outline as it is seen (turned, mirrored and distorted ones too: the first edit makes a plain path of it).
+// Never the drawing of another layer, so nothing else is edited or deleted; a locked or hidden one has no points
 function vecInk() {
-  if (!designing() || (tool !== 'node' && tool !== 'pen')) return null;
-  const l = currentLayer();
-  if (!l || l.kind !== 'vec' || l.locked || !l.visible || !shpUpright(l)) return null;
+  const l = vecInkLayer();
+  if (!l) return null;
+  if (l.locked || !l.visible) return vecInkNone();
   let e = VEC_INK.get(l);
-  if (!e || (!drag && e.key !== vecPts(l))) { const paths = TGVec.nodes(l.vec, l); VEC_INK.set(l, e = { key: vecPts(l), ink: { adv: 24, cells: new Set(), strokes: [], paths }, base: '' }); e.base = JSON.stringify(paths); }
+  if (!e || (!drag && e.key !== vecPts(l))) { const paths = TGVec.nodesOf(vecUnits(l)); VEC_INK.set(l, e = { key: vecPts(l), ink: { ...vecInkNone(), paths }, base: '' }); e.base = JSON.stringify(paths); }
   return e.ink;
 }
 function vecInkSync() {
+  const l = vecInkLayer(), e = l && VEC_INK.get(l);
+  if (!l || l.locked || !l.visible) return;
   const ink = vecInk();
-  if (!ink) return false;
-  const l = currentLayer(), e = VEC_INK.get(l), now = JSON.stringify(ink.paths);
-  if (now === e.base) return true;
+  if (!e || VEC_INK.get(l) !== e) return;
+  const now = JSON.stringify(ink.paths);
+  if (now === e.base) return;
   const u = TGVec.fromNodes(ink.paths.map(p => ({ ...p, op: p.op || (p.cut ? 'subtract' : 'add') })));
   e.base = now;
-  if (!u) return true;
+  if (!u) {                               // nothing left of it: the layer goes (one point left: as it was)
+    if (ink.paths.some(p => p.nodes.length) || drag) { if (!drag && !penPath) { VEC_INK.delete(l); sel = null; } return; }
+    const d = font.design;
+    d.layers = d.layers.filter(x => x !== l);
+    if (!d.layers.some(x => x.kind === 'ink' && !x.adjust)) d.layers.push(newInkLayer('Layer 1'));
+    if (!d.layers.some(x => x.id === d.active && x.kind === 'ink')) d.active = d.layers.filter(x => x.kind === 'ink').pop().id;
+    if (designSel === l.id) designSel = null;
+    sel = null; layersSoon();
+    return;
+  }
   const was = { ...l };
   Object.assign(l, u.box, { vec: u.v });
+  vecPaintsMoved(l, was, u.box);
+  for (const k of ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY']) delete l[k];
   if (was.userMask) lmCarry(was, l);
   e.key = vecPts(l);
-  return true;
 }
 {
   const ink0 = MODES.design.ink, changed0 = designChanged, draw0 = inkForDrawing, can0 = designCanDraw;
   defineMode('design', { ink: () => vecInk() || ink0() });
   designChanged = function () { vecInkSync(); return changed0.apply(this, arguments); };
   inkForDrawing = function () { if (!vecInk()) return draw0.apply(this, arguments); };
-  designCanDraw = function () { return vecInk() ? true : can0.apply(this, arguments); };
+  designCanDraw = function () { const l = vecInkLayer(); if (!l) return can0.apply(this, arguments); if (l.locked || !l.visible) { toast(`“${l.name}” is ${l.locked ? 'locked: unlock' : 'hidden: show'} it in Layers (Y) to change it`); return false; } return true; };
 }
+
+/* ---------------- pictures used as patterns ---------------- */
+// (by a fill, a stroke or a Layer Style: they go with a project file, and nothing cleans them away)
+const patIds = d => [...new Set(d.layers.flatMap(l => [l.paint, l.stroke && l.stroke.paint, ...['element', 'layer', 'stack'].flatMap(k => (l.fx && l.fx[k]) || [])]).flatMap(p => (p ? [p.pattern, p.texture && p.texture.pattern] : [])).filter(v => typeof v === 'string' && v.startsWith('media:')).map(v => v.slice(6)))];
+document.addEventListener('DOMContentLoaded', () => {
+  const prep0 = mediaPrepareEmbed, emb0 = mediaEmbed, ids0 = mediaIds;
+  mediaPrepareEmbed = async function (design = font.design) { await prep0.call(this, design); for (const id of patIds(design)) await mediaReady(id); };
+  mediaIds = function (design = font.design) { return [...new Set([...ids0(design), ...patIds(design)])]; };
+  mediaEmbed = function (design) {
+    const o = emb0.call(this, design) || {};
+    for (const id of patIds(design)) { const url = mediaUrl(id); if (url && !o[id]) o[id] = { url, name: 'pattern', ...(mediaPack ? { type: mediaPack.get(id).type } : {}) }; }
+    return Object.keys(o).length ? o : null;
+  };
+});
+{ const all0 = fxReachAll; fxReachAll = function () { return Math.max(all0.apply(this, arguments), strokeReachAll()); }; }      // (room for strokes in exports)
 
 /* ---------------- Properties › Shape ---------------- */
 Object.assign(PI, { vec: '<path d="M3 5.5A2.5 2.5 0 015.5 3H13v7.5a2.5 2.5 0 01-2.5 2.5H3z"/>', corner: '<path d="M3 13V7a4 4 0 014-4h6"/>', strokew: '<path d="M2.5 4.5h11" stroke-width="1"/><path d="M2.5 11h11" stroke-width="3"/>', dash: '<path d="M2 8h3M6.5 8h3M11 8h3"/>', grad: '<rect x="2.5" y="4" width="11" height="8" rx="1.2"/><path d="M5 4v8M7.5 4v8" opacity=".5"/>', angle: '<path d="M3 13h10M3 13L11 4"/>', capbutt: '<path d="M2 8h9"/><path d="M11 4v8" opacity=".5"/>', capround: '<path d="M2 8h9" stroke-width="4"/>', capsquare: '<path d="M2 8h11M13 5v6H2"/>', joinmiter: '<path d="M3 13V3h10"/>', joinround: '<path d="M3 13V8a5 5 0 015-5h5"/>', joinbevel: '<path d="M3 13V7l4-4h6"/>', strin: '<rect x="3" y="3" width="10" height="10" opacity=".4"/><rect x="5" y="5" width="6" height="6"/>', strmid: '<rect x="3" y="3" width="10" height="10"/>', strout: '<rect x="4" y="4" width="8" height="8" opacity=".4"/><rect x="2" y="2" width="12" height="12"/>' });
@@ -466,7 +566,21 @@ LY_SECTIONS.unshift(['vec', 'Shape: corners, fill, stroke']);
 // the bar of a gradient: its stops dragged, a click adds one, a drag off it deletes it; the stop in hand below
 function gradBar(get, set) {
   const bar = mk('div', { className: 'gr-bar', title: 'Gradient: click for a new stop, drag a stop, drag it off to delete it' }), wrap = mk('div', { className: 'gr-wrap' }, bar);
-  const paint = () => { bar.style.backgroundImage = TGPaint.css(get()); bar.querySelectorAll('.gr-stop').forEach(x => x.remove()); get().stops.forEach((s, i) => bar.append(mk('button', { type: 'button', className: 'gr-stop' + (i === gradStop ? ' on' : ''), title: `Stop ${i + 1}: ${Math.round(s[0] * 100)}%`, style: `left:${s[0] * 100}%;background:${s[1]}` }))); };
+  const paint = () => { bar.style.backgroundImage = TGPaint.css(get()); bar.querySelectorAll('.gr-stop').forEach(x => x.remove()); get().stops.forEach((s, i) => bar.append(mk('button', { type: 'button', className: 'gr-stop' + (i === gradStop ? ' on' : ''), title: `Stop ${i + 1}: ${Math.round(s[0] * 100)}%`, style: `left:${s[0] * 100}%;background:${s[1]}`, onfocus: () => { if (gradStop !== i) { gradStop = i; renderLayers(); setTimeout(() => { const b = document.querySelectorAll('.gr-bar .gr-stop')[i]; if (b && document.activeElement !== b) b.focus(); }, 0); } }, onkeydown: e => key(e, i) }))); };
+  // a stop by keys: arrows move it (Shift: 10 %), Delete takes it away
+  const key = (e, i) => {
+    const step = { ArrowLeft: -0.01, ArrowRight: 0.01 }[e.key], g = get();
+    if (!step && e.key !== 'Delete' && e.key !== 'Backspace') return;
+    e.preventDefault(); e.stopPropagation();
+    if (!step && g.stops.length <= 2) return;
+    checkpoint();
+    const s = [...g.stops[i]], rest = g.stops.filter((q, k) => k !== i);
+    if (step) s[0] = clamp(Math.round((s[0] + step * (e.shiftKey ? 10 : 1)) * 1e3) / 1e3, 0, 1);
+    set(TGPaint.clean({ ...g, stops: step ? [...rest, s] : rest }));
+    gradStop = step ? get().stops.findIndex(q => q[0] === s[0] && q[1] === s[1]) : 0;
+    propDone();
+    const b = document.querySelectorAll('.gr-bar .gr-stop')[gradStop]; if (b) b.focus();
+  };
   bar.onpointerdown = e => {
     const r = bar.getBoundingClientRect(), t = clamp((e.clientX - r.left) / r.width, 0, 1), el = e.target.closest('.gr-stop'), g0 = get();
     let i = el ? [...bar.querySelectorAll('.gr-stop')].indexOf(el) : -1, began = false;

@@ -40,8 +40,9 @@ function pickStack(p) {
   if (pickMemo && pickMemo.key === key && now - pickMemo.t < 120) return pickMemo.out;
   const r = (PICK_R + 0.5) / view.z, out = [], baseHit = new Map();
   // (a layer with an Array is hit on any of its copies: app-layermods.js)
+  const PICK_R0 = r;
   const copies = l => (typeof lmodCopies === 'function' ? lmodCopies(l) : [[0, 0]]);
-  const near = (l, o) => { const b = layerBox(l); return b && p.x - o[0] >= b[0] - r && p.x - o[0] <= b[2] + r && p.y - o[1] >= b[1] - r && p.y - o[1] <= b[3] + r; };
+  const near = (l, o) => { const b = layerBox(l), r = PICK_R0 + (l.stroke ? strokeReach(l) : 0); return b && p.x - o[0] >= b[0] - r && p.x - o[0] <= b[2] + r && p.y - o[1] >= b[1] - r && p.y - o[1] <= b[3] + r; };
   const hits = l => {
     if (baseHit.has(l)) return baseHit.get(l);
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;
