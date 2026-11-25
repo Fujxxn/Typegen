@@ -136,6 +136,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
+| `psd.js` | 837 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … _(not in index.html)_ |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
 
@@ -1062,6 +1063,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-boot.js
 
 - 6–35  boot  _(30 lines)_
+
+### psd.js
+
+  - 21–54  bytes  _(34 lines)_
+  - 55–121  descriptors  _(67 lines)_
+  - 122–161  text engine data  _(40 lines)_
+  - 162–181  vector paths  _(20 lines)_
+  - 182–306  colour profiles  _(125 lines)_
+  - 307–395  pixels  _(89 lines)_
+  - 396–600  the file  _(205 lines)_
+  - 601–837  what can be asked of an open file  _(237 lines)_
 
 ### ribwork-loop.js
 
