@@ -5851,6 +5851,10 @@
       need(hxStage.classList.contains('on'), 'the stage is not out while typing');
       const moved = [...hxPanes.values()].some(p => p.wait.length || p.vz); need(moved, 'the panes do not move');
       ta.value = ta.value.slice(0, -1); ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); need(pops === 2 && HX.cut > 0, 'a letter taken away is not answered');
+      // the recordings: decoded, cut where they start, and a key's letting go is heard
+      for (let i = 0; i < 60 && !(hxClips && hxClips.tick && hxClips.soft && hxClips.tick.full && hxClips.soft.full && hxClips.soft.up && hxClips.tick.up); i++) await wait(25);
+      for (const kit of ['tick', 'soft']) for (const part of ['down', 'up', 'full']) { const q = hxClips[kit] && hxClips[kit][part]; need(q && q.duration > 0.05 && q.duration < 0.45, kit + ' ' + part + ' is not there'); const d = q.getChannelData(0); let k = 0; while (k < d.length && Math.abs(d[k]) < 0.004) k++; if (part !== 'up') need(k / q.sampleRate < 0.006, kit + ' ' + part + ' starts late: ' + Math.round(k / q.sampleRate * 1000) + ' ms'); }
+      { const n3 = pops; hxKeySound('key', 'a'); dispatchEvent(new KeyboardEvent('keyup', { key: 'a' })); dispatchEvent(new KeyboardEvent('keyup', { key: 'a' })); need(pops === n3 + 2, 'a key pressed and let go is ' + (pops - n3) + ' sounds'); }
       // scrubbed while typing: the typing goes on
       scrub('size', 0); scrub('lead', 12); need(document.querySelector('.text-edit') && L().leading !== 1.2, 'a scrub ended the typing');
       await open('size'); need(!hxStage.classList.contains('on'), 'the stage stays out over an open row');
@@ -5860,7 +5864,7 @@
       sw.click(); need(holoSkin === 'glass' && holo.classList.contains('glass') && sw.getAttribute('aria-checked') === 'false', 'Cyberpunk off'); document.querySelector('#prefsDlg').close();
       await wait(60); need(HX.yaw === 0 && getComputedStyle(document.querySelector('#holo .hx-bloom')).display === 'none', 'the glass is tilted or glows');
       { let n2 = 0; const p1 = hxPopNow; hxPopNow = () => { n2++; }; ta.value += 'q'; ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'q' })); need(!n2 && !hxStage.classList.contains('on'), 'the glass pops or opens the stage'); hxPopNow = p1; }
-      await open('own'); need(!F('hv') && F('hk'), 'the glass has a Sound setting'); await open('size'); need(F('hs'), 'a row of the glass hides nothing'); scrub('hs', 30); need(L().hs > 1, 'a field of the glass does not scrub'); need(hxSpine.el.offsetHeight < 320, 'the glass is tall: ' + hxSpine.el.offsetHeight);
+      await open('own'); need(!F('hv') && !F('hkit') && F('hk'), 'the glass has a Sound setting'); await open('size'); need(F('hs'), 'a row of the glass hides nothing'); scrub('hs', 30); need(L().hs > 1, 'a field of the glass does not scrub'); need(hxSpine.el.offsetHeight < 320, 'the glass is tall: ' + hxSpine.el.offsetHeight);
       res.glass = [hxSpine.el.offsetWidth, hxSpine.el.offsetHeight];
       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       holoToggle(false); need(holo.classList.contains('out'), 'it does not close'); holoToggle(true);

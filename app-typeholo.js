@@ -8,7 +8,7 @@
    It shows while the Text tool is in hand or a text layer is selected (Window › Text, Ctrl Alt T; off under ?regress
    unless ?holo=on), sets every selected text layer at once, and with none selected what the next text starts with.
    Two skins (Preferences › Skins): glass, the app's own, and cyber, the hologram (holoSkin). What follows is the hologram's.
-   It answers typing: each letter pops (a soft sound, HOLO.vol), knocks the rows from the top down, and a stage projects
+   It answers typing: each key sounds (HOLO.vol, HOLO.kit), knocks the rows from the top down, and a stage projects
    beside it while the typing goes on: the letter, the text as it is and was, a sheet of its letters. Everything shown is
    read from the text.
      colours      hxColour (three fields) and hxArea (the area and the hues under it)
@@ -23,7 +23,7 @@
 
 /* ---------------- the Text window (hologram) ---------------- */
 const HOLO_KEY = 'typegen.holo.v2';
-const HOLO = { on: true, x: null, y: null, k: 1, vol: 0.5 };
+const HOLO = { on: true, x: null, y: null, k: 1, vol: 0.5, kit: 'tick' };
 try { const s = JSON.parse(localStorage.getItem(HOLO_KEY)); if (s && typeof s === 'object') for (const k in HOLO) if (typeof s[k] === typeof HOLO[k] || (HOLO[k] === null && Number.isFinite(s[k]))) HOLO[k] = s[k]; } catch (e) { /* the defaults */ }
 if (/[?&]regress\b/.test(location.search)) { HOLO.on = /[?&]holo=on/.test(location.search); HOLO.vol = 0; HOLO.x = HOLO.y = null; }
 const holoSave = () => { if (/[?&]regress\b/.test(location.search)) return; try { localStorage.setItem(HOLO_KEY, JSON.stringify(HOLO)); } catch (e) { /* storage off */ } };
@@ -188,41 +188,68 @@ const HT_AREA = hxArea('ink', t => t.color || '#111111', (t, v) => { t.color = v
 const HT_COLOUR = hxColour('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 // the window's own values (not part of the drawing), hidden behind its name
 const HT_OWN = { id: 'own', title: 'This window', rows: () => [[hxNum('hk', 'Size', 'Size of this window', 70, 160, 1, () => Math.round(HOLO.k * 100), (t, v) => { HOLO.k = v / 100; holoPlace(); holoSave(); }, { unit: '%', def: 100, own: 1 })],
-  hxCyber() && [hxNum('hv', 'Sound', 'Loudness of the pops (0: none)', 0, 100, 1, () => Math.round(HOLO.vol * 100), (t, v) => { HOLO.vol = v / 100; holoSave(); }, { unit: '%', def: 50, own: 1 })]] };
+  hxCyber() && [hxNum('hv', 'Sound', 'Loudness of the keys (0: none)', 0, 100, 1, () => Math.round(HOLO.vol * 100), (t, v) => { HOLO.vol = v / 100; holoSave(); }, { unit: '%', def: 50, own: 1 })],
+  hxCyber() && [hxPick('hkit', 'Keys', 'Which recording the keys play', () => HX_KITS, () => HOLO.kit, (t, v) => { HOLO.kit = typeof v === 'number' ? HX_KITS[v][0] : v; holoSave(); hxPop('full'); }, { def: 'tick', own: 1 })]] };
 const textCurveOf = t => (t === TEXT_DEF ? null : textCurve(t));
 
-/* ----- the soft pop ----- */
-let hxAudio = null, hxLastTick = 0;
+/* ----- the sounds: two recordings of a key, cut into its going down, its coming up and both (typeholo-sfx.js) ----- */
+// A key plays its going down when it is pressed and its coming up when it is let go, as a key does. Enter plays the
+// recording whole, Backspace what comes up, Space a little lower. The same letter always sounds a hair different from the
+// next one (pitch), and no two presses are the same (pitch, loudness, brightness), so a run of them is not one sound
+// repeated. At most HX_VOICES at once: the oldest is faded out.
+const HX_KITS = [['tick', 'Tick'], ['soft', 'Soft']], HX_VOICES = 8;
+let hxAudio = null, hxLastTick = 0, hxClips = null;
+const hxVoices = [];
+function hxClipsLoad() {                // decoded once, before the first key (no sound is made, so no press is needed for it)
+  if (hxClips || typeof TG_HOLO_SFX === 'undefined') return;
+  hxClips = {};
+  const dec = new OfflineAudioContext(1, 1, 48000);
+  for (const [kit, parts] of Object.entries(TG_HOLO_SFX)) for (const [part, b64] of Object.entries(parts)) dec.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer).then(buf => { (hxClips[kit] = hxClips[kit] || {})[part] = buf; }, () => {});
+}
 function hxSound() {
   if (!(HOLO.vol > 0)) return null;
+  hxClipsLoad();
   try { hxAudio = hxAudio || new AudioContext({ latencyHint: 'interactive' }); if (hxAudio.state === 'suspended') hxAudio.resume(); } catch (e) { return null; }
   return hxAudio;
 }
-// a bubble's pop: a sine that falls as it starts (rises, for a letter taken away), gone in a tenth of a second
-function hxPop(f, o) { if (hxCyber()) hxPopNow(f, o); }
-function hxPopNow(f, { gain = 1, up = false, len = 0.095, at = 0 } = {}) {
-  const a = hxSound();
-  if (!a) return;
-  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
-  o.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 2400;
-  o.frequency.setValueAtTime(up ? f * 0.5 : f * 1.25, t);
-  o.frequency.exponentialRampToValueAtTime(up ? f * 1.05 : f * 0.48, t + len * 0.7);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.22 * HOLO.vol * gain, t + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(lp).connect(g).connect(a.destination);
-  o.start(t); o.stop(t + len + 0.02);
+// everything goes out through a limiter: keys that fall together never clip
+const hxLimits = new WeakMap();
+function hxOut(a) {
+  let c = hxLimits.get(a);
+  if (!c) { c = a.createDynamicsCompressor(); c.threshold.value = -9; c.knee.value = 4; c.ratio.value = 12; c.attack.value = 0.002; c.release.value = 0.08; c.connect(a.destination); hxLimits.set(a, c); }
+  return c;
 }
-// a letter's own note: five notes that go together, the same letter always the same one
-const HX_NOTES = [392, 440, 494, 587, 659];
+// part: 'down' | 'up' | 'full'. rate: how fast it is played (its pitch). len: cut off after so long (s)
+function hxPop(part, o) { if (hxCyber()) hxPopNow(part, o); }
+function hxPopNow(part, { gain = 1, rate = 1, len = 0, at = 0, steady = false } = {}) {
+  const a = hxSound(), kit = hxClips && (hxClips[HOLO.kit] || hxClips.tick), buf = kit && kit[part];
+  if (!a || !buf) return;
+  const t = a.currentTime + at, s = a.createBufferSource(), g = a.createGain(), hs = a.createBiquadFilter(), dr = k => (steady ? 0 : (Math.random() - 0.5) * k);
+  s.buffer = buf; s.playbackRate.value = rate * (1 + dr(0.016));
+  hs.type = 'highshelf'; hs.frequency.value = 3500; hs.gain.value = dr(3);
+  const v = 1.5 * HOLO.vol * gain * 10 ** (dr(2) / 20);
+  g.gain.setValueAtTime(v, t);
+  if (len) { g.gain.setValueAtTime(v, t + len * 0.5); g.gain.linearRampToValueAtTime(0, t + len); }
+  s.connect(hs).connect(g).connect(hxOut(a));
+  s.start(t); if (len) s.stop(t + len + 0.01);
+  const voice = { s, g };
+  hxVoices.push(voice);
+  s.onended = () => { const i = hxVoices.indexOf(voice); if (i >= 0) hxVoices.splice(i, 1); };
+  if (hxVoices.length > HX_VOICES) { const old = hxVoices.shift(); old.g.gain.cancelScheduledValues(a.currentTime); old.g.gain.setTargetAtTime(0, a.currentTime, 0.006); old.s.stop(a.currentTime + 0.04); }
+}
+// a letter's own pitch: within a semitone's third either way
+const hxRateOf = ch => 1 + ((((ch || 'a').codePointAt(0) * 37) % 13) / 12 - 0.5) * 0.04;
+let hxDown = null;                      // the key held: what its letting go plays
 function hxKeySound(kind, ch) {
-  const f = HX_NOTES[((ch || 'a').codePointAt(0) * 7) % 5] * (0.985 + Math.random() * 0.03);
-  if (kind === 'del') hxPop(f * 0.62, { up: true, gain: 0.7 });
-  else if (kind === 'enter') { hxPop(330, { len: 0.13 }); hxPop(494, { at: 0.055, gain: 0.7 }); }
-  else if (kind === 'space') hxPop(262, { gain: 0.8, len: 0.11 });
-  else hxPop(f);
+  const r = hxRateOf(ch);
+  hxDown = kind === 'key' ? { rate: r, gain: 0.8 } : kind === 'space' ? { rate: 0.88, gain: 0.8 } : null;
+  if (kind === 'del') hxPop('up', { rate: 1.07, gain: HOLO.kit === 'tick' ? 1.6 : 0.9 });
+  else if (kind === 'enter') hxPop('full', { rate: 0.93, gain: 1.05 });
+  else if (kind === 'space') hxPop('down', { rate: 0.86, gain: 0.95 });
+  else hxPop('down', { rate: r });
 }
-const hxTick = p => { const n = performance.now(); if (n - hxLastTick < 34) return; hxLastTick = n; hxPop(520 + 420 * p, { gain: 0.22, len: 0.045 }); };
+addEventListener('keyup', e => { if (hxDown && (textEd || (document.activeElement && document.activeElement.classList.contains('hx-edit')))) { const d = hxDown; hxDown = null; hxPop('up', d); } }, true);
+const hxTick = p => { const n = performance.now(); if (n - hxLastTick < 34) return; hxLastTick = n; hxPop('down', { gain: 0.3, len: 0.05, rate: 1.1 + 0.35 * p, steady: true }); };
 
 /* ----- the panes: the spine (always), the side (a row's finer settings), the stage (while typing) ----- */
 const holo = mk('div', { id: 'holo', hidden: true });
@@ -451,7 +478,7 @@ function holoShow(on) {
     holo.hidden = false;
     holoPlace();
     holo.classList.remove('out'); void holo.offsetWidth; holo.classList.add('in');
-    if (hxCyber()) HX.heat = Math.max(HX.heat, 0.5);
+    if (hxCyber()) { HX.heat = Math.max(HX.heat, 0.5); if (HOLO.vol > 0) hxClipsLoad(); }
     hxWake();
   } else {
     holo.classList.remove('in'); holo.classList.add('out');
@@ -590,7 +617,7 @@ function hxSweep(e, el) {
     if (!g || (f.radio ? g.get(holoT()) : seen.has(g.id))) return;
     seen.add(g.id);
     holoSet(t => g.set(t, to));
-    hxPop(to ? 587 : 392, { gain: 0.6, up: !to, len: 0.07 });
+    hxPop(to ? 'down' : 'up', { gain: 0.7 });
     hxKick(hxPanes.get(el.closest('[data-pane]').dataset.pane), 12);
   };
   const move = ev => { const b = document.elementFromPoint(ev.clientX, ev.clientY); put(b && b.closest && b.closest('.hx-flag')); };
@@ -643,7 +670,7 @@ hxRig.addEventListener('dblclick', e => {
   const l = e.target.closest('.hx-l'), el = l && l.closest('.hx-f'), f = el && hxFieldEls.get(el);
   if (!f || f.off || f.def === undefined || f.def === null) return;
   if (f.own) { f.set(null, f.def); holoSync(true); } else holoOnce(t => f.set(t, f.def));
-  hxPop(440, { gain: 0.6, up: true }); hxStep(el);
+  hxPop('up', { gain: 0.8 }); hxStep(el);
 });
 // a value typed: a number, a sum (72*1.5), or a change (+10, *2, /2)
 function hxSum(text, now) {
@@ -668,7 +695,7 @@ function hxType(el, f) {
     if (!keep || !Number.isFinite(v)) return;
     const q = +clamp(v, f.min, f.max).toFixed(2);
     if (f.own) { f.set(null, q); holoSync(true); } else holoOnce(x => f.set(x, q));
-    hxPop(587, { gain: 0.6 }); hxStep(el);
+    hxPop('full', { gain: 0.7, rate: 1.05 }); hxStep(el);
   };
   ed.addEventListener('keydown', ev => {
     ev.stopPropagation();
@@ -693,7 +720,7 @@ function hxList(el, f) {
     return;
   }
   const t = holoT(), now = f.get(t), r = el.getBoundingClientRect();
-  hxListEl = mk('div', { className: 'hx-list ' + holoSkin }, ...f.opts(t).map(([v, n]) => { const b = mk('button', { type: 'button', textContent: n, className: v === now ? 'on' : '' }); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', v === now); b.onclick = () => { hxListClose(); holoOnce(x => f.set(x, v)); hxPop(587, { gain: 0.6 }); }; return b; }));
+  hxListEl = mk('div', { className: 'hx-list ' + holoSkin }, ...f.opts(t).map(([v, n]) => { const b = mk('button', { type: 'button', textContent: n, className: v === now ? 'on' : '' }); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', v === now); b.onclick = () => { hxListClose(); if (f.own) { f.set(null, v); holoSync(true); } else holoOnce(x => f.set(x, v)); hxPop('full', { gain: 0.7, rate: 1.05 }); }; return b; }));
   hxListEl.setAttribute('role', 'listbox'); hxListEl.setAttribute('aria-label', f.title);
   hxListEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   document.body.append(hxListEl);
