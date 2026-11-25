@@ -10,7 +10,7 @@ function load(search) {                  // a fresh copy of vision.js as if the 
 
 test('model table: four tasks, commercial-use licences only', () => {
   const V = load('');
-  for (const t of ['depth', 'selectEmbed', 'selectMask', 'cutout', 'erase']) assert.ok(V.MODELS[t], 'no model row for ' + t);
+  for (const t of ['depth', 'selectEmbed', 'selectMask', 'selectAll', 'cutout', 'erase']) assert.ok(V.MODELS[t], 'no model row for ' + t);
   for (const k in V.MODELS) {
     assert.ok(['Apache-2.0', 'MIT'].includes(V.MODELS[k].licence), k + ' licence ' + V.MODELS[k].licence);
     assert.ok(!/rmbg/i.test(V.MODELS[k].id), k + ' uses RMBG');
@@ -59,6 +59,16 @@ test('stub select: discs round on points, holes round off points, a box alone fi
   const box = await V.run('selectMask', { embed, points: [], box: [0, 0, 0.25, 0.5] });
   assert.equal(box.data[10 * 128 + 10], 255);
   assert.equal(box.data[50 * 128 + 100], 0);
+});
+
+test('stub select all: two objects with their area and bounds', async () => {
+  const V = load('?vision=stub'), embed = await V.run('selectEmbed', { width: 100, height: 50 }), all = await V.run('selectAll', { embed });
+  assert.equal(all.length, 2);
+  for (const [i, x] of [[0, 32], [1, 96]]) {
+    const o = all[i];
+    assert.equal(o.area, o.data.reduce((s, v) => s + (v ? 1 : 0), 0));
+    assert.ok(Math.abs((o.box[0] + o.box[2]) / 2 - x) <= 1 && o.box[2] - o.box[0] > 30, o.box.join());
+  }
 });
 
 test('stub erase: the masked part takes the mean colour of the rest', async () => {
