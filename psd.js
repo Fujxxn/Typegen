@@ -337,11 +337,11 @@ function TGPsdFactory() {
     return out;
   }
   // a plane's raw bytes in this depth -> 8-bit values, brought down by f each way. colour: 32-bit colour is linear light
-  function to8(raw, w, h, depth, f, colour32) {
+  function to8(raw, w, h, depth, f, colour32, div16 = 257) {      // (16-bit patterns run 0..32768, everything else 0..65535)
     const W = Math.ceil(w / f), H = Math.ceil(h / f), out = new Uint8Array(W * H);
     let at;
     if (depth === 8) { if (f === 1) return raw.length === W * H ? raw : raw.slice(0, W * H); at = i => raw[i]; }
-    else if (depth === 16) { const g = i => Math.round((raw[i * 2] << 8 | raw[i * 2 + 1]) / 257); at = g; }
+    else if (depth === 16) { const g = i => Math.min(255, Math.round((raw[i * 2] << 8 | raw[i * 2 + 1]) / div16)); at = g; }
     else { const v = view(raw); at = i => { const x = v.getFloat32(i * 4); return Math.round((x <= 0 ? 0 : x >= 1 ? 1 : colour32 ? encode(x) : x) * 255); }; }
     if (f === 1) { for (let i = 0; i < out.length; i++) out[i] = at(i); return out; }
     for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
@@ -675,7 +675,7 @@ function TGPsdFactory() {
         let raw;
         if (comp === 0) raw = await src.read(at, row * p.h);
         else { const u = await src.read(at, size), v = view(u), cs = []; for (let y = 0; y < p.h; y++) cs.push(v.getUint16(y * 2)); raw = unpack(u, cs, p.h * 2, row, new Uint8Array(row * p.h)); }
-        if (raw.length >= row * p.h) { const v8 = to8(raw, p.w, p.h, depth, 1, false); if (i < (PLANES[p.mode] || 3)) P.push(v8); else alpha = v8; }
+        if (raw.length >= row * p.h) { const v8 = to8(raw, p.w, p.h, depth, 1, false, 128.5); if (i < (PLANES[p.mode] || 3)) P.push(v8); else alpha = v8; }
         c.at = a + n;
       }
       if (P.length < (PLANES[p.mode] || 3)) return null;
@@ -738,7 +738,7 @@ function TGPsdFactory() {
   }
   function gradient(d) {
     const g = d.Grad || {}, at = s => num(s.Lctn) / 4096, stops = (Array.isArray(g.Clrs) ? g.Clrs : []).map(s => ({ at: at(s), mid: num(s.Mdpn, 50) / 100, color: colour(s['Clr ']), kind: enu(s.Type) })), alpha = (Array.isArray(g.Trns) ? g.Trns : []).map(s => ({ at: at(s), mid: num(s.Mdpn, 50) / 100, opacity: num(s.Opct, 100) / 100 }));
-    return { style: { Lnr: 'linear', 'Lnr ': 'linear', Rdl: 'radial', 'Rdl ': 'radial', Angl: 'angle', Rflc: 'reflected', Dmnd: 'diamond', shapeburst: 'shapeburst' }[enu(d.Type)] || 'linear', angle: num(d.Angl, 90), scale: num(d['Scl '], 100) / 100, reverse: !!d.Rvrs, align: d.Algn !== false, dither: !!d.Dthr,
+    return { style: { Lnr: 'linear', 'Lnr ': 'linear', Rdl: 'radial', 'Rdl ': 'radial', Angl: 'angle', Rflc: 'reflected', Dmnd: 'diamond', shapeburst: 'shapeburst' }[enu(d.Type)] || 'linear', angle: num(d.Angl, 90), scale: num(d['Scl '], 100) / 100, reverse: !!d.Rvrs, align: d.Algn !== false, dither: !!d.Dthr, method: { Smoo: 'smooth', Perc: 'perceptual', 'Lnr ': 'linear' }[enu(d.gradientsInterpolationMethod)] || 'classic',
       x: d.Ofst ? num(d.Ofst.Hrzn) / 100 : 0, y: d.Ofst ? num(d.Ofst.Vrtc) / 100 : 0, noise: enu(g.GrdF) === 'ClNs', stops, alpha };
   }
   async function adjustment(L, tag) {

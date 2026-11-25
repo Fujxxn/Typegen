@@ -12,10 +12,13 @@ function TGPsdDrawFactory() {
 
   /* ---------------- gradients ---------------- */
   // 1025 RGBA entries from 0 to 1. A stop's midpoint is where the colour before it and its own meet half way
+  // how far a Smooth gradient has faded out, in 20 steps from its solid end to its clear one (measured on a file Photoshop made)
+  const FADE = [0, 0.062, 0.133, 0.21, 0.289, 0.366, 0.442, 0.513, 0.58, 0.642, 0.698, 0.748, 0.798, 0.844, 0.884, 0.919, 0.949, 0.972, 0.992, 0.999, 1];
+  const fade = t => { const i = Math.min(19, Math.floor(t * 20)); return FADE[i] + (FADE[i + 1] - FADE[i]) * (t * 20 - i); };
   function ramp(g) {
     const st = (g.stops.length ? g.stops : [{ at: 0, mid: 0.5, color: [0, 0, 0] }, { at: 1, mid: 0.5, color: [255, 255, 255] }]).slice().sort((a, b) => a.at - b.at), al = (g.alpha && g.alpha.length ? g.alpha : [{ at: 0, mid: 0.5, opacity: 1 }]).slice().sort((a, b) => a.at - b.at);
     const out = new Uint8ClampedArray(1025 * 4);
-    const at = (list, t, get) => {
+    const at = (list, t, get, fades) => {
       if (t <= list[0].at) return get(list[0]);
       for (let i = 1; i < list.length; i++) if (t <= list[i].at) {
         const a = list[i - 1], b = list[i], d = b.at - a.at;
@@ -23,12 +26,13 @@ function TGPsdDrawFactory() {
         const m = Math.min(0.99, Math.max(0.01, b.mid === undefined ? 0.5 : b.mid));
         f = f < m ? f / m * 0.5 : 0.5 + (f - m) / (1 - m) * 0.5;
         const p = get(a), q = get(b);
+        if (fades) f = p[0] > q[0] ? fade(f) : 1 - fade(1 - f);
         return p.map((v, k) => v + (q[k] - v) * f);
       }
       return get(list[list.length - 1]);
     };
     for (let i = 0; i <= 1024; i++) {
-      const t = g.reverse ? 1 - i / 1024 : i / 1024, c = at(st, t, s => s.color), o = at(al, t, s => [s.opacity])[0];
+      const t = g.reverse ? 1 - i / 1024 : i / 1024, c = at(st, t, s => s.color), o = at(al, t, s => [s.opacity], g.method === 'smooth')[0];
       out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = o * 255;
     }
     return out;
@@ -66,12 +70,18 @@ function TGPsdDrawFactory() {
     }
     const pt = doc.pattern ? await doc.pattern(p.id).catch(() => null) : null;
     if (!pt) { g.fillStyle = '#808080'; g.fillRect(x - l, y - t, w, h); return; }
-    const c = canvas(pt.w, pt.h);
+    let c = canvas(pt.w, pt.h);
     c.getContext('2d').putImageData(new ImageData(pt.rgba, pt.w, pt.h), 0, 0);
+    // (a tile drawn smaller is made smaller first: a pattern fill only picks points)
+    const s = p.scale || 1, sw = Math.max(1, Math.round(pt.w * s)), sh = Math.max(1, Math.round(pt.h * s));
+    while (s < 1 && (c.width > sw || c.height > sh)) {
+      const n = canvas(Math.max(sw, Math.ceil(c.width / 2)), Math.max(sh, Math.ceil(c.height / 2))), ng = n.getContext('2d');
+      ng.imageSmoothingQuality = 'high'; ng.drawImage(c, 0, 0, n.width, n.height); c = n;
+    }
     g.save();
     g.beginPath(); g.rect(x - l, y - t, w, h); g.clip();
     const pat = g.createPattern(c, 'repeat');
-    if (pat.setTransform) pat.setTransform(new DOMMatrix().translate((p.align ? 0 : x) + (p.x || 0) - l, (p.align ? 0 : y) + (p.y || 0) - t).rotate(-(p.angle || 0)).scale(p.scale || 1));
+    if (pat.setTransform) pat.setTransform(new DOMMatrix().translate((p.align ? 0 : x) + (p.x || 0) - l, (p.align ? 0 : y) + (p.y || 0) - t).rotate(-(p.angle || 0)).scale(pt.w * s / c.width, pt.h * s / c.height));
     g.fillStyle = pat; g.fillRect(x - l, y - t, w, h);
     g.restore();
   }

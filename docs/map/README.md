@@ -62,7 +62,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
 | `psd.js` | 837 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … |
 | `psd-map.js` | 197 | [psd-map.md](psd-map.md) | TGPsdMap: an open Photoshop file (psd.js) as Typegen layers: what goes where, with no pixels and no DOM. plan(doc, { z, ox, oy, id, place }… |
-| `psd-draw.js` | 146 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
+| `psd-draw.js` | 156 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1006 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -452,9 +452,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### psd-draw.js
 
-  - 13–53  gradients  _(41 lines)_
-  - 54–83  a fill on a canvas  _(30 lines)_
-  - 84–146  shapes  _(63 lines)_
+  - 13–57  gradients  _(45 lines)_
+  - 58–93  a fill on a canvas  _(36 lines)_
+  - 94–156  shapes  _(63 lines)_
 
 ### zipfile.js
 
