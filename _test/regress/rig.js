@@ -5697,6 +5697,11 @@
       T.refresh();
       const o = JSON.parse(T.serialize()).design.layers.find(q => q.id === l.id);
       need(o.vs === 1.5 && o.caps === 'all' && o.under && o.strike && o.fauxB && o.script === 'super' && o.nokern && o.noliga && o.ot[0] === 'ss01' && o.shift > 0, 'not saved: ' + JSON.stringify(o));
+      // a row's symbol moves with its value; the font's name is in its own face; what is set is marked; a beam from the row
+      { const el = F('lead'), d0 = el.icon.innerHTML; scrub('lead', 30); need(el.icon.innerHTML !== d0 && el.classList.contains('set'), 'the Leading symbol does not move, or is not marked as set'); }
+      holoOnce(q => { q.family = 'Georgia, serif'; delete q.style; }); need(/Georgia/.test(F('font').val.style.fontFamily), "the font's name is not in its own face: " + F('font').val.style.fontFamily);
+      need(document.querySelector('#holo [data-g="case"] .hx-flag[data-flag="ac"]').classList.contains('chg') && !document.querySelector('#holo [data-g="align"] .hx-flag[data-flag="left"]').classList.contains('chg'), 'what is set is not told from how it starts');
+      need(hxSide.el.querySelector('.hx-beam') && hxSpine.ghosts.length === 3, 'no beam or ghosts');
       // the colour area: the text's, and the panel's; one undo step a drag
       for (const [g, key, get] of [['colour', 'ink', () => L().color], ['panel', 'bg', () => L().bg.color]]) {
         if (g === 'panel') holoOnce(q => hxBgSet(q, 'on', true));

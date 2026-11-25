@@ -13,7 +13,8 @@
      colours      hxColour (three fields) and hxArea (the area and the hues under it)
      settings     HT_GROUPS: a row (main) and what it hides (rows), made of num / pick / flags (one entry is one field)
      motion       HX: springs per pane and row, energy of the last keys; one frame loop that stops when all is at rest
-     pictures     hxLetter, hxScans, hxSheet: canvases
+     look         symbols (HX_IC) and the stage's pictures (hxLetter, hxScans, hxSheet): app-typeholo-look.js. Colours mean:
+                  red the window, cyan what is set (not its default), blue what is live (scrubbed, open, being typed)
    Data: the layer's own (app-text.js). Where it is, its size and the sound: this browser, HOLO_KEY.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
 */
@@ -100,7 +101,7 @@ const HT_GROUPS = [
     [hxNum('weight', 'Weight', 'Weight', hxVar(t) ? 1 : 100, hxVar(t) ? 1000 : 900, hxVar(t) ? 1 : 100, q => q.weight, (q, v) => { q.weight = v; if (!hxVar(q)) delete q.style; }, { def: 600, px: hxVar(t) ? 0.4 : 22 })],
     [hxFlags('ot', 'OpenType features of this font', hxOtList(t), { chips: 1 })],
   ] },
-  { id: 'size', title: 'Size', main: t => hxNum('size', 'Size', 'Size', 1, 6000, 1, q => Math.round(q.size * Z100 * 10) / 10, (q, v) => { q.size = Math.max(v / Z100, 0.02); }, { unit: 'px', def: 72, soft: 400, px: 1, off: hxDyn(t) ? 'The size follows the box' : '' }), rows: () => [
+  { id: 'size', title: 'Size', main: t => hxNum('size', 'Size', 'Size', 1, 6000, 1, q => Math.round(q.size * Z100 * 10) / 10, (q, v) => { q.size = Math.max(v / Z100, 0.02); }, { unit: 'px', def: 72, soft: 400, px: 1, big: 1, off: hxDyn(t) ? 'The size follows the box' : '' }), rows: () => [
     [hxPct('hs', 'Width', 'Horizontal scale: the letters\' width', 'hs', 5, 1000, 100, { soft: 300 })], [hxPct('vs', 'Height', 'Vertical scale: the letters\' height', 'vs', 5, 1000, 100, { soft: 300 })],
     [hxPx('shift', 'Baseline', 'Baseline shift: the letters up or down from their line', 'shift', -6000, 6000, { soft: 200 })],
     [hxPick('script', 'Script', 'Superscript, subscript', () => [['', 'Normal'], ['super', 'Super'], ['sub', 'Sub']], q => q.script || '', (q, v) => hxPut(q, 'script', v, ''), { def: '' })],
@@ -227,22 +228,30 @@ function hxSpring(id, el, dist, o = {}) { const p = { id, el, z: 0, vz: 0, r: 0,
 function hxPane(id, title, edge, dist) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'hx-edge'); svg.setAttribute('aria-hidden', 'true');
-  const body = mk('div', { className: 'hx-body' }), el = mk('section', { className: 'hx-pane hx-' + edge }, mk('i', { className: 'hx-bg' }), svg, mk('i', { className: 'hx-glow' }), body);
+  const body = mk('div', { className: 'hx-body' }), bloom = svg.cloneNode(), ghosts = edge === 'spine' ? [1, 2, 3].map(i => { const q = svg.cloneNode(); q.setAttribute('class', 'hx-gh g' + i); return q; }) : [];
+  bloom.setAttribute('class', 'hx-bloom');
+  const el = mk('section', { className: 'hx-pane hx-' + edge }, ...ghosts, mk('i', { className: 'hx-shade' }), mk('i', { className: 'hx-bg' }), bloom, svg, mk('i', { className: 'hx-glow' }), body);
   el.setAttribute('aria-label', title);
-  const p = hxSpring(id, el, dist, { body, svg, edge });
+  const p = hxSpring(id, el, dist, { body, svg, bloom, ghosts, edge });
   hxSizes.observe(el);
   return p;
 }
-// the outline of a pane: a cut corner; the spine has a bright slab down its outer side
+// the outline of a pane: a hairline with gaps in it, its corners picked out, a cut corner; one bright slab (the spine's
+// outer side, a pane's top). The same lines wide and soft under it are its glow (bloom), and, for the spine, stand
+// behind it as ghosts.
 const hxSizes = new ResizeObserver(list => { for (const en of list) { const p = hxPanes.get(en.target.dataset.pane); if (p) hxEdge(p); } });
 function hxEdge(p) {
-  const w = p.el.offsetWidth, h = p.el.offsetHeight, c = p.edge === 'spine' ? 12 : 9, f = p.edge === 'spine';
+  const w = p.el.offsetWidth, h = p.el.offsetHeight, c = p.edge === 'spine' ? 12 : 9, f = p.edge === 'spine', r = w - 0.5, b = h - 0.5, k = 8;
   if (!w || !h || p.size === w + 'x' + h) return;
   p.size = w + 'x' + h;
-  p.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  const line = f ? `M.5 .5H${w - 4.5}V${h - .5}H${c}L.5 ${h - c}Z` : `M.5 .5H${w - .5}V${h - c}L${w - c} ${h - .5}H.5Z`;
-  const slab = f ? `M${w - 4.5} 0H${w}V${h}H${w - 4.5}Z` : `M0 0H${w * 0.5}L${w * 0.5 - 3} 3H0Z`;
-  p.svg.innerHTML = `<path class="l" d="${line}"/><path class="s" d="${slab}"/><path class="t" d="${f ? `M${c + 4} ${h - 4}h5M${c + 11} ${h - 4}h5M${c + 18} ${h - 4}h5` : ''}"/>`;
+  for (const s of [p.svg, p.bloom, ...p.ghosts]) s.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const line = f ? `M.5 .5H${w - 4.5}V${b}H${c}L.5 ${h - c}Z` : `M.5 .5H${r}V${h - c}L${w - c} ${b}H.5Z`;
+  const slab = f ? `M${w - 4} 0H${w}V${h}H${w - 4}Z` : `M0 0H${w * 0.5}L${w * 0.5 - 3} 2.500H0Z`;
+  const corners = f ? `M.6 ${k}V.6H${k}M${w - 5 - k} ${b}H${w - 5}M.6 ${h - c - k}V${h - c}L${c} ${b}H${c + k}` : `M${r - k} .6H${r}V${k}M.6 ${h - k}V${b}H${k}M${r} ${h - c - k}V${h - c}L${w - c} ${b}H${w - c - k}`;
+  const marks = f ? `M${c + 16} ${h - 4}h5M${c + 23} ${h - 4}h5M${c + 30} ${h - 4}h2M.5 ${h * 0.42}h3M.5 ${h * 0.42 + 4}h3M.5 ${h * 0.42 + 8}h3` : '';
+  p.svg.innerHTML = `<path class="l" d="${line}" pathLength="100" stroke-dasharray="${f ? '19 1.2 2 1.2 34 2 1 1 14 1.6 23' : '26 1.5 3 1.5 22 2 44'}"/><path class="s" d="${slab}"/><path class="k" d="${corners}"/><path class="t" d="${marks}"/>${f ? `<path class="c" d="M${w - 2} 1V${h - 1}"/>` : ''}`;
+  p.bloom.innerHTML = `<path class="b1" d="${line}"/><path class="b2" d="${slab}"/><path class="b3" d="${line}"/>`;
+  for (const g of p.ghosts) g.innerHTML = `<path d="${line}"/>`;
   p.el.style.setProperty('--cut', f ? `polygon(0 0, 100% 0, 100% 100%, ${c}px 100%, 0 calc(100% - ${c}px))` : `polygon(0 0, 100% 0, 100% calc(100% - ${c}px), calc(100% - ${c}px) 100%, 0 100%)`);
 }
 const hxSheetCv = mk('canvas', { className: 'hx-sheet' }), hxLetterCv = mk('canvas'), hxScanCv = mk('canvas');
@@ -260,6 +269,7 @@ const hxGroups = new Map();             // id -> { def, el, host, side rows… }
   hxStage.append(hxSheetCv, letter.el, hxScanCv);
   hxSide.host = mk('div', { className: 'hx-rows' });
   hxSide.body.append(hxSide.host);
+  hxSide.el.prepend(mk('i', { className: 'hx-beam' }, ...Array.from({ length: 9 }, (q, i) => { const d = mk('b'); d.style.cssText = `--x:${(i * 37 % 100) / 100};--y:${(i * 61 % 100) / 100};--d:${(i * 0.31 % 1.9).toFixed(2)}s`; return d; })));
   const close = mk('button', { type: 'button', className: 'hx-x', title: 'Close (Window › Text opens it again)', textContent: 'Close' });
   close.onclick = () => holoToggle(false);
   hxSide.close = close;
@@ -312,7 +322,8 @@ function hxSideSync() {
 function hxSideAt() {
   const r = hxOpenG.el.getBoundingClientRect(), k = hxScale, h = hxSide.el.offsetHeight * k, up = Math.max(0, r.top - 4 * k + h - (innerHeight - 30));
   hxSide.el.style.top = (-4 - up / k).toFixed(1) + 'px';
-  holo.classList.toggle('flip', holo.offsetLeft < 210 * k);
+  hxSide.el.style.setProperty('--ry', (hxOpenG.el.offsetHeight / 2 + 4 + up / k).toFixed(1) + 'px');      // (the row's middle: where the beam comes from)
+  holo.classList.toggle('flip', holo.offsetLeft < 230 * k);
 }
 
 /* ----- rows: built when which fields there are changes, else only their values ----- */
@@ -337,7 +348,11 @@ function hxFieldEl(f) {
     hxFieldEls.set(el, f);
     return el;
   }
-  const el = mk('div', { className: 'hx-f' + (f.wide ? ' wide' : ''), tabIndex: 0, title: f.main ? '' : f.title }, mk('span', { className: 'hx-l', textContent: f.label }), mk('b', { className: 'hx-v' }), mk('i', { className: 'hx-p' }));
+  const el = mk('div', { className: 'hx-f' + (f.wide ? ' wide' : '') + (f.big ? ' big' : ''), tabIndex: 0, title: f.main ? '' : f.title }), lab = mk('span', { className: 'hx-l' }, mk('span', { textContent: f.label }));
+  if (HX_IC[f.id]) { el.icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.icon.setAttribute('class', 'hx-ic'); el.icon.setAttribute('viewBox', '0 0 18 14'); el.icon.setAttribute('aria-hidden', 'true'); lab.prepend(el.icon); }
+  el.val = mk('b', { className: 'hx-v' });
+  el.append(lab, el.val, mk('i', { className: 'hx-p' }));
+  if (f.font) el.append(mk('i', { className: 'hx-samp', ariaHidden: 'true' }));
   el.dataset.f = f.id;
   el.setAttribute('role', 'slider'); el.setAttribute('aria-label', f.title);
   hxFieldEls.set(el, f);
@@ -351,11 +366,11 @@ function hxFieldSync(el, f, t) {
     return;
   }
   if (f.kind === 'flags') {
-    [...el.children].forEach((b, i) => { const on = !!f.list[i].get(t); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    [...el.children].forEach((b, i) => { const g = f.list[i], on = !!g.get(t), dflt = f.radio ? g.id === 'left' || g.id === 'top' : g.id === 'liga'; b.classList.toggle('on', on); b.classList.toggle('chg', f.radio ? on && !dflt : on !== dflt); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     return;
   }
-  const text = hxShown(f, t), v = el.children[1];
-  if (v.textContent !== text) { v.textContent = text; if (!hxStill() && holo.classList.contains('in')) { v.classList.remove('roll'); void v.offsetWidth; v.classList.add('roll'); } }
+  const text = hxShown(f, t), v = el.val;
+  if (el.shown !== text) { const unit = f.kind === 'num' && f.unit || ''; el.shown = text; v.replaceChildren(unit ? text.slice(0, -unit.length) : text, ...(unit ? [mk('small', { textContent: unit })] : [])); if (!hxStill() && holo.classList.contains('in')) { v.classList.remove('roll'); void v.offsetWidth; v.classList.add('roll'); } }
   el.classList.toggle('off', !!f.off);
   if (f.off) el.title = f.off;
   let p;
@@ -363,6 +378,8 @@ function hxFieldSync(el, f, t) {
   else { const o = f.opts(t), i = Math.max(0, o.findIndex(([k]) => k === f.get(t))); p = o.length > 1 ? i / (o.length - 1) : 0; el.setAttribute('aria-valuemin', 0); el.setAttribute('aria-valuemax', Math.max(0, o.length - 1)); el.setAttribute('aria-valuenow', i); }
   el.setAttribute('aria-valuetext', text);
   el.style.setProperty('--p', p.toFixed(4));
+  if (el.icon) { const d = HX_IC[f.id](p, t); if (el.drawn !== d) { el.drawn = d; el.icon.innerHTML = d; } }
+  if (f.font) hxFontFace(el, t);
   el.classList.toggle('set', f.def !== undefined && f.def !== null && f.get(t) !== f.def);
 }
 function hxRowsInto(p, rows, t) {
@@ -430,7 +447,7 @@ function holoPlace() {
   const x = HOLO.x == null ? r.right - ins.r - w - 14 : HOLO.x, y = HOLO.y == null ? r.top + ins.t + 18 : HOLO.y;
   Object.assign(holo.style, { left: clamp(x, 24 - w, innerWidth - 24) + 'px', top: clamp(y, 34, Math.max(34, innerHeight - 60)) + 'px' });
   hxRig.style.setProperty('--k', hxScale.toFixed(3));
-  holo.classList.toggle('flip', holo.offsetLeft < 210 * hxScale);
+  holo.classList.toggle('flip', holo.offsetLeft < 230 * hxScale);
 }
 function holoToggle(on = !HOLO.on) { HOLO.on = on; holoSave(); if (on && designing() && !holoWanted()) setTool('text'); holoSync(true); }
 addEventListener('resize', holoPlace);
@@ -658,9 +675,17 @@ function hxMoveDown(e) {
 // heat: how lively the typing is (fades over a second or two); flash: the last key (a fifth of a second); cut: a letter
 // taken away; lean / yaw: the window's own turn. At rest it stands turned a little, as a hologram does; under the pointer
 // it comes round flat, so its fields are sharp and where they look.
-const HX = { heat: 0, flash: 0, cut: 0, beam: 1, yaw: -17, yawTo: -17, lean: 0, link: 0, raf: 0, last: 0, ch: '', pop: 1, vpop: 0, widths: [] };
+const HX = { heat: 0, flash: 0, cut: 0, beam: 1, yaw: -17, yawTo: -17, lean: 0, link: 0, roll: 0, vroll: 0, px: 0, py: 0, pxTo: 0, pyTo: 0, raf: 0, last: 0, ch: '', pop: 1, vpop: 0, widths: [] };
 let hxDirty = true;
 let hxAway = 0;
+// the ghosts behind the spine shift with a pointer near it
+addEventListener('pointermove', e => {
+  if (!holoOpen || document.pointerLockElement || hxStill()) return;
+  const k = hxScale, dx = e.clientX - holo.offsetLeft - HX_W * k / 2, dy = e.clientY - holo.offsetTop - 150 * k, near = Math.abs(dx) < 520 && Math.abs(dy) < 520;
+  const x = near ? clamp(dx / 420, -1, 1) : 0, y = near ? clamp(dy / 420, -1, 1) : 0;
+  if (Math.abs(x - HX.pxTo) + Math.abs(y - HX.pyTo) < 0.01) return;
+  HX.pxTo = x; HX.pyTo = y; hxWake();
+}, { passive: true });
 hxRig.addEventListener('pointerenter', () => { clearTimeout(hxAway); HX.yawTo = 0; hxWake(); });
 hxRig.addEventListener('pointerleave', () => { clearTimeout(hxAway); hxOpenSoon(null); hxAway = setTimeout(() => { if (holoScrub || hxListEl || fontPop || holo.querySelector('.hx-edit')) return; HX.yawTo = -17; hxWake(); }, 350); });
 function hxKick(p, v) { if (p && !hxStill()) { p.vz += v * 9; p.vr += (Math.random() - 0.5) * v * 1.2; hxWake(); } }
@@ -675,11 +700,12 @@ function holoTyped(kind, ch) {
   if (kind === 'del') { HX.cut = 1; HX.heat = Math.min(1, HX.heat + 0.06); }
   else { HX.flash = 1; HX.heat = Math.min(1, HX.heat + 0.14); }
   hxStageSync(true);
-  HX.beam = 0; HX.pop = kind === 'del' ? 0.8 : 0.55; HX.vpop = 9;
+  HX.roll += kind === 'del' ? -1 : 1; HX.beam = 0; HX.pop = kind === 'del' ? 0.8 : 0.55; HX.vpop = 9;
   if (!hxStill()) for (const p of hxPanes.values()) p.wait.push({ t: performance.now() + p.dist * 38, v: (kind === 'enter' ? 30 : kind === 'space' ? 13 : 18) * (kind === 'del' ? -0.7 : 1) * (p.id === 'letter' ? 1.5 : p.id === 'spine' ? 0.5 : 1 - p.dist * 0.14) });
   hxWake();
 }
 function hxWake() { if (!HX.raf && holoOpen) { HX.last = performance.now(); HX.raf = requestAnimationFrame(hxFrame); } }
+const hxSetNow = {};                    // what the rig's style has now (set again only when it changes)
 function hxFrame(now) {
   HX.raf = 0;
   if (!holoOpen) return;
@@ -691,15 +717,20 @@ function hxFrame(now) {
   if (HX.beam < 1) { HX.beam = Math.min(1, HX.beam + dt / 0.6); busy = true; }
   HX.vpop += ((1 - HX.pop) * 420 - HX.vpop * 22) * dt; HX.pop += HX.vpop * dt;
   if (Math.abs(1 - HX.pop) > 0.002 || Math.abs(HX.vpop) > 0.02) busy = true; else { HX.pop = 1; HX.vpop = 0; }
-  if (still) { HX.yaw = HX.yawTo; HX.lean = 0; HX.pop = 1; HX.flash = HX.cut = 0; }
+  HX.vroll += (-HX.roll * 260 - HX.vroll * 26) * dt; HX.roll = clamp(HX.roll + HX.vroll * dt, -3, 3);
+  if (Math.abs(HX.roll) > 0.01 || Math.abs(HX.vroll) > 0.1) busy = true; else HX.roll = HX.vroll = 0;
+  for (const a of ['px', 'py']) { const to = HX[a + 'To']; HX[a] += (to - HX[a]) * (1 - Math.exp(-dt / 0.12)); if (Math.abs(to - HX[a]) > 0.004) busy = true; else HX[a] = to; }
+  if (still) { HX.roll = HX.vroll = HX.px = HX.py = 0; HX.yaw = HX.yawTo; HX.lean = 0; HX.pop = 1; HX.flash = HX.cut = 0; }
   else {
     HX.yaw += (HX.yawTo - HX.yaw) * (1 - Math.exp(-dt / 0.09)); HX.lean *= Math.exp(-dt / 0.15);
     if (Math.abs(HX.yawTo - HX.yaw) > 0.02) busy = true; else HX.yaw = HX.yawTo;
     if (Math.abs(HX.lean) > 0.02) busy = true; else HX.lean = 0;
   }
-  hxRig.style.transform = `scale(var(--k)) translateX(${HX_W / 2}px) rotateX(${(HX.yaw * -0.18).toFixed(3)}deg) rotateY(${(HX.yaw + HX.lean).toFixed(3)}deg) translateX(${-HX_W / 2}px)`;
-  hxRig.style.setProperty('--e', Math.min(1, HX.heat * 0.55 + HX.flash * 0.6).toFixed(3));
-  hxRig.style.setProperty('--cutx', (HX.cut * (Math.random() - 0.5) * 7).toFixed(2) + 'px');
+  const set = (k, v) => { if (hxSetNow[k] !== v) { hxSetNow[k] = v; hxRig.style.setProperty(k, v); } };
+  set('transform', `scale(var(--k)) translateX(${HX_W / 2}px) rotateX(${(HX.yaw * -0.18).toFixed(3)}deg) rotateY(${(HX.yaw + HX.lean).toFixed(3)}deg) translateX(${-HX_W / 2}px)`);
+  set('--e', Math.min(1, HX.heat * 0.55 + HX.flash * 0.6).toFixed(3));
+  set('--cutx', (HX.cut * (Math.random() - 0.5) * 7).toFixed(2) + 'px');
+  set('--tilt', (HX.yaw / -17).toFixed(3)); set('--px', HX.px.toFixed(3)); set('--py', HX.py.toFixed(3));
   for (const p of hxPanes.values()) {
     while (p.wait.length && p.wait[0].t <= now) { const w = p.wait.shift(); p.vz += w.v * 9; p.vr += (Math.random() - 0.5) * w.v * 1.6; p.hit = 1; }
     if (p.wait.length) busy = true;
@@ -712,140 +743,9 @@ function hxFrame(now) {
     const h = p.hit.toFixed(2);
     if (p.hs !== h) { p.hs = h; p.el.style.setProperty('--hit', h); }
   }
-  if (hxStage.classList.contains('on') && (hxDirty || busy)) { hxDirty = false; hxLetter(); hxScans(); hxSheet(); }
+  if (hxStage.classList.contains('on')) { hxDirty = false; if (!still) busy = true; hxLetter(); hxScans(now); hxSheet(); }      // (the word turns while the stage is out)
   hxTether();
   if (busy) HX.raf = requestAnimationFrame(hxFrame);
-}
-
-/* ----- the Letter pane: the letter at the caret, with the lines it stands between ----- */
-const hxMask = document.createElement('canvas'), hxGhost = document.createElement('canvas');
-let hxGlyph = null;                     // { ch, key, asc, cap, xh, base, adv }
-function hxFitCanvas(c, w, h) { const d = Math.min(3, (devicePixelRatio || 1) * 1.25); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return g; }
-// the letter to show: the one before the caret while typing, else the text's first
-function hxLetterOf(t, at) {
-  const s = t === TEXT_DEF ? '' : textShown(t) || '', chars = Array.from(at == null ? s : s.slice(0, at)).filter(c => c.trim());
-  const ch = at == null ? chars[0] || '' : chars[chars.length - 1] || '';
-  HX.ch = ch || (t === TEXT_DEF ? 'A' : '');
-}
-function hxGlyphMake(t) {
-  const ch = HX.ch, key = [ch, t.family, t.style, t.weight, t.italic, t.caps, t.ot, t.hs, t.vs, t.fauxB, sysFonts.token, ownToken].join('|');
-  if (hxGlyph && hxGlyph.key === key) return hxGlyph;
-  const S = 3, W = 92, H = 92, g = hxMask.getContext('2d');
-  hxMask.width = W * S; hxMask.height = H * S;
-  const q = Object.assign(Object.create(t), { tracking: 0, wordGap: 0 }), px = 100;
-  textSetFont(g, q, px);
-  g.textBaseline = 'alphabetic';
-  const box = c => g.measureText(c), m = box(ch || 'H'), hs = t.hs || 1, vs = t.vs || 1;
-  const asc = Math.max(box('H').actualBoundingBoxAscent, m.actualBoundingBoxAscent), desc = Math.max(box('p').actualBoundingBoxDescent, m.actualBoundingBoxDescent), wide = Math.max(m.actualBoundingBoxRight + m.actualBoundingBoxLeft, 1) * hs;
-  const k = Math.min((H - 18) / ((asc + desc) * vs), (W - 18) / wide), base = 9 + asc * vs * k;
-  g.setTransform(S * k * hs, 0, 0, S * k * vs, S * (W / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) * hs * k / 2), S * base);
-  g.fillStyle = '#fff';
-  if (ch) g.fillText(ch, 0, 0);
-  if (ch && t.fauxB) { g.strokeStyle = '#fff'; g.lineWidth = px * FAUX_BOLD; g.strokeText(ch, 0, 0); }
-  return (hxGlyph = { key, ch, base, cap: base - box('H').actualBoundingBoxAscent * vs * k, xh: base - box('x').actualBoundingBoxAscent * vs * k, desc: base + box('p').actualBoundingBoxDescent * vs * k, adv: Math.round(m.width / px * 1000 * hs), code: ch ? 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') : '' });
-}
-function hxTint(colour, w, h) {         // the letter's mask in one colour, with the lines of a scan cut out of it
-  const g = hxGhost.getContext('2d');
-  if (hxGhost.width !== hxMask.width || hxGhost.height !== hxMask.height) { hxGhost.width = hxMask.width; hxGhost.height = hxMask.height; }
-  g.globalCompositeOperation = 'copy'; g.drawImage(hxMask, 0, 0);
-  g.globalCompositeOperation = 'source-in'; g.fillStyle = colour; g.fillRect(0, 0, hxGhost.width, hxGhost.height);
-  g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.34)';
-  for (let y = 0; y < hxGhost.height; y += 9) g.fillRect(0, y, hxGhost.width, 3);
-  return hxGhost;
-}
-function hxLetter() {
-  const W = 92, H = 110, t = holoT(), c = hxLetterCv, q = hxGlyphMake(t), g = hxFitCanvas(c, W, H), e = HX.flash, cut = HX.cut;
-  g.lineWidth = 0.5;
-  g.strokeStyle = 'rgba(255,90,84,.16)';
-  g.beginPath(); for (let x = 2; x < W; x += 11) { g.moveTo(x, 0); g.lineTo(x, 92); } for (let y = 4; y < 92; y += 11) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
-  const line = (y, a) => { g.strokeStyle = `rgba(62,226,212,${a})`; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
-  line(q.cap, 0.45); line(q.xh, 0.28); line(q.desc, 0.28); line(q.base, 0.85);
-  // a light behind the letter, blue as a scan's hot spot: brighter just after a key
-  const rg = g.createRadialGradient(W / 2, 46, 2, W / 2, 46, 30 + e * 14);
-  rg.addColorStop(0, `rgba(86,98,255,${0.34 + e * 0.6})`); rg.addColorStop(1, 'rgba(50,60,255,0)');
-  g.fillStyle = rg; g.fillRect(0, 0, W, 92);
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  const s = HX.pop, sx = W * s, off = e * 5 + cut * 9, put = (col, dx, a) => { g.globalAlpha = a; g.drawImage(hxTint(col), (W - sx) / 2 + dx, (92 - 92 * s) / 2, sx, 92 * s); };
-  if (off > 0.05) { put('#19d8cc', -off, 0.75 * Math.min(1, off)); put('#ff2d55', off, 0.75 * Math.min(1, off)); }
-  if (cut > 0.05) for (let i = 0; i < 3; i++) put('#4a5cff', (Math.random() - 0.5) * 22 * cut, 0.5 * cut);
-  put('#ff6a5f', 0, 1);
-  put('#ffd0c4', 0, 0.35 + 0.5 * e);
-  g.restore();
-  g.strokeStyle = `rgba(104,116,255,${0.55 + 0.45 * e})`; g.lineWidth = 1;
-  g.beginPath(); g.arc(W / 2, 46, 25 + (1 - Math.min(1, HX.beam)) * 22, 0, Math.PI * 2); g.globalAlpha = HX.beam < 1 ? 1 - HX.beam : 0.35; g.stroke(); g.globalAlpha = 1;
-  if (HX.beam < 1) { const y = 92 * HX.beam, lg = g.createLinearGradient(0, y - 16, 0, y); lg.addColorStop(0, 'rgba(255,120,110,0)'); lg.addColorStop(1, 'rgba(255,170,160,.55)'); g.fillStyle = lg; g.fillRect(0, y - 16, W, 16); g.fillStyle = '#ffe2dc'; g.fillRect(0, y, W, 0.8); }
-  g.font = '9.5px Bahnschrift, "Segoe UI", sans-serif'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#ffb3a9'; g.textAlign = 'left'; g.fillText(q.code, 4, 105);
-  g.fillStyle = '#52e6da'; g.textAlign = 'right'; g.fillText(q.ch ? q.adv : '', W - 10, 105);
-}
-
-/* ----- the scans: the text now, and as it was a few changes ago, each dimmer, bluer and more smeared ----- */
-const hxHist = [];
-let hxHistKey = '', hxHistId = '';
-function hxScanPush(t) {
-  const id = t === TEXT_DEF ? '' : t.id;
-  if (id !== hxHistId) { hxHistId = id; hxHist.length = 0; hxHistKey = ''; }
-  if (t === TEXT_DEF) return;
-  const key = textLayout(t).key + t.color;
-  if (key === hxHistKey) return;
-  hxHistKey = key;
-  const now = performance.now(), shot = hxShot(t);
-  if (hxHist[0] && now - hxHist[0].t < 140 && !textEd) { hxHist[0].cv = shot; return; }      // (a scrub: one scan until it rests)
-  hxHist.unshift({ cv: shot, t: now }); hxHist.length = Math.min(hxHist.length, 4);
-}
-function hxShot(t) {                    // the text alone, white, in a frame
-  const W = 96, H = 34, S = 3, c = document.createElement('canvas'), g = c.getContext('2d'), lay = textLayout(t), pad = lay.pad || 0;
-  c.width = W * S; c.height = H * S;
-  const bw = lay.w + pad * 2, bh = lay.h + pad * 2, k = Math.min((W - 12) / bw, (H - 10) / bh);
-  g.setTransform(S * k, 0, 0, S * k, S * (W / 2 - (t.x + lay.w / 2) * k), S * (H / 2 - (t.y + lay.h / 2) * k));
-  g.fillStyle = '#fff'; g.strokeStyle = '#fff';
-  try { textPaint(g, t, (s, x, y) => { g.fillStyle = '#fff'; g.fillText(s, x, y); }); } catch (e) { /* nothing to show */ }
-  return c;
-}
-function hxScans() {
-  const w = 96, h = 34, gap = 5, g = hxFitCanvas(hxScanCv, w + 30, (h + gap) * 3), tint = document.createElement('canvas'), tg = tint.getContext('2d');
-  for (let i = 0; i < 3; i++) {
-    const x = 30 - i * 10, y = i * (h + gap), q = hxHist[i];
-    g.beginPath(); g.moveTo(x + 0.5, y + 0.5); g.lineTo(x + w - 0.5, y + 0.5); g.lineTo(x + w - 0.5, y + h - 8); g.lineTo(x + w - 8, y + h - 0.5); g.lineTo(x + 0.5, y + h - 0.5); g.closePath();
-    g.fillStyle = ['rgba(40,5,10,.88)', 'rgba(28,6,34,.82)', 'rgba(14,8,42,.76)'][i]; g.fill();
-    g.strokeStyle = ['#ff6a60', 'rgba(190,96,170,.8)', 'rgba(110,96,230,.75)'][i]; g.lineWidth = 0.9; g.stroke();
-    if (!q) continue;
-    tint.width = q.cv.width; tint.height = q.cv.height;
-    tg.drawImage(q.cv, 0, 0); tg.globalCompositeOperation = 'source-in';
-    const lg = tg.createLinearGradient(0, 0, tint.width, 0);
-    lg.addColorStop(0, ['#ffd0c6', '#b0a0ff', '#8790ff'][i]); lg.addColorStop(1, ['#ff6a62', '#8a7bff', '#5561ff'][i]);
-    tg.fillStyle = lg; tg.fillRect(0, 0, tint.width, tint.height);
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    g.globalCompositeOperation = 'lighter';
-    const n = [3, 9, 14][i], reach = i ? [0, 22, 36][i] : 28 * HX.flash;
-    for (let k = n; k >= 1; k--) { g.globalAlpha = 0.17 * (1 - k / (n + 1)); g.drawImage(tint, x - k / n * reach, y, w, h); }
-    g.globalAlpha = [1, 0.75, 0.5][i];
-    g.drawImage(tint, x, y, w, h);
-    g.restore();
-  }
-}
-
-/* ----- the sheet behind: a row for each letter of the text: the letter, its code, its width in thousandths of the size ----- */
-let hxSheetKey = '';
-function hxSheet() {
-  const t = holoT(), W = 92, H = 250, rows = 16, s = t === TEXT_DEF ? '' : textShown(t) || '', chars = Array.from(s).slice(-rows), hot = textEd ? chars.length - 1 : -1;
-  const key = s.slice(-60) + t.family + t.weight + t.style + t.hs + sysFonts.token + !!textEd + (HX.flash > 0.02 ? HX.flash.toFixed(2) : '');
-  if (key === hxSheetKey) return;
-  hxSheetKey = key;
-  const g = hxFitCanvas(hxSheetCv, W, H);
-  g.fillStyle = 'rgba(3,18,21,.9)'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(62,226,212,.8)'; g.fillRect(0, 0, W, 2);
-  for (let i = 0; i < 3; i++) g.fillRect(8 + i * 24, 7, 17, 5);
-  g.font = '9.5px Bahnschrift, Consolas, monospace'; g.textBaseline = 'top';
-  textSetFont(textMeasure, Object.assign(Object.create(t), { tracking: 0, wordGap: 0 }), 100);
-  for (let i = 0; i < rows; i++) {
-    const ch = chars[i], x = 8, y = 18 + i * 14, on = i === hot;
-    if (ch === undefined) { g.fillStyle = 'rgba(62,226,212,.14)'; g.fillRect(x, y + 4, 62, 1); continue; }
-    if (on) { g.fillStyle = `rgba(62,226,212,${0.16 + HX.flash * 0.6})`; g.fillRect(x - 4, y - 2, 78, 13); }
-    g.fillStyle = on ? '#dffffb' : 'rgba(62,226,212,.78)';
-    g.fillText(ch.trim() || '·', x, y); g.fillText(ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'), x + 15, y); g.fillText(Math.round(textMeasure.measureText(ch).width * 10), x + 46, y);
-  }
 }
 
 /* ----- the line from the caret to the Letter pane, a spark running along it after each key ----- */
