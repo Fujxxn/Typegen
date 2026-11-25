@@ -32,6 +32,7 @@ function pvWorkerBody() {
     self.TGHelpers = ev('(' + m.helpers + ')');
     self.TGBrush = ev('(' + m.brush + ')');
     if (m.ribgpu) { try { ev('(' + m.ribgpu + ')()'); self.TGRibGpu.setMode(m.ribMode); self.TGRibGpu.warm(); } catch (e) { self.TGRibGpu = undefined; } }
+    if (m.fast) { try { self.TGEngineFast = ev('(' + m.fast + ')')(); } catch (e) { self.TGEngineFast = undefined; } }
     if (m.geonodes) { try { self.TGGeoNodes = ev('(' + m.geonodes + ')')(); } catch (e) { self.TGGeoNodes = undefined; } }
     if (m.wild) { try { self.TGWild = ev('(' + m.wild + ')')(); } catch (e) { self.TGWild = undefined; } }
     if (m.ribwork) { try { self.TGRibwork = ev('(' + m.ribwork + ')')(); } catch (e) { self.TGRibwork = undefined; } }
@@ -123,6 +124,7 @@ function pvwStart() {
     for (const k of Locks.DATA_KEYS) data[k] = window[k] === undefined ? null : window[k];
     const rib = window.TGRibGpu && typeof window.TGRibGpu.make === 'function' ? window.TGRibGpu : null;
     pvwWorker.postMessage({ t: 'init', data, helpers: window.TGHelpers.toString(), brush: window.TGBrush.toString(), locks: window.TGLocks.toString(),
+      fast: typeof TGEngineFastFactory === 'function' ? TGEngineFastFactory.toString() : '',
       geonodes: typeof TGGeoNodesFactory === 'function' ? TGGeoNodesFactory.toString() : '',
       wild: typeof TGWildFactory === 'function' ? TGWildFactory.toString() : '',
       ribwork: typeof TGRibworkFactory === 'function' ? TGRibworkFactory.toString() : '',

@@ -578,7 +578,11 @@ function endDrag(ev) {
     strokeCatchUp(d);
     if (designing() && d.st.pts.length >= 4) {      // the stroke's end lands on a guide, edge or grid line near it
       // (tested where the pointer let go, not where the steadied line got to, which lags behind it)
-      const q = d.st.pts, n = q.length, tip = d.tip || { x: q[n - 2], y: q[n - 1] }, s = designSnapPt({ x: tip.x, y: tip.y }, ev);
+      const q = d.st.pts, n = q.length, tip = d.tip || { x: q[n - 2], y: q[n - 1] };
+      // (what was there when it began: measuring the layer again would trace all of it, unfinished stroke and all. Its own two
+      //  ends count as points to snap to, as they always did)
+      const T = d.snapT && { ...d.snapT, pts: d.snapT.pts.concat((ui.snapTo || snapToClean(null)).points ? [{ x: q[0], y: q[1], why: 'end point' }, { x: q[n - 2], y: q[n - 1], why: 'end point' }] : []) };
+      const s = designSnapPt({ x: tip.x, y: tip.y }, ev, undefined, T || undefined);
       const r = d.raw[d.raw.length - 1];
       for (const h of snapShow) {           // (finishStroke builds the stroke again from the raw points: the last one moves too)
         if (h.x !== undefined) { q[n - 2] = s.x; if (r) r.x = s.x; }

@@ -118,6 +118,14 @@ window.TGLocks = function () {
   // and frozen ones alike. An engine from before the setter has none and draws on the CPU as it always did.
   // Geometry nodes (geonodes.js) and the Wildstyle brush's nodes (wildstyle.js) are plugged into every engine here too: they only add node types an engine lacks, so
   // what an engine already draws never changes.
+  // Faster engine parts (engine-fast.js): the heavy functions of an engine - this page's own, a frozen copy, a fork - hand
+  // their work to one shared kit as the engine is built. Its stored source, its id and what it draws stay as they are.
+  const fastOf = () => (typeof window !== 'undefined' && window.TGEngineFast) || null;
+  const makeEngine = (src, helpers, data) => {
+    const F = fastOf();
+    if (F) try { return F.wire(new Function('return ' + F.patch(src))()({ ...helpers, data, fast: F.kit })); } catch (x) { console.warn('locks: engine-fast left out', x); }
+    return new Function('return ' + src)()({ ...helpers, data });
+  };
   const wire = e => {
     try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ }
     try { if (e && typeof window !== 'undefined' && window.TGGeoNodes) window.TGGeoNodes.install(e); } catch (x) { /* the engine's own nodes still draw */ }
@@ -130,14 +138,13 @@ window.TGLocks = function () {
   function build(spec) {
     if (spec && spec.engine) spec = { engineSrc: spec.engine.src, helpersSrc: spec.helpers.src, data: spec.data ? JSON.parse(spec.data.json) : null };
     BUILDS++;
-    const factory = new Function('return ' + spec.engineSrc)();
     const helpers = new Function('return ' + spec.helpersSrc)()();
-    return wire(factory({ ...helpers, data: spec.data || null }));
+    return wire(makeEngine(spec.engineSrc, helpers, spec.data || null));
   }
 
   let LIVE = null, LIVE_TEST = null;
   function live() {
-    return LIVE_TEST || LIVE || (LIVE = wire(window.TGBrush(window.TGHelpers())));
+    return LIVE_TEST || LIVE || (LIVE = wire(fastOf() ? makeEngine(window.TGBrush.toString(), window.TGHelpers(), undefined) : window.TGBrush(window.TGHelpers())));
   }
   // test only (rig locks mode): draw with `e` as the live engine; null puts the page's own back
   function _setLiveForTest(e) { LIVE_TEST = e || null; }

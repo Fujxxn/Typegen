@@ -4,6 +4,9 @@
    finished and as a stroke in hand (quick, the last stroke being drawn), and the outlines are compared exactly.
      node _test/tools/engine-same.js                     against the engine the user's locks use most
      node _test/tools/engine-same.js --engine <id>       against engines/<id>.js
+     node _test/tools/engine-same.js --fast              the frozen engine against itself as it runs in the app, its heavy
+                                                         functions handed to engine-fast.js (finished drawings only: a
+                                                         stroke in hand is drawn cluster by cluster there)
      node _test/tools/engine-same.js --only rib,sigil    cases whose id contains one of these
      node _test/tools/engine-same.js --reps 5            draw each case 5 times for the timings
    Prints each case's time for both engines, and exits 1 on any difference. Cases that need the app's Ironwork or
@@ -41,7 +44,15 @@ function liveEngine(data) {
   return w.TGBrush({ ...w.TGHelpers(), data });
 }
 
-const A = frozen(ENGINE), B = { br: liveEngine(A.data) };
+const FAST = args.includes('--fast');
+function frozenFast(id) {
+  const F = require(path.join(ROOT, 'engine-fast.js')).TGEngineFastFactory(), w = sandbox();
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'engines', id + '.js'), 'utf8'), w);
+  const e = w.TGEngines[id], src = F.patch(e.src), helpers = vm.runInNewContext('(' + e.helpersSrc + ')', w)();
+  console.log('handed over: ' + F.patch.did.join(', '));
+  return F.wire(vm.runInNewContext('(' + src + ')', w)({ ...helpers, data: A.data, fast: F.kit }));
+}
+const A = frozen(ENGINE), B = { br: FAST ? frozenFast(ENGINE) : liveEngine(A.data) };
 const cases = require(path.join(ROOT, '_test', 'regress', 'cases.js')).filter(c => !ONLY || ONLY.some(o => c.id.includes(o)));
 const metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
 const ui = { ironParams: () => { throw new Error('needs the app'); }, circuitParams: () => { throw new Error('needs the app'); } };
@@ -58,7 +69,7 @@ function drawWith(br, c, inHand) {
 }
 let diff = 0, ta = 0, tb = 0;
 const rows = [];
-for (const c of cases) for (const inHand of [false, true]) {
+for (const c of cases) for (const inHand of FAST ? [false] : [false, true]) {
   const name = c.id + (inHand ? ' (in hand)' : '');
   let a, b;
   try { a = drawWith(A.br, c, inHand); } catch (e) { if (/needs the app/.test(e.message)) continue; a = { ms: 0, text: 'threw ' + e.message }; }

@@ -230,14 +230,19 @@ function snapFinish(raw, tUp, w, eps) {
 }
 
 /* ----- finishing a stroke: smooth, thin out, split at corners ----- */
+// Distances a hand's line is taken in by are screen distances at 100 % (30 px a unit). Zoomed in they shrink with the view
+// (and, where the brush is what counts, not below a share of its size), so the same movement gives the same line at any
+// zoom; a fixed 0.18 of a unit was 90 px at 1600 % and cut a line into a few straight pieces. At 100 % and below: as ever.
+const handGap = (units, share = 0, w = 0) => Math.min(units, Math.max(units * 30 / view.z, share * w));
+const handRound = () => (view.z > 60 ? v => Math.round(v * 1e6) / 1e6 : f3);      // (a thousandth of a unit is seen at high zoom)
 // The steadied line trails behind the pointer (Steady). When it is let go, the line runs on to where the pointer was,
 // so a stroke ends where you let go and a quick flick is not cut short.
 function strokeCatchUp(d) {
   const tip = d.tip, last = d.raw[d.raw.length - 1];
   if (!tip || !last) return;
   const gap = Math.hypot(tip.x - last.x, tip.y - last.y);
-  if (gap < 0.05) return;
-  const steps = Math.min(8, Math.ceil(gap / 0.25)), dt = Math.max((tip.t - last.t) / steps, 8);
+  if (gap < handGap(0.05)) return;
+  const steps = Math.min(8, Math.ceil(gap / handGap(0.25))), dt = Math.max((tip.t - last.t) / steps, 8);
   for (let i = 1; i <= steps; i++) {
     const f = i / steps, x = last.x + (tip.x - last.x) * f, y = last.y + (tip.y - last.y) * f;
     d.raw.push({ x, y, t: last.t + dt * i, p: tip.p, pen: tip.pen });
@@ -246,8 +251,9 @@ function strokeCatchUp(d) {
 }
 // Turn the raw pointer trail into a clean stroke: smooth it, thin it out, and for the ink
 // brush derive thickness from pen pressure (or drawing speed with a mouse) with tapered ends.
-function finishStroke(st, raw, tUp) {
-  const n = raw.length;
+// into: the strokes the pieces it is cut into are added to; live: the stroke is still in the hand (handPieces)
+function finishStroke(st, raw, tUp, into = G().strokes, live = false) {
+  const n = raw.length, f3 = handRound();
   { const o = st.sty && BR.parseSigilSty(st.sty); if (o && o.style === 'snap') { const f = snapFinish(raw, tUp == null ? (raw.length ? raw[raw.length - 1].t : 0) : tUp, st.w, SNAP_FIN.px / view.z); if (f) st.fin = f; else delete st.fin; } }
   if (n < 4) { st.pts = raw.flatMap(q => [f3(q.x), f3(q.y)]); delete st.s; delete st.nib; delete st.a; return; }
   let pts = raw.map(q => [q.x, q.y]);
@@ -268,13 +274,13 @@ function finishStroke(st, raw, tUp) {
   const keep = [0];
   for (let i = 1; i < n - 1; i++) {
     const k = pts[keep[keep.length - 1]];
-    if (Math.hypot(pts[i][0] - k[0], pts[i][1] - k[1]) >= 0.18) keep.push(i);
+    if (Math.hypot(pts[i][0] - k[0], pts[i][1] - k[1]) >= handGap(0.18, 0.08, st.w)) keep.push(i);
   }
   keep.push(n - 1);
   st.pts = keep.flatMap(i => [f3(pts[i][0]), f3(pts[i][1])]);
   st.s = 1;
-  const more = (st.kind === 'web' || st.kind === 'carve' || CIRCUIT_EXTRA.includes(st.kind) || ironOf(st.brush) || wingOf(st.brush)) ? null : magnetize(st);
-  if (more && more.length) G().strokes.push(...more);
+  const more = (live || st.kind === 'web' || st.kind === 'carve' || CIRCUIT_EXTRA.includes(st.kind) || ironOf(st.brush) || wingOf(st.brush)) ? null : magnetize(st);
+  if (more && more.length) into.push(...more);
   if (pr && !st.fit) {                // thickness read from the picture wins over pen pressure
     const len = [0];
     for (let k = 1; k < keep.length; k++) len.push(len[k - 1] + Math.hypot(pts[keep[k]][0] - pts[keep[k - 1]][0], pts[keep[k]][1] - pts[keep[k - 1]][1]));
@@ -283,13 +289,25 @@ function finishStroke(st, raw, tUp) {
     st.pr = keep.map((i, k) => Math.round(pr[i] * (st.brush ? 1 : Math.min(1, 0.18 + 0.82 * Math.min(len[k], total - len[k]) / taper)) * 100) / 100);
   }
   const snapSty = st.sty && BR.parseSigilSty(st.sty);      // (Snap keeps its corners: it throws a needle off each one, see snapInk)
-  if (st.brush && !st.fit && st.kind !== 'web' && st.kind !== 'carve' && !circuitOf(st.brush) && !ironOf(st.brush) && !wingOf(st.brush) && !(snapSty && snapSty.style === 'snap')) splitAtCorners(st);
+  if (st.brush && !st.fit && st.kind !== 'web' && st.kind !== 'carve' && !circuitOf(st.brush) && !ironOf(st.brush) && !wingOf(st.brush) && !(snapSty && snapSty.style === 'snap')) splitAtCorners(st, into);
+}
+// The stroke in the hand as it will be when it is let go: cleaned up and cut at its corners, worked out anew at every move.
+// For brushes whose look hangs on where a stroke begins and how long it is (Metaball ink: the Liquid brush): drawn raw,
+// lumps and drops jumped to other places as the pen lifted. null: drawn as it is.
+function handPieces(d, g) {
+  if (!d || d.k !== 'brush' || !d.st || !d.raw || !d.st.brush || !g.strokes.includes(d.st)) return null;
+  const b = font.brushes.find(x => x.id === d.st.brush);
+  if (!window.TGEngineFast || !TGEngineFast.isMeta(b) || flowOf(b.id) || ironOf(b.id) || wingOf(b.id) || circuitOf(b.id) || ribOf(b.id)) return null;
+  const st = { ...d.st, pts: d.st.pts.slice() }, into = [st];
+  finishStroke(st, d.raw, undefined, into, true);
+  into.forEach((q, k) => { q.dk = Math.floor(d.st.dk / 1000) * 1000 + (d.st.dk % 1000 + k) % 1000; });      // (the places they will have: dealPlaces)
+  return into;
 }
 
 // A node-brush stroke that doubles back on itself (a V or a zigzag drawn without lifting the pen) is really several
 // blades meeting at a point. Cut it there, so each arm is a stroke of its own and the corner becomes a joint.
-function splitAtCorners(st) {
-  const n = st.pts.length / 2, ARM = 0.45;
+function splitAtCorners(st, into = G().strokes) {
+  const n = st.pts.length / 2, ARM = handGap(0.45, 0.375, st.w);
   if (n < 5) return;
   const X = i => st.pts[i * 2], Y = i => st.pts[i * 2 + 1];
   const reach = (i, step) => { let j = i; while (j + step >= 0 && j + step < n && Math.hypot(X(j) - X(i), Y(j) - Y(i)) < ARM) j += step; return Math.hypot(X(j) - X(i), Y(j) - Y(i)) >= ARM * 0.8 ? j : -1; };
@@ -309,12 +327,12 @@ function splitAtCorners(st) {
   }
   if (!cuts.length) return;
   cuts.sort((a, b) => a - b);
-  const pts = st.pts, pr = st.pr && st.pr.length === n ? st.pr : null, bounds = [0, ...cuts, n - 1], g = G();
+  const pts = st.pts, pr = st.pr && st.pr.length === n ? st.pr : null, bounds = [0, ...cuts, n - 1];
   for (let k = 0; k < bounds.length - 1; k++) {
     const a = bounds[k], b = bounds[k + 1], piece = k ? { ...st, seed: (st.seed || 1) + k } : st;
     piece.pts = pts.slice(a * 2, b * 2 + 2);
     if (pr) piece.pr = pr.slice(a, b + 1);
-    if (k) g.strokes.push(piece);
+    if (k) into.push(piece);
   }
 }
 
@@ -463,7 +481,8 @@ cv.addEventListener('pointerdown', e => {
     g = G();
   }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
-  if (designing() && (tool === 'brush' || tool === 'pen')) { const q = designSnapPt(p, e); p.x = q.x; p.y = q.y; }      // the stroke starts on a guide, edge or grid line near it (app-guides.js)
+  let snapT = null;      // what the stroke can snap to, as it was before it (its end uses the same: endDrag)
+  if (designing() && (tool === 'brush' || tool === 'pen')) { snapT = snapOn(e) ? snapTargets(null) : null; const q = designSnapPt(p, e, undefined, snapT); p.x = q.x; p.y = q.y; }      // the stroke starts on a guide, edge or grid line near it (app-guides.js)
   const drawsFree = tool === 'shape' || tool === 'sweep' || tool === 'paint';      // these draw wherever pressed (construction lines often start on a guide)
   const framed = inFont();          // (only the font's glyph has a frame and guides to drag)
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
@@ -506,7 +525,7 @@ cv.addEventListener('pointerdown', e => {
       g.strokes.push(st);
       brushUsed(ui.nib);                                   // the catalogue puts the brushes used most at the top
       const pen = e.pointerType === 'pen';
-      drag = { k: 'brush', st, sm: { x: p.x, y: p.y }, raw: [{ x: p.x, y: p.y, t: e.timeStamp, p: e.pressure, pen }] };
+      drag = { k: 'brush', st, snapT, sm: { x: p.x, y: p.y }, raw: [{ x: p.x, y: p.y, t: e.timeStamp, p: e.pressure, pen }] };
       { const o = st.sty && BR.parseSigilSty(st.sty); if (o && o.style === 'snap') { const d0 = drag; d0.snapLive = setInterval(() => snapLiveFin(d0, performance.now()), 40); } }
       break;
     }
@@ -641,7 +660,7 @@ cv.addEventListener('pointermove', e => {
       const follow = 1 - ui.steady;      // steadier = the line lags further behind the pointer and irons out shake
       sm.x += (p.x - sm.x) * follow;
       sm.y += (p.y - sm.y) * follow;
-      if (Math.hypot(sm.x - q[n - 2], sm.y - q[n - 1]) < 0.05) return;
+      if (Math.hypot(sm.x - q[n - 2], sm.y - q[n - 1]) < handGap(0.05)) return;
       q.push(sm.x, sm.y);
       drag.raw.push({ x: sm.x, y: sm.y, t: e.timeStamp, p: e.pressure, pen: e.pointerType === 'pen' });
       if (drag.snapLive) snapLiveFin(drag, e.timeStamp, true);

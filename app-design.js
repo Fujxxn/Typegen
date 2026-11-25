@@ -165,6 +165,7 @@ function inkShiftCs(cs, dx, dy) {      // contours moved by dx, dy; null when a 
   const out = [];
   for (const c of cs) {
     const oc = [];
+    if (c.fine) oc.fine = c.fine;      // (a stroke drawn zoomed in: toD)
     for (const s of c) {
       if (!'MLCQ'.includes(s[0]) || s.length % 2 !== 1) return null;
       const o = s.slice();

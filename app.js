@@ -831,6 +831,7 @@ function buildContours(g, opt) {
   // A wing blade Cut still in the hand is left out: the onion skin (wingGhost) shows what it will take away instead.
   // A stroke that adds ink is drawn as it goes, like any other brush.
   if (drag && drag.k === 'brush' && drag.st && drag.st.neg && isWing(drag.st) && g.strokes.includes(drag.st)) g = { ...g, strokes: g.strokes.filter(st => st !== drag.st) };
+  if (quick && drag && drag.k === 'brush') { const hand = typeof handPieces === 'function' && handPieces(drag, g); if (hand) g = { ...g, strokes: g.strokes.flatMap(st => (st === drag.st ? hand : [st])) }; }      // (shown as it will be when it is let go: app-pointer.js)
   const s = font.style, out = [];
   if (s.shape === 'block') {
     for (const loop of traceCells(g.cells)) out.push(roundLoop(loop, s.radius, s.roundInner));
@@ -901,10 +902,12 @@ const previewInk = (strokes, brushes, opt) => stackInk(previewRun(strokes, brush
 const partsOf = res => ({ ink: res.pieces.flatMap(q => q.contours), cut: res.cuts.flatMap(q => q.cut) });
 
 const f3 = v => Math.round(v * 1000) / 1000;
+// (c.fine: an outline of a stroke drawn zoomed in, engine-fast.js: it needs more decimals than three)
 function toD(contours) {
   let d = '';
   for (const c of contours) {
-    for (const s of c) d += s[0] + s.slice(1).map(f3).join(' ');
+    const q = c.fine ? 1e6 : 1000;
+    for (const s of c) { d += s[0]; for (let i = 1; i < s.length; i++) { if (i > 1) d += ' '; d += Math.round(s[i] * q) / q; } }
     d += 'Z';
   }
   return d;

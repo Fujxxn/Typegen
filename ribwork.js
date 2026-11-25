@@ -555,31 +555,29 @@ function paint(list, cell, lineK) {
     const j0 = Math.max(0, Math.floor((by0 - reach - y0) / cell)), j1 = Math.min(H - 1, Math.ceil((by1 + reach - y0) / cell));
     const bw = i1 - i0 + 1, bh = j1 - j0 + 1;
     if (bw <= 0 || bh <= 0) continue;
-    const D = new Float32Array(bw * bh).fill(Infinity), Wn = new Int16Array(bw * bh);
+    const D = new Float64Array(bw * bh).fill(Infinity), Wn = new Uint8Array(bw * bh);      // (D: squared while it is gathered)
     // distance to the joint's edges, near them only
     for (const P of b.polygons) for (let e = 0, n = P.length; e < n; e++) {
       const a = P[e], c = P[(e + 1) % n], dx = c[0] - a[0], dy = c[1] - a[1], l2 = dx * dx + dy * dy;
       const ia = Math.max(i0, Math.floor((Math.min(a[0], c[0]) - reach - x0) / cell)), ib = Math.min(i1, Math.ceil((Math.max(a[0], c[0]) + reach - x0) / cell));
       const ja = Math.max(j0, Math.floor((Math.min(a[1], c[1]) - reach - y0) / cell)), jb = Math.min(j1, Math.ceil((Math.max(a[1], c[1]) + reach - y0) / cell));
+      const ax = a[0], ay = a[1];
       for (let j = ja; j <= jb; j++) {
-        const py = y0 + j * cell;
+        const py = y0 + j * cell, row = (j - j0) * bw - i0;
         for (let i = ia; i <= ib; i++) {
-          const px = x0 + i * cell, t = l2 ? clamp(((px - a[0]) * dx + (py - a[1]) * dy) / l2, 0, 1) : 0, ex = a[0] + t * dx - px, ey = a[1] + t * dy - py, d = Math.sqrt(ex * ex + ey * ey), q = (j - j0) * bw + i - i0;
+          const px = x0 + i * cell;
+          let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const ex = ax + t * dx - px, ey = ay + t * dy - py, d = ex * ex + ey * ey, q = row + i;
           if (d < D[q]) D[q] = d;
         }
       }
     }
     // non-zero winding, row by row (a hole wound the other way cancels: earlier joints show through it)
-    const xs = [];
+    const rows = crossings(b.polygons, j0, j1, y0, cell);
     for (let j = j0; j <= j1; j++) {
-      const py = y0 + j * cell;
-      xs.length = 0;
-      for (const P of b.polygons) for (let e = 0, n = P.length; e < n; e++) {
-        const a = P[e], c = P[(e + 1) % n];
-        if ((a[1] <= py) === (c[1] <= py)) continue;
-        xs.push([a[0] + (py - a[1]) * (c[0] - a[0]) / (c[1] - a[1]), c[1] > a[1] ? 1 : -1]);
-      }
-      if (!xs.length) continue;
+      const xs = rows[j - j0];
+      if (!xs) continue;
       xs.sort((u, v) => u[0] - v[0]);
       let wn = 0, s = 0;
       for (let m = 0; m < xs.length; m++) {
@@ -592,12 +590,40 @@ function paint(list, cell, lineK) {
       }
     }
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) {
-      const q = j * bw + i, g = (j0 + j) * W + i0 + i, d = D[q], inside = Wn[q] === 1;
+      const q = j * bw + i, inside = Wn[q] === 1;
+      if (!inside && D[q] === Infinity) continue;
+      const g = (j0 + j) * W + i0 + i, d = Math.fround(Math.sqrt(D[q]));
       if (inside) { F[g] = -Math.min(d, lwMax); C[g] = Math.max(C[g], lw + Math.min(d, lwMax)); }
       else if (d < lw + cell) { const v = lw - d; if (v > -cell) F[g] = v; if (v > C[g]) C[g] = v; }
     }
   }
   return { F, C, W, H, x0, y0, cell };
+}
+// where each grid row j0..j1 crosses the edges of `polys`: row -> [[x, up 1 / down -1], ...] in the edges' order. (Edge by
+// edge over the rows it spans; every row used to walk every edge of the joint, 10 million looks for a long stroke)
+function crossings(polys, j0, j1, y0, cell) {
+  const rows = new Array(j1 - j0 + 1);
+  for (const P of polys) for (let e = 0, n = P.length; e < n; e++) {
+    const a = P[e], c = P[(e + 1) % n], ay = a[1], cy = c[1];
+    if (ay === cy) continue;
+    const from = Math.max(j0, Math.floor((Math.min(ay, cy) - y0) / cell) - 1), to = Math.min(j1, Math.ceil((Math.max(ay, cy) - y0) / cell) + 1);
+    for (let j = from; j <= to; j++) {
+      const py = y0 + j * cell;
+      if ((ay <= py) === (cy <= py)) continue;
+      (rows[j - j0] || (rows[j - j0] = [])).push([a[0] + (py - ay) * (c[0] - a[0]) / (cy - ay), cy > ay ? 1 : -1]);
+    }
+  }
+  return rows;
+}
+// how many distances paint measures at this cell: every edge, over the squares its pen reaches (QUICK_COST: ~10 ms of them)
+const QUICK_COST = 1.4e6;
+function paintCost(list, cell, lineK) {
+  let n = 0;
+  for (const b of list) {
+    const r = 2 * (b.ink * lineK / cell + 1.5) + 1;
+    for (const P of b.polygons) for (let e = 0, m = P.length; e < m; e++) { const a = P[e], c = P[(e + 1) % m]; n += (Math.abs(a[0] - c[0]) / cell + r) * (Math.abs(a[1] - c[1]) / cell + r); }
+  }
+  return n;
 }
 // A later stroke lies over this one (Ribwork paints strokes in order, white inside): every line of this stroke under that
 // stroke's silhouette is erased, the cut running along the silhouette's edge. polys in the field's units.
@@ -619,15 +645,10 @@ function erase(g, polys) {
       if (d < D[q]) D[q] = d;
     }
   }
-  const xs = [];
+  const rows = crossings(polys, j0, j1, y0, cell);
   for (let j = j0; j <= j1; j++) {
-    const py = y0 + j * cell;
-    xs.length = 0;
-    for (const P of polys) for (let e = 0, n = P.length; e < n; e++) {
-      const a = P[e], c = P[(e + 1) % n];
-      if ((a[1] <= py) === (c[1] <= py)) continue;
-      xs.push([a[0] + (py - a[1]) * (c[0] - a[0]) / (c[1] - a[1]), c[1] > a[1] ? 1 : -1]);
-    }
+    const xs = rows[j - j0];
+    if (!xs) continue;
     xs.sort((u, v) => u[0] - v[0]);
     let wn = 0, s = 0;
     for (const [x, dw] of xs) {
@@ -697,35 +718,49 @@ const loopArea = L => { let s = 0; for (let i = 0; i < L.length; i++) { const a 
 const toContour = L => L.map((c, i) => [i ? 'L' : 'M', c[0], c[1]]);
 
 // One stroke as Typegen ink: { pen: [contours], cover: [contours] } in the stroke's own units.
-const inkCache = new Map();
+const inkCache = new Map(), quickField = new Map();
 const ptsHash = (pts, pr) => { let h = 0; pts.forEach((q, i) => { h = (h * 31 + Math.round(q[0] * 8192) * 7 + Math.round(q[1] * 8192) + Math.round(((pr && pr[i]) || 1) * 64)) | 0; }); return h + ':' + pts.length; };
-let MAX_CELLS = 2.2e6, QUICK = false;      // QUICK: while the pen is down (drawGlyph's input.quick), a coarser grid; sharp on release
+let MAX_CELLS = 2.2e6, QUICK = false, quickLeft = false;      // QUICK: while the pen is down (drawGlyph's input.quick), a coarser grid; sharp on release
 function strokeInk(pts, pr, w, opt, under) {
   let key = [w.toFixed(6), opt.seed, opt.cf, opt.rf, opt.tail, opt.spacing, opt.curl, opt.twist, opt.taper, opt.line, pts.length].join(':');
   key += ':' + ptsHash(pts, pr);
+  const baseKey = key;
   const ups = (under || []).map(u => strokeInk(u.pts, u.pr, u.w, u.opt)).filter(u => u.cover.length);
   if (ups.length) key += ':u' + ups.map(u => u.key).join(',');
   const hit = inkCache.get(key) || (QUICK && inkCache.get(key + ':q'));
-  if (hit) return hit;
+  if (hit) { const k = inkCache.has(key) ? key : key + ':q'; inkCache.delete(k); inkCache.set(k, hit); return hit; }      // (newest last)
   if (QUICK) key += ':q';
-  const { out, k } = parts(pts, pr, w, opt);
+  else if (quickField.size || quickLeft) { quickField.clear(); quickLeft = false; for (const q of [...inkCache.keys()]) if (q.endsWith(':q')) inkCache.delete(q); }      // (the pen is up: the coarse ones go)
+  if (QUICK) quickLeft = true;
+  // while the pen is down: a stroke under the one in hand is painted once, and only cut and traced again at each move
+  const bare = QUICK && ups.length ? baseKey : '', had = bare && quickField.get(bare);
+  const { out, k } = had || parts(pts, pr, w, opt);
   let res = { pen: [], cover: [], key };
   if (out.length) {
     const lineK = clamp(+opt.line || 1, 0.3, 3);      // Ribwork's pen is ink * 2 wide on the edge; its fill covers the inner half
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const b of out) for (const P of b.polygons) for (const q of P) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
     // a cell about a third of Ribwork's usual visible line, coarser only when the stroke is very long
-    const cell = Math.max(QUICK ? 0.45 : 0.3, Math.sqrt(((x1 - x0) + 20) * ((y1 - y0) + 20) / (QUICK ? Math.min(MAX_CELLS, 3e5) : MAX_CELLS)));
-    const g = paint(out, cell, lineK);
+    let cell = Math.max(QUICK ? 0.45 : 0.3, Math.sqrt(((x1 - x0) + 20) * ((y1 - y0) + 20) / (QUICK ? Math.min(MAX_CELLS, 3e5) : MAX_CELLS)));
+    if (QUICK) { if (had) cell = had.cell; else { const c0 = cell; while (cell < c0 * 2.2 && paintCost(out, cell, lineK) > QUICK_COST) cell *= 1.15; } }
+    const kept = had && had.cell === cell ? had : null, g0 = kept ? kept.g : paint(out, cell, lineK);
+    if (bare) {
+      quickField.delete(bare); quickField.set(bare, kept || { out, k, cell, g: g0, cover: null });
+      while (quickField.size > 24) quickField.delete(quickField.keys().next().value);
+    }
+    const g = bare && g0 ? { ...g0, F: g0.F.slice() } : g0;
     if (g) {
       for (const u of ups) erase(g, u.cover.map(c => c.map(q => [q[1] * k, q[2] * k])));
       const back = L => toContour(L.map(c => [c[0] / k, c[1] / k]));
       const pen = trace(g.F, g.W, g.H, g.x0, g.y0, cell, cell * 0.12).filter(L => Math.abs(loopArea(L)) > cell * cell * 0.6).map(back);
-      const cover = trace(g.C, g.W, g.H, g.x0, g.y0, cell, cell * 0.2).filter(L => loopArea(L) > cell * cell * 4).map(back);
-      res = { pen, cover, cell: cell / k, key };
+      const coverOf = () => (kept && kept.cover) || trace(g.C, g.W, g.H, g.x0, g.y0, cell, cell * 0.2).filter(L => loopArea(L) > cell * cell * 4).map(back);      // (nothing is cut out of it)
+      if (bare) quickField.get(bare).cover = coverOf();
+      // (while the pen is down the silhouette is traced only if another stroke asks for it)
+      let cover = bare ? quickField.get(bare).cover : QUICK ? null : coverOf();
+      res = { pen, get cover() { return cover || (cover = coverOf()); }, cell: cell / k, key };
     }
   }
-  if (inkCache.size > 60) inkCache.clear();
+  while (inkCache.size >= 120) inkCache.delete(inkCache.keys().next().value);      // (the oldest goes: clearing it all made every finished stroke again every dozen moves)
   inkCache.set(key, res);
   return res;
 }
@@ -828,7 +863,7 @@ function install(e) {
 }
 
 return { NODE_DEFS, NODE_MENU, install, route, styOf, styFor, strokeInk, parts, trace, COLUMN_NAMES, RIB_NAMES, RW_REFERENCE, columnFamilies, ribFamilies, pairBook,
-  setMaxCells: n => { MAX_CELLS = n; inkCache.clear(); } };
+  setMaxCells: n => { MAX_CELLS = n; inkCache.clear(); quickField.clear(); } };
 }
 if (typeof window !== 'undefined') window.TGRibwork = TGRibworkFactory();
 else if (typeof self !== 'undefined' && typeof importScripts === 'function') self.TGRibwork = TGRibworkFactory();

@@ -4099,6 +4099,63 @@
       need(res.array.active, 'Ctrl T did not start Free transform on the arrayed layer');
       need(res.array.size1 > res.array.size0, 'the arrayed layer did not scale: ' + JSON.stringify(res.array));
       res.ok = true;
+    } else if (scene === 'strokezoom') {
+      // a Liquid stroke drawn at any zoom (engine-fast.js, handGap / handPieces in app-pointer.js): the same movement with a
+      // brush of the same size on screen gives the same stroke, what is shown while drawing is what stays, a drawing far
+      // away changes nothing; a finished stroke is taken up by the kit, not by the engine's own loops
+      const need = (ok, msg) => { if (!ok) throw new Error('strokezoom: ' + msg); };
+      setMode('design'); await wait(30);
+      const rnd = Math.random, Wp = 700, Hp = 420;
+      const ev = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y })); };
+      const pic = cs => {      // what is seen, in screen px: coverage, and how many separate pieces of ink
+        const c = document.createElement('canvas'); c.width = Wp; c.height = Hp;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.setTransform(view.z, 0, 0, view.z, view.x - (cw / 2 - Wp / 2), view.y - (chh / 2 - Hp / 2)); g.fill(new Path2D(toD(cs)), 'nonzero');
+        const d = g.getImageData(0, 0, Wp, Hp).data, m = new Uint8Array(Wp * Hp); let n = 0;
+        for (let i = 0; i < m.length; i++) if (d[i * 4 + 3] > 127) { m[i] = 1; n++; }
+        const seen = new Uint8Array(m.length), st = []; let parts = 0;
+        for (let i = 0; i < m.length; i++) if (m[i] && !seen[i]) { let size = 0; seen[i] = 1; st.push(i); while (st.length) { const k = st.pop(); size++; for (const q of [k - 1, k + 1, k - Wp, k + Wp]) if (q >= 0 && q < m.length && m[q] && !seen[q]) { seen[q] = 1; st.push(q); } } if (size > 30) parts++; }
+        return { m, n, parts };
+      };
+      const iou = (a, b) => { let x = 0, o = 0; for (let i = 0; i < a.m.length; i++) { if (a.m[i] && b.m[i]) x++; if (a.m[i] || b.m[i]) o++; } return o ? x / o : 1; };
+      const gesture = async (z, w, far) => {
+        font.design = newDesign(); designCache = new WeakMap();
+        setDesignUI({ snap: false });
+        ui.nib = 'brush:liquid'; setTool('brush'); ui.steady = 0.5; ui.brushW = w;
+        view.z = 30 * z; view.user = true; view.x = cw / 2; view.y = chh / 2;
+        if (far) for (let k = 0; k < 3; k++) designInk().strokes.push({ w: 1.2, pts: Array.from({ length: 60 }, (_, i) => (i % 2 ? 20 + k * 9 + 3 * Math.sin(i / 5) : 20 + i * 0.8)), brush: 'liquid', s: 1, seed: 5 + k });
+        designChanged(false);
+        Math.random = () => 0.4217;
+        try {
+          ev('pointerdown', cw / 2 - 200, chh / 2);
+          for (let i = 1; i <= 90; i++) { const t = i / 90; ev('pointermove', cw / 2 - 200 + 400 * t, chh / 2 + 90 * Math.sin(t * 8) + 12 * Math.sin(t * 23)); }
+          for (let i = 0; i < 40; i++) ev('pointermove', cw / 2 + 200, chh / 2 + 90 * Math.sin(8) + 12 * Math.sin(23) - 1e-3 * i);      // (the steadied line catches up)
+        } finally { Math.random = rnd; }
+        const live = pic(layerPath(designInk()).cs);
+        ev('pointerup', cw / 2 + 200, chh / 2 + 90 * Math.sin(8) + 12 * Math.sin(23));
+        await wait(20);
+        const mine = designInk().strokes.slice(far ? 3 : 0);
+        return { live, done: pic(layerPath(designInk()).cs), pts: mine.reduce((s, q) => s + q.pts.length / 2, 0), strokes: mine.length };
+      };
+      const at = {};
+      for (const z of [1, 4, 16, 64, 250]) { at[z] = await gesture(z, 36 / (30 * z)); const a = at[z]; need(iou(a.live, a.done) > 0.93, `at ${z * 100}% the stroke let go is not the one that was shown: ${iou(a.live, a.done).toFixed(3)}`); }
+      for (const z of [1, 16, 64, 250]) {
+        need(Math.abs(at[z].pts / at[4].pts - 1) < 0.12 && at[z].strokes === at[4].strokes, `at ${z * 100}% the line is kept by ${at[z].pts} points in ${at[z].strokes}, at 400% by ${at[4].pts} in ${at[4].strokes}`);
+        need(Math.abs(at[z].done.n / at[4].done.n - 1) < (z === 1 ? 0.25 : 0.06), `at ${z * 100}% the ink covers ${at[z].done.n} px, at 400% ${at[4].done.n}`);
+        need(Math.abs(at[z].done.parts - at[4].done.parts) <= 1, `at ${z * 100}% the ink is in ${at[z].done.parts} pieces, at 400% in ${at[4].done.parts}`);
+        if (z > 4) need(iou(at[z].done, at[4].done) > 0.94, `at ${z * 100}% the stroke differs from 400%: ${iou(at[z].done, at[4].done).toFixed(3)}`);
+      }
+      const far = await gesture(16, 36 / 480, true);
+      need(iou(far.done, at[16].done) > 0.94 && iou(far.live, far.done) > 0.93, 'a drawing far away changed a stroke drawn zoomed in: ' + iou(far.done, at[16].done).toFixed(3));
+      const big = await gesture(16, 1.2);
+      need(big.pts > 12, 'zoomed in with a big brush the line is kept by ' + big.pts + ' points');
+      // outlines of a fine stroke keep their decimals, also when the layer is moved
+      const fineD = toD(layerPath(designInk()).cs.slice(0, 0)) === '' && (await gesture(64, 36 / 1920), toD(layerPath(designInk()).cs));
+      need(/\.\d{5}/.test(fineD), 'a fine outline is written in thousandths');
+      const sh = inkShiftCs(layerPath(designInk()).cs, 1, 1);
+      need(sh && /\.\d{5}/.test(toD(sh)), 'a fine outline moved is written in thousandths');
+      need(TGEngineFast.patch(TGBrush.toString()) && TGEngineFast.patch.did.length >= 8, 'the engine of today is not taken up: ' + TGEngineFast.patch.did);
+      setDesignUI({ snap: true }); font.design = newDesign(); designCache = new WeakMap(); setMode('font');
     } else if (scene === 'console') {
       // the Modifier console (app-console.js): its button in Properties, a bay per modifier, the tray (search, click, drag),
       // pulling out, reordering, the light, the settings window, keys, undo; hidden in the other modes
