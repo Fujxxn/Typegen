@@ -24,9 +24,12 @@ const STUB = wanted && wanted.startsWith('stub-') ? wanted.slice(5) : '';      /
 // Each model is pinned to one commit of its repository (rev), so a change upstream can never change what runs here.
 const MODELS = {
   depth: { id: 'onnx-community/depth-anything-v2-small', rev: '4472b7362082ad9968fee890ca0f1e5aca36b93d', licence: 'Apache-2.0', sizeMB: 25, dtype: { webgpu: 'fp16', wasm: 'q8' } },
-  selectEmbed: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 15, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
-  selectMask: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
-  selectAll: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: 'fp32', wasm: 'fp32' } },
+  // (SAM 2.1 small where there is a graphics card: the reading takes about half a second there but ten on the processor, so
+  // without one it is `lite`, SlimSAM: smaller and rougher)
+  selectEmbed: { id: 'onnx-community/sam2.1-hiera-small-ONNX', rev: 'a7df49d8de14b9d2e4504d1687b0d568f905fd8d', licence: 'Apache-2.0', sizeMB: 91, dtype: { webgpu: { vision_encoder: 'fp16', prompt_encoder_mask_decoder: 'q8' }, wasm: 'fp32' },
+    lite: { id: 'Xenova/slimsam-77-uniform', rev: '5850ab45f587c112167512ffef949107115e26a0', licence: 'Apache-2.0', sizeMB: 15 } },
+  selectMask: { id: 'onnx-community/sam2.1-hiera-small-ONNX', rev: 'a7df49d8de14b9d2e4504d1687b0d568f905fd8d', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: { vision_encoder: 'fp16', prompt_encoder_mask_decoder: 'q8' }, wasm: 'fp32' } },
+  selectAll: { id: 'onnx-community/sam2.1-hiera-small-ONNX', rev: 'a7df49d8de14b9d2e4504d1687b0d568f905fd8d', licence: 'Apache-2.0', sizeMB: 0.1, dtype: { webgpu: { vision_encoder: 'fp16', prompt_encoder_mask_decoder: 'q8' }, wasm: 'fp32' } },
   // (BiRefNet lite at 512²: the 1024² export fails on WebGPU here and runs out of memory on WASM; on the processor, in the
   // runtime's worker; its mask is brought up to the picture's size along the photo's own edges by the app)
   cutout: { id: 'studioludens/birefnet-lite-512', rev: '962e67969ec6acec9c19fab76acee4f5e22e990c', licence: 'MIT', sizeMB: 98, dtype: { webgpu: 'fp16', wasm: 'fp16' }, gpu: false },
@@ -247,18 +250,30 @@ RUNS.cutout = async (source, { onProgress, signal }) => {
   return { w, h, data };
 };
 
-/* ----- select: SlimSAM. selectEmbed reads the picture once (about a second); selectMask is quick for every click ----- */
+/* ----- select: SAM 2.1. selectEmbed reads the picture once (about half a second); selectMask is quick for every click ----- */
 // selectEmbed → { w, h, ... } (the picture's size as the model saw it, at most 1024 on the long side, and what selectMask
-// needs). selectMask({ embed, points: [{ x, y, on }], box: [x0, y0, x1, y1] }) (0..1 picture coordinates) → the best of
-// the model's three masks { w, h, data } at that size.
+// needs). selectMask({ embed, points: [{ x, y, on }], box: [x0, y0, x1, y1], whole }) (0..1 picture coordinates) → the
+// best of the model's three masks { w, h, data, score, soft } at that size. soft: the model's own values ({ w, h, data }, about 256
+// on the long side, > 0 inside): what the edge is settled from at the picture's size (pixedge.js).
 // The reading runs on the graphics card, the masks on the processor: there (WebGPU) the mask part answers for another place
-// than the point asked (most masks do not even hold the point), and on the processor it takes about 0.1 s in its worker.
+// than the point asked (SAM 2.1 as SlimSAM), and on the processor it takes about 0.15 s in its worker.
 RUNS.selectEmbed = async (source, { onProgress, signal }) => {
-  const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress);
-  const make = async (dev, dtype) => ({
-    model: await m.SamModel.from_pretrained(row.id, { revision: row.rev, device: dev === 'webgpu' ? { vision_encoder: 'webgpu', prompt_encoder_mask_decoder: 'wasm' } : dev, dtype, progress_callback: prog }),
-    processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
-  });
+  const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress), split = dev => (dev === 'webgpu' ? { vision_encoder: 'webgpu', prompt_encoder_mask_decoder: 'wasm' } : dev);
+  const make = async (dev, dtype) => {
+    if (dev === 'webgpu') {
+      const gpu = await navigator.gpu.requestAdapter();
+      if (gpu && gpu.features.has('shader-f16')) return {
+        two: true,
+        model: await m.Sam2Model.from_pretrained(row.id, { revision: row.rev, device: split(dev), dtype, progress_callback: prog }),
+        processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
+      };
+    }
+    const lite = row.lite;
+    return {
+      model: await m.SamModel.from_pretrained(lite.id, { revision: lite.rev, device: split(dev), dtype: 'fp32', progress_callback: prog }),
+      processor: await m.AutoProcessor.from_pretrained(lite.id, { revision: lite.rev, progress_callback: prog }),
+    };
+  };
   const c = shrink(source, 1024), image = m.RawImage.fromCanvas(c);
   return onDevice('selectEmbed', make, async k => {
     aborted(signal);
@@ -267,59 +282,91 @@ RUNS.selectEmbed = async (source, { onProgress, signal }) => {
     return { w: c.width, h: c.height, inputs, emb, k };
   });
 };
-// This SAM export takes points only (no box input, and its prompt encoder ignores SAM's box-corner labels). A box is
-// therefore asked as a few points inside it (with the user's own points), the mask that best fills the box wins, and it
-// is clipped to the box.
-async function samMasks(m, embed, pts) {
-  const { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], n = pts.length;
-  const out = await k.model({ ...emb,
-    input_points: new m.Tensor('float32', Float32Array.from(pts.flatMap(p => [p.x * rw, p.y * rh])), [1, 1, n, 2]),
-    input_labels: new m.Tensor('int64', BigInt64Array.from(pts.map(p => BigInt(p.on ? 1 : 0))), [1, 1, n]) });
-  const masks = await k.processor.post_process_masks(out.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes);
-  const t = masks[0], H = t.dims[t.dims.length - 2], W = t.dims[t.dims.length - 1], scores = out.iou_scores.data, list = [];
-  for (let j = 0; j < scores.length; j++) {
-    const data = new Uint8ClampedArray(W * H), off = j * W * H;
-    for (let i = 0; i < data.length; i++) data[i] = t.data[off + i] ? 255 : 0;
-    list.push({ w: W, h: H, data, score: scores[j] });
+// what the model answers for these points and box (a box: SAM 2.1 only): its masks as { soft, score, box (0..1), area }
+async function samMasks(m, embed, pts, box) {
+  const { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], pd = inputs.pixel_values.dims, n = pts.length, ask = { ...emb };
+  if (n) {
+    ask.input_points = new m.Tensor('float32', Float32Array.from(pts.flatMap(p => [p.x * rw, p.y * rh])), [1, 1, n, 2]);
+    ask.input_labels = new m.Tensor('int64', BigInt64Array.from(pts.map(p => BigInt(p.on ? 1 : 0))), [1, 1, n]);
+  }
+  if (box) ask.input_boxes = new m.Tensor('float32', Float32Array.from([box[0] * rw, box[1] * rh, box[2] * rw, box[3] * rh]), [1, 1, 4]);
+  const out = await k.model(ask), t = out.pred_masks, [, , C, LH, LW] = t.dims, w = Math.max(1, Math.round(LW * rw / pd[3])), h = Math.max(1, Math.round(LH * rh / pd[2])), list = [];
+  for (let c = 0; c < C; c++) {
+    const data = new Float32Array(w * h), off = c * LH * LW, b = [w, h, 0, 0];
+    let area = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = data[y * w + x] = t.data[off + y * LW + x];
+      if (v > 0) { area++; if (x < b[0]) b[0] = x; if (x >= b[2]) b[2] = x + 1; if (y < b[1]) b[1] = y; if (y >= b[3]) b[3] = y + 1; }
+    }
+    list.push({ soft: { w, h, data }, score: +out.iou_scores.data[c], area, box: [b[0] / w, b[1] / h, b[2] / w, b[3] / h] });
   }
   return list;
 }
+// how much of two answers is the same (0..1)
+function samSame(a, b) {
+  const p = a.soft.data, q = b.soft.data;
+  let i = 0, u = 0;
+  for (let n = 0; n < p.length; n++) { const x = p[n] > 0, y = q[n] > 0; if (x && y) i++; if (x || y) u++; }
+  return u ? i / u : 0;
+}
 // how well a mask fills a box: overlap of the mask's bounds with the box over their union (0..1)
 function boxFit(mk, box) {
-  let x0 = mk.w, y0 = mk.h, x1 = -1, y1 = -1;
-  for (let y = 0; y < mk.h; y++) for (let x = 0; x < mk.w; x++) if (mk.data[y * mk.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < 0) return 0;
-  const a = [x0 / mk.w, y0 / mk.h, (x1 + 1) / mk.w, (y1 + 1) / mk.h];
-  const ix = Math.max(0, Math.min(a[2], box[2]) - Math.max(a[0], box[0])), iy = Math.max(0, Math.min(a[3], box[3]) - Math.max(a[1], box[1]));
+  const a = mk.box, ix = Math.max(0, Math.min(a[2], box[2]) - Math.max(a[0], box[0])), iy = Math.max(0, Math.min(a[3], box[3]) - Math.max(a[1], box[1]));
   const inter = ix * iy, uni = (a[2] - a[0]) * (a[3] - a[1]) + (box[2] - box[0]) * (box[3] - box[1]) - inter;
-  return uni > 0 ? inter / uni : 0;
+  return mk.area && uni > 0 ? inter / uni : 0;
 }
-RUNS.selectMask = async ({ embed, points = [], box }) => {
+// asked again with the box of an answer: a surer, cleaner one, if it is still about the same thing
+async function samAgain(m, embed, pts, a) {
+  const b = samTop(await samMasks(m, embed, pts, a.box));
+  return { b, same: samSame(a, b) };
+}
+const samTop = list => list.reduce((a, b) => (b.score > a.score ? b : a));
+const samBackdrop = a => a.area > a.soft.w * a.soft.h * 0.8 || [a.box[0] < 0.01, a.box[1] < 0.01, a.box[2] > 0.99, a.box[3] > 0.99].filter(Boolean).length > 2;
+// SAM 2.1's answer. whole: one press on a thing of parts (a grip of a gun, a wheel of a car) means all of it: the larger of
+// the model's answers is taken when, asked again about it, the model is sure of it and answers the same
+async function samBest(m, embed, points, box, whole) {
+  const list = await samMasks(m, embed, points, box), top = samTop(list);
+  if (!top.area) return top;
+  if (whole && !box && points.length === 1 && points[0].on && !samBackdrop(top)) for (const a of [...list].sort((p, q) => q.area - p.area)) {
+    if (a.area < top.area * 1.15 || samBackdrop(a)) continue;
+    const { b, same } = await samAgain(m, embed, points, a);
+    if (b.score > 0.9 && same > 0.89) return b;
+  }
+  const { b, same } = await samAgain(m, embed, points, top);
+  return b.score > top.score - 0.05 && same > 0.6 ? b : top;
+}
+RUNS.selectMask = async ({ embed, points = [], box, whole }) => {
   const m = await lib(), { w, h } = embed;
   if (!points.length && !box) return { w, h, data: new Uint8ClampedArray(w * h) };
-  if (!box) {
-    const list = await samMasks(m, embed, points);
-    return list.reduce((a, b) => (b.score > a.score ? b : a));
+  let best = null;
+  if (embed.k.two) best = await samBest(m, embed, points, box, whole);
+  else if (!box) best = samTop(await samMasks(m, embed, points));
+  else {      // (SlimSAM's export takes points only: a box is asked as a few points inside it, and the mask that best fills it wins)
+    const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, bw = box[2] - box[0], bh = box[3] - box[1];
+    const tries = [[cx, cy], bw >= bh ? [box[0] + bw * 0.3, cy] : [cx, box[1] + bh * 0.3], bw >= bh ? [box[0] + bw * 0.7, cy] : [cx, box[1] + bh * 0.7]];
+    let bestS = -1;
+    for (const [x, y] of tries) for (const mk of await samMasks(m, embed, [...points, { x, y, on: true }])) {
+      const s = boxFit(mk, box) * (0.5 + 0.5 * mk.score);
+      if (s > bestS) { bestS = s; best = mk; }
+    }
   }
-  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2, bw = box[2] - box[0], bh = box[3] - box[1];
-  const tries = [[cx, cy], bw >= bh ? [box[0] + bw * 0.3, cy] : [cx, box[1] + bh * 0.3], bw >= bh ? [box[0] + bw * 0.7, cy] : [cx, box[1] + bh * 0.7]];
-  let best = null, bestS = -1;
-  for (const [x, y] of tries) for (const mk of await samMasks(m, embed, [...points, { x, y, on: true }])) {
-    const s = boxFit(mk, box) * (0.5 + 0.5 * mk.score);
-    if (s > bestS) { bestS = s; best = mk; }
+  const soft = best.soft;
+  if (box) {      // (nothing outside the box)
+    const pad = 0.02, X0 = (box[0] - pad) * soft.w, X1 = (box[2] + pad) * soft.w, Y0 = (box[1] - pad) * soft.h, Y1 = (box[3] + pad) * soft.h;
+    for (let y = 0; y < soft.h; y++) for (let x = 0; x < soft.w; x++) if (x + 1 <= X0 || x >= X1 || y + 1 <= Y0 || y >= Y1) soft.data[y * soft.w + x] = Math.min(soft.data[y * soft.w + x], -10);
   }
-  const pad = 0.02, X0 = Math.floor((box[0] - pad) * best.w), X1 = Math.ceil((box[2] + pad) * best.w), Y0 = Math.floor((box[1] - pad) * best.h), Y1 = Math.ceil((box[3] + pad) * best.h);
-  for (let y = 0; y < best.h; y++) for (let x = 0; x < best.w; x++) if (x < X0 || x > X1 || y < Y0 || y > Y1) best.data[y * best.w + x] = 0;
-  return { w: best.w, h: best.h, data: best.data };
+  const L = TGPixEdge.stretch(soft, w, h), data = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < data.length; i++) data[i] = L[i] > 0 ? 255 : 0;
+  return { w, h, data, score: best.score, soft };
 };
 
 // selectAll({ embed }) → every object in the picture: [{ w, h, data, area, box: [x0, y0, x1, y1] }] (pixels of w × h). The
 // model is asked at a grid of points, many at a time; of its answers the sure, steady ones are kept (score and stability as
 // SAM's own automatic masks), once each, without what is only the background or a part of a thing already kept.
-const ALL_GRID = 14, ALL_BATCH = 4, ALL_SIDE = 640, ALL_MOST = 60;
+const ALL_GRID = 14, ALL_GRID2 = 10, ALL_BATCH = 4, ALL_SIDE = 640, ALL_MOST = 60;
 RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
-  const m = await lib(), { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], pd = inputs.pixel_values.dims, long = Math.max(rw, rh);
-  const nx = Math.max(3, Math.round(ALL_GRID * rw / long)), ny = Math.max(3, Math.round(ALL_GRID * rh / long)), pts = [];
+  const m = await lib(), { k, inputs, emb } = embed, [rh, rw] = inputs.reshaped_input_sizes[0], pd = inputs.pixel_values.dims, long = Math.max(rw, rh), grid = k.two ? ALL_GRID2 : ALL_GRID, batch = k.two ? 1 : ALL_BATCH;      // (SAM 2.1's export takes one place at a time)
+  const nx = Math.max(3, Math.round(grid * rw / long)), ny = Math.max(3, Math.round(grid * rh / long)), pts = [];
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) pts.push([(x + 0.5) / nx * rw, (y + 0.5) / ny * rh, (x % 3) + (y % 3) * 3]);
   pts.sort((a, b) => a[2] - b[2]);      // (all over the picture first, then the places between)
   const sure = [], covered = p => sure.some(s => s.on[Math.min(s.h - 1, (p[1] / rh * s.h) | 0) * s.w + Math.min(s.w - 1, (p[0] / rw * s.w) | 0)]);      // (a point in a thing already found for sure is not asked)
@@ -327,13 +374,13 @@ RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
   for (let i = 0; i < pts.length;) {
     aborted(signal);
     const part = [];
-    for (; i < pts.length && part.length < ALL_BATCH; i++) if (!covered(pts[i])) part.push(pts[i].slice(0, 2));
+    for (; i < pts.length && part.length < batch; i++) if (!covered(pts[i])) part.push(pts[i].slice(0, 2));
     const n = part.length;
     if (!n) break;
     const out = await k.model({ ...emb, input_points: new m.Tensor('float32', Float32Array.from(part.flat()), [1, n, 1, 2]), input_labels: new m.Tensor('int64', new BigInt64Array(n).fill(1n), [1, n, 1]) });
     const t = out.pred_masks, [, P, C, LH, LW] = t.dims, sc = out.iou_scores.data, w = Math.max(1, Math.round(LW * rw / pd[3])), h = Math.max(1, Math.round(LH * rh / pd[2]));
     for (let p = 0; p < P; p++) for (let c = 0; c < C; c++) {
-      const score = sc[p * C + c], off = (p * C + c) * LH * LW;
+      const score = +sc[p * C + c], off = (p * C + c) * LH * LW;
       if (score < 0.75) continue;
       let hi = 0, lo = 0, area = 0, sides = 0;
       const on = new Uint8Array(w * h), logit = new Float32Array(w * h), edge = [0, 0, 0, 0];
@@ -344,9 +391,9 @@ RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
         if (v > -1) lo++;
         if (v > 0) { on[y * w + x] = 1; area++; if (x === 0) edge[0]++; if (x === w - 1) edge[1]++; if (y === 0) edge[2]++; if (y === h - 1) edge[3]++; }
       }
-      if (area < w * h * 0.0012 || area > w * h * 0.8 || hi / Math.max(1, lo) < 0.8) continue;
+      if (area < w * h * 0.0012 || hi / Math.max(1, lo) < 0.8) continue;
       for (let q = 0; q < 4; q++) if (edge[q] > (q < 2 ? h : w) * 0.5) sides++;
-      if (sides >= 3 || (sides >= 2 && area > w * h * 0.45)) continue;      // (the background)
+      if (sides >= 3 || (sides >= 2 && area > w * h * 0.45) || area > w * h * 0.8) { if (score > 0.92) sure.push({ w, h, on }); continue; }      // (the background: no thing, and not asked about again)
       got.push({ w, h, on, logit, area, score });
       if (score > 0.92 && hi / lo > 0.9 && area < w * h * 0.6) sure.push({ w, h, on });
     }
@@ -365,7 +412,7 @@ RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
       const ix = fx | 0, iy = fy | 0, jx = Math.min(a.w - 1, ix + 1), jy = Math.min(a.h - 1, iy + 1), tx = fx - ix, ty = fy - iy;
       if ((L[iy * a.w + ix] * (1 - tx) + L[iy * a.w + jx] * tx) * (1 - ty) + (L[jy * a.w + ix] * (1 - tx) + L[jy * a.w + jx] * tx) * ty > 0) data[y * W + x] = 255;
     }
-    return found({ w: W, h: H, data });
+    return Object.assign(found({ w: W, h: H, data }), { soft: { w: a.w, h: a.h, data: L } });
   }).filter(o => o.area);
 };
 

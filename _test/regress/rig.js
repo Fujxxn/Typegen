@@ -694,6 +694,11 @@
       setTool('qsel'); pselUi.size = 40; pselUi.all = true; await drag2([[2, 2], [4, 4], [8, 8]]); is([[3, 7], [7, 3], [5, 5]], 1, "quick selection"); is([[12, 5], [16, 3]], 0, 'quick selection');
       await drag2([[15, 2], [17, 3], [19, 4]]); is([[5, 5], [17, 2]], 1, "the next stroke adds"); pselUi.all = false; key('d', { ctrlKey: true });
       // selection brush: paints, adds, Alt takes away; [ ] size
+      {      // Alt + scroll sizes the brush in hand, and it stays in hand
+        const roll = dy => { cv.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, altKey: true, deltaY: dy, clientX: cr.left + 200, clientY: cr.top + 200 })); }, w0 = ui.brushW;
+        for (const t of ['qsel', 'sbrush']) { setTool(t); pselUi.size = 40; roll(-100); need(pselUi.size === 45 && tool === t, t + ' Alt + scroll up: ' + pselUi.size + ' ' + tool); roll(100); need(pselUi.size === 40, t + ' Alt + scroll down: ' + pselUi.size); }
+        need(ui.brushW === w0, 'Alt + scroll left the drawing brush alone');
+      }
       setTool('sbrush'); pselUi.size = 60; pselUi.hard = 1; await drag2([[2, 5], [5, 5], [8, 5]]); is([[5, 5], [5, 5.8]], 1, 'selection brush'); is([[5, 6.5]], 0, 'selection brush'); await drag2([[5, 5], [5.05, 5]], { altKey: true }); is([[5, 5]], 0, 'Alt takes away'); is([[2, 5]], 1, 'Alt takes away'); { const z = pselUi.size; key(']'); need(pselUi.size > z, ']'); } key('d', { ctrlKey: true });
       // select menu: all, inverse, modify, transform, color range, select and mask
       setTool('mrect'); await drag2([[2, 2], [4, 4], [6, 6]]); key('I', { ctrlKey: true, shiftKey: true }); is([[1, 1], [16, 3]], 1, 'inverse'); is([[4, 4]], 0, 'inverse'); key('I', { ctrlKey: true, shiftKey: true }); is([[4, 4]], 1, 'inverse twice');

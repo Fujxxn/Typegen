@@ -225,6 +225,33 @@ function maskUpsample(small, img, max = MASK_MAX) {
   for (let i = 0; i < data.length; i++) data[i] = up.data[i] * 255;
   return { w: W, h: H, data };
 }
+// The select model's mask settled on the picture's own edges (pixedge.js), at the picture's size (at most `max` on the long
+// side): worked out in a worker, on the page when there is none. Kept on the mask, so asking again costs nothing.
+let edgeWorker, edgeSeq = 0;
+const edgeWait = new Map();
+function edgeWork(px, w, h, soft) {
+  const here = () => TGPixEdge.refine(px, w, h, soft);
+  if (edgeWorker === undefined && /[?&]regress\b/.test(location.search)) edgeWorker = null;      // (the UI scenes run on virtual time)
+  if (edgeWorker === undefined) {
+    try {
+      const src = `const E = (${TGPixEdgeFactory})();\nonmessage = e => { const j = e.data; let out = null; try { out = E.refine(j.px, j.w, j.h, j.soft); } catch (er) { /* done on the page instead */ } postMessage({ seq: j.seq, out }, out ? [out.buffer] : []); };`;
+      edgeWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      edgeWorker.onmessage = e => { const f = edgeWait.get(e.data.seq); edgeWait.delete(e.data.seq); if (f) f(e.data.out); };
+      edgeWorker.onerror = () => { edgeWorker = null; for (const f of edgeWait.values()) f(null); edgeWait.clear(); };
+    } catch (err) { edgeWorker = null; }
+  }
+  if (!edgeWorker) return Promise.resolve(here());
+  return new Promise(res => { const seq = ++edgeSeq; edgeWait.set(seq, out => res(out || here())); edgeWorker.postMessage({ seq, px, w, h, soft }); });
+}
+function maskFine(a, img, max = MASK_MAX) {
+  if (a.fine && a.fineOf === img) return a.fine;
+  const pw = img.naturalWidth || img.width, ph = img.naturalHeight || img.height, k = Math.min(1, max / Math.max(pw, ph)), W = Math.max(1, Math.round(pw * k)), H = Math.max(1, Math.round(ph * k));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
+  const soft = a.soft || { w: a.w, h: a.h, data: Float32Array.from(a.data, v => (v - 127.5) / 32) };      // (a hard mask: ±4)
+  a.fineOf = img;
+  return (a.fine = edgeWork(g.getImageData(0, 0, W, H).data, W, H, soft).then(data => ({ w: W, h: H, data, score: a.score })));
+}
 function cutoutCancel(l) { const e = depthIsPic(l) && CUT.get(l.media.id); if (e && e.ctrl) e.ctrl.abort(); }
 MASK_PART_KINDS.cutout = {
   alpha(l) {
@@ -325,7 +352,8 @@ async function selUpdate() {
   const seq = ++st.seq;
   st.busy = true; selBar();
   try {
-    const a = st.points.length || st.box ? await TGVision.run('selectMask', { embed: st.embed, points: st.points, box: st.box || undefined }) : null;
+    let a = st.points.length || st.box ? await TGVision.run('selectMask', { embed: st.embed, points: st.points, box: st.box || undefined, whole: true }) : null;
+    if (a && SEL === st && seq === st.seq) { const m = MEDIA.get(st.layer.media.id); if (m && m.img) a = await maskFine(a, m.img); }
     if (SEL !== st || seq !== st.seq) return;
     st.alpha = a; st.overlay = null;
   } catch (err) {
