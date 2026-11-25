@@ -88,3 +88,66 @@ test('a cancelled stub run rejects with AbortError and reports progress before',
   await assert.rejects(p, e => e.name === 'AbortError');
   assert.ok(seen.length > 0, 'no progress before the cancel');
 });
+
+// downloading: a stand-in for the store and the network
+function withNet(V, reply) {
+  const files = new Map(), asked = [];
+  Object.assign(V.cache, { has: async u => files.has(u), keep: async (u, body) => { files.set(u, body.byteLength); }, clear: async b => { for (const k of [...files.keys()]) if (k.startsWith(b)) files.delete(k); } });
+  const was = global.fetch;
+  global.fetch = async (url, o) => { asked.push(url); return reply(url, o.signal); };
+  return { files, asked, done: () => { global.fetch = was; } };
+}
+const body = (chunks, then) => new Response(new ReadableStream({ async start(c) { for (const n of chunks) c.enqueue(new Uint8Array(n)); if (then) await then(c); else c.close(); } }));
+const ROW = { id: 'Xenova/slimsam-77-uniform', rev: 'r' }, sizeOfFile = (V, url) => V.FILES[ROW.id].wasm[url.split('/resolve/r/')[1]] || 10;
+
+test('every model that is run has its files listed, with their sizes', () => {
+  const V = load('');
+  for (const t of ['depth', 'selectEmbed', 'cutout', 'erase']) for (const row of [V.MODELS[t], V.MODELS[t].lite].filter(Boolean)) {
+    const by = V.FILES[row.id];
+    assert.ok(by, t + ': no files of ' + row.id);
+    for (const d in by) assert.ok(Object.entries(by[d]).some(([f, n]) => /onnx/.test(f) && n > 1e6), row.id + ' ' + d);
+  }
+});
+test('a model is fetched once, its job says how much has come, and goes when it is in use', async () => {
+  const V = load(''), net = withNet(V, url => body([sizeOfFile(V, url)])), said = [];
+  V.onDownload(() => said.push((V.jobs.get('selectEmbed') || {}).stage));
+  try {
+    await V.getModel('selectEmbed', ROW, 'wasm');
+    const j = V.jobs.get('selectEmbed');
+    assert.equal(net.files.size, 4); assert.equal(j.stage, 'start'); assert.equal(j.total, 23276014 + 16557892); assert.ok(j.got >= j.total && j.fetched);
+    assert.equal(said[0], 'download'); assert.ok(V.loading('selectEmbed'));
+    await V.getModel('selectEmbed', ROW, 'wasm');
+    assert.equal(net.asked.length, 4); assert.equal(V.jobs.get('selectEmbed').fetched, false);
+    await V.loadOnce('selectEmbed', async () => 1);
+    await new Promise(r => setTimeout(r));
+    assert.equal(V.jobs.size, 0); assert.equal(V.loading('selectEmbed'), null);
+  } finally { net.done(); }
+});
+for (const [what, reply, why] of [
+  ['stops coming', (V, url, sig) => body([1000], () => new Promise((res, rej) => sig.addEventListener('abort', () => rej(new Error('aborted'))))), /no data for/],
+  ['is dropped', () => body([1000], async c => c.error(new TypeError('network error'))), /connection was lost/],
+  ['ends early', () => body([1000]), /only 0 of/],
+  ['is refused', () => new Response('', { status: 503 }), /answered 503/],
+]) test('a file that ' + what + ': the model is deleted, not asked for again until Restart, then fetched anew', async () => {
+  const V = load(''), other = 'https://huggingface.co/else/resolve/r/x';
+  let bad = true;
+  const net = withNet(V, (url, sig) => (bad && /decoder/.test(url) ? reply(V, url, sig) : body([sizeOfFile(V, url)])));
+  net.files.set(other, 1); V.stall = 60;
+  try {
+    await assert.rejects(V.loadOnce('selectEmbed', dev => V.getModel('selectEmbed', ROW, dev)), e => e.name === 'DownloadError' && why.test(e.message));
+    assert.deepEqual([...net.files.keys()], [other], 'left behind');
+    const j = V.jobs.get('selectEmbed');
+    assert.ok(j.stage === 'failed' && why.test(j.why) && j.show);
+    assert.equal(V.loading('selectEmbed'), null);
+    const n = net.asked.length;
+    j.show = false;
+    await assert.rejects(V.run('selectEmbed', {}, { quiet: true }), e => e.name === 'DownloadError');
+    assert.equal(j.show, false, 'a hover brings the closed card back');
+    await assert.rejects(V.run('selectEmbed', {}), e => e.name === 'DownloadError');
+    assert.ok(j.show && net.asked.length === n, 'asked again by itself');
+    assert.equal(await V.restart('selectEmbed'), false, 'still failing');
+    bad = false;
+    assert.equal(await V.restart('selectEmbed'), true);
+    assert.equal(net.files.size, 5); assert.equal(V.jobs.size, 0);
+  } finally { net.done(); }
+});

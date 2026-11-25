@@ -3,7 +3,7 @@
    model's files are kept in IndexedDB 'typegen-models', which works in the browser and in the desktop program's file://
    page alike, so after the first download it works offline. The graphics card (WebGPU) when there is one, else the
    processor (WASM).
-   TGVision.run(task, input, { onProgress, signal }) → Promise. The maths that turns results into masks, normals and planes
+   TGVision.run(task, input, { onProgress, signal, quiet }) → Promise. The maths that turns results into masks, normals and planes
    is in vision-math.js; depth's own maths stays in depth.js; the app side is app-vision.js / app-depth.js.
    Test modes: ?vision=stub (fixed outputs, no download), ?vision=fail (every run fails), ?vision=model (the real models in
    a test page). ?depth= is the same flag under its old name. Under ?regress with no flag the models are off.
@@ -65,13 +65,112 @@ const cache = {                // what transformers.js wants of a custom cache: 
     const body = resp instanceof ArrayBuffer ? resp : await resp.arrayBuffer();      // (raw bytes too: no extra copy of a large file)
     await modelStore('readwrite', s => s.put({ body, type: resp.headers.get('content-type') || '' }, keyOf(req))).catch(() => {});
   },
+  // (the downloader, below)
+  async has(url) { return (await modelStore('readonly', s => s.getKey(url)).catch(() => undefined)) !== undefined; },
+  async keep(url, body, type) { await modelStore('readwrite', s => s.put({ body, type }, url)); },
+  async clear(base) { await modelStore('readwrite', s => s.delete(IDBKeyRange.bound(base, base + '\uffff'))); },      // (every file of a model)
 };
 
+/* ---------------- downloading ---------------- */
+// Each model's files are fetched here, before the library loads it: the library (3.8.1) never says that a model's large
+// `_data` file failed to arrive, it waits for ever. What is on its way, or failed, is in `jobs` (shown by app-modeldl.js):
+// { task, name, stage: 'download' | 'start' | 'failed', got, total (bytes), rate (bytes a second), at (last data), since,
+// error, why }. A file with no data for STALL ms, or of another size than it should be, fails the download: all of that
+// model's files are deleted and nothing is fetched again until restart(task) (the card's Restart download button).
+const NAMES = { depth: 'Depth', selectEmbed: 'Object selection', cutout: 'Background removal', erase: 'Erase' };
+const JSONS = { 'config.json': 0, 'preprocessor_config.json': 0 };      // (0: any size)
+const FILES = {
+  'onnx-community/depth-anything-v2-small': { webgpu: { ...JSONS, 'onnx/model_fp16.onnx': 49642442 }, wasm: { ...JSONS, 'onnx/model_quantized.onnx': 27258801 } },
+  'onnx-community/sam2.1-hiera-small-ONNX': { webgpu: { ...JSONS, 'onnx/vision_encoder_fp16.onnx': 422501, 'onnx/vision_encoder_fp16.onnx_data': 81182784, 'onnx/prompt_encoder_mask_decoder_quantized.onnx': 290416, 'onnx/prompt_encoder_mask_decoder_quantized.onnx_data': 8662016 } },
+  'Xenova/slimsam-77-uniform': { wasm: { ...JSONS, 'onnx/vision_encoder.onnx': 23276014, 'onnx/prompt_encoder_mask_decoder.onnx': 16557892 } },
+  'studioludens/birefnet-lite-512': { wasm: { ...JSONS, 'onnx/model_fp16.onnx': 98484532 } },
+  'Carve/LaMa-ONNX': { wasm: { 'lama_fp32.onnx': 208044816 } },
+};
+let STALL = 30000;
+const jobs = new Map(), told = new Set();
+const tell = () => { for (const f of told) { try { f(); } catch (err) { /* (a listener's own fault) */ } } };
+const baseOf = row => 'https://huggingface.co/' + row.id + '/resolve/' + row.rev + '/';
+const mb = n => Math.round(n / 1e5) / 10;
+const downloadError = why => Object.assign(new Error('vision: the model could not be downloaded (' + why + ')'), { name: 'DownloadError', why });
+// one file, read whole; onData(bytes just read)
+async function fetchFile(url, size, onData) {
+  const ctrl = new AbortController();
+  let timer = 0, stalled = false;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => { stalled = true; ctrl.abort(); }, STALL); };
+  alive();
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });      // (kept in IndexedDB; a cut-short copy in the browser's own cache is not picked up again)
+    if (!r.ok) throw downloadError('the server answered ' + r.status);
+    const reader = r.body.getReader(), parts = [];
+    let buf = new Uint8Array(size), got = 0;      // (read straight into one buffer: no second copy of a 200 MB file while it arrives)
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      alive();
+      if (got + value.length <= size) buf.set(value, got); else parts.push(value);
+      got += value.length;
+      onData(value.length);
+    }
+    if (size && got !== size) throw downloadError('only ' + mb(got) + ' of ' + mb(size) + ' MB arrived');
+    if (!size) { buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; } }
+    return { body: buf.buffer, type: r.headers.get('content-type') || '' };
+  } catch (err) {
+    if (err && err.name === 'DownloadError') throw err;
+    throw downloadError(stalled ? 'no data for ' + Math.round(STALL / 1000) + ' seconds' : 'the connection was lost');
+  } finally { clearTimeout(timer); }
+}
+// make sure the model's files are here
+async function getModel(task, row, dev, onProgress) {
+  const files = (FILES[row.id] || {})[dev] || {}, base = baseOf(row), old = jobs.get(task), now = Date.now();
+  if (old && old.stage === 'failed') throw old.error;
+  const missing = [];
+  for (const f of Object.keys(files)) if (!await cache.has(base + f)) missing.push(f);
+  const job = { task, row, dev, name: NAMES[task] || task, stage: missing.length ? 'download' : 'start', got: 0, total: missing.reduce((s, f) => s + files[f], 0), rate: 0, at: now, since: now, fetched: missing.length > 0, error: null, why: '', show: true };
+  jobs.set(task, job);
+  tell();
+  if (!missing.length) return;
+  try {
+    let t0 = now, g0 = 0, shown = 0;
+    for (const f of missing) {
+      const { body, type } = await fetchFile(base + f, files[f], n => {
+        const t = job.at = Date.now();
+        job.got += n;
+        if (t - t0 >= 1000) { const r = (job.got - g0) * 1000 / (t - t0); job.rate = job.rate ? job.rate * 0.6 + r * 0.4 : r; t0 = t; g0 = job.got; }
+        if (onProgress && job.total) onProgress(Math.min(0.99, job.got / job.total));
+        if (t - shown > 120) { shown = t; tell(); }
+      });
+      try { await cache.keep(base + f, body, type); } catch (err) { throw downloadError('it could not be stored, is the disk full?'); }
+      job.at = Date.now();
+    }
+    Object.assign(job, { stage: 'start', since: Date.now() });
+    tell();
+  } catch (err) {
+    job.error = err && err.name === 'DownloadError' ? err : downloadError(String(err && err.message || err));
+    job.why = job.error.why;
+    await cache.clear(base).catch(() => {});
+    Object.assign(job, { stage: 'failed', show: true });
+    tell();
+    throw job.error;
+  }
+}
+// the model is in use (or cannot be): no longer on its way
+function arrived(task) { const j = jobs.get(task); if (j && j.stage !== 'failed') { jobs.delete(task); tell(); } }
+// get a model whose download failed once more. true: it is here now, and what wanted it can ask again
+async function restart(task) {
+  const j = jobs.get(task);
+  if (!j || j.stage !== 'failed') return false;
+  jobs.delete(task);
+  try { await getModel(task, j.row, j.dev); arrived(task); return true; } catch (err) { return false; }
+}
+
+
 /* ---------------- loading ---------------- */
-let libP = null, gpuP = null;
+let libP = null, libTry = 0, gpuP = null;
+// (an import that never arrives is given up; the next try asks for another address, or it would wait for the same one)
+const inTime = p => { let t; return Promise.race([p, new Promise((res, rej) => { t = setTimeout(() => rej(downloadError('no data for ' + Math.round(STALL / 1000) + ' seconds')), STALL); })]).finally(() => clearTimeout(t)); };
 // the library, set up once to keep its files in IndexedDB
 function lib() {
-  return libP || (libP = import(LIB_URL).then(m => {
+  return libP || (libP = inTime(import(LIB_URL + (libTry++ ? '?again=' + libTry : ''))).then(m => {
     const env = m.env;
     env.allowLocalModels = false;
     env.useBrowserCache = false;
@@ -86,17 +185,6 @@ function hasGpu() {
   return gpuP || (gpuP = (async () => { try { return !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (err) { return false; } })());
 }
 const device = {};             // task → 'webgpu' | 'wasm' once loaded
-// one progress figure over every file a load fetches (each file reports its own)
-function progressOver(onProgress) {
-  const files = {};
-  return e => {
-    if (!onProgress || e.status !== 'progress' || !e.file) return;
-    files[e.file] = { loaded: e.loaded || 0, total: e.total || 0 };
-    let a = 0, b = 0;
-    for (const k in files) { a += files[k].loaded; b += files[k].total; }
-    if (b) onProgress(Math.min(0.99, a / b));
-  };
-}
 // load something once per task, on the graphics card when it can, else on the processor; make(device, dtype) loads it
 const loads = {}, noGpu = {};             // noGpu: tasks whose model failed while running on the graphics card
 function loadOnce(task, make) {
@@ -105,11 +193,12 @@ function loadOnce(task, make) {
     const row = MODELS[task], gpu = row.gpu !== false && !noGpu[task] && await hasGpu();
     if (gpu) {
       try { const r = await make('webgpu', row.dtype.webgpu); device[task] = 'webgpu'; return r; }
-      catch (err) { /* (a graphics card that cannot run it: the processor can) */ }
+      catch (err) { if (err && err.name === 'DownloadError') throw err; /* (else a graphics card that cannot run it: the processor can) */ }
     }
     const r = await make('wasm', row.dtype.wasm); device[task] = 'wasm'; return r;
   })();
   loads[task] = p;
+  p.then(() => arrived(task), () => arrived(task));
   p.catch(() => { if (loads[task] === p) delete loads[task]; });    // (a failed download is tried again next time)
   return p;
 }
@@ -200,6 +289,8 @@ async function run(task, input, ctx = {}) {
   if (MODE === 'fail') throw new Error('vision: stub failure');
   if (MODE === 'stub') return stubRun(task, input, ctx);
   if (!RUNS[task]) throw new Error('vision: ' + task + ' is not available yet');
+  const bad = jobs.get(task);      // (its download failed: not tried again by itself, the card asks)
+  if (bad && bad.stage === 'failed') { if (!ctx.quiet && !bad.show) { bad.show = true; tell(); } throw bad.error; }
   const out = await RUNS[task](input, ctx);
   aborted(ctx.signal);
   if (ctx.onProgress) ctx.onProgress(1);
@@ -217,7 +308,7 @@ function shrink(source, max) {
 /* ----- depth: Depth Anything V2 Small → raw output (larger = nearer), at the model's size ----- */
 RUNS.depth = async (source, { onProgress, signal }) => {
   const m = await lib(), row = MODELS.depth;
-  const pipe = await loadOnce('depth', (dev, dtype) => m.pipeline('depth-estimation', row.id, { revision: row.rev, device: dev, dtype, progress_callback: progressOver(onProgress) }));
+  const pipe = await loadOnce('depth', async (dev, dtype) => { await getModel('depth', row, dev, onProgress); return m.pipeline('depth-estimation', row.id, { revision: row.rev, device: dev, dtype }); });
   aborted(signal);
   const out = await pipe(m.RawImage.fromCanvas(shrink(source, 1024)));     // (the model looks at ~518 px: a smaller copy is plenty and quicker)
   const t = out.predicted_depth, dims = t.dims;
@@ -227,11 +318,11 @@ RUNS.depth = async (source, { onProgress, signal }) => {
 /* ----- cutout: BiRefNet lite → the subject's alpha { w, h, data: Uint8ClampedArray } at the model's size (512²) ----- */
 // The model's session is run directly: the library would turn the input into fp16 for an fp16 model whose input is fp32.
 RUNS.cutout = async (source, { onProgress, signal }) => {
-  const m = await lib(), row = MODELS.cutout, prog = progressOver(onProgress);
-  const make = async (dev, dtype) => ({
-    model: await m.AutoModel.from_pretrained(row.id, { revision: row.rev, device: dev, dtype, progress_callback: prog }),
-    processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
-  });
+  const m = await lib(), row = MODELS.cutout;
+  const make = async (dev, dtype) => {
+    await getModel('cutout', row, dev, onProgress);
+    return { model: await m.AutoModel.from_pretrained(row.id, { revision: row.rev, device: dev, dtype }), processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev }) };
+  };
   const image = m.RawImage.fromCanvas(shrink(source, 1024));
   const t = await onDevice('cutout', make, async ({ model, processor }) => {
     aborted(signal);
@@ -258,21 +349,18 @@ RUNS.cutout = async (source, { onProgress, signal }) => {
 // The reading runs on the graphics card, the masks on the processor: there (WebGPU) the mask part answers for another place
 // than the point asked (SAM 2.1 as SlimSAM), and on the processor it takes about 0.15 s in its worker.
 RUNS.selectEmbed = async (source, { onProgress, signal }) => {
-  const m = await lib(), row = MODELS.selectEmbed, prog = progressOver(onProgress), split = dev => (dev === 'webgpu' ? { vision_encoder: 'webgpu', prompt_encoder_mask_decoder: 'wasm' } : dev);
+  const m = await lib(), row = MODELS.selectEmbed, split = dev => (dev === 'webgpu' ? { vision_encoder: 'webgpu', prompt_encoder_mask_decoder: 'wasm' } : dev);
   const make = async (dev, dtype) => {
     if (dev === 'webgpu') {
       const gpu = await navigator.gpu.requestAdapter();
-      if (gpu && gpu.features.has('shader-f16')) return {
-        two: true,
-        model: await m.Sam2Model.from_pretrained(row.id, { revision: row.rev, device: split(dev), dtype, progress_callback: prog }),
-        processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev, progress_callback: prog }),
-      };
+      if (gpu && gpu.features.has('shader-f16')) {
+        await getModel('selectEmbed', row, dev, onProgress);
+        return { two: true, model: await m.Sam2Model.from_pretrained(row.id, { revision: row.rev, device: split(dev), dtype }), processor: await m.AutoProcessor.from_pretrained(row.id, { revision: row.rev }) };
+      }
     }
     const lite = row.lite;
-    return {
-      model: await m.SamModel.from_pretrained(lite.id, { revision: lite.rev, device: split(dev), dtype: 'fp32', progress_callback: prog }),
-      processor: await m.AutoProcessor.from_pretrained(lite.id, { revision: lite.rev, progress_callback: prog }),
-    };
+    await getModel('selectEmbed', lite, 'wasm', onProgress);
+    return { model: await m.SamModel.from_pretrained(lite.id, { revision: lite.rev, device: split(dev), dtype: 'fp32' }), processor: await m.AutoProcessor.from_pretrained(lite.id, { revision: lite.rev }) };
   };
   const c = shrink(source, 1024), image = m.RawImage.fromCanvas(c);
   return onDevice('selectEmbed', make, async k => {
@@ -420,41 +508,15 @@ RUNS.selectAll = async ({ embed }, { onProgress, signal }) => {
 const ORT_DIR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 let ortP = null;
 function ort() {
-  return ortP || (ortP = import(ORT_DIR + 'ort.wasm.min.mjs').then(o => { o.env.wasm.wasmPaths = ORT_DIR; o.env.wasm.proxy = true; return o; })
+  return ortP || (ortP = inTime(import(ORT_DIR + 'ort.wasm.min.mjs')).then(o => { o.env.wasm.wasmPaths = ORT_DIR; o.env.wasm.proxy = true; return o; })
     .catch(err => { ortP = null; throw err; }));
 }
-// one model file, from IndexedDB when it is there, else downloaded (with progress) and kept
-async function modelFile(url, onProgress, minBytes = 1e6) {
-  const hit = await cache.match(url);
-  if (hit) { const b = new Uint8Array(await hit.arrayBuffer()); if (b.length >= minBytes) return b; }      // (a cut-short copy is fetched again)
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('vision: could not download the model (' + r.status + ')');
-  // read straight into one buffer when the size is known (no second copy of a 200 MB file while it arrives)
-  const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
-  let buf = total ? new Uint8Array(total) : null, got = 0, shown = -1;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (buf && got + value.length <= buf.length) buf.set(value, got); else parts.push(value);
-    got += value.length;
-    const p = total ? Math.min(0.99, got / total) : 0;
-    if (onProgress && p - shown >= 0.01) { shown = p; onProgress(p); }      // (each whole per cent once)
-  }
-  if (!buf || parts.length || got !== buf.length) {      // (no size given, or not the size given: put the pieces together)
-    const all = new Uint8Array(got);
-    let o = 0;
-    if (buf) { const head = Math.min(buf.length, got - parts.reduce((s, p) => s + p.length, 0)); all.set(buf.subarray(0, head)); o = head; }
-    for (const p of parts) { all.set(p, o); o += p.length; }
-    buf = all;
-  }
-  // kept in the background, not waited for (storing a file this size can take long); one copy, because the runtime
-  // hands the buffer itself to its worker
-  if (got >= minBytes) cache.put(url, buf.slice().buffer).catch(() => {});
-  return buf;
-}
 RUNS.erase = async ({ image, mask }, { onProgress, signal }) => {
-  const o = await ort(), row = MODELS.erase, url = 'https://huggingface.co/' + row.id + '/resolve/' + row.rev + '/' + row.file;
-  const sess = await loadOnce('erase', async () => o.InferenceSession.create(await modelFile(url, onProgress), { executionProviders: ['wasm'] }));
+  const o = await ort(), row = MODELS.erase;
+  const sess = await loadOnce('erase', async () => {
+    await getModel('erase', row, 'wasm', onProgress);
+    return o.InferenceSession.create(new Uint8Array(await (await cache.match(baseOf(row) + row.file)).arrayBuffer()), { executionProviders: ['wasm'] });
+  });
   aborted(signal);
   const N = 512 * 512, src = image.data, img = new Float32Array(3 * N), mk = new Float32Array(N);
   for (let i = 0; i < N; i++) { img[i] = src[i * 4] / 255; img[N + i] = src[i * 4 + 1] / 255; img[2 * N + i] = src[i * 4 + 2] / 255; mk[i] = mask[i] >= 128 ? 1 : 0; }
@@ -471,6 +533,6 @@ RUNS.erase = async ({ image, mask }, { onProgress, signal }) => {
 const ready = task => MODE === 'stub' || !!device[task];
 const backend = task => MODE === 'model' ? (device[task] || 'model') : MODE;
 
-const TGVision = { run, ready, backend, lib, loadOnce, progressOver, shrink, aborted, cache, MODELS, RUNS, get mode() { return MODE; }, get stub() { return STUB; } };
+const TGVision = { run, ready, backend, lib, loadOnce, shrink, aborted, cache, MODELS, RUNS, FILES, jobs, getModel, restart, tell, loading: task => { const j = jobs.get(task); return j && j.stage !== 'failed' ? j : null; }, onDownload: f => { told.add(f); }, set stall(ms) { STALL = ms; }, get mode() { return MODE; }, get stub() { return STUB; } };
 if (typeof module !== 'undefined') module.exports = TGVision; else window.TGVision = TGVision;
 })();

@@ -738,6 +738,26 @@
       need(menuItems('select').some(i => i.label === 'Inverse') && cmdGather().some(c => c.group === 'Select' && c.label === 'Color range…') && cmdGather().some(c => c.label === 'Magic wand'), 'the Select menu or the palette'); openMenu('select'); await wait(30); need(pop.querySelectorAll('button').length > 15, 'the Select menu did not open'); closeMenu();
       need($$('#toolbar [data-slot="select"]')[0].offsetParent, 'the toolbar has no selection tools'); T.setMode('font'); await wait(150); need(tool !== 'mrect' && !$$('#toolbar [data-slot="select"]')[0].offsetParent && antsCv.hidden, 'selection tools show in Font mode'); T.setMode('design'); await wait(100);
       res.ok = true;
+    } else if (scene === 'modeldl') {
+      // the model card (app-modeldl.js): downloading, nothing coming, starting, ready, failed with Restart download
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'modeldl: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(200);
+      const txt = () => (mdlEl.hidden ? '' : mdlEl.innerText.replace(/\s+/g, ' ')), now = () => Date.now();
+      need(mdlEl.hidden, 'shown with nothing to say');
+      const j = { task: 'selectEmbed', name: 'Object selection', stage: 'download', got: 34e6, total: 90e6, rate: 5.2e6, at: now(), since: now(), fetched: true, show: true, why: '', error: null };
+      TGVision.jobs.set('selectEmbed', j); TGVision.tell();
+      need(/Downloading the Object selection model/.test(txt()) && /34 of 90 MB, 37%/.test(txt()) && /5.2 MB\/s, 11 s left/.test(txt()) && mdlEl.querySelector('.mc-again').hidden, 'downloading: ' + txt());
+      need(pobReading.call(null) === 'Getting the model 37%', 'the tool says ' + pobReading());
+      { const r = mdlEl.getBoundingClientRect(), b = cv.getBoundingClientRect(); need(r.left >= b.left && r.right <= b.right && r.bottom < b.bottom && r.height < 80, 'its place: ' + [r.left, r.right, r.top, r.bottom, r.height]); }
+      j.at = now() - 9000; TGVision.tell(); need(/Nothing has come for 9 s/.test(txt()), 'stalled: ' + txt());
+      j.stage = 'start'; j.since = now() - 5000; TGVision.tell(); need(/Starting it, 5 s/.test(txt()) && pobReading() === 'Starting the model', 'starting: ' + txt());
+      TGVision.jobs.delete('selectEmbed'); TGVision.tell(); need(/Object selection model is ready/.test(txt()), 'ready: ' + txt()); await wait(3600); need(mdlEl.hidden && !mdlTimer, 'the card stays');
+      Object.assign(j, { stage: 'failed', why: 'no data for 30 seconds', error: new Error('x') }); TGVision.jobs.set('selectEmbed', j); TGVision.tell();
+      need(/download failed/.test(txt()) && /No data for 30 seconds. What had come was deleted./.test(txt()) && pobReading() === 'Reading the picture', 'failed: ' + txt());
+      mdlEl.querySelector('.mc-x').click(); need(mdlEl.hidden, '× does not close it'); j.show = true; TGVision.tell(); need(!mdlEl.hidden, 'not shown again');
+      { const r0 = TGVision.restart; let asked = ''; TGVision.restart = async t => { asked = t; TGVision.jobs.delete(t); TGVision.tell(); return true; }; mdlEl.querySelector('.mc-again').click(); await wait(20); TGVision.restart = r0; need(asked === 'selectEmbed' && mdlEl.hidden, 'Restart download: ' + asked + txt()); }
+      { Object.assign(j, { stage: 'start', fetched: false, since: now() }); TGVision.jobs.set('selectEmbed', j); TGVision.tell(); need(mdlEl.hidden, 'a stored model shows at once'); j.since = now() - 2000; TGVision.tell(); need(/Starting it/.test(txt()), 'slow to start: ' + txt()); TGVision.jobs.clear(); TGVision.tell(); need(mdlEl.hidden, 'after a stored model: ' + txt()); }
+      res.ok = true;
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
       // flipped picture, and on all layers
@@ -776,7 +796,13 @@
       { pselUi.objBy = 'lasso'; const id = pselNow().id; ev('pointerdown', 10, 1); for (const p of [[14, 1], [18, 1], [18, 9], [10, 1.2]]) ev('pointermove', ...p); ev('pointerup', 10, 1.2); await changed(id); const s = pselNow(); need(s.b[0] > 9.5 && pselCtx(s.cv).getImageData(Math.floor((11 - s.x) * s.k), Math.max(0, Math.floor((7 - s.y) * s.k)), 1, 1).data[3] < 40, 'a lasso takes what is outside it'); pselUi.objBy = 'rect'; }
       key('d', { ctrlKey: true }); l.flipX = true; T.refresh(); ev('pointerdown', 12, 5); ev('pointerup', 12, 5); await changed(undefined); { const m = mid(); need(Math.abs(m[0] - 12) < 0.5, 'on a flipped picture a click took ' + m); } delete l.flipX;
       key('d', { ctrlKey: true }); pselUi.all = true; ev('pointerdown', 5, 5); ev('pointerup', 5, 5); await changed(undefined); { const m = mid(); need(Math.abs(m[0] - 5) < 0.5 && Math.abs(m[1] - 5) < 0.5, 'on all layers a click took ' + m); } pselUi.all = false; key('d', { ctrlKey: true });
-      selectLayer(l.id); await pselSubject(); { const m = mid(); need(Math.abs(m[0] - 10) < 0.4 && Math.abs(m[1] - 5) < 0.4 && m[2] > 9 && m[2] < 14, 'Select subject took ' + m); }
+      // the picture deleted or hidden while it is read, searched or looked at: nothing more is said of it
+      { delete l.flipX; key('d', { ctrlKey: true }); setTool('osel'); T.refresh(); const lay = () => font.design.layers.find(x => x.id === l.id), bar = () => pselBarEl.textContent, quiet = what => { cueSync(); need(!POB && !POA && pobCv.hidden && !CUE.busy && !/Reading|Finding|objects/.test(bar()), what + ': ' + [!!POB, !!POA, pobCv.hidden, CUE.busy && CUE.busy.text, bar()]); };
+        POB = null; EMBED.clear(); pobLoad({ x: 5, y: 5 }); pselBar(); need(/Reading the picture/.test(bar()), 'not reading: ' + bar()); deleteLayer(l.id); quiet('deleted while read'); await wait(500); quiet('and later'); undo(); await wait(60); need(lay(), 'undone');
+        EMBED.clear(); pselUi.objAll = true; await pobLoad({ x: 5, y: 5 }); need(POB && POB.scan && /Finding objects/.test(bar()), 'no scan: ' + bar()); setLayer(l.id, { visible: false }); draw(); quiet('hidden while searched'); await wait(500); quiet('and later'); pselUi.objAll = false; setLayer(l.id, { visible: true }); selectLayer(l.id); await wait(40); need(lay() && lay().visible, 'shown again');
+        const pick = pobPick({ mode: 'new', p0: { x: 5, y: 5 }, p: { x: 5, y: 5 }, pts: [] }, true); await until(() => POA && POB && POB.embed, 5000, 'no pick'); deleteLayer(l.id); quiet('deleted while a click is looked for'); await pick; need(!pselNow(), 'a deleted picture was selected from'); undo(); await wait(60); need(lay(), 'undone again'); setTool('osel'); }
+      { const l2 = font.design.layers.find(x => x.kind === 'media'); selectLayer(l2.id); }
+      await pselSubject(); { const m = mid(); need(Math.abs(m[0] - 10) < 0.4 && Math.abs(m[1] - 5) < 0.4 && m[2] > 9 && m[2] < 14, 'Select subject took ' + m); }
       { const a = pselNow(); pselAware(); await until(() => RT && RT.edits > 0 && !RT.busy, 20000, 'content-aware fill did not run'); rtEnd(); need(pselNow() === a, 'content-aware fill lost the selection'); }
       res.ok = true;
     } else if (scene === 'groups') {

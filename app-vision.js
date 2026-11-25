@@ -144,6 +144,8 @@ const VI = {                             // icons, 16 x 16, drawn like the toolb
 };
 const picSvg = k => `<svg viewBox="0 0 16 16">${PI[k] || VI[k] || ''}</svg>`;
 const picAddRow = (order, row) => { PIC_ROWS.push({ order, row }); PIC_ROWS.sort((a, b) => a.order - b.order); };
+// what a model's job is doing just now: getting the model, starting it, or the job itself
+function visStep(task, what, plain) { const j = TGVision.loading(task); return !j ? what : j.stage !== 'download' ? 'Starting the model' : 'Getting the model' + (plain ? '' : ' ' + Math.floor(j.got / Math.max(1, j.total) * 100) + '%'); }
 function picBusy(l) { for (const f of PIC_BUSY) { const b = f(l); if (b) return b; } return null; }
 
 function picButton(l) {
@@ -165,7 +167,7 @@ function picAt(x, y) { const btn = $('#tfBar .pic-btn'); if (btn) { const r = bt
 
 /* ---------------- depth ---------------- */
 // (its settings: Depth Map in the Layer Style window, app-depthfx.js)
-PIC_BUSY.push(l => { const e = DEPTH.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: 'Detecting depth', cancel: () => depthCancel(l) } : null; });
+PIC_BUSY.push(l => { const e = DEPTH.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: visStep('depth', 'Detecting depth', true), cancel: () => depthCancel(l) } : null; });
 
 /* ---------------- background removal ---------------- */
 // One cutout per picture file (media id): the subject's alpha from the cutout model, worked out once, kept in IndexedDB
@@ -264,7 +266,7 @@ MASK_PART_KINDS.cutout = {
   },
 };
 VI.cutout = '<path d="M8 3.2a2 2 0 110 4 2 2 0 010-4zM4.5 13c0-2.4 1.6-4.2 3.5-4.2s3.5 1.8 3.5 4.2"/><rect x="1.5" y="1.5" width="13" height="13" rx="1.5" stroke-dasharray="1.6 1.4"/>';
-PIC_BUSY.push(l => { const e = CUT.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: 'Removing the background', cancel: () => cutoutCancel(l) } : null; });
+PIC_BUSY.push(l => { const e = CUT.get(l.media.id); return e && e.status === 'busy' ? { p: e.p, what: visStep('cutout', 'Removing the background', true), cancel: () => cutoutCancel(l) } : null; });
 picAddRow(20, l => ({ svg: picSvg('cutout'), label: 'Remove background', hint: CUT.get(l.media.id)?.status === 'ready' ? 'Keep only the subject: mask, cut out, or put text behind it' : 'Find the subject and drop the background (the first time downloads a ' + TGVision.MODELS.cutout.sizeMB + ' MB model)', run: () => cutoutOpen(l) }));
 async function cutoutOpen(l) {
   if (!(await detectCutout(l))) return;
@@ -399,7 +401,7 @@ function selBar() {
   visBar.style.top = Math.round(r.top + 8) + 'px';
   const ready = !!st.embed, any = !!st.alpha;
   const btn = (svg, label, title, run, off) => { const b = mk('button', { className: 'ly-tog', title, innerHTML: picSvg(svg) + (label ? `<span>${label}</span>` : ''), disabled: !!off }); b.setAttribute('aria-label', title); b.onclick = run; return b; };
-  const msg = mk('span', { className: 'vis-msg', textContent: !ready ? 'Reading the picture… ' + Math.round((st.p || 0) * 100) + '%' : st.busy ? 'Working…' : 'Click the object · Alt+click to take away · drag a box' });
+  const msg = mk('span', { className: 'vis-msg', textContent: !ready ? visStep('selectEmbed', 'Reading the picture') + '…' : st.busy ? 'Working…' : 'Click the object · Alt+click to take away · drag a box' });
   visBar.replaceChildren(msg,
     btn('mask', '', 'Mask this layer (Enter)', () => selEnd('mask'), !any),
     btn('split', '', 'Cut out to a new layer', () => selEnd('layer'), !any),
@@ -489,7 +491,7 @@ addEventListener('keydown', e => {
 }, true);
 VI.select = '<path d="M3 2.5l9 4-3.8 1.3L6.8 12z"/><path d="M9.2 8.8l3.3 3.3" stroke-width="1.6"/>';
 VI.undo = '<path d="M5.5 4L2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 010 8H7"/>';
-PIC_BUSY.push(l => SEL && SEL.layer === l && !SEL.embed ? { p: SEL.p, what: 'Reading the picture', cancel: () => selEnd(null) } : null);
+PIC_BUSY.push(l => SEL && SEL.layer === l && !SEL.embed ? { p: SEL.p, what: visStep('selectEmbed', 'Reading the picture', true), cancel: () => selEnd(null) } : null);
 picAddRow(10, l => ({ svg: picSvg('select'), label: 'Select object…', hint: 'Click the thing you want in the picture; Alt+click takes away, drag a box (the first time downloads a ' + TGVision.MODELS.selectEmbed.sizeMB + ' MB model)', run: () => selStart(l) }));
 
 /* ---------------- relight ---------------- */

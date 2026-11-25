@@ -462,13 +462,13 @@ async function pobLoad(p, quiet) {
   const w = pobWho(p), src = pselSource(p);
   if (!src) return null;
   const key = src.layer && pselPicOk(src.layer) ? src.layer.media.id : 'psel:' + pobHash(src), who = w ? w.who : 'all:';
-  if (POB && POB.key === key) { Object.assign(POB, { src, who, stamp: fxRev, quiet: POB.quiet && quiet }); return POB.job; }
+  if (POB && POB.key === key) { Object.assign(POB, { src, who, stamp: fxRev, seen: pobSeen(), quiet: POB.quiet && quiet }); return POB.job; }
   pobStop();
-  const st = (POB = { key, src, who, stamp: fxRev, quiet, embed: null, p: 0, hover: null, seq: 0, seek: 0, scan: null });
+  const st = (POB = { key, src, who, stamp: fxRev, seen: pobSeen(), quiet, embed: null, p: 0, hover: null, seq: 0, seek: 0, scan: null });
   st.job = (async () => {
     try {
       if (!EMBED.has(key)) {
-        const job = TGVision.run('selectEmbed', src.cv, { onProgress: v => { st.p = v; pselBar(); } });
+        const job = TGVision.run('selectEmbed', src.cv, { quiet });
         embedKeep(key, job);
         job.catch(() => { if (EMBED.get(key) === job) EMBED.delete(key); });
       }
@@ -482,13 +482,23 @@ async function pobLoad(p, quiet) {
       POBBAD.add(st.who);
       if (POB === st) POB = null;
       pselBar(); pobCue();
-      if (!st.quiet) toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
+      if (!st.quiet && !(err && err.name === 'DownloadError')) toast('Object selection failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000);
       return null;
     }
   })();
   return st.job;
 }
-const pobReading = () => (POB.p > 0.1 && POB.p < 0.99 ? 'Getting the model ' + Math.round(POB.p * 100) + '%' : 'Reading the picture');
+const pobReading = () => visStep('selectEmbed', 'Reading the picture');
+const pobSeen = () => (designing() ? font.design.layers.filter(l => l.visible !== false).length : 0);
+// the picture that was read is gone (deleted, hidden, undone, another project): nothing is read, looked for or said about it
+function pobGone() {
+  const st = POB;
+  if (!st) return;
+  const n = pobSeen();
+  if (n && (st.src.layer || n >= st.seen) && (st.who.startsWith('all:') || font.design.layers.some(l => l.id === st.who && l.visible !== false))) return;      // (no layer of its own: everything as it shows was read)
+  pobStop(); st.seq++; st.gone = true; POB = null; POA = null; clearTimeout(pobTimer);
+  pselBar(); pobCue();
+}
 const pobCue = () => { if (typeof cueSync === 'function') cueSync(); };
 const pobIn = (st, p) => { const q = st.src.at(p.x, p.y); return [q[0] / st.src.w, q[1] / st.src.h]; };
 const pobIdx = (a, u, v) => clamp((v * a.h) | 0, 0, a.h - 1) * a.w + clamp((u * a.w) | 0, 0, a.w - 1);
@@ -631,7 +641,7 @@ async function pobPick(d, still) {
   pobPaint(); pobCue();
   try {
     const st = await pobLoad(d.p0);
-    if (!st || !st.embed) return;
+    if (!st || !st.embed || st.gone) return;
     const [u, v] = pobIn(st, d.p0);
     let a, pts = null, lit = null;
     if (still) {
@@ -645,7 +655,7 @@ async function pobPick(d, still) {
       a = await pobAsk({ embed: st.embed, points: [], box: b });
       if (a) a = await pobFine(st, a);
     }
-    if (!a) return;
+    if (!a || st.gone) return;
     let area = pselOnSource(st.src, a.data, a.w, a.h);      // (what was lit is what is taken, pixel for pixel)
     if (area && pts) area = pselJoin(area, pselPoly(pts, 0), 'int');      // (a lasso: nothing outside it)
     if (!area) { none(ask.b); if (still && d.mode === 'new') pselPut(null); return; }
@@ -1014,7 +1024,7 @@ function pselOverlay() {
   if ((PSM || PCR || PST) && !designing()) { PSM = PCR = PST = null; psmBar(); }
   if (PSM && pselNow() !== PSM.s) { PSM = null; psmBar(); }
   if (PST && pselNow() !== PST.s) PST = null;
-  pselAnts(); pobPaint();
+  pobGone(); pselAnts(); pobPaint();
   if (!designing()) return;
   const X = q => [view.x + q[0] * view.z, view.y + q[1] * view.z];
   const twice = path => { ctx.beginPath(); path(); ctx.setLineDash([]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.stroke(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([]); };
