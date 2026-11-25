@@ -340,6 +340,14 @@ function textExtras(l, box = l) {
   const o = {}, n = (k, a, b) => { const v = +l[k]; if (Number.isFinite(v) && v) o[k] = Math.min(b, Math.max(a, v)); };
   if (typeof l.style === 'string' && l.style) o.style = l.style.slice(0, 60);
   n('wordGap', -0.5, 4);
+  // Photoshop's Character panel: the letters' width and height (1: as the font has them), baseline shift (units), capitals,
+  // super / subscript, rules, faux bold, kerning and ligatures off, OpenType features that are off by default
+  for (const k of ['hs', 'vs']) if (Number.isFinite(+l[k]) && +l[k] > 0 && +l[k] !== 1) o[k] = Math.min(10, Math.max(0.05, +l[k]));
+  n('shift', -2000, 2000);
+  if (l.caps === 'all' || l.caps === 'small') o.caps = l.caps;
+  if (l.script === 'super' || l.script === 'sub') o.script = l.script;
+  for (const k of ['under', 'strike', 'fauxB', 'nokern', 'noliga']) if (l[k]) o[k] = true;
+  if (Array.isArray(l.ot)) { const ot = [...new Set(l.ot.filter(t => typeof t === 'string' && /^[a-z0-9]{4}$/.test(t)))].slice(0, 24); if (ot.length) o.ot = ot; }
   n('jitRot', 0, 180); n('jitShift', 0, 2); n('jitSize', 0, 0.95); n('jitSeed', 0, 99999);
   if (Array.isArray(l.mix)) { const mix = l.mix.filter(f => typeof f === 'string' && f).slice(0, 12).map(f => f.slice(0, 120)); if (mix.length) { o.mix = mix; n('mixSeed', 0, 99999); } }      // (mixed fonts)
   if (l.echoN >= 1) { o.echoN = Math.min(40, Math.round(+l.echoN) || 1); n('echoX', -2000, 2000); n('echoY', -2000, 2000); if (Number.isFinite(+l.echoFade) && l.echoFade != null) o.echoFade = Math.min(1, Math.max(0, +l.echoFade)); if (l.echoLine) o.echoLine = true; }

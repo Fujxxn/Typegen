@@ -145,7 +145,7 @@ function tfMenuItems(l) {
 }
 
 /* ----- text resized in proportion: its size and every setting measured in units scale together ----- */
-const TEXT_UNITS = ['indentL', 'indentR', 'indentFirst', 'spaceBefore', 'spaceAfter', 'echoX', 'echoY'];
+const TEXT_UNITS = ['indentL', 'indentR', 'indentFirst', 'spaceBefore', 'spaceAfter', 'echoX', 'echoY', 'shift'];
 const textUnits = l => (l.kind !== 'text' ? null : Object.fromEntries(TEXT_UNITS.filter(k => l[k] != null && Number.isFinite(+l[k])).map(k => [k, +l[k]])));
 function scaleText(l, r, k) {           // r: the drag's start (r.size, r.units)
   l.size = r.size * k;
