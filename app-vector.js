@@ -103,6 +103,7 @@ function vecPaintOn(c, l) {
 }
 // with the layer's plain shadow or old outline: painted whole first, so the shadow is of all of it
 function vecPaint(l, c, { noLayerFx, sh, shadowOn }) {
+  if (l.flipX || l.flipY) { const x = l.x + l.w / 2, y = l.y + l.h / 2; c.translate(x, y); c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); c.translate(-x, -y); }
   const ol = noLayerFx ? null : layerOutline(l);
   if (ol && ol.on) { if (sh.on) shadowOn(); c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; for (const p of vecGeom(l).parts) c.stroke(p.path); c.shadowColor = 'transparent'; }
   else if (sh.on) {
@@ -484,10 +485,10 @@ function gradBar(get, set) {
 function paintRows(get, set, label, out) {
   const p = get(), kind = p ? p.kind : 'color';
   out.push(pSelect('colour', label, [['color', 'Colour'], ['gradient', 'Gradient'], ['pattern', 'Pattern'], ...(label === 'Fill' ? [['none', 'No fill']] : [])], () => kind, v => { gradStop = 0; set(v === 'color' ? undefined : v === 'gradient' ? TGPaint.make('linear', get.color(), '#ffffff') : v === 'pattern' ? TGPaint.clean({ kind: 'pattern', pattern: 'dots' }) : { kind: 'none' }); }));
-  if (kind === 'color') out.push(pRow('colour', label + ' colour', pColor(get.color, get.setColor, label + ' colour')));
+  if (kind === 'color') out.push(pRow('colour', label.replace(' paint', '') + ' colour', pColor(get.color, get.setColor, label.replace(' paint', '') + ' colour')));
   if (kind === 'gradient') {
     const i = clamp(gradStop, 0, p.stops.length - 1), put = (k, v) => set(TGPaint.clean({ ...get(), stops: get().stops.map((s, j) => (j === i ? Object.assign([...s], { [k]: v }) : s)) }));
-    out.push(gradBar(get, set), pRow('colour', 'Colour of the stop in hand', pColor(() => p.stops[i][1], v => put(1, v), 'Colour of the stop in hand')),
+    out.push(gradBar(get, set), pRow('colour', 'Stop colour', pColor(() => p.stops[i][1], v => put(1, v), 'Colour of the stop in hand')),
       pSlider('opacity', 'Opacity of the stop in hand', 0, 100, 1, () => Math.round(p.stops[i][2] * 100), v => put(2, v / 100), pct),
       pSelect('grad', 'Style', [['linear', 'Linear'], ['radial', 'Radial'], ['angle', 'Angle'], ['reflected', 'Reflected'], ['diamond', 'Diamond']], () => p.style, v => set(TGPaint.clean({ ...p, style: v }))),
       tools(pAction('flipx', 'Reverse the gradient', () => { checkpoint(); set(TGPaint.clean({ ...get(), stops: get().stops.map(s => [1 - s[0], s[1], s[2], 0.5]) })); propDone(); }), pAction('angle', 'Turn it a quarter', () => { checkpoint(); const g = get(), c = [(g.from[0] + g.to[0]) / 2, (g.from[1] + g.to[1]) / 2], q = f => [c[0] - (f[1] - c[1]), c[1] + (f[0] - c[0])]; set(TGPaint.clean({ ...g, from: q(g.from), to: q(g.to) })); propDone(); })));
@@ -506,12 +507,12 @@ function vecProps(l) {
   out.push(pToggle('outline', 'Stroke', () => !!(l.stroke && l.stroke.on), v => { l.stroke = strokeClean({ ...STROKE_DEF, ...(l.stroke || {}), on: v }); if (v && !l.stroke.w) l.stroke.w = STROKE_DEF.w; }));
   if (l.stroke && l.stroke.on) {
     const s = l.stroke, put = o => { l.stroke = strokeClean({ ...l.stroke, ...o }); }, sp = () => l.stroke.paint; sp.color = () => l.stroke.color; sp.setColor = v => put({ color: v });
-    out.push(pSlider('strokew', 'Stroke width', 0, 200, 1, () => Math.round(s.w * Z100), v => put({ w: v / Z100 }), px));
-    paintRows(sp, v => { const n = { ...l.stroke }; if (v) n.paint = v; else delete n.paint; l.stroke = strokeClean(n); }, 'Stroke', out);
+    out.push(pSlider('strokew', 'Width of the stroke', 0, 200, 1, () => Math.round(s.w * Z100), v => put({ w: v / Z100 }), px));
+    paintRows(sp, v => { const n = { ...l.stroke }; if (v) n.paint = v; else delete n.paint; l.stroke = strokeClean(n); }, 'Stroke paint', out);
     const pick = (k, list) => tools(...list.map(([v, icon, t]) => pToggle(icon, t, () => l.stroke[k] === v, () => put({ [k]: v }))));
     out.push(pick('align', [['inside', 'strin', 'Stroke inside'], ['center', 'strmid', 'Stroke on the outline'], ['outside', 'strout', 'Stroke outside']]), pick('cap', [['butt', 'capbutt', 'Ends cut'], ['round', 'capround', 'Ends round'], ['square', 'capsquare', 'Ends square']]), pick('join', [['miter', 'joinmiter', 'Corners sharp'], ['round', 'joinround', 'Corners round'], ['bevel', 'joinbevel', 'Corners cut']]),
       pSlider('dash', 'Dash (in widths; 0: none)', 0, 20, 0.5, () => s.dash[0] || 0, v => put({ dash: v ? [v, s.dash[1] === undefined ? v : s.dash[1]] : [] }), v => String(v)), ...(s.dash.length ? [pSlider('dash', 'Gap (in widths)', 0, 20, 0.5, () => s.dash[1] === undefined ? s.dash[0] : s.dash[1], v => put({ dash: [s.dash[0], v] }), v => String(v))] : []),
-      pSlider('opacity', 'Stroke opacity', 0, 100, 1, () => Math.round(s.opacity * 100), v => put({ opacity: v / 100 }), pct));
+      pSlider('opacity', 'Opacity of the stroke', 0, 100, 1, () => Math.round(s.opacity * 100), v => put({ opacity: v / 100 }), pct));
   }
   return out;
 }

@@ -174,7 +174,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `frame3d` | app-frame3d.js:120 |
 | `shape` | app-shapes.js:13 |
 | `wild` | app-wild.js:16 |
-| `vec` | app-vector.js:142 |
+| `vec` | app-vector.js:143 |
 | `smart` | app-smart.js:160 |
 
 Looks (`defineLook`, checked and saved in this order): `color` app.js:280, `blend` app.js:281, `clip` app.js:282, `flipX` app.js:283, `flipY` app.js:284, `rot, skx, sky` app.js:285, `warp` app.js:286, `mesh` app.js:287, `fx` app.js:289, `fill` app.js:295, `bg` app.js:296, `adj` app.js:299, `material` app.js:302, `growth` app.js:311, `mask` app.js:312, `relight` app.js:313, `lightFrom` app.js:321, `occlude` app.js:322, `plane` app.js:323, `behind` app.js:329, `depthOff` app.js:330, `seeThru` app.js:331, `wildLook` app.js:332, `wildParts` app.js:333, `userMask` app.js:334, `adjust` app.js:336, `group` app.js:337, `gHid` app.js:338, `pin` app.js:339, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30.
@@ -210,7 +210,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:965 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:690 · `inkBox` app-finish.js:737 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:456 |
+| `design` | `ink` `changed` app.js:965 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:690 · `inkBox` app-finish.js:737 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:457 |
 | `lettering` | `ink` `changed` app.js:966 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:738 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
 | `font` | `ink` `changed` app.js:967 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:739 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
@@ -450,6 +450,6 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-typeholo.js:667 | `} else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (f.kind === 'num') hxType(el, f);…` |
 | `Escape` | app-typeholo.js:731 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
 | `KeyT` | app-typeholo.js:845 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
-| `vecnew` `vecr` `grad` | app-vector.js:321 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
-| `u` | app-vector.js:530 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePr…` |
-| `g` | app-vector.js:531 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
+| `vecnew` `vecr` `grad` | app-vector.js:322 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
+| `u` | app-vector.js:531 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePr…` |
+| `g` | app-vector.js:532 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |

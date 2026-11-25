@@ -616,18 +616,19 @@ function syncTfBar() {
   }
   tfBar.hidden = !on;
   if (!on || (tfBar.contains(document.activeElement) && document.activeElement.matches('input'))) return;      // (never rebuilt under a number being typed)
-  const m = l.media, pic = l.kind === 'media';
+  const m = l.media, pic = l.kind === 'media', sized = isBox(l) && l.kind !== 'text', linked = sized && !['vec', 'shape'].includes(l.kind), keep = () => linked && ui.keepAspect !== false;      // (shapes: each side alone)
   const deg = (label, title, key, lo, hi) => num(label, title, () => Math.round((l[key] || 0) * 10) / 10, v => { const d = key === 'rot' ? ((v % 360) + 360) % 360 : clamp(v, lo, hi); if (d) l[key] = d; else delete l[key]; });
   const num = tfNum;
   const parts = [num('X', 'X position (px)', () => Math.round(l.x * Z100), v => { l.x = v / Z100; }), num('Y', 'Y position (px)', () => Math.round(l.y * Z100), v => { l.y = v / Z100; })];
-  if (pic) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.h *= w / l.w; l.w = w; }),
-    num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (ui.keepAspect !== false) l.w *= h / l.h; l.h = h; }));
+  if (sized) parts.push(num('W', 'Width (px)', () => Math.round(l.w * Z100), v => { const w = Math.max(1, v) / Z100; if (keep()) l.h *= w / l.w; l.w = w; }),
+    num('H', 'Height (px)', () => Math.round(l.h * Z100), v => { const h = Math.max(1, v) / Z100; if (keep()) l.w *= h / l.h; l.h = h; }));
   parts.push(deg('∠', 'Turn (degrees, clockwise). On the canvas: Ctrl T, then drag the round handle above the box (Shift: steps of 15). Ctrl + drag a corner pulls that corner alone (distort); Ctrl + Alt + drag is perspective; Ctrl + drag a side skews; Ctrl T steps through the transform modes (Warp: a grid)', 'rot'),
     deg('▱', 'Slant sideways (degrees)', 'skx', -80, 80), deg('◿', 'Slant up and down (degrees)', 'sky', -80, 80));
-  if (pic) parts.push(
-    pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false),
+  if (linked) parts.push(pToggle('link', 'Keep proportions', () => ui.keepAspect !== false, v => { ui.keepAspect = v; }, false, false));
+  if (pic || l.kind === 'smart') parts.push(
     pToggle('flipx', 'Flip horizontally', () => !!l.flipX, v => { if (v) l.flipX = true; else delete l.flipX; }),
-    pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }),
+    pToggle('flipy', 'Flip vertically', () => !!l.flipY, v => { if (v) l.flipY = true; else delete l.flipY; }));
+  if (pic) parts.push(
     pAction('actual', `Actual size: ${m.pw} × ${m.ph} px`, () => { checkpoint(); const cx = l.x + l.w / 2, cy = l.y + l.h / 2; l.w = m.pw / Z100; l.h = m.ph / Z100; l.x = cx - l.w / 2; l.y = cy - l.h / 2; propDone(); }),
     depthIsPic(l) ? picButton(l) : null,
     seeThruPic(l) ? seeThruButton(l) : null);
