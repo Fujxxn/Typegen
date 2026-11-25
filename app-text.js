@@ -1314,8 +1314,19 @@ function textCaretMap(l) {
     while (j < src.length && !same(src[j], r.ch) && /\s/.test(src[j])) j++;
     if (j < src.length && same(src[j], r.ch)) { chars[j] = r; p = j + 1; any = true; }
   }
+  // A space that is not drawn (the last ones of a line in a box, any in glyph layouts) still takes its room: the caret
+  // goes on by a space's width from the letter before, so the space bar is seen to work. Not where the next letter is
+  // drawn (a wrapped line's own space): there the caret stands before that letter.
   const stops = [], top0 = l.y + (lay.top || 0);
+  textSetFont(textMeasure, l, TS);
+  const sm = textMeasure.measureText(' '), spaceEm = sm.width / Math.max((sm.fontBoundingBoxAscent || 0) + (sm.fontBoundingBoxDescent || 0), 1e-6) / textVs(l);
   for (let i = 0; i <= src.length; i++) {
+    if (i && (src[i - 1] === ' ' || src[i - 1] === '\u00a0') && !chars[i - 1] && !chars[i]) {
+      const [a, b] = stops[i - 1], dx = b[0] - a[0], dy = b[1] - a[1], w = spaceEm, to = [[a[0] + dy * w, a[1] - dx * w], [b[0] + dy * w, b[1] - dx * w]];
+      chars[i - 1] = { ch: ' ', a: stops[i - 1], b: to };      // (and it is shaded when selected)
+      stops.push(to);
+      continue;
+    }
     stops.push(chars[i] ? chars[i].a : empty[i] ? empty[i] : i > 0 && chars[i - 1] ? chars[i - 1].b : i > 0 ? stops[i - 1] : [[l.x, top0], [l.x, top0 + l.size]]);
   }
   return (caretMemo = { l, key, chars, stops });

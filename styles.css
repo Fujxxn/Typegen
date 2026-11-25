@@ -750,6 +750,8 @@ body:not(.lbl-icons) .ly-tog[data-label] { width: auto; display: inline-flex; al
 body.lbl-both .ly-tab[data-label] { flex-direction: column; gap: 1px; height: 34px; font-size: var(--fs-small); }
 /* the Interface page */
 #prefsDlg .pf-opt { display: flex; align-items: center; gap: 14px; padding: 16px 0; }
+#prefsDlg .pf-skin > div { flex: 1; }
+#prefsDlg .pf-skin p { margin: 2px 0 0; font-size: var(--fs-small); }
 #prefsDlg .pf-opt-name { font-size: var(--fs-main); color: var(--muted); }
 #pfLabels button { padding: 5px 12px; }
 
@@ -2193,3 +2195,91 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 .hx-spine > .hx-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 46%, rgba(255, 160, 150, 0.16) 50%, transparent 51%) 0 100% / 100% 260%; animation: hx-band 7s linear infinite; }
 @keyframes hx-band { from { background-position: 0 100%; } 60%, to { background-position: 0 -10%; } }
 @media (prefers-reduced-motion: reduce) { #holo *, #holo { animation: none !important; transition: none !important; } }
+
+/* ----- the Text window's own skin, glass: the transform shortcut card's (.tf-hint) pane, rows and lit row, made to stay
+   open: what is behind it is also darkened, so its words read on a white canvas. (The hologram is Preferences › Skins.) ----- */
+#holo.glass { width: 140px; perspective: none; font: var(--fs-small)/16px Inter, "Segoe UI", system-ui, sans-serif; font-stretch: normal; color: #fff;
+  --hx: rgba(255, 255, 255, 0.4); --hx-hi: rgba(255, 255, 255, 0.85); --hx-text: #fff; --hx-dim: rgba(255, 255, 255, 0.78); --hx-cy: #7cc8ff; --hx-bl: #7cc8ff; --glass-on: rgba(13, 153, 255, 0.6); }
+#holo.glass .hx-rig { width: 140px; transform-style: flat; will-change: auto; }
+#holo.glass :is(.hx-edge, .hx-bloom, .hx-gh, .hx-glow, .hx-shade, .hx-beam, .hx-hit, .hx-stage, .hx-samp) { display: none; }
+#hxLink.glass { display: none; }
+#holo.glass .hx-pane { transform-style: flat; will-change: auto; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+#holo.glass .hx-bg { clip-path: none; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.22); background: linear-gradient(145deg, rgba(40, 44, 52, 0.55), rgba(20, 22, 28, 0.35));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(0.58); backdrop-filter: blur(18px) saturate(180%) brightness(0.58); }
+#holo.glass .hx-spine > .hx-bg::after { display: none; }
+#holo.glass .hx-spine > .hx-body { padding: 4px 6px 6px; transform: none; }
+#holo.glass .hx-side { right: calc(100% + 13px); width: 164px; padding: 6px; transform-origin: 100% 12px; }
+#holo.glass.flip .hx-side { right: auto; left: calc(100% + 13px); transform-origin: 0 12px; }
+#holo.glass .hx-side::before { width: 14px; }
+/* it fades in, as the card does */
+#holo.glass.in .hx-spine > * { animation: none; }
+#holo.glass.in .hx-spine { animation: hx-card 0.12s var(--ease); }
+#holo.glass .hx-side > *:not(.hx-beam) { animation: none; }
+#holo.glass .hx-side { animation: hx-card 0.12s var(--ease); }
+@keyframes hx-card { from { opacity: 0; transform: translateY(3px) scale(0.98); } }
+#holo.glass.out { transform: translateY(3px) scale(0.98); transform-origin: 50% 0; transition: opacity 0.12s var(--ease), transform 0.12s var(--ease); }
+/* rows */
+#holo.glass .hx-g { padding: 0; border-radius: 6px; }
+#holo.glass .hx-g.open { background: rgba(255, 255, 255, 0.1); }
+#holo.glass .hx-top { margin-bottom: 2px; height: 24px; }
+#holo.glass .hx-name { height: 24px; line-height: 24px; padding: 0 6px; color: #fff; background: none; clip-path: none; letter-spacing: 0; font-size: var(--fs-body); font-weight: 600; text-shadow: inherit; }
+#holo.glass .hx-notch { left: -3px; border-width: 3px; border-left-width: 0; border-color: transparent; border-right-color: rgba(255, 255, 255, 0.75); filter: none; }
+#holo.glass .hx-g.more > .hx-notch { opacity: 0.45; }
+#holo.glass .hx-g.lit > .hx-notch { opacity: 1; border-right-color: var(--accent); filter: none; }
+#holo.glass .hx-g.open > .hx-notch { opacity: 1; border-right-color: #fff; transform: translateX(-1px); filter: none; }
+#holo.glass.flip .hx-notch { left: auto; right: -3px; border-left-width: 3px; border-right-width: 0; border-left-color: rgba(255, 255, 255, 0.75); }
+#holo.glass.flip .hx-g.lit > .hx-notch { border-left-color: var(--accent); }
+#holo.glass.flip .hx-g.open > .hx-notch { border-left-color: #fff; transform: translateX(1px); }
+/* a field: as a lit row while it is worked */
+#holo.glass .hx-row { gap: 4px; }
+#holo.glass .hx-f { height: 23px; padding: 0 6px; gap: 6px; border-radius: 6px; overflow: hidden; }
+#holo.glass .hx-f:hover { background: rgba(255, 255, 255, 0.12); }
+#holo.glass .hx-l { gap: 7px; color: var(--hx-dim); font-size: var(--fs-small); font-weight: 400; letter-spacing: 0; }
+#holo.glass .hx-ic { width: 16px; height: 13px; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; color: rgba(255, 255, 255, 0.85); }
+#holo.glass .hx-v { color: #fff; font-size: var(--fs-small); font-weight: 500; }
+#holo.glass .hx-v small { font-size: var(--fs-tiny); font-weight: 400; opacity: 0.75; }
+#holo.glass .hx-f.big { height: 23px; }
+#holo.glass .hx-f.big .hx-v { font-size: var(--fs-small); line-height: 16px; letter-spacing: 0; }
+#holo.glass .hx-f.big .hx-v small { font-size: var(--fs-tiny); }
+#holo.glass .hx-f.wide { height: 28px; }
+#holo.glass .hx-f.wide .hx-v { font-size: 14px; line-height: 26px; height: 26px; }
+#holo.glass .hx-p { left: 6px; right: 6px; bottom: 1px; height: 2px; border-radius: 1px; background: none; }
+#holo.glass .hx-p::before { height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.55); }
+#holo.glass .hx-p::after { display: none; }
+#holo.glass .hx-f.set .hx-v { color: var(--hx-cy); }
+#holo.glass .hx-f.set .hx-ic { stroke: var(--hx-cy); color: var(--hx-cy); }
+#holo.glass .hx-f.set .hx-p::before { background: var(--hx-cy); }
+#holo.glass .hx-f.scrub { background: linear-gradient(var(--glass-on), var(--glass-on)) 0 0 / calc(var(--p, 0) * 100%) 100% no-repeat, rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+#holo.glass .hx-f.scrub .hx-v { color: #fff; text-shadow: inherit; }
+#holo.glass .hx-f.scrub .hx-ic { stroke: #fff; color: #fff; }
+#holo.glass .hx-f.scrub .hx-p::before { opacity: 0; }
+#holo.glass .hx-v.roll { animation: none; }
+#holo.glass .hx-f.off { opacity: 0.55; }
+#holo.glass .hx-edit { border: 1px solid var(--accent); border-radius: 6px; background: rgba(20, 22, 28, 0.92); font-size: var(--fs-small); box-shadow: none; }
+#holo.glass :is(.hx-f, .hx-flag, .hx-name, .hx-x, .hx-swatch, .hx-pad, .hx-hue):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px; }
+/* switches */
+#holo.glass .hx-flags { gap: 2px; height: 27px; padding: 0 2px; }
+#holo.glass .hx-flag { height: 22px; line-height: 22px; border-radius: 6px; color: #fff; background: rgba(255, 255, 255, 0.08); box-shadow: none; font-weight: 500; text-shadow: inherit; }
+#holo.glass .hx-flag:hover { background: rgba(255, 255, 255, 0.18); }
+#holo.glass .hx-flag.on, #holo.glass .hx-flag.on.chg { color: #fff; background: var(--glass-on); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+#holo.glass .hx-flag.chg:not(.on) { color: rgba(255, 255, 255, 0.78); box-shadow: inset 0 0 0 1px var(--hx-cy); }
+#holo.glass .hx-flag.b { font-weight: 800; }
+#holo.glass .hx-flags.chips { height: auto; gap: 3px; padding: 3px 2px; }
+#holo.glass .chips .hx-flag { font-size: var(--fs-tiny); padding: 0 6px; }
+#holo.glass .chips .hx-flag.on { font-weight: 500; }
+/* colour */
+#holo.glass .hx-g.hx-col > .hx-main { margin-left: 22px; }
+#holo.glass .hx-swatch { left: 6px; top: 3px; width: 16px; height: 16px; clip-path: none; }
+#holo.glass .hx-swatch::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 4px; }
+#holo.glass .hx-area { padding: 2px 2px 6px; }
+#holo.glass .hx-pad::before { clip-path: none; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+#holo.glass .hx-hue { border-radius: 5px; box-shadow: none; }
+#holo.glass .hx-pad > .hx-dot { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+#holo.glass .hx-hue > .hx-dot { width: 7px; margin-left: -3.5px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+#holo.glass .hx-x { height: 22px; line-height: 22px; border-radius: 6px; color: #fff; background: rgba(255, 255, 255, 0.1); }
+#holo.glass .hx-x:hover { color: #fff; background: rgba(255, 255, 255, 0.2); }
+.hx-list.glass { padding: 4px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: linear-gradient(145deg, rgba(40, 44, 52, 0.62), rgba(20, 22, 28, 0.5)); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(0.55); backdrop-filter: blur(18px) saturate(180%) brightness(0.55); font: var(--fs-small)/18px Inter, "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); animation: hx-card 0.12s var(--ease); }
+.hx-list.glass button { border-radius: 6px; }
+.hx-list.glass button:hover { background: rgba(255, 255, 255, 0.14); }
+.hx-list.glass button.on { background: rgba(13, 153, 255, 0.6); color: #fff; font-weight: 500; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }

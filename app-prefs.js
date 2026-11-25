@@ -272,10 +272,14 @@ function openPrefs(page = 'locks') {
   $$('#prefsDlg .pf-nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
   $$('#prefsDlg .pf-page').forEach(p => { p.hidden = p.dataset.page !== page; });
   if (!d.open) d.showModal();
+  if (page === 'skins') skinsSync();
   if (page === 'brain') brainRender();      // (Brush AI: what the Snap brush learned; it used to be a window of its own)
   prefsRender();
 }
 $('#pfRows').addEventListener('scroll', () => { if (pf.items.length) prefsPaint(); }, { passive: true });
+// Skins: the Text window's (app-typeholo.js, loaded later)
+const skinsSync = () => { const b = $('#pfCyber'); if (b && typeof holoSkin === 'string') b.setAttribute('aria-checked', holoSkin === 'cyber' ? 'true' : 'false'); };
+$('#pfCyber').onclick = () => { setSkin(holoSkin === 'cyber' ? 'glass' : 'cyber'); skinsSync(); };
 $('#pfSearch').addEventListener('input', e => { pf.q = e.target.value; $('#pfRows').scrollTop = 0; prefsRender(); });
 $$('#pfFilter button').forEach(b => { b.onclick = () => { pf.filter = b.dataset.filter; $$('#pfFilter button').forEach(x => x.classList.toggle('on', x === b)); $('#pfRows').scrollTop = 0; prefsRender(); }; });
 $('#pfUnlockShown').onclick = prefsUnlockShown;

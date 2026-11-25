@@ -53,8 +53,8 @@ let hxGlyph = null;                     // { ch, key, asc, cap, xh, base, adv }
 function hxFitCanvas(c, w, h) { const d = Math.min(3, (devicePixelRatio || 1) * 1.25); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); return g; }
 // the letter to show: the one before the caret while typing, else the text's first
 function hxLetterOf(t, at) {
-  const s = t === TEXT_DEF ? '' : textShown(t) || '', chars = Array.from(at == null ? s : s.slice(0, at)).filter(c => c.trim());
-  const ch = at == null ? chars[0] || '' : chars[chars.length - 1] || '';
+  const s = t === TEXT_DEF ? '' : textShown(t) || '', all = Array.from(at == null ? s : s.slice(0, at)), chars = all.filter(c => c.trim());
+  const ch = at == null ? chars[0] || '' : all[all.length - 1] === ' ' ? ' ' : chars[chars.length - 1] || '';      // (a space is shown as one)
   HX.ch = ch || (t === TEXT_DEF ? 'A' : '');
 }
 function hxGlyphMake(t) {
@@ -66,12 +66,15 @@ function hxGlyphMake(t) {
   textSetFont(g, q, px);
   g.textBaseline = 'alphabetic';
   const box = c => g.measureText(c), m = box(ch || 'H'), hs = t.hs || 1, vs = t.vs || 1;
-  const asc = Math.max(box('H').actualBoundingBoxAscent, m.actualBoundingBoxAscent), desc = Math.max(box('p').actualBoundingBoxDescent, m.actualBoundingBoxDescent), wide = Math.max(m.actualBoundingBoxRight + m.actualBoundingBoxLeft, 1) * hs;
+  const asc = Math.max(box('H').actualBoundingBoxAscent, m.actualBoundingBoxAscent), desc = Math.max(box('p').actualBoundingBoxDescent, m.actualBoundingBoxDescent), wide = (ch === ' ' ? Math.max(m.width, 8) : Math.max(m.actualBoundingBoxRight + m.actualBoundingBoxLeft, 1)) * hs;
   const k = Math.min((H - 18) / ((asc + desc) * vs), (W - 18) / wide), base = 9 + asc * vs * k;
-  g.setTransform(S * k * hs, 0, 0, S * k * vs, S * (W / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) * hs * k / 2), S * base);
+  g.setTransform(S * k * hs, 0, 0, S * k * vs, S * (W / 2 - (ch === ' ' ? Math.max(m.width, 8) : m.actualBoundingBoxRight - m.actualBoundingBoxLeft) * hs * k / 2), S * base);
   g.fillStyle = '#fff';
-  if (ch) g.fillText(ch, 0, 0);
-  if (ch && t.fauxB) { g.strokeStyle = '#fff'; g.lineWidth = px * FAUX_BOLD; g.strokeText(ch, 0, 0); }
+  if (ch === ' ') {                     // a space: its room, marked out on the line
+    const w = Math.max(m.width, 8), u = 5 / hs;
+    g.lineWidth = u * 0.5; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(0, -14); g.lineTo(0, 0); g.lineTo(w, 0); g.lineTo(w, -14); g.stroke();
+  } else if (ch) g.fillText(ch, 0, 0);
+  if (ch && ch !== ' ' && t.fauxB) { g.strokeStyle = '#fff'; g.lineWidth = px * FAUX_BOLD; g.strokeText(ch, 0, 0); }
   hxTints.clear();
   return (hxGlyph = { key, ch, base, cap: base - box('H').actualBoundingBoxAscent * vs * k, xh: base - box('x').actualBoundingBoxAscent * vs * k, desc: base + box('p').actualBoundingBoxDescent * vs * k, adv: Math.round(m.width / px * 1000 * hs), code: ch ? 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') : '' });
 }

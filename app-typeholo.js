@@ -1,4 +1,4 @@
-/* Typegen app: the Text window (design mode), a slim upright hologram over the canvas that holds every setting a text layer
+/* Typegen app: the Text window (design mode), a slim upright window over the canvas that holds every setting a text layer
    has, all of them scrubbed: drag a field left / right (Shift 10x, Alt a tenth), wheel over it, arrow keys in focus; a
    click on its value types one (72*1.5, +10, /2) or lists the choices; a double-click on its name puts the default back.
    Names are fields too: drag the font's name to leaf through the fonts. A strip of switches is swept.
@@ -7,6 +7,7 @@
    the top holds the window's own (size, sound, close).
    It shows while the Text tool is in hand or a text layer is selected (Window › Text, Ctrl Alt T; off under ?regress
    unless ?holo=on), sets every selected text layer at once, and with none selected what the next text starts with.
+   Two skins (Preferences › Skins): glass, the app's own, and cyber, the hologram (holoSkin). What follows is the hologram's.
    It answers typing: each letter pops (a soft sound, HOLO.vol), knocks the rows from the top down, and a stage projects
    beside it while the typing goes on: the letter, the text as it is and was, a sheet of its letters. Everything shown is
    read from the text.
@@ -26,7 +27,13 @@ const HOLO = { on: true, x: null, y: null, k: 1, vol: 0.5 };
 try { const s = JSON.parse(localStorage.getItem(HOLO_KEY)); if (s && typeof s === 'object') for (const k in HOLO) if (typeof s[k] === typeof HOLO[k] || (HOLO[k] === null && Number.isFinite(s[k]))) HOLO[k] = s[k]; } catch (e) { /* the defaults */ }
 if (/[?&]regress\b/.test(location.search)) { HOLO.on = /[?&]holo=on/.test(location.search); HOLO.vol = 0; HOLO.x = HOLO.y = null; }
 const holoSave = () => { if (/[?&]regress\b/.test(location.search)) return; try { localStorage.setItem(HOLO_KEY, JSON.stringify(HOLO)); } catch (e) { /* storage off */ } };
-const hxStill = () => document.documentElement.classList.contains('no-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Skins (Edit › Preferences › Skins): glass, the app's own (the default), or cyber, the hologram: tilt, glow, springs, the
+// stage, the sound. Both are the same window; glass only leaves those out and is drawn by its own styles (styles.css).
+const SKIN_KEY = 'typegen.skin.v1';
+let holoSkin = 'glass';
+try { if (localStorage.getItem(SKIN_KEY) === 'cyber') holoSkin = 'cyber'; } catch (e) { /* the app's own */ }
+const hxCyber = () => holoSkin === 'cyber';
+const hxStill = () => !hxCyber() || document.documentElement.classList.contains('no-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ----- what it edits ----- */
 // the text layers it sets: every selected one that is not locked; none: TEXT_DEF, what the next text starts with
@@ -181,7 +188,7 @@ const HT_AREA = hxArea('ink', t => t.color || '#111111', (t, v) => { t.color = v
 const HT_COLOUR = hxColour('ink', t => t.color || '#111111', (t, v) => { t.color = v; });
 // the window's own values (not part of the drawing), hidden behind its name
 const HT_OWN = { id: 'own', title: 'This window', rows: () => [[hxNum('hk', 'Size', 'Size of this window', 70, 160, 1, () => Math.round(HOLO.k * 100), (t, v) => { HOLO.k = v / 100; holoPlace(); holoSave(); }, { unit: '%', def: 100, own: 1 })],
-  [hxNum('hv', 'Sound', 'Loudness of the pops (0: none)', 0, 100, 1, () => Math.round(HOLO.vol * 100), (t, v) => { HOLO.vol = v / 100; holoSave(); }, { unit: '%', def: 50, own: 1 })]] };
+  hxCyber() && [hxNum('hv', 'Sound', 'Loudness of the pops (0: none)', 0, 100, 1, () => Math.round(HOLO.vol * 100), (t, v) => { HOLO.vol = v / 100; holoSave(); }, { unit: '%', def: 50, own: 1 })]] };
 const textCurveOf = t => (t === TEXT_DEF ? null : textCurve(t));
 
 /* ----- the soft pop ----- */
@@ -192,7 +199,8 @@ function hxSound() {
   return hxAudio;
 }
 // a bubble's pop: a sine that falls as it starts (rises, for a letter taken away), gone in a tenth of a second
-function hxPop(f, { gain = 1, up = false, len = 0.095, at = 0 } = {}) {
+function hxPop(f, o) { if (hxCyber()) hxPopNow(f, o); }
+function hxPopNow(f, { gain = 1, up = false, len = 0.095, at = 0 } = {}) {
   const a = hxSound();
   if (!a) return;
   const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
@@ -223,6 +231,18 @@ const hxRig = mk('div', { className: 'hx-rig' }), hxLink = document.createElemen
 hxLink.id = 'hxLink'; hxLink.innerHTML = '<path class="a"/><path class="b"/><circle r="2.5"/>'; hxLink.setAttribute('aria-hidden', 'true');
 holo.append(hxRig);
 document.body.append(hxLink, holo);
+holo.classList.add(holoSkin); hxLink.classList.add(holoSkin);
+function setSkin(skin, keep = true) {
+  if (skin === holoSkin) return;
+  for (const el of [holo, hxLink]) { el.classList.remove(holoSkin); el.classList.add(skin); }
+  holoSkin = skin;
+  if (keep && !/[?&]regress\b/.test(location.search)) try { if (skin === 'glass') localStorage.removeItem(SKIN_KEY); else localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* storage off */ }
+  hxListClose(); hxOpen(null);
+  for (const p of hxPanes.values()) { p.z = p.vz = p.r = p.vr = p.hit = 0; p.wait.length = 0; }
+  HX.yaw = HX.yawTo = hxRestYaw(); HX.heat = HX.flash = HX.cut = HX.link = 0; HX.beam = HX.pop = 1;
+  hxStageSync(); holoPlace(); holoSync(true);
+}
+const hxRestYaw = () => (hxCyber() ? -17 : 0);
 const hxPanes = new Map();              // id -> { el, body, svg, z, vz, r, vr, wait: [] }: what moves on a spring of its own
 function hxSpring(id, el, dist, o = {}) { const p = { id, el, z: 0, vz: 0, r: 0, vr: 0, wait: [], dist, ...o }; el.dataset.pane = id; hxPanes.set(id, p); return p; }
 function hxPane(id, title, edge, dist) {
@@ -431,19 +451,20 @@ function holoShow(on) {
     holo.hidden = false;
     holoPlace();
     holo.classList.remove('out'); void holo.offsetWidth; holo.classList.add('in');
-    HX.heat = Math.max(HX.heat, 0.5); hxWake();
+    if (hxCyber()) HX.heat = Math.max(HX.heat, 0.5);
+    hxWake();
   } else {
     holo.classList.remove('in'); holo.classList.add('out');
     hxListClose(); hxOpen(null);
-    holoHide = setTimeout(() => { if (!holoOpen) holo.hidden = true; }, hxStill() ? 0 : 170);
+    holoHide = setTimeout(() => { if (!holoOpen) holo.hidden = true; }, document.documentElement.classList.contains('no-motion') ? 0 : 170);
   }
 }
 // where it stands: where it was left, else at the top right of the canvas; always reachable
-const HX_W = 132;
+const hxW = () => (hxCyber() ? 132 : 140);
 function holoPlace() {
   if (holo.hidden) return;
   hxScale = Math.min(HOLO.k, Math.max(0.6, (innerHeight - 70) / Math.max(hxSpine.el.offsetHeight, 100)));
-  const ins = insets(), r = cv.getBoundingClientRect(), w = HX_W * hxScale;
+  const ins = insets(), r = cv.getBoundingClientRect(), w = hxW() * hxScale;
   const x = HOLO.x == null ? r.right - ins.r - w - 14 : HOLO.x, y = HOLO.y == null ? r.top + ins.t + 18 : HOLO.y;
   Object.assign(holo.style, { left: clamp(x, 24 - w, innerWidth - 24) + 'px', top: clamp(y, 34, Math.max(34, innerHeight - 60)) + 'px' });
   hxRig.style.setProperty('--k', hxScale.toFixed(3));
@@ -455,7 +476,7 @@ addEventListener('resize', holoPlace);
 let hxStageEnd = 0;
 function hxStageSync(typed) {
   if (typed) { clearTimeout(hxStageEnd); hxStageEnd = setTimeout(() => { hxStageEnd = 0; hxStageSync(); }, 1900); }
-  const on = !!hxStageEnd && !hxSide.el.parentNode && !!textEd;
+  const on = hxCyber() && !!hxStageEnd && !hxSide.el.parentNode && !!textEd;
   if (hxStage.classList.contains('on') !== on) { hxStage.classList.toggle('on', on); hxDirty = true; }
 }
 
@@ -653,7 +674,7 @@ function hxList(el, f) {
     return;
   }
   const t = holoT(), now = f.get(t), r = el.getBoundingClientRect();
-  hxListEl = mk('div', { className: 'hx-list' }, ...f.opts(t).map(([v, n]) => { const b = mk('button', { type: 'button', textContent: n, className: v === now ? 'on' : '' }); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', v === now); b.onclick = () => { hxListClose(); holoOnce(x => f.set(x, v)); hxPop(587, { gain: 0.6 }); }; return b; }));
+  hxListEl = mk('div', { className: 'hx-list ' + holoSkin }, ...f.opts(t).map(([v, n]) => { const b = mk('button', { type: 'button', textContent: n, className: v === now ? 'on' : '' }); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', v === now); b.onclick = () => { hxListClose(); holoOnce(x => f.set(x, v)); hxPop(587, { gain: 0.6 }); }; return b; }));
   hxListEl.setAttribute('role', 'listbox'); hxListEl.setAttribute('aria-label', f.title);
   hxListEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   document.body.append(hxListEl);
@@ -675,26 +696,26 @@ function hxMoveDown(e) {
 // heat: how lively the typing is (fades over a second or two); flash: the last key (a fifth of a second); cut: a letter
 // taken away; lean / yaw: the window's own turn. At rest it stands turned a little, as a hologram does; under the pointer
 // it comes round flat, so its fields are sharp and where they look.
-const HX = { heat: 0, flash: 0, cut: 0, beam: 1, yaw: -17, yawTo: -17, lean: 0, link: 0, roll: 0, vroll: 0, px: 0, py: 0, pxTo: 0, pyTo: 0, raf: 0, last: 0, ch: '', pop: 1, vpop: 0, widths: [] };
+const HX = { heat: 0, flash: 0, cut: 0, beam: 1, yaw: hxRestYaw(), yawTo: hxRestYaw(), lean: 0, link: 0, roll: 0, vroll: 0, px: 0, py: 0, pxTo: 0, pyTo: 0, raf: 0, last: 0, ch: '', pop: 1, vpop: 0, widths: [] };
 let hxDirty = true;
 let hxAway = 0;
 // the ghosts behind the spine shift with a pointer near it
 addEventListener('pointermove', e => {
   if (!holoOpen || document.pointerLockElement || hxStill()) return;
-  const k = hxScale, dx = e.clientX - holo.offsetLeft - HX_W * k / 2, dy = e.clientY - holo.offsetTop - 150 * k, near = Math.abs(dx) < 520 && Math.abs(dy) < 520;
+  const k = hxScale, dx = e.clientX - holo.offsetLeft - hxW() * k / 2, dy = e.clientY - holo.offsetTop - 150 * k, near = Math.abs(dx) < 520 && Math.abs(dy) < 520;
   const x = near ? clamp(dx / 420, -1, 1) : 0, y = near ? clamp(dy / 420, -1, 1) : 0;
   if (Math.abs(x - HX.pxTo) + Math.abs(y - HX.pyTo) < 0.01) return;
   HX.pxTo = x; HX.pyTo = y; hxWake();
 }, { passive: true });
 hxRig.addEventListener('pointerenter', () => { clearTimeout(hxAway); HX.yawTo = 0; hxWake(); });
-hxRig.addEventListener('pointerleave', () => { clearTimeout(hxAway); hxOpenSoon(null); hxAway = setTimeout(() => { if (holoScrub || hxListEl || fontPop || holo.querySelector('.hx-edit')) return; HX.yawTo = -17; hxWake(); }, 350); });
+hxRig.addEventListener('pointerleave', () => { clearTimeout(hxAway); hxOpenSoon(null); hxAway = setTimeout(() => { if (holoScrub || hxListEl || fontPop || holo.querySelector('.hx-edit')) return; HX.yawTo = hxRestYaw(); hxWake(); }, 350); });
 function hxKick(p, v) { if (p && !hxStill()) { p.vz += v * 9; p.vr += (Math.random() - 0.5) * v * 1.2; hxWake(); } }
 function hxStep(el) {                   // a field changed by a step: its pane answers
   const p = hxPanes.get(el.closest('[data-pane]') && el.closest('[data-pane]').dataset.pane);
   if (p && !hxStill()) { p.vz = Math.min(p.vz + 14, 60); HX.heat = Math.min(0.6, HX.heat + 0.03); hxWake(); }
 }
 function holoTyped(kind, ch) {
-  if (!holoOpen) return;
+  if (!holoOpen || !hxCyber()) return;
   hxKeySound(kind, ch);
   HX.link = 1;
   if (kind === 'del') { HX.cut = 1; HX.heat = Math.min(1, HX.heat + 0.06); }
@@ -727,7 +748,7 @@ function hxFrame(now) {
     if (Math.abs(HX.lean) > 0.02) busy = true; else HX.lean = 0;
   }
   const set = (k, v) => { if (hxSetNow[k] !== v) { hxSetNow[k] = v; hxRig.style.setProperty(k, v); } };
-  set('transform', `scale(var(--k)) translateX(${HX_W / 2}px) rotateX(${(HX.yaw * -0.18).toFixed(3)}deg) rotateY(${(HX.yaw + HX.lean).toFixed(3)}deg) translateX(${-HX_W / 2}px)`);
+  set('transform', `scale(var(--k)) translateX(${hxW() / 2}px) rotateX(${(HX.yaw * -0.18).toFixed(3)}deg) rotateY(${(HX.yaw + HX.lean).toFixed(3)}deg) translateX(${-hxW() / 2}px)`);
   set('--e', Math.min(1, HX.heat * 0.55 + HX.flash * 0.6).toFixed(3));
   set('--cutx', (HX.cut * (Math.random() - 0.5) * 7).toFixed(2) + 'px');
   set('--tilt', (HX.yaw / -17).toFixed(3)); set('--px', HX.px.toFixed(3)); set('--py', HX.py.toFixed(3));

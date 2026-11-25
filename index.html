@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261125-vqkvw4">
+<link rel="stylesheet" href="styles.css?v=20261125-vqscro">
 </head>
 <body>
 
@@ -301,6 +301,7 @@
       <h3 id="pfTitle" class="pf-ico" title="Preferences"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg><span class="sr">Preferences</span></h3>
       <button type="button" class="on pf-ico" data-page="locks" title="Brush locks" aria-label="Brush locks" data-label="Brush locks"><svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg></button>
       <button type="button" class="pf-ico" data-page="interface" title="Interface" aria-label="Interface" data-label="Interface"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12M5 9.5h3"/></svg></button>
+      <button type="button" class="pf-ico" data-page="skins" title="Skins" aria-label="Skins" data-label="Skins"><svg viewBox="0 0 16 16"><path d="M8 2.500a5.500 5.500 0 100 11c1.200 0 1.500-.8 1.200-1.600-.4-1.100.2-1.900 1.400-1.900h1.300c1 0 1.600-.7 1.600-1.700C13.500 4.900 11 2.500 8 2.500z"/><path d="M5.300 7.500h.01M7 5h.01M10 5.300h.01" stroke-width="1.8"/></svg></button>
       <button type="button" class="pf-ico" data-page="brain" title="Brush AI" aria-label="Brush AI" data-label="Brush AI"><svg viewBox="0 0 16 16"><path d="M6 2.5a2.5 2.5 0 00-2.5 2.5v.3A2.5 2.5 0 002.5 9.5 2.5 2.5 0 005 13.5h1V2.5zM10 2.5A2.5 2.5 0 0112.5 5v.3a2.5 2.5 0 011 4.2 2.5 2.5 0 01-2.5 4h-1V2.5z"/></svg></button>
     </nav>
     <section class="pf-page" data-page="locks">
@@ -332,6 +333,13 @@
         <div id="pfDensity" class="pf-seg" role="radiogroup" aria-label="Density" title="How large the windows' rows, fields and icons are">
           <button type="button" data-density="compact" role="radio">Compact</button><button type="button" data-density="comfy" role="radio">Comfortable</button>
         </div>
+      </div>
+    </section>
+    <section class="pf-page" data-page="skins" hidden>
+      <header class="pf-head"><div><h4>Skins</h4><p>How the Text window looks. Off, it is glass like the rest of Typegen.</p></div></header>
+      <div class="pf-opt pf-skin">
+        <div><span>Cyberpunk</span><p class="muted">A hologram: tilted glass that glows, letters that assemble as you type, a soft pop for each key</p></div>
+        <button type="button" id="pfCyber" class="lock-switch" role="switch" aria-checked="false" aria-label="Cyberpunk"></button>
       </div>
     </section>
     <section class="pf-page" data-page="brain" hidden>
@@ -444,7 +452,7 @@
 <script src="app-scrub.js?v=20261123-svrtus"></script>
 
 <script src="app-panels.js?v=20261124-v49nqx"></script>
-<script src="app-prefs.js?v=20261124-unhbl8"></script>
+<script src="app-prefs.js?v=20261125-vqscrn"></script>
 <script src="app-lettering.js?v=20261124-v49nqx"></script>
 <script src="app-hud.js?v=20261124-unhbl8"></script>
 <script src="app-pvwork.js?v=20261124-ung4n7"></script>
@@ -457,7 +465,7 @@
 <script src="app-select.js?v=20261125-vqo9dl"></script>
 <script src="fontfeat.js?v=20261125-holo1"></script>
 <script src="app-fonts.js?v=20261125-vpfx5s"></script>
-<script src="app-text.js?v=20261125-vpfx5s"></script>
+<script src="app-text.js?v=20261125-vqscro"></script>
 <script src="app-colours.js?v=20261125-v4pbwk"></script>
 
 <script src="app-status.js?v=20261125-v4pbwl"></script>
@@ -510,8 +518,8 @@
 <script src="app-cues.js?v=20261125-vmci6h"></script>
 <script src="app-cues-tools.js?v=20261125-v4pp0s"></script>
 <script src="app-psd.js?v=20261125-vp1zop"></script>
-<script src="app-typeholo.js?v=20261125-vqo9ex"></script>
-<script src="app-typeholo-look.js?v=20261125-vqftlf"></script>
+<script src="app-typeholo.js?v=20261125-vqscro"></script>
+<script src="app-typeholo-look.js?v=20261125-vqscro"></script>
 <script src="app-boot.js?v=20261125-v4munp"></script>
 
 <script src="autoupdate.js?v=20261121-qjaijz"></script>

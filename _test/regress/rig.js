@@ -5651,11 +5651,25 @@
       need(!$('.panel.maxed'), 'Shift \\ again did not put the window back');
       res.pie = names; res.ok = true;
       done();
+    } else if (scene === 'textspace') {
+      // a space typed at the end is seen: the caret goes on, in point text, in a box, scattered, on a curve, centred
+      const need = (ok, msg) => { if (!ok) throw new Error('textspace: ' + msg); };
+      const mk2 = o => Object.assign(T.newTextLayer('Hello', 2, 2), o);
+      const cases = { point: {}, box: { bw: 20, bh: 8, pv: 1 }, centred: { bw: 20, bh: 8, pv: 1, align: 'center' }, justified: { bw: 20, bh: 8, pv: 1, align: 'justify' }, scattered: { jitRot: 20 }, mixed: { mix: ['Georgia, serif'] }, block: { bw: 20, bh: 8, pv: 1, shape: 'block' }, arch: { bw: 20, bh: 8, pv: 1, shape: 'arch' }, warp: { bw: 20, bh: 8, pv: 1, shape: 'warp' } };
+      for (const [name, o] of Object.entries(cases)) {
+        const at = text => { const l = mk2(o); l.text = text; const m = textCaretMap(l), [a, b] = m.stops[text.length]; return [a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1])]; };
+        const p0 = at('Hello'), p1 = at('Hello '), p2 = at('Hello  '), d1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+        need(d1 > p0[2] * 0.06 && d2 > p0[2] * 0.06 && d1 < p0[2] * 1.5, name + ': the caret moves ' + d1.toFixed(3) + ', then ' + d2.toFixed(3) + ' (a caret is ' + p0[2].toFixed(2) + ' tall)');
+        (res.moves = res.moves || {})[name] = [+(d1 / p0[2]).toFixed(2), +(d2 / p0[2]).toFixed(2)];
+      }
+      res.ok = true;
     } else if (scene === 'typeholo') {
       // the Text window (app-typeholo.js): slim, a row's finer settings beside it, fields scrubbed / typed / swept, one undo
       // step each, typing answered; and the Character settings it sets (width, caps, rules, baseline…), saved
       const need = (ok, msg) => { if (!ok) throw new Error('typeholo: ' + msg); };
       HOLO.on = true; HOLO.k = 1; HOLO.x = 900; HOLO.y = 100;
+      need(holoSkin === 'glass', 'the skin a new profile starts with: ' + holoSkin);
+      setSkin('cyber');
       const P = (type, el, x, y, o = {}) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 7, bubbles: true, cancelable: true, ...o }));
       const mid = el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
       T.setTool('text'); holoSync(true);
@@ -5737,6 +5751,13 @@
       scrub('size', 0); scrub('lead', 12); need(document.querySelector('.text-edit') && L().leading !== 1.2, 'a scrub ended the typing');
       await open('size'); need(!hxStage.classList.contains('on'), 'the stage stays out over an open row');
       hxPop = pop0; HOLO.vol = 0; document.documentElement.classList.add('no-motion');
+      // Preferences › Skins: Cyberpunk off is glass, the same window without tilt, stage or sound
+      hxOpen(null); T.openPrefs('skins'); const sw = document.querySelector('#pfCyber'); need(!sw.closest('.pf-page').hidden && sw.getAttribute('aria-checked') === 'true', 'no Skins page, or its switch is off');
+      sw.click(); need(holoSkin === 'glass' && holo.classList.contains('glass') && sw.getAttribute('aria-checked') === 'false', 'Cyberpunk off'); document.querySelector('#prefsDlg').close();
+      await wait(60); need(HX.yaw === 0 && getComputedStyle(document.querySelector('#holo .hx-bloom')).display === 'none', 'the glass is tilted or glows');
+      { let n2 = 0; const p1 = hxPopNow; hxPopNow = () => { n2++; }; ta.value += 'q'; ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'q' })); need(!n2 && !hxStage.classList.contains('on'), 'the glass pops or opens the stage'); hxPopNow = p1; }
+      await open('own'); need(!F('hv') && F('hk'), 'the glass has a Sound setting'); await open('size'); need(F('hs'), 'a row of the glass hides nothing'); scrub('hs', 30); need(L().hs > 1, 'a field of the glass does not scrub'); need(hxSpine.el.offsetHeight < 320, 'the glass is tall: ' + hxSpine.el.offsetHeight);
+      res.glass = [hxSpine.el.offsetWidth, hxSpine.el.offsetHeight];
       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       holoToggle(false); need(holo.classList.contains('out'), 'it does not close'); holoToggle(true);
       res.size = [Math.round(spine.width), Math.round(spine.height)]; res.ok = true;
