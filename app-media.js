@@ -122,9 +122,10 @@ async function mediaStore(mode, fn) {
     const t = db.transaction('files', mode), req = fn(t.objectStore('files'));
     t.oncomplete = () => res(req && req.result);
     t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('storage stopped'));      // (no room: told at the end, with no request’s error)
   });
 }
-const mediaPut = (id, rec) => mediaStore('readwrite', s => s.put(rec, id));
+let mediaPut = (id, rec) => mediaStore('readwrite', s => s.put(rec, id));
 const mediaGet = id => mediaStore('readonly', s => s.get(id));
 
 async function mediaLoad(id) {

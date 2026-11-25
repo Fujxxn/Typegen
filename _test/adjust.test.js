@@ -45,6 +45,14 @@ test('clean: bad values in, sound values out', () => {
   assert.equal(A.clean({ type: 'blackAndWhite', tint: 'red' }).tint, '#e1d3b3');
   for (const t in A.TYPES) assert.deepEqual(A.clean(JSON.parse(JSON.stringify(A.create(t)))), A.create(t));
 });
+test('curves: made before keep their look, new ones run as Photoshop draws them; long ones keep their ends', () => {
+  const pts = [[0, 0], [100, 150], [255, 255]], old = A.clean({ type: 'curves', ch: { rgb: pts } }), now = A.clean({ type: 'curves', spline: 'natural', ch: { rgb: pts } });
+  assert.equal(old.spline, undefined); assert.equal(A.create('curves').spline, 'natural');
+  assert.notDeepEqual(px(old, [50, 50, 50]), px(now, [50, 50, 50]));
+  const mono = A.curveFn([[0, 0], [10, 0], [30, 200], [255, 255]]); for (let x = 0, last = 0; x <= 255; x++) { const y = mono(x / 255); assert.ok(y >= last - 1e-9, 'it turns back at ' + x); last = y; }
+  const long = A.cleanCurve(Array.from({ length: 30 }, (_, i) => [i * 8, i * 8]).concat([[255, 255]])); assert.ok(long.length <= 20); assert.deepEqual(long[long.length - 1], [255, 255]);
+  const drawn = A.clean({ type: 'curves', spline: 'natural', ch: { rgb: Array.from({ length: 18 }, (_, i) => [i * 15, i * 15]) } }); assert.deepEqual(px(drawn, [255, 240, 100]).slice(0, 3), [255, 240, 100]);
+});
 test('the baked cube is the function', () => {
   const adj = { type: 'colorBalance', shC: 30, miM: -40, hiY: 60 }, f = A.map(adj);
   for (const c of [[10, 20, 30], [200, 100, 50], [90, 220, 160], [250, 250, 240]]) { const want = f(...c.map(v => v / 255)), got = px(adj, c); for (let i = 0; i < 3; i++) near(got[i], want[i] * 255, 3, String(c)); }

@@ -15,7 +15,10 @@
 const isPsdFile = f => /\.(psd|psb)$/i.test(f && f.name || '');
 defineLook('psd', { plain: true, clean: v => (isObj(v) && ['text', 'smart', 'shape'].includes(v.type) && LAYER_ID.test(v.id || '') && LAYER_ID.test(v.media || '') ? { type: v.type, id: v.id, media: v.media } : undefined) });
 // a blend mode Typegen does not have yet, by Photoshop's key: the nearest one is drawn
+// (valid while the layer still has that nearest one: psBlendOf)
 defineLook('psBlend', { raster: 'keep', plain: true, clean: v => (typeof v === 'string' && TGPsdMap.BLEND[v] && TGPsdMap.BLEND[v][1] ? v : undefined) });
+
+const psBlendOf = o => (o && o.psBlend && TGPsdMap.BLEND[o.psBlend] && TGPsdMap.BLEND[o.psBlend][0] === (o.blend || 'source-over') ? o.psBlend : null);
 
 /* ---------------- the workers ---------------- */
 // Several, each with every n-th layer: reading and packing pictures is what takes the time. Each opens the file itself and
@@ -34,21 +37,22 @@ function psdWorkerMain(G) {
         for (const i of plan.items) if (i.live && i.live.type === 'smart') { const s = doc.links.get(i.live.data.id); if (s && !s.outside) links[s.id] = { at: s.at, size: s.size, name: s.name, type: s.type }; }
         post({ plan: { ...plan, items: plan.items.map(rec), groups: plan.groups.map(rec) }, doc: { w: doc.w, h: doc.h, ox: at.ox || 0, oy: at.oy || 0, links } });
       }
-      const mask = async (L, key) => {
-        const m = await doc.maskPixels(L);
+      const mask = async (L, key, painted) => {
+        const m = await doc.maskPixels(L, { painted });
         if (!m || !m.w || !m.h) return;
         const d = m.data === undefined ? new Uint8Array(0) : new Uint8Array(m.data);
         if (m.outside) for (let i = 0; i < d.length; i++) d[i] = 255 - d[i];      // (outside shows: what it hides)
-        post({ mask: key, l: m.l, t: m.t, w: m.w, h: m.h, data: d.buffer }, [d.buffer]);
+        post({ mask: key, l: m.l, t: m.t, w: m.w, h: m.h, dw: m.dw, dh: m.dh, data: d.buffer }, [d.buffer]);
       };
       const png = async p => { const c = new OffscreenCanvas(p.w, p.h); c.getContext('2d').putImageData(new ImageData(p.rgba, p.w, p.h), 0, 0); return c.convertToBlob({ type: 'image/png' }); };
       const jobs = [...plan.items.map((it, i) => ({ it, i })), ...plan.groups.map((it, i) => ({ it, g: i }))];
       for (let j = k; j < jobs.length; j += n) {
         const { it, i, g } = jobs[j];
         try {
-          if (it.L && it.mask && it.mask.any) await mask(it.L, g === undefined ? 'i' + i : 'g' + g);
+          const key = g === undefined ? 'i' + i : 'g' + g;
+          if (it.L && it.mask && it.mask.any) await mask(it.L, key, it.mask.painted).catch(err => post({ maskFail: key, says: String(err && err.message || err) }));
           if (it.draw === 'stored' || it.draw === 'composite') {
-            const p = it.draw === 'stored' ? await doc.pixels(it.L) : { l: 0, t: 0, scale: 1, ...(await doc.composite(16384)) };
+            const p = it.draw === 'stored' ? await doc.pixels(it.L) : { l: 0, t: 0, ...(await doc.composite(16384)) };
             if (p) { const b = await png(p); post({ i, blob: b, pw: p.w, ph: p.h, scale: p.scale > 1 ? p.scale : 0 }); } else post({ i, blob: null });
           } else if (it.draw) {
             const p = it.draw.shape ? await G.TGPsdDraw.shape(it.draw.shape, doc) : await G.TGPsdDraw.fill(it.draw.fill, it.draw.rect, doc);
@@ -85,18 +89,21 @@ async function psdImport(file, { place = false, at = null } = {}) {
   const t0 = Date.now(), base = t0.toString(36) + (psdSeq++).toString(36), name = file.name.replace(/\.(psd|psb)$/i, '').slice(0, 40), keys = [], opens = projectOpens;
   const job = PSD_JOB = { name: file.name, cancel: null, keys, stop: null }, put = (id, rec) => { keys.push(id); return mediaPut(id, { ...rec, from: 'psd', t: t0 }); };
   let plan = null, doc = null, steps = 0, of = 1, left = 0, ws = null, kept = Promise.resolve();
-  const pics = [], masks = new Map(), fails = [];
+  const pics = [], masks = new Map(), fails = [], lost = new Map();
+  let committed = false;
+  const alive = () => { if (job.cancelled) throw Object.assign(new Error('cancelled'), { cancelled: true }); if (projectOpens !== opens) throw new Error('another project was opened meanwhile'); };
   psdCard(0);
   try {
     await new Promise((res, rej) => {
-      job.cancel = () => rej(Object.assign(new Error('cancelled'), { cancelled: true }));
+      job.cancel = () => { job.cancelled = true; rej(Object.assign(new Error('cancelled'), { cancelled: true })); };
       left = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1, Math.ceil(file.size / 4e6)));
       const keep = f => { kept = kept.then(f); kept.catch(rej); };
       ws = psdWorkers(file, { z: Z100, place, at: place ? at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z] : null, name, base }, left, m => {
         if (PSD_JOB !== job) return;
         if (m.error) return rej(new Error(m.error));
         if (m.plan) { plan = m.plan; doc = m.doc; }
-        else if (m.mask) { const id = 'p' + base + m.mask; masks.set(m.mask, { id, l: m.l, t: m.t, w: m.w, h: m.h }); const data = new Uint8Array(m.data); SELMAP.set(id, { w: m.w, h: m.h, data: new Uint8ClampedArray(m.data) }); keep(() => put('sel:' + id, { w: m.w, h: m.h, data })); }
+        else if (m.mask) { const id = 'p' + base + m.mask; masks.set(m.mask, { id, l: m.l, t: m.t, w: m.dw, h: m.dh }); const data = new Uint8Array(m.data); SELMAP.set(id, { w: m.w, h: m.h, data: new Uint8ClampedArray(m.data) }); keep(() => put('sel:' + id, { w: m.w, h: m.h, data })); }
+        else if (m.maskFail) lost.set(m.maskFail, m.says);
         else if (m.fail) fails.push(m);
         else if (m.blob) { const id = 'm' + base + m.i.toString(36); pics[m.i] = { id, pw: m.pw, ph: m.ph, at: m.at, scale: m.scale }; keep(() => put(id, { blob: new File([m.blob], 'layer.png', { type: 'image/png' }), name: 'layer.png', kind: 'image' })); }
         if (m.step) { steps += m.step; of = m.of; psdCard(steps / of * 0.95); }
@@ -105,12 +112,14 @@ async function psdImport(file, { place = false, at = null } = {}) {
       job.stop = ws.stop;
     });
     await kept;
+    alive();
     // the files of smart objects: copied as they are, one each
     const srcOf = new Map();
-    for (const id in doc.links) { const s = doc.links[id], key = 's' + base + srcOf.size.toString(36); await put(key, { blob: new File([file.slice(s.at, s.at + s.size)], s.name || 'smart object', { type: psdType(s) }), name: String(s.name || 'smart object').slice(0, 40), kind: 'file' }); srcOf.set(id, { key, name: s.name, type: s.type }); }
-    if (projectOpens !== opens) throw new Error('another project was opened meanwhile');
+    for (const id in doc.links) { const s = doc.links[id], key = 's' + base + srcOf.size.toString(36); await put(key, { blob: new File([file.slice(s.at, s.at + s.size)], s.name || 'smart object', { type: psdType(s) }), name: String(s.name || 'smart object').slice(0, 40), kind: 'file' }); srcOf.set(id, { key, name: s.name, type: s.type }); alive(); }
+    alive();
     const report = plan.report.slice(), raw = [];
     for (const m of fails) report.push({ layer: m.g === undefined ? (plan.items[m.i] || {}).out?.name : (plan.groups[m.g] || {}).name, says: 'its pixels could not be read (' + m.fail.replace(/^PSD: /, '') + ')' });
+    for (const [k, why] of lost) report.push({ layer: k[0] === 'g' ? (plan.groups[+k.slice(1)] || {}).name : (plan.items[+k.slice(1)] || {}).out?.name, says: 'its mask could not be read (' + why.replace(/^PSD: /, '') + ')' });
     let live = 0, stored = 0;
     for (let i = 0; i < plan.items.length; i++) {
       const it = plan.items[i], out = it.out, p = pics[i];
@@ -130,17 +139,25 @@ async function psdImport(file, { place = false, at = null } = {}) {
         out.psd = { type: data.type, id, media: p.id };
         live++;
       }
-      const um = psdMask(it.mask, masks.get('i' + i), out, doc);
+      const um = lost.has('i' + i) ? null : psdMask(it.mask, masks.get('i' + i), out, doc);
       if (um) out.userMask = um;
       raw.push(out);
     }
     const groups = plan.groups.map((g, i) => {
       const o = { id: g.id, name: g.name, visible: g.visible, opacity: g.opacity, open: g.open, ...(g.parent ? { parent: g.parent } : {}), ...(g.blend ? { blend: g.blend } : {}) };
-      const um = g.cut ? { on: true, density: 1, feather: 0, base: 'reveal', ops: [{ k: 'a', v: 1, o: 1, only: true, p: [g.cut[0], g.cut[1], g.cut[0] + g.cut[2], g.cut[1], g.cut[0] + g.cut[2], g.cut[1] + g.cut[3], g.cut[0], g.cut[1] + g.cut[3]] }] } : psdMask(g.mask, masks.get('g' + i), null, doc);
+      const um = g.cut ? { on: true, density: 1, feather: 0, base: 'reveal', ops: [{ k: 'a', v: 1, o: 1, only: true, p: [g.cut[0], g.cut[1], g.cut[0] + g.cut[2], g.cut[1], g.cut[0] + g.cut[2], g.cut[1] + g.cut[3], g.cut[0], g.cut[1] + g.cut[3]] }] } : lost.has('g' + i) ? null : psdMask(g.mask, masks.get('g' + i), null, doc);
       if (um) o.userMask = um;
       return o;
     });
     const clean = cleanDesign({ layers: raw, groups, boards: plan.boards, guides: plan.guides, active: null });
+    // what is in hand is finished first: a step of its own undo would take this one's place
+    for (let n = 0; psdBusy(); n++) { if (!n) psdCard(0.97, 'Finish what you are doing to see it'); await new Promise(r => setTimeout(r, 150)); alive(); }
+    commitText(); finishPen();
+    if (F3D) f3dLeave();
+    if (LM) lmEnd();
+    if (!designing()) setMode('design');
+    alive();
+    committed = true;      // (from here on nothing that was stored is deleted: the design shows it)
     checkpoint();
     if (place) {
       const spare = raw.some(l => l.kind === 'ink' && !l.adjust) ? null : clean.layers[clean.layers.length - 1];      // (cleanDesign keeps a drawing layer to draw on: this design has one)
@@ -164,6 +181,8 @@ async function psdImport(file, { place = false, at = null } = {}) {
     toast(`${place ? 'Placed' : 'Opened'} “${file.name}”: ${raw.length} layers${notes ? `, ${notes} note${notes === 1 ? '' : 's'} (Help › Photoshop file report)` : ''}`, 7000);
     return PSD_REPORT;
   } catch (err) {
+    if (job.stop) job.stop();
+    if (committed) { toast(`“${file.name}” was opened, but not all of it could be shown: ${String(err && err.message || err)}`, 8000); console.warn('psd import', err); return null; }
     await kept.catch(() => {});
     for (const m of masks.values()) SELMAP.delete(m.id);
     for (const k of keys) await mediaStore('readwrite', s => s.delete(k)).catch(() => {});
@@ -186,9 +205,11 @@ function psdMask(m, px, out, doc) {
   }
   return um.ops.length || um.base === 'hide' || m.all ? um : null;
 }
+// something with an undo step of its own is in hand: a window, a drag, a retouch, a selection or a transform step
+const psdBusy = () => !!(fxWin || drag || RT || SEL || ERASE || SURF || PSM || PCR || PST || MT || document.querySelector('dialog[open]'));
 /* ----- the card while one is read ----- */
 let psdCardEl = null;
-function psdCard(f) {
+function psdCard(f, says) {
   if (f === null) { if (psdCardEl) psdCardEl.remove(); psdCardEl = null; return; }
   if (!psdCardEl) {
     psdCardEl = document.createElement('div');
@@ -198,6 +219,7 @@ function psdCard(f) {
     psdCardEl.querySelector('.pc-x').onclick = () => { if (PSD_JOB && PSD_JOB.cancel) PSD_JOB.cancel(); };
     document.body.append(psdCardEl);
   }
+  if (says) psdCardEl.querySelector('.pc-name').textContent = says;
   psdCardEl.querySelector('i').style.width = Math.round(f * 100) + '%';
 }
 // what came in differently, and why
@@ -243,7 +265,7 @@ async function psdLiveOf(id) {
 }
 // after an open: what a project carries (asked by mediaImport)
 async function psdImportLive(live) {
-  for (const id in live) if (LAYER_ID.test(id) && isObj(live[id])) { await mediaPut('psd:' + id, { json: JSON.stringify(live[id]), from: 'psd', t: Date.now() }); PSD_LIVE.delete(id); }
+  for (const id in live) if (LAYER_ID.test(id) && isObj(live[id]) && isObj(live[id].data)) { await mediaPut('psd:' + id, { json: JSON.stringify(live[id]), from: 'psd', t: Date.now() }); PSD_LIVE.delete(id); }
 }
 
 /* ----- Make editable ----- */
@@ -263,6 +285,8 @@ function psdTextNo(t) {
   if (r.script || r.baseline || Math.abs(r.sx - 1) > 0.001 || Math.abs(r.sy - 1) > 0.001) return 'its letters are stretched or shifted';
   if (Math.abs(t.m[1]) > 1e-4 || Math.abs(t.m[2]) > 1e-4) return 'it is turned';
   if (!psdFont(r.font)) return `its font “${r.font}” is not installed`;
+  const P = t.paragraphs || [];
+  if (P.some(p => p.align !== P[0].align || p.first !== P[0].first || p.start !== P[0].start || p.end !== P[0].end || p.before !== P[0].before || p.after !== P[0].after)) return 'its paragraphs are set differently';
   return '';
 }
 async function psdEdit(l, ask = true) {
@@ -270,9 +294,9 @@ async function psdEdit(l, ask = true) {
   const v = await psdLiveOf(l.psd.id);
   if (!v) { toast('What Photoshop knew about this layer is not in this browser any more'); return false; }
   if (v.type !== 'text') { toast(v.type === 'smart' ? 'Smart objects cannot be edited here yet: this is its picture' : 'Photoshop shapes cannot be edited here yet: this is its picture'); return false; }
-  const t = v.data, no = psdTextNo(t);
+  const t = v.data, no = !isObj(t) || !Array.isArray(t.runs) || !Array.isArray(t.m) ? 'what Photoshop knew about it cannot be read' : l.w && l.h && v.w && v.h && Math.abs((l.w / v.w) / (l.h / v.h) - 1) > 0.01 ? 'it was stretched' : psdTextNo(t);
   if (no) { toast(`This text stays a picture for now: ${no}`, 5000); return false; }
-  const r = t.runs[0], changes = [r.bold && 'faux bold', r.italic && 'faux italic', r.underline && 'the underline', r.strike && 'the strikethrough', r.caps === 'small' && 'small capitals', r.stroke && 'its outline', r.kern && 'hand kerning'].filter(Boolean);
+  const r = t.runs[0], changes = [r.bold && 'faux bold', r.italic && 'faux italic', r.underline && 'the underline', r.strike && 'the strikethrough', r.caps === 'small' && 'small capitals', r.stroke && 'its outline', r.kern && 'hand kerning', (l.flipX || l.flipY) && 'its flip', (l.warp || l.mesh) && 'its distortion', l.mask && 'its picture mask', t.paragraphs[0] && (t.paragraphs[0].first || t.paragraphs[0].start || t.paragraphs[0].end) && 'the indents'].filter(Boolean);
   if (ask && changes.length && !await askDialog({ text: `Make this text editable? ${changes.join(', ').replace(/^./, c => c.toUpperCase())} will be lost.`, yes: 'Make editable', no: 'Keep the picture', focus: 'yes' })) return false;
   if (!font.design.layers.includes(l) || !psdLive(l)) return false;
   const F = psdFont(r.font), k = t.m[3], sx = l.w / v.w, size = r.size * k / Z100 * sx, words = r.caps === 'all' ? t.text.toUpperCase() : t.text, par = t.paragraphs[0] || { align: 'left' };
@@ -288,6 +312,8 @@ async function psdEdit(l, ask = true) {
   const lay = textLayout(nl), ln = lay.lines && lay.lines[0], lh = (ln && ln.lh) || lay.lh || size, base = (lay.top || 0) + ((ln && ln.y) || 0) + (lh - size) / 2 + size * 0.8;
   if (t.box) { nl.x = ox + t.box[0] * t.m[0] / Z100 * sx; nl.y = oy + t.box[1] * k / Z100 * sx; }
   else { nl.x = ox - (par.align === 'center' ? lay.w / 2 : par.align === 'right' ? lay.w : 0); nl.y = oy - base; }
+  // (turned about the middle of its own box, not of the picture's: moved so the letters stay where they are)
+  if (tfOn(nl)) { const m = tfMat(nl), a = tfCentre(l), b = tfCentre(nl), dx = b[0] - a[0], dy = b[1] - a[1]; nl.x += m[0] * dx + m[2] * dy - dx; nl.y += m[1] * dx + m[3] * dy - dy; }
   checkpoint();
   const i = font.design.layers.indexOf(l);
   lmCarry(l, nl);
@@ -310,7 +336,11 @@ function psdDouble(p) {
 /* ---------------- what imports leave behind ---------------- */
 // records marked by an import, older than a week, that nothing names: not the project (or its autosave), not a snapshot.
 // Only ever marked ones. -> how many were deleted
+// (another window of this browser may have a design open that is saved nowhere yet: its own lock says so)
+if (navigator.locks) navigator.locks.request('typegen-window', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {});
+const psdAlone = async () => { try { return navigator.locks ? (await navigator.locks.query()).held.filter(k => k.name === 'typegen-window').length <= 1 : false; } catch (e) { return false; } };
 async function psdCleanup(days = 7) {
+  if (!await psdAlone()) return 0;
   const named = [serialize(), localStorage.getItem(LS_KEY) || ''];
   for (const s of await essSnapList().catch(() => [null])) { if (!s) return 0; named.push(typeof s.data === 'string' ? s.data : ''); }      // (snapshots not readable: nothing is deleted)
   if (layerClip) named.push(layerClip.layer);

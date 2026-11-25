@@ -175,7 +175,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `shape` | app-shapes.js:13 |
 | `wild` | app-wild.js:16 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:276, `blend` app.js:277, `clip` app.js:278, `flipX` app.js:279, `flipY` app.js:280, `rot, skx, sky` app.js:281, `warp` app.js:282, `mesh` app.js:283, `fx` app.js:285, `fill` app.js:291, `bg` app.js:292, `adj` app.js:295, `material` app.js:298, `growth` app.js:307, `mask` app.js:308, `relight` app.js:309, `lightFrom` app.js:317, `occlude` app.js:318, `plane` app.js:319, `behind` app.js:325, `depthOff` app.js:326, `seeThru` app.js:327, `wildLook` app.js:328, `wildParts` app.js:329, `userMask` app.js:330, `adjust` app.js:332, `group` app.js:333, `gHid` app.js:334, `pin` app.js:335, `psd` app-psd.js:16, `psBlend` app-psd.js:18.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:276, `blend` app.js:277, `clip` app.js:278, `flipX` app.js:279, `flipY` app.js:280, `rot, skx, sky` app.js:281, `warp` app.js:282, `mesh` app.js:283, `fx` app.js:285, `fill` app.js:291, `bg` app.js:292, `adj` app.js:295, `material` app.js:298, `growth` app.js:307, `mask` app.js:308, `relight` app.js:309, `lightFrom` app.js:317, `occlude` app.js:318, `plane` app.js:319, `behind` app.js:325, `depthOff` app.js:326, `seeThru` app.js:327, `wildLook` app.js:328, `wildParts` app.js:329, `userMask` app.js:330, `adjust` app.js:332, `group` app.js:333, `gHid` app.js:334, `pin` app.js:335, `psd` app-psd.js:16, `psBlend` app-psd.js:19.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -351,7 +351,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-colours.js:134 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:140 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:149 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
-| `_depthView` | app-media.js:384 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
+| `_depthView` | app-media.js:385 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
 | `Enter` | app-vision.js:456 | `if (k === 'Enter') selEnd('mask');` |
 | `Escape` | app-vision.js:457 | `else if (k === 'Escape') selEnd(null);` |
 | `Backspace` `Delete` | app-vision.js:458 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |

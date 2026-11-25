@@ -1472,10 +1472,15 @@
       const keys1 = (await dbKeys()).sort().join(), state = T.serialize();
       for (const [b, want] of [[A.slice(0, 900), /could not be opened/], [new TextEncoder().encode('hello'), /not a Photoshop file/], [A.slice(0, A.length - 60000 > 0 ? A.length - 60000 : 1500), /could not|not complete|shows/]]) { const r = await psdImport(new File([b], 'bad.psd')); if (r) { undo(); continue; } need(want.test(said()), 'a broken file said: ' + said()); }
       { const job = psdImport(fileA()), J = PSD_JOB; let n = 0; need(J, 'no import in hand'); J.keys.push = function (k) { Array.prototype.push.call(this, k); if (++n === 3) J.cancel(); }; need(await job === null && /not opened/.test(said()), 'cancel: ' + said()); }
+      { const put0 = mediaPut; let J = null; mediaPut = async (id, rec) => { const r = await put0(id, rec); if (String(id).startsWith('psd:') || rec.kind === 'file') { J = PSD_JOB; if (J) J.cancel(); } return r; }; try { need(await psdImport(fileA()) === null && J && /not opened/.test(said()), 'cancel near the end: ' + said()); } finally { mediaPut = put0; } }
       await wait(50);
       need(T.serialize() === state, 'a cancelled or broken import changed the design');
       { const now = (await dbKeys()).sort().join(); need(now === keys1, 'a cancelled import left records: ' + now.length + ' / ' + keys1.length); }
       need(!document.getElementById('psdCard'), 'the progress card stayed');
+      // no room: it fails, says so and leaves nothing
+      { const put0 = mediaPut; let n = 0; mediaPut = (id, rec) => (++n > 3 ? Promise.reject(Object.assign(new Error('full'), { name: 'QuotaExceededError' })) : put0(id, rec)); try { need(await psdImport(fileA()) === null && /not enough room/.test(said()), 'no room: ' + said()); } finally { mediaPut = put0; } need((await dbKeys()).sort().join() === keys1 && T.serialize() === state, 'no room: something stayed'); }
+      // Layer Style open as it ends: it waits, then is one undo step of its own
+      { T.design.layers[0].visible = true; const l = T.design.layers.find(x => x.kind === 'ink'); selectLayer(l.id); openFx({ kind: 'layer', layer: l }); need(fxWin, 'no Layer Style window'); const n = hist.length, job = psdImport(fileA()); await until(() => /Finish what/.test(document.querySelector('#psdCard .pc-name')?.textContent || ''), 15000, 'it did not wait for the window'); need(!L('Smart'), 'it came in under an open window'); closeFx(false); need(await job && L('Smart'), 'not opened after the window'); undo(); need(!L('Smart') && T.design.layers.some(x => x.id === l.id), 'undo after the window'); redo(); undo(); }
       // the cleanup: only marked, old and unnamed ones
       await mediaStore('readwrite', s => s.clear());
       const old = Date.now() - 8 * 864e5, put = (k, o) => mediaPut(k, { blob: new Blob(['x']), ...o });

@@ -111,7 +111,7 @@ function adjCurve(l) {
   c.width = c.height = S * d; c.setAttribute('aria-label', 'Curve');
   const pts = () => layerById(l.id).adjust.ch[adjUi.ch], col = { rgb: '#fff', r: '#ff6b6b', g: '#5bd67a', b: '#6ba8ff' }[adjUi.ch];
   const paint = () => {
-    const g = c.getContext('2d'), P = pts(), f = TGAdjust.curveFn(P), X = v => v / 255 * S, Y = v => S - v / 255 * S;
+    const g = c.getContext('2d'), P = pts(), f = TGAdjust.curveFn(P, (layerById(l.id) || l).adjust.spline === 'natural'), X = v => v / 255 * S, Y = v => S - v / 255 * S;
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.beginPath();
     for (let i = 1; i < 4; i++) { g.moveTo(i * S / 4, 0); g.lineTo(i * S / 4, S); g.moveTo(0, i * S / 4); g.lineTo(S, i * S / 4); }

@@ -618,17 +618,28 @@ function TGPsdFactory() {
       return { l: L.l, t: L.t, w: W, h: H, scale: f, rgba: toRgba(doc.mode, doc.prof, P, W * H, a) };
     };
     // the layer's own mask (with a vector mask beside it, the painted one)
-    doc.maskPixels = async L => {
+    // (painted: only what was painted, for a layer whose vector mask is in its pixels already. Beside a vector mask Photoshop
+    // keeps both: -3 what was painted, -2 the two together)
+    doc.maskPixels = async (L, o = {}) => {
       const M = L.mask;
       if (!M) return null;
-      const real = L.channels.find(k => k.id === -3), k = real && M.real ? real : L.channels.find(x => x.id === -2);
+      const real = o.painted && M.real ? L.channels.find(k => k.id === -3) : null, k = real || L.channels.find(x => x.id === -2);
       if (!k) return null;
-      const R = real && M.real ? M.real : M, w = R.r - R.l, h = R.b - R.t, out = { l: R.l, t: R.t, w: Math.max(0, w), h: Math.max(0, h), outside: R.outside, data: new Uint8Array(0) };
-      if (w > 0 && h > 0) { if (w > 300000 || h > 300000 || w * h > 1e9) throw bad('a mask with a size that makes no sense'); out.data = await plane(src, doc.psb, doc.depth, k.at, k.size, w, h, 1, false); }
+      const R = real ? M.real : M, w = R.r - R.l, h = R.b - R.t, out = { l: R.l, t: R.t, w: Math.max(0, w), h: Math.max(0, h), dw: Math.max(0, w), dh: Math.max(0, h), outside: R.outside, data: new Uint8Array(0) };
+      if (w > 0 && h > 0) {
+        if (w > 300000 || h > 300000) throw bad('a mask with a size that makes no sense');
+        let f = 1;
+        while (w / f > (o.side || 16384) || h / f > (o.side || 16384) || (w / f) * (h / f) > (o.max || 64e6)) f++;
+        out.data = await plane(src, doc.psb, doc.depth, k.at, k.size, w, h, f, false);
+        out.w = Math.ceil(w / f); out.h = Math.ceil(h / f);
+      }
       return out;
     };
-    doc.composite = async (side = 1024) => {
-      const { w, h, depth, psb } = doc, bpp = depth / 8, row = w * bpp, f = Math.max(1, Math.ceil(Math.max(w, h) / side)), W = Math.ceil(w / f), H = Math.ceil(h / f);      // (by a whole factor: every point an even average)
+    doc.composite = async (side = 1024, max = 100e6) => {
+      const { w, h, depth, psb } = doc, bpp = depth / 8, row = w * bpp;
+      let f = Math.max(1, Math.ceil(Math.max(w, h) / side));
+      while ((w / f) * (h / f) > max) f++;
+      const W = Math.ceil(w / f), H = Math.ceil(h / f);      // (by a whole factor: every point an even average)
       const c = new Cursor(src, doc.compositeAt);
       await c.fill(2, 'the merged picture');
       const comp = c.u16(), sums = [], X = new Int32Array(w);
@@ -638,7 +649,9 @@ function TGPsdFactory() {
       if (comp === 1) { const n = h * doc.channels, kb = psb ? 4 : 2; const u = await src.read(at, n * kb); if (u.length < n * kb) throw bad('the merged picture is not complete'); const v = view(u); counts = new Uint32Array(n); for (let i = 0; i < n; i++) counts[i] = psb ? v.getUint32(i * 4) : v.getUint16(i * 2); at += n * kb; }
       // (the colour is already laid on white where the document is see-through)
       for (let p = 0; p < nc; p++) {
-        const S = new Float64Array(W * H), N = new Float64Array(W * H);
+        const out = new Uint8Array(W * H), S = new Float64Array(W), N = new Float64Array(W);
+        let Y = 0;
+        const flush = () => { for (let x = 0, a = Y * W; x < W; x++) { out[a + x] = Math.round(S[x] / (N[x] || 1)); S[x] = N[x] = 0; } };
         for (let y0 = 0; y0 < h; y0 += 64) {
           const rows = Math.min(64, h - y0);
           let raw;
@@ -649,11 +662,17 @@ function TGPsdFactory() {
             raw = unpack(u, cs, 0, row, new Uint8Array(rows * row)); at += n;
           }
           const v8 = to8(raw, w, rows, depth, 1, true);
-          for (let y = 0; y < rows; y++) { const Y = Math.floor((y0 + y) / f) * W, a = y * w; for (let x = 0; x < w; x++) { const q = Y + X[x]; S[q] += v8[a + x]; N[q]++; } }
+          if (f === 1) { out.set(v8.subarray(0, w * rows), y0 * w); continue; }
+          for (let y = 0; y < rows; y++) {
+            const q = Math.floor((y0 + y) / f), a = y * w;
+            if (q !== Y) { flush(); Y = q; }
+            for (let x = 0; x < w; x++) { S[X[x]] += v8[a + x]; N[X[x]]++; }
+          }
         }
-        sums.push(Uint8Array.from(S, (s, i) => Math.round(s / (N[i] || 1))));
+        if (f > 1) flush();
+        sums.push(out);
       }
-      return { w: W, h: H, rgba: toRgba(doc.mode, doc.prof, sums, W * H, null) };
+      return { w: W, h: H, scale: f, rgba: toRgba(doc.mode, doc.prof, sums, W * H, null) };
     };
     doc.linkBytes = async id => { const k = doc.links.get(id); if (!k || k.outside) return null; if (k.at + k.size > src.size) throw bad('an embedded file is not complete', k.at); return src.read(k.at, k.size); };
     doc.pattern = async id => {
@@ -756,7 +775,7 @@ function TGPsdFactory() {
       const isMap = u[0] === 1, ch = [], bits = v.getUint32(3);
       let p = 7;
       const points = () => { need(u, p + 2); const n = v.getUint16(p); p += 2; need(u, p + n * 4); const out = []; for (let i = 0; i < n; i++, p += 4) out.push([v.getUint16(p + 2), v.getUint16(p)]); return out; };
-      const map = () => { need(u, p + 256); const out = []; for (let i = 0; i < 256; i += 17) out.push([i, u[p + i]]); p += 256; return out; };
+      const map = () => { need(u, p + 256); const out = []; for (let i = 0; i < 256; i += 15) out.push([i, u[p + i]]); p += 256; return out; };
       const extra = latin(u, 0, u.length).indexOf('Crv ');
       for (let i = 0; i < 32 && bits; i++) if (bits >>> i & 1) { ch[i] = isMap ? map() : points(); if (p >= u.length) break; }
       if (extra > 0 && extra + 10 <= u.length) {      // (newer files repeat them here, by channel)

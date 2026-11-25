@@ -77,7 +77,7 @@ function TGPsdMapFactory() {
     if (a.type === 'curves') {
       const ch = {};
       a.ch.slice(0, 4).forEach((pts, i) => { ch[NAMES[i]] = cmyk && i ? pts.map(([x, y]) => [255 - x, 255 - y]).reverse() : pts; });
-      return { type: 'curves', ch };
+      return { type: 'curves', spline: 'natural', ch };
     }
     if (a.type === 'hue') { if (a.ranges) says('Hue/Saturation’s changes to single colours are left out'); return { type: 'hueSaturation', hue: a.hue > 180 ? a.hue - 360 : a.hue, saturation: a.saturation, lightness: a.lightness, colorize: a.colorize }; }
     if (a.type === 'brightness') { if (a.legacy && (a.brightness || a.contrast)) says('Brightness/Contrast set to “Use Legacy” is approximate'); return { type: 'brightnessContrast', brightness: a.brightness, contrast: Math.max(-50, a.contrast) }; }
@@ -89,7 +89,7 @@ function TGPsdMapFactory() {
     if (a.type === 'balance') { const o = { type: 'colorBalance', preserveLuminosity: a.preserve }; [['sh', a.shadows], ['mi', a.midtones], ['hi', a.highlights]].forEach(([p, v]) => ['C', 'M', 'Y'].forEach((c, i) => { o[p + c] = v[i]; })); return o; }
     if (a.type === 'blackwhite') return { type: 'blackAndWhite', red: a.red, yellow: a.yellow, green: a.green, cyan: a.cyan, blue: a.blue, magenta: a.magenta, useTint: !!a.tint, ...(a.tint ? { tint: hex(a.tint) } : {}) };
     if (a.type === 'mixer') { const o = { type: 'channelMixer', monochrome: a.mono }; ['r', 'g', 'b'].forEach((c, i) => ['r', 'g', 'b'].forEach((s, j) => { o[c + s] = a.rows[i][j]; o[c + 'k'] = a.rows[i][4]; })); return o; }
-    if (a.type === 'selective') { const o = { type: 'selectiveColor', relative: a.relative }; ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas', 'whites', 'neutrals', 'blacks'].forEach((c, i) => ['C', 'M', 'Y', 'K'].forEach((k, j) => { o[c + k] = a.rows[i][j]; })); return o; }
+    if (a.type === 'selective') { const o = { type: 'selectiveColor', absolute: !a.relative }; ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas', 'whites', 'neutrals', 'blacks'].forEach((c, i) => ['C', 'M', 'Y', 'K'].forEach((k, j) => { o[c + k] = a.rows[i][j]; })); return o; }
     return null;
   }
 
@@ -113,11 +113,11 @@ function TGPsdMapFactory() {
     const maskOf = (L, frame, says) => {
       const M = L.mask;
       if (!M) return null;
-      const real = M.real && L.channels.some(k => k.id === -3) ? M.real : M, w = real.r - real.l, h = real.b - real.t, any = w > 0 && h > 0;
-      if (!any && real.outside) return null;
-      // (a shape’s own outline rendered as a mask: its pixels have it already)
-      if (M.fromVector && !M.real && (L.tags.vmsk || L.tags.vsms) && (L.tags.vscg || L.tags.SoCo || L.tags.GdFl || L.tags.PtFl)) return null;
-      return { outside: real.outside, off: !!(M.off || (M.real && M.real.off)), density: r4(M.density / 255), feather: u(M.feather || 0), any };
+      // (a shape’s own outline is in its pixels already: only what was painted is a mask)
+      const shape = !!((L.tags.vmsk || L.tags.vsms) && (L.tags.vscg || L.tags.SoCo || L.tags.GdFl || L.tags.PtFl)), painted = shape && !!M.real && L.channels.some(k => k.id === -3), R = painted ? M.real : M, any = R.r > R.l && R.b > R.t;
+      if (!any && R.outside) return null;
+      if (M.fromVector && !M.real && shape) return null;
+      return { outside: R.outside, off: !!R.off, density: r4(M.density / 255), feather: Math.min(1000, Math.round(M.feather || 0)), any, painted };
     };
     const rectOf = (n, ctx) => (ctx.rect || [0, 0, doc.w, doc.h]);
     async function one(n, ctx) {

@@ -33,12 +33,18 @@ test('blend modes: Photoshop\'s names, dodge and burn the right way round, the n
   assert.ok(p.report.some(r => r.layer === 'd' && /Linear Burn is drawn as multiply/.test(r.says)));
 });
 
+test('masks: the painted and the vector one together; only the painted one of a shape', async () => {
+  const M = { l: 0, t: 0, w: 4, h: 2, px: () => 7, outside: 0, real: { l: 1, t: 1, w: 2, h: 2, px: () => 9, outside: 255 } }, vm = Buffer.alloc(12);
+  const p = await plan({ layers: [L('photo', { mask: M }), L('shape', { mask: M, tags: { vmsk: vm, SoCo: cat(u32(16), desc({ 'Clr ': rgb(1, 2, 3) })) } })] });
+  assert.deepStrictEqual([by(p, 'photo').mask.painted, by(p, 'photo').mask.outside, by(p, 'shape').mask.painted, by(p, 'shape').mask.outside], [false, 0, true, 255]);
+});
+
 test('groups: nested, pass through, hidden with what is in them, masks', async () => {
   const M = { l: 0, t: 0, w: 30, h: 15, px: () => 200, outside: 0, density: 102, feather: 15 };
   const p = await plan({ layers: [{ name: '</1>', start: true }, L('in', {}), { name: '</2>', start: true }, L('deep', { hidden: true }), L('deep2'), { name: 'Two', group: { blend: 'scrn', open: false }, opacity: 128 }, { name: 'One', group: {}, hidden: true, mask: M }, L('top')] });
   const [g1, g2] = [p.groups.find(g => g.name === 'One'), p.groups.find(g => g.name === 'Two')];
   assert.deepStrictEqual([g1.blend, g1.visible, g1.parent, g2.blend, g2.parent, g2.open, g2.opacity], [undefined, false, undefined, 'screen', g1.id, false, 0.502]);
-  assert.deepStrictEqual([g1.mask.outside, g1.mask.density, g1.mask.feather, g1.mask.any], [0, 0.4, 0.5, true]);
+  assert.deepStrictEqual([g1.mask.outside, g1.mask.density, g1.mask.feather, g1.mask.any], [0, 0.4, 15, true]);
   assert.deepStrictEqual(['in', 'deep', 'deep2', 'top'].map(n => [by(p, n).out.group, by(p, n).out.visible, !!by(p, n).out.gHid]), [[g1.id, false, true], [g2.id, false, false], [g2.id, false, true], [undefined, true, false]]);
   assert.ok(p.groups.indexOf(g1) < p.groups.indexOf(g2));
   assert.deepStrictEqual(p.items.map(i => i.out.name), ['in', 'deep', 'deep2', 'top']);
@@ -97,7 +103,8 @@ test('every adjustment psd.js reads is one TGAdjust takes, with the same numbers
   const m = go({ type: 'mixer', mono: false, rows: [[90, 5, 5, 0, 2], [0, 100, 0, 0, 0], [0, 0, 100, 0, 0], [0, 0, 0, 0, 0]] });
   assert.deepStrictEqual([m.rr, m.rg, m.rk, m.gg], [90, 5, 2, 100]);
   const s = go({ type: 'selective', relative: true, rows: Array.from({ length: 9 }, (_, i) => [i, 0, 0, -i]) });
-  assert.deepStrictEqual([s.redsC, s.blacksK], [0, -8]);
+  assert.deepStrictEqual([s.redsC, s.blacksK, s.absolute, go({ type: 'selective', relative: false, rows: Array.from({ length: 9 }, () => [0, 0, 0, 0]) }).absolute], [0, -8, false, true]);
+  assert.strictEqual(go({ type: 'curves', ch: [[[0, 0], [255, 255]]] }).spline, 'natural');
   const bw = go({ type: 'blackwhite', red: 10, yellow: 20, green: 30, cyan: 40, blue: 50, magenta: 60, tint: [1, 2, 3] });
   assert.deepStrictEqual([bw.red, bw.magenta, bw.useTint, bw.tint], [10, 60, true, '#010203']);
   const k = TGPsdMap.adjust({ type: 'curves', ch: [[[0, 0], [255, 255]], [[0, 0], [100, 120], [255, 255]]] }, 'CMYK', t => said.push(t));

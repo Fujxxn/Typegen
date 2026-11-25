@@ -1,7 +1,7 @@
 // Small PSD files for tests, written from the published file format. require('./make-psd.js')(spec) -> Buffer
 // spec: { w, h, mode: 3 RGB | 4 CMYK | 1 Gray, depth: 8 | 16 | 32, psb, icc, ppi, guides: [[axis, px]], light: [angle, altitude], noComposite, composite: rgba | planes,
 //   layers (bottom first): [{ name, l, t, w, h, px: (x, y) => [r, g, b, a 0-255] | null, comp: 0 raw | 1 RLE | 2 zip | 3 zip with prediction, blend, opacity, fill, clip, hidden,
-//   mask: { l, t, w, h, px: (x, y) => 0-255, outside: 0 | 255, off, density, feather }, tags: { key: Buffer }, start: true (group's closing record), group: { open, blend }, protect, label }] }
+//   mask: { l, t, w, h, px: (x, y) => 0-255, outside: 0 | 255, off, density, feather, real: { the painted one: l t w h px outside } }, tags: { key: Buffer }, start: true (group's closing record), group: { open, blend }, protect, label }] }
 // Also: .desc(obj) a descriptor's bytes, .u(...) number helpers, used by the tests for tags.
 'use strict';
 const zlib = require('zlib');
@@ -120,7 +120,9 @@ function makePsd(spec) {
       chans.push([-2, plane(mv, M.w, M.h, depth, comp, psb)]);
       const par = M.density !== undefined || M.feather !== undefined;
       const extra = par ? cat(u8((M.density !== undefined ? 1 : 0) | (M.feather !== undefined ? 2 : 0)), M.density !== undefined && u8(M.density), M.feather !== undefined && f64(M.feather)) : Buffer.alloc(2);
-      const body = pad(cat(i32(M.t), i32(M.l), i32(M.t + M.h), i32(M.l + M.w), u8(M.outside), u8((M.off ? 2 : 0) | (par ? 16 : 0)), extra), 4);
+      const R = M.real;      // (what was painted, beside a vector mask: the mask itself is then the two together)
+      if (R) { const rv = new Uint8Array(R.w * R.h); for (let i = 0; i < rv.length; i++) rv[i] = R.px(i % R.w, Math.floor(i / R.w)); rv.linear = false; chans.push([-3, plane(rv, R.w, R.h, depth, comp, psb)]); }
+      const body = pad(cat(i32(M.t), i32(M.l), i32(M.t + M.h), i32(M.l + M.w), u8(M.outside), u8((M.off ? 2 : 0) | (par ? 16 : 0) | (R ? 8 : 0)), R && !par ? null : extra, R && cat(u8(0), u8(R.outside), i32(R.t), i32(R.l), i32(R.t + R.h), i32(R.l + R.w))), 4);
       mask = cat(u32(body.length), body);
     }
     const tags = { luni: uni(L.name || 'Layer'), ...(L.tags || {}) };

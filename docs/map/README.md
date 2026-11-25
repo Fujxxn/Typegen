@@ -57,10 +57,10 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `bucket.js` | 121 | [bucket.md](bucket.md) | TGBucket: the Paint bucket's pixel maths, as Photoshop's: which pixels are like the one pressed (within a tolerance, joined to it or anywhe… |
 | `pixsel.js` | 309 | [pixsel.md](pixsel.md) | TGPixSel: the pixel maths of selections (Photoshop's selection tools). Pictures are straight RGBA, selections are one byte per pixel (0 out… |
-| `adjust.js` | 245 | [adjust.md](adjust.md) | TGAdjust: adjustment layers as data and as pixel maths (Photoshop's Adjustments, by the same names). An adjustment is { type, ...settings }… |
+| `adjust.js` | 260 | [adjust.md](adjust.md) | TGAdjust: adjustment layers as data and as pixel maths (Photoshop's Adjustments, by the same names). An adjustment is { type, ...settings }… |
 | `adjust-gpu.js` | 70 | [adjust-gpu.md](adjust-gpu.md) | TGAdjustGpu: an adjustment (adjust.js) worked out by WebGL2, on a whole canvas at once. Reads the same tables the processor does. run(canva… |
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
-| `psd.js` | 837 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … |
+| `psd.js` | 856 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … |
 | `psd-map.js` | 197 | [psd-map.md](psd-map.md) | TGPsdMap: an open Photoshop file (psd.js) as Typegen layers: what goes where, with no pixels and no DOM. plan(doc, { z, ox, oy, id, place }… |
 | `psd-draw.js` | 156 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
@@ -89,7 +89,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-text.js` | 1541 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 261 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
-| `app-media.js` | 443 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
+| `app-media.js` | 444 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
 | `app-vision.js` | 1106 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
@@ -137,7 +137,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stroketf.js` | 322 | [app-stroketf.md](app-stroketf.md) | Typegen app: Free Transform (Ctrl T) of strokes, as Photoshop's, in design mode with the Move tool: the strokes or stroke groups selected i… |
 | `app-cues.js` | 422 | [app-cues.md](app-cues.md) | Typegen app: action highlights in design mode: what is about to happen, what is happening, what just happened. Nothing stays on screen: eac… |
 | `app-cues-tools.js` | 248 | [app-cues-tools.md](app-cues-tools.md) | Typegen app: action highlights, tool by tool (what they are and how they are drawn: app-cues.js). - CUE_HOVER: tool -> what a press here wo… |
-| `app-psd.js` | 328 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
+| `app-psd.js` | 358 | [app-psd.md](app-psd.md) | Typegen app: Photoshop files (.psd, .psb) opened as designs. File › Open takes one as a new design, Place and a drop put it in the design a… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
 | `autoupdate.js` | 117 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
@@ -422,11 +422,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### adjust.js
 
-  - 16–62  the adjustments: names, settings, defaults  _(47 lines)_
-  - 63–108  one-channel curves  _(46 lines)_
-  - 109–131  colour helpers  _(23 lines)_
-  - 132–193  the colour function of each adjustment  _(62 lines)_
-  - 194–245  baked: what a renderer reads  _(52 lines)_
+  - 16–63  the adjustments: names, settings, defaults  _(48 lines)_
+  - 64–123  one-channel curves  _(60 lines)_
+  - 124–146  colour helpers  _(23 lines)_
+  - 147–208  the colour function of each adjustment  _(62 lines)_
+  - 209–260  baked: what a renderer reads  _(52 lines)_
 
 ### app-modes.js
 
@@ -441,7 +441,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 182–306  colour profiles  _(125 lines)_
   - 307–395  pixels  _(89 lines)_
   - 396–600  the file  _(205 lines)_
-  - 601–837  what can be asked of an open file  _(237 lines)_
+  - 601–856  what can be asked of an open file  _(256 lines)_
 
 ### psd-map.js
 
@@ -701,13 +701,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-media.js
 
-- 7–443  media  _(437 lines)_
+- 7–444  media  _(438 lines)_
   - 65–108  decoding  _(44 lines)_
-  - 109–143  IndexedDB: one record per file { blob, name, kind }  _(35 lines)_
-  - 144–176  what the canvas draws  _(33 lines)_
-  - 177–259  placing files  _(83 lines)_
-  - 260–368  project files  _(109 lines)_
-  - 369–443  copy and paste  _(75 lines)_
+  - 109–144  IndexedDB: one record per file { blob, name, kind }  _(36 lines)_
+  - 145–177  what the canvas draws  _(33 lines)_
+  - 178–260  placing files  _(83 lines)_
+  - 261–369  project files  _(109 lines)_
+  - 370–444  copy and paste  _(75 lines)_
 
 ### app-depth.js
 
@@ -1089,12 +1089,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-psd.js
 
-- 20–76  the workers  _(57 lines)_
-- 77–224  importing  _(148 lines)_
-  - 189–224  the card while one is read  _(36 lines)_
-- 225–309  live data  _(85 lines)_
-  - 249–309  Make editable  _(61 lines)_
-- 310–328  what imports leave behind  _(19 lines)_
+- 23–80  the workers  _(58 lines)_
+- 81–246  importing  _(166 lines)_
+  - 210–246  the card while one is read  _(37 lines)_
+- 247–335  live data  _(89 lines)_
+  - 271–335  Make editable  _(65 lines)_
+- 336–358  what imports leave behind  _(23 lines)_
 
 ### app-boot.js
 

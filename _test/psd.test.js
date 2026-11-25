@@ -67,6 +67,15 @@ test('masks: pixels, the value outside, off, density and feather', async () => {
   assert.deepStrictEqual([n.w, n.h, n.outside], [0, 0, 0]);
 });
 
+test('a painted mask beside a vector mask: the two together, or the painted one; a big one made smaller', async () => {
+  const M = { l: 0, t: 0, w: 4, h: 2, px: () => 7, outside: 0, real: { l: 1, t: 1, w: 2, h: 2, px: () => 9, outside: 255 } };
+  const d = await open({ w: 20, h: 20, layers: [{ name: 'A', l: 0, t: 0, w: 8, h: 8, px, mask: M }, { name: 'B', l: 0, t: 0, w: 2, h: 2, px, mask: { l: 2, t: 2, w: 8, h: 6, px: () => 50, outside: 0 } }] });
+  const a = await d.maskPixels(d.layers[0]), b = await d.maskPixels(d.layers[0], { painted: true }), c = await d.maskPixels(d.layers[1], { max: 12 });
+  assert.deepStrictEqual([a.w, a.h, a.outside, a.data[0]], [4, 2, 0, 7]);
+  assert.deepStrictEqual([b.l, b.t, b.w, b.h, b.outside, b.data[0]], [1, 1, 2, 2, 255, 9]);
+  assert.deepStrictEqual([c.w, c.h, c.dw, c.dh, c.data.length, c.data[0]], [4, 3, 8, 6, 12, 50]);
+});
+
 test('layers with no pixels, of one pixel, outside the canvas', async () => {
   const d = await open({ w: 10, h: 10, layers: [{ name: 'none' }, { name: 'one', l: 4, t: 5, w: 1, h: 1, px: () => [9, 8, 7, 255] }, { name: 'out', l: -50, t: -50, w: 3, h: 3, px }] });
   assert.strictEqual(await d.pixels(d.layers[0]), null);

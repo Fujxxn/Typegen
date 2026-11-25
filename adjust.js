@@ -43,7 +43,7 @@
 
   function cleanCurve(c) {
     const pts = (Array.isArray(c) ? c : []).filter(p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1])).map(p => [Math.round(clamp(+p[0], 0, 255)), Math.round(clamp(+p[1], 0, 255))]).sort((a, b) => a[0] - b[0]);
-    const out = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]).slice(0, 14);      // (Photoshop: at most 14 points)
+    const all = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]), out = all.length > 20 ? [...all.slice(0, 19), all[all.length - 1]] : all;      // (the editor makes 14 at most, as Photoshop’s; a drawn one brings 18. The last one stays)
     return out.length >= 2 ? out : CURVE_DEF.map(p => p.slice());
   }
   // an adjustment read from a file, every value checked; null: not one
@@ -53,33 +53,48 @@
     const out = { type: a.type };
     if (a.type === 'levels') for (const ch of CHANNELS) { const c = (a.ch && a.ch[ch]) || {}, o = {}; for (const [k, , lo, hi, d] of T.set) o[k] = num(c[k], lo, hi, d); (out.ch || (out.ch = {}))[ch] = o; }
     else if (a.type === 'curves') for (const ch of CHANNELS) (out.ch || (out.ch = {}))[ch] = cleanCurve(a.ch && a.ch[ch]);
+    if (a.type === 'curves' && a.spline === 'natural') out.spline = 'natural';      // (how it runs between its points: curveFn)
     else for (const [k, , lo, hi, d] of T.set) out[k] = num(a[k], lo, hi, d);
     for (const [k, , d] of T.flags || []) out[k] = a[k] === undefined ? d : !!a[k];
     for (const [k, , d] of T.colors || []) out[k] = isHex(a[k]) ? a[k] : d;
     return out;
   }
-  const create = type => clean({ type });
+  const create = type => clean({ type, ...(type === 'curves' ? { spline: 'natural' } : {}) });
 
   /* ---------------- one-channel curves ---------------- */
-  // through the points with no overshoot past a point (monotone cubic where it can be, Fritsch-Carlson), flat past the ends
-  // (a natural cubic spline, held to 0..1: what Photoshop draws, measured on files it made)
-  function curveFn(points) {
-    const P = points.map(p => [p[0] / 255, p[1] / 255]), n = P.length, h = [], M = new Array(n).fill(0), al = new Array(n).fill(0), be = new Array(n).fill(0);
-    for (let i = 0; i < n - 1; i++) h.push(P[i + 1][0] - P[i][0]);
-    for (let i = 1; i < n - 1; i++) {
-      const w = 2 * (h[i - 1] + h[i]) - h[i - 1] * al[i - 1];
-      al[i] = h[i] / w;
-      be[i] = (6 * ((P[i + 1][1] - P[i][1]) / h[i] - (P[i][1] - P[i - 1][1]) / h[i - 1]) - h[i - 1] * be[i - 1]) / w;
-    }
-    for (let i = n - 2; i > 0; i--) M[i] = be[i] - al[i] * M[i + 1];
-    return x => {
+  // Through the points, flat past the ends. natural: a natural cubic spline held to 0..1, what Photoshop draws (measured on
+  // files it made); else with no overshoot past a point (monotone cubic where it can be, Fritsch-Carlson), as curves made
+  // before 25 November 2026 were drawn: they keep their look.
+  function curveFn(points, natural) {
+    const P = points.map(p => [p[0] / 255, p[1] / 255]), n = P.length;
+    const at = f => x => {
       if (x <= P[0][0]) return P[0][1];
       if (x >= P[n - 1][0]) return P[n - 1][1];
       let i = 0;
       while (x > P[i + 1][0]) i++;
-      const A = (P[i + 1][0] - x) / h[i], B = 1 - A;
-      return clamp(A * P[i][1] + B * P[i + 1][1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6);
+      return clamp(f(i, x));
     };
+    if (natural) {
+      const h = [], M = new Array(n).fill(0), al = new Array(n).fill(0), be = new Array(n).fill(0);
+      for (let i = 0; i < n - 1; i++) h.push(P[i + 1][0] - P[i][0]);
+      for (let i = 1; i < n - 1; i++) {
+        const w = 2 * (h[i - 1] + h[i]) - h[i - 1] * al[i - 1];
+        al[i] = h[i] / w;
+        be[i] = (6 * ((P[i + 1][1] - P[i][1]) / h[i] - (P[i][1] - P[i - 1][1]) / h[i - 1]) - h[i - 1] * be[i - 1]) / w;
+      }
+      for (let i = n - 2; i > 0; i--) M[i] = be[i] - al[i] * M[i + 1];
+      return at((i, x) => { const A = (P[i + 1][0] - x) / h[i], B = 1 - A; return A * P[i][1] + B * P[i + 1][1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6; });
+    }
+    const d = [], m = new Array(n);
+    for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (!d[i]) { m[i] = m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+      if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    return at((i, x) => { const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * h * m[i + 1]; });
   }
   function levelsFn(c) {
     const b = c.inBlack / 255, w = Math.max(c.inWhite / 255, b + 1 / 255), g = 1 / c.gamma, o = c.outBlack / 255, p = c.outWhite / 255;
@@ -89,7 +104,7 @@
   function channelFn(a, i) {
     switch (a.type) {
       case 'levels': { const own = levelsFn(a.ch[CHANNELS[i + 1]]), all = levelsFn(a.ch.rgb); return x => all(own(x)); }
-      case 'curves': { const own = curveFn(a.ch[CHANNELS[i + 1]]), all = curveFn(a.ch.rgb); return x => all(own(x)); }
+      case 'curves': { const k = a.spline === 'natural', own = curveFn(a.ch[CHANNELS[i + 1]], k), all = curveFn(a.ch.rgb, k); return x => all(own(x)); }
       case 'exposure': { const k = Math.pow(2, a.exposure), g = 1 / a.gamma; return x => { const lin = Math.pow(x, 2.2); return clamp(Math.pow(Math.max(0, lin * k + a.offset), g / 2.2)); }; }
       // brightness moves the midtones and holds black and white (not the legacy shift); contrast is an S about the middle
       case 'brightnessContrast': {
