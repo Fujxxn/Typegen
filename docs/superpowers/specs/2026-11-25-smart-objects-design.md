@@ -16,9 +16,9 @@ bent, turned and shaded as it was. And the same for anything drawn in Typegen.
 
 ## Decisions
 
-1. **A source is a design or a picture.** `font.design.sources[id] = { name, w, h, pic?: media id, file?: media id, design?: {…} }`.
-   `design` is a nested design (layers, groups, boards, its own sources), w × h its page. `pic` is a picture; `file` the original
-   file (PSD, PDF, SVG, JPEG) for Export and for opening later. Sources no layer names go when the project is saved.
+1. **A version of contents never changes** (as built: no table of sources). The media store holds `smart:<v>` = { name, w, h,
+   design }: a nested design, w × h its page. A layer names it: `l.smart = { id, v, w, h }`; copies share `id`. Editing makes a new
+   version and gives it to the copies. Versions nobody names go with the imports' cleanup.
 2. **A smart object is a kind of layer.** `defineKind('smart')`: a box layer, `l.smart = { src }`, with everything a box layer has
    (turn, slant, four corners, the 4 × 4 warp, mask, Layer Style, modifiers, depth effects off). Painted from its source's
    picture: a nested design is drawn with `drawDesignLayers` at the size the layer is seen at, kept per source, size and
@@ -34,15 +34,13 @@ bent, turned and shaded as it was. And the same for anything drawn in Typegen.
 5. **Replace contents** takes a picture, a PSD, a project, or the layers on the clipboard. It is fitted as Photoshop does: the same
    scale, the middle kept, so a picture of the same size lands exactly; another shape is fitted inside and said so.
 6. **Nesting** up to 8 deep; a source can never hold itself (checked when pasting, replacing and loading).
-7. **The outer design's undo** holds sources once, not per step: a step stores a source's text only when it changed
-   (the snapshot names the version). Without this a 30 MB mockup would be copied into every step.
+7. **The outer design's undo** holds version ids, never contents.
 
 ## In the app
 
 - Layer › Smart objects and the layer menu: Convert to smart object (Ctrl Alt Shift G was free; checked against `registries.md`),
-  New via copy (a source of its own), Edit contents (also double-click, Enter), Replace contents…, Export contents…, Relink to
-  file… (the desktop program: the file is watched and read again when it changes; in the browser: picked again), Convert to
-  layers, Rasterize.
+  New via copy (a source of its own), Edit contents (also double-click, Enter), Replace contents…, Export contents…, Convert to
+  layers, Rasterize. (Relink to a file: left out, Replace covers it.)
 - The Layers row shows a corner mark on the thumbnail; the status says the source and how many copies share it.
 - Duplicate, Ctrl J, Alt drag and paste share the source. Paste into another project carries it.
 - Any layer can go in: brush drawings with their locks and engines, text, shapes, 3D frames, wildstyle, masks, adjustments.
