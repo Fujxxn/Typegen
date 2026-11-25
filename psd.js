@@ -739,8 +739,10 @@ function TGPsdFactory() {
         const d = await desc(L, key, 12);
         const q = Array.isArray(d.Trnf) && d.Trnf.length === 8 ? d.Trnf.map(x => num(x)) : null, w = d.warp && enu(d.warp.warpStyle);
         const mesh = d.warp && d.warp.customEnvelopeWarp && d.warp.customEnvelopeWarp.meshPoints;
+        // (the grid is in its own box: laid over 0..w, 0..h)
+        const bd = d.warp && d.warp.bounds, W = d['Sz  '] ? num(d['Sz  '].Wdth) : 0, H = d['Sz  '] ? num(d['Sz  '].Hght) : 0, L0 = bd ? num(bd.Left) : 0, T0 = bd ? num(bd['Top ']) : 0, bw = bd ? num(bd.Rght) - L0 : W, bh = bd ? num(bd.Btom) - T0 : H, list = (v, a, n, to) => Array.from(v && (v.values || v) || [], x => (num(x) - a) / (n || 1) * to);
         return { id: String(d.Idnt || ''), quad: q, w: d['Sz  '] ? num(d['Sz  '].Wdth) : 0, h: d['Sz  '] ? num(d['Sz  '].Hght) : 0, warp: w && w !== 'warpNone' ? w : null,
-          mesh: mesh && mesh.Hrzn && mesh.Vrtc ? { x: mesh.Hrzn.values || mesh.Hrzn, y: mesh.Vrtc.values || mesh.Vrtc } : null, filters: d.filterFX && d.filterFX.filterFXList ? d.filterFX.filterFXList.length : 0 };
+          mesh: mesh && mesh.Hrzn && mesh.Vrtc ? { x: list(mesh.Hrzn, L0, bw, W), y: list(mesh.Vrtc, T0, bh, H) } : null, filters: d.filterFX && d.filterFX.filterFXList ? d.filterFX.filterFXList.length : 0 };
       },
       text: L => text(L, tag),
     };
