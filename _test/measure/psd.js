@@ -29,8 +29,20 @@ const PAGE = `(async () => {
   for (let n = 0; n < 1200; n++) { let wait = 0; for (const l of font.design.layers) if (inView(l)) { T.mediaFrame(l); const s = (T.MEDIA.get(l.media.id) || {}).status; if (s !== 'ready' && s !== 'error') wait++; } if (!wait) break; await sleep(50); }
   out.lost = font.design.layers.filter(l => inView(l) && (T.MEDIA.get(l.media.id) || {}).status !== 'ready').length;
   out.decodeMs = Math.round(performance.now() - t0);
-  const k = C.w / doc.w, mk = () => { const c = document.createElement('canvas'); c.width = C.w; c.height = C.h; return c; };
-  const paint = () => { const c = mk(), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, C.w, C.h); g.imageSmoothingQuality = 'high'; g.setTransform(k * Z100, 0, 0, C.h / doc.h * Z100, 0, 0); T.drawDesignLayers(g, true); return c; };
+  const F = Math.max(1, Math.ceil(Math.max(doc.w, doc.h) / SIDE)), full = doc.w * doc.h <= 45e6 ? F : 1, k = full / F, mk = (w = C.w, h = C.h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // drawn at the document's own size (a big one smaller) and averaged down by whole factors, as the reference is
+  const down = c => {
+    if (full === 1) return c;
+    const o = mk(), og = o.getContext('2d', { willReadFrequently: true }), g = c.getContext('2d', { willReadFrequently: true }), img = og.createImageData(C.w, C.h);
+    for (let Y = 0; Y < C.h; Y++) {
+      const rows = Math.min(F, doc.h - Y * F), d = g.getImageData(0, Y * F, doc.w, rows).data, S = new Float64Array(C.w * 3), N = new Float64Array(C.w);
+      for (let y = 0, i = 0; y < rows; y++) for (let x = 0; x < doc.w; x++, i += 4) { const q = Math.floor(x / F); S[q * 3] += d[i]; S[q * 3 + 1] += d[i + 1]; S[q * 3 + 2] += d[i + 2]; N[q]++; }
+      for (let X = 0; X < C.w; X++) { const o2 = (Y * C.w + X) * 4; for (let j = 0; j < 3; j++) img.data[o2 + j] = Math.round(S[X * 3 + j] / N[X]); img.data[o2 + 3] = 255; }
+    }
+    og.putImageData(img, 0, 0);
+    return o;
+  };
+  const paint = () => { const c = full > 1 ? mk(doc.w, doc.h) : mk(), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.setTransform(k * Z100, 0, 0, k * Z100, 0, 0); T.drawDesignLayers(g, true); return down(c); };
   t0 = performance.now();
   paint(); await sleep(600);
   const ours = paint(); out.drawMs = Math.round(performance.now() - t0 - 600);
@@ -45,8 +57,8 @@ const PAGE = `(async () => {
   out.mean = +s.mean.toFixed(2); out.bad = +(s.bad * 100).toFixed(1); out.worst = [s.worst[0], s.worst[1], Math.round(s.worst[2])];
   if (${args.includes('--worst')} && s.bad > 0) {
     const [wx, wy] = s.worst, tile = c => { const d = c.getContext('2d').getImageData(wx, wy, 32, 32).data; let t = 0, n = 0; for (let y = 0; y < 32 && wy + y < C.h; y++) for (let x = 0; x < 32 && wx + x < C.w; x++) { const i = (y * 32 + x) * 4, j = ((wy + y) * C.w + wx + x) * 4; t += (Math.abs(A[j] - d[i]) + Math.abs(A[j + 1] - d[i + 1]) + Math.abs(A[j + 2] - d[i + 2])) / 3; n++; } return t / n; };
-    const base = tile(ours), rows = [], ux = (wx + 16) / (k * Z100), uy = (wy + 16) / (k * Z100);
-    for (const l of font.design.layers) { if (!l.visible) continue; const b = isBox(l) ? [l.x, l.y, l.x + l.w, l.y + l.h] : [-1e9, -1e9, 1e9, 1e9]; const pad = 40 / (k * Z100); if (ux < b[0] - pad || ux > b[2] + pad || uy < b[1] - pad || uy > b[3] + pad) continue; l.visible = false; const v = tile(paint()); l.visible = true; rows.push([+(base - v).toFixed(1), l.name, l.kind, l.blend || '', l.psBlend || '', l.clip ? 'clip' : '', l.userMask ? 'mask' : '', l.fx ? l.fx.layer.filter(f => f.on).map(f => f.type).join('+') : '', l.fill === undefined ? '' : 'fill ' + l.fill, l.opacity, l.group || '', l.psd ? l.psd.type : '', l.adjust ? l.adjust.type : '']); if (rows.length > 60) break; }
+    const base = tile(ours), rows = [], ux = (wx + 16) * F / Z100, uy = (wy + 16) * F / Z100;
+    for (const l of font.design.layers) { if (!l.visible) continue; const b = isBox(l) ? [l.x, l.y, l.x + l.w, l.y + l.h] : [-1e9, -1e9, 1e9, 1e9]; const pad = 40 * F / Z100; if (ux < b[0] - pad || ux > b[2] + pad || uy < b[1] - pad || uy > b[3] + pad) continue; l.visible = false; const v = tile(paint()); l.visible = true; rows.push([+(base - v).toFixed(1), l.name, l.kind, l.blend || '', l.psBlend || '', l.clip ? 'clip' : '', l.userMask ? 'mask' : '', l.fx ? l.fx.layer.filter(f => f.on).map(f => f.type).join('+') : '', l.fill === undefined ? '' : 'fill ' + l.fill, l.opacity, l.group || '', l.psd ? l.psd.type : '', l.adjust ? l.adjust.type : '']); if (rows.length > 60) break; }
     out.worstLayers = rows.sort((a, b) => b[0] - a[0]).slice(0, 6); out.worstBase = +base.toFixed(1);
   }
   if (${args.includes('--pictures')}) {
@@ -63,10 +75,12 @@ const PAGE = `(async () => {
     const t0 = Date.now(); let r = null, c = null;
     try {
       c = await open(url, { args: ['--js-flags=--max-old-space-size=8000'] });
-      for (let i = 0; i < 100; i++) { if (await c.eval("typeof psdImport === 'function' && !!window.typegen && typeof font !== 'undefined'", 20000).catch(() => false)) break; await new Promise(q => setTimeout(q, 100)); }
+      for (let i = 0; i < 100; i++) { if (await c.eval("typeof psdImport === 'function' && !!window.typegen && document.readyState === 'complete'", 20000).catch(() => false)) break; await new Promise(q => setTimeout(q, 100)); }
       await c.eval("window.psdScoreIn = Object.assign(document.createElement('input'), { type: 'file', id: 'psdScoreIn' }); document.body.append(window.psdScoreIn); 1");
-      const d = await c.send('DOM.getDocument'), n = await c.send('DOM.querySelector', { nodeId: d.result.root.nodeId, selector: '#psdScoreIn' });
-      await c.send('DOM.setFileInputFiles', { nodeId: n.result.nodeId, files: [path.resolve(f)] });
+      const o = await c.send('Runtime.evaluate', { expression: 'window.psdScoreIn' });
+      await c.send('DOM.enable');
+      const put = await c.send('DOM.setFileInputFiles', { objectId: o.result.result.objectId, files: [path.resolve(f)] });
+      if (put.error) throw new Error(put.error.message);
       r = await c.eval(PAGE, 420000);
     } catch (e) { r = { file: path.basename(f), fail: String(e.message).slice(0, 300) }; }
     if (c) c.close();

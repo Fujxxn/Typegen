@@ -57,11 +57,11 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `bucket.js` | 121 | [bucket.md](bucket.md) | TGBucket: the Paint bucket's pixel maths, as Photoshop's: which pixels are like the one pressed (within a tolerance, joined to it or anywhe… |
 | `pixsel.js` | 309 | [pixsel.md](pixsel.md) | TGPixSel: the pixel maths of selections (Photoshop's selection tools). Pictures are straight RGBA, selections are one byte per pixel (0 out… |
-| `adjust.js` | 246 | [adjust.md](adjust.md) | TGAdjust: adjustment layers as data and as pixel maths (Photoshop's Adjustments, by the same names). An adjustment is { type, ...settings }… |
+| `adjust.js` | 245 | [adjust.md](adjust.md) | TGAdjust: adjustment layers as data and as pixel maths (Photoshop's Adjustments, by the same names). An adjustment is { type, ...settings }… |
 | `adjust-gpu.js` | 70 | [adjust-gpu.md](adjust-gpu.md) | TGAdjustGpu: an adjustment (adjust.js) worked out by WebGL2, on a whole canvas at once. Reads the same tables the processor does. run(canva… |
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
 | `psd.js` | 837 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … |
-| `psd-map.js` | 196 | [psd-map.md](psd-map.md) | TGPsdMap: an open Photoshop file (psd.js) as Typegen layers: what goes where, with no pixels and no DOM. plan(doc, { z, ox, oy, id, place }… |
+| `psd-map.js` | 197 | [psd-map.md](psd-map.md) | TGPsdMap: an open Photoshop file (psd.js) as Typegen layers: what goes where, with no pixels and no DOM. plan(doc, { z, ox, oy, id, place }… |
 | `psd-draw.js` | 146 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
@@ -423,10 +423,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### adjust.js
 
   - 16–62  the adjustments: names, settings, defaults  _(47 lines)_
-  - 63–109  one-channel curves  _(47 lines)_
-  - 110–132  colour helpers  _(23 lines)_
-  - 133–194  the colour function of each adjustment  _(62 lines)_
-  - 195–246  baked: what a renderer reads  _(52 lines)_
+  - 63–108  one-channel curves  _(46 lines)_
+  - 109–131  colour helpers  _(23 lines)_
+  - 132–193  the colour function of each adjustment  _(62 lines)_
+  - 194–245  baked: what a renderer reads  _(52 lines)_
 
 ### app-modes.js
 
@@ -446,9 +446,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### psd-map.js
 
   - 16–26  blend modes  _(11 lines)_
-  - 27–63  layer styles  _(37 lines)_
-  - 64–94  adjustments  _(31 lines)_
-  - 95–196  the plan  _(102 lines)_
+  - 27–64  layer styles  _(38 lines)_
+  - 65–95  adjustments  _(31 lines)_
+  - 96–197  the plan  _(102 lines)_
 
 ### psd-draw.js
 

@@ -628,11 +628,11 @@ function TGPsdFactory() {
       return out;
     };
     doc.composite = async (side = 1024) => {
-      const { w, h, depth, psb } = doc, bpp = depth / 8, row = w * bpp, k = Math.min(1, side / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+      const { w, h, depth, psb } = doc, bpp = depth / 8, row = w * bpp, f = Math.max(1, Math.ceil(Math.max(w, h) / side)), W = Math.ceil(w / f), H = Math.ceil(h / f);      // (by a whole factor: every point an even average)
       const c = new Cursor(src, doc.compositeAt);
       await c.fill(2, 'the merged picture');
       const comp = c.u16(), sums = [], X = new Int32Array(w);
-      for (let x = 0; x < w; x++) X[x] = Math.min(W - 1, Math.floor(x * W / w));
+      for (let x = 0; x < w; x++) X[x] = Math.floor(x / f);
       if (comp > 1) throw bad('a merged picture packed in a way that is not known');
       let at = c.at, counts = null;
       if (comp === 1) { const n = h * doc.channels, kb = psb ? 4 : 2; const u = await src.read(at, n * kb); if (u.length < n * kb) throw bad('the merged picture is not complete'); const v = view(u); counts = new Uint32Array(n); for (let i = 0; i < n; i++) counts[i] = psb ? v.getUint32(i * 4) : v.getUint16(i * 2); at += n * kb; }
@@ -649,7 +649,7 @@ function TGPsdFactory() {
             raw = unpack(u, cs, 0, row, new Uint8Array(rows * row)); at += n;
           }
           const v8 = to8(raw, w, rows, depth, 1, true);
-          for (let y = 0; y < rows; y++) { const Y = Math.min(H - 1, Math.floor((y0 + y) * H / h)) * W, a = y * w; for (let x = 0; x < w; x++) { const q = Y + X[x]; S[q] += v8[a + x]; N[q]++; } }
+          for (let y = 0; y < rows; y++) { const Y = Math.floor((y0 + y) / f) * W, a = y * w; for (let x = 0; x < w; x++) { const q = Y + X[x]; S[q] += v8[a + x]; N[q]++; } }
         }
         sums.push(Uint8Array.from(S, (s, i) => Math.round(s / (N[i] || 1))));
       }

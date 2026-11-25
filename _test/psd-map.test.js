@@ -59,10 +59,10 @@ test('styles: each kind, in units, the global light resolved, several of one', a
     GrFl: e({ 'Md  ': B('linearDodge'), Opct: C(50), Grad: { $class: 'Grdn', Clrs: [{ 'Clr ': rgb(255, 0, 0), Lctn: { $long: 0 }, Mdpn: { $long: 50 } }, { 'Clr ': rgb(0, 0, 255), Lctn: { $long: 4096 }, Mdpn: { $long: 50 } }], Trns: [] }, Angl: A(200), Type: { $enum: ['GrdT', 'Rdl '] }, 'Scl ': C(150), Rvrs: true }),
     SoFi: { ...e({ 'Md  ': B('Nrml'), Opct: C(30), 'Clr ': rgb(1, 2, 3) }), enab: false } }));
   const p = await plan({ light: [90, 45], layers: [L('A', { tags: { lfx2: fx } })] }), st = by(p, 'A').out.fx.layer, of = t => st.filter(s => s.type === t);
-  assert.deepStrictEqual(of('dropShadow').map(s => [s.distance, s.color, s.angle, s.global, s.spread, s.size, s.opacity]), [[4, '#00ff00', 90, false, 0.25, 1, 0.6], [2, '#ff0000', 90, false, 0.25, 1, 0.6]]);
-  assert.deepStrictEqual([of('stroke')[0].position, of('stroke')[0].size, of('stroke')[0].color], ['inside', 0.2, '#0000ff']);
+  assert.deepStrictEqual(of('dropShadow').map(s => [s.distance, s.color, s.angle, s.global, s.spread, s.size, s.opacity]), [[2, '#00ff00', 90, false, 0.25, 0.5, 0.6], [1, '#ff0000', 90, false, 0.25, 0.5, 0.6]]);
+  assert.deepStrictEqual([of('stroke')[0].position, of('stroke')[0].size, of('stroke')[0].color], ['inside', 0.1, '#0000ff']);
   const b = of('bevel')[0];
-  assert.deepStrictEqual([b.style, b.technique, b.dir, b.angle, b.altitude, b.depth, b.size, b.soften, b.shOpacity], ['emboss', 'hard', 'up', 45, 60, 2.5, 0.4, 0.2, 0.5]);
+  assert.deepStrictEqual([b.style, b.technique, b.dir, b.angle, b.altitude, b.depth, b.size, b.soften, b.shOpacity], ['emboss', 'hard', 'up', 45, 60, 2.5, 0.2, 0.1, 0.5]);
   const g = of('gradientOverlay')[0];
   assert.deepStrictEqual([g.gradient.stops, g.style, g.angle, g.scale, g.reverse, g.blend], [[[0, '#ff0000'], [1, '#0000ff']], 'radial', -160, 1.5, true, 'screen']);
   assert.strictEqual(of('colorOverlay')[0].on, false);

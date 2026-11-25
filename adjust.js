@@ -62,24 +62,23 @@
 
   /* ---------------- one-channel curves ---------------- */
   // through the points with no overshoot past a point (monotone cubic where it can be, Fritsch-Carlson), flat past the ends
+  // (a natural cubic spline, held to 0..1: what Photoshop draws, measured on files it made)
   function curveFn(points) {
-    const P = points.map(p => [p[0] / 255, p[1] / 255]), n = P.length;
-    const d = [], m = new Array(n);
-    for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
-    m[0] = d[0]; m[n - 1] = d[n - 2];
-    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
-    for (let i = 0; i < n - 1; i++) {
-      if (!d[i]) { m[i] = m[i + 1] = 0; continue; }
-      const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
-      if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    const P = points.map(p => [p[0] / 255, p[1] / 255]), n = P.length, h = [], M = new Array(n).fill(0), al = new Array(n).fill(0), be = new Array(n).fill(0);
+    for (let i = 0; i < n - 1; i++) h.push(P[i + 1][0] - P[i][0]);
+    for (let i = 1; i < n - 1; i++) {
+      const w = 2 * (h[i - 1] + h[i]) - h[i - 1] * al[i - 1];
+      al[i] = h[i] / w;
+      be[i] = (6 * ((P[i + 1][1] - P[i][1]) / h[i] - (P[i][1] - P[i - 1][1]) / h[i - 1]) - h[i - 1] * be[i - 1]) / w;
     }
+    for (let i = n - 2; i > 0; i--) M[i] = be[i] - al[i] * M[i + 1];
     return x => {
       if (x <= P[0][0]) return P[0][1];
       if (x >= P[n - 1][0]) return P[n - 1][1];
       let i = 0;
       while (x > P[i + 1][0]) i++;
-      const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, t2 = t * t, t3 = t2 * t;
-      return clamp((2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * h * m[i + 1]);
+      const A = (P[i + 1][0] - x) / h[i], B = 1 - A;
+      return clamp(A * P[i][1] + B * P[i + 1][1] + ((A * A * A - A) * M[i] + (B * B * B - B) * M[i + 1]) * h[i] * h[i] / 6);
     };
   }
   function levelsFn(c) {

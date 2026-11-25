@@ -27,7 +27,8 @@ function TGPsdMapFactory() {
   /* ---------------- layer styles ---------------- */
   // Photoshop's list -> Typegen's (layerfx.js), lengths in units
   function styles(fx, doc, z, says) {
-    const out = [], k = (fx.scale || 1) / z, pct = (x, d) => num(x, d) / 100, turn = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
+    const out = [], k = 1 / z,      // (lengths are in px as they stand: the list’s own scale is the document’s ppi / 72)
+       pct = (x, d) => num(x, d) / 100, turn = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
     const light = v => (v.uglg ? { angle: turn(doc.light.angle), global: false } : { angle: turn(num(v.lagl, 120)), global: false });
     const grad = v => {
       const g = v.Grad || {}, at = s => num(s.Lctn) / 4096, st = (Array.isArray(g.Clrs) ? g.Clrs : []).map(s => [r4(at(s)), hex(colourOf(s['Clr ']))]).sort((a, b) => a[0] - b[0]);
