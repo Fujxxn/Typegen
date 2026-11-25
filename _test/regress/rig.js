@@ -4161,7 +4161,7 @@
       need(stk()[4].type === 'growth' && stk()[4].g, 'Growth was not added');
       need(![...pop().querySelectorAll('button')].some(b => /^Bake/.test(b.title)), 'the Growth controls offer Bake');
       for (const p of Object.values(stk()[4].g.parts)) p.on = false;
-      stk()[4].g.parts.blades = { ...stk()[4].g.parts.blades, on: true }; stk()[4].color = '#00aa00'; T.refresh();
+      stk()[4].g.parts.blades = { ...stk()[4].g.parts.blades, on: true }; stk()[4].g.seed = 7; stk()[4].color = '#00aa00'; T.refresh();      // (a seed of its own: a random one grows parts too thin to measure now and then)
       const greens = () => { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] > 140 && d[i + 2] < 60) n++; return n; };
       const g1 = greens();
       need(g1 > 50, 'Growth grew no green blades: ' + g1);
