@@ -2289,3 +2289,10 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 .smart-bar .sm-sep { opacity: 0.4; }
 .smart-bar .sm-now { font-weight: 600; margin-right: 8px; }
 .smart-bar button.on { background: var(--accent); color: #fff; }
+
+/* ----- a gradient's bar of stops (app-vector.js) ----- */
+.gr-wrap { padding: 4px 8px 10px; }
+.gr-bar { position: relative; height: 14px; border-radius: 3px; cursor: copy; background-color: #fff; box-shadow: 0 0 0 1px var(--line);
+  background-size: 100% 100%; }
+.gr-stop { position: absolute; top: 8px; width: 11px; height: 11px; margin-left: -5.5px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); cursor: grab; }
+.gr-stop.on { box-shadow: 0 0 0 2px var(--accent); }

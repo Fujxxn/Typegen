@@ -1601,7 +1601,7 @@
       await ready(); check('opened');
       res.layers = T.design.layers.length; res.rows = R.rows.length;
       // the live data
-      need(L('Text').psd && L('Text').psd.type === 'text' && L('Smart').psd.type === 'smart' && L('Tri').psd.type === 'shape', 'live data: ' + JSON.stringify([L('Text').psd, L('Smart').psd]));
+      need(L('Text').psd && L('Text').psd.type === 'text' && L('Smart').psd.type === 'smart' && L('Tri').kind === 'vec' && L('Tri').stroke && L('Tri').stroke.align === 'outside' && L('Grad').kind === 'vec' && L('Grad').paint.kind === 'gradient', 'live data: ' + JSON.stringify([L('Text').psd, L('Smart').psd]));
       { const v = await psdLiveOf(L('Smart').psd.id); need(v && v.src && (await mediaGet(v.src.key)).blob.size === 70, 'the smart object’s file was not kept'); }
       // saved as a project, reopened on an empty store
       const ids = T.design.layers.filter(l => l.kind === 'media').map(l => l.media.id);
@@ -4405,7 +4405,7 @@
       // the tool: U in design mode; a dragged box with Shift is square
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', bubbles: true })); await wait(20);
       need(T.tool === 'shapes', 'U did not pick the Shape layer tool: ' + T.tool);
-      T.setTool('move'); const btn = $('#toolbar [data-tool="shapes"]');
+      T.setTool('move'); const btn = $('#toolbar [data-slot="shapes"]');
       need(btn && btn.offsetWidth > 0 && btn.querySelector('svg'), 'the toolbar has no Shape layer button'); btn.click(); await wait(10);
       need(T.tool === 'shapes' && btn.classList.contains('on'), 'the toolbar button did not pick the Shape layer tool');
       const h0 = T.hist.length;

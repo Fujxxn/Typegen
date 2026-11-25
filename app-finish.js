@@ -570,6 +570,7 @@ function endDrag(ev) {
   if (d.k === 'f3dnew') return f3dNewEnd(d);
   if (d.k === 'shpdot') return shpDotEnd(d);
   if (d.k === 'shpnew') return shpNewEnd(d);
+  if (vecDragEnd(d)) return;            // (app-vector.js)
   if (d.k === 'guide') return guideDragEnd(d);
   if (d.lt) return letteringUp(d);
   if (d.k === 'size') { draw(); return; }

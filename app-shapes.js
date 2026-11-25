@@ -18,8 +18,9 @@ defineKind('shape', { noun: 'Shape', base: 'Shape', letter: 'S', box: true,
   texture(l, k) { const tex = shpImage(l, Math.max(k, 1)); return tex ? { tex } : null; },
   count: 'shape', fill: true,
   title: l => 'Shape: ' + shpName(l),
-  svgPath: l => (shpUpright(l) && !l.material ? { get d() { return shpSvgD(l); }, rule: 'evenodd' } : null),
-  thumb(l, g) { g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd'); return 'ok'; },
+  svgPath: l => (shpUpright(l) && !l.material && vecSvgOk(l) ? { get d() { return shpSvgD(l); }, rule: 'evenodd' } : null),
+  thumb(l, g) { vecFill(g, vecStyle(g, l.paint, l.color || SHP_COLOR, vecBox(l)), shpPathOf(l)); if (strokeOn(l)) vecStroke(g, l.stroke, shpPathOf(l), vecBox(l)); return 'ok'; },
+  pad: l => strokeReach(l),
 });
 const SHP_COLOR = '#e86a4a';
 const shpBox = l => ({ cx: l.x + l.w / 2, cy: l.y + l.h / 2, w: l.w / 2, h: l.h / 2 });
@@ -65,7 +66,8 @@ function shpPaint(c, l, ol, shadowOn) {
   const p = shpPathOf(l);
   if (shadowOn) shadowOn();
   if (ol && ol.on) { c.lineWidth = ol.width * 2; c.lineJoin = 'round'; c.strokeStyle = ol.color; c.stroke(p); c.shadowColor = 'transparent'; }
-  c.fillStyle = l.color || SHP_COLOR; c.fill(p, 'evenodd');
+  vecFill(c, vecStyle(c, l.paint, l.color || SHP_COLOR, vecBox(l)), p);      // (its colour, gradient or pattern: app-vector.js)
+  if (strokeOn(l)) vecStroke(c, l.stroke, p, vecBox(l));
 }
 // the shape on a canvas the size of its box, k device pixels per unit (for warped and distorted shapes)
 function shpImage(l, k) {
@@ -74,7 +76,8 @@ function shpImage(l, k) {
   cv2.width = Math.max(1, Math.round(l.w * kk)); cv2.height = Math.max(1, Math.round(l.h * kk));
   const g = cv2.getContext('2d');
   g.setTransform(kk, 0, 0, kk, -l.x * kk, -l.y * kk);
-  g.fillStyle = l.color || SHP_COLOR; g.fill(shpPathOf(l), 'evenodd');
+  vecFill(g, vecStyle(g, l.paint, l.color || SHP_COLOR, vecBox(l)), shpPathOf(l));
+  if (strokeOn(l)) vecStroke(g, l.stroke, shpPathOf(l), vecBox(l));
   return cv2;
 }
 

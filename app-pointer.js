@@ -448,6 +448,8 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && tool === 'board') return;
   if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)
   if (designing() && shpDotDown(p, e)) return;                                      // the selected shape's dot (app-shapes.js)
+  if (designing() && VEC_TOOLS[tool]) return vecNewDown(p);                          // a vector shape: drag its box (app-vector.js)
+  if (gradDown(p, e)) return;                                                       // the Gradient tool
   if (designing() && tool === 'shapes') { const s = selMedia(); if (!(s && s.kind === 'shape' && cornerAt(p, s) >= 0 && mediaDown(p, e))) shpNewDown(p, e); return; }      // a shape layer: drag its box; the selected one's frame handles resize it
   if (designing() && tool === 'move' && mediaDown(p, e)) return;                       // a picture: select, move, resize
   if (designing() && tool === 'text') {                                             // place or edit text; a handle of the selected text box resizes it
@@ -457,7 +459,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (designing() && !['move', 'eraser', 'node'].includes(tool)) {      // with a picture selected: the drawing layer above it; on an artboard: one of its layers
     inkForDrawing();
-    if (tool !== 'width' && typeof inkForBoard === 'function') inkForBoard(p);
+    if (tool !== 'width' && typeof inkForBoard === 'function' && !vecInk()) inkForBoard(p);
     g = G();
   }
   if (designing() && tool !== 'move' && !designCanDraw()) return;                  // a locked or hidden layer takes no ink
@@ -587,6 +589,7 @@ cv.addEventListener('pointermove', e => {
   if (drag && drag.k === 'f3dnew') return f3dNewMove(gpos(e), e);
   if (drag && drag.k === 'shpdot') return shpDotMove(gpos(e), e);
   if (drag && drag.k === 'shpnew') return shpNewMove(gpos(e), e);
+  if (drag && vecDragMove(gpos(e), e)) return;      // (app-vector.js)
   if (drag && drag.k === 'guide') return guideDragMove(gpos(e), e);
   if (drag && drag.k === 'strokes') return strokeDragMove(gpos(e), e);
   if (lettering() && drag && drag.lt) return letteringDrag(e);

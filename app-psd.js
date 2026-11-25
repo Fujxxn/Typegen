@@ -65,7 +65,7 @@ function psdWorkerMain(G) {
   };
 }
 function psdWorkers(file, o, n, on) {
-  const src = `${TGPsdFactory}\n${TGPsdMapFactory}\n${TGPsdDrawFactory}\nself.TGPsd = TGPsdFactory(); self.TGPsdMap = TGPsdMapFactory(); self.TGPsdDraw = TGPsdDrawFactory();\n(${psdWorkerMain})(self);`;
+  const src = `${TGVecFactory}\n${TGPaintFactory}\nself.TGVec = TGVecFactory(); self.TGPaint = TGPaintFactory();\n${TGPsdFactory}\n${TGPsdMapFactory}\n${TGPsdDrawFactory}\nself.TGPsd = TGPsdFactory(); self.TGPsdMap = TGPsdMapFactory(); self.TGPsdDraw = TGPsdDrawFactory();\n(${psdWorkerMain})(self);`;
   const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), ws = [];
   for (let k = 0; k < n; k++) {
     const w = new Worker(url);

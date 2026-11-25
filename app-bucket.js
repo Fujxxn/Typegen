@@ -137,7 +137,7 @@ function bucketColour(l) {
   const was = over ? over.color : l.color || '#111111', hex = mix(was);
   if (was === hex) return;
   checkpoint();
-  if (over) over.color = hex; else l.color = hex;
+  if (over) over.color = hex; else { l.color = hex; if (l.paint) delete l.paint; }
   fxRev++;
   useRecent(BUCKET.color); draw(); renderLayers(); renderColours(); scheduleSave();
 }

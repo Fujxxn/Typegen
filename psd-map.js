@@ -8,6 +8,7 @@
    Test: node --test _test/psd-map.test.js */
 function TGPsdMapFactory() {
   'use strict';
+  const V = typeof TGVec !== 'undefined' ? TGVec : require('./vecshape.js'), Pt = typeof TGPaint !== 'undefined' ? TGPaint : require('./paint.js');
   const num = (x, d = 0) => (typeof x === 'number' ? x : x && typeof x.value === 'number' ? x.value : d);
   const enu = x => (x && x.enum) || '';
   const hex = c => '#' + (c || [0, 0, 0]).map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -160,6 +161,8 @@ function TGPsdMapFactory() {
         return;
       }
       const isText = !!L.tags.TySh, smart = L.tags.SoLd || L.tags.SoLE;
+      const vec = isText || smart ? null : await vector(L, ctx, says).catch(() => null);
+      if (vec) { Object.assign(out, vec, { id: id('V'), kind: 'vec' }); items.push(item); return; }
       const fill = await doc.read(L, 'fill').catch(() => null), path = L.tags.vmsk || L.tags.vsms ? await doc.read(L, 'path').catch(() => null) : null, stroke = L.tags.vstk ? await doc.read(L, 'stroke').catch(() => null) : null;
       if (has) {
         Object.assign(out, { id: id('M'), x: X(L.l), y: Y(L.t), w: u(w), h: u(h) });
@@ -178,6 +181,25 @@ function TGPsdMapFactory() {
       // (a background layer: no see-through channel, at the bottom)
       if (has && !L.channels.some(k => k.id === -1) && n === doc.tree[0]) out.locked = true;
       items.push(item);
+    }
+    // a shape or a fill layer as Typegen's own: { x, y, w, h, vec, color, paint?, stroke? }, or null (it stays a picture)
+    async function vector(L, ctx, says) {
+      const fill = await doc.read(L, 'fill').catch(() => null);
+      if (!fill || fill.kind === 'pattern' || (fill.kind === 'gradient' && (fill.noise || fill.style === 'shapeburst'))) return null;
+      const hasPath = L.tags.vmsk || L.tags.vsms, path = hasPath ? await doc.read(L, 'path').catch(() => null) : null, M = L.mask;
+      if (hasPath && (!path || path.disabled || path.invert || path.whole || !path.subpaths.length || path.subpaths[0].op === 'subtract' || path.subpaths.length > 200)) return null;
+      if (M && (M.vectorFeather > 0 || (M.vectorDensity !== undefined && M.vectorDensity < 255))) return null;
+      const [rx, ry, rw, rh] = rectOf(null, ctx), got = path ? V.fromPs(path, path.origin, z, ox, oy) : { box: { x: X(rx), y: Y(ry), w: u(rw), h: u(rh) }, v: { t: 'rect', r: [0, 0, 0, 0] } };
+      if (!got) return null;
+      const paint = p => (p && p.kind === 'gradient' ? Pt.fromPs(p, Math.max(1, got.box.w * z), Math.max(1, got.box.h * z)) : undefined), color = p => (p && p.kind === 'solid' ? hex(p.color) : p && p.kind === 'gradient' && p.stops.length ? hex(p.stops[0].color) : '#000000');
+      const res = { ...got.box, vec: got.v, color: color(fill) }, pf = paint(fill), s = L.tags.vstk ? await doc.read(L, 'stroke').catch(() => null) : null;
+      if (s && s.fill === false) res.paint = { kind: 'none' }; else if (pf) res.paint = pf;
+      if (s && s.on && s.width > 0) {
+        if (!s.paint || s.paint.kind === 'pattern') says('its pattern stroke is drawn in one colour');
+        const sp = paint(s.paint);
+        res.stroke = { on: true, w: r7(s.width / z), align: s.align, cap: s.cap, join: s.join, miter: Math.max(1, s.miter || 10), dash: s.dash || [], off: s.dashOffset || 0, opacity: s.opacity === undefined ? 1 : s.opacity, color: color(s.paint), ...(sp ? { paint: sp } : {}) };
+      }
+      return res;
     }
     const place = ctx => ({ ...(ctx.group ? { group: ctx.group } : {}), ...(ctx.board ? { board: ctx.board, pin: true } : {}) });
     const root = { group: rootGroup ? rootGroup.id : null, board: !o.place && single ? boards[0].id : null, rect: null, shown: true };

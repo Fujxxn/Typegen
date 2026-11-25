@@ -109,6 +109,7 @@ function layerReach(l) {
   if (l.fx) r += Math.max(TGLayerFx.reach(l.fx.element), TGLayerFx.reach(l.fx.layer)) * 2 + fxStackReach(l);      // (Layer Style: shadows, glows, strokes; the stack's passes add up)
   if (l.adj && !l.adj.off && l.adj.blur > 0) r += l.adj.blur * 3;
   if (l.material && l.material.type !== 'none') r += 2;
+  if (l.stroke) r += strokeReach(l);
   return r;
 }
 // the part of canvas c that is visible, in units, or null when it cannot be told (a turned transform)
@@ -448,6 +449,7 @@ function paintWarped(c, l, forExport, k) {
     tex = pic.tex;
     tw = tex.videoWidth || tex.naturalWidth || tex.width; th = tex.videoHeight || tex.naturalHeight || tex.height;
     fx = !!l.flipX; fy = !!l.flipY; moving = !!pic.moving;
+    if (pic.pad) { u0 = -pic.pad / b.w; u1 = 1 + pic.pad / b.w; v0 = -pic.pad / b.h; v1 = 1 + pic.pad / b.h; }      // (what it paints past its box: a shape's stroke)
   } else {
     const gr = growResult(l), gb = gr && gr.box, reach = gb ? Math.max(0, b.x - gb[0], gb[2] - b.x - b.w, b.y - gb[1], gb[3] - b.y - b.h) : 0;
     const m = textPad(l) + Math.max(0, reach + 0.05 - l.size * 0.15);      // room for an outline, for letters that overhang and for the background (app-transform.js), and for grown parts (app-growth.js)

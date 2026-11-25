@@ -128,14 +128,16 @@ test('placed: one group for all of it, cut at the edge, no artboards', async () 
   assert.strictEqual(by(p, 'top').out.x, 101);
 });
 
-test('fills and shapes with no pixels: a solid one a live shape, the others drawn; a shape with pixels keeps them and its path', async () => {
+test('fills and shapes are vector shapes, whether they store pixels or not; one whose mask is feathered, or a pattern, stays a picture', async () => {
   const k = (x, y) => [[x, y], [x, y], [x, y]], tri = make.pathTag([{ pts: [k(0, 0), k(60, 0), k(60, 60)] }], 300, 150);
   const so = cat(u32(16), desc({ 'Clr ': rgb(255, 128, 0) })), gd = cat(u32(16), desc({ Grad: { Clrs: [{ 'Clr ': rgb(0, 0, 0), Lctn: { $long: 0 } }, { 'Clr ': rgb(255, 255, 255), Lctn: { $long: 4096 } }], Trns: [] }, Angl: { $unit: ['#Ang', 0] }, Type: { $enum: ['GrdT', 'Lnr '] } }));
   const p = await plan({ layers: [{ name: 'Solid', tags: { SoCo: so } }, { name: 'Grad', tags: { GdFl: gd } }, { name: 'Tri', tags: { SoCo: so, vmsk: tri } }, L('Px', { tags: { SoCo: so, vmsk: tri } }), { name: 'Empty' }] });
   const s = by(p, 'Solid').out;
-  assert.deepStrictEqual([s.kind, s.color, s.x, s.w, s.h], ['shape', '#ff8000', 0, 10, 5]);
-  assert.deepStrictEqual([by(p, 'Grad').draw.fill.kind, by(p, 'Grad').draw.rect, by(p, 'Tri').draw.shape.path.subpaths.length], ['gradient', [0, 0, 300, 150], 1]);
-  assert.deepStrictEqual([by(p, 'Px').draw, by(p, 'Px').live.type, by(p, 'Empty').out.kind], ['stored', 'shape', 'ink']);
+  assert.deepStrictEqual([s.kind, s.vec.t, s.color, s.x, s.w, s.h], ['vec', 'rect', '#ff8000', 0, 10, 5]);
+  const g = by(p, 'Grad').out, t = by(p, 'Tri').out;
+  assert.deepStrictEqual([g.kind, g.paint.kind, g.paint.from, g.paint.to, g.paint.stops.map(x => x[1]), by(p, 'Grad').draw], ['vec', 'gradient', [0, 0.5], [1, 0.5], ['#000000', '#ffffff'], null]);
+  assert.deepStrictEqual([t.kind, t.vec.t, t.vec.subs[0].pts.length, [t.x, t.y, t.w, t.h].map(v => Math.round(v * 1e3) / 1e3)], ['vec', 'path', 3, [0, 0, 2, 2]]);
+  assert.deepStrictEqual([by(p, 'Px').out.kind, by(p, 'Px').draw, by(p, 'Px').live, by(p, 'Empty').out.kind], ['vec', null, null, 'ink']);
 });
 
 test('text and smart objects keep their live data beside their picture', async () => {

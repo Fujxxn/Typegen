@@ -726,7 +726,14 @@ function TGPsdFactory() {
           cap: { strokeStyleRoundCap: 'round', strokeStyleSquareCap: 'square' }[enu(d.strokeStyleLineCapType)] || 'butt', join: { strokeStyleRoundJoin: 'round', strokeStyleBevelJoin: 'bevel' }[enu(d.strokeStyleLineJoinType)] || 'miter',
           miter: num(d.strokeStyleMiterLimit, 100), dash, dashOffset: num(d.strokeStyleLineDashOffset), opacity: num(d.strokeStyleOpacity, 100) / 100, blend: enu(d.strokeStyleBlendMode), paint: paint(d.strokeStyleContent) };
       },
-      path: async L => { const u = await tag(L, 'vmsk') || await tag(L, 'vsms'); return u ? path(u, doc.w, doc.h) : null; },
+      path: async L => { const u = await tag(L, 'vmsk') || await tag(L, 'vsms'); if (!u) return null;
+        const out = path(u, doc.w, doc.h);
+        // what it was drawn as: { type: 1 rectangle, 2 rounded, 5 ellipse, radii: [top left, top right, bottom right, bottom left] }
+        try {
+          const o = await desc(L, 'vogk', 8), r = k => k.keyOriginRRectRadii;
+          if (o && Array.isArray(o.keyDescriptorList)) out.origin = o.keyDescriptorList.map(k => ({ type: num(k.keyOriginType), radii: r(k) ? ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'].map(n => num(r(k)[n])) : null }));
+        } catch (e) { /* not readable: the path alone */ }
+        return out; },
       artboard: async L => {
         const d = await desc(L, 'artb', 4) || await desc(L, 'artd', 4);
         if (!d || !d.artboardRect) return null;

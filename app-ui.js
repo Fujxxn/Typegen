@@ -66,9 +66,9 @@ const TOOL_INFO = {
 // slotTool: the tool each button shows (the one last used), and, for the keys that step through one kind of selection, the
 // last of each selection section (SLOT_PARTS; app-select.js).
 const SLOT_PARTS = { marquee: ['mrect', 'moval', 'mrow', 'mcol'], lassos: ['lasso', 'plasso', 'mlasso'], objects: ['osel', 'qsel', 'wand', 'sbrush'] };
-const SLOT_LIST = { go: [['move', 'hand']], select: Object.values(SLOT_PARTS), vector: [['pen', 'node', 'width']], draw: [['brush', 'line', 'bucket', 'shape']], grid: [['pencil', 'rect', 'fill']], frame: [['board', 'frame3d', 'crop']], erase: [['eraser'], ['stamp', 'heal', 'spot']] };
+const SLOT_LIST = { go: [['move', 'hand']], select: Object.values(SLOT_PARTS), vector: [['pen', 'node', 'width']], shapes: [['shapes', 'vrect', 'vellipse', 'vline']], draw: [['brush', 'line', 'bucket', 'gradient', 'shape']], grid: [['pencil', 'rect', 'fill']], frame: [['board', 'frame3d', 'crop']], erase: [['eraser'], ['stamp', 'heal', 'spot']] };
 const SLOTS = Object.fromEntries(Object.entries(SLOT_LIST).map(([k, v]) => [k, v.flat()]));
-const slotTool = { go: 'move', select: 'mrect', marquee: 'mrect', lassos: 'lasso', objects: 'osel', vector: 'pen', draw: 'brush', grid: 'pencil', frame: 'board', erase: 'eraser' };
+const slotTool = { go: 'move', select: 'mrect', marquee: 'mrect', lassos: 'lasso', objects: 'osel', vector: 'pen', shapes: 'shapes', draw: 'brush', grid: 'pencil', frame: 'board', erase: 'eraser' };
 // the tools of a button that the mode has, and the one it shows
 const slotTools = s => SLOTS[s].filter(t => modeHook('toolOk', t));
 const slotShows = s => { const ts = slotTools(s); return ts.includes(slotTool[s]) ? slotTool[s] : ts[0] || SLOTS[s][0]; };
@@ -78,7 +78,7 @@ const NIBS = [['round', 'Marker — even line'], ['ink', 'Ink brush — thick an
 // replaced: picking a drawing layer again hands that tool back, so drawing carries on without a trip to the toolbar.
 // which tools a mode has (its `toolOk` hook, app-modes.js): the pixel grid's tools are the font's; text layers,
 // artboards, 3D frames and shape layers are design mode's
-const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = [...SLOTS.select, 'text', 'board', 'frame3d', 'shapes', 'crop', 'bucket', 'stamp', 'heal', 'spot'];
+const PIXEL_TOOLS = ['pencil', 'rect', 'fill'], DESIGN_TOOLS = [...SLOTS.select, 'text', 'board', 'frame3d', 'shapes', 'vrect', 'vellipse', 'vline', 'gradient', 'crop', 'bucket', 'stamp', 'heal', 'spot'];
 defineMode('design', { toolOk: t => !PIXEL_TOOLS.includes(t) });
 defineMode('lettering', { toolOk: t => !PIXEL_TOOLS.includes(t) && !DESIGN_TOOLS.includes(t) });
 defineMode('font', { toolOk: t => !DESIGN_TOOLS.includes(t) });

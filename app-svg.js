@@ -72,7 +72,7 @@ function svgInk(l, defs, id) {
     filt = ` filter="url(#${fid})"`;
   }
   if (ol.on) parts.push(`<path d="${d}" fill="none" stroke="${svgEsc(ol.color)}" stroke-width="${svgN(ol.width * 2)}" stroke-linejoin="round" stroke-linecap="round"/>`);
-  parts.push(`<path d="${d}" fill="${svgEsc(l.color || '#111111')}" fill-rule="${svgRule(l)}"/>`);
+  parts.push(`<path d="${d}" ${l.kind === 'vec' || l.kind === 'shape' ? vecSvgLook(l, defs, id) : `fill="${svgEsc(l.color || '#111111')}"`} fill-rule="${svgRule(l)}"/>`);
   const op = l.opacity < 1 ? ` opacity="${svgN(l.opacity)}"` : '';
   return `<g id="ink${id}" data-name="${svgEsc(l.name || 'Layer')}"${op}${filt}${svgBlend(l)}>\n${parts.join('\n')}\n</g>`;
 }

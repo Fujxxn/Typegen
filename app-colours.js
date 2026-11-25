@@ -98,7 +98,7 @@ function applyColour(hex, live) {
   if (live) propStart(); else checkpoint();
   const l = currentLayer();
   if (colourTarget === 'bg') font.design.bg = hex;
-  else if (colourTarget === 'fill') l.color = hex;
+  else if (colourTarget === 'fill') { l.color = hex; if (l.paint) delete l.paint; if (l.kind === 'vec') vecLast = hex; }
   else if (colourTarget === 'outline') { const s = fxFirst(l, 'stroke', 'layer', { color: OUTLINE_DEF.color, size: OUTLINE_DEF.width, position: 'outside' }); s.color = hex; s.on = true; }
   else { const s = fxFirst(l, 'dropShadow', 'layer', { color: SHADOW_DEF.color, opacity: SHADOW_DEF.opacity, blend: 'normal', size: SHADOW_DEF.blur }); if (!s.distance) fxSetShadowXY(s, SHADOW_DEF.x, SHADOW_DEF.y); s.color = hex; s.on = true; }
   draw();
