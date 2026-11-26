@@ -2371,3 +2371,67 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 #wingHud.sw-arc .sw-mark > span { display: inline-block; transform: skewX(-14deg); }
 #wingHud.sw-arc .sw-mark small { display: block; width: 92px; margin: 6px auto 0; border-radius: 6px; background: #3f78ab; color: #01020c; font: 900 9px/13px "Arial Black", "Segoe UI Black", Inter, sans-serif; letter-spacing: 0.08em; }
 #wingHud.sw-arc .wh-side p { position: absolute; left: 506px; top: 438px; width: 202px; height: 96px; margin: 0; display: flex; align-items: center; color: #8fc0ea; font-size: 12px; line-height: 1.32; font-weight: 600; }
+
+/* the Gradient tool's options bar and the Gradient Editor (app-gradtool.js) */
+#gradToolBar { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+#gradToolBar[hidden] { display: none; }
+#gradToolBar .gt-pick { display: flex; align-items: center; }
+#gradToolBar .gt-swatch { width: 84px; height: 20px; border-radius: 4px 0 0 4px; border: 1px solid var(--line-2, #555); cursor: pointer; }
+#gradToolBar .gt-caret { width: 16px; height: 20px; padding: 0; border: 1px solid var(--line-2, #555); border-left: 0; border-radius: 0 4px 4px 0; background: var(--field, var(--canvas)); color: var(--text); }
+#gradToolBar .gt-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+#gradToolBar .gt-styles { display: flex; gap: 3px; }
+#gradToolBar .gt-style { width: 20px; height: 20px; padding: 0; border-radius: 4px; border: 1px solid transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); cursor: pointer; }
+#gradToolBar .gt-style.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#gradToolBar .tb-num { display: flex; align-items: center; position: relative; }
+#gradToolBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }
+#gradToolBar input, #gradToolBar select { height: 24px; background: var(--field, var(--canvas)); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; }
+#gradToolBar .tb-num input { width: 60px; padding: 0 6px 0 20px; text-align: right; font-variant-numeric: tabular-nums; }
+#gradToolBar select { padding: 0 4px; max-width: 110px; }
+#gradToolBar input:hover, #gradToolBar select:hover { border-color: var(--line-2, #555); }
+#gradToolBar input:focus, #gradToolBar select:focus { border-color: var(--accent); outline: none; }
+.gt-pop { position: fixed; z-index: 70; display: grid; grid-template-columns: repeat(6, 32px); gap: 4px; padding: 6px; border-radius: 10px;
+  background: linear-gradient(145deg, rgba(40, 44, 52, 0.75), rgba(20, 22, 28, 0.6)); border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); }
+.gt-pop button, #gradDlg .gt-presets button { width: 32px; height: 32px; padding: 0; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+.gt-pop button:hover, #gradDlg .gt-presets button:hover { border-color: #fff; }
+#gradDlg { position: fixed; inset: auto; margin: 0; z-index: 65; width: 268px; padding: 8px 10px 10px; display: none; color: #fff; font-size: var(--fs-small); border-radius: 10px;
+  background: linear-gradient(145deg, rgba(40, 44, 52, 0.78), rgba(20, 22, 28, 0.66)); border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); }
+#gradDlg.show { display: block; }
+#gradDlg button { color: inherit; font: inherit; }
+#gradDlg .gt-hd { display: flex; align-items: center; justify-content: space-between; height: 20px; margin-bottom: 6px; font-size: var(--fs-main); font-weight: 600; cursor: move; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+#gradDlg .gt-x { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; font-size: 15px; line-height: 1; }
+#gradDlg .gt-x:hover { background: rgba(255, 255, 255, 0.12); }
+#gradDlg .gt-presets { display: grid; grid-template-columns: repeat(auto-fill, 26px); gap: 4px; max-height: 88px; overflow-y: auto; margin-bottom: 8px; }
+#gradDlg .gt-presets button { width: 26px; height: 26px; }
+#gradDlg .gt-name { display: flex; gap: 4px; margin-bottom: 6px; }
+#gradDlg input[type=text], #gradDlg input[type=number] { height: 22px; min-width: 0; padding: 0 6px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 5px; color: #fff; font: inherit; user-select: text; }
+#gradDlg input:focus { border-color: var(--accent); outline: none; }
+#gradDlg .gt-name input { flex: 1; }
+#gradDlg .gt-new, #gradDlg .gt-foot button, #gradDlg .gt-stop button:not(.gt-col) { height: 22px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 5px; background: rgba(255, 255, 255, 0.08); }
+#gradDlg .gt-new:hover, #gradDlg .gt-foot button:hover, #gradDlg .gt-stop button:not(.gt-col):hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+#gradDlg button:disabled { opacity: 0.4; }
+#gradDlg .gt-smooth { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+#gradDlg .gt-edit { padding: 0 6px; }
+#gradDlg .gt-row { position: relative; height: 12px; cursor: copy; }
+#gradDlg .gt-bar { height: 22px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45); }
+#gradDlg .gt-mark { position: absolute; top: 0; width: 10px; height: 12px; margin-left: -5px; cursor: ew-resize; }
+#gradDlg .gt-mark::before { content: ''; position: absolute; inset: 0; background: #fff; clip-path: polygon(50% 0, 100% 40%, 100% 100%, 0 100%, 0 40%); }
+#gradDlg .gt-mark::after { content: ''; position: absolute; left: 2px; right: 2px; top: 5px; bottom: 2px; background: var(--c); }
+#gradDlg .gt-arow .gt-mark::before { clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+#gradDlg .gt-arow .gt-mark::after { top: 2px; bottom: 5px; }
+#gradDlg .gt-mark.on::before { background: var(--accent); }
+#gradDlg .gt-mid { position: absolute; top: 3px; width: 7px; height: 7px; margin-left: -3.5px; transform: rotate(45deg); background: rgba(255, 255, 255, 0.55); cursor: ew-resize; }
+#gradDlg .gt-mid.on { background: var(--accent); }
+#gradDlg .gt-stop { display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 6px 0 8px; }
+#gradDlg .gt-stop label { display: flex; align-items: center; gap: 3px; color: rgba(255, 255, 255, 0.72); }
+#gradDlg .gt-stop input { width: 40px; text-align: right; }
+#gradDlg .gt-stop i { font-style: normal; }
+#gradDlg .gt-col { width: 26px; height: 20px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 4px; cursor: pointer; }
+#gradDlg .gt-stop button:last-child { margin-left: auto; }
+#gradDlg .gt-foot { display: flex; justify-content: flex-end; gap: 6px; }
+#gradDlg .gt-ok { background: var(--accent-fill) !important; border-color: transparent !important; }
+
+/* Alt over the line between two rows of Layers: a clipping mask (app-alphalock.js) */
+#layerList.clip-hover, #layerList.clip-hover .ly-row { cursor: alias; }
+.ly-row.clip-line { box-shadow: inset 0 -2px 0 var(--accent); }

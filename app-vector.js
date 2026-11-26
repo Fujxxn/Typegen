@@ -424,7 +424,10 @@ function gradDown(p, e) {
       return true;
     }
   }
-  // a new line: on the selected shape, the one pressed, or a fill layer of its own
+  // a new line, with the tool's settings (app-gradtool.js): into a picture's pixels (Classic), a fill layer clipped to a
+  // layer whose transparent pixels are locked; else on the selected shape, the one pressed, or a fill layer of its own
+  const tg = !l && gradTarget();
+  if (tg) { drag = { k: 'grad', id: null, part: tg.part, target: tg.l.id, at: [p.sx, p.sy], from: [p.x, p.y], to: [p.x, p.y], moved: false }; draw(); return true; }
   if (!l || !inOutline(l, p.x, p.y)) { const hit = pickStack(p).find(x => ['vec', 'shape'].includes(x.kind) && !x.locked); if (hit) { selectLayer(hit.id); l = hit; } else l = null; }
   drag = { k: 'grad', id: l ? l.id : null, part: 'new', at: [p.sx, p.sy], from: [p.x, p.y], to: [p.x, p.y], moved: false };
   draw();
@@ -433,13 +436,13 @@ function gradDown(p, e) {
 function gradMove(p, e) {
   const d = drag;
   let x = p.x, y = p.y;
-  if (!d.moved) { if (Math.hypot(p.sx - d.at[0], p.sy - d.at[1]) < 4) return; d.moved = true; if (d.part !== 'new') checkpoint(); else if (d.id) checkpoint(); }
+  if (!d.moved) { if (Math.hypot(p.sx - d.at[0], p.sy - d.at[1]) < 4) return; d.moved = true; if (d.part === 'new' ? d.id : d.part !== 'pic' && d.part !== 'clip') checkpoint(); }
   const snap = (ax, ay) => { if (!e.shiftKey) return; const r = Math.hypot(x - ax, y - ay), a = Math.round(Math.atan2(y - ay, x - ax) / (Math.PI / 4)) * Math.PI / 4; x = ax + Math.cos(a) * r; y = ay + Math.sin(a) * r; };
-  if (d.part === 'new') {
+  if (d.part === 'new' || d.part === 'pic' || d.part === 'clip') {
     snap(d.from[0], d.from[1]);
     d.to = [x, y];
-    const l = d.id && layerById(d.id);
-    if (l) { const g = gradOf(l) || TGPaint.make('linear', vecColor(l), '#ffffff'); l.paint = TGPaint.clean({ ...g, from: gradFrac(l, ...d.from), to: gradFrac(l, x, y) }); }
+    const l = d.part === 'new' && d.id && layerById(d.id);
+    if (l) { const g = d.g || (d.g = gradSettingsPaint(true)); l.paint = TGPaint.clean({ ...g, from: gradFrac(l, ...d.from), to: gradFrac(l, x, y) }); }
     return drawSoon();
   }
   const l = layerById(d.id), g = gradOf(l);
@@ -458,15 +461,17 @@ function gradMove(p, e) {
   drawSoon();
 }
 function gradEnd(d) {
-  if (d.part === 'new' && !d.id && d.moved) {
-    const l = newFillLayer('gradient', d.from);
-    if (l) { l.paint = TGPaint.clean({ ...l.paint, from: gradFrac(l, ...d.from), to: gradFrac(l, ...d.to) }); gradStop = 0; }
-  } else if (d.part === 'new' && d.id && !d.moved) { const l = layerById(d.id); if (l && !gradOf(l)) { checkpoint(); l.paint = TGPaint.make('linear', vecColor(l), '#ffffff'); } }      // (a click: a gradient to start with)
+  if ((d.part === 'pic' || d.part === 'clip') && d.moved) {
+    const t = layerById(d.target);
+    if (t && d.part === 'clip') gradFillLayer(d.from, d.to, t);
+    else if (t) gradPicture(t, d.from, d.to);
+  } else if (d.part === 'new' && !d.id && d.moved) gradFillLayer(d.from, d.to);
+  else if (d.part === 'new' && d.id && !d.moved) { const l = layerById(d.id); if (l && !gradOf(l)) { checkpoint(); l.paint = gradSettingsPaint(true); } }      // (a click: the tool's gradient to start with)
   if (d.gone) gradStop = 0;
   scheduleSave(); renderLayers(); draw();
 }
 function gradOverlay() {
-  if (drag && drag.k === 'grad' && drag.part === 'new' && !drag.id && drag.moved) { const a = scr(drag.from), b = scr(drag.to); ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore(); return; }
+  if (drag && drag.k === 'grad' && (drag.part === 'new' && !drag.id || drag.part === 'pic' || drag.part === 'clip') && drag.moved) { const a = scr(drag.from), b = scr(drag.to); ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore(); return; }
   const l = gradLayer(), g = gradOf(l);
   if (!g) return;
   const [a, b] = gradEnds(l), at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];

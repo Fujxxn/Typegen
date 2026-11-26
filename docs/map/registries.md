@@ -178,7 +178,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:319, `growth` app.js:328, `mask` app.js:329, `relight` app.js:330, `lightFrom` app.js:338, `occlude` app.js:339, `plane` app.js:340, `behind` app.js:346, `depthOff` app.js:347, `seeThru` app.js:348, `wildLook` app.js:349, `wildParts` app.js:350, `userMask` app.js:351, `adjust` app.js:353, `group` app.js:354, `gHid` app.js:355, `pin` app.js:356, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:319, `growth` app.js:328, `mask` app.js:329, `relight` app.js:330, `lightFrom` app.js:338, `occlude` app.js:339, `plane` app.js:340, `behind` app.js:346, `depthOff` app.js:347, `seeThru` app.js:348, `wildLook` app.js:349, `wildParts` app.js:350, `userMask` app.js:351, `adjust` app.js:353, `group` app.js:354, `gHid` app.js:355, `pin` app.js:356, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:17.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -211,12 +211,12 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1003 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:542 |
+| `design` | `ink` `changed` app.js:1003 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
 | `lettering` | `ink` `changed` app.js:1004 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
 | `font` | `ink` `changed` app.js:1005 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:572 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (239 lines)
+## Keyboard — every key test in the app files (244 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -428,22 +428,22 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-console.js:562 | `if (e.key === 'Escape' && conTray && !conDrag) {` |
 | `Escape` | app-multisel.js:250 | `if (e.key === 'Escape') { if (MT) return; take(); msClear(); } // (MT: Free Transform of several, its own Esc…` |
 | `Delete` `Backspace` | app-multisel.js:251 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }` |
-| `enter` `escape` | app-groups.js:834 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
-| `delete` `backspace` | app-groups.js:835 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
-| `g` `j` | app-groups.js:839 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
-| `g` | app-groups.js:840 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
-| `g` | app-groups.js:841 | `if (k === 'g' && al && !sh) return run(clipSel);` |
-| `j` | app-groups.js:842 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
-| `n` | app-groups.js:843 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
-| `a` | app-groups.js:844 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
-| `,` | app-groups.js:845 | `if (k === ',' && !sh && !al) return run(hideSel);` |
-| `/` | app-groups.js:846 | `if (k === '/' && !sh && !al) return run(lockSel);` |
-| `BracketRight` | app-groups.js:847 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
-| `BracketLeft` | app-groups.js:848 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
-| `e` | app-groups.js:849 | `if (k === 'e' && sh && al) return run(stampVisible);` |
-| `e` | app-groups.js:850 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
-| `e` | app-groups.js:851 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
-| `t` | app-groups.js:852 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
+| `enter` `escape` | app-groups.js:835 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
+| `delete` `backspace` | app-groups.js:836 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
+| `g` `j` | app-groups.js:840 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
+| `g` | app-groups.js:841 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
+| `g` | app-groups.js:842 | `if (k === 'g' && al && !sh) return run(clipSel);` |
+| `j` | app-groups.js:843 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
+| `n` | app-groups.js:844 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
+| `a` | app-groups.js:845 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
+| `,` | app-groups.js:846 | `if (k === ',' && !sh && !al) return run(hideSel);` |
+| `/` | app-groups.js:847 | `if (k === '/' && !sh && !al) return run(lockSel);` |
+| `BracketRight` | app-groups.js:848 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
+| `BracketLeft` | app-groups.js:849 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
+| `e` | app-groups.js:850 | `if (k === 'e' && sh && al) return run(stampVisible);` |
+| `e` | app-groups.js:851 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
+| `e` | app-groups.js:852 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
+| `t` | app-groups.js:853 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
 | `s` | app-strokegroups.js:25 | `const sgOk = l => { const P = sgPath(l); return P.length ? (k, i) => sgIn((k === 's' ? l.strokes : l.paths)[i…` |
 | `Escape` | app-strokegroups.js:408 | `if (e.key === 'Escape' && pop.hidden && sgIsoNow()) return run(sgIsoExit);` |
 | `f` `b` | app-strokegroups.js:409 | `if (mod && !sh && !al && (k === 'f' \|\| k === 'b') && strokeClip && clipOurs && !layerClip) return run(() => s…` |
@@ -459,5 +459,10 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-typeholo.js:731 | `addEventListener('keydown', e => { if (hxListEl && e.key === 'Escape') { e.stopPropagation(); e.preventDefaul…` |
 | `KeyT` | app-typeholo.js:845 | `if ((e.ctrlKey \|\| e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefau…` |
 | `vecnew` `vecr` `grad` | app-vector.js:377 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
-| `u` | app-vector.js:645 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePr…` |
-| `g` | app-vector.js:646 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
+| `u` | app-vector.js:650 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePr…` |
+| `g` | app-vector.js:651 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
+| `Alt` | app-alphalock.js:115 | `addEventListener('keyup', e => { if (e.key === 'Alt') alLight(null); });` |
+| `Escape` | app-gradtool.js:186 | `const away = e => { if (!pop.contains(e.target)) close(); }, esc = e => { if (e.key === 'Escape') { e.stopPro…` |
+| `Escape` | app-gradtool.js:237 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gtClose(false); }` |
+| `Enter` | app-gradtool.js:238 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) e.targe…` |
+| `Delete` `Backspace` | app-gradtool.js:239 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.target.matches('input')) { e.preventDefault(); e…` |

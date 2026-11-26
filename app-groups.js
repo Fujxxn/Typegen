@@ -792,6 +792,7 @@ function layerMenuItems(short) {
     !short && { label: 'Select all layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
     { label: hidden ? 'Show' : 'Hide', kbd: 'Ctrl ,', run: hideSel },
     { label: locked ? 'Unlock' : 'Lock', kbd: 'Ctrl /', run: lockSel },
+    { label: 'Lock transparent pixels', kbd: '/', checked: ls.every(x => x.lockAlpha), run: alphaLockSel },
     'sep',
     !m && { label: 'Add layer mask: reveal all', run: () => lmAdd(o, 'reveal') },
     !m && { label: 'Add layer mask: hide all', run: () => lmAdd(o, 'hide') },

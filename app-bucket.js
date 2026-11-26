@@ -159,7 +159,7 @@ async function bucketPictureRun(l, at) {
   if (X < 0 || Y < 0 || X >= W || Y >= H) return;
   const c = rtCanvas(W, H), g = rtCtx(c);
   g.drawImage(P.img, 0, 0, W, H);
-  const own = g.getImageData(0, 0, W, H);
+  const own = g.getImageData(0, 0, W, H), a0 = typeof alphaLocked === 'function' && alphaLocked(l) ? own.data.slice() : null;      // (its transparent pixels locked: app-alphalock.js)
   // the canvas's units -> the picture's own pixels
   const sel = typeof pselNow === 'function' ? pselNow() : null;
   let M = null, ref = own.data;
@@ -197,22 +197,28 @@ async function bucketPictureRun(l, at) {
     } else { g.globalCompositeOperation = BUCKET.mode; g.globalAlpha = BUCKET.opacity; }
     g.drawImage(t, 0, 0);
   }
-  // kept as a new picture file; its depth map and cutout still fit
+  if (a0) alphaKeep(g, W, H, a0);
+  if (await picKeep(l, c, 'filled')) { useRecent(BUCKET.color); renderColours(); }
+}
+
+// a picture's new pixels (canvas c, its own size) kept as a new picture file, the layer switched to it in one undo step;
+// its depth map and cutout still fit. false: undone or changed meanwhile
+async function picKeep(l, c, suffix) {
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   if (!blob) throw new Error('the picture blocks reading it');
-  const was = l.media.id, id = layerId('m'), name = (l.media.name.replace(/\.[^.]+$/, '').replace(/ (retouched|cropped|scaled|erased|filled)$/, '') + ' filled').slice(0, 34) + '.png';
+  const was = l.media.id, id = layerId('m'), name = (l.media.name.replace(/\.[^.]+$/, '').replace(/ (retouched|cropped|scaled|erased|filled|gradient)$/, '') + ' ' + suffix).slice(0, 34) + '.png';
   const e = await decodeMedia(blob, 'image', name);
   Object.assign(e, { status: 'ready', blob });
   MEDIA.set(id, e);
   for (const k of ['depth:', 'cut:']) { const rec = await mediaGet(k + was).catch(() => null); if (rec && rec.data) await mediaPut(k + id, rec).catch(() => {}); }      // (before the layer asks for them)
-  if (!font.design.layers.includes(l) || l.media.id !== was) { MEDIA.delete(id); return; }      // (undone meanwhile)
+  if (!font.design.layers.includes(l) || l.media.id !== was) { MEDIA.delete(id); return false; }      // (undone meanwhile)
   mediaPut(id, { blob, name, kind: 'image' }).catch(() => toast('Shown but not kept for next time: browser storage is full or turned off'));
   checkpoint();
   l.media = { ...l.media, id, name, pw: e.pw, ph: e.ph };
   delete l.seeThru;                      // (its sliders would work the picture out again from the unfilled one)
   maskVer++;
-  useRecent(BUCKET.color);
-  selectLayer(l.id); propDone(); renderColours();
+  selectLayer(l.id); propDone();
+  return true;
 }
 
 // the selection's alpha on w x h pixels (RGBA), M: units -> pixels

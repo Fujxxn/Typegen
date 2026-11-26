@@ -1429,6 +1429,61 @@
       font.design = newDesign(); designSel = null; bucketSet({ color: '#e01e5a' }); const t = { id: layerId('S'), kind: 'shape', name: 's', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 4, h: 4, color: '#111111', shape: TGLiveShape.clean({ n: 4, v: 0 }) }; font.design.layers.push(t); renderLayers(); click(2, 2); await wait(30); need(layerById(t.id).kind === 'shape' && layerById(t.id).color === '#e01e5a', 'a shape: ' + layerById(t.id).color);
       need(T.tool === 'bucket', 'the bucket was put away: ' + T.tool); T.setMode('font'); await wait(60); need(T.tool !== 'bucket' && bucketBar.hidden, 'the bucket in font mode: ' + T.tool);
       T.setMode('design'); await wait(60); { const b = $('#toolbar [data-slot="frame"]'); openFlyout(b); need([...$('#pop').querySelectorAll('button')].some(x => /^Crop/.test(x.textContent)) && !$('#toolbar [data-tool="crop"]'), 'Crop is not among the Frame tools'); closePop(); }
+    } else if (scene === 'gradtool') {
+      // the Gradient tool's settings (app-gradtool.js), alpha lock and Alt + click clipping (app-alphalock.js)
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'gradtool: ' + msg; throw new Error(window.__first); } };
+      const until = async (f, ms, msg) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) need(false, msg); await wait(30); } };
+      T.setMode('design'); await wait(200); font.design = newDesign(); designSel = null; hist.length = 0; font.design.boards = [];
+      view.x = 250; view.y = 150; view.z = 20; ui.showGrid = false;
+      const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const r = () => cv.getBoundingClientRect(), pe = (type, p, m) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r().left + view.x + p[0] * view.z, clientY: r().top + view.y + p[1] * view.z, ...m }));
+      const drg = async (a, b, m) => { pe('pointerdown', a, m); pe('pointermove', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m); pe('pointermove', b, m); pe('pointerup', b, m); await wait(40); };
+      // the bar, then the editor: a preset, a new colour stop, Cancel puts it back, OK keeps
+      T.setTool('gradient'); await wait(40);
+      need(!gradToolBar.hidden && gradToolBar.querySelectorAll('.gt-style').length === 5, 'no gradient bar');
+      gradSet({ style: 'linear', mode: 'source-over', opacity: 1, reverse: false, classic: false }); gtUse(gtFromPreset(GT_PRESETS[2]));
+      gradToolBar.querySelector('.gt-swatch').click(); await wait(30);
+      need(gtDlg && gtDlg.classList.contains('show') && gtDlg.querySelectorAll('.gt-presets button').length >= GT_PRESETS.length, 'the editor did not open');
+      const crow = gtDlg.querySelector('.gt-crow'), cr = crow.getBoundingClientRect();
+      crow.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: cr.left + cr.width / 2, clientY: cr.top + 4 })); dispatchEvent(new PointerEvent('pointerup', {}));
+      need(GRAD.c.length === 3 && Math.abs(GRAD.c[1].at - 0.5) < 0.02, 'a click under the bar: ' + JSON.stringify(GRAD.c));
+      gtDlg.querySelector('.gt-cancel').click(); need(GRAD.c.length === 2 && !gtDlg.classList.contains('show'), 'Cancel: ' + GRAD.c.length);
+      gradEditor(); gtDlg.querySelectorAll('.gt-presets button')[3].click(); gtDlg.querySelector('.gt-ok').click();
+      need(GRAD.name === 'Spectrum' && GRAD.c.length === 7, 'a preset + OK: ' + GRAD.name);
+      // Live: a drag makes a gradient fill layer with those stops, the tool's opacity and mode
+      gradSet({ opacity: 0.5, mode: 'multiply' }); await drg([0, 0], [10, 0]);
+      { const f = font.design.layers.find(l => l.kind === 'vec' && l.paint && l.paint.kind === 'gradient'); need(f && f.paint.stops.length >= 7 && f.opacity === 0.5 && f.blend === 'multiply', 'a Live gradient: ' + JSON.stringify(f && [f.paint.stops.length, f.opacity, f.blend])); }
+      gradSet({ opacity: 1, mode: 'source-over' }); T.undo(); await wait(30);
+      // Classic on a picture: its pixels; with its transparent pixels locked they stay see-through
+      const c = document.createElement('canvas'); c.width = 100; c.height = 50; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 50, 50);
+      const blob = await new Promise(x => c.toBlob(x)); await T.addMediaFiles([new File([blob], 'half.png', { type: 'image/png' })], [5, 5]);
+      const l = font.design.layers.find(x => x.kind === 'media'); await until(() => MEDIA.get(l.media.id)?.status === 'ready', 8000, 'the picture did not load');
+      Object.assign(l, { x: 0, y: 0, w: 10, h: 5 }); selectLayer(l.id); T.setTool('gradient');
+      gtUse(gtFromPreset(GT_PRESETS[2])); gradSet({ classic: true });
+      key('/'); need(l.lockAlpha === true, '/ did not lock the transparent pixels');
+      need([...lyTop.querySelectorAll('.ly-tog')].some(b => /Lock transparent/.test(b.title) && b.classList.contains('on')), 'no lock in the Layers top row');
+      const id = l.media.id; await drg([0, 2.5], [10, 2.5]); await until(() => l.media.id !== id, 20000, 'the picture was not painted');
+      { const t = rtCanvas(100, 50), tg = rtCtx(t); tg.drawImage(MEDIA.get(l.media.id).img, 0, 0); const a = [...tg.getImageData(5, 25, 1, 1).data], b = [...tg.getImageData(45, 25, 1, 1).data], e = [...tg.getImageData(80, 25, 1, 1).data];
+        need(a[0] < 40 && a[3] === 255 && b[0] > 60 && b[0] < 140 && e[3] === 0, 'Classic + alpha lock: ' + JSON.stringify([a, b, e])); }
+      key('/'); need(!l.lockAlpha, '/ again');
+      // alpha lock on a drawing: a stroke goes onto a layer clipped to it
+      gradSet({ classic: false }); font.design = newDesign(); designSel = null; hist.length = 0;
+      const ink = designInk(); ink.strokes.push({ w: 1, pts: [0, 0, 10, 0] }); ink.lockAlpha = true; renderLayers(); T.setTool('brush'); await wait(40);
+      await drg([2, -2], [8, 2]);
+      { const ls = font.design.layers; need(ls.length === 2 && ls[1].clip && ls[1].kind === 'ink' && ls[1].strokes.length === 1 && ink.strokes.length === 1, 'a stroke on a locked drawing: ' + JSON.stringify(ls.map(x => [x.name, !!x.clip, x.strokes && x.strokes.length]))); }
+      // Alt + click on the line between the two rows: released, again: clipped
+      renderLayers(); await wait(30);
+      { const rows = [...$('#layerList').querySelectorAll('.ly-row[data-id]')], a = rows[0].getBoundingClientRect(), b = rows[1].getBoundingClientRect(), y = (a.bottom + b.top) / 2, x = a.left + 30;
+        const up = layerById(rows[0].dataset.id);
+        $('#layerList').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, altKey: true, clientX: x, clientY: y }));
+        need(!layerById(up.id).clip, 'Alt + click did not release the clip');
+        renderLayers(); await wait(20);
+        $('#layerList').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, altKey: true, clientX: x, clientY: y }));
+        need(layerById(up.id).clip, 'Alt + click did not clip'); }
+      // a gradient on a locked drawing: a fill layer clipped to it
+      selectLayer(ink.id); T.setTool('gradient'); await drg([0, 0], [10, 0]);
+      { const ls = font.design.layers, f = ls[ls.indexOf(ink) + 1]; need(f && f.kind === 'vec' && f.clip && f.paint && f.paint.kind === 'gradient', 'a gradient on a locked drawing: ' + JSON.stringify(ls.map(x => [x.name, !!x.clip]))); }
+      need(layerMenuItems().some(it => it && it.label === 'Lock transparent pixels'), 'no Layer menu row');
     } else if (scene === 'stroketf') {
       // Free Transform of strokes (app-stroketf.js): together, keeping their places; every handle, the bar, Esc, undo, the menu
       const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'stroketf: ' + msg; throw new Error(window.__first); } };
