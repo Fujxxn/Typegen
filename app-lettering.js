@@ -454,7 +454,7 @@ $('#wordFamily').addEventListener('change', e => {
 $('#wordGuides').addEventListener('change', e => { piece().showGuides = e.target.checked; draw(); scheduleSave(); });
 
 /* ----- material panel ----- */
-const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%', refract: v => Math.round(v * 100) + '%', scale: v => Math.round(v * 100) + '%', fibres: v => Math.round(v * 100) + '%', strands: v => Math.round(v * 100) + '%', drips: v => Math.round(v * 100) + '%', splash: v => Math.round(v * 100) + '%', web: v => Math.round(v * 100) + '%', gravity: v => Math.round(v * 100) + '%' };
+const MAT_FMT = { depth: v => Math.round(v * 100) + '%', rough: v => Math.round(v * 100) + '%', metal: v => Math.round(v * 100) + '%', light: v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°', haloW: v => v.toFixed(2), line: v => Math.round(v * 100) + '%', grain: v => Math.round(v * 100) + '%', refract: v => Math.round(v * 100) + '%', scale: v => Math.round(v * 100) + '%', fibres: v => Math.round(v * 100) + '%', strands: v => Math.round(v * 100) + '%', drips: v => Math.round(v * 100) + '%', splash: v => Math.round(v * 100) + '%', web: v => Math.round(v * 100) + '%', gravity: v => Math.round(v * 100) + '%', texture: v => Math.round(v * 100) + '%' };
 // A small rendered sample of each material (a thick S swash shaded by TGMaterial), made once and kept as a data URL.
 // Shown on the Material window's buttons and in Properties › Material.
 const MAT_THUMB = {}, MAT_THUMB_PX = 22;

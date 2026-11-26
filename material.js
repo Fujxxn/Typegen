@@ -170,7 +170,7 @@ const PRESETS = {
   leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
   concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
   velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
-  tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, gravity: 0.6, seed: 0 },
+  tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, gravity: 0.25, texture: 0.6, seed: 0 },
 };
 
 /* ----- Growth surfaces: part heights and creases (growth.js parts), glow, stipple ----- */
@@ -417,7 +417,7 @@ function shadeAcrylic(alpha, w, h, ppu, material) {
 /* ----- Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png) -----
    Unlike the other materials it changes the shape before lighting it (tarShape), all in this raster's pixels, sized by
    the ink's own mean stroke width W (so a small word and a big one look alike):
-     fibres   long lens-shaped gaps along thick strokes, so a body reads as many strands pulled apart
+     fibres   a thick stroke rebuilt as a bundle of tubes lying along it, parting and touching (the eyes between them)
      strands  from points on the edge, rays out across the paper; where one lands on ink within reach, a string is
               stretched between them: wide fillets where it leaves the ink, a thin neck in the middle, a little sag;
               now and then one has snapped and hangs as two stubs with a bead on each
@@ -434,7 +434,7 @@ function tarShape(alpha, w, h, m) {
   for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255;
   const ins0 = new Uint8Array(n); let cnt = 0;
   for (let i = 0; i < n; i++) if (alpha[i] > 127) { ins0[i] = 1; cnt++; }
-  if (!cnt) return { cover, W: 4 };
+  if (!cnt) return { cover, W: 4, tubeH: null };
   const dIn0 = distanceTo(ins0, w, h, 0);
   let sum = 0; for (let i = 0; i < n; i++) if (ins0[i]) sum += dIn0[i];
   const W = Math.max(3, 4 * sum / cnt);                 // a bar of half-width r: mean distance r / 2, so W = 4 x mean
@@ -444,8 +444,8 @@ function tarShape(alpha, w, h, m) {
   const fibres = amt('fibres', 0.5), strands = amt('strands', 0.6), drips = amt('drips', 0.5), splash = amt('splash', 0.4), web = amt('web', 0.5);
 
   // pooling first: ink close together webs over (a membrane), sharp inner corners round off
-  if (web > 0.02) {
-    const pooled = pool(alpha, w, h, web * 0.22 * W);
+  if (web > 0.02 && !(fibres > 0.02 && W >= 8)) {      // (with fibres the tubes web over each other later)
+    const pooled = pool(alpha, w, h, web * 0.12 * W);
     for (let i = 0; i < n; i++) cover[i] = Math.max(cover[i], pooled[i]);
   }
   const disk = (cx, cy, r, v = 1) => {                  // anti-aliased disc, max into cover (v = 0: carve)
@@ -486,36 +486,111 @@ function tarShape(alpha, w, h, m) {
     return Math.max(1, best);
   };
 
-  // fibres: lens-shaped gaps along the stroke, cut where it is thick enough to keep a strand either side
-  if (fibres > 0.02) {
-    const C = 0.75 * W, gw = Math.ceil(w / C), gh = Math.ceil(h / C);
-    for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
-      if (rnd(cx, cy, 1) > fibres * 0.75) continue;
-      const px = Math.min(w - 1, Math.floor((cx + rnd(cx, cy, 2)) * C)), py = Math.min(h - 1, Math.floor((cy + rnd(cx, cy, 3)) * C)), i = py * w + px;
-      const D = dIn[i];
-      if (!ins[i] || D < 0.2 * W) continue;
-      // the stroke's direction: the main axis of the edge slopes nearby (structure tensor), the lens runs across it
-      let sxx = 0, syy = 0, sxy = 0; const R = Math.ceil(0.9 * W), st = Math.max(1, Math.floor(R / 7));
-      for (let y = Math.max(1, py - R); y < Math.min(h - 1, py + R); y += st) for (let x = Math.max(1, px - R); x < Math.min(w - 1, px + R); x += st) {
-        const j = y * w + x, gx = soft[j + 1] - soft[j - 1], gy = soft[j + w] - soft[j - w];
-        sxx += gx * gx; syy += gy * gy; sxy += gx * gy;
+  // fibres: a thick stroke rebuilt as a bundle of tubes lying along it (the reference's body). The stroke's direction
+  // at every point comes from the slopes of its edges (structure tensor, blurred over half a stroke width, so the middle
+  // of a thick stroke knows it too). Lines are traced along that direction from seeds spread across the ink, a new one
+  // only where no other runs (evenly spaced streamlines, Jobard and Lefer); each is drawn as its own tube, drifting a
+  // little sideways so tubes cross at shallow angles, thinner and thicker along its length, tapering at its ends, never
+  // wider than the ink allows. Where tubes part, daylight eyes open between them; tubeH keeps each tube's own round top,
+  // so a bundle reads as tubes even where they touch.
+  const tubeH = new Float32Array(n), bundle = new Float32Array(n);     // (bundle: 1 where a thick stroke became tubes, for the lighting)
+  if (fibres > 0.02 && W >= 8) {
+    const sg = Math.max(1, 0.06 * W), bx = new Float32Array(n), by = new Float32Array(n), bxy = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, gx = soft[i + 1] - soft[i - 1], gy = soft[i + w] - soft[i - w];
+      bx[i] = gx * gx; by[i] = gy * gy; bxy[i] = gx * gy;
+    }
+    const Txx = blur(bx, w, h, 0.45 * W), Tyy = blur(by, w, h, 0.45 * W), Txy = blur(bxy, w, h, 0.45 * W);
+    const dirAt = (x, y) => {                          // along the stroke (unsigned), from the tensor at the nearest pixel
+      const i = Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)));
+      const th = 0.5 * Math.atan2(2 * Txy[i], Txx[i] - Tyy[i]) + Math.PI / 2;
+      return [Math.cos(th), Math.sin(th)];
+    };
+    const inAt = (x, y) => { const qx = Math.round(x), qy = Math.round(y); return qx < 0 || qy < 0 || qx >= w || qy >= h ? 0 : dIn0[qy * w + qx]; };
+    const sep = W * (0.38 - 0.22 * fibres), CS = Math.max(1, sep / 2), cw = Math.ceil(w / CS), chh = Math.ceil(h / CS), claim = new Uint8Array(cw * chh);
+    const claimed = (x, y) => claim[Math.min(chh - 1, Math.max(0, Math.floor(y / CS))) * cw + Math.min(cw - 1, Math.max(0, Math.floor(x / CS)))];
+    // half the stroke's width at every pixel of it, edge included: the largest distance to the paper nearby (a max filter)
+    // (taken downhill from its middle line, pixel by pixel from the deepest, so it never leaks across a gap to another stroke)
+    const wide = Float32Array.from(dIn0), Q = 4, top = Math.ceil(Math.max(...dIn0.filter((v, i) => i % 7 === 0), 1) * Q) + 8 * Q, cntB = new Int32Array(top + 2);
+    for (let i = 0; i < n; i++) if (alpha[i] > 0) cntB[Math.min(top, Math.floor(dIn0[i] * Q))]++;
+    for (let b = top - 1; b >= 0; b--) cntB[b] += cntB[b + 1];                      // (a bucket sort by depth, deepest first: fast on a big canvas)
+    const ordr = new Int32Array(cntB[0]), fill = cntB.slice();
+    for (let i = 0; i < n; i++) if (alpha[i] > 0) { const b = Math.min(top, Math.floor(dIn0[i] * Q)); ordr[--fill[b]] = i; }
+    for (const i of ordr) {
+      const x = i % w, d = dIn0[i]; let v = wide[i];
+      if (x > 0 && dIn0[i - 1] > d && wide[i - 1] > v) v = wide[i - 1];
+      if (x < w - 1 && dIn0[i + 1] > d && wide[i + 1] > v) v = wide[i + 1];
+      if (i >= w && dIn0[i - w] > d && wide[i - w] > v) v = wide[i - w];
+      if (i < n - w && dIn0[i + w] > d && wide[i + w] > v) v = wide[i + w];
+      wide[i] = v;
+    }
+    const thick = (x, y) => { const qx = Math.round(x), qy = Math.round(y); return qx >= 0 && qy >= 0 && qx < w && qy < h && wide[qy * w + qx] > 0.16 * W; };   // (room for a bundle; a thin stroke stays one tube)
+    for (let i = 0; i < n; i++) bundle[i] = smooth(0.12 * W, 0.15 * W, wide[i]);
+    const fib = new Float32Array(n), step = Math.max(1, 0.04 * W);
+    const trace = (x0, y0, d0x, d0y) => {               // one way from the seed: points until the ink ends or the line turns hard
+      const P = []; let x = x0, y = y0, px = d0x, py = d0y;
+      for (let k = 0; k < 40 * W / step; k++) {
+        let [dx, dy] = dirAt(x, y); if (dx * px + dy * py < 0) { dx = -dx; dy = -dy; }
+        if (dx * px + dy * py < 0.7) break;             // (a corner: the next part of the letter is another bundle)
+        x += dx * step; y += dy * step; px = dx; py = dy;
+        if (inAt(x, y) < 0.8) break;
+        P.push([x, y, dx, dy]);
       }
-      const th = 0.5 * Math.atan2(2 * sxy, sxx - syy) + Math.PI / 2, tx = Math.cos(th), ty = Math.sin(th);   // along the stroke
-      const hh = Math.min(D - 0.12 * W, W * (0.04 + 0.12 * rnd(cx, cy, 4)));
-      if (hh < 0.7) continue;
-      const L = W * (1.4 + 4 * rnd(cx, cy, 5) * (0.5 + fibres)), Lh = L / 2;
-      const x0 = Math.max(0, Math.floor(px - Lh - 2)), x1 = Math.min(w - 1, Math.ceil(px + Lh + 2)), y0 = Math.max(0, Math.floor(py - Lh - 2)), y1 = Math.min(h - 1, Math.ceil(py + Lh + 2));
-      const bow = (rnd(cx, cy, 6) - 0.5) * 0.25 * L;                              // gaps bend a little, as pulled goo does
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const dx = x - px, dy = y - py, u = dx * tx + dy * ty;
-        if (Math.abs(u) >= Lh) continue;
-        const f = u / Lh, v = -dx * ty + dy * tx - bow * (1 - f * f);
-        const half = hh * Math.pow(1 - f * f, 0.8);
-        const c = sat(Math.abs(v) - half + 0.5), j = y * w + x;
-        if (c < cover[j] && dIn[j] > 0.06 * W) cover[j] = c;                       // never cut through the edge itself
+      return P;
+    };
+    const order = [];
+    const SC = Math.max(1, sep * 0.7);
+    for (let gy = 0; gy * SC < h; gy++) for (let gx = 0; gx * SC < w; gx++) order.push([gx, gy, rnd(gx, gy, 61)]);
+    order.sort((a, b) => a[2] - b[2]);
+    for (const [gx, gy] of order) {
+      const sx = Math.min(w - 1, (gx + rnd(gx, gy, 62)) * SC), sy = Math.min(h - 1, (gy + rnd(gx, gy, 63)) * SC);
+      if (inAt(sx, sy) < 1.5 || claimed(sx, sy) || !thick(sx, sy)) continue;
+      const [d0x, d0y] = dirAt(sx, sy), back = trace(sx, sy, -d0x, -d0y).reverse(), fwd = trace(sx, sy, d0x, d0y);
+      const P = [...back, [sx, sy, d0x, d0y], ...fwd];
+      if (P.length < 3) continue;
+      const len = P.length * step, r = k => rnd(gx, gy, 64 + k);
+      const r0 = sep * (r(1) > 0.75 ? 0.8 + 0.3 * r(7) : 0.42 + 0.33 * r(6));                     // its own thickness: most leave daylight beside them, a few are thick
+      const ends = Math.min(len * 0.35, W * (0.6 + 1.2 * r(2)));                     // how far it tapers at each end
+      const wob = sep * 0.9 * (0.3 + r(3)), wl = W * (2 + 3 * r(4)), ph = 10 * r(5);
+      let prevR = 0, last = null;
+      for (let k = 0; k < P.length; k++) {
+        const [x, y, dx, dy] = P[k], s = k * step;
+        const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(0.6 * sep / CS);   // keep later seeds off it
+        for (let qy = Math.max(0, cy - cr); qy <= Math.min(chh - 1, cy + cr); qy++) for (let qx = Math.max(0, cx - cr); qx <= Math.min(cw - 1, cx + cr); qx++) claim[qy * cw + qx] = 1;
+        const wq = wide[Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))];
+        const lim = Math.max(0, inAt(x, y) - 0.9 * r0) * smooth(0.2 * W, 0.45 * W, wq), off = Math.max(-lim, Math.min(lim, wob * (vnoise(s / wl + ph, ph) - 0.5) * 2));   // a slow drift sideways, never past the ink
+        const ox = x - dy * off, oy = y + dx * off, room = inAt(ox, oy);
+        const taper = smooth(0, 1, Math.min(s, len - s) / ends);
+        const own = r0 * (0.75 + 0.5 * vnoise(s / (1.2 * W) + ph * 3, 1.7)), solo = 1 - smooth(0.2 * W, 0.45 * W, wq);   // (solo: a stroke with room for one tube, which fills it)
+        const rr = Math.min(room, prevR + 0.3 * step + (k ? 0 : 1e9), mix(own, Math.max(own, room), solo) * (0.25 + 0.75 * taper));   // (grows no faster than a slope: no teeth)
+        prevR = rr;
+        if (rr < 0.4) { last = null; continue; }
+        // a piece of tube from the last point to this one (a capsule whose radius runs from one to the other): its
+        // cover and its own round top, exact between the points, so the surface has no ripples
+        const [ax, ay, ar] = last || [ox, oy, rr], R = Math.max(ar, rr) + 1, sdx = ox - ax, sdy = oy - ay, sl = sdx * sdx + sdy * sdy || 1e-9;
+        const x0 = Math.max(0, Math.floor(Math.min(ax, ox) - R)), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, ox) + R)), y0 = Math.max(0, Math.floor(Math.min(ay, oy) - R)), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, oy) + R));
+        for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+          const t = Math.max(0, Math.min(1, ((xx - ax) * sdx + (yy - ay) * sdy) / sl)), q = ar + (rr - ar) * t;
+          const d = Math.hypot(xx - ax - sdx * t, yy - ay - sdy * t), c = sat(q + 0.5 - d), j = yy * w + xx;
+          if (c <= 0) continue;
+          if (c > fib[j]) fib[j] = c;
+          const hh = q * Math.max(0, 1 - (d / q) * (d / q));                        // the tube's own round top (meets the paper at a slope, not upright: no pixel stairs in the light)
+          if (hh > tubeH[j]) tubeH[j] = hh;
+        }
+        last = [ox, oy, rr];
       }
     }
+    // the bundle replaces the ink where it is thick; thin ink (no room for two tubes) stays as it was
+    const near = blur(fib, w, h, Math.max(1, 0.35 * sep));                          // (ink no tube runs near stays as it was)
+    for (let i = 0; i < n; i++) cover[i] = Math.max(fib[i], wide[i] > 0.135 * W && near[i] > 0.07 ? 0 : cover[i]);      // (kept or not, never half: the height of the ink is solved where it is over half)
+    if (web > 0.02) {                                   // tubes close together web over
+      const a8 = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) a8[i] = cover[i] * 255;
+      const pooled = pool(a8, w, h, web * 0.035 * W);
+      for (let i = 0; i < n; i++) cover[i] = Math.max(cover[i], pooled[i]);
+    }
+    const s2 = blur(cover, w, h, sg); soft.set(s2);
     for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
+    dIn.set(distanceTo(ins, w, h, 0));
   }
 
   // Threads under gravity (y down the page). A thread is a chain of points (Verlet: each point keeps its velocity as the
@@ -571,7 +646,7 @@ function tarShape(alpha, w, h, m) {
     const R = S.map(q => base(Math.min(q, len - q)));
     const held = S.map(q => Math.min(q, len - q) < 0.9 * e);                         // the part inside the ink stays put
     // slack: a thin thread has drained and stretched, so it hangs more; a thick string is nearly taut
-    const slack = G * (0.006 + 0.09 * thin * thin + 0.03 * Math.min(1, d / (6 * W))) * (0.6 + 0.8 * r(21));
+    const slack = G * (0.003 + 0.045 * thin * thin + 0.015 * Math.min(1, d / (6 * W))) * (0.6 + 0.8 * r(21));
     const sag = d * Math.sqrt(1.5 * slack) * 0.5;                                    // start from a parabola of about that length
     const P = S.map((q, i) => { const t = i / (N - 1); return [ax + ux * d * t, ay + uy * d * t + (held[i] ? 0 : 4 * sag * t * (1 - t))]; });
     const link = new Array(N - 1).fill(d * (1 + slack) / (N - 1));
@@ -581,8 +656,8 @@ function tarShape(alpha, w, h, m) {
       if (thin > 0.3 && d > 1.5 * W) {
         // the goo drains to the lowest free point and gathers there; its weight pulls the thread into a V
         let lo = -1; for (let i = 0; i < N; i++) if (!held[i] && (lo < 0 || P[i][1] > P[lo][1])) lo = i;
-        if (lo > 0 && lo < N - 1 && r(22) < 0.4 + 0.6 * G) {
-          const rb = mw * (1.4 + 3 * G * thin * r(28));
+        if (S[lo] > 0.3 * len && S[lo] < 0.7 * len && r(22) < 0.3 + 0.5 * G) {
+          const rb = mw * (1.2 + 1.8 * G * thin * r(28));
           for (let i = 0; i < N; i++) if (!held[i]) { R[i] = Math.max(R[i], rb * Math.exp(-(((S[i] - S[lo]) / (1.6 * rb)) ** 2))); inv[i] = 1 / (R[i] * R[i]); }
           settle(P, inv, link, 50);
         }
@@ -616,21 +691,21 @@ function tarShape(alpha, w, h, m) {
     const x = i % w, y = (i / w) | 0, [nx, ny] = normal(i), hw = halfAt(x, y, nx, ny);
     const r = k => rnd(cx, cy, k);
     // strands
-    for (let ray = 0; ray < 2; ray++) if (r(10 + ray * 100) < strands * (ray ? 0.5 : 0.85)) {
+    for (let ray = 0; ray < 2; ray++) if (r(10 + ray * 100) < strands * (ray ? 0.45 : 0.8)) {
       const r = k => rnd(cx, cy, k + ray * 100);
       // mostly at a shallow angle to the stroke, so strings run along the flow and cross it slowly (the reference's
       // long threads); some straight across, the short webs between strokes side by side
-      const along = r(11) < 0.7, a = (along ? 0.55 + 0.75 * r(9) : (r(9) - 0.5) * 0.8) * (r(8) < 0.5 ? -1 : 1);
+      const along = r(11) < 0.85, a = (along ? 0.75 + 0.6 * r(9) : (r(9) - 0.5) * 0.8) * (r(8) < 0.5 ? -1 : 1);
       const ca = Math.cos(a), sa = Math.sin(a), dx = nx * ca - ny * sa, dy = nx * sa + ny * ca;
       const maxL = W * (1.5 + (along ? 9 : 4) * strands * r(12));
       let hit = 0;
       for (let t = 2; t < maxL; t += 1) if (inkAt(x + dx * t, y + dy * t)) { hit = t; break; }
-      if (hit > 2.5) {
-        const e = Math.min(hw * 0.9, W * 0.32) * (0.4 + 0.6 * r(13)), mw = Math.max(0.45, W * (0.012 + 0.12 * Math.pow(r(14), 3)));
+      if (hit > 2.5 && hit > (along ? 1.4 : 1) * W) {                             // (no short rungs between tubes side by side)
+        const e = Math.min(hw * 0.6, W * 0.25) * (0.4 + 0.6 * r(13)), mw = Math.max(0.45, W * (0.01 + 0.1 * Math.pow(r(14), 3)));
         // both ends start inside the ink, so the flare joins the body as a fillet, never a knob on its edge
         const sx0 = x - dx * e * 0.9, sy0 = y - dy * e * 0.9, bx = x + dx * (hit + e * 0.9), by = y + dy * (hit + e * 0.9), len = hit + 1.8 * e;
-        const fl = e * (1.6 + 2 * r(17));                                         // how far the flare runs along the string
-        const base = q => { const f = Math.max(0, 1 - Math.max(0, q - 0.9 * e) / fl); return mw + (e - mw) * f * f; };   // radius q px from an end
+        const fl = Math.min(0.35 * hit, e * (3 + 4 * r(17)));                     // how far the flare runs along the string
+        const base = q => { const f = Math.max(0, 1 - Math.max(0, q - 0.9 * e) / fl); return mw + (e - mw) * f * f * (3 - 2 * f); };   // radius q px from an end (a smooth fillet)
         const snap = len > 2 * W && r(18) < 0.07;
         adds.push(() => thread(sx0, sy0, bx, by, len, e, fl, mw, base, snap, r));
       }
@@ -640,44 +715,82 @@ function tarShape(alpha, w, h, m) {
       const L = W * (0.3 + 2.8 * Math.pow(r(31), 2)) * (0.4 + drips) * (0.3 + 1.2 * G), e = Math.min(hw, W * 0.3) * (0.5 + 0.5 * r(32));
       const room = h - 2 - y; let len = Math.min(L, room - e);
       if (len > 2) {
-        const lean = nx * 0.15 * len, bead = Math.max(0.8, e * (0.45 + 0.25 * r(33)));
+        const lean = nx * 0.15 * len, bead = Math.max(0.8, e * (0.35 + 0.2 * r(33))), neck = Math.max(0.5, e * 0.18);
         const ex = x + lean, ey = y + len;
         adds.push(() => {
-          tube(x, y - e * 0.5, x + lean * 0.3, y + len * 0.5, ex, ey, t => mix(e, bead * 0.55, Math.pow(t, 0.6)) * (t > 0.75 ? mix(1, 1.6, (t - 0.75) / 0.25) : 1));
+          tube(x, y - e * 0.8, x + lean * 0.3, y + len * 0.5, ex, ey - bead, t => (t < 0.35 ? mix(e, neck, smooth(0, 0.35, t)) : mix(neck, bead * 0.8, smooth(0.6, 1, t))));
           disk(ex, ey, bead);
           if (r(34) < 0.35 && ey + 4 * bead < h - 2) disk(ex, ey + bead * (2.2 + 3 * r(35)), bead * (0.5 + 0.3 * r(36)));
         });
       }
     }
     // spatter: drops thrown out along the normal
-    if (r(40) < splash * 0.3) {
-      const k = 1 + Math.floor(r(41) * 3.5), a = (r(42) - 0.5) * 0.7, dx = nx * Math.cos(a) - ny * Math.sin(a), dy = nx * Math.sin(a) + ny * Math.cos(a);
+    if (r(40) < splash * 0.14) {
+      const k = 1 + Math.floor(r(41) * 2.2), a = (r(42) - 0.5) * 0.7, dx = nx * Math.cos(a) - ny * Math.sin(a), dy = nx * Math.sin(a) + ny * Math.cos(a);
       let d = W * (0.35 + 1.2 * r(43)) * (0.5 + splash);
       for (let j = 0; j < k; j++) {
         const rr = W * (0.025 + 0.1 * Math.pow(r(44 + j), 2.5)) * (1 - 0.18 * j), px = x + dx * d, py = y + dy * d;
         if (px < rr + 1 || py < rr + 1 || px > w - rr - 2 || py > h - rr - 2) break;
-        adds.push(() => { disk(px, py, rr); disk(px - dx * rr * 1.2, py - dy * rr * 1.2, rr * 0.6); });   // a little tail toward where it came from
+        const tl = rr * (2.5 + 4 * r(56 + j));
+        adds.push(() => { tube(px - dx * tl, py - dy * tl, px - dx * tl / 2, py - dy * tl / 2, px, py, t => rr * (0.12 + 0.88 * t * t)); disk(px, py, rr); });   // a teardrop: the tail toward where it came from
         d += W * (0.25 + 0.9 * r(50 + j));
       }
     }
   }
   for (const f of adds) f();
-  return { cover, W };
+  if (web > 0.02) {
+    const a8 = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) a8[i] = cover[i] * 255;
+    const pooled = pool(a8, w, h, (0.02 + 0.03 * web) * W);
+    for (let i = 0; i < n; i++) cover[i] = Math.max(cover[i], pooled[i]);
+  }
+  return { cover, W, tubeH, bundle: blur(bundle, w, h, Math.max(1, 0.12 * W)) };
 }
 
 function shadeTar(alpha, w, h, pxPerUnit, material) {
   const n = w * h, out = new Uint8ClampedArray(n * 4), preset = PRESETS.tar;
-  const { cover, W } = tarShape(alpha, w, h, material);
+  const { cover, W, tubeH, bundle } = tarShape(alpha, w, h, material);
   let height = heightField(cover, w, h, { unit: true });
-  height = blur(height, w, h, Math.max(1, 0.025 * W));
+  const groove = tubeH ? new Float32Array(n) : null;
+  if (tubeH) {                                                                      // each tube's own round top over the film of the whole: valleys between tubes
+    for (let i = 0; i < n; i++) {
+      const hf = height[i]; if (hf <= 0) continue;
+      const x = i % w, y = (i / w) | 0, t = tubeH[i], hh = mix(hf, Math.max(t, 0.25 * Math.min(hf, 0.05 * W)), bundle[i]);      // (in a bundle the film between tubes stays low, so the tubes stand out of it; elsewhere the plain dome)
+      groove[i] = t > 0 ? sat(1 - t / (0.35 * hf + 1e-6)) * 0.6 : 0.4 * sat(1 - hf / (0.1 * W));
+      height[i] = hh;
+    }
+  }
+  height = blur(height, w, h, Math.max(1, 0.03 * W));
+  if (groove) groove.set(blur(groove, w, h, Math.max(1.5, 0.05 * W)));        // (smooth: a pixel staircase must not show in it)
+  // the wet surface: soft swellings of goo, stretched along the tubes where the flow is clear; they break the
+  // highlights into streaks and glints as on the reference. Laid out in the flow's own axes (the
+  // direction of the strokes from the slopes of their edges), sized in W, never finer than a pixel and a half.
+  const tex = sat(material.texture ?? preset.texture);
+  if (tex > 0.01) {
+    const sf = blur(cover, w, h, Math.max(1, 0.04 * W)), qx = new Float32Array(n), qy = new Float32Array(n), qxy = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, gx = sf[i + 1] - sf[i - 1], gy = sf[i + w] - sf[i - w];
+      qx[i] = gx * gx; qy[i] = gy * gy; qxy[i] = gx * gy;
+    }
+    const sT = Math.max(1, 0.4 * W), Tx = blur(qx, w, h, sT), Ty = blur(qy, w, h, sT), Txy = blur(qxy, w, h, sT);
+    const sz = v => Math.max(2, v * W), Ll = sz(1.1), Vl = sz(0.35);
+    const seed = (material.seed ?? 0) * 7.3;
+    for (let i = 0; i < n; i++) {
+      const hh = height[i]; if (hh <= 0) continue;
+      const x = i % w, y = (i / w) | 0, th = 0.5 * Math.atan2(2 * Txy[i], Tx[i] - Ty[i]) + Math.PI / 2, c = Math.cos(th), sn = Math.sin(th);
+      const u = x * c + y * sn, v = -x * sn + y * c, on = sat(hh / Math.max(1, 0.06 * W));       // (fades out at the very edge)
+      const coh = Math.sqrt((Tx[i] - Ty[i]) ** 2 + 4 * Txy[i] * Txy[i]) / (Tx[i] + Ty[i] + 1e-9);       // how sure the direction is (1: one clear flow)
+      const lump = mix(vnoise(x / Ll + 13 + seed, y / Ll + 5), vnoise(u / Ll + 13 + seed, v / Vl + 5), smooth(0.4, 1, coh)) - 0.5;   // broad swellings, stretched where the flow is clear
+      height[i] = hh + tex * on * W * 0.03 * lump;
+    }
+  }
   const tint = hex(material.tint || preset.tint).map(toLin), rough = Math.max(0.03, sat(material.rough ?? preset.rough));
-  const k = mix(0.4, 2.2, sat(material.depth ?? preset.depth));
+  const k = mix(0.8, 3.4, sat(material.depth ?? preset.depth));
   const ang = material.light ?? -0.8, el = 50 * Math.PI / 180;
   const lights = [[ang, el, 3.2], [ang + Math.PI * 0.9, 25 * Math.PI / 180, 1.1]].map(([a, e, s]) => {
     const lx = Math.cos(a) * Math.cos(e), ly = Math.sin(a) * Math.cos(e), lz = Math.sin(e), hl = Math.hypot(lx, ly, lz + 1);
     return { lx, ly, lz, hx: lx / hl, hy: ly / hl, hz: (lz + 1) / hl, s };
   });
-  const sx = Math.cos(ang), sy = Math.sin(ang), a2 = Math.pow(rough, 4), a2b = Math.pow(Math.min(1, rough * 3.5), 4), env = [0, 0, 0];
+  const sx = Math.cos(ang), sy = Math.sin(ang), a2 = Math.pow(rough, 4), a2b = Math.pow(Math.min(1, rough * 3.5), 4), a2m = Math.pow(Math.min(1, rough * 2.2), 4), env = [0, 0, 0];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, a = cover[i];
     if (a <= 0.003) continue;
@@ -688,16 +801,18 @@ function shadeTar(alpha, w, h, pxPerUnit, material) {
     for (const L of lights) {
       const ndl = Math.max(0, nx * L.lx + ny * L.ly + nz * L.lz), ndh = Math.max(0, nx * L.hx + ny * L.hy + nz * L.hz);
       const dd = ndh * ndh * (a2 - 1) + 1, d2 = ndh * ndh * (a2b - 1) + 1;
-      spec += Math.min(a2 / (Math.PI * dd * dd), 40) * ndl * L.s * 0.25;          // the sharp window highlight
-      sheen += Math.min(a2b / (Math.PI * d2 * d2), 4) * ndl * L.s * 0.05;          // a broad wet sheen round it
+      const sp = Math.min(a2 / (Math.PI * dd * dd), 40) * ndl * L.s * 0.25;
+      const dm = ndh * ndh * (a2m - 1) + 1, sm = Math.min(a2m / (Math.PI * dm * dm), 12) * ndl * L.s;
+      spec += sp * 0.3 + 1.4 * smooth(0.15, 0.7, sp) + 0.22 * sm;                     // the window highlight: bright, a soft-edged streak along each tube, as on wet tar
+      sheen += Math.min(a2b / (Math.PI * d2 * d2), 4) * ndl * L.s * 0.09;          // a broad wet sheen round it
     }
     const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
     environment(rx, ry, rz, sx, sy, rough, env);
     const fe = 0.04 + 0.96 * Math.pow(1 - nz, 5);
-    const lum = (env[0] + env[1] + env[2]) / 3, mirror = Math.pow(lum, 6) * (0.12 + fe) * 1.4;   // only the room's bright parts survive in black
+    const lum = (env[0] + env[1] + env[2]) / 3, mirror = Math.pow(lum, 3.5) * (0.1 + fe) * 0.9;   // only the room's bright parts survive in black
     const o = i * 4;
     for (let c = 0; c < 3; c++) {
-      const lin = tint[c] * (0.1 + 0.3 * Math.max(0, nx * sx + ny * sy + nz * 0.5)) + mirror * mix(env[c], 1, 0.5) + spec + sheen * mix(tint[c], 1, 0.6);
+      const lin = tint[c] * (0.12 + 0.4 * Math.max(0, nx * sx + ny * sy + nz * 0.5)) * (1 - 0.6 * (groove ? groove[i] : 0)) + mirror * mix(env[c], 1, 0.5) + spec + sheen * mix(tint[c], 1, 0.6);
       out[o + c] = LUT[Math.min(4095, (toneMap(lin) * 4095) | 0)];
     }
     out[o + 3] = Math.round(255 * sat(a));

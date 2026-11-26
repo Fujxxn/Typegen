@@ -42,7 +42,7 @@ const onWhite = (px, n) => { const o = new Uint8ClampedArray(n * 4); for (let i 
 const maskPx = (a, n) => { const o = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = 255 - a[i]; o[i * 4 + 3] = 255; } return o; };
 
 const mat = { type: 'tar', ...M.PRESETS.tar };
-for (const k of ['seed', 'fibres', 'strands', 'drips', 'splash', 'web', 'gravity', 'depth', 'rough']) if (arg(k, null) !== null) mat[k] = arg(k);
+for (const k of ['seed', 'fibres', 'strands', 'drips', 'splash', 'web', 'gravity', 'texture', 'depth', 'rough']) if (arg(k, null) !== null) mat[k] = arg(k);
 
 // the reference's band: loose strokes from the lower left up to the upper right, crossing and parting
 const BW = 736, BH = 1104;

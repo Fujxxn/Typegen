@@ -765,7 +765,7 @@ function procSettings(key, l) {
       const P = TGMaterial.PRESETS.tar, pc = v => Math.round(v * 100) + '%', ts = (k, icon, title) => pSlider(icon, title, 0, 1, 0.01, () => m[k] ?? P[k], v => { m[k] = v; }, pc);
       rows.push(ts('fibres', 'width', 'Fibres: long gaps along thick strokes, as if pulled apart'), ts('strands', 'stroke', 'Strings: threads stretched between nearby ink'),
         ts('drips', 'opacity', 'Drips: runs hanging from edges that face down'), ts('splash', 'stipple', 'Spatter: drops thrown off the edges'),
-        ts('web', 'blur', 'Web: ink close together joins in a membrane'), ts('gravity', 'opacity', 'Gravity: threads sag, drain into beads and hang where they snapped'),
+        ts('web', 'blur', 'Web: ink close together joins in a membrane'), ts('gravity', 'opacity', 'Gravity: threads sag, drain into beads and hang where they snapped'), ts('texture', 'grayscale', 'Texture: soft swellings on the wet surface that break up its highlights'),
         pSlider('rotate', 'Variation: another arrangement of the same goo', 0, 99, 1, () => m.seed ?? 0, v => { m.seed = Math.round(v); }, v => String(Math.round(v))));
     }
     if (m.type === 'gel') rows.push(pSlider('blur', 'Glow: a soft halo of the colour round the shape', 0, 1, 0.01, () => m.glow ?? TGMaterial.PRESETS.gel.glow, v => { m.glow = v; }, v => Math.round(v * 100) + '%'));

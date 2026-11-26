@@ -91,7 +91,7 @@ function sanitizePiece(o, cleanStrokes, cleanPaths) {
   p.material.refract = num(mt.refract, 0.6, 0, 1);      // (liquid: distortion of what is behind it)
   p.material.film = !!mt.film;                          // (liquid: thin-film rainbow)
   p.material.scale = num(mt.scale, 0.5, 0, 1);         // (real materials: texture size)
-  for (const k of ['fibres', 'strands', 'drips', 'splash', 'web', 'gravity']) if (mt[k] !== undefined) p.material[k] = num(mt[k], 0.5, 0, 1);      // (tar)
+  for (const k of ['fibres', 'strands', 'drips', 'splash', 'web', 'gravity', 'texture']) if (mt[k] !== undefined) p.material[k] = num(mt[k], 0.5, 0, 1);      // (tar)
   if (mt.seed !== undefined) p.material.seed = Math.round(num(mt.seed, 0, 0, 999));
   const letters = [];
   for (const l of Array.isArray(o.letters) ? o.letters : []) {
