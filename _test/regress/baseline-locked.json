@@ -52,20 +52,20 @@
   "hash": "09775b24a86e5c65"
  },
  "sigil-bramble": {
-  "n": 77,
-  "hash": "61a213cbd1fd48fe"
+  "n": 75,
+  "hash": "b8de8b1114468776"
  },
  "sigil-spire": {
-  "n": 119,
-  "hash": "af4e62203cac1d5d"
+  "n": 113,
+  "hash": "caba9f56def1b6c6"
  },
  "sigil-marble": {
-  "n": 1190,
-  "hash": "22738d7736c9c641"
+  "n": 1589,
+  "hash": "46b78298cbccb8aa"
  },
  "sigil-snap": {
   "n": 2,
-  "hash": "1dade5789b3a747c"
+  "hash": "267942dd6f010788"
  },
  "sigil-thorn-spike": {
   "n": 203,
@@ -116,8 +116,8 @@
   "hash": "c3edf99f4392c950"
  },
  "mix-marble-bramble": {
-  "n": 638,
-  "hash": "ec70a2d25a72a3c0"
+  "n": 838,
+  "hash": "d3659c2e5d67ec5d"
  },
  "mix-ironwork-knot": {
   "n": 20,
