@@ -269,8 +269,51 @@ precision highp float;
 in vec3 vN; in vec3 vW; in vec2 vUV; uniform sampler2D uTex; uniform float uTexOn, uShadeless; uniform vec4 uColor; uniform float uFlat; uniform vec2 uMat; uniform mat4 uView;
 uniform sampler2D uNrmT, uRghT, uMtlT, uEmiT; uniform vec4 uMapOn, uRghCh, uMtlCh; uniform vec3 uEmi;      // (o.maps: normal, roughness, metal and emissive pictures; uMapOn says which are there, x the normal's strength)
  uniform vec3 uSun, uSunCol, uSky; uniform float uSunOn, uPower;
+uniform float uLook, uOrtho;      // (uLook 1: Material Preview; uOrtho: the camera's, for the direction each pixel is seen from)
 out vec4 o;
 ${SHADOW_GLSL}
+// Material Preview, as Blender's: the object in a studio, in light worked out as light is (linear, then tone mapped).
+// The studio is fixed in the world (Z up), so turning the view moves its reflections over the surfaces: a grey floor,
+// a bright horizon, a pale sky and three soft boxes. A metal is only what it mirrors, tinted by its colour; plastic and
+// paint take it at their edges (Fresnel); glass is see-through with its reflections on top.
+float mpBox(vec3 d, vec3 at, float size, float r) {
+  float t = dot(d, normalize(at)), e = cos(size + 0.35 * r);
+  return smoothstep(e - 0.015 - 0.3 * r, e + 0.01, t) / (1.0 + 4.0 * r);
+}
+vec3 mpEnv(vec3 d, float r) {
+  float z = d.z, w = 0.02 + 0.45 * r;
+  vec3 sky = mix(vec3(0.82, 0.84, 0.88), vec3(0.42, 0.47, 0.55), smoothstep(0.0, 0.85, z));
+  vec3 gnd = mix(vec3(0.3, 0.29, 0.28), vec3(0.08), smoothstep(0.0, -0.7, z));
+  vec3 c = mix(gnd, sky, smoothstep(-w, w, z)) + vec3(0.35) * exp(-abs(z) / (0.025 + 0.35 * r)) * (1.0 - 0.5 * r);
+  c += 3.2 * mpBox(d, vec3(-0.55, -0.6, 0.6), 0.28, r) + 1.6 * mpBox(d, vec3(0.85, -0.25, 0.3), 0.16, r) + 1.4 * mpBox(d, vec3(0.15, 0.75, 0.65), 0.2, r);
+  return c * uSky;
+}
+// light reaching a surface facing n (world): the studio as a whole (sky above, floor below, the boxes' share)
+vec3 mpIrr(vec3 n) {
+  vec3 c = mix(vec3(0.12), vec3(0.62, 0.64, 0.68), 0.5 + 0.5 * n.z);
+  c += 0.9 * max(dot(n, normalize(vec3(-0.55, -0.6, 0.6))), 0.0) + 0.35 * max(dot(n, normalize(vec3(0.85, -0.25, 0.3))), 0.0) + 0.3 * max(dot(n, normalize(vec3(0.15, 0.75, 0.65))), 0.0);
+  return c * uSky;
+}
+vec3 mpTone(vec3 c) { c *= 0.85; c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); return pow(c, vec3(1.0 / 2.2)); }
+vec4 matPreview(vec3 n, vec3 baseS, float a, float rough, float metal, vec3 emi) {
+  vec3 vp = (uView * vec4(vW, 1.0)).xyz, Vv = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vp);
+  mat3 toW = transpose(mat3(uView));
+  vec3 nw = normalize(toW * n), Rw = normalize(toW * reflect(-Vv, n));
+  vec3 base = pow(max(baseS, vec3(0.0)), vec3(2.2));
+  float nv = max(dot(n, Vv), 0.0);
+  vec3 f0 = mix(vec3(0.04), base, metal), F = f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
+  float occ = smoothstep(-0.6, 0.15, dot(Rw, nw) + 0.2);      // (a reflection pointing into the surface sees less)
+  vec3 spec = mpEnv(Rw, rough) * F * occ * uPower;
+  vec3 dif = base * (1.0 - metal) * (1.0 - F) * mpIrr(nw) * uPower;
+  if (uSunOn > 0.5) {                                         // the scene's sun on top, with its shadows (Photo floor)
+    vec3 L = normalize(uSun), h = normalize(L + Vv); float nl = max(dot(n, L), 0.0), sh = sunShadow(vW, 0.002), lin = 2.2 * uPower;
+    vec3 sc = pow(uSunCol, vec3(2.2)) * lin * sh * nl;
+    float r2 = max(rough * rough, 0.002), dn = max(dot(n, h), 0.0), D = r2 * r2 / (3.14159 * pow(dn * dn * (r2 * r2 - 1.0) + 1.0, 2.0));
+    dif += base * (1.0 - metal) * sc * 0.6; spec += sc * F * min(D, 60.0) * 0.25;
+  }
+  vec3 e = pow(emi, vec3(2.2)) * 2.0;
+  return vec4(mpTone(dif * a + spec + e) , a);
+}
 void main() {
   if (uFlat > 0.5) { o = vec4(uColor.rgb * uColor.a, uColor.a); return; }
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -289,6 +332,7 @@ void main() {
   if (a < 0.004) discard;
   vec3 base = uColor.rgb * tx.rgb;
   if (uShadeless > 0.5) { o = vec4(base * a, a); return; }
+  if (uLook > 0.5) { o = matPreview(n, base, a, rough, metal, uEmi * (uMapOn.w > 0.5 ? texture(uEmiT, vUV).rgb : vec3(1.0))); return; }
   vec3 dif = base * (1.0 - metal), f0 = mix(vec3(0.04), base, metal);
   float shin = mix(256.0, 4.0, rough * rough), specK = (shin + 8.0) / 25.0;
   vec3 V = vec3(0.0, 0.0, 1.0), c = vec3(0.0);
@@ -372,7 +416,7 @@ function setup() {
     const main = prog(VS, FS), line = prog(LVS, LFS), depth = prog(DVS, DFS), ground = prog(GVS, GFS);
     const loc = (p, names) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
     const SH = ['uSM', 'uSVP', 'uSOn', 'uSExt', 'uSDepth', 'uSoft'];
-    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', ...SH]), lu: loc(line, ['uVP']),
+    G = { cv, gl, main, line, depth, ground, u: loc(main, ['uVP', 'uModel', 'uView', 'uPush', 'uPx', 'uColor', 'uFlat', 'uIS', 'uMat', 'uSun', 'uSunOn', 'uPower', 'uSunCol', 'uSky', 'uTex', 'uTexOn', 'uShadeless', 'uNrmT', 'uRghT', 'uMtlT', 'uEmiT', 'uMapOn', 'uRghCh', 'uMtlCh', 'uEmi', 'uLook', 'uOrtho', ...SH]), lu: loc(line, ['uVP']),
       du: loc(depth, ['uVP', 'uModel', 'uTex', 'uTexOn']), gu: loc(ground, ['uVP', 'uLow', 'uLVP', 'uLOn', 'uShadow', 'uContact', 'uSunOn2', 'uLSpan', ...SH]), meshes: new Map(), texs: new WeakMap(), lineBuf: gl.createBuffer(), maps: {} };
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G = null; });
   } catch (err) { glFailed = true; G = null; }
@@ -596,13 +640,16 @@ function shadowUniforms(U, S, soft) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.sun.map.tex);
   gl.uniformMatrix4fv(U.uSVP, false, S.sun.VP); gl.uniform1f(U.uSExt, S.sun.ext); gl.uniform1f(U.uSDepth, S.sun.depth); gl.uniform1f(U.uSoft, soft);
 }
-// scene: { objects, background, light: { type, strength, azimuth, elevation, soft, color (the sun's), sky (the ambient's) }, ground: { shadow, contact } }; camState: TGCam3D state; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
+// scene: { objects, background, light: { type, strength, azimuth, elevation, soft, color (the sun's), sky (the ambient's) }, ground: { shadow, contact } }; camState: TGCam3D state; look: 'material' (Material Preview) | absent; opts: { selected: Set, active, editing, shading: 'solid' | 'wire', lines: [{ at, dir, axis }], cursor, backdrop, scale }
 function render(scene, camState, w, h, opts = {}) {
   if (!setup()) return null;
   const { cv, gl, u } = G;
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const cam = TGCam3D.create({ ...camState, w, h, set: {} });
+  // look: 'wire' (opts.shading, while working inside), 'material' (scene.look: Material Preview, kept with the scene, so the
+  // frame on the design and its exports show it too) or 'solid'
+  const look = opts.shading === 'wire' ? 'wire' : scene.look === 'material' ? 'material' : 'solid';
   const light = scene.light || {}, sunOn = light.type === 'sun', ground = scene.ground && opts.shading !== 'wire' ? scene.ground : null;
   const sunDir = sunOn ? (() => { const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180; return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]; })() : null;
   const SHD = ground ? shadowPasses(scene, sunDir) : { sun: null, low: null }, soft = Math.max(0, Math.min(1, light.soft ?? 0.3));
@@ -630,6 +677,7 @@ function render(scene, camState, w, h, opts = {}) {
     gl.uniform3f(u.uSun, V[0] * d[0] + V[4] * d[1] + V[8] * d[2], V[1] * d[0] + V[5] * d[1] + V[9] * d[2], V[2] * d[0] + V[6] * d[1] + V[10] * d[2]);
   }
   gl.uniform1f(u.uSunOn, sunOn ? 1 : 0); gl.uniform1f(u.uPower, light.strength ?? 1);
+  gl.uniform1f(u.uLook, look === 'material' ? 1 : 0); gl.uniform1f(u.uOrtho, cam.ortho ? 1 : 0);
   gl.uniform3fv(u.uSunCol, hex(light.color || '#ffffff').slice(0, 3)); gl.uniform3fv(u.uSky, hex(light.sky || '#ffffff').slice(0, 3));
   const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
   let mark = 0;

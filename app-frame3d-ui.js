@@ -67,7 +67,7 @@ function f3dUiMenus() {
       { label: 'Top', kbd: 'Num 7', run: () => f3dKeyAs('Numpad7', { key: '7' }) },
       'sep',
       { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
-      { label: 'Wireframe', kbd: 'Z', checked: F3D.shading === 'wire', run: () => { F3D.shading = F3D.shading === 'wire' ? 'solid' : 'wire'; f3dChanged(false); } },
+      'sep', ...f3dShadingItems(), 'sep',
       ...(F3D.id === M3D_ID ? [] : [{ label: TGCam3D.keyMode() === '3d' ? 'Design keys' : '3D keys', kbd: 'Ctrl Space', run: () => TGCam3D.toggleKeyMode() }]),      // (none in the 3D mode: no design to hand keys to)
       { label: 'Blender interface', checked: true, run: f3dUiToggle },
     ],
@@ -94,6 +94,7 @@ function f3dUiMenus() {
       { label: 'Export scene as .glb…', run: f3dExportGLB },
       ...f3dPlugAll('objectMenu'),      // (e.g. the 3D mode's Place in design / Open in 3D mode: app-mode3d.js)
     ],
+    ...Object.assign({}, ...f3dPlugAll('headerMenus')),      // (a plugin's own menu: { name: () => items }, e.g. Photo Floor)
   };
 }
 function f3dInvertSel() {

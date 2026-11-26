@@ -4547,7 +4547,7 @@
       const pic = T.font.design.layers.find(l => l.kind === 'media');
       need(pic, 'the photo did not arrive');
       const item = pmPicItem(pic);
-      need(item && /Photo match/.test(item.label), 'the picture has no Photo match item');
+      need(item && /Photo Floor/.test(item.label), 'the picture has no Photo match item');
       const h0 = T.hist.length;
       item.run(); await wait(120);
       const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d');
@@ -5595,7 +5595,7 @@
         U.ball.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
         U.ball.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: c0[0] + 40, clientY: c0[1], pointerId: 17 }));
         need(F3D.cam.rot.some((v, i) => Math.abs(v - q0[i]) > 1e-3), 'dragging the axis ball did not orbit');
-        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && U.hdr.querySelectorAll(':scope > button:not(.f3d-mode)').length === 4, 'the interface is not the streamlined set: menus, five tools, the ball');
+        need(U.nav.querySelectorAll('button').length === 0 && U.toolBtns.length === 5 && /^View,Select,Add,Object(,Photo Floor)?$/.test([...U.hdr.querySelectorAll(':scope > button:not(.f3d-mode)')].map(b => b.dataset.menu).join()), 'the interface is not the streamlined set: menus, five tools, the ball');
         f3dUiToggle(); need(!F3D.ui && !document.querySelector('.f3d-hdr'), 'switching the Blender interface off left it');
         f3dUiToggle(); need(F3D.ui && F3D.ui.hdr.isConnected, 'switching it on again did not bring it back');
       }

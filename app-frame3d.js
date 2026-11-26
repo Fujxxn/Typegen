@@ -50,6 +50,7 @@ function f3dClean(sc) {
   if (TGCam3D.AXIS_VIEWS[c.axis]) camera.axis = c.axis;
   const shot = f3dCleanShot(sc);
   const out = { objects, camera, ...shot, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
+  if (sc.look === 'material') out.look = 'material';      // (Material Preview: drawn in a studio, gl3d.js; absent: Solid)
   if (sc.shot && +sc.shot.w > 0 && +sc.shot.h > 0) out.shot = { w: +sc.shot.w, h: +sc.shot.h };      // (the camera picture's size: the 3D mode's camera frame, Place in design, PNG)
   const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
   if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };

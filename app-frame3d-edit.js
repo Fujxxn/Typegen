@@ -321,10 +321,23 @@ function f3dPaste() {
 function f3dShadingMenu() {
   const r = F3D.el.getBoundingClientRect();
   openPop([
-    { label: 'Wireframe', kbd: 'Shift Z', checked: F3D.shading === 'wire', run: () => { F3D.shading = 'wire'; f3dChanged(false); } },
-    { label: 'Solid', checked: F3D.shading !== 'wire', run: () => { F3D.shading = 'solid'; f3dChanged(false); } },
+    ...f3dShadingItems(),
   ], r.left + F3D.last[0], r.top + F3D.last[1]);
 }
+// Wireframe (while working inside), Solid, Material Preview (kept with the scene: the frame on the design shows it too)
+function f3dLook() { const l = f3dLayer(); return F3D.shading === 'wire' ? 'wire' : l && l.scene.look === 'material' ? 'material' : 'solid'; }
+function f3dSetLook(k) {
+  const l = f3dLayer();
+  if (!l) return;
+  F3D.shading = k === 'wire' ? 'wire' : 'solid';
+  if (k !== 'wire' && (l.scene.look === 'material') !== (k === 'material')) { checkpoint(); if (k === 'material') l.scene.look = 'material'; else delete l.scene.look; f3dChanged(); }
+  else f3dChanged(false);
+}
+const f3dShadingItems = () => [
+  { label: 'Wireframe', kbd: 'Shift Z', checked: f3dLook() === 'wire', run: () => f3dSetLook('wire') },
+  { label: 'Solid', checked: f3dLook() === 'solid', run: () => f3dSetLook('solid') },
+  { label: 'Material Preview', hint: 'Materials in a studio: metal mirrors it, glass is see-through, plastic shines at its edges', checked: f3dLook() === 'material', run: () => f3dSetLook('material') },
+];
 function f3dSetSmooth(on) {
   if (!f3dSelObjs().length) return f3dHint();
   checkpoint();

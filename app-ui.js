@@ -477,6 +477,7 @@ function menuItems(name) {
       { label: 'New design canvas', kbd: 'Ctrl Alt N', run: newDesignCanvas },
       designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
       designing() && { label: 'New 3D frame', run: newFrame3d },
+      designing() && { label: 'New Photo Floor…', hint: 'Stand 3D objects on a photo: on the selected picture, or upload one', run: () => pmNew() },
       designing() && { label: 'New wildstyle piece…', run: () => newWildLayer() },
       { label: 'New blank font', run: () => startNew(false) },
       { label: 'New pixel-style font', run: () => startNew(true) },

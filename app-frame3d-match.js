@@ -1,4 +1,6 @@
-/* Typegen app: Photo match, a 3D frame plugin. It gives a picture a floor: pin the corners of a real rectangle on the
+/* Typegen app: Photo Floor (was Photo match; what Blender's fSpy does), a 3D frame plugin. Started from menus: File › New
+   Photo Floor…, the frame's own Photo Floor menu (its top row), right-click a picture or inside a frame; Properties shows
+   its settings only while it is on. It gives a picture a floor: pin the corners of a real rectangle on the
    picture's floor (or two pairs of floor lines at right angles), enter its width, and the frame's camera is fitted to
    the picture (photomatch.js). The frame then sees through to the picture under it, objects stand on the floor
    (z = 0), Move slides them along it, and the floor catches their sun shadow and a soft contact shadow (gl3d.js).
@@ -77,7 +79,7 @@ function pmFromPicture(pic) {
   newFrame3d({ x: b.x, y: b.y, w: b.w, h: b.h });
   const l = f3dLayer();
   if (!l) return;
-  l.name = 'Photo match';
+  l.name = 'Photo Floor';
   const cube = l.scene.objects[0];
   if (cube) cube.scale = [0.5, 0.5, 0.5];
   pmStart();
@@ -100,7 +102,7 @@ async function pmUpload(file) {
   await addMediaFiles([file], [l.x + l.w / 2, l.y + l.h / 2]);
   const ls = font.design.layers, pic = ls.find(x => !before.has(x.id) && x.kind === 'media'), fr = layerById(id);
   if (!pic || !fr) return false;
-  if (pic.media.type !== 'image') { toast('Photo match needs a still picture'); return false; }
+  if (pic.media.type !== 'image') { toast('Photo Floor needs a still picture'); return false; }
   const cx = fr.x + fr.w / 2, cy = fr.y + fr.h / 2, h = fr.w * pic.media.ph / pic.media.pw;
   Object.assign(fr, { y: cy - h / 2, h });
   Object.assign(pic, { x: fr.x, y: fr.y, w: fr.w, h });
@@ -114,7 +116,14 @@ async function pmUpload(file) {
   return true;
 }
 const pmPicItem = l => l && l.kind === 'media' && l.media && l.media.type === 'image' && !l.locked && designing()
-  && { label: 'Photo match: 3D ground…', hint: 'Pin a rectangle on the floor: 3D objects stand on it, with shadows', run: () => pmFromPicture(l) };
+  && { label: 'Photo Floor: stand 3D objects on this photo…', hint: 'Photo match: pin a rectangle on the floor; 3D objects stand on it, with shadows', run: () => pmFromPicture(l) };
+// File › New Photo Floor: on the selected picture, else a new frame that asks for a photo
+function pmNew() {
+  const l = selMedia();
+  if (l && l.kind === 'media' && l.media && l.media.type === 'image') return pmFromPicture(l);
+  newFrame3d();
+  if (f3dLayer()) pmUploadPick();
+}
 // rest an object on the floor (only = lift it only when it sinks below)
 function pmToGround(o, only) {
   const b = TGGL3D.bounds([o]);
@@ -334,10 +343,10 @@ Object.assign(PI, {
 // the section: what is needed every time on top (the rectangle's size, how well it fits), the rest one fold away
 function pmProps(l, K) {
   const { L, sec, free, slider, pair, tog, act, read, strip } = K;
-  return [sec('f3d-photo', 'Photo match: a floor for 3D objects, fitted to the picture', 'pmphoto', () => {
+  if (!pmOn(L())) return [];      // (off: started from a menu: the frame's Photo Floor menu, File › New Photo Floor, a picture's menu)
+  return [sec('f3d-photo', 'Photo Floor: a floor for 3D objects, fitted to the picture', 'pmphoto', () => {
     const fr = L();
-    if (!pmOn(fr)) return [read('Fit this frame’s camera to a photo: 3D objects then stand on its floor, with its light and shadows.'),
-      strip(act('pmup', 'Upload a photo…', pmUploadPick), act('pmphoto', 'Fit to the picture under the frame', () => { if (!F3D || F3D.id !== fr.id) f3dEnter(fr); if (F3D) pmStart(); }))];
+    if (!pmOn(fr)) return [];
     const m = fr.scene.match, s = pmSolve(fr), r = s && s.r, M = () => L().scene.match, re = () => { pmApply(L()); f3dTag(); };
     const rows = [pair(free('pmlines', 'Width W: corner 1 → 2 (metres)', 0.01, () => M().W, v => { M().W = Math.max(0.01, v); }, v => (+v).toFixed(2) + ' m', re),
       free('pmdepth', 'Depth D: corner 2 → 3 (metres)' + (m.lockD ? '' : ', solved'), 0.01, () => (r && !M().lockD ? r.D : M().D), v => { M().D = Math.max(0.01, v); M().lockD = true; }, v => (+v).toFixed(2) + ' m', re))];
@@ -349,7 +358,7 @@ function pmProps(l, K) {
     } else rows.push(read('These pins fit no camera above a floor.', true));
     rows.push(strip(act('pmup', 'Another photo…', pmUploadPick), act('pmshadow', 'Sun from a shadow in the picture: click a foot, its top, its shadow’s tip', pmSunStart),
       act('pmfloor', 'Selected onto the floor', pmDropSelected), act('pmreset', 'Reset the pins', () => { checkpoint(); const N = M(); N.corners = TGPhotoMatch.defaultCorners(); N.lines = TGPhotoMatch.linesFromCorners(N.corners); re(); propDone(); }),
-      act('pmoff', 'Turn photo match off', pmStop)));
+      act('pmoff', 'Turn Photo Floor off', pmStop)));
     if (!lyFolded.has('f3d-photo-more')) {
       const t = (icon, title, get, set) => tog(icon, title, get, v => { set(v); re(); }, () => renderProps());
       rows.push(strip(t('pmlines', 'Pin with floor lines at right angles (off: a rectangle’s corners)', () => M().mode === 'lines', v => { M().mode = v ? 'lines' : 'quad'; if (v) pmEnsureLines(M()); }),
@@ -414,9 +423,25 @@ function pmDropSelected() {
   f3dChanged();
 }
 
+// the Photo Floor menu: the frame's top row (and right-click › Photo Floor)
+function pmMenuItems() {
+  const l = f3dLayer(), on = pmOn(l);
+  return [
+    { label: 'Upload a photo…', hint: 'It goes under the frame, which takes its shape', run: pmUploadPick },
+    { label: on ? 'Pins and size…' : 'Fit to the picture under the frame', checked: on, run: () => { if (on) pmShowSection(); else pmStart(); } },
+    on && 'sep',
+    on && { label: 'Selected onto the floor', disabled: !f3dSelObjs().length, run: pmDropSelected },
+    on && { label: 'Sun from a shadow in the picture…', run: pmSunStart },
+    on && { label: 'Light colours from the picture', run: pmLightFromPicture },
+    on && { label: 'Reset the pins', run: () => { checkpoint(); const N = f3dLayer().scene.match; N.corners = TGPhotoMatch.defaultCorners(); N.lines = TGPhotoMatch.linesFromCorners(N.corners); pmApply(f3dLayer()); f3dChanged(); } },
+    on && 'sep',
+    on && { label: 'Turn Photo Floor off', run: pmStop },
+  ].filter(Boolean);
+}
+
 /* ---------------- the plugin ---------------- */
 F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box select)
-  name: 'Photo match',
+  name: 'Photo Floor',
   frameOnly: true,      // (needs a picture under a frame on the design: never in the 3D mode)
   clean(raw, out) {
     const m = pmClean(raw.match);
@@ -449,12 +474,8 @@ F3D_PLUGINS.unshift({      // (first: a press on a pin is the pin's, before box 
     return false;
   },
   pointer: pmPointer,
-  menu() {
-    const l = f3dLayer(), on = pmOn(l);
-    return ['sep', { label: 'Photo match: upload a photo…', run: pmUploadPick }, { label: on ? 'Photo match…' : 'Photo match: fit to the picture under it…', checked: on, run: () => { if (on) pmShowSection(); else pmStart(); } },
-      on && { label: 'Selected onto the floor', disabled: !f3dSelObjs().length, run: pmDropSelected },
-      on && { label: 'Sun from a shadow in the picture…', run: pmSunStart }].filter(Boolean);
-  },
+  menu() { return ['sep', { label: 'Photo Floor', more: true, run: () => { const r = F3D.el.getBoundingClientRect(); openPop(pmMenuItems(), r.left + F3D.last[0], r.top + F3D.last[1]); } }]; },
+  headerMenus() { return { 'Photo Floor': pmMenuItems }; },      // (the frame's top row, beside View Select Add Object)
   added(o) { if (pmOn(f3dLayer())) pmToGround(o, true); },
   moveCon(kind) { return kind === 'move' && pmOn(f3dLayer()) ? { axis: 'z', plane: true, local: false } : null; },
   editOpts() { return pmOn(f3dLayer()) ? { backdrop: null } : {}; },
