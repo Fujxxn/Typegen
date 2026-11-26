@@ -170,7 +170,7 @@ const PRESETS = {
   leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
   concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
   velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
-  tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, seed: 0 },
+  tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, gravity: 0.6, seed: 0 },
 };
 
 /* ----- Growth surfaces: part heights and creases (growth.js parts), glow, stipple ----- */
@@ -425,6 +425,7 @@ function shadeAcrylic(alpha, w, h, ppu, material) {
      spatter  drops thrown off the edge, a few in a line, smaller further out
    Everything is placed on a grid of cells measured in W, each cell with its own random numbers, so the goo stays put
    while the view zooms (W grows with the zoom, the cells with it). `seed` gives another arrangement.
+   Threads hang under gravity: thread / settle, see the comment above them.
    tarShade lights it as black lacquer: near-black body, sharp white highlights on the tubes, the room mirrored at
    glancing angles. */
 const TAR_REACH = 0.9;                                  // units past the ink drips and spatter may need (padFor)
@@ -517,6 +518,87 @@ function tarShape(alpha, w, h, m) {
     for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
   }
 
+  // Threads under gravity (y down the page). A thread is a chain of points (Verlet: each point keeps its velocity as the
+  // difference of its last two places, then every link is put back to its length, the heavier side moving less). Its
+  // ends are held where they sit in the ink and it is given slack, so it hangs: a catenary when even, a V where a bead
+  // weighs it down. The goo in a thin thread drains to its lowest point and gathers in a bead there; a long thin one
+  // breaks up into beads on a string (Plateau-Rayleigh: beads about 9 thread radii apart); a snapped one hangs down
+  // from where it is still held, a drop at its tip. Gravity 0: threads pulled taut, stubs sticking straight out.
+  const G = sat(m.gravity ?? PRESETS.tar.gravity);
+  function settle(P, inv, link, steps) {               // P: [x, y] per point, inv: 1 / mass (0: held), link: rest length per link
+    const N = P.length, Q = P.map(p => [p[0], p[1]]), g = 0.35;
+    for (let st = 0; st < steps; st++) {
+      for (let i = 0; i < N; i++) {
+        if (!inv[i]) continue;
+        const p = P[i], vx = (p[0] - Q[i][0]) * 0.9, vy = (p[1] - Q[i][1]) * 0.9;
+        Q[i][0] = p[0]; Q[i][1] = p[1]; p[0] += vx; p[1] += vy + g;
+      }
+      for (let it = 0; it < 6; it++) for (let i = 0; i < N - 1; i++) {
+        const a = P[i], b = P[i + 1], wa = inv[i], wb = inv[i + 1], ws = wa + wb;
+        if (!ws) continue;
+        const ddx = b[0] - a[0], ddy = b[1] - a[1], d = Math.hypot(ddx, ddy) || 1e-6, k = (d - link[i]) / (d * ws);
+        a[0] += ddx * k * wa; a[1] += ddy * k * wa; b[0] -= ddx * k * wb; b[1] -= ddy * k * wb;
+      }
+    }
+  }
+  function polyTube(P, R) {                             // disks along a polyline, radius R[i] at point i
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, ay] = P[i], [bx, by] = P[i + 1], L = Math.hypot(bx - ax, by - ay), k = Math.max(1, Math.ceil(L / 0.6));
+      for (let j = 0; j < k; j++) { const t = j / k; disk(ax + (bx - ax) * t, ay + (by - ay) * t, mix(R[i], R[i + 1], t)); }
+    }
+    const l = P.length - 1; disk(P[l][0], P[l][1], R[l]);
+  }
+  function thread(ax, ay, bx, by, len, e, fl, mw, base, snap, r) {
+    const N = Math.max(8, Math.min(40, Math.round(len / Math.max(2, 1.5 * mw)))), d = Math.hypot(bx - ax, by - ay) || 1;
+    const ux = (bx - ax) / d, uy = (by - ay) / d, thin = sat(1 - mw / (0.08 * W));
+    if (snap) {                                                                      // two stubs, each hanging from its own end
+      for (const [px, py, sx, sy, k] of [[ax, ay, ux, uy, 0.3 + 0.15 * r(19)], [bx, by, -ux, -uy, 0.3 + 0.15 * r(20)]]) {
+        const n = Math.max(5, Math.round(N * k)), L = len * k, bead = Math.max(mw * 1.6, 0.045 * W) * (1 + 0.6 * G);
+        const P = [], inv = [], R = [];
+        for (let i = 0; i < n; i++) {
+          const q = L * i / (n - 1); P.push([px + sx * q, py + sy * q]); R.push(base(q));
+          inv.push(q < 0.9 * e ? 0 : 1 / (base(q) ** 2 + (i === n - 1 ? 3 * bead * bead : 0)));      // the drop at the tip is the weight
+        }
+        R[n - 1] = Math.max(R[n - 1], bead * 0.5);
+        if (G > 0.01) settle(P, inv, P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) * (1 + 0.25 * G)), Math.round(60 + 140 * G));
+        polyTube(P, R);
+        const t = P[n - 1], q = P[n - 2], tx = t[0] - q[0], ty = t[1] - q[1], tl = Math.hypot(tx, ty) || 1;
+        disk(t[0] + tx / tl * bead * 0.6, t[1] + ty / tl * bead * 0.6, bead);
+      }
+      return;
+    }
+    const S = Array.from({ length: N }, (_, i) => len * i / (N - 1));               // arc length of each point at rest
+    const R = S.map(q => base(Math.min(q, len - q)));
+    const held = S.map(q => Math.min(q, len - q) < 0.9 * e);                         // the part inside the ink stays put
+    // slack: a thin thread has drained and stretched, so it hangs more; a thick string is nearly taut
+    const slack = G * (0.006 + 0.09 * thin * thin + 0.03 * Math.min(1, d / (6 * W))) * (0.6 + 0.8 * r(21));
+    const sag = d * Math.sqrt(1.5 * slack) * 0.5;                                    // start from a parabola of about that length
+    const P = S.map((q, i) => { const t = i / (N - 1); return [ax + ux * d * t, ay + uy * d * t + (held[i] ? 0 : 4 * sag * t * (1 - t))]; });
+    const link = new Array(N - 1).fill(d * (1 + slack) / (N - 1));
+    const inv = R.map((rr, i) => (held[i] ? 0 : 1 / (rr * rr)));
+    if (G > 0.01) {
+      settle(P, inv, link, 70);
+      if (thin > 0.3 && d > 1.5 * W) {
+        // the goo drains to the lowest free point and gathers there; its weight pulls the thread into a V
+        let lo = -1; for (let i = 0; i < N; i++) if (!held[i] && (lo < 0 || P[i][1] > P[lo][1])) lo = i;
+        if (lo > 0 && lo < N - 1 && r(22) < 0.4 + 0.6 * G) {
+          const rb = mw * (1.4 + 3 * G * thin * r(28));
+          for (let i = 0; i < N; i++) if (!held[i]) { R[i] = Math.max(R[i], rb * Math.exp(-(((S[i] - S[lo]) / (1.6 * rb)) ** 2))); inv[i] = 1 / (R[i] * R[i]); }
+          settle(P, inv, link, 50);
+        }
+        // a long thin thread breaks up into beads on a string
+        if (mw < 0.035 * W && d > 3 * W && r(23) < 0.7 * G) {
+          const lam = 9 * mw * (0.8 + 0.4 * r(24)), edge = 0.9 * e + fl;
+          for (let q = edge + lam * r(25), j = 0; q < len - edge; q += lam * (0.8 + 0.4 * hash(j, r(26))), j++) {
+            const u = q / len * (N - 1), i = Math.min(N - 2, Math.floor(u)), f = u - i;
+            const big = hash(j * 1.3, r(27)) < 0.6;
+            disk(mix(P[i][0], P[i + 1][0], f), mix(P[i][1], P[i + 1][1], f) + 0.3 * mw, mw * (big ? 1.9 + 0.8 * G : 1.3));   // (hanging a little below the thread)
+          }
+        }
+      }
+    }
+    polyTube(P, R);
+  }
   // anchors on the edge: one per cell of the grid (the edge pixel nearest the cell's own random point)
   const edges = [], C2 = 0.42 * W, gw2 = Math.ceil(w / C2), best = new Map();
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -547,22 +629,15 @@ function tarShape(alpha, w, h, m) {
         const e = Math.min(hw * 0.9, W * 0.32) * (0.4 + 0.6 * r(13)), mw = Math.max(0.45, W * (0.012 + 0.12 * Math.pow(r(14), 3)));
         // both ends start inside the ink, so the flare joins the body as a fillet, never a knob on its edge
         const sx0 = x - dx * e * 0.9, sy0 = y - dy * e * 0.9, bx = x + dx * (hit + e * 0.9), by = y + dy * (hit + e * 0.9), len = hit + 1.8 * e;
-        const sag = len * (0.03 + 0.09 * r(15)), side = (r(16) - 0.5) * 0.16 * len;
-        const mx = (sx0 + bx) / 2 - dy * side, my = (sy0 + by) / 2 + dx * side + sag;
         const fl = e * (1.6 + 2 * r(17));                                         // how far the flare runs along the string
-        const rad = t => { const s = Math.min(t, 1 - t) * len, f = Math.max(0, 1 - Math.max(0, s - 0.9 * e) / fl); return mw + (e - mw) * f * f; };
+        const base = q => { const f = Math.max(0, 1 - Math.max(0, q - 0.9 * e) / fl); return mw + (e - mw) * f * f; };   // radius q px from an end
         const snap = len > 2 * W && r(18) < 0.07;
-        adds.push(snap ? () => {                         // snapped: two stubs hanging, each ending in a bead
-          const k1 = 0.3 + 0.15 * r(19), k2 = 0.7 - 0.15 * r(20), bead = Math.max(mw * 1.4, 0.04 * W);
-          tube(sx0, sy0, mx, my, bx, by, rad, 0, k1); tube(sx0, sy0, mx, my, bx, by, rad, k2, 1);
-          const at = t => { const u = 1 - t; return [u * u * sx0 + 2 * u * t * mx + t * t * bx, u * u * sy0 + 2 * u * t * my + t * t * by]; };
-          const p1 = at(k1), p2 = at(k2); disk(p1[0], p1[1] + bead * 0.6, bead); disk(p2[0], p2[1] + bead * 0.6, bead);
-        } : () => tube(sx0, sy0, mx, my, bx, by, rad));
+        adds.push(() => thread(sx0, sy0, bx, by, len, e, fl, mw, base, snap, r));
       }
     }
     // drips: from edges facing down
     if (ny > 0.5 && r(30) < drips * 0.17) {
-      const L = W * (0.3 + 2.8 * Math.pow(r(31), 2)) * (0.4 + drips), e = Math.min(hw, W * 0.3) * (0.5 + 0.5 * r(32));
+      const L = W * (0.3 + 2.8 * Math.pow(r(31), 2)) * (0.4 + drips) * (0.3 + 1.2 * G), e = Math.min(hw, W * 0.3) * (0.5 + 0.5 * r(32));
       const room = h - 2 - y; let len = Math.min(L, room - e);
       if (len > 2) {
         const lean = nx * 0.15 * len, bead = Math.max(0.8, e * (0.45 + 0.25 * r(33)));

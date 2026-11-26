@@ -1,7 +1,7 @@
 // Look at the Tar material (material.js, tarShape / shadeTar) against references/tar/ink-web.png.
 // Draws a band of loose hand strokes like the reference's (and an S and a word-like row of strokes), shades them with
 // Tar over white, writes passes/tar/tar-band.png, tar-letters.png, and tar-mask.png (the strokes before the material).
-// Run: node _test/rigs/tar.js [--seed 0] [--fibres 0.5] [--strands 0.6] [--drips 0.5] [--splash 0.4] [--web 0.5]
+// Run: node _test/rigs/tar.js [--seed 0] [--fibres 0.5] [--strands 0.6] [--drips 0.5] [--splash 0.4] [--web 0.5] [--gravity 0.6] [--tag name]
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.join(__dirname, '..', '..'), M = require(path.join(ROOT, 'material.js'));
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? +process.argv[i + 1] : d; };
@@ -42,7 +42,7 @@ const onWhite = (px, n) => { const o = new Uint8ClampedArray(n * 4); for (let i 
 const maskPx = (a, n) => { const o = new Uint8ClampedArray(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = 255 - a[i]; o[i * 4 + 3] = 255; } return o; };
 
 const mat = { type: 'tar', ...M.PRESETS.tar };
-for (const k of ['seed', 'fibres', 'strands', 'drips', 'splash', 'web', 'depth', 'rough']) if (arg(k, null) !== null) mat[k] = arg(k);
+for (const k of ['seed', 'fibres', 'strands', 'drips', 'splash', 'web', 'gravity', 'depth', 'rough']) if (arg(k, null) !== null) mat[k] = arg(k);
 
 // the reference's band: loose strokes from the lower left up to the upper right, crossing and parting
 const BW = 736, BH = 1104;
@@ -67,5 +67,5 @@ const LW = 900, LH = 420, letters = [
 ];
 const n2 = LW * LH, a2 = raster(LW, LH, letters);
 t = Date.now();
-fs.writeFileSync(path.join(OUT, 'tar-letters.png'), png(onWhite(M.shade(a2, LW, LH, 300, mat), n2), LW, LH));
+fs.writeFileSync(path.join(OUT, 'tar-letters' + (process.argv.includes('--tag') ? '-' + process.argv[process.argv.indexOf('--tag') + 1] : '') + '.png'), png(onWhite(M.shade(a2, LW, LH, 300, mat), n2), LW, LH));
 console.log('letters', Date.now() - t, 'ms; written to', OUT);

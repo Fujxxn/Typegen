@@ -315,7 +315,7 @@ defineLook('bg', { plain: true, clean: (bg, l, n) => (!isObj(bg) ? undefined : {
   line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' }) });
 defineLook('adj', { raster: 'live', plain: a => !!a.off, clean: (a, l, n) => (!isObj(a) ? undefined : { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
   hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) }) });
-const TAR_KEYS = ['fibres', 'strands', 'drips', 'splash', 'web', 'seed'];
+const TAR_KEYS = ['fibres', 'strands', 'drips', 'splash', 'web', 'gravity', 'seed'];
 const MATERIALS = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet', 'tar'];
 defineLook('material', { plain: m => m.type === 'none' || !!m.off, clean(m, l, n) {
   if (!isObj(m) || !MATERIALS.includes(m.type)) return undefined;
