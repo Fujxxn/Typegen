@@ -660,7 +660,7 @@ function brushEntries() {
 // and are not kept.
 let thumbCode = '';
 function thumbKey(e) {
-  if (!thumbCode) thumbCode = Locks.hash(brushThumb.toString() + thumbPaint.toString() + previewRun.toString() + previewInk.toString() + stackInk.toString() + partsOf.toString() + toD.toString() + strokeContours.toString());
+  if (!thumbCode) thumbCode = Locks.hash(brushThumb.toString() + brushThumbPaint.toString() + previewRun.toString() + previewInk.toString() + stackInk.toString() + partsOf.toString() + toD.toString() + strokeContours.toString());
   const c = Locks.current(), live = c.engine.id + '+' + c.data.id;
   if (e.nib) return ['thumb', thumbCode, 'nib', e.nib, live].join('|');
   const who = pvWho({ brush: e.brush.id }, e.brush);
@@ -668,7 +668,7 @@ function thumbKey(e) {
   return ['thumb', thumbCode, who, live, Locks.hash(JSON.stringify([e.brush.nodes, e.brush.links])), snapBrain.on ? 1 : 0, JSON.stringify(font.metrics)].join('|');
 }
 const thumbKept = e => { if (!pvLoaded || (e.brush && BR.wingNode(e.brush))) return false; const k = thumbKey(e); return !!k && Object.prototype.hasOwnProperty.call(pvStore, k); };
-function thumbPaint(g, k, ink, holes) {
+function brushThumbPaint(g, k, ink, holes) {
   g.setTransform(k, 0, 0, k, 0, 0);
   g.fillStyle = '#111'; g.fill(new Path2D(ink), 'nonzero');
   if (holes) { g.globalCompositeOperation = 'destination-out'; g.fill(new Path2D(holes), 'nonzero'); g.globalCompositeOperation = 'source-over'; }
@@ -678,7 +678,7 @@ function brushThumb(cvs, e) {
   const g = cvs.getContext('2d'), k = cvs.width / 10;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cvs.width, cvs.height);
   const tk = e.brush && BR.wingNode(e.brush) ? null : thumbKey(e), kept = tk && pvLoaded && Object.prototype.hasOwnProperty.call(pvStore, tk) ? pvStore[tk] : null;
-  if (kept) return thumbPaint(g, k, kept.o, kept.h);
+  if (kept) return brushThumbPaint(g, k, kept.o, kept.h);
   const curve = (P, n = 26) => { const o = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; o.push(u * u * u * P[0][0] + 3 * u * u * t * P[1][0] + 3 * u * t * t * P[2][0] + t * t * t * P[3][0], u * u * u * P[0][1] + 3 * u * u * t * P[1][1] + 3 * u * t * t * P[2][1] + t * t * t * P[3][1]); } return o; };
   const A = curve([[0.9, 4.4], [3.2, 0.2], [5.6, 5.6], [9.2, 1.3]]), B = curve([[4.3, 2.9], [5.2, 1.8], [6.2, 1.2], [7.4, 0.7]], 14), C = curve([[2.3, 2.6], [1.8, 1.9], [1.5, 1.4], [1.0, 1.0]], 10);
   const out = [], holes = [];
@@ -708,7 +708,7 @@ function brushThumb(cvs, e) {
   } catch (err) { out.length = 0; }                      // a picture that cannot be drawn is left blank, never an error
   const ink = toD(out), cut = holes.length ? toD(holes) : '';
   if (tk && out.length && (e.nib || pvDrewTrue(e.brush, { brush: e.brush.id }))) { pvStore[tk] = { o: ink, h: cut }; pvSave(); }
-  thumbPaint(g, k, ink, cut);
+  brushThumbPaint(g, k, ink, cut);
 }
 // The pictures are kept: each is drawn once, ahead of time, and only again when its brush has changed. Opening the
 // card never waits for one; a picture that is out of date shows as it was and is replaced a moment later.

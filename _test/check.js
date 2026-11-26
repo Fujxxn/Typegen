@@ -39,7 +39,14 @@ const CHECKS = {
     fs.writeFileSync(tmp, files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/^'use strict';/m, '')).join('\n;\n'));
     const r = cp.spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
     fs.rmSync(tmp, { force: true });
-    return { ok: !r.status, out: r.status ? (r.stderr || '').split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' ') : files.length + ' app files' };
+    if (r.status) return { ok: false, out: (r.stderr || '').split('\n').filter(l => /Error/.test(l)).slice(0, 3).join(' ') };
+    // a top-level function declared twice is no error: the later file's silently replaces the earlier one everywhere
+    // (app-stack-thumbs.js's thumbPaint once blanked every hold-B brush picture this way)
+    const seen = new Map(), twice = [];
+    for (const f of files) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/^(?:async\s+)?function\s*\*?\s*([\w$]+)/gm)) {
+      if (seen.has(m[1]) && seen.get(m[1]) !== f) twice.push(m[1] + ' (' + seen.get(m[1]) + ', ' + f + ')'); else seen.set(m[1], f);
+    }
+    return { ok: !twice.length, out: twice.length ? 'function declared twice: ' + twice.join('; ') : files.length + ' app files' };
   } },
   // the app's scripts loaded in index.html order with a stand-in browser: a name used at load before its file has loaded
   // (it stops the rest of that file in the browser, silently)

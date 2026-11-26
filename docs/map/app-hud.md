@@ -59,7 +59,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-hud.js
 - `brushEntries` :652
 - `thumbKey` :662
 - `thumbKept` :670
-- `thumbPaint` :671
+- `brushThumbPaint` :671
 - `brushThumb` :677
 - `brushThumbOf` :717
 - `brushThumbWarm` :722
