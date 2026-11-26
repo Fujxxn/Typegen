@@ -43,6 +43,10 @@
   "n": 679,
   "hash": "1b91ebe9c59492f5"
  },
+ "brush-thornlace": {
+  "n": 220,
+  "hash": "b7458528eccd26ab"
+ },
  "sigil-blade": {
   "n": 14,
   "hash": "83656d0390a3526d"
@@ -60,8 +64,8 @@
   "hash": "caba9f56def1b6c6"
  },
  "sigil-marble": {
-  "n": 1844,
-  "hash": "cff414f219d033d8"
+  "n": 986,
+  "hash": "172d1f0581fbe11f"
  },
  "sigil-snap": {
   "n": 2,
@@ -116,8 +120,8 @@
   "hash": "c3edf99f4392c950"
  },
  "mix-marble-bramble": {
-  "n": 920,
-  "hash": "79654d728e908442"
+  "n": 444,
+  "hash": "f7579dd31de5baed"
  },
  "mix-ironwork-knot": {
   "n": 20,
