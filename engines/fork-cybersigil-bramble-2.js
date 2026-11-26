@@ -4780,7 +4780,7 @@ const SIGIL_MOTIFS = [
   { id: 'spurred', wt: 1.5, sharp: true },   // the same with a small spur on its back
   { id: 'whip', wt: 1.2, sharp: true, big: true },   // a very long, fine arc
   { id: 'comb', wt: 1 },                  // a hook with two or three short teeth beside its foot
-  { id: 'drop', wt: 1.2 },                // a hook whose curled tip is a solid drop of ink
+  { id: 'drop', wt: 1.2 },                // a plain hook (its tip was a solid drop of ink: blotches)
   { id: 'bud', wt: 0.9 },                 // a slender closed leaf lying along the stem
   { id: 'finial', wt: 1, sharp: true },   // a straight spear with a pair of barbs swept back from its point
   { id: 'blade', wt: 3.2, sharp: true, big: true },  // the long tapered blade arc: the biggest branch there is, often with a shorter one inside it
@@ -4789,7 +4789,7 @@ const SIGIL_MOTIFS = [
   { id: 'echo', wt: 1.3 },                // a hook with a fine hairline following the back of its curve
   { id: 'crook', wt: 1.1, big: true },    // a tall stalk, nearly straight, curling over only at the top
   { id: 'pendant', wt: 0.8, big: true },  // the cross ornament's spear: a straight point with mirrored curls turning out from it, twice
-  { id: 'bracket', wt: 1 },               // a short, fat C of solid ink, a bead under it
+  { id: 'bracket', wt: 1 },               // a short C, a little heavier than a hook (was solid with a bead: blotches)
   { id: 'fleur', wt: 0.9 },               // a short stalk ending in two curls turned out, a bead between them and a point beyond
   { id: 'beaded', wt: 1 },                // a hook with a bead of ink sitting in its curl
 ];
@@ -5603,17 +5603,12 @@ function sigilShape(st, link, opts) {
         const hd = 200 + 50 * rnd(), hl = (14 + 4 * rnd()) * U * zs * Math.max(scale, 0.8);
         return named(on(B, 'curl', 'curl', turnBy(t0, sgn * rad(30 + 10 * rnd())), hl, 0.8 * ft0, sgn * rad(hd), { crook: true, wind: 13, shape: 'crook' }));
       }
-      if (motif === 'bracket') {                    // close-up 'bracket': short, fat, solid; a bead just under its foot
-        const h = named(on(B, 'curl', 'curl', turnBy(t0, sgn * rad(34 + 12 * rnd())), (8.5 + 1.5 * rnd()) * U * zs * Math.max(scale, 0.8), 1.45 * ft0, sgn * rad(215 + 30 * rnd()), { bracket: true, wind: 2.5 }));
-        if (h.part) {
-          // (user, 2026-11-26, circled: the solid C floated off the stem - its open foot broke up under the ink line - and its
-          //  bead lay loose beside the stem. The solid now runs from just off the stem, swelling into the curl, so the C
-          //  hangs from the stem; the bead sits in the C's mouth, under its curled tip)
-          const i0 = Math.round(0.1 * h.m), P = [], Q = [];
-          for (let i = i0; i <= h.m; i++) { const hw = h.prof[i] * (0.55 + 0.45 * clamp((i - i0) / (0.3 * h.m), 0, 1)); P.push([h.A[i][0] - h.D[i][1] * hw, h.A[i][1] + h.D[i][0] * hw]); Q.push([h.A[i][0] + h.D[i][1] * hw, h.A[i][1] - h.D[i][0] * hw]); }
-          add('drop', '', P.concat(Q.reverse()), false);
-          { const tp = h.A[h.m], ft = h.A[Math.round(0.15 * h.m)], q = [tp[0] + (ft[0] - tp[0]) * 0.42, tp[1] + (ft[1] - tp[1]) * 0.42]; bead(q, 0.75 * ft0); }
-        }
+      if (motif === 'bracket') {                    // close-up 'bracket': a short C off the stem, tapering to its curled tip
+        // (user, 2026-11-26: blotches - the C was filled solid with a bead in its mouth, a heavy black comma in the vine.
+        //  The reference's curls are lines that taper, never solid: it is an ordinary curl now, a little heavier than a
+        //  hook. Its random draws are all still taken, so nothing else in the drawing moves)
+        const h = named(on(B, 'curl', 'curl', turnBy(t0, sgn * rad(34 + 12 * rnd())), (8.5 + 1.5 * rnd()) * U * zs * Math.max(scale, 0.8), 1.1 * ft0, sgn * rad(215 + 30 * rnd()), { bracket: true, wind: 2.5 }));
+        if (h.part) for (let i = 0; i < 13; i++) rnd();      // (the bead's draws)
         return h;
       }
       if (motif === 'pendant') {                    // close-up 'pendant': a straight spear off the stem; at its root and again halfway, a mirrored pair of small curls turns out and back
@@ -5646,11 +5641,8 @@ function sigilShape(st, link, opts) {
         const P = stand(clamp(q.s - fwd * (0.55 + 0.5 * k) * w, 0, total), B.sg);
         spike('tine', 'arc', P.p, turnBy(B.N, -sgn * rad(24)), (1.7 - 0.4 * k) * U * zs, 0.2 * Math.min(U, 1.3 * w) * zs, sgn * rad(26), { aux: true, bare: true });
       }
-      if (motif === 'drop' && r.part) {             // the curled tip, filled
-        const i0 = Math.round(0.78 * r.m), P = [], Q = [];
-        for (let i = i0; i <= r.m; i++) { const hw = r.prof[i]; P.push([r.A[i][0] - r.D[i][1] * hw, r.A[i][1] + r.D[i][0] * hw]); Q.push([r.A[i][0] + r.D[i][1] * hw, r.A[i][1] - r.D[i][0] * hw]); }
-        add('drop', '', P.concat(Q.reverse()), false);
-      }
+      // ('drop' was a hook whose curled tip was filled solid: user, 2026-11-26, the tips ended in black blobs. It is drawn as
+      //  the plain hook it is built on, its tip tapering like every other)
       if (r.part && motif === 'nested') { const i = Math.round(0.2 * r.m); spike('curl', 'curl', r.A[i], turnBy(r.D[i], sgn * rad(14)), 0.52 * len, 0.8 * r.part.prof[Math.round(0.3 * (r.part.prof.length - 1))], sgn * rad(deg + 20), { nested: true }); }
       // a sprig: now and then a small hook forks off the back of a big one and curls the other way
       else if (r.part && motif === 'forked') { const i = Math.round(0.34 * r.m); spike('curl', 'curl', r.A[i], turnBy(r.D[i], -sgn * rad(20)), 0.34 * len, 0.62 * r.part.prof[Math.round(0.34 * (r.part.prof.length - 1))], -sgn * rad(170 + 40 * rnd()), { sprig: true }); }
