@@ -6,7 +6,7 @@
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
-const FAMILIES = ['sans', 'serif', 'mono', 'narrow'], TYPES = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet'];
+const FAMILIES = ['sans', 'serif', 'mono', 'narrow'], TYPES = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet', 'tar'];
 const chars = text => [...text].filter(c => c.trim() !== '');
 
 const newMaterial = () => ({ type: 'none', depth: 0.6, rough: 0.06, metal: 1, light: -0.8, tint: '#dfe5ea', shadow: false, halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6, refract: 0.6, film: false, scale: 0.5 });
@@ -91,6 +91,8 @@ function sanitizePiece(o, cleanStrokes, cleanPaths) {
   p.material.refract = num(mt.refract, 0.6, 0, 1);      // (liquid: distortion of what is behind it)
   p.material.film = !!mt.film;                          // (liquid: thin-film rainbow)
   p.material.scale = num(mt.scale, 0.5, 0, 1);         // (real materials: texture size)
+  for (const k of ['fibres', 'strands', 'drips', 'splash', 'web']) if (mt[k] !== undefined) p.material[k] = num(mt[k], 0.5, 0, 1);      // (tar)
+  if (mt.seed !== undefined) p.material.seed = Math.round(num(mt.seed, 0, 0, 999));
   const letters = [];
   for (const l of Array.isArray(o.letters) ? o.letters : []) {
     if (!l || typeof l.ch !== 'string' || [...l.ch].length !== 1 || l.ch.trim() === '') continue;

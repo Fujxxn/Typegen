@@ -178,7 +178,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:319, `growth` app.js:328, `mask` app.js:329, `relight` app.js:330, `lightFrom` app.js:338, `occlude` app.js:339, `plane` app.js:340, `behind` app.js:346, `depthOff` app.js:347, `seeThru` app.js:348, `wildLook` app.js:349, `wildParts` app.js:350, `userMask` app.js:351, `adjust` app.js:353, `group` app.js:354, `gHid` app.js:355, `pin` app.js:356, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:17.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:320, `growth` app.js:330, `mask` app.js:331, `relight` app.js:332, `lightFrom` app.js:340, `occlude` app.js:341, `plane` app.js:342, `behind` app.js:348, `depthOff` app.js:349, `seeThru` app.js:350, `wildLook` app.js:351, `wildParts` app.js:352, `userMask` app.js:353, `adjust` app.js:355, `group` app.js:356, `gHid` app.js:357, `pin` app.js:358, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:17.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -211,18 +211,19 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1003 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
-| `lettering` | `ink` `changed` app.js:1004 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:1005 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:572 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:1005 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
+| `lettering` | `ink` `changed` app.js:1006 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:1007 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:572 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (244 lines)
+## Keyboard — every key test in the app files (245 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
 | keys | where | code |
 |---|---|---|
 | `rot` | app.js:302 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
+| `seed` | app.js:325 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
 | `Alt` | app-finish.js:306 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:307 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
 | `ArrowDown` `ArrowUp` | app-ui.js:220 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |

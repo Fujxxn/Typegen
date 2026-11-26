@@ -315,12 +315,14 @@ defineLook('bg', { plain: true, clean: (bg, l, n) => (!isObj(bg) ? undefined : {
   line: n(bg.line, 0, 5, 0), lineColor: isHex(bg.lineColor) ? bg.lineColor : '#111111', dropX: n(bg.dropX, -10, 10, 0), dropY: n(bg.dropY, -10, 10, 0), dropColor: isHex(bg.dropColor) ? bg.dropColor : '#111111' }) });
 defineLook('adj', { raster: 'live', plain: a => !!a.off, clean: (a, l, n) => (!isObj(a) ? undefined : { off: !!a.off, brightness: n(a.brightness, 0, 300, 100), contrast: n(a.contrast, 0, 300, 100), saturate: n(a.saturate, 0, 300, 100),
   hue: n(a.hue, -180, 180, 0), blur: n(a.blur, 0, 10, 0), grayscale: n(a.grayscale, 0, 100, 0), invert: n(a.invert, 0, 100, 0) }) });
-const MATERIALS = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet'];
+const TAR_KEYS = ['fibres', 'strands', 'drips', 'splash', 'web', 'seed'];
+const MATERIALS = ['none', 'chrome', 'liquid', 'plastic', 'polycarbon', 'acrylic', 'pencil', 'gel', 'bone', 'gold', 'brushed', 'patina', 'carpaint', 'marble', 'walnut', 'jade', 'leather', 'concrete', 'velvet', 'tar'];
 defineLook('material', { plain: m => m.type === 'none' || !!m.off, clean(m, l, n) {
   if (!isObj(m) || !MATERIALS.includes(m.type)) return undefined;
   const d = LT.newMaterial(), out = { type: m.type, off: !!m.off };
   for (const k in d) if (k !== 'type') out[k] = typeof d[k] === 'number' ? n(m[k], -10, 10, d[k]) : typeof d[k] === 'boolean' ? !!m[k] : isHex(m[k]) ? m[k] : d[k];
   if (m.glow !== undefined) out.glow = n(m.glow, 0, 1, 0.5);                      // (gel's glow)
+  for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRESETS.tar[k]);      // (tar's goo: material.js tarShape)
   if (isObj(m.stipple)) out.stipple = { on: !!m.stipple.on, dot: n(m.stipple.dot, 0, 1, 0.6), contrast: n(m.stipple.contrast, 0.3, 3, 1) };
   if (isObj(m.detail)) out.detail = { pits: n(m.detail.pits, 0, 1, 0), wrinkles: n(m.detail.wrinkles, 0, 1, 0), scratches: n(m.detail.scratches, 0, 1, 0) };      // (baked Growth's surface detail)
   return out;

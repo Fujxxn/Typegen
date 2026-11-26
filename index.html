@@ -183,6 +183,7 @@
       <button data-mat="leather" title="Leather: Pebbled leather with creases" aria-label="Leather" data-label="Leather"></button>
       <button data-mat="concrete" title="Concrete: Cast concrete: mottled, stone specks, air holes" aria-label="Concrete" data-label="Concrete"></button>
       <button data-mat="velvet" title="Velvet: Velvet: dark face, glowing edges" aria-label="Velvet" data-label="Velvet"></button>
+      <button data-mat="tar" title="Tar: Glossy black goo that strings between strokes, drips and spatters" aria-label="Tar" data-label="Tar"></button>
     </div>
     <label class="row" title="Colour"><span class="row-ico" title="Colour" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/></svg></span><span class="sr">Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
     <label class="row" data-mat-for="lit" title="Roughness"><span class="row-ico" title="Roughness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11l2-3 2 2 2-4 2 3 2-2 2 2"/></svg></span><span class="sr">Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
@@ -195,6 +196,11 @@
     <label class="row" data-mat-for="pencil" title="Pencil line"><span class="row-ico" title="Pencil line" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11c2-3 4-5 6-5s3 3 6 0"/></svg></span><span class="sr">Pencil line</span><input data-mat-k="line" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="pencil" title="Grain"><span class="row-ico" title="Grain" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 4h.01M8 5h.01M12 4h.01M5 8h.01M10 9h.01M4 12h.01M8 12h.01M12 11h.01" stroke-width="1.9"/></svg></span><span class="sr">Grain</span><input data-mat-k="grain" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row" data-mat-for="liquid" title="Distortion: what is behind the water, bent and magnified through it"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 6c2-1 3.5-1.2 5.5-1.2S11.5 5 13.5 6M2.5 10c2 1 3.5 1.2 5.5 1.2s3.5-.2 5.5-1.2"/></svg></span><span class="sr">Distortion</span><input data-mat-k="refract" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="tar" title="Fibres: long gaps along thick strokes, as if pulled apart"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 13c4-3 8-7 12-10M4 13.5c3-3 6-6 9-8M2.5 10c3-2 6-5 8.5-7.5"/></svg></span><span class="sr">Fibres</span><input data-mat-k="fibres" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="tar" title="Strings: threads stretched between nearby ink"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 2.5v11M13 2.5v11M3 5c4 1 6 3 10 7M3 11c3-1 6-4 10-6"/></svg></span><span class="sr">Strings</span><input data-mat-k="strands" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="tar" title="Drips: runs hanging from edges that face down"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 3.5h12M5 3.5v6M10 3.5v3.5"/><circle cx="5" cy="11.5" r="1.6"/><circle cx="10" cy="8.6" r="1.3"/></svg></span><span class="sr">Drips</span><input data-mat-k="drips" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="tar" title="Spatter: drops thrown off the edges"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4" cy="8" r="2.2"/><circle cx="9" cy="5.5" r="1.2"/><circle cx="12.5" cy="9" r="0.9"/><circle cx="9.5" cy="11.5" r="0.7"/></svg></span><span class="sr">Spatter</span><input data-mat-k="splash" type="range" min="0" max="1" step="0.01"><output></output></label>
+    <label class="row" data-mat-for="tar" title="Web: ink close together joins in a membrane"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 2.5v11M13 2.5v11"/><path d="M3 5.5c3 1.5 7 1.5 10 0v5c-3-1.5-7-1.5-10 0z" fill="currentColor" opacity=".35"/></svg></span><span class="sr">Web</span><input data-mat-k="web" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row check" data-mat-for="liquid" title="Thin film: a soap-bubble rainbow on the water"><input data-mat-k="film" type="checkbox"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/></svg></span><span class="sr">Thin film</span></label>
     <label class="row check" title="Shadow underneath"><input data-mat-k="shadow" type="checkbox"><span class="row-ico" title="Shadow underneath" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M13 5.5v7a.5.5 0 01-.5.5h-7" stroke-width="2.2" opacity=".5"/></svg></span><span class="sr">Shadow underneath</span></label>
     <div id="matGrowth" class="mat-growth" hidden></div>
@@ -414,8 +420,8 @@
 <script src="a11y.js?v=20261123-t8wlvy"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
 <script src="processor.js?v=20261123-sjr6gz"></script>
-<script src="lettering.js?v=20261123-sngl33"></script>
-<script src="material.js?v=20261124-u89b6q"></script>
+<script src="lettering.js?v=20261126-xhi1zi"></script>
+<script src="material.js?v=20261126-xhi1zj"></script>
 <script src="growth.js?v=20261123-sh5sbf"></script>
 <script src="shapetool.js?v=20261119e"></script>
 <script src="sweepfill.js?v=20261119e"></script>
@@ -450,7 +456,7 @@
 <script src="zipfile.js?v=20261125-zip1"></script>
 <script src="smart.js?v=20261125-s1"></script>
 <script src="app-kinds.js?v=20261125-vmoa9d"></script>
-<script src="app.js?v=20261126-xaoe33"></script>
+<script src="app.js?v=20261126-xhi1zi"></script>
 <script src="app-canvas.js?v=20261126-x248or"></script>
 <script src="app-cursors.js?v=20261124-v41xn3"></script>
 <script src="app-pointer.js?v=20261126-x248os"></script>
@@ -463,13 +469,13 @@
 
 <script src="app-panels.js?v=20261126-x248or"></script>
 <script src="app-prefs.js?v=20261125-w1h9mx"></script>
-<script src="app-lettering.js?v=20261126-xe6hso"></script>
+<script src="app-lettering.js?v=20261126-xhi1ky"></script>
 <script src="app-hud.js?v=20261126-xfug45"></script>
 <script src="app-switchskin.js?v=20261125-arc4"></script>
 <script src="app-pvwork.js?v=20261125-w4l3qr"></script>
 <script src="app-design.js?v=20261126-xe6hso"></script>
 <script src="app-transform.js?v=20261125-vpfx5t"></script>
-<script src="app-layers.js?v=20261126-xgryz2"></script>
+<script src="app-layers.js?v=20261126-xhi1zi"></script>
 
 <script src="app-layermask.js?v=20261125-vqt9bq"></script>
 <script src="app-blend.js?v=20261125-b1"></script>

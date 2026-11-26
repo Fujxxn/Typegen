@@ -170,6 +170,7 @@ const PRESETS = {
   leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
   concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
   velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
+  tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, seed: 0 },
 };
 
 /* ----- Growth surfaces: part heights and creases (growth.js parts), glow, stipple ----- */
@@ -227,7 +228,7 @@ function heightWithParts(alpha, w, h, ppu, ops, opts = {}) {
 // how much margin (units) a render needs round the ink: the old materials 1.2 (Pencil's halo), more for glow and parts
 function padFor(m, reach = 0) {
   const glow = m && m.type === 'gel' ? 0.75 * (0.5 + (m.glow ?? PRESETS.gel.glow)) : 0;
-  return 1.2 + Math.max(0, reach) + glow;
+  return 1.2 + Math.max(0, reach) + glow + (m && m.type === 'tar' ? TAR_REACH : 0);
 }
 
 // the lit picture turned into dots: ink where it is dark, nothing where it is light
@@ -410,6 +411,222 @@ function shadeAcrylic(alpha, w, h, ppu, material) {
     }
   }
   out.refract = { dx: zero, dy: zero, cover: tCov, mul: tMul, w, h };
+  return out;
+}
+
+/* ----- Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png) -----
+   Unlike the other materials it changes the shape before lighting it (tarShape), all in this raster's pixels, sized by
+   the ink's own mean stroke width W (so a small word and a big one look alike):
+     fibres   long lens-shaped gaps along thick strokes, so a body reads as many strands pulled apart
+     strands  from points on the edge, rays out across the paper; where one lands on ink within reach, a string is
+              stretched between them: wide fillets where it leaves the ink, a thin neck in the middle, a little sag;
+              now and then one has snapped and hangs as two stubs with a bead on each
+     drips    from edges facing down, a run that narrows and ends in a bead, sometimes a drop below it
+     spatter  drops thrown off the edge, a few in a line, smaller further out
+   Everything is placed on a grid of cells measured in W, each cell with its own random numbers, so the goo stays put
+   while the view zooms (W grows with the zoom, the cells with it). `seed` gives another arrangement.
+   tarShade lights it as black lacquer: near-black body, sharp white highlights on the tubes, the room mirrored at
+   glancing angles. */
+const TAR_REACH = 0.9;                                  // units past the ink drips and spatter may need (padFor)
+function tarShape(alpha, w, h, m) {
+  const n = w * h, cover = new Float32Array(n);
+  for (let i = 0; i < n; i++) cover[i] = alpha[i] / 255;
+  const ins0 = new Uint8Array(n); let cnt = 0;
+  for (let i = 0; i < n; i++) if (alpha[i] > 127) { ins0[i] = 1; cnt++; }
+  if (!cnt) return { cover, W: 4 };
+  const dIn0 = distanceTo(ins0, w, h, 0);
+  let sum = 0; for (let i = 0; i < n; i++) if (ins0[i]) sum += dIn0[i];
+  const W = Math.max(3, 4 * sum / cnt);                 // a bar of half-width r: mean distance r / 2, so W = 4 x mean
+  const seed = (m.seed ?? 0) * 17.31 + 3.7;
+  const rnd = (cx, cy, k) => hash(cx * 1.731 + k * 37.17 + seed, cy * 2.113 - k * 11.9 + seed * 0.37);
+  const amt = (k, d) => sat(m[k] ?? PRESETS.tar[k] ?? d);
+  const fibres = amt('fibres', 0.5), strands = amt('strands', 0.6), drips = amt('drips', 0.5), splash = amt('splash', 0.4), web = amt('web', 0.5);
+
+  // pooling first: ink close together webs over (a membrane), sharp inner corners round off
+  if (web > 0.02) {
+    const pooled = pool(alpha, w, h, web * 0.22 * W);
+    for (let i = 0; i < n; i++) cover[i] = Math.max(cover[i], pooled[i]);
+  }
+  const disk = (cx, cy, r, v = 1) => {                  // anti-aliased disc, max into cover (v = 0: carve)
+    if (r < 0.3) return;
+    const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(w - 1, Math.ceil(cx + r + 1));
+    const y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(h - 1, Math.ceil(cy + r + 1));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const c = sat(r + 0.5 - Math.hypot(x - cx, y - cy));
+      if (c > 0) { const i = y * w + x; cover[i] = Math.max(cover[i], c * v); }
+    }
+  };
+  // a tube along a quadratic curve a -> c -> b, radius rad(t)
+  const tube = (ax, ay, cx, cy, bx, by, rad, t0 = 0, t1 = 1) => {
+    const len = Math.hypot(cx - ax, cy - ay) + Math.hypot(bx - cx, by - cy);
+    const steps = Math.max(2, Math.ceil(len * (t1 - t0) / 0.6));
+    for (let s = 0; s <= steps; s++) {
+      const t = t0 + (t1 - t0) * s / steps, u = 1 - t;
+      disk(u * u * ax + 2 * u * t * cx + t * t * bx, u * u * ay + 2 * u * t * cy + t * t * by, rad(t));
+    }
+  };
+
+  // the edge: normals from the slope of the softened ink
+  const soft = blur(cover, w, h, Math.max(1, 0.06 * W));
+  const ins = new Uint8Array(n); for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
+  const dIn = distanceTo(ins, w, h, 0);
+  const normal = i => {
+    const x = i % w, y = (i / w) | 0;
+    const gx = (x < w - 1 ? soft[i + 1] : 0) - (x > 0 ? soft[i - 1] : 0), gy = (y < h - 1 ? soft[i + w] : 0) - (y > 0 ? soft[i - w] : 0);
+    const l = Math.hypot(gx, gy) || 1; return [-gx / l, -gy / l];                 // outward
+  };
+  const halfAt = (x, y, nx, ny) => {                    // half the stroke's width here: walk inward while the distance grows
+    let best = 0;
+    for (let t = 0; t < 1.2 * W; t += 1) {
+      const qx = Math.round(x - nx * t), qy = Math.round(y - ny * t);
+      if (qx < 0 || qy < 0 || qx >= w || qy >= h || !ins[qy * w + qx]) break;
+      const d = dIn[qy * w + qx]; if (d < best - 1) break; if (d > best) best = d;
+    }
+    return Math.max(1, best);
+  };
+
+  // fibres: lens-shaped gaps along the stroke, cut where it is thick enough to keep a strand either side
+  if (fibres > 0.02) {
+    const C = 0.75 * W, gw = Math.ceil(w / C), gh = Math.ceil(h / C);
+    for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
+      if (rnd(cx, cy, 1) > fibres * 0.75) continue;
+      const px = Math.min(w - 1, Math.floor((cx + rnd(cx, cy, 2)) * C)), py = Math.min(h - 1, Math.floor((cy + rnd(cx, cy, 3)) * C)), i = py * w + px;
+      const D = dIn[i];
+      if (!ins[i] || D < 0.2 * W) continue;
+      // the stroke's direction: the main axis of the edge slopes nearby (structure tensor), the lens runs across it
+      let sxx = 0, syy = 0, sxy = 0; const R = Math.ceil(0.9 * W), st = Math.max(1, Math.floor(R / 7));
+      for (let y = Math.max(1, py - R); y < Math.min(h - 1, py + R); y += st) for (let x = Math.max(1, px - R); x < Math.min(w - 1, px + R); x += st) {
+        const j = y * w + x, gx = soft[j + 1] - soft[j - 1], gy = soft[j + w] - soft[j - w];
+        sxx += gx * gx; syy += gy * gy; sxy += gx * gy;
+      }
+      const th = 0.5 * Math.atan2(2 * sxy, sxx - syy) + Math.PI / 2, tx = Math.cos(th), ty = Math.sin(th);   // along the stroke
+      const hh = Math.min(D - 0.12 * W, W * (0.04 + 0.12 * rnd(cx, cy, 4)));
+      if (hh < 0.7) continue;
+      const L = W * (1.4 + 4 * rnd(cx, cy, 5) * (0.5 + fibres)), Lh = L / 2;
+      const x0 = Math.max(0, Math.floor(px - Lh - 2)), x1 = Math.min(w - 1, Math.ceil(px + Lh + 2)), y0 = Math.max(0, Math.floor(py - Lh - 2)), y1 = Math.min(h - 1, Math.ceil(py + Lh + 2));
+      const bow = (rnd(cx, cy, 6) - 0.5) * 0.25 * L;                              // gaps bend a little, as pulled goo does
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = x - px, dy = y - py, u = dx * tx + dy * ty;
+        if (Math.abs(u) >= Lh) continue;
+        const f = u / Lh, v = -dx * ty + dy * tx - bow * (1 - f * f);
+        const half = hh * Math.pow(1 - f * f, 0.8);
+        const c = sat(Math.abs(v) - half + 0.5), j = y * w + x;
+        if (c < cover[j] && dIn[j] > 0.06 * W) cover[j] = c;                       // never cut through the edge itself
+      }
+    }
+    for (let i = 0; i < n; i++) ins[i] = cover[i] > 0.5 ? 1 : 0;
+  }
+
+  // anchors on the edge: one per cell of the grid (the edge pixel nearest the cell's own random point)
+  const edges = [], C2 = 0.42 * W, gw2 = Math.ceil(w / C2), best = new Map();
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    if (!ins[i] || (ins[i - 1] && ins[i + 1] && ins[i - w] && ins[i + w])) continue;
+    const cx = Math.floor(x / C2), cy = Math.floor(y / C2), key = cy * gw2 + cx;
+    const d = Math.hypot(x - (cx + rnd(cx, cy, 7)) * C2, y - (cy + rnd(cx, cy, 8)) * C2), b = best.get(key);
+    if (!b || d < b.d) best.set(key, { i, d, cx, cy });
+  }
+  for (const b of best.values()) edges.push(b);
+  const inkAt = (x, y) => { const qx = Math.round(x), qy = Math.round(y); return qx >= 0 && qy >= 0 && qx < w && qy < h && ins[qy * w + qx]; };
+  const adds = [];                                      // drawn after all rays are cast, so strings never land on strings
+
+  for (const { i, cx, cy } of edges) {
+    const x = i % w, y = (i / w) | 0, [nx, ny] = normal(i), hw = halfAt(x, y, nx, ny);
+    const r = k => rnd(cx, cy, k);
+    // strands
+    for (let ray = 0; ray < 2; ray++) if (r(10 + ray * 100) < strands * (ray ? 0.5 : 0.85)) {
+      const r = k => rnd(cx, cy, k + ray * 100);
+      // mostly at a shallow angle to the stroke, so strings run along the flow and cross it slowly (the reference's
+      // long threads); some straight across, the short webs between strokes side by side
+      const along = r(11) < 0.7, a = (along ? 0.55 + 0.75 * r(9) : (r(9) - 0.5) * 0.8) * (r(8) < 0.5 ? -1 : 1);
+      const ca = Math.cos(a), sa = Math.sin(a), dx = nx * ca - ny * sa, dy = nx * sa + ny * ca;
+      const maxL = W * (1.5 + (along ? 9 : 4) * strands * r(12));
+      let hit = 0;
+      for (let t = 2; t < maxL; t += 1) if (inkAt(x + dx * t, y + dy * t)) { hit = t; break; }
+      if (hit > 2.5) {
+        const e = Math.min(hw * 0.9, W * 0.32) * (0.4 + 0.6 * r(13)), mw = Math.max(0.45, W * (0.012 + 0.12 * Math.pow(r(14), 3)));
+        // both ends start inside the ink, so the flare joins the body as a fillet, never a knob on its edge
+        const sx0 = x - dx * e * 0.9, sy0 = y - dy * e * 0.9, bx = x + dx * (hit + e * 0.9), by = y + dy * (hit + e * 0.9), len = hit + 1.8 * e;
+        const sag = len * (0.03 + 0.09 * r(15)), side = (r(16) - 0.5) * 0.16 * len;
+        const mx = (sx0 + bx) / 2 - dy * side, my = (sy0 + by) / 2 + dx * side + sag;
+        const fl = e * (1.6 + 2 * r(17));                                         // how far the flare runs along the string
+        const rad = t => { const s = Math.min(t, 1 - t) * len, f = Math.max(0, 1 - Math.max(0, s - 0.9 * e) / fl); return mw + (e - mw) * f * f; };
+        const snap = len > 2 * W && r(18) < 0.07;
+        adds.push(snap ? () => {                         // snapped: two stubs hanging, each ending in a bead
+          const k1 = 0.3 + 0.15 * r(19), k2 = 0.7 - 0.15 * r(20), bead = Math.max(mw * 1.4, 0.04 * W);
+          tube(sx0, sy0, mx, my, bx, by, rad, 0, k1); tube(sx0, sy0, mx, my, bx, by, rad, k2, 1);
+          const at = t => { const u = 1 - t; return [u * u * sx0 + 2 * u * t * mx + t * t * bx, u * u * sy0 + 2 * u * t * my + t * t * by]; };
+          const p1 = at(k1), p2 = at(k2); disk(p1[0], p1[1] + bead * 0.6, bead); disk(p2[0], p2[1] + bead * 0.6, bead);
+        } : () => tube(sx0, sy0, mx, my, bx, by, rad));
+      }
+    }
+    // drips: from edges facing down
+    if (ny > 0.5 && r(30) < drips * 0.17) {
+      const L = W * (0.3 + 2.8 * Math.pow(r(31), 2)) * (0.4 + drips), e = Math.min(hw, W * 0.3) * (0.5 + 0.5 * r(32));
+      const room = h - 2 - y; let len = Math.min(L, room - e);
+      if (len > 2) {
+        const lean = nx * 0.15 * len, bead = Math.max(0.8, e * (0.45 + 0.25 * r(33)));
+        const ex = x + lean, ey = y + len;
+        adds.push(() => {
+          tube(x, y - e * 0.5, x + lean * 0.3, y + len * 0.5, ex, ey, t => mix(e, bead * 0.55, Math.pow(t, 0.6)) * (t > 0.75 ? mix(1, 1.6, (t - 0.75) / 0.25) : 1));
+          disk(ex, ey, bead);
+          if (r(34) < 0.35 && ey + 4 * bead < h - 2) disk(ex, ey + bead * (2.2 + 3 * r(35)), bead * (0.5 + 0.3 * r(36)));
+        });
+      }
+    }
+    // spatter: drops thrown out along the normal
+    if (r(40) < splash * 0.3) {
+      const k = 1 + Math.floor(r(41) * 3.5), a = (r(42) - 0.5) * 0.7, dx = nx * Math.cos(a) - ny * Math.sin(a), dy = nx * Math.sin(a) + ny * Math.cos(a);
+      let d = W * (0.35 + 1.2 * r(43)) * (0.5 + splash);
+      for (let j = 0; j < k; j++) {
+        const rr = W * (0.025 + 0.1 * Math.pow(r(44 + j), 2.5)) * (1 - 0.18 * j), px = x + dx * d, py = y + dy * d;
+        if (px < rr + 1 || py < rr + 1 || px > w - rr - 2 || py > h - rr - 2) break;
+        adds.push(() => { disk(px, py, rr); disk(px - dx * rr * 1.2, py - dy * rr * 1.2, rr * 0.6); });   // a little tail toward where it came from
+        d += W * (0.25 + 0.9 * r(50 + j));
+      }
+    }
+  }
+  for (const f of adds) f();
+  return { cover, W };
+}
+
+function shadeTar(alpha, w, h, pxPerUnit, material) {
+  const n = w * h, out = new Uint8ClampedArray(n * 4), preset = PRESETS.tar;
+  const { cover, W } = tarShape(alpha, w, h, material);
+  let height = heightField(cover, w, h, { unit: true });
+  height = blur(height, w, h, Math.max(1, 0.025 * W));
+  const tint = hex(material.tint || preset.tint).map(toLin), rough = Math.max(0.03, sat(material.rough ?? preset.rough));
+  const k = mix(0.4, 2.2, sat(material.depth ?? preset.depth));
+  const ang = material.light ?? -0.8, el = 50 * Math.PI / 180;
+  const lights = [[ang, el, 3.2], [ang + Math.PI * 0.9, 25 * Math.PI / 180, 1.1]].map(([a, e, s]) => {
+    const lx = Math.cos(a) * Math.cos(e), ly = Math.sin(a) * Math.cos(e), lz = Math.sin(e), hl = Math.hypot(lx, ly, lz + 1);
+    return { lx, ly, lz, hx: lx / hl, hy: ly / hl, hz: (lz + 1) / hl, s };
+  });
+  const sx = Math.cos(ang), sy = Math.sin(ang), a2 = Math.pow(rough, 4), a2b = Math.pow(Math.min(1, rough * 3.5), 4), env = [0, 0, 0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, a = cover[i];
+    if (a <= 0.003) continue;
+    const xl = x > 0 ? height[i - 1] : 0, xr = x < w - 1 ? height[i + 1] : 0, yu = y > 0 ? height[i - w] : 0, yd = y < h - 1 ? height[i + w] : 0;
+    let nx = -(xr - xl) * 0.5 * k, ny = -(yd - yu) * 0.5 * k, nz = 1;
+    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    let spec = 0, sheen = 0;
+    for (const L of lights) {
+      const ndl = Math.max(0, nx * L.lx + ny * L.ly + nz * L.lz), ndh = Math.max(0, nx * L.hx + ny * L.hy + nz * L.hz);
+      const dd = ndh * ndh * (a2 - 1) + 1, d2 = ndh * ndh * (a2b - 1) + 1;
+      spec += Math.min(a2 / (Math.PI * dd * dd), 40) * ndl * L.s * 0.25;          // the sharp window highlight
+      sheen += Math.min(a2b / (Math.PI * d2 * d2), 4) * ndl * L.s * 0.05;          // a broad wet sheen round it
+    }
+    const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
+    environment(rx, ry, rz, sx, sy, rough, env);
+    const fe = 0.04 + 0.96 * Math.pow(1 - nz, 5);
+    const lum = (env[0] + env[1] + env[2]) / 3, mirror = Math.pow(lum, 6) * (0.12 + fe) * 1.4;   // only the room's bright parts survive in black
+    const o = i * 4;
+    for (let c = 0; c < 3; c++) {
+      const lin = tint[c] * (0.1 + 0.3 * Math.max(0, nx * sx + ny * sy + nz * 0.5)) + mirror * mix(env[c], 1, 0.5) + spec + sheen * mix(tint[c], 1, 0.6);
+      out[o + c] = LUT[Math.min(4095, (toneMap(lin) * 4095) | 0)];
+    }
+    out[o + 3] = Math.round(255 * sat(a));
+  }
   return out;
 }
 
@@ -658,6 +875,7 @@ function shade(alpha, w, h, pxPerUnit, material, extra) {
     out = new Uint8ClampedArray(n * 4);
     for (let i = 0; i < n; i++) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 17; out[i * 4 + 3] = alpha[i]; }
   } else if (type === 'pencil') out = shadePencil(alpha, w, h, pxPerUnit, material);
+  else if (type === 'tar') out = shadeTar(alpha, w, h, pxPerUnit, material);
   else if (type === 'acrylic') out = shadeAcrylic(alpha, w, h, pxPerUnit, material);
   else if (REAL[type]) out = shadeReal(alpha, w, h, pxPerUnit, material, extra);
   else out = shadeLit(alpha, w, h, pxPerUnit, material, extra);
