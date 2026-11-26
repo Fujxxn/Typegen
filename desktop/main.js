@@ -113,6 +113,9 @@ const FILTERS = {
 function watchDownloads() {
   session.defaultSession.on('will-download', (e, item) => {
     const name = item.getFilename(), ext = path.extname(name).slice(1).toLowerCase();
+    // the page hears how it ended (completed / cancelled / interrupted), so it says "saved" only for a file on the disk
+    const page = e.sender && !e.sender.isDestroyed() ? e.sender : (win && win.webContents);
+    item.once('done', (ev, how) => { try { if (page && !page.isDestroyed()) page.send('typegen-download-done', name, how); } catch (err) { /* window gone */ } });
     const test = arg('save-to');                          // (checks only) save without asking, into this folder
     if (test) { item.setSavePath(path.join(test, name)); return; }
     let dir = state.saveDir;

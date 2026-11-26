@@ -663,6 +663,7 @@ function openProject(text, opt) {
   processor.reset();
   curCp = 65;
   afterLoad();
+  mediaForget();                       // (decoded pictures the new project does not use let go: app-media.js)
   if (next._media) { const m = next._media; delete next._media; const done = mediaImport(m, opt && opt.zip).finally(() => { if (mediaComing === done) mediaComing = null; }); mediaComing = done; }     // pictures and videos the file carries (a save waits for them)
   return stored;
 }
@@ -800,7 +801,7 @@ dlg.addEventListener('close', () => {
     const hex = /^U\+?([0-9a-f]{2,6})$/i.exec(v);
     cp = hex ? parseInt(hex[1], 16) : v ? v.codePointAt(0) : null;
     if (cp === null) return;
-    if (cp < 32 || cp > 0xffff) return toast('Only characters up to U+FFFF are supported');
+    if (cp < 32 || cp > 0x10ffff) return toast('That is not a character that can be drawn');
   } else if (dlg.returnValue === 'symbol') {
     cp = 0xe000;
     while (font.glyphs[cp]) cp++;

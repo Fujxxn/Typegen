@@ -758,6 +758,34 @@
       { const r0 = TGVision.restart; let asked = ''; TGVision.restart = async t => { asked = t; TGVision.jobs.delete(t); TGVision.tell(); return true; }; mdlEl.querySelector('.mc-again').click(); await wait(20); TGVision.restart = r0; need(asked === 'selectEmbed' && mdlEl.hidden, 'Restart download: ' + asked + txt()); }
       { Object.assign(j, { stage: 'start', fetched: false, since: now() }); TGVision.jobs.set('selectEmbed', j); TGVision.tell(); need(mdlEl.hidden, 'a stored model shows at once'); j.since = now() - 2000; TGVision.tell(); need(/Starting it/.test(txt()), 'slow to start: ' + txt()); TGVision.jobs.clear(); TGVision.tell(); need(mdlEl.hidden, 'after a stored model: ' + txt()); }
       res.ok = true;
+    } else if (scene === 'savesafety') {
+      // nothing lost on its way to or from storage: foreign JSON refused, every artboard and character read back, a failed
+      // autosave reported (autoupdate.js waits on it), a picture still decoding never lands in a project opened meanwhile,
+      // exports wait for pictures
+      const need = (ok, msg) => { if (!ok) { window.__first = sessionStorage.__first = sessionStorage.__first || 'savesafety: ' + msg; throw new Error(window.__first); } };
+      T.setMode('design'); await wait(150);
+      { const was = T.serialize(); let threw = ''; try { openProject('{"name":"not ours","list":[1,2]}'); } catch (err) { threw = err.message; }
+        need(/not a Typegen project/.test(threw) && T.serialize() === was, 'foreign JSON opened: ' + threw);
+        for (const t of ['[]', 'null', '{"app":"other","glyphs":{}}']) { let bad = false; try { deserialize(t); } catch (err) { bad = true; } need(bad, 'read as a project: ' + t); } }
+      { const boards = Array.from({ length: 205 }, (_, i) => ({ id: 'SB' + i, name: 'B' + i, x: i * 40, y: 0, w: 36, h: 36 }));
+        const txt = JSON.stringify({ app: 'typegen', version: 1, name: 'boards', brushes: T.font.brushes, brushVersion: 42, wildBrush: 1, mode: 'design', glyphs: { 128512: { adv: 8, strokes: [], paths: [] } }, design: { active: 'SL', bg: '#ffffff', boards, layers: [{ id: 'SL', kind: 'ink', name: 'L', visible: true, locked: false, opacity: 1, paths: [], strokes: [], board: 'SB204' }] } });
+        const f = deserialize(txt);
+        need(f.design.boards.length === 205 && f.design.layers[0].board === 'SB204', 'artboards past 200: ' + f.design.boards.length + ' ' + f.design.layers[0].board);
+        need(f.glyphs[0x1f600], 'a glyph past U+FFFF was dropped');
+        await T.openProject(txt); await wait(80); checkpoint(); T.undo(); need(font.glyphs[0x1f600] && font.design.boards.length === 205, 'undo dropped content'); }
+      { const set0 = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
+        let r; try { r = T.saveNow(); } finally { Storage.prototype.setItem = set0; }
+        need(r === false, 'a failed autosave reported as ' + r); need(T.saveNow() === true, 'a good autosave reported as false'); }
+      { const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); c.toBlob(b => r2(new File([b], 'late.png', { type: 'image/png' }))); });
+        const other = JSON.stringify({ app: 'typegen', version: 1, name: 'other', brushes: T.font.brushes, brushVersion: 42, wildBrush: 1, mode: 'design', glyphs: {}, design: { active: 'SO', bg: '#ffffff', layers: [{ id: 'SO', kind: 'ink', name: 'L', visible: true, locked: false, opacity: 1, paths: [], strokes: [] }] } });
+        const d0 = decodeMedia; decodeMedia = async (...a) => { const e = await d0(...a); await T.openProject(other); return e; };
+        try { await T.addMediaFiles([pic], [0, 0]); } finally { decodeMedia = d0; }
+        need(font.name === 'other' && !font.design.layers.some(l => l.kind === 'media'), 'a late picture landed in the project opened meanwhile'); }
+      { const pic = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30); c.toBlob(b => r2(new File([b], 'ready.png', { type: 'image/png' }))); });
+        await T.addMediaFiles([pic], [0, 0]); const l = font.design.layers.find(x => x.kind === 'media'); need(l, 'not placed');
+        await until(() => MEDIA.get(l.media.id).stored, 4000, 'not stored'); MEDIA.delete(l.media.id);
+        { const r = await mediaAllReady(); need(r === 0 && MEDIA.get(l.media.id).status === 'ready', 'export did not wait for its picture: ' + r + ' ' + MEDIA.get(l.media.id).status + ' ' + JSON.stringify(mediaIds())); } }
+      res.ok = true;
     } else if (scene === 'pixsel-object') {
       // Object selection and Select subject (app-select.js) with the stub models: a click, a hover, a box, a lasso, adding; on a
       // flipped picture, and on all layers

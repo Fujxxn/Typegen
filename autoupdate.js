@@ -39,9 +39,17 @@
     return true;
   }
 
+  // A reload drops what is in memory, so it only happens once the work is in storage: when the save fails (storage full or
+  // turned off) the update waits, says so once, and tries again at each look; the work in this window is never lost to it.
+  let saveFailedSaid = false;
   function reloadNow() {
     const t = window.typegen;
-    try { if (t && t.saveNow) t.saveNow(); } catch (e) { /* storage full or unavailable */ }
+    let saved = !t || !t.saveNow;
+    try { if (t && t.saveNow) saved = t.saveNow() !== false; } catch (e) { saved = false; }
+    if (!saved) {
+      if (!saveFailedSaid) { saveFailedSaid = true; toast('Update waiting: your work could not be saved to browser storage (full or turned off). Save the project to a file, then reload.', 8000); }
+      return;
+    }
     try {
       const ui = t ? { nib: t.ui.nib, brushW: t.ui.brushW, ribStyle: t.ui.ribStyle, mirror: t.ui.mirror, sigilStyle: t.ui.sigilStyle, sigilVar: t.ui.sigilVar, sigilGrow: t.ui.sigilGrow } : null;
       sessionStorage.setItem(KEY, JSON.stringify({ cp: t && t.curCp, mode: t && t.font && t.font.mode, view: t ? { x: t.view.x, y: t.view.y, z: t.view.z } : null, ui }));
@@ -86,14 +94,14 @@
     document.head.appendChild(s);
   }
 
-  function toast(text) {
+  function toast(text, ms = 1600) {
     const el = document.createElement('div');
     el.textContent = text;
     el.style.cssText = 'position:fixed;left:50%;top:calc(var(--bar-h,32px) + 10px);transform:translateX(-50%);z-index:99999;padding:6px 12px;border-radius:8px;' +
       'background:#1f6feb;color:#fff;font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);transition:opacity .4s';
     document.body.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; }, 1600);
-    setTimeout(() => el.remove(), 2100);
+    setTimeout(() => { el.style.opacity = '0'; }, ms);
+    setTimeout(() => el.remove(), ms + 500);
   }
 
   // the version in this window, shown top right: when the running build was made

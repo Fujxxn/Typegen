@@ -1228,7 +1228,9 @@ function designPNG(scale) {
   out.ppu = ppu;
   return out;
 }
-function exportDesignPNG(scale) {
+async function exportDesignPNG(scale) {
+  const unread = await mediaAllReady();      // (a picture still loading would be left out of the file)
+  if (unread < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
   const out = designPNG(scale);
   if (!out) return toast('Draw something before exporting');
   const got = out.ppu / Z100;

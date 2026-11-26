@@ -8,4 +8,4 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-boot.j
 
 ## boot  (6–35)
 
-- `typegen` :32 [window] — small hook for automated checks
+- `typegen` :32 [window] — small hook for automated checks (saveNow: false when storage is full or unavailable; autoupdate.js then does not reload)

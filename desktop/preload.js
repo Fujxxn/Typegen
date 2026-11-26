@@ -4,6 +4,8 @@
 const { ipcRenderer, webUtils } = require('electron');
 window.prompt = (message, value) => ipcRenderer.sendSync('typegen-prompt', message, value);
 window.TYPEGEN_DESKTOP = true;
+// how each download the app started ended, by its file name: 'completed', 'cancelled' (the Save dialog) or 'interrupted'
+window.typegenDownloads = { onDone: fn => ipcRenderer.on('typegen-download-done', (e, name, how) => fn(String(name), String(how))) };
 window.typegenNearby = {
   list: file => { let p = ''; try { p = webUtils.getPathForFile(file); } catch (e) { /* not a file from the disk */ } return p ? ipcRenderer.invoke('typegen-nearby-list', p) : Promise.resolve([]); },
   read: path => ipcRenderer.invoke('typegen-nearby-read', String(path)),

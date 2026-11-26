@@ -408,7 +408,7 @@ function cleanDesign(od) {
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
   if (od.light && typeof od.light === 'object') d.light = TGLayerFx.cleanLight(od.light);      // the global light of Layer Style
-  if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 200).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
+  if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 20000).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
     x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}) }));
   if (Array.isArray(od.guides)) d.guides = od.guides.slice(0, 1000).filter(g => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(+g.at))      // guides (app-guides.js)
@@ -434,6 +434,9 @@ function cleanDesign(od) {
 }
 function deserialize(str) {
   const o = JSON.parse(str);
+  // (any other JSON would open as an empty project and replace the autosave: only Typegen's own, or an old one without the mark)
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !(o.app === 'typegen' || (o.app == null && (o.glyphs && typeof o.glyphs === 'object' || o.design && typeof o.design === 'object'))))
+    throw new Error('That file is not a Typegen project');
   const f = newFont();
   liquidRelock = false;
   if (typeof o.name === 'string') f.name = o.name.slice(0, 60);
@@ -445,7 +448,7 @@ function deserialize(str) {
   for (const k of ['radius', 'cellScale', 'width', 'slant', 'tracking']) if (Number.isFinite(+s[k])) f.style[k] = +s[k];
   for (const key in o.glyphs || {}) {
     const cp = +key, g = o.glyphs[key];
-    if (!Number.isInteger(cp) || cp < 32 || cp > 0xffff || !g) continue;
+    if (!Number.isInteger(cp) || cp < 32 || cp > 0x10ffff || !g) continue;      // (all of Unicode: Go to character makes glyphs past U+FFFF, and undo reads back through here)
     f.glyphs[cp] = {
       adv: clamp(Math.round(+g.adv * 100) / 100 || 8, 0.5, 60),
       cells: new Set((g.cells || []).filter(c => /^-?\d+,-?\d+$/.test(c))),

@@ -56,7 +56,10 @@ function essGrabPNG(scale) {      // exportPNG's download caught as a blob
 defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
 defineMode('design', { picture: scale => essGrabPNG(selBoard() ? 1 : scale), quickExport: () => exportPNG(selBoard() ? 1 : 2) });      // (a selected artboard: at its own pixel size)
 defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
-function essPicture(scale = 2) { return modeHook('picture', scale); }
+async function essPicture(scale = 2) {
+  if (designing() && await mediaAllReady() < 0) throw new Error('Some pictures are still loading: try again in a moment');      // (none left out of the picture)
+  return modeHook('picture', scale);
+}
 const essBlobImage = blob => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(blob); });
 
 /* ----- 3 Save as ----- */
@@ -184,7 +187,8 @@ function essEnsureGlyph(cp) {
 function essGoTo() {
   if (!inFont()) return toast('Go to character works in font mode');
   const cp = essParseChar(prompt('Go to character (type it, or a code like U+00E9):', ''));
-  if (cp == null || !(cp > 0 && cp <= 0x10ffff)) return;
+  if (cp == null) return;
+  if (!(cp >= 32 && cp <= 0x10ffff)) return toast('That is not a character that can be drawn');      // (control characters: the loader keeps none)
   if (essEnsureGlyph(cp)) scheduleSave();
   selectGlyph(cp);
 }
@@ -193,7 +197,8 @@ function essDuplicateGlyph() {
   const g = G();
   if (isEmpty(g)) return toast('This glyph is empty');
   const cp = essParseChar(prompt(`Copy "${tileName(curCp)}" to which character?`, ''));
-  if (cp == null || cp === curCp || !(cp > 0 && cp <= 0x10ffff)) return;
+  if (cp == null || cp === curCp) return;
+  if (!(cp >= 32 && cp <= 0x10ffff)) return toast('That is not a character that can be drawn');
   if (font.glyphs[cp] && !isEmpty(font.glyphs[cp]) && !confirm(`"${String.fromCodePoint(cp)}" already has a drawing. Replace it?`)) return;
   checkpoint();
   const label = font.glyphs[cp]?.label;

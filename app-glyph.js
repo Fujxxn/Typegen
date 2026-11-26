@@ -218,12 +218,18 @@ function buildOpenType() {
   return { otf, count: cps.length };
 }
 
+// Resolves with how it ended: 'completed', 'cancelled' or 'interrupted' in the desktop program (its native Save dialog
+// reports back, desktop/main.js), 'started' in a browser, which never says (its download bar is the only word on it).
+const DL_WAIT = new Map();              // file name -> resolvers, oldest first (the desktop program answers by name)
+if (window.typegenDownloads) window.typegenDownloads.onDone((name, how) => { const q = DL_WAIT.get(name); if (q && q.length) { q.shift()(how); if (!q.length) DL_WAIT.delete(name); } });
 function download(data, filename, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([data], { type }));
   a.download = filename;
+  const told = window.typegenDownloads ? new Promise(res => { if (!DL_WAIT.has(filename)) DL_WAIT.set(filename, []); DL_WAIT.get(filename).push(res); }) : Promise.resolve('started');
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  told.then(() => URL.revokeObjectURL(a.href));      // (a native dialog can stay open for minutes: the blob is kept until it closes)
+  return told;
 }
 const fileBase = () => (font.name.trim() || 'Untitled').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') || 'font';
 
@@ -239,7 +245,10 @@ const saveProject = async name => {     // (a .typegen.json, or past 50 MB of pi
   const base = name || fileBase();
   let f;
   try { f = await projectFile(); } catch (err) { console.error(err); return toast('The project was not saved: ' + (err && err.message || err), 8000); }
-  download(f.blob, base + f.ext, f.blob.type);
+  const how = await download(f.blob, base + f.ext, f.blob.type);
+  if (how === 'cancelled') return toast('Not saved');
+  if (how === 'interrupted') return toast('The project was not saved: the file could not be written', 8000);
   if (f.mark === essChanges) essSetDirty(false);      // (nothing changed while it was written)
-  toast(f.ext === '.typegen' ? `Project saved with its pictures (${Math.round(f.blob.size / 1e6)} MB)` : 'Project saved');
+  const lost = f.lost ? ` · ${f.lost} missing picture${f.lost > 1 ? 's' : ''} left out (not in this browser any more)` : '';
+  toast((f.ext === '.typegen' ? `Project saved with its pictures (${Math.round(f.blob.size / 1e6)} MB)` : 'Project saved') + lost, lost ? 8000 : undefined);
 };

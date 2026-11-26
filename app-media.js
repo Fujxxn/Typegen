@@ -63,6 +63,7 @@ function mediaKindOf(file) {
 }
 
 /* ----- decoding ----- */
+const ANIM_BYTES = 768 * 1024 * 1024;   // most decoded frames one animation keeps (RGBA bytes): a 20 s 1080p GIF at 30 fps would be 4.6 GiB
 async function decodeMedia(blob, kind, name) {
   const url = URL.createObjectURL(blob);
   if (kind === 'video') {
@@ -83,18 +84,27 @@ async function decodeMedia(blob, kind, name) {
       let tr = dec.tracks.selectedTrack;
       if (tr && tr.animated) { await within(dec.completed, 4000); tr = dec.tracks.selectedTrack; }
       if (tr && tr.animated && tr.frameCount > 1) {
-        const frames = [];
+        // Every frame is kept decoded, so an animation gets a memory budget (ANIM_BYTES): past it the frames are kept
+        // smaller (down to a quarter across), and past that only every step-th frame, held for the ones it stands for.
+        // The layer keeps the file's own size (pw, ph); the frames are drawn into it.
+        const frames = [], n = Math.min(tr.frameCount, 1500);
+        const f0 = (await dec.decode({ frameIndex: 0 })).image, W = f0.displayWidth || f0.codedWidth, H = f0.displayHeight || f0.codedHeight;
+        f0.close();
+        const full = n * W * H * 4;
+        let s = Math.min(1, Math.sqrt(ANIM_BYTES / full)), step = 1;
+        if (s < 0.25) { s = 0.25; step = Math.ceil(full * s * s / ANIM_BYTES); }
+        const size = s < 1 ? { resizeWidth: Math.max(1, Math.round(W * s)), resizeHeight: Math.max(1, Math.round(H * s)), resizeQuality: 'medium' } : undefined;
         let total = 0;
-        for (let i = 0; i < Math.min(tr.frameCount, 1500); i++) {
+        for (let i = 0; i < n; i++) {
           const { image } = await dec.decode({ frameIndex: i });
           const us = image.duration || 0, d = us > 10000 ? us / 1000 : 100;      // (like browsers: a delay under 20 ms plays at 100 ms)
-          frames.push({ bmp: await createImageBitmap(image), at: total });
+          if (i % step === 0) frames.push({ bmp: await createImageBitmap(image, size), at: total });
           total += d;
           image.close();
         }
         dec.close();
         URL.revokeObjectURL(url);
-        return { type: 'anim', frames, total, pw: frames[0].bmp.width, ph: frames[0].bmp.height };
+        return { type: 'anim', frames, total, pw: W, ph: H, ...(s < 1 ? { reduced: { scale: s, step } } : {}) };
       }
       dec.close();
     } catch (e) { try { dec && dec.close(); } catch (e2) { /* closed */ } /* not animated after all, or the decoder failed: shown as a still */ }
@@ -134,7 +144,7 @@ async function mediaLoad(id) {
     const rec = await mediaGet(id);
     if (!rec || !rec.blob) throw new Error('not stored here');
     const e = await decodeMedia(rec.blob, rec.kind, rec.name);
-    Object.assign(e, { status: 'ready', blob: rec.blob });
+    Object.assign(e, { status: 'ready', blob: rec.blob, stored: true });
     MEDIA.set(id, e);
     if (e.type === 'video') mediaPlayState({ media: { id } });
   } catch (err) { MEDIA.set(id, { status: 'error' }); }
@@ -157,6 +167,30 @@ function mediaFrame(l, forExport) {
   return fs[lo].bmp;
 }
 const mediaError = l => MEDIA.get(l.media.id)?.status === 'error';
+// Exports wait for this: every picture the design uses loaded (or failed), so none is left out because it was still on its
+// way. Resolves with how many could not be read; -1 when some were still loading after ms.
+async function mediaAllReady(ms = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    const ids = mediaIds();
+    for (const id of ids) if (!MEDIA.has(id)) mediaLoad(id);
+    if (!ids.some(id => MEDIA.get(id).status === 'loading')) return ids.filter(id => MEDIA.get(id).status === 'error').length;
+    if (Date.now() - t0 > ms) return -1;
+    await new Promise(r => setTimeout(r, 40));
+  }
+}
+// what a decoded file holds in memory let go (an animation's frames are full-size bitmaps)
+function mediaDrop(e) {
+  if (!e) return;
+  if (e.frames) for (const f of e.frames) try { f.bmp.close(); } catch (err) { /* closed */ }
+  if (e.video) { try { e.video.pause(); URL.revokeObjectURL(e.video.src); e.video.removeAttribute('src'); e.video.load(); } catch (err) { /* gone */ } }
+}
+// After another project opens: decoded files it does not use are let go. Only those kept in the store (they load again
+// from it when undo brings the old project back, as at startup); one that could not be stored stays, it is the only copy.
+function mediaForget() {
+  const used = new Set(mediaIds());
+  for (const [id, e] of MEDIA) if (!used.has(id) && (e.stored || e.status === 'error')) { mediaDrop(e); MEDIA.delete(id); }
+}
 function mediaMoves(l) {
   const e = MEDIA.get(l.media.id);
   return !!e && e.status === 'ready' && ((e.type === 'anim' && !l.paused) || (e.type === 'video' && !e.video.paused));
@@ -185,9 +219,10 @@ async function addMediaFiles(files, at) {
   if (!ok.length) return files.some(f => /\.aae$/i.test(f.name)) ? (toast('.AAE files only hold Photos edits: drop the photo itself'), true) : false;
   if (!designing()) { setMode('design'); at = null; }
   const c = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
-  let n = 0;
-  const bad = [];
+  let n = 0, gone = false, smaller = 0;
+  const bad = [], opens = projectOpens;      // (another project opened while a file converts or decodes: the rest stops, nothing lands in it)
   for (const [orig, kind] of ok) {
+    if (projectOpens !== opens) { gone = true; break; }
     let e, f = orig;
     // iPhone formats (HEIC, ProRAW DNG, TIFF, QuickTime) become a plain picture or MP4 here, once: storage and project
     // files keep the converted file
@@ -196,10 +231,12 @@ async function addMediaFiles(files, at) {
     const photoDepth = kind === 'image' ? await TGIos.photoDepth(orig).catch(() => null) : null;      // (an iPhone Portrait photo's own depth map)
     clearTimeout(slow);
     try { e = await decodeMedia(f, kind, f.name); } catch (err) { bad.push([orig.name, kind === 'video' ? await TGIos.videoProblem(orig).catch(() => '') : '']); continue; }
+    if (projectOpens !== opens) { mediaDrop(e); gone = true; break; }
+    if (e.reduced) smaller++;
     const id = layerId('m');
     Object.assign(e, { status: 'ready', blob: f });
     MEDIA.set(id, e);
-    mediaPut(id, { blob: f, name: f.name, kind }).catch(() => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
+    mediaPut(id, { blob: f, name: f.name, kind }).then(() => { e.stored = true; }, () => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
     if (photoDepth) depthAdopt(id, photoDepth, 'iphone');
     // 1:1 at 100% zoom, shrunk to fit in 70% of the view
     let w = e.pw / Z100, h = e.ph / Z100;
@@ -215,11 +252,13 @@ async function addMediaFiles(files, at) {
   }
   const cant = !bad.length ? '' : bad.length === 1 ? `Can’t open ${bad[0][0]}: ${bad[0][1] || 'this browser can’t read .' + (extOf(bad[0][0]) || 'that') + ' files'}`
     : `Can’t open ${bad.map(b => b[0]).join(', ')}` + (bad.some(b => b[1]) ? ': ' + [...new Set(bad.map(b => b[1]).filter(Boolean))].join('; ') : ': this browser can’t read those formats');
-  const liveNote = live ? ` · Live Photo: placed the photo${live > 1 ? 's' : ''} (drop the .MOV alone for the motion)` : '';
+  const liveNote = (live ? ` · Live Photo: placed the photo${live > 1 ? 's' : ''} (drop the .MOV alone for the motion)` : '') + (gone ? ' · another project was opened: the rest was not placed' : '')
+    + (smaller ? ` · ${smaller > 1 ? 'animations' : 'animation'} too long to keep every frame at full size: played smaller` : '');
+  if (gone && !n) { toast('Another project was opened: the import stopped', 5000); return true; }
   if (n) {
     moveToolFor();
     renderLayers(); draw(); scheduleSave();
-    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live ? 6000 : 3000);
+    toast((n === 1 ? 'Placed. Drag to move it, drag a corner to resize (Shift: free shape)' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live || gone || smaller ? 6000 : 3000);
   } else if (cant) toast(cant, 5000);
   return true;
 }
@@ -310,13 +349,14 @@ async function projectFileNow() {
       // what else is long in an entry (a depth map, a cutout, a selection's pixels) goes beside the JSON too
       const out = async (h, k, name) => { if (typeof h[k] === 'string' && h[k].length > PACK_INLINE && h[k].startsWith('data:')) { files.push({ name, blob: await (await fetch(h[k])).blob() }); h[k] = name; } };
       for (const id in o.media || {}) { const m = o.media[id]; for (const k of ['depth', 'cut']) await out(m, k, `media/${id}.${k}`); for (const s in m.sel || {}) await out(m.sel, s, `media/${id}.sel.${s}`); }
-      return { blob: await TGZip.write([{ name: 'project.json', blob: new Blob([JSON.stringify(o)]) }, ...files]), ext: '.typegen', mark };
+      return { blob: await TGZip.write([{ name: 'project.json', blob: new Blob([JSON.stringify(o)]) }, ...files]), ext: '.typegen', mark, lost: mediaLostNow() };
     }
   } finally { if (mediaPack === pack) mediaPack = null; }
   await mediaGather();
   same();
-  return { mark: essChanges, blob: new Blob([projectJSON()], { type: 'application/json' }), ext: '.typegen.json' };
+  return { mark: essChanges, blob: new Blob([projectJSON()], { type: 'application/json' }), ext: '.typegen.json', lost: mediaLostNow() };
 }
+const mediaLostNow = () => mediaIds().filter(id => MEDIA_LOST.has(id) && !mediaUrl(id)).length;      // (pictures the file goes without: saveProject says so)
 // every file the project uses made ready, again while one more came in meanwhile (a picture dropped during a save)
 async function mediaGather() {
   for (let n = 0; n < 20; n++) {
