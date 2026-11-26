@@ -132,7 +132,7 @@ const SG_OK = /^[\w-]{1,40}(\/[\w-]{1,40}){0,15}$/;
 function cleanStrokes(arr) {
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
-          const o = { w: clamp(+st.w || 1, 0.01, 512), pts: st.pts.map(Number).filter(Number.isFinite) };
+          const o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: st.pts.map(Number).filter(Number.isFinite) };
           if (st.s) o.s = 1;
           if (st.traced) o.traced = 1;
           if (st.fit) o.fit = 1;
@@ -902,11 +902,17 @@ const previewInk = (strokes, brushes, opt) => stackInk(previewRun(strokes, brush
 const partsOf = res => ({ ink: res.pieces.flatMap(q => q.contours), cut: res.cuts.flatMap(q => q.cut) });
 
 const f3 = v => Math.round(v * 1000) / 1000;
+/* ----- sizes without limits: a brush size is any positive number, kept to three figures ----- */
+const SIZE_LEAST = 1e-6;
+const sizeRound = v => +Math.max(SIZE_LEAST, +v || SIZE_LEAST).toPrecision(3);
+const fmtSize = v => (v >= 100 ? String(Math.round(v)) : v >= 0.01 ? v.toFixed(2) : String(+v.toPrecision(2)));
+// a stroke's points kept to a thousandth of a unit, or finer for a stroke so thin that a thousandth is a share of it
+const strokeRound = w => { const q = Math.pow(10, Math.max(3, Math.ceil(-Math.log10(Math.max(+w || 1, SIZE_LEAST))) + 2)); return q === 1000 ? f3 : v => Math.round(v * q) / q; };
 // (c.fine: an outline of a stroke drawn zoomed in, engine-fast.js: it needs more decimals than three)
 function toD(contours) {
   let d = '';
   for (const c of contours) {
-    const q = c.fine ? 1e6 : 1000;
+    const q = c.fine > 1 ? Math.min(1e12, 1000 * Math.pow(10, Math.ceil(Math.log10(c.fine)) + 1)) : 1000;      // (as fine as the stroke is small)
     for (const s of c) { d += s[0]; for (let i = 1; i < s.length; i++) { if (i > 1) d += ' '; d += Math.round(s[i] * q) / q; } }
     d += 'Z';
   }

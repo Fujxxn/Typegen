@@ -4099,6 +4099,52 @@
       need(res.array.active, 'Ctrl T did not start Free transform on the arrayed layer');
       need(res.array.size1 > res.array.size0, 'the arrayed layer did not scale: ' + JSON.stringify(res.array));
       res.ok = true;
+    } else if (scene === 'brushsizes') {
+      // every brush at sizes and zooms with no limit (engine-fast.js anySize, carve; handGap, sizeRound): the same hand
+      // movement, with the brush the same size on screen, drawn at 1/64x, 1/8x, 64x and 1024x. Far below a brush's sizes the
+      // two smallest are the same stroke, far above the two largest; nothing breaks, nothing takes a second
+      const need = (ok, msg) => { if (!ok) throw new Error('brushsizes: ' + msg); };
+      setMode('design'); await wait(30);
+      const Wp = 600, Hp = 360, rnd = Math.random, out = {};
+      const ev = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + x, clientY: r.top + y })); };
+      const pic = () => {
+        const c = document.createElement('canvas'); c.width = Wp; c.height = Hp; const g = c.getContext('2d', { willReadFrequently: true });
+        g.setTransform(view.z, 0, 0, view.z, view.x - (cw / 2 - Wp / 2), view.y - (chh / 2 - Hp / 2)); g.fill(new Path2D(toD(layerPath(designInk()).cs)), 'nonzero');
+        const d = g.getImageData(0, 0, Wp, Hp).data, m = new Uint8Array(Wp * Hp); let n = 0;
+        for (let i = 0; i < m.length; i++) if (d[i * 4 + 3] > 127) { m[i] = 1; n++; }
+        return { m, n };
+      };
+      // (overlap, each counting the other's ink within a pixel as met: a pen line one or two pixels wide shifted by a rounding is the same line)
+      const grow = m => { const o = m.slice(); for (let i = 0; i < m.length; i++) if (m[i]) { if (i % Wp) o[i - 1] = 1; if ((i + 1) % Wp) o[i + 1] = 1; if (i >= Wp) o[i - Wp] = 1; if (i + Wp < m.length) o[i + Wp] = 1; } return o; };
+      const iou = (a, b) => { const A = a.g || (a.g = grow(a.m)), B = b.g || (b.g = grow(b.m)); let x = 0, o = 0; for (let i = 0; i < a.m.length; i++) { if (a.m[i]) { o++; if (B[i]) x++; } if (b.m[i]) { o++; if (A[i]) x++; } } return o ? x / o : 1; };
+      const draw1 = async (id, z) => {
+        font.design = newDesign(); designCache = new WeakMap(); setDesignUI({ snap: false });
+        ui.nib = 'brush:' + id; setTool('brush'); ui.steady = 0.5; ui.kind = ''; ui.latch = '';
+        view.z = 30 * z; view.user = true; view.x = cw / 2; view.y = chh / 2; ui.brushW = sizeRound(36 / view.z);
+        Math.random = () => 0.4217;
+        const t0 = performance.now();
+        try {
+          ev('pointerdown', cw / 2 - 180, chh / 2 + 40);
+          for (let i = 1; i <= 70; i++) { const t = i / 70; ev('pointermove', cw / 2 - 180 + 360 * t, chh / 2 + 40 - 120 * Math.sin(t * 3.1) + 10 * Math.sin(t * 19)); }
+          for (let i = 0; i < 30; i++) ev('pointermove', cw / 2 + 180, chh / 2 + 40 - 120 * Math.sin(3.1) + 10 * Math.sin(19) - 1e-3 * i);
+        } finally { Math.random = rnd; }
+        ev('pointerup', cw / 2 + 180, chh / 2 + 40 - 120 * Math.sin(3.1) + 10 * Math.sin(19));
+        await wait(10);
+        const p = pic(); p.ms = performance.now() - t0; p.w = ui.brushW;
+        return p;
+      };
+      for (const id of ['liquid', 'cybersigil', 'signscript', 'sigil', 'ironwork', 'wingblade', 'outlinesketch', 'ribcage', 'pencil', 'dotmatrix']) {
+        const a = await draw1(id, 1 / 64), b = await draw1(id, 1 / 8), c = await draw1(id, 64), d = await draw1(id, 1024);
+        out[id] = [iou(a, b), iou(c, d)].map(v => +v.toFixed(3)).concat([Math.round(Math.max(a.ms, b.ms, c.ms, d.ms))]);
+        for (const [p, z] of [[a, 1 / 64], [b, 1 / 8], [c, 64], [d, 1024]]) need(p.n > 400, `${id} at ${z * 100}% (size ${p.w}) drew nothing to speak of: ${p.n} px`);
+        const tol = ['ribcage', 'outlinesketch'].includes(id) ? 0.75 : 0.9;      // (pen lines a pixel or two wide: a rounding moves them)
+        need(iou(a, b) > tol, `${id}: at 1/64x and 1/8x (sizes ${a.w}, ${b.w}) not the same stroke: ${iou(a, b).toFixed(3)}`);
+        need(iou(c, d) > tol, `${id}: at 64x and 1024x (sizes ${c.w}, ${d.w}) not the same stroke: ${iou(c, d).toFixed(3)}`);
+        need(Math.max(a.ms, b.ms, c.ms, d.ms) < 6000, `${id}: a stroke took ${Math.round(Math.max(a.ms, b.ms, c.ms, d.ms))} ms`);
+      }
+      need(fmtSize(0.0004567) === '0.00046' && fmtSize(1.234) === '1.23' && sizeRound(1e-9) === SIZE_LEAST, 'sizes are not written to three figures');
+      window.__sizes = out;
+      setDesignUI({ snap: true }); font.design = newDesign(); designCache = new WeakMap(); setMode('font');
     } else if (scene === 'strokezoom') {
       // a Liquid stroke drawn at any zoom (engine-fast.js, handGap / handPieces in app-pointer.js): the same movement with a
       // brush of the same size on screen gives the same stroke, what is shown while drawing is what stays, a drawing far

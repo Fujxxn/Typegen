@@ -233,8 +233,10 @@ function snapFinish(raw, tUp, w, eps) {
 // Distances a hand's line is taken in by are screen distances at 100 % (30 px a unit). Zoomed in they shrink with the view
 // (and, where the brush is what counts, not below a share of its size), so the same movement gives the same line at any
 // zoom; a fixed 0.18 of a unit was 90 px at 1600 % and cut a line into a few straight pieces. At 100 % and below: as ever.
-const handGap = (units, share = 0, w = 0) => Math.min(units, Math.max(units * 30 / view.z, share * w));
-const handRound = () => (view.z > 60 ? v => Math.round(v * 1e6) / 1e6 : f3);      // (a thousandth of a unit is seen at high zoom)
+// A broad brush (wider than 1.2, the size these were set for) may take its line in more coarsely, by the same share of itself.
+const handGap = (units, share = 0, w = 0) => Math.min(Math.max(units, units * w / 1.2), Math.max(units * 30 / view.z, share * w));
+// points kept to a thousandth of a unit, finer as the view is zoomed in (a thousandth is 8 px at 25600 %) or the stroke thin
+const handRound = (w = ui.brushW) => { const q = Math.max(1000 * Math.pow(10, Math.ceil(Math.log10(Math.max(1, view.z / 30)))), Math.pow(10, Math.max(3, Math.ceil(-Math.log10(Math.max(+w || 1, SIZE_LEAST))) + 2))); return q === 1000 ? f3 : v => Math.round(v * q) / q; };
 // The steadied line trails behind the pointer (Steady). When it is let go, the line runs on to where the pointer was,
 // so a stroke ends where you let go and a quick flick is not cut short.
 function strokeCatchUp(d) {
@@ -253,7 +255,7 @@ function strokeCatchUp(d) {
 // brush derive thickness from pen pressure (or drawing speed with a mouse) with tapered ends.
 // into: the strokes the pieces it is cut into are added to; live: the stroke is still in the hand (handPieces)
 function finishStroke(st, raw, tUp, into = G().strokes, live = false) {
-  const n = raw.length, f3 = handRound();
+  const n = raw.length, f3 = handRound(st.w);
   { const o = st.sty && BR.parseSigilSty(st.sty); if (o && o.style === 'snap') { const f = snapFinish(raw, tUp == null ? (raw.length ? raw[raw.length - 1].t : 0) : tUp, st.w, SNAP_FIN.px / view.z); if (f) st.fin = f; else delete st.fin; } }
   if (n < 4) { st.pts = raw.flatMap(q => [f3(q.x), f3(q.y)]); delete st.s; delete st.nib; delete st.a; return; }
   let pts = raw.map(q => [q.x, q.y]);
@@ -614,7 +616,7 @@ cv.addEventListener('pointermove', e => {
   if (lettering() && drag && drag.lt) return letteringDrag(e);
   const p = gpos(e), g = G();
   if (drag && drag.k === 'size') {
-    ui.brushW = Math.max(0.03, Math.round((drag.w0 + (e.clientX - drag.sx) / view.z) * 100) / 100);      // (no upper limit)
+    ui.brushW = sizeRound(Math.max(drag.w0 * 0.02, drag.w0 + (e.clientX - drag.sx) / view.z));      // (no limit either way: a pixel on screen is a pixel at any zoom)
     hover = drag.at; drawSoon(); nodeUI.preview();
     return;
   }

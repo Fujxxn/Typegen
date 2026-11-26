@@ -226,10 +226,10 @@ const BAR_NODE_PICKS = [
   ['dots', 'grid', 'Dot grid', { square: ['Square grid', '<g fill="currentColor" stroke="none"><circle cx="9" cy="9" r="3"/><circle cx="23" cy="9" r="3"/><circle cx="9" cy="23" r="3"/><circle cx="23" cy="23" r="3"/></g>'], hex: ['Hex grid', '<g fill="currentColor" stroke="none"><circle cx="9" cy="8" r="3"/><circle cx="23" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="23" cy="24" r="3"/></g>'] }],
 ];
 const BAR_KINDS = [['', 'Blade', ''], ...Object.entries(HOLD_KEYS).map(([key, kind]) => [kind, KIND_NAMES[kind], key.toUpperCase()])];
-const SIZE_MIN = 0.03;                  // the slider is finer at the thin end, where most of the work happens
+let SIZE_MIN = 0.03;                    // the slider is finer at the thin end, where most of the work happens; it reaches down to any size set
 let sizeTop = 4;                        // the slider's far end. No size limit: it grows with a bigger size, and doubles when the slider is let go at the end
-const sizeToT = w => { sizeTop = Math.max(sizeTop, w); return Math.sqrt((Math.max(w, SIZE_MIN) - SIZE_MIN) / (sizeTop - SIZE_MIN)); };
-const tToSize = t => Math.round((SIZE_MIN + t * t * (sizeTop - SIZE_MIN)) * 100) / 100;
+const sizeToT = w => { sizeTop = Math.max(sizeTop, w); if (w > 0 && w < SIZE_MIN) SIZE_MIN = w; return Math.sqrt((Math.max(w, SIZE_MIN) - SIZE_MIN) / (sizeTop - SIZE_MIN)); };
+const tToSize = t => sizeRound(SIZE_MIN + t * t * (sizeTop - SIZE_MIN));
 let barState = '';
 
 /* What the brush in hand offers, as data. The strip and its sheets are drawn from this and nothing else, so a new
@@ -519,7 +519,7 @@ function syncBar() {
   }
   syncBarPop(chips);
   if (document.activeElement !== $('#bbSizeIn')) $('#bbSizeIn').value = sizeToT(ui.brushW);
-  $('#bbSizeOut').textContent = ui.brushW.toFixed(2);
+  $('#bbSizeOut').textContent = fmtSize(ui.brushW);
 }
 
 /* ----- how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it ----- */

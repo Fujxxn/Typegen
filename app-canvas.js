@@ -277,7 +277,7 @@ function drawEditor() {
     if (tool === 'brush' && flowBrush() && (ui.sigilStyle !== 'blade' || ui.precise)) { ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff'; ctx.fillText(snapFinLabel() || sigilLabel(), view.x + hover.x * z + Math.max(rad, 2) + 8, view.y + hover.y * z + (kindOn ? 6 : -8)); }
     if (drag && drag.k === 'size') {
       ctx.font = '11px Inter, system-ui, sans-serif'; ctx.fillStyle = '#0d99ff';
-      ctx.fillText(ui.brushW.toFixed(2), view.x + hover.x * z + Math.max(rad, 2) + 8, view.y + hover.y * z + 4);
+      ctx.fillText(fmtSize(ui.brushW), view.x + hover.x * z + Math.max(rad, 2) + 8, view.y + hover.y * z + 4);
     }
   }
 

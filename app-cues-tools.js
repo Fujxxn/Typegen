@@ -149,7 +149,7 @@ const CUE_DRAG = {
   shpnew: d => ({ svg: 'add', text: cueSizeOf(d.at, d.to) }), f3dnew: d => ({ svg: 'add', text: cueSizeOf(d.at, d.to) }),
   board(d) { const b = boardById(d.id); if (!b) return null; return d.create || d.handle >= 0 ? { svg: d.create ? 'add' : 'scale', text: boardPx(b).map(Math.round).join(' × ') } : { svg: 'move', text: `${cuePx(b.x)}, ${cuePx(b.y)}` }; },
   guide(d) { const g = guideList().find(x => x.id === d.id); return !g ? null : d.del ? { svg: 'sub', text: 'Remove guide', tone: 'no' } : { svg: 'move', text: `${g.axis.toUpperCase()} ${cuePx(g.at)}` }; },
-  size: () => ({ svg: 'size', text: 'Size ' + ui.brushW.toFixed(2) }),
+  size: () => ({ svg: 'size', text: 'Size ' + fmtSize(ui.brushW) }),
   zoom: () => ({ svg: 'zoom', text: Math.round(zoomPct()) + '%' }),
   line(d) { const dx = d.b.x - d.a.x, dy = d.b.y - d.a.y; return Math.hypot(dx, dy) * view.z < 4 ? null : { text: `${cuePx(Math.hypot(dx, dy))} · ${Math.round(Math.atan2(-dy, dx) * 180 / Math.PI)}°` }; },
   rect: d => ({ svg: d.erase ? 'erase' : 'add', text: `${Math.abs(d.c1 - d.c0) + 1} × ${Math.abs(d.r1 - d.r0) + 1}` }),
@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const zoom0 = zoomSet;
   zoomSet = function () { const z = view.z, r = zoom0.apply(this, arguments); if (Math.abs(view.z - z) > 1e-9 && cueIn) cueSay(Math.round(zoomPct()) + '%', 'zoom', { ms: 700 }); return r; };
   const size0 = nudgeSize;
-  nudgeSize = function () { const r = size0.apply(this, arguments); if (cueIn) cueSay('Size ' + ui.brushW.toFixed(2), 'size', { ms: 800 }); return r; };
+  nudgeSize = function () { const r = size0.apply(this, arguments); if (cueIn) cueSay('Size ' + fmtSize(ui.brushW), 'size', { ms: 800 }); return r; };
   const resize0 = resizeHovered;
   resizeHovered = function () { const h = hover && hitStroke(hover), r = resize0.apply(this, arguments); if (h) cueSay('Stroke ' + h.st.w.toFixed(2), 'size', { ms: 800 }); return r; };
   // the arrows: how far so far

@@ -284,7 +284,7 @@ function openFlyout(btn, anchor = btn, owner = btn.dataset.slot) {
     items.push({ label: 'Edit brush nodes…', kbd: 'N', run: () => togglePanel('brush', true) });
     items.push('sep', {
       slider: true, label: 'Thickness', min: 0.05, max: Math.max(4, Math.ceil(ui.brushW * 2)), step: 0.05,      // (no size limit: twice the size in hand)
-      get: () => ui.brushW, set: v => { ui.brushW = v; nodeUI.preview(); draw(); }, fmt: v => v.toFixed(2),
+      get: () => ui.brushW, set: v => { ui.brushW = v; nodeUI.preview(); draw(); }, fmt: fmtSize,
     }, {
       slider: true, label: 'Steady', min: 0, max: 0.9, step: 0.05,
       get: () => ui.steady, set: v => { ui.steady = v; }, fmt: v => Math.round(v * 100) + '%',
@@ -824,8 +824,8 @@ dlg.addEventListener('close', () => {
 const threadW = () => Math.max(0.025, Math.round(ui.brushW * 0.12 * 1000) / 1000);
 function nudgeSize(dir) {
   const w = ui.brushW, step = w < 0.3 ? 0.02 : w < 1 ? 0.05 : w < 4 ? 0.1 : Math.round(w * 0.5) / 10;      // (big sizes: 5 % a press)
-  ui.brushW = Math.max(0.03, Math.round((w + dir * step) * 100) / 100);      // (no upper limit)
-  toast('Size ' + ui.brushW.toFixed(2));
+  ui.brushW = sizeRound(w < 0.06 ? w * (dir > 0 ? 1.15 : 1 / 1.15) : Math.max(w / 1.15, w + dir * step));      // (no limit either way: below 0.06 by 15 % a press)
+  toast('Size ' + fmtSize(ui.brushW));
   nodeUI.preview(); draw();
 }
 function resizeHovered(dir) {
@@ -917,7 +917,7 @@ document.addEventListener('keydown', e => {
     if (!e.repeat) { kindKey = { k, t: performance.now(), drew: false }; if (tool !== 'brush') setTool('brush'); }
     return holdKind(HOLD_KEYS[k]);
   }
-  if (SIZE_KEYS[k] && !e.shiftKey && ['brush', 'line', 'width', 'shape'].includes(tool)) { ui.brushW = SIZE_KEYS[k]; toast('Size ' + ui.brushW.toFixed(2)); nodeUI.preview(); return draw(); }
+  if (SIZE_KEYS[k] && !e.shiftKey && ['brush', 'line', 'width', 'shape'].includes(tool)) { ui.brushW = SIZE_KEYS[k]; toast('Size ' + fmtSize(ui.brushW)); nodeUI.preview(); return draw(); }
   if (k === '!' || (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }
   if (e.shiftKey && e.code === 'Digit2') return zoomToInk();
   if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);

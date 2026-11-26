@@ -573,7 +573,23 @@ function TGEngineFastFactory() {
   const farFrom = (x, y, b, d) => { const ex = Math.max(0, b[0] - x, x - b[2]), ey = Math.max(0, b[1] - y, y - b[3]); return ex * ex + ey * ey > d * d * 1.000001 + 1e-9; };
 
   /* ---------------- plugging in ---------------- */
-  const kit = { boxBlur, isoLoops, meltContours, rimNoise, metaContours, run, boxOf, boxOfPts, gapOf, gapOver, farFrom };
+  // Cuts (holes, carves) are traced on a picture of 10 to 110 pixels a drawing unit: a drawing a few hundredths of a unit
+  // across lost them in its pixels, and one of thousands asked for a picture no browser makes. Outside 2 to 400 units
+  // across, the ink and its cuts are brought to that size, cut, and put back.
+  function carve(carve0, ink, cuts, pixels, crisp, mayEmpty) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    if (ink && cuts && cuts.length) for (const c of ink) for (const g of c) for (let i = 1; i + 1 < g.length; i += 2) { if (g[i] < x0) x0 = g[i]; if (g[i] > x1) x1 = g[i]; if (g[i + 1] < y0) y0 = g[i + 1]; if (g[i + 1] > y1) y1 = g[i + 1]; }
+    const D = Math.max(x1 - x0, y1 - y0);
+    if (!(D > 0) || (D >= 2 && D <= 400)) return carve0(ink, cuts, pixels, crisp, mayEmpty);
+    const s = D < 2 ? 2 / D : 400 / D, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const move = (cs, f, b) => cs.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i + 1 < g.length; i += 2) t.push((g[i] - cx) * f + b[0], (g[i + 1] - cy) * f + b[1]); return t; }); return o; });
+    const r = carve0(move(ink, s, [0, 0]), move(cuts, s, [0, 0]), pixels, crisp, mayEmpty);
+    if (r === undefined || !Array.isArray(r)) return r;
+    const back = r.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i + 1 < g.length; i += 2) t.push(g[i] / s + cx, g[i + 1] / s + cy); return t; }); if (s > 1) o.fine = s; return o; });
+    return back;
+  }
+
+  const kit = { carve, boxBlur, isoLoops, meltContours, rimNoise, metaContours, run, boxOf, boxOfPts, gapOf, gapOver, farFrom };
   // name -> the texts it may have (hash of the function, line ends as \n) and what takes its place
   const RULES = {
     boxBlur: { known: ['edaa1f9e376b4586', 'ba6461779aa265b1'], body: 'return h.fast.boxBlur(F, W, H, r);' },
@@ -594,6 +610,7 @@ function TGEngineFastFactory() {
         if (got > lim) { edge = true; }`],
       ['if (!edge && cells.length <= lim) {', 'if (!edge && got <= lim) {'],
     ] },
+    carveInk: { known: ['cb8c3dd05e5221ca'], around: true, body: 'return h.fast.carve(carveInk__0, ink, cuts, pixels, crisp, mayEmpty);' },
     run: { known: ['806349273fff6715'], around: true, body: 'return h.fast.run(run__0, brush, input, w, seed, probe, ctx);' },
     linkStrokes: { known: ['c79f6afcb8a41d9'], edits: [
       ['const over = strokes.map(s => {', 'const FA = h.fast, bx = strokes.map(o => FA.boxOf(o.pts));\n  const over = strokes.map((s, si0) => {'],
@@ -649,14 +666,106 @@ function TGEngineFastFactory() {
     patch.did = did;
     return src;
   }
+  /* ---------------- any size: strokes outside the sizes a brush was made for are drawn at one it was, and scaled ---------------- */
+  // Every engine measures in drawing units: points laid 0.15 apart, grids no finer than 0.035, reaches of 0.3, seeds of a
+  // set size. A brush looks like itself only near the size it was tuned at (WIDTH: the size its regression cases are drawn
+  // at; a brush of one's own by the node that makes it). Sizes have no limit and neither has the zoom, so a stroke far
+  // outside that (a hairline drawn at 1600 %, a broad one drawn at 10 %) fell apart or took seconds.
+  // drawGlyph is now given the strokes grouped by what can reach each other; a group whose broadest stroke is outside its
+  // brush's band [WIDTH / BAND, WIDTH * BAND] is drawn scaled so that stroke sits on the band's edge, and its ink is scaled
+  // back (with more decimals, `fine`, when it was scaled up). Inside the band nothing changes at all: every locked look stays.
+  const WIDTH = { liquid: 1.2, cybersigil: 0.6, signscript: 0.5, sigil: 0.45, ironwork: 0.3, wingblade: 0.8, outlinesketch: 0.8, ribcage: 1, pencil: 0.3, dotmatrix: 1 };
+  const STY_WIDTH = { bramble: 0.3, spire: 0.3 };
+  const BAND = 2.5, REACH_W = 10;
+  const nodeWidth = b => { const has = t => b.nodes.some(n => n && n.type === t); return has('flow') ? 0.6 : has('ribs') ? 1 : has('iron') ? 0.3 : has('wing') ? 0.8 : has('circuit') ? 0.45 : has('blobs') ? 1.2 : has('outline') ? 0.8 : 1; };
+  function widthOf(st, brushes) {
+    const id = st.brush, sty = typeof st.sty === 'string' ? st.sty.split('|')[0] : '';
+    if (id && Object.prototype.hasOwnProperty.call(STY_WIDTH, sty)) return STY_WIDTH[sty];
+    if (id && Object.prototype.hasOwnProperty.call(WIDTH, id)) return WIDTH[id];
+    const b = id && Array.isArray(brushes) && brushes.find(x => x && x.id === id);
+    return b && Array.isArray(b.nodes) ? nodeWidth(b) : 1.2;
+  }
+  // the factor a group is drawn at: 1 while its broadest stroke is inside its band
+  function factorOf(group, brushes) {
+    let top = null;
+    for (const st of group) if (st.w > 0 && (!top || st.w > top.w)) top = st;
+    if (!top) return 1;
+    const w0 = widthOf(top, brushes), lo = w0 / BAND, hi = w0 * BAND;
+    return top.w < lo ? lo / top.w : top.w > hi ? hi / top.w : 1;
+  }
+  // strokes that can reach each other (boxes within REACH_W widths of the broader one), as lists of indices
+  function strokeGroups(strokes) {
+    const n = strokes.length, up = new Int32Array(n), box = [];
+    const root = i => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+    for (let i = 0; i < n; i++) {
+      up[i] = i;
+      const st = strokes[i], p = st.pts || [];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = 0; k + 1 < p.length; k += 2) { if (p[k] < x0) x0 = p[k]; if (p[k] > x1) x1 = p[k]; if (p[k + 1] < y0) y0 = p[k + 1]; if (p[k + 1] > y1) y1 = p[k + 1]; }
+      box.push([x0, y0, x1, y1, Math.max(0, +st.w || 0)]);
+    }
+    const order = box.map((b, i) => i).sort((a, b) => box[a][0] - box[b][0]);
+    let widest = 0; for (const b of box) widest = Math.max(widest, b[4]);
+    for (let a = 0; a < n; a++) {
+      const i = order[a], A = box[i];
+      for (let c = a + 1; c < n; c++) {
+        const j = order[c], B = box[j];
+        if (B[0] > A[2] + REACH_W * widest) break;
+        const m = REACH_W * Math.max(A[4], B[4]);
+        if (B[0] > A[2] + m || A[0] > B[2] + m || B[1] > A[3] + m || A[1] > B[3] + m) continue;
+        const x = root(i), y = root(j); if (x !== y) up[Math.max(x, y)] = Math.min(x, y);
+      }
+    }
+    const at = new Map(), out = [];
+    for (let i = 0; i < n; i++) { const r = root(i); let g = at.get(r); if (!g) { at.set(r, g = []); out.push(g); } g.push(i); }
+    return out;
+  }
+  const UNIT_KEYS = ['cr'];      // stroke fields in drawing units besides w and pts
+  const scaleStroke = (st, s) => { const o = { ...st, w: st.w * s, pts: st.pts.map(v => v * s) }; for (const k of UNIT_KEYS) if (typeof o[k] === 'number') o[k] *= s; return o; };
+  const scaleBack = (cs, s) => cs.map(c => { const o = c.map(g => { const t = [g[0]]; for (let i = 1; i < g.length; i++) t.push(g[i] / s); return t; }); const f = (c.fine || 1) * s; if (f > 1) o.fine = f; return o; });
+  const DRAG_VIEWS = new WeakMap();      // the drag -> per group, a view of it (what an engine keeps on the drag stays with it)
+  function anySize(orig, self, input) {
+    const strokes = input && input.strokes;
+    if (!Array.isArray(strokes) || !strokes.length || input.links) return orig.call(self, input);
+    const groups = strokeGroups(strokes), fs = groups.map(g => factorOf(g.map(i => strokes[i]), input.brushes));
+    if (fs.every(f => f === 1)) return orig.call(self, input);
+    // one call for the groups drawn as they are, one for each group drawn at another size
+    const calls = [], same = [];
+    groups.forEach((g, k) => { if (fs[k] === 1) same.push(...g); else calls.push({ idx: g, s: fs[k] }); });
+    if (same.length) calls.unshift({ idx: same.sort((a, b) => a - b), s: 1 });
+    const pieces = [], cuts = [];
+    let drilled = false;
+    for (const c of calls) {
+      const idx = c.idx, s = c.s, sub = idx.map(i => (s === 1 ? strokes[i] : scaleStroke(strokes[i], s)));
+      let drag = input.drag || null;
+      if (drag) {
+        let views = DRAG_VIEWS.get(drag); if (!views) DRAG_VIEWS.set(drag, views = new Map());
+        const key = idx[0] + ':' + s;
+        let v = views.get(key); if (!v) views.set(key, v = Object.create(drag, { ironKeep: { value: undefined, writable: true, enumerable: true, configurable: true }, st: { value: null, writable: true, enumerable: true, configurable: true } }));
+        const h = idx.indexOf(strokes.indexOf(drag.st));
+        v.st = h >= 0 ? sub[h] : drag.st;
+        drag = v;
+      }
+      const m = input.metrics && s !== 1 ? Object.fromEntries(Object.entries(input.metrics).map(([k, v]) => [k, typeof v === 'number' ? v * s : v])) : input.metrics;
+      const r = orig.call(self, { ...input, strokes: sub, mine: input.mine ? idx.map(i => input.mine[i]) : undefined, drag, metrics: m });
+      const back = o => (o >= 0 && o < idx.length ? idx[o] : o === idx.length + 1 ? strokes.length + 1 : o);
+      for (const p of r.pieces) pieces.push({ order: back(p.order), contours: s === 1 ? p.contours : scaleBack(p.contours, s) });
+      for (const q of r.cuts) cuts.push({ ...q, at: back(q.at), cut: s === 1 ? q.cut : scaleBack(q.cut, s) });
+      if (r.drilled) drilled = true;
+    }
+    const sorted = pieces.map((p, i) => [p, i]).sort((a, b) => a[0].order - b[0].order || a[1] - b[1]).map(x => x[0]);
+    return { pieces: sorted, cuts, drilled };
+  }
+
   function wire(e) {
     if (!e || typeof e.drawGlyph !== 'function' || e.drawGlyph.__fast) return e;
-    const orig = e.drawGlyph, f = function (input) { const was = QUICK; QUICK = !!(input && input.quick); try { return orig.call(this, input); } finally { QUICK = was; } };
+    const plain = e.drawGlyph, orig = function (input) { return anySize(plain, this, input); };
+    const f = function (input) { const was = QUICK; QUICK = !!(input && input.quick); try { return orig.call(this, input); } finally { QUICK = was; } };
     f.__fast = true;
     try { e.drawGlyph = f; } catch (x) { /* a frozen engine object: always the full pass */ }
     return e;
   }
-  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, setQuick: v => { QUICK = !!v; }, forget: () => { KEPT.clear(); KEPT_QUICK.clear(); LIVE.length = 0; } };
+  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, strokeGroups, factorOf, widthOf, BAND, setQuick: v => { QUICK = !!v; }, forget: () => { KEPT.clear(); KEPT_QUICK.clear(); LIVE.length = 0; } };
 }
 if (typeof window !== 'undefined') window.TGEngineFast = TGEngineFastFactory();
 if (typeof module !== 'undefined') module.exports = { TGEngineFastFactory };

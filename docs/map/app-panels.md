@@ -50,7 +50,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-panels
 - `BAR_NODE_ROWS` :212 [table] — The Adjust sheet of a node brush: the sliders worth having at hand, by the node they belong to. A brush shows the rows of the nod…
 - `BAR_NODE_PICKS` :224 [table] — "Pick one" settings shown as chips of their own. [node type, setting, title, { value: [label, icon] }]
 - `BAR_KINDS` :228 [table]
-- `SIZE_MIN` :229 [table] — the slider is finer at the thin end, where most of the work happens
+- `SIZE_MIN` :229 [table] — the slider is finer at the thin end, where most of the work happens; it reaches down to any size set
 - `sizeToT` :231
 - `tToSize` :232
 - `barControls` :245

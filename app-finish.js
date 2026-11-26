@@ -11,7 +11,29 @@
 //   pad / via / ring: a click is one dot; a drag lays a row of them along a 45° line, each a dot of its own.
 //   traces: an end let go on or near a dot runs to the dot's centre; an end let go on or near another trace is
 //   carried straight on (or cut back) to that trace's centre line, so it meets it squarely with nothing poking through.
+// Circuit, Ironwork and Wing blade fit a stroke as it is let go (grids, layouts, seats) by measures in drawing units. For a
+// stroke far outside the sizes its brush was made for, the drawing is brought to one it was made for while fn runs (as the
+// engine draws it: TGEngineFast.factorOf) and put back after; strokes fn did not touch get their own numbers back exactly.
+function brushScaled(st, fn) {
+  const s = window.TGEngineFast ? TGEngineFast.factorOf([st], font.brushes) : 1;
+  if (s === 1) return fn(false);
+  const g = G(), was = new Map(), adv = g.adv;
+  const there = o => { const k = { pts: o.pts, w: o.w, cr: o.cr }; o.pts = o.pts.map(v => v * s); o.w *= s; if (typeof o.cr === 'number') o.cr *= s; was.set(o, { k, pts: o.pts, w: o.w, cr: o.cr }); };
+  const back = o => {
+    const r = was.get(o);
+    if (r && o.pts === r.pts && o.w === r.w && o.cr === r.cr) { o.pts = r.k.pts; o.w = r.k.w; if (r.k.cr === undefined) delete o.cr; else o.cr = r.k.cr; return; }
+    o.w /= s; if (typeof o.cr === 'number') o.cr /= s;
+    const f3 = strokeRound(o.w); o.pts = o.pts.map(v => f3(v / s));
+  };
+  g.strokes.forEach(there); if (!was.has(st)) there(st);
+  if (typeof adv === 'number') g.adv = adv * s;
+  try { return fn(true); } finally {
+    if (typeof adv === 'number') g.adv = adv;
+    g.strokes.forEach(back); if (!g.strokes.includes(st)) back(st);
+  }
+}
 function circuitFinish(st) {
+  const f3 = strokeRound(st.w);      // (a stroke of any size keeps its shape: app.js)
   const brush = circuitOf(st.brush), g = G();
   if (!brush) return;
   const p = circuitParams(brush), n = st.pts.length, grid = p.grid, snap = v => f3(BR.circuitSnap(v, grid));
@@ -115,6 +137,7 @@ function circuitFinish(st) {
 const FILL_CYCLE = ['heart', 'lyre', 'cees', 'quatre', 's', 'rings'];
 // Returns the finished strokes: the stroke itself, or the several pieces a Pales / Fill / ornament-row stroke became.
 function ironFinish(st, keep) {
+  const f3 = strokeRound(st.w);
   const brush = ironOf(st.brush);
   if (!brush) return [];
   delete st.pr; st.s = 1;
@@ -155,6 +178,7 @@ function ironFinish(st, keep) {
 // With Mirror on, a finished iron stroke gets a twin on the other side of the glyph's centre line. A stroke that is
 // already its own mirror image (it sits on the centre line, or evenly across it) gets none.
 function ironMirror(st) {
+  const f3 = strokeRound(st.w);
   if (!ui.mirror || !ironOf(st.brush) || !st.rt) return;
   // The line it is mirrored across is the middle of the frame it was drawn in - the smallest frame or arch round its
   // first point - so each gate in a glyph mirrors about itself. Outside any frame it is the middle of the glyph.
@@ -185,6 +209,7 @@ function ironMirror(st) {
 //   With Mirror on every piece gets a twin across the glyph's centre line, drawn as its mirror image (`fl`), unless
 //   it lies on that line itself. A blade stays exactly where it was drawn: hubs are found by nearness, nothing is moved.
 function wingResolve(src) {
+  const f3 = strokeRound(src.w);
   const g = G(), p = BR.paramsOf(BR.wingNode(wingOf(src.brush))), st = { ...src, pts: src.pts.slice() };
   const others = g.strokes.filter(o => o !== src && isWing(o) && !o.neg);
   delete st.pr;
@@ -227,6 +252,7 @@ function wingResolve(src) {
   return out;
 }
 function wingFinish(st) {
+  const f3 = strokeRound(st.w);
   if (!isWing(st)) return;
   const g = G(), res = wingResolve(st), at = g.strokes.indexOf(st);
   if (at >= 0) g.strokes.splice(at, 1, ...res);
@@ -417,7 +443,7 @@ const paintGroups = g => { const m = new Map(); for (const pt of g.paths) if (pt
 // painting changes it - the stroke then swells or thins from there on)
 function paintWidthOf(e) {
   const pressed = (e.pointerType === 'pen' || e.pointerType === 'touch') && e.pressure > 0;
-  return Math.max(0.02, pressed ? ui.brushW * 2 * e.pressure : ui.brushW);
+  return Math.max(ui.brushW * 0.02, pressed ? ui.brushW * 2 * e.pressure : ui.brushW);
 }
 function paintStrokesOf(d) {
   const ws = d.ws && d.ws.length === d.pts.length ? d.ws.slice() : null, w = ws ? Math.max(...ws) : ui.brushW, out = [];
@@ -591,9 +617,9 @@ function endDrag(ev) {
       snapShow = [];
     }
     finishStroke(d.st, d.raw, performance.now());
-    circuitFinish(d.st);
-    for (const made of ironFinish(d.st, d.ironKeep)) ironMirror(made);
-    wingFinish(d.st);
+    brushScaled(d.st, () => circuitFinish(d.st));
+    brushScaled(d.st, far => { for (const made of ironFinish(d.st, far ? null : d.ironKeep)) ironMirror(made); });
+    brushScaled(d.st, () => wingFinish(d.st));
   } else if (d.k === 'line') {
     checkpoint();
     const pts = (d.a.x === d.b.x && d.a.y === d.b.y) ? [d.a.x, d.a.y] : [d.a.x, d.a.y, d.b.x, d.b.y];
@@ -605,9 +631,9 @@ function endDrag(ev) {
     if (bid && wingOf(bid)) { const sty = BR.wingStyleOf(BR.paramsOf(BR.wingNode(wingOf(bid))), line.kind || ''); if (sty) line.sty = sty; }
     if (bid && wingOf(bid) && (ui.neg || line.kind === 'vents')) line.neg = 1;
     g.strokes.push(line);
-    circuitFinish(line);
-    for (const made of ironFinish(line)) ironMirror(made);
-    wingFinish(line);
+    brushScaled(line, () => circuitFinish(line));
+    brushScaled(line, () => { for (const made of ironFinish(line)) ironMirror(made); });
+    brushScaled(line, () => wingFinish(line));
   } else if (d.k === 'shape') {
     shapeFinish(d);
   } else if (d.k === 'sweep') {
@@ -654,7 +680,7 @@ cv.addEventListener('dblclick', e => {
 cv.addEventListener('wheel', e => {
   e.preventDefault();
   if ((tool === 'paint' || tool === 'shape') && (drag ? drag.k === 'paint2' : !e.ctrlKey && !e.metaKey && e.shiftKey)) {     // scroll while painting (or Shift-scroll): brush size
-    ui.brushW = Math.max(0.05, Math.round(ui.brushW * Math.exp(-e.deltaY * 0.0015) * 100) / 100);      // (no upper limit)
+    ui.brushW = sizeRound(ui.brushW * Math.exp(-e.deltaY * 0.0015));      // (no limit either way)
     if (drag) { drag.at = 0; paintPreview(drag); }
     draw(); return;
   }
@@ -664,10 +690,10 @@ cv.addEventListener('wheel', e => {
     return;
   }
   if (e.altKey) {                      // Alt + scroll: brush thickness
-    ui.brushW = Math.max(0.05, Math.round((ui.brushW - Math.sign(e.deltaY) * (ui.brushW <= 0.3 ? 0.05 : ui.brushW < 4 ? 0.1 : Math.round(ui.brushW * 0.5) / 10)) * 100) / 100);      // (no upper limit; big sizes: 5 % a notch)
+    ui.brushW = sizeRound(ui.brushW * (e.deltaY > 0 ? 1 / 1.07 : 1.07));      // (7 % a notch: the same feel at any size, no limit either way)
     hover = gpos(e);
     if (tool !== 'brush' && tool !== 'line' && tool !== 'shape') setTool('brush'); else draw();      // (Tribal shapes is a brush style: it stays)
-    toast('Thickness ' + ui.brushW.toFixed(2));
+    toast('Thickness ' + fmtSize(ui.brushW));
   } else if (e.ctrlKey || e.metaKey) {
     const p = gpos(e);
     fxViewMoved();                     // (the view is moving: effects show their last result until it settles, app-fx.js)
@@ -685,11 +711,11 @@ cv.addEventListener('wheel', e => {
 // fine WHEEL_LEVELS ladder (Shift: 3% at a time), a trackpad pinch follows the fingers. + / - step through ZOOM_LEVELS
 // about the pointer, Shift 0 is 100%, Shift 1 fits, Shift 2 zooms to the drawing. Hold Z and drag right / left to zoom
 // smoothly about the press point; Z + click zooms in a level there, Z + Alt + click out.
-const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = 600;
+const Z100 = 30, ZOOM_MIN = 1.5, ZOOM_MAX = Z100 * 1e4;      // (no practical limit: 1,000,000 %)
 // Design mode is an endless canvas: panning has no edge, and zoom runs from 0.001% to 25600%. (Deeper than that, a 2D
 // canvas, which works in 32-bit floats, starts to shake drawings that sit far from the origin.) Past either end of a ladder
 // the wheel steps 10% and + / - double or halve. Font and lettering modes keep 5% .. 2000%.
-const DESIGN_ZOOM_MIN = Z100 * 1e-5, DESIGN_ZOOM_MAX = Z100 * 256;
+const DESIGN_ZOOM_MIN = Z100 * 1e-5, DESIGN_ZOOM_MAX = Z100 * 1e5;
 const zoomMin = () => modeHook('zoomRange')[0], zoomMax = () => modeHook('zoomRange')[1];      // (each mode's `zoomRange` hook: Design's below, the others 5% .. 2000%)
 defineMode('design', { zoomRange: () => [DESIGN_ZOOM_MIN, DESIGN_ZOOM_MAX] });
 const ZOOM_LEVELS = [5, 10, 15, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2000];
