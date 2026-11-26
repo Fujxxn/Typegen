@@ -33,7 +33,8 @@ const F3D_UI_ICONS = {
   rotate: '<path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M11.5 1.8v2.8H8.7"/>',
   scale: '<rect x="2" y="7" width="7" height="7" rx="1"/><path d="M7 2h7v7M14 2L9.5 6.5"/>',
 };
-const f3dUiOn = () => { try { return localStorage.getItem(F3D_UI_KEY) !== 'off'; } catch (e) { return true; } };
+// (the 3D mode always has them: its menus live there, nothing else would show them; the switch is for frames only)
+const f3dUiOn = () => { if (F3D && F3D.id === M3D_ID) return true; try { return localStorage.getItem(F3D_UI_KEY) !== 'off'; } catch (e) { return true; } };
 const f3dSvg = k => `<svg viewBox="0 0 16 16">${F3D_UI_ICONS[k]}</svg>`;
 const F3D_TOOLS = [['select', 'Select Box', 'none'], ['cursor', 'Cursor', 'none'], ['move', 'Move', 'move'], ['rotate', 'Rotate', 'rotate'], ['scale', 'Scale', 'scale']];
 
@@ -69,7 +70,7 @@ function f3dUiMenus() {
       { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
       'sep', ...f3dShadingItems(), 'sep',
       ...(F3D.id === M3D_ID ? [] : [{ label: TGCam3D.keyMode() === '3d' ? 'Design keys' : '3D keys', kbd: 'Ctrl Space', run: () => TGCam3D.toggleKeyMode() }]),      // (none in the 3D mode: no design to hand keys to)
-      { label: 'Blender interface', checked: true, run: f3dUiToggle },
+      ...(F3D.id === M3D_ID ? [] : ['sep', { label: 'Hide menus and tools', hint: 'Right-click the frame › Menus and tools brings them back', run: f3dUiToggle }]),
     ],
     Select: () => [
       { label: 'All', kbd: 'A', run: () => { F3D.sel = new Set(L().scene.objects.filter(o => !o.hidden).map(o => o.id)); f3dChanged(false); } },
@@ -221,5 +222,5 @@ F3D_PLUGINS.unshift({
     f3dCursorSet(at, false);
     return true;
   },
-  menu() { return [{ label: 'Blender interface', checked: !!(F3D && F3D.ui), run: f3dUiToggle }]; },
+  menu() { return F3D && F3D.id === M3D_ID ? [] : [{ label: 'Menus and tools', checked: !!(F3D && F3D.ui), run: f3dUiToggle }]; },
 });
