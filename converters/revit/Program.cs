@@ -93,6 +93,51 @@ foreach (var e in doc.Elements)
 }
 
 File.WriteAllText(output, obj.ToString());
+
+// 3. Revit materials, written beside the OBJ as <out>.mats.json for tidy.py:
+//    every material element (name, shading colour, transparency, smoothness) and, per written object,
+//    the material it was traced to. Only one chain is trusted: object -> placed symbol that is itself a
+//    material-category element -> its ELEM_TYPE_PARAM = the material. STRUCTURAL_MATERIAL_PARAM is not used:
+//    in families it reads as the file's first material on everything (FirstLane: Glass - Clear on the cabinets).
+//    Revit's textures live in Autodesk's material library, not in the file, so there are none to write.
+int? PInt(Element? e, string name)
+{
+    var p = e?.Parameters.FirstOrDefault(q => q.Definition?.Name == name);
+    if (p == null) return null;
+    try { return p.AsInteger(); } catch { return null; }
+}
+bool IsMat(Element? e) => e?.Parameters.Any(q => q.Definition?.Name == "MATERIAL_NAME") == true;
+var mats = doc.Elements.Where(IsMat).ToList();
+int? MatOf(Element e)
+{
+    foreach (var i in e.Geometry?.Instances ?? new())
+    {
+        var s = doc.GetElement(i.SymbolId);
+        var t = PInt(s, "ELEM_TYPE_PARAM");
+        if (t != null && IsMat(doc.GetElement(t.Value))) return t;
+    }
+    return null;
+}
+var js = new StringBuilder("{\"materials\":[");
+js.AppendJoin(',', mats.Select(m =>
+{
+    int c = PInt(m, "MATERIAL_PARAM_COLOR") ?? 0x808080;   // 0x00BBGGRR
+    string F(double v) => v.ToString("0.###", inv);
+    return $"{{\"id\":{m.Id},\"name\":\"{(m.Name ?? "Material").Replace("\"", "'")}\",\"rgb\":[{F((c & 255) / 255.0)},{F((c >> 8 & 255) / 255.0)},{F((c >> 16 & 255) / 255.0)}]," +
+           $"\"transparency\":{F((PInt(m, "MATERIAL_PARAM_TRANSPARENCY") ?? 0) / 100.0)},\"smoothness\":{F((PInt(m, "MATERIAL_PARAM_SMOOTHNESS") ?? 50) / 100.0)}}}";
+}));
+js.Append("],\"objects\":{");
+var traced = new List<string>();
+foreach (var line in obj.ToString().Split('\n').Where(l => l.StartsWith("o ")))
+{
+    var oname = line[2..].Trim();
+    if (!int.TryParse(oname[(oname.LastIndexOf('_') + 1)..], out var eid)) continue;
+    var e = doc.GetElement(eid); var m = e == null ? null : MatOf(e);
+    if (m != null) traced.Add($"\"{oname}\":{m}");
+}
+js.AppendJoin(',', traced).Append("}}");
+File.WriteAllText(Path.ChangeExtension(output, ".mats.json"), js.ToString());
+Console.WriteLine($"{mats.Count} Revit materials, {traced.Count} objects traced to one");
 Console.WriteLine($"{objects} objects, {faces} faces ({skippedSymbols} nested symbols drawn through their instances) -> {output}");
 return faces > 0 ? 0 : 4;
 

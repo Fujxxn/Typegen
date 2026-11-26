@@ -13,7 +13,7 @@ echo == %~nx1
 "%HERE%bin\Release\net10.0\rfa2obj.exe" "%~f1" "%TEMP%\rfa2obj_%~n1.obj" || goto :fail
 "%BLENDER%" -b -P "%HERE%tidy.py" -- "%TEMP%\rfa2obj_%~n1.obj" "%~dpn1" >"%TEMP%\rfa2obj_blender.log" 2>&1 || goto :fail
 findstr /c:"TIDY" "%TEMP%\rfa2obj_blender.log"
-del "%TEMP%\rfa2obj_%~n1.obj"
+del "%TEMP%\rfa2obj_%~n1.obj" "%TEMP%\rfa2obj_%~n1.mats.json"
 shift
 goto :next
 :fail

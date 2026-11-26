@@ -1,7 +1,9 @@
 # Blender (background) step of the Revit converter: raw OBJ from rfa2obj -> clean OBJ + FBX (+ preview PNG).
 #   blender -b -P tidy.py -- raw.obj out_base [preview.png]
 # Joins the duplicate corners of each face, triangulates the flat n-gons (concave ones too),
-# gives parts a plain material (cabinets brushed steel, bars black steel, glass), and exports
+# gives parts the Revit materials rfa2obj traced (raw.mats.json: names, colours, transparency;
+# a part traced to none: cabinets Stainless Steel, the rest Black-painted Steel; the file's other
+# materials ride along as unused slots of the first part), and exports
 # OBJ (metres, Y up) and FBX (metres, Y up, the default for Maya / After Effects / Unreal).
 import bpy, bmesh, sys, math
 from mathutils import Vector
@@ -24,8 +26,24 @@ def mat(name, rgb, metal, rough, alpha=1.0):
     m.diffuse_color = (*rgb, alpha)
     return m
 
-steel = mat('Brushed_Steel', (0.62, 0.63, 0.64), 1.0, 0.35)
-black = mat('Black_Painted_Steel', (0.03, 0.03, 0.03), 0.6, 0.45)
+import json, os
+def lin(c): return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4   # Revit colours are sRGB
+
+side = os.path.splitext(raw)[0] + '.mats.json'
+info = json.load(open(side)) if os.path.exists(side) else {'materials': [], 'objects': {}}
+revit = {}
+for r in info['materials']:
+    n = r['name']; low = n.lower()
+    glass = 'glass' in low
+    metal = 1.0 if 'metal' in low and 'paint' not in low else 0.0
+    rough = 0.05 if glass else max(0.08, 0.8 * (1 - r['smoothness']))
+    revit[r['id']] = mat(n, tuple(lin(c) for c in r['rgb']), metal, rough, 1 - r['transparency'])
+def named(word, rgb, metal, rough):
+    for m in revit.values():
+        if word in m.name.lower(): return m
+    return mat(word.title(), rgb, metal, rough)
+steel = named('stainless', (0.52, 0.53, 0.54), 1.0, 0.35)
+black = named('black-painted', (0.01, 0.01, 0.01), 0.0, 0.45)
 
 for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -35,7 +53,15 @@ for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = False
     o.data.materials.clear()
-    o.data.materials.append(steel if 'Cabine' in o.name else black)
+    m = revit.get(info['objects'].get(o.name))
+    o.data.materials.append(m or (steel if 'Cabine' in o.name else black))
+
+# the file's materials no part was traced to: unused slots on the first part, so they reach the OBJ/FBX
+first = next((o for o in bpy.context.scene.objects if o.type == 'MESH'), None)
+if first:
+    for m in revit.values():
+        if m.users == 0: first.data.materials.append(m)
+print('TIDY materials=' + ', '.join(f"{o.name}:{o.data.materials[0].name}" for o in bpy.context.scene.objects if o.type == 'MESH'))
 
 meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 tris = sum(len(o.data.polygons) for o in meshes)
