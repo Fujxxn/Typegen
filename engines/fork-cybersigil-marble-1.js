@@ -6489,6 +6489,9 @@ function metaContours(blobs, out) {
 const marbleCache = new Map();
 const MARBLE = {
   reach: 6.5,        // how far the web reaches from the drawn line, in units of the stroke (most of it the hairline zone)
+  river: 0.55,       // the river: cells whose middle is this close to the drawn line (in units of the stroke) are ink with a hole each
+  riverHole: 0.5,   // how much of a river cell is ink round its hole, as a share of the cell (the hole is the rest)
+  riverEdge: 0.95,   // the river's ink never reaches further from the line than this (in units of the stroke)
   heavy: 0.8,        // how far from the line the walls stay heavy, in units of the stroke
   small: 0.34,       // cell radius on the line (river cells run a third to a half the size of the outer ones)
   large: 1.05,       // cell radius at the edge of the web
@@ -6654,7 +6657,7 @@ function marbleInk(items, opts) {
   const metric = (tx, ty, st) => [tx * tx / st + ty * ty * st, tx * ty * (1 / st - st), ty * ty / st + tx * tx * st];
   const Smax = (P.stretch + P.lens) * (1 + P.stretchVary);
   // ---- the cells: one seed each, scattered so that no two overlap (measured in the metric) ----
-  const sx = [], sy = [], sr = [], sg = [], ghost = [], su = [], sid = [], sm = [], stx = [], sty = [], segg = [], sox = [], soy = [];
+  const sdl = [], sx = [], sy = [], sr = [], sg = [], ghost = [], su = [], sid = [], sm = [], stx = [], sty = [], segg = [], sox = [], soy = [];
   const cell = Math.max(0.5 * uMin, 0.45 * P.large * (1 + P.vary) * 1.6 * Math.max(...S.map(s => s.u))), grid = new Map(), gk = (i, j) => i * 73856093 ^ j * 19349663;
   const rMax = P.large * (1 + P.vary) * 1.6 * Math.max(...S.map(s => s.u));
   const fits = (x, y, r, m) => {
@@ -6684,7 +6687,7 @@ function marbleInk(items, opts) {
       const m = metric(tx, ty, Math.max(1, stretchAt(x, y) * (1 + P.stretchVary * (2 * rnd() - 1)))), eg = 1 + P.egg * (2 * rnd() - 1);
       if (!fits(x, y, r, m)) { miss++; continue; }
       miss = 0;
-      const id = sx.length; sx.push(x); sy.push(y); sr.push(r); su.push(nb.u); sid.push((s.seed * 7919 + id * 104729) | 0); sm.push(m); stx.push(tx); sty.push(ty); segg.push(eg); sox.push(nb.ox || 0); soy.push(nb.oy || 0);
+      const id = sx.length; sx.push(x); sy.push(y); sr.push(r); su.push(nb.u); sid.push((s.seed * 7919 + id * 104729) | 0); sm.push(m); stx.push(tx); sty.push(ty); segg.push(eg); sox.push(nb.ox || 0); sdl.push(nb.d); soy.push(nb.oy || 0);
       const out2 = nb.d > nb.R;                     // past the reach: a cell that only closes the web
       ghost.push(out2);
       sg.push(out2 ? 0 : nb.u * (P.hair + (P.wall - P.hair) * Math.exp(-Math.pow(nb.d / (P.heavy * nb.u), 2))));      // the ink this cell gives its walls
@@ -6697,6 +6700,10 @@ function marbleInk(items, opts) {
   // ---- each cell's pressure: a firm cell (share `curvy`, and small cells more so) bulges into its softer neighbours
   // and rounds its corners - a pebble; a soft one is pushed flat, straight-sided - geometric. A closing cell has none,
   // so the web's outer cells bulge outward.
+  // ---- the river: the cells on the drawn line are ink with a hole in each, so the heavy band is as wide all along
+  // the stroke as P.river says - not as wide as wherever small cells and pools happen to crowd ----
+  const river = new Uint8Array(N), rhole = new Float32Array(N);
+  for (let s = 0; s < N; s++) if (!ghost[s] && sdl[s] < P.river * su[s]) { river[s] = 1; rhole[s] = P.riverHole * (0.8 + 0.4 * hash(sid[s], 71, 613)); }
   const spres = new Float32Array(N);
   for (let s = 0; s < N; s++) { if (ghost[s]) continue; const h = hash(sid[s], 41, 601); spres[s] = (h < P.curvy ? 0.55 + 0.45 * hash(sid[s], 43, 603) : 0.25 * hash(sid[s], 47, 607)) + 0.3 * (1 - Math.min(1, sr[s] / (P.large * su[s]))); }
   // ---- each cell's structure (MARBLE_SEEDS), never the same one close by ----
@@ -6838,7 +6845,7 @@ function marbleInk(items, opts) {
     if (cn > 2.6) continue;
     const f = clamp(1 - sg[a] / (P.wall * su[a] || 1), 0, 1), ty = open[a] ? 'pebble' : MARBLE_SEEDS[stype[a]].id, p6 = a * 6;
     // (deep inside a plain cell, further from any wall than the heaviest wall and corner reach: paper - no need to work it out)
-    if (ty === 'pebble' && ston[a] < 0 && (0.72 - cn) * sr[a] / Math.sqrt(St) > 0.32 * su[a] + 0.4 * P.round * sr[a] + su[a] * P.pool) continue;
+    if (ty === 'pebble' && !river[a] && ston[a] < 0 && (0.72 - cn) * sr[a] / Math.sqrt(St) > 0.32 * su[a] + 0.4 * P.round * sr[a] + su[a] * P.pool) continue;
     let nv = 0;
     const wnz = 0.8 + 0.35 * noise(x * 1.7 / su[a], y * 1.7 / su[a], 53);      // (the wall's weight wanders along it: once per sample)
     for (let k = 1; k < K; k++) {
@@ -6935,6 +6942,12 @@ function marbleInk(items, opts) {
       let m = V[ORD[0]];
       for (let p = 1; p < nv; p++) { const v = V[ORD[p]], h = Math.max(kf - Math.abs(m - v), 0) / kf; m = Math.min(m, v) - h * h * kf * 0.25; }
       depth = -m;
+      if (river[a]) {      // a river cell: ink up to its hole, never past the band's edge (so a big cell on the line does not bulge it)
+        let er = Infinity; const kr = 0.7 * sr[a];      // (distance to the walls with the corners rounded right off: the hole is an oval, not the cell's polygon)
+        for (let p = 0; p < nv; p++) { if (J[p] < 0) continue; const v = E[p], h = Math.max(kr - Math.abs(er - v), 0) / kr; er = Math.min(er, v) - h * h * kr * 0.25; }
+        const dl = sdl[a] + (x - sx[a]) * sox[a] + (y - sy[a]) * soy[a], rd = Math.min(rhole[a] * sr[a] - er, P.riverEdge * su[a] - Math.abs(dl));
+        if (rd > depth) depth = rd;
+      }
       // the ink's edge is a little ragged, not vector-clean (only near the edge, and never enough to break a hairline)
       if (P.rough > 0 && depth > -2 * hairMin && depth < 3 * hairMin) depth += P.rough * hairMin * noise(x / (2.5 * step), y / (2.5 * step), 433);
       // where the web closes, the closing wall is a hairline that follows the rounded corner; beyond it nothing
