@@ -40,7 +40,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 112 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
-| `material.js` | 1281 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
+| `material.js` | 1332 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 596 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
@@ -364,8 +364,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 176–248  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
   - 249–328  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
   - 329–416  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
-  - 417–822  Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png)  _(406 lines)_
-  - 823–1281  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(459 lines)_
+  - 417–873  Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png)  _(457 lines)_
+  - 874–1332  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(459 lines)_
 
 ### growth.js
 

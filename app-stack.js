@@ -268,7 +268,7 @@ function stkMatLater(key, data, w, h, m, k) {
       stkMatWorker.removeEventListener('message', done);
       if (STK_MAT_FLYING.get(key) !== seq) return;
       STK_MAT_FLYING.delete(key);
-      if (!e.data.px) return drawSoon();
+      if (!e.data.px) { stkMemo(key, () => stkMaterial(data, w, h, m, k)); return drawSoon(); }      // (the worker failed: shaded here, never the quick picture left on show)
       stkMemo(key, () => stkMatPut(p, e.data.px));
       drawSoon();
     };

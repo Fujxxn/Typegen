@@ -428,6 +428,23 @@ function shadeAcrylic(alpha, w, h, ppu, material) {
    Threads hang under gravity: thread / settle, see the comment above them.
    tarShade lights it as black lacquer: near-black body, sharp white highlights on the tubes, the room mirrored at
    glancing angles. */
+// a wide blur of a smooth field (a direction, where the bundles are) worked out on a smaller copy and scaled back up:
+// the same result to the eye, a fraction of the time on a big canvas
+function blurWide(src, w, h, sigma) {
+  const k = Math.floor(sigma / 3);
+  if (k < 2) return blur(src, w, h, sigma);
+  const sw = Math.ceil(w / k), sh = Math.ceil(h / k), small = new Float32Array(sw * sh);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) small[((y / k) | 0) * sw + ((x / k) | 0)] += src[y * w + x] / (k * k);
+  const b = blur(small, sw, sh, sigma / k), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) / k - 0.5)), y0 = fy | 0, y1 = Math.min(sh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) / k - 0.5)), x0 = fx | 0, x1 = Math.min(sw - 1, x0 + 1), tx = fx - x0;
+      out[y * w + x] = (b[y0 * sw + x0] * (1 - tx) + b[y0 * sw + x1] * tx) * (1 - ty) + (b[y1 * sw + x0] * (1 - tx) + b[y1 * sw + x1] * tx) * ty;
+    }
+  }
+  return out;
+}
 const TAR_REACH = 0.9;                                  // units past the ink drips and spatter may need (padFor)
 function tarShape(alpha, w, h, m) {
   const n = w * h, cover = new Float32Array(n);
@@ -500,7 +517,7 @@ function tarShape(alpha, w, h, m) {
       const i = y * w + x, gx = soft[i + 1] - soft[i - 1], gy = soft[i + w] - soft[i - w];
       bx[i] = gx * gx; by[i] = gy * gy; bxy[i] = gx * gy;
     }
-    const Txx = blur(bx, w, h, 0.45 * W), Tyy = blur(by, w, h, 0.45 * W), Txy = blur(bxy, w, h, 0.45 * W);
+    const Txx = blurWide(bx, w, h, 0.45 * W), Tyy = blurWide(by, w, h, 0.45 * W), Txy = blurWide(bxy, w, h, 0.45 * W);
     const dirAt = (x, y) => {                          // along the stroke (unsigned), from the tensor at the nearest pixel
       const i = Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)));
       const th = 0.5 * Math.atan2(2 * Txy[i], Txx[i] - Tyy[i]) + Math.PI / 2;
@@ -511,7 +528,8 @@ function tarShape(alpha, w, h, m) {
     const claimed = (x, y) => claim[Math.min(chh - 1, Math.max(0, Math.floor(y / CS))) * cw + Math.min(cw - 1, Math.max(0, Math.floor(x / CS)))];
     // half the stroke's width at every pixel of it, edge included: the largest distance to the paper nearby (a max filter)
     // (taken downhill from its middle line, pixel by pixel from the deepest, so it never leaks across a gap to another stroke)
-    const wide = Float32Array.from(dIn0), Q = 4, top = Math.ceil(Math.max(...dIn0.filter((v, i) => i % 7 === 0), 1) * Q) + 8 * Q, cntB = new Int32Array(top + 2);
+    let dMax = 1; for (let i = 0; i < n; i++) if (dIn0[i] > dMax) dMax = dIn0[i];                 // (a loop: a spread of millions of pixels overflows the stack)
+    const wide = Float32Array.from(dIn0), Q = 4, top = Math.ceil(dMax * Q) + 1, cntB = new Int32Array(top + 2);
     for (let i = 0; i < n; i++) if (alpha[i] > 0) cntB[Math.min(top, Math.floor(dIn0[i] * Q))]++;
     for (let b = top - 1; b >= 0; b--) cntB[b] += cntB[b + 1];                      // (a bucket sort by depth, deepest first: fast on a big canvas)
     const ordr = new Int32Array(cntB[0]), fill = cntB.slice();
@@ -552,7 +570,7 @@ function tarShape(alpha, w, h, m) {
       const r0 = sep * (r(1) > 0.75 ? 0.8 + 0.3 * r(7) : 0.42 + 0.33 * r(6));                     // its own thickness: most leave daylight beside them, a few are thick
       const ends = Math.min(len * 0.35, W * (0.6 + 1.2 * r(2)));                     // how far it tapers at each end
       const wob = sep * 0.9 * (0.3 + r(3)), wl = W * (2 + 3 * r(4)), ph = 10 * r(5);
-      let prevR = 0, last = null;
+      let prevR = 0, last = null; const Q = [];
       for (let k = 0; k < P.length; k++) {
         const [x, y, dx, dy] = P[k], s = k * step;
         const cx = Math.floor(x / CS), cy = Math.floor(y / CS), cr = Math.ceil(0.6 * sep / CS);   // keep later seeds off it
@@ -564,6 +582,14 @@ function tarShape(alpha, w, h, m) {
         const own = r0 * (0.75 + 0.5 * vnoise(s / (1.2 * W) + ph * 3, 1.7)), solo = 1 - smooth(0.2 * W, 0.45 * W, wq);   // (solo: a stroke with room for one tube, which fills it)
         const rr = Math.min(room, prevR + 0.3 * step + (k ? 0 : 1e9), mix(own, Math.max(own, room), solo) * (0.25 + 0.75 * taper));   // (grows no faster than a slope: no teeth)
         prevR = rr;
+        Q.push([ox, oy, rr]);
+      }
+      // the radius and the line smoothed along the tube (the room in the ink is measured on whole pixels: unsmoothed,
+      // the edge would step, and its highlight with it)
+      const SW = Math.max(2, Math.round(0.08 * W / step));
+      const Qs = Q.map((_, k) => { let sx2 = 0, sy2 = 0, sr = 0, c = 0; for (let j = Math.max(0, k - SW); j <= Math.min(Q.length - 1, k + SW); j++) { sx2 += Q[j][0]; sy2 += Q[j][1]; sr += Q[j][2]; c++; } return [sx2 / c, sy2 / c, Math.min(sr / c, Q[k][2] + 0.5)]; });
+      for (let k = 0; k < Qs.length; k++) {
+        const [ox, oy, rr] = Qs[k];
         if (rr < 0.4) { last = null; continue; }
         // a piece of tube from the last point to this one (a capsule whose radius runs from one to the other): its
         // cover and its own round top, exact between the points, so the surface has no ripples
@@ -581,8 +607,33 @@ function tarShape(alpha, w, h, m) {
       }
     }
     // the bundle replaces the ink where it is thick; thin ink (no room for two tubes) stays as it was
-    const near = blur(fib, w, h, Math.max(1, 0.35 * sep));                          // (ink no tube runs near stays as it was)
+    const near = blurWide(fib, w, h, Math.max(1, 0.35 * sep));                          // (ink no tube runs near stays as it was)
     for (let i = 0; i < n; i++) cover[i] = Math.max(fib[i], wide[i] > 0.135 * W && near[i] > 0.07 ? 0 : cover[i]);      // (kept or not, never half: the height of the ink is solved where it is over half)
+    {                                                   // hairline gaps between tubes that nearly touch close up (a dark crease, never a white sliver); real eyes stay open
+      const g = Math.max(1.5, 0.08 * W), inn = new Uint8Array(n); for (let i = 0; i < n; i++) inn[i] = cover[i] > 0.5 ? 1 : 0;
+      const dOut = distanceTo(inn, w, h, 1), dil = new Uint8Array(n); for (let i = 0; i < n; i++) dil[i] = dOut[i] <= g ? 1 : 0;
+      const dEr = distanceTo(dil, w, h, 0);
+      for (let i = 0; i < n; i++) if (dil[i] && dEr[i] > g) cover[i] = 1;
+      // inside the drawn ink a gap must be broad to stay open (an eye); a narrow seam down a stroke is closed
+      const g2 = Math.max(2, 0.13 * W), dil2 = new Uint8Array(n); for (let i = 0; i < n; i++) dil2[i] = dOut[i] <= g2 ? 1 : 0;
+      const dEr2 = distanceTo(dil2, w, h, 0);
+      for (let i = 0; i < n; i++) if (alpha[i] > 127 && dil2[i] && dEr2[i] > g2) cover[i] = 1;
+      // small enclosed holes fill (a white dot in goo reads as a fault); eyes, long and broad, stay
+      const minA = (0.5 * W) ** 2, lab = new Int32Array(n), stk = new Int32Array(n);
+      for (let s0 = 0; s0 < n; s0++) {
+        if (lab[s0] || cover[s0] > 0.5) continue;
+        let top = 0, edge = false; const got = []; lab[s0] = 1; stk[top++] = s0;
+        while (top) {
+          const i = stk[--top], x = i % w; got.push(i);
+          if (x === 0 || x === w - 1 || i < w || i >= n - w) { edge = true; }
+          if (x > 0 && !lab[i - 1] && cover[i - 1] <= 0.5) { lab[i - 1] = 1; stk[top++] = i - 1; }
+          if (x < w - 1 && !lab[i + 1] && cover[i + 1] <= 0.5) { lab[i + 1] = 1; stk[top++] = i + 1; }
+          if (i >= w && !lab[i - w] && cover[i - w] <= 0.5) { lab[i - w] = 1; stk[top++] = i - w; }
+          if (i < n - w && !lab[i + w] && cover[i + w] <= 0.5) { lab[i + w] = 1; stk[top++] = i + w; }
+        }
+        if (!edge && got.length <= minA) for (const i of got) cover[i] = 1;
+      }
+    }
     if (web > 0.02) {                                   // tubes close together web over
       const a8 = new Uint8ClampedArray(n); for (let i = 0; i < n; i++) a8[i] = cover[i] * 255;
       const pooled = pool(a8, w, h, web * 0.035 * W);
@@ -743,7 +794,7 @@ function tarShape(alpha, w, h, m) {
     const pooled = pool(a8, w, h, (0.02 + 0.03 * web) * W);
     for (let i = 0; i < n; i++) cover[i] = Math.max(cover[i], pooled[i]);
   }
-  return { cover, W, tubeH, bundle: blur(bundle, w, h, Math.max(1, 0.12 * W)) };
+  return { cover, W, tubeH, bundle: blurWide(bundle, w, h, Math.max(1, 0.12 * W)) };
 }
 
 function shadeTar(alpha, w, h, pxPerUnit, material) {
@@ -771,7 +822,7 @@ function shadeTar(alpha, w, h, pxPerUnit, material) {
       const i = y * w + x, gx = sf[i + 1] - sf[i - 1], gy = sf[i + w] - sf[i - w];
       qx[i] = gx * gx; qy[i] = gy * gy; qxy[i] = gx * gy;
     }
-    const sT = Math.max(1, 0.4 * W), Tx = blur(qx, w, h, sT), Ty = blur(qy, w, h, sT), Txy = blur(qxy, w, h, sT);
+    const sT = Math.max(1, 0.4 * W), Tx = blurWide(qx, w, h, sT), Ty = blurWide(qy, w, h, sT), Txy = blurWide(qxy, w, h, sT);
     const sz = v => Math.max(2, v * W), Ll = sz(1.1), Vl = sz(0.35);
     const seed = (material.seed ?? 0) * 7.3;
     for (let i = 0; i < n; i++) {
