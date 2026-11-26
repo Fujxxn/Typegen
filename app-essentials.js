@@ -54,7 +54,7 @@ function essGrabPNG(scale) {      // exportPNG's download caught as a blob
   });
 }
 defineMode('font', { picture: () => essCanvasBlob(essGlyphSheet(), 'Draw at least one glyph first'), quickExport: () => exportFont() });
-defineMode('design', { picture: scale => essGrabPNG(selBoard() ? 1 : scale), quickExport: () => exportPNG(selBoard() ? 1 : 2) });      // (a selected artboard: at its own pixel size)
+defineMode('design', { picture: scale => essGrabPNG(boardToExport() ? 1 : scale), quickExport: () => exportPNG(boardToExport() ? 1 : 2) });      // (an artboard: at its own pixel size)
 defineMode('lettering', { picture: scale => essGrabPNG(scale), quickExport: () => exportPNG(2) });
 async function essPicture(scale = 2) {
   if (designing() && await mediaAllReady() < 0) throw new Error('Some pictures are still loading: try again in a moment');      // (none left out of the picture)

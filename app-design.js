@@ -1215,7 +1215,12 @@ function designMenu(e) {
 function designPNG(scale) {
   const b = designBox();
   if (!b) return null;
-  const pad = 1 + fxReachAll(), w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+  // The room styles might reach (fxReachAll: the design's widest, a Volume or a long shadow) is only where to look: a small
+  // paint first finds where the pixels really are, and the picture is that box. Padding every side by it made a frame far
+  // bigger than the drawing, and past the size limit the whole picture, drawing too, was made smaller.
+  const pad = 1 + fxReachAll(), R = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], seen = designSeen(R);
+  const x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
+  const w = Math.max(b[2], seen ? seen[2] : b[2]) - x0, h = Math.max(b[3], seen ? seen[3] : b[3]) - y0;
   let ppu = Z100 * scale;
   const maxPx = 16e6;
   if (w * h * ppu * ppu > maxPx) ppu = Math.sqrt(maxPx / (w * h));
@@ -1223,10 +1228,25 @@ function designPNG(scale) {
   out.width = Math.max(1, Math.ceil(w * ppu)); out.height = Math.max(1, Math.ceil(h * ppu));
   const g = out.getContext('2d');
   if (font.design.bg && font.design.bg !== 'transparent') { g.fillStyle = font.design.bg; g.fillRect(0, 0, out.width, out.height); }
-  g.setTransform(ppu, 0, 0, ppu, (pad - b[0]) * ppu, (pad - b[1]) * ppu);
+  g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu);
   drawDesignLayers(g, true);
   out.ppu = ppu;
   return out;
+}
+// the part of R (units) the visible layers paint, from a paint of about a million pixels, a pixel of it spare on each side (null: none)
+function designSeen(R) {
+  const w = R[2] - R[0], h = R[3] - R[1], ppu = Math.sqrt(1e6 / (w * h));
+  if (!(ppu > 0) || !isFinite(ppu)) return null;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(w * ppu)); c.height = Math.max(1, Math.ceil(h * ppu));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -R[0] * ppu, -R[1] * ppu);
+  drawDesignLayers(g, true);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) if (d[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  return [R[0] + (x0 - 1) / ppu, R[1] + (y0 - 1) / ppu, R[0] + (x1 + 2) / ppu, R[1] + (y1 + 2) / ppu];
 }
 async function exportDesignPNG(scale) {
   const unread = await mediaAllReady();      // (a picture still loading would be left out of the file)

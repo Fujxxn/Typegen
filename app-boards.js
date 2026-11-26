@@ -378,6 +378,8 @@ function deleteBoard(id) {
 function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
+// the board PNG / SVG exports take when the design has any: the selected one, else the one in the middle of the view, else the first
+function boardToExport() { return (font.design.boards || []).length ? layoutBoard() : null; }
 async function exportBoardPNG(b, scale = 1) {
   if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');      // (none left out)
   const [pw, ph] = boardPx(b), out = document.createElement('canvas');
