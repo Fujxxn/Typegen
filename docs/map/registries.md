@@ -38,55 +38,55 @@ A node is one effect in a brush graph. Menu = its group in the node editor's Add
 | `droplets` | 3336 | Droplets | path → path | Make points | Stray drops beside a line, or clustered round each point |
 | `corners` | 3367 | Corner points | path → path | Make points | A point at every bend |
 | `ends` | 3379 | End points | path → path | Make points | Points at the tips, facing outward |
-| `pencil` | 3394 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
-| `round` | 3458 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
-| `worn` | 3473 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
-| `sharp` | 3535 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
-| `nib` | 3622 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
-| `blobs` | 3637 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
-| `melt` | 3658 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
-| `spikes` | 3688 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
-| `diamond` | 3716 | Diamond | path → shape | Stamp on points | A diamond on every point |
-| `square` | 3725 | Square | path → shape | Stamp on points | A square on every point |
-| `cross` | 3734 | Cross | path → shape | Stamp on points | A plus sign on every point |
-| `bar` | 3743 | Bar | path → shape | Stamp on points | A tick across the line on every point |
-| `arrow` | 3752 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
-| `circuit` | 3765 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
-| `iron` | 3800 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
-| `wing` | 3923 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
-| `dots` | 3991 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
-| `compress` | 4017 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
-| `ribs` | 4029 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
-| `outline` | 4064 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
-| `output` | 4104 | Output | shape → – |  | What ends up in the letter |
+| `pencil` | 3395 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
+| `round` | 3459 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
+| `worn` | 3474 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
+| `sharp` | 3536 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
+| `nib` | 3623 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
+| `blobs` | 3638 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
+| `melt` | 3659 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
+| `spikes` | 3689 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
+| `diamond` | 3717 | Diamond | path → shape | Stamp on points | A diamond on every point |
+| `square` | 3726 | Square | path → shape | Stamp on points | A square on every point |
+| `cross` | 3735 | Cross | path → shape | Stamp on points | A plus sign on every point |
+| `bar` | 3744 | Bar | path → shape | Stamp on points | A tick across the line on every point |
+| `arrow` | 3753 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
+| `circuit` | 3766 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
+| `iron` | 3801 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
+| `wing` | 3924 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
+| `dots` | 3992 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
+| `compress` | 4018 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
+| `ribs` | 4030 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
+| `outline` | 4065 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
+| `output` | 4105 | Output | shape → – |  | What ends up in the letter |
 
 ## Preset brushes — `defaultBrushes()` in brushes.js (10)
 
 | id | name | line | note |
 |---|---|---|---|
-| `liquid` | Liquid | 9022 | Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends. To change it: Swell 'amo… |
-| `cybersigil` | Cyber sigil | 9047 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
-| `signscript` | Sign script | 9064 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
-| `sigil` | Circuit lines | 9076 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
-| `ironwork` | Ironwork | 9083 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
-| `wingblade` | Wing blade | 9091 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
-| `outlinesketch` | Outline sketch | 9104 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
-| `ribcage` | Ribcage | 9123 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
-| `pencil` | Pencil | 9138 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
-| `dotmatrix` | Dot matrix | 9147 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
+| `liquid` | Liquid | 9025 | Gooey lettering, matched to references/liquid/woke.png (_test/measure/liquid_measure.py, liquid_fit.js): a ca… |
+| `cybersigil` | Cyber sigil | 9051 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
+| `signscript` | Sign script | 9068 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
+| `sigil` | Circuit lines | 9080 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
+| `ironwork` | Ironwork | 9087 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
+| `wingblade` | Wing blade | 9095 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
+| `outlinesketch` | Outline sketch | 9108 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
+| `ribcage` | Ribcage | 9127 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
+| `pencil` | Pencil | 9142 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
+| `dotmatrix` | Dot matrix | 9151 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
 
 ## Cyber sigil styles
 
-- Engine list `SIGIL_STYLES` brushes.js:4202 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
+- Engine list `SIGIL_STYLES` brushes.js:4203 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
 - UI list `SIGIL_STYLE_LIST` app-hud.js:182
 - UI list `SIGIL_VARIANTS` app-hud.js:203
 - UI list `RIB_STYLES` app-panels.js:197
 
-## TGBrush exports — the engine's API (return at brushes.js:9526)
+## TGBrush exports — the engine's API (return at brushes.js:9530)
 
 app.js and the other files reach the engine only through these (as `BR.name`).
 
-`ENGINE_API`:9224 · `drawGlyph`:9289 · `snapInk`:7332 · `isSnapInk`:8013 · `SNAP`:7212 · `snapBrainOut`:7302 · `marbleInk`:6649 · `isMarble`:7196 · `MARBLE`:6546 · `MARBLE_SEEDS`:6587 · `MARBLE_STRANDS`:6597 · `MARBLE_HOLES`:6629 · `MARBLE_THREADS`:6608 · `wingNode`:9183 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9182 · `ironPlansOf`:9263 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9181 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6361 · `NODE_DEFS`:2876 · `NODE_MENU`:4108 · `run`:4153 · `evalBrush`:4190 · `findJoins`:4219 · `linkStrokes`:4241 · `SIGIL_STYLES`:4202 · `SIGIL_MEASURED`:4758 · `SIGIL_MOTIFS`:4789 · `SPIRE_MOTIFS`:4816 · `sigilTemper`:4846 · `parseSigilSty`:4209 · `sigilGrowth`:4335 · `sigilShape`:4862 · `sigilRoles`:4621 · `GROW`:4332 · `meltContours`:6418 · `traceField`:6074 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6062 · `fitToInk`:6235 · `inkTaken`:6181 · `inkDepth`:6093 · `snapToInk`:6297 · `inkWidths`:6101 · `growToTips`:6135 · `metaContours`:6491 · `rimContours`:8378 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9486 · `SEED_REFS` · `defaultBrushes`:9016 · `blankBrush`:9156 · `sanitizeBrush`:9161 · `paramsOf`:4118 · `processorOf`:4132 · `setProcessor`:4133 · `clearProcessors`:4134 · `processed`:4135 · `procSlot`:4131
+`ENGINE_API`:9228 · `drawGlyph`:9293 · `snapInk`:7333 · `isSnapInk`:8014 · `SNAP`:7213 · `snapBrainOut`:7303 · `marbleInk`:6650 · `isMarble`:7197 · `MARBLE`:6547 · `MARBLE_SEEDS`:6588 · `MARBLE_STRANDS`:6598 · `MARBLE_HOLES`:6630 · `MARBLE_THREADS`:6609 · `wingNode`:9187 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9186 · `ironPlansOf`:9267 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9185 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6362 · `NODE_DEFS`:2876 · `NODE_MENU`:4109 · `run`:4154 · `evalBrush`:4191 · `findJoins`:4220 · `linkStrokes`:4242 · `SIGIL_STYLES`:4203 · `SIGIL_MEASURED`:4759 · `SIGIL_MOTIFS`:4790 · `SPIRE_MOTIFS`:4817 · `sigilTemper`:4847 · `parseSigilSty`:4210 · `sigilGrowth`:4336 · `sigilShape`:4863 · `sigilRoles`:4622 · `GROW`:4333 · `meltContours`:6419 · `traceField`:6075 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6063 · `fitToInk`:6236 · `inkTaken`:6182 · `inkDepth`:6094 · `snapToInk`:6298 · `inkWidths`:6102 · `growToTips`:6136 · `metaContours`:6492 · `rimContours`:8379 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9490 · `SEED_REFS` · `defaultBrushes`:9017 · `blankBrush`:9160 · `sanitizeBrush`:9165 · `paramsOf`:4119 · `processorOf`:4133 · `setProcessor`:4134 · `clearProcessors`:4135 · `processed`:4136 · `procSlot`:4132
 
 ## Menu bar — `menuItems()` in app-ui.js
 
@@ -177,7 +177,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:280, `blend` app.js:281, `clip` app.js:282, `flipX` app.js:283, `flipY` app.js:284, `rot, skx, sky` app.js:285, `warp` app.js:286, `mesh` app.js:287, `fx` app.js:289, `fill` app.js:295, `bg` app.js:296, `adj` app.js:299, `material` app.js:302, `growth` app.js:311, `mask` app.js:312, `relight` app.js:313, `lightFrom` app.js:321, `occlude` app.js:322, `plane` app.js:323, `behind` app.js:329, `depthOff` app.js:330, `seeThru` app.js:331, `wildLook` app.js:332, `wildParts` app.js:333, `userMask` app.js:334, `adjust` app.js:336, `group` app.js:337, `gHid` app.js:338, `pin` app.js:339, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:319, `growth` app.js:328, `mask` app.js:329, `relight` app.js:330, `lightFrom` app.js:338, `occlude` app.js:339, `plane` app.js:340, `behind` app.js:346, `depthOff` app.js:347, `seeThru` app.js:348, `wildLook` app.js:349, `wildParts` app.js:350, `userMask` app.js:351, `adjust` app.js:353, `group` app.js:354, `gHid` app.js:355, `pin` app.js:356, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -210,9 +210,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:974 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:542 |
-| `lettering` | `ink` `changed` app.js:975 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:976 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:1000 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:569 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:542 |
+| `lettering` | `ink` `changed` app.js:1001 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:1002 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (239 lines)
@@ -221,7 +221,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 
 | keys | where | code |
 |---|---|---|
-| `rot` | app.js:285 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
+| `rot` | app.js:302 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
 | `Alt` | app-finish.js:306 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:307 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
 | `ArrowDown` `ArrowUp` | app-ui.js:220 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |

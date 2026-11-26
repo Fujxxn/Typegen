@@ -18,7 +18,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 9527 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 9531 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
@@ -73,7 +73,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1027 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1053 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 144 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 765 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -183,38 +183,38 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 2338–2558  wing: layout, geometry, hull, welds, seat, cut fit, pick, snap *(map landmark)*  _(221 lines)_
   - 2559–2721  wing: the pieces (thorn, cut, lance, panel, hub, link) *(map landmark)*  _(163 lines)_
   - 2722–2875  wing: styles and soft edges, several pieces at once (wingMulti), fins *(map landmark)*  _(154 lines)_
-- 2876–4115  node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  _(1240 lines)_
+- 2876–4116  node definitions: every node type (NODE_DEFS), then NODE_MENU *(map landmark)*  _(1241 lines)_
   - 2879–3324  line effects: path -> path  _(446 lines)_
-  - 3325–3391  point makers: path -> points  _(67 lines)_
-  - 3392–3713  line shapes: path -> shape  _(322 lines)_
-  - 3714–3977  stamps: one mark on every point  _(264 lines)_
-  - 3978–4115  shape effects: shape -> shape  _(138 lines)_
-- 4116–4123  running a graph  _(8 lines)_
-- 4124–4195  processor: temporary nodes on a brush  _(72 lines)_
-- 4196–6020  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  _(1825 lines)_
-  - 4217–4322  Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  _(106 lines)_
-  - 4323–4750  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
-  - 4751–4850  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
-  - 4851–6020  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
-- 6021–6486  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(466 lines)_
-- 6487–6526  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
-- 6527–7197  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
-  - 6586–6648  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
-  - 6649–7197  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
-- 7198–8066  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
-  - 7266–7331  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
-  - 7332–7886  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
-  - 7887–8066  Snap: repair and loops *(map landmark)*  _(180 lines)_
-- 8067–8140  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
-- 8141–8221  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
-- 8222–9009  outline: all the rim ink in a letter, joined, drawn as its edge only  _(788 lines)_
-  - 8227–8373  outline: rim raster, noise, hole shapes *(map landmark)*  _(147 lines)_
-  - 8374–9009  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 9010–9527  presets and loading  _(518 lines)_
-  - 9015–9180  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(166 lines)_
-  - 9181–9288  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 9289–9485  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
-  - 9486–9527  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
+  - 3325–3392  point makers: path -> points  _(68 lines)_
+  - 3393–3714  line shapes: path -> shape  _(322 lines)_
+  - 3715–3978  stamps: one mark on every point  _(264 lines)_
+  - 3979–4116  shape effects: shape -> shape  _(138 lines)_
+- 4117–4124  running a graph  _(8 lines)_
+- 4125–4196  processor: temporary nodes on a brush  _(72 lines)_
+- 4197–6021  Cyber sigil: styles, stroke joins (findJoins, linkStrokes), growth, Bramble / Spire shapes *(map landmark)*  _(1825 lines)_
+  - 4218–4323  Cyber sigil: stroke joins (findJoins, linkStrokes) *(map landmark)*  _(106 lines)_
+  - 4324–4751  Cyber sigil: growth and roles (sigilGrowth, sigilRoles) *(map landmark)*  _(428 lines)_
+  - 4752–4851  Cyber sigil: measured values, seeds, tapers, motifs (Bramble, Spire) *(map landmark)*  _(100 lines)_
+  - 4852–6021  Cyber sigil: sigilShape, the whole Bramble / Spire stroke (one big function: see its inner list) *(map landmark)*  _(1170 lines)_
+- 6022–6487  magnetic tracing: pull a stroke onto the middle of the ink in a picture  _(466 lines)_
+- 6488–6527  metaballs: fuse every blob in the glyph into smooth outlines  _(40 lines)_
+- 6528–7198  Marble: a web of rounded cells in ink (reference: _test/sigil-refs/marble.webp)  _(671 lines)_
+  - 6587–6649  Marble: seeds, strands, threads, holes *(map landmark)*  _(63 lines)_
+  - 6650–7198  Marble: marbleInk, every Marble stroke of a letter as one web *(map landmark)*  _(549 lines)_
+- 7199–8067  Snap: a blade typeface drawn with magnetic strokes (reference: _test/sigil-refs/snap.png)  _(869 lines)_
+  - 7267–7332  Snap: the brain (features, ends, output) *(map landmark)*  _(66 lines)_
+  - 7333–7887  Snap: snapInk, the whole Snap letter (one big function: see its inner list) *(map landmark)*  _(555 lines)_
+  - 7888–8067  Snap: repair and loops *(map landmark)*  _(180 lines)_
+- 8068–8141  dot matrix: a shape redrawn as a screen of dots  _(74 lines)_
+- 8142–8222  compress: a shape redrawn as a tiny picture blown back up  _(81 lines)_
+- 8223–9010  outline: all the rim ink in a letter, joined, drawn as its edge only  _(788 lines)_
+  - 8228–8374  outline: rim raster, noise, hole shapes *(map landmark)*  _(147 lines)_
+  - 8375–9010  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
+- 9011–9531  presets and loading  _(521 lines)_
+  - 9016–9184  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(169 lines)_
+  - 9185–9292  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9293–9489  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(197 lines)_
+  - 9490–9531  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(42 lines)_
 
 ### geonodes.js
 
@@ -512,14 +512,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–560  state  _(512 lines)_
-  - 276–560  the looks a layer may carry (app-kinds.js), checked on load in this order  _(285 lines)_
-- 561–609  history & persistence  _(49 lines)_
-- 610–937  geometry: glyph -> contours  _(328 lines)_
-  - 715–904  vector outlines: paths of nodes with bezier handles  _(190 lines)_
-  - 905–937  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
-- 938–1027  change notifications  _(90 lines)_
-  - 940–1027  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–586  state  _(538 lines)_
+  - 293–586  the looks a layer may carry (app-kinds.js), checked on load in this order  _(294 lines)_
+- 587–635  history & persistence  _(49 lines)_
+- 636–963  geometry: glyph -> contours  _(328 lines)_
+  - 741–930  vector outlines: paths of nodes with bezier handles  _(190 lines)_
+  - 931–963  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
+- 964–1053  change notifications  _(90 lines)_
+  - 966–1053  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 

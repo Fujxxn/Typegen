@@ -33,7 +33,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 | `assets/` | Images the **app itself** loads at runtime (`assets/sigil-ref.png`). | |
 | `vendor/` | Third-party libraries: opentype.js; heic-to 1.6.7 (`heic-to.iife.js`, libheif in WebAssembly, LGPL-3, loaded only when a HEIC arrives). | |
 | `engines/` | Brush-lock mirror written by `autoupdate.py`. 16-hex `*.js` / `*.data.js` are frozen engine copies: **never edit**. `fork-*.js` are hand-editable forks. | |
-| `references/<topic>/` | Reference images a brush/style is matched against. `sigil/` (vine, spire, crescent, sword, needles, ring, marble, snap), `iron/`, `rib/`, `wing/`, `misc/`. | `references/<brush-or-style>/` |
+| `references/<topic>/` | Reference images a brush/style is matched against. `sigil/` (vine, spire, crescent, sword, needles, ring, marble, snap), `iron/`, `rib/`, `wing/`, `liquid/` (woke: the Liquid brush), `misc/`. | `references/<brush-or-style>/` |
 | `passes/<topic>/` | Review-round renders: close-ups, overlays, before/after, score sheets. `passes/renders/` is the default output of the `_test` render scripts and of `_test/savesrv.py` (`POST /save/<name>.png`). | `passes/<brush-or-style>/` |
 | `training-data/<topic>/` | Data pipelines + their inputs/outputs: `snap-brain/` (Snap brain weights, tune set, training logs), `ribseeds/` (Ribcage seed extraction), `seeds/` (F-055 outline seeds), `shapes/` (shape-tool fitting: gestures, ref masks), `iron/` (gate trace). | `training-data/<topic>/` |
 | `_test/` | Test + harness scripts (Node tests, browser rigs, `regress/`, `tools/`). Scripts only — outputs go to `passes/`, data to `training-data/`. Its own `CLAUDE.md` sorts every script by kind. | |

@@ -3172,12 +3172,12 @@ const NODE_DEFS = {
   bulb: {
     name: 'Bulb ends', in: 'path', out: 'path', hint: 'Fatter, rounded terminals, like a drop gathering',
     params: { size: num(1.4, 0.5, 3, 0.05), length: num(1, 0.2, 5, 0.1), which: opt('both', ['both', 'start', 'end']),
-      only: opt('any end', ['any end', 'joined ends']) },
+      only: opt('any end', ['any end', 'joined ends', 'free ends']) },
     fn: perLine((q0, p, w) => {
       const q = resample(q0, 0.1), len = lengths(q.pts), total = len[len.length - 1], L = Math.max(0.05, p.length * w);
       const bump = d => { const t = clamp(1 - d / L, 0, 1); return t * t * (3 - 2 * t); };      // 1 at the tip, easing to 0
       return { pts: q.pts, pr: q.pr.map((v, i) => {
-        const ok = p.only === 'joined ends' ? CUR.join : [true, true];
+        const ok = p.only === 'joined ends' ? CUR.join : p.only === 'free ends' ? [!CUR.join[0], !CUR.join[1]] : [true, true];      // free: not sitting in another stroke
         const b = Math.max(p.which !== 'end' && ok[0] ? bump(len[i]) : 0, p.which !== 'start' && ok[1] ? bump(total - len[i]) : 0);
         return v * (1 + (p.size - 1) * b);
       }) };
@@ -3378,13 +3378,14 @@ const NODE_DEFS = {
   },
   ends: {
     name: 'End points', in: 'path', out: 'path', hint: 'Points at the tips, facing outward',
-    params: { which: opt('both', ['both', 'start', 'end']) },
+    params: { which: opt('both', ['both', 'start', 'end']), only: opt('any end', ['any end', 'free ends']) },
     fn: (paths, p) => paths.flatMap(q => {
       const n = q.pts.length, out = [];
       if (n < 2) return out;
       const tip = (c, from, pr) => { const l = dist(c, from) || 1; out.push(point(c[0], c[1], pr, (c[0] - from[0]) / l, (c[1] - from[1]) / l)); };
-      if (p.which !== 'end') tip(q.pts[0], q.pts[1], q.pr[0]);
-      if (p.which !== 'start') tip(q.pts[n - 1], q.pts[n - 2], q.pr[n - 1]);
+      const free = p.only === 'free ends';      // (an end sitting in another stroke is no tip there)
+      if (p.which !== 'end' && !(free && CUR.join[0])) tip(q.pts[0], q.pts[1], q.pr[0]);
+      if (p.which !== 'start' && !(free && CUR.join[1])) tip(q.pts[n - 1], q.pts[n - 2], q.pr[n - 1]);
       return out;
     }),
   },
@@ -9016,21 +9017,24 @@ const L = (from, to) => ({ from, to });
 function defaultBrushes() {
   return [
     {
-      // Gooey lettering: lumpy body, soft necks where strokes meet, stray drops at the ends.
-      // To change it: Swell 'amount' sets how lumpy, Droplets 'chance' how many stray drops (0 = none),
-      // and the Branches node makes the stubby drips (unplug it for clean strokes).
+      // Gooey lettering, matched to references/liquid/woke.png (_test/measure/liquid_measure.py, liquid_fit.js): a calm
+      // body that swells and thins a little (Swell) with fine bumps on its edge (the second Swell), round swollen free ends
+      // (Bulb ends, free ends only: where a stroke runs into another the ink just flows on), and round drops held clear of
+      // the line, now and then along it and at free ends. No stubs.
+      // To change it: the first Swell's 'amount' sets how lumpy, the Droplets' 'chance' how many drops (0 = none).
       id: 'liquid', name: 'Liquid',
       nodes: [
         N('n1', 'stroke', 20, 150), N('n2', 'smooth', 220, 20, { amount: 0.45 }), N('n3', 'pressure', 420, 20, { amount: 0.4 }),
-        N('n4', 'swell', 620, 20, { amount: 0.5, length: 4 }), N('n5', 'bulb', 820, 20, { size: 1.2, length: 0.6 }),
-        N('n6', 'blobs', 1030, 20, { size: 1, blend: 0.15 }),
-        N('n11', 'branches', 420, 190, { spacing: 3.4, length: 0.75, angle: 85, curl: 0, side: 'alternate', vary: 0.7, taper: 0.25 }),
-        N('n12', 'bulb', 640, 190, { size: 1.5, length: 0.5, which: 'end' }), N('n13', 'blobs', 860, 210, { size: 0.85, blend: 0.15 }),
-        N('n7', 'ends', 220, 400, { which: 'both' }), N('n8', 'droplets', 420, 400, { spread: 0.5, size: 0.45, vary: 0.6, count: 2, chance: 0.4 }),
+        N('n4', 'swell', 620, 20, { amount: 0.35, length: 4 }), N('n14', 'swell', 820, 20, { amount: 0.1, length: 1.1 }),
+        N('n5', 'bulb', 1020, 20, { size: 1.6, length: 0.8, only: 'free ends' }), N('n15', 'width', 1220, 20, { scale: 0.92 }),
+        N('n6', 'blobs', 1420, 20, { size: 1, blend: 0.15 }),
+        N('n11', 'droplets', 420, 210, { spacing: 9, spread: 1.3, size: 0.7, vary: 0.6, count: 1, chance: 0.2 }),
+        N('n13', 'blobs', 660, 210, { size: 1, blend: 0.15 }),
+        N('n7', 'ends', 220, 400, { which: 'both', only: 'free ends' }), N('n8', 'droplets', 420, 400, { spread: 0.9, size: 0.9, vary: 0.6, count: 1, chance: 0.7 }),
         N('n9', 'blobs', 660, 420, { size: 1, blend: 0.15 }),
-        N('n10', 'output', 1250, 150),
+        N('n10', 'output', 1650, 150),
       ],
-      links: [L('n1', 'n2'), L('n2', 'n3'), L('n3', 'n4'), L('n4', 'n5'), L('n5', 'n6'), L('n2', 'n11'), L('n11', 'n12'), L('n12', 'n13'),
+      links: [L('n1', 'n2'), L('n2', 'n3'), L('n3', 'n4'), L('n4', 'n14'), L('n14', 'n5'), L('n5', 'n15'), L('n15', 'n6'), L('n2', 'n11'), L('n11', 'n13'),
         L('n1', 'n7'), L('n7', 'n8'), L('n8', 'n9'), L('n6', 'n10'), L('n13', 'n10'), L('n9', 'n10')],
     },
     {

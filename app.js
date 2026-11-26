@@ -110,7 +110,7 @@ const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...(
 let projectText = embed => serialize(embed);
 function serialize(embed) {
   Locks.lockAll(font);
-  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 41, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 42, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
@@ -194,6 +194,23 @@ function cleanPaths(arr) {
 // The Wildstyle preset brush (wildstyle.js: its nodes are plugged into every engine by Locks' wire, like geonodes.js),
 // a fresh copy each time so a project never shares the table.
 function wildBrushes() { return typeof TGWild !== 'undefined' && TGWild.BRUSHES ? JSON.parse(JSON.stringify(TGWild.BRUSHES)) : []; }
+// Liquid's preset before brushVersion 42, as its node ids, types, settings and wires (x, y and settings left at their
+// defaults do not count): a project's Liquid that still is this was never changed by hand
+const LIQUID_V1 = { n1: ['stroke', {}], n2: ['smooth', { amount: 0.45 }], n3: ['pressure', { amount: 0.4 }], n4: ['swell', { amount: 0.5, length: 4 }],
+  n5: ['bulb', { size: 1.2, length: 0.6 }], n6: ['blobs', { size: 1, blend: 0.15 }], n11: ['branches', { spacing: 3.4, length: 0.75, angle: 85, curl: 0, side: 'alternate', vary: 0.7, taper: 0.25 }],
+  n12: ['bulb', { size: 1.5, length: 0.5, which: 'end' }], n13: ['blobs', { size: 0.85, blend: 0.15 }], n7: ['ends', { which: 'both' }],
+  n8: ['droplets', { spread: 0.5, size: 0.45, vary: 0.6, count: 2, chance: 0.4 }], n9: ['blobs', { size: 1, blend: 0.15 }], n10: ['output', {}] };
+const LIQUID_V1_LINKS = 'n1>n2 n2>n3 n3>n4 n4>n5 n5>n6 n2>n11 n11>n12 n12>n13 n1>n7 n7>n8 n8>n9 n6>n10 n13>n10 n9>n10';
+function liquidIsV1(b) {
+  if (!b || !Array.isArray(b.nodes) || b.nodes.length !== Object.keys(LIQUID_V1).length) return false;
+  for (const n of b.nodes) {
+    const v = Object.prototype.hasOwnProperty.call(LIQUID_V1, n.id) ? LIQUID_V1[n.id] : null, def = v && BR.NODE_DEFS[v[0]];
+    if (!v || n.type !== v[0] || !def) return false;
+    for (const k in def.params) { const want = k in v[1] ? v[1][k] : def.params[k].def, got = n.params && k in n.params ? n.params[k] : def.params[k].def; if (got !== want) return false; }
+  }
+  return (b.links || []).map(l => l.from + '>' + l.to).sort().join(' ') === LIQUID_V1_LINKS.split(' ').sort().join(' ');
+}
+let liquidRelock = false;      // (set while a project is read: its Liquid took the new preset)
 function rawBrush(b) {
   if (!b || typeof b.id !== 'string' || !Array.isArray(b.nodes) || !Array.isArray(b.links)) return null;
   const nodes = [];
@@ -418,6 +435,7 @@ function cleanDesign(od) {
 function deserialize(str) {
   const o = JSON.parse(str);
   const f = newFont();
+  liquidRelock = false;
   if (typeof o.name === 'string') f.name = o.name.slice(0, 60);
   for (const k in f.metrics) if (Number.isFinite(+o.metrics?.[k])) f.metrics[k] = clamp(Math.round(+o.metrics[k]), 0, 40);
   f.metrics.ascent = Math.max(2, f.metrics.ascent);
@@ -474,9 +492,17 @@ function deserialize(str) {
     // the Wildstyle preset (add-only): a project saved without the wildBrush mark gets it once; one saved with the mark but
     // without the brush had it deleted on purpose. (Not keyed by brushVersion: a project saved at 41 before the preset existed would never get it.)
     if (!o.wildBrush) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
+    // 42: Liquid redrawn after a reference (references/liquid/woke.png): a project whose Liquid is still the old preset,
+    // untouched, takes the new one, and its lock is let go so the engine that knows the new settings draws it (lockAll
+    // locks it again at once). A Liquid the user has changed is left as it is.
+    if (!(o.brushVersion >= 42)) {
+      const i = f.brushes.findIndex(x => x.id === 'liquid');
+      if (i >= 0 && liquidIsV1(f.brushes[i])) { f.brushes[i] = BR.defaultBrushes().find(x => x.id === 'liquid'); liquidRelock = true; }
+    }
   }
   f.forksApplied = Locks.cleanApplied(o.forksApplied);
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
+  if (liquidRelock) delete f.locks.liquid;
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
   f.mode = ['lettering', 'design', '3d'].includes(o.mode) ? o.mode : 'font';
