@@ -155,3 +155,22 @@ test('GLB: the picture goes in as a texture with UVs (top-left origin), and the 
   const plain = IO.writeGLB([o], x => x.mesh), pdoc = JSON.parse(new TextDecoder().decode(new Uint8Array(plain, 20, new DataView(plain).getUint32(12, true))));
   assert.ok(!pdoc.images && !pdoc.meshes[0].primitives[0].attributes.TEXCOORD_0);
 });
+test('solid back: a hard-surface object, closed, an even slab with upright walls, the bevel in steps, the relief whole', () => {
+  const [dep, mask] = disc(false);
+  for (const steps of [1, 4]) {
+    const m = DM.build(dep, { res: 80, back: 'solid', body: 1, bevel: 0.4, steps, strength: 0, mask }), c = DM.check(m);
+    assert.strictEqual(c.open, 0, 'not closed at ' + steps + ' steps');
+    assert.ok(c.volume > 0, 'faces point inwards');
+    const [z0, z1] = range(m, 2);
+    assert.ok(Math.abs(z0 + z1) < 1e-6 && Math.abs(z1 - 0.06) < 1e-3, 'slab half thickness ' + z1);
+    // the outline stands as a wall: points on it at both the top of the wall (0.06 - 0.048) and its foot on the back
+    let wall = 0;
+    for (let i = 0; i < m.pos.length; i += 3) if (Math.abs(Math.hypot(m.pos[i], m.pos[i + 1]) - 0.3) < 0.01 && Math.abs(Math.abs(m.pos[i + 2]) - 0.012) < 1e-3) wall++;
+    assert.ok(wall > 40, 'no upright wall: ' + wall);
+  }
+  // with depth, the relief is the depth map's own, whole: a cone from 0.2 at the outline to 1 in the middle, at strength 0.5, adds about 0.4
+  const cone = { w: dep.w, h: dep.h, data: dep.data.map((_, i) => { const x = i % dep.w, y = (i - x) / dep.w, r = Math.hypot(x / dep.w - 0.5, (y - dep.h / 2) / dep.w); return 0.2 + 0.8 * Math.max(0, 1 - r / 0.3); }) };
+  const m = DM.build(cone, { res: 80, back: 'solid', body: 1, bevel: 0, strength: 0.5, smooth: 0, mask });
+  const [, z1] = range(m, 2);
+  assert.ok(z1 > 0.06 + 0.33, 'relief capped: ' + z1);
+});

@@ -707,7 +707,7 @@ function render(scene, camState, w, h, opts = {}) {
     if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gpuTex(img)); gl.bindSampler(2, g.rep ? repeatSampler() : null); gl.activeTexture(gl.TEXTURE0); }
     // its other pictures (o.maps), each on a unit of its own; one still loading counts as not there
     const mp = o.maps && g.uv ? o.maps : null, mapImg = (k, unit) => {
-      const m = mp && mp[k], im = m && texSource ? texSource({ image: m }) : null;
+      const m = mp && mp[k], im = m && (m.canvas || (texSource ? texSource({ image: m }) : null));      // (canvas: given outright, app-depthmod.js)
       if (im) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gpuTex(im)); gl.bindSampler(unit, g.rep ? repeatSampler() : null); }
       return !!im;
     }, CH = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0] };

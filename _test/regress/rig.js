@@ -7720,6 +7720,55 @@
         need([...DMOD_MESH.keys()].some(k => k.startsWith('px|')) && [...DMOD_MESH.values()].some(m => m && m.back === 'mirror' && m.deep > 0.05), 'a text is not blown up');
         res.ok = true;
       }
+    } else if (scene === 'depthmod-solid') {
+      // 3D Model's Solid back (hard surface) beside Mirrored (balloon), on one machined part with its own depth map: an even slab,
+      // upright walls, a bevel, the relief whole, the normal map from the picture. Look: ui.js depthmod-solid --shots
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('depthmod-solid: ' + msg); };
+      if (!TGGL3D.available()) { res.gl = false; res.ok = true; } else {
+        const W = 800, H = 600, inBody = (x, y) => { const rx = Math.max(0, Math.abs(x - 400) - 250), ry = Math.max(0, Math.abs(y - 300) - 150); return Math.hypot(rx, ry) < 80; };
+        const part = () => new Promise(r2 => {
+          const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+          const gr = g.createLinearGradient(0, 70, 0, 530); gr.addColorStop(0, '#9aa3ad'); gr.addColorStop(1, '#4b525a');
+          g.fillStyle = gr; g.beginPath(); g.roundRect(70, 70, 660, 460, 80); g.fill();
+          g.fillStyle = '#c8ced4'; g.fillRect(250, 170, 300, 120);
+          g.strokeStyle = '#2a2e33'; g.lineWidth = 4; g.strokeRect(150, 360, 500, 110); for (let x = 200; x < 650; x += 50) { g.beginPath(); g.moveTo(x, 360); g.lineTo(x, 470); g.stroke(); }
+          for (const [x, y] of [[130, 130], [670, 130], [130, 470], [670, 470]]) { g.fillStyle = '#e0e4e8'; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill(); g.fillStyle = '#30343a'; g.fillRect(x - 12, y - 2, 24, 4); }
+          c.toBlob(b => r2(new File([b], 'Part.png', { type: 'image/png' })), 'image/png');
+        });
+        const depthOfPart = () => {
+          const w = 400, h = 300, data = new Float32Array(w * h);
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const X = x * 2, Y = y * 2; let d = 0.05;
+            if (inBody(X, Y)) { d = 0.5; if (X > 250 && X < 550 && Y > 170 && Y < 290) d = 0.75; if (X > 150 && X < 650 && Y > 360 && Y < 470) d = 0.4 + (X % 50 < 4 ? -0.05 : 0); for (const [bx, by] of [[130, 130], [670, 130], [130, 470], [670, 470]]) { const r = Math.hypot(X - bx, Y - by) / 18; if (r < 1) d = 0.55 + 0.1 * Math.sqrt(1 - r * r); } }
+            data[y * w + x] = d;
+          }
+          return { w, h, data };
+        };
+        const L = [];
+        for (const [i, back] of [[0, 'mirror'], [1, 'solid']]) {
+          await T.addMediaFiles([await part()], [i * 950, 0]);
+          const l = font.design.layers.find(x => x.kind === 'media' && !L.includes(x));
+          await until(() => T.MEDIA.get(l.media.id)?.status === 'ready', 15000, 'the picture did not load');
+          need(await detectDepth(l), 'no depth');
+          const e = DEPTH.get(l.media.id); e.map = depthOfPart(); e.full = null;
+          const st = stkNew('depth3d'); Object.assign(st.v, { back, tilt: 14, turn: -34, persp: 30 });
+          stkMake(l).push(st); L.push(l);
+        }
+        L[1].x = L[0].x + L[0].w * 1.4; L[1].y = L[0].y;
+        DMOD_MESH.clear(); fxRev++;
+        const b0 = boxOf(L[0]), b1 = boxOf(L[1]), z = Math.min(cw / ((b1.x + b1.w - b0.x) * 1.6), chh / (b0.h * 1.8));
+        view.z = z; view.x = cw / 2 - (b0.x + (b1.x + b1.w - b0.x) / 2) * z; view.y = chh / 2 - (b0.y + b0.h / 2) * z;
+        draw(); await wait(200); draw();
+        const ms = [...DMOD_MESH.values()].filter(Boolean);
+        need(ms.some(m => m.back === 'solid') && ms.some(m => m.back === 'mirror'), 'backs: ' + ms.map(m => m.back));
+        need(['solid', 'mirror'].every(b => ms.some(m => m.back === b && m.nrm && m.nrm.canvas.width > 4)), 'no normal map: ' + ms.map(m => m.back + ':' + !!m.nrm));
+        stkShow(L[1], 0); await wait(60);
+        const labels = [...document.querySelectorAll('.stk-pop, .fxdlg, body')].length && [...document.querySelectorAll('[title]')].map(x => x.title);
+        need(labels.some(t => t.startsWith('Bevel:')) && labels.some(t => t.startsWith('Bevel steps')) && labels.some(t => t.startsWith('Surface detail')) && labels.some(t => t.startsWith('Drop far parts')), 'solid controls missing');
+        stkClose(); draw();
+        res.ok = true;
+      }
     } else if (scene === 'modelmats') {
       // Dropped models wear their materials (app-frame3d-edit.js, model-io.js, gl3d.js): a .glb with colour, normal, roughness +
       // metal and emissive pictures; an .obj whose .mtl names pictures, dropped as a .zip; an .obj that names none with loose

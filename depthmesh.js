@@ -9,7 +9,10 @@
    closed model: a flat back at z = -base, side walls round every edge: printable; a jump stays a steep wall, as a split
    would cut the model in two) or 'mirror' (a full object, front and back welded along the outline at z = 0: the outline blown up
    like a balloon, each part by its own width: a limb comes out round, a wide part flatter unless the whole is compact (a
-   helmet); body: 1 = that depth), with the depth map's own relief on it (strength; the overall tilt of the map left out); within rim (a
+   helmet); body: 1 = that depth), with the depth map's own relief on it, whole, never capped (strength; the overall tilt of
+   the map left out), or 'solid' (a hard-surface object, mirrored the same way but no balloon: a slab of half thickness body x
+   0.06 with the depth map's whole shape on it, upright walls round the outline, its edge bevelled by bevel x 0.12 in steps
+   facets: 1 a chamfer, more a round); within rim (a
    part of the height) of the outline the grid is drawn towards it, so the cells and the picture turn the edge evenly).
    Closed models have every edge on two faces. texel: the UVs of a cut edge go this far inwards (in picture heights), off
    the picture's half see-through outline.
@@ -17,8 +20,8 @@
 (function () {
 'use strict';
 
-const BACKS = ['open', 'flat', 'mirror'];
-const DEF = { res: 224, strength: 0.35, smooth: 1, cut: 0, tear: 0.12, back: 'open', base: 0.05, body: 1, rim: 0.14, useMask: true };
+const BACKS = ['open', 'flat', 'mirror', 'solid'];
+const DEF = { res: 224, strength: 0.35, smooth: 1, cut: 0, tear: 0.12, back: 'open', base: 0.05, body: 1, rim: 0.14, bevel: 0.3, steps: 4, useMask: true };
 const num = (v, d, lo, hi) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
 function clean(o) {
   o = o && typeof o === 'object' ? o : {};
@@ -26,6 +29,7 @@ function clean(o) {
     res: Math.round(num(o.res, DEF.res, 16, 512)), strength: num(o.strength, DEF.strength, 0, 3), smooth: Math.round(num(o.smooth, DEF.smooth, 0, 8)),
     cut: num(o.cut, DEF.cut, 0, 1), tear: num(o.tear, DEF.tear, 0, 1), back: BACKS.includes(o.back) ? o.back : DEF.back,
     base: num(o.base, DEF.base, 0.001, 1), body: num(o.body, DEF.body, 0.02, 2), rim: num(o.rim, DEF.rim, 0, 1),
+    bevel: num(o.bevel, DEF.bevel, 0, 1), steps: Math.round(num(o.steps, DEF.steps, 1, 12)),
     useMask: o.useMask === undefined ? DEF.useMask : !!o.useMask,
   };
 }
@@ -314,7 +318,9 @@ function build(depth, opts) {
   const o = clean(opts), aspect = Number.isFinite(+(opts && opts.aspect)) && +opts.aspect > 0 ? +opts.aspect : depth.w / depth.h;
   const cols = aspect >= 1 ? o.res : Math.max(2, Math.round(o.res * aspect)), rows = aspect >= 1 ? Math.max(2, Math.round(o.res / aspect)) : o.res;
   const W = cols + 1, H = rows + 1, n = W * H, D = sampler(shrink(depth, W * 2)), mask = opts && opts.mask && o.useMask ? sampler(shrink(opts.mask, W * 2)) : null;
-  const closed = o.back !== 'open', mirror = o.back === 'mirror', texel = num(opts && opts.texel, 0, 0, 0.1);
+  // (solid: a hard-surface object, mirrored like 'mirror' but no balloon: a slab of even thickness with the depth map's whole
+  // shape on it, upright walls round the outline and a bevel of `bevel` (a part of 0.12 picture heights) in `steps` facets)
+  const closed = o.back !== 'open', solid = o.back === 'solid', mirror = o.back === 'mirror' || solid, texel = num(opts && opts.texel, 0, 0, 0.1);
   // f: how far a point is inside what is kept (0 and up: kept)
   const keep = new Uint8Array(n), f = new Float32Array(n);
   let d = new Float32Array(n);
@@ -374,17 +380,31 @@ function build(depth, opts) {
       else if (m === 2) { const q = !keep[t[0]] ? 0 : !keep[t[1]] ? 1 : 2, C = t[q], A = t[(q + 1) % 3], B = t[(q + 2) % 3], x = edge(B, C), y = edge(A, C); add(A, B, x); add(A, x, y); }
     }
   }
-  if (closed && !mirror) unbowtie(tris);      // (cut by marching triangles, a mirrored one has no bowties)
+  if (closed && (!mirror || solid)) unbowtie(tris);      // (cut by marching triangles, a mirrored one has no bowties; a solid's walls need none)
   if (!tris.length) return null;
   // only the points in use; the farthest is the floor
   const N = U.length, remap = new Int32Array(N).fill(-1), list = [];
   let floor = Infinity;
   for (const k of tris) if (remap[k] < 0) { remap[k] = list.length; list.push(k); floor = Math.min(floor, Z[k]); }
   // a mirrored object's heights (in picture heights) and where its points go, drawn towards the outline
-  let height = null, px = null, py = null;
-  if (mirror) {
+  let height = null, rel = null, px = null, py = null, solidLo = 0, wallZ = 0;
+  if (solid) {
+    // the slab's half thickness T; the bevel's round corner Rz across and up (at most T), the upright wall under it
+    height = new Float32Array(n); rel = new Float32Array(n); px = new Float32Array(n); py = new Float32Array(n);
+    let lo = Infinity;
+    for (let k = 0; k < n; k++) if (keep[k] && d[k] < lo) lo = d[k];
+    const T = o.body * 0.06, R = o.bevel * 0.12, Rz = Math.min(R, T), dd = [], zz = [];
+    for (let i = 0; i <= o.steps; i++) { const a = i / o.steps * Math.PI / 2; dd.push(1 - Math.cos(a)); zz.push(Math.sin(a)); }
+    const prof = t => { if (t >= 1) return 1; let i = 0; while (i < o.steps - 1 && t > dd[i + 1]) i++; return zz[i] + (zz[i + 1] - zz[i]) * (t - dd[i]) / (dd[i + 1] - dd[i] || 1); };
+    solidLo = lo; wallZ = T - Rz;
+    for (let k = 0; k < n; k++) {
+      if (!keep[k]) continue;
+      height[k] = R > 0 ? wallZ + Rz * prof(dist[k] / rows / R) : T;
+      rel[k] = (d[k] - lo) * o.strength;          // (the whole relief, as Open has it: nothing capped)
+    }
+  } else if (mirror) {
     const phi = inflate(f, keep, W, H), S = Math.max(1, o.rim * rows), low = blur(d, W, H, Math.max(2, Math.round(rows * 0.1)), keep, 0);
-    height = new Float32Array(n); px = new Float32Array(n); py = new Float32Array(n);
+    height = new Float32Array(n); rel = new Float32Array(n); px = new Float32Array(n); py = new Float32Array(n);
     // T: the half width of the part a point belongs to; a narrow part is as deep as wide, the widest ones flatter (a torso, a
     // sleeve against a chest), unless the whole is compact (a helmet, a ball)
     const { T, top, compact } = partWidth(dist, keep, W, H);
@@ -397,10 +417,10 @@ function build(depth, opts) {
       const i = k % W, j = (k - i) / W, half = Math.max(0.5, T[k]), t = Math.min(1, dist[k] / Math.max(1, Math.min(S, 0.5 * half))), q = Math.pow(t * (2 - t), 1.5);
       // (the balloon against the part's own width, never more than it; a little blunter than a circle: ends and edges stay full)
       const b = Math.sqrt(2 * Math.max(0, phi[k]) * q) / half, full = o.body * deep(half) * half * Math.pow(b / Math.pow(1 + b * b * b * b, 0.25), 0.78) * 1.06 / rows;
-      // (the relief, softly capped: fine shapes (a nose, a pocket) at up to a fifth of the thickness there (a third on a compact one), broad ones at a
-      // tenth: a nearer part is not a thicker one)
-      const cf = full * (0.2 + 0.12 * compact) + 1e-6, cb = full * 0.1 + 1e-6;
-      height[k] = full + cf * Math.tanh((d[k] - fine[k]) * 1.3 * o.strength * q / cf) + cb * Math.tanh((fine[k] - low[k]) * o.strength * q / cb);
+      // (the balloon alone; the depth map's relief is added in full after the balloon is evened out, so no detail is smoothed
+      // or capped: fine shapes (a nose, a pocket) and broad ones, faded only at the outline itself)
+      height[k] = full;
+      rel[k] = ((d[k] - fine[k]) * 1.3 + (fine[k] - low[k])) * o.strength * q;
       // towards its nearest outline point; on a ridge (two outlines as near as each other: the distance's slope there is
       // less than 1) it stays, so the two sides part evenly
       const at = (a, b) => (keep[b * W + a] ? soft[b * W + a] : 0), slope = Math.min(1, Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / 2);
@@ -413,19 +433,28 @@ function build(depth, opts) {
   // the back's points: one for each front one, but the outline's are the front's own (mirrored: welded)
   const used = list.length, other = new Int32Array(used);
   let vc = used;
-  list.forEach((k, r) => { other[r] = !closed ? r : mirror && rim.has(k) ? r : vc++; });
+  list.forEach((k, r) => { other[r] = !closed ? r : mirror && !solid && rim.has(k) ? r : vc++; });
   const pos = new Float32Array(vc * 3), uv = new Float32Array(vc * 2);
   const back = new Map([...under].map(([k, id]) => [id, k]));
   list.forEach((k, r) => {
     let x = (U[k] - 0.5) * aspect, y = 0.5 - V[k], z = (Z[k] - floor) * o.strength;
-    if (mirror) { z = rim.has(k) ? 0 : height[k]; if (k < n) { x += px[k] * aspect; y -= py[k]; } }
+    if (solid) z = rim.has(k) ? wallZ + Math.max(0, Z[k] - solidLo) * o.strength : height[k] + rel[k];
+    else if (mirror) { z = rim.has(k) ? 0 : height[k]; if (k < n) { x += px[k] * aspect; y -= py[k]; } }
     let u = U[k], v = V[k];
     const p = inset.get(back.has(k) ? back.get(k) : k);
     if (p !== undefined && texel) { const dx = (U[p] - u) * aspect, dy = V[p] - v, s = Math.min(1, texel / (Math.hypot(dx, dy) || 1)); u += (U[p] - u) * s; v += (V[p] - v) * s; }
     pos.set([x, y, z], r * 3); uv.set([u, 1 - v], r * 2);
     if (other[r] !== r) { pos.set([x, y, mirror ? -z : -o.base], other[r] * 3); uv.set([u, 1 - v], other[r] * 2); }
   });
-  if (mirror) evenOut(pos, tris, remap, list.length, r => rim.has(list[r]), other);
+  if (mirror && !solid) {
+    evenOut(pos, tris, remap, list.length, r => rim.has(list[r]), other);
+    list.forEach((k, r) => {                 // (then the relief, whole; never through to the back)
+      if (k >= n || rim.has(k)) return;
+      const z0 = pos[r * 3 + 2], z = Math.max(z0 * 0.05, z0 + rel[k]);
+      pos[r * 3 + 2] = z;
+      if (other[r] !== r) pos[other[r] * 3 + 2] = -z;
+    });
+  }
   if (mirror) {                            // (it turns about its own middle)
     const mid = a => { let lo = Infinity, hi = -Infinity; for (let i = a; i < pos.length; i += 3) { if (pos[i] < lo) lo = pos[i]; if (pos[i] > hi) hi = pos[i]; } return (lo + hi) / 2; }, cx = mid(0), cy = mid(1);
     for (let i = 0; i < pos.length; i += 3) { pos[i] -= cx; pos[i + 1] -= cy; }
@@ -438,7 +467,7 @@ function build(depth, opts) {
     for (let t = 0; t < F; t += 3) {
       const a = idx[t], b = idx[t + 1], c = idx[t + 2];
       idx.push(other[a], other[c], other[b]);
-      if (!mirror) for (const [p, q] of [[a, b], [b, c], [c, a]]) edges.set(p * vc + q, [p, q]);
+      if (!mirror || solid) for (const [p, q] of [[a, b], [b, c], [c, a]]) edges.set(p * vc + q, [p, q]);
     }
     for (const [, [p, q]] of edges) if (!edges.has(q * vc + p)) { tri(q, p, other[p]); tri(q, other[p], other[q]); }
   }

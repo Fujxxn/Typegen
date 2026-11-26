@@ -1,8 +1,11 @@
 /* Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer
    made into a real 3D object on the design, live, turned with the same rotate gizmo as Volume (app-volgizmo.js: the rings,
    R then X / Y / Z). A picture's own depth map gives the relief (worked out the first time, as Layer Style › Depth Map
-   does); a drawing, a text or a shape is blown up from its outline alone. Back: Mirrored (a full object), Open (the front
-   only: a whole photo as a relief), Flat; Auto picks Mirrored for a cut-out, a drawing or a text, Open for a whole photo.
+   does); a drawing, a text or a shape is blown up from its outline alone. Back: Mirrored (a full object, blown up like a
+   balloon), Solid (a hard-surface object: an even slab with the depth map's whole shape on it, upright walls, a bevel of
+   size and steps), Open (the front only: a whole photo as a relief), Flat; Auto picks Mirrored for a cut-out, a drawing or a
+   text, Open for a whole photo. The relief is never capped. What the grid is too coarse to hold (the depth map's finer
+   shapes, the picture's own grain) goes into a normal map (`dmodNormals`, Surface detail).
    The mesh is TGDepthMesh's (depthmesh.js), the same as Depth Map › 3D Model's; it is kept by the picture and its settings,
    so a turn, a light or a zoom builds nothing. It wears what is above it in the stack (an adjustment, a brush's grain).
    Modifiers after it work on the picture of the object (a Drop Shadow under it).
@@ -12,6 +15,7 @@
 
 /* ---------------- the mesh ---------------- */
 const DMOD_MESH = new Map(), DMOD_TEX = new Map();
+const dmodDropNrm = m => { if (m && m.nrm) TGGL3D.dropTexture(m.nrm.canvas); };
 const dmodSmall = { w: 420 };            // the outline is read off at most this many pixels on its long side
 const dmodKeep = (map, key, make, most, drop) => {
   if (map.has(key)) { const v = map.get(key); map.delete(key); map.set(key, v); return v; }
@@ -45,7 +49,7 @@ function dmodUpright(data, w, h, F, most) {
 }
 // the mesh for this pass, its points centred, 2 x 2 in its own width and height (z in half heights), or null
 function dmodMesh(data, w, h, F, v, l, sig) {
-  const D = dmodDepth(l, F), set = [v.back, v.strength, v.smooth, v.cut, v.tear, v.body, v.rim, v.base].join(',');
+  const D = dmodDepth(l, F), set = [v.back, v.strength, v.smooth, v.cut, v.tear, v.body, v.rim, v.base, v.bevel, v.steps].join(',');
   const flip = l.kind === 'media' ? [!!l.flipX, !!l.flipY] : [false, false];
   const key = (D ? 'pic|' + l.media.id + '|' + JSON.stringify([maskVer, l.mask || null, flip, D.f.w, D.f.h]) : 'px|' + sig + '|' + w + 'x' + h) + '|' + set + '|';
   // (a setting being dragged: a coarse one; a turn uses the one that is there)
@@ -70,9 +74,10 @@ function dmodMesh(data, w, h, F, v, l, sig) {
     const back = v.back === 'auto' ? (mask ? 'mirror' : D ? 'open' : 'mirror') : v.back;
     // (room round it, so an outline that runs along the edge can round off there)
     const pad = t => { if (!t) return null; const n = Math.max(2, Math.round(Math.max(t.w, t.h) * 0.03)), W = t.w + 2 * n, H = t.h + 2 * n, out = new Float32Array(W * H); for (let y = 0; y < t.h; y++) out.set(t.data.subarray(y * t.w, (y + 1) * t.w), (y + n) * W + n); return { w: W, h: H, data: out, n, fx: W / t.w, fy: H / t.h }; };
+    const whole = back === 'mirror' || back === 'solid';
     let box = mask;
-    if (back === 'mirror') { if (!box) { box = { w: depth.w > 1 ? depth.w : 200, h: depth.w > 1 ? depth.h : Math.max(2, Math.round(200 / aspect)), data: null }; box.data = new Float32Array(box.w * box.h).fill(1); } box = pad(box); if (depth.w > 1) { const dn = pad(depth); depth = { w: dn.w, h: dn.h, data: dn.data }; } }
-    const as = back === 'mirror' ? aspect * box.fx / box.fy : aspect;
+    if (whole) { if (!box) { box = { w: depth.w > 1 ? depth.w : 200, h: depth.w > 1 ? depth.h : Math.max(2, Math.round(200 / aspect)), data: null }; box.data = new Float32Array(box.w * box.h).fill(1); } box = pad(box); if (depth.w > 1) { const dn = pad(depth); depth = { w: dn.w, h: dn.h, data: dn.data }; } }
+    const as = whole ? aspect * box.fx / box.fy : aspect;
     const m = TGDepthMesh.build(depth, { ...v, back, res, aspect: as, mask: box });
     if (!m) return null;
     const P = m.pos, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], ul = [Infinity, Infinity], uh = [-Infinity, -Infinity];
@@ -81,8 +86,8 @@ function dmodMesh(data, w, h, F, v, l, sig) {
     const mid = lo.map((x, c) => (x + hi[c]) / 2), hx = (hi[0] - lo[0]) / 2 || 1, hy = (hi[1] - lo[1]) / 2 || 1, pos = new Float32Array(P.length), uv = new Float32Array(m.uv.length);
     for (let i = 0; i < P.length; i += 3) { pos[i] = (P[i] - mid[0]) / hx; pos[i + 1] = (P[i + 1] - mid[1]) / hy; pos[i + 2] = (P[i + 2] - mid[2]) / hy; }
     for (let i = 0; i < uv.length; i++) { const c = i % 2; uv[i] = (m.uv[i] - ul[c]) / (uh[c] - ul[c] || 1); }
-    return { pos, idx: m.idx, uv, back, deep: (hi[2] - lo[2]) / 2 / hy };
-  }, 10);
+    return { pos, idx: m.idx, uv, back, deep: (hi[2] - lo[2]) / 2 / hy, src: depth.w > 1 ? depth : null, ul, uh, cols: m.cols, aspect: as };
+  }, 10, dmodDropNrm);
 }
 // the picture it wears, stood up, its colours running on past the outline (so no see-through or fringe shows at the edge)
 function dmodTexture(data, w, h, F, sig) {
@@ -98,6 +103,49 @@ function dmodTexture(data, w, h, F, sig) {
     g.drawImage(src, 0, 0);
     return c;
   }, 6, c => TGGL3D.dropTexture(c));
+}
+
+// The normal map: what the grid is too coarse to hold, in the picture's own place (as the texture): the depth map's shapes
+// finer than about a cell, and the picture's grain (its lightness less a blur of it: lighter reads raised). Kept on the mesh,
+// per texture and Depth; its strength is the renderer's (Surface detail), so that slider makes nothing.
+function dmodNormals(m, tex, strength) {
+  if (m.nrm && m.nrm.tex === tex && m.nrm.strength === strength) return m.nrm.canvas;
+  dmodDropNrm(m);
+  const q = Math.min(1, 1024 / Math.max(tex.width, tex.height)), W = Math.max(4, Math.round(tex.width * q)), H = Math.max(4, Math.round(tex.height * q));
+  const c = stkCanvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(tex, 0, 0, W, H);
+  const img = g.getImageData(0, 0, W, H), px = img.data, n = W * H, h = new Float32Array(n), L = new Float32Array(n);
+  const blur = (a, r) => {                 // (three box blurs, rows then columns)
+    const s = Float32Array.from(a), t = new Float32Array(n);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x <= r; x++) acc += s[o + Math.min(W - 1, Math.max(0, x))]; for (let x = 0; x < W; x++) { t[o + x] = acc / (2 * r + 1); acc += s[o + Math.min(W - 1, x + r + 1)] - s[o + Math.max(0, x - r)]; } }
+      for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += t[Math.min(H - 1, Math.max(0, y)) * W + x]; for (let y = 0; y < H; y++) { s[y * W + x] = acc / (2 * r + 1); acc += t[Math.min(H - 1, y + r + 1) * W + x] - t[Math.max(0, y - r) * W + x]; } }
+    }
+    return s;
+  };
+  // spacing of the map's pixels in picture heights, and where each falls in the mesh's own depth grid (U, V: 0..1, V down)
+  const u0 = m.ul[0], u1 = m.uh[0], v0 = 1 - m.uh[1], v1 = 1 - m.ul[1], dx = (u1 - u0) * m.aspect / W, dy = (v1 - v0) / H;
+  for (let i = 0; i < n; i++) L[i] = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) / 255;
+  const Lb = blur(L, Math.max(2, Math.round(Math.max(W, H) * 0.008)));
+  for (let i = 0; i < n; i++) h[i] = (L[i] - Lb[i]) * 0.004;
+  if (m.src && strength > 0) {
+    const S = m.src, D = S.data, dep = new Float32Array(n);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const U = Math.min(1, Math.max(0, u0 + (x + 0.5) / W * (u1 - u0))) * (S.w - 1), V = Math.min(1, Math.max(0, v0 + (y + 0.5) / H * (v1 - v0))) * (S.h - 1);
+      const X0 = Math.floor(U), Y0 = Math.floor(V), X1 = Math.min(S.w - 1, X0 + 1), Y1 = Math.min(S.h - 1, Y0 + 1), fx = U - X0, fy = V - Y0;
+      dep[y * W + x] = (D[Y0 * S.w + X0] * (1 - fx) + D[Y0 * S.w + X1] * fx) * (1 - fy) + (D[Y1 * S.w + X0] * (1 - fx) + D[Y1 * S.w + X1] * fx) * fy;
+    }
+    const cell = W / (m.cols * (u1 - u0) || 1), low = blur(dep, Math.max(1, Math.round(cell * 0.8)));
+    for (let i = 0; i < n; i++) h[i] += (dep[i] - low[i]) * strength;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, a = h[y * W + Math.max(0, x - 1)], b = h[y * W + Math.min(W - 1, x + 1)], t = h[Math.max(0, y - 1) * W + x], d = h[Math.min(H - 1, y + 1) * W + x];
+    const nx = -(b - a) / (2 * dx), ny = (d - t) / (2 * dy), k = 1 / Math.hypot(nx, ny, 1);
+    px[i * 4] = (nx * k * 0.5 + 0.5) * 255; px[i * 4 + 1] = (ny * k * 0.5 + 0.5) * 255; px[i * 4 + 2] = (k * 0.5 + 0.5) * 255; px[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  m.nrm = { tex, strength, canvas: c };
+  return c;
 }
 
 /* ---------------- drawing ---------------- */
@@ -135,6 +183,7 @@ function dmodPass(data, w, h, v, k, t, l) {
   // the camera looks straight down on it, a unit at the middle S pixels long: ortho, or as near as Perspective says
   const wide = Math.max(W, H) / S, SPAN = 36, cam = dist ? { lens: dist * 2 * SPAN / wide, dist, ortho: false } : { lens: 50, dist: wide * 50 / (2 * SPAN), ortho: true };
   const obj = { id: 'depth3d', type: 'mesh', pos: [0, 0, 0], rot: dmodQuat(turn), scale: [sx, 1, 1], color: '#ffffff', rough: 1 - v.shine / 100 * 0.8, smooth: true, image: { canvas: tex }, mesh: m };
+  if (v.surface > 0) obj.maps = { normal: { canvas: dmodNormals(m, tex, v.strength), scale: v.surface } };
   const shot = TGGL3D.render({ objects: [obj], background: null, light: { type: 'sun', azimuth: v.light, elevation: v.height, strength: v.power / 100 } },
     { target: [0, 0, 0], rot: [0, 0, 0, 1], zoom: 1, near: 0.01, far: 1000, ...cam }, rw, rh, { scale: 1 });
   if (!shot) return null;
@@ -168,8 +217,8 @@ LMOD.depth3d = {
   clean: v => {
     v = v && typeof v === 'object' ? v : {};
     const N = (k, d, lo, hi) => lmN(v[k], d, lo, hi), m = TGDepthMesh.clean(v);
-    return { back: ['auto', 'mirror', 'open', 'flat'].includes(v.back) ? v.back : 'auto', strength: N('strength', 0.35, 0, 3), res: Math.round(N('res', 200, 32, 320)), smooth: Math.round(N('smooth', 2, 0, 8)),
-      cut: m.cut, tear: m.tear, body: m.body, rim: m.rim, base: m.base, tilt: N('tilt', 10, -180, 180), turn: N('turn', -30, -180, 180), spin: N('spin', 0, -180, 180), persp: N('persp', 30, 0, 100),
+    return { back: ['auto', 'mirror', 'solid', 'open', 'flat'].includes(v.back) ? v.back : 'auto', strength: N('strength', 0.35, 0, 3), res: Math.round(N('res', 256, 32, 512)), smooth: Math.round(N('smooth', 1, 0, 8)),
+      cut: m.cut, tear: m.tear, body: m.body, rim: m.rim, base: m.base, bevel: m.bevel, steps: m.steps, surface: N('surface', 1, 0, 3), tilt: N('tilt', 10, -180, 180), turn: N('turn', -30, -180, 180), spin: N('spin', 0, -180, 180), persp: N('persp', 30, 0, 100),
       light: N('light', 135, -180, 180), height: N('height', 50, 0, 90), power: N('power', 100, 10, 250), shine: N('shine', 10, 0, 100) };
   },
   key: l => (depthIsPic(l) ? (depthReady(l) ? 'd' : 'n') + maskVer + JSON.stringify(l.mask || 0) + (l.flipX ? 'x' : '') + (l.flipY ? 'y' : '') : ''),
@@ -188,12 +237,18 @@ LMOD.depth3d = {
       if (failed) out.push(mk('button', { type: 'button', className: 'fxdlg-act', textContent: 'Find depth', title: 'Find what is near and far in the picture', onclick: () => { dmodDetect(l); redo(); } }));
     }
     out.push(looks,
-      pSelect('turns', 'Back: Auto mirrors a cut-out, a drawing or a text and leaves a whole photo open', [['auto', 'Auto'], ['mirror', 'Mirrored (full object)'], ['open', 'Open (front only)'], ['flat', 'Flat']], () => v.back, x => { v.back = x; fxRev++; redo(); }),
-      S('size', 'Thickness: of a full object', 'body', 5, 200, '%', 100),
-      S('size', 'Depth: how far the picture\'s relief stands out', 'strength', 0, 150, '%', 100),
-      S('width', 'Round edge: how far in from the outline a full object rounds off', 'rim', 1, 40, '%', 100),
+      pSelect('turns', 'Back: Auto mirrors a cut-out, a drawing or a text and leaves a whole photo open; Solid is a hard-surface object (no balloon)', [['auto', 'Auto'], ['mirror', 'Mirrored (full object)'], ['solid', 'Solid (hard surface)'], ['open', 'Open (front only)'], ['flat', 'Flat']], () => v.back, x => { v.back = x; fxRev++; redo(); }));
+    const whole = v.back === 'auto' || v.back === 'mirror' || v.back === 'solid';
+    if (whole) out.push(S('size', v.back === 'solid' ? 'Thickness: of the slab under the relief' : 'Thickness: of a full object', 'body', 5, 200, '%', 100));
+    out.push(S('size', 'Depth: how far the picture\'s relief stands out', 'strength', 0, 150, '%', 100));
+    if (v.back === 'solid') out.push(S('width', 'Bevel: the size of the edge\'s round-off (0: a sharp edge)', 'bevel', 0, 100, '%', 100), S('leading', 'Bevel steps: 1 a flat chamfer, more a rounder edge', 'steps', 1, 12, ''));
+    else if (whole) out.push(S('width', 'Round edge: how far in from the outline a full object rounds off', 'rim', 1, 40, '%', 100));
+    out.push(S('opacity', 'Surface detail: the depth map\'s finer shapes and the picture\'s grain, in the light', 'surface', 0, 300, '%', 100),
       S('leading', 'Smooth', 'smooth', 0, 8, ''),
-      S('leading', 'Detail: the grid\'s cells along the long side', 'res', 32, 320, ''),
+      S('leading', 'Detail: the grid\'s cells along the long side', 'res', 32, 512, ''),
+      S('size', 'Drop far parts: leave out what is farther than this', 'cut', 0, 100, '%', 100));
+    if (v.back === 'open' || v.back === 'flat') out.push(S('width', 'Split: a jump in depth bigger than this is cut, not stretched (0: never)', 'tear', 0, 100, '%', 100));
+    out.push(
       S('turns', 'Tilt (X): top away or toward you', 'tilt', -180, 180, '°'),
       S('turns', 'Turn (Y): left or right side toward you', 'turn', -180, 180, '°'),
       S('turns', 'Spin (Z): turned in the page', 'spin', -180, 180, '°'),
