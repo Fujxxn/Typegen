@@ -617,6 +617,7 @@ function endDrag(ev) {
       snapShow = [];
     }
     finishStroke(d.st, d.raw, performance.now());
+    veilGrainFor(d.st);
     brushScaled(d.st, () => circuitFinish(d.st));
     brushScaled(d.st, far => { for (const made of ironFinish(d.st, far ? null : d.ironKeep)) ironMirror(made); });
     brushScaled(d.st, () => wingFinish(d.st));

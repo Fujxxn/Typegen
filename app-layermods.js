@@ -29,9 +29,152 @@ const LMOD = {
     name: 'Solidify', icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/>',
     clean: v => (v = v || {}, { thickness: lmN(v.thickness, 8, 0.25, 2000), offset: lmN(v.offset, -1, -1, 1) }),
   },
+  graphite: {
+    name: 'Graphite Grain',
+    words: 'pencil charcoal paper texture noise faded fade grainy sketch tooth smudge',
+    icon: '<path d="M2 12l10-10 2 2L4 14H2zM6 12h1m2 0h1m2 0h1M8 14h1m2 0h1"/>',
+    // look: a ready-made set (GRAPHITE_LOOKS) or 'custom' once a setting is moved. Sizes in px at 100 %.
+    clean: (v = {}) => {
+      const d = GRAPHITE_LOOKS.reference, n = (k, lo, hi) => lmN(v?.[k], d[k], lo, hi);
+      return { look: GRAPHITE_LOOKS[v?.look] || v?.look === 'custom' ? v.look : 'reference',
+        tone: n('tone', 0, 1), fade: n('fade', 0, 1), weight: n('weight', 0.5, 60), line: n('line', 0, 1), lineSize: n('lineSize', 0.3, 20), grain: n('grain', 0, 1), size: n('size', 0.3, 12),
+        smudge: n('smudge', 0, 1), smudgeSize: n('smudgeSize', 4, 400), streak: n('streak', 0, 1), angle: n('angle', -90, 90),
+        edge: n('edge', 0, 1), seed: Math.round(lmN(v?.seed, 23, 0, 9999)) };
+    },
+    reach: () => 0,
+    pass(data, w, h, v, k) {
+      return { canvas: stkFrom(lmGraphite(data, w, h, v, k / Z100), w, h), ox: 0, oy: 0 };
+    },
+    rows(v, { live, redo }) {
+      const pct = x => Math.round(x * 100) + '%', px = x => (+x).toFixed(1) + ' px';
+      const set = (key, x) => { v[key] = x; v.look = 'custom'; live(); };
+      const row = (icon, title, key, lo, hi, step, fmt) => pSlider(icon, title, lo, hi, step, () => v[key], x => set(key, x), fmt);
+      return [
+        pSelect('stipple', 'Look: a ready-made pencil; moving any setting makes it your own',
+          [...Object.entries(GRAPHITE_LOOKS).map(([id, l]) => [id, l.name]), ['custom', 'Custom']], () => v.look,
+          x => { const l = GRAPHITE_LOOKS[x]; if (l) { for (const key in l) if (key !== 'name') v[key] = l[key]; } v.look = x; fxRev++; redo(); }),
+        row('opacity', 'Tone: how dark the graphite is where it is heaviest', 'tone', 0, 1, 0.01, pct),
+        row('opacity', 'Fade: how much lighter thin strands, tips and edges are', 'fade', 0, 1, 0.01, pct),
+        row('size', 'Weight: how thick the ink must be to carry the full tone', 'weight', 0.5, 60, 0.5, px),
+        row('stroke', 'Edge line: wide parts drawn darker along their edges, lighter inside', 'line', 0, 1, 0.01, pct),
+        row('size', 'Edge line width', 'lineSize', 0.3, 20, 0.1, px),
+        row('stipple', 'Grain: how much paper shows through the graphite', 'grain', 0, 1, 0.01, pct),
+        row('size', 'Grain size: the paper tooth', 'size', 0.3, 12, 0.1, px),
+        row('stipple', 'Smudge: uneven, rubbed patches of tone', 'smudge', 0, 1, 0.01, pct),
+        row('size', 'Smudge size', 'smudgeSize', 4, 400, 1, x => Math.round(x) + ' px'),
+        row('stipple', 'Streaks: the grain drawn out in one direction, like pencil strokes', 'streak', 0, 1, 0.01, pct),
+        row('turns', 'Streak angle', 'angle', -90, 90, 1, x => Math.round(x) + '°'),
+        row('stipple', 'Edge wear: ragged, broken edges', 'edge', 0, 1, 0.01, pct),
+        row('stipple', 'Seed: another sheet of paper', 'seed', 0, 9999, 1, x => String(Math.round(x))),
+      ];
+    },
+  },
 };
 const lmodOf = type => (Object.prototype.hasOwnProperty.call(LMOD, type) ? LMOD[type] : null);
 const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
+
+// Graphite Grain's ready-made looks (the first is the default: matched to references/vesper/vesper-veil-ref.png)
+const GRAPHITE_LOOKS = {
+  reference: { name: 'Graphite study', tone: 0.98, fade: 0.55, weight: 6, line: 0.3, lineSize: 3, grain: 0.55, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
+  soft: { name: 'Soft 2B', line: 0.2, lineSize: 3, tone: 0.97, fade: 0.42, weight: 5, grain: 0.42, size: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, angle: -38, edge: 0.25 },
+  hard: { name: 'Hard H', line: 0.55, lineSize: 1.5, tone: 0.72, fade: 0.72, weight: 9, grain: 0.75, size: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, angle: -30, edge: 0.5 },
+  charcoal: { name: 'Charcoal', line: 0.1, lineSize: 3, tone: 1, fade: 0.3, weight: 4, grain: 0.8, size: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, angle: -45, edge: 0.7 },
+  faint: { name: 'Faint sketch', line: 0.5, lineSize: 1.5, tone: 0.6, fade: 0.8, weight: 10, grain: 0.7, size: 1, smudge: 0.3, smudgeSize: 50, streak: 0.4, angle: -35, edge: 0.55 },
+};
+
+// Graphite on paper, on the alpha only (colour and the layer underneath stay as they are):
+//   tone follows how thick the ink is there (a distance transform): thin strands, tips and edges carry less graphite;
+//   the paper's tooth breaks it up, more where it is light (graphite catches only the tops of the tooth);
+//   smudges vary the tone in broad patches, streaks draw the tooth out in one direction, edge wear frays the outline.
+let LM_GN = null;
+function lmGraphite(data, w, h, v, scale) {
+  const N = w * h, out = new Uint8ClampedArray(data);
+  if (!LM_GN) {      // one tile of value noise, 256 x 256, sampled with offsets per seed and layer of noise
+    LM_GN = new Float32Array(65536);
+    let x = 2463534242;
+    for (let i = 0; i < 65536; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; LM_GN[i] = (x >>> 0) / 4294967296; }
+  }
+  const T = LM_GN, sm = t => t * t * (3 - 2 * t);
+  const noise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = sm(x - ix), fy = sm(y - iy), a = ix & 255, b = (ix + 1) & 255, c = (iy & 255) << 8, d = ((iy + 1) & 255) << 8;
+    const p = T[c + a] + (T[c + b] - T[c + a]) * fx, q = T[d + a] + (T[d + b] - T[d + a]) * fx;
+    return p + (q - p) * fy;
+  };
+  // inside distance in device px (two-pass chamfer, 1 / 1.414), from the half-covered edge
+  const D = new Float32Array(N), BIG = 1e9;
+  for (let i = 0; i < N; i++) D[i] = data[i * 4 + 3] >= 128 ? BIG : 0;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!D[i]) continue;
+    let d = D[i];
+    d = x > 0 ? Math.min(d, D[i - 1] + 1) : Math.min(d, 1);
+    if (y > 0) { d = Math.min(d, D[i - w] + 1); if (x > 0) d = Math.min(d, D[i - w - 1] + 1.414); if (x < w - 1) d = Math.min(d, D[i - w + 1] + 1.414); } else d = Math.min(d, 1);
+    D[i] = d;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) {
+    if (!D[i]) continue;
+    let d = D[i];
+    d = x < w - 1 ? Math.min(d, D[i + 1] + 1) : Math.min(d, 1);
+    if (y < h - 1) { d = Math.min(d, D[i + w] + 1); if (x < w - 1) d = Math.min(d, D[i + w + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + w - 1] + 1.414); } else d = Math.min(d, 1);
+    D[i] = d;
+  }
+  // the ink's local width: the deepest inside distance within `weight` round each pixel (a square max filter, two passes)
+  const s = Math.max(0.05, scale), full = Math.max(0.5, v.weight * s), R = Math.min(24, Math.ceil(full / 2)), M = new Float32Array(N), M2 = new Float32Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!data[i * 4 + 3]) continue;
+    let m = 0;
+    for (let k = Math.max(0, x - R), e = Math.min(w - 1, x + R); k <= e; k++) if (D[y * w + k] > m) m = D[y * w + k];
+    M[i] = m;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!data[i * 4 + 3]) continue;
+    let m = 0;
+    for (let k = Math.max(0, y - R), e = Math.min(h - 1, y + R); k <= e; k++) if (M[k * w + x] > m) m = M[k * w + x];
+    M2[i] = m;
+  }
+  const lineW = Math.max(0.5, v.lineSize * s), line = v.line;
+  const tooth = Math.max(0.35, v.size * s), blot = Math.max(2, v.smudgeSize * s);
+  const sx = (v.seed * 37) % 256, sy = (v.seed * 91) % 256, ang = v.angle * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+const fade = v.fade, tone = v.tone, grain = v.grain, smudge = v.smudge, streak = v.streak, edge = v.edge, wear = 1.6 * s;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    const a0 = data[i * 4 + 3];
+    if (!a0) continue;
+    // how wide the ink is here (0 a hairline, 1 `weight` across): thin strands and tips carry less graphite
+    const th = Math.min(1, (M2[i] + 0.5) * 2 / full);
+    let t = tone * (1 - fade * Math.pow(1 - th, 1.4));
+    // the edge line: inside a wide part, past `lineSize` from its edge, the tone eases off
+    if (line) { const z = Math.min(1, Math.max(0, (D[i] - 0.5 * lineW) / (3 * lineW))); t *= 1 - line * z * z * (3 - 2 * z); }
+    if (smudge) {
+      const m = 0.65 * noise(x / blot + sx, y / blot + sy) + 0.35 * noise(x / (blot * 0.37) + sy, y / (blot * 0.37) + sx);
+      t *= 1 - smudge * 0.8 * Math.max(0, m - 0.3) / 0.7;
+    }
+    let n = 0.62 * noise(x / tooth + sx + 40, y / tooth + sy + 40) + 0.38 * noise(x / (tooth * 0.5) + sx + 90, y / (tooth * 0.5) + sy + 90);
+    if (streak) {
+      const u = (x * ca + y * sa) / (tooth * 7), q = (-x * sa + y * ca) / (tooth * 0.9);
+      n += streak * (noise(u + sx + 150, q + sy + 150) - n) * 0.75;
+    }
+    // graphite catches on the tooth: a heavy tone fills it nearly solid, a light one only its tops
+    n = Math.min(1, Math.max(0, (n - 0.5) * 1.45 + 0.5));
+    let dep = t * (1 - grain * Math.pow(n, 0.5 + 2.4 * t));
+    if (edge && D[i] < 3 * wear) {
+      const r = noise(x / (tooth * 2.5) + sx + 200, y / (tooth * 2.5) + sy + 200);
+      dep *= Math.min(1, Math.max(0, (D[i] + 0.5 - edge * 2.2 * wear * r) / wear));
+    }
+    out[i * 4 + 3] = a0 * Math.max(0, Math.min(1, dep));
+  }
+  return out;
+}
+
+// Vesper Veil is drawn in graphite: the first Vesper Veil stroke on a design layer gives the layer a Graphite Grain
+// modifier (its own settings, editable in Properties › Effects). Taken off, it stays off: only the first stroke adds it.
+function veilGrainFor(st) {
+  if (!designing() || !st || !st.brush) return;
+  const veil = id => { const b = font.brushes.find(x => x.id === id); return !!b && b.nodes.some(n => n.type === 'thornlace'); };
+  const l = G();
+  const at = l && l.strokes ? l.strokes.indexOf(st) : -1;      // (pieces split off it at its corners come after it)
+  if (at < 0 || !veil(st.brush) || l.strokes.slice(0, at).some(x => veil(x.brush))) return;
+  const stack = stkMake(l);
+  if (!stack.some(s => s.type === 'graphite')) { stack.push(lmodNew('graphite')); fxRev++; }
+}
 
 /* ----- shared ----- */
 // the layer's own axes on the device (unit vectors): x along its width, y along its height, so a turned layer's copies

@@ -547,7 +547,8 @@ function TGEngineFastFactory() {
   const FINE = 0.3;
   const isMeta = b => !!b && Array.isArray(b.nodes) && b.nodes.some(n => n && n.type === 'blobs');
   function run(run0, brush, input, w, seed, probe, ctx) {
-    if (probe || !(w > 0 && w < FINE) || !isMeta(brush)) return run0(brush, input, w, seed, probe, ctx);
+    // Vesper Veil's neighbors and bridge samplers use the glyph's coordinates.
+    if (probe || ctx?.veil || !(w > 0 && w < FINE) || !isMeta(brush)) return run0(brush, input, w, seed, probe, ctx);
     const s = FINE / w, up = v => (typeof v === 'number' ? v * s : v), list = v => (Array.isArray(v) ? v.map(up) : v);
     let c = ctx;
     if (ctx) {
@@ -611,7 +612,7 @@ function TGEngineFastFactory() {
       ['if (!edge && cells.length <= lim) {', 'if (!edge && got <= lim) {'],
     ] },
     carveInk: { known: ['cb8c3dd05e5221ca'], around: true, body: 'return h.fast.carve(carveInk__0, ink, cuts, pixels, crisp, mayEmpty);' },
-    run: { known: ['806349273fff6715'], around: true, body: 'return h.fast.run(run__0, brush, input, w, seed, probe, ctx);' },
+    run: { known: ['806349273fff6715', 'fa370621caa5c61d'], around: true, body: 'return h.fast.run(run__0, brush, input, w, seed, probe, ctx);' },
     linkStrokes: { known: ['c79f6afcb8a41d9'], edits: [
       ['const over = strokes.map(s => {', 'const FA = h.fast, bx = strokes.map(o => FA.boxOf(o.pts));\n  const over = strokes.map((s, si0) => {'],
       ['let near = 0, tot = 0;', 'const apart = 0.25 * (s.w + o.w), few = 0.4 * Math.ceil(n / step) + 1e-6;\n      if (FA.gapOver(bx[si0], bx[oi], apart)) return;\n      let near = 0, tot = 0;'],

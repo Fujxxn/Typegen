@@ -110,7 +110,7 @@ const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...(
 let projectText = embed => serialize(embed);
 function serialize(embed) {
   Locks.lockAll(font);
-  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 42, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 53, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
@@ -494,6 +494,9 @@ function deserialize(str) {
       const b = BR.defaultBrushes().find(x => x.id === 'dotmatrix');
       if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
     }
+    if (!(o.brushVersion >= 43) && !f.brushes.some(b => b.id === 'thornlace')) {
+      f.brushes.push(BR.defaultBrushes().find(b => b.id === 'thornlace'));
+    }
     // the Wildstyle preset (add-only): a project saved without the wildBrush mark gets it once; one saved with the mark but
     // without the brush had it deleted on purpose. (Not keyed by brushVersion: a project saved at 41 before the preset existed would never get it.)
     if (!o.wildBrush) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
@@ -508,6 +511,12 @@ function deserialize(str) {
   f.forksApplied = Locks.cleanApplied(o.forksApplied);
   f.locks = Locks.cleanLocks(o.locks, f.forksApplied);      // (engines/forks.js applied once per key: see Locks.applyForks)
   if (liquidRelock) delete f.locks.liquid;
+  // (53: Vesper Veil redrawn after its reference: a project locked to an earlier draft of it takes the new one, once)
+  if (!(o.brushVersion >= 53)) {
+    const veil = f.brushes.find(b => b.id === 'thornlace');
+    if (veil && veil.name === 'Thorn Lace') veil.name = 'Vesper Veil';
+    if (veil && veil.nodes.some(n => n.type === 'thornlace')) delete f.locks.thornlace;
+  }
   f.unlocked = Locks.cleanUnlocked(o.unlocked);
   for (const k in f.locks) delete f.unlocked[k];     // (a key with a lock is not unlocked)
   f.mode = ['lettering', 'design', '3d'].includes(o.mode) ? o.mode : 'font';

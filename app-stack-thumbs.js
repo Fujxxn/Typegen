@@ -40,6 +40,7 @@ const THUMB_TIPS = {
   warp: 'Pull one part of a shape, like pinching it',
   explode: 'Shattered, scattered or breaking-apart pieces',
   material: 'Gold, chrome, plastic or wood; after a Volume, on its 3D shape',
+  graphite: 'Give a drawing a faded pencil texture with adjustable paper grain',
   growth: 'Thorns, bones or blades growing out of a drawing or letters',
   volume: 'Real 3D extruded shapes, logos and type, turned in space',
   depth3d: 'A photo, a cut-out or a drawing as a full 3D object, turned in space',
@@ -96,7 +97,7 @@ const THUMB_SUBJECT = {
   colorOverlay: 'stroke', gradientOverlay: 'word', patternOverlay: 'heart',
   array: 'star', mirror: 'halfheart', screw: 'leaf', solidify: 'badge', build: 'stroke', remesh: 'heart', subsurf: 'square',
   decimate: 'badge', weld: 'dots', wireframe: 'heart', displace: 'badge', wave: 'flag', simpledeform: 'bar', cast: 'square', warp: 'square', explode: 'star',
-  material: 'star', growth: 'stroke', volume: 'star', depth3d: 'star', adj: 'picture',
+  material: 'star', graphite: 'stroke', growth: 'stroke', volume: 'star', depth3d: 'star', adj: 'picture',
 };
 const THUMB_SAMPLES = new Map();
 function thumbSample(kind = 'star') {

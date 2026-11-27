@@ -3392,6 +3392,16 @@ const NODE_DEFS = {
 
   /* ----- line shapes: path -> shape ----- */
 
+  thornlace: {
+    name: 'Vesper Veil', in: 'path', out: 'shape',
+    hint: 'Graphite thornwork: thin strands that knot into lace masses with oval windows, split round long lenses and throw thorns and sickle blades. Strokes that meet are webbed together. Pair with the Graphite Grain modifier.',
+    //   reach: thorn and blade length   spacing: room between masses   lace: how many windows (and how small)
+    //   clustering: masses in pairs and runs   taper: needle ends   thorns: how many thorns   flow: thorns and blades lean along the stroke
+    params: { reach: num(1, 0.25, 2.5, 0.05), spacing: num(1, 0.5, 2.5, 0.05), lace: num(0.6, 0, 1, 0.05),
+      clustering: num(0.6, 0, 1, 0.05), taper: num(0.6, 0, 1, 0.05), thorns: num(1, 0, 2.5, 0.05),
+      flow: num(0.75, 0, 1, 0.05) },
+    fn: thornLace,
+  },
   pencil: {
     name: 'Hand-cut line', in: 'path', out: 'shape', hint: 'Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, uneven width and slanted, flared ends (a star on points)',
     //   jag:    how few straight runs a curve is cut into (0 = follows the hand)      flare: how much wider the two ends are
@@ -4109,7 +4119,7 @@ const NODE_DEFS = {
 const NODE_MENU = [
   ['Line effects', ['smooth', 'simplify', 'snap', 'jitter', 'wave', 'taper', 'tip', 'thread', 'follow', 'flow', 'profile', 'room', 'bulb', 'swell', 'width', 'pressure', 'contrast', 'offset', 'extend', 'trim', 'dash', 'joinends', 'branches']],
   ['Make points', ['scatter', 'corners', 'ends', 'droplets']],
-  ['Draw the line', ['round', 'worn', 'sharp', 'pencil', 'nib', 'melt', 'blobs', 'spikes', 'circuit', 'iron', 'wing', 'ribs']],
+  ['Draw the line', ['round', 'worn', 'sharp', 'pencil', 'thornlace', 'nib', 'melt', 'blobs', 'spikes', 'circuit', 'iron', 'wing', 'ribs']],
   ['Stamp on points', ['diamond', 'square', 'cross', 'bar', 'arrow']],
   ['Shape effects', ['dots', 'outline', 'compress']],
 ];
@@ -4155,7 +4165,8 @@ function run(brush, input, w, seed, probe, ctx) {
   brush = processed(brush);
   CUR = { deal: (ctx && Number.isFinite(ctx.deal)) ? ctx.deal : seed, join: (ctx && ctx.join) || [false, false], host: (ctx && ctx.host) || [0, 0],
     frac: (ctx && ctx.frac) || null, load: (ctx && ctx.load) || null, room: (ctx && ctx.room) || null, roomW: (ctx && ctx.roomW) || null,
-    budget: (ctx && ctx.budget) || null, webs: (ctx && ctx.webs) || null, traced: !!(ctx && ctx.traced), measured: !!(ctx && ctx.measured), thread: !!(ctx && ctx.thread), kind: (ctx && ctx.kind) || '', cj: (ctx && ctx.cj) || null, routed: !!(ctx && ctx.routed), iron: (ctx && ctx.iron) || null, wing: (ctx && ctx.wing) || null, flip: !!(ctx && ctx.flip), sty: (ctx && ctx.sty) || '', heel: (ctx && ctx.heel) || null, precise: !!(ctx && ctx.precise) };
+    budget: (ctx && ctx.budget) || null, webs: (ctx && ctx.webs) || null, traced: !!(ctx && ctx.traced), measured: !!(ctx && ctx.measured), thread: !!(ctx && ctx.thread), kind: (ctx && ctx.kind) || '', cj: (ctx && ctx.cj) || null, routed: !!(ctx && ctx.routed), iron: (ctx && ctx.iron) || null, wing: (ctx && ctx.wing) || null, flip: !!(ctx && ctx.flip), sty: (ctx && ctx.sty) || '', heel: (ctx && ctx.heel) || null, precise: !!(ctx && ctx.precise),
+    veil: ctx && ctx.veil };
   const memo = new Map(), busy = new Set();
   const ev = id => {
     if (memo.has(id)) return memo.get(id);
@@ -9010,6 +9021,704 @@ function rimContours(rims, out, budget) {
 
 /* ---------------- presets and loading ---------------- */
 
+// Vesper Veil, after references/vesper/vesper-veil-ref.png. The reference is built from thin strands that merge with
+// concave fillets: where strands crowd together they make a dark mass pierced by oval windows (lace), where they part
+// they leave long lens-shaped openings, and thorns and sickle blades leave the masses. So the brush builds a skeleton
+// (spine, lace clusters, braids, thorns, blades, bridges to other strokes), each part a chain of round-capped segments
+// with a radius, and inks one smooth union of all of them (an exponential smooth minimum, contoured by isoLoops).
+// Strokes near each other are in one field, so their meeting places are webbed the same way.
+
+// Lace clusters, one card per mass seen in the reference, dealt along a stroke (Seed library: Vesper Veil › Clusters).
+//   len, width: size of the mass in stroke widths; bias: how much of it lies on one side of the spine (0 even, 1 one side)
+//   holes: window size; weight: strand weight; thorns: how many short thorns on its rim
+//   blades: [where along it 0-1, side (1 its broad side, -1 the other), length, angle off the spine, bend] (degrees)
+const VEIL_CLUSTERS = [
+  ['knot',    2.6, 0.95, 0.30, 0.85, 1.25, 3, [[0.92, 1, 3.6, 24, -36]]],
+  ['comb',    5.6, 0.80, 0.85, 1.00, 1.00, 5, [[0.97, 1, 4.6, 18, -30]]],
+  ['fan',     3.8, 1.35, 0.60, 1.10, 1.00, 6, [[0.12, 1, 2.8, 42, -26], [0.88, 1, 4.2, 26, -40]]],
+  ['sponge',  5.0, 1.25, 0.05, 0.75, 1.10, 4, []],
+  ['spur',    1.9, 0.65, 0.50, 1.00, 1.30, 1, [[0.85, 1, 6.2, 15, -28]]],
+  ['ladder',  6.2, 0.60, 0.00, 1.55, 0.90, 2, [[1.00, -1, 3.2, 20, -30]]],
+  ['claw',    3.0, 0.85, 0.90, 1.00, 1.10, 2, [[0.30, 1, 2.3, 56, -46], [0.62, 1, 2.7, 48, -44], [0.92, 1, 3.1, 40, -40]]],
+  ['lens',    4.6, 1.05, 0.70, 1.65, 0.80, 3, [[0.90, -1, 3.3, 24, -30]]],
+  ['twin',    4.0, 1.00, 0.00, 1.00, 1.00, 4, [[0.92, 1, 3.7, 20, -34], [0.92, -1, 3.0, 22, -30]]],
+  ['crest',   3.2, 1.10, 0.95, 0.90, 1.15, 7, [[0.10, 1, 2.4, 60, -30]]],
+].map(([id, len, width, bias, holes, weight, thorns, blades]) => ({ id, len, width, bias, holes, weight, thorns, blades }));
+
+// one chain of round-capped segments; pts: [x, y, radius]. A chain counts once in the field (its nearest segment), so
+// it stays one even line, never beads where its segments meet.
+function veilChain(out, pts, k) {
+  const segs = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9 && i) continue;
+    segs.push({ ax: a[0], ay: a[1], ra: Math.max(0, a[2]), bx: b[0], by: b[1], rb: Math.max(0, b[2]) });
+  }
+  if (segs.length) out.push({ segs, k });
+}
+
+// A thorn or a blade: leaves (x, y) along h (unit, the way along the spine it leans) turned `ang` degrees towards o (unit,
+// outward), its heading turning by `bend` over its length (negative: hooks back towards the spine), tapering to a point.
+function veilHook(out, x, y, hx, hy, ox, oy, len, ang, bend, r0, k, n) {
+  const pts = [];
+  for (let j = 0; j <= n; j++) {
+    const t = j / n, a = (ang + bend * Math.pow(t, 1.4)) * Math.PI / 180;
+    pts.push([x, y, r0 * Math.pow(1 - t, 1.15)]);
+    const dx = hx * Math.cos(a) + ox * Math.sin(a), dy = hy * Math.cos(a) + oy * Math.sin(a);
+    x += dx * len / n; y += dy * len / n;
+  }
+  veilChain(out, pts, k);
+}
+
+// One lace mass along a spine: a solid lens of webbing on both sides of it (broad on one side), pierced by oval windows,
+// with thorns and sickle blades off its rim. at(s) -> { x, y, dx, dy, scale } (scale: pressure and taper there, 0-1).
+// o: { u, s0, L, side, R (random 0-1 by channel), reach, lace, thorny, flow, clear(x, y, dx, dy, len) -> 0-1, holes: [] }
+// The windows go into o.holes (ellipses { x, y, a, b, c, s }). Returns the spine's swell along it, (s) -> extra radius.
+function veilCluster(out, at, card, o) {
+  const { u, s0, L, side, R, reach, lace, thorny, flow, clear } = o;
+  const hole = card.holes, wt = card.weight;
+  const peak = 0.32 + 0.36 * R(1);
+  const env = t => {
+    const x = t < peak ? t / peak : (1 - t) / (1 - peak);
+    return Math.pow(Math.max(0, Math.sin(clamp(x, 0, 1) * Math.PI / 2)), 0.8);
+  };
+  const broad = 2.1 * card.width * u * (0.5 + 0.5 * card.bias), narrow = 2.1 * card.width * u * (0.5 - 0.5 * card.bias) + 0.25 * u;
+  const half = (t, dir) => (dir > 0 ? broad : narrow) * env(t) * at(s0 + t * L).scale;
+  const world = (s, n) => { const f = at(s); return [f.x - f.dy * n, f.y + f.dx * n]; };
+  // the lens: on each side a chain whose discs reach from the spine to the rim
+  const steps = Math.max(8, Math.ceil(L / (0.4 * u))), rims = { 1: [], '-1': [] };
+  for (const dir of [1, -1]) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, s = s0 + t * L, H = half(t, dir);
+      const [x, y] = world(s, side * dir * H / 2);
+      pts.push([x, y, H / 2]);
+      const [rx, ry] = world(s, side * dir * H);
+      if (H > 0.25 * u) rims[dir].push({ s, x: rx, y: ry, H });
+    }
+    veilChain(out, pts, 0.06 * u);
+  }
+  // the windows, packed largest first; webbing between them never thinner than `web`, the spine never cut
+  const web = u * (0.1 + 0.08 * (1 - lace)) * wt, keep = u * (VEIL_SPINE + 0.035) * wt, mine = [];
+  const tries = Math.round((260 + 400 * lace) * L / (4 * u));
+  const sizes = Array.from({ length: tries }, (_, i) => [i, Math.pow(R(300 + i), 1.6)]).sort((a, b) => b[1] - a[1]);
+  for (const [i, z] of sizes) {
+    const t = 0.06 + 0.88 * R(500 + i), dir = R(700 + i) < broad / (broad + narrow) ? 1 : -1, H = half(t, dir);
+    const a = u * hole * (0.24 + 0.9 * z), b = a * (0.32 + 0.34 * R(900 + i));
+    const n = keep + b + R(1100 + i) * (H - web - 2 * b - keep);
+    if (n + b > H - web || n - b < keep) continue;
+    const tilt = side * dir * (R(1300 + i) - 0.3) * 0.5;
+    const s = s0 + t * L, f = at(s), c = Math.cos(tilt), sn = Math.sin(tilt);
+    const ex = f.dx * c - f.dy * sn, ey = f.dy * c + f.dx * sn;      // the window's long axis
+    const [x, y] = world(s, side * dir * n);
+    const radius = (h, dx, dy) => { const p = (dx * h.ex + dy * h.ey), q = (dx * -h.ey + dy * h.ex), d = Math.hypot(p, q) || 1; return h.a * h.b / Math.hypot(h.b * p / d, h.a * q / d); };
+    const me = { x, y, a, b, ex, ey };
+    if (mine.some(h => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); return d < radius(h, dx, dy) + radius(me, dx, dy) + web; })) continue;
+    mine.push(me);
+  }
+  for (const h of mine) o.holes.push({ x: h.x, y: h.y, a: h.a, b: h.b, c: h.ex, s: h.ey });
+  // scallops: shallow bites out of the rim, so its edge runs in concave webs from thorn to thorn
+  for (const dir of [1, -1]) {
+    const rim = rims[dir];
+    if (rim.length < 4) continue;
+    const bites = Math.round(L / u * 0.08 * R(40 + dir));
+    for (let i = 0; i < bites; i++) {
+      const p = rim[Math.floor((0.1 + 0.8 * R(1500 + i + 50 * dir)) * rim.length)], f = at(p.s);
+      const a = Math.min(p.H * 0.9, u * (0.35 + 0.5 * R(1600 + i + 50 * dir))), b = a * (0.22 + 0.16 * R(1700 + i));
+      const ox = -f.dy * side * dir, oy = f.dx * side * dir;
+      o.holes.push({ x: p.x + ox * b * 0.45, y: p.y + oy * b * 0.45, a, b, c: f.dx, s: f.dy });
+    }
+  }
+  const hookAt = (p, dir, fwd) => {
+    const f = at(p.s), ox = -f.dy * side * dir, oy = f.dx * side * dir;
+    return { x: p.x, y: p.y, hx: f.dx * fwd, hy: f.dy * fwd, ox, oy };
+  };
+  const nThorns = Math.round(card.thorns * thorny * (0.5 + 0.35 * R(2)));
+  for (let i = 0; i < nThorns; i++) {
+    const dir = R(60 + i) < 0.78 ? 1 : -1, rim = rims[dir].length ? rims[dir] : rims[-dir];
+    if (!rim.length) break;
+    const p = rim[Math.floor(R(70 + i) * rim.length)];
+    const fwd = R(80 + i) < 0.25 + 0.5 * (1 - flow) ? -1 : 1, h = hookAt(p, rim === rims[dir] ? dir : -dir, fwd);
+    let len = u * (1.6 + 1.8 * R(90 + i)) * reach;
+    len *= clear(h.x, h.y, h.ox, h.oy, len);
+    if (len < 0.6 * u) continue;
+    veilHook(out, h.x, h.y, h.hx, h.hy, h.ox, h.oy, len, 40 + 34 * R(100 + i), -(35 + 40 * R(110 + i)), u * wt * 0.2, 0.05 * u, 14);
+  }
+  // sickle blades
+  card.blades.forEach(([t, bs, len0, ang, bend], i) => {
+    const rim = rims[bs].length ? rims[bs] : null;
+    if (!rim) return;
+    const p = rim.reduce((a, b) => (Math.abs(b.s - s0 - t * L) < Math.abs(a.s - s0 - t * L) ? b : a));
+    const fwd = t >= 0.5 ? 1 : -1, h = hookAt(p, bs, fwd);
+    let len = u * len0 * reach * (0.8 + 0.4 * R(120 + i)) * (0.6 + 0.4 * at(p.s).scale);
+    len *= clear(h.x, h.y, h.hx * 0.6 + h.ox * 0.8, h.hy * 0.6 + h.oy * 0.8, len);
+    if (len < 0.6 * u) return;
+    veilHook(out, h.x, h.y, h.hx, h.hy, h.ox, h.oy, len, ang * (0.8 + 0.4 * R(130 + i)), bend * (0.7 + 0.6 * R(140 + i)) * (0.6 + 0.4 * flow), u * wt * 0.2, 0.03 * u, 24);
+  });
+  return s => (s < s0 || s > s0 + L ? 0 : 0.05 * u * wt * env((s - s0) / L));
+}
+
+// Ink: the region where the smooth union of `own` reaches past 1, where own parts are about as near as `others` (the
+// neighbouring strokes, drawn by their own strokes; overlapping a little so the two meet without a seam).
+function veilField(own, others, u, out, holes = []) {
+  if (!own.length) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const ch of own) for (const p of ch.segs) {
+    const e = Math.max(p.ra, p.rb) + 6 * ch.k;
+    x0 = Math.min(x0, p.ax - e, p.bx - e); x1 = Math.max(x1, p.ax + e, p.bx + e);
+    y0 = Math.min(y0, p.ay - e, p.by - e); y1 = Math.max(y1, p.ay + e, p.by + e);
+  }
+  let step = 0.045 * u;
+  while (((x1 - x0) / step + 3) * ((y1 - y0) / step + 3) > 1.6e6) step *= 1.2;
+  const W = Math.ceil((x1 - x0) / step) + 3, H = Math.ceil((y1 - y0) / step) + 3, ox = x0 - step, oy = y0 - step;
+  const So = new Float32Array(W * H), St = new Float32Array(W * H);
+  let D = new Float32Array(4096);
+  const add = (ch, S) => {
+    const k = ch.k, far = 4.5 * k, deep = -12 * k;
+    let c0 = W, c1 = -1, r0 = H, r1 = -1;
+    for (const p of ch.segs) {
+      const e = Math.max(p.ra, p.rb) + far;
+      c0 = Math.min(c0, Math.floor((Math.min(p.ax, p.bx) - e - ox) / step)); c1 = Math.max(c1, Math.ceil((Math.max(p.ax, p.bx) + e - ox) / step));
+      r0 = Math.min(r0, Math.floor((Math.min(p.ay, p.by) - e - oy) / step)); r1 = Math.max(r1, Math.ceil((Math.max(p.ay, p.by) + e - oy) / step));
+    }
+    c0 = Math.max(0, c0); r0 = Math.max(0, r0); c1 = Math.min(W - 1, c1); r1 = Math.min(H - 1, r1);
+    if (c0 > c1 || r0 > r1) return;
+    const bw = c1 - c0 + 1, n = bw * (r1 - r0 + 1);
+    if (D.length < n) D = new Float32Array(n * 2);
+    D.fill(far, 0, n);
+    // each segment writes its distance into the cells it can reach; the chain's field is that of the nearest
+    for (const p of ch.segs) {
+      const e = Math.max(p.ra, p.rb) + far;
+      const sc0 = Math.max(c0, Math.floor((Math.min(p.ax, p.bx) - e - ox) / step)), sc1 = Math.min(c1, Math.ceil((Math.max(p.ax, p.bx) + e - ox) / step));
+      const sr0 = Math.max(r0, Math.floor((Math.min(p.ay, p.by) - e - oy) / step)), sr1 = Math.min(r1, Math.ceil((Math.max(p.ay, p.by) + e - oy) / step));
+      const vx = p.bx - p.ax, vy = p.by - p.ay, l2 = vx * vx + vy * vy || 1e-12;
+      for (let r = sr0; r <= sr1; r++) {
+        const py = oy + (r + 0.5) * step - p.ay, row = (r - r0) * bw - c0;
+        for (let c = sc0; c <= sc1; c++) {
+          const px = ox + (c + 0.5) * step - p.ax;
+          let t = (px * vx + py * vy) / l2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const qx = px - vx * t, qy = py - vy * t, d = Math.sqrt(qx * qx + qy * qy) - (p.ra + (p.rb - p.ra) * t);
+          if (d < D[row + c]) D[row + c] = d;
+        }
+      }
+    }
+    for (let r = r0; r <= r1; r++) {
+      const row = (r - r0) * bw - c0, at = r * W;
+      for (let c = c0; c <= c1; c++) {
+        const d = D[row + c];
+        if (d < far) S[at + c] += Math.exp(-(d < deep ? deep : d) / k);
+      }
+    }
+  };
+  for (const ch of own) add(ch, So);
+  for (const ch of others) add(ch, St);
+  // windows: a field of their own (above 1 inside one), soft-edged by kh, taken out of the ink
+  const G = So;
+  for (let i = 0; i < G.length; i++) {
+    const a = So[i], b = St[i];
+    G[i] = b > 0 ? Math.min(a + b, a / (0.6 * b)) : a;
+  }
+  if (holes.length) {
+    const Hh = St.fill(0), kh = 0.025 * u;
+    for (const h of holes) {
+      const e = h.a + 6 * kh, c0 = Math.max(0, Math.floor((h.x - e - ox) / step)), c1 = Math.min(W - 1, Math.ceil((h.x + e - ox) / step));
+      const r0 = Math.max(0, Math.floor((h.y - e - oy) / step)), r1 = Math.min(H - 1, Math.ceil((h.y + e - oy) / step)), m = Math.min(h.a, h.b);
+      for (let r = r0; r <= r1; r++) {
+        const py = oy + (r + 0.5) * step - h.y;
+        for (let c = c0; c <= c1; c++) {
+          const px = ox + (c + 0.5) * step - h.x, p = (px * h.c + py * h.s) / h.a, q = (-px * h.s + py * h.c) / h.b;
+          const d = (Math.sqrt(p * p + q * q) - 1) * m;
+          if (d < 6 * kh) Hh[r * W + c] += Math.exp(-Math.max(d, -12 * kh) / kh);
+        }
+      }
+    }
+    for (let i = 0; i < G.length; i++) if (Hh[i] > 0) G[i] = Math.min(G[i], 1 / Hh[i]);
+  }
+  for (const loop of isoLoops(G, W, H)) {
+    const pts = [];
+    for (const [gx, gy] of loop) {
+      const x = ox + gx * step, y = oy + gy * step, last = pts[pts.length - 1];
+      if (!last || Math.hypot(x - last[0], y - last[1]) > step * 0.45) pts.push([x, y]);
+    }
+    // (crumbs of webbing that windows and scallops cut loose are dropped; small windows stay)
+    const area = pts.length >= 4 ? polyArea(pts) : 0;
+    if (area > 0.1 * u * u || (area < 0 && -area > 6 * step * step)) out.push(smoothLoop(pts));
+  }
+}
+
+// the Seed library's pictures of the cluster cards: each on a short straight spine
+let veilCardLoops = null;
+function veilCards() {
+  if (veilCardLoops) return veilCardLoops;
+  veilCardLoops = VEIL_CLUSTERS.map((card, ci) => {
+    const u = 10, L = card.len * u, total = L + 4 * u, prims = [], contours = [];
+    const at = s => ({ x: s, y: 0, dx: 1, dy: 0, scale: 1 });
+    const holes = [], swell = veilCluster(prims, at, card, { u, s0: 2 * u, L, side: 1, R: ch => rand01(ch, 7 + ci), reach: 1, lace: 0.6, thorny: 1, flow: 0.7, clear: () => 1, holes });
+    const spine = [];
+    for (let s = 0; s <= total; s += 0.25 * u) spine.push([s, 0, 0.085 * u * Math.min(1, s / (1.5 * u), (total - s) / (1.5 * u)) + swell(s)]);
+    veilChain(prims, spine, 0.035 * u);
+    veilField(prims, [], u, contours, holes);
+    return { id: card.id, loops: contours.map(c => ({ p: c.flatMap(e => [e[e.length - 2], -e[e.length - 1]]) })) };
+  });
+  return veilCardLoops;
+}
+
+function veilNear(track, x, y, reach) {
+  const [x0, y0, x1, y1] = track.bounds;
+  if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) return null;
+  let hit = null, best = reach * reach;
+  for (const segment of track.segments) {
+    const { a, b, dx, dy, length, start } = segment;
+    if (x < Math.min(a[0], b[0]) - reach || x > Math.max(a[0], b[0]) + reach ||
+        y < Math.min(a[1], b[1]) - reach || y > Math.max(a[1], b[1]) + reach) continue;
+    const t = clamp(((x-a[0])*dx + (y-a[1])*dy) / length, 0, 1);
+    const px = a[0] + dx*length*t, py = a[1] + dy*length*t;
+    const d2 = (x-px)**2 + (y-py)**2;
+    if (d2 < best) { best = d2; hit = { x: px, y: py, dx, dy, s: start + length*t }; }
+  }
+  if (hit) hit.distance = Math.sqrt(best);
+  return hit;
+}
+
+function veilPathClear(points, neighbors, clearance) {
+  return points.every(([x, y]) => neighbors.every(track => !veilNear(track, x, y, clearance + 0.26*track.w)));
+}
+
+function veilClearance(neighbors, x, y, nx, ny, reach) {
+  let available = 1;
+  // A tine can pass through a fine neighbor between radial samples. Find
+  // the first crossing of its ray and leave a margin before that spine.
+  for (const track of neighbors) {
+    const [x0, y0, x1, y1] = track.bounds;
+    if (x + reach < x0 || x - reach > x1 || y + reach < y0 || y - reach > y1) continue;
+    for (const segment of track.segments) {
+      const cross = nx * segment.dy - ny * segment.dx;
+      if (Math.abs(cross) < 0.04) continue;
+      const ax = segment.a[0] - x, ay = segment.a[1] - y;
+      const along = (ax * ny - ay * nx) / cross;
+      if (along < 0 || along > segment.length) continue;
+      const offset = (ax * segment.dy - ay * segment.dx) / cross;
+      if (offset >= 0 && offset < reach) available = Math.min(available, offset / reach * 0.82);
+    }
+  }
+  for (const fraction of [0.23, 0.45, 0.70, 1]) {
+    const points = [[x + nx*reach*fraction, y + ny*reach*fraction]];
+    if (!veilPathClear(points, neighbors, 0.12*reach)) return Math.min(available, fraction * 0.78);
+  }
+  return available;
+}
+
+function veilCrossings(a, b, width) {
+  const hits = [];
+  for (const p of a.segments) for (const q of b.segments) {
+    if (Math.max(p.a[0], p.b[0]) < Math.min(q.a[0], q.b[0]) ||
+        Math.max(q.a[0], q.b[0]) < Math.min(p.a[0], p.b[0]) ||
+        Math.max(p.a[1], p.b[1]) < Math.min(q.a[1], q.b[1]) ||
+        Math.max(q.a[1], q.b[1]) < Math.min(p.a[1], p.b[1])) continue;
+    const cross = p.dx*q.dy - p.dy*q.dx;
+    if (Math.abs(cross) < 0.47) continue;
+    const x = q.a[0]-p.a[0], y = q.a[1]-p.a[1];
+    const t = (x*q.dy - y*q.dx)/cross, u = (x*p.dy - y*p.dx)/cross;
+    if (t >= 0 && t <= p.length && u >= 0 && u <= q.length)
+      hits.push([p.start + t, q.start + u]);
+  }
+  return hits.sort((left,right) => left[0]-right[0]).filter(([s,t], i) =>
+    !i || s-hits[i-1][0] > 1.8*width || Math.abs(t-hits[i-1][1]) > 1.8*width);
+}
+
+function veilMembrane(p, q, width, sweep, distance, center, clearance) {
+  const nx = (p.y-q.y) / distance, ny = (q.x-p.x) / distance;
+  const startSide = p.dx*nx + p.dy*ny, endSide = q.dx*nx + q.dy*ny;
+  if (Math.min(Math.abs(startSide), Math.abs(endSide)) < 0.4) return null;
+  const start = [p.dx*Math.sign(startSide), p.dy*Math.sign(startSide)];
+  const end = [q.dx*Math.sign(endSide), q.dy*Math.sign(endSide)];
+  const scale = Math.min(width, distance * 0.68);
+  // Taper the two edges into the course of each spine. The wider edge
+  // changes sides at the next bridge and makes the window asymmetric.
+  function surface(t, across) {
+    const a = 1-t, [x,y] = center(t);
+    const blend = 4*t*a;
+    const dx = (a*start[0] + t*end[0])*(1-blend) + nx*blend;
+    const dy = (a*start[1] + t*end[1])*(1-blend) + ny*blend;
+    const leading = 0.24 + 1.45*a**3 + 0.88*t**3;
+    const trailing = 0.20 + 0.83*a**3 + 1.5*t**3;
+    const side = across * sweep > 0 ? leading : trailing;
+    const offset = across * scale * side;
+    return [x + dx*offset, y + dy*offset];
+  }
+  const front = [], back = [], checks = [];
+  for (let i = 0; i <= 36; i++) {
+    const t = i / 36;
+    front.push(surface(t, 1));
+    back.push(surface(t, -1));
+    if (i % 4 === 0 && i > 4 && i < 32) checks.push(front[i], back[i]);
+  }
+  if (!veilPathClear(checks, clearance, scale * 0.10)) return null;
+  const loops = [poly(front.concat(back.reverse()))];
+  if (distance < 2.15*width) return loops;
+  // The perforations are contained in the thicker shoulders. Leave the
+  // belly intact so a fine membrane still connects after antialiasing.
+  for (const [t, offset, rt, across] of [[0.26, 0.24, 0.064, 0.27], [0.75, -0.18, 0.045, 0.22]]) {
+    const pore = [];
+    for (let i = 0; i < 18; i++) {
+      const angle = i * Math.PI / 9;
+      pore.push(surface(t + rt*Math.cos(angle), (offset + across*Math.sin(angle))*sweep));
+    }
+    if (polyArea(pore) > 0) pore.reverse();
+    loops.push(pore.map(([x,y], i) => [i ? 'L' : 'M', x, y]));
+  }
+  return loops;
+}
+
+function veilLayout(entries, links, pierce) {
+  const tracks = [];
+  const perforated = [];
+  for (const { st, index, brush } of entries) {
+    const link = links[index], pts = [];
+    for (let i = 0; i < link.pts.length; i += 2) {
+      const p = [link.pts[i], link.pts[i+1]];
+      if (!pts.length || dist(pts[pts.length-1], p) > 1e-9) pts.push(p);
+    }
+    if (pts.length < 2) continue;
+    // Match the centreline that the stock preset will ink, including its
+    // linked endpoints. Simplification keeps pair queries bounded on long strokes.
+    const smooth = brush.nodes.find(n => n.type === 'smooth');
+    let line = pts;
+    if (smooth && !st.pc && !st.traced && !st.fit) {
+      const previous = CUR;
+      CUR = {};
+      try { line = NODE_DEFS.smooth.fn([{ pts, pr: pts.map(() => 1) }], paramsOf(smooth), st.w)[0].pts; }
+      finally { CUR = previous; }
+    }
+    line = rdp(line, 0.035 * st.w).map(i => line[i]);
+    const segments = [], bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    let total = 0;
+    for (let i = 0; i < line.length; i++) {
+      const a = line[i], b = line[i+1];
+      bounds[0] = Math.min(bounds[0], a[0]); bounds[1] = Math.min(bounds[1], a[1]);
+      bounds[2] = Math.max(bounds[2], a[0]); bounds[3] = Math.max(bounds[3], a[1]);
+      if (!b) break;
+      const length = dist(a,b);
+      if (length > 1e-9) segments.push({ a, b, length, start: total, dx: (b[0]-a[0])/length, dy: (b[1]-a[1])/length });
+      total += length;
+    }
+    if (!segments.length) continue;
+    const info = { anchors: [], neighbors: [], bridges: [], pores: [], index };
+    link.veil = info;
+    tracks.push({ st, index, link, bounds, segments, total, w: Math.min(st.w, total/4), info });
+  }
+  function station(track, s) {
+    s = clamp(s, 0, track.total);
+    const list = track.segments;
+    let lo = 0, hi = list.length;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].start <= s) lo = mid; else hi = mid;
+    }
+    const { a, dx, dy, start } = list[lo];
+    return { x: a[0] + dx*(s-start), y: a[1] + dy*(s-start), dx, dy, s };
+  }
+  function bridge(a, b, p, q, width, sweep, clearance, membrane = false) {
+    const d = Math.hypot(q.x-p.x, q.y-p.y);
+    const dot = p.dx*q.dx + p.dy*q.dy;
+    const h = Math.min(d*0.85, 2.2*width) * sweep, k = dot < 0 ? -h : h;
+    const sample = t => {
+      const z = 1-t, ab = 3*z*z*t, bc = 3*z*t*t;
+      return [
+        (z*z*z+ab)*p.x + ab*p.dx*h + (t*t*t+bc)*q.x - bc*q.dx*k,
+        (z*z*z+ab)*p.y + ab*p.dy*h + (t*t*t+bc)*q.y - bc*q.dy*k,
+        width * (0.15 + 0.39*(1 - 4*t*z)**2),
+      ];
+    };
+    if (d > 0.08 * width) {
+      const inside = [0.26, 0.38, 0.5, 0.62, 0.74].map(sample);
+      const exposed = inside.filter(([x,y]) => !veilNear(a,x,y,0.24*width) && !veilNear(b,x,y,0.24*width));
+      if (!veilPathClear(exposed, clearance, 0.15*width)) return false;
+      const loops = membrane ? veilMembrane(p, q, width, sweep, d, sample, clearance) : null;
+      // One owner per bridge, even when the engine is drawing a subset.
+      b.info.bridges.push({ sample, loops });
+    }
+    a.info.anchors.push(p.s/a.total);
+    b.info.anchors.push(q.s/b.total);
+    return true;
+  }
+  const endpointCandidates = [];
+  for (let i = 0; i < tracks.length; i++) {
+    const a = tracks[i], A = a.bounds;
+    for (let j = i+1; j < tracks.length; j++) {
+      const b = tracks[j], B = b.bounds;
+      const width = Math.sqrt(a.w*b.w), reach = 5.2*width;
+      if (A[2]+reach < B[0] || B[2]+reach < A[0] || A[3]+reach < B[1] || B[3]+reach < A[1] ||
+          a.link.over?.has(b.index) || b.link.over?.has(a.index)) continue;
+      a.info.neighbors.push(b); b.info.neighbors.push(a);
+      const third = tracks.filter(track => track !== a && track !== b);
+      const crossings = veilCrossings(a,b,width).map(([p,q]) => [station(a,p), station(b,q)]);
+      const corridor = [];
+      const count = clamp(Math.ceil(a.total/(0.52*width)), 4, 180);
+      for (let step = 0; step <= count; step++) {
+        const p = station(a, a.total * step/count), q = veilNear(b, p.x, p.y, reach);
+        if (!q) continue;
+        const align = p.dx*q.dx + p.dy*q.dy;
+        if (Math.abs(align) > 0.83 && q.distance > 1.25*width && q.s > 1.2*width && q.s < b.total-1.2*width)
+          corridor.push({ p, q, step });
+      }
+      for (const [p,q] of crossings) {
+        const align = p.dx*q.dx + p.dy*q.dy >= 0 ? 1 : -1;
+        const direction = p.s > a.total/2 ? -1 : 1;
+        bridge(a,b,p,q,width,direction,third);
+        if (pierce && perforated.length < 56 && !perforated.some(k => Math.hypot(k.x-p.x,k.y-p.y) < 2.6*width)) {
+          perforated.push(p);
+          b.info.pores.push({ x: p.x, y: p.y, width, dx: p.dx, dy: p.dy, inward: direction });
+        }
+        const root = station(a, p.s + direction * 2.8*width);
+        const tip = station(b, q.s + direction * align * 2.6*width);
+        if (Math.abs(root.s-p.s) > width && Math.abs(tip.s-q.s) > width)
+          bridge(a,b,root,tip,0.86*width,-direction,third,true);
+      }
+      // Let an endpoint join when it actually aims at the other spine.
+      for (const [from, to] of [[a,b], [b,a]]) {
+        for (const end of [0, 1]) {
+          const p = station(from, end*from.total), q = veilNear(to, p.x, p.y, 1.8*width);
+          if (!q || crossings.some(pair => Math.abs(pair[from === a ? 0 : 1].s - p.s) < 2*width)) continue;
+          const forward = (2*end-1)*((q.x-p.x)*p.dx + (q.y-p.y)*p.dy);
+          const pressure = end ? from.st.pr?.at(-1) : from.st.pr?.[0];
+          const aligned = Math.abs(p.dx*q.dx + p.dy*q.dy) > 0.78;
+          const toEnd = Math.min(q.s, to.total-q.s);
+          // Near-parallel feathered tips should drift apart. Welding a
+          // light tip to the last bit of another stroke leaves a flat cap.
+          if (aligned && toEnd < 1.35*width && pressure != null && pressure < 0.38) continue;
+          if (q.distance > 0.38*width && forward < q.distance*0.58) continue;
+          const score = q.distance / width - 0.2 * forward / width;
+          endpointCandidates.push({ from, end, score, a, b, width,
+            p: from === a ? p : q, q: from === a ? q : p, sweep: (2*end-1) * (from === a ? 1 : -1) });
+        }
+      }
+      // Two spaced links across a sustained side-by-side run enclose an
+      // opening. A fleeting near miss has too little overlap to get a rib.
+      for (let lo = 0; lo < corridor.length;) {
+        let hi = lo;
+        while (hi+1 < corridor.length && corridor[hi+1].step === corridor[hi].step+1) hi++;
+        const count = hi-lo;
+        const left = corridor[lo+Math.round(0.19*count)], right = corridor[lo+Math.round(0.81*count)];
+        lo = hi+1;
+        if (right.p.s-left.p.s > 4.3*width && Math.abs(right.q.s-left.q.s) > 3.2*width) {
+          for (const [hit, sign] of [[left, 1], [right, -1]]) {
+            if (crossings.every(([p]) => Math.abs(p.s-hit.p.s) > 3.5*width))
+              bridge(a,b,hit.p,hit.q,width,sign,third,true);
+          }
+        }
+      }
+    }
+  }
+  // Rank before committing to a host. A gap between two possible hosts
+  // gets one join per end, even when the drawing order changes.
+  endpointCandidates.sort((a, b) => a.score - b.score);
+  const attached = new Set();
+  for (const join of endpointCandidates) {
+    const { from, end, a, b, p, q, width, sweep } = join;
+    const key = 2 * from.index + end;
+    if (attached.has(key)) continue;
+    if (bridge(a,b,p,q,width,sweep,tracks.filter(track => track !== a && track !== b))) attached.add(key);
+  }
+}
+
+// the spine's taper at s (0-1): both ends run to a needle; `taper` lengthens them
+function veilTaper(s, total, u, taper) {
+  const a = Math.min(Math.max(2.2 * u, 0.18 * total), (2.2 + 4 * taper) * u), b = Math.min(Math.max(3.2 * u, 0.26 * total), (3.2 + 7 * taper) * u);
+  return Math.pow(clamp(Math.min(s / a, (total - s) / b), 0, 1), 0.8);
+}
+const VEIL_SPINE = 0.16;      // the spine's radius in stroke widths
+
+// a bridge to another stroke (veilLayout's sample) as a strand: heavy where it lands, fine in the middle
+function veilBridge(out, sample, u) {
+  const pts = [];
+  for (let j = 0; j <= 24; j++) {
+    const t = j / 24, [x, y] = sample(t), m = Math.pow(1 - 4 * t * (1 - t), 2);
+    pts.push([x, y, u * (0.04 + 0.075 * m)]);
+  }
+  veilChain(out, pts, 0.03 * u);
+}
+
+function thornLace(paths, params, w, seed) {
+  const contours = [];
+  const reach = params.reach, lace = clamp(params.lace, 0, 1), thorny = params.thorns, flow = clamp(params.flow, 0, 1);
+  const clustering = clamp(params.clustering, 0, 1), taper = clamp(params.taper, 0, 1);
+  for (const [index, path] of paths.entries()) {
+    if (!path.pts.length) continue;
+    const len = lengths(path.pts), total = len[len.length - 1];
+    if (total <= 1e-9) { contours.push(circleContour(...path.pts[0], w * VEIL_SPINE)); continue; }
+    const u = Math.min(w, total / 4), sd = (seed || 1) + index * 71;
+    const rand = (i, ch) => rand01(i * 17 + ch, sd);
+    const layout = index === 0 ? CUR.veil : null;
+    function at(s) {
+      s = clamp(s, 0, total);
+      let lo = 0, hi = len.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (len[mid] <= s) lo = mid; else hi = mid; }
+      const a = path.pts[lo], b = path.pts[hi], span = len[hi] - len[lo] || 1, t = clamp((s - len[lo]) / span, 0, 1);
+      // direction from a little stretch either side, so a corner of the pen doesn't kink what grows out of it
+      const A = path.pts[Math.max(0, lo - 2)], B = path.pts[Math.min(path.pts.length - 1, hi + 2)];
+      const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1;
+      const pr = path.pr[lo] + (path.pr[hi] - path.pr[lo]) * t;
+      return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dx: dx / d, dy: dy / d, pr,
+        scale: clamp(pr, 0.15, 1.2) * veilTaper(s, total, u, taper) };
+    }
+    const neighbors = layout ? layout.neighbors : [];
+    // how far a thorn or blade can go along (dx, dy) before it meets another stroke (0-1)
+    const clear = (x, y, dx, dy, l) => {
+      if (!neighbors.length) return 1;
+      const d = Math.hypot(dx, dy) || 1;
+      return veilClearance(neighbors, x, y, dx / d, dy / d, l);
+    };
+    const prims = [], swells = [], holes = [];
+    // corridors: where another stroke runs alongside within reach, the gap between the two fills with webbing pierced by
+    // windows (the reference's masses are mostly this). Both strokes find the same runs; the one drawn first builds it.
+    const runs = [];
+    for (const track of neighbors) {
+      let run = null;
+      const flush = () => { if (run && run.list.length * 0.3 * u >= 1.6 * u) runs.push(run); run = null; };
+      for (let s = 0; s <= total; s += 0.3 * u) {
+        const f = at(s), q = veilNear(track, f.x, f.y, 1.5 * Math.sqrt(u * track.w));
+        if (!q || q.distance < 0.3 * u || Math.abs(f.dx * q.dx + f.dy * q.dy) < 0.55 || f.scale < 0.3) { flush(); continue; }
+        if (!run) run = { track, list: [] };
+        run.list.push({ s, f, q });
+      }
+      flush();
+    }
+    for (const { track, list } of runs) {
+      if (track.index < layout.index) continue;
+      // the membrane: one chain down the middle of the gap, as wide as the gap, its ends drawn back into concave webs
+      const n = list.length, win = [], mid = [];
+      list.forEach(({ f, q }, i) => {
+        const e = Math.min(1, Math.min(i, n - 1 - i) * 0.3 * u / (2 * u)), vx = q.x - f.x, vy = q.y - f.y;
+        mid.push([f.x + vx / 2, f.y + vy / 2, q.distance / 2 * Math.sqrt(e)]);
+        if (e > 0.8) win.push({ f, q, vx, vy, d: q.distance });
+      });
+      veilChain(prims, mid, 0.06 * u);
+      // windows between the two, long along the run, packed largest first
+      const web = u * (0.12 + 0.08 * (1 - lace)), mine = [], tries = Math.round((200 + 300 * lace) * win.length * 0.3 / 4);
+      const sizes = Array.from({ length: tries }, (_, i) => [i, Math.pow(rand(i, 400), 1.5)]).sort((a, b) => b[1] - a[1]);
+      for (const [i, z] of sizes) {
+        if (!win.length) break;
+        const w0 = win[Math.floor(rand(i, 401) * win.length)], room = w0.d - 2 * (0.6 * VEIL_SPINE * u + web);
+        if (room < 0.15 * u) continue;
+        const b = Math.min(room * 0.4, u * (0.08 + 0.34 * z)), a = b * (1.3 + 1.6 * rand(i, 402));
+        const c = 0.6 * VEIL_SPINE * u + web + b + rand(i, 403) * (room - 2 * b), k = c / w0.d;
+        const x = w0.f.x + w0.vx * k, y = w0.f.y + w0.vy * k, ex = w0.f.dx, ey = w0.f.dy;
+        const radius = (h, dx, dy) => { const p = dx * h.ex + dy * h.ey, qq = -dx * h.ey + dy * h.ex, d = Math.hypot(p, qq) || 1; return h.a * h.b / Math.hypot(h.b * p / d, h.a * qq / d); };
+        const me = { x, y, a, b, ex, ey };
+        if (mine.some(h => { const dx = x - h.x, dy = y - h.y; return Math.hypot(dx, dy) < radius(h, dx, dy) + radius(me, dx, dy) + web; })) continue;
+        mine.push(me);
+      }
+      for (const h of mine) holes.push({ x: h.x, y: h.y, a: h.a, b: h.b, c: h.ex, s: h.ey });
+    }
+    // clusters: at the places other strokes join this one first, then dealt along the rest
+    const spots = [];
+    const anchors = layout ? layout.anchors.map(t => t * total) : [];
+    for (const s of anchors) if (!spots.some(p => Math.abs(p.mid - s) < 3 * u)) spots.push({ mid: s, joint: true });
+    let s = u * (1.4 + 2.2 * rand(0, 3)), n = 0;
+    while (s < total && n < 200) {
+      const gap = u * (2.6 + 4 * rand(n, 4)) * params.spacing * (1 - 0.55 * clustering * (rand(n, 5) < 0.45 ? 1 : 0));
+      const mid = s + gap * 0.5;
+      if (!spots.some(p => Math.abs(p.mid - mid) < (2.6 + 1.4 * clustering) * u)) spots.push({ mid, joint: false });
+      s += gap + u * (1.2 + 1.8 * rand(n, 6)) * params.spacing;
+      n++;
+    }
+    spots.sort((a, b) => a.mid - b.mid);
+    let deal = 0, lastEnd = -Infinity;
+    const placed = [];
+    for (const spot of spots) {
+      const f = at(spot.mid);
+      if (f.scale < 0.4) continue;
+      const card = VEIL_CLUSTERS[dealSeed(VEIL_CLUSTERS, 'vesper.clusters', deal, null, sd)], i = deal++;
+      const size = (spot.joint ? 0.75 : 1) * (0.75 + 0.5 * rand(i, 7)) * Math.min(1, f.scale + 0.2);
+      const L = Math.min(1.5 * card.len * u * size, total * 0.6);
+      let s0 = clamp(spot.mid - L / 2, 0.6 * u, total - L - 0.8 * u);
+      if (s0 < lastEnd + 0.8 * u) continue;
+      // the broad side: towards a stroke close by (the mass webs into it), else as the seed says
+      let side = rand(i, 8) < 0.5 ? -1 : 1;
+      if (neighbors.length) {
+        const room = sg => [0.3, 0.5, 0.7].reduce((m, t) => { const g = at(s0 + t * L); return Math.min(m, clear(g.x, g.y, -g.dy * sg, g.dx * sg, 3 * u)); }, 1);
+        const a = room(side), b = room(-side);
+        if (Math.abs(a - b) > 0.15) side = a < b ? side : -side;
+      }
+      swells.push(veilCluster(prims, at, card, { u, s0, L, side, R: ch => rand(i, 200 + ch), reach, lace, thorny, flow, clear, holes }));
+      placed.push([s0, s0 + L, side]);
+      lastEnd = s0 + L;
+    }
+    // braids: between masses the spine splits in two and joins again round a long lens of paper
+    for (let i = 0; i + 1 <= placed.length; i++) {
+      const a = i ? placed[i - 1][1] : 1.5 * u, b = placed[i] ? placed[i][0] : total - 2 * u, gap = b - a;
+      if (gap < 4 * u || rand(i, 30) > 0.35 + 0.5 * lace) continue;
+      const b0 = a + gap * (0.12 + 0.1 * rand(i, 31)), b1 = b - gap * (0.12 + 0.1 * rand(i, 32)), run = b1 - b0;
+      const side = rand(i, 33) < 0.5 ? -1 : 1, A = side * u * (0.6 + 0.9 * rand(i, 34)) * Math.min(1, run / (6 * u));
+      const g = at(b0 + run / 2);
+      if (clear(g.x, g.y, -g.dy * side, g.dx * side, Math.abs(A) * 1.6) < 0.7) continue;
+      const pts = [];
+      for (let j = 0; j <= 30; j++) {
+        const t = j / 30, f = at(b0 + t * run), off = A * Math.pow(Math.sin(Math.PI * t), 0.85) * f.scale;
+        pts.push([f.x - f.dy * off, f.y + f.dx * off, u * (0.08 + 0.07 * Math.pow(1 - 4 * t * (1 - t), 2)) * Math.max(0.4, f.scale)]);
+      }
+      veilChain(prims, pts, 0.03 * u);
+      // a rung across the lens now and then, so it opens as two windows
+      if (rand(i, 35) < 0.4 * lace + 0.15) {
+        const t = 0.3 + 0.4 * rand(i, 36), p = pts[Math.round(t * 30)], f = at(b0 + t * run);
+        veilChain(prims, [[f.x, f.y, 0.05 * u], [p[0], p[1], 0.04 * u]], 0.03 * u);
+      }
+      // a thorn off the braid's outside
+      if (rand(i, 37) < 0.6 * thorny) {
+        const t = 0.35 + 0.3 * rand(i, 38), p = pts[Math.round(t * 30)], f = at(b0 + t * run), fwd = rand(i, 39) < 0.7 ? 1 : -1;
+        const l = u * (0.5 + 0.7 * rand(i, 40)) * reach * clear(p[0], p[1], -f.dy * side, f.dx * side, u * reach);
+        if (l > 0.25 * u) veilHook(prims, p[0], p[1], f.dx * fwd, f.dy * fwd, -f.dy * side, f.dx * side, l, 40, -30, 0.1 * u, 0.03 * u, 9);
+      }
+    }
+    // short thorns along the bare spine
+    const bare = Math.floor(total / u * 0.07 * thorny);
+    for (let i = 0; i < bare; i++) {
+      const s = total * (0.08 + 0.84 * rand(i, 50));
+      if (placed.some(([a, b]) => s > a - u && s < b + u)) continue;
+      const f = at(s);
+      if (f.scale < 0.35) continue;
+      const side = rand(i, 51) < 0.5 ? -1 : 1, fwd = rand(i, 52) < 0.25 + 0.5 * (1 - flow) ? -1 : 1;
+      const l = u * (1 + 1.4 * rand(i, 53)) * reach * f.scale * clear(f.x, f.y, -f.dy * side, f.dx * side, 2.4 * u * reach);
+      if (l > 0.4 * u) veilHook(prims, f.x, f.y, f.dx * fwd, f.dy * fwd, -f.dy * side, f.dx * side, l, 34 + 26 * rand(i, 54), -(30 + 30 * rand(i, 55)), 0.15 * u * f.scale + 0.04 * u, 0.045 * u, 12);
+    }
+    // the spine itself, swollen through the masses and where other strokes land
+    const spine = [];
+    for (let i = 0, m = clamp(Math.ceil(total / (0.3 * u)), 8, 3000); i <= m; i++) {
+      const s = total * i / m, f = at(s);
+      let r = u * VEIL_SPINE * f.scale * (1 + 0.22 * noise(s / (3 * u), sd));
+      for (const sw of swells) r += sw(s) * Math.min(1, f.scale + 0.3);
+      for (const a of anchors) r += 0.03 * u * Math.max(0, 1 - Math.abs(s - a) / (1.5 * u));
+      spine.push([f.x, f.y, r]);
+    }
+    veilChain(prims, spine, 0.035 * u);
+    if (layout) for (const { sample } of layout.bridges) veilBridge(prims, sample, u);
+    // the strokes round it, roughly as they draw themselves, so the two are webbed together where they meet
+    const others = [];
+    if (layout) {
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (const ch of prims) for (const p of ch.segs) { bx0 = Math.min(bx0, p.ax, p.bx); bx1 = Math.max(bx1, p.ax, p.bx); by0 = Math.min(by0, p.ay, p.by); by1 = Math.max(by1, p.ay, p.by); }
+      const m = 2 * u;
+      for (const track of neighbors) {
+        const tu = track.w, pts = [];
+        for (const g of track.segments) {
+          if (Math.max(g.a[0], g.b[0]) < bx0 - m || Math.min(g.a[0], g.b[0]) > bx1 + m || Math.max(g.a[1], g.b[1]) < by0 - m || Math.min(g.a[1], g.b[1]) > by1 + m) {
+            if (pts.length > 1) veilChain(others, pts.splice(0), 0.035 * tu);
+            pts.length = 0;
+            continue;
+          }
+          if (!pts.length) pts.push([g.a[0], g.a[1], tu * VEIL_SPINE * veilTaper(g.start, track.total, tu, taper)]);
+          pts.push([g.b[0], g.b[1], tu * VEIL_SPINE * veilTaper(g.start + g.length, track.total, tu, taper)]);
+        }
+        if (pts.length > 1) veilChain(others, pts, 0.035 * tu);
+        for (const { sample } of track.info.bridges) veilBridge(others, sample, tu);
+      }
+    }
+    veilField(prims, others, u, contours, holes);
+  }
+  return { contours, blobs: [], holes: [] };
+}
 const N = (id, type, x, y, params) => ({ id, type, x, y, params: params || {} });
 const L = (from, to) => ({ from, to });
 
@@ -9152,6 +9861,12 @@ function defaultBrushes() {
       nodes: [N('n1', 'stroke', 20, 110), N('n2', 'sharp', 220, 90, { size: 1 }),
         N('n3', 'dots', 430, 30, { spacing: 0.25, dot: 1.5, fade: 0.35, reach: 0, min: 0.15, vary: 0, grid: 'square', angle: 45, shape: 'round', sweep: 0, toward: 0 }),
         N('n4', 'output', 650, 110)],
+      links: [L('n1', 'n2'), L('n2', 'n3'), L('n3', 'n4')],
+    },
+    {
+      id: 'thornlace', name: 'Vesper Veil',
+      nodes: [N('n1', 'stroke', 20, 80), N('n2', 'smooth', 220, 80, { amount: 0.55 }),
+        N('n3', 'thornlace', 420, 80), N('n4', 'output', 640, 80)],
       links: [L('n1', 'n2'), L('n2', 'n3'), L('n3', 'n4')],
     },
   ];
@@ -9340,6 +10055,15 @@ function drawGlyph(input) {
   let real = strokes.filter(st => !extra(st));
   let links = real.some(st => st.brush) ? linkStrokes(real) : [];
   if (input.links) real.forEach((st, i) => { const o = input.links[strokes.indexOf(st)]; if (o && links[i]) links[i] = { pts: links[i].pts, pr: links[i].pr, ...o }; });      // forced links (a demo shows a join on a lone stroke)
+  const veilBrushes = new Map(brushes.filter(b => b.nodes.some(n => n.type === 'thornlace')).map(b => [b.id, b]));
+  if (veilBrushes.size) {
+    const veils = [];
+    real.forEach((st, index) => {
+      const brush = veilBrushes.get(st.brush);
+      if (brush && st.w > 0 && st.pts.length >= 4) veils.push({ st, index, brush });
+    });
+    if (veils.length > 1 && veils.some(({ st }) => mine(st))) veilLayout(veils, links, veils.length === strokes.length);
+  }
   // Cyber sigil styles: the drawn strokes are linked and grow their pieces; the pieces are linked onto them. A grown
   // piece never changes a drawn stroke's link, so the drawn links above stand as they are.
   const drawn = real, sg = links.length ? sigilKids(real, links) : SIGIL_NONE, grown = sg.grown;
@@ -9493,6 +10217,8 @@ const SEED_LIBS = (() => {
   const L = (brush, style, id, title, draw, use, deal, get, about, extra) => ({ brush, style, id, title, draw, use, deal, get, about, ...(extra || {}) });
   const wingOpt = k => () => ((NODE_DEFS.wing && NODE_DEFS.wing.params[k] && NODE_DEFS.wing.params[k].options) || []).map(id => ({ id }));
   return [
+    L('Vesper Veil', 'Reference', 'vesper.clusters', 'Clusters', 'mass', 'dealt', 'vesper.clusters', () => veilCards(),
+      'Lace masses from the reference: knot, comb, fan, sponge, spur, ladder, claw, lens, twin, crest. Dealt along each stroke, first where other strokes join it.'),
     L('Outline sketch', 'F-055 reference', 'outline.holes', 'Holes', 'poly', 'dealt', 'outline.holes', () => O().holes || [], 'Holes cut into the ink mass'),
     L('Outline sketch', 'F-055 reference', 'outline.clusters', 'Hole clusters', 'multi', 'dealt', 'outline.clusters', () => O().clusters || [], 'Groups of holes taken together (a pair, a fan of three)'),
     L('Outline sketch', 'F-055 reference', 'outline.ends', 'Stroke ends', 'end', 'dealt', 'outline.ends', () => O().ends || [], 'Left / right edges every 0.1 bar widths from the tip; a stroke takes one it is long enough for'),

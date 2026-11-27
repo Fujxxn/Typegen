@@ -20,8 +20,8 @@
   ];
   const plain = (w, extra) => letterA(undefined, w, extra).map(s => { delete s.brush; return s; });
   // brushes of the default set, one 3-stroke letter each (width suits the brush)
-  const DEFAULT_IDS = ['liquid', 'cybersigil', 'signscript', 'sigil', 'ironwork', 'wingblade', 'outlinesketch', 'ribcage', 'pencil', 'dotmatrix'];
-  const BW = { liquid: 1.2, cybersigil: 0.6, signscript: 0.5, sigil: 0.3, ironwork: 0.5, wingblade: 1.0, outlinesketch: 0.8, ribcage: 1.0, pencil: 0.3, dotmatrix: 1.0 };
+  const DEFAULT_IDS = ['liquid', 'cybersigil', 'signscript', 'sigil', 'ironwork', 'wingblade', 'outlinesketch', 'ribcage', 'pencil', 'dotmatrix', 'thornlace'];
+  const BW = { liquid: 1.2, cybersigil: 0.6, signscript: 0.5, sigil: 0.3, ironwork: 0.5, wingblade: 1.0, outlinesketch: 0.8, ribcage: 1.0, pencil: 0.3, dotmatrix: 1.0, thornlace: 0.4 };
   const cases = [];
   // plain strokes with no brush (round / flat nib), so the non-brush path is covered too
   cases.push({ id: 'nobrush-round', strokes: plain(1.2) });
