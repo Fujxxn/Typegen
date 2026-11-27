@@ -19,11 +19,12 @@ const OUT = path.join(ROOT, 'passes', 'vesper-veil');
   await sleep(1500);
   for (let i = 0; i < 100; i++) { await sleep(200); try { if (await page.eval('!!window.typegen && font.mode === "design"')) break; } catch (e) { /* loading */ } }
   const t0 = Date.now();
-  const url64 = await page.eval(`(() => { const b = font.design.boards[0];
+  let url64 = null;
+  for (let k = 0; k < 4 && !url64; k++) { try { url64 = await page.eval(`(() => { const b = font.design.boards[0];
     const o = document.createElement('canvas'); o.width = Math.round(b.w * 30); o.height = Math.round(b.h * 30);
     const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height);
     g.setTransform(30, 0, 0, 30, -b.x * 30, -b.y * 30); drawDesignLayers(g, true);
-    return o.toDataURL('image/png') + '|' + JSON.stringify(designBox()) + '|' + o.width + 'x' + o.height; })()`);
+    return o.toDataURL('image/png') + '|' + JSON.stringify(designBox()) + '|' + o.width + 'x' + o.height; })()`); } catch (e) { if (k === 3) throw e; await sleep(1500); } }      // (the page may still be booting)
   const [data, box, size] = url64.split('|');
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, name + '.png');

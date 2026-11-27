@@ -405,7 +405,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `backspace` | app-volgizmo.js:192 | `if (k === 'backspace') { VG.typed = VG.typed.slice(0, -1); return vgApply(null, e); }` |
 | `g` | app-volgizmo.js:198 | `if (k === 'g' && !(isBox(t.l) && Number.isFinite(+t.l.x) && Number.isFinite(+t.l.y))) return; // (a drawing l…` |
 | `r` | app-volgizmo.js:200 | `vgStart(k === 'r' ? 'rotate' : 'move', t, k === 'r' ? 2 : -1, vgPtr, false);` |
-| `Escape` | app-layermods.js:490 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
+| `Escape` | app-layermods.js:516 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
 | `F11` | app-essentials.js:370 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
 | `s` | app-essentials.js:374 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
 | `s` | app-essentials.js:375 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |

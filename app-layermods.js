@@ -37,7 +37,7 @@ const LMOD = {
     clean: (v = {}) => {
       const d = GRAPHITE_LOOKS.reference, n = (k, lo, hi) => lmN(v?.[k], d[k], lo, hi);
       return { look: GRAPHITE_LOOKS[v?.look] || v?.look === 'custom' ? v.look : 'reference',
-        tone: n('tone', 0, 1), fade: n('fade', 0, 1), weight: n('weight', 0.5, 60), line: n('line', 0, 1), lineSize: n('lineSize', 0.3, 20), grain: n('grain', 0, 1), size: n('size', 0.3, 12),
+        tone: n('tone', 0, 1), fade: n('fade', 0, 1), weight: n('weight', 0.5, 60), line: n('line', 0, 1), lineSize: n('lineSize', 0.3, 20), vein: n('vein', 0, 1), veinSize: n('veinSize', 1, 60), grain: n('grain', 0, 1), size: n('size', 0.3, 12),
         smudge: n('smudge', 0, 1), smudgeSize: n('smudgeSize', 4, 400), streak: n('streak', 0, 1), angle: n('angle', -90, 90),
         edge: n('edge', 0, 1), seed: Math.round(lmN(v?.seed, 23, 0, 9999)) };
     },
@@ -58,6 +58,8 @@ const LMOD = {
         row('size', 'Weight: how thick the ink must be to carry the full tone', 'weight', 0.5, 60, 0.5, px),
         row('stroke', 'Edge line: wide parts drawn darker along their edges, lighter inside', 'line', 0, 1, 0.01, pct),
         row('size', 'Edge line width', 'lineSize', 0.3, 20, 0.1, px),
+        row('stroke', 'Veins: dark strands drawn down the middle of wide parts, the webbing between them paler', 'vein', 0, 1, 0.01, pct),
+        row('size', 'Vein spacing: how wide a part must be to split into veins', 'veinSize', 1, 60, 0.5, px),
         row('stipple', 'Grain: how much paper shows through the graphite', 'grain', 0, 1, 0.01, pct),
         row('size', 'Grain size: the paper tooth', 'size', 0.3, 12, 0.1, px),
         row('stipple', 'Smudge: uneven, rubbed patches of tone', 'smudge', 0, 1, 0.01, pct),
@@ -75,11 +77,11 @@ const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
 
 // Graphite Grain's ready-made looks (the first is the default: matched to references/vesper/vesper-veil-ref.png)
 const GRAPHITE_LOOKS = {
-  reference: { name: 'Graphite study', tone: 0.98, fade: 0.55, weight: 6, line: 0.3, lineSize: 3, grain: 0.55, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
-  soft: { name: 'Soft 2B', line: 0.2, lineSize: 3, tone: 0.97, fade: 0.42, weight: 5, grain: 0.42, size: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, angle: -38, edge: 0.25 },
-  hard: { name: 'Hard H', line: 0.55, lineSize: 1.5, tone: 0.72, fade: 0.72, weight: 9, grain: 0.75, size: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, angle: -30, edge: 0.5 },
-  charcoal: { name: 'Charcoal', line: 0.1, lineSize: 3, tone: 1, fade: 0.3, weight: 4, grain: 0.8, size: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, angle: -45, edge: 0.7 },
-  faint: { name: 'Faint sketch', line: 0.5, lineSize: 1.5, tone: 0.6, fade: 0.8, weight: 10, grain: 0.7, size: 1, smudge: 0.3, smudgeSize: 50, streak: 0.4, angle: -35, edge: 0.55 },
+  reference: { name: 'Graphite study', tone: 1, fade: 0.5, weight: 6, line: 0.4, lineSize: 3, vein: 0.85, veinSize: 6, grain: 0.42, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
+  soft: { name: 'Soft 2B', vein: 0.3, veinSize: 7, line: 0.2, lineSize: 3, tone: 0.97, fade: 0.42, weight: 5, grain: 0.42, size: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, angle: -38, edge: 0.25 },
+  hard: { name: 'Hard H', vein: 0.5, veinSize: 4, line: 0.55, lineSize: 1.5, tone: 0.72, fade: 0.72, weight: 9, grain: 0.75, size: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, angle: -30, edge: 0.5 },
+  charcoal: { name: 'Charcoal', vein: 0.15, veinSize: 8, line: 0.1, lineSize: 3, tone: 1, fade: 0.3, weight: 4, grain: 0.8, size: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, angle: -45, edge: 0.7 },
+  faint: { name: 'Faint sketch', vein: 0.5, veinSize: 5, line: 0.5, lineSize: 1.5, tone: 0.6, fade: 0.8, weight: 10, grain: 0.7, size: 1, smudge: 0.3, smudgeSize: 50, streak: 0.4, angle: -35, edge: 0.55 },
 };
 
 // Graphite on paper, on the alpha only (colour and the layer underneath stay as they are):
@@ -132,6 +134,24 @@ function lmGraphite(data, w, h, v, scale) {
     M2[i] = m;
   }
   const lineW = Math.max(0.5, v.lineSize * s), line = v.line;
+  // veins: where the inside distance stands above its neighbourhood's mean, the ink's centre lines (round its windows they
+  // make a web of strands, as the reference's masses read); the mean is a box over vein spacing (an integral image)
+  const vein = v.vein, VR = Math.max(1, Math.round(v.veinSize * s)), V = vein ? new Float32Array(N) : null;
+  if (vein) {
+    const I = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += D[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+    for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+      if (D[i] < 1.5) continue;
+      const x0 = Math.max(0, x - VR), x1 = Math.min(w, x + VR + 1), y0 = Math.max(0, y - VR), y1 = Math.min(h, y + VR + 1);
+      const mean = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const r = (D[i] - mean) / VR, z = Math.min(1, Math.max(0, (r - 0.12) / 0.25));      // (a ridge stands about VR / 2 above)
+      V[i] = z * z * (3 - 2 * z);
+    }
+    // a vein is a band, not a hairline: spread over half the spacing (box blur, two passes) and lifted back to full
+    const B = Math.max(1, Math.round(VR / 2)), T2 = new Float32Array(N);
+    for (let y = 0; y < h; y++) { let acc = 0; for (let x = -B; x < w; x++) { if (x + B < w) acc += V[y * w + x + B]; if (x - B - 1 >= 0) acc -= V[y * w + x - B - 1]; if (x >= 0) T2[y * w + x] = acc / (2 * B + 1); } }
+    for (let x = 0; x < w; x++) { let acc = 0; for (let y = -B; y < h; y++) { if (y + B < h) acc += T2[(y + B) * w + x]; if (y - B - 1 >= 0) acc -= T2[(y - B - 1) * w + x]; if (y >= 0) V[y * w + x] = Math.min(1, 2.6 * acc / (2 * B + 1)); } }
+  }
   const tooth = Math.max(0.35, v.size * s), blot = Math.max(2, v.smudgeSize * s);
   const sx = (v.seed * 37) % 256, sy = (v.seed * 91) % 256, ang = v.angle * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
 const fade = v.fade, tone = v.tone, grain = v.grain, smudge = v.smudge, streak = v.streak, edge = v.edge, wear = 1.6 * s;
@@ -142,7 +162,13 @@ const fade = v.fade, tone = v.tone, grain = v.grain, smudge = v.smudge, streak =
     const th = Math.min(1, (M2[i] + 0.5) * 2 / full);
     let t = tone * (1 - fade * Math.pow(1 - th, 1.4));
     // the edge line: inside a wide part, past `lineSize` from its edge, the tone eases off
-    if (line) { const z = Math.min(1, Math.max(0, (D[i] - 0.5 * lineW) / (3 * lineW))); t *= 1 - line * z * z * (3 - 2 * z); }
+    if (line || vein) {
+      // inside a wide part the tone eases off past `lineSize` from the edge (and further with veins: the webbing is pale)...
+      const z = Math.min(1, Math.max(0, (D[i] - 0.5 * lineW) / (3 * lineW))), zz = z * z * (3 - 2 * z);
+      const pale = Math.min(0.85, line + 0.45 * vein) * zz;
+      // ...except along its veins, which stay dark
+      t *= 1 - pale * (vein ? 1 - vein * V[i] : 1);
+    }
     if (smudge) {
       const m = 0.65 * noise(x / blot + sx, y / blot + sy) + 0.35 * noise(x / (blot * 0.37) + sy, y / (blot * 0.37) + sx);
       t *= 1 - smudge * 0.8 * Math.max(0, m - 0.3) / 0.7;
