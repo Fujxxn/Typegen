@@ -18,7 +18,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
 | `seedlib.js` | 510 | [seedlib.md](seedlib.md) | Seed library Every design saved from a reference, by brush and style, as thumbnails. The list is the engine's own seed registry (BR.SEED_LI… |
 | `helpers.js` | 67 | [helpers.md](helpers.md) | Typegen geometry helpers, shared by app.js and the brush engine (brushes.js). A factory like brushes.js, so its whole source (TGHelpers.toS… |
-| `brushes.js` | 10257 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
+| `brushes.js` | 10232 | [brushes.md](brushes.md) | Typegen brush engine A brush is a node graph, and every small effect is its own node. Data flows left to right: |
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
 | `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
@@ -212,11 +212,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 8234–9021  outline: all the rim ink in a letter, joined, drawn as its edge only  _(788 lines)_
   - 8239–8385  outline: rim raster, noise, hole shapes *(map landmark)*  _(147 lines)_
   - 8386–9021  outline: rimContours, the whole outline drawing (one big function: see its inner list) *(map landmark)*  _(636 lines)_
-- 9022–10257  presets and loading  _(1236 lines)_
-  - 9725–9899  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(175 lines)_
-  - 9900–10007  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
-  - 10008–10213  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(206 lines)_
-  - 10214–10257  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(44 lines)_
+- 9022–10232  presets and loading  _(1211 lines)_
+  - 9700–9874  presets: defaultBrushes, blankBrush, sanitizeBrush *(map landmark)*  _(175 lines)_
+  - 9875–9982  engine plug: node wrappers, ENGINE_API, hit tests, ironPlansOf *(map landmark)*  _(108 lines)_
+  - 9983–10188  drawGlyph: the entry point that draws one glyph *(map landmark)*  _(206 lines)_
+  - 10189–10232  seed registry (SEED_LIBS) and the engine's exports *(map landmark)*  _(44 lines)_
 
 ### geonodes.js
 
