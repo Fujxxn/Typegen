@@ -426,15 +426,15 @@ function drawSnapLabels(list) {
 /* ---------------- menus ---------------- */
 function guideMenuItems() {
   return [
-    { label: 'Show guides', kbd: 'Ctrl ;', checked: ui.showGuides !== false, run: () => setDesignUI({ showGuides: ui.showGuides === false }) },
-    { label: 'Lock guides', kbd: 'Ctrl Alt ;', checked: !!ui.lockGuides, run: () => setDesignUI({ lockGuides: !ui.lockGuides }) },
-    { label: 'Snap', kbd: 'Ctrl Shift ;', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
-    { label: 'Snap to grid', checked: !!ui.snapGrid, disabled: !ui.showGrid || ui.snap === false, run: () => setDesignUI({ snapGrid: !ui.snapGrid }) },
-    ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
-    { label: 'Snap labels', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
-    { label: 'New guide…', run: () => promptGuide(null) },
-    { label: 'Layout grid…', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
-    { label: 'Clear guides', disabled: !guideList().length, run: clearGuides },
+    { label: 'Show guides', fold: 'Guides', head: true, kbd: 'Ctrl ;', checked: ui.showGuides !== false, run: () => setDesignUI({ showGuides: ui.showGuides === false }) },
+    { label: 'Lock guides', fold: 'Guides', kbd: 'Ctrl Alt ;', checked: !!ui.lockGuides, run: () => setDesignUI({ lockGuides: !ui.lockGuides }) },
+    { label: 'Snap', fold: 'Snap', head: true, kbd: 'Ctrl Shift ;', checked: ui.snap !== false, run: () => { setDesignUI({ snap: ui.snap === false }); renderLayers(); } },
+    { label: 'Snap to grid', fold: 'Snap', checked: !!ui.snapGrid, disabled: !ui.showGrid || ui.snap === false, run: () => setDesignUI({ snapGrid: !ui.snapGrid }) },
+    ...SNAP_KINDS.map(([k, name]) => ({ label: 'Snap to ' + name.toLowerCase(), fold: 'Snap', checked: ui.snap !== false && ui.snapTo[k], disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, [k]: !ui.snapTo[k] } }) })),
+    { label: 'Snap labels', fold: 'Snap', checked: ui.snapTo.labels !== false, disabled: ui.snap === false, run: () => setDesignUI({ snapTo: { ...ui.snapTo, labels: !ui.snapTo.labels } }) },
+    { label: 'New guide…', fold: 'Guides', run: () => promptGuide(null) },
+    { label: 'Layout grid…', fold: 'Guides', disabled: !(font.design.boards || []).length, run: () => openLayoutDlg() },
+    { label: 'Clear guides', fold: 'Guides', disabled: !guideList().length, run: clearGuides },
   ];
 }
 // keys: Ctrl ; guides on / off, Ctrl Alt ; lock them, Ctrl Shift ; snapping. true: the key was taken

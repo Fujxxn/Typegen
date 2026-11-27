@@ -779,23 +779,23 @@ function mtDraw() {
 function layerMenuItems(short) {
   if (!designing()) return [];
   const g = currentGroup(), ls = selLayers(), l = currentLayer(), n = ls.length, many = n > 1 || !!g, o = lmTarget(), m = o && o.userMask, ing = g || groupById(l.group);
-  const sub = items => ev => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); };
+  const sub = items => Object.assign(ev => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); }, { items });
   const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && layerIndex(ls[0].id) > 0;
   return [
-    !short && { label: 'New layer', kbd: 'Ctrl Shift N', run: addInkLayer },
-    !short && { label: 'New adjustment layer', more: true, run: sub(adjustMenuItems()) },
+    !short && { label: 'New layer', fold: 'New', kbd: 'Ctrl Shift N', run: addInkLayer },
+    !short && { label: 'New adjustment layer', fold: 'New', more: true, run: sub(adjustMenuItems()) },
     { label: g ? 'Duplicate group' : many ? `Duplicate ${n} layers` : 'Duplicate layer', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
     { label: g ? 'Delete group and its layers' : many ? `Delete ${n} layers` : 'Delete layer', kbd: 'Del', danger: short, run: () => deleteLayer(l.id) },
     'sep',
     { label: 'Group layers', kbd: 'Ctrl G', run: groupSelected },
     { label: 'Ungroup layers', kbd: 'Ctrl Shift G', disabled: !ing, run: ungroupSelected },
     !short && { label: 'Select all layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
-    { label: hidden ? 'Show' : 'Hide', kbd: 'Ctrl ,', run: hideSel },
-    { label: locked ? 'Unlock' : 'Lock', kbd: 'Ctrl /', run: lockSel },
-    { label: 'Lock transparent pixels', kbd: '/', checked: ls.every(x => x.lockAlpha), run: alphaLockSel },
+    { label: hidden ? 'Show' : 'Hide', inline: 'Layer', kbd: 'Ctrl ,', run: hideSel },
+    { label: locked ? 'Unlock' : 'Lock', inline: 'Layer', kbd: 'Ctrl /', run: lockSel },
+    { label: 'Lock transparent pixels', inline: 'Layer', short: 'Alpha lock', kbd: '/', checked: ls.every(x => x.lockAlpha), run: alphaLockSel },
     'sep',
-    !m && { label: 'Add layer mask: reveal all', run: () => lmAdd(o, 'reveal') },
-    !m && { label: 'Add layer mask: hide all', run: () => lmAdd(o, 'hide') },
+    !m && { label: 'Add layer mask: reveal all', fold: 'Add layer mask', run: () => lmAdd(o, 'reveal') },
+    !m && { label: 'Add layer mask: hide all', fold: 'Add layer mask', run: () => lmAdd(o, 'hide') },
     m && { label: 'Layer mask', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => lmMenu(o, x, y), 0); } },
     { label: ls.every(x => x.clip) ? 'Release clipping mask' : 'Create clipping mask', kbd: 'Ctrl Alt G', disabled: !clipOk, run: clipSel },
     'sep',
@@ -804,9 +804,9 @@ function layerMenuItems(short) {
     { label: 'Distribute', more: true, disabled: selUnits().length < 3, run: sub([{ label: 'Spacing across', run: () => distributeSel('x', true) }, { label: 'Spacing down', run: () => distributeSel('y', true) }, { label: 'Centres across', run: () => distributeSel('x') }, { label: 'Centres down', run: () => distributeSel('y') }]) },
     many && { label: 'Free transform', kbd: 'Ctrl T', run: mtStart },
     'sep',
-    { label: g ? 'Merge group' : many ? 'Merge layers' : 'Merge down', kbd: many ? 'Ctrl E' : undefined, run: () => mergeSelected() },
-    !short && { label: 'Merge visible', kbd: 'Ctrl Shift E', run: () => mergeVisible() },
-    !short && { label: 'Stamp visible', kbd: 'Ctrl Alt Shift E', run: () => stampVisible() },
+    { label: g ? 'Merge group' : many ? 'Merge layers' : 'Merge down', inline: 'Merge', short: g ? 'Group' : many ? 'Selected' : 'Down', kbd: many ? 'Ctrl E' : undefined, run: () => mergeSelected() },
+    !short && { label: 'Merge visible', inline: 'Merge', short: 'Visible', kbd: 'Ctrl Shift E', run: () => mergeVisible() },
+    !short && { label: 'Stamp visible', inline: 'Merge', short: 'Stamp', kbd: 'Ctrl Alt Shift E', run: () => stampVisible() },
     rasterRow(),                        // (Photoshop's Rasterize submenu: app-raster.js)
     many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },
   ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));

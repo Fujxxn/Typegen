@@ -1149,7 +1149,7 @@ function designMenu(e) {
     'sep', ...guideMenuItems(),
   ], e.clientX, e.clientY);
   const empty = designEmpty(), at = gpos(e), l = mediaAt(at), ink = designInk(), bd = typeof boardAt === 'function' ? (boardLabelAt(at) || (l ? null : boardAt(at))) : null;
-  const x = e.clientX, y = e.clientY, sub = items => () => openPop(items.filter(Boolean), x, y);
+  const x = e.clientX, y = e.clientY, sub = items => Object.assign(() => openPop(items.filter(Boolean), x, y), { items });
   const pick = () => { setTool('move'); selectLayer(l.id); };
   const flip = k => () => { checkpoint(); if (l[k]) delete l[k]; else l[k] = true; draw(); scheduleSave(); };
   const boxOk = l && isBox(l) && !l.locked;

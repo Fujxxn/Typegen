@@ -334,9 +334,9 @@ function f3dSetLook(k) {
   else f3dChanged(false);
 }
 const f3dShadingItems = () => [
-  { label: 'Wireframe', kbd: 'Shift Z', checked: f3dLook() === 'wire', run: () => f3dSetLook('wire') },
-  { label: 'Solid', checked: f3dLook() === 'solid', run: () => f3dSetLook('solid') },
-  { label: 'Material Preview', hint: 'Materials in a studio: metal mirrors it, glass is see-through, plastic shines at its edges', checked: f3dLook() === 'material', run: () => f3dSetLook('material') },
+  { label: 'Wireframe', inline: 'Shading', short: 'Wire', kbd: 'Shift Z', checked: f3dLook() === 'wire', run: () => f3dSetLook('wire') },
+  { label: 'Solid', inline: 'Shading', checked: f3dLook() === 'solid', run: () => f3dSetLook('solid') },
+  { label: 'Material Preview', inline: 'Shading', short: 'Material', hint: 'Materials in a studio: metal mirrors it, glass is see-through, plastic shines at its edges', checked: f3dLook() === 'material', run: () => f3dSetLook('material') },
 ];
 function f3dSetSmooth(on) {
   if (!f3dSelObjs().length) return f3dHint();
@@ -347,13 +347,13 @@ function f3dSetSmooth(on) {
 function f3dMenuMore() {
   const has = f3dSelObjs().length > 0;
   return [
-    { label: 'Shade Smooth', disabled: !has, run: () => f3dSetSmooth(true) },
-    { label: 'Shade Flat', disabled: !has, run: () => f3dSetSmooth(false) },
+    { label: 'Shade Smooth', inline: 'Shade', short: 'Smooth', disabled: !has, run: () => f3dSetSmooth(true) },
+    { label: 'Shade Flat', inline: 'Shade', short: 'Flat', disabled: !has, run: () => f3dSetSmooth(false) },
     'sep',
-    { label: 'Copy', kbd: 'Ctrl C', disabled: !has, run: () => f3dKeyMore({ key: 'c', ctrlKey: true }) },
-    { label: 'Paste', kbd: 'Ctrl V', disabled: !f3dClip, run: f3dPaste },
-    { label: 'Hide', kbd: 'H', disabled: !has, run: () => f3dHide(true) },
-    { label: 'Show hidden', kbd: 'Alt H', run: f3dReveal },
+    { label: 'Copy', inline: 'Edit', kbd: 'Ctrl C', disabled: !has, run: () => f3dKeyMore({ key: 'c', ctrlKey: true }) },
+    { label: 'Paste', inline: 'Edit', kbd: 'Ctrl V', disabled: !f3dClip, run: f3dPaste },
+    { label: 'Hide', inline: 'Visibility', kbd: 'H', disabled: !has, run: () => f3dHide(true) },
+    { label: 'Show hidden', inline: 'Visibility', short: 'Show all', kbd: 'Alt H', run: f3dReveal },
     'sep',
     { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
   ];

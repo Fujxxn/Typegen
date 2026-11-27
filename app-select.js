@@ -1098,13 +1098,13 @@ function pselBar() {
 /* ---------------- menus and keys ---------------- */
 function selectMenuItems() {
   if (!designing()) return [];
-  const s = pselNow(), at = () => cmdAt, sub = items => () => { const [x, y] = at(); setTimeout(() => openPop(items, x, y, false, 'selSub'), 0); }, ch = font.design.channels || [];
+  const s = pselNow(), at = () => cmdAt, sub = items => Object.assign(() => { const [x, y] = at(); setTimeout(() => openPop(items, x, y, false, 'selSub'), 0); }, { items }), ch = font.design.channels || [];
   return [
-    { label: 'All', kbd: 'Ctrl A', run: pselAll },
-    { label: 'Deselect', kbd: 'Ctrl D', disabled: !s, run: pselNone },
-    { label: 'Reselect', kbd: 'Ctrl Shift D', disabled: !!s || !PSEL.has(pselLast), run: pselAgain },
-    { label: 'Inverse', kbd: 'Ctrl Shift I', run: pselInverse },
-    { label: 'All layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
+    { label: 'All', inline: 'Select', kbd: 'Ctrl A', run: pselAll },
+    { label: 'Deselect', inline: 'Select', short: 'None', kbd: 'Ctrl D', disabled: !s, run: pselNone },
+    { label: 'Reselect', inline: 'Select', kbd: 'Ctrl Shift D', disabled: !!s || !PSEL.has(pselLast), run: pselAgain },
+    { label: 'Inverse', inline: 'Select', kbd: 'Ctrl Shift I', run: pselInverse },
+    { label: 'All layers', inline: 'Select', short: 'Layers', kbd: 'Ctrl Alt A', run: selectAllLayers },
     'sep',
     { label: 'Subject', run: pselSubject },
     { label: 'Color range…', run: pcrStart },
@@ -1112,20 +1112,20 @@ function selectMenuItems() {
     'sep',
     { label: 'Select and mask…', kbd: 'Ctrl Alt R', disabled: !s, run: psmStart },
     { label: 'Modify', more: true, disabled: !s, run: sub(Object.entries(PSEL_MODIFY).map(([k, v]) => ({ label: v[0] + '…', kbd: k === 'feather' ? 'Shift F6' : undefined, run: () => { const [x, y] = at(); setTimeout(() => pselModifyAsk(k, x, y), 0); } }))) },
-    { label: 'Grow', disabled: !s, run: () => pselGrow(true) },
-    { label: 'Similar', disabled: !s, run: () => pselGrow(false) },
+    { label: 'Grow', inline: 'Expand', disabled: !s, run: () => pselGrow(true) },
+    { label: 'Similar', inline: 'Expand', disabled: !s, run: () => pselGrow(false) },
     { label: 'Transform selection', disabled: !s, run: pstStart },
     'sep',
-    { label: 'Layer via copy', kbd: 'Ctrl J', disabled: !s, run: () => pselVia(false) },
-    { label: 'Layer via cut', kbd: 'Ctrl Shift J', disabled: !s, run: () => pselVia(true) },
-    { label: 'Layer mask from selection', disabled: !s, run: () => lmAdd(lmTarget(), 'reveal') },
-    { label: 'Hide selected pixels', kbd: 'Del', disabled: !s, run: () => pselClear() },
-    { label: 'Fill…', kbd: 'Shift F5', disabled: !s, run: () => pselColor(c => pselFill(c)) },
-    { label: 'Stroke…', disabled: !s, run: () => { const [x, y] = at(); setTimeout(() => openPop([{ input: true, label: 'Width', value: 6, suffix: 'px', apply: v => v > 0 && pselColor(c => pselFill(c, v)) }], x, y), 0); } },
-    { label: 'Content-aware fill', disabled: !s || !pselPicOk(currentLayer()), run: pselAware },
+    { label: 'Layer via copy', fold: 'To a layer', kbd: 'Ctrl J', disabled: !s, run: () => pselVia(false) },
+    { label: 'Layer via cut', fold: 'To a layer', kbd: 'Ctrl Shift J', disabled: !s, run: () => pselVia(true) },
+    { label: 'Layer mask from selection', fold: 'To a layer', disabled: !s, run: () => lmAdd(lmTarget(), 'reveal') },
+    { label: 'Hide selected pixels', fold: 'Fill', kbd: 'Del', disabled: !s, run: () => pselClear() },
+    { label: 'Fill…', fold: 'Fill', kbd: 'Shift F5', disabled: !s, run: () => pselColor(c => pselFill(c)) },
+    { label: 'Stroke…', fold: 'Fill', disabled: !s, run: () => { const [x, y] = at(); setTimeout(() => openPop([{ input: true, label: 'Width', value: 6, suffix: 'px', apply: v => v > 0 && pselColor(c => pselFill(c, v)) }], x, y), 0); } },
+    { label: 'Content-aware fill', fold: 'Fill', disabled: !s || !pselPicOk(currentLayer()), run: pselAware },
     'sep',
-    { label: 'Save selection', disabled: !s, run: () => pselSave() },
-    { label: 'Load selection', more: true, disabled: !ch.length, run: sub(ch.map(c => ({ label: c.name, run: () => pselLoad(c) }))) },
+    { label: 'Save selection', fold: 'Saved selections', disabled: !s, run: () => pselSave() },
+    { label: 'Load selection', fold: 'Saved selections', more: true, disabled: !ch.length, run: sub(ch.map(c => ({ label: c.name, run: () => pselLoad(c) }))) },
     { label: 'Show edges', kbd: 'Ctrl H', checked: pselUi.shown, run: () => { pselUi.shown = !pselUi.shown; draw(); } },
   ];
 }

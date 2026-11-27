@@ -336,15 +336,15 @@ function essentialsMenu(name) {
   return {
     fileSave: [
       { label: 'Save project as…', kbd: 'Ctrl Shift S', run: essSaveAs },
-      { label: 'Take snapshot', kbd: 'Ctrl Alt S', run: () => essSnapshot('manual') },
-      { label: 'Restore snapshot…', run: () => setTimeout(() => essSnapMenu(...at()), 0) },
+      { label: 'Take snapshot', fold: 'Snapshots', kbd: 'Ctrl Alt S', run: () => essSnapshot('manual') },
+      { label: 'Restore snapshot…', fold: 'Snapshots', run: () => setTimeout(() => essSnapMenu(...at()), 0) },
     ],
     fileExport: [
-      !font_ && { label: 'Export JPEG', run: () => essExportAs('image/jpeg', 'jpg') },
-      !font_ && { label: 'Export WebP', run: () => essExportAs('image/webp', 'webp') },
-      font_ && { label: 'Export glyph sheet (PNG)', run: essExportSheet },
-      { label: 'Copy picture', kbd: 'Ctrl Shift C', run: essCopyPicture },
-      { label: 'Print…', run: essPrint },
+      !font_ && { label: 'Export JPEG', fold: 'More formats', run: () => essExportAs('image/jpeg', 'jpg') },
+      !font_ && { label: 'Export WebP', fold: 'More formats', run: () => essExportAs('image/webp', 'webp') },
+      font_ && { label: 'Export glyph sheet (PNG)', fold: 'More formats', run: essExportSheet },
+      { label: 'Copy picture', inline: 'Picture', short: 'Copy', kbd: 'Ctrl Shift C', run: essCopyPicture },
+      { label: 'Print…', inline: 'Picture', short: 'Print…', run: essPrint },
     ],
     edit: [
       { label: 'History…', disabled: !hist.length && !fut.length, run: () => setTimeout(() => essHistoryMenu(...at()), 0) },
@@ -355,7 +355,7 @@ function essentialsMenu(name) {
       font_ && { label: 'Centre glyph in its width', disabled: isEmpty(G()), run: essCentreGlyph },
     ],
     view: [
-      { label: 'Full screen', kbd: 'F11', checked: !!document.fullscreenElement, run: essFullscreen },
+      { label: 'Full screen', inline: 'Screen', short: 'Full screen', kbd: 'F11', checked: !!document.fullscreenElement, run: essFullscreen },
     ],
     help: [
       { label: 'Project statistics', run: essStats },

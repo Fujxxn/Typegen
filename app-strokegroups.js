@@ -380,7 +380,7 @@ function sgMenuItems() {
   const q = strokeSelNow();
   if (!q) return [];
   const z = sgIsoNow(), P = sgPath(q.l), to = designInk(), first = q.s.length ? q.l.strokes[q.s[0]] : q.l.paths[q.p[0]], g = sgParts(first)[P.length], n = q.s.length + q.p.length;
-  const sub = items => () => { const [x, y] = cmdAt; setTimeout(() => openPop(items, x, y, false, 'strokeSub'), 0); };
+  const sub = items => Object.assign(() => { const [x, y] = cmdAt; setTimeout(() => openPop(items, x, y, false, 'strokeSub'), 0); }, { items });
   return [
     { label: n === 1 ? 'Group stroke' : `Group ${n} strokes`, kbd: 'Ctrl G', run: sgGroup },
     { label: 'Ungroup strokes', kbd: 'Ctrl Shift G', disabled: !sgGrouped(), run: () => sgUngroup() },

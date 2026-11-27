@@ -123,15 +123,71 @@ function setTool(t) {
 const pop = $('#pop');
 let popOwner = null, lastClosed = { owner: null, t: 0 };
 
+// Long menus stay short by folding what is used less into the rows themselves. Item lists stay flat (the command palette
+// and the tests read them as they are); only the drawing folds them:
+//   fold: 'Name'      rows with the same fold become one row "Name ›" whose submenu opens on hover (or → / Enter);
+//                     one of them with head: true is the row's own switch (its ✓ as a pill on the row, its key)
+//   inline: 'Name'    rows with the same inline name become one row of small buttons (short: the button's text);
+//                     keep: true leaves the menu open (zoom steps)
+//   sub: [...] | () => [...]     a submenu of its own; a sub(…) helper's run with .items is read the same way
+//   more: true + run that opens a menu: that menu opens beside the row instead of in its place
+// A ticked row in a menu that can be built again (the menu bar, a fold, openPop(() => items)) is switched in place: the
+// menu stays open and shows the new state. Key hints show on the row under the pointer or in focus.
 // From the keyboard (a11y.js): a menu opened with the keys takes focus on its first item; Up / Down, Home / End move,
-// Enter picks, Esc closes and hands focus back to the button that opened it, Left / Right move along the menu bar.
+// Enter picks, → opens a submenu and ← closes it, Esc closes and hands focus back to the button that opened it, Left /
+// Right move along the menu bar.
 let popFrom = null;                     // what had focus when a menu was opened from the keyboard
-function openPop(items, x, y, above = false, owner = null) {
-  const back = pop.contains(document.activeElement) ? popFrom : document.activeElement;      // (one menu replacing another keeps the first opener)
-  popFrom = kbdMode() && back && back !== document.body ? back : null;
-  pop.replaceChildren();
-  for (const it of items) {
-    if (it === 'sep') { pop.append(document.createElement('hr')); continue; }
+let popStack = [];                      // the open panels: [{ el, src, row }], 0 is #pop; src() gives its items again (null: it can't)
+let popCapture = null;                  // a "more" row clicked: the menu its run opens goes beside it ({ level, row, focus, until })
+let popHoverT = 0;
+const popSubOf = it => it && it !== 'sep' && (it.foldOf ? 'fold' : it.sub ? 'sub' : it.run && it.run.items ? 'items' : it.more && it.run ? 'run' : null);
+const popClean = list => list.filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));
+function popFold(items) {
+  const out = [], folds = new Map(), rows = new Map();
+  for (const it of items.filter(Boolean)) {
+    if (it !== 'sep' && it.fold) {
+      let f = folds.get(it.fold);
+      if (!f) { f = { label: it.fold, foldOf: it.fold, members: [] }; folds.set(it.fold, f); out.push(f); }
+      if (it.head) f.head = it; else f.members.push({ ...it, fold: undefined });      // (in its submenu it is a plain row)
+    } else if (it !== 'sep' && it.inline) {
+      let r = rows.get(it.inline);
+      if (!r) { r = { inlineRow: it.inline, members: [] }; rows.set(it.inline, r); out.push(r); }
+      r.members.push(it);
+    } else out.push(it);
+  }
+  return popClean(out.map(o => {
+    if (o.foldOf) {
+      o.members = popClean(o.members);
+      const real = o.members.filter(m => m !== 'sep');
+      if (!real.length) return o.head ? { ...o.head, fold: undefined, head: undefined } : null;
+      if (real.length === 1 && !o.head) return { ...real[0], fold: undefined };      // (a fold of one row: that row)
+      o.disabled = !o.head && real.every(m => m.disabled);
+      if (o.head) { o.checked = o.head.checked; o.kbd = o.head.kbd; o.hint = o.head.hint; }
+    }
+    if (o.inlineRow && o.members.length === 1) return { ...o.members[0], inline: undefined };
+    return o;
+  }).filter(Boolean));
+}
+function popPanel(level) {
+  if (!level) return pop;
+  let el = popStack[level] && popStack[level].el;
+  if (!el) { el = document.createElement('div'); el.className = 'menu pop-sub'; el.setAttribute('role', 'menu'); el.addEventListener('keydown', popKeys); document.body.append(el); }
+  return el;
+}
+function popCloseFrom(level) {
+  for (const p of popStack.splice(level)) { if (p.el !== pop) p.el.remove(); if (p.row) p.row.classList.remove('open'); }
+}
+// the panel at level filled with items; src: how to build them again
+function popFill(level, items) {
+  const el = popPanel(level);
+  el.replaceChildren();
+  const run = (it, keep) => {
+    const P = popStack[level];
+    if (keep && P && P.src) { it.run(); popRefresh(); }
+    else { closePop(); it.run(); }
+  };
+  for (const it of popFold(items)) {
+    if (it === 'sep') { el.append(document.createElement('hr')); continue; }
     if (it.slider) {
       const row = document.createElement('label'), name = document.createElement('span');
       const input = document.createElement('input'), out = document.createElement('output');
@@ -144,7 +200,7 @@ function openPop(items, x, y, above = false, owner = null) {
       input.addEventListener('input', () => { it.set(+input.value); out.textContent = it.fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); });
       if (it.end) input.addEventListener('change', it.end);      // (one undo step and a save per drag)
       row.append(name, input, out);
-      pop.append(row);
+      el.append(row);
       continue;
     }
     if (it.input) {                     // a typed value: Enter applies it and closes the menu
@@ -159,7 +215,7 @@ function openPop(items, x, y, above = false, owner = null) {
         if (ev.key === 'Escape') closePop();
       });
       row.append(name, input, unit);
-      pop.append(row);
+      el.append(row);
       setTimeout(() => { input.focus(); input.select(); });
       continue;
     }
@@ -173,28 +229,127 @@ function openPop(items, x, y, above = false, owner = null) {
         b.disabled = !!ic.disabled;
         if (ic.danger) b.classList.add('danger');
         b.onclick = () => { closePop(); ic.run(); };
+        b.addEventListener('mouseenter', () => popHover(level, null));
         row.append(b);
       }
-      pop.append(row);
+      el.append(row);
+      continue;
+    }
+    if (it.inlineRow) {                 // several small actions on one row: Zoom  − + Fit …
+      const row = document.createElement('div'), name = document.createElement('span');
+      row.className = 'pop-inline';
+      name.className = 'pil'; name.textContent = it.inlineRow;
+      row.append(name);
+      for (const m of it.members) {
+        if (m === 'sep') continue;
+        const b = document.createElement('button'), tip = m.kbd ? `${m.label} (${m.kbd})` : m.label;
+        if (m.svg) b.innerHTML = m.svg; else b.textContent = m.short || m.label;
+        b.title = m.hint ? tip + ': ' + m.hint : tip; b.setAttribute('aria-label', tip);
+        b.setAttribute('role', 'checked' in m ? 'menuitemcheckbox' : 'menuitem'); b.tabIndex = -1;
+        if ('checked' in m) { b.setAttribute('aria-checked', m.checked ? 'true' : 'false'); b.classList.toggle('on', !!m.checked); }
+        b.disabled = !!m.disabled;
+        if (m.danger) b.classList.add('danger');
+        b.onclick = () => run(m, m.keep);
+        b.addEventListener('mouseenter', () => popHover(level, null));
+        row.append(b);
+      }
+      el.append(row);
       continue;
     }
     const b = document.createElement('button'), mark = document.createElement('span'), label = document.createElement('span');
+    const kind = popSubOf(it);
     mark.className = 'mi';
-    if (it.svg) mark.innerHTML = it.svg; else if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked) mark.textContent = '✓';
+    if (it.svg) mark.innerHTML = it.svg; else if (it.icon) mark.innerHTML = icon(it.icon); else if (it.checked && !it.head && !it.foldOf) mark.textContent = '✓';
     mark.setAttribute('aria-hidden', 'true');
-    b.setAttribute('role', 'checked' in it ? 'menuitemcheckbox' : 'menuitem');
-    if ('checked' in it) b.setAttribute('aria-checked', it.checked ? 'true' : 'false');
+    b.setAttribute('role', 'checked' in it && !kind ? 'menuitemcheckbox' : 'menuitem');
+    if ('checked' in it && !kind) b.setAttribute('aria-checked', it.checked ? 'true' : 'false');
     b.tabIndex = -1;
     label.className = 'ml';
     label.textContent = it.label;
     b.append(mark, label);
     if (it.kbd) { const k = document.createElement('kbd'); k.textContent = it.kbd; b.append(k); }
-    if (it.more) { const c = document.createElement('span'); c.className = 'mchev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.append(c); b.setAttribute('aria-haspopup', 'menu'); }
+    if (it.foldOf && it.head) {         // the fold's own switch: a pill on the row
+      const sw = document.createElement('span'), h = it.head;
+      sw.className = 'msw' + (h.checked ? ' on' : ''); sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', h.checked ? 'true' : 'false');
+      sw.title = (h.checked ? 'Turn off ' : 'Turn on ') + h.label.toLowerCase() + (h.kbd ? ` (${h.kbd})` : '');
+      sw.onclick = ev => { ev.stopPropagation(); if (h.disabled) return; const P = popStack[level]; h.run(); if (P && P.src) popRefresh(); else sw.classList.toggle('on'); };
+      b.append(sw);
+      b.dataset.head = '1';
+    }
+    if (kind) { const c = document.createElement('span'); c.className = 'mchev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.append(c); b.setAttribute('aria-haspopup', 'menu'); b.classList.add('has-sub'); }
     b.disabled = !!it.disabled;
     if (it.hint) b.title = it.hint;
-    b.onclick = () => { closePop(); it.run(); };
-    pop.append(b);
+    if (kind) {
+      b.onclick = () => { if (!popStack[level + 1] || popStack[level + 1].row !== b) popOpenSub(level, b, it, !b.matches(':hover')); };
+      b._sub = it;
+    } else b.onclick = () => run(it, 'checked' in it && !it.close);
+    b.addEventListener('mouseenter', () => popHover(level, kind && kind !== 'run' && !it.disabled ? [b, it] : null));
+    el.append(b);
   }
+}
+// hovering a row: its submenu opens after a moment, another row's closes
+function popHover(level, sub) {
+  clearTimeout(popHoverT);
+  const open = popStack[level + 1];
+  if (sub && open && open.row === sub[0]) return;
+  if (!sub && !open) return;
+  popHoverT = setTimeout(() => { if (sub) popOpenSub(level, sub[0], sub[1], false); else popCloseFrom(level + 1); }, sub ? 110 : 260);
+}
+function popOpenSub(level, row, it, focus) {
+  clearTimeout(popHoverT);
+  popCloseFrom(level + 1);
+  const P = popStack[level], kind = popSubOf(it);
+  if (kind === 'run') { popCapture = { level, row, focus, until: performance.now() + 500 }; it.run(); return; }      // (its menu comes through openPop)
+  let src = null, items;
+  if (kind === 'fold') {
+    items = it.members;
+    if (P && P.src) src = () => { const f = popFold(P.src()).find(o => o && o.foldOf === it.foldOf); return f ? f.members : []; };
+  } else if (kind === 'sub') { src = typeof it.sub === 'function' ? it.sub : null; items = src ? src() : it.sub; }
+  else items = it.run.items;
+  popShowSub(level + 1, items, src, row, focus);
+}
+function popShowSub(level, items, src, row, focus) {
+  popCloseFrom(level);
+  const el = popPanel(level);
+  popStack[level] = { el, src, row };
+  popFill(level, items.filter(Boolean));
+  row.classList.add('open');
+  el.hidden = false;
+  const r = row.getBoundingClientRect(), m = el.getBoundingClientRect();
+  let x = r.right + 4;
+  if (x + m.width > innerWidth - 8) x = Math.max(8, r.left - m.width - 4);      // (no room on the right: on the left)
+  el.style.left = x + 'px';
+  el.style.top = clamp(r.top - 7, 8, innerHeight - m.height - 8) + 'px';
+  if (focus) popItems(el)[0]?.focus();
+}
+// the panels that can be built again show their new state (a switch turned in place)
+function popRefresh() {
+  popStack.forEach((p, level) => {
+    if (!p.src) return;
+    const f = p.el.contains(document.activeElement) ? popItems(p.el).indexOf(document.activeElement) : -1;
+    const open = popStack[level + 1] && popStack[level + 1].row, openLabel = open && open.querySelector('.ml')?.textContent;
+    popFill(level, p.src().filter(Boolean));
+    if (openLabel) {                    // (the row whose submenu is open, found again)
+      const nb = [...p.el.querySelectorAll('button.has-sub')].find(x => x.querySelector('.ml')?.textContent === openLabel);
+      if (nb) { nb.classList.add('open'); popStack[level + 1].row = nb; }
+    }
+    if (f >= 0) popItems(p.el)[f]?.focus();
+  });
+}
+function openPop(items, x, y, above = false, owner = null) {
+  const src = typeof items === 'function' ? items : null;
+  if (src) items = src();
+  items = items.filter(Boolean);
+  if (popCapture && performance.now() < popCapture.until && popStack[popCapture.level]) {      // (a "more" row's menu: beside it)
+    const c = popCapture; popCapture = null;
+    return popShowSub(c.level + 1, items, src, c.row, c.focus);
+  }
+  popCapture = null;
+  const back = pop.contains(document.activeElement) ? popFrom : document.activeElement;      // (one menu replacing another keeps the first opener)
+  popFrom = kbdMode() && back && back !== document.body ? back : null;
+  popCloseFrom(0);
+  popStack = [{ el: pop, src, row: null }];
+  popFill(0, items);
   pop.hidden = false;
   popOwner = owner;
   pop.removeAttribute('aria-label');
@@ -204,21 +359,40 @@ function openPop(items, x, y, above = false, owner = null) {
   pop.style.left = clamp(x, 8, innerWidth - r.width - 8) + 'px';
   pop.style.top = clamp(y, 8, innerHeight - r.height - 8) + 'px';
 }
+// every row of a menu, folds and inline rows opened out (tests, and anything that looks for a row by its name)
+function popFlat(items) {
+  const out = [];
+  for (const it of (typeof items === 'function' ? items() : items || []).filter(Boolean)) {
+    if (it === 'sep') continue;
+    out.push(it);
+    const s = it.sub ? (typeof it.sub === 'function' ? it.sub() : it.sub) : it.run && it.run.items;
+    if (s) out.push(...popFlat(s));
+  }
+  return out;
+}
 let menuName = null;                    // the menu-bar menu that is open ('file', 'edit', ...)
 function closePop() {
-  const had = pop.contains(document.activeElement);
+  const had = pop.contains(document.activeElement) || popStack.some(p => p.el.contains(document.activeElement));
+  clearTimeout(popHoverT);
+  popCloseFrom(1);
+  if (popStack[0]) popStack[0].src = null;
   pop.hidden = true;
   if (menuName) { menuName = null; syncMenuBar(); }
   if (had && popFrom && popFrom.isConnected) popFrom.focus();      // (a menu used from the keyboard: back to its button)
   popFrom = null;
 }
-const popItems = () => [...pop.querySelectorAll('button:not(:disabled), input')];
+const popItems = (el = pop) => [...el.querySelectorAll('button:not(:disabled), input')];
+const inPop = t => !!t && (pop.contains(t) || popStack.some(p => p.el.contains(t)));
 pop.setAttribute('role', 'menu');
-pop.addEventListener('keydown', e => {
-  const list = popItems(), i = list.indexOf(document.activeElement), k = e.key;
+function popKeys(e) {
+  const el = e.currentTarget, level = Math.max(0, popStack.findIndex(p => p.el === el));
+  const list = popItems(el), i = list.indexOf(document.activeElement), k = e.key, at = document.activeElement;
   const own = () => { e.preventDefault(); e.stopPropagation(); };
   if (k === 'ArrowDown' || k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus(); }
   else if ((k === 'Home' || k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.length - 1]?.focus(); }
+  else if ((k === 'ArrowRight' || k === 'Enter') && at && at._sub && !e.target.matches('input')) { own(); popOpenSub(level, at, at._sub, true); }      // (a submenu: open it)
+  else if (k === ' ' && at && at.dataset.head && !e.target.matches('input')) { own(); at.querySelector('.msw')?.click(); }      // (a fold's switch)
+  else if ((k === 'ArrowLeft' || k === 'Escape') && level > 0 && !e.target.matches('input')) { own(); const row = popStack[level].row; popCloseFrom(level); row && row.focus(); }
   else if ((k === 'ArrowLeft' || k === 'ArrowRight') && menuName && !e.target.matches('input')) {      // along the menu bar
     own();
     const names = $$('#menuBar [data-menu]').filter(b => b.offsetParent).map(b => b.dataset.menu);      // (those this mode shows)
@@ -226,11 +400,12 @@ pop.addEventListener('keydown', e => {
   } else if (k === 'Tab' || k === 'Escape') { own(); closePop(); }
   else if ((k === 'Enter' || k === ' ') && e.target.matches('button')) e.stopPropagation();      // (the item's own click runs it: the app must not see the key)
   else if (k.startsWith('Arrow')) e.stopPropagation();        // (a slider in the menu: the arrows change it, the glyph is not nudged)
-});
+}
+pop.addEventListener('keydown', popKeys);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
 document.addEventListener('pointerdown', e => {
-  if (!pop.hidden && !pop.contains(e.target)) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
+  if (!pop.hidden && !inPop(e.target)) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
   if (peek && !panelEl('glyphs').contains(e.target) && !e.target.closest('#glyphChip, dialog')) setPeek(false);
 }, true);
 // keep keyboard focus on the canvas so Space pans instead of re-pressing the last button. Only after a click with the
@@ -474,21 +649,21 @@ $('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefa
 function menuItems(name) {
   const items = {
     file: () => [
-      { label: 'New design canvas', kbd: 'Ctrl Alt N', run: newDesignCanvas },
-      designing() && { label: 'Place image, GIF or video…', run: () => $('#mediaIn').click() },
-      designing() && { label: 'New 3D frame', run: newFrame3d },
-      designing() && { label: 'New Photo Floor…', hint: 'Stand 3D objects on a photo: on the selected picture, or upload one', run: () => pmNew() },
-      designing() && { label: 'New wildstyle piece…', run: () => newWildLayer() },
-      { label: 'New blank font', run: () => startNew(false) },
-      { label: 'New pixel-style font', run: () => startNew(true) },
-      { label: 'Import a font to edit…', run: () => $('#fontIn').click() },
-      ui.traceImg ? { label: 'Remove tracing image', run: () => { ui.traceImg = null; ui.traceField = null; draw(); } }
-        : { label: 'Trace over an image…', run: () => $('#traceIn').click() },
-      ui.traceImg && { label: 'Magnetic tracing (strokes snap to the image)', checked: ui.magnet, run: () => { ui.magnet = !ui.magnet; } },
-      ui.traceImg && ui.magnet && { label: '   …also take thickness and tips from it', checked: ui.magnetWidth, run: () => { ui.magnetWidth = !ui.magnetWidth; } },
+      { label: 'New design canvas', fold: 'New', kbd: 'Ctrl Alt N', run: newDesignCanvas },
+      designing() && { label: 'Place image, GIF or video…', fold: 'Import', run: () => $('#mediaIn').click() },
+      designing() && { label: 'New 3D frame', fold: 'New', run: newFrame3d },
+      designing() && { label: 'New Photo Floor…', fold: 'New', hint: 'Stand 3D objects on a photo: on the selected picture, or upload one', run: () => pmNew() },
+      designing() && { label: 'New wildstyle piece…', fold: 'New', run: () => newWildLayer() },
+      { label: 'New blank font', fold: 'New', run: () => startNew(false) },
+      { label: 'New pixel-style font', fold: 'New', run: () => startNew(true) },
+      { label: 'Import a font to edit…', fold: 'Import', run: () => $('#fontIn').click() },
+      ui.traceImg ? { label: 'Remove tracing image', fold: 'Tracing image', run: () => { ui.traceImg = null; ui.traceField = null; draw(); } }
+        : { label: 'Trace over an image…', fold: 'Import', run: () => $('#traceIn').click() },
+      ui.traceImg && { label: 'Magnetic tracing (strokes snap to the image)', fold: 'Tracing image', checked: ui.magnet, run: () => { ui.magnet = !ui.magnet; } },
+      ui.traceImg && ui.magnet && { label: '   …also take thickness and tips from it', fold: 'Tracing image', checked: ui.magnetWidth, run: () => { ui.magnetWidth = !ui.magnetWidth; } },
       'sep',
       { label: 'Open project…', kbd: 'Ctrl O', run: () => $('#fileIn').click() },
-      { label: 'Open Photoshop file…', run: psdPick },
+      { label: 'Open Photoshop file…', fold: 'Import', run: psdPick },
       { label: 'Save project', kbd: 'Ctrl S', run: saveProject },
       ...essentialsMenu('fileSave'),      // save as, snapshots (app-essentials.js)
       'sep',
@@ -508,23 +683,23 @@ function menuItems(name) {
     select: () => selectMenuItems(),     // pixel selections (app-select.js)
     layer: () => layerMenuItems(),       // groups, masks, adjustment layers, merge, arrange, align (app-groups.js)
     view: () => [
-      { label: 'Show grid', checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
+      { label: 'Show grid', fold: 'Grid', head: true, checked: ui.showGrid, run: () => { ui.showGrid = !ui.showGrid; syncDesignBar(); draw(); } },
       !designing() && { label: 'Show effects while editing', checked: ui.fxEdit !== false, run: () => { ui.fxEdit = ui.fxEdit === false; draw(); } },      // (the typeface's Layer Style in the glyph editor)
       designing() ? { label: 'Show rulers', kbd: 'Shift R', checked: !!ui.rulers, run: () => { setDesignUI({ rulers: !ui.rulers }); renderLayers(); } }
         : { label: 'Show reference letter', checked: ui.showRef, run: () => { ui.showRef = !ui.showRef; draw(); } },
-      designing() && { label: 'Dynamic text bar', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); renderLayers(); } },
-      designing() && { label: 'Action highlights', checked: CUE.on, run: cuesToggle },      // (app-cues.js)
-      designing() && { label: 'Focus artboards', checked: !!ui.boardFocus, run: toggleBoardFocus },
-      designing() && { label: 'Grid inside artboards', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
+      designing() && { label: 'Dynamic text bar', fold: 'Overlays', checked: ui.textBar !== false, run: () => { setDesignUI({ textBar: ui.textBar === false }); draw(); renderLayers(); } },
+      designing() && { label: 'Action highlights', fold: 'Overlays', checked: CUE.on, run: cuesToggle },      // (app-cues.js)
+      designing() && { label: 'Focus artboards', fold: 'Overlays', checked: !!ui.boardFocus, run: toggleBoardFocus },
+      designing() && { label: 'Grid inside artboards', fold: 'Grid', checked: !!ui.frameGrid, disabled: !ui.showGrid, run: () => setDesignUI({ frameGrid: !ui.frameGrid }) },
       ...(designing() ? ['sep', ...guideMenuItems()] : []),      // guides, snapping, layout grids (app-guides.js)
       'sep',
-      { label: 'Zoom in', kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
-      { label: 'Zoom out', kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
-      { label: 'Zoom to fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
-      { label: 'Zoom to drawing', kbd: 'Shift 2', run: zoomToInk },
-      { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
+      { label: 'Zoom out', inline: 'Zoom', short: '−', keep: true, kbd: '−', run: () => zoomStep(-1, [cw / 2, chh / 2]) },
+      { label: 'Zoom in', inline: 'Zoom', short: '+', keep: true, kbd: '+', run: () => zoomStep(1, [cw / 2, chh / 2]) },
+      { label: 'Zoom to fit', inline: 'Zoom', short: 'Fit', kbd: 'Shift 1', run: () => { fitView(); draw(); } },
+      { label: 'Zoom to drawing', inline: 'Zoom', short: 'Drawing', kbd: 'Shift 2', run: zoomToInk },
+      { label: 'Zoom to 100%', inline: 'Zoom', short: '100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
       'sep',
-      { label: 'Hide interface', kbd: '\\', run: toggleZen },
+      { label: 'Hide interface', inline: 'Screen', short: 'Hide interface', kbd: '\\', run: toggleZen },
       ...essentialsMenu('view'),
     ],
     window: () => [
@@ -549,7 +724,7 @@ function openMenu(name) {
   if (!btn) return;
   const r = btn.getBoundingClientRect();
   if (pop.contains(document.activeElement)) popFrom = btn;      // (moved along the bar with the arrows: Esc goes back to this title)
-  openPop(menuItems(name), r.left, r.bottom + 2, false, 'menu');
+  openPop(() => menuItems(name), r.left, r.bottom + 2, false, 'menu');
   menuName = name;
   pop.setAttribute('aria-label', btn.getAttribute('aria-label') || name);
   syncMenuBar();

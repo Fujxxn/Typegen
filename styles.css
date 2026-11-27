@@ -250,6 +250,28 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 .menu .row > span { width: 60px; }
 .menu .pop-input input { flex: 1; min-width: 0; width: 70px; height: 24px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--accent); border-radius: 4px; color: var(--text); font: inherit; font-variant-numeric: tabular-nums; outline: none; }
 .menu .pop-input output { width: auto; }
+/* ----- compact menus (app-ui.js popFold): submenus beside their row, folds with a switch, rows of small buttons ----- */
+.menu { max-height: calc(100vh - 16px); overflow-y: auto; }
+.menu button { position: relative; }
+.menu button > kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; background: #262626; transition: opacity 0.1s; }
+.menu button:hover > kbd, .menu button:focus-visible > kbd { opacity: 1; }
+.menu button.has-sub > kbd { right: 22px; }
+.menu button[data-head] > kbd { right: 50px; }
+.menu button.open { background: var(--accent-fill); }
+.menu .mchev { margin-left: auto; padding-left: 6px; }
+.menu .msw { position: relative; flex: none; width: 24px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.12s; }
+.menu .msw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: #bbb; transition: transform 0.12s, background 0.12s; }
+.menu .msw.on { background: var(--accent); }
+.menu .msw.on::after { transform: translateX(11px); background: #fff; }
+.menu .pop-inline { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 32px; }
+.menu .pop-inline .pil { flex: 1; min-width: 0; padding-right: 8px; white-space: nowrap; }
+.menu .pop-inline button { width: auto; flex: none; justify-content: center; padding: 3px 7px; min-width: 24px; color: var(--muted); border: 1px solid var(--line-2, var(--border)); border-radius: 5px; font-size: 11px; }
+.menu .pop-inline button:hover:not(:disabled) { color: #fff; }
+.menu .pop-inline button.on { color: var(--accent); border-color: var(--accent); }
+.menu .pop-inline button.danger:hover:not(:disabled) { background: rgba(220, 60, 60, 0.35); }
+.menu .pop-inline button:disabled { opacity: 0.35; }
+.menu .pop-inline button svg { width: 14px; height: 14px; }
+
 
 /* ---------- panels ---------- */
 .panel {

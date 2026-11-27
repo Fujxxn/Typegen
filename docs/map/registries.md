@@ -4,7 +4,7 @@
 
 Where named things are registered. Line numbers as of the last map run.
 
-## Brush nodes — `NODE_DEFS` in brushes.js (49)
+## Brush nodes — `NODE_DEFS` in brushes.js (50)
 
 A node is one effect in a brush graph. Menu = its group in the node editor's Add menu (`NODE_MENU`); blank = hidden from the menu.
 
@@ -38,99 +38,101 @@ A node is one effect in a brush graph. Menu = its group in the node editor's Add
 | `droplets` | 3336 | Droplets | path → path | Make points | Stray drops beside a line, or clustered round each point |
 | `corners` | 3367 | Corner points | path → path | Make points | A point at every bend |
 | `ends` | 3379 | End points | path → path | Make points | Points at the tips, facing outward |
-| `pencil` | 3395 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
-| `round` | 3459 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
-| `worn` | 3474 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
-| `sharp` | 3536 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
-| `nib` | 3623 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
-| `blobs` | 3638 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
-| `melt` | 3659 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
-| `spikes` | 3689 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
-| `diamond` | 3717 | Diamond | path → shape | Stamp on points | A diamond on every point |
-| `square` | 3726 | Square | path → shape | Stamp on points | A square on every point |
-| `cross` | 3735 | Cross | path → shape | Stamp on points | A plus sign on every point |
-| `bar` | 3744 | Bar | path → shape | Stamp on points | A tick across the line on every point |
-| `arrow` | 3753 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
-| `circuit` | 3766 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
-| `iron` | 3801 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
-| `wing` | 3924 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
-| `dots` | 3992 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
-| `compress` | 4018 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
-| `ribs` | 4030 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
-| `outline` | 4065 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
-| `output` | 4105 | Output | shape → – |  | What ends up in the letter |
+| `thornlace` | 3395 | Vesper Veil | path → shape | Draw the line | A tapered spine with perforated fins, swept hooks and dry flecks. Draw long curves to lea… |
+| `pencil` | 3401 | Hand-cut line | path → shape | Draw the line | Chunky pencil lettering: the stroke redrawn as a few straight runs with hard corners, une… |
+| `round` | 3465 | Round line | path → shape | Draw the line | Soft line with round ends (dots on points) |
+| `worn` | 3480 | Worn line | path → shape | Draw the line | Round line with a ragged edge, like old print (dots on points) |
+| `sharp` | 3542 | Sharp line | path → shape | Draw the line | Hard edges and mitred corners, flat ends (slant: ends cut on a slope, like a knife) |
+| `nib` | 3629 | Flat nib | path → shape | Draw the line | Calligraphy pen held at an angle |
+| `blobs` | 3644 | Metaball | path → shape | Draw the line | Liquid that fuses with anything nearby |
+| `melt` | 3665 | Melt | path → shape | Draw the line | Ink that flows together where strokes meet: a web at each joint, sized by how squarely th… |
+| `spikes` | 3695 | Spike tips | path → shape | Draw the line | Pointed ends on a line, or a spike on each point |
+| `diamond` | 3723 | Diamond | path → shape | Stamp on points | A diamond on every point |
+| `square` | 3732 | Square | path → shape | Stamp on points | A square on every point |
+| `cross` | 3741 | Cross | path → shape | Stamp on points | A plus sign on every point |
+| `bar` | 3750 | Bar | path → shape | Stamp on points | A tick across the line on every point |
+| `arrow` | 3759 | Arrowhead | path → shape | Stamp on points | A triangle pointing along the line on every point |
+| `circuit` | 3772 | Circuit trace | path → shape | Draw the line | Printed-circuit artwork: even traces on 45° runs, drilled pads on free ends |
+| `iron` | 3807 | Wrought iron | path → shape | Draw the line | Gate work: straight bars, scrolls that curl up on free ends, rings, frames |
+| `wing` | 3930 | Wing blade | path → shape | Draw the line | Hard-edged lances; strokes starting at one place share a hub of fins fitted between them |
+| `dots` | 3998 | Dot matrix | shape → shape | Shape effects | Turn the shape into a screen of dots: halftone print, LED sign, perforation |
+| `compress` | 4024 | Compress | shape → shape | Shape effects | Redraw the shape as a tiny picture blown back up: stair-stepped, blobby edges, gaps closi… |
+| `ribs` | 4036 | Rib sweep | path → shape | Draw the line | A body of slanted ribs: claws on the outside of every bend, a holed spine down the middle… |
+| `outline` | 4071 | Outline | shape → shape | Shape effects | Only the edge of the ink, as one thin pen line. Everything drawn with it in a letter is j… |
+| `output` | 4111 | Output | shape → – |  | What ends up in the letter |
 
-## Preset brushes — `defaultBrushes()` in brushes.js (10)
+## Preset brushes — `defaultBrushes()` in brushes.js (11)
 
 | id | name | line | note |
 |---|---|---|---|
-| `liquid` | Liquid | 9025 | Gooey lettering, matched to references/liquid/woke.png (_test/measure/liquid_measure.py, liquid_fit.js): a ca… |
-| `cybersigil` | Cyber sigil | 9051 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
-| `signscript` | Sign script | 9068 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
-| `sigil` | Circuit lines | 9080 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
-| `ironwork` | Ironwork | 9087 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
-| `wingblade` | Wing blade | 9095 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
-| `outlinesketch` | Outline sketch | 9108 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
-| `ribcage` | Ribcage | 9127 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
-| `pencil` | Pencil | 9142 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
-| `dotmatrix` | Dot matrix | 9151 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
+| `liquid` | Liquid | 9564 | Gooey lettering, matched to references/liquid/woke.png (_test/measure/liquid_measure.py, liquid_fit.js): a ca… |
+| `cybersigil` | Cyber sigil | 9590 | Draw plain lines with one thickness; the drawing works out the rest as a whole. Follow-through - free ends ru… |
+| `signscript` | Sign script | 9607 | Sign-painter's script with a worn, printed edge. Draw each letter as plain strokes, mouse or pen. Smooth - ev… |
+| `sigil` | Circuit lines | 9619 | Hand-taped board artwork: even traces on 45° runs with soft bends, a drilled pad on every free end. Picking t… |
+| `ironwork` | Ironwork | 9626 | Wrought-iron gate work: straight bars, scrolls whose free ends curl up to fit the room they have, rings, fram… |
+| `wingblade` | Wing blade | 9634 | Mecha wing blades: every stroke is a hard-edged lance, root where you start and point where you stop. Start s… |
+| `outlinesketch` | Outline sketch | 9647 | Graffiti outline sketch (a wildstyle piece before it is filled): only the edge of the letter, in one thin pen… |
+| `ribcage` | Ribcage | 9666 | Ribcage / feather sketch: one long stroke becomes a body of slanted ribs, drawn as a thin pen outline only. C… |
+| `pencil` | Pencil | 9681 | Pencil lettering (punk sticker, zine title): fat letters cut out of straight runs, hard corners, wedge ends. … |
+| `dotmatrix` | Dot matrix | 9690 | Halftone print: hard-edged lettering shown as a screen of dots, solid inside and breaking up across the edge.… |
+| `thornlace` | Vesper Veil | 9697 |  |
 
 ## Cyber sigil styles
 
-- Engine list `SIGIL_STYLES` brushes.js:4203 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
+- Engine list `SIGIL_STYLES` brushes.js:4210 — `{ thorn: ['spike', 'hook', 'cross'], scroll: ['hook', 'spiral', 'pair'], web: ['lobes', 'cells', 'membrane'], bramble: ['auto'], spire: ['auto'], marble: ['auto'], snap: ['auto'] }`
 - UI list `SIGIL_STYLE_LIST` app-hud.js:182
 - UI list `SIGIL_VARIANTS` app-hud.js:203
 - UI list `RIB_STYLES` app-panels.js:197
 
-## TGBrush exports — the engine's API (return at brushes.js:9530)
+## TGBrush exports — the engine's API (return at brushes.js:10088)
 
 app.js and the other files reach the engine only through these (as `BR.name`).
 
-`ENGINE_API`:9228 · `drawGlyph`:9293 · `snapInk`:7333 · `isSnapInk`:8014 · `SNAP`:7213 · `snapBrainOut`:7303 · `marbleInk`:6650 · `isMarble`:7197 · `MARBLE`:6547 · `MARBLE_SEEDS`:6588 · `MARBLE_STRANDS`:6598 · `MARBLE_HOLES`:6630 · `MARBLE_THREADS`:6609 · `wingNode`:9187 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9186 · `ironPlansOf`:9267 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9185 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6362 · `NODE_DEFS`:2876 · `NODE_MENU`:4109 · `run`:4154 · `evalBrush`:4191 · `findJoins`:4220 · `linkStrokes`:4242 · `SIGIL_STYLES`:4203 · `SIGIL_MEASURED`:4759 · `SIGIL_MOTIFS`:4790 · `SPIRE_MOTIFS`:4817 · `sigilTemper`:4847 · `parseSigilSty`:4210 · `sigilGrowth`:4336 · `sigilShape`:4863 · `sigilRoles`:4622 · `GROW`:4333 · `meltContours`:6419 · `traceField`:6075 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6063 · `fitToInk`:6236 · `inkTaken`:6182 · `inkDepth`:6094 · `snapToInk`:6298 · `inkWidths`:6102 · `growToTips`:6136 · `metaContours`:6492 · `rimContours`:8379 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:9490 · `SEED_REFS` · `defaultBrushes`:9017 · `blankBrush`:9160 · `sanitizeBrush`:9165 · `paramsOf`:4119 · `processorOf`:4133 · `setProcessor`:4134 · `clearProcessors`:4135 · `processed`:4136 · `procSlot`:4132
+`ENGINE_API`:9773 · `drawGlyph`:9838 · `snapInk`:7340 · `isSnapInk`:8021 · `SNAP`:7220 · `snapBrainOut`:7310 · `marbleInk`:6657 · `isMarble`:7204 · `MARBLE`:6554 · `MARBLE_SEEDS`:6595 · `MARBLE_STRANDS`:6605 · `MARBLE_HOLES`:6637 · `MARBLE_THREADS`:6616 · `wingNode`:9732 · `wingLayout`:2339 · `wingSnap`:2549 · `wingPick`:2536 · `wingMulti`:2765 · `wingStyleOf`:2726 · `wingCutFit`:2499 · `wingSeat`:2462 · `ironNode`:9731 · `ironPlansOf`:9812 · `ironLayout`:2136 · `ironFinish`:1755 · `ironMulti`:1921 · `circuitCorners`:1574 · `circuitNode`:9730 · `circuitDot`:1552 · `circuitDotPitch`:1567 · `circuitSkeleton`:1587 · `circuitRoute`:1482 · `circuitSnap`:1560 · `TUNE`:6369 · `NODE_DEFS`:2876 · `NODE_MENU`:4115 · `run`:4160 · `evalBrush`:4198 · `findJoins`:4227 · `linkStrokes`:4249 · `SIGIL_STYLES`:4210 · `SIGIL_MEASURED`:4766 · `SIGIL_MOTIFS`:4797 · `SPIRE_MOTIFS`:4824 · `sigilTemper`:4854 · `parseSigilSty`:4217 · `sigilGrowth`:4343 · `sigilShape`:4870 · `sigilRoles`:4629 · `GROW`:4340 · `meltContours`:6426 · `traceField`:6082 · `webFill`:468 · `carveInk`:511 · `prepareHeels`:426 · `fieldFromImage`:6070 · `fitToInk`:6243 · `inkTaken`:6189 · `inkDepth`:6101 · `snapToInk`:6305 · `inkWidths`:6109 · `growToTips`:6143 · `metaContours`:6499 · `rimContours`:8386 · `ribInk`:1025 · `setQuick`:1020 · `setRibField`:1024 · `dealSeed`:146 · `seedUse`:180 · `noteDealt`:176 · `favourLeastUsed`:170 · `seedQuiet`:178 · `SEED_LIBS`:10044 · `SEED_REFS` · `defaultBrushes`:9556 · `blankBrush`:9705 · `sanitizeBrush`:9710 · `paramsOf`:4125 · `processorOf`:4139 · `setProcessor`:4140 · `clearProcessors`:4141 · `processed`:4142 · `procSlot`:4138
 
 ## Menu bar — `menuItems()` in app-ui.js
 
 | menu | item | shortcut | line |
 |---|---|---|---|
-| file | New design canvas | Ctrl Alt N | 477 |
-| file | Place image, GIF or video… |  | 478 |
-| file | New 3D frame |  | 479 |
-| file | New Photo Floor… |  | 480 |
-| file | New wildstyle piece… |  | 481 |
-| file | New blank font |  | 482 |
-| file | New pixel-style font |  | 483 |
-| file | Import a font to edit… |  | 484 |
-| file | Remove tracing image |  | 485 |
-| file | Trace over an image… |  | 486 |
-| file | Magnetic tracing (strokes snap to the image) |  | 487 |
-| file |    …also take thickness and tips from it |  | 488 |
-| file | Open project… | Ctrl O | 490 |
-| file | Open Photoshop file… |  | 491 |
-| file | Save project | Ctrl S | 492 |
-| edit | Undo | Ctrl Z | 499 |
-| edit | Redo | Ctrl Shift Z | 500 |
-| edit | Apply transform | Enter | 504 |
-| edit | Cancel transform | Esc | 505 |
-| edit | Preferences… | Ctrl K | 506 |
-| view | Show grid |  | 511 |
-| view | Show effects while editing |  | 512 |
-| view | Show rulers | Shift R | 513 |
-| view | Show reference letter |  | 514 |
-| view | Dynamic text bar |  | 515 |
-| view | Action highlights |  | 516 |
-| view | Focus artboards |  | 517 |
-| view | Grid inside artboards |  | 518 |
-| view | Zoom in | + | 521 |
-| view | Zoom out | − | 522 |
-| view | Zoom to fit | Shift 1 | 523 |
-| view | Zoom to drawing | Shift 2 | 524 |
-| view | Zoom to 100% | Shift 0 | 525 |
-| view | Hide interface | \\ | 527 |
-| window | Maximize the window in use | Shift \\ | 533 |
-| window | Seed library… |  | 534 |
-| help | Search commands… | Ctrl P | 537 |
-| help | Shortcuts and gestures | ? | 538 |
-| help | Typegen  |  | 541 |
+| file | New design canvas | Ctrl Alt N | 652 |
+| file | Place image, GIF or video… |  | 653 |
+| file | New 3D frame |  | 654 |
+| file | New Photo Floor… |  | 655 |
+| file | New wildstyle piece… |  | 656 |
+| file | New blank font |  | 657 |
+| file | New pixel-style font |  | 658 |
+| file | Import a font to edit… |  | 659 |
+| file | Remove tracing image |  | 660 |
+| file | Trace over an image… |  | 661 |
+| file | Magnetic tracing (strokes snap to the image) |  | 662 |
+| file |    …also take thickness and tips from it |  | 663 |
+| file | Open project… | Ctrl O | 665 |
+| file | Open Photoshop file… |  | 666 |
+| file | Save project | Ctrl S | 667 |
+| edit | Undo | Ctrl Z | 674 |
+| edit | Redo | Ctrl Shift Z | 675 |
+| edit | Apply transform | Enter | 679 |
+| edit | Cancel transform | Esc | 680 |
+| edit | Preferences… | Ctrl K | 681 |
+| view | Show grid |  | 686 |
+| view | Show effects while editing |  | 687 |
+| view | Show rulers | Shift R | 688 |
+| view | Show reference letter |  | 689 |
+| view | Dynamic text bar |  | 690 |
+| view | Action highlights |  | 691 |
+| view | Focus artboards |  | 692 |
+| view | Grid inside artboards |  | 693 |
+| view | Zoom out | − | 696 |
+| view | Zoom in | + | 697 |
+| view | Zoom to fit | Shift 1 | 698 |
+| view | Zoom to drawing | Shift 2 | 699 |
+| view | Zoom to 100% | Shift 0 | 700 |
+| view | Hide interface | \\ | 702 |
+| window | Maximize the window in use | Shift \\ | 708 |
+| window | Seed library… |  | 709 |
+| help | Search commands… | Ctrl P | 712 |
+| help | Shortcuts and gestures | ? | 713 |
+| help | Typegen  |  | 716 |
 
 ## Kinds — `KIND_HOOKS` / `defineKind` in app-kinds.js
 
@@ -178,7 +180,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:320, `growth` app.js:330, `mask` app.js:331, `relight` app.js:332, `lightFrom` app.js:340, `occlude` app.js:341, `plane` app.js:342, `behind` app.js:348, `depthOff` app.js:349, `seeThru` app.js:350, `wildLook` app.js:351, `wildParts` app.js:352, `userMask` app.js:353, `adjust` app.js:355, `group` app.js:356, `gHid` app.js:357, `pin` app.js:358, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:17.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:297, `blend` app.js:298, `clip` app.js:299, `flipX` app.js:300, `flipY` app.js:301, `rot, skx, sky` app.js:302, `warp` app.js:303, `mesh` app.js:304, `fx` app.js:306, `fill` app.js:312, `bg` app.js:313, `adj` app.js:316, `material` app.js:320, `growth` app.js:330, `mask` app.js:331, `relight` app.js:332, `lightFrom` app.js:340, `occlude` app.js:341, `plane` app.js:342, `behind` app.js:348, `depthOff` app.js:349, `seeThru` app.js:350, `wildLook` app.js:351, `wildParts` app.js:352, `userMask` app.js:353, `adjust` app.js:355, `group` app.js:356, `gHid` app.js:357, `pin` app.js:358, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -211,12 +213,12 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1005 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:421 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
-| `lettering` | `ink` `changed` app.js:1006 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:420 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:1007 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:419 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:572 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:1013 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:720 · `inkBox` app-finish.js:767 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:596 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:570 · `status` app-status.js:66 · `svg` app-svg.js:255 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
+| `lettering` | `ink` `changed` app.js:1014 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:595 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:571 · `status` app-status.js:77 · `svg` app-svg.js:256 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:1015 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:594 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:572 · `status` app-status.js:81 · `svg` app-svg.js:257 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (245 lines)
+## Keyboard — every key test in the app files (248 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -226,64 +228,67 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `seed` | app.js:325 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
 | `Alt` | app-finish.js:306 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:307 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
-| `ArrowDown` `ArrowUp` | app-ui.js:220 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |
-| `Home` `End` | app-ui.js:221 | `else if ((k === 'Home' \|\| k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.l…` |
-| `ArrowLeft` `ArrowRight` | app-ui.js:222 | `else if ((k === 'ArrowLeft' \|\| k === 'ArrowRight') && menuName && !e.target.matches('input')) { // along the …` |
-| `ArrowRight` | app-ui.js:225 | `openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);` |
-| `Tab` `Escape` | app-ui.js:226 | `} else if (k === 'Tab' \|\| k === 'Escape') { own(); closePop(); }` |
-| `Enter` ` ` | app-ui.js:227 | `else if ((k === 'Enter' \|\| k === ' ') && e.target.matches('button')) e.stopPropagation(); // (the item's own …` |
-| `Tab` | app-ui.js:470 | `$('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); });` |
-| `ArrowDown` | app-ui.js:563 | `b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.prevent…` |
-| `cellScale` | app-ui.js:621 | `if (k === 'cellScale') row.hidden = s.shape === 'block';` |
-| `roundInner` | app-ui.js:622 | `if (k === 'roundInner') row.hidden = s.shape !== 'block';` |
-| `radius` | app-ui.js:623 | `if (k === 'radius') row.hidden = s.shape === 'circle' \|\| s.shape === 'diamond';` |
-| `Enter` | app-ui.js:628 | `$('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
-| `s` | app-ui.js:861 | `if (mod && k === 's') { e.preventDefault(); return saveProject(); }` |
-| `k` | app-ui.js:863 | `if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }` |
-| `escape` | app-ui.js:864 | `if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen()…` |
-| `tab` | app-ui.js:868 | `if (k === 'tab') { // hold to peek at the glyphs, tap to keep the picker open` |
-| `z` | app-ui.js:876 | `if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }` |
-| `y` | app-ui.js:877 | `if (mod && k === 'y') { e.preventDefault(); return redo(); }` |
-| `Semicolon` | app-ui.js:878 | `if (mod && e.code === 'Semicolon' && guideKey(e)) return; // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift …` |
-| `c` | app-ui.js:879 | `if (mod && k === 'c') { e.preventDefault(); return copyAny(); }` |
-| `t` | app-ui.js:880 | `if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); re…` |
-| `v` | app-ui.js:881 | `if (mod && k === 'v') return pasteKey(); // (not prevented: the paste event that follows carries the clipboar…` |
-| `=` `+` `-` `_` `0` | app-ui.js:882 | `if (mod && (k === '=' \|\| k === '+' \|\| k === '-' \|\| k === '_' \|\| k === '0')) { // Ctrl + / - / 0: the canvas z…` |
-| `0` `-` `_` | app-ui.js:884 | `return k === '0' ? zoomToPct(100) : zoomStep(k === '-' \|\| k === '_' ? -1 : 1);` |
-| `z` | app-ui.js:886 | `if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in';…` |
-| `enter` | app-ui.js:888 | `if (k === 'enter' && designing() && tfEnd(false)) return; // Enter: the transform is applied (app-transform.j…` |
-| `enter` | app-ui.js:889 | `if (k === 'enter') return finishPen();` |
-| `Space` | app-ui.js:890 | `if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }` |
-| `b` | app-ui.js:891 | `if (k === 'b' && (ui.latch \|\| ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); } // B: back to the plain blade` |
-| `y` `f7` | app-ui.js:892 | `if (designing() && (k === 'y' \|\| k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }` |
-| `r` | app-ui.js:893 | `if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); } /…` |
-| `v` | app-ui.js:894 | `if (k === 'v' && e.shiftKey) return setTool('board'); // Artboard: Shift V (Photoshop's place, with Move)` |
-| `f` | app-ui.js:897 | `if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }` |
-| `f` | app-ui.js:898 | `if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }` |
-| `c` | app-ui.js:899 | `if (k === 'c' && designing()) return setTool('crop'); // (design mode: C crops a picture, as in Photoshop; th…` |
-| `g` | app-ui.js:900 | `if (k === 'g' && designing()) return setTool('bucket'); // (design mode: G is the Paint bucket, as in Photosh…` |
-| `s` | app-ui.js:901 | `if (k === 's' && designing() && !e.shiftKey) return setTool('stamp'); // (design mode: S and J as in Photosho…` |
-| `j` | app-ui.js:902 | `if (k === 'j' && designing()) return setTool(tool === 'spot' ? 'heal' : 'spot');` |
-| `u` | app-ui.js:903 | `if (k === 'u' && designing()) return setTool('shapes'); // (design mode: U makes shape layers, as in Photosho…` |
-| `s` | app-ui.js:905 | `if (k === 's') return togglePanel('style');` |
-| `t` | app-ui.js:906 | `if (designing() && k === 't' && !e.shiftKey) return setTool('text');` |
-| `t` | app-ui.js:907 | `if (k === 't') return togglePanel('preview');` |
-| `n` | app-ui.js:908 | `if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });` |
-| `n` | app-ui.js:909 | `if (k === 'n') return togglePanel('brush');` |
-| `\\` | app-ui.js:910 | `if (k === '\\') return toggleZen();` |
-| `?` | app-ui.js:911 | `if (k === '?') return toggleHelp();` |
-| `[` `]` | app-ui.js:912 | `if (k === '[' \|\| k === ']') { // like Photoshop: brush size while a brush is in hand; otherwise previous / ne…` |
-| `]` | app-ui.js:913 | `const dir = k === ']' ? 1 : -1;` |
-| `{` `}` | app-ui.js:916 | `if (k === '{' \|\| k === '}') return resizeHovered(k === '}' ? 1 : -1); // Shift + [ ]: the stroke under the po…` |
-| `,` `.` | app-ui.js:917 | `if (k === ',' \|\| k === '.') return stepGlyph(k === '.' ? 1 : -1);` |
-| `!` `Digit1` | app-ui.js:923 | `if (k === '!' \|\| (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }` |
-| `Digit2` | app-ui.js:924 | `if (e.shiftKey && e.code === 'Digit2') return zoomToInk();` |
-| `Digit0` | app-ui.js:925 | `if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);` |
-| `+` `=` | app-ui.js:926 | `if (k === '+' \|\| k === '=') return zoomStep(1);` |
-| `-` `_` | app-ui.js:927 | `if (k === '-' \|\| k === '_') return zoomStep(-1);` |
-| `delete` `backspace` | app-ui.js:928 | `if (k === 'delete' \|\| k === 'backspace') {` |
-| `Space` | app-ui.js:961 | `if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }` |
-| `Tab` | app-ui.js:963 | `if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {` |
+| `ArrowDown` `ArrowUp` | app-ui.js:391 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |
+| `Home` `End` | app-ui.js:392 | `else if ((k === 'Home' \|\| k === 'End') && !e.target.matches('input')) { own(); list[k === 'Home' ? 0 : list.l…` |
+| `ArrowRight` `Enter` | app-ui.js:393 | `else if ((k === 'ArrowRight' \|\| k === 'Enter') && at && at._sub && !e.target.matches('input')) { own(); popOp…` |
+| ` ` | app-ui.js:394 | `else if (k === ' ' && at && at.dataset.head && !e.target.matches('input')) { own(); at.querySelector('.msw')?…` |
+| `ArrowLeft` `Escape` | app-ui.js:395 | `else if ((k === 'ArrowLeft' \|\| k === 'Escape') && level > 0 && !e.target.matches('input')) { own(); const row…` |
+| `ArrowLeft` `ArrowRight` | app-ui.js:396 | `else if ((k === 'ArrowLeft' \|\| k === 'ArrowRight') && menuName && !e.target.matches('input')) { // along the …` |
+| `ArrowRight` | app-ui.js:399 | `openMenu(names[(names.indexOf(menuName) + (k === 'ArrowRight' ? 1 : -1) + names.length) % names.length]);` |
+| `Tab` `Escape` | app-ui.js:400 | `} else if (k === 'Tab' \|\| k === 'Escape') { own(); closePop(); }` |
+| `Enter` ` ` | app-ui.js:401 | `else if ((k === 'Enter' \|\| k === ' ') && e.target.matches('button')) e.stopPropagation(); // (the item's own …` |
+| `Tab` | app-ui.js:645 | `$('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefault(); });` |
+| `ArrowDown` | app-ui.js:738 | `b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.altKey && menuName !== name) { e.prevent…` |
+| `cellScale` | app-ui.js:796 | `if (k === 'cellScale') row.hidden = s.shape === 'block';` |
+| `roundInner` | app-ui.js:797 | `if (k === 'roundInner') row.hidden = s.shape !== 'block';` |
+| `radius` | app-ui.js:798 | `if (k === 'radius') row.hidden = s.shape === 'circle' \|\| s.shape === 'diamond';` |
+| `Enter` | app-ui.js:803 | `$('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });` |
+| `s` | app-ui.js:1036 | `if (mod && k === 's') { e.preventDefault(); return saveProject(); }` |
+| `k` | app-ui.js:1038 | `if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }` |
+| `escape` | app-ui.js:1039 | `if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen()…` |
+| `tab` | app-ui.js:1043 | `if (k === 'tab') { // hold to peek at the glyphs, tap to keep the picker open` |
+| `z` | app-ui.js:1051 | `if (mod && k === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }` |
+| `y` | app-ui.js:1052 | `if (mod && k === 'y') { e.preventDefault(); return redo(); }` |
+| `Semicolon` | app-ui.js:1053 | `if (mod && e.code === 'Semicolon' && guideKey(e)) return; // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift …` |
+| `c` | app-ui.js:1054 | `if (mod && k === 'c') { e.preventDefault(); return copyAny(); }` |
+| `t` | app-ui.js:1055 | `if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); re…` |
+| `v` | app-ui.js:1056 | `if (mod && k === 'v') return pasteKey(); // (not prevented: the paste event that follows carries the clipboar…` |
+| `=` `+` `-` `_` `0` | app-ui.js:1057 | `if (mod && (k === '=' \|\| k === '+' \|\| k === '-' \|\| k === '_' \|\| k === '0')) { // Ctrl + / - / 0: the canvas z…` |
+| `0` `-` `_` | app-ui.js:1059 | `return k === '0' ? zoomToPct(100) : zoomStep(k === '-' \|\| k === '_' ? -1 : 1);` |
+| `z` | app-ui.js:1061 | `if (k === 'z' && !mod && !e.altKey) { if (!zoomKey) { zoomKey = true; if (!drag) cv.style.cursor = 'zoom-in';…` |
+| `enter` | app-ui.js:1063 | `if (k === 'enter' && designing() && tfEnd(false)) return; // Enter: the transform is applied (app-transform.j…` |
+| `enter` | app-ui.js:1064 | `if (k === 'enter') return finishPen();` |
+| `Space` | app-ui.js:1065 | `if (e.code === 'Space') { e.preventDefault(); spaceDown = true; cv.style.cursor = 'grab'; return; }` |
+| `b` | app-ui.js:1066 | `if (k === 'b' && (ui.latch \|\| ui.kind)) { ui.latch = ''; ui.kind = ''; draw(); } // B: back to the plain blade` |
+| `y` `f7` | app-ui.js:1067 | `if (designing() && (k === 'y' \|\| k === 'f7')) { e.preventDefault(); return togglePanel('layers'); }` |
+| `r` | app-ui.js:1068 | `if (designing() && k === 'r' && e.shiftKey) { setDesignUI({ rulers: !ui.rulers }); return renderLayers(); } /…` |
+| `v` | app-ui.js:1069 | `if (k === 'v' && e.shiftKey) return setTool('board'); // Artboard: Shift V (Photoshop's place, with Move)` |
+| `f` | app-ui.js:1072 | `if (k === 'f' && e.shiftKey) { const t = fxTargetAt(cmdAt[0], cmdAt[1], true); if (t) openFx(t); return; }` |
+| `f` | app-ui.js:1073 | `if (k === 'f' && tool !== 'brush') { if (!e.repeat) fxTapAt = performance.now(); return; }` |
+| `c` | app-ui.js:1074 | `if (k === 'c' && designing()) return setTool('crop'); // (design mode: C crops a picture, as in Photoshop; th…` |
+| `g` | app-ui.js:1075 | `if (k === 'g' && designing()) return setTool('bucket'); // (design mode: G is the Paint bucket, as in Photosh…` |
+| `s` | app-ui.js:1076 | `if (k === 's' && designing() && !e.shiftKey) return setTool('stamp'); // (design mode: S and J as in Photosho…` |
+| `j` | app-ui.js:1077 | `if (k === 'j' && designing()) return setTool(tool === 'spot' ? 'heal' : 'spot');` |
+| `u` | app-ui.js:1078 | `if (k === 'u' && designing()) return setTool('shapes'); // (design mode: U makes shape layers, as in Photosho…` |
+| `s` | app-ui.js:1080 | `if (k === 's') return togglePanel('style');` |
+| `t` | app-ui.js:1081 | `if (designing() && k === 't' && !e.shiftKey) return setTool('text');` |
+| `t` | app-ui.js:1082 | `if (k === 't') return togglePanel('preview');` |
+| `n` | app-ui.js:1083 | `if (k === 'n' && e.shiftKey) return openFx({ kind: 'brush' });` |
+| `n` | app-ui.js:1084 | `if (k === 'n') return togglePanel('brush');` |
+| `\\` | app-ui.js:1085 | `if (k === '\\') return toggleZen();` |
+| `?` | app-ui.js:1086 | `if (k === '?') return toggleHelp();` |
+| `[` `]` | app-ui.js:1087 | `if (k === '[' \|\| k === ']') { // like Photoshop: brush size while a brush is in hand; otherwise previous / ne…` |
+| `]` | app-ui.js:1088 | `const dir = k === ']' ? 1 : -1;` |
+| `{` `}` | app-ui.js:1091 | `if (k === '{' \|\| k === '}') return resizeHovered(k === '}' ? 1 : -1); // Shift + [ ]: the stroke under the po…` |
+| `,` `.` | app-ui.js:1092 | `if (k === ',' \|\| k === '.') return stepGlyph(k === '.' ? 1 : -1);` |
+| `!` `Digit1` | app-ui.js:1098 | `if (k === '!' \|\| (e.shiftKey && e.code === 'Digit1')) { fitView(); return draw(); }` |
+| `Digit2` | app-ui.js:1099 | `if (e.shiftKey && e.code === 'Digit2') return zoomToInk();` |
+| `Digit0` | app-ui.js:1100 | `if (e.shiftKey && e.code === 'Digit0') return zoomToPct(100);` |
+| `+` `=` | app-ui.js:1101 | `if (k === '+' \|\| k === '=') return zoomStep(1);` |
+| `-` `_` | app-ui.js:1102 | `if (k === '-' \|\| k === '_') return zoomStep(-1);` |
+| `delete` `backspace` | app-ui.js:1103 | `if (k === 'delete' \|\| k === 'backspace') {` |
+| `Space` | app-ui.js:1137 | `if (e.code === 'Space' && spaceDown) { spaceDown = false; setTool(tool); }` |
+| `Tab` | app-ui.js:1139 | `if (e.key === 'Tab' && !layout.glyphs.open && tabDownAt) {` |
 | `quills` `spread` | app-panels.js:283 | `const rows = WING_ROWS.filter(([k, , , , , when]) => when === piece && !(k === 'quills' && ['crest', 'pair'].…` |
 | `sweep` `falloff` | app-panels.js:284 | `&& !(k === 'sweep' && p.wing !== 'comb') && !(k === 'falloff' && !['fan', 'tier', 'stack'].includes(p.wing)));` |
 | `Escape` | app-panels.js:437 | `document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBarPop(); });` |
@@ -311,8 +316,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Tab` | app-hud.js:954 | `if (e.key.toLowerCase() === 'b' \|\| e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); }` |
 | `KeyB` | app-hud.js:967 | `addEventListener('keyup', e => { if (e.code === 'KeyB') { bHeld = false; if (!brushHud && e.timeStamp - bDown…` |
 | `sg` | app-design.js:141 | `const inkKey = l => JSON.stringify([[...l.cells].sort(), cleanStrokes(l.strokes), cleanPaths(l.paths)], (k, v…` |
-| `vec` `tf` `type` `letters` `stack` | app-layers.js:455 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'tf' && l.kind !== 'media') \|\| ((k === 'typ…` |
-| `stack` | app-layers.js:460 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
+| `vec` `tf` `type` `letters` `stack` | app-layers.js:451 | `if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) \|\| (k === 'tf' && l.kind !== 'media') \|\| ((k === 'typ…` |
+| `stack` | app-layers.js:456 | `out.push(mk('section', { className: 'ly-sec2' }, head, ...(folded ? [] : [mk('div', { className: 'ly-pbody' +…` |
 | `i` | app-layermask.js:466 | `if (mod && k === 'i' && !e.shiftKey && !e.altKey) { take(); return lmInvert(o); }` |
 | `escape` `enter` | app-layermask.js:469 | `if (k === 'escape' \|\| k === 'enter') { take(); if (!pop.hidden) closePop(); if (LM.live) { LM.live = null; re…` |
 | `x` | app-layermask.js:471 | `else if (k === 'x') { take(); LM.v = LM.v ? 0 : 1; LM.only = false; }` |
@@ -462,7 +467,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `vecnew` `vecr` `grad` | app-vector.js:377 | `if (k === 'vecnew') vecNewMove(p, e); else if (k === 'vecr') vecDotMove(p, e); else if (k === 'grad') gradMov…` |
 | `u` | app-vector.js:650 | `if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePr…` |
 | `g` | app-vector.js:651 | `if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : '…` |
-| `Alt` | app-alphalock.js:115 | `addEventListener('keyup', e => { if (e.key === 'Alt') alLight(null); });` |
+| `Alt` | app-alphalock.js:117 | `addEventListener('keyup', e => { if (e.key === 'Alt') alLight(null); });` |
 | `Escape` | app-gradtool.js:186 | `const away = e => { if (!pop.contains(e.target)) close(); }, esc = e => { if (e.key === 'Escape') { e.stopPro…` |
 | `Escape` | app-gradtool.js:237 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); gtClose(false); }` |
 | `Enter` | app-gradtool.js:238 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (e.target.matches('input')) e.targe…` |

@@ -563,24 +563,27 @@ function f3dDelete() {
   F3D.sel.clear(); F3D.active = null;
   f3dChanged();
 }
+// the plugins' right-click rows used less often, folded into one row each (app-ui.js popFold)
+const F3D_FOLDS = [[/^(Join|Apply|Set Origin|Convert to Mesh|Shadeless|Unlink)/, 'Object'], [/^(Gizmo|Pivot point|Box select|Menus and tools)/, 'Viewport']];
+const f3dFolded = list => list.map(it => { if (!it || it === 'sep' || it.fold || it.inline) return it; const f = F3D_FOLDS.find(([re]) => re.test(it.label || '')); return f ? { ...it, fold: f[1] } : it; });
 function f3dMenu(x, y) {
   if (f3dPlug('ctxMenu', x, y)) return;      // (a plugin's own menu: Edit Mode's)
   const has = f3dSelObjs().length > 0;
   openPop([
     { label: 'Add', kbd: 'Shift A', more: true, run: () => f3dAddMenu(x, y) },
     'sep',
-    { label: 'Move', kbd: 'G', disabled: !has, run: () => f3dModalStart('move') },
-    { label: 'Rotate', kbd: 'R', disabled: !has, run: () => f3dModalStart('rotate') },
-    { label: 'Scale', kbd: 'S', disabled: !has, run: () => f3dModalStart('scale') },
-    { label: 'Duplicate', kbd: 'Shift D', disabled: !has, run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
-    { label: 'Delete', kbd: 'X', disabled: !has, run: f3dDelete },
+    { label: 'Move', inline: 'Transform', kbd: 'G', disabled: !has, run: () => f3dModalStart('move') },
+    { label: 'Rotate', inline: 'Transform', kbd: 'R', disabled: !has, run: () => f3dModalStart('rotate') },
+    { label: 'Scale', inline: 'Transform', kbd: 'S', disabled: !has, run: () => f3dModalStart('scale') },
+    { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has, run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
+    { label: 'Delete', inline: 'Edit', kbd: 'X', danger: true, disabled: !has, run: f3dDelete },
     'sep',
     { label: 'Colour…', disabled: !has, run: () => f3dColour() },
     ...f3dMenuMore(),
-    ...f3dPlugAll('menu'),
+    ...f3dFolded(f3dPlugAll('menu')),      // (the plugins' rows, the rarer ones folded: f3dFolded)
     { label: 'Export scene as .glb…', run: f3dExportGLB },
-    ...(F3D.id === M3D_ID ? [] : [{ label: 'Full screen (locked)', checked: !!F3D.fit, run: () => f3dFitToggle() }]),      // (the 3D mode: always full window)
-    { label: 'Frame all', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },
+    { label: 'Frame all', inline: 'View', kbd: 'Home', run: () => F3D.nav.frame(TGGL3D.bounds(f3dLayer().scene.objects)) },
+    ...(F3D.id === M3D_ID ? [] : [{ label: 'Full screen (locked)', inline: 'View', short: 'Full screen', checked: !!F3D.fit, run: () => f3dFitToggle() }]),      // (the 3D mode: always full window)
     ...(F3D.id === M3D_ID ? [] : [{ label: 'Leave 3D frame', kbd: 'Esc', run: f3dLeave }]),      // (… with nothing to leave to)
   ], x, y);
 }

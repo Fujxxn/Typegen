@@ -301,9 +301,9 @@ function f3dMeMergeMenu(x, y) {
 function f3dMeMeshMenu(x, y) {
   const has = F3D.me.sel.size > 0;
   return [
-    { label: 'Move', kbd: 'G', disabled: !has, run: () => f3dModalStart('move') },
-    { label: 'Rotate', kbd: 'R', disabled: !has, run: () => f3dModalStart('rotate') },
-    { label: 'Scale', kbd: 'S', disabled: !has, run: () => f3dModalStart('scale') },
+    { label: 'Move', inline: 'Transform', kbd: 'G', disabled: !has, run: () => f3dModalStart('move') },
+    { label: 'Rotate', inline: 'Transform', kbd: 'R', disabled: !has, run: () => f3dModalStart('rotate') },
+    { label: 'Scale', inline: 'Transform', kbd: 'S', disabled: !has, run: () => f3dModalStart('scale') },
     'sep',
     { label: 'Extrude', kbd: 'E', disabled: !has, run: f3dMeExtrude },
     { label: 'Duplicate', kbd: 'Shift D', disabled: !has, run: f3dMeDuplicate },
@@ -313,12 +313,12 @@ function f3dMeMeshMenu(x, y) {
 }
 function f3dMeSelectMenu() {
   return [
-    { label: 'All', kbd: 'A', run: () => f3dMeSelectAll(true) },
-    { label: 'None', kbd: 'Alt A', run: () => f3dMeSelectAll(false) },
-    { label: 'Invert', kbd: 'Ctrl I', run: f3dMeInvert },
-    { label: 'Linked', kbd: 'Ctrl L', run: f3dMeLinked },
+    { label: 'All', inline: 'Select', kbd: 'A', run: () => f3dMeSelectAll(true) },
+    { label: 'None', inline: 'Select', kbd: 'Alt A', run: () => f3dMeSelectAll(false) },
+    { label: 'Invert', inline: 'Select', kbd: 'Ctrl I', run: f3dMeInvert },
+    { label: 'Linked', inline: 'Select', kbd: 'Ctrl L', run: f3dMeLinked },
     'sep',
-    ...[['vert', 'Vertex', '1'], ['edge', 'Edge', '2'], ['face', 'Face', '3']].map(([k, label, kbd]) => ({ label, kbd, checked: f3dMeMode === k, run: () => f3dMeSetMode(k) })),
+    ...[['vert', 'Vertex', '1'], ['edge', 'Edge', '2'], ['face', 'Face', '3']].map(([k, label, kbd]) => ({ label, inline: 'Pick', kbd, checked: f3dMeMode === k, run: () => f3dMeSetMode(k) })),
   ];
 }
 

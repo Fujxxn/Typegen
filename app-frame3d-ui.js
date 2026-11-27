@@ -63,9 +63,9 @@ function f3dUiMenus() {
       { label: 'Set Camera from View', kbd: 'Ctrl Alt Num 0', run: () => f3dCameraFromView() },
       { label: F3D.cam.ortho ? 'Perspective' : 'Orthographic', kbd: 'Num 5', run: () => f3dKeyAs('Numpad5', { key: '5' }) },
       'sep',
-      { label: 'Front', kbd: 'Num 1', run: () => f3dKeyAs('Numpad1', { key: '1' }) },
-      { label: 'Right', kbd: 'Num 3', run: () => f3dKeyAs('Numpad3', { key: '3' }) },
-      { label: 'Top', kbd: 'Num 7', run: () => f3dKeyAs('Numpad7', { key: '7' }) },
+      { label: 'Front', inline: 'Views', kbd: 'Num 1', run: () => f3dKeyAs('Numpad1', { key: '1' }) },
+      { label: 'Right', inline: 'Views', kbd: 'Num 3', run: () => f3dKeyAs('Numpad3', { key: '3' }) },
+      { label: 'Top', inline: 'Views', kbd: 'Num 7', run: () => f3dKeyAs('Numpad7', { key: '7' }) },
       'sep',
       { label: 'Properties', kbd: 'N', checked: !!(layout.props && layout.props.open), run: f3dSideToggle },
       'sep', ...f3dShadingItems(), 'sep',
@@ -80,8 +80,8 @@ function f3dUiMenus() {
     ],
     Add: () => [...TGGL3D.SHAPES.map(type => ({ label: TGGL3D.SHAPE_NAMES[type], run: () => f3dAdd(type) })), 'sep', ...f3dAddMore()],
     Object: () => [
-      { label: 'Duplicate', kbd: 'Shift D', disabled: !has(), run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
-      { label: 'Delete', kbd: 'X', disabled: !has(), run: f3dDelete },
+      { label: 'Duplicate', inline: 'Edit', kbd: 'Shift D', disabled: !has(), run: () => { if (f3dDuplicate()) f3dModalStart('move'); } },
+      { label: 'Delete', inline: 'Edit', kbd: 'X', danger: true, disabled: !has(), run: f3dDelete },
       'sep',
       ...(typeof f3dJoin === 'function' ? [
         { label: 'Join', kbd: 'Ctrl J', disabled: f3dSelObjs().length < 2, run: f3dJoin },

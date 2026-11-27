@@ -6800,18 +6800,20 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…', 'Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),
       };
+      const drawn = n => popFold(T.menuItems(n)).filter(x => x !== 'sep' && !x.inlineRow && !x.icons && !x.slider && !x.input).map(x => x.label);
       res.menus = {};
       for (const n in WANT) {
         click(title(n));
         need(popOpen(), 'menubar: ' + n + ' did not open');
         res.menus[n] = popLabels();
-        same(res.menus[n], WANT[n], n + ' items');
+        same(res.menus[n], drawn(n), n + ' items');      // (as drawn: folds and inline rows, app-ui.js popFold)
+        same(T.menuItems(n).filter(x => x !== 'sep').map(x => x.label), WANT[n], n + ' rows');
         need(title(n).classList.contains('open'), 'menubar: ' + n + ' title is not marked open');
         fire('keydown', { key: 'Escape', code: 'Escape' });
         need(!popOpen() && !$('#menuBar .open'), 'menubar: Esc did not close ' + n);
@@ -6819,7 +6821,7 @@
       // hovering another title while a menu is open switches to it
       click(title('file'));
       title('edit').dispatchEvent(new MouseEvent('mouseenter'));
-      same(popLabels(), WANT.edit, 'File open, hover Edit');
+      same(popLabels(), drawn('edit'), 'File open, hover Edit');
       need(title('edit').classList.contains('open') && !title('file').classList.contains('open'), 'menubar: hover did not move the open mark');
       res.hover = 'file->edit';
       // a click outside closes it

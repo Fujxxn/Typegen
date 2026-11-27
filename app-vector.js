@@ -276,7 +276,7 @@ function newFillLayer(kind, at) {
   layerMenuItems = function (short) {
     const out = items0.apply(this, arguments);
     if (!out.length) return out;
-    const sub = items => () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); };
+    const sub = items => Object.assign(() => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); }, { items });
     if (!short) { const i = out.findIndex(it => it && it.label === 'New adjustment layer'); out.splice(i < 0 ? 1 : i, 0, { label: 'New fill layer', more: true, run: sub([{ label: 'Solid colour', run: () => newFillLayer('color') }, { label: 'Gradient', run: () => newFillLayer('gradient') }, { label: 'Pattern', run: () => newFillLayer('pattern') }]) }); }
     const ls = selLayers();
     if (ls.length > 1 && ls.every(l => ['vec', 'shape'].includes(l.kind))) { const i = out.findIndex(it => it && it.label === 'Group layers'); out.splice(i < 0 ? out.length : i, 0, { label: 'Combine shapes', more: true, run: sub([['add', 'Add'], ['subtract', 'Subtract the ones in front'], ['intersect', 'Intersect'], ['exclude', 'Exclude overlaps']].map(([op, t]) => ({ label: t, run: () => vecCombine(op) }))) }, 'sep'); }

@@ -570,11 +570,11 @@ function windowMenuItems() {
   return [
     ...PANEL_IDS.filter(available).map(id => ({ label: names[id] || panelName(id), kbd: windowKey(id), checked: layout[id].open, run: () => togglePanel(id) })),
     'sep',
-    ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, run: () => applyPreset(n) })),
-    ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', run: () => useSavedLayout(n) })),
-    { label: 'Save layout…', run: saveLayoutAs },
-    { label: 'Reset layout', run: resetLayout },
-    saved.length && { label: 'Delete saved layouts', run: () => { if (confirm('Delete every saved layout?')) saved.forEach(deleteLayout); } },
+    ...Object.keys(LAYOUT_PRESETS).map(n => ({ label: 'Layout: ' + n, fold: 'Layouts', run: () => applyPreset(n) })),
+    ...saved.map(n => ({ label: 'Layout: ' + n + ' (saved)', fold: 'Layouts', run: () => useSavedLayout(n) })),
+    { label: 'Save layout…', fold: 'Layouts', run: saveLayoutAs },
+    { label: 'Reset layout', fold: 'Layouts', run: resetLayout },
+    saved.length && { label: 'Delete saved layouts', fold: 'Layouts', run: () => { if (confirm('Delete every saved layout?')) saved.forEach(deleteLayout); } },
   ].filter(Boolean);
 }
 window.addEventListener('resize', () => { applyPanels(); });
