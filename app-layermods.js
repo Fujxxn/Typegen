@@ -77,7 +77,7 @@ const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
 
 // Graphite Grain's ready-made looks (the first is the default: matched to references/vesper/vesper-veil-ref.png)
 const GRAPHITE_LOOKS = {
-  reference: { name: 'Graphite study', tone: 1, fade: 0.5, weight: 6, line: 0.4, lineSize: 3, vein: 0.85, veinSize: 6, grain: 0.42, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
+  reference: { name: 'Graphite study', tone: 1, fade: 0.6, weight: 11, line: 0.4, lineSize: 3, vein: 0.85, veinSize: 6, grain: 0.42, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
   soft: { name: 'Soft 2B', vein: 0.3, veinSize: 7, line: 0.2, lineSize: 3, tone: 0.97, fade: 0.42, weight: 5, grain: 0.42, size: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, angle: -38, edge: 0.25 },
   hard: { name: 'Hard H', vein: 0.5, veinSize: 4, line: 0.55, lineSize: 1.5, tone: 0.72, fade: 0.72, weight: 9, grain: 0.75, size: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, angle: -30, edge: 0.5 },
   charcoal: { name: 'Charcoal', vein: 0.15, veinSize: 8, line: 0.1, lineSize: 3, tone: 1, fade: 0.3, weight: 4, grain: 0.8, size: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, angle: -45, edge: 0.7 },
@@ -164,7 +164,7 @@ const fade = v.fade, tone = v.tone, grain = v.grain, smudge = v.smudge, streak =
     // the edge line: inside a wide part, past `lineSize` from its edge, the tone eases off
     if (line || vein) {
       // inside a wide part the tone eases off past `lineSize` from the edge (and further with veins: the webbing is pale)...
-      const z = Math.min(1, Math.max(0, (D[i] - 0.5 * lineW) / (3 * lineW))), zz = z * z * (3 - 2 * z);
+      const z = Math.min(1, Math.max(0, (D[i] - 1.5 * lineW) / (3 * lineW))), zz = z * z * (3 - 2 * z);      // (only wide parts: a strand stays solid)
       const pale = Math.min(0.85, line + 0.45 * vein) * zz;
       // ...except along its veins, which stay dark
       t *= 1 - pale * (vein ? 1 - vein * V[i] : 1);
