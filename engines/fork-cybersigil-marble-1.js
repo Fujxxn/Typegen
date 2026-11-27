@@ -6494,14 +6494,14 @@ const MARBLE = {
   large: 1.6,       // cell radius at the edge of the web
   vary: 0.6,        // cell sizes vary by this much either way
   giant: 0.06,       // share of the outer cells that are oversized
-  wall: 0.034,       // half-thickness of the ink between cells on the line
-  hair: 0.026,       // half-thickness of a wall far out (about 1/50 of its cell, as the reference's: no hairlines)
-  pool: 0.3,         // how much ink pools where cells meet, in units of the stroke (on the line)
+  wall: 0.037,       // half-thickness of the ink between cells on the line
+  hair: 0.028,       // half-thickness of a wall far out (about 1/50 of its cell, as the reference's: no hairlines)
+  pool: 0.42,         // how much ink pools where cells meet, in units of the stroke (on the line)
   pools: 1,        // how much junctions differ: a cell's corner pools are 0.45 to 0.45 + this times the usual
   curvy: 0.9,        // share of firm cells: rounded pebbles with bowed walls and soft corners; the rest stay straight-sided
   bow: 1.0,          // how far walls bow into the softer of their two cells
   cornerRound: 0.18, // how much a firm cell rounds its corners (ink in the corner, as the reference's)
-  round: 0.27,        // how round the cells' corners are, as a share of the cell (the ink the rounding leaves in a corner)
+  round: 0.33,        // how round the cells' corners are, as a share of the cell (the ink the rounding leaves in a corner)
   taper: 0.55,        // walls flare toward their junctions by this much
   along: 0.55,       // walls running along the flow are this much heavier than walls across it
   breaks: 0.04,      // share of hairline walls that break mid-wall (the reference's cells are nearly all closed)
@@ -6525,6 +6525,7 @@ const MARBLE = {
   samples: 9e5,      // most samples in the picture: more gives finer hairlines but a slower web
   hairStep: 0.8,     // thinnest hairline, in samples (below about 0.6 a hairline breaks into dashes)
   warp: 0.1,         // how far the walls wander, in units of the stroke
+  featMax: 0.8,      // corner rounding, flaring, bowing and threads' swell are sized by the cell, but never as if it were larger than this (units of the stroke)
   bend: 0.45,        // a slow deformation of the whole web, in units of the stroke: long walls bend, rows of cells sway
 };
 // The structures a cell can carry (one each). min: the smallest cell that takes it, in cells-on-the-line.
@@ -6697,6 +6698,10 @@ function marbleInk(items, opts) {
   // ---- each cell's pressure: a firm cell (share `curvy`, and small cells more so) bulges into its softer neighbours
   // and rounds its corners - a pebble; a soft one is pushed flat, straight-sided - geometric. A closing cell has none,
   // so the web's outer cells bulge outward.
+  // each cell's size for what grows with it (corner rounding, flaring, bowing, a thread's swell): a giant cell's features stay
+  // those of a medium one - in the reference junctions between big cells are no bigger than between small ones; sized by
+  // the whole cell, a giant's corners ran together into one heavy crescent along its side
+  const sfeat = new Float32Array(N); for (let s = 0; s < N; s++) sfeat[s] = Math.min(sr[s], P.featMax * su[s]);
   const spres = new Float32Array(N);
   for (let s = 0; s < N; s++) { if (ghost[s]) continue; const h = hash(sid[s], 41, 601); spres[s] = (h < P.curvy ? 0.55 + 0.45 * hash(sid[s], 43, 603) : 0.25 * hash(sid[s], 47, 607)) + 0.3 * (1 - Math.min(1, sr[s] / (P.large * su[s]))); }
   // ---- each cell's structure (MARBLE_SEEDS), never the same one close by ----
@@ -6860,7 +6865,7 @@ function marbleInk(items, opts) {
         let off = P.jitter * hwU * (tt.jit ?? 1) * ((tt.kink ?? 1) * nlin(alg / (0.06 * uMin), wl) + 1.6 * (tt.sway ?? 1) * noise(alg / (0.3 * uMin), 0.5, wl + 7));
         if (tt.wave) off += tt.wave * hwU * Math.sin(2 * Math.PI * alg / (0.22 * uMin) + (wl % 97));
         if (tt.step) off += tt.step * hwU * (2 * hash(Math.floor(alg / (0.15 * uMin)), wl, 509) - 1);
-        if (P.bow > 0) { const Lh = 0.6 * (sr[lo] + sr[hi]), ub = clamp(alg / Lh, -1, 1); off += P.bow * (spres[lo] - spres[hi]) * (1 - ub * ub) * Lh * 0.22; }      // (the wall bows into the softer cell; its ends stay put)
+        if (P.bow > 0) { const Lh = 0.6 * (sr[lo] + sr[hi]), ub = clamp(alg / Lh, -1, 1); off += P.bow * (spres[lo] - spres[hi]) * (1 - ub * ub) * 0.6 * (sfeat[lo] + sfeat[hi]) * 0.22; }      // (the wall bows into the softer cell; its ends stay put)
         E[nv] += (a === lo ? 1 : -1) * off;
         ES[nv] = E[nv]; E[nv] = Math.abs(E[nv]);      // (a wall moved off its dividing line: past it is the other cell's paper, not ink - so the distance has no sign; the signed one places the fine line)
       }
@@ -6885,7 +6890,7 @@ function marbleInk(items, opts) {
         }
         if (GH[p] || J[p] < 0) continue;
         let eo = Infinity; for (let q = 0; q < nv; q++) if (q !== p && E[q] < eo) eo = E[q];
-        let g = G[p] * (1 + P.taper * Math.exp(-eo / (0.45 * sr[a])));      // flaring toward the junction
+        let g = G[p] * (1 + P.taper * Math.exp(-eo / (0.45 * sfeat[a])));      // flaring toward the junction
         if (f > 0.55 && hash(Math.min(a, J[p]), Math.max(a, J[p]), 63) < P.breaks) { const kb = clamp((0.5 * sr[a] - eo) / (0.2 * sr[a]), 0, 1); g = kb < 0.3 ? 0 : g * kb; }      // a broken hairline: it ends, not fades into dots
         if (open[a]) g *= clamp((2.1 - cn) / 0.9, 0, 1);      // an open cell's walls run out as they leave it
         WK[p] = 0;
@@ -6896,9 +6901,10 @@ function marbleInk(items, opts) {
           const ua = clamp(AL[p] / (0.6 * (sr[lo2] + sr[hi2])), -1, 1);      // (where along the wall, -1 to 1 from end to end, alike on both sides)
           g *= (tt.w ?? 1) * Math.max(0.55, 1 + P.pulse * (tt.pulse ?? 1) * (Math.max(0, noise(AL[p] / (0.12 * uMin), 1.5, WL[p] + 11)) - 0.4 * Math.max(0, -noise(AL[p] / (0.35 * uMin), 2.5, WL[p] + 13))));
           g *= 1 + P.tension * (tt.tension ?? 1) * endS * endS * Math.exp(-eo / (0.1 * rs2));
-          if (tt.taper1) g *= 0.6 + 2.2 * sstep(-1, 1, ua * (hash(WL[p], 5, 431) < 0.5 ? 1 : -1));
-          if (tt.pinch) g *= 0.7 + 1.8 * ua * ua;
-          if (tt.swell) g *= 0.8 + 1.8 * (1 - ua * ua);
+          const shp = Math.min(sfeat[lo2] / sr[lo2], sfeat[hi2] / sr[hi2]);      // (1 on a wall between ordinary cells)
+          if (tt.taper1) g *= 1 + shp * (2.2 * sstep(-1, 1, ua * (hash(WL[p], 5, 431) < 0.5 ? 1 : -1)) - 0.4);
+          if (tt.pinch) g *= 1 + shp * (1.8 * ua * ua - 0.3);
+          if (tt.swell) g *= 1 + shp * (1.8 * (1 - ua * ua) - 0.2);
           if (tt.knots) { const fr = AL[p] / (0.2 * uMin) - Math.floor(AL[p] / (0.2 * uMin)); g *= 1 + 2 * tt.knots * Math.exp(-Math.pow((fr - 0.5) / 0.1, 2)); }
           if ((hash(WL[p], 3, 421) < P.gaps || tt.fray) && eo > 0.15 * rs2 && nlin(AL[p] / ((tt.fray ? 0.12 : 0.25) * uMin), WL[p] + 17) < (tt.fray ? -0.3 : -0.55)) g = 0;
           if (tt.stitch && eo > 0.1 * rs2) { const sv = AL[p] / (0.14 * uMin) + hash(WL[p], 7, 433); if (sv - Math.floor(sv) < 0.22) g = 0; }
@@ -6931,7 +6937,7 @@ function marbleInk(items, opts) {
       for (let p = 1; p < nv; p++) { const o = ORD[p]; let q = p; while (q > 0 && V[ORD[q - 1]] > V[o]) { ORD[q] = ORD[q - 1]; q--; } ORD[q] = o; }
       // junction pools: each cell pools its own corners by its own amount (one per cell, so the outline never jumps)
       const hp = hash(sid[a], 13, 37), hv = clamp((sg[a] / (su[a] || 1) - P.hair) / Math.max(P.wall - P.hair, 1e-6), 0, 1);
-      const kf = (P.round * (0.55 + 0.25 * P.pools * hp) + P.cornerRound * spres[a]) * sr[a] + su[a] * P.pool * hv * hv * (0.45 + P.pools * hp * hp) + 1e-6;      // (hv: how close to the river this cell is, 1 on the line - pools belong to the river, not to the light walls far out)      // (the corner rounding varies a little; the pooled ink, which only crowds where cells are small, a lot)
+      const kf = (P.round * (0.55 + 0.25 * P.pools * hp) + P.cornerRound * spres[a]) * sfeat[a] + su[a] * P.pool * hv * hv * (0.45 + P.pools * hp * hp) + 1e-6;      // (hv: how close to the river this cell is, 1 on the line - pools belong to the river, not to the light walls far out)      // (the corner rounding varies a little; the pooled ink, which only crowds where cells are small, a lot)
       let m = V[ORD[0]];
       for (let p = 1; p < nv; p++) { const v = V[ORD[p]], h = Math.max(kf - Math.abs(m - v), 0) / kf; m = Math.min(m, v) - h * h * kf * 0.25; }
       depth = -m;
