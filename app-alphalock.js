@@ -6,10 +6,11 @@
    - a drawing, a text, a shape (one colour each, so painting "inside" them needs a layer of its own): a brush stroke goes
      onto a drawing layer clipped to it, made once, right above it (alInkFor); the Gradient tool makes a gradient fill
      layer clipped to it (app-gradtool.js).
-   Where: the lock row at the top of Layers, the row's lock button shows a half lock, Layer menu › Lock transparent
+   Where: a button on every Layers row (beside the clip button; lit while on), the lock row at the top of Layers, the
+   row's lock button shows a half lock, the row's and the canvas's right-click menus, Layer menu › Lock transparent
    pixels, the key / (Photoshop's).
-   Clipping: Alt over the line between two rows lights it; a click clips the upper layer to the lower (again: releases),
-   as Ctrl Alt G does.
+   Clipping: the clip button on every row, both right-click menus (clipToggle); Alt over the line between two rows lights
+   it, a click clips the upper layer to the lower (again: releases), as Ctrl Alt G does.
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js).
    Check: node _test/regress/ui.js alphalock */
 'use strict';
@@ -126,6 +127,45 @@ lyList.addEventListener('pointerdown', e => {
   renderLayers(); draw(); scheduleSave();
 }, true);
 lyList.addEventListener('click', e => { if (e.altKey && alLit === null && alClipLine(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* ----- one click away: a clip and a lock button on every row, rows in both right-click menus ----- */
+function clipToggle(l) {
+  if (!l || layerIndex(l.id) <= 0) return toast('The bottom layer has nothing below it to clip to');
+  checkpoint();
+  if (l.clip) delete l.clip; else l.clip = true;
+  toast(l.clip ? `“${l.name}” clipped to the layer below` : `“${l.name}” released from its clipping mask`);
+  renderLayers(); draw(); scheduleSave();
+}
+function alphaToggle(l) {
+  if (!l || l.locked || l.adjust) return;
+  checkpoint();
+  if (l.lockAlpha) delete l.lockAlpha; else l.lockAlpha = true;
+  toast(l.lockAlpha ? `Transparent pixels locked: painting keeps inside “${l.name}”` : 'Transparent pixels unlocked');
+  renderLayers(); draw(); scheduleSave();
+}
+// the two rows a right-click menu gets for layer l
+const clipAlphaItems = l => (l && designing() ? [
+  { svg: `<svg viewBox="0 0 16 16">${LY_ICONS.clip}</svg>`, label: l.clip ? 'Release clipping mask' : 'Clip to layer below', kbd: 'Ctrl Alt G', checked: !!l.clip, disabled: layerIndex(l.id) <= 0, run: () => clipToggle(l) },
+  { svg: `<svg viewBox="0 0 16 16">${PI.lockalpha}</svg>`, label: 'Lock transparent pixels', kbd: '/', checked: !!l.lockAlpha, disabled: l.locked || !!l.adjust, run: () => alphaToggle(l) },
+] : []);
+{
+  const row0 = layerRow;
+  layerRow = function (l) {
+    const row = row0.apply(this, arguments);
+    if (!designing() || l.adjust) return row;
+    const dup = row.querySelector('.ly-act');
+    const btn = (cls, svg, title, on, off, run) => {
+      const b = mk('button', { type: 'button', className: 'ly-btn ly-act ly-quick ' + cls + (on ? ' on' : ''), innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>`, title, disabled: !!off });
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = ev => { ev.stopPropagation(); const t = layerById(l.id); if (t) run(t); };
+      return b;
+    };
+    const clip = btn('ly-qclip', LY_ICONS.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, layerIndex(l.id) <= 0, clipToggle);
+    const lock = btn('ly-qalpha', PI.lockalpha, l.lockAlpha ? 'Transparent pixels locked: click to unlock (/)' : 'Lock transparent pixels: painting keeps inside what is there (/)', l.lockAlpha, l.locked, alphaToggle);
+    if (dup) dup.before(clip, lock); else row.append(clip, lock);
+    return row;
+  };
+}
 
 /* ----- the key: / (Photoshop's Lock transparent pixels) ----- */
 addEventListener('keydown', e => {

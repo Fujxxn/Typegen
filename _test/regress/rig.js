@@ -1483,6 +1483,15 @@
       // a gradient on a locked drawing: a fill layer clipped to it
       selectLayer(ink.id); T.setTool('gradient'); await drg([0, 0], [10, 0]);
       { const ls = font.design.layers, f = ls[ls.indexOf(ink) + 1]; need(f && f.kind === 'vec' && f.clip && f.paint && f.paint.kind === 'gradient', 'a gradient on a locked drawing: ' + JSON.stringify(ls.map(x => [x.name, !!x.clip]))); }
+      // one click away: the clip and lock buttons on a row, the rows in the right-click menus
+      renderLayers(); await wait(20);
+      { const row = () => $('#layerList').querySelector(`.ly-row[data-id="${ink.id}"]`);
+        need(row().querySelector('.ly-qclip') && row().querySelector('.ly-qalpha.on'), 'no clip / lock buttons on the row');
+        need(row().querySelector('.ly-qclip').disabled, 'the bottom layer can be clipped');
+        row().querySelector('.ly-qalpha').click(); need(!layerById(ink.id).lockAlpha, 'the row lock did not unlock');
+        const top = font.design.layers[font.design.layers.length - 1], was = !!top.clip; renderLayers(); await wait(20);
+        $('#layerList').querySelector(`.ly-row[data-id="${top.id}"] .ly-qclip`).click(); need(!!layerById(top.id).clip !== was, 'the row clip button did nothing');
+        need(clipAlphaItems(top).length === 2 && clipAlphaItems(top)[0].run, 'no right-click rows'); }
       need(layerMenuItems().some(it => it && it.label === 'Lock transparent pixels'), 'no Layer menu row');
     } else if (scene === 'stroketf') {
       // Free Transform of strokes (app-stroketf.js): together, keeping their places; every handle, the bar, Esc, undo, the menu

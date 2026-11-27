@@ -2435,3 +2435,8 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 /* Alt over the line between two rows of Layers: a clipping mask (app-alphalock.js) */
 #layerList.clip-hover, #layerList.clip-hover .ly-row { cursor: alias; }
 .ly-row.clip-line { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Layers: the clip and Lock transparent pixels buttons on every row (app-alphalock.js): shown while the row is pointed
+   at, and always while on (lit), so a clipped or alpha-locked layer says so at a glance */
+#p-layers .ly-row .ly-quick.on { display: grid; color: var(--accent); }
+#p-layers .ly-row .ly-quick:disabled { opacity: 0.3; }
