@@ -170,6 +170,7 @@ const PRESETS = {
   leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
   concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
   velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
+  graphite: { tint: '#26262a', gLook: 'study', tone: 1, fade: 0.6, weight: 11, edgeLine: 0.4, edgeSize: 3, vein: 0.85, veinSize: 6, paper: 0.42, paperSize: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, streakAngle: -38, wear: 0.2, paperSeed: 23 },
   tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, gravity: 0.25, texture: 0.6, seed: 0 },
 };
 
@@ -322,6 +323,131 @@ function shadePencil(alpha, w, h, ppu, material) {
       if (k > 0) { r = mix(r, lead[0], k); g = mix(g, lead[1], k); b = mix(b, lead[2], k); a = Math.max(a, k); }
       out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = Math.round(a * 255);
     }
+  }
+  return out;
+}
+
+/* ----- Graphite: the ink drawn in pencil on paper (the Grain modifier's graphite pattern, app-grain.js; not in the material lists) -----
+   The material's colour where the graphite is heaviest; how much there is follows the ink:
+     tone follows how thick the ink is there (a distance transform): thin strands, tips and edges carry less graphite;
+     wide parts go paler inside past an edge line, except down their centre lines (veins);
+     the paper's tooth breaks it up, more where it is light (graphite catches only the tops of the tooth);
+     smudges vary the tone in broad patches, streaks draw the tooth out in one direction, edge wear frays the outline.
+   Sizes are px at 100 % zoom (GRAPHITE_PX100 px to a unit, the app's Z100), so a look stays the same at any zoom.
+   GRAPHITE: key -> [lo, hi, default]; GRAPHITE_LOOKS: ready-made sets (gLook names one, 'custom' once a setting moves). */
+const GRAPHITE_PX100 = 30;
+const GRAPHITE = {
+  tone: [0, 1, 1], fade: [0, 1, 0.6], weight: [0.5, 60, 11], edgeLine: [0, 1, 0.4], edgeSize: [0.3, 20, 3], vein: [0, 1, 0.85], veinSize: [1, 60, 6],
+  paper: [0, 1, 0.42], paperSize: [0.3, 12, 1.5], smudge: [0, 1, 0.5], smudgeSize: [4, 400, 34], streak: [0, 1, 0.3], streakAngle: [-90, 90, -38], wear: [0, 1, 0.2], paperSeed: [0, 9999, 23],
+};
+const GRAPHITE_LOOKS = {
+  study: { name: 'Graphite study', tone: 1, fade: 0.6, weight: 11, edgeLine: 0.4, edgeSize: 3, vein: 0.85, veinSize: 6, paper: 0.42, paperSize: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, streakAngle: -38, wear: 0.2 },
+  soft: { name: 'Soft 2B', tone: 0.97, fade: 0.42, weight: 5, edgeLine: 0.2, edgeSize: 3, vein: 0.3, veinSize: 7, paper: 0.42, paperSize: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, streakAngle: -38, wear: 0.25 },
+  hard: { name: 'Hard H', tone: 0.72, fade: 0.72, weight: 9, edgeLine: 0.55, edgeSize: 1.5, vein: 0.5, veinSize: 4, paper: 0.75, paperSize: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, streakAngle: -30, wear: 0.5 },
+  charcoal: { name: 'Charcoal', tone: 1, fade: 0.3, weight: 4, edgeLine: 0.1, edgeSize: 3, vein: 0.15, veinSize: 8, paper: 0.8, paperSize: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, streakAngle: -45, wear: 0.7 },
+  faint: { name: 'Faint sketch', tone: 0.6, fade: 0.8, weight: 10, edgeLine: 0.5, edgeSize: 1.5, vein: 0.5, veinSize: 5, paper: 0.7, paperSize: 1, smudge: 0.3, smudgeSize: 50, streak: 0.4, streakAngle: -35, wear: 0.55 },
+};
+let GRAPHITE_NOISE = null;
+function shadeGraphite(alpha, w, h, ppu, m) {
+  const N = w * h, out = new Uint8ClampedArray(N * 4);
+  const v = {};
+  for (const k in GRAPHITE) { const [lo, hi, d] = GRAPHITE[k], x = +m[k]; v[k] = Number.isFinite(x) && m[k] !== null ? Math.max(lo, Math.min(hi, x)) : d; }
+  const tint = hex(m.tint || PRESETS.graphite.tint).map(c => Math.round(c * 255));
+  if (!GRAPHITE_NOISE) {      // one tile of value noise, 256 x 256, sampled with offsets per seed and layer of noise
+    GRAPHITE_NOISE = new Float32Array(65536);
+    let x = 2463534242;
+    for (let i = 0; i < 65536; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; GRAPHITE_NOISE[i] = (x >>> 0) / 4294967296; }
+  }
+  const T = GRAPHITE_NOISE, sm = t => t * t * (3 - 2 * t);
+  const noise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = sm(x - ix), fy = sm(y - iy), a = ix & 255, b = (ix + 1) & 255, c = (iy & 255) << 8, d = ((iy + 1) & 255) << 8;
+    const p = T[c + a] + (T[c + b] - T[c + a]) * fx, q = T[d + a] + (T[d + b] - T[d + a]) * fx;
+    return p + (q - p) * fy;
+  };
+  // inside distance in px (two-pass chamfer, 1 / 1.414), from the half-covered edge
+  const D = new Float32Array(N), BIG = 1e9;
+  for (let i = 0; i < N; i++) D[i] = alpha[i] >= 128 ? BIG : 0;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!D[i]) continue;
+    let d = D[i];
+    d = x > 0 ? Math.min(d, D[i - 1] + 1) : Math.min(d, 1);
+    if (y > 0) { d = Math.min(d, D[i - w] + 1); if (x > 0) d = Math.min(d, D[i - w - 1] + 1.414); if (x < w - 1) d = Math.min(d, D[i - w + 1] + 1.414); } else d = Math.min(d, 1);
+    D[i] = d;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) {
+    if (!D[i]) continue;
+    let d = D[i];
+    d = x < w - 1 ? Math.min(d, D[i + 1] + 1) : Math.min(d, 1);
+    if (y < h - 1) { d = Math.min(d, D[i + w] + 1); if (x < w - 1) d = Math.min(d, D[i + w + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + w - 1] + 1.414); } else d = Math.min(d, 1);
+    D[i] = d;
+  }
+  // the ink's local width: the deepest inside distance within `weight` round each pixel (a square max filter, two passes)
+  const s = Math.max(0.05, ppu / GRAPHITE_PX100), full = Math.max(0.5, v.weight * s), R = Math.min(24, Math.ceil(full / 2)), M = new Float32Array(N), M2 = new Float32Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!alpha[i]) continue;
+    let mx = 0;
+    for (let k = Math.max(0, x - R), e = Math.min(w - 1, x + R); k <= e; k++) if (D[y * w + k] > mx) mx = D[y * w + k];
+    M[i] = mx;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    if (!alpha[i]) continue;
+    let mx = 0;
+    for (let k = Math.max(0, y - R), e = Math.min(h - 1, y + R); k <= e; k++) if (M[k * w + x] > mx) mx = M[k * w + x];
+    M2[i] = mx;
+  }
+  const lineW = Math.max(0.5, v.edgeSize * s), line = v.edgeLine;
+  // veins: where the inside distance stands above its neighbourhood's mean, the ink's centre lines; the mean is a box over
+  // vein spacing (an integral image)
+  const vein = v.vein, VR = Math.max(1, Math.round(v.veinSize * s)), V = vein ? new Float32Array(N) : null;
+  if (vein) {
+    const I = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += D[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+    for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+      if (D[i] < 1.5) continue;
+      const x0 = Math.max(0, x - VR), x1 = Math.min(w, x + VR + 1), y0 = Math.max(0, y - VR), y1 = Math.min(h, y + VR + 1);
+      const mean = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      const r = (D[i] - mean) / VR, z = Math.min(1, Math.max(0, (r - 0.12) / 0.25));      // (a ridge stands about VR / 2 above)
+      V[i] = z * z * (3 - 2 * z);
+    }
+    // a vein is a band, not a hairline: spread over half the spacing (box blur, two passes) and lifted back to full
+    const B = Math.max(1, Math.round(VR / 2)), T2 = new Float32Array(N);
+    for (let y = 0; y < h; y++) { let acc = 0; for (let x = -B; x < w; x++) { if (x + B < w) acc += V[y * w + x + B]; if (x - B - 1 >= 0) acc -= V[y * w + x - B - 1]; if (x >= 0) T2[y * w + x] = acc / (2 * B + 1); } }
+    for (let x = 0; x < w; x++) { let acc = 0; for (let y = -B; y < h; y++) { if (y + B < h) acc += T2[(y + B) * w + x]; if (y - B - 1 >= 0) acc -= T2[(y - B - 1) * w + x]; if (y >= 0) V[y * w + x] = Math.min(1, 2.6 * acc / (2 * B + 1)); } }
+  }
+  const tooth = Math.max(0.35, v.paperSize * s), blot = Math.max(2, v.smudgeSize * s), seed = Math.round(v.paperSeed);
+  const sx = (seed * 37) % 256, sy = (seed * 91) % 256, ang = v.streakAngle * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+  const fade = v.fade, tone = v.tone, grain = v.paper, smudge = v.smudge, streak = v.streak, edge = v.wear, wear = 1.6 * s;
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
+    const a0 = alpha[i];
+    if (!a0) continue;
+    // how wide the ink is here (0 a hairline, 1 `weight` across): thin strands and tips carry less graphite
+    const th = Math.min(1, (M2[i] + 0.5) * 2 / full);
+    let t = tone * (1 - fade * Math.pow(1 - th, 1.4));
+    if (line || vein) {
+      // inside a wide part the tone eases off past the edge line (and further with veins: the webbing is pale)...
+      const z = Math.min(1, Math.max(0, (D[i] - 1.5 * lineW) / (3 * lineW))), zz = z * z * (3 - 2 * z);      // (only wide parts: a strand stays solid)
+      const pale = Math.min(0.85, line + 0.45 * vein) * zz;
+      // ...except along its veins, which stay dark
+      t *= 1 - pale * (vein ? 1 - vein * V[i] : 1);
+    }
+    if (smudge) {
+      const mm = 0.65 * noise(x / blot + sx, y / blot + sy) + 0.35 * noise(x / (blot * 0.37) + sy, y / (blot * 0.37) + sx);
+      t *= 1 - smudge * 0.8 * Math.max(0, mm - 0.3) / 0.7;
+    }
+    let n = 0.62 * noise(x / tooth + sx + 40, y / tooth + sy + 40) + 0.38 * noise(x / (tooth * 0.5) + sx + 90, y / (tooth * 0.5) + sy + 90);
+    if (streak) {
+      const u = (x * ca + y * sa) / (tooth * 7), q = (-x * sa + y * ca) / (tooth * 0.9);
+      n += streak * (noise(u + sx + 150, q + sy + 150) - n) * 0.75;
+    }
+    // graphite catches on the tooth: a heavy tone fills it nearly solid, a light one only its tops
+    n = Math.min(1, Math.max(0, (n - 0.5) * 1.45 + 0.5));
+    let dep = t * (1 - grain * Math.pow(n, 0.5 + 2.4 * t));
+    if (edge && D[i] < 3 * wear) {
+      const r = noise(x / (tooth * 2.5) + sx + 200, y / (tooth * 2.5) + sy + 200);
+      dep *= Math.min(1, Math.max(0, (D[i] + 0.5 - edge * 2.2 * wear * r) / wear));
+    }
+    const o = i * 4;
+    out[o] = tint[0]; out[o + 1] = tint[1]; out[o + 2] = tint[2]; out[o + 3] = a0 * Math.max(0, Math.min(1, dep));
   }
   return out;
 }
@@ -1116,6 +1242,7 @@ function shade(alpha, w, h, pxPerUnit, material, extra) {
     out = new Uint8ClampedArray(n * 4);
     for (let i = 0; i < n; i++) { out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = 17; out[i * 4 + 3] = alpha[i]; }
   } else if (type === 'pencil') out = shadePencil(alpha, w, h, pxPerUnit, material);
+  else if (type === 'graphite') out = shadeGraphite(alpha, w, h, pxPerUnit, material);
   else if (type === 'tar') out = shadeTar(alpha, w, h, pxPerUnit, material);
   else if (type === 'acrylic') out = shadeAcrylic(alpha, w, h, pxPerUnit, material);
   else if (REAL[type]) out = shadeReal(alpha, w, h, pxPerUnit, material, extra);
@@ -1326,7 +1453,7 @@ function refractOver(src, r) {
   return out;
 }
 
-const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH, REAL };
+const TGMaterial = { shade, refractOver, heightField, heightWithParts, padFor, pool, blur, PRESETS, PENCIL_REACH, REAL, GRAPHITE, GRAPHITE_LOOKS };
 return TGMaterial;
 }
 if (typeof module !== 'undefined') module.exports = TGMaterialFactory(); else window.TGMaterial = TGMaterialFactory();

@@ -27,11 +27,8 @@ const THUMB_TIPS = {
   mirror: 'Draw half a heart, a face or a logo: the other half comes free',
   screw: 'Wreaths, rosettes, mandalas and rings of shapes or text',
   solidify: 'Turn solid shapes into hollow outlines and frames',
-  build: 'A drawing assembling piece by piece, for reveal frames',
-  remesh: 'Blocky pixel or mosaic look for any shape',
-  subsurf: 'Soften harsh corners into smooth, rounded shapes',
-  decimate: 'Low-poly, faceted, angular shapes',
-  weld: 'Melt nearby pieces together into one blob',
+  facets: 'Low-poly triangles, mosaic blocks or honeycomb cells, with gaps, lines and lit facets',
+  smooth: 'Round off corners, close gaps, fill holes and clear specks in one place',
   wireframe: 'Blueprint or grid-filled technical look',
   displace: 'Rough, distressed, torn or grungy edges',
   wave: 'Flags, water, wobbly or psychedelic shapes',
@@ -39,8 +36,10 @@ const THUMB_TIPS = {
   cast: 'Bulge a shape round, as if wrapped on a ball',
   warp: 'Pull one part of a shape, like pinching it',
   explode: 'Shattered, scattered or breaking-apart pieces',
+  fractalGlass: 'Repeat and stretch details through vertical ribs of glass',
   material: 'Gold, chrome, plastic or wood; after a Volume, on its 3D shape',
-  graphite: 'Give a drawing a faded pencil texture with adjustable paper grain',
+  grain: 'Add film grain, paper tooth or speckles, with gradient and colour controls',
+  ascii: 'Overlay characters or image tiles, or use them to rebuild a layer',
   growth: 'Thorns, bones or blades growing out of a drawing or letters',
   volume: 'Real 3D extruded shapes, logos and type, turned in space',
   depth3d: 'A photo, a cut-out or a drawing as a full 3D object, turned in space',
@@ -52,11 +51,8 @@ const THUMB_SWEEP = {
   solidify: (s, t) => { s.v.thickness = 16 - t * 13; },      // (from nearly solid to a thin wall: the word hollows)
   // Blender's other modifiers, their main setting taken further than its default so the change reads at this size
   screw: (s, t) => { s.v.angle = t * 360; },
-  build: (s, t) => { s.v.factor = t; },
-  remesh: (s, t) => { s.v.voxel_size = 2 + t * 14; },
-  subsurf: (s, t) => { s.v.levels = 1 + Math.round(t * 2); },
-  decimate: (s, t) => { s.v.ratio = 1 - t * 0.75; },
-  weld: (s, t) => { s.v.merge_threshold = 1 + t * 11; },
+  facets: (s, t) => { Object.assign(s.v, { size: 26 - t * 18, jitter: 0.6, shade: 0.5, gap: 1.2 }); },
+  smooth: (s, t) => { s.v.soften = 1 + t * 16; },
   wireframe: (s, t) => { s.v.size = 40 - t * 28; },
   displace: (s, t) => { s.v.strength = t * 18; },
   wave: (s, t) => { s.v.height = t * 22; s.v.width = 70; },
@@ -90,14 +86,15 @@ const THUMB_DRAW = {
     g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(150, 52, 16, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#3f8f4a'; g.beginPath(); g.moveTo(30, 132); g.lineTo(30, 100); g.quadraticCurveTo(80, 60, 120, 98); g.quadraticCurveTo(160, 78, 200, 96); g.lineTo(200, 124); g.quadraticCurveTo(200, 132, 192, 132); g.closePath(); g.fill(); },
   word: g => { g.font = '800 104px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Ag', 115, 80); },
+  tones: g => { const tone = g.createLinearGradient(40, 30, 180, 120); tone.addColorStop(0, '#222'); tone.addColorStop(1, '#eee'); g.fillStyle = tone; g.beginPath(); g.ellipse(115, 75, 83, 54, -0.18, 0, Math.PI * 2); g.fill(); },
 };
 // which subject each modifier shows itself on (the star for any not listed)
 const THUMB_SUBJECT = {
   stroke: 'heart', bevel: 'badge', dropShadow: 'picture', innerShadow: 'badge', outerGlow: 'star', innerGlow: 'heart', satin: 'word',
   colorOverlay: 'stroke', gradientOverlay: 'word', patternOverlay: 'heart',
-  array: 'star', mirror: 'halfheart', screw: 'leaf', solidify: 'badge', build: 'stroke', remesh: 'heart', subsurf: 'square',
-  decimate: 'badge', weld: 'dots', wireframe: 'heart', displace: 'badge', wave: 'flag', simpledeform: 'bar', cast: 'square', warp: 'square', explode: 'star',
-  material: 'star', graphite: 'stroke', growth: 'stroke', volume: 'star', depth3d: 'star', adj: 'picture',
+  array: 'star', mirror: 'halfheart', screw: 'leaf', solidify: 'badge', facets: 'heart', smooth: 'square', wireframe: 'heart', displace: 'badge', wave: 'flag', simpledeform: 'bar', cast: 'square', warp: 'square', explode: 'star',
+  fractalGlass: 'word',
+  material: 'star', grain: 'heart', ascii: 'tones', growth: 'stroke', volume: 'star', depth3d: 'star', adj: 'picture',
 };
 const THUMB_SAMPLES = new Map();
 function thumbSample(kind = 'star') {

@@ -40,7 +40,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `nodes-ui.js` | 927 | [nodes-ui.md](nodes-ui.md) | Typegen brush node editor Shows one brush as a graph. Nodes are compact until selected; the selected node shows its controls. Tab (or doubl… |
 | `processor.js` | 127 | [processor.md](processor.md) | Typegen processor The Brush group of the Layer Style window (app-fx.js): extra nodes stacked onto the brush in hand, for this workspace onl… |
 | `lettering.js` | 112 | [lettering.md](lettering.md) | Typegen lettering: one hand-drawn word. Pure data and geometry, no DOM. A piece is a word; each letter holds its own drawing (strokes, path… |
-| `material.js` | 1332 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
+| `material.js` | 1459 | [material.md](material.md) | Typegen materials: turns flat ink (an alpha mask) into a lit, rounded object. Pure pixel maths, no DOM. 1. The mask is inflated into a heig… |
 | `growth.js` | 596 | [growth.md](growth.md) | Typegen growth: parts grown from a letter's skeleton (blades, thorns, bones, ribs, rim cord, holes). Pure maths, no DOM. 1. skeleton(): the… |
 | `shapetool.js` | 394 | [shapetool.md](shapetool.md) | Shape tool geometry: a hand-drawn line in, clean vector outlines out. loop (the line comes back to where it started) -> a filled shape. Whe… |
 | `sweepfill.js` | 277 | [sweepfill.md](sweepfill.md) | Sweep & fill: tribal shapes from crossing lines. 1. Every stroke is a SWEEP: one clean curve (a C or an S; a loop becomes a smooth closed c… |
@@ -73,7 +73,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1067 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1068 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 144 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 765 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -113,12 +113,13 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 206 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 363 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 772 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 488 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-stack.js` | 492 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 136 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
-| `app-layermods.js` | 568 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
-| `app-layermods-blender.js` | 530 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
-| `app-stack-thumbs.js` | 232 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
+| `app-grain.js` | 366 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
+| `app-layermods.js` | 742 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
+| `app-stack-thumbs.js` | 229 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 381 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 191 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 618 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
@@ -140,7 +141,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
-| `app-procmods.js` | 103 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
+| `app-procmods.js` | 104 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
 | `app-multisel.js` | 276 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
@@ -361,11 +362,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### material.js
 
-  - 176–248  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
-  - 249–328  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
-  - 329–416  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
-  - 417–873  Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png)  _(457 lines)_
-  - 874–1332  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(459 lines)_
+  - 177–249  Growth surfaces: part heights and creases (growth.js parts), glow, stipple  _(73 lines)_
+  - 250–329  Pencil: flat colour, a scribbled graphite line round the ink, and a halo round everything  _(80 lines)_
+  - 330–454  Graphite: the ink drawn in pencil on paper (the Grain modifier's graphite pattern, app-grain.js; not in the material lists)  _(125 lines)_
+  - 455–542  Acrylic: clear tinted acrylic cut into thick letters (the green glass type of poster lettering)  _(88 lines)_
+  - 543–999  Tar: black glossy goo that strings, drips and spatters (references/tar/ink-web.png)  _(457 lines)_
+  - 1000–1459  Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet  _(460 lines)_
 
 ### growth.js
 
@@ -515,14 +517,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–600  state  _(552 lines)_
-  - 293–600  the looks a layer may carry (app-kinds.js), checked on load in this order  _(308 lines)_
-- 601–649  history & persistence  _(49 lines)_
-- 650–977  geometry: glyph -> contours  _(328 lines)_
-  - 755–944  vector outlines: paths of nodes with bezier handles  _(190 lines)_
-  - 945–977  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
-- 978–1067  change notifications  _(90 lines)_
-  - 980–1067  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–601  state  _(553 lines)_
+  - 294–601  the looks a layer may carry (app-kinds.js), checked on load in this order  _(308 lines)_
+- 602–650  history & persistence  _(49 lines)_
+- 651–978  geometry: glyph -> contours  _(328 lines)_
+  - 756–945  vector outlines: paths of nodes with bezier handles  _(190 lines)_
+  - 946–978  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
+- 979–1068  change notifications  _(90 lines)_
+  - 981–1068  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -872,10 +874,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack.js
 
-- 13–488  the modifier stack  _(476 lines)_
-  - 164–317  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(154 lines)_
-  - 318–396  a modifier's controls: a small window beside Properties  _(79 lines)_
-  - 397–488  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(92 lines)_
+- 13–492  the modifier stack  _(480 lines)_
+  - 165–321  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(157 lines)_
+  - 322–400  a modifier's controls: a small window beside Properties  _(79 lines)_
+  - 401–492  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(92 lines)_
 
 ### app-volume.js
 
@@ -889,42 +891,47 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 100–149  the modals: rotate (ring drag or R) and move (G)  _(50 lines)_
 - 150–201  pointer and keys  _(52 lines)_
 
+### app-grain.js
+
+  - 254–366  Grain controls  _(113 lines)_
+
 ### app-layermods.js
 
-- 10–462  the three modifiers  _(453 lines)_
-  - 205–246  shared  _(42 lines)_
-  - 247–302  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(56 lines)_
-  - 303–342  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
-  - 343–358  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
-  - 359–404  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(46 lines)_
-  - 405–462  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
-- 463–568  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(106 lines)_
-  - 505–568  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
+- 10–635  the three modifiers  _(626 lines)_
+  - 81–297  ASCII  _(217 lines)_
+  - 298–353  Fractal Glass  _(56 lines)_
+  - 354–377  modifiers that became others: an old file's cards, as what they are now (cleanStackList in app.js)  _(24 lines)_
+  - 378–419  shared  _(42 lines)_
+  - 420–475  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(56 lines)_
+  - 476–515  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
+  - 516–531  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
+  - 532–577  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(46 lines)_
+  - 578–635  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 636–742  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(107 lines)_
+  - 679–742  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
 
 ### app-layermods-blender.js
 
-- 12–142  shared  _(131 lines)_
-- 143–306  Generate  _(164 lines)_
-  - 145–176  Screw: copies turned round a point below the shape (a ring, a fan, a spiral with Screw)  _(32 lines)_
-  - 177–205  Build: only part of the shape shown, growing across, down, from the middle or piece by piece  _(29 lines)_
-  - 206–223  Remesh: the shape rebuilt from blocks (voxels), square or melted smooth  _(18 lines)_
-  - 224–232  Subdivision Surface: corners and bumps rounded off, more with each level  _(9 lines)_
-  - 233–246  Decimate: fewer, bigger faces: the shape as flat low-poly triangles  _(14 lines)_
-  - 247–272  Weld: gaps and notches narrower than the distance closed up  _(26 lines)_
-  - 273–306  Wireframe: the shape as a grid of struts, with its edge  _(34 lines)_
-- 307–530  Deform  _(224 lines)_
-  - 309–330  Displace: every pixel pushed by a noise texture  _(22 lines)_
-  - 331–360  Wave: ripples across, down, or out from the middle in rings  _(30 lines)_
-  - 361–410  Simple Deform: twist (a swirl round the middle), bend (into an arc), taper, stretch  _(50 lines)_
-  - 411–451  Cast: the outline pulled toward a circle or a square (or pushed away from it)  _(41 lines)_
-  - 452–476  Warp: what is round one point pulled over to another  _(25 lines)_
-  - 477–530  Explode: the shape broken into shards flying out from the middle, each turned  _(54 lines)_
+- 14–331  shared  _(318 lines)_
+- 332–497  Generate  _(166 lines)_
+  - 334–365  Screw: copies turned round a point below the shape (a ring, a fan, a spiral with Screw)  _(32 lines)_
+  - 366–395  Build: only part of the shape shown, growing across, down, from the middle or piece by piece  _(30 lines)_
+  - 396–440  Facets: the shape rebuilt from flat pieces: blocks, triangles or cells (was Remesh, Decimate and the Triangles node)  _(45 lines)_
+  - 441–463  Smooth: corners rounded, gaps closed, specks and holes cleaned (was Subdivision Surface, Weld and Softer shape)  _(23 lines)_
+  - 464–497  Wireframe: the shape as a grid of struts, with its edge  _(34 lines)_
+- 498–721  Deform  _(224 lines)_
+  - 500–521  Displace: every pixel pushed by a noise texture  _(22 lines)_
+  - 522–551  Wave: ripples across, down, or out from the middle in rings  _(30 lines)_
+  - 552–601  Simple Deform: twist (a swirl round the middle), bend (into an arc), taper, stretch  _(50 lines)_
+  - 602–642  Cast: the outline pulled toward a circle or a square (or pushed away from it)  _(41 lines)_
+  - 643–667  Warp: what is round one point pulled over to another  _(25 lines)_
+  - 668–721  Explode: the shape broken into shards flying out from the middle, each turned  _(54 lines)_
 
 ### app-stack-thumbs.js
 
-  - 74–136  the sample and the frames  _(63 lines)_
-  - 137–216  the card  _(80 lines)_
-  - 217–232  hooked onto the menu  _(16 lines)_
+  - 70–133  the sample and the frames  _(64 lines)_
+  - 134–213  the card  _(80 lines)_
+  - 214–229  hooked onto the menu  _(16 lines)_
 
 ### app-essentials.js
 
@@ -1063,7 +1070,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-procmods.js
 
-- 16–103  brush nodes as modifiers  _(88 lines)_
+- 16–104  brush nodes as modifiers  _(89 lines)_
 
 ### app-console-gl.js
 

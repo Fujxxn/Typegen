@@ -35,9 +35,9 @@ const STK_SHELVES = [
   ['Shadows', ['dropShadow', 'innerShadow']],
   ['Glow & sheen', ['outerGlow', 'innerGlow', 'satin']],
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
-  ['Generate', ['array', 'mirror', 'screw', 'solidify', 'build', 'remesh', 'subsurf', 'decimate', 'weld', 'wireframe']],
-  ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode']],
-  ['Surface', ['material', 'graphite', 'growth', 'volume', 'depth3d']],
+  ['Generate', ['array', 'mirror', 'screw', 'solidify', 'facets', 'smooth', 'wireframe']],
+  ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode', 'fractalGlass']],
+  ['Surface', ['material', 'grain', 'ascii', 'growth', 'volume', 'depth3d']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
 ];
@@ -60,6 +60,7 @@ function stkName(l, s) {
 // the colour a card shows beside its name
 function stkSwatch(l, s) {
   if (s.type === 'material') return s.m && s.m.tint;
+  if (s.type === 'grain') return s.v.colorA;
   if (s.type === 'growth') return s.color || l.color || '#111111';
   if (s.type === 'adj' || s.type === 'volume' || lmodOf(s.type)) return null;
   const g = (s.fill === 'gradient' || s.type === 'gradientOverlay' || (s.gradient && s.type !== 'stroke')) && s.gradient;
@@ -200,6 +201,9 @@ function stkLookPass(data, w, h, s, k, l, forExport, t, geo) {
     return { canvas: c, ox: pad, oy: pad };
   }
   if (s.type === 'volume') return volPass(data, w, h, s, k, l);
+  if (s.type === 'grain' && lmGrainIsPlainGraphite(s.v)) {
+    return stkLookPass(data, w, h, { type: 'material', m: lmGrainGraphiteMaterial(s.v) }, k, l, forExport, t, geo);
+  }
   if (lmodOf(s.type)) return lmodPass(data, w, h, s, k, t, l);
   if (s.type !== 'material' && s.type !== 'growth') return null;
   // (a Material right after a Volume shades its real surface: the normals it drew, the same size as its picture)
@@ -311,7 +315,7 @@ function stkLookRows(l, s) {
     get growth() { return s.type === 'growth' ? s.g : undefined; }, set growth(v) { if (s.type === 'growth') s.g = v; } };
   const rows = procSettings(s.type, proxy);
   if (s.type === 'growth') rows.unshift(pRow('colour', 'Colour of the grown parts', pColor(() => s.color || l.color || '#111111', v => { s.color = v; fxRev++; }, 'Colour of the grown parts')));
-  for (const r of rows) for (const b of r.querySelectorAll('button')) if (/^(Bake|More material)/.test(b.title)) b.remove();
+  for (const r of rows) for (const b of r.querySelectorAll('button')) if (/^(Bake|More material)/.test(b.title) || (s.type === 'material' && b.title === 'Graphite')) b.remove();
   return rows.filter(r => !(r.classList.contains('ly-tools') && !r.children.length));
 }
 

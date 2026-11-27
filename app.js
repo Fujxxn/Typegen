@@ -272,9 +272,10 @@ function cleanGrowth(g, n) {
 const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : undefined)) });
 function cleanStackList(list) {
   const out = [];
-  for (const s of Array.isArray(list) ? list : []) {
+  for (let s of Array.isArray(list) ? list : []) {
     if (out.length >= 32) break;
     if (!s || typeof s !== 'object') continue;
+    if (typeof lmodLegacy === 'function') s = lmodLegacy(s);      // (modifiers that became others: app-layermods.js)
     const key = STACK_LOOKS[s.type];
     if (!key) { const c = TGLayerFx.cleanStack([s])[0]; if (c) out.push(c); continue; }
     if (s.type === 'volume') { out.push({ type: 'volume', on: s.on !== false, v: TGVolume.clean(s.v) }); continue; }

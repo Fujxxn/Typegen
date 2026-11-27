@@ -1,9 +1,11 @@
 /* Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array,
    Mirror and Solidify (app-layermods.js; this file adds LMOD entries that bring their own pass, reach and rows). Each
    works on the pixels of everything above it in the stack, in the layer's own axes (a turned layer's waves turn with
-   it), and the ones below get its result. Generate: Screw (copies turned round a point), Build (shown part by part),
-   Remesh (blocks / smooth blob), Subdivision Surface (corners rounded), Decimate (low-poly facets), Weld (gaps closed),
-   Wireframe (a grid of struts and the edge). Deform: Displace (noise), Wave, Simple Deform (twist, bend, taper,
+   it), and the ones below get its result. Generate: Screw (copies turned round a point), Facets (blocks, triangles or
+   cells: Blender's Remesh and Decimate and the Triangles brush node in one), Smooth (soften, round corners, close gaps,
+   fill holes, drop specks, grow / shrink: Subdivision Surface, Weld and the Softer shape node in one), Wireframe (a grid
+   of struts and the edge); Build (shown part by part) is out of the Add menu but still draws in old files, whose
+   Remesh / Decimate / Subdivision Surface / Weld cards load as Facets and Smooth (lmodLegacy, app-layermods.js). Deform: Displace (noise), Wave, Simple Deform (twist, bend, taper,
    stretch), Cast (toward a circle or a square), Warp (pulled from one point to another), Explode (shards flying out).
    Sizes are px at 100 % (divided by Z100), as Solidify's; settings keep Blender's names where it has one. Data: a stack
    entry { type, on, v } (cleanStackList in app.js). Shares one scope with the other app files: classic scripts, loaded
@@ -23,8 +25,8 @@ const lbDev = (px, k) => px / Z100 * k;      // (px at 100 % to device px)
 
 // the shape's own frame: local coordinates (u along the layer's width, v along its height, from the middle of the visible
 // pixels) and back; hw / hh: half its size along each
-function lbFrame(data, w, h, t, l) {
-  const ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
+function lbFrame(data, w, h, t, l, ax = lmAxes(t, l)) {
+  const e = lmExtent(data, w, h, ax);
   if (!e) return null;
   const [a, b] = ax[0], [c, d] = ax[1];
   return { a, b, c, d, det: a * d - b * c || 1, cu: (e[0][0] + e[0][1]) / 2, cv: (e[1][0] + e[1][1]) / 2, hw: (e[0][1] - e[0][0]) / 2, hh: (e[1][1] - e[1][0]) / 2 };
@@ -99,10 +101,126 @@ function lbPadded(data, w, h, p) {
 // the shape takes the colour of its nearest pixel
 function lbRound(data, w, h, r) {
   if (r < 0.5) return null;
-  const p = Math.ceil(r) + 2, P = lbPadded(data, w, h, p), { W, H, src, inside } = P;
-  if (W * H > LM_MOST || !P.any) return null;
-  const f = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) f[i] = src[i * 4 + 3] / 255;
+  const p = Math.ceil(r) + 2, P = lbPadded(data, w, h, p);
+  if (P.W * P.H > LM_MOST || !P.any) return null;
+  return lbOut(lbRoundBuf(P.src, P.W, P.H, r), P.W, P.H, p, p);
+}
+// Facets: every pixel of the crop given its piece (id) and how far it is from that piece's edge (device px); each piece
+// is kept by how much of it the shape covers (or cut at the shape's outline) and filled with its mean colour (or the
+// pixels kept), lighter or darker by Shading, its edges eaten by Gap and darkened by Lines. The grid runs along the
+// layer's own axes from the middle of the visible pixels, turned by Angle; its corners are moved by Jitter (shared by
+// the pieces round them, so the pieces still tile). With no jitter and no angle, blocks and triangles are cut exactly as
+// Remesh and Decimate cut them.
+function lbFacets(data, w, h, F, s, v, k) {
+  const { a, b, c, d, cu, cv, hw, hh } = F, tri = v.style === 'triangles', cells = v.style === 'cells', J = v.jitter * 0.45, seed = v.seed;
+  const th = v.angle * Math.PI / 180, ca = Math.cos(th), sa = Math.sin(th), turned = Math.abs(v.angle) > 1e-6;
+  const R = Math.hypot(hw, hh), ew = turned || cells ? R : hw, eh = turned || cells ? R : hh;      // (half the extent the grid must cover)
+  const RY = cells ? Math.sqrt(3) / 2 : 1;      // (cells: rows 0.866 apart, every other one half a step across: hexagons)
+  const nu = Math.ceil(2 * ew / s) + 6, nv = Math.ceil(2 * eh / (s * RY)) + 6, per = tri ? 2 : 1, N = nu * nv * per, O = 3;
+  if (N > 4e6) return null;
+  // a grid corner (blocks, triangles) or a cell's point (cells), jittered by its own hash
+  const jx = (i, j) => (J ? (lbHash(i, j, seed) - 0.5) * 2 * J : 0), jy = (i, j) => (J ? (lbHash(i, j, seed + 101) - 0.5) * 2 * J : 0);
+  const fid = new Int32Array(w * h).fill(-1), ed = new Float32Array(w * h);
+  const cnt = new Float32Array(N), sa_ = new Float32Array(N), sr = new Float32Array(N), sg = new Float32Array(N), sb = new Float32Array(N);
+  const X = new Float64Array(4), Y = new Float64Array(4);
+  // signed distance from (x, y) to a simple polygon's edge (n corners in X, Y): positive inside, negative outside
+  const poly = (x, y, n) => {
+    let inside = false, m = Infinity;
+    for (let p = 0, q = n - 1; p < n; q = p++) {
+      const x1 = X[q], y1 = Y[q], x2 = X[p], y2 = Y[p];
+      if ((y2 > y) !== (y1 > y) && x < (x1 - x2) * (y - y2) / (y1 - y2) + x2) inside = !inside;
+      const ex = x2 - x1, ey = y2 - y1, L = ex * ex + ey * ey, t = L ? lbClamp(((x - x1) * ex + (y - y1) * ey) / L, 0, 1) : 0, dx = x - x1 - t * ex, dy = y - y1 - t * ey;
+      m = Math.min(m, dx * dx + dy * dy);
+    }
+    return inside ? Math.sqrt(m) : -Math.sqrt(m);
+  };
+  const corner = (i, j, n) => { X[n] = i + jx(i, j); Y[n] = j + jy(i, j); };
+  // the piece holding (U, V) in grid units and its edge distance, among cell (iu, iv)'s pieces; false when not there
+  let hitId = -1, hitD = 0;
+  const tryCell = (U, V, iu, iv) => {
+    if (iu < -O || iv < -O || iu >= nu - O || iv >= nv - O) return false;
+    corner(iu, iv, 0); corner(iu + 1, iv, 1); corner(iu + 1, iv + 1, 2); corner(iu, iv + 1, 3);
+    const base = ((iv + O) * nu + iu + O) * per;
+    if (!tri) { const dd = poly(U, V, 4); if (dd >= 0) { hitId = base; hitD = dd; return true; } return false; }
+    // two triangles; the diagonal turns cell by cell, as Decimate's
+    const flip = (iu + iv) & 1, A0 = [X[0], Y[0]], A1 = [X[1], Y[1]], A2 = [X[2], Y[2]], A3 = [X[3], Y[3]];
+    const halves = flip ? [[A0, A1, A2], [A0, A2, A3]] : [[A0, A1, A3], [A1, A2, A3]];
+    for (let hIdx = 0; hIdx < 2; hIdx++) {
+      const T = halves[hIdx];
+      X[0] = T[0][0]; Y[0] = T[0][1]; X[1] = T[1][0]; Y[1] = T[1][1]; X[2] = T[2][0]; Y[2] = T[2][1];
+      const dd = poly(U, V, 3);
+      if (dd >= 0) { hitId = base + hIdx; hitD = dd; return true; }
+    }
+    return false;
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    let u = a * px + b * py - cu, vv = c * px + d * py - cv;
+    if (turned) { const t0 = ca * u + sa * vv; vv = -sa * u + ca * vv; u = t0; }
+    const i = y * w + x;
+    hitId = -1;
+    if (cells) {
+      // the nearest cell point; the edge is the nearest bisector with any other point round it
+      const V = (vv + eh) / (s * RY), j0 = Math.round(V);
+      let best = Infinity, bi = 0, bj = 0, bx = 0, by = 0;
+      const U0 = (u + ew) / s;
+      for (let j = j0 - 2; j <= j0 + 2; j++) {
+        const off = (j & 1) * 0.5, i0 = Math.round(U0 - off);
+        for (let ii = i0 - 2; ii <= i0 + 2; ii++) {
+          const qx = ii + off + jx(ii, j), qy = (j + jy(ii, j)) * RY, dx = U0 - qx, dy = V * RY - qy, dd = dx * dx + dy * dy;
+          if (dd < best) { best = dd; bi = ii; bj = j; bx = qx; by = qy; }
+        }
+      }
+      if (bi < -O || bj < -O || bi >= nu - O || bj >= nv - O) continue;
+      let edge = Infinity;
+      for (let j = bj - 2; j <= bj + 2; j++) {
+        const off = (j & 1) * 0.5;
+        for (let ii = bi - 2; ii <= bi + 2; ii++) {
+          if (ii === bi && j === bj) continue;
+          const qx = ii + off + jx(ii, j), qy = (j + jy(ii, j)) * RY, ex = qx - bx, ey = qy - by, L = Math.hypot(ex, ey);
+          if (!L) continue;
+          const dx = U0 - bx, dy = V * RY - by, e2 = (L * L - 2 * (dx * ex + dy * ey)) / (2 * L);      // (distance to the bisector)
+          if (e2 < edge) edge = e2;
+        }
+      }
+      hitId = (bj + O) * nu + bi + O; hitD = Math.max(0, edge);
+    } else {
+      const U = (u + ew) / s + 0.5, V = (vv + eh) / s + 0.5, iu = Math.floor(U), iv = Math.floor(V);
+      if (!J && !tri) {      // (plain blocks: the cell itself)
+        if (iu >= -O && iv >= -O && iu < nu - O && iv < nv - O) { hitId = ((iv + O) * nu + iu + O); hitD = Math.min(U - iu, iu + 1 - U, V - iv, iv + 1 - V); }
+      } else if (!tryCell(U, V, iu, iv)) {
+        for (let dj = -1; dj <= 1 && hitId < 0; dj++) for (let di = -1; di <= 1; di++) if ((di || dj) && tryCell(U, V, iu + di, iv + dj)) break;
+      }
+    }
+    if (hitId < 0) continue;
+    fid[i] = hitId; ed[i] = hitD * s;
+    const o = i * 4, A = data[o + 3];
+    cnt[hitId]++; sa_[hitId] += A; sr[hitId] += data[o] * A; sg[hitId] += data[o + 1] * A; sb[hitId] += data[o + 2] * A;
+  }
+  const out = new Uint8ClampedArray(w * h * 4), gap = lbDev(v.gap, k) / 2, lw = lbDev(v.lineSize, k), cut = v.edge === 'shape', keep = v.colour === 'keep';
+  for (let i = 0; i < w * h; i++) {
+    const f = fid[i];
+    if (f < 0 || !sa_[f]) continue;
+    const o = i * 4, own = data[o + 3];
+    let A = cut ? own : sa_[f] >= cnt[f] * 255 * v.fill ? 255 : 0;
+    if (!A) continue;
+    if (gap > 0) A *= lbClamp(ed[i] - gap + 0.5, 0, 1);
+    if (A <= 0) continue;
+    let r = sr[f] / sa_[f], g = sg[f] / sa_[f], bl = sb[f] / sa_[f];
+    if (keep && own) { r = data[o]; g = data[o + 1]; bl = data[o + 2]; }
+    let m = 1;
+    if (v.shade) m *= 1 + v.shade * (lbHash(f, f * 7 + 3, seed + 55) - 0.5) * 1.1;
+    if (v.line) m *= 1 - v.line * lbClamp(lw + gap - ed[i] + 0.5, 0, 1);
+    out[o] = r * m; out[o + 1] = g * m; out[o + 2] = bl * m; out[o + 3] = A;
+  }
+  return out;
+}
+// the rounding of lbRound on a buffer that already has room round the shape (RGBA, W x H): a new buffer the same size
+function lbRoundBuf(src, W, H, r) {
+  const inside = new Uint8Array(W * H), f = new Float32Array(W * H);
+  let any = false;
+  for (let i = 0; i < W * H; i++) { f[i] = src[i * 4 + 3] / 255; if (src[i * 4 + 3] >= 128) { inside[i] = 1; any = true; } }
+  if (!any) return new Uint8ClampedArray(W * H * 4);
   const rb = lbBlur(f, W, H, r / 1.7), sigma = Math.sqrt(3 * (((2 * rb + 1) ** 2 - 1) / 12)), slope = Math.sqrt(2 * Math.PI) * sigma;
   const near = lmEdt(inside, W, H).near, out = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i++) {
@@ -112,29 +230,100 @@ function lbRound(data, w, h, r) {
     if (j < 0) continue;
     out[i * 4] = src[j * 4]; out[i * 4 + 1] = src[j * 4 + 1]; out[i * 4 + 2] = src[j * 4 + 2]; out[i * 4 + 3] = 255 * cov;
   }
-  return lbOut(out, W, H, p, p);
-}
-// the shape cut into cells s device px wide along its own axes (tri: each cell split into two triangles, the diagonal
-// turning cell by cell); a cell at least half covered is filled with its mean colour, the rest is empty
-function lbCells(data, w, h, F, s, tri) {
-  const { a, b, c, d, cu, cv, hw, hh } = F, nu = Math.ceil(2 * hw / s) + 2, nv = Math.ceil(2 * hh / s) + 2, per = tri ? 2 : 1, N = nu * nv * per;
-  if (N > 4e6) return null;
-  const cnt = new Float32Array(N), sa = new Float32Array(N), sr = new Float32Array(N), sg = new Float32Array(N), sb = new Float32Array(N), at = new Int32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const px = x + 0.5, py = y + 0.5, U = (a * px + b * py - cu + hw) / s + 0.5, V = (c * px + d * py - cv + hh) / s + 0.5;
-    const iu = Math.floor(U), iv = Math.floor(V), i = y * w + x;
-    if (iu < 0 || iv < 0 || iu >= nu || iv >= nv) { at[i] = -1; continue; }
-    const fu = U - iu, fv = V - iv, sub = !tri ? 0 : ((iu + iv) & 1) ? (fu > fv ? 1 : 0) : (fu + fv < 1 ? 0 : 1), cell = (iv * nu + iu) * per + sub, o = i * 4, A = data[o + 3];
-    at[i] = cell; cnt[cell]++; sa[cell] += A; sr[cell] += data[o] * A; sg[cell] += data[o + 1] * A; sb[cell] += data[o + 2] * A;
-  }
-  const out = new Uint8ClampedArray(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    const cell = at[i];
-    if (cell < 0 || sa[cell] < cnt[cell] * 127.5) continue;
-    const o = i * 4;
-    out[o] = sr[cell] / sa[cell]; out[o + 1] = sg[cell] / sa[cell]; out[o + 2] = sb[cell] / sa[cell]; out[o + 3] = 255;
-  }
   return out;
+}
+// pieces of a mask (4-connected): a label per pixel (0 none) and each label's pixel count and whether it touches the border
+function lbPieces(m, W, H) {
+  const lab = new Int32Array(W * H), size = [0], edge = [false], st = new Int32Array(W * H);
+  let n = 0;
+  for (let s0 = 0; s0 < W * H; s0++) {
+    if (!m[s0] || lab[s0]) continue;
+    n++; let top = 0, cntp = 0, touch = false;
+    st[top++] = s0; lab[s0] = n;
+    while (top) {
+      const p = st[--top], x = p % W, y = (p - x) / W;
+      cntp++;
+      if (!x || !y || x === W - 1 || y === H - 1) touch = true;
+      if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = n; st[top++] = p - 1; }
+      if (x < W - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = n; st[top++] = p + 1; }
+      if (y > 0 && m[p - W] && !lab[p - W]) { lab[p - W] = n; st[top++] = p - W; }
+      if (y < H - 1 && m[p + W] && !lab[p + W]) { lab[p + W] = n; st[top++] = p + W; }
+    }
+    size.push(cntp); edge.push(touch);
+  }
+  return { lab, size, edge };
+}
+// Smooth: its steps one after another on one padded buffer; grown pixels take the colour of the nearest pixel of the shape
+function lbSmooth(data, w, h, v, k) {
+  const D = x => lbDev(x, k), inner = D(v.inner), outer = D(v.outer), off = D(v.offset), soft = D(v.soften), fea = D(v.feather);
+  const holes = D(v.holes), specks = D(v.specks);
+  if (inner < 0.5 && outer < 0.5 && Math.abs(off) < 0.25 && soft < 0.5 && fea < 0.5 && holes < 1 && specks < 1) return null;
+  const p = Math.ceil(Math.max(inner, soft, off, 0) + fea) + 3, P = lbPadded(data, w, h, p), { W, H } = P;
+  if (W * H > LM_MOST || !P.any) return null;
+  let src = P.src;
+  const insideOf = () => { const m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = src[i * 4 + 3] >= 128 ? 1 : 0; return m; };
+  const paint = (i, j, A) => { const o = i * 4; if (A <= src[o + 3]) return; src[o] = src[j * 4]; src[o + 1] = src[j * 4 + 1]; src[o + 2] = src[j * 4 + 2]; src[o + 3] = A; };
+  // close gaps (Weld): grown by r, then shrunk back by r; what is new takes the nearest colour
+  if (inner >= 0.5) {
+    const inside = insideOf(), toIn = lmEdt(inside, W, H), outG = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) outG[i] = toIn.d[i] <= inner ? 0 : 1;
+    const toOut = lmEdt(outG, W, H);
+    for (let i = 0; i < W * H; i++) {
+      if (inside[i] || outG[i]) continue;
+      const cov = lbClamp(toOut.d[i] - inner + 0.5, 0, 1), j = toIn.near[i];
+      if (cov > 0 && j >= 0) paint(i, j, 255 * cov);
+    }
+  }
+  // round outside corners: shrunk by r, then grown back by r; only what is left keeps its pixels
+  if (outer >= 0.5) {
+    const inside = insideOf(), outM = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) outM[i] = inside[i] ? 0 : 1;
+    const toOut = lmEdt(outM, W, H), core = new Uint8Array(W * H);
+    let any = false;
+    for (let i = 0; i < W * H; i++) if (inside[i] && toOut.d[i] > outer) { core[i] = 1; any = true; }
+    if (!any) return null;
+    const toCore = lmEdt(core, W, H);
+    for (let i = 0; i < W * H; i++) { const o = i * 4 + 3; if (src[o]) src[o] = Math.min(src[o], 255 * lbClamp(outer - toCore.d[i] + 0.5, 0, 1)); }
+  }
+  // fill holes and drop specks smaller than so much across (by area: a round piece that wide)
+  if (holes >= 1) {
+    const inside = insideOf(), hole = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) hole[i] = inside[i] ? 0 : 1;
+    const pc = lbPieces(hole, W, H), most = Math.PI * holes * holes / 4, near = lmEdt(inside, W, H).near;
+    for (let i = 0; i < W * H; i++) { const q = pc.lab[i]; if (q && !pc.edge[q] && pc.size[q] < most && near[i] >= 0) paint(i, near[i], 255); }
+  }
+  if (specks >= 1) {
+    const pc = lbPieces(insideOf(), W, H), most = Math.PI * specks * specks / 4;
+    for (let i = 0; i < W * H; i++) { const q = pc.lab[i]; if (q && pc.size[q] < most) src[i * 4 + 3] = 0; }
+    // (the soft rim of a dropped speck: half-covered pixels next to nothing that stays)
+    const inside = insideOf(), toIn = lmEdt(inside, W, H);
+    for (let i = 0; i < W * H; i++) if (!inside[i] && src[i * 4 + 3] && toIn.d[i] > 1.5) src[i * 4 + 3] = 0;
+  }
+  // grow or shrink the outline
+  if (Math.abs(off) >= 0.25) {
+    const inside = insideOf();
+    if (off > 0) {
+      const toIn = lmEdt(inside, W, H);
+      for (let i = 0; i < W * H; i++) { if (inside[i]) continue; const cov = lbClamp(off - toIn.d[i] + 0.5, 0, 1), j = toIn.near[i]; if (cov > 0 && j >= 0) paint(i, j, 255 * cov); }
+    } else {
+      const outM = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) outM[i] = inside[i] ? 0 : 1;
+      const toOut = lmEdt(outM, W, H);
+      for (let i = 0; i < W * H; i++) { const o = i * 4 + 3; if (src[o]) src[o] = Math.min(src[o], 255 * lbClamp(toOut.d[i] + off - 0.5, 0, 1)); }
+    }
+  }
+  if (soft >= 0.5) src = lbRoundBuf(src, W, H, soft);
+  if (fea >= 0.5) {
+    const f = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) f[i] = src[i * 4 + 3];
+    lbBlur(f, W, H, fea / 1.7);
+    // colours where the blur reaches past the shape: the nearest pixel's
+    const inside = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) inside[i] = src[i * 4 + 3] ? 1 : 0;
+    const near = lmEdt(inside, W, H).near;
+    for (let i = 0; i < W * H; i++) { const o = i * 4; if (!src[o + 3] && near[i] >= 0) { const j = near[i] * 4; src[o] = src[j]; src[o + 1] = src[j + 1]; src[o + 2] = src[j + 2]; } src[o + 3] = f[i]; }
+  }
+  return lbOut(src, W, H, p, p);
 }
 const lbXY = ['X: along the layer\'s width', 'Y: along its height'];
 // a seed button: a new random look
@@ -176,6 +365,7 @@ Object.assign(LMOD, {
   },
   /* ----- Build: only part of the shape shown, growing across, down, from the middle or piece by piece ----- */
   build: {
+    // (out of the Add modifier menu, STK_SHELVES: Typegen has no timeline to build over; an old file's Build still draws)
     name: 'Build', words: 'reveal grow appear wipe progress dissolve pieces random',
     icon: '<rect x="2.5" y="9" width="3.3" height="4.5"/><rect x="6.35" y="6" width="3.3" height="7.5"/><rect x="10.2" y="2.5" width="3.3" height="11" stroke-dasharray="1.5 1.3"/>',
     clean: v => (v = v || {}, { factor: lmN(v.factor, 0.6, 0, 1), order: ['x', 'y', 'centre', 'random'].includes(v.order) ? v.order : 'x', use_reverse: lmB(v.use_reverse), piece: lmN(v.piece, 12, 1, 500), seed: Math.round(lmN(v.seed, 1, 1, 1e4)) }),
@@ -203,72 +393,73 @@ Object.assign(LMOD, {
       ...(v.order === 'random' ? [pSlider('size', 'Piece size (px at 100 %)', 1, 100, 1, () => v.piece, x => { v.piece = x; live(); }, x => Math.round(x) + ' px'), pRow('reset', 'Seed: which pieces come first', lbSeedBtn(v, redo))] : []),
     ],
   },
-  /* ----- Remesh: the shape rebuilt from blocks (voxels), square or melted smooth ----- */
-  remesh: {
-    name: 'Remesh', words: 'voxel blocks pixelate pixel lego mosaic smooth blob melt',
-    icon: '<path d="M2.5 2.5h11v11h-11zM6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/>',
-    clean: v => (v = v || {}, { mode: v.mode === 'smooth' ? 'smooth' : 'blocks', voxel_size: lmN(v.voxel_size, 10, 1, 500) }),
-    reach: v => v.voxel_size / Z100,
-    pass(data, w, h, v, k, t, l) {
-      const F = lbFrame(data, w, h, t, l), s = lbDev(v.voxel_size, k);
-      if (!F || s < 1.5) return null;
-      const px = lbCells(data, w, h, F, s, false);
-      if (!px) return null;
-      return v.mode === 'smooth' ? lbRound(px, w, h, s * 0.6) : lbOut(px, w, h, 0, 0);
-    },
-    rows: (v, { live, redo }) => [
-      pSelect('canvas', 'Mode: square blocks, or blocks melted smooth', [['blocks', 'Blocks'], ['smooth', 'Smooth']], () => v.mode, x => { v.mode = x; fxRev++; redo(); }),
-      pSlider('size', 'Voxel size: how big each block is (px at 100 %)', 1, 120, 0.5, () => v.voxel_size, x => { v.voxel_size = x; live(); }, x => (+x).toFixed(1) + ' px'),
-    ],
-  },
-  /* ----- Subdivision Surface: corners and bumps rounded off, more with each level ----- */
-  subsurf: {
-    name: 'Subdivision Surface', words: 'subsurf smooth round corners soft rounded catmull',
-    icon: '<rect x="2.5" y="2.5" width="11" height="11" stroke-dasharray="1.5 1.3"/><rect x="4" y="4" width="8" height="8" rx="3"/>',
-    clean: v => (v = v || {}, { levels: Math.round(lmN(v.levels, 2, 1, 6)) }),
-    reach: () => 0.2,
-    pass: (data, w, h, v, k) => lbRound(data, w, h, lbDev(1.5 * 2 ** (v.levels - 1), k)),
-    rows: (v, { live }) => [pSlider('blur', 'Levels: how round (each level doubles it)', 1, 6, 1, () => v.levels, x => { v.levels = Math.round(x); live(); }, x => String(Math.round(x)))],
-  },
-  /* ----- Decimate: fewer, bigger faces: the shape as flat low-poly triangles ----- */
-  decimate: {
-    name: 'Decimate', words: 'low poly lowpoly facets triangles simplify crystal polygon',
+  /* ----- Facets: the shape rebuilt from flat pieces: blocks, triangles or cells (was Remesh, Decimate and the Triangles node) ----- */
+  facets: {
+    name: 'Facets', words: 'low poly lowpoly facets triangles triangulate mosaic voxel blocks pixelate pixel lego crystal polygon remesh decimate cells voronoi hexagon honeycomb stained glass',
     icon: '<path d="M8 2l5.5 4-2 7.5h-7l-2-7.5zM8 2 6.5 13.5M2.5 6l9 7.5"/>',
-    clean: v => (v = v || {}, { ratio: lmN(v.ratio, 0.6, 0.02, 1) }),
-    reach: () => 0,
+    // style: blocks (squares), triangles (each square split in two), cells (each point's nearest area: hexagons until
+    // jittered). unit: size in px at 100 % or a share of the shape's smaller side. edge: 'cells' keeps whole pieces that are
+    // covered enough (the outline turns into steps), 'shape' cuts them at the shape's own outline. colour: each piece its
+    // mean colour, or the layer's own pixels kept inside it.
+    clean: v => (v = v || {}, {
+      style: ['blocks', 'triangles', 'cells'].includes(v.style) ? v.style : 'triangles', unit: v.unit === 'shape' ? 'shape' : 'px',
+      size: lmN(v.size, 14, 1, 500), rel: lmN(v.rel, 0.12, 0.005, 1), angle: lmN(v.angle, 0, -90, 90), jitter: lmN(v.jitter, 0, 0, 1),
+      edge: v.edge === 'shape' ? 'shape' : 'cells', fill: lmN(v.fill, 0.5, 0.02, 0.98), colour: v.colour === 'keep' ? 'keep' : 'flat',
+      shade: lmN(v.shade, 0, 0, 1), gap: lmN(v.gap, 0, 0, 100), line: lmN(v.line, 0, 0, 1), lineSize: lmN(v.lineSize, 1, 0.25, 50), melt: lmN(v.melt, 0, 0, 1),
+      seed: Math.round(lmN(v.seed, 1, 1, 1e4)) }),
+    reach: (v, W, H) => (v.unit === 'shape' ? v.rel * Math.min(W, H) : v.size / Z100) * (1.5 + v.jitter),
     pass(data, w, h, v, k, t, l) {
       const F = lbFrame(data, w, h, t, l);
-      if (!F || v.ratio >= 1) return null;
-      const s = Math.max(2, Math.min(F.hw, F.hh) * 2 * 0.45 * (1 - v.ratio) ** 1.5), px = lbCells(data, w, h, F, s, true);
-      return px ? lbOut(px, w, h, 0, 0) : null;
+      if (!F) return null;
+      const s = v.unit === 'shape' ? Math.max(2, v.rel * 2 * Math.min(F.hw, F.hh)) : lbDev(v.size, k);
+      if (s < 1.5) return null;
+      const px = lbFacets(data, w, h, F, s, v, k);
+      if (!px) return null;
+      return v.melt > 0 ? lbRound(px, w, h, v.melt * s * 0.6) || lbOut(px, w, h, 0, 0) : lbOut(px, w, h, 0, 0);
     },
-    rows: (v, { live }) => [pSlider('size', 'Ratio: how much detail is kept (1: all, lower: bigger facets)', 0.02, 1, 0.01, () => v.ratio, x => { v.ratio = x; live(); }, x => (+x).toFixed(2))],
+    rows: (v, { live, redo, tog }) => {
+      const pct = x => Math.round(x * 100) + '%', pxf = x => (+x).toFixed(1) + ' px', sel = (icon, title, key, opts) => pSelect(icon, title, opts, () => v[key], x => { v[key] = x; fxRev++; redo(); });
+      const sl = (icon, title, key, lo, hi, step, fmt) => pSlider(icon, title, lo, hi, step, () => v[key], x => { v[key] = x; live(); }, fmt);
+      return [
+        sel('canvas', 'Style: the kind of piece the shape is rebuilt from', 'style', [['blocks', 'Blocks'], ['triangles', 'Triangles'], ['cells', 'Cells (hexagons)']]),
+        sel('size', 'Size measured in: px at 100 %, or a share of the shape (bigger shapes get bigger pieces)', 'unit', [['px', 'Pixels'], ['shape', 'Share of the shape']]),
+        v.unit === 'px' ? sl('size', 'Size: how big each piece is (px at 100 %)', 'size', 1, 200, 0.5, pxf) : sl('size', 'Size: how big each piece is, as a share of the shape\'s smaller side', 'rel', 0.005, 1, 0.005, pct),
+        sl('turns', 'Angle: the grid of pieces turned', 'angle', -90, 90, 1, x => Math.round(x) + '°'),
+        sl('stipple', 'Jitter: the corners moved at random, so the pieces are uneven (a low-poly look)', 'jitter', 0, 1, 0.01, pct),
+        sel('width', 'Edge: whole pieces (a stepped outline) or pieces cut at the shape\'s own outline', 'edge', [['cells', 'Whole pieces'], ['shape', 'Cut at the outline']]),
+        ...(v.edge === 'cells' ? [sl('opacity', 'Fill: how much of a piece the shape must cover for it to stay', 'fill', 0.02, 0.98, 0.01, pct)] : []),
+        sel('colour', 'Colour: each piece flat in its mean colour, or the layer\'s own pixels kept inside it', 'colour', [['flat', 'Flat per piece'], ['keep', 'Keep the pixels']]),
+        sl('brightness', 'Shading: each piece lighter or darker at random, like lit facets', 'shade', 0, 1, 0.01, pct),
+        sl('width', 'Gap: see-through space between the pieces (px at 100 %)', 'gap', 0, 40, 0.25, pxf),
+        sl('stroke', 'Lines: dark lines along the edges of the pieces', 'line', 0, 1, 0.01, pct),
+        ...(v.line > 0 ? [sl('size', 'Line width (px at 100 %)', 'lineSize', 0.25, 20, 0.25, pxf)] : []),
+        sl('blur', 'Melt: the pieces rounded and run together into a blob', 'melt', 0, 1, 0.01, pct),
+        ...(v.jitter > 0 || v.shade > 0 ? [pRow('reset', 'Seed: another random arrangement', lbSeedBtn(v, redo))] : []),
+      ];
+    },
   },
-  /* ----- Weld: gaps and notches narrower than the distance closed up ----- */
-  weld: {
-    name: 'Weld', words: 'merge close gaps join fill holes bridge',
-    icon: '<circle cx="4.8" cy="8" r="2.8"/><circle cx="11.2" cy="8" r="2.8"/><path d="M7 8h2" stroke-width="2.4"/>',
-    clean: v => (v = v || {}, { merge_threshold: lmN(v.merge_threshold, 6, 0.5, 500) }),
-    reach: () => 0,
-    pass(data, w, h, v, k) {
-      const r = lbDev(v.merge_threshold, k);
-      if (r < 0.5) return null;
-      const p = Math.ceil(r) + 2, P = lbPadded(data, w, h, p), { W, H, src, inside } = P;
-      if (W * H > LM_MOST || !P.any) return null;
-      const toIn = lmEdt(inside, W, H), outG = new Uint8Array(W * H);
-      for (let i = 0; i < W * H; i++) outG[i] = toIn.d[i] <= r ? 0 : 1;
-      const toOut = lmEdt(outG, W, H);
-      for (let i = 0; i < W * H; i++) {
-        if (inside[i] || outG[i]) continue;
-        const cov = lbClamp(toOut.d[i] - r + 0.5, 0, 1), j = toIn.near[i], o = i * 4;
-        if (cov <= 0 || j < 0) continue;
-        const A = 255 * cov;
-        if (A <= src[o + 3]) continue;
-        src[o] = src[j * 4]; src[o + 1] = src[j * 4 + 1]; src[o + 2] = src[j * 4 + 2]; src[o + 3] = A;
-      }
-      return lbOut(src, W, H, p, p);
+  /* ----- Smooth: corners rounded, gaps closed, specks and holes cleaned (was Subdivision Surface, Weld and Softer shape) ----- */
+  smooth: {
+    name: 'Smooth', words: 'subsurf subdivision smooth round rounded corners soft weld merge close gaps join bridge fill holes blob melt specks clean offset grow shrink expand contract chaikin',
+    icon: '<rect x="2.5" y="2.5" width="11" height="11" stroke-dasharray="1.5 1.3"/><rect x="4" y="4" width="8" height="8" rx="3"/>',
+    // every size in px at 100 %; worked in this order: close gaps (round inside corners), round outside corners (thin bits
+    // go), fill holes, drop specks, grow / shrink, soften, feather
+    clean: v => (v = v || {}, { inner: lmN(v.inner, 0, 0, 500), outer: lmN(v.outer, 0, 0, 500), holes: lmN(v.holes, 0, 0, 2000), specks: lmN(v.specks, 0, 0, 2000),
+      offset: lmN(v.offset, 0, -200, 200), soften: lmN(v.soften, 6, 0, 500), feather: lmN(v.feather, 0, 0, 50) }),
+    reach: v => (Math.max(v.inner, v.soften, v.offset, 0) + v.feather) / Z100 + 0.2,
+    pass: (data, w, h, v, k) => lbSmooth(data, w, h, v, k),
+    rows: (v, { live }) => {
+      const pxf = x => (+x).toFixed(1) + ' px', sl = (icon, title, key, lo, hi, step) => pSlider(icon, title, lo, hi, step, () => v[key], x => { v[key] = x; live(); }, pxf);
+      return [
+        sl('blur', 'Soften: every corner and bump rounded off, inside and out (px at 100 %)', 'soften', 0, 120, 0.25),
+        sl('size', 'Round outside corners: points rounded off, thin bits narrower than twice this go (px at 100 %)', 'outer', 0, 120, 0.25),
+        sl('width', 'Close gaps: gaps and notches narrower than this closed, inside corners rounded (px at 100 %)', 'inner', 0, 120, 0.25),
+        sl('opacity', 'Fill holes: holes smaller than this across are filled (px at 100 %)', 'holes', 0, 400, 0.5),
+        sl('stipple', 'Remove specks: separate bits smaller than this across are taken away (px at 100 %)', 'specks', 0, 400, 0.5),
+        sl('width', 'Grow / shrink: the whole outline moved out (more) or in (less) (px at 100 %)', 'offset', -60, 60, 0.25),
+        sl('blur', 'Feather: a soft edge (px at 100 %)', 'feather', 0, 20, 0.25),
+      ];
     },
-    rows: (v, { live }) => [pSlider('width', 'Distance: gaps narrower than this are closed (px at 100 %)', 0.5, 100, 0.5, () => v.merge_threshold, x => { v.merge_threshold = x; live(); }, x => (+x).toFixed(1) + ' px')],
   },
   /* ----- Wireframe: the shape as a grid of struts, with its edge ----- */
   wireframe: {

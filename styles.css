@@ -1910,16 +1910,23 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-pop-body.stk-look .ly-matseg { flex-wrap: wrap; }
 /* its controls: the Layer Style window's rows (visible sliders, names in their own column), narrower */
 .stk-pop:not(.stk-lib) { width: 280px; }
-.stk-pop-body > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
-body.lbl-icons .stk-pop-body > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
-body:not(.lbl-icons) .stk-pop-body > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stk-pop-body > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 8px; height: 24px; cursor: default; }
-.stk-pop-body > .ly-prow > .vfield[data-name]::before { content: none; }
-.stk-pop-body > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
-.stk-pop-body > .ly-prow > .vfield > output { flex: none; width: 50px; max-width: none; }
-.stk-pop-body > .ly-prow > select { height: 24px; }
-.stk-pop-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+:is(.stk-pop-body, .grain-group) > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body.lbl-icons :is(.stk-pop-body, .grain-group) > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) :is(.stk-pop-body, .grain-group) > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 8px; height: 24px; cursor: default; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield[data-name]::before { content: none; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield > output { flex: none; width: 50px; max-width: none; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > select { height: 24px; }
+:is(.stk-pop-body, .grain-group) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+.stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; }
+.stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }
+.stk-ascii-tiles canvas { width: 24px; height: 24px; background: var(--panel); }
 .stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
+.grain-group { border-top: 1px solid var(--line); padding: 3px 0; }
+.grain-group > summary { cursor: pointer; color: var(--text); padding: 5px 0; }
+.grain-group > .ly-tog { width: 100%; justify-content: flex-start; }
+
 
 /* ---------------- shape layer panel (app-shapes.js): frosted glass, ready-made shapes, then one row per setting ---------------- */
 #shpPanel { position: fixed; z-index: 60; width: 236px; padding: 12px 14px 10px; display: none; color: var(--text); font-size: var(--fs-small);

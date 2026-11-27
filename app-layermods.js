@@ -29,45 +29,48 @@ const LMOD = {
     name: 'Solidify', icon: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/>',
     clean: v => (v = v || {}, { thickness: lmN(v.thickness, 8, 0.25, 2000), offset: lmN(v.offset, -1, -1, 1) }),
   },
-  graphite: {
-    name: 'Graphite Grain',
-    words: 'pencil charcoal paper texture noise faded fade grainy sketch tooth smudge',
-    icon: '<path d="M2 12l10-10 2 2L4 14H2zM6 12h1m2 0h1m2 0h1M8 14h1m2 0h1"/>',
-    // look: a ready-made set (GRAPHITE_LOOKS) or 'custom' once a setting is moved. Sizes in px at 100 %.
-    clean: (v = {}) => {
-      const d = GRAPHITE_LOOKS.reference, n = (k, lo, hi) => lmN(v?.[k], d[k], lo, hi);
-      return { look: GRAPHITE_LOOKS[v?.look] || v?.look === 'custom' ? v.look : 'reference',
-        tone: n('tone', 0, 1), fade: n('fade', 0, 1), weight: n('weight', 0.5, 60), line: n('line', 0, 1), lineSize: n('lineSize', 0.3, 20), vein: n('vein', 0, 1), veinSize: n('veinSize', 1, 60), grain: n('grain', 0, 1), size: n('size', 0.3, 12),
-        smudge: n('smudge', 0, 1), smudgeSize: n('smudgeSize', 4, 400), streak: n('streak', 0, 1), angle: n('angle', -90, 90),
-        edge: n('edge', 0, 1), seed: Math.round(lmN(v?.seed, 23, 0, 9999)) };
-    },
-    reach: () => 0,
-    pass(data, w, h, v, k) {
-      return { canvas: stkFrom(lmGraphite(data, w, h, v, k / Z100), w, h), ox: 0, oy: 0 };
-    },
-    rows(v, { live, redo }) {
-      const pct = x => Math.round(x * 100) + '%', px = x => (+x).toFixed(1) + ' px';
-      const set = (key, x) => { v[key] = x; v.look = 'custom'; live(); };
-      const row = (icon, title, key, lo, hi, step, fmt) => pSlider(icon, title, lo, hi, step, () => v[key], x => set(key, x), fmt);
+  grain: {
+    name: 'Grain',
+    words: 'graphite pencil noise film texture paper dust stipple gradient color coloured speckles',
+    icon: '<circle cx="4" cy="4" r=".65"/><circle cx="10" cy="3" r=".75"/><circle cx="7" cy="7" r="1"/><circle cx="12" cy="9" r=".6"/><circle cx="3" cy="11" r=".8"/><circle cx="9" cy="13" r=".75"/>',
+    clean: v => lmGrainClean(v),
+    reach: v => v.pattern === 'graphite' && !lmGrainIsPlainGraphite(v) ? TGMaterial.padFor({ type: 'graphite' }, 0) : 0,
+    pass: lmGrainPass,
+    rows: lmGrainRows,
+  },
+  ascii: {
+    name: 'ASCII',
+    words: 'binary digits typography characters symbols halftone raster pixel text overlay mosaic image tiles',
+    icon: '<rect x="2" y="3" width="5" height="10" rx="2.5"/><path d="m9 6 3-3v10m-2 0h4"/>',
+    clean: lmAsciiClean,
+    reach: v => v.opacity ? v.cell / Z100 : 0,
+    key: (l, v, k, t) => lmAsciiGrid(v, k, t).slice(0, v.shuffle ? 5 : 3).join(','),
+    pass: lmAscii,
+    rows: lmAsciiRows,
+  },
+  fractalGlass: {
+    name: 'Fractal Glass',
+    words: 'ribbed fluted reeded glass refraction prism lens flutes strips slices repeat distortion',
+    icon: '<path d="M3 4v8m3-10v12m4-11v10m3-8v6M2 8l2-1m1 2 2-3m2 4 2-4m1 3 2-1"/>',
+    clean: v => ({
+      width: lmN(v?.width ?? 32, 32, 4, 240),
+      refraction: lmN(v?.refraction ?? 32, 32, 0, 240),
+      stretch: lmN(v?.stretch ?? 68, 68, 0, 400),
+      variation: lmN(v?.variation ?? 0.65, 0.65, 0, 1),
+      seed: Math.round(lmN(v?.seed ?? 23, 23, 0, 9999)),
+    }),
+    reach: v => (v.refraction || v.stretch ? (v.refraction + v.stretch + 2) / Z100 : 0),
+    pass: lmFractalGlass,
+    rows(v, { live }) {
+      const row = (icon, title, key, lo, hi, step, format) =>
+        pSlider(icon, title, lo, hi, step, () => v[key], x => { v[key] = x; live(); }, format);
+      const px = x => Math.round(x) + ' px';
       return [
-        pSelect('stipple', 'Look: a ready-made pencil; moving any setting makes it your own',
-          [...Object.entries(GRAPHITE_LOOKS).map(([id, l]) => [id, l.name]), ['custom', 'Custom']], () => v.look,
-          x => { const l = GRAPHITE_LOOKS[x]; if (l) { for (const key in l) if (key !== 'name') v[key] = l[key]; } v.look = x; fxRev++; redo(); }),
-        row('opacity', 'Tone: how dark the graphite is where it is heaviest', 'tone', 0, 1, 0.01, pct),
-        row('opacity', 'Fade: how much lighter thin strands, tips and edges are', 'fade', 0, 1, 0.01, pct),
-        row('size', 'Weight: how thick the ink must be to carry the full tone', 'weight', 0.5, 60, 0.5, px),
-        row('stroke', 'Edge line: wide parts drawn darker along their edges, lighter inside', 'line', 0, 1, 0.01, pct),
-        row('size', 'Edge line width', 'lineSize', 0.3, 20, 0.1, px),
-        row('stroke', 'Veins: dark strands drawn down the middle of wide parts, the webbing between them paler', 'vein', 0, 1, 0.01, pct),
-        row('size', 'Vein spacing: how wide a part must be to split into veins', 'veinSize', 1, 60, 0.5, px),
-        row('stipple', 'Grain: how much paper shows through the graphite', 'grain', 0, 1, 0.01, pct),
-        row('size', 'Grain size: the paper tooth', 'size', 0.3, 12, 0.1, px),
-        row('stipple', 'Smudge: uneven, rubbed patches of tone', 'smudge', 0, 1, 0.01, pct),
-        row('size', 'Smudge size', 'smudgeSize', 4, 400, 1, x => Math.round(x) + ' px'),
-        row('stipple', 'Streaks: the grain drawn out in one direction, like pencil strokes', 'streak', 0, 1, 0.01, pct),
-        row('turns', 'Streak angle', 'angle', -90, 90, 1, x => Math.round(x) + '°'),
-        row('stipple', 'Edge wear: ragged, broken edges', 'edge', 0, 1, 0.01, pct),
-        row('stipple', 'Seed: another sheet of paper', 'seed', 0, 9999, 1, x => String(Math.round(x))),
+        row('size', 'Rib width: average spacing between the glass ribs', 'width', 4, 240, 1, px),
+        row('width', 'Refraction: how far adjacent ribs repeat the same details', 'refraction', 0, 240, 1, px),
+        row('size', 'Stretch: how far the ribs lengthen the layer toward its middle', 'stretch', 0, 400, 1, px),
+        row('stipple', 'Variation: uneven rib widths and offsets', 'variation', 0, 1, 0.01, x => Math.round(x * 100) + '%'),
+        row('stipple', 'Seed: change the rib pattern', 'seed', 0, 9999, 1, x => String(Math.round(x))),
       ];
     },
   },
@@ -75,123 +78,262 @@ const LMOD = {
 const lmodOf = type => (Object.prototype.hasOwnProperty.call(LMOD, type) ? LMOD[type] : null);
 const lmodNew = type => ({ type, on: true, v: LMOD[type].clean() });
 
-// Graphite Grain's ready-made looks (the first is the default: matched to references/vesper/vesper-veil-ref.png)
-const GRAPHITE_LOOKS = {
-  reference: { name: 'Graphite study', tone: 1, fade: 0.6, weight: 11, line: 0.4, lineSize: 3, vein: 0.85, veinSize: 6, grain: 0.42, size: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, angle: -38, edge: 0.2 },
-  soft: { name: 'Soft 2B', vein: 0.3, veinSize: 7, line: 0.2, lineSize: 3, tone: 0.97, fade: 0.42, weight: 5, grain: 0.42, size: 1.4, smudge: 0.55, smudgeSize: 60, streak: 0.12, angle: -38, edge: 0.25 },
-  hard: { name: 'Hard H', vein: 0.5, veinSize: 4, line: 0.55, lineSize: 1.5, tone: 0.72, fade: 0.72, weight: 9, grain: 0.75, size: 0.9, smudge: 0.2, smudgeSize: 35, streak: 0.55, angle: -30, edge: 0.5 },
-  charcoal: { name: 'Charcoal', vein: 0.15, veinSize: 8, line: 0.1, lineSize: 3, tone: 1, fade: 0.3, weight: 4, grain: 0.8, size: 2.2, smudge: 0.6, smudgeSize: 30, streak: 0.15, angle: -45, edge: 0.7 },
-  faint: { name: 'Faint sketch', vein: 0.5, veinSize: 5, line: 0.5, lineSize: 1.5, tone: 0.6, fade: 0.8, weight: 10, grain: 0.7, size: 1, smudge: 0.3, smudgeSize: 50, streak: 0.4, angle: -35, edge: 0.55 },
-};
+/* ----- ASCII ----- */
+const LM_ASCII_IMAGE_SIZE = 32;
+const LM_ASCII_IMAGE_LIMIT = 8;
+const LM_ASCII_IMAGE_BYTES = LM_ASCII_IMAGE_SIZE ** 2 * 4;
 
-// Graphite on paper, on the alpha only (colour and the layer underneath stay as they are):
-//   tone follows how thick the ink is there (a distance transform): thin strands, tips and edges carry less graphite;
-//   the paper's tooth breaks it up, more where it is light (graphite catches only the tops of the tooth);
-//   smudges vary the tone in broad patches, streaks draw the tooth out in one direction, edge wear frays the outline.
-let LM_GN = null;
-function lmGraphite(data, w, h, v, scale) {
-  const N = w * h, out = new Uint8ClampedArray(data);
-  if (!LM_GN) {      // one tile of value noise, 256 x 256, sampled with offsets per seed and layer of noise
-    LM_GN = new Float32Array(65536);
-    let x = 2463534242;
-    for (let i = 0; i < 65536; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; LM_GN[i] = (x >>> 0) / 4294967296; }
-  }
-  const T = LM_GN, sm = t => t * t * (3 - 2 * t);
-  const noise = (x, y) => {
-    const ix = Math.floor(x), iy = Math.floor(y), fx = sm(x - ix), fy = sm(y - iy), a = ix & 255, b = (ix + 1) & 255, c = (iy & 255) << 8, d = ((iy + 1) & 255) << 8;
-    const p = T[c + a] + (T[c + b] - T[c + a]) * fx, q = T[d + a] + (T[d + b] - T[d + a]) * fx;
-    return p + (q - p) * fy;
-  };
-  // inside distance in device px (two-pass chamfer, 1 / 1.414), from the half-covered edge
-  const D = new Float32Array(N), BIG = 1e9;
-  for (let i = 0; i < N; i++) D[i] = data[i * 4 + 3] >= 128 ? BIG : 0;
-  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-    if (!D[i]) continue;
-    let d = D[i];
-    d = x > 0 ? Math.min(d, D[i - 1] + 1) : Math.min(d, 1);
-    if (y > 0) { d = Math.min(d, D[i - w] + 1); if (x > 0) d = Math.min(d, D[i - w - 1] + 1.414); if (x < w - 1) d = Math.min(d, D[i - w + 1] + 1.414); } else d = Math.min(d, 1);
-    D[i] = d;
-  }
-  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) {
-    if (!D[i]) continue;
-    let d = D[i];
-    d = x < w - 1 ? Math.min(d, D[i + 1] + 1) : Math.min(d, 1);
-    if (y < h - 1) { d = Math.min(d, D[i + w] + 1); if (x < w - 1) d = Math.min(d, D[i + w + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + w - 1] + 1.414); } else d = Math.min(d, 1);
-    D[i] = d;
-  }
-  // the ink's local width: the deepest inside distance within `weight` round each pixel (a square max filter, two passes)
-  const s = Math.max(0.05, scale), full = Math.max(0.5, v.weight * s), R = Math.min(24, Math.ceil(full / 2)), M = new Float32Array(N), M2 = new Float32Array(N);
-  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-    if (!data[i * 4 + 3]) continue;
-    let m = 0;
-    for (let k = Math.max(0, x - R), e = Math.min(w - 1, x + R); k <= e; k++) if (D[y * w + k] > m) m = D[y * w + k];
-    M[i] = m;
-  }
-  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-    if (!data[i * 4 + 3]) continue;
-    let m = 0;
-    for (let k = Math.max(0, y - R), e = Math.min(h - 1, y + R); k <= e; k++) if (M[k * w + x] > m) m = M[k * w + x];
-    M2[i] = m;
-  }
-  const lineW = Math.max(0.5, v.lineSize * s), line = v.line;
-  // veins: where the inside distance stands above its neighbourhood's mean, the ink's centre lines (round its windows they
-  // make a web of strands, as the reference's masses read); the mean is a box over vein spacing (an integral image)
-  const vein = v.vein, VR = Math.max(1, Math.round(v.veinSize * s)), V = vein ? new Float32Array(N) : null;
-  if (vein) {
-    const I = new Float64Array((w + 1) * (h + 1));
-    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += D[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
-    for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-      if (D[i] < 1.5) continue;
-      const x0 = Math.max(0, x - VR), x1 = Math.min(w, x + VR + 1), y0 = Math.max(0, y - VR), y1 = Math.min(h, y + VR + 1);
-      const mean = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
-      const r = (D[i] - mean) / VR, z = Math.min(1, Math.max(0, (r - 0.12) / 0.25));      // (a ridge stands about VR / 2 above)
-      V[i] = z * z * (3 - 2 * z);
-    }
-    // a vein is a band, not a hairline: spread over half the spacing (box blur, two passes) and lifted back to full
-    const B = Math.max(1, Math.round(VR / 2)), T2 = new Float32Array(N);
-    for (let y = 0; y < h; y++) { let acc = 0; for (let x = -B; x < w; x++) { if (x + B < w) acc += V[y * w + x + B]; if (x - B - 1 >= 0) acc -= V[y * w + x - B - 1]; if (x >= 0) T2[y * w + x] = acc / (2 * B + 1); } }
-    for (let x = 0; x < w; x++) { let acc = 0; for (let y = -B; y < h; y++) { if (y + B < h) acc += T2[(y + B) * w + x]; if (y - B - 1 >= 0) acc -= T2[(y - B - 1) * w + x]; if (y >= 0) V[y * w + x] = Math.min(1, 2.6 * acc / (2 * B + 1)); } }
-  }
-  const tooth = Math.max(0.35, v.size * s), blot = Math.max(2, v.smudgeSize * s);
-  const sx = (v.seed * 37) % 256, sy = (v.seed * 91) % 256, ang = v.angle * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
-const fade = v.fade, tone = v.tone, grain = v.grain, smudge = v.smudge, streak = v.streak, edge = v.edge, wear = 1.6 * s;
-  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-    const a0 = data[i * 4 + 3];
-    if (!a0) continue;
-    // how wide the ink is here (0 a hairline, 1 `weight` across): thin strands and tips carry less graphite
-    const th = Math.min(1, (M2[i] + 0.5) * 2 / full);
-    let t = tone * (1 - fade * Math.pow(1 - th, 1.4));
-    // the edge line: inside a wide part, past `lineSize` from its edge, the tone eases off
-    if (line || vein) {
-      // inside a wide part the tone eases off past `lineSize` from the edge (and further with veins: the webbing is pale)...
-      const z = Math.min(1, Math.max(0, (D[i] - 1.5 * lineW) / (3 * lineW))), zz = z * z * (3 - 2 * z);      // (only wide parts: a strand stays solid)
-      const pale = Math.min(0.85, line + 0.45 * vein) * zz;
-      // ...except along its veins, which stay dark
-      t *= 1 - pale * (vein ? 1 - vein * V[i] : 1);
-    }
-    if (smudge) {
-      const m = 0.65 * noise(x / blot + sx, y / blot + sy) + 0.35 * noise(x / (blot * 0.37) + sy, y / (blot * 0.37) + sx);
-      t *= 1 - smudge * 0.8 * Math.max(0, m - 0.3) / 0.7;
-    }
-    let n = 0.62 * noise(x / tooth + sx + 40, y / tooth + sy + 40) + 0.38 * noise(x / (tooth * 0.5) + sx + 90, y / (tooth * 0.5) + sy + 90);
-    if (streak) {
-      const u = (x * ca + y * sa) / (tooth * 7), q = (-x * sa + y * ca) / (tooth * 0.9);
-      n += streak * (noise(u + sx + 150, q + sy + 150) - n) * 0.75;
-    }
-    // graphite catches on the tooth: a heavy tone fills it nearly solid, a light one only its tops
-    n = Math.min(1, Math.max(0, (n - 0.5) * 1.45 + 0.5));
-    let dep = t * (1 - grain * Math.pow(n, 0.5 + 2.4 * t));
-    if (edge && D[i] < 3 * wear) {
-      const r = noise(x / (tooth * 2.5) + sx + 200, y / (tooth * 2.5) + sy + 200);
-      dep *= Math.min(1, Math.max(0, (D[i] + 0.5 - edge * 2.2 * wear * r) / wear));
-    }
-    out[i * 4 + 3] = a0 * Math.max(0, Math.min(1, dep));
-  }
-  return out;
+function lmAsciiCharacters(text) {
+  const characters = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter().segment(text), item => item.segment) : Array.from(text);
+  return characters.filter(ch => /\S/u.test(ch)).slice(0, 32);
 }
 
-// Vesper Veil is drawn in graphite: the first Vesper Veil stroke on a design layer gives the layer a Graphite Grain
-// modifier (its own settings, editable in Properties › Effects). Taken off, it stays off: only the first stroke adds it.
+function lmAsciiClean(v) {
+  const text = typeof v?.characters === 'string' ? v.characters.slice(0, 256) : '10';
+  // Carry small RGBA tiles inside the modifier so project reloads and exports can draw them synchronously.
+  const tiles = (Array.isArray(v?.tiles) ? v.tiles.slice(0, LM_ASCII_IMAGE_LIMIT) : []).filter(tile =>
+    typeof tile?.pixels === 'string' && tile.pixels.length === Math.ceil(LM_ASCII_IMAGE_BYTES / 3) * 4
+    && /^[A-Za-z0-9+/]+==$/.test(tile.pixels)).map(tile => ({
+    name: typeof tile.name === 'string' ? tile.name.slice(0, 80) : 'Image', pixels: tile.pixels,
+  }));
+  return {
+    cell: lmN(v?.cell ?? 18, 18, 4, 120),
+    cutoff: lmN(v?.cutoff ?? 0.12, 0.12, 0, 1),
+    split: lmN(v?.split ?? 0.46, 0.46, 0, 1),
+    opacity: lmN(v?.opacity ?? 1, 1, 0, 1),
+    source: lmN(v?.source ?? 0.72, 0.72, 0, 1),
+    color: typeof v?.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '#000000',
+    characters: /\S/u.test(text) ? text : '10', tiles,
+    images: v?.images === true, rebuild: v?.rebuild === true, shuffle: v?.shuffle === true,
+    seed: Math.round(lmN(v?.seed ?? 1, 1, 0, 9999)),
+    size: lmN(v?.size ?? 1, 1, 0.25, 1),
+  };
+}
+
+async function lmAsciiReadTile(file) {
+  const image = await createImageBitmap(file);
+  try {
+    const size = LM_ASCII_IMAGE_SIZE, c = stkCanvas(size, size), g = c.getContext('2d');
+    const scale = size / Math.max(image.width, image.height), w = image.width * scale, h = image.height * scale;
+    g.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+    const pixels = g.getImageData(0, 0, size, size).data;
+    return { name: file.name.slice(0, 80), pixels: btoa(String.fromCharCode(...pixels)) };
+  } finally { image.close(); }
+}
+
+function lmAsciiTilePixels(tile) {
+  return Uint8ClampedArray.from(atob(tile.pixels), ch => ch.charCodeAt(0));
+}
+
+function lmAsciiImageRows(v, { current, redo }) {
+  const file = mk('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  const add = mk('button', { type: 'button', textContent: `Add images (${v.tiles.length}/${LM_ASCII_IMAGE_LIMIT})`, disabled: v.tiles.length >= LM_ASCII_IMAGE_LIMIT });
+  add.onclick = e => { e.stopPropagation(); file.click(); };
+  file.onchange = async () => {
+    const files = Array.from(file.files).slice(0, LM_ASCII_IMAGE_LIMIT - v.tiles.length);
+    file.value = '';
+    if (!files.length) return;
+    const owner = font.design;
+    const results = await Promise.allSettled(files.map(lmAsciiReadTile));
+    const latest = owner === font.design && current();
+    if (!latest) return;
+    const tiles = results.filter(result => result.status === 'fulfilled').map(result => result.value)
+      .slice(0, LM_ASCII_IMAGE_LIMIT - latest.tiles.length);
+    if (tiles.length) { checkpoint(); latest.tiles.push(...tiles); redo(); }
+    if (results.some(result => result.status === 'rejected')) toast('Some images could not be opened');
+  };
+  return [pRow('stipple', 'Image seeds', mk('div', { className: 'stk-ascii-tiles' }, add, file)), ...v.tiles.map((tile, i) => {
+    const preview = stkFrom(lmAsciiTilePixels(tile), LM_ASCII_IMAGE_SIZE, LM_ASCII_IMAGE_SIZE);
+    preview.title = tile.name;
+    const button = (label, text, disabled, edit) => {
+      const b = mk('button', { type: 'button', title: label, textContent: text, disabled });
+      b.setAttribute('aria-label', label);
+      b.onclick = e => { e.stopPropagation(); checkpoint(); edit(); redo(); };
+      return b;
+    };
+    const move = j => { [v.tiles[i], v.tiles[j]] = [v.tiles[j], v.tiles[i]]; };
+    return pRow('stipple', `Image ${i + 1}: ${tile.name}`, mk('div', { className: 'stk-ascii-tiles' }, preview,
+      button(`Move ${tile.name} earlier`, '↑', !i, () => move(i - 1)),
+      button(`Move ${tile.name} later`, '↓', i === v.tiles.length - 1, () => move(i + 1)),
+      button(`Remove ${tile.name}`, '×', false, () => v.tiles.splice(i, 1))));
+  })];
+}
+
+function lmAsciiRows(v, controls) {
+  const { live, redo } = controls, pct = x => Math.round(x * 100) + '%';
+  const set = (key, x) => { v[key] = x; live(); };
+  const row = (icon, title, key, lo, hi, step, fmt = pct) => pSlider(icon, title, lo, hi, step, () => v[key], x => set(key, x), fmt);
+  const select = (title, key, options) => pSelect('stipple', title, options, () => String(v[key]), x => set(key, x === 'true'));
+  const input = mk('input', { type: 'text', value: v.characters, maxLength: 256, spellcheck: false, title: 'Enter up to 32 characters in order from light to dark' });
+  input.setAttribute('aria-label', 'Characters');
+  input.onchange = () => { checkpoint(); v.characters = lmAsciiCharacters(input.value).join('') || '10'; redo(); };
+  input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+  const count = v.images ? v.tiles.length : lmAsciiCharacters(v.characters).length;
+  return [
+    select('Output', 'rebuild', [['false', 'Overlay'], ['true', 'Rebuild image']]),
+    select('Seed type', 'images', [['false', 'Characters'], ['true', 'Images']]),
+    ...(v.images ? lmAsciiImageRows(v, controls) : [pRow('stipple', 'Characters: order from light to dark', input)]),
+    select('Placement: reordering seeds changes their assigned tones', 'shuffle', [['false', 'By tone'], ['true', 'Seeded shuffle']]),
+    ...(v.shuffle ? [row('stipple', 'Random seed', 'seed', 0, 9999, 1, String)] : []),
+    row('size', 'Grid size: spacing between tiles at 100% zoom', 'cell', 4, 120, 1, x => Math.round(x) + ' px'),
+    row('size', 'Tile size: percentage of a grid cell', 'size', 0.25, 1, 0.01),
+    ...(!v.rebuild ? [row('stipple', 'Highlight cutoff: leave brighter areas blank', 'cutoff', 0, 1, 0.01)] : []),
+    ...(!v.shuffle && count === 2 ? [row('stipple', 'Tone threshold: above this darkness, use the second seed', 'split', 0, 1, 0.01)] : []),
+    row('opacity', 'Tile opacity', 'opacity', 0, 1, 0.01),
+    ...(!v.rebuild ? [row('opacity', 'Artwork opacity', 'source', 0, 1, 0.01)] : []),
+    ...(!v.rebuild && !v.images ? [pRow('colour', 'Character color', pColor(() => v.color, x => set('color', x), 'Character color'))] : []),
+  ];
+}
+
+function lmAsciiGrid(v, k, t) {
+  const cell = Math.max(3, v.cell * k / Z100);
+  const at = typeof fxPassAt !== 'undefined' && fxPassAt?.t === t ? fxPassAt : null;
+  if (!at) return [cell, 0, 0, 0, 0];
+  // Align to the design origin, including any offset added by earlier stack passes.
+  const x = at.x0 - at.ox + (at.R[0] - t.e) * at.s, y = at.y0 - at.oy + (at.R[1] - t.f) * at.s;
+  const col = Math.floor(x / cell), row = Math.floor(y / cell);
+  return [cell, x - col * cell, y - row * cell, col, row];
+}
+
+function lmAsciiImagePainter(g, tiles, size, rebuild) {
+  const side = LM_ASCII_IMAGE_SIZE, pixels = tiles.map(lmAsciiTilePixels), tinted = new Map();
+  const originals = rebuild ? null : pixels.map(data => stkFrom(data, side, side));
+  return (i, x, y, sampleRed, sampleGreen, sampleBlue) => {
+    let image = originals?.[i];
+    if (rebuild) {
+      // Quantize sampled colors to reuse tint tiles across nearby cells. Keep the tile's shading and alpha.
+      const red = Math.round(sampleRed / 17), green = Math.round(sampleGreen / 17), blue = Math.round(sampleBlue / 17);
+      const key = i * 4096 + red * 256 + green * 16 + blue;
+      image = tinted.get(key);
+      if (!image) {
+        const data = pixels[i].slice();
+        const rr = red * 17, gg = green * 17, bb = blue * 17;
+        for (let j = 0; j < data.length; j += 4) {
+          const light = (0.2126 * data[j] + 0.7152 * data[j + 1] + 0.0722 * data[j + 2]) / 255;
+          data[j] = 0.78 * rr + light * (0.10 * rr + 30.6);
+          data[j + 1] = 0.78 * gg + light * (0.10 * gg + 30.6);
+          data[j + 2] = 0.78 * bb + light * (0.10 * bb + 30.6);
+        }
+        image = stkFrom(data, side, side);
+        tinted.set(key, image);
+        if (tinted.size > 192) tinted.delete(tinted.keys().next().value);
+      }
+    }
+    g.drawImage(image, x - size / 2, y - size / 2, size, size);
+  };
+}
+
+function lmAscii(data, w, h, v, k, t) {
+  const source = v.rebuild ? 0 : v.source;
+  const seeds = v.images ? v.tiles : lmAsciiCharacters(v.characters);
+  const [cell, phaseX, phaseY, firstCol, firstRow] = lmAsciiGrid(v, k, t);
+  const hasTiles = v.opacity && seeds.length, pad = hasTiles ? Math.ceil(cell) : 0;
+  if (!hasTiles && source === 1) return { canvas: stkFrom(data, w, h), ox: 0, oy: 0 };
+  const canvas = stkCanvas(w + 2 * pad, h + 2 * pad), g = canvas.getContext('2d');
+  if (source) {
+    g.globalAlpha = source;
+    g.drawImage(stkFrom(data, w, h), pad, pad);
+  }
+  if (!hasTiles) return { canvas, ox: pad, oy: pad };
+
+  g.globalAlpha = v.opacity;
+  g.fillStyle = v.color;
+  const size = cell * v.size;
+  g.font = `600 ${size}px monospace`;
+  g.textAlign = 'center';
+  const baselines = v.images ? null : seeds.map(ch => {
+    const metrics = g.measureText(ch);
+    return (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+  });
+  const drawImage = v.images ? lmAsciiImagePainter(g, seeds, size, v.rebuild) : null;
+  const cutoff = v.rebuild ? 0 : v.cutoff;
+  for (let y = -phaseY, gy = firstRow; y < h; y += cell, gy++) {
+    const top = Math.max(0, Math.round(y)), bottom = Math.min(h, Math.round(y + cell));
+    for (let x = -phaseX, gx = firstCol; x < w; x += cell, gx++) {
+      const left = Math.max(0, Math.round(x)), right = Math.min(w, Math.round(x + cell));
+      if (left >= right || top >= bottom) continue;
+      let total = 0, peak = 0, coverage = 0, peakAlpha = 0, red = 0, green = 0, blue = 0;
+      for (let row = top; row < bottom; row++) {
+        for (let i = (row * w + left) * 4, end = (row * w + right) * 4; i < end; i += 4) {
+          const alpha = data[i + 3];
+          if (!alpha) continue;
+          if (v.rebuild) {
+            coverage += alpha;
+            peakAlpha = Math.max(peakAlpha, alpha);
+            red += data[i] * alpha;
+            green += data[i + 1] * alpha;
+            blue += data[i + 2] * alpha;
+          } else {
+            const luma = (2126 * data[i] + 7152 * data[i + 1] + 722 * data[i + 2]) / 10000;
+            const tone = (255 - luma) * alpha / (255 * 255);
+            total += tone;
+            peak = Math.max(peak, tone);
+          }
+        }
+      }
+      const area = (right - left) * (bottom - top);
+      // A little peak weight retains narrow details that would disappear in the cell average.
+      let tone = 0.75 * total / area + 0.25 * peak;
+      if (v.rebuild) {
+        if (!coverage) continue;
+        red = Math.round(red / coverage); green = Math.round(green / coverage); blue = Math.round(blue / coverage);
+        tone = 1 - (2126 * red + 7152 * green + 722 * blue) / (255 * 10000);
+        g.globalAlpha = v.opacity * (0.80 * coverage / area + 0.20 * peakAlpha) / 255;
+        if (!v.images) g.fillStyle = `rgb(${red},${green},${blue})`;
+      } else if (tone <= cutoff) continue;
+
+      let i = 0;
+      if (v.shuffle) i = Math.floor(lbHash(gx, gy, v.seed) * seeds.length);
+      else if (seeds.length === 2) i = Number(tone >= v.split);
+      else i = Math.min(seeds.length - 1, Math.floor((tone - cutoff) / (1 - cutoff) * seeds.length));
+      const cx = x + cell / 2 + pad, cy = y + cell / 2 + pad;
+      if (drawImage) drawImage(i, cx, cy, red, green, blue);
+      else g.fillText(seeds[i], cx, cy + baselines[i], size);
+    }
+  }
+  return { canvas, ox: pad, oy: pad };
+}
+
+/* ----- Fractal Glass ----- */
+function lmFractalGlass(data, w, h, v, k, t, l) {
+  const scale = k / Z100, pitch = v.width * scale;
+  // Fade out ribs that fall below the render's pixel spacing.
+  const strength = Math.min(1, Math.max(0, pitch - 1)), depth = v.refraction * scale * strength;
+  if (!strength || (!depth && !v.stretch)) return null;
+  // A perpendicular pair keeps the lenses rectangular even when the source is skewed.
+  const [across] = lmAxes(t, l);
+  const F = lbFrame(data, w, h, t, l, [across, [-across[1], across[0]]]);
+  if (!F) return null;
+  const lift = Math.min(v.stretch * scale * strength, F.hh * 0.45);
+  const limitU = F.hw + depth + 1, limitV = F.hh + lift + 1;
+  const pad = Math.max(depth * Math.abs(F.a) + lift * Math.abs(F.c), depth * Math.abs(F.b) + lift * Math.abs(F.d)) + 1;
+
+  // Jitter the shared boundaries. Each rib samples a strip wide enough to overlap
+  // its neighbour's source, so details repeat across the sharp seams.
+  const edge = i => pitch * (i - 0.5 + (lbHash(i, 0, v.seed) * 2 - 1) * 0.3 * v.variation);
+  const first = Math.floor(-limitU / pitch) - 2, last = Math.ceil(limitU / pitch) + 2;
+  const ribs = [];
+  for (let i = first; i <= last; i++) {
+    const lo = edge(i), hi = edge(i + 1);
+    ribs.push({ lo, hi, invWidth: 1 / (hi - lo), shift: (lbHash(i, 1, v.seed) * 2 - 1) * 0.28 * v.variation });
+  }
+  const stretch = lift / F.hh;
+  return lbRemap(data, w, h, F, pad, (x, y, q) => {
+    if (Math.abs(x) > limitU || Math.abs(y) > limitV) return false;
+    const i = Math.floor(x / pitch + 0.5) - first;
+    let rib = ribs[i];
+    if (x < rib.lo) rib = ribs[i - 1];
+    else if (x >= rib.hi) rib = ribs[i + 1];
+    const phase = 2 * (x - rib.lo) * rib.invWidth - 1, bulge = 1 - phase * phase;
+    const centre = 1 - Math.abs(x) / limitU;
+    q[0] = x + depth * (phase * (0.72 + 0.25 * bulge) + rib.shift);
+    q[1] = y / (1 + stretch * (0.12 + 0.63 * centre + 0.25 * bulge));
+    return true;
+  });
+}
+
+// The first Vesper Veil stroke adds the Graphite preset of Grain to the layer. Removing it stays effective on later strokes.
 function veilGrainFor(st) {
   if (!designing() || !st || !st.brush) return;
   const veil = id => { const b = font.brushes.find(x => x.id === id); return !!b && b.nodes.some(n => n.type === 'thornlace'); };
@@ -199,7 +341,38 @@ function veilGrainFor(st) {
   const at = l && l.strokes ? l.strokes.indexOf(st) : -1;      // (pieces split off it at its corners come after it)
   if (at < 0 || !veil(st.brush) || l.strokes.slice(0, at).some(x => veil(x.brush))) return;
   const stack = stkMake(l);
-  if (!stack.some(s => s.type === 'graphite')) { stack.push(lmodNew('graphite')); fxRev++; }
+  if (!stack.some(s => s.type === 'grain' && s.v?.pattern === 'graphite')) { stack.push(lmodGraphiteCard()); fxRev++; }
+}
+function lmodGraphiteCard(m = {}, on = true) {
+  const base = TGMaterial.PRESETS.graphite;
+  return { type: 'grain', on, v: lmGrainClean({
+    ...base, ...m, pattern: 'graphite', preset: Object.keys(m).length ? 'custom' : 'graphite', colorMode: 'single',
+    colorA: m.tint || base.tint, amount: 1,
+  }) };
+}
+
+/* ----- modifiers that became others: an old file's cards, as what they are now (cleanStackList in app.js) ----- */
+// Graphite and Graphite material cards -> Grain; Remesh, Decimate and the Triangles node -> Facets; Subdivision Surface, Weld
+// and the Softer shape node -> Smooth. Remesh, Decimate, Subdivision Surface and Weld draw as before; the two nodes nearly so.
+function lmodLegacy(s) {
+  const v = (s && s.v) || {}, on = s.on !== false, num = (x, d) => (Number.isFinite(+x) && x !== null ? +x : d);
+  switch (s && s.type) {
+    case 'material': return s.m?.type === 'graphite' ? lmodGraphiteCard({ ...s.m, tint: s.m.tint ?? LT.newMaterial().tint }, on) : s;
+    case 'graphite': {
+      const map = { tone: 'tone', fade: 'fade', weight: 'weight', line: 'edgeLine', lineSize: 'edgeSize', vein: 'vein', veinSize: 'veinSize', grain: 'paper', size: 'paperSize',
+        smudge: 'smudge', smudgeSize: 'smudgeSize', streak: 'streak', angle: 'streakAngle', edge: 'wear', seed: 'paperSeed' }, m = {};
+      for (const k in map) if (v[k] !== undefined) m[map[k]] = v[k];
+      m.gLook = v.look === 'reference' || v.look === undefined ? 'study' : v.look;
+      return lmodGraphiteCard(m, on);
+    }
+    case 'remesh': return { type: 'facets', on, v: { style: 'blocks', size: num(v.voxel_size, 10), melt: v.mode === 'smooth' ? 1 : 0 } };
+    case 'decimate': return { type: 'facets', on, v: { style: 'triangles', unit: 'shape', rel: 0.45 * (1 - Math.min(1, num(v.ratio, 0.6))) ** 1.5 } };
+    case 'node-geoTriangles': { const w = num(v.size, 30), p = v.p || {}; return { type: 'facets', on, v: { style: 'triangles', size: num(p.detail, 1.5) * w * 1.6, jitter: 0.5, edge: 'shape', gap: num(p.gap, 0.15) * num(p.detail, 1.5) * w * 0.5 } }; }
+    case 'subsurf': return { type: 'smooth', on, v: { soften: 1.5 * 2 ** (Math.round(num(v.levels, 2)) - 1) } };
+    case 'weld': return { type: 'smooth', on, v: { soften: 0, inner: num(v.merge_threshold, 6) } };
+    case 'node-geoSofter': return { type: 'smooth', on, v: { soften: num(v.size, 30) * 0.35 * num((v.p || {}).times, 2) } };
+  }
+  return s;
 }
 
 /* ----- shared ----- */
@@ -465,7 +638,7 @@ function lmodPass(data, w, h, s, k, t, l) {
   const v = LMOD[s.type].clean(s.v);
   if (LMOD[s.type].pass) {      // (the modifiers of app-layermods-blender.js: kept by what they were given, as Solidify)
     const ax = lmAxes(t, l).flat().map(x => x.toFixed(3)).join(',');
-    return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + (LMOD[s.type].key ? LMOD[s.type].key(l) + (fxLive.on ? 'q' : '') + '|' : '') + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
+    return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + (LMOD[s.type].key ? LMOD[s.type].key(l, v, k, t) + (fxLive.on ? 'q' : '') + '|' : '') + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
   }
   if (s.type === 'array') return lmArray(data, w, h, v, k, t, l);
   if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l);
@@ -477,7 +650,8 @@ function lmodRows(l, s) {
   const v = s.v, live = () => { fxRev++; }, redo = () => { stkChanged(); stkFill(); };
   const tog = (icon, title, get, set) => pToggle(icon, title, get, x => { set(x); fxRev++; redo(); });
   const XY = ['X: across', 'Y: down'];
-  if (LMOD[s.type].rows) return LMOD[s.type].rows(v, { live, redo, tog });
+  const current = () => layerFx(l).stack.includes(s) ? s.v : null;
+  if (LMOD[s.type].rows) return LMOD[s.type].rows(v, { live, redo, tog, current });
   if (s.type === 'array') return [
     pSlider('leading', 'Count: how many copies, the shape included', 1, 50, 1, () => v.count, x => { v.count = Math.round(x); live(); }, x => String(Math.round(x))),
     pRow('size', 'Relative offset: each copy steps by the shape\'s own size',

@@ -14,7 +14,8 @@
    Check: node _test/regress/ui.js procmods */
 
 /* ---------------- brush nodes as modifiers ---------------- */
-const PM_PRE = 'node-', PM_SKIP = new Set(['outline']);      // (Outline draws its pen line in the brush's own last step, not in the node)
+const PM_PRE = 'node-', PM_SKIP = new Set(['outline', 'geoSofter', 'geoTriangles']);      // (Outline draws its pen line in the brush's own last step, not in the node; Softer shape and Triangles are part of Smooth and Facets: old cards load as those, lmodLegacy)
+const PM_HIDE = new Set(['geoShapeNoise', 'geoShapeMove']);      // (Wobbly edge: Displace does it; Move shape: moving the layer does it. Out of the Add menu; an old file's card still draws)
 const PM_ICONS = {
   dots: '<circle cx="4" cy="4" r="1.6"/><circle cx="8" cy="4" r="1.3"/><circle cx="12" cy="4" r=".9"/><circle cx="4" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.3"/><circle cx="12" cy="8" r=".9"/><circle cx="4" cy="12" r="1.6"/><circle cx="8" cy="12" r="1.3"/><circle cx="12" cy="12" r=".9"/>',
   compress: '<path d="M2.5 13.5v-4h3v-3h3v-3h5v10z"/>',
@@ -92,7 +93,7 @@ function pmInstall() {
       pass: (data, w, h, v, k) => pmPass(def, data, w, h, v, k),
       rows: (v, kit) => pmRows(def, v, kit),
     };
-    pmTypes.push(id);
+    if (!PM_HIDE.has(t)) pmTypes.push(id);
     if (typeof THUMB_TIPS !== 'undefined' && !THUMB_TIPS[id]) THUMB_TIPS[id] = def.hint || def.name;      // (the line under its moving preview in the Add menu: app-stack-thumbs.js)
   }
   // their own column in the Add modifier menu, before the Processor's own tile

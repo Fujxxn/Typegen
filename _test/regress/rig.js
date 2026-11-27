@@ -3903,12 +3903,112 @@
         } finally { TGMaterial.shade = shade0; }
       }
       res.ok = true;
+    } else if (scene === 'grain') {
+      const need = (ok, msg) => { if (!ok) throw new Error('grain: ' + msg); };
+      const layer = { id: 'Grain', kind: 'text', name: 'Grain', visible: true, locked: false, opacity: 1,
+        text: 'Grain', color: '#2a6fe0', size: 6, weight: 800, x: 0, y: 0 };
+      const project = { app: 'typegen', version: 1, name: 'grain', brushes: T.font.brushes, brushVersion: 40,
+        mode: 'design', glyphs: {}, design: { active: layer.id, bg: '#ffffff', layers: [layer] } };
+      await T.openProject(JSON.stringify(project)); await wait(150);
+      if (!T.layout.props.open) T.togglePanel('props', true);
+      T.selectLayer(layer.id); T.renderProps();
+      const png = () => T.designPNG(1).toDataURL();
+      const plain = png(), hist = T.hist.length;
+      document.querySelector('#lyProps .stk-add').click();
+      const tile = document.querySelector('.stk-lib [data-id="grain"]');
+      need(tile?.textContent === 'Grain' && thumbMake('grain'), 'menu item or preview missing');
+      tile.click(); await wait(60);
+      const stack = () => T.layerFx(T.design.layers[0]).stack;
+      need(stack()[0]?.type === 'grain' && T.hist.length === hist + 1 && png() !== plain, 'add or render failed');
+      const change = (label, value) => {
+        const field = document.querySelector('.stk-pop-body [aria-label="' + label + '"]');
+        need(field, 'missing control: ' + label);
+        field.value = value;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      change('Preset', 'gradient'); await wait(40);
+      change('Gradient shape: fade the grain across the layer', 'radial'); await wait(40);
+      need(stack()[0].v.gradient === 'radial' && stack()[0].v.colorMode === 'gradient' && stack()[0].v.preset === 'custom', 'gradient controls did not update');
+      const saved = JSON.stringify(stack()), rendered = png();
+      await T.openProject(T.projectJSON()); await wait(200);
+      need(JSON.stringify(stack()) === saved && png() === rendered, 'settings or pixels changed after reopening');
+      stack()[0].on = false; fxRev++; T.refresh();
+      need(png() === plain, 'disabling Grain changed the artwork');
+
+      const w = 96, h = 64, src = new Uint8ClampedArray(w * h * 4);
+      for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) src.fill(255, (y * w + x) * 4, (y * w + x + 1) * 4);
+      const pixels = r => r.canvas.getContext('2d').getImageData(0, 0, r.canvas.width, r.canvas.height).data;
+      const render = v => pixels(lmGrainPass(src, w, h, lmGrainClean(v), Z100));
+      const views = Object.keys(GRAIN_PATTERNS).filter(pattern => pattern !== 'graphite').map(pattern => render({ pattern }));
+      need(new Set(views.map(stkSig)).size === views.length, 'patterns produced duplicate textures');
+      for (const data of views) {
+        need(data.some((c, i) => i % 4 !== 3 && c !== src[i]), 'a texture did not affect the artwork');
+        need(data.every((c, i) => i % 4 !== 3 || c === src[i]), 'a colour blend changed source alpha');
+      }
+      const v = { gradient: 'linear', startStrength: 0, endStrength: 1, colorMode: 'gradient',
+        colorA: '#0000ff', colorB: '#ff0000', contrast: 0.1, density: 1, amount: 1 };
+      const colors = render(v), at = x => (w * 30 + x) * 4;
+      need(colors[at(4) + 1] > 245 && colors[at(91)] > 245 && colors[at(91) + 2] < 15, 'gradient strength or colour was not applied');
+      const reversed = render({ ...v, reverse: true });
+      need(reversed[at(4) + 2] < 15 && reversed[at(91) + 1] > 245, 'reverse did not swap the gradient ends');
+      const eroded = render({ blend: 'erode' });
+      need(eroded.some((c, i) => i % 4 === 3 && c < src[i]), 'erode did not remove alpha');
+      const legacy = { type: 'material', on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.graphite, type: 'graphite' } };
+      const migrated = cleanStackList([legacy])[0], l = T.design.layers[0];
+      const paint = s => pixels(stkLookPass(src, w, h, s, Z100, l, true));
+      const previous = paint(legacy), current = paint(migrated);
+      need(migrated.type === 'grain' && current.length === previous.length && current.every((c, i) => c === previous[i]), 'Graphite migration changed its rendering');
+      res.patterns = views.length + 1;
+      res.ok = true;
+    } else if (scene === 'fractal-glass') {
+      const need = (ok, msg) => { if (!ok) throw new Error('fractal-glass: ' + msg); };
+      const layer = { id: 'Glass', kind: 'text', name: 'Glass', visible: true, locked: false, opacity: 1,
+        text: 'Glass', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: 0, y: 0 };
+      const proj = { app: 'typegen', version: 1, name: 'fractal-glass', brushes: T.font.brushes, brushVersion: 40,
+        mode: 'design', glyphs: {}, design: { active: layer.id, bg: '#ffffff', layers: [layer] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      if (!T.layout.props.open) T.togglePanel('props', true);
+      T.selectLayer(layer.id); T.renderProps();
+      const png = () => T.designPNG(1).toDataURL();
+      const plain = png(), hist = T.hist.length;
+      document.querySelector('#lyProps .stk-add').click();
+      const tile = document.querySelector('.stk-lib [data-id="fractalGlass"]');
+      need(tile && tile.textContent === 'Fractal Glass', 'modifier missing from the library');
+      need(THUMB_TIPS.fractalGlass && thumbMake('fractalGlass'), 'preview missing');
+      tile.click(); await wait(60);
+      const stack = () => T.layerFx(T.design.layers[0]).stack;
+      const s = stack()[0];
+      need(s?.type === 'fractalGlass' && T.hist.length === hist + 1, 'modifier was not added in one undo step');
+      need(document.querySelectorAll('.stk-pop:not(.stk-lib) input[type=range]').length === 5, 'modifier controls missing');
+      need(png() !== plain, 'modifier did not change the PNG export');
+      s.on = false; fxRev++; T.refresh();
+      need(png() === plain, 'disabling the modifier did not restore the original');
+      s.on = true; Object.assign(s.v, { width: 26, refraction: 21, stretch: 35, variation: 0.8, seed: 19 });
+      fxRev++; T.refresh();
+      const before = png(), saved = JSON.stringify(stack());
+      await T.openProject(T.projectJSON()); await wait(200);
+      need(JSON.stringify(stack()) === saved && png() === before, 'settings or rendering changed after reopening');
+
+      // A single dark stripe in an opaque image repeats across adjacent ribs.
+      const w = 128, h = 80, src = new Uint8ClampedArray(w * h * 4).fill(255);
+      for (let y = 0; y < h; y++) for (let x = 73; x <= 76; x++) src.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3);
+      const v = LMOD.fractalGlass.clean({ width: 24, refraction: 36, stretch: 20, variation: 0 });
+      const r = lmFractalGlass(src, w, h, v, Z100);
+      const g = r.canvas.getContext('2d'), row = g.getImageData(0, r.oy + h / 2, r.canvas.width, 1).data;
+      let stripes = 0, wasDark = false;
+      for (let x = 0; x < row.length; x += 4) {
+        const dark = row[x] < 128 && row[x + 3] > 128;
+        if (dark && !wasDark) stripes++;
+        wasDark = dark;
+      }
+      need(stripes > 1, 'neighbouring ribs did not repeat the source stripe');
+      res.stripes = stripes; res.ok = true;
     } else if (scene === 'blendermods') {
       // Blender's 13 newer modifiers (app-layermods-blender.js): each added from Add modifier on a text layer, one undo
       // step, its card has controls, and the layer's pixels change (then it is taken off again); Wave on a shape layer too;
       // all 13 on one stack are saved and loaded with their settings, and draw the same after loading
       const need = (ok, msg) => { if (!ok) throw new Error('blendermods: ' + msg); };
-      const NAMES = { screw: 'Screw', build: 'Build', remesh: 'Remesh', subsurf: 'Subdivision Surface', decimate: 'Decimate', weld: 'Weld', wireframe: 'Wireframe',
+      const NAMES = { screw: 'Screw', facets: 'Facets', smooth: 'Smooth', wireframe: 'Wireframe',
         displace: 'Displace', wave: 'Wave', simpledeform: 'Simple Deform', cast: 'Cast', warp: 'Warp', explode: 'Explode' };
       const proj = { app: 'typegen', version: 1, name: 'blendermods', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Lb1', bg: '#ffffff', layers: [
         { id: 'Lb1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'Ag', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 800, x: -6, y: -3 },
@@ -3941,8 +4041,7 @@
         const p = pop();
         need(p && p.querySelectorAll('input, select, button.ly-tog').length > 0, name + '\'s card shows no controls');
         esc(); await wait(10);
-        if (type === 'weld') stk(0)[0].v.merge_threshold = 60;      // (the word's gaps are wider than the default)
-        if (type === 'subsurf') stk(0)[0].v.levels = 4;
+        if (type === 'smooth') stk(0)[0].v.soften = 12;
         T.fxBump && T.fxBump(); T.refresh(); await wait(60);
         const n = differ(base, look(0));
         res.changed[type] = n;
@@ -3958,7 +4057,7 @@
       res.shapeWave = differ(shape0, look(1));
       need(stk(1)[0].type === 'wave' && res.shapeWave > 200, 'Wave on a shape layer changed nothing: ' + res.shapeWave);
       // every one on the word, saved and loaded: same settings, same picture
-      const tweak = { screw: { steps: 5 }, build: { factor: 0.97 }, remesh: { voxel_size: 3 }, decimate: { ratio: 0.95 }, weld: { merge_threshold: 4 }, wireframe: { use_replace: false },
+      const tweak = { screw: { steps: 5 }, facets: { size: 3, jitter: 0.3, shade: 0.2, seed: 4 }, smooth: { soften: 2, inner: 4 }, wireframe: { use_replace: false },
         displace: { strength: 3, seed: 7 }, wave: { height: 3 }, simpledeform: { angle: 20 }, cast: { factor: 0.2 }, warp: { strength: 0.3 }, explode: { spread: 0.05, seed: 3 } };
       lay(0).fx = { element: [], layer: [], stack: Object.keys(NAMES).map(t => { const s = { type: t, on: true, v: LMOD[t].clean(tweak[t] || {}) }; return s; }) };
       T.fxBump && T.fxBump(); T.refresh(); await wait(100);
@@ -3968,6 +4067,22 @@
       T.refresh(); await wait(100);
       res.reload = differ(before, look(0));
       need(res.reload < 20, 'after loading, the stack draws differently: ' + res.reload + ' px differ');
+      // modifiers that became others load as those (lmodLegacy): Remesh / Decimate / Triangles -> Facets, Subdivision
+      // Surface / Weld / Softer shape -> Smooth, Graphite -> Grain; Build and Wobbly edge stay
+      // out of the Add menu but still load
+      const old = [{ type: 'remesh', v: { voxel_size: 4, mode: 'smooth' } }, { type: 'decimate', v: { ratio: 0.8 } }, { type: 'node-geoTriangles', v: { size: 20, p: { gap: 0.1, detail: 1 } } },
+        { type: 'subsurf', v: { levels: 3 } }, { type: 'weld', v: { merge_threshold: 5 } }, { type: 'node-geoSofter', v: { size: 20, p: { times: 2 } } },
+        { type: 'graphite', v: { look: 'soft', tone: 0.8, grain: 0.3 } }, { type: 'build', v: { factor: 0.5 } }, { type: 'node-geoShapeNoise', v: { size: 20 } }];
+      const oldProj = JSON.parse(T.projectJSON()); oldProj.design.layers[0].fx = { element: [], layer: [], stack: old.map(o => ({ on: true, ...o })) };
+      await T.openProject(JSON.stringify(oldProj)); await wait(250);
+      res.legacy = stk(0).map(s => s.type + (s.m ? ':' + s.m.type : ''));
+      need(res.legacy.join() === 'facets,facets,facets,smooth,smooth,smooth,grain,build,node-geoShapeNoise', 'old cards loaded as ' + res.legacy.join());
+      need(stk(0)[0].v.style === 'blocks' && stk(0)[0].v.melt === 1 && stk(0)[3].v.soften === 6 && stk(0)[4].v.inner === 5 && stk(0)[6].v.pattern === 'graphite' && stk(0)[6].v.tone === 0.8 && stk(0)[6].v.paper === 0.3, 'old settings were not carried over: ' + JSON.stringify(stk(0).slice(0, 7)));
+      document.querySelector('#lyProps .stk-add').click(); await wait(30);
+      const ids = [...document.querySelectorAll('.stk-lib .stk-tile')].map(t => t.dataset.id);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(10);
+      const gone = ['build', 'remesh', 'decimate', 'subsurf', 'weld', 'graphite', 'node-geoShapeNoise', 'node-geoShapeMove', 'node-geoSofter', 'node-geoTriangles'].filter(id => ids.includes(id));
+      need(!gone.length && ids.includes('facets') && ids.includes('smooth'), 'Add modifier still lists ' + gone.join(', ') + ' or lacks Facets / Smooth');
       res.ok = true;
     } else if (scene === 'stack-thumbs') {
       // Add modifier's moving previews (app-stack-thumbs.js): every modifier in the menu makes one from its own code on a
