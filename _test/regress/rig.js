@@ -1491,7 +1491,10 @@
         row().querySelector('.ly-qalpha').click(); need(!layerById(ink.id).lockAlpha, 'the row lock did not unlock');
         const top = font.design.layers[font.design.layers.length - 1], was = !!top.clip; renderLayers(); await wait(20);
         $('#layerList').querySelector(`.ly-row[data-id="${top.id}"] .ly-qclip`).click(); need(!!layerById(top.id).clip !== was, 'the row clip button did nothing');
-        need(clipAlphaItems(top).length === 2 && clipAlphaItems(top)[0].run, 'no right-click rows'); }
+        need(clipAlphaItems(top).length === 2 && clipAlphaItems(top)[0].run, 'no right-click rows');
+        need(!$('#layerList').querySelector('.ly-act[title="Delete"], .ly-act[title="Duplicate"]'), 'the rows still have delete / duplicate buttons');
+        need(!/M5.5 7V5/.test(PI.lockalpha), 'the alpha lock icon is still a padlock');
+        selectLayer(top.id); designSel = null; T.setTool('brush'); const n = font.design.layers.length; key('Delete'); await wait(30); need(font.design.layers.length === n - 1 && !layerById(top.id), 'Delete did not delete the drawing layer'); T.undo(); await wait(20); need(layerById(top.id), 'undo of Delete'); }
       need(layerMenuItems().some(it => it && it.label === 'Lock transparent pixels'), 'no Layer menu row');
     } else if (scene === 'stroketf') {
       // Free Transform of strokes (app-stroketf.js): together, keeping their places; every handle, the bar, Esc, undo, the menu

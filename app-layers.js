@@ -191,14 +191,9 @@ function layerRow(l) {
     addEventListener('pointermove', move, true); addEventListener('pointerup', up, true);
   });
   row.append(op);
-  // on every row: duplicate and delete (the same as the layer menu's; Ctrl Z brings a deleted layer back)
-  for (const [icon, title, run] of [['dup', 'Duplicate', duplicateLayer], ['trash', 'Delete', deleteLayer]]) {
-    const b = mk('button', { className: 'ly-btn ly-act', type: 'button', innerHTML: lyIcon(icon), title });
-    b.onclick = ev => { ev.stopPropagation(); run(l.id); };
-    row.append(b);
-  }
+  // (no duplicate / delete buttons on the row: Delete deletes the selected layer, Duplicate is in its right-click menu)
   const lock = document.createElement('button');
-  lock.className = 'ly-btn' + (l.locked || l.lockAlpha ? ' locked' : ''); lock.innerHTML = l.locked ? lyIcon('lock') : l.lockAlpha ? `<svg viewBox="0 0 16 16">${PI.lockalpha}</svg>` : lyIcon('unlock'); lock.title = l.locked ? 'Unlock' : l.lockAlpha ? 'Transparent pixels locked (/): click to lock all' : 'Lock';      // (a half lock: Lock transparent pixels, app-alphalock.js)
+  lock.className = 'ly-btn ly-lock' + (l.locked ? ' locked' : ''); lock.innerHTML = lyIcon(l.locked ? 'lock' : 'unlock'); lock.title = l.locked ? 'Unlock' : 'Lock';
   lock.onclick = ev => { ev.stopPropagation(); setLayer(l.id, { locked: !l.locked }); };
   row.append(lock);
   row.onclick = () => {
@@ -324,7 +319,7 @@ function layerMenu(x, y) {
     'sep',
     { label: 'Move up', disabled: i >= n - 1, run: () => moveLayer(l.id, i + 1) },
     { label: 'Move down', disabled: i <= 0, run: () => moveLayer(l.id, i - 1) },
-    { label: 'Duplicate', run: () => duplicateLayer(l.id) },
+    { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
     { label: 'Copy as SVG', run: () => copySVG(l) },
     rasterRow(),                        // (app-raster.js)

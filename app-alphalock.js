@@ -6,8 +6,8 @@
    - a drawing, a text, a shape (one colour each, so painting "inside" them needs a layer of its own): a brush stroke goes
      onto a drawing layer clipped to it, made once, right above it (alInkFor); the Gradient tool makes a gradient fill
      layer clipped to it (app-gradtool.js).
-   Where: a button on every Layers row (beside the clip button; lit while on), the lock row at the top of Layers, the
-   row's lock button shows a half lock, the row's and the canvas's right-click menus, Layer menu › Lock transparent
+   Where: a button on every Layers row (a checkerboard, beside the clip button; lit while on), the lock row at the top
+   of Layers, the row's and the canvas's right-click menus, Layer menu › Lock transparent
    pixels, the key / (Photoshop's).
    Clipping: the clip button on every row, both right-click menus (clipToggle); Alt over the line between two rows lights
    it, a click clips the upper layer to the lower (again: releases), as Ctrl Alt G does.
@@ -33,7 +33,8 @@ function alphaLockSel() {
 }
 
 /* ----- Layers: the lock row at the top, the row's half lock ----- */
-Object.assign(PI, { lockalpha: '<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/><path d="M3 14l10-7" opacity=".55"/><rect x="3.6" y="7.6" width="4.4" height="3.2" fill="currentColor" stroke="none" opacity=".45"/>' });
+// its icon: Photoshop's checkerboard of transparency (nothing like a padlock)
+Object.assign(PI, { lockalpha: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><rect x="2.5" y="2.5" width="5.5" height="5.5" style="fill:currentColor;stroke:none"/><rect x="8" y="8" width="5.5" height="5.5" style="fill:currentColor;stroke:none"/><rect x="8" y="2.5" width="5.5" height="5.5" style="fill:currentColor;stroke:none;opacity:.22"/><rect x="2.5" y="8" width="5.5" height="5.5" style="fill:currentColor;stroke:none;opacity:.22"/>' });
 {
   const top0 = renderLyTop;
   renderLyTop = function () {
@@ -153,7 +154,7 @@ const clipAlphaItems = l => (l && designing() ? [
   layerRow = function (l) {
     const row = row0.apply(this, arguments);
     if (!designing() || l.adjust) return row;
-    const dup = row.querySelector('.ly-act');
+    const at = row.querySelector('.ly-lock');
     const btn = (cls, svg, title, on, off, run) => {
       const b = mk('button', { type: 'button', className: 'ly-btn ly-act ly-quick ' + cls + (on ? ' on' : ''), innerHTML: `<svg viewBox="0 0 16 16">${svg}</svg>`, title, disabled: !!off });
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -162,7 +163,7 @@ const clipAlphaItems = l => (l && designing() ? [
     };
     const clip = btn('ly-qclip', LY_ICONS.clip, l.clip ? 'Clipped to the layer below: click to release (Ctrl Alt G, or Alt + click between rows)' : 'Clip to the layer below: shows only inside it (Ctrl Alt G, or Alt + click between rows)', l.clip, layerIndex(l.id) <= 0, clipToggle);
     const lock = btn('ly-qalpha', PI.lockalpha, l.lockAlpha ? 'Transparent pixels locked: click to unlock (/)' : 'Lock transparent pixels: painting keeps inside what is there (/)', l.lockAlpha, l.locked, alphaToggle);
-    if (dup) dup.before(clip, lock); else row.append(clip, lock);
+    if (at) at.before(clip, lock); else row.append(clip, lock);
     return row;
   };
 }

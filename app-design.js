@@ -1164,7 +1164,7 @@ function designMenu(e) {
       { svg: cmSvg('fit'), label: 'Zoom to drawing', kbd: 'Shift 2', disabled: empty, run: zoomToInk },
       l ? { svg: cmSvg('trash'), label: `Delete “${l.name}”`, danger: true, run: () => deleteLayer(l.id) }
         : bd ? { svg: cmSvg('trash'), label: `Delete “${bd.name}”`, danger: true, run: () => deleteBoard(bd.id) }
-        : { svg: cmSvg('trash'), label: `Clear “${ink.name}”`, kbd: 'Del', danger: true, disabled: isEmpty(ink), run: () => runAct('clear') },
+        : { svg: cmSvg('trash'), label: `Delete “${ink.name}”`, kbd: 'Del', danger: true, run: () => deleteLayer(ink.id) },
     ] },
     ...(!l ? strokeMenuItems() : []),      // the strokes selected in the drawing (app-strokes.js)
     ...(l ? kindHook(l, 'menu', sub) : []),      // (its kind's own: play, edit text, wildstyle, 3D frame)
@@ -1204,7 +1204,7 @@ function designMenu(e) {
       { label: 'Layers…', kbd: 'Y', run: () => togglePanel('layers', true) },
       'sep',
       { label: 'Zoom to 100%', kbd: 'Shift 0', run: () => zoomToPct(100) },
-      (l || bd) && { label: `Clear “${ink.name}”`, kbd: 'Del', disabled: isEmpty(ink), run: () => runAct('clear') },
+      { label: `Clear “${ink.name}”`, disabled: isEmpty(ink), run: () => runAct('clear') },
     ]) },
   ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && a[i - 1] && a[i - 1].icons)), x, y);      // (no rule right under the icons)
 }

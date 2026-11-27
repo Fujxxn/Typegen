@@ -929,6 +929,7 @@ document.addEventListener('keydown', e => {
     if (tool === 'node' || tool === 'pen') { deleteSelection(); return; }   // never wipe the glyph mid-edit
     if (designing() && selMedia()) return deleteLayer(designSel);         // the selected picture, not the drawing
     if (designing() && selBoard()) return deleteBoard(boardSel);          // the selected artboard
+    if (designing()) return deleteLayer(designInk().id);                  // the selected drawing layer itself (Clear is in the canvas menu)
     return runAct('clear');
   }
   const arrows = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
