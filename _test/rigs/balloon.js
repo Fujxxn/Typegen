@@ -1,6 +1,7 @@
 // Look at the Inflated Balloon material (material.js, shadeBalloon) against references/balloon/balloon-ref.png.
 // Draws a figure like the reference's (a body with two arms, two legs and spikes on its head) and a short word of pen
 // strokes, shades them with Inflated Balloon over black, writes passes/balloon/balloon-figure.png and balloon-letters.png.
+// Also the reference's own figure (training-data/balloon/ref-front-mask.u8, when present) as balloon-refshape.png.
 // Run: node _test/rigs/balloon.js [--backing 0.72] [--seam 0.75] [--pleats 0.68] [--panels 0.4] [--depth 0.85] [--rough 0.26] [--tag name]
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.join(__dirname, '..', '..'), M = require(path.join(ROOT, 'material.js'));
@@ -66,3 +67,13 @@ render('balloon-letters', 900, 380, [
   [[780, 80, 780, 200, 790, 280, 820, 330], 44, 36],
 ], 260);
 console.log('written to', OUT);
+
+// the reference's own black figure (traced into training-data/balloon/ref-front-mask.u8, 546 x 528), beside the reference
+{
+  const file = path.join(ROOT, 'training-data', 'balloon', 'ref-front-mask.u8');
+  if (fs.existsSync(file)) {
+    const W = 546, H = 528, a = new Uint8ClampedArray(fs.readFileSync(file)), t = Date.now();
+    fs.writeFileSync(path.join(OUT, 'balloon-refshape' + tag + '.png'), png(onBlack(M.shade(a, W, H, 160, mat), W * H), W, H));
+    console.log('balloon-refshape', Date.now() - t, 'ms');
+  }
+}
