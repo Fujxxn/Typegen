@@ -15,9 +15,10 @@
 
 const svgEsc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const svgN = v => String(Math.round(v * 1000) / 1000);
-function svgDoc(x0, y0, w, h, body, defs, bg) {
+// paper: [width, height] with units ("91mm"), the page's size when printed; else its pixels
+function svgDoc(x0, y0, w, h, body, defs, bg, paper) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${svgN(w * Z100)}" height="${svgN(h * Z100)}" viewBox="${svgN(x0)} ${svgN(y0)} ${svgN(w)} ${svgN(h)}">\n` +
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${paper ? paper[0] : svgN(w * Z100)}" height="${paper ? paper[1] : svgN(h * Z100)}" viewBox="${svgN(x0)} ${svgN(y0)} ${svgN(w)} ${svgN(h)}">\n` +
     `<title>${svgEsc(font.name.trim() || 'Typegen')}</title>\n` +
     (defs.length ? `<defs>\n${defs.join('\n')}\n</defs>\n` : '') +
     (bg ? `<rect x="${svgN(x0)}" y="${svgN(y0)}" width="${svgN(w)}" height="${svgN(h)}" fill="${svgEsc(bg)}"/>\n` : '') +
@@ -131,7 +132,8 @@ function svgDesignBody(area, only, defs) {
     const bd = typeof boardOf === 'function' ? boardOf(base) : null;
     if (bd && bd.clip !== false) {      // cut at its artboard's edge
       const cid = `board${++n}`;
-      defs.push(`<clipPath id="${cid}"><rect x="${svgN(bd.x)}" y="${svgN(bd.y)}" width="${svgN(bd.w)}" height="${svgN(bd.h)}"/></clipPath>`);
+      const r = boardCut(bd);      // (at its bleed's edge)
+      defs.push(`<clipPath id="${cid}"><rect x="${svgN(r[0])}" y="${svgN(r[1])}" width="${svgN(r[2])}" height="${svgN(r[3])}"/></clipPath>`);
       out = `<g clip-path="url(#${cid})">\n${out}\n</g>`;
     }
     body.push(out);
@@ -150,11 +152,13 @@ function exportDesignSVG() {
   const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
   svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));
 }
-function exportBoardSVG(bd) {
-  const defs = [], area = [bd.x, bd.y, bd.x + bd.w, bd.y + bd.h];
+// With a print size: the bleed round it (trim: cut at the board's edge) and width / height in its unit, so Illustrator
+// opens it at its size on paper (pt, mm, cm, in as they are; px as points at its dpi).
+function exportBoardSVG(bd, trim = false) {
+  const defs = [], r = boardCut(bd, trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], pr = boardPrint(bd);
   const { body, lost } = svgDesignBody(area, bd.id, defs);
-  const name = fileBase() + '-' + bd.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.svg';
-  svgSave(svgDoc(bd.x, bd.y, bd.w, bd.h, body, defs, '#ffffff'), name, `“${bd.name}”` + svgLostNote(lost));
+  const u = pr && (pr.unit === 'px' ? 'pt' : pr.unit), paper = pr && [r[2], r[3]].map(v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, u, pr.dpi), 4) + u);
+  svgSave(svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff', paper), boardFileName(bd, trim) + '.svg', `“${bd.name}”` + svgLostNote(lost));
 }
 
 /* ----- Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard ----- */

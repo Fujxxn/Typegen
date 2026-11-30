@@ -564,7 +564,10 @@ function exportPNG(scale) {
   // design mode with artboards: the exports are one artboard's (boardToExport: at its own pixel size, or that size times 2 or 4
   // with everything on it scaled with it), the whole canvas one row away
   const bName = b => '“' + b.name + '”';
-  const boardMenu = b => [{ label: `${bName(b)} PNG (${boardPx(b).join(' × ')} px)`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}× (${boardPx(b).map(v => v * s).join(' × ')} px)`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG (vector)`, run: () => exportBoardSVG(b) },
+  // (with a bleed: these include it, as a print shop wants; *trimmed* rows cut at the board's edge, app-boards.js boardCut)
+  const bleedOf = b => boardBleed(b) ? ' with bleed' : '', dpiOf = (b, s = 1) => boardPrint(b) ? `, ${TGPrintMeta.fmt(boardPrint(b).dpi * s, 1)} dpi` : '';
+  const boardMenu = b => [{ label: `${bName(b)} PNG${bleedOf(b)} (${boardOutPx(b).join(' × ')} px${dpiOf(b)})`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}× (${boardOutPx(b, false, s).join(' × ')} px${dpiOf(b, s)})`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG${bleedOf(b)} (vector)`, run: () => exportBoardSVG(b) },
+    ...(boardBleed(b) ? [{ label: `${bName(b)} PNG trimmed (${boardOutPx(b, true).join(' × ')} px)`, run: () => exportBoardPNG(b, 1, true) }, { label: `${bName(b)} SVG trimmed`, run: () => exportBoardSVG(b, true) }] : []),
     'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }];
   const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }];
   defineMode('design', { exportButton: pngButton, exportItems: () => boardToExport() ? boardMenu(boardToExport()) : pngMenu(), fileExports: () => boardToExport() ? boardFile(boardToExport()) : pngFile() });

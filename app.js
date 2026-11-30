@@ -413,7 +413,7 @@ function cleanDesign(od) {
   if (od.light && typeof od.light === 'object') d.light = TGLayerFx.cleanLight(od.light);      // the global light of Layer Style
   if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 20000).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
-    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}) }));
+    x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}), ...(TGPrintMeta.clean(b.print) ? { print: TGPrintMeta.clean(b.print) } : {}) }));      // print: units, dpi, bleed, safe zone (app-boards.js)
   if (Array.isArray(od.guides)) d.guides = od.guides.slice(0, 1000).filter(g => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(+g.at))      // guides (app-guides.js)
     .map(g => ({ id: typeof g.id === 'string' && /^[\w-]{1,40}$/.test(g.id) ? g.id : layerId('G'), axis: g.axis, at: +g.at }));
   if (!Array.isArray(od.layers)) { d.layers = [{ ...newInkLayer('Layer 1'), ...kindHook({ kind: 'ink' }, 'read', { num, txt }, od) }]; d.active = d.layers[0].id; return d; }

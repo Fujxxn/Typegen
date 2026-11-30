@@ -633,7 +633,7 @@ function drawItems(c, items, o) {
     if (!base.visible || (only && base.board !== only) || (o.keep && !o.keep.has(base.id))) continue;
     if (vr && !base.adjust && !layerInView(base, vr)) continue;      // (its clip layers show only inside it: skipped with it)
     const ghost = !forExport && typeof pickGhost === 'function' && pickGhost(ls.indexOf(base));      // (faint under the stack panel: app-pick.js)
-    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false && !o.uncut) { c2.beginPath(); c2.rect(bd.x, bd.y, bd.w, bd.h); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
+    const bd = typeof boardOf === 'function' ? boardOf(base) : null, cut = c2 => { if (bd && bd.clip !== false && !o.uncut) { c2.beginPath(); c2.rect(...boardCut(bd)); c2.clip(); } if (ghost) c2.globalAlpha *= PICK_GHOST; };
     if (base.adjust) { c.save(); cut(c); adjustPaint(c, base, forExport); c.restore(); continue; }      // (an adjustment layer: what is below it, app-adjust.js)
     const own = blendOwn(base);      // (a blend mode a canvas does not have: app-blend.js)
     if (!clips.length) {
@@ -1176,8 +1176,9 @@ function designMenu(e) {
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
     { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
-      { label: `Export PNG (${boardPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
-      { label: 'Export SVG', run: () => exportBoardSVG(bd) },
+      { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
+      { label: `Export SVG${boardBleed(bd) ? ' with bleed' : ''}`, run: () => exportBoardSVG(bd) },
+      boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
       { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',
       { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },

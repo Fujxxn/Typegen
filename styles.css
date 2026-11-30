@@ -1657,6 +1657,7 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .bb-name { width: 96px; padding: 0 6px; }
 #boardBar select { padding: 0 4px; max-width: 150px; }
 #boardBar input:hover, #boardBar select:hover { border-color: var(--line-2); }
+#boardBar .tb-num.bb-wide input { width: 84px; padding-left: 40px; }      /* (print: dpi, Bleed, Safe: longer labels inside the field) */
 #boardBar input:focus, #boardBar select:focus { border-color: var(--accent); outline: none; }
 #boardBar input:disabled, #boardBar select:disabled { opacity: 0.45; }
 #boardBar .ly-tog { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; border-radius: 6px; }

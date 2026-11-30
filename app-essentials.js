@@ -83,6 +83,8 @@ async function essExportAs(type, ext) {
     const b = await new Promise(r => c.toBlob(r, type, 0.92));
     if (!b) return toast('Could not export: a picture on the canvas blocks it');
     if (b.type !== type) return toast(`This browser cannot write ${ext.toUpperCase()} files`);
+    const pb = designing() && boardPrint(boardToExport());      // (an artboard with a print size: its dpi in the JFIF header, app-boards.js)
+    if (pb && type === 'image/jpeg') return download(new Blob([TGPrintMeta.jpegDpi(new Uint8Array(await b.arrayBuffer()), pb.dpi)], { type }), fileBase() + '.' + ext, type), toast(`Exported ${c.width} × ${c.height} px at ${pb.dpi} dpi to ${fileBase()}.${ext}`);
     download(b, fileBase() + '.' + ext, type);
     toast(`Exported ${c.width} × ${c.height} px to ${fileBase()}.${ext}`);
   } catch (err) { toast(err && err.message || 'Draw something before exporting'); }

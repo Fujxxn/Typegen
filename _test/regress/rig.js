@@ -3051,6 +3051,82 @@
           b.w = 4; adoptLayers(); need(on('Pd') === 'PB*', 'a board made smaller lost its pinned layer: ' + on('Pd')); b.w = 10; adoptLayers(); }
         { const keep = L('Pd'), made = await mergeLayers([keep]); need(made && made.board === 'PB' && made.pin, 'a merged pinned layer lost its board: ' + (made && made.board)); undo(); adoptLayers(); }
         const d = L('Pd'); deleteBoard('PB'); adoptLayers(); need(!d.pin && on('Pd') !== 'PB', 'a pin outlived its board');
+    } else if (scene === 'boardprint') {
+      // print sizes on artboards, as Photoshop's New Document and Illustrator's artboards: a business card preset gives
+      // units, 300 dpi, bleed and safe zone; the board is the trim, the bleed drawn red outside it and exported with it;
+      // PNG / JPEG say their dpi, SVG its size in mm; units switch keeping the bleed's size on paper; saved, loaded, undone
+      const need = (ok, msg) => { if (!ok) throw new Error('boardprint: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true; await wait(100);
+      const cv = $('#cv'), cr = cv.getBoundingClientRect(), bs = () => T.design.boards || [];
+      const pe = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse' }));
+      const g = cv.getContext('2d'), dpr = cv.width / cr.width, at = (sx, sy) => [...g.getImageData(Math.round((sx - cr.left) * dpr), Math.round((sy - cr.top) * dpr), 1, 1).data];
+      T.design.boards = []; clearBoardSel(); T.refresh(); await wait(20);      // (a second run in the same page starts clean)
+      const field = t => [...$$('#boardBar input, #boardBar select')].find(e => (e.title || '').startsWith(t));
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); };
+      T.setTool('board'); await wait(30);
+      const pre = $('#boardBar select');
+      const card = [...pre.options].find(o => o.textContent.startsWith('Business Card 85'));
+      need(card, 'no Business Card 85 × 55 mm preset: ' + [...pre.options].map(o => o.textContent));
+      set(pre, card.value); await wait(30);
+      need(field('New artboard width').value === '85' && field('New artboard height').value === '55', 'the bar does not show 85 × 55 mm: ' + field('New artboard width').value);
+      need(field('Units').value === 'mm' && field('Resolution').value === '300' && field('Bleed').value === '3' && field('Safe').value === '3', 'the preset did not set mm, 300 dpi, 3 mm bleed and safe zone');
+      const x0 = cr.left + cr.width * 0.3, y0 = cr.top + cr.height * 0.35;
+      pe('pointerdown', x0, y0); pe('pointerup', x0, y0); await wait(40);      // a click places the size in the bar
+      need(bs().length === 1, 'no board placed: ' + bs().length);
+      const b = bs()[0];
+      need(b.print && b.print.unit === 'mm' && b.print.bleed === 3, 'the board has no print setting: ' + JSON.stringify(b.print));
+      need(boardPx(b).join() === '1004,650' && boardOutPx(b).join() === '1075,720' && boardOutPx(b, true).join() === '1004,650', 'pixel sizes wrong: ' + boardPx(b) + ' / ' + boardOutPx(b));
+      need(boardPhys(b) === '85 × 55 mm · 300 dpi', 'printed size wrong: ' + boardPhys(b));
+      // the canvas: a red line round the bleed, outside the board (caught as it is drawn: the screen is several canvases)
+      T.view.z = 500 / b.w; T.view.x = cr.width / 2 - (b.x + b.w / 2) * T.view.z; T.view.y = cr.height / 2 - (b.y + b.h / 2) * T.view.z;
+      clearBoardSel();
+      const reds = [], sr = g.strokeRect;
+      g.strokeRect = function (...a) { if (/^rgba\(255, 59, 48/.test(String(this.strokeStyle))) reds.push(a.map(Math.round)); return sr.apply(this, a); };
+      try { T.refresh(); draw(); await wait(60); } finally { delete g.strokeRect; }
+      const o = boardScreenOut(b, boardBleed(b));
+      res.redLine = reds[0];
+      need(reds.some(r => Math.abs(r[0] - o[0]) <= 1 && Math.abs(r[1] - o[1]) <= 1 && Math.abs(r[2] - o[2]) <= 2), 'no red line round the bleed: ' + JSON.stringify({ reds, o }));
+      // exports: caught before they reach the download
+      const got = [], dl = window.download;
+      window.download = (d, n, t) => { if (t === 'image/png' && typeof essGrab !== 'undefined' && essGrab) return dl(d, n, t); got.push([d, n, t]); };
+      try {
+        const until = async n => { for (let i = 0; i < 100 && got.length < n; i++) await wait(50); };
+        await exportBoardPNG(b); await until(1);
+        await exportBoardPNG(b, 1, true); await until(2);
+        exportBoardSVG(b); await until(3);
+        await essExportAs('image/jpeg', 'jpg'); await until(4);
+      } finally { window.download = dl; }
+      const bytes = async d => new Uint8Array(await new Blob([d]).arrayBuffer());
+      const [pBleed, pTrim, svg, jpg] = got;
+      need(got.length === 4, 'exports caught: ' + got.map(x => x[1]));
+      const im = async d => { const m = await createImageBitmap(new Blob([d])); return [m.width, m.height].join(); };
+      need(/-bleed\.png$/.test(pBleed[1]) && await im(pBleed[0]) === '1075,720' && TGPrintMeta.pngReadDpi(await bytes(pBleed[0])) === 300, 'PNG with bleed wrong: ' + pBleed[1]);
+      need(/-trim\.png$/.test(pTrim[1]) && await im(pTrim[0]) === '1004,650' && TGPrintMeta.pngReadDpi(await bytes(pTrim[0])) === 300, 'trimmed PNG wrong: ' + pTrim[1]);
+      const svgText = new TextDecoder().decode(await bytes(svg[0]));
+      need(/width="91mm" height="61mm"/.test(svgText), 'SVG is not 91 × 61 mm: ' + svgText.match(/<svg[^>]*>/)[0]);
+      need(jpg[2] === 'image/jpeg' && TGPrintMeta.jpegReadDpi(await bytes(jpg[0])) === 300 && await im(jpg[0]) === '1075,720', 'JPEG does not say 300 dpi');
+      // units: the bleed keeps its size on paper; dpi: the pixels stay
+      selectBoard(b.id); await wait(30);
+      set(field('Units'), 'in'); await wait(30);
+      need(b.print.unit === 'in' && Math.abs(b.print.bleed - 3 / 25.4) < 1e-3 && field('Width').value === '3.346', 'mm → in wrong: ' + JSON.stringify(b.print) + ' ' + field('Width').value);
+      set(field('Resolution'), '600'); await wait(30);
+      need(boardPx(b).join() === '1004,650' && b.print.dpi === 600, 'dpi changed the pixels');
+      set(field('Width'), '3.5'); await wait(30);
+      need(boardPx(b)[0] === 2100, '3.5 in at 600 dpi is not 2100 px: ' + boardPx(b));
+      // saved and loaded; a bad print setting dropped; undo; the print button turns it off
+      const saved = JSON.parse(T.serialize()).design.boards[0];
+      need(saved.print && saved.print.dpi === 600 && saved.print.unit === 'in', 'print not saved: ' + JSON.stringify(saved.print));
+      need(!cleanDesign({ layers: [], boards: [{ ...saved, print: { unit: 'yd' } }] }).boards[0].print, 'a bad print setting was kept');
+      need(cleanDesign({ layers: [], boards: [saved] }).boards[0].print.dpi === 600, 'loading lost the print setting');
+      undo(); await wait(30);
+      need(boardPx(bs()[0])[0] === 1004, 'undo did not put the width back');
+      const pb = [...$$('#boardBar button')].find(x => /^Print size/.test(x.title));
+      need(pb && pb.classList.contains('on'), 'no lit print button');
+      pb.click(); await wait(30);
+      need(!('print' in bs()[0]) && boardOutPx(bs()[0]).join() === '1004,650', 'the print button did not turn print off');
+      undo(); await wait(30);
+      selectBoard(bs()[0].id); T.refresh(); await wait(40);
+      res.ok = true;
       }
       res.ok = true;
     } else if (scene === 'boardcolor') {

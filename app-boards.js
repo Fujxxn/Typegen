@@ -12,6 +12,9 @@
    (adoptLayers, after every change); a stroke started on a board goes onto a drawing layer of that board (inkForBoard).
    Owned layers move with the board, are cut at its edge (board.clip, on unless false), and sit under its row in the
    Layers panel; exporting a board draws its own layers only.
+   Print (b.print, the bar's printer button or a print preset): units, resolution, bleed and safe zone, as Photoshop's New
+   Document and Illustrator's artboards: the board is the trim, the bleed runs outside it (drawn, clipped, exported), the safe
+   zone inside it (dashed); PNG / JPEG exports say their dpi, SVG its size on paper (printmeta.js).
 */
 'use strict';
 
@@ -19,8 +22,40 @@
 let boardSel = null;                    // id of the selected artboard, or null
 const BOARD_PRESETS = [
   [1080, 1080, 'Square'], [1080, 1350, 'Portrait 4:5'], [1080, 1920, 'Story 9:16'], [1920, 1080, 'HD'], [3840, 2160, '4K'],
-  [1200, 630, 'Banner'], [512, 512, 'Icon'], [2480, 3508, 'A4 300 dpi'], [2550, 3300, 'Letter 300 dpi'],
-];
+  [1200, 630, 'Banner'], [512, 512, 'Icon'],
+  // print, after Illustrator's Print presets (its PresetDocumentProfileDataV7.json: sizes, 300 ppi for raster effects) and
+  // Photoshop's paper sizes (Default New Doc Sizes.json, Resolution "print" = 300): a size in the unit, made pixels at that dpi.
+  // Illustrator starts every one with no bleed; a business card gets a printer's usual 1/8 in or 3 mm, as cards are cut.
+  [0, 0, 'Business Card 3.5 × 2 in', { unit: 'in', dpi: 300, bleed: 0.125, safe: 0.125, size: [3.5, 2] }],
+  [0, 0, 'Business Card 85 × 55 mm', { unit: 'mm', dpi: 300, bleed: 3, safe: 3, size: [85, 55] }],
+  [0, 0, 'Business Card 90 × 50 mm', { unit: 'mm', dpi: 300, bleed: 3, safe: 3, size: [90, 50] }],
+  [0, 0, 'Letter', { unit: 'in', dpi: 300, bleed: 0, safe: 0, size: [8.5, 11] }],
+  [0, 0, 'Legal', { unit: 'in', dpi: 300, bleed: 0, safe: 0, size: [8.5, 14] }],
+  [0, 0, 'Tabloid', { unit: 'in', dpi: 300, bleed: 0, safe: 0, size: [11, 17] }],
+  [0, 0, 'A3', { unit: 'mm', dpi: 300, bleed: 0, safe: 0, size: [297, 420] }],
+  [0, 0, 'A4', { unit: 'mm', dpi: 300, bleed: 0, safe: 0, size: [210, 297] }],
+  [0, 0, 'A5', { unit: 'mm', dpi: 300, bleed: 0, safe: 0, size: [148, 210] }],
+  [0, 0, 'A6', { unit: 'mm', dpi: 300, bleed: 0, safe: 0, size: [105, 148] }],
+  [0, 0, 'DL', { unit: 'mm', dpi: 300, bleed: 0, safe: 0, size: [110, 220] }],
+].map(p => p[3] ? [Math.round(TGPrintMeta.toPx(p[3].size[0], p[3].unit, p[3].dpi)), Math.round(TGPrintMeta.toPx(p[3].size[1], p[3].unit, p[3].dpi)), p[2], p[3]] : p);
+/* ----- print: b.print = { unit: 'px' | 'mm' | 'in', dpi, bleed, safe } (bleed and safe in the unit; printmeta.js). The board is
+   the trim: the bleed runs outside it (drawn, clipped and exported with it), the safe zone inside it (a dashed line, screen only).
+   Without b.print a board is pixels only, as before. ----- */
+const boardPrint = b => (b && b.print) || null;
+const printUnitPx = pr => TGPrintMeta.unitPx(pr.unit, pr.dpi);
+const boardBleed = b => { const pr = boardPrint(b); return pr ? pr.bleed * printUnitPx(pr) / Z100 : 0; };      // in canvas units
+const boardSafe = b => { const pr = boardPrint(b); return pr ? pr.safe * printUnitPx(pr) / Z100 : 0; };
+// what is drawn, clipped and exported for a board: [x, y, w, h] in units, the bleed round it (trim: the board alone)
+function boardCut(b, trim) { const e = trim ? 0 : boardBleed(b); return [b.x - e, b.y - e, b.w + 2 * e, b.h + 2 * e]; }
+// the pixel size of an export of the board
+function boardOutPx(b, trim, scale = 1) { const r = boardCut(b, trim); return [Math.max(1, Math.round(r[2] * Z100 * scale)), Math.max(1, Math.round(r[3] * Z100 * scale))]; }
+// its size as printed, e.g. "85 × 55 mm · 300 dpi"; '' for a board in pixels
+function boardPhys(b) {
+  const pr = boardPrint(b);
+  if (!pr || pr.unit === 'px') return pr ? `${pr.dpi} dpi` : '';
+  const f = v => TGPrintMeta.fmt(TGPrintMeta.fromPx(v * Z100, pr.unit, pr.dpi), pr.unit === 'in' ? 3 : 2);
+  return `${f(b.w)} × ${f(b.h)} ${pr.unit} · ${pr.dpi} dpi`;
+}
 // colour labels, as Photoshop's, in light pastel shades; shown only on the board's row in the Layers panel.
 // b.color is the key, none: no label
 const BOARD_COLORS = [['red', 'Red', '#f4a7a3'], ['orange', 'Orange', '#f7c6a0'], ['yellow', 'Yellow', '#f3e3a1'], ['green', 'Green', '#b6deb0'],
@@ -35,7 +70,8 @@ function boardColorMenu(b, x, y) {
 }
 const BOARD_UI_KEY = 'typegen.board.v1';
 let boardNext = [1080, 1080];           // the size a click with the Artboard tool places
-try { const o = JSON.parse(localStorage.getItem(BOARD_UI_KEY)); if (o && o.w > 0 && o.h > 0) boardNext = [o.w, o.h]; } catch (e) { /* storage off */ }
+let boardNextPrint = null;              // and its print setting (a preset's), or null
+try { const o = JSON.parse(localStorage.getItem(BOARD_UI_KEY)); if (o && o.w > 0 && o.h > 0) { boardNext = [o.w, o.h]; boardNextPrint = TGPrintMeta.clean(o.print); } } catch (e) { /* storage off */ }
 const boardList = () => font.design.boards || (font.design.boards = []);
 const boardById = id => boardList().find(b => b.id === id) || null;
 const selBoard = () => (designing() && boardSel && boardById(boardSel)) || null;
@@ -54,19 +90,25 @@ function boardScreen(b) {
   const x0 = Math.round(view.x + b.x * view.z), y0 = Math.round(view.y + b.y * view.z);
   return [x0, y0, Math.round(view.x + (b.x + b.w) * view.z) - x0, Math.round(view.y + (b.y + b.h) * view.z) - y0];
 }
+// the same with its bleed round it (inset: a rectangle that far inside the board instead, for the safe zone)
+function boardScreenOut(b, by) {
+  const x0 = Math.round(view.x + (b.x - by) * view.z), y0 = Math.round(view.y + (b.y - by) * view.z);
+  return [x0, y0, Math.round(view.x + (b.x + b.w + by) * view.z) - x0, Math.round(view.y + (b.y + b.h + by) * view.z) - y0];
+}
 
 /* ----- background: the canvas and its grid as always; each board a white sheet with a soft shadow on top ----- */
 function boardsBackground(c, dark) {
   if (boardFocusOn()) { c.fillStyle = pasteboardGrey(); c.fillRect(0, 0, cw, chh); }      // focus: a flat pasteboard, no grid
   else if (ui.showGrid) designGrid(c, dark);
   for (const b of boardList()) {
-    const [x, y, w, h] = boardScreen(b);
-    if (x > cw || y > chh || x + w < 0 || y + h < 0) continue;
+    const [x, y, w, h] = boardScreen(b), e = boardBleed(b), [ox, oy, ow, oh] = e ? boardScreenOut(b, e) : [x, y, w, h];
+    if (ox > cw || oy > chh || ox + ow < 0 || oy + oh < 0) continue;
     c.save();
     c.shadowColor = dark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.16)'; c.shadowBlur = 14; c.shadowOffsetY = 2;
     c.fillStyle = '#ffffff';
-    c.fillRect(x, y, w, h);
+    c.fillRect(ox, oy, ow, oh);      // (the bleed is paper too: what runs into it is printed and cut off)
     c.restore();
+    if (e) { c.fillStyle = 'rgba(0,0,0,0.045)'; c.beginPath(); c.rect(ox, oy, ow, oh); c.rect(x, y, w, h); c.fill('evenodd'); }      // the bleed band, a shade darker
     if (ui.showGrid && ui.frameGrid) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); designGrid(c, false); c.restore(); }
     c.strokeStyle = 'rgba(0,0,0,0.08)'; c.lineWidth = 1;      // a hairline: a white sheet still shows on a white canvas
     c.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
@@ -90,7 +132,7 @@ function boardFocusMask() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, focusCvs.width, focusCvs.height);
     g.globalAlpha = 0.85; g.fillStyle = pasteboardGrey(); g.fillRect(0, 0, focusCvs.width, focusCvs.height);
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const b of boardList()) { const [x, y, w, h] = boardScreen(b); g.fillRect(x, y, w, h); }
+    for (const b of boardList()) { const [x, y, w, h] = boardScreenOut(b, boardBleed(b)); g.fillRect(x, y, w, h); }
     g.globalCompositeOperation = 'source-over';
   }
   if (!focusCvs.width || !focusCvs.height) return;
@@ -105,7 +147,7 @@ function toggleBoardFocus() {
 /* ----- overlay: names above the boards, the selected one's outline, handles and size ----- */
 const BOARD_FONT = '11px Inter, "Segoe UI", system-ui, sans-serif';
 function boardLabelRect(b) {
-  const [x, y] = boardScreen(b);
+  const [x, y] = boardScreenOut(b, boardBleed(b));      // (above the bleed)
   ctx.font = BOARD_FONT;
   return [x, y - 18, Math.max(ctx.measureText(b.name).width + (b.locked ? 14 : 0), 24) + 2, 16];
 }
@@ -123,9 +165,15 @@ function drawBoardsOverlay() {
   ctx.save();
   ctx.font = BOARD_FONT; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const b of bs) {
-    const [x, y, w, h] = boardScreen(b), on = s === b;
-    if (x > cw || y - 20 > chh || x + w < 0 || y + h < 0) continue;
-    if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1); }
+    const [bx, by, w, h] = boardScreen(b), on = s === b, e = boardBleed(b), sf = boardSafe(b), [x, y] = boardScreenOut(b, e);
+    if (x > cw || y - 20 > chh || x + w + 2 * (bx - x) < 0 || y + h + 2 * (by - y) < 0) continue;
+    if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, h + 1); }
+    if (ui.showGuides !== false && (e || sf)) {      // print: the bleed's outer edge red, the safe zone dashed (hidden with the guides)
+      ctx.save(); ctx.lineWidth = 1;
+      if (e) { const r = boardScreenOut(b, e); ctx.strokeStyle = 'rgba(255,59,48,0.9)'; ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
+      if (sf && sf * 2 < Math.min(b.w, b.h)) { const r = boardScreenOut(b, -sf); ctx.strokeStyle = 'rgba(0,170,200,0.9)'; ctx.setLineDash([4, 3]); ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
+      ctx.restore();
+    }
     ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
     ctx.fillText(b.name, x, y - 6);
     let lx = x + ctx.measureText(b.name).width + 5;
@@ -136,7 +184,7 @@ function drawBoardsOverlay() {
       ctx.beginPath(); ctx.arc(lx + 3.5, ly + 3.5, 2.2, Math.PI, 0); ctx.stroke();
       lx += 12;
     }
-    const [pw, ph] = boardPx(b), size = `${pw} × ${ph}`;      // its size after the name, quieter (when there is room)
+    const [pw, ph] = boardPx(b), size = boardPhys(b).split(' · ')[0] || `${pw} × ${ph}`;      // its size after the name, quieter (when there is room; as printed when it has a print size)
     if (ctx.measureText(size).width + lx - x <= Math.max(w, 60)) { ctx.fillStyle = dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)'; ctx.fillText(size, lx + 1, y - 6); }
   }
   if (s) {
@@ -149,8 +197,8 @@ function drawBoardsOverlay() {
     }
     const [pw, ph] = boardPx(s), txt = `${pw} × ${ph}`;
     ctx.font = BOARD_FONT;
-    const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = y + h + 8;
-    if (sizePillPlace(s, x + w / 2, ty)) { ctx.restore(); return; }      // (at rest the size is a field: app-status.js)
+    const tw = ctx.measureText(txt).width + 10, tx = x + w / 2 - tw / 2, ty = y + h + 8 + Math.round(boardBleed(s) * view.z);      // (under the bleed)
+    if (sizePillPlace(s, x + w / 2, ty, boardPhys(s))) { ctx.restore(); return; }      // (at rest the size is a field: app-status.js)
     ctx.fillStyle = '#0d99ff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, ty, tw, 16, 3) : ctx.rect(tx, ty, tw, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(txt, tx + 5, ty + 12);
   }
@@ -309,7 +357,7 @@ function boardDown(p, e) {
   }
   if (tool !== 'board') { clearBoardSel(); return false; }
   checkpoint();
-  const nb = { id: layerId('B'), name: boardName(), x: snapPx(p.x), y: snapPx(p.y), w: 0, h: 0, locked: false };
+  const nb = { id: layerId('B'), name: boardName(), x: snapPx(p.x), y: snapPx(p.y), w: 0, h: 0, locked: false, ...(boardNextPrint ? { print: { ...boardNextPrint } } : {}) };
   boardList().push(nb);
   selectBoard(nb.id);
   drag = { k: 'board', id: nb.id, create: true, at: [nb.x, nb.y], r0: { x: nb.x, y: nb.y, w: 0, h: 0 } };
@@ -375,27 +423,33 @@ function deleteBoard(id) {
   toast(`Deleted “${gone.name}”; its layers stay (Ctrl Z brings it back)`);
   syncBoardBar(); draw(); scheduleSave();
 }
-function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
+function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
 // the board PNG / SVG exports take when the design has any: the selected one, else the one in the middle of the view, else the first
 function boardToExport() { return (font.design.boards || []).length ? layoutBoard() : null; }
-async function exportBoardPNG(b, scale = 1) {
+// With a print size: the bleed round it (trim: cut at the board's edge), the file saying its dpi (times the scale, so it
+// prints at the same size), named after the board (+ "-bleed" / "-trim").
+async function exportBoardPNG(b, scale = 1, trim = false) {
   if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');      // (none left out)
-  const [pw, ph] = boardPx(b), out = document.createElement('canvas');
+  const r = boardCut(b, trim), [pw, ph] = boardOutPx(b, trim), out = document.createElement('canvas');
   if (pw * ph * scale * scale > 64e6) scale = Math.sqrt(64e6 / (pw * ph));      // (a canvas this browser can still make)
-  out.width = Math.max(1, Math.round(pw * scale)); out.height = Math.max(1, Math.round(ph * scale));
-  const g = out.getContext('2d'), ppu = Z100 * scale;
+  [out.width, out.height] = boardOutPx(b, trim, scale);
+  const g = out.getContext('2d'), ppu = Z100 * scale, pr = boardPrint(b), dpi = pr ? pr.dpi * scale : 0;
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
-  g.setTransform(ppu, 0, 0, ppu, -b.x * ppu, -b.y * ppu);
+  g.setTransform(ppu, 0, 0, ppu, -r[0] * ppu, -r[1] * ppu);
   adoptLayers();
   drawDesignLayers(g, true, b.id);
-  const name = fileBase() + '-' + b.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + '.png';
-  out.toBlob(blob => {
+  const name = boardFileName(b, trim) + '.png';
+  out.toBlob(async blob => {
     if (!blob) return toast('Could not export: a picture on the canvas blocks it');
+    if (dpi) blob = new Blob([TGPrintMeta.pngDpi(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: 'image/png' });
     download(blob, name, 'image/png');
-    toast(`Exported ${out.width} × ${out.height} px to ${name}`);
+    toast(`Exported ${out.width} × ${out.height} px${dpi ? ` at ${TGPrintMeta.fmt(dpi, 1)} dpi` : ''} to ${name}`);
   }, 'image/png');
+}
+function boardFileName(b, trim) {
+  return fileBase() + '-' + b.name.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-') + (boardBleed(b) ? trim ? '-trim' : '-bleed' : '');
 }
 
 /* ----- the options bar: size of the selected board (or of the next one placed), lock, export, delete ----- */
@@ -411,6 +465,7 @@ const BB_ICONS = {
   color: '<rect x="3" y="3" width="10" height="10" rx="2.5"/>',
   remove: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9"/>',
   focus: '<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><rect x="4.5" y="4.5" width="7" height="7" rx=".5"/>',
+  print: '<path d="M4.5 6V2h7v4M4.5 11.5h-2v-5.5h11v5.5h-2"/><rect x="4.5" y="9.5" width="7" height="4.5"/>',
 };
 function bbButton(icon, title, run, on, disabled) {
   const b = document.createElement('button');
@@ -421,54 +476,107 @@ function bbButton(icon, title, run, on, disabled) {
   b.onclick = run;
   return b;
 }
-function bbNum(label, title, get, set, disabled) {
-  const input = Object.assign(document.createElement('input'), { type: 'number', min: 1, step: 1, value: get(), title, disabled: !!disabled });
-  input.setAttribute('aria-label', title);
-  input.addEventListener('change', () => { const v = Math.round(+input.value); if (!Number.isFinite(v) || v < 1) { input.value = get(); return; } set(Math.min(v, 30000)); });
-  input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); });
-  const lab = document.createElement('label'); lab.className = 'tb-num'; lab.title = title;
-  const s = document.createElement('span'); s.textContent = label;
-  lab.append(s, input);
-  return lab;
-}
-function bbPreset(w, h, set, disabled) {
+// set(w, h, print): w, h in px (exact for a print size), print the preset's or null (a screen size: pixels only).
+// pr: the print setting now; a print preset is shown as chosen only at its own unit and dpi, a screen one only without one
+function bbPreset(w, h, set, disabled, pr) {
   const sel = document.createElement('select');
-  sel.title = 'Resolution'; sel.setAttribute('aria-label', 'Resolution'); sel.disabled = !!disabled;
-  const match = BOARD_PRESETS.findIndex(([pw, ph]) => (pw === w && ph === h) || (pw === h && ph === w));
+  sel.title = 'Size'; sel.setAttribute('aria-label', 'Size'); sel.disabled = !!disabled;
+  w = Math.round(w); h = Math.round(h);
+  const match = BOARD_PRESETS.findIndex(([pw, ph, , q]) => ((pw === w && ph === h) || (pw === h && ph === w)) && (q ? !!pr && pr.unit === q.unit && pr.dpi === q.dpi : !pr));
   const opt = (v, t) => Object.assign(document.createElement('option'), { value: v, textContent: t });
   if (match < 0) sel.append(opt('', 'Custom'));
-  BOARD_PRESETS.forEach(([pw, ph, name], i) => sel.append(opt(i, `${name}  ${pw}×${ph}`)));
+  BOARD_PRESETS.forEach(([pw, ph, name, pr], i) => sel.append(opt(i, pr ? (name.includes('×') ? name : `${name}  ${pr.size.join(' × ')} ${pr.unit}`) : `${name}  ${pw}×${ph}`)));
   sel.value = match < 0 ? '' : String(match);
-  sel.addEventListener('change', () => { const p = BOARD_PRESETS[+sel.value]; if (!p) return; const port = h > w && p[0] > p[1]; set(port ? p[1] : p[0], port ? p[0] : p[1]); });
+  sel.addEventListener('change', () => {
+    const p = BOARD_PRESETS[+sel.value]; if (!p) return;
+    const q = p[3], pr = q ? { unit: q.unit, dpi: q.dpi, bleed: q.bleed, safe: q.safe } : null;
+    const [pw, ph] = q ? q.size.map(v => TGPrintMeta.toPx(v, q.unit, q.dpi)) : p, port = h > w && pw > ph;
+    set(port ? ph : pw, port ? pw : ph, pr);
+  });
   return sel;
 }
+const UNIT_WORDS = { px: 'pixels', mm: 'millimetres', cm: 'centimetres', in: 'inches', pt: 'points' };
+const unitPlaces = u => u === 'mm' || u === 'pt' ? 2 : 3;
+// a length field in the print unit (px when there is none): get / set in px
+function bbLen(label, title, get, set, pr, disabled) {
+  const u = pr ? pr.unit : 'px', show = () => u === 'px' ? String(Math.round(get())) : TGPrintMeta.fmt(TGPrintMeta.fromPx(get(), u, pr.dpi), unitPlaces(u));
+  const input = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'decimal', value: show(), title: `${title} (${u})`, disabled: !!disabled });
+  input.setAttribute('aria-label', `${title} in ${UNIT_WORDS[u]}`);
+  input.addEventListener('change', () => {
+    const v = parseFloat(input.value), px = u === 'px' ? Math.round(v) : TGPrintMeta.toPx(v, u, pr.dpi);
+    if (!Number.isFinite(px) || px < 1) { input.value = show(); return; }
+    set(Math.min(px, 30000));
+  });
+  input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); });
+  const lab = document.createElement('label'); lab.className = 'tb-num'; lab.title = input.title;
+  const sp = document.createElement('span'); sp.textContent = label;
+  lab.append(sp, input);
+  return lab;
+}
+// a print setting's own fields, as Photoshop's New Document (Units, Resolution) and Illustrator's (Bleed, linked on all
+// four sides): unit, dpi, bleed, safe zone. setPr(the next print setting)
+function bbPrintParts(pr, setPr, disabled) {
+  const unit = document.createElement('select');
+  unit.title = 'Units'; unit.setAttribute('aria-label', 'Units'); unit.disabled = !!disabled;
+  for (const v of ['mm', 'cm', 'in', 'pt', 'px']) unit.append(Object.assign(document.createElement('option'), { value: v, textContent: v }));
+  unit.value = pr.unit;
+  unit.addEventListener('change', () => {      // the bleed and safe zone stay the same size on paper
+    const to = unit.value, k = v => +TGPrintMeta.fmt(TGPrintMeta.fromPx(TGPrintMeta.toPx(v, pr.unit, pr.dpi), to, pr.dpi), 4);
+    setPr({ ...pr, unit: to, bleed: k(pr.bleed), safe: k(pr.safe) });
+  });
+  const num = (label, title, v, put, lo) => {
+    const input = Object.assign(document.createElement('input'), { type: 'text', inputMode: 'decimal', value: TGPrintMeta.fmt(v, 3), title, disabled: !!disabled });
+    input.setAttribute('aria-label', title);
+    input.addEventListener('change', () => { const n = parseFloat(input.value); if (!Number.isFinite(n) || n < lo) { input.value = TGPrintMeta.fmt(v, 3); return; } put(n); });
+    input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') input.blur(); });
+    const lab = document.createElement('label'); lab.className = 'tb-num bb-wide'; lab.title = title;
+    const sp = document.createElement('span'); sp.textContent = label;
+    lab.append(sp, input);
+    return lab;
+  };
+  return [unit,
+    num('dpi', 'Resolution (pixels / inch): the pixels stay, the printed size follows', pr.dpi, n => setPr({ ...pr, dpi: Math.min(4800, Math.max(1, n)) }), 1),
+    num('Bleed', `Bleed (${pr.unit}), all four sides: printed past the edge and cut off; the red line`, pr.bleed, n => setPr({ ...pr, bleed: n }), 0),
+    num('Safe', `Safe zone (${pr.unit}): keep text inside it; the dashed line`, pr.safe, n => setPr({ ...pr, safe: n }), 0)];
+}
+const PRINT_DEFAULT = { unit: 'mm', dpi: 300, bleed: 3, safe: 3 };
 function syncBoardBar() {
   const b = selBoard(), show = designing() && (tool === 'board' || (tool === 'move' && !!b));
   boardBar.hidden = !show;
   const df = $('#dFocus'); if (df) df.hidden = show && !!b;      // a selected board carries Focus on this bar; the bottom bar's button comes back otherwise
   if (!show || (boardBar.contains(document.activeElement) && document.activeElement.matches('input, select'))) return;
-  const remember = (w, h) => { boardNext = [w, h]; try { localStorage.setItem(BOARD_UI_KEY, JSON.stringify({ w, h })); } catch (e) { /* storage off */ } };
+  const remember = (w, h, pr) => {
+    boardNext = [+w.toFixed(4), +h.toFixed(4)]; if (pr !== undefined) boardNextPrint = pr;      // (a print size exactly, not rounded to pixels)
+    try { localStorage.setItem(BOARD_UI_KEY, JSON.stringify({ w: boardNext[0], h: boardNext[1], ...(boardNextPrint ? { print: boardNextPrint } : {}) })); } catch (e) { /* storage off */ }
+  };
+  const printToggle = (pr, setPr, disabled) => bbButton('print', pr ? 'Print size: on (click for pixels only)' : 'Print size: units, resolution, bleed and safe zone',
+    () => setPr(pr ? null : { ...PRINT_DEFAULT }), !!pr, disabled);
   if (!b) {                             // no board selected: the size a click places
-    const [w, h] = boardNext, set = (nw, nh) => { remember(nw, nh); syncBoardBar(); };
-    boardBar.replaceChildren(bbPreset(w, h, set),
-      bbNum('W', 'New artboard width (px)', () => w, v => set(v, h)), bbNum('H', 'New artboard height (px)', () => h, v => set(w, v)),
-      bbButton('swap', 'Portrait / landscape', () => set(h, w)));
+    const [w, h] = boardNext, pr = boardNextPrint, set = (nw, nh, p) => { remember(nw, nh, p); syncBoardBar(); };
+    const setPr = p => { remember(w, h, p); syncBoardBar(); };
+    boardBar.replaceChildren(bbPreset(w, h, set, false, pr),
+      bbLen('W', 'New artboard width', () => w, v => set(v, h), pr), bbLen('H', 'New artboard height', () => h, v => set(w, v), pr),
+      bbButton('swap', 'Portrait / landscape', () => set(h, w)),
+      printToggle(pr, setPr), ...(pr ? bbPrintParts(pr, setPr) : []));
     return;
   }
-  const [w, h] = boardPx(b), lk = b.locked;
-  const size = (nw, nh) => { remember(nw, nh); setBoard(b, { w: nw / Z100, h: nh / Z100 }); };
+  const w = b.w * Z100, h = b.h * Z100, lk = b.locked, pr = boardPrint(b);
+  const cur = () => boardById(b.id) || b;      // (an undo makes new board objects: the board as it is when a control is used)
+  const size = (nw, nh, p) => { remember(nw, nh, p); setBoard(cur(), { w: nw / Z100, h: nh / Z100, ...(p !== undefined ? { print: p } : {}) }); };
+  const setPr = p => { remember(w, h, p); setBoard(cur(), { print: p }); };
   const name = Object.assign(document.createElement('input'), { type: 'text', value: b.name, title: 'Artboard name', maxLength: 40, className: 'bb-name' });
   name.setAttribute('aria-label', 'Artboard name');
-  name.addEventListener('change', () => { const v = name.value.trim(); if (v && v !== b.name) setBoard(b, { name: v }); else name.value = b.name; });
+  name.addEventListener('change', () => { const v = name.value.trim(); if (v && v !== b.name) setBoard(cur(), { name: v }); else name.value = b.name; });
   name.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') name.blur(); });
-  const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(b, r.left, r.bottom + 4); });
+  const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(cur(), r.left, r.bottom + 4); });
   cb.classList.add('bb-color');
-  boardBar.replaceChildren(name, cb, bbPreset(w, h, size, lk),
-    bbNum('W', 'Width (px)', () => w, v => size(v, h), lk), bbNum('H', 'Height (px)', () => h, v => size(w, v), lk),
+  boardBar.replaceChildren(name, cb, bbPreset(w, h, size, lk, pr),
+    bbLen('W', 'Width', () => w, v => size(v, h), pr, lk), bbLen('H', 'Height', () => h, v => size(w, v), pr, lk),
     bbButton('swap', 'Portrait / landscape', () => size(h, w), undefined, lk),
-    bbButton('clip', b.clip !== false ? 'Clip content: its layers are cut at the edge (click to let them show past it)' : 'Clip content', () => setBoard(b, { clip: b.clip === false }), b.clip !== false),
-    bbButton(lk ? 'lock' : 'unlock', lk ? 'Size locked: click to allow resizing' : 'Lock size', () => setBoard(b, { locked: !lk }), lk),
+    printToggle(pr, setPr), ...(pr ? bbPrintParts(pr, setPr) : []),
+    bbButton('clip', b.clip !== false ? 'Clip content: its layers are cut at the edge (click to let them show past it)' : 'Clip content', () => setBoard(cur(), { clip: b.clip === false }), b.clip !== false),
+    bbButton(lk ? 'lock' : 'unlock', lk ? 'Size locked: click to allow resizing' : 'Lock size', () => setBoard(cur(), { locked: !lk }), lk),
     bbButton('focus', 'Focus artboards: dark canvas round them', toggleBoardFocus, !!ui.boardFocus),
-    bbButton('export', `Export PNG (${w} × ${h} px)`, () => exportBoardPNG(b)),
+    bbButton('export', `Export PNG (${boardOutPx(b).join(' × ')} px${pr ? (boardBleed(b) ? ', with bleed' : '') + `, ${pr.dpi} dpi` : ''})`, () => exportBoardPNG(cur())),
     bbButton('remove', 'Delete artboard', () => deleteBoard(b.id)));
 }

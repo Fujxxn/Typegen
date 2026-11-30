@@ -46,7 +46,7 @@ function pickStack(p) {
   const hits = l => {
     if (baseHit.has(l)) return baseHit.get(l);
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;
-    const h = (!bd || bd.clip === false || (p.x >= bd.x && p.x <= bd.x + bd.w && p.y >= bd.y && p.y <= bd.y + bd.h)) && copies(l).some(o => near(l, o) && pickHits(l, { x: p.x - o[0], y: p.y - o[1] }));
+    const h = (!bd || bd.clip === false || (r => p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3])(boardCut(bd))) && copies(l).some(o => near(l, o) && pickHits(l, { x: p.x - o[0], y: p.y - o[1] }));
     baseHit.set(l, h);
     return h;
   };
