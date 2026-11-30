@@ -357,7 +357,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `n` | app-select.js:1196 | `if (tool === 'osel' && k === 'n' && !sh) return run(pobAllToggle);` |
 | `[` `]` | app-select.js:1198 | `if (k === '[' \|\| k === ']') return run(() => pselSize(k === ']' ? 1 : -1));` |
 | `{` `}` | app-select.js:1199 | `if (tool === 'sbrush' && (k === '{' \|\| k === '}')) return run(() => { pselUi.hard = clamp(Math.round((pselUi.…` |
-| `Escape` | app-text.js:1549 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
+| `Escape` | app-text.js:1649 | `addEventListener('keydown', e => { if (dynOpen && e.key === 'Escape') { e.stopPropagation(); dynPopClose(); }…` |
 | `Enter` | app-colours.js:134 | `hex.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hex.blur(); });` |
 | `Enter` | app-colours.js:140 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:149 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
@@ -416,7 +416,7 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `ArrowRight` | app-grain.js:413 | `commit('at', stop.at + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01));` |
 | `Enter` | app-layermods.js:156 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
 | `Escape` | app-layermods.js:792 | `addEventListener('keydown', e => { if (LM_LINE && e.key === 'Escape') { e.preventDefault(); e.stopPropagation…` |
-| `Enter` | app-asciimarks.js:245 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
+| `Enter` | app-asciimarks.js:288 | `input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };` |
 | `F11` | app-essentials.js:372 | `if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }` |
 | `s` | app-essentials.js:376 | `if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);` |
 | `s` | app-essentials.js:377 | `if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));` |

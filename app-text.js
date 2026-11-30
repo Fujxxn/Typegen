@@ -922,6 +922,7 @@ function textLayout(l) {
 // picture, that context's fillText / strokeText are lent to the picture, with the colour and line it was given.
 const warpPic = document.createElement('canvas'), warpPg = warpPic.getContext('2d');
 let warpPage = null;                    // (the text with a shadow: all of it drawn here first, then laid down once)
+let warpPageScreen = false;             // (warpPage is being drawn for the editor canvas: textWarpKept may keep it)
 function warpDrawLetter(c, how, ch, x, y) {
   const g = warpPg, own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k));
   const lend = k => (t, a, b) => { g.fillStyle = c.fillStyle; g.strokeStyle = c.strokeStyle; g.lineWidth = c.lineWidth; g.lineJoin = c.lineJoin; g.miterLimit = c.miterLimit; g[k](t, a, b); };
@@ -938,8 +939,9 @@ function warpDrawLetter(c, how, ch, x, y) {
   return used === 1.2345 ? 0 : used / 2;
 }
 // gl[i0..i1): the strips of one letter. st: { B, half } shared by a textPaint call (B: its space to the screen; half:
-// how far a stroke reaches past the letter, learnt from the first letter).
-function textWarpRun(c, l, how, gl, i0, i1, st) {
+// how far a stroke reaches past the letter, learnt from the first letter). dst: where the slices go (c unless the warped
+// letters are being kept on a page, textWarpKept); how always draws through c.
+function textWarpRun(c, l, how, gl, i0, i1, st, dst = c) {
   const q0 = gl[i0], size = q0.size || l.size, fx = (q0.fx || 1) * textHs(l), B = st.B;
   const scr = (x, y) => Math.hypot(B.a * x + B.c * y, B.b * x + B.d * y);      // a length of this space on the screen
   // samples along the letter: U across it (before fx), O where its baseline is, X and Y its across and up there
@@ -966,7 +968,7 @@ function textWarpRun(c, l, how, gl, i0, i1, st) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw + 4, bh + 4);      // (and a border: smoothing reads a pixel past a slice's edge)
   g.setTransform(S * fx, 0, 0, S, -U0 * S, -V0 * S);      // (a letter in another font: as wide as the one its strips were cut for)
   const half = warpDrawLetter(c, how, q0.ch, 0, yo);
-  if (half + 2 > M && half > st.half) { st.half = half; return textWarpRun(c, l, how, gl, i0, i1, st); }      // (a wide stroke: more room)
+  if (half + 2 > M && half > st.half) { st.half = half; return textWarpRun(c, l, how, gl, i0, i1, st, dst); }      // (a wide stroke: more room)
   // the slices: between two samples the letter's middle line runs straight and its up column turns evenly. A slice is
   // put down true along that middle line, so a slice's top and bottom step from the next one's by the change of the up
   // column across it times half the letter's height: as many slices as keep that step under a pixel and a half (an
@@ -985,12 +987,106 @@ function textWarpRun(c, l, how, gl, i0, i1, st) {
       // a picture pixel (px, py) lands at Q(Ua) + (U0 + px / S - Ua) X + (V0 + py / S - Vr) Y
       const la = Xs[0] / S, lb = Xs[1] / S, lc = Y0 / S, ld = Y1 / S;
       const le = Qa[0] + dQ[0] * f0 + (U0 - Ua) * Xs[0] + (V0 - Vr) * Y0, lf = Qa[1] + dQ[1] * f0 + (U0 - Ua) * Xs[1] + (V0 - Vr) * Y1;
-      c.setTransform(B.a * la + B.c * lb, B.b * la + B.d * lb, B.a * lc + B.c * ld, B.b * lc + B.d * ld, B.a * le + B.c * lf + B.e, B.b * le + B.d * lf + B.f);
+      dst.setTransform(B.a * la + B.c * lb, B.b * la + B.d * lb, B.a * lc + B.c * ld, B.b * lc + B.d * ld, B.a * le + B.c * lf + B.e, B.b * le + B.d * lf + B.f);
       const s0 = Math.max(0, (Ua - U0) * S - ov), s1 = Math.min(bw, (Ub - U0) * S + ov);
-      if (s1 > s0) c.drawImage(warpPic, s0, 0, s1 - s0, bh, s0, 0, s1 - s0, bh);
+      if (s1 > s0) dst.drawImage(warpPic, s0, 0, s1 - s0, bh, s0, 0, s1 - s0, bh);
     }
   }
-  c.setTransform(B);
+  dst.setTransform(B);
+}
+/* ----- warped letters kept ----- */
+// Laying a warped text down is a thousand or so slices, each from a picture redrawn for every letter: on a graphics card
+// every redraw of that picture waits for the slices before it, so a paint of a long warped text held the screen for a
+// second and the graphics card's memory grew by gigabytes. So the warped letters of one text are laid down once on a page
+// at screen size, kept, and the page is put down whole on every paint until the text, its colour or line, the zoom or
+// the turn change (a pan only moves the page; while the view zooms the last page is shown scaled). WARP_KEPT: layer id +
+// what how draws -> { key, base, B, page, ox, oy, w, h, e, f };
+// a few kept, the oldest given up. Letters past the canvas are left off the page, but for a quarter of the canvas round it (room to pan).
+const WARP_KEPT = new Map(), WARP_KEEP = 6;
+// what how(t, x, y, p) draws with: its fill or stroke and their colour and line (sig), and its widest line (lw), read by
+// drawing nothing. null: something that cannot be told apart by its text (a gradient, a pattern): drawn every time
+function warpHowSig(c, how, p) {
+  const rec = [], own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k)), keep = [c.fillText, c.strokeText];
+  c.save();
+  c.fillText = () => rec.push('f', c.fillStyle);
+  c.strokeText = () => rec.push('s', c.strokeStyle, c.lineWidth, c.lineJoin, c.miterLimit);
+  try { how('x', 0, 0, p); } finally {
+    if (own[0]) c.fillText = keep[0]; else delete c.fillText;
+    if (own[1]) c.strokeText = keep[1]; else delete c.strokeText;
+    c.restore();
+  }
+  if (rec.some(v => typeof v !== 'string' && typeof v !== 'number')) return null;
+  let lw = 0;
+  for (let i = 0; i < rec.length; i++) if (rec[i] === 's') lw = Math.max(lw, +rec[i + 2] || 0);
+  return { sig: rec.join('|'), lw };
+}
+// every warped letter of gl (runs of strips) on c through how, from the page kept for them; false: not kept (drawn as before)
+function textWarpKept(c, l, how, lay, B, hs) {
+  const gl = lay.glyphs, cv = c.canvas;
+  // (the editor canvas only, or the page a shadowed text is drawn on for it: exports and every other target lay the
+  // slices down themselves, as exact as ever)
+  if (!(c === ctx || (cv === warpPage && warpPageScreen)) || !cv || !(cv.width > 0) || !hs) return false;
+  const { sig, lw } = hs;
+  // where the letters can reach on the canvas: every strip's place, out by its letter's size and the line round it
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of gl) {
+    if (!(q.sy && q.cw)) continue;
+    const size = (q.size || l.size) * TS, k = Math.abs(q.k || 1), sc = Math.max(1, Math.abs(q.sx || 1), Math.abs(q.sy || 1) + Math.abs(q.sh || 0));
+    const R = (size * 1.6 * k + Math.abs(q.cw * TS) + Math.abs(q.hw * TS)) * sc * Math.max(1, textHs(l)) + lw + 4;
+    for (const [dx, dy] of [[-R, -R], [R, -R], [-R, R], [R, R]]) {
+      const x = q.x * TS + dx, y = q.y * TS + dy, sx = B.a * x + B.c * y + B.e, sy = B.b * x + B.d * y + B.f;
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    }
+  }
+  if (!(x1 > x0 && y1 > y0)) return true;      // (no warped letter)
+  // what must be on the page now: the letters on the canvas. A page cut at the canvas is laid down with a quarter of the
+  // canvas more on each side, so a pan within that needs no new page
+  const W = cv.width, H = cv.height, nx0 = Math.max(x0, -2), ny0 = Math.max(y0, -2), nx1 = Math.min(x1, W + 2), ny1 = Math.min(y1, H + 2);
+  if (!(nx1 > nx0 && ny1 > ny0)) return true;      // (none on the canvas)
+  const fe = Math.round((B.e - Math.floor(B.e)) * 8) % 8, ff = Math.round((B.f - Math.floor(B.f)) * 8) % 8;      // (an eighth of a pixel: the page lands where the letters would)
+  const id = l.id + '#' + sig, base = [lay.key, l.size, textHs(l)].join('|'), key = [base, B.a, B.b, B.c, B.d, fe, ff, W, H].join('|');
+  let e = WARP_KEPT.get(id);
+  const covers = e && e.key === key && (() => { const dx = Math.round(B.e - e.e), dy = Math.round(B.f - e.f); return nx0 >= e.ox + dx && ny0 >= e.oy + dy && nx1 <= e.ox + dx + e.w && ny1 <= e.oy + dy + e.h; })();
+  if (!covers && e && e.base === base && c === ctx && typeof fxView !== 'undefined' && fxView.on) {
+    // the view is zooming or panning (app-fx.js): the page kept for the last view, scaled and moved onto this one, and the
+    // sharp page laid down once the view settles (stale: fxViewSettle paints again)
+    fxView.stale = true;
+    c.save();
+    c.setTransform(B.multiply(e.B.inverse()).translate(e.ox, e.oy));
+    c.drawImage(e.page, 0, 0, e.w, e.h, 0, 0, e.w, e.h);
+    c.restore();
+    return true;
+  }
+  if (!covers) {
+    const mx = W / 4, my = H / 4;
+    x0 = Math.max(x0, -2 - mx); y0 = Math.max(y0, -2 - my); x1 = Math.min(x1, W + 2 + mx); y1 = Math.min(y1, H + 2 + my);
+    const ox = Math.floor(x0), oy = Math.floor(y0), w = Math.ceil(x1) - ox, h = Math.ceil(y1) - oy;
+    if (w * h > 64e6) return false;
+    const page = (e && e.page) || document.createElement('canvas');
+    if (page.width < w || page.height < h || page.width * page.height > 4 * w * h) { page.width = w; page.height = h; }
+    const pg = page.getContext('2d');
+    pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, page.width, page.height);
+    pg.imageSmoothingEnabled = c.imageSmoothingEnabled; pg.imageSmoothingQuality = c.imageSmoothingQuality;
+    const Bp = new DOMMatrix([B.a, B.b, B.c, B.d, B.e - ox, B.f - oy]), st = { B: Bp, half: 0 };
+    pg.setTransform(Bp);
+    for (let i = 0; i < gl.length; i++) {
+      const q = gl[i];
+      if (!(q.sy && q.cw)) continue;
+      let j = i + 1;
+      while (j < gl.length && gl[j].cw && gl[j].gi === q.gi && gl[j].ch === q.ch) j++;
+      textWarpRun(c, l, how, gl, i, j, st, pg);
+      i = j - 1;
+    }
+    WARP_KEPT.delete(id);
+    e = { key, base, B: DOMMatrix.fromMatrix(B), page, ox, oy, w, h, e: B.e, f: B.f };
+    WARP_KEPT.set(id, e);
+    while (WARP_KEPT.size > WARP_KEEP) WARP_KEPT.delete(WARP_KEPT.keys().next().value);
+  } else { WARP_KEPT.delete(id); WARP_KEPT.set(id, e); }      // (the latest last: the oldest is given up first)
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(e.page, 0, 0, e.w, e.h, e.ox + Math.round(B.e - e.e), e.oy + Math.round(B.f - e.f), e.w, e.h);
+  c.restore();
+  return true;
 }
 const ctxShadowed = c => (c.shadowBlur > 0 || c.shadowOffsetX || c.shadowOffsetY) && !/^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(c.shadowColor);
 function textPaint(c, l, how) {
@@ -1001,12 +1097,14 @@ function textPaint(c, l, how) {
     if (!warpPage) warpPage = document.createElement('canvas');
     if (warpPage.width !== cv.width || warpPage.height !== cv.height) { warpPage.width = cv.width; warpPage.height = cv.height; }
     const pc = warpPage.getContext('2d');
+    warpPageScreen = c === ctx;
     pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, cv.width, cv.height); pc.setTransform(c.getTransform());
     textPaint(pc, l, (t, x, y) => { const keep = [c.fillText, c.strokeText], own = ['fillText', 'strokeText'].map(k => Object.prototype.hasOwnProperty.call(c, k));
       c.fillText = (s, a, b) => { pc.fillStyle = c.fillStyle; pc.fillText(s, a, b); };
       c.strokeText = (s, a, b) => { pc.strokeStyle = c.strokeStyle; pc.lineWidth = c.lineWidth; pc.lineJoin = c.lineJoin; pc.strokeText(s, a, b); };
       const lw = c.lineWidth; c.lineWidth = pc.lineWidth;
       try { how(t, x, y); } finally { if (own[0]) c.fillText = keep[0]; else delete c.fillText; if (own[1]) c.strokeText = keep[1]; else delete c.strokeText; pc.lineWidth = c.lineWidth; c.lineWidth = lw; } });
+    warpPageScreen = false;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(warpPage, 0, 0); c.restore();
     return;
   }
@@ -1022,12 +1120,14 @@ function textPaint(c, l, how) {
     // (k: a spiral's shrinking, scatter's sizes; sx: a stretched line). mid: drawn about its middle, else on its baseline.
     let fontNow = '';
     const gl = lay.glyphs, st = { B: c.getTransform(), half: 0 };
+    // the warped letters all at once from their kept page (textWarpKept), else one by one below
+    const kept = gl.some(q => q.sy && q.cw) && textWarpKept(c, l, how, lay, st.B, warpHowSig(c, how, px));
     for (let i = 0; i < gl.length; i++) {
       const q = gl[i];
       if (q.sy && q.cw) {               // a warped letter's strips: drawn together (textWarpRun)
         let j = i + 1;
         while (j < gl.length && gl[j].cw && gl[j].gi === q.gi && gl[j].ch === q.ch) j++;
-        textWarpRun(c, l, how, gl, i, j, st);
+        if (!kept) textWarpRun(c, l, how, gl, i, j, st);
         i = j - 1;
         continue;
       }

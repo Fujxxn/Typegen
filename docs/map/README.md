@@ -104,7 +104,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `heavyfont.js` | 179 | [heavyfont.md](heavyfont.md) | Typegen: fonts with enormous glyphs (traced textures, sigil letters: ten thousand points a letter and more). The browser takes seconds to m… |
 | `fontfeat.js` | 117 | [fontfeat.md](fontfeat.md) | Typegen: OpenType features of a font file. A canvas has no font-feature-settings, so a feature that is off by default (discretionary ligatu… |
 | `app-fonts.js` | 238 | [app-fonts.md](app-fonts.md) | Typegen app: installed fonts. Every font on the computer, for text layers: the list, each face loaded from its own file when it is first wa… |
-| `app-text.js` | 1656 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
+| `app-text.js` | 1756 | [app-text.md](app-text.md) | Typegen app: text layers on the design canvas. The Text tool (T) places a text layer where you click and edits it in place; a double-click … |
 | `app-colours.js` | 261 | [app-colours.md](app-colours.md) | Typegen app: the Colours window of design mode. A colour area (saturation across, brightness up), a hue strip, a hex field and H S B / R G … |
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 487 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
@@ -128,7 +128,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
 | `app-layermods.js` | 844 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
-| `app-asciimarks.js` | 309 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
+| `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 229 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 383 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 191 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
@@ -768,13 +768,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-text.js
 
-- 10–1656  text layers  _(1647 lines)_
-  - 915–1071  warped letters: drawn once, laid down in slices  _(157 lines)_
-  - 1072–1190  the background: a panel behind the text  _(119 lines)_
-  - 1191–1269  typing on the canvas  _(79 lines)_
-  - 1270–1453  the caret: where each place between the letters is drawn  _(184 lines)_
-  - 1454–1493  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
-  - 1494–1656  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
+- 10–1756  text layers  _(1747 lines)_
+  - 915–996  warped letters: drawn once, laid down in slices  _(82 lines)_
+  - 997–1171  warped letters kept  _(175 lines)_
+  - 1172–1290  the background: a panel behind the text  _(119 lines)_
+  - 1291–1369  typing on the canvas  _(79 lines)_
+  - 1370–1553  the caret: where each place between the letters is drawn  _(184 lines)_
+  - 1554–1593  the options bar while the Text tool is in hand or a text layer is selected  _(40 lines)_
+  - 1594–1756  the Dynamic Text bar: its settings beside the selected text, on the canvas  _(163 lines)_
 
 ### app-colours.js
 
@@ -987,11 +988,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-asciimarks.js
 
 - 14–52  the marks  _(39 lines)_
-- 53–78  settings  _(26 lines)_
-- 79–135  tone per cell  _(57 lines)_
-- 136–227  the pass  _(92 lines)_
-- 228–299  the card  _(72 lines)_
-- 300–309  wired into the ASCII modifier  _(10 lines)_
+- 53–85  settings  _(33 lines)_
+- 86–142  tone per cell  _(57 lines)_
+- 143–270  the pass  _(128 lines)_
+- 271–353  the card  _(83 lines)_
+- 354–364  wired into the ASCII modifier  _(11 lines)_
 
 ### app-stack-thumbs.js
 
