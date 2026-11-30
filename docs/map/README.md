@@ -73,8 +73,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `printmeta.js` | 98 | [printmeta.md](printmeta.md) | TGPrintMeta: print sizes and the resolution a picture file says it was made at. A PNG says it in a pHYs chunk (pixels per metre), a JPEG in… |
 | `pdfwrite.js` | 360 | [pdfwrite.md](pdfwrite.md) | TGPdf: PDF files for print, written from the SVG the app already exports (app-svg.js), so one walk of the layers serves both. Vector paths … |
 | `icc.js` | 240 | [icc.md](icc.md) | TGIcc: colour management for print. Reads ICC profiles (v2 / v4: lut8 'mft1', lut16 'mft2', lutAtoB 'mAB ', lutBtoA 'mBA ', matrix + curves… |
-| `vectext.js` | 368 | [vectext.md](vectext.md) | TGVecText: canvas text as vector outlines, for print (PDF export draws text this way: app-pdf.js). The app's own text drawing is recorded, … |
-| `svgimport.js` | 173 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
+| `vectext.js` | 371 | [vectext.md](vectext.md) | TGVecText: canvas text as vector outlines, for print (PDF export draws text this way: app-pdf.js). The app's own text drawing is recorded, … |
+| `svgimport.js` | 212 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1068 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -114,7 +114,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-svg.js` | 266 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 208 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
-| `app-import.js` | 149 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
+| `app-import.js` | 229 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
 | `app-retouch.js` | 823 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 206 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
@@ -533,7 +533,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### vectext.js
 
   - 55–236  variable TrueType fonts (glyf + gvar): a glyph's outline and advance at a place on the axes, as the browser  _(182 lines)_
-  - 237–368  substitutions (GSUB) the browser makes by default: ccmp, locl, rlig, rclt, calt, and while letters are not  _(132 lines)_
+  - 237–371  substitutions (GSUB) the browser makes by default: ccmp, locl, rlig, rclt, calt, and while letters are not  _(135 lines)_
 
 ### app-kinds.js
 
@@ -867,8 +867,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-import.js
 
-- 16–149  SVG and PDF in  _(134 lines)_
-  - 81–149  PDF: pdf.js, loaded on the first PDF  _(69 lines)_
+- 20–229  SVG and PDF in  _(210 lines)_
+  - 71–138  text in an SVG: outlines from the installed font  _(68 lines)_
+  - 139–157  paste: a vector copy before its bitmap  _(19 lines)_
+  - 158–229  PDF: pdf.js, loaded on the first PDF  _(72 lines)_
 
 ### app-retouch.js
 

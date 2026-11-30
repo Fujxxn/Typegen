@@ -405,6 +405,13 @@ class Icc(unittest.TestCase):
         self.assertEqual([(x['file'], x['space']) for x in got], [('card.icc', 'CMYK')])
 
 
+class Clipboard(unittest.TestCase):
+    def test_reads_without_error_and_only_svg(self):
+        # (read-only: whatever is on the clipboard now; an SVG or None, never other content)
+        got = au.clipboard_svg()
+        self.assertTrue(got is None or '<svg' in got[:4096])
+
+
 class Forks(unittest.TestCase):
     """Task 12: `autoupdate.py --fork <lockKey>` / `--diff <lockKey>`, run as the real CLI on a temp copy of the app."""
     KEY = 'cybersigil|spire'

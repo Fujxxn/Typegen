@@ -4,7 +4,9 @@
    style="", and <style> rules by class, id and element (as Illustrator, Figma and Inkscape write them); fill, stroke,
    stroke-width / -linecap / -linejoin / -miterlimit / -dasharray, fill-rule, opacity, fill-opacity, stroke-opacity,
    display, visibility; <use> of a shape or group in the same file.
-   What it cannot hold as vector layers (gradient or pattern paint, text, embedded pictures, masks, filters, clip paths)
+   Text (text, tspan: font family / PostScript name, size, weight, style, letter and word spacing, anchor, fill) comes
+   back as { kind: 'text', runs, m }: the app turns it into outlines from the installed font (app-import.js).
+   What it cannot hold as vector layers (gradient or pattern paint, text on a path, embedded pictures, masks, filters, clip paths)
    is listed in `unsupported`: the app then places the file as a picture instead.
    read(text) → { view: [x, y, w, h], shapes: [{ subs: [{ closed, pts: [[ix, iy, x, y, ox, oy], …] }], rule, fill, stroke,
    opacity, name }], unsupported: [reasons] }. Points are in the SVG's own units with every transform applied.
@@ -39,7 +41,8 @@
     return rules;
   }
   const props_ = s => Object.fromEntries(String(s || '').split(';').map(p => { const i = p.indexOf(':'); return i < 0 ? null : [p.slice(0, i).trim(), p.slice(i + 1).trim().replace(/\s*!important$/, '')]; }).filter(p => p && p[0]));
-  const INHERIT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'fill-rule', 'fill-opacity', 'stroke-opacity', 'visibility', 'color'];
+  const INHERIT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'fill-rule', 'fill-opacity', 'stroke-opacity', 'visibility', 'color',
+    'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'word-spacing', 'text-anchor'];
   const num = (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
   // pathOps' PDF operators → sub-paths of cubic points, transformed
   function subsOf(ops, m) {
@@ -148,7 +151,8 @@
         if (ref.tag === 'symbol') { for (const k of ref.kids || []) walk(k, um, c, o, depth + 1); } else walk(ref, um, c, o, depth + 1);
         return;
       }
-      if (t === 'text' || t === 'tspan' || t === 'textPath') { unsupported.add('text'); return; }
+      if (t === 'text') { textShape(el, mm, c, o); return; }
+      if (t === 'tspan' || t === 'textPath') { unsupported.add('text on a path'); return; }
       if (t === 'image') { unsupported.add('embedded pictures'); return; }
       const d = shapeD(el);
       if (!d || c.visibility === 'hidden' || c.visibility === 'collapse') return;
@@ -164,10 +168,45 @@
           dash: String(c['stroke-dasharray'] || '').split(/[\s,]+/).map(Number).filter(v => v > 0).map(v => v * scale), opacity: num(c['stroke-opacity'], 1) } : null,
         name: el.attrs.id || el.attrs['inkscape:label'] || ({ path: 'Path', rect: 'Rectangle', circle: 'Circle', ellipse: 'Ellipse', line: 'Line', polyline: 'Polyline', polygon: 'Polygon' })[t] || 'Shape' });
     };
+    // a text element as runs of letters, each with its place (x / y where the file gives them, else after the last) and style
+    function textShape(el, m, c0, o) {
+      const runs = [];
+      let pending = { x: el.attrs.x, y: el.attrs.y, dx: el.attrs.dx, dy: el.attrs.dy };
+      const first = v => (v == null ? null : num(String(v).trim().split(/[\s,]+/)[0], null));
+      const go = (node, c) => {
+        for (const k of node.kids || []) {
+          if (k.tag === '#text') {
+            const t = k.text.replace(/\s+/g, ' ');
+            if (!t.trim() && !runs.length) continue;
+            const size = num(c['font-size'], 16), ls = c['letter-spacing'], wsp = c['word-spacing'];
+            const len = v => (v == null || v === 'normal' ? 0 : /em$/.test(v) ? num(v) * size : num(v));
+            const fill = c.fill === undefined ? '#000000' : c.fill;
+            if (fill && /^url\(/.test(fill)) unsupported.add('gradients or patterns');
+            if (c.stroke && c.stroke !== 'none') unsupported.add('outlined text');
+            runs.push({ t, x: first(pending.x), y: first(pending.y), dx: first(pending.dx) || 0, dy: first(pending.dy) || 0,
+              families: String(c['font-family'] || 'sans-serif').split(',').map(f => f.trim().replace(/^["']|["']$/g, '')).filter(Boolean),
+              size, weight: /^\d+$/.test(c['font-weight'] || '') ? +c['font-weight'] : c['font-weight'] === 'bold' ? 700 : 400, italic: /italic|oblique/.test(c['font-style'] || ''),
+              ls: len(ls), ws: len(wsp), anchor: c['text-anchor'] || 'start', fill: fill === 'none' ? null : fill === 'currentColor' ? (c.color || '#000000') : fill, fillOpacity: num(c['fill-opacity'], 1) });
+            pending = {};
+          } else if (k.tag === 'tspan') {
+            const st = styleOf(k), c2 = { ...c };
+            for (const key of INHERIT) if (st[key] != null && st[key] !== 'inherit') c2[key] = st[key];
+            if (st.display === 'none') continue;
+            pending = { x: k.attrs.x ?? pending.x, y: k.attrs.y ?? pending.y, dx: k.attrs.dx ?? pending.dx, dy: k.attrs.dy ?? pending.dy };
+            if (k.attrs.rotate) unsupported.add('rotated letters');
+            go(k, c2);
+          } else if (k.tag === 'textPath') unsupported.add('text on a path');
+        }
+      };
+      go(el, c0);
+      if (runs.length && c0.visibility !== 'hidden') shapes.push({ kind: 'text', runs, m, opacity: o, name: runs.map(q => q.t).join('').trim().slice(0, 40) || 'Text' });
+    }
     walk(svg, viewMatrix(vb, svg.attrs.preserveAspectRatio, 0, 0, W, H), {}, 1, 0);
     return { view: [0, 0, W, H], shapes, unsupported: [...unsupported] };
   }
 
-  root.TGSvgIn = { read, transform, css };
+  // path data (already placed) → sub-paths of cubic points, as shapes have them
+  const pathSubs = (d, m = ID) => subsOf(P.pathOps(d), m);
+  root.TGSvgIn = { read, transform, css, pathSubs };
   if (typeof module === 'object' && module.exports) module.exports = root.TGSvgIn;
 })(typeof window !== 'undefined' ? window : globalThis);

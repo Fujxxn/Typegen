@@ -14,6 +14,7 @@ Brush locks (locks.js) also use this watcher as a disk mirror, so a locked brush
         GET  /ping    -> "ok"                       GET /have -> {"engines": [ids], "data": [ids]} already on disk
         GET  /fonts, /fontfile                      -> the installed fonts and their bytes (see "installed fonts" below)
         GET  /icc, /iccfile?id=<n>                  -> the installed colour profiles (Adobe's, the system's) and their bytes
+        GET  /clipboard                             -> {"svg": text | null}: the vector copy on the system clipboard
         POST /locks   {locks, forksApplied}       -> engines/locks.json (the cleaned lock table, as the app draws it: no
                                                        forks applied) and engines/forks-applied.json (forksApplied, if sent)
         POST /engine  {id, src, helpersSrc, dataId, json} -> engines/<id>.js and/or engines/<dataId>.data.js, only if missing
@@ -700,6 +701,58 @@ def icc_list():
 ICC = {'list': []}
 
 
+# ---------------- the clipboard's vector copy: what Illustrator, Inkscape and others put there beside a bitmap ----------------
+# Browsers hand a page only text and pictures from the clipboard, so a copy from Illustrator pastes as its bitmap. The
+# SVG it also leaves (Windows clipboard format "Scalable Vector Graphics"; others write "image/svg+xml") is read here.
+# Windows only (elsewhere: None). Read-only: the clipboard is opened, read and closed.
+CLIP_SVG = ('image/svg+xml', 'Scalable Vector Graphics', 'image/x-inkscape-svg')
+CLIP_MAX = 32 * 1024 * 1024
+
+
+def clipboard_svg():
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    u.OpenClipboard.argtypes = [wintypes.HWND]
+    u.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]; u.RegisterClipboardFormatW.restype = wintypes.UINT
+    u.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
+    u.GetClipboardData.argtypes = [wintypes.UINT]; u.GetClipboardData.restype = ctypes.c_void_p
+    k.GlobalLock.argtypes = [ctypes.c_void_p]; k.GlobalLock.restype = ctypes.c_void_p
+    k.GlobalUnlock.argtypes = [ctypes.c_void_p]; k.GlobalSize.argtypes = [ctypes.c_void_p]; k.GlobalSize.restype = ctypes.c_size_t
+    fmts = [u.RegisterClipboardFormatW(n) for n in CLIP_SVG]
+    if not any(f and u.IsClipboardFormatAvailable(f) for f in fmts):
+        return None
+    for _ in range(20):                 # (another program may hold it a moment)
+        if u.OpenClipboard(None):
+            break
+        time.sleep(0.02)
+    else:
+        return None
+    try:
+        for f in fmts:
+            h = f and u.GetClipboardData(f)
+            if not h:
+                continue
+            size = k.GlobalSize(h)
+            if not size or size > CLIP_MAX:
+                continue
+            p = k.GlobalLock(h)
+            if not p:
+                continue
+            try:
+                data = ctypes.string_at(p, size)
+            finally:
+                k.GlobalUnlock(h)
+            text = data.split(b'\x00', 1)[0].decode('utf-8', 'replace').strip()
+            if '<svg' in text[:4096]:
+                return text
+        return None
+    finally:
+        u.CloseClipboard()
+
+
 def make_handler(root, port_of, token):
     class Handler(BaseHTTPRequestHandler):
         server_version = 'TypegenDisk'
@@ -768,6 +821,12 @@ def make_handler(root, port_of, token):
                 if self._authed():
                     rev, fonts = FONTS.get()
                     self._json(200, {'rev': rev} if self._query().get('rev') == str(rev) else {'rev': rev, 'fonts': fonts})
+            elif path == '/clipboard':
+                if self._authed():
+                    try:
+                        self._json(200, {'svg': clipboard_svg()})
+                    except OSError:
+                        self._json(200, {'svg': None})
             elif path == '/icc':
                 if self._authed():
                     ICC['list'] = icc_list()

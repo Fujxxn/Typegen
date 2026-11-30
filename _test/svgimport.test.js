@@ -43,7 +43,7 @@ test('use of a symbol, display none, a hidden shape, fill none with a stroke', (
 
 test('what cannot be vector layers is listed', () => {
   const r = S.read('<svg viewBox="0 0 10 10"><linearGradient id="g"/><rect width="5" height="5" fill="url(#g)"/><text>Hi</text><image href="x.png"/><g filter="url(#f)"><rect width="1" height="1"/></g></svg>');
-  assert.deepStrictEqual(r.unsupported.sort(), ['embedded pictures', 'filters', 'gradients or patterns', 'text']);
+  assert.deepStrictEqual(r.unsupported.sort(), ['embedded pictures', 'filters', 'gradients or patterns']);
 });
 
 test('pdf.js style svg: prefixed tags', () => {
@@ -52,3 +52,14 @@ test('pdf.js style svg: prefixed tags', () => {
 });
 
 test('not an SVG', () => { assert.throws(() => S.read('<html></html>'), /not an SVG/); });
+
+test('text as runs: classes from Illustrator, tspans with their places, letter spacing in em, the transform of the text', () => {
+  const r = S.read(`<svg viewBox="0 0 200 80"><style>.t{fill:#010101;font-family:Brand-Bold, Brand;font-size:50px;font-weight:700}.k{letter-spacing:-.04em}</style>
+    <text class="t" transform="translate(0 58) scale(1.25 1)"><tspan class="k" x="0" y="0">s</tspan><tspan x="32" y="0">as</tspan></text></svg>`);
+  assert.deepStrictEqual(r.unsupported, []);
+  const t = r.shapes[0];
+  assert.strictEqual(t.kind, 'text');
+  assert.deepStrictEqual(t.m, [1.25, 0, 0, 1, 0, 58]);
+  assert.deepStrictEqual(t.runs.map(q => [q.t, q.x, q.y, q.families.join('|'), q.size, q.weight, q.ls, q.fill]), [['s', 0, 0, 'Brand-Bold|Brand', 50, 700, -2, '#010101'], ['as', 32, 0, 'Brand-Bold|Brand', 50, 700, 0, '#010101']]);
+  assert.deepStrictEqual(S.read('<svg viewBox="0 0 9 9"><text><textPath href="#p">x</textPath></text></svg>').unsupported, ['text on a path']);
+});

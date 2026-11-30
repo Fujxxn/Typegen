@@ -8,7 +8,11 @@
    PDF_IN_DPI instead. Pages side by side.
    Size: true size where it lands on a print artboard (an SVG pixel is 1/96 in, a PDF point 1/72 in, at the board's dpi,
    app-boards.js b.print); else as a picture is placed (a pixel a pixel at 100 %, shrunk to fit 70 % of the view).
-   Wraps addMediaFiles (app-media.js), so drops, File › Place and pasting all take these files.
+   Text in an SVG becomes outlines from the installed font (impTexts: by PostScript or family name, letters placed as the
+   browser places them, vectext.js); a font not installed: the file as a picture, the toast says which font.
+   Paste: Illustrator's copy carries an SVG beside its bitmap that browsers never hand a page; the watcher reads it
+   (autoupdate.py GET /clipboard) and Ctrl V places that instead of the bitmap (impClipSvg; SVG code pasted as text too).
+   Wraps addMediaFiles (app-media.js), so drops, File › Place and pasting all take these files, and pasteFiles.
    Shares one scope with the other app files (see app.js). Check: node _test/regress/ui.js import-vector
 */
 'use strict';
@@ -42,7 +46,7 @@ function impShapes(r, name, at, perInch) {
   const made = [];
   for (const sh of r.shapes) {
     // (one shape's sub-paths are one part, `same`: counters such as an O's hole cut through, as in the file)
-    const u = TGVec.fromUnits(sh.subs.map((sub, i) => ({ op: 'add', closed: sub.closed, ...(i ? { same: true } : {}), pts: sub.pts.map(P) })));
+    const u = TGVec.fromUnits(sh.subs.map((sub, i) => ({ op: 'add', closed: sub.closed, ...(i && !sub.part ? { same: true } : {}), pts: sub.pts.map(P) })));      // (part: a glyph of a text, a part of its own)
     if (!u) continue;
     const f = sh.fill && impColor(sh.fill), l = { id: layerId('V'), kind: 'vec', name: String(sh.name).slice(0, 40), visible: true, locked: false, opacity: +(sh.opacity * (f ? f.a * sh.fillOpacity : 1)).toFixed(4), ...u.box, vec: u.v, color: f ? f.hex : '#000000' };
     if (!f) l.paint = { kind: 'none' };
@@ -64,17 +68,90 @@ function impShapes(r, name, at, perInch) {
   moveToolFor(); renderLayers(); draw(); scheduleSave();
   return { g, n: made.length };
 }
-async function importSvgFile(f, at) {
+/* ----- text in an SVG: outlines from the installed font ----- */
+// a run's face: by PostScript name (Illustrator writes "Montserrat-Bold, Montserrat"), else by family; null: not installed
+function impFace(q) {
+  const fams = (typeof sysFonts === 'object' && sysFonts.fams) || new Map(), gen = TGVecText.GENERIC[/Mac/i.test(navigator.platform) ? 'mac' : 'win'];
+  for (const name of q.families) {
+    if (typeof vtExtra !== 'undefined' && vtExtra.has(name)) return { css: name, extra: vtExtra.get(name) };      // (a font given directly: the UI scenes)
+    for (const faces of fams.values()) { const e = faces.find(f => f.p === name); if (e) return e; }
+    const n2 = gen[name] || name;
+    if (fams.has(n2)) return sysFaceOf('sys:' + n2, null, q.weight, q.italic);
+  }
+  return null;
+}
+const impMeasure = document.createElement('canvas').getContext('2d');
+// every text shape of r becomes path shapes (one per run of one colour), letters as the browser places them in that font.
+// → '' when done, else why not (a font not installed, letters it lacks)
+async function impTexts(r) {
+  if (!r.shapes.some(sh => sh.kind === 'text')) return '';
+  if (typeof sysFonts === 'object' && sysFonts.src === '' && typeof pollFonts === 'function') { sysFonts.wait = 0; await pollFonts(true); }      // (the font list, if not read yet)
+  const out = [];
+  for (const sh of r.shapes) {
+    if (sh.kind !== 'text') { out.push(sh); continue; }
+    let pen = 0, penY = 0, cur = null;
+    for (const q of sh.runs) {
+      const e = impFace(q);
+      if (!e) return `the font ${q.families[0]}, not installed here`;
+      if (!e.extra) await loadSysFace(e);
+      const face = e.extra ? { font: e.extra } : await vtFace(e);
+      if (!face) return `the font ${q.families[0]}, unreadable`;
+      if (q.x != null) pen = q.x;
+      if (q.y != null) penY = q.y;
+      pen += q.dx; penY += q.dy;
+      const g = impMeasure;
+      g.font = `${q.italic && !e.i ? 'italic ' : ''}${e.v ? q.weight : 'normal'} ${q.size}px "${e.css}"`;
+      g.letterSpacing = q.ls + 'px'; g.wordSpacing = q.ws + 'px'; g.fontKerning = 'normal';
+      const pos = [], one = new Map();
+      let pre = '';
+      for (const ch of Array.from(q.t)) { pre += ch; if (!one.has(ch)) one.set(ch, g.measureText(ch).width); pos.push(g.measureText(pre).width - one.get(ch)); }
+      const w = g.measureText(q.t).width, x0 = q.anchor === 'middle' ? pen - w / 2 : q.anchor === 'end' ? pen - w : pen;
+      const rp = TGVecText.runPath(face.font, { t: q.t, x: x0, y: penY, m: sh.m, px: q.size, pos, ls: q.ls, ws: q.ws, alpha: 0, vary: face.v ? { v: face.v, c: face.v.norm({ wght: q.weight }) } : null });
+      if (rp.missing) return `${rp.missing} letter${rp.missing > 1 ? 's' : ''} not in ${q.families[0]}`;
+      pen += w;
+      if (!q.fill) continue;
+      if (!cur || cur.fill !== q.fill || cur.fillOpacity !== q.fillOpacity) { cur = { subs: [], rule: 'nonzero', fill: q.fill, fillOpacity: q.fillOpacity, opacity: sh.opacity, stroke: null, name: sh.name }; out.push(cur); }
+      for (const d of rp.ds) TGSvgIn.pathSubs(d).forEach((sub, k) => { if (!k) sub.part = true; cur.subs.push(sub); });
+    }
+  }
+  r.shapes = out.filter(sh => sh.subs && sh.subs.length);
+  return '';
+}
+
+// SVG markup (a file's or the clipboard's) placed: vector layers, else a picture with the reason. name: for the group
+async function importSvgText(text, name, at) {
   let r = null, why = '';
-  try { r = TGSvgIn.read(await f.text()); } catch (e) { why = e.message; }
+  try { r = TGSvgIn.read(text); } catch (e) { why = e.message; }
   if (r && r.unsupported.length) why = r.unsupported.join(', ');
-  else if (r && r.shapes.length > SVG_MAX_SHAPES) why = r.shapes.length + ' parts';
-  else if (r && !r.shapes.length) why = 'nothing drawn in it';
-  const got = !why && impShapes(r, f.name.replace(/\.svgz?$/i, ''), at, 96);
-  if (got) { toast(`Placed ${f.name} as ${got.n} vector shape${got.n > 1 ? 's' : ''} in a group (its parts are in Layers)`, 4000); return true; }
-  const ok = await impPicture([new File([f], f.name, { type: 'image/svg+xml' })], at);
-  if (ok) toast(`Placed ${f.name} as a picture${why ? ` (it has ${why}, which vector layers cannot hold)` : ''}`, 6000);
+  else if (r) why = await impTexts(r);
+  if (!why && r && r.shapes.length > SVG_MAX_SHAPES) why = r.shapes.length + ' parts';
+  else if (!why && r && !r.shapes.length) why = 'nothing drawn in it';
+  if (!designing()) { setMode('design'); at = null; }
+  at = at || [(cw / 2 - view.x) / view.z, (chh / 2 - view.y) / view.z];
+  const got = !why && impShapes(r, name, at, 96);
+  if (got) { toast(`Placed ${name} as ${got.n} vector shape${got.n > 1 ? 's' : ''} in a group (its parts are in Layers)`, 4000); return true; }
+  const ok = await impPicture([new File([text], name + '.svg', { type: 'image/svg+xml' })], at);
+  if (ok) toast(`Placed ${name} as a picture${why ? ` (${/^the font/.test(why) ? 'it uses ' : 'it has '}${why}${/^the font/.test(why) ? '' : ', which vector layers cannot hold'})` : ''}`, 6000);
   return ok;
+}
+const importSvgFile = async (f, at) => importSvgText(await f.text(), f.name.replace(/\.svgz?$/i, ''), at);
+
+/* ----- paste: a vector copy before its bitmap ----- */
+// Illustrator (and Inkscape, Affinity…) put an SVG on the clipboard beside a bitmap, under a name browsers never pass on:
+// the watcher reads it (autoupdate.py GET /clipboard). SVG markup pasted as text (Figma's Copy as SVG) is taken as it is.
+let impPasteText = '';
+document.addEventListener('paste', e => { impPasteText = (e.clipboardData && e.clipboardData.getData('text/plain')) || ''; }, true);
+const looksSvg = t => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(t);
+async function impClipSvg() {
+  const t = impPasteText;
+  impPasteText = '';
+  if (looksSvg(t)) return t;
+  if (typeof FONT_BASE !== 'string' || !FONT_BASE) return null;
+  try {
+    const r = await Promise.race([fontFetch('/clipboard'), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 1200))]);
+    const j = r.ok ? await r.json() : null;
+    return j && typeof j.svg === 'string' && looksSvg(j.svg) ? j.svg : null;
+  } catch (e) { return null; }
 }
 const impPicture = (files, at) => impMediaFiles(files, at);
 
@@ -144,6 +221,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (rest.length) await impMediaFiles(rest, at);
     return true;
   };
+  // Ctrl V and Edit › Paste: the clipboard's vector copy first (app-media.js pasteFiles gets the pictures)
+  const pf = pasteFiles;
+  pasteFiles = async function (files) { const svg = await impClipSvg(); if (svg) return importSvgText(svg, 'Pasted', null); return pf.apply(this, arguments); };
   const inp = $('#mediaIn');
   if (inp && !/\.pdf/.test(inp.accept)) inp.accept += ',.pdf,application/pdf';
 });

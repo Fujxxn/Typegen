@@ -3321,6 +3321,49 @@
         need(pl[0].color === '#ff0000' && pl[1].stroke && pl[1].stroke.color === '#0000ff', 'PDF colours: ' + pl.map(l => l.color + '/' + (l.stroke && l.stroke.color)));
       }
       res.ok = true;
+    } else if (scene === 'paste-vector') {
+      // Ctrl V with a vector copy on the clipboard (app-import.js impClipSvg): SVG code beside the bitmap is placed as vector
+      // layers, its text as outlines from the font (one made here, given directly); a plain bitmap paste is still a picture.
+      // (The watcher's /clipboard, Illustrator's own format, is read the same way; not exercised here: it would need the
+      // real clipboard.)
+      const need = (ok, msg) => { if (!ok) throw new Error('paste-vector: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const P2 = pts => { const q = new opentype.Path(); pts.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.close(); return q; };
+      const gl = [new opentype.Glyph({ name: '.notdef', advanceWidth: 600, path: new opentype.Path() }), new opentype.Glyph({ name: 'space', unicode: 32, advanceWidth: 300, path: new opentype.Path() })];
+      'ABC'.split('').forEach((ch, i) => gl.push(new opentype.Glyph({ name: ch, unicode: ch.charCodeAt(0), advanceWidth: 600 + 50 * i, path: P2([[40, 0], [520 + 50 * i, 0], [280, 700]]) })));
+      const bytes = new opentype.Font({ familyName: 'VTP', styleName: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, glyphs: gl }).toArrayBuffer();
+      const ff = new FontFace('VTP', bytes); await ff.load(); document.fonts.add(ff);
+      vtExtra.set('VTP', opentype.parse(bytes));
+      const png = await new Promise(r2 => { const c = document.createElement('canvas'); c.width = 40; c.height = 20; c.toBlob(r2, 'image/png'); });
+      const paste = async (text) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([png], 'image.png', { type: 'image/png' }));
+        if (text) dt.setData('text/plain', text);
+        $('#toast').textContent = '';
+        pasteArmed = performance.now();
+        document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        for (let i = 0; i < 60; i++) { await wait(50); if (/Placed/.test($('#toast').textContent)) break; }
+        await wait(100);
+        return $('#toast').textContent;
+      };
+      const svg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><style>.t{fill:#123456;font-family:VTP-Regular, VTP;font-size:30px}</style>'
+        + '<rect width="20" height="20" fill="#e8b04b"/><text class="t" transform="translate(30 30) scale(1.25 1)"><tspan x="0" y="0">AB</tspan><tspan x="40" y="0">C</tspan></text></svg>';
+      const m0 = T.design.layers.filter(l => l.kind === 'media').length;
+      res.vector = await paste(svg);
+      need(/Placed Pasted as 2 vector shapes/.test(res.vector), 'the vector copy was not placed: ' + res.vector);
+      const g = (T.design.groups || []).filter(x => x.name === 'Pasted').pop(), ls = T.design.layers.filter(l => l.group === g.id);
+      need(ls.length === 2 && ls[0].color === '#e8b04b' && ls[1].color === '#123456', 'layers: ' + ls.map(l => l.name + ' ' + l.color));
+      need(ls[1].vec.subs.length === 3 && ls[1].vec.subs.every(s2 => !s2.same), 'the text is not three letters, each its own part');
+      need(T.design.layers.filter(l => l.kind === 'media').length === m0, 'the bitmap was placed too');
+      // the letters where the font puts them: B starts at A's advance (30 px a em: 18 px), C at 40, all 1.25 wide
+      const xs = ls[1].vec.subs.map(s2 => Math.min(...s2.pts.map(q => ls[1].x + q[2] * ls[1].w)));
+      const unit = (ls[0].w) / 20;      // (units per SVG pixel, from the 20 px square)
+      const rel = xs.map(v => +((v - ls[0].x) / unit).toFixed(2));
+      res.letters = rel;
+      need(Math.abs(rel[0] - (30 + 1.2 * 1.25)) < 0.05 && Math.abs(rel[1] - (30 + (18 + 1.2) * 1.25)) < 0.05 && Math.abs(rel[2] - (30 + (40 + 1.2) * 1.25)) < 0.05, 'letter places: ' + rel);
+      res.bitmap = await paste('');
+      need(T.design.layers.filter(l => l.kind === 'media').length === m0 + 1, 'a plain bitmap paste did not place the picture: ' + res.bitmap);
+      res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
       // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour

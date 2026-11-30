@@ -334,7 +334,7 @@
   function placed(font, run, scale) {
     const [a, b, c, d, e, f] = run.m, T = (x, y) => [a * x + c * y + e, b * x + d * y + f], y = run.y + (run.alpha || 0);
     let out = '', missing = 0, w = 0;
-    const chars = Array.from(String(run.t)), shaped = gsubShape(font, run.t, !!run.ls), seen = new Map();
+    const ds = [], chars = Array.from(String(run.t)), shaped = gsubShape(font, run.t, !!run.ls), seen = new Map();
     for (const { g: gid, ci } of shaped) {
       const ch = chars[ci], n = seen.get(ci) || 0;
       seen.set(ci, n + 1);
@@ -344,19 +344,22 @@
       if (run.vary) {
         const vg = run.vary.v.glyph(gid, run.vary.c);
         if (!vg) { missing++; continue; }
-        out += ttPath(vg, x, y, scale, T);
+        const one = ttPath(vg, x, y, scale, T);
+        out += one; if (one) ds.push(one);
         w = Math.max(w, x - run.x + vg.adv * scale);
         continue;
       }
       const g = font.glyphs.get(gid), p = g.getPath(x, y, run.px);
+      let one = '';
       for (const cmd of p.commands) {
-        if (cmd.type === 'Z') { out += 'Z'; continue; }
+        if (cmd.type === 'Z') { one += 'Z'; continue; }
         const pts = cmd.type === 'C' ? [[cmd.x1, cmd.y1], [cmd.x2, cmd.y2], [cmd.x, cmd.y]] : cmd.type === 'Q' ? [[cmd.x1, cmd.y1], [cmd.x, cmd.y]] : [[cmd.x, cmd.y]];
-        out += cmd.type + pts.map(q => T(q[0], q[1]).map(N).join(' ')).join(' ');
+        one += cmd.type + pts.map(q => T(q[0], q[1]).map(N).join(' ')).join(' ');
       }
+      out += one; if (one) ds.push(one);
       w = Math.max(w, x - run.x + (g.advanceWidth || 0) * scale);
     }
-    return { d: out, w, glyphs: shaped.length, missing };
+    return { d: out, ds, w, glyphs: shaped.length, missing };
   }
 
   // the generic families as Chrome on Windows / macOS fills them in (the app tries these when a name is not installed)
