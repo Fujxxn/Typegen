@@ -1,0 +1,173 @@
+/* TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js).
+   What it reads: path (every command, arcs as curves: TGPdf.pathOps), rect (rounded too), circle, ellipse, line,
+   polyline, polygon; groups and nested svg with transform, viewBox and preserveAspectRatio; presentation attributes,
+   style="", and <style> rules by class, id and element (as Illustrator, Figma and Inkscape write them); fill, stroke,
+   stroke-width / -linecap / -linejoin / -miterlimit / -dasharray, fill-rule, opacity, fill-opacity, stroke-opacity,
+   display, visibility; <use> of a shape or group in the same file.
+   What it cannot hold as vector layers (gradient or pattern paint, text, embedded pictures, masks, filters, clip paths)
+   is listed in `unsupported`: the app then places the file as a picture instead.
+   read(text) → { view: [x, y, w, h], shapes: [{ subs: [{ closed, pts: [[ix, iy, x, y, ox, oy], …] }], rule, fill, stroke,
+   opacity, name }], unsupported: [reasons] }. Points are in the SVG's own units with every transform applied.
+   Needs TGPdf (pdfwrite.js) for XML and path data. No DOM. Test: node --test _test/svgimport.test.js */
+'use strict';
+(function (root) {
+  const P = root.TGPdf || (typeof require === 'function' ? require('./pdfwrite.js') : null);
+  const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const ID = [1, 0, 0, 1, 0, 0];
+  function transform(t) {
+    let m = ID;
+    for (const [, f, args] of String(t || '').matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+      const a = args.split(/[\s,]+/).filter(Boolean).map(Number), r = (a[0] || 0) * Math.PI / 180;
+      const op = f === 'matrix' ? a : f === 'translate' ? [1, 0, 0, 1, a[0] || 0, a[1] || 0] : f === 'scale' ? [a[0], 0, 0, a[1] ?? a[0], 0, 0]
+        : f === 'rotate' ? (a.length > 2 ? mul(mul([1, 0, 0, 1, a[1], a[2]], [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]), [1, 0, 0, 1, -a[1], -a[2]]) : [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0])
+        : f === 'skewX' ? [1, 0, Math.tan(r), 1, 0, 0] : f === 'skewY' ? [1, Math.tan(r), 0, 1, 0, 0] : null;
+      if (op && op.length === 6 && op.every(Number.isFinite)) m = mul(m, op);
+    }
+    return m;
+  }
+  // <style> text → [{ sel: [{ tag, cls: [], id }], props }]; only simple selectors (a tag, classes, an id), comma lists
+  function css(text) {
+    const rules = [];
+    for (const [, sels, body] of String(text).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}@]+)\{([^}]*)\}/g)) {
+      const props = props_(body);
+      for (const s of sels.split(',').map(x => x.trim()).filter(Boolean)) {
+        if (/[\s>+~:[\]]/.test(s)) continue;      // (descendants, pseudo classes, attributes: not read)
+        const m = /^([a-zA-Z][\w-]*)?((?:\.[\w-]+)*)(#[\w-]+)?((?:\.[\w-]+)*)$/.exec(s);
+        if (m) rules.push({ tag: m[1] || null, cls: (m[2] + m[4]).split('.').filter(Boolean), id: m[3] ? m[3].slice(1) : null, props, spec: (m[3] ? 100 : 0) + (m[2] + m[4]).split('.').filter(Boolean).length * 10 + (m[1] ? 1 : 0) });
+      }
+    }
+    return rules;
+  }
+  const props_ = s => Object.fromEntries(String(s || '').split(';').map(p => { const i = p.indexOf(':'); return i < 0 ? null : [p.slice(0, i).trim(), p.slice(i + 1).trim().replace(/\s*!important$/, '')]; }).filter(p => p && p[0]));
+  const INHERIT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'fill-rule', 'fill-opacity', 'stroke-opacity', 'visibility', 'color'];
+  const num = (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d; };
+  // pathOps' PDF operators → sub-paths of cubic points, transformed
+  function subsOf(ops, m) {
+    const T = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]], subs = [];
+    let cur = null;
+    for (const op of ops) {
+      const p = op.split(' '), k = p[p.length - 1], v = p.slice(0, -1).map(Number);
+      if (k === 'm') { cur = { closed: false, pts: [] }; subs.push(cur); const [x, y] = T(v[0], v[1]); cur.pts.push([x, y, x, y, x, y]); }
+      else if (!cur) continue;
+      else if (k === 'l') { const [x, y] = T(v[0], v[1]); cur.pts.push([x, y, x, y, x, y]); }
+      else if (k === 'c') { const a = T(v[0], v[1]), b = T(v[2], v[3]), [x, y] = T(v[4], v[5]), last = cur.pts[cur.pts.length - 1]; last[4] = a[0]; last[5] = a[1]; cur.pts.push([b[0], b[1], x, y, x, y]); }
+      else if (k === 'h') {
+        cur.closed = true;
+        const a = cur.pts[0], z = cur.pts[cur.pts.length - 1];
+        if (cur.pts.length > 1 && Math.abs(a[2] - z[2]) < 1e-9 && Math.abs(a[3] - z[3]) < 1e-9) { a[0] = z[0]; a[1] = z[1]; cur.pts.pop(); }      // (the last point back on the first: one point)
+        const s = { closed: false, pts: [[...a]] }; cur = s; s.pts[0][0] = s.pts[0][4] = a[2]; s.pts[0][1] = s.pts[0][5] = a[3]; subs.push(s);      // (drawing on after Z starts from the first point)
+      }
+    }
+    return subs.filter(s => s.pts.length > 1 || (s.closed && s.pts.length));
+  }
+  // a basic shape as path data
+  function shapeD(el) {
+    const a = k => num(el.attrs[k]);
+    switch (el.tag) {
+      case 'rect': {
+        const x = a('x'), y = a('y'), w = a('width'), h = a('height');
+        if (!(w > 0 && h > 0)) return '';
+        let rx = el.attrs.rx != null ? a('rx') : el.attrs.ry != null ? a('ry') : 0, ry = el.attrs.ry != null ? a('ry') : rx;
+        rx = Math.min(Math.max(rx, 0), w / 2); ry = Math.min(Math.max(ry, 0), h / 2);
+        if (!rx || !ry) return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+        return `M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`;
+      }
+      case 'circle': case 'ellipse': {
+        const cx = a('cx'), cy = a('cy'), rx = el.tag === 'circle' ? a('r') : a('rx'), ry = el.tag === 'circle' ? a('r') : a('ry');
+        return rx > 0 && ry > 0 ? `M${cx + rx} ${cy}A${rx} ${ry} 0 0 1 ${cx} ${cy + ry}A${rx} ${ry} 0 0 1 ${cx - rx} ${cy}A${rx} ${ry} 0 0 1 ${cx} ${cy - ry}A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}Z` : '';
+      }
+      case 'line': return `M${a('x1')} ${a('y1')}L${a('x2')} ${a('y2')}`;
+      case 'polyline': case 'polygon': {
+        const v = String(el.attrs.points || '').trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+        if (v.length < 4) return '';
+        let d = `M${v[0]} ${v[1]}`;
+        for (let i = 2; i + 1 < v.length; i += 2) d += `L${v[i]} ${v[i + 1]}`;
+        return el.tag === 'polygon' ? d + 'Z' : d;
+      }
+      case 'path': return el.attrs.d || '';
+    }
+    return '';
+  }
+  // viewBox + preserveAspectRatio → a matrix from the box's units to the viewport (x, y, w, h)
+  function viewMatrix(vb, par, x, y, w, h) {
+    if (!vb || !(vb[2] > 0 && vb[3] > 0)) return [1, 0, 0, 1, x, y];
+    let sx = w / vb[2], sy = h / vb[3];
+    const p = String(par || 'xMidYMid meet').trim().split(/\s+/);
+    if (p[0] !== 'none') {
+      const s = p[1] === 'slice' ? Math.max(sx, sy) : Math.min(sx, sy);
+      sx = sy = s;
+      const al = p[0] || 'xMidYMid', ax = /xMid/.test(al) ? 0.5 : /xMax/.test(al) ? 1 : 0, ay = /YMid/.test(al) ? 0.5 : /YMax/.test(al) ? 1 : 0;
+      x += (w - vb[2] * s) * ax; y += (h - vb[3] * s) * ay;
+    }
+    return [sx, 0, 0, sy, x - vb[0] * sx, y - vb[1] * sy];
+  }
+  const local = t => String(t).replace(/^[\w-]+:/, '');      // (svg:path, as pdf.js writes it, is a path)
+
+  function read(text) {
+    const doc = P.parseXml(String(text));
+    const fix = el => { if (el.tag && el.tag[0] !== '#') el.tag = local(el.tag); for (const k of el.kids || []) fix(k); };
+    fix(doc);
+    const svg = doc.kids.find(k => k.tag === 'svg');
+    if (!svg) throw new Error('not an SVG file');
+    const ids = new Map(), rules = [];
+    const walkAll = el => { if (el.attrs && el.attrs.id) ids.set(el.attrs.id, el); if (el.tag === 'style') rules.push(...css((el.kids || []).map(k => k.text || '').join(''))); for (const k of el.kids || []) walkAll(k); };
+    walkAll(svg);
+    // the outer size: viewBox, else width / height (in px; physical units are left to the app)
+    const vb = svg.attrs.viewBox ? svg.attrs.viewBox.split(/[\s,]+/).map(Number) : null;
+    const W = num(svg.attrs.width, vb ? vb[2] : 300), H = num(svg.attrs.height, vb ? vb[3] : 150);
+    const view = vb && vb[2] > 0 ? vb : [0, 0, W, H];
+    const shapes = [], unsupported = new Set();
+    const styleOf = el => {
+      const out = {};
+      const cls = String(el.attrs.class || '').split(/\s+/).filter(Boolean);
+      for (const r of rules.filter(r => (!r.tag || r.tag === el.tag) && r.cls.every(c => cls.includes(c)) && (!r.id || r.id === el.attrs.id) && (r.tag || r.cls.length || r.id)).sort((a, b) => a.spec - b.spec)) Object.assign(out, r.props);
+      for (const k of [...INHERIT, 'opacity', 'display', 'transform', 'clip-path', 'mask', 'filter']) if (el.attrs[k] != null && out[k] == null) out[k] = el.attrs[k];      // (presentation attributes are weaker than CSS)
+      Object.assign(out, props_(el.attrs.style));
+      return out;
+    };
+    const walk = (el, m, inh, op, depth) => {
+      if (depth > 40 || !el.tag || el.tag[0] === '#') return;
+      const t = el.tag;
+      if (/^(defs|title|desc|metadata|style|script|symbol|clipPath|mask|marker|pattern|linearGradient|radialGradient|filter|foreignObject|sodipodi:namedview|namedview)$/.test(t)) return;
+      const st = styleOf(el);
+      if (st.display === 'none') return;
+      const c = { ...inh };
+      for (const k of INHERIT) if (st[k] != null && st[k] !== 'inherit') c[k] = st[k];
+      for (const k of ['clip-path', 'mask', 'filter']) if (st[k] && st[k] !== 'none') unsupported.add(k === 'filter' ? 'filters' : k === 'mask' ? 'masks' : 'clip paths');
+      const o = op * (st.opacity != null ? num(st.opacity, 1) : 1);
+      let mm = el.attrs.transform || st.transform ? mul(m, transform(el.attrs.transform || st.transform)) : m;
+      if (t === 'svg' && depth > 0) {      // (an svg inside: its own viewport)
+        const v = el.attrs.viewBox ? el.attrs.viewBox.split(/[\s,]+/).map(Number) : null;
+        mm = mul(mm, viewMatrix(v, el.attrs.preserveAspectRatio, num(el.attrs.x), num(el.attrs.y), num(el.attrs.width, v ? v[2] : 0), num(el.attrs.height, v ? v[3] : 0)));
+      }
+      if (t === 'svg' || t === 'g' || t === 'a' || t === 'switch') { for (const k of el.kids || []) walk(k, mm, c, o, depth + 1); return; }
+      if (t === 'use') {
+        const ref = ids.get(String(el.attrs.href || el.attrs['xlink:href'] || '').replace(/^#/, ''));
+        if (!ref) return;
+        const um = mul(mm, [1, 0, 0, 1, num(el.attrs.x), num(el.attrs.y)]);
+        if (ref.tag === 'symbol') { for (const k of ref.kids || []) walk(k, um, c, o, depth + 1); } else walk(ref, um, c, o, depth + 1);
+        return;
+      }
+      if (t === 'text' || t === 'tspan' || t === 'textPath') { unsupported.add('text'); return; }
+      if (t === 'image') { unsupported.add('embedded pictures'); return; }
+      const d = shapeD(el);
+      if (!d || c.visibility === 'hidden' || c.visibility === 'collapse') return;
+      const fill = c.fill === undefined ? '#000000' : c.fill, stroke = c.stroke;
+      const paint = v => (v == null || v === 'none' || v === 'transparent' ? null : /^url\(/.test(v) ? (unsupported.add('gradients or patterns'), null) : v === 'currentColor' ? (c.color || '#000000') : v);
+      const f = t === 'line' ? null : paint(fill), s = paint(stroke), scale = Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2]));
+      const sw = num(c['stroke-width'], 1) * scale;
+      if (!f && !(s && sw > 0)) return;
+      const subs = subsOf(P.pathOps(d), mm);
+      if (!subs.length) return;
+      shapes.push({ subs, rule: c['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero', fill: f, fillOpacity: num(c['fill-opacity'], 1), opacity: o,
+        stroke: s && sw > 0 ? { color: s, w: sw, cap: c['stroke-linecap'] || 'butt', join: c['stroke-linejoin'] || 'miter', miter: num(c['stroke-miterlimit'], 4),
+          dash: String(c['stroke-dasharray'] || '').split(/[\s,]+/).map(Number).filter(v => v > 0).map(v => v * scale), opacity: num(c['stroke-opacity'], 1) } : null,
+        name: el.attrs.id || el.attrs['inkscape:label'] || ({ path: 'Path', rect: 'Rectangle', circle: 'Circle', ellipse: 'Ellipse', line: 'Line', polyline: 'Polyline', polygon: 'Polygon' })[t] || 'Shape' });
+    };
+    walk(svg, viewMatrix(vb, svg.attrs.preserveAspectRatio, 0, 0, W, H), {}, 1, 0);
+    return { view: [0, 0, W, H], shapes, unsupported: [...unsupported] };
+  }
+
+  root.TGSvgIn = { read, transform, css };
+  if (typeof module === 'object' && module.exports) module.exports = root.TGSvgIn;
+})(typeof window !== 'undefined' ? window : globalThis);

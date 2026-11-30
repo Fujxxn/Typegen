@@ -206,6 +206,12 @@
       } else if (el.tag === 'circle' || el.tag === 'ellipse') {
         const cx = +el.attrs.cx || 0, cy = +el.attrs.cy || 0, rx = +(el.attrs.r ?? el.attrs.rx) || 0, ry = +(el.attrs.r ?? el.attrs.ry) || 0;
         body = rx > 0 && ry > 0 ? shape(pathOps(`M${cx + rx} ${cy}A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}A${rx} ${ry} 0 1 1 ${cx + rx} ${cy}Z`), c) : '';
+      } else if (el.tag === 'line' || el.tag === 'polyline' || el.tag === 'polygon') {
+        const v = el.tag === 'line' ? ['x1', 'y1', 'x2', 'y2'].map(k => +el.attrs[k] || 0) : String(el.attrs.points || '').trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+        if (v.length < 4) return '';
+        let d = `M${v[0]} ${v[1]}`;
+        for (let i = 2; i + 1 < v.length; i += 2) d += `L${v[i]} ${v[i + 1]}`;
+        body = shape(pathOps(el.tag === 'polygon' ? d + 'Z' : d), el.tag === 'line' ? { ...c, fill: 'none' } : c);      // (a line has no inside)
       } else if (el.tag === 'image') {
         const href = el.attrs['xlink:href'] || el.attrs.href;
         if (!href) return '';

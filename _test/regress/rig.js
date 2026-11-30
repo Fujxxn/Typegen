@@ -3277,6 +3277,50 @@
       need(res.images === 3, 'pictures in the PDF: ' + res.images + ' (want 3: the layers that stay pictures)');
       need(pdfLast && pdfLast.vec.size === 2, 'pdfLast: ' + (pdfLast && pdfLast.vec.size));
       res.ok = true;
+    } else if (scene === 'import-vector') {
+      // SVG and PDF dropped (app-import.js, svgimport.js): an SVG with no file type (as Explorer gives it) and Illustrator's
+      // CSS classes comes in as a group of vector layers in the file's order, a counter cut through; one with a gradient as
+      // a picture; a PDF (written here) as vector layers through pdf.js (needs the network: noted, not failed, without it)
+      const need = (ok, msg) => { if (!ok) throw new Error('import-vector: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const drop = async (file, wait2 = 400) => { const dt = new DataTransfer(); dt.items.add(file); const r = $('#cv').getBoundingClientRect();
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); for (let i = 0; i < 40; i++) { await wait(wait2 / 4); if (/Placed|Can’t/.test($('#toast').textContent)) break; } return $('#toast').textContent; };
+      const ai = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><defs><style>.c1{fill:#1b2a4a}.c2{fill:#e8b04b}.c3{fill:none;stroke:#1b2a4a;stroke-width:3px}</style></defs>'
+        + '<circle class="c2" cx="30" cy="30" r="25"/><path class="c1" d="M20,20h20v20h-20Z M25,25v10h10v-10Z"/><polyline class="c3" points="60 50 80 10 100 50"/></svg>';
+      $('#toast').textContent = '';
+      res.svg = await drop(new File([ai], 'logo.svg', { type: '' }));
+      const g = (T.design.groups || []).find(x => x.name === 'logo');
+      need(g, 'no group for logo.svg: ' + res.svg);
+      const ls = T.design.layers.filter(l => l.group === g.id);
+      need(ls.map(l => l.kind + ':' + l.name).join() === 'vec:Circle,vec:Path,vec:Polyline', 'layers: ' + ls.map(l => l.kind + ':' + l.name));
+      need(ls[0].color === '#e8b04b' && ls[1].color === '#1b2a4a' && ls[2].paint && ls[2].paint.kind === 'none' && ls[2].stroke && ls[2].stroke.color === '#1b2a4a', 'colours from the CSS classes');
+      need(ls[1].vec.subs.length === 2 && ls[1].vec.subs[1].same, 'the counter is not one part with the square');
+      // the hole shows: the middle of the square is the circle's colour, its ring navy
+      const L = ls[1], k = 400 / L.w, c = document.createElement('canvas'); c.width = c.height = 420;
+      const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, -(L.x - 0.02) * k, -(L.y - 0.02) * k); paintLayer(x, L, true);
+      const a = (u, v) => x.getImageData(Math.round(8 + u * 400), Math.round(8 + v * 400), 1, 1).data[3];
+      need(a(0.1, 0.5) > 200 && a(0.5, 0.5) < 30, 'the square’s hole is filled: ' + [a(0.1, 0.5), a(0.5, 0.5)]);
+      $('#toast').textContent = '';
+      res.grad = await drop(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><rect width="80" height="40" fill="url(#g)"/></svg>'], 'grad.svg', { type: '' }), 2000);
+      const pic = T.design.layers.find(l => l.kind === 'media' && l.name === 'grad');
+      need(pic && /as a picture/.test(res.grad), 'the gradient SVG did not land as a picture: ' + res.grad);
+      for (let i = 0; i < 40 && MEDIA.get(pic.media.id)?.status !== 'ready'; i++) await wait(50);
+      need(MEDIA.get(pic.media.id)?.status === 'ready', 'the SVG picture did not decode (its file had no type)');
+      // a PDF (pdf.js from jsDelivr)
+      let lib = null;
+      try { lib = await pdfjs(); } catch (e) { res.pdf = 'pdf.js not reachable: ' + e.message; }
+      if (lib) {
+        const page = TGPdf.pageFromSvg('<svg viewBox="0 0 60 30"><rect width="20" height="20" fill="#ff0000"/><polyline points="30 25 40 5 50 25" fill="none" stroke="#0000ff" stroke-width="2"/></svg>', { ptPerUnit: 1, bleed: 0 });
+        page.images = [];
+        const bytes = await TGPdf.build({ pages: [page] }, pdfDeflate);
+        $('#toast').textContent = '';
+        res.pdf = await drop(new File([bytes], 'mark.pdf', { type: '' }), 4000);
+        const pg = (T.design.groups || []).find(x => x.name === 'mark');
+        need(pg && /2 vector shapes/.test(res.pdf), 'the PDF did not come in as vector shapes: ' + res.pdf);
+        const pl = T.design.layers.filter(l => l.group === pg.id);
+        need(pl[0].color === '#ff0000' && pl[1].stroke && pl[1].stroke.color === '#0000ff', 'PDF colours: ' + pl.map(l => l.color + '/' + (l.stroke && l.stroke.color)));
+      }
+      res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
       // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour

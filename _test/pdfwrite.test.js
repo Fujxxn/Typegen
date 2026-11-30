@@ -137,3 +137,9 @@ test('CMYK: colours through the converter, CMYK pictures, registration marks, th
   assert.match(text, /<< \/N 4 \/Filter \/FlateDecode/);
   assert.ok(!/\/DeviceRGB/.test(text), 'RGB left in a CMYK file');
 });
+
+test('svgToPage draws line, polyline and polygon', () => {
+  const pg = P.svgToPage('<svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="5" y2="5" stroke="#000"/><polyline points="0 0 5 5 10 0" fill="none" stroke="#000"/><polygon points="0 0 5 5 10 0" fill="#f00"/></svg>');
+  assert.strictEqual((pg.content.match(/\nS\n/g) || []).length, 2);
+  assert.match(pg.content, /1 0 0 rg\n0 0 m\n5 5 l\n10 0 l\nh\nf/);
+});

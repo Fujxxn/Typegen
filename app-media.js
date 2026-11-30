@@ -65,6 +65,8 @@ function mediaKindOf(file) {
 /* ----- decoding ----- */
 const ANIM_BYTES = 768 * 1024 * 1024;   // most decoded frames one animation keeps (RGBA bytes): a 20 s 1080p GIF at 30 fps would be 4.6 GiB
 async function decodeMedia(blob, kind, name) {
+  // (an SVG is drawn only when its blob says image/svg+xml: one dragged in from Explorer often comes with no type at all)
+  if (kind === 'image' && mimeOf(name, '') === 'image/svg+xml' && blob.type !== 'image/svg+xml') blob = new Blob([blob], { type: 'image/svg+xml' });
   const url = URL.createObjectURL(blob);
   if (kind === 'video') {
     const v = document.createElement('video');
@@ -294,7 +296,7 @@ window.addEventListener('drop', async e => {
     $('#fontIn').dispatchEvent(new Event('change'));
     return;
   }
-  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, HEIC, GIF, WebP, AVIF, DNG, TIFF, SVG…), videos (MOV, MP4, WebM…) or 3D models (OBJ, GLB, FBX)');
+  if (!await addMediaFiles(files, at)) toast('Drop pictures (PNG, JPEG, HEIC, GIF, WebP, AVIF, DNG, TIFF…), SVG or PDF (as vector shapes), videos (MOV, MP4, WebM…) or 3D models (OBJ, GLB, FBX)');
 });
 
 /* ----- project files ----- */
