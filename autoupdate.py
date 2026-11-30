@@ -3,6 +3,8 @@
 Started (hidden) by Typegen.bat. The open app reloads version.js every couple of seconds; when the number in it
 changes it saves your work and reloads itself, so changes to the app show up without closing the window.
 
+When this file itself changes (a new endpoint, a fix) the running copy starts the new one and stops: one copy runs at a
+time, so starting Typegen again would never replace it (respawn: only once the new file compiles).
 Only one copy runs at a time (a named mutex on Windows, a lock file elsewhere). It stops by itself after 12 hours, or when this
 folder's index.html is gone.
 
@@ -928,6 +930,38 @@ def start_endpoint(root=HERE):
     return srv
 
 
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return None
+
+
+def respawn(srv):
+    """This file changed: free the port and the lock, start the new copy (same interpreter, same arguments), and stop.
+    False (and nothing changed) while the file does not compile yet, as in the middle of an edit."""
+    me = os.path.abspath(__file__)
+    try:
+        with open(me, encoding='utf-8') as f:
+            compile(f.read(), me, 'exec')
+    except (SyntaxError, ValueError, OSError):
+        return False
+    import subprocess
+    if srv is not None:
+        srv.shutdown()
+        srv.server_close()
+    if os.name == 'nt':
+        import ctypes
+        ctypes.windll.kernel32.CloseHandle(_mutex)
+        flags = 0x00000008 | 0x00000200                  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no window, outlives this one
+    else:
+        _lock.close()
+        flags = 0
+    subprocess.Popen([sys.executable, me] + sys.argv[1:], cwd=HERE, close_fds=True, creationflags=flags,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
 def main():
     if os.name == 'nt':                                  # one copy at a time: a named Windows mutex
         import ctypes
@@ -944,11 +978,18 @@ def main():
             fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return
-    start_endpoint()
+    srv = start_endpoint()
+    me = os.path.abspath(__file__)
+    mine = _mtime(me)
     # Runs for as long as the app is being worked on: it stops only after IDLE_STOP with no change to any app file
     # (it used to stop 12 hours after it started, whatever was going on, and the open app then never updated again).
     last, quiet_since = None, time.time()
     while time.time() - quiet_since < IDLE_STOP and os.path.exists(os.path.join(HERE, 'index.html')):
+        if _mtime(me) != mine:                          # this file changed: the new version takes over
+            time.sleep(0.6)
+            mine = _mtime(me)
+            if respawn(srv):
+                return
         v = stamp()
         if v != last:
             quiet_since = time.time()
