@@ -13,6 +13,7 @@ Brush locks (locks.js) also use this watcher as a disk mirror, so a locked brush
   * A small HTTP endpoint on 127.0.0.1:47321 (daemon thread) lets the app mirror its lock table and its engines/data:
         GET  /ping    -> "ok"                       GET /have -> {"engines": [ids], "data": [ids]} already on disk
         GET  /fonts, /fontfile                      -> the installed fonts and their bytes (see "installed fonts" below)
+        GET  /icc, /iccfile?id=<n>                  -> the installed colour profiles (Adobe's, the system's) and their bytes
         POST /locks   {locks, forksApplied}       -> engines/locks.json (the cleaned lock table, as the app draws it: no
                                                        forks applied) and engines/forks-applied.json (forksApplied, if sent)
         POST /engine  {id, src, helpersSrc, dataId, json} -> engines/<id>.js and/or engines/<dataId>.data.js, only if missing
@@ -639,6 +640,66 @@ def have(root):
     return {'engines': sorted(e), 'data': sorted(d)}
 
 
+# ---------------- colour profiles: the installed ICC profiles, for print (Edit > Colour Settings, icc.js) ----------------
+# GET /icc -> {"profiles": [{id, name, file, space, cls}]}; GET /iccfile?id=<n> -> its bytes. Read again on every /icc.
+def icc_dirs():
+    if os.name == 'nt':
+        pf86, pf, win = os.environ.get('PROGRAMFILES(X86)', r'C:\Program Files (x86)'), os.environ.get('PROGRAMFILES', r'C:\Program Files'), os.environ.get('WINDIR', r'C:\Windows')
+        return [os.path.join(pf86, 'Common Files', 'Adobe', 'Color', 'Profiles', 'Recommended'), os.path.join(pf86, 'Common Files', 'Adobe', 'Color', 'Profiles'),
+                os.path.join(pf, 'Common Files', 'Adobe', 'Color', 'Profiles', 'Recommended'), os.path.join(pf, 'Common Files', 'Adobe', 'Color', 'Profiles'),
+                os.path.join(win, 'System32', 'spool', 'drivers', 'color')]
+    home = os.path.expanduser('~')
+    return ['/Library/Application Support/Adobe/Color/Profiles/Recommended', '/Library/Application Support/Adobe/Color/Profiles',
+            '/Library/ColorSync/Profiles', os.path.join(home, 'Library', 'ColorSync', 'Profiles'), '/System/Library/ColorSync/Profiles',
+            '/usr/share/color/icc', os.path.join(home, '.local', 'share', 'icc'), os.path.join(home, '.color', 'icc')]
+
+
+def icc_head(path):
+    """(name, space, cls) of an ICC profile, or None. Reads the header and the description tag only."""
+    try:
+        with open(path, 'rb') as f:
+            b = f.read(132)
+            if len(b) < 132 or b[36:40] != b'acsp':
+                return None
+            cls, space = b[12:16].decode('latin1').strip(), b[16:20].decode('latin1').strip()
+            n = struct.unpack('>I', b[128:132])[0]
+            tags = f.read(12 * min(n, 200))
+            name = ''
+            for i in range(0, len(tags) - 11, 12):
+                sig, off, size = struct.unpack('>4sII', tags[i:i + 12])
+                if sig == b'desc' and size < 4096:
+                    f.seek(off); d = f.read(size)
+                    if d[:4] == b'desc':
+                        name = d[12:12 + max(0, struct.unpack('>I', d[8:12])[0] - 1)].decode('latin1', 'replace')
+                    elif d[:4] == b'mluc' and len(d) >= 28:
+                        ln, at = struct.unpack('>II', d[20:28]); name = d[at:at + ln].decode('utf-16-be', 'replace')
+                    break
+            return name.strip('\x00 ') or os.path.splitext(os.path.basename(path))[0], space, cls
+    except (OSError, struct.error, ValueError):
+        return None
+
+
+def icc_list():
+    out, seen = [], set()
+    for d in icc_dirs():
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for fn in names:
+            p = os.path.join(d, fn)
+            if not fn.lower().endswith(('.icc', '.icm')) or not os.path.isfile(p) or fn.lower() in seen:
+                continue
+            h = icc_head(p)
+            if h:
+                seen.add(fn.lower())
+                out.append({'id': len(out), 'name': h[0], 'file': fn, 'space': h[1], 'cls': h[2], 'path': p})
+    return out
+
+
+ICC = {'list': []}
+
+
 def make_handler(root, port_of, token):
     class Handler(BaseHTTPRequestHandler):
         server_version = 'TypegenDisk'
@@ -707,6 +768,18 @@ def make_handler(root, port_of, token):
                 if self._authed():
                     rev, fonts = FONTS.get()
                     self._json(200, {'rev': rev} if self._query().get('rev') == str(rev) else {'rev': rev, 'fonts': fonts})
+            elif path == '/icc':
+                if self._authed():
+                    ICC['list'] = icc_list()
+                    self._json(200, {'profiles': [{k: v for k, v in p.items() if k != 'path'} for p in ICC['list']]})
+            elif path == '/iccfile':
+                if self._authed():
+                    try:
+                        p = ICC['list'][int(self._query().get('id', ''))]
+                        with open(p['path'], 'rb') as f:
+                            self._send(200, f.read(), 'application/vnd.iccprofile')
+                    except (ValueError, IndexError, OSError):
+                        self._json(404, {'ok': False, 'error': 'no such profile: ask for /icc again'})
             elif path == '/fontfile':
                 if self._authed():
                     q = self._query()

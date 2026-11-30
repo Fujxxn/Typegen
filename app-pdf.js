@@ -5,15 +5,17 @@
    downsampled under 450; 600 here so small type stays sharp).
    With a print size (app-boards.js b.print) the page is that size on paper: TrimBox = the board, BleedBox = the bleed
    round it, and with marks the MediaBox has room for trim marks outside the bleed. A board without one: 1 px = 1 pt.
-   RGB only for now (CMYK later). Shares one scope with the other app files (see app.js).
+   Colour: CMYK in the working profile (app-color.js colorPdf: flat colours through it, pure black as K only, pictures
+   through a 65³ table, the profile embedded as Output Intent), or RGB when Colour Settings says so or there is no profile.
+   Shares one scope with the other app files (see app.js).
 */
 'use strict';
 
 /* ---------------- PDF export ---------------- */
 const PDF_DPI = 600;      // pictures inside the PDF: pixels per inch on paper
 
-// a picture (a data URL) as raw RGB and alpha for the PDF
-async function pdfPixels(href) {
+// a picture (a data URL) as raw RGB (or CMYK through cm.image) and alpha for the PDF
+async function pdfPixels(href, cm) {
   const img = new Image();
   img.src = href;
   await img.decode();
@@ -27,7 +29,7 @@ async function pdfPixels(href) {
     alpha[i] = a;
     if (a) { rgb[i * 3] = px[j]; rgb[i * 3 + 1] = px[j + 1]; rgb[i * 3 + 2] = px[j + 2]; }      // (canvas gives colours un-premultiplied: as the soft mask wants)
   }
-  return { w: c.width, h: c.height, rgb, alpha };
+  return cm ? { w: c.width, h: c.height, cmyk: cm.image(px), alpha } : { w: c.width, h: c.height, rgb, alpha };
 }
 // zlib deflate (PDF's FlateDecode) through the browser's own CompressionStream
 async function pdfDeflate(bytes) {
@@ -45,13 +47,14 @@ async function exportBoardPDF(bd, o = {}) {
   const { body, lost } = svgDesignBody(area, bd.id, defs, { flat: true, ppu: Z100 * PDF_DPI / dpi });
   const svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff');
   try {
-    const page = TGPdf.pageFromSvg(svg, { ptPerUnit, bleed: e, marks: !!o.marks });
-    page.images = await Promise.all(page.images.map(pdfPixels));
-    const bytes = await TGPdf.build({ title: (font.name.trim() || 'Typegen') + ' – ' + bd.name, pages: [page] }, pdfDeflate);
+    const cm = typeof colorPdf === 'function' ? await colorPdf() : null;      // (CMYK: app-color.js; null: RGB)
+    const page = TGPdf.pageFromSvg(svg, { ptPerUnit, bleed: e, marks: !!o.marks, ink: cm && cm.ink });
+    page.images = await Promise.all(page.images.map(h => pdfPixels(h, cm)));
+    const bytes = await TGPdf.build({ title: (font.name.trim() || 'Typegen') + ' – ' + bd.name, cmyk: cm && { icc: cm.icc, name: cm.name }, pages: [page] }, pdfDeflate);
     const name = boardFileName(bd, o.trim) + (o.marks ? '-marks' : '') + '.pdf';
     download(bytes, name, 'application/pdf');
     const size = pr && pr.unit !== 'px' ? boardPhys(bd).split(' · ')[0] : `${boardPx(bd).join(' × ')} pt`;
-    toast(`Exported ${size}${e ? ' with bleed' : ''}${o.marks ? ' and trim marks' : ''} to ${name}` + svgLostNote(lost));
+    toast(`Exported ${size}${e ? ' with bleed' : ''}${o.marks ? ' and trim marks' : ''}, ${cm ? 'CMYK ' + cm.name : 'RGB'}, to ${name}` + svgLostNote(lost));
   } catch (err) { toast('Could not write the PDF: ' + (err && err.message || err)); }
 }
 // the PDF rows of an artboard's export menus

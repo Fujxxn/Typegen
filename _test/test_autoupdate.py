@@ -382,6 +382,29 @@ class Endpoint(Base):
         self.assertFalse(os.path.exists(self.eng('locks.json')))
 
 
+class Icc(unittest.TestCase):
+    def test_reads_a_profile_header_and_name(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        # a minimal CMYK output profile: 128-byte header, one 'desc' tag
+        desc = b'desc' + b'\x00' * 4 + struct.pack('>I', 6) + b'Card\x00\x00'
+        head = bytearray(128)
+        head[12:16], head[16:20], head[36:40] = b'prtr', b'CMYK', b'acsp'
+        body = bytes(head) + struct.pack('>I', 1) + struct.pack('>4sII', b'desc', 144, len(desc)) + desc
+        p = os.path.join(d, 'card.icc')
+        open(p, 'wb').write(body)
+        self.assertEqual(au.icc_head(p), ('Card', 'CMYK', 'prtr'))
+        open(os.path.join(d, 'bad.icc'), 'wb').write(b'nope')
+        self.assertIsNone(au.icc_head(os.path.join(d, 'bad.icc')))
+        old = au.icc_dirs
+        try:
+            au.icc_dirs = lambda: [d, os.path.join(d, 'missing')]
+            got = au.icc_list()
+        finally:
+            au.icc_dirs = old
+        self.assertEqual([(x['file'], x['space']) for x in got], [('card.icc', 'CMYK')])
+
+
 class Forks(unittest.TestCase):
     """Task 12: `autoupdate.py --fork <lockKey>` / `--diff <lockKey>`, run as the real CLI on a temp copy of the app."""
     KEY = 'cybersigil|spire'

@@ -121,3 +121,19 @@ test('build writes a PDF whose cross-reference table points at every object', as
   const cs = [...text.matchAll(/<<  \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/g)].map(m => zlib.inflateSync(Buffer.from(text.slice(m.index + m[0].length, m.index + m[0].length + +m[1]), 'latin1')).toString());
   assert.ok(cs.some(s => s.includes('/Fm0 Do') && s.includes('/Im0 Do')), 'content stream not found');
 });
+
+test('CMYK: colours through the converter, CMYK pictures, registration marks, the profile as Output Intent', async () => {
+  const ink = ([r, g, b]) => { const k = 1 - Math.max(r, g, b); return k >= 1 ? [0, 0, 0, 1] : [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - b - k) / (1 - k), k]; };
+  const page = P.pageFromSvg('<svg viewBox="0 0 2 1"><g opacity="0.5"><rect x="0" y="0" width="1" height="1" fill="#ff0000" stroke="#000" stroke-width="0.1"/></g><image x="0" y="0" width="2" height="1" href="data:x"/></svg>', { ptPerUnit: 72, bleed: 0, marks: true, ink });
+  assert.match(page.forms[0].content, /0 1 1 0 k/);
+  assert.match(page.forms[0].content, /0 0 0 1 K 0\.1 w/);
+  assert.match(page.content, /q 1 1 1 1 K 0\.25 w/);
+  const icc = new Uint8Array([1, 2, 3, 4]);
+  const pdf = await P.build({ cmyk: { icc, name: 'Coated FOGRA39 (ISO 12647-2:2004)' }, pages: [{ ...page, images: [{ w: 2, h: 1, cmyk: new Uint8Array(8), alpha: null }] }] }, b => new Uint8Array(zlib.deflateSync(b)));
+  const text = Buffer.from(pdf).toString('latin1');
+  assert.match(text, /\/ColorSpace \/DeviceCMYK/);
+  assert.match(text, /\/Group << \/S \/Transparency \/CS \/DeviceCMYK >>/);
+  assert.match(text, /\/OutputIntents \[<< \/Type \/OutputIntent \/S \/GTS_PDFX \/OutputConditionIdentifier \(Coated FOGRA39 \\\(ISO 12647-2:2004\\\)\)/);
+  assert.match(text, /<< \/N 4 \/Filter \/FlateDecode/);
+  assert.ok(!/\/DeviceRGB/.test(text), 'RGB left in a CMYK file');
+});

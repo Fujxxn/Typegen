@@ -4,7 +4,9 @@
    A page carries the boxes a print shop reads, as Adobe's Press Quality / PDF/X presets write them: MediaBox (the
    sheet, with room for marks), BleedBox (trim + bleed), TrimBox (the card); trim marks as Photoshop's and Illustrator's
    Marks & Bleeds draw them (0.25 pt lines, outside the bleed).
-   Colour is RGB (DeviceRGB) for now: CMYK comes later.
+   Colour: RGB (DeviceRGB), or CMYK (DeviceCMYK) when the caller gives a converter (o.ink, icc.js through app-pdf.js):
+   every fill and stroke colour, the pictures (already converted by the caller), the transparency groups' blending space,
+   trim marks in registration (all four inks), and the CMYK profile embedded as the document's Output Intent.
    Parts: parseXml (only what the app's SVG uses), pathOps (every SVG path command, arcs as curves), svgToPage
    (SVG → content stream, its images, forms and graphics states), build (the file; deflate given by the caller:
    CompressionStream in the browser, zlib in Node). No DOM. Test: node --test _test/pdfwrite.test.js */
@@ -154,7 +156,8 @@
 
   // svg: the SVG's text (or a parsed tree). Returns { view: [x, y, w, h], content, images: [href], forms: [{ name, content }],
   // gstates: { name: { ca, CA, BM } }, skipped: n (gradients, patterns, filters: what the caller should send as pictures) }
-  function svgToPage(svg) {
+  // o.ink: [r, g, b] (0-1) => [c, m, y, k] (0-1): colours written as CMYK
+  function svgToPage(svg, o = {}) {
     const doc = typeof svg === 'string' ? parseXml(svg) : svg;
     const root = doc.tag === 'svg' ? doc : doc.kids.find(k => k.tag === 'svg');
     if (!root) throw new Error('no <svg> element');
@@ -230,9 +233,10 @@
       let pre = '';
       const fa = f ? f[3] * (c['fill-opacity'] != null ? +c['fill-opacity'] : 1) : 1, sa = s ? s[3] * (c['stroke-opacity'] != null ? +c['stroke-opacity'] : 1) : 1;
       if ((f && fa < 1) || (s && sa < 1)) pre += `/${gs(fa, sa)} gs\n`;
-      if (f) pre += `${N(f[0])} ${N(f[1])} ${N(f[2])} rg\n`;
+      const col = (c, op) => (o.ink ? `${o.ink(c.slice(0, 3)).map(N).join(' ')} ${op === 'rg' ? 'k' : 'K'}` : `${N(c[0])} ${N(c[1])} ${N(c[2])} ${op}`);
+      if (f) pre += col(f, 'rg') + '\n';
       if (s) {
-        pre += `${N(s[0])} ${N(s[1])} ${N(s[2])} RG ${N(sw)} w ${CAP[c['stroke-linecap']] ?? 0} J ${JOIN[c['stroke-linejoin']] ?? 0} j ${N(+(c['stroke-miterlimit'] ?? 4))} M\n`;
+        pre += `${col(s, 'RG')} ${N(sw)} w ${CAP[c['stroke-linecap']] ?? 0} J ${JOIN[c['stroke-linejoin']] ?? 0} j ${N(+(c['stroke-miterlimit'] ?? 4))} M\n`;
         const dash = String(c['stroke-dasharray'] || 'none').split(/[\s,]+/).filter(x => x && x !== 'none').map(Number);
         if (dash.length && dash.some(v => v > 0)) pre += `[${(dash.length % 2 ? [...dash, ...dash] : dash).map(N).join(' ')}] ${N(+(c['stroke-dashoffset'] || 0))} d\n`;
       }
@@ -246,15 +250,15 @@
 
   /* ----- trim marks: eight short lines at the corners, outside the bleed (Photoshop's / Illustrator's Marks & Bleeds) ----- */
   // trim: [x0, y0, x1, y1] in page points (y up); offset: from the trim to where a mark starts; len: its length
-  function trimMarks(trim, offset, len, weight = 0.25) {
+  function trimMarks(trim, offset, len, weight = 0.25, cmyk = false) {
     const [x0, y0, x1, y1] = trim, L = [];
     for (const x of [x0, x1]) for (const y of [y0, y1]) {
       const sx = x === x0 ? -1 : 1, sy = y === y0 ? -1 : 1;
       L.push([x + sx * offset, y, x + sx * (offset + len), y]);      // across, level with the trim
       L.push([x, y + sy * offset, x, y + sy * (offset + len)]);      // up / down, in line with the trim
     }
-    // (registration black: a mark must show on every plate; in RGB that is plain black)
-    return `q 0 0 0 RG ${N(weight)} w 0 J\n` + L.map(l => `${N(l[0])} ${N(l[1])} m ${N(l[2])} ${N(l[3])} l S`).join('\n') + '\nQ\n';
+    // (registration: a mark must show on every plate, so all four inks; in RGB that is plain black)
+    return `q ${cmyk ? '1 1 1 1 K' : '0 0 0 RG'} ${N(weight)} w 0 J\n` + L.map(l => `${N(l[0])} ${N(l[1])} m ${N(l[2])} ${N(l[3])} l S`).join('\n') + '\nQ\n';
   }
 
   /* ----- the file ----- */
@@ -268,8 +272,8 @@
     return '<' + h + '>';
   };
   const box = b => `[${b.map(N).join(' ')}]`;
-  // spec: { title, pages: [{ media: [w, h] (pt), bleed: [x0, y0, x1, y1], trim: [...], content, forms: [{ name, content, bbox }],
-  //   gstates, images: [{ w, h, rgb: Uint8Array (w*h*3), alpha: Uint8Array (w*h) | null }] }] }
+  // spec: { title, cmyk: { icc: profile bytes, name } | null, pages: [{ media: [w, h] (pt), bleed: [x0, y0, x1, y1], trim: [...],
+  //   content, forms: [{ name, content, bbox }], gstates, images: [{ w, h, rgb: Uint8Array (w*h*3) | cmyk: (w*h*4), alpha: Uint8Array (w*h) | null }] }] }
   // deflate(bytes) → bytes or a Promise of them (zlib format: FlateDecode). → Promise<Uint8Array>
   async function build(spec, deflate) {
     const objs = [];      // [bytes...] per object number - 1
@@ -282,7 +286,7 @@
     };
     const plain = (n, body) => set(n, enc(`${n} 0 obj\n${body}\nendobj\n`));
     const catalog = add(), pages = add(), info = add();
-    const kids = [];
+    const kids = [], CS = spec.cmyk ? '/DeviceCMYK' : '/DeviceRGB';
     for (const pg of spec.pages) {
       const page = add(), contents = add(), xo = [];
       kids.push(page);
@@ -290,13 +294,13 @@
         const im = pg.images[k], n = add();
         let smask = '';
         if (im.alpha && im.alpha.some(v => v !== 255)) { const m = add(); await stream(m, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceGray /BitsPerComponent 8`, im.alpha); smask = ` /SMask ${m} 0 R`; }
-        await stream(n, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8${smask}`, im.rgb);
+        await stream(n, `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace ${im.cmyk ? '/DeviceCMYK' : '/DeviceRGB'} /BitsPerComponent 8${smask}`, im.cmyk || im.rgb);
         xo.push(`/Im${k} ${n} 0 R`);
       }
       const res = add();
       for (const fm of pg.forms || []) {
         const n = add();
-        await stream(n, `/Type /XObject /Subtype /Form /BBox ${box(fm.bbox)} /Group << /S /Transparency /CS /DeviceRGB >> /Resources ${res} 0 R`, fm.content);
+        await stream(n, `/Type /XObject /Subtype /Form /BBox ${box(fm.bbox)} /Group << /S /Transparency /CS ${CS} >> /Resources ${res} 0 R`, fm.content);
         xo.push(`/${fm.name} ${n} 0 R`);
       }
       const gsd = Object.entries(pg.gstates || {}).map(([k, g]) => `/${k} << /Type /ExtGState /ca ${N(g.ca)} /CA ${N(g.CA)}${g.BM ? ` /BM /${g.BM}` : ''} >>`).join(' ');
@@ -304,9 +308,15 @@
       await stream(contents, '', pg.content);
       plain(page, `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${N(pg.media[0])} ${N(pg.media[1])}]` +
         (pg.bleed ? ` /BleedBox ${box(pg.bleed)}` : '') + (pg.trim ? ` /TrimBox ${box(pg.trim)}` : '') +
-        ` /Resources ${res} 0 R /Contents ${contents} 0 R /Group << /S /Transparency /CS /DeviceRGB >> >>`);
+        ` /Resources ${res} 0 R /Contents ${contents} 0 R /Group << /S /Transparency /CS ${CS} >> >>`);
     }
-    plain(catalog, `<< /Type /Catalog /Pages ${pages} 0 R >>`);
+    let intent = '';
+    if (spec.cmyk && spec.cmyk.icc) {      // the press condition the colours were made for: the CMYK profile, as Adobe's PDF/X presets embed it
+      const icc = add(), name = pdfStr(spec.cmyk.name || 'CMYK');
+      await stream(icc, '/N 4', spec.cmyk.icc);
+      intent = ` /OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier ${name} /Info ${name} /DestOutputProfile ${icc} 0 R >>]`;
+    }
+    plain(catalog, `<< /Type /Catalog /Pages ${pages} 0 R${intent} >>`);
     plain(pages, `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`);
     const d = new Date(), p2 = v => String(v).padStart(2, '0');
     const when = `D:${d.getUTCFullYear()}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())}${p2(d.getUTCHours())}${p2(d.getUTCMinutes())}${p2(d.getUTCSeconds())}Z`;
@@ -326,16 +336,16 @@
   }
 
   // One page from an exported SVG: its viewBox placed so that `cut` (the trim + bleed in SVG units) fills the BleedBox.
-  // o: { ptPerUnit, bleed (SVG units), marks: bool, title } → the page part of build's spec (images still as hrefs)
+  // o: { ptPerUnit, bleed (SVG units), marks: bool, ink: CMYK converter (svgToPage) } → the page part of build's spec (images still as hrefs)
   function pageFromSvg(svg, o) {
-    const pg = svgToPage(svg), [vx, vy, vw, vh] = pg.view, k = o.ptPerUnit, e = o.bleed || 0;
+    const pg = svgToPage(svg, { ink: o.ink }), [vx, vy, vw, vh] = pg.view, k = o.ptPerUnit, e = o.bleed || 0;
     const MARK_LEN = 18, MARK_GAP = 6;      // pt: a quarter-inch mark, 6 pt (2.117 mm) from the trim (Adobe's default offset), never inside the bleed
     const off = Math.max(MARK_GAP, e * k + 1.5), slug = o.marks ? off + MARK_LEN + 6 : 0;
     const W = vw * k + 2 * slug, H = vh * k + 2 * slug;
     const bleed = [slug, slug, slug + vw * k, slug + vh * k], trim = [bleed[0] + e * k, bleed[1] + e * k, bleed[2] - e * k, bleed[3] - e * k];
     // SVG units (y down) → page points (y up), the viewBox's corner at the bleed's top left
     let content = `q\n${N(k)} 0 0 ${N(-k)} ${N(slug - vx * k)} ${N(slug + vh * k + vy * k)} cm\n${pg.content}Q\n`;
-    if (o.marks) content += trimMarks(trim, off, MARK_LEN);
+    if (o.marks) content += trimMarks(trim, off, MARK_LEN, 0.25, !!o.ink);
     return { media: [W, H], bleed, trim, content, forms: pg.forms.map(f => ({ ...f, bbox: [vx, vy, vx + vw, vy + vh] })), gstates: pg.gstates, images: pg.images, skipped: pg.skipped };
   }
 

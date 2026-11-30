@@ -3164,6 +3164,75 @@
       need(items.some(l => /PDF with trim marks/.test(l)), 'the Export menu has no PDF rows: ' + items);
       res.bytes = got.map(g => g[0].length);
       res.ok = true;
+    } else if (scene === 'color') {
+      // CMYK (app-color.js, icc.js): Colour Settings page, the working profile (Coated FOGRA39, copied into passes/color/ by
+      // _test/tools/make-icc-fixtures.py: Adobe's profiles are not versioned), Proof Colors and Gamut Warning by their keys and
+      // menu rows, and a CMYK PDF: colours through the profile, pure black as K only, the profile as Output Intent
+      const need = (ok, msg) => { if (!ok) throw new Error('color: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const bytes0 = await new Promise(ok => { const x = new XMLHttpRequest(); x.open('GET', 'passes/color/CoatedFOGRA39.icc'); x.responseType = 'arraybuffer'; x.onload = () => ok(x.response && x.response.byteLength ? new Uint8Array(x.response) : null); x.onerror = () => ok(null); x.send(); });
+      need(bytes0, 'passes/color/CoatedFOGRA39.icc missing: run python _test/tools/make-icc-fixtures.py');
+      const prof = colorUse(bytes0, 'CoatedFOGRA39.icc');
+      need(/FOGRA39/.test(prof.name), 'profile name: ' + prof.name);
+      colorSet({ intent: 'relative', bpc: true, kOnly: true, pdf: 'cmyk', proof: false, gamut: false });
+      // Colour Settings: Ctrl Shift K opens Preferences on its page
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'K', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await wait(60);
+      const sec = $('#prefsDlg .pf-page[data-page="color"]');
+      need($('#prefsDlg').open && !sec.hidden, 'Ctrl Shift K did not open Preferences › Colour');
+      need(/FOGRA39/.test(sec.textContent) && sec.querySelectorAll('.pf-opt').length === 7, 'the Colour page rows: ' + sec.querySelectorAll('.pf-opt').length);
+      const intent = sec.querySelector('select[aria-label="Rendering intent"]');
+      intent.value = 'perceptual'; intent.dispatchEvent(new Event('change')); await wait(20);
+      need(COLOR.intent === 'perceptual', 'the intent did not change');
+      colorSet({ intent: 'relative' });
+      $('#prefsDlg').close(); await wait(20);
+      // a card: navy ground, a neon green the press cannot print, a black rule
+      const u = v => TGPrintMeta.toPx(v, 'mm', 300) / Z100;
+      T.design.boards = [{ id: 'Bclr', name: 'Card', x: 0, y: 0, w: u(85), h: u(55), locked: false, print: { unit: 'mm', dpi: 300, bleed: 3, safe: 3 } }];
+      newVecLayer('rect', { x: -u(6), y: -u(6), w: u(97), h: u(67) }, { name: 'Ground', color: '#1b2a4a' });
+      newVecLayer('rect', { x: u(50), y: u(10), w: u(25), h: u(25) }, { name: 'Neon', color: '#00ff66' });
+      newVecLayer('rect', { x: u(7), y: u(40), w: u(30), h: u(1) }, { name: 'Rule', color: '#000000' });
+      adoptLayers(); clearBoardSel();
+      const b = T.design.boards[0];
+      T.view.z = 500 / b.w; T.view.x = 60 - b.x * T.view.z; T.view.y = 60 - b.y * T.view.z; T.refresh(); await wait(40);
+      const g = $('#cv').getContext('2d'), k = $('#cv').width / $('#cv').getBoundingClientRect().width;
+      const at = (x, y) => [...g.getImageData(Math.round((T.view.x + x * T.view.z) * k), Math.round((T.view.y + y * T.view.z) * k), 1, 1).data].slice(0, 3);
+      const neon0 = at(u(62), u(22));
+      need(neon0[1] > 240 && neon0[0] < 20, 'neon not drawn: ' + neon0);
+      // Proof Colors (Ctrl Alt Y): the neon shown as the press prints it (as icc.js's round trip says)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })); await wait(30);
+      need(COLOR.proof, 'Ctrl Alt Y did not turn Proof Colors on');
+      T.refresh(); draw(); await wait(40);
+      const want = colorFns().back(colorFns().to([0, 1, 0.4])).map(v => Math.round(v * 255)), got = at(u(62), u(22));
+      res.proof = { got, want, gpu: !PROOF.dead && !!PROOF.gl };
+      need(got.every((v, i) => Math.abs(v - want[i]) <= 4), 'the proof shows ' + got + ', the profile says ' + want);
+      need(essentialsMenu('view').some(it => it && it.label === 'Proof Colors' && it.checked), 'View › Proof Colors is not ticked');
+      // Gamut Warning (Ctrl Shift Y): the neon greyed, a mid grey left alone
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Y', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); await wait(30);
+      need(COLOR.gamut && hist.length >= 0, 'Ctrl Shift Y did not turn Gamut Warning on');
+      T.refresh(); draw(); await wait(40);
+      const grey = at(u(62), u(22));
+      need(grey.every(v => Math.abs(v - 128) <= 3), 'the neon is not greyed: ' + grey);
+      colorSet({ proof: false, gamut: false }); T.refresh(); draw(); await wait(30);
+      need(at(u(62), u(22))[1] > 240, 'turning the proof off did not bring the neon back');
+      // the CMYK PDF
+      const got2 = [], dl = window.download;
+      window.download = (d, n, ty) => got2.push([d, n, ty]);
+      try { await exportBoardPDF(b, { trim: true }); colorSet({ pdf: 'rgb' }); await exportBoardPDF(b, { trim: true }); } finally { window.download = dl; colorSet({ pdf: 'cmyk' }); }
+      const txt = d => { let s2 = ''; for (let i = 0; i < d.length; i += 0x8000) s2 += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return s2; };
+      need(got2.length === 2, 'PDFs written: ' + got2.length);
+      const [cm, rgb] = got2.map(x => txt(x[0]));
+      need(/\/OutputIntents \[<< \/Type \/OutputIntent \/S \/GTS_PDFX \/OutputConditionIdentifier \(Coated FOGRA39/.test(cm), 'no Output Intent');
+      need(/\/Group << \/S \/Transparency \/CS \/DeviceCMYK >>/.test(cm) && !/DeviceRGB/.test(cm), 'the CMYK PDF is not all CMYK');
+      need(/\/DeviceRGB/.test(rgb) && !/OutputIntents/.test(rgb), 'PDF colour RGB did not write RGB');
+      // the content stream (deflated): pure black as K only, the navy through the profile
+      const m = /<<  \/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/.exec(cm), raw = cm.slice(m.index + m[0].length, m.index + m[0].length + +m[1]);
+      const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
+      const content = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+      const navy = colorFns().ink([27 / 255, 42 / 255, 74 / 255]).map(v => +v.toFixed(4)).join(' ');
+      res.pdfInks = [...new Set(content.match(/[\d. ]+ k\n/g))].map(s2 => s2.trim());
+      need(/(^|\n)0 0 0 1 k\n/.test(content), 'the black rule is not K only: ' + res.pdfInks);
+      need(content.includes(navy + ' k'), 'the navy is not ' + navy + ': ' + res.pdfInks);
+      res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
       // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour
@@ -7027,7 +7096,7 @@
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…', 'Free transform'] : []), 'Preferences…'],      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),

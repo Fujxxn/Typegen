@@ -71,7 +71,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `psd-draw.js` | 156 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `printmeta.js` | 98 | [printmeta.md](printmeta.md) | TGPrintMeta: print sizes and the resolution a picture file says it was made at. A PNG says it in a pHYs chunk (pixels per metre), a JPEG in… |
-| `pdfwrite.js` | 344 | [pdfwrite.md](pdfwrite.md) | TGPdf: PDF files for print, written from the SVG the app already exports (app-svg.js), so one walk of the layers serves both. Vector paths … |
+| `pdfwrite.js` | 354 | [pdfwrite.md](pdfwrite.md) | TGPdf: PDF files for print, written from the SVG the app already exports (app-svg.js), so one walk of the layers serves both. Vector paths … |
+| `icc.js` | 240 | [icc.md](icc.md) | TGIcc: colour management for print. Reads ICC profiles (v2 / v4: lut8 'mft1', lut16 'mft2', lutAtoB 'mAB ', lutBtoA 'mBA ', matrix + curves… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1068 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -109,7 +110,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 582 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 265 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
-| `app-pdf.js` | 61 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
+| `app-pdf.js` | 64 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
+| `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
 | `app-retouch.js` | 823 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 206 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
@@ -512,12 +514,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### pdfwrite.js
 
-  - 13–43  a small XML reader: elements, attributes, text; enough for the SVG the app writes  _(31 lines)_
-  - 44–65  numbers, colours  _(22 lines)_
-  - 66–133  SVG path data → PDF path operators (m l c h), every command, arcs as cubic curves  _(68 lines)_
-  - 134–246  SVG → one page's content  _(113 lines)_
-  - 247–259  trim marks: eight short lines at the corners, outside the bleed (Photoshop's / Illustrator's Marks & Bleeds)  _(13 lines)_
-  - 260–344  the file  _(85 lines)_
+  - 15–45  a small XML reader: elements, attributes, text; enough for the SVG the app writes  _(31 lines)_
+  - 46–67  numbers, colours  _(22 lines)_
+  - 68–135  SVG path data → PDF path operators (m l c h), every command, arcs as cubic curves  _(68 lines)_
+  - 136–250  SVG → one page's content  _(115 lines)_
+  - 251–263  trim marks: eight short lines at the corners, outside the bleed (Photoshop's / Illustrator's Marks & Bleeds)  _(13 lines)_
+  - 264–354  the file  _(91 lines)_
+
+### icc.js
+
+  - 12–153  reading  _(142 lines)_
+  - 154–212  colour maths  _(59 lines)_
+  - 213–240  tables for speed: any RGB → n-channel function as an n³ grid (Float32, 0..1), read tetrahedrally  _(28 lines)_
 
 ### app-kinds.js
 
@@ -837,7 +845,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pdf.js
 
-- 12–61  PDF export  _(50 lines)_
+- 14–64  PDF export  _(51 lines)_
+
+### app-color.js
+
+- 15–237  colour settings  _(223 lines)_
+  - 27–73  where profiles come from: IndexedDB, the watcher's list, a file  _(47 lines)_
+  - 74–108  the transforms for the current settings  _(35 lines)_
+  - 109–179  proof on screen: one WebGL pass (or the processor) over the canvas after the layers  _(71 lines)_
+  - 180–215  Preferences › Colour  _(36 lines)_
+  - 216–237  menus, keys, and the wraps (once every app file has loaded)  _(22 lines)_
 
 ### app-retouch.js
 
