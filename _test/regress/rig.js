@@ -4463,6 +4463,58 @@
       }
       need(stripes > 1, 'neighbouring ribs did not repeat the source stripe');
       res.stripes = stripes; res.ok = true;
+    } else if (scene === 'asciimarks') {
+      // ASCII modifier's poster tools (app-asciimarks.js): an old card draws as before; Blueprint cuts marks out of a solid
+      // word (holes, nothing laid over it), along a gradient (left: small dots, right: bigger crosses / frames, so more is
+      // cut on the right); Reverse swaps that; Overlay with Shapes adds marks; settings load back
+      const need = (ok, msg) => { if (!ok) throw new Error('asciimarks: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'asciimarks', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'Am1', bg: '#1f3fb0', layers: [
+        { id: 'Am1', kind: 'text', name: 'Word', visible: true, locked: false, opacity: 1, text: 'SP', color: '#ffffff', family: 'Inter, system-ui, sans-serif', size: 14, weight: 900, x: 0, y: 0 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack;
+      // white pixels (the word) in the left and right halves of its box
+      const look = () => { T.fxBump && T.fxBump(); T.refresh(); const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let x0 = 1e9, x1 = -1; const white = [];
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const k = (y * c.width + x) * 4; if (d[k] > 200 && d[k + 1] > 200 && d[k + 2] > 200) { white.push(x); if (x < x0) x0 = x; if (x > x1) x1 = x; } }
+        const mid = (x0 + x1) / 2; let L = 0, R = 0; for (const x of white) { if (x < mid) L++; else R++; }
+        return { n: white.length, L, R, png: c.toDataURL() }; };
+      const plain = look();
+      need(plain.n > 2000, 'the word did not draw: ' + plain.n);
+      T.selectLayer(lay().id); T.renderProps(); await wait(30);
+      document.querySelector('#lyProps .stk-add').click(); await wait(30);
+      const tile = [...document.querySelectorAll('.stk-lib .stk-tile')].find(b => b.textContent === 'ASCII'); need(tile, 'no ASCII in Add modifier'); tile.click(); await wait(60);
+      need(stk().length === 1 && stk()[0].type === 'ascii', 'ASCII was not added');
+      // an old card: no new fields, drawn by lmAscii (characters over the word)
+      const old = JSON.stringify(LMOD.ascii.clean({}));
+      need(!amWanted(LMOD.ascii.clean({})) && !amWanted(LMOD.ascii.clean({ rebuild: true, images: false })), 'an old card would take the new pass');
+      // Blueprint from the card's button, one undo step
+      const pop = document.querySelector('.stk-pop:not(.stk-lib)'); need(pop, 'the ASCII card did not open');
+      const bp = [...pop.querySelectorAll('button')].find(b => b.textContent === 'Blueprint'); need(bp, 'no Blueprint button');
+      const h0 = T.hist.length; bp.click(); await wait(60);
+      const v = stk()[0].v;
+      need(T.hist.length === h0 + 1 && v.output === 'cut' && v.seedType === 'marks' && v.tone === 'linear', 'Blueprint did not set the card: ' + JSON.stringify(v));
+      need(document.querySelector('.stk-pop:not(.stk-lib) .am-marks'), 'the card did not show the shape chips');
+      { const f = document.querySelector('.stk-pop:not(.stk-lib) input[title^="Shapes"]'); need(f && f.value === '·▪×□', 'the Shapes field does not show the marks: ' + (f && JSON.stringify([f.value, getComputedStyle(f).color, getComputedStyle(f).backgroundColor]))); }
+      const cut = look();
+      need(cut.n < plain.n * 0.92 && cut.n > plain.n * 0.35, 'Blueprint did not cut marks out of the word: ' + JSON.stringify([plain.n, cut.n]));
+      const keptL = cut.L / plain.L, keptR = cut.R / plain.R;
+      need(keptR < keptL - 0.04, 'the gradient did not cut more on the right: ' + JSON.stringify({ keptL, keptR }));
+      v.invert = true; const rev = look(); const rL = rev.L / plain.L, rR = rev.R / plain.R;
+      need(rL < rR - 0.04, 'Reverse did not swap the sides: ' + JSON.stringify({ rL, rR }));
+      v.invert = false;
+      // each tone source draws
+      for (const tone of ['radial', 'edge']) { v.tone = tone; const r = look(); need(r.n < plain.n * 0.99, tone + ' cut nothing'); }
+      v.tone = 'linear';
+      // Overlay with Shapes: marks in the mark colour over the word
+      Object.assign(v, { output: 'overlay', rebuild: false, color: '#ff0000', source: 1 }); T.fxBump && T.fxBump(); T.refresh();
+      { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let red = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 200 && d[k + 1] < 80 && d[k + 2] < 80) red++;
+        need(red > 200, 'Overlay drew no red marks: ' + red); res.red = red; }
+      Object.assign(v, { output: 'cut' });
+      // saved and loaded back
+      await T.openProject(T.projectJSON()); await wait(150);
+      const w = stk()[0].v; need(w.output === 'cut' && w.seedType === 'marks' && w.shapes === '·▪×□' && w.tone === 'linear' && w.blend > 0, 'the settings did not load back: ' + JSON.stringify(w));
+      const back = look(); need(Math.abs(back.n - cut.n) < cut.n * 0.01, 'loaded back drew differently: ' + JSON.stringify([cut.n, back.n]));
+      res.sizes = { plain: plain.n, cut: cut.n, keptL, keptR, rL, rR }; res.old = old.length; res.png = cut.png; res.ok = true;
     } else if (scene === 'blendermods') {
       // Blender's 13 newer modifiers (app-layermods-blender.js): each added from Add modifier on a text layer, one undo
       // step, its card has controls, and the layer's pixels change (then it is taken off again); Wave on a shape layer too;

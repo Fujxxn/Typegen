@@ -1920,9 +1920,11 @@ body:not(.lbl-icons) :is(.stk-pop-body, .grain-group) > .ly-prow > .ly-ico[data-
 :is(.stk-pop-body, .grain-group) > .ly-prow > .vfield > output { flex: none; width: 50px; max-width: none; }
 :is(.stk-pop-body, .grain-group) > .ly-prow > select { height: 24px; }
 :is(.stk-pop-body, .grain-group) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
-.stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; }
+.stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; height: 22px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; letter-spacing: 0.15em; }
 .stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }
 .stk-ascii-tiles canvas { width: 24px; height: 24px; background: var(--panel); }
+.stk-ascii-tiles.am-marks { flex-wrap: wrap; gap: 2px; }
+.stk-ascii-tiles.am-marks button { width: 20px; height: 20px; padding: 0; font-size: 13px; line-height: 1; }
 .stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
 .grain-group { border-top: 1px solid var(--line); padding: 3px 0; }
 .grain-group > summary { cursor: pointer; color: var(--text); padding: 5px 0; }
