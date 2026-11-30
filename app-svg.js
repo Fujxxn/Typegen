@@ -80,7 +80,8 @@ function svgInk(l, defs, id) {
 
 // The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
 // only: an artboard id (its layers), or a test on a group's base layer (Copy as SVG), or null for every layer.
-// o.flat: what needs an SVG filter or gradient goes in as a picture instead (PDF: app-pdf.js); o.ppu: pictures' pixels per unit
+// o.flat: what needs an SVG filter or gradient goes in as a picture instead (PDF: app-pdf.js); o.ppu: pictures' pixels per unit;
+// o.vec: Map(layer id → SVG) of text layers already turned into outlines (app-pdf.js vtPrepare)
 function svgDesignBody(area, only, defs, o = {}) {
   const ls = font.design.layers, body = [], rm = 4 + fxReachAll(), room = [area[0] - rm, area[1] - rm, area[2] + rm, area[3] + rm];      // (room for styles that reach out: glows, shadows)
   const ppu = o.ppu || Z100 * 2;
@@ -91,7 +92,7 @@ function svgDesignBody(area, only, defs, o = {}) {
     return blendOf ? img.replace('<image ', `<image${svgBlend(blendOf)} `) : img;
   };
   // (a grown layer goes in as its picture, with its grown outline as paths in a hidden group above it: app-growth.js)
-  const one = l => (growOn(l) ? [raster(g => paintLayer(g, l, true), l), growSvgGroup(l)].filter(Boolean).join('\n')
+  const one = l => (o.vec && o.vec.has(l.id) ? o.vec.get(l.id) : growOn(l) ? [raster(g => paintLayer(g, l, true), l), growSvgGroup(l)].filter(Boolean).join('\n')
     : svgVector(l) ? svgFlat(svgInk(l, defs, ++n), l) : raster(g => paintLayer(g, l, true), l));
   // (flat: an ink layer whose paths ask for a filter or a gradient is sent as its picture)
   const svgFlat = (s, l) => (o.flat && /url\(#/.test(s) ? raster(g => paintLayer(g, l, true), l) : s);

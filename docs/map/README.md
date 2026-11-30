@@ -73,6 +73,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `printmeta.js` | 98 | [printmeta.md](printmeta.md) | TGPrintMeta: print sizes and the resolution a picture file says it was made at. A PNG says it in a pHYs chunk (pixels per metre), a JPEG in… |
 | `pdfwrite.js` | 354 | [pdfwrite.md](pdfwrite.md) | TGPdf: PDF files for print, written from the SVG the app already exports (app-svg.js), so one walk of the layers serves both. Vector paths … |
 | `icc.js` | 240 | [icc.md](icc.md) | TGIcc: colour management for print. Reads ICC profiles (v2 / v4: lut8 'mft1', lut16 'mft2', lutAtoB 'mAB ', lutBtoA 'mBA ', matrix + curves… |
+| `vectext.js` | 368 | [vectext.md](vectext.md) | TGVecText: canvas text as vector outlines, for print (PDF export draws text this way: app-pdf.js). The app's own text drawing is recorded, … |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1068 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -109,8 +110,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 582 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
-| `app-svg.js` | 265 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
-| `app-pdf.js` | 64 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
+| `app-svg.js` | 266 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-pdf.js` | 208 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
 | `app-retouch.js` | 823 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
@@ -527,6 +528,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 154–212  colour maths  _(59 lines)_
   - 213–240  tables for speed: any RGB → n-channel function as an n³ grid (Float32, 0..1), read tetrahedrally  _(28 lines)_
 
+### vectext.js
+
+  - 55–236  variable TrueType fonts (glyf + gvar): a glyph's outline and advance at a place on the axes, as the browser  _(182 lines)_
+  - 237–368  substitutions (GSUB) the browser makes by default: ccmp, locl, rlig, rclt, calt, and while letters are not  _(132 lines)_
+
 ### app-kinds.js
 
 - 23–91  the kind registry  _(69 lines)_
@@ -837,15 +843,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-svg.js
 
-- 14–265  SVG export  _(252 lines)_
-  - 32–167  design mode  _(136 lines)_
-  - 168–207  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
-  - 208–229  lettering mode: the word  _(22 lines)_
-  - 230–265  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+- 14–266  SVG export  _(253 lines)_
+  - 32–168  design mode  _(137 lines)_
+  - 169–208  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
+  - 209–230  lettering mode: the word  _(22 lines)_
+  - 231–266  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
 
 ### app-pdf.js
 
-- 14–64  PDF export  _(51 lines)_
+- 15–208  PDF export  _(194 lines)_
+  - 65–208  vector text: text layers as outlines (vectext.js), checked against the canvas  _(144 lines)_
 
 ### app-color.js
 

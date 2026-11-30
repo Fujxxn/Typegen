@@ -3233,6 +3233,50 @@
       need(/(^|\n)0 0 0 1 k\n/.test(content), 'the black rule is not K only: ' + res.pdfInks);
       need(content.includes(navy + ' k'), 'the navy is not ' + navy + ': ' + res.pdfInks);
       res.ok = true;
+    } else if (scene === 'vectext') {
+      // text as outlines in PDFs (app-pdf.js vtPrepare, vectext.js): a font made here with opentype.js and given to the
+      // browser from the same bytes; a layer in it becomes outlines that match the screen; a letter the font lacks, a
+      // shadow, or outlines from the wrong font (the screen check) keep a layer a picture; the PDF has no picture for it
+      const need = (ok, msg) => { if (!ok) throw new Error('vectext: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const mk = (name, shape) => {
+        const P = (pts) => { const q = new opentype.Path(); pts.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.close(); return q; };
+        const gl = [new opentype.Glyph({ name: '.notdef', advanceWidth: 600, path: new opentype.Path() }), new opentype.Glyph({ name: 'space', unicode: 32, advanceWidth: 300, path: new opentype.Path() })];
+        'ABCDEFGH'.split('').forEach((ch, i) => gl.push(new opentype.Glyph({ name: ch, unicode: ch.charCodeAt(0), advanceWidth: 500 + 40 * i, path: P(shape(i)) })));
+        const f = new opentype.Font({ familyName: name, styleName: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, glyphs: gl });
+        return f.toArrayBuffer();
+      };
+      const tri = i => [[40, 0], [460 + 40 * i, 0], [250 + 20 * i, 700 - 30 * i]], box = i => [[60, 0], [440 + 40 * i, 0], [440 + 40 * i, 650], [60, 650]];
+      const bytesA = mk('VTA', tri), bytesB = mk('VTB', box);
+      for (const [fam, b] of [['VTA', bytesA], ['VTWrong', bytesA]]) { const ff = new FontFace(fam, b); await ff.load(); document.fonts.add(ff); }
+      vtExtra.set('VTA', opentype.parse(bytesA)); vtExtra.set('VTWrong', opentype.parse(bytesB));      // (VTWrong: drawn as triangles, described as boxes)
+      const u = v => TGPrintMeta.toPx(v, 'mm', 300) / Z100;
+      T.design.boards = [{ id: 'Bvt', name: 'Card', x: 0, y: 0, w: u(85), h: u(55), locked: false, print: { unit: 'mm', dpi: 300, bleed: 3, safe: 3 } }];
+      const add = (text, y, props) => { const t = newTextLayer(text, u(8), u(y)); Object.assign(t, { family: 'VTA', weight: 400, color: '#000000', size: u(5) }, props); insertLayer(t); return t; };
+      const good = add('ABC DEFGH', 6, { name: 'Good', tracking: 0.05 });
+      const turned = add('HGF EDCBA', 20, { name: 'Turned', rot: 9, size: u(4) });
+      const lacks = add('ABxC', 32, { name: 'Lacks' });
+      const wrong = add('ABCD', 40, { name: 'Wrong', family: 'VTWrong' });
+      const shadow = add('ABCD', 48, { name: 'Shadow', fx: { element: [], layer: [{ ...TGLayerFx.make('dropShadow'), color: '#000000', opacity: 0.5, distance: 4, size: 2, angle: 135, global: false }] } });
+      adoptLayers(); T.refresh(); await wait(60);
+      const vt = await vtPrepare([good, turned, lacks, wrong, shadow]);
+      res.why = vt.why;
+      need(vt.vec.has(good.id) && vt.vec.has(turned.id), 'plain text did not become outlines: ' + vt.why);
+      need(vtCheck(good, vt.vec.get(good.id)) <= VT_TOLERANCE && vtCheck(turned, vt.vec.get(turned.id)) <= VT_TOLERANCE, 'outlines do not match the screen');
+      const why = n => vt.why.find(w => w.startsWith(n + ':')) || '';
+      need(!vt.vec.has(lacks.id) && /not in the font|differs/.test(why('Lacks')), 'a missing letter was not caught: ' + why('Lacks'));
+      need(!vt.vec.has(wrong.id) && /differs from the screen/.test(why('Wrong')), 'the wrong font was not caught: ' + why('Wrong'));
+      need(!vt.vec.has(shadow.id) && /effects/.test(why('Shadow')), 'a shadowed layer was taken: ' + why('Shadow'));
+      // the PDF: the two good layers as paths, the other three as pictures
+      const got = [], dl = window.download;
+      window.download = (d, n, ty) => got.push([d, n, ty]);
+      try { await exportBoardPDF(T.design.boards[0], { trim: true }); } finally { window.download = dl; }
+      need(got.length === 1, 'no PDF');
+      let txt = ''; const d = got[0][0]; for (let i = 0; i < d.length; i += 0x8000) txt += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000));
+      res.images = (txt.match(/\/Im\d+ \d+ 0 R/g) || []).length;      // (pictures the page uses; each also has a soft mask image)
+      need(res.images === 3, 'pictures in the PDF: ' + res.images + ' (want 3: the layers that stay pictures)');
+      need(pdfLast && pdfLast.vec.size === 2, 'pdfLast: ' + (pdfLast && pdfLast.vec.size));
+      res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
       // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour

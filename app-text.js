@@ -143,7 +143,7 @@ const textLive = l => !!(textCurve(l) || textDyn(l) === 'block' || textDyn(l) ==
 // the font you are designing, as a web font ("This font"): built from the glyphs when a text layer asks for it
 // (its glyphs are worked out a few at a time, so the app goes on meanwhile; letters of very many points, as sigils have, are
 // drawn from their outlines instead: heavyfont.js, ownHv. Not while a scrub flies past it: sysFaceOnly, app-fonts.js)
-let ownFace = null, ownBuilding = false, ownToken = 0, ownHv = 0;
+let ownFace = null, ownBuilding = false, ownToken = 0, ownHv = 0, ownOtf = null;      // (ownOtf: the opentype.js font itself, for vector text in PDFs: app-pdf.js)
 const OWN_HEAVY = 1200;                 // commands a letter, on average
 function ensureOwnFont() {
   if (ownBuilding || (ownFace && !ownFontDirty) || (sysFaceOnly && !sysFaceOnly('own'))) return;
@@ -163,7 +163,7 @@ function ensureOwnFont() {
       if (ownHv) TGHeavyFont.drop(ownHv);
       ownHv = big ? TGHeavyFont.add(otf) : 0;
       if (face) document.fonts.add(face);
-      ownFace = face || {}; ownToken++;
+      ownFace = face || {}; ownOtf = otf; ownToken++;
     } catch (e) { ownToken++; }
     ownBuilding = false;
     draw(); layersSoon();
