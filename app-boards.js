@@ -12,6 +12,8 @@
    (adoptLayers, after every change); a stroke started on a board goes onto a drawing layer of that board (inkForBoard).
    Owned layers move with the board, are cut at its edge (board.clip, on unless false), and sit under its row in the
    Layers panel; exporting a board draws its own layers only.
+   Duplicate (Ctrl D), copy / paste (Ctrl C / Ctrl V) and Alt-drag a board: it and every layer on it, beside the original
+   (boardSnap, boardPlace).
    Print (b.print, the bar's printer button or a print preset): units, resolution, bleed and safe zone, as Photoshop's New
    Document and Illustrator's artboards: the board is the trim, the bleed runs outside it (drawn, clipped, exported), the safe
    zone inside it (dashed); PNG / JPEG exports say their dpi, SVG its size on paper (printmeta.js).
@@ -61,9 +63,11 @@ function boardPhys(b) {
 const BOARD_COLORS = [['red', 'Red', '#f4a7a3'], ['orange', 'Orange', '#f7c6a0'], ['yellow', 'Yellow', '#f3e3a1'], ['green', 'Green', '#b6deb0'],
   ['blue', 'Blue', '#a9cbf0'], ['violet', 'Violet', '#cbb8ee'], ['grey', 'Grey', '#cfcfcf']];
 const boardColor = b => (b && BOARD_COLORS.find(c => c[0] === b.color) || [])[2] || null;
-function boardColorMenu(b, x, y) {
+// withBoard: the board's own rows first (duplicate, copy, paste: a Layers row's right-click); the bar's swatch: colours only
+function boardColorMenu(b, x, y, withBoard = true) {
   const sw = hex => `<svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2.5" fill="${hex}"/></svg>`;
   openPop([
+    ...(withBoard ? [...boardMenuRows(b), 'sep'] : []),
     { label: 'No colour', checked: !boardColor(b), run: () => setBoard(b, { color: null }) },
     ...BOARD_COLORS.map(([k, name, hex]) => ({ svg: sw(hex), label: name + (b.color === k ? '  ✓' : ''), run: () => setBoard(b, { color: k }) })),
   ], x, y);
@@ -324,8 +328,9 @@ function inkForBoard(p) {
 // what moves with a board: its picture and text layers by their box, its drawing layers (shifted when the move ends;
 // painted shifted meanwhile, see paintLayer). Grid cells only move by whole units, so a board whose layers have
 // cells moves by whole units too.
-function boardCargo(id) {
-  const kids = boardKids(id).filter(l => !l.locked);
+// made: the layers of an Alt-drag's copy, by id (they move with it, locked ones too, whoever owns them for now)
+function boardCargo(id, made) {
+  const kids = made ? font.design.layers.filter(l => made.includes(l.id)) : boardKids(id).filter(l => !l.locked);
   return {
     box: kids.filter(isBox).map(l => ({ l, x: l.x, y: l.y })),
     ink: kids.filter(l => l.kind === 'ink' && !isEmpty(l)).map(l => ({ l, base: { cells: [...l.cells], strokes: l.strokes, paths: l.paths } })),
@@ -348,11 +353,13 @@ function boardDown(p, e) {
     drag = { k: 'board', id: s.id, handle: h, at: [p.x, p.y], r0: { x: s.x, y: s.y, w: s.w, h: s.h } };
     return true;
   }
-  const b = boardLabelAt(p) || (tool === 'board' ? boardAt(p) : null);
+  let b = boardLabelAt(p) || (tool === 'board' ? boardAt(p) : null);
   if (b) {
     selectBoard(b.id);
     checkpoint();
-    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h }, cargo: boardCargo(b.id) };
+    let dupe = false;
+    if (e && e.altKey) { b = boardPlace(boardSnap(b), b.x, b.y, false, b); dupe = b.made; }      // Alt-drag: a copy, dragged off (one undo step with the move)
+    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h }, cargo: boardCargo(b.id, dupe || null), dupe };
     return true;
   }
   if (tool !== 'board') { clearBoardSel(); return false; }
@@ -398,6 +405,12 @@ function boardDragEnd(d) {
   const b = boardById(d.id), r = d.r0;
   if (b && d.create && (b.w * Z100 < 4 || b.h * Z100 < 4)) {      // a click: a board at the size in the options bar, its corner at the click
     b.w = boardNext[0] / Z100; b.h = boardNext[1] / Z100;
+  } else if (b && d.dupe && b.x === r.x && b.y === r.y) {      // an Alt-click that did not move: no copy after all
+    const made = new Set(d.dupe);
+    font.design.layers = font.design.layers.filter(l => !made.has(l.id));
+    boardList().splice(boardList().indexOf(b), 1);
+    hist.pop(); syncUndo();
+    selectBoard(null);
   } else if (!b || (b.x === r.x && b.y === r.y && b.w === r.w && b.h === r.h)) { hist.pop(); syncUndo(); }      // a click only: no history step
   else if (d.cargo) cargoShift(d.cargo, b.x - r.x, b.y - r.y, true);
   adoptLayers();
@@ -423,6 +436,108 @@ function deleteBoard(id) {
   toast(`Deleted “${gone.name}”; its layers stay (Ctrl Z brings it back)`);
   syncBoardBar(); draw(); scheduleSave();
 }
+/* ----- duplicate, copy and paste an artboard with everything on it ----- */
+// A snapshot is the board and every layer on it (locked ones too) with the groups wholly on it (layersOut, app-groups.js).
+// Placing one makes new ids, moves the layers with the board (a drawing on the grid only by whole cells) and puts the board
+// to the right of `near`, past any board in the way. Ctrl D / Ctrl C / Ctrl V while a board is selected, Alt-drag a board,
+// and the board menus (canvas, Layers row).
+let boardClip = null;                   // { snap, n: pastes so far }: an artboard copied here (cleared by any other copy)
+function boardSnap(b) {
+  adoptLayers();
+  const ls = font.design.layers.filter(l => l.board === b.id), ids = new Set(ls.map(l => l.id));
+  const gs = groupList().filter(g => { const k = groupLayers(g.id); return k.length && k.every(l => ids.has(l.id)); });
+  return { board: JSON.parse(JSON.stringify(b)), set: layersOut(ls, gs) };
+}
+// a free place for a w × h board right of `near` (same top), the gap a tenth of its width
+function boardFreeX(near, w, h) {
+  const gap = Math.max(2, w * 0.1);
+  let x = near.x + near.w + gap;
+  for (let guard = 0; guard < 500; guard++) {
+    const hit = boardList().find(o => o.x < x + w + gap && o.x + o.w + gap > x && o.y < near.y + h && o.y + o.h > near.y);
+    if (!hit) return x;
+    x = hit.x + hit.w + gap;
+  }
+  return x;
+}
+function boardCopyName(name) {
+  const base = name.replace(/ copy( \d+)?$/, '') + ' copy', names = new Set(boardList().map(b => b.name));
+  if (!names.has(base)) return base.slice(0, 40);
+  let n = 2;
+  while (names.has(base + ' ' + n)) n++;
+  return (base + ' ' + n).slice(0, 40);
+}
+// a snapshot placed with its corner at x, y. history: false when the caller has made the undo step. under: the board it
+// lies on (an Alt-drag's copy starts on its original): put below it, so the original keeps its layers until the copy is
+// dragged off (each layer goes to the top board under its middle). → the new board (its layers' ids in .made)
+function boardPlace(snap, x, y, history = true, under = null) {
+  const s = snap.board, set = snap.set;
+  const grid = set.layers.some(l => l.kind === 'ink' && Array.isArray(l.cells) && l.cells.length);
+  if (grid) { x = s.x + Math.round(x - s.x); y = s.y + Math.round(y - s.y); }      // (grid cells move by whole units only)
+  const dx = x - s.x, dy = y - s.y;
+  if (history) checkpoint();
+  const nb = { ...JSON.parse(JSON.stringify(s)), id: layerId('B'), name: boardCopyName(s.name), x, y };
+  const gid = new Map(set.groups.map(g => [g.id, layerId('G')])), lid = new Map(set.layers.map(l => [l.id, layerId(kindHook(l, 'letter'))]));
+  const groups = set.groups.map(g => { const c = { ...g, id: gid.get(g.id) }; if (gid.has(g.parent)) c.parent = gid.get(g.parent); else delete c.parent; return c; });
+  const out = set.layers.map(l => {
+    const c = { ...JSON.parse(JSON.stringify(l)), id: lid.get(l.id), board: nb.id, ...(l.cells ? { cells: new Set(l.cells) } : {}) };
+    if (gid.has(l.group)) c.group = gid.get(l.group); else delete c.group;
+    for (const k of ['plane', 'behind', 'occlude']) if (c[k] && lid.has(c[k].layer)) c[k] = { ...c[k], layer: lid.get(c[k].layer) };
+    lookCopy(l, c);
+    if (isBox(c)) { c.x += dx; c.y += dy; } else if (!isEmpty(c)) shiftGlyph(c, dx, dy); else lmShift(c, dx, dy);
+    return c;
+  });
+  const bl = boardList(), at = under ? bl.indexOf(under) : -1;
+  if (at >= 0) bl.splice(at, 0, nb); else bl.push(nb);
+  groupList().push(...groups);
+  font.design.layers.push(...out);
+  groupsTogether();
+  if (!under) adoptLayers();
+  for (const l of out) designCache.delete(l);
+  selectBoard(nb.id);
+  renderLayers(); draw(); scheduleSave();
+  Object.defineProperty(nb, 'made', { value: out.map(l => l.id), enumerable: false });      // (not saved)
+  return nb;
+}
+function duplicateBoard(b) {
+  if (!b) return null;
+  const nb = boardPlace(boardSnap(b), boardFreeX(b, b.w, b.h), b.y);
+  toast(`Duplicated “${b.name}” as “${nb.name}”`);
+  return nb;
+}
+function copyBoard(b) {
+  if (!b) return;
+  boardClip = { snap: boardSnap(b), n: 0 };
+  clipOurs = true; layerClip = null;
+  if (typeof layersClip !== 'undefined') layersClip = null;
+  toast(`Copied “${b.name}” with its ${boardClip.snap.set.layers.length} layer${boardClip.snap.set.layers.length === 1 ? '' : 's'}`);
+}
+function pasteBoard() {
+  if (!boardClip) return null;
+  const s = boardClip.snap.board, near = boardById(s.id) || s;      // (beside the original while it is there)
+  boardClip.n++;
+  const nb = boardPlace(boardClip.snap, boardFreeX(near, s.w, s.h), near.y);
+  toast(`Pasted “${nb.name}”`);
+  return nb;
+}
+// the keys: Ctrl D, Ctrl C, Ctrl V with a board selected (Ctrl V: while the last copy made here was a board)
+window.addEventListener('keydown', e => {
+  const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+  if (!mod || e.altKey || e.shiftKey || !designing() || (e.target.matches && e.target.matches('input, textarea, select, [contenteditable="true"]'))) return;
+  const b = selBoard();
+  if (k === 'd' && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }
+  else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }
+  else if (k === 'v' && boardClip && clipOurs) { e.preventDefault(); e.stopImmediatePropagation(); pasteBoard(); }
+}, true);
+// any other copy made here: Ctrl V pastes that, not the board
+document.addEventListener('DOMContentLoaded', () => {
+  for (const name of ['copyAny', 'copyLayers']) {
+    const f = window[name];
+    if (typeof f === 'function') window[name] = function () { boardClip = null; return f.apply(this, arguments); };
+  }
+});
+const boardMenuRows = b => [{ label: 'Duplicate artboard', kbd: 'Ctrl D', run: () => duplicateBoard(b) }, { label: 'Copy artboard', kbd: 'Ctrl C', run: () => copyBoard(b) },
+  boardClip && { label: 'Paste artboard', kbd: 'Ctrl V', run: pasteBoard }];
+
 function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
@@ -568,7 +683,7 @@ function syncBoardBar() {
   name.setAttribute('aria-label', 'Artboard name');
   name.addEventListener('change', () => { const v = name.value.trim(); if (v && v !== b.name) setBoard(cur(), { name: v }); else name.value = b.name; });
   name.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') name.blur(); });
-  const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(cur(), r.left, r.bottom + 4); });
+  const cb = bbButton('color', 'Colour label: ' + ((BOARD_COLORS.find(c => c[0] === b.color) || [])[1] || 'none'), () => { const r = cb.getBoundingClientRect(); boardColorMenu(cur(), r.left, r.bottom + 4, false); });
   cb.classList.add('bb-color');
   boardBar.replaceChildren(name, cb, bbPreset(w, h, size, lk, pr),
     bbLen('W', 'Width', () => w, v => size(v, h), pr, lk), bbLen('H', 'Height', () => h, v => size(w, v), pr, lk),

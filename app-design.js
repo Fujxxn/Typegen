@@ -1182,7 +1182,9 @@ function designMenu(e) {
       ...pdfMenuRows(bd, 'Export '),
       { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',
-      { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },
+      ...boardMenuRows(bd),      // (duplicate, copy, paste: app-boards.js)
+      'sep',
+      { label: 'Colour label…', run: () => boardColorMenu(bd, x, y, false) },
       { label: bd.locked ? 'Unlock artboard size' : 'Lock artboard size', run: () => setBoard(bd, { locked: !bd.locked }) },
       { label: `Delete “${bd.name}”`, run: () => deleteBoard(bd.id) },
     ]) },

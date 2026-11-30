@@ -92,7 +92,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 975 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 225 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1265 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1267 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 407 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 779 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 507 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
@@ -110,7 +110,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vision.js` | 1136 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
-| `app-boards.js` | 582 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
+| `app-boards.js` | 697 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 266 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 208 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
@@ -682,7 +682,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1265  design mode  _(1259 lines)_
+- 7–1267  design mode  _(1261 lines)_
   - 103–155  many layers: only what is on screen is painted  _(53 lines)_
   - 156–243  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 244–297  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
@@ -694,7 +694,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 818–868  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(51 lines)_
   - 869–1031  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(163 lines)_
   - 1032–1113  layer operations (the Layers panel, menus and keys call these)  _(82 lines)_
-  - 1114–1265  File > New design canvas, right-click menu, PNG export  _(152 lines)_
+  - 1114–1267  File > New design canvas, right-click menu, PNG export  _(154 lines)_
 
 ### app-transform.js
 
@@ -832,16 +832,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-boards.js
 
-- 21–582  artboards  _(562 lines)_
-  - 41–98  print: b.print = { unit: 'px' | 'mm' | 'in', dpi, bleed, safe } (bleed and safe in the unit; printmeta.js). The board is  _(58 lines)_
-  - 99–117  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(19 lines)_
-  - 118–146  focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards  _(29 lines)_
-  - 147–211  overlay: names above the boards, the selected one's outline, handles and size  _(65 lines)_
-  - 212–237  hit tests  _(26 lines)_
-  - 238–340  ownership: the layers on a board belong to it  _(103 lines)_
-  - 341–427  pointer: create, move, resize  _(87 lines)_
-  - 428–454  export: one board at its own pixel size, white, with its own visible layers  _(27 lines)_
-  - 455–582  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
+- 23–697  artboards  _(675 lines)_
+  - 43–102  print: b.print = { unit: 'px' | 'mm' | 'in', dpi, bleed, safe } (bleed and safe in the unit; printmeta.js). The board is  _(60 lines)_
+  - 103–121  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(19 lines)_
+  - 122–150  focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards  _(29 lines)_
+  - 151–215  overlay: names above the boards, the selected one's outline, handles and size  _(65 lines)_
+  - 216–241  hit tests  _(26 lines)_
+  - 242–345  ownership: the layers on a board belong to it  _(104 lines)_
+  - 346–438  pointer: create, move, resize  _(93 lines)_
+  - 439–542  duplicate, copy and paste an artboard with everything on it  _(104 lines)_
+  - 543–569  export: one board at its own pixel size, white, with its own visible layers  _(27 lines)_
+  - 570–697  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
 
 ### app-svg.js
 

@@ -3364,6 +3364,72 @@
       res.bitmap = await paste('');
       need(T.design.layers.filter(l => l.kind === 'media').length === m0 + 1, 'a plain bitmap paste did not place the picture: ' + res.bitmap);
       res.ok = true;
+    } else if (scene === 'boardcopy') {
+      // artboards duplicated (Ctrl D), copied and pasted (Ctrl C / Ctrl V) and Alt-dragged, with everything on them: a vector
+      // shape, a text, a drawing, a group, a locked layer; beside the original, past boards in the way; one undo step each
+      const need = (ok, msg) => { if (!ok) throw new Error('boardcopy: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true, ...o }));
+      font.design = newDesign(); boardClip = null; T.refresh(); await wait(20);      // (a fresh design: --shots runs the scene again in the same page)
+      T.design.boards = [{ id: 'Bsrc', name: 'Front', x: 0, y: 0, w: 30, h: 20, locked: false, print: { unit: 'mm', dpi: 300, bleed: 3, safe: 3 } }];
+      const v = newVecLayer('rect', { x: 2, y: 2, w: 10, h: 6 }, { name: 'Box', color: '#e8b04b' });
+      const t = newTextLayer('Card', 4, 12); Object.assign(t, { name: 'Title', color: '#111111' }); insertLayer(t);
+      const lk = newVecLayer('ellipse', { x: 20, y: 10, w: 6, h: 6 }, { name: 'Locked dot', color: '#1b2a4a', locked: true });
+      const ink = newInkLayer('Doodle'); insertLayer(ink); ink.strokes = [{ pts: [5, 15, 15, 17], w: 0.4, sty: 0, brush: T.font.brushes[0].id }]; ink.board = 'Bsrc';
+      selectLayer(v.id); msSet([v.id, t.id]); groupSelected();
+      adoptLayers(); clearBoardSel(); T.refresh(); await wait(40);
+      const on = id => T.design.layers.filter(l => l.board === id);
+      const n0 = on('Bsrc').length;
+      res.src = on('Bsrc').map(l => l.kind + ':' + l.name);
+      need(n0 === 4, 'the source board has ' + n0 + ' layers: ' + res.src);
+      // Ctrl D
+      selectBoard('Bsrc'); await wait(20);
+      const h0 = hist.length;
+      key('d'); await wait(60);
+      need(T.design.boards.length === 2, 'Ctrl D made no board');
+      const b2 = T.design.boards[1], k2 = on(b2.id);
+      need(b2.name === 'Front copy' && b2.x >= 30 && b2.y === 0 && b2.w === 30 && b2.print && b2.print.bleed === 3, 'the copy: ' + JSON.stringify(b2));
+      need(k2.length === n0 && on('Bsrc').length === n0, 'layers: ' + k2.length + ' on the copy, ' + on('Bsrc').length + ' left');
+      const dx = b2.x;
+      const twin = n => k2.find(l => l.name === n);
+      need(twin('Box') && Math.abs(twin('Box').x - (v.x + dx)) < 1e-9 && twin('Box').id !== v.id, 'the box did not move with its board');
+      need(twin('Locked dot') && twin('Locked dot').locked && Math.abs(twin('Locked dot').x - (lk.x + dx)) < 1e-9, 'the locked layer was left behind');
+      need(twin('Doodle') && Math.abs(twin('Doodle').strokes[0].pts[0] - (5 + dx)) < 1e-9 && ink.strokes[0].pts[0] === 5, 'the drawing did not move, or the original moved');
+      const g1 = T.design.groups.find(g => g.id === twin('Box').group), g0 = T.design.groups.find(g => g.id === v.group);
+      need(g1 && g0 && g1.id !== g0.id && twin('Title').group === g1.id, 'the group was not copied with its layers');
+      need(hist.length === h0 + 1, 'not one undo step: ' + (hist.length - h0));
+      undo(); await wait(40);
+      need(T.design.boards.length === 1 && T.design.layers.filter(l => l.board && l.board !== 'Bsrc').length === 0, 'undo left the copy');
+      // Ctrl C, Ctrl V twice: each past the last
+      selectBoard('Bsrc'); await wait(20);
+      key('c'); await wait(20);
+      need(boardClip && clipOurs, 'Ctrl C did not copy the board');
+      key('v'); await wait(60); key('v'); await wait(60);
+      need(T.design.boards.length === 3, 'two pastes made ' + (T.design.boards.length - 1) + ' boards');
+      const [, p1, p2] = T.design.boards;
+      need(p1.x >= 30 && p2.x >= p1.x + p1.w, 'the pastes overlap: ' + [p1.x, p2.x]);
+      need(p1.name === 'Front copy' && p2.name === 'Front copy 2', 'names: ' + [p1.name, p2.name]);
+      need(on(p2.id).length === n0, 'the second paste has ' + on(p2.id).length + ' layers');
+      // a layer copied after the board: Ctrl V is that layer's now
+      selectLayer(v.id); copyLayers();
+      need(!boardClip, 'a layer copy did not take over Ctrl V');
+      // Alt-drag a board's name: a copy dragged off; an Alt-click that does not move: no copy
+      const cv2 = $('#cv'), cr = cv2.getBoundingClientRect();
+      const pe = (ty, x, y, alt) => cv2.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: ty === 'pointerup' ? 0 : 1, pointerId: 9, pointerType: 'mouse', altKey: alt }));
+      T.setTool('move'); clearBoardSel(); T.refresh(); await wait(30);
+      const src = boardById('Bsrc'), lr = boardLabelRect(src), sx = cr.left + lr[0] + 6, sy = cr.top + lr[1] + 8, nb0 = T.design.boards.length, before = new Set(T.design.boards.map(b => b.id));
+      pe('pointerdown', sx, sy, true); pe('pointerup', sx, sy, true); await wait(40);
+      need(T.design.boards.length === nb0, 'an Alt-click left a copy');
+      pe('pointerdown', sx, sy, true); pe('pointermove', sx + 20, sy + 200, true); pe('pointermove', sx + 40, sy + 400, true); pe('pointerup', sx + 40, sy + 400, true); await wait(60);
+      need(T.design.boards.length === nb0 + 1, 'Alt-drag made no copy');
+      const ad = T.design.boards.find(b => !before.has(b.id));
+      need(Math.abs(src.x) < 1e-9 && src.y === 0 && ad.y > 0, 'the original moved, or the copy did not: ' + [src.x, src.y, ad.y]);
+      need(on(ad.id).length === n0 && on('Bsrc').length === n0, 'Alt-drag layers: ' + on(ad.id).length + ' / ' + on('Bsrc').length);
+      // the menus
+      need(boardMenuRows(src).filter(Boolean).map(r => r.label).join() === 'Duplicate artboard,Copy artboard', 'menu rows: ' + boardMenuRows(src).filter(Boolean).map(r => r.label));
+      res.boards = T.design.boards.map(b => [b.name, +b.x.toFixed(2), +b.y.toFixed(2)]);
+      fitView && fitView(); T.refresh(); await wait(40);
+      res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
       // light pastel shades, shown only on the row (stripe, tint, icon), not on the canvas; saved, loaded, undone, cleared by No colour
