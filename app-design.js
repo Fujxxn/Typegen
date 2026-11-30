@@ -1179,6 +1179,7 @@ function designMenu(e) {
       { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
       { label: `Export SVG${boardBleed(bd) ? ' with bleed' : ''}`, run: () => exportBoardSVG(bd) },
       boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
+      ...pdfMenuRows(bd, 'Export '),
       { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',
       { label: 'Colour label…', run: () => boardColorMenu(bd, x, y) },

@@ -71,6 +71,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `psd-draw.js` | 156 | [psd-draw.md](psd-draw.md) | TGPsdDraw: pictures of the Photoshop layers that store no pixels: fills (solid, gradient, pattern) and vector shapes (fill, stroke, paths a… |
 | `zipfile.js` | 135 | [zipfile.md](zipfile.md) | TGZip: the container of large project files: a zip with everything stored as it is (pictures and videos are packed already). Written as a B… |
 | `printmeta.js` | 98 | [printmeta.md](printmeta.md) | TGPrintMeta: print sizes and the resolution a picture file says it was made at. A PNG says it in a pHYs chunk (pixels per metre), a JPEG in… |
+| `pdfwrite.js` | 344 | [pdfwrite.md](pdfwrite.md) | TGPdf: PDF files for print, written from the SVG the app already exports (app-svg.js), so one walk of the layers serves both. Vector paths … |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1068 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
@@ -88,7 +89,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 975 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 225 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1264 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1265 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 407 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 779 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 507 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
@@ -107,7 +108,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 582 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
-| `app-svg.js` | 261 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-svg.js` | 265 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-pdf.js` | 61 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-retouch.js` | 823 | [app-retouch.md](app-retouch.md) | Typegen app: retouching pictures (design mode), from Picture tools: Clone stamp, Healing brush, Spot healing, Content-aware fill, Content-a… |
 | `app-seethru.js` | 211 | [app-seethru.md](app-seethru.md) | Typegen app: see-through background removal. One click on a picture of glass, a plastic bag, cling film, ice or smoke: the backdrop goes an… |
 | `app-commands.js` | 206 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
@@ -508,6 +510,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 39–73  writing  _(35 lines)_
   - 74–135  reading  _(62 lines)_
 
+### pdfwrite.js
+
+  - 13–43  a small XML reader: elements, attributes, text; enough for the SVG the app writes  _(31 lines)_
+  - 44–65  numbers, colours  _(22 lines)_
+  - 66–133  SVG path data → PDF path operators (m l c h), every command, arcs as cubic curves  _(68 lines)_
+  - 134–246  SVG → one page's content  _(113 lines)_
+  - 247–259  trim marks: eight short lines at the corners, outside the bleed (Photoshop's / Illustrator's Marks & Bleeds)  _(13 lines)_
+  - 260–344  the file  _(85 lines)_
+
 ### app-kinds.js
 
 - 23–91  the kind registry  _(69 lines)_
@@ -655,7 +666,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1264  design mode  _(1258 lines)_
+- 7–1265  design mode  _(1259 lines)_
   - 103–155  many layers: only what is on screen is painted  _(53 lines)_
   - 156–243  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
   - 244–297  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
@@ -667,7 +678,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 818–868  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(51 lines)_
   - 869–1031  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(163 lines)_
   - 1032–1113  layer operations (the Layers panel, menus and keys call these)  _(82 lines)_
-  - 1114–1264  File > New design canvas, right-click menu, PNG export  _(151 lines)_
+  - 1114–1265  File > New design canvas, right-click menu, PNG export  _(152 lines)_
 
 ### app-transform.js
 
@@ -818,11 +829,15 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-svg.js
 
-- 14–261  SVG export  _(248 lines)_
-  - 32–163  design mode  _(132 lines)_
-  - 164–203  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
-  - 204–225  lettering mode: the word  _(22 lines)_
-  - 226–261  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+- 14–265  SVG export  _(252 lines)_
+  - 32–167  design mode  _(136 lines)_
+  - 168–207  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
+  - 208–229  lettering mode: the word  _(22 lines)_
+  - 230–265  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+
+### app-pdf.js
+
+- 12–61  PDF export  _(50 lines)_
 
 ### app-retouch.js
 

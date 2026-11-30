@@ -566,10 +566,10 @@ function exportPNG(scale) {
   const bName = b => '“' + b.name + '”';
   // (with a bleed: these include it, as a print shop wants; *trimmed* rows cut at the board's edge, app-boards.js boardCut)
   const bleedOf = b => boardBleed(b) ? ' with bleed' : '', dpiOf = (b, s = 1) => boardPrint(b) ? `, ${TGPrintMeta.fmt(boardPrint(b).dpi * s, 1)} dpi` : '';
-  const boardMenu = b => [{ label: `${bName(b)} PNG${bleedOf(b)} (${boardOutPx(b).join(' × ')} px${dpiOf(b)})`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}× (${boardOutPx(b, false, s).join(' × ')} px${dpiOf(b, s)})`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG${bleedOf(b)} (vector)`, run: () => exportBoardSVG(b) },
+  const boardMenu = b => [{ label: `${bName(b)} PNG${bleedOf(b)} (${boardOutPx(b).join(' × ')} px${dpiOf(b)})`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, ...[2, 4].map(s => ({ label: `${bName(b)} PNG at ${s}× (${boardOutPx(b, false, s).join(' × ')} px${dpiOf(b, s)})`, run: () => exportBoardPNG(b, s) })), { label: `${bName(b)} SVG${bleedOf(b)} (vector)`, run: () => exportBoardSVG(b) }, ...pdfMenuRows(b, bName(b) + ' '),      // (PDF for print: app-pdf.js)
     ...(boardBleed(b) ? [{ label: `${bName(b)} PNG trimmed (${boardOutPx(b, true).join(' × ')} px)`, run: () => exportBoardPNG(b, 1, true) }, { label: `${bName(b)} SVG trimmed`, run: () => exportBoardSVG(b, true) }] : []),
     'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }];
-  const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }];
+  const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, ...pdfMenuRows(b, `Export ${bName(b)} `), { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }];
   defineMode('design', { exportButton: pngButton, exportItems: () => boardToExport() ? boardMenu(boardToExport()) : pngMenu(), fileExports: () => boardToExport() ? boardFile(boardToExport()) : pngFile() });
   defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
   defineMode('font', {

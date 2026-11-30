@@ -3127,7 +3127,42 @@
       undo(); await wait(30);
       selectBoard(bs()[0].id); T.refresh(); await wait(40);
       res.ok = true;
-      }
+    } else if (scene === 'boardpdf') {
+      // PDF for print (app-pdf.js, pdfwrite.js): an 85 × 55 mm card with 3 mm bleed: TrimBox the card, BleedBox round it,
+      // trim marks outside it; vector shapes stay vector, a faded one is a transparency group, text a picture with alpha;
+      // the menus offer it
+      const need = (ok, msg) => { if (!ok) throw new Error('boardpdf: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const u = v => TGPrintMeta.toPx(v, 'mm', 300) / Z100, e = u(3);
+      T.design.boards = [{ id: 'Bpdf', name: 'Card', x: 0, y: 0, w: u(85), h: u(55), locked: false, print: { unit: 'mm', dpi: 300, bleed: 3, safe: 3 } }];
+      newVecLayer('rect', { x: -2 * e, y: -2 * e, w: u(85) + 4 * e, h: u(55) + 4 * e }, { name: 'Background', color: '#1b2a4a' });
+      newVecLayer('ellipse', { x: u(55), y: u(8), w: u(24), h: u(24) }, { name: 'Circle', color: '#ff5a5f', opacity: 0.6, blend: 'multiply' });
+      const t = newTextLayer('Card', u(7), u(14)); Object.assign(t, { color: '#ffffff', size: u(6) }); insertLayer(t);
+      adoptLayers(); T.refresh(); await wait(40);
+      const bd = T.design.boards[0];
+      const rows = pdfMenuRows(bd).map(r => r.label);
+      need(rows.join() === 'PDF with bleed,PDF with trim marks', 'menu rows: ' + rows);
+      const got = [], dl = window.download;
+      window.download = (d, n, ty) => got.push([d, n, ty]);
+      try { await exportBoardPDF(bd, { marks: true }); await exportBoardPDF(bd, { trim: true }); } finally { window.download = dl; }
+      need(got.length === 2 && got.every(g => g[2] === 'application/pdf'), 'PDFs not written: ' + got.map(g => g[1]));
+      const txt = d => { let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return s; };
+      const [marks, trim] = got.map(g => txt(g[0]));
+      need(/-bleed-marks\.pdf$/.test(got[0][1]) && /-trim\.pdf$/.test(got[1][1]), 'names: ' + got.map(g => g[1]));
+      need(marks.startsWith('%PDF-1.6') && marks.trimEnd().endsWith('%%EOF'), 'not a PDF');
+      const boxOf = (s, k) => (new RegExp('/' + k + ' \\[([^\\]]+)\\]').exec(s) || [, ''])[1].split(' ').map(Number);
+      const mm = v => v * 25.4 / 72, tb = boxOf(marks, 'TrimBox'), bb = boxOf(marks, 'BleedBox'), mb = boxOf(marks, 'MediaBox');
+      res.trimMm = [mm(tb[2] - tb[0]), mm(tb[3] - tb[1])].map(v => +v.toFixed(2));
+      need(Math.abs(mm(tb[2] - tb[0]) - 85) < 0.05 && Math.abs(mm(tb[3] - tb[1]) - 55) < 0.05, 'TrimBox is not 85 × 55 mm: ' + res.trimMm);
+      need(Math.abs(mm(tb[0] - bb[0]) - 3) < 0.05, 'bleed is not 3 mm');
+      need(mb[2] > bb[2] + 20, 'no room for marks');
+      const tm = boxOf(trim, 'MediaBox');
+      need(Math.abs(mm(tm[2]) - 85) < 0.05, 'the trimmed PDF is not 85 mm wide');
+      need((marks.match(/\/Subtype \/Image/g) || []).length >= 2 && /\/SMask/.test(marks), 'text did not go in as a picture with alpha');
+      need(/\/Subtype \/Form[^>]*\/Group << \/S \/Transparency/.test(marks) && /\/BM \/Multiply/.test(marks), 'the faded multiply circle is not a transparency group');
+      const items = (typeof boardToExport === 'function' && boardToExport() ? modeHook('exportItems') : []).map(r => r && r.label).filter(Boolean);
+      need(items.some(l => /PDF with trim marks/.test(l)), 'the Export menu has no PDF rows: ' + items);
+      res.bytes = got.map(g => g[0].length);
       res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;

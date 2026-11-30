@@ -80,22 +80,26 @@ function svgInk(l, defs, id) {
 
 // The body of a design export: area is the exported region in units (rasters are drawn within it, with room to spare).
 // only: an artboard id (its layers), or a test on a group's base layer (Copy as SVG), or null for every layer.
-function svgDesignBody(area, only, defs) {
+// o.flat: what needs an SVG filter or gradient goes in as a picture instead (PDF: app-pdf.js); o.ppu: pictures' pixels per unit
+function svgDesignBody(area, only, defs, o = {}) {
   const ls = font.design.layers, body = [], rm = 4 + fxReachAll(), room = [area[0] - rm, area[1] - rm, area[2] + rm, area[3] + rm];      // (room for styles that reach out: glows, shadows)
+  const ppu = o.ppu || Z100 * 2;
   let n = 0, lost = 0;
   const raster = (paint, blendOf) => {
-    const img = svgRaster(room, paint, Z100 * 2);
+    const img = svgRaster(room, paint, ppu);
     if (img === null) { lost++; return ''; }
     return blendOf ? img.replace('<image ', `<image${svgBlend(blendOf)} `) : img;
   };
   // (a grown layer goes in as its picture, with its grown outline as paths in a hidden group above it: app-growth.js)
   const one = l => (growOn(l) ? [raster(g => paintLayer(g, l, true), l), growSvgGroup(l)].filter(Boolean).join('\n')
-    : svgVector(l) ? svgInk(l, defs, ++n) : raster(g => paintLayer(g, l, true), l));
+    : svgVector(l) ? svgFlat(svgInk(l, defs, ++n), l) : raster(g => paintLayer(g, l, true), l));
+  // (flat: an ink layer whose paths ask for a filter or a gradient is sent as its picture)
+  const svgFlat = (s, l) => (o.flat && /url\(#/.test(s) ? raster(g => paintLayer(g, l, true), l) : s);
   adoptLayers();
   const inOnly = l => !only || (typeof only === 'function' ? only(l) : l.board === only);
   // an adjustment layer changes the colours under it, which vector shapes cannot say: all of it as one picture
   if (ls.some(l => l.adjust && l.visible && l.opacity > 0 && inOnly(l))) {
-    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = font.design.bg; if (!only && bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } drawItems(g, layerTree(), { forExport: true, keep, opaque: false }); }, Z100 * 2);
+    const keep = new Set(ls.filter(inOnly).map(l => l.id)), img = svgRaster(area, g => { const bg = font.design.bg; if (!only && bg && bg !== 'transparent') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = bg; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } drawItems(g, layerTree(), { forExport: true, keep, opaque: false }); }, ppu);
     if (img === null) lost++;
     return { body: img ? [img] : [], lost };
   }
@@ -121,7 +125,7 @@ function svgDesignBody(area, only, defs) {
       // clipped layers show only on the base's ink: a clipPath of that ink (each clipped layer keeps its own look)
       const cid = `clip${++n}`;
       defs.push(`<clipPath id="${cid}"><path d="${svgD(base)}" clip-rule="${svgRule(base)}"/></clipPath>`);
-      out = [svgInk(base, defs, ++n), `<g clip-path="url(#${cid})">`, ...clips.map(one), '</g>'].join('\n');
+      out = [svgFlat(svgInk(base, defs, ++n), base), `<g clip-path="url(#${cid})">`, ...clips.map(one), '</g>'].join('\n');
     } else {                            // a picture or text base: the group as one picture, as the canvas draws it
       out = raster(g => {
         paintLayer(g, base, true);
