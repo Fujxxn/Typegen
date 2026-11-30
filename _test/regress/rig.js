@@ -4643,17 +4643,33 @@
       need(cut.n < plain.n * 0.92 && cut.n > plain.n * 0.35, 'Blueprint did not cut marks out of the word: ' + JSON.stringify([plain.n, cut.n]));
       const keptL = cut.L / plain.L, keptR = cut.R / plain.R;
       need(keptR < keptL - 0.04, 'the gradient did not cut more on the right: ' + JSON.stringify({ keptL, keptR }));
-      v.invert = true; const rev = look(); const rL = rev.L / plain.L, rR = rev.R / plain.R;
+      // grid lines under the word (white at 22 % over the blue), past the word on every side, none before Blueprint
+      const gridPx = () => { T.fxBump && T.fxBump(); T.refresh(); const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
+        for (let q = 0; q < d.length; q += 4) if (d[q] > 55 && d[q] < 95 && d[q + 1] > 88 && d[q + 1] < 125 && d[q + 2] > 184 && d[q + 2] < 205) n++; return n; };
+      const grid = gridPx(); need(v.grid && grid > 1500, 'Blueprint drew no grid lines: ' + grid);
+      v.grid = false; const noGrid = gridPx(); need(noGrid < grid * 0.4, 'Grid lines off still drew them: ' + JSON.stringify([grid, noGrid])); v.grid = true;
+      v.gridEvery = 4; const sparse = gridPx(); need(sparse - noGrid < (grid - noGrid) * 0.7, 'a line every 4 cells did not thin the grid: ' + JSON.stringify([grid, sparse])); v.gridEvery = 2;
+      // Whole marks only: cells the outline crosses keep no mark, so less is cut than when the outline cuts them
+      v.edge = 'whole'; const whole = look(); need(whole.n > cut.n * 1.01, 'Whole marks only cut as much as Cut at outline: ' + JSON.stringify([cut.n, whole.n])); v.edge = 'clip';
+      res.grid = { grid, noGrid, sparse, whole: whole.n };
+      { const chips = document.querySelector('.stk-pop:not(.stk-lib) .am-marks'), row = chips && chips.closest('.ly-prow'), next = row && row.nextElementSibling;
+        need(chips && next && chips.getBoundingClientRect().bottom <= next.getBoundingClientRect().top + 1, 'the shape chips run into the row below'); }
+      // Reverse from the card's own menu
+      T.renderProps(); await wait(30);
+      { const card = [...document.querySelectorAll('#lyProps .stk-card, #lyProps [class*=stk] button')].find(b => /ASCII/.test(b.textContent)); if (card && !document.querySelector('.stk-pop:not(.stk-lib)')) { card.click(); await wait(40); } }
+      { const sel = document.querySelector('.stk-pop:not(.stk-lib) select[title^="Reverse"]'); need(sel, 'no Reverse menu on the card'); sel.value = 'true'; sel.dispatchEvent(new Event('change', { bubbles: true })); await wait(40); }
+      need(stk()[0].v.invert === true, 'the Reverse menu did not turn it on: ' + JSON.stringify(stk()[0].v.invert));
+      const rev = look(); const rL = rev.L / plain.L, rR = rev.R / plain.R;
       need(rL < rR - 0.04, 'Reverse did not swap the sides: ' + JSON.stringify({ rL, rR }));
-      v.invert = false;
+      const v2 = stk()[0].v; v2.invert = false;
       // each tone source draws
-      for (const tone of ['radial', 'edge']) { v.tone = tone; const r = look(); need(r.n < plain.n * 0.99, tone + ' cut nothing'); }
-      v.tone = 'linear';
+      for (const tone of ['radial', 'edge']) { v2.tone = tone; const r = look(); need(r.n < plain.n * 0.99, tone + ' cut nothing'); }
+      v2.tone = 'linear';
       // Overlay with Shapes: marks in the mark colour over the word
-      Object.assign(v, { output: 'overlay', rebuild: false, color: '#ff0000', source: 1 }); T.fxBump && T.fxBump(); T.refresh();
+      Object.assign(v2, { output: 'overlay', rebuild: false, color: '#ff0000', source: 1 }); T.fxBump && T.fxBump(); T.refresh();
       { const c = T.designPNG(1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let red = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 200 && d[k + 1] < 80 && d[k + 2] < 80) red++;
         need(red > 200, 'Overlay drew no red marks: ' + red); res.red = red; }
-      Object.assign(v, { output: 'cut' });
+      Object.assign(v2, { output: 'cut' });
       // saved and loaded back
       await T.openProject(T.projectJSON()); await wait(150);
       const w = stk()[0].v; need(w.output === 'cut' && w.seedType === 'marks' && w.shapes === '·▪×□' && w.tone === 'linear' && w.blend > 0, 'the settings did not load back: ' + JSON.stringify(w));

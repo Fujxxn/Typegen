@@ -1925,7 +1925,8 @@ body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-g
 .stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; height: 22px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; letter-spacing: 0.15em; }
 .stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }
 .stk-ascii-tiles canvas { width: 24px; height: 24px; background: var(--panel); }
-.stk-ascii-tiles.am-marks { flex-wrap: wrap; gap: 2px; }
+.stk-ascii-tiles.am-marks { flex-wrap: wrap; gap: 2px; padding: 2px 0; }
+.stk-pop-body > .ly-prow:has(.stk-ascii-tiles) { flex-shrink: 0; }      /* (the card's column would squash the wrapped row to its least height) */
 .stk-ascii-tiles.am-marks button { width: 20px; height: 20px; padding: 0; font-size: 13px; line-height: 1; }
 .stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
 .stk-glass-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }

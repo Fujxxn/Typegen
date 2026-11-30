@@ -53,7 +53,8 @@ const amShapes = text => Array.from(text || '').map(ch => AM_ALIAS[ch] || ch).fi
 /* ---------------- settings ---------------- */
 const AM_TONES = ['art', 'linear', 'radial', 'edge'];
 const AM_BLUEPRINT = { output: 'cut', seedType: 'marks', shapes: '·▪×□', weight: 0.15, tone: 'linear', angle: 0, from: 0.08, to: 0.92,
-  invert: false, sizeMin: 0.55, size: 0.95, blend: 0.55, dither: 'random', cell: 14, opacity: 1, shuffle: false };
+  invert: false, sizeMin: 0.55, size: 0.95, blend: 0.55, dither: 'random', cell: 14, opacity: 1, shuffle: false, edge: 'clip',
+  grid: true, gridEvery: 2, gridMargin: 4, gridWeight: 1, gridOpacity: 0.22, gridColor: '#ffffff' };
 function amClean(v, base) {
   const n = (x, d, lo, hi) => lmN(x ?? d, d, lo, hi);
   const seedType = ['chars', 'images', 'marks'].includes(v?.seedType) ? v.seedType : base.images ? 'images' : 'chars';
@@ -71,10 +72,16 @@ function amClean(v, base) {
     sizeMin: n(v?.sizeMin, 1, 0.05, 1),
     blend: n(v?.blend, 0, 0, 1),
     dither: v?.dither === 'ordered' ? 'ordered' : 'random',
+    // marks at the outline: 'free' they may spill past it (laid over) / are cut by it (cut out), 'clip' cut at it, 'whole' only whole cells
+    edge: ['free', 'clip', 'whole'].includes(v?.edge) ? v.edge : 'free',
+    // grid lines under the layer, on the marks' grid: every n cells, round the layer's box and `gridMargin` cells past it
+    grid: v?.grid === true, gridEvery: Math.round(n(v?.gridEvery, 2, 1, 40)), gridMargin: Math.round(n(v?.gridMargin, 4, 0, 60)),
+    gridWeight: n(v?.gridWeight, 1, 0.25, 40), gridOpacity: n(v?.gridOpacity, 0.22, 0, 1),
+    gridColor: typeof v?.gridColor === 'string' && /^#[0-9a-f]{6}$/i.test(v.gridColor) ? v.gridColor : '#ffffff',
   };
 }
 // does the card need the new pass?
-const amWanted = v => v.seedType === 'marks' || v.output === 'cut' || v.tone !== 'art' || v.blend > 0 || v.sizeMin < 1;
+const amWanted = v => v.seedType === 'marks' || v.output === 'cut' || v.tone !== 'art' || v.blend > 0 || v.sizeMin < 1 || v.grid || v.edge !== 'free';
 
 /* ---------------- tone per cell ---------------- */
 // the box of the layer's painted pixels in the work canvas
@@ -139,17 +146,53 @@ function amPass(data, w, h, v, k, t) {
   const seeds = v.seedType === 'marks' ? amShapes(v.shapes) : v.seedType === 'images' ? v.tiles : lmAsciiCharacters(v.characters);
   const [pitch, phaseX, phaseY, firstCol, firstRow] = lmAsciiGrid(v, k, t);
   const baseCell = typeof lmAsciiCell === 'function' ? lmAsciiCell(v, k) : Math.max(3, v.cell * k / Z100);
-  const hasTiles = v.opacity && seeds.length, pad = hasTiles ? Math.ceil(baseCell) : 0;
-  const canvas = stkCanvas(w + 2 * pad, h + 2 * pad), g = canvas.getContext('2d');
+  const hasTiles = v.opacity && seeds.length, box = v.grid ? amBox(data, w, h) : null;
+  const pad = Math.max(hasTiles ? Math.ceil(baseCell) : 0, box ? Math.ceil((v.gridMargin + 1) * pitch) : 0);
+  const W = w + 2 * pad, H = h + 2 * pad, canvas = stkCanvas(W, H), g = canvas.getContext('2d');
+  if (box) amGridLines(g, v, k, box, pad, pitch, phaseX, phaseY, firstCol, firstRow, W, H);
+  // the layer itself, on its own canvas (cut out: the marks are taken out of it, so the grid shows through the holes)
+  const layer = stkCanvas(W, H), lg = layer.getContext('2d');
   const source = cut ? 1 : rebuild ? 0 : v.source;
-  if (source) { g.globalAlpha = source; g.drawImage(stkFrom(data, w, h), pad, pad); }
-  if (!hasTiles) return { canvas, ox: pad, oy: pad };
-  const field = art ? null : amToneField(data, w, h, v, k);
-  if (!art && !field) return { canvas, ox: pad, oy: pad };
+  if (source) { lg.globalAlpha = source; lg.drawImage(stkFrom(data, w, h), pad, pad); lg.globalAlpha = 1; }
+  const field = !hasTiles || art ? null : amToneField(data, w, h, v, k);
+  if (hasTiles && (art || field)) {
+    const marks = amMarks(data, w, h, v, { seeds, pitch, phaseX, phaseY, firstCol, firstRow, baseCell, pad, W, H, field, cut, rebuild, art });
+    if (cut) { lg.globalCompositeOperation = 'destination-out'; lg.globalAlpha = v.opacity; lg.drawImage(marks, 0, 0); }
+    else {
+      if (v.edge === 'clip') { const mg = marks.getContext('2d'); mg.globalCompositeOperation = 'destination-in'; mg.drawImage(stkFrom(data, w, h), pad, pad); }
+      lg.globalAlpha = rebuild ? 1 : v.opacity; lg.drawImage(marks, 0, 0);
+    }
+    lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
+  }
+  g.drawImage(layer, 0, 0);
+  return { canvas, ox: pad, oy: pad };
+}
 
+// grid lines on the marks' grid, every `gridEvery` cells, over the layer's box and `gridMargin` cells round it
+function amGridLines(g, v, k, box, pad, pitch, phaseX, phaseY, firstCol, firstRow, W, H) {
+  const step = v.gridEvery, lw = Math.max(1, Math.round(v.gridWeight * k / Z100)), m = v.gridMargin + 0.5, o = lw >> 1;
+  const x0 = Math.max(0, box[0] - m * pitch + pad), x1 = Math.min(W, box[2] + m * pitch + pad);
+  const y0 = Math.max(0, box[1] - m * pitch + pad), y1 = Math.min(H, box[3] + m * pitch + pad);
+  // (cell j's left edge is at -phase + j * pitch in the layer's pixels; its grid column is first + j)
+  const lines = (lo, hi, phase, first) => {
+    const out = [], j0 = Math.ceil((lo - pad + phase) / pitch), j1 = Math.floor((hi - pad + phase) / pitch);
+    for (let j = j0; j <= j1; j++) if ((((first + j) % step) + step) % step === 0) out.push(Math.round(-phase + j * pitch + pad));
+    return out;
+  };
+  const xs = lines(x0, x1, phaseX, firstCol), ys = lines(y0, y1, phaseY, firstRow);
+  if (!xs.length || !ys.length) return;
+  const L = xs[0], R = xs[xs.length - 1], T = ys[0], B = ys[ys.length - 1];      // (the grid ends on its own lines)
+  const p = new Path2D();
+  for (const x of xs) p.rect(x - o, T - o, lw, B - T + lw);
+  for (const y of ys) p.rect(L - o, y - o, R - L + lw, lw);
+  g.globalAlpha = v.gridOpacity; g.fillStyle = v.gridColor; g.fill(p); g.globalAlpha = 1;
+}
+
+// every cell's mark on a canvas of its own: in the mark colour (black to cut with; each cell's own colour when rebuilt)
+function amMarks(data, w, h, v, o) {
+  const { seeds, pitch, phaseX, phaseY, firstCol, firstRow, baseCell, pad, W, H, field, cut, rebuild, art } = o;
+  const canvas = stkCanvas(W, H), g = canvas.getContext('2d');
   const full = baseCell * v.size, n = seeds.length;
-  g.globalAlpha = v.opacity;
-  if (cut) g.globalCompositeOperation = 'destination-out';
   g.fillStyle = cut ? '#000' : v.color;
   // how each kind of seed is drawn: marks go into one path (or one per cell when each has its own colour)
   let path = new Path2D(), drawSeed;
@@ -198,6 +241,7 @@ function amPass(data, w, h, v, k, t) {
       }
       if (!coverage) continue;
       const area = (right - left) * (bottom - top), cover = coverage / (area * 255);
+      if (v.edge === 'whole' && (cover < 0.97 || area < pitch * pitch * 0.9)) continue;      // (a cell the outline or the layer's border crosses)
       const cx = x + pitch / 2, cy = y + pitch / 2;
       let tone;
       if (art) {
@@ -205,7 +249,7 @@ function amPass(data, w, h, v, k, t) {
         if (rebuild) tone = 1 - (2126 * red / coverage + 7152 * green / coverage + 722 * blue / coverage) / (255 * 10000);
         else { if (tone <= v.cutoff) continue; tone = (tone - v.cutoff) / (1 - v.cutoff || 1); }
       } else {
-        if (!cut && cover < 0.45) continue;      // (laid over: only cells mostly inside the shape; cut out: the shape clips them)
+        if (!cut && v.edge === 'free' && cover < 0.45) continue;      // (laid over and free: only cells mostly inside; clipped or cut: the outline cuts them)
         tone = field(cx, cy);
       }
       if (v.invert) tone = 1 - tone;
@@ -221,8 +265,7 @@ function amPass(data, w, h, v, k, t) {
     }
   }
   if (v.seedType === 'marks' && !rebuild) g.fill(path);
-  g.globalCompositeOperation = 'source-over';
-  return { canvas, ox: pad, oy: pad };
+  return canvas;
 }
 
 /* ---------------- the card ---------------- */
@@ -232,7 +275,7 @@ function amRows(v, controls) {
   const row = (icon, title, key, lo, hi, step, fmt = pct) => pSlider(icon, title, lo, hi, step, () => v[key], x => set(key, x), fmt);
   const choose = (title, key, options, after) => pSelect('stipple', title, options, () => String(v[key]), x => {
     v[key] = x; if (after) after(x); live(); redo(); });
-  const yesNo = (title, key) => choose(title, key, [['false', 'Off'], ['true', 'On']]);
+  const yesNo = (title, key) => choose(title, key, [['false', 'Off'], ['true', 'On']], x => { v[key] = x === 'true'; });
   const button = (text, title, run) => {
     const b = mk('button', { type: 'button', textContent: text, title });
     b.onclick = e => { e.stopPropagation(); checkpoint(); run(); redo(); };
@@ -294,12 +337,24 @@ function amRows(v, controls) {
     row('opacity', v.output === 'cut' ? 'Cut strength: how fully the marks cut through' : 'Tile opacity', 'opacity', 0, 1, 0.01),
     ...(v.output === 'overlay' ? [row('opacity', 'Artwork opacity', 'source', 0, 1, 0.01)] : []),
     ...(v.output === 'overlay' && v.seedType !== 'images' ? [pRow('colour', 'Mark color', pColor(() => v.color, x => set('color', x), 'Mark color'))] : []),
+    v.output === 'cut'
+      ? choose('Edge cells: marks the outline crosses', 'edge', [['clip', 'Cut at outline'], ['whole', 'Whole marks only']], x => { if (x === 'clip') v.edge = 'clip'; })
+      : choose('Edge cells: marks the outline crosses', 'edge', [['free', 'Let marks spill'], ['clip', 'Cut at outline'], ['whole', 'Whole marks only']]),
+    yesNo('Grid lines: a grid under the layer, on the same grid as the marks', 'grid'),
+    ...(v.grid ? [
+      row('size', 'Grid every: a line every so many cells', 'gridEvery', 1, 40, 1, x => Math.round(x) + (Math.round(x) === 1 ? ' cell' : ' cells')),
+      row('size', 'Grid margin: how many cells past the layer the grid runs', 'gridMargin', 0, 60, 1, x => Math.round(x) + ' cells'),
+      row('width', 'Grid weight: line thickness at 100% zoom', 'gridWeight', 0.25, 40, 0.25, x => Math.round(x * 100) / 100 + ' px'),
+      row('opacity', 'Grid opacity', 'gridOpacity', 0, 1, 0.01),
+      pRow('colour', 'Grid color', pColor(() => v.gridColor, x => set('gridColor', x), 'Grid color')),
+    ] : []),
   ];
 }
 
 /* ---------------- wired into the ASCII modifier ---------------- */
 {
-  const m = LMOD.ascii, clean = m.clean, pass = m.pass, key = m.key;
+  const m = LMOD.ascii, clean = m.clean, pass = m.pass, key = m.key, reach = m.reach;
+  m.reach = v => Math.max(reach(v), v.grid ? (v.gridMargin + 1) * v.cell / Z100 : 0);
   m.clean = v => amClean(v, clean(v));
   m.pass = (data, w, h, v, k, t, l) => (amWanted(v) ? amPass(data, w, h, v, k, t) : pass(data, w, h, v, k, t, l));
   // (a mix by grid place needs the grid's first column and row in the cache key, as a shuffle does)
