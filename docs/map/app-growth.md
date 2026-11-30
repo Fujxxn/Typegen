@@ -31,7 +31,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-growth
 - `GROW_PARTS` :110 [table]
 - `GROW_THUMB` :123 [table]
 - `growthThumb` :125 — a look's thumbnail: the same S-curve stroke the material thumbnails use, grown and shaded with the look's material
-- `growSlider` :147 — a slider held: quick, coarse growth until it is let go
+- `growSlider` :147 — An adjustment held: quick, coarse growth until release.
 - `growthSettings` :161 — The settings rows for a layer's growth (Properties) or the lettering word's (the Material window: piece() is `l`, and `done` redr…
 
 ### the lettering word: one growth over all its letters as placed  (186–269)

@@ -84,13 +84,17 @@ function card(p, i, all) {
       pick.onchange = () => { p.params = { ...p.params, [key]: pick.value }; api.changed(); api.commit(); };
       row.append(pick);
     } else {
-      const input = document.createElement('input'), out = document.createElement('output');
-      Object.assign(input, { type: 'range', min: spec.min, max: spec.max, step: spec.step });
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', min: spec.min, step: spec.step });
       input.value = p.params[key];
-      out.textContent = p.params[key];
-      input.oninput = () => { out.textContent = input.value; p.params = { ...p.params, [key]: +input.value }; api.changed(); };
-      input.onchange = () => api.commit();
-      row.append(input, out);
+      const update = () => { p.params = { ...p.params, [key]: input.valueAsNumber }; api.changed(); };
+      input.oninput = () => { if (Number.isFinite(input.valueAsNumber) && input.valueAsNumber >= spec.min) update(); };
+      input.onchange = () => {
+        input.value = Number.isFinite(input.valueAsNumber) ? Math.max(spec.min, input.valueAsNumber) : p.params[key];
+        if (input.valueAsNumber !== p.params[key]) update();
+        api.commit();
+      };
+      row.append(input);
     }
     body.append(row);
   }

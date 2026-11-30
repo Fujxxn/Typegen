@@ -1248,6 +1248,9 @@ body.lbl-icons #lyProps .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
 #lyProps .ly-prow:has(.vfield) > .ly-ico { cursor: ew-resize; }
 .vfield { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 5px; height: 22px; min-width: 0; cursor: ew-resize; }
 .vfield > input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.vfield > input[data-scrub-number] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+.vfield:has(> input[data-scrub-number]) > output { min-width: 56px; max-width: 100%; text-align: right; }
+.pc-body .gn-row:has(input[type="number"]) > span { cursor: ew-resize; touch-action: none; }
 .vfield > output, #lyProps .ly-prow .vfield > output, .row .vfield > output { position: static; flex: none; display: block; box-sizing: border-box; width: auto; min-width: 46px; max-width: 60px; height: 20px; padding: 0 5px; line-height: 18px; overflow: hidden; white-space: nowrap; text-align: left;
   background: var(--field); border: 1px solid var(--border); border-radius: 3px; font-size: var(--fs-small); font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
 .vfield:has(> input:focus-visible) > output { outline: 2px solid var(--focus); outline-offset: -1px; }
@@ -1654,10 +1657,10 @@ body #lyProps .ly-prow.ly-mix .ly-btn { flex: none; }
 #boardBar .tb-num > span { position: absolute; left: 7px; color: rgba(255, 255, 255, 0.5); z-index: 1; }
 #boardBar input, #boardBar select { height: 24px; background: var(--field); border: 1px solid transparent; border-radius: 6px; color: var(--text); font: inherit; user-select: text; }
 #boardBar .tb-num input { width: 70px; padding: 0 6px 0 20px; text-align: right; font-variant-numeric: tabular-nums; }
+#boardBar .tb-num.bb-wide input { width: 84px; padding-left: 40px; }      /* (print: dpi, Bleed, Safe: longer labels inside the field) */
 #boardBar .bb-name { width: 96px; padding: 0 6px; }
 #boardBar select { padding: 0 4px; max-width: 150px; }
 #boardBar input:hover, #boardBar select:hover { border-color: var(--line-2); }
-#boardBar .tb-num.bb-wide input { width: 84px; padding-left: 40px; }      /* (print: dpi, Bleed, Safe: longer labels inside the field) */
 #boardBar input:focus, #boardBar select:focus { border-color: var(--accent); outline: none; }
 #boardBar input:disabled, #boardBar select:disabled { opacity: 0.45; }
 #boardBar .ly-tog { flex: none; width: 26px; height: 24px; padding: 0; display: grid; place-items: center; border-color: transparent; border-radius: 6px; }
@@ -1911,24 +1914,97 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-pop-body.stk-look .ly-matseg { flex-wrap: wrap; }
 /* its controls: the Layer Style window's rows (visible sliders, names in their own column), narrower */
 .stk-pop:not(.stk-lib) { width: 280px; }
-:is(.stk-pop-body, .grain-group) > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
-body.lbl-icons :is(.stk-pop-body, .grain-group) > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
-body:not(.lbl-icons) :is(.stk-pop-body, .grain-group) > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield { width: 100%; justify-content: flex-start; gap: 8px; height: 24px; cursor: default; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield[data-name]::before { content: none; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield > input[type="range"] { position: static; flex: 1 1 0; min-width: 0; height: 16px; opacity: 1; accent-color: var(--accent); cursor: pointer; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > .vfield > output { flex: none; width: 50px; max-width: none; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > select { height: 24px; }
-:is(.stk-pop-body, .grain-group) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body.lbl-icons :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield[data-name]::before { content: none; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > select { height: 24px; }
+:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow) > input[type=color] { width: 56px; height: 22px; }
 .stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; height: 22px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; letter-spacing: 0.15em; }
 .stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }
 .stk-ascii-tiles canvas { width: 24px; height: 24px; background: var(--panel); }
 .stk-ascii-tiles.am-marks { flex-wrap: wrap; gap: 2px; }
 .stk-ascii-tiles.am-marks button { width: 20px; height: 20px; padding: 0; font-size: 13px; line-height: 1; }
 .stk-pop-body > .ly-tog { margin: 2px 0 2px 94px; }
-.grain-group { border-top: 1px solid var(--line); padding: 3px 0; }
-.grain-group > summary { cursor: pointer; color: var(--text); padding: 5px 0; }
-.grain-group > .ly-tog { width: 100%; justify-content: flex-start; }
+.stk-glass-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
+.stk-glass-looks button { display: grid; gap: 3px; padding: 2px 2px 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--canvas); color: var(--text); font-size: var(--fs-small); }
+.stk-glass-looks button:hover { background: var(--panel-2); }
+.stk-glass-looks button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-fill); }
+.stk-glass-looks canvas { display: block; width: 100%; height: auto; border-radius: 3px; background: #e4e4e4; }
+.stk-glass-seed { display: flex; gap: 4px; align-items: center; }
+.stk-glass-seed .ly-num { flex: 1; }
+.stk-glass-seed .ly-num > span { display: none; }
+.stk-glass-seed .ly-tog { flex: none; }
+.stk-group { border-top: 1px solid var(--line); padding-top: 3px; }
+.stk-group > summary { cursor: pointer; color: var(--text); padding: 6px 0; font-size: var(--fs-body); }
+/* Grain: quick edits, gradient, and detail have their own tabs. */
+.stk-pop.grain-pop { width: min(340px, calc(100vw - 16px)); }
+.grain-group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grain-panel .ly-prow { grid-template-columns: minmax(95px, 37%) minmax(0, 1fr); min-height: 32px; }
+body.lbl-icons .grain-panel .ly-prow { grid-template-columns: 20px minmax(0, 1fr); }
+.grain-panel .ly-prow select { min-width: 0; width: 100%; }
+.grain-panel .ly-prow .vfield > output { width: 54px; }
+.grain-panel .ly-prow input[type=color] { width: 100%; height: 26px; cursor: pointer; }
+.grain-group { margin-top: 5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.grain-group > summary { cursor: pointer; color: var(--text); padding: 7px 0; font-size: var(--fs-body); }
+.grain-check { display: flex; align-items: center; gap: 7px; min-height: 30px; color: var(--text); cursor: pointer; }
+.grain-check input { accent-color: var(--accent); }
+.grain-hint { color: var(--muted); margin: 7px 0 3px; font-size: var(--fs-body); }
+.grain-presets, .grain-directions { display: grid; gap: 5px; margin: 3px 0 7px; }
+.grain-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grain-directions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grain-presets button, .grain-directions button {
+  min-width: 0; padding: 3px; border: 1px solid var(--border); border-radius: 5px; color: var(--text);
+  background: var(--panel-2); font-size: var(--fs-small); line-height: 1.15; white-space: normal;
+}
+.grain-presets button:hover, .grain-directions button:hover { border-color: var(--muted); }
+.grain-presets button[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent); }
+.grain-presets button:focus-visible, .grain-directions button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grain-presets canvas {
+  display: block; width: 100%; height: 23px; margin-bottom: 3px; border-radius: 3px;
+  background: repeating-conic-gradient(#454545 0% 25%, #333 0% 50%) 0 / 8px 8px;
+}
+
+.grain-starters, .grain-textures, .grain-specialty { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grain-presets button { padding: 5px; text-align: left; }
+.grain-presets button strong, .grain-presets button span { display: block; }
+.grain-presets button strong { font-size: var(--fs-body); }
+.grain-presets button span { margin-top: 3px; color: var(--muted); }
+.grain-starters canvas { height: 29px; }
+.grain-gallery summary { padding-right: 4px; }
+.grain-current-texture { float: right; color: var(--muted); font-size: var(--fs-small); }
+.grain-gallery h4 { margin: 10px 0 3px; color: var(--text); font-size: var(--fs-small); }
+.grain-directions button { min-height: 30px; }
+.grain-panel .ly-prow > .vfield { justify-content: flex-end; }
+.grain-panel .ly-prow > .vfield > input[data-scrub-number] {
+  position: absolute; inset: 0 0 0 auto; width: 86px; height: 100%; opacity: 0; z-index: 1; cursor: ew-resize;
+}
+.grain-panel .ly-prow > .vfield > output {
+  width: 86px; height: 24px; line-height: 22px; text-align: right; padding-right: 9px;
+  font-variant-numeric: tabular-nums; cursor: ew-resize;
+}
+.grain-stop-editor { padding: 4px 0; }
+.grain-stop-strip { position: relative; margin: 4px 12px 24px; }
+.grain-stop-track {
+  height: 26px; border: 1px solid var(--border); border-radius: 4px; cursor: crosshair; overflow: hidden;
+  background: repeating-conic-gradient(#595959 0% 25%, #383838 0% 50%) 0 / 12px 12px;
+}
+.grain-stop-track canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.grain-stop {
+  position: absolute; top: 100%; width: 17px; height: 19px; padding: 0; transform: translateX(-50%);
+  border: 2px solid var(--panel-2); border-radius: 2px 2px 5px 5px; background: var(--stop-color); cursor: ew-resize; touch-action: none;
+}
+.grain-stop[aria-pressed="true"] { z-index: 1; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.grain-stop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.grain-stop-actions { display: flex; justify-content: flex-end; gap: 5px; margin: 4px 0; }
+.grain-stop-action {
+  padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px;
+  background: var(--panel-2); color: var(--text); font-size: var(--fs-small);
+}
+.grain-stop-action:disabled { opacity: 0.5; }
+
 
 
 /* ---------------- shape layer panel (app-shapes.js): frosted glass, ready-made shapes, then one row per setting ---------------- */

@@ -158,6 +158,8 @@ const PRESETS = {
   pencil:  { tint: '#e8380d', halo: '#ff9ff0', haloW: 0.45, line: 0.5, grain: 0.6 },
   gel:     { metal: 0, rough: 0.2, tint: '#1ed82a', glow: 0.5 },
   acrylic: { tint: '#86e01a' },
+  balloon: { tint: '#19181d', backTint: '#e49cde', depth: 0.85, rough: 0.26, light: -0.8,
+    backing: 0.72, seam: 0.75, pleats: 0.68, panels: 0.4 },
   bone:    { metal: 0, rough: 0.55, tint: '#d8d2c4' },
   // real materials (shadeReal): each has its own surface; scale = texture size
   gold:     { metal: 1, rough: 0.14, tint: '#ffd27a', scale: 0.5 },
@@ -169,8 +171,11 @@ const PRESETS = {
   jade:     { metal: 0, rough: 0.12, tint: '#3c9a62', scale: 0.5 },
   leather:  { metal: 0, rough: 0.55, tint: '#6b3b21', scale: 0.5 },
   concrete: { metal: 0, rough: 0.9, tint: '#a3a09a', scale: 0.5 },
+  // tuned against references/rock/ (stone figure: ~8 plates on a torso; star: 15-20 over the shape), _test/measure/rock-match.py
+  rock:     { tint: '#797876', depth: 0.92, scale: 0.38, fissures: 1, grit: 0.7, chips: 0.45, rockSeed: 23, light: -2.25 },   // light height: 0.56 in shadeRock (lightH belongs to a photo's light, app-vision.js)
   velvet:   { metal: 0, rough: 0.8, tint: '#8a1240', scale: 0.5 },
   graphite: { tint: '#26262a', gLook: 'study', tone: 1, fade: 0.6, weight: 11, edgeLine: 0.4, edgeSize: 3, vein: 0.85, veinSize: 6, paper: 0.42, paperSize: 1.5, smudge: 0.5, smudgeSize: 34, streak: 0.3, streakAngle: -38, wear: 0.2, paperSeed: 23 },
+  charcoal: { metal: 0, rough: 0.83, depth: 0.76, tint: '#171719', scale: 0.5, light: -1.85 },
   tar:      { metal: 0, rough: 0.05, depth: 0.6, tint: '#0c0c0d', fibres: 0.5, strands: 0.6, drips: 0.5, splash: 0.4, web: 0.5, gravity: 0.25, texture: 0.6, seed: 0 },
 };
 
@@ -229,7 +234,8 @@ function heightWithParts(alpha, w, h, ppu, ops, opts = {}) {
 // how much margin (units) a render needs round the ink: the old materials 1.2 (Pencil's halo), more for glow and parts
 function padFor(m, reach = 0) {
   const glow = m && m.type === 'gel' ? 0.75 * (0.5 + (m.glow ?? PRESETS.gel.glow)) : 0;
-  return 1.2 + Math.max(0, reach) + glow + (m && m.type === 'tar' ? TAR_REACH : 0);
+  const balloon = m && m.type === 'balloon' ? 2.4 * sat(m.backing ?? PRESETS.balloon.backing) : 0;      // (the backing: up to 1.4 units a backing, set lower)
+  return 1.2 + Math.max(0, reach) + glow + balloon + (m && m.type === 'tar' ? TAR_REACH : 0);
 }
 
 // the lit picture turned into dots: ink where it is dark, nothing where it is light
@@ -288,6 +294,325 @@ const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
 function vnoise(x, y) {                                  // smooth random value in 0..1
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
   return mix(mix(hash(ix, iy), hash(ix + 1, iy), ux), mix(hash(ix, iy + 1), hash(ix + 1, iy + 1), ux), uy);
+}
+
+/* ----- Inflated Balloon: a quilted vinyl front on a puffy nylon backing (references/balloon/balloon-ref.png) -----
+   Matched to the reference on its own figure (_test/rigs/balloon.js, balloon-refshape.png): brightness of the black and
+   the pink's shades measured against it. All distances are exact (balloonEdt), so outlines stay round.
+   Front: the ink blown up (heightField) and cut into quilted panels: seams cross every limb (the borders between cells
+   round points spaced along the ink's middle, about three quarters of a width apart). Each panel is its own membrane
+   at its own pressure, rolling steeply into its seams and gently over its crown, so a limb reads as a tube and its
+   highlights run along it. Seams are channels between raised allowances, stitched, each hole dimpling the skin.
+   Wrinkles gather where the skin is slack (off the seams, at the edge, folds inside bends) and fade where it is tight.
+   Leather pebble and hairline creases in the skin; the coating's gloss and sharpness vary in patches and with
+   curvature; highlights wavered along each limb. Semi-gloss: a studio (balloonStudio) seen through Fresnel, its sides
+   reflecting the pink below.
+   Backing: the outline grown all round and set lower (wider down and to the right), a nylon cushion pinched into puffs
+   at even steps (cells round points spaced along the outline), scalloped and wrinkled at the pinches toward its outer edge, its outline never quite even, shaded from the
+   backing colour through magenta to blue violet, darkened where the front sits on it.
+   Settings: depth (inflation), rough, light, seam (seams, stitches, the crease round the front), pleats (wrinkles),
+   panels (quilting), backing (how wide the backing is). */
+// points spread over cands (pixel indices, best first), none closer than the larger of their spacing(i); [xs, ys]
+function balloonSeeds(cands, w, h, spacing, cell) {
+  const gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1, grid = new Array(gw * gh);
+  const xs = [], ys = [], ss = [];
+  for (const i of cands) {
+    const x = i % w, y = (i - x) / w, s = spacing(i), gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    let ok = true;
+    for (let by = Math.max(0, gy - 1); by <= Math.min(gh - 1, gy + 1) && ok; by++)
+      for (let bx = Math.max(0, gx - 1); bx <= Math.min(gw - 1, gx + 1) && ok; bx++) {
+        const b = grid[by * gw + bx]; if (!b) continue;
+        for (const k of b) if ((xs[k] - x) ** 2 + (ys[k] - y) ** 2 < Math.max(s, ss[k]) ** 2) { ok = false; break; }
+      }
+    if (!ok) continue;
+    const k = xs.length; xs.push(x); ys.push(y); ss.push(s);
+    (grid[gy * gw + gx] ||= []).push(k);
+  }
+  return [xs, ys];
+}
+// for a pixel: its nearest point and how far it is from the border with the next nearest (Infinity with one point)
+function balloonCells([xs, ys], w, h, cell) {
+  const gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1, grid = new Array(gw * gh);
+  for (let k = 0; k < xs.length; k++) (grid[Math.floor(ys[k] / cell) * gw + Math.floor(xs[k] / cell)] ||= []).push(k);
+  const res = [0, 0, 0];                                            // nearest, distance to the border, place along the border
+  return (x, y) => {
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    let k1 = -1, k2 = -1, d1 = Infinity, d2 = Infinity;
+    for (let by = Math.max(0, gy - 1); by <= Math.min(gh - 1, gy + 1); by++)
+      for (let bx = Math.max(0, gx - 1); bx <= Math.min(gw - 1, gx + 1); bx++) {
+        const b = grid[by * gw + bx]; if (!b) continue;
+        for (const k of b) {
+          const d = (xs[k] - x) ** 2 + (ys[k] - y) ** 2;
+          if (d < d1) { d2 = d1; k2 = k1; d1 = d; k1 = k; } else if (d < d2) { d2 = d; k2 = k; }
+        }
+      }
+    res[0] = k1;
+    if (k2 < 0) { res[1] = Infinity; res[2] = 0; return res; }
+    const ax = xs[k2] - xs[k1], ay = ys[k2] - ys[k1], len = Math.hypot(ax, ay) || 1;
+    res[1] = (d2 - d1) / (2 * len);
+    res[2] = ((x - (xs[k1] + xs[k2]) / 2) * -ay + (y - (ys[k1] + ys[k2]) / 2) * ax) / len;
+    return res;
+  };
+}
+// exact distance (px) from every pixel to the nearest one where inside[i] === want (Felzenszwalb's two passes);
+// the chamfer distance's octagons showed as flat facets on the balloon's round outlines
+function balloonEdt(inside, w, h, want) {
+  const BIG = 1e12, L = Math.max(w, h), f = new Float64Array(L), z = new Float64Array(L + 1);
+  const v = new Int32Array(L), out = new Float32Array(w * h), g = new Float64Array(w * h);
+  const line = (n, get, set) => {
+    let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let q = 0; q < n; q++) f[q] = get(q);
+    for (let q = 1; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (k > 0 && s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+      k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const p = v[k]; set(q, (q - p) * (q - p) + f[p]); }
+  };
+  for (let x = 0; x < w; x++) line(h, y => (inside[y * w + x] === want ? 0 : BIG), (y, d) => { g[y * w + x] = d; });
+  for (let y = 0; y < h; y++) line(w, x => g[y * w + x], (x, d) => { out[y * w + x] = Math.sqrt(Math.min(d, BIG)); });
+  return out;
+}
+// a photo studio seen in a mirror direction (rx, ry, rz), in the light's frame: a soft dome over the front (the broad
+// grey sheen of semi-gloss vinyl), a big soft box toward the light, a strip light low beside it (the bright lines
+// where a panel rolls over), a dimmer strip opposite, one above. soft (0..1) blurs and dims the boxes.
+function balloonStudio(rx, ry, rz, lx, ly, soft, below = 0) {
+  const a = rx * lx + ry * ly, b = ry * lx - rx * ly, s = 0.04 + soft * 0.45, k = 1 / (1 + soft * 1.2);
+  const rect = (ca, cb, ha, hb) => (1 - smooth(ha - s, ha + s, Math.abs(a - ca))) * (1 - smooth(hb - s, hb + s, Math.abs(b - cb)));
+  const front = smooth(0.0, 0.45, rz);          // past the turn of the surface it sees the dark room behind
+  return front * (k * (6 * rect(0.5, 0.02, 0.38, 0.75) + 13 * rect(0.82, 0, 0.08, 0.95) + 3 * rect(-0.75, 0.12, 0.09, 0.8) +
+    3.5 * rect(0.05, 0.8, 0.6, 0.08)) + (0.12 + 1.1 * smooth(-0.4, 0.9, a))) + 0.02 + (0.008 + below) * (1 - front);
+}
+function shadeBalloon(alpha, w, h, ppu, material) {
+  const preset = PRESETS.balloon, n = w * h, out = new Uint8ClampedArray(n * 4);
+  const mask = Uint8Array.from(alpha, a => +(a > 127));
+  const field = balloonEdt(mask, w, h, 0);
+  let radius = 0, sum = 0, count = 0;
+  for (let i = 0; i < n; i++) if (mask[i]) { radius = Math.max(radius, field[i]); sum += field[i]; count++; }
+  if (!count) return out;
+  radius = Math.max(1, radius);
+  const typ = Math.max(1, 2 * sum / count);                        // a typical half width (a tube's mean depth is half of it)
+  const backing = sat(material.backing ?? preset.backing);
+  const seam = sat(material.seam ?? preset.seam), pleats = sat(material.pleats ?? preset.pleats);
+  const panels = sat(material.panels ?? preset.panels);
+  const pressure = 0.5 + sat(material.depth ?? preset.depth);
+  const rough = sat(material.rough ?? preset.rough), angle = material.light ?? preset.light;
+  const lx = Math.cos(angle), ly = Math.sin(angle), soft = 0.14 + rough * 0.55;
+  const welt = Math.max(1, typ * 0.06);
+  const col = hex(material.tint || preset.tint).map(toLin);
+  // the backing's colour is its lit side; its shade deepens through magenta to a blue violet (as measured on the reference)
+  const rearCol = hex(material.backTint || preset.backTint).map(toLin);
+  const rearMid = [rearCol[0] * 0.7, rearCol[1] * 0.4, rearCol[2] * 0.6];
+  const rearDark = [rearCol[0] * 0.3, rearCol[1] * 0.17, rearCol[2] * 0.44];
+  const thread = [0.11, 0.11, 0.12];
+  const cool = [0.92, 0.96, 1];
+  const at = (d, x, y) => d[(y < 0 ? 0 : y >= h ? h - 1 : y) * w + (x < 0 ? 0 : x >= w ? w - 1 : x)];
+  const N = [0, 0, 1];
+  const normal = (H, x, y) => {
+    const dx = 0.5 * (at(H, x - 1, y) - at(H, x + 1, y)), dy = 0.5 * (at(H, x, y - 1) - at(H, x, y + 1));
+    const nz = 1 / Math.hypot(dx, dy, 1); N[0] = dx * nz; N[1] = dy * nz; N[2] = nz; return N;
+  };
+  const rgb = [0, 0, 0];
+  const put = (o, coverage) => {
+    const behind = out[o + 3] / 255 * (1 - coverage), a = coverage + behind;
+    if (a <= 0) return;
+    for (let c = 0; c < 3; c++) out[o + c] = (LUT[Math.round(sat(toneMap(rgb[c])) * 4095)] * coverage + out[o + c] * behind) / a;
+    out[o + 3] = a * 255;
+  };
+  const fresnel = nz => 0.05 + 0.95 * (1 - nz) ** 5;
+
+  // ---- the backing: a nylon cushion round the outline, lower than the front, pinched into puffs
+  // its width follows the shape, kept inside the room round the ink (padFor asks for 2.4 units a backing; a side the ink
+  // touches is a crop of a bigger picture and does not count)
+  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  const sides = [bx0, by0, w - 1 - bx1, h - 1 - by1].filter(r => r > 0), room = sides.length ? Math.min(...sides) : Infinity;
+  const G = Math.min(backing * 0.78 * typ, 1.4 * backing * ppu, room / 1.75);
+  if (G >= 1.5) {
+    const ox = Math.round(G * 0.22), oy = Math.round(G * 0.62);
+    const shifted = new Uint8Array(n);
+    for (let y = oy; y < h; y++) for (let x = ox; x < w; x++) shifted[y * w + x] = mask[(y - oy) * w + x - ox];
+    for (let i = 0; i < n; i++) shifted[i] |= mask[i];
+    const near = balloonEdt(mask, w, h, 1), far = balloonEdt(shifted, w, h, 1);
+    const P = Math.max(6, G * 2.2);
+    const edge = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (mask[i] && (x === 0 || y === 0 || x === w - 1 || y === h - 1 || !mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w])) edge.push(i);
+    }
+    const cell = P + G * 1.5 + 2, ps = balloonSeeds(edge, w, h, () => P, cell), puff = balloonCells(ps, w, h, cell);
+    const hb = new Float32Array(n), cover = new Float32Array(n), pinchAt = new Float32Array(n);
+    const grain = Math.max(0.7, G * 0.025);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (far[i] > G + 1) continue;
+      const r = puff(x, y), e = r[1], r1 = Math.hypot(x - ps[0][r[0]], y - ps[1][r[0]]);
+      const q = e === Infinity ? 1 : sat(e / (e + r1 + 1e-3) * 1.15), pinch = 1 - q;   // (no neighbour in reach: the middle of a puff)            // round puffs: by the border and by the centre
+      const Ge = G * (1 - 0.14 * pinch * pinch) * (1 + 0.1 * (vnoise(x / (G * 1.6) + 2.3, y / (G * 1.6) + 8.1) - 0.5));   // scalloped at every pinch, never quite even
+      const rest = Math.max(0, Ge - far[i]);
+      const t = mask[i] ? 0 : sat(near[i] / (near[i] + rest + 1e-3));  // 0 at the front's edge, 1 at the backing's
+      const prof = Math.sqrt(sat(1 - ((t - 0.2) / 0.8) ** 2)) * (t < 0.2 ? 0.8 + t : 1);   // a soft roll out to the edge
+      let v = G * 0.8 * prof * mix(1, 0.3 + 0.7 * Math.sqrt(q * (2 - q)), smooth(0.1, 0.55, t));   // pinched toward its outer edge only
+      v -= G * 0.09 * Math.exp(-((e / (G * 0.06)) ** 2)) * smooth(0.05, 0.3, t);   // the stitched pinch itself
+      const pf = smooth(0.5, 1, pinch) * smooth(0.08, 0.35, t) * (1 - smooth(0.8, 1, t));   // short wrinkles out of every pinch
+      if (pleats && pf) v -= pleats * G * 0.05 * pf * (vnoise(e / (G * 0.07) + 1.6 * vnoise(t * 2.5 + 1.3, e / (G * 0.3)), t * 2.4 + 5.1) - 0.5);
+      v += G * 0.004 * (vnoise(x / grain, y / grain) - 0.5);          // the weave
+      hb[i] = Math.max(0, v); cover[i] = sat(Ge - far[i] + 0.5); pinchAt[i] = pinch;
+    }
+    const surf = blur(hb, w, h, Math.max(0.5, G * 0.07));
+    const shadowOf = blur(Float32Array.from(alpha, a => a / 255), w, h, Math.max(1, G * 0.1));
+    const sx = Math.round(lx * G * 0.1), sy = Math.round(ly * G * 0.1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, coverage = cover[i];
+      if (!coverage || alpha[i] === 255) continue;
+      const [nx, ny, nz] = normal(surf, x, y);
+      const along = nx * lx + ny * ly;
+      const diff = sat(0.45 * nz + 0.85 * along + 0.2);              // nylon wraps the light softly
+      const ao = (1 - 0.45 * seam * (1 - smooth(0, G * 0.08, near[i]))) * (1 - 0.3 * at(shadowOf, x + sx, y + sy)) *
+        (1 - 0.18 * smooth(0.75, 1, pinchAt[i]));
+      const env = balloonStudio(2 * nz * nx, 2 * nz * ny, 2 * nz * nz - 1, lx, ly, 0.85);
+      const sheen = fresnel(nz) * env * 0.5 * ao;
+      const k = diff * ao;
+      for (let c = 0; c < 3; c++) {
+        const base = k < 0.5 ? mix(rearDark[c], rearMid[c], k / 0.5) : mix(rearMid[c], rearCol[c], (k - 0.5) / 0.5);
+        rgb[c] = mix(base, 0.88, 0.42 * smooth(0.6, 1.05, k)) + sheen * (0.7 + 0.3 * rearCol[c]);
+      }
+      put(i * 4, coverage);
+    }
+  }
+
+  // ---- the front: quilted vinyl blown up from inside. Seams cross each limb (cells round points along its middle);
+  //      each panel is its own membrane (heightField of the panel alone, so it domes continuously from its seams, no
+  //      flat top, no bevel), at its own pressure. The seams are channels between raised allowances, stitched, each
+  //      hole puckering the skin. Wrinkles gather where the skin is slack (by seams, edges, inside bends) and fade where
+  //      the panel is tight; inside bends the skin is compressed into folds.
+  const height = heightField(alpha, w, h);
+  const ridge = [], least = Math.max(2, radius * 0.22, typ * 0.4);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, f = field[i];
+    if (!mask[i] || f < least) continue;
+    if (f >= field[i - 1] && f >= field[i + 1] && f >= field[i - w] && f >= field[i + w] &&
+      f >= field[i - w - 1] && f >= field[i - w + 1] && f >= field[i + w - 1] && f >= field[i + w + 1]) ridge.push(i);
+  }
+  ridge.sort((a, b) => field[b] - field[a]);
+  const seeds = balloonSeeds(ridge, w, h, i => Math.max(8, field[i] * 1.5), radius * 2 + 2);
+  const quilted = panels > 0 && seeds[0].length > 1;
+  const panel = balloonCells(seeds, w, h, radius * 3.2 + 4);
+  const roll = Math.max(2, typ * 0.3);
+  const freq = Math.max(1.6, welt * 1.5), stitch = Math.max(2.2, welt * 1.8);
+  const big = typ * 1.4;                                           // the scale of uneven inflation
+  // where the outline bends inward (limb junctions, spike bases): the ink's share of a wide neighbourhood is high there
+  const share = blur(Float32Array.from(mask), w, h, Math.max(2, typ * 0.45));
+  const eAt = new Float32Array(n), alongAt = new Float32Array(n), cellAt = new Int32Array(n).fill(-1), lwAt = new Float32Array(n);
+  const cut = new Uint8ClampedArray(n);
+  for (let i = 0; i < n; i++) {
+    if (!alpha[i]) continue;
+    const x = i % w, y = (i - x) / w;
+    let e = Infinity;
+    if (quilted) { const r = panel(x, y); e = r[1]; alongAt[i] = r[2]; cellAt[i] = r[0]; lwAt[i] = Math.max(2, field[seeds[1][r[0]] * w + seeds[0][r[0]]]); }
+    eAt[i] = e;
+    cut[i] = alpha[i] > 127 && e > welt * 0.6 ? 255 : 0;           // the panel alone: the seam is its border
+  }
+  const dome = quilted ? heightField(cut, w, h) : height;
+  const pw = Math.min(1, panels * 1.6);
+  const hf = new Float32Array(n), line = new Float32Array(n), threadAt = new Float32Array(n), slack = new Float32Array(n);
+  const ridged = v => 1 - Math.abs(2 * v - 1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!alpha[i]) continue;
+    const d = field[i], e = eAt[i], along = alongAt[i], k = cellAt[i], lw = quilted ? lwAt[i] : typ;
+    const gx = at(field, x + 1, y) - at(field, x - 1, y), gy = at(field, x, y + 1) - at(field, x, y - 1);
+    const len = Math.hypot(gx, gy) || 1, u = (x * -gy + y * gx) / len;     // place along the outline
+    const inside = smooth(0, welt * 2, d);
+    // no two panels take the same pressure, and the whole piece is blown up a little unevenly
+    const kp = k >= 0 ? 0.82 + 0.36 * hash(k * 1.7 + 3.1, 9.2) : 1;
+    const uneven = 1 + 0.12 * (vnoise(x / big + 4.1, y / big + 1.7) - 0.5);
+    const cap = lw * 0.3;                                          // a panel rolls steeply into its seams, gently over its crown
+    const bend = smooth(0.52, 0.72, share[i]) * (1 - smooth(0, typ * 0.9, d));   // compressed inside a bend
+    let v = pressure * uneven * ((1 - 0.4 * pw) * height[i] + (quilted ? 1.4 * pw * kp * cap * (1 - Math.exp(-dome[i] / cap)) : 0));
+    v *= 1 - 0.16 * bend;
+    // how tight the skin is: high at a panel's crown, low near seams, edges and in bends
+    const tight = quilted ? sat(dome[i] / (0.62 * lw)) * (1 - bend) : sat(height[i] / (0.8 * typ)) * (1 - bend);
+    const loose = 1 - tight;
+    slack[i] = loose;
+    if (quilted) {
+      const pull = 0.6 + 0.8 * vnoise(along / (typ * 0.8) + k * 0.37, e < welt * 3 ? 5.5 : 8.5);   // seams pulled unevenly
+      const channel = Math.exp(-((e / (0.7 * welt)) ** 2)) * inside;
+      const allow = Math.exp(-(((e - 1.05 * welt) / (0.42 * welt)) ** 2)) * inside;              // the folded-under allowance
+      v -= (0.25 + 0.5 * seam) * pw * welt * 0.55 * pull * channel;
+      v += (0.2 + 0.4 * seam) * pw * welt * 0.42 * allow * (0.7 + 0.3 * pull);
+      if (e < welt * 2.6) {                                        // stitches; each hole pulls a dimple into the skin
+        const f = along / stitch - Math.floor(along / stitch), off = e - 1.75 * welt;
+        const hole = Math.min(f, Math.abs(f - 0.58), 1 - f) * stitch;
+        v -= seam * pw * welt * 0.32 * pull * Math.exp(-((hole * hole + off * off) / (0.4 * welt) ** 2)) * inside;
+        threadAt[i] = 0.55 * seam * pw * smooth(0.04, 0.14, f) * (1 - smooth(0.48, 0.56, f)) * Math.exp(-((off / (0.3 * welt)) ** 2)) * inside;
+      }
+      line[i] = pw * (0.5 + 0.5 * seam) * channel;
+      // slack skin by the seams wrinkles straight off them
+      if (pleats && e < welt * 7) {
+        const wr = ridged(vnoise(along / (welt * 1.7) + 0.7 * vnoise(e / (welt * 3), along / (welt * 6)), e / (welt * 6) + k));
+        v -= pleats * pw * welt * 0.55 * loose * pull * Math.exp(-e / (welt * 2.8)) * (wr - 0.5) * inside;
+      }
+    }
+    if (pleats && d < roll * 1.6) {                                // crinkles where the skin rolls under at the edge
+      const cr = ridged(vnoise(u / freq + 0.5 * vnoise(d / (freq * 3), u / (freq * 5)), d / (freq * 4) + 2.7));
+      v -= pleats * welt * 0.3 * (0.4 + loose) * (cr - 0.5) * smooth(0, welt, d) * (1 - smooth(welt, roll * 1.6, d));
+    }
+    if (pleats && bend > 0.01) {                                   // inside a bend: buckled folds across it
+      const fo = ridged(vnoise(u / (welt * 3.2) + 0.8 * vnoise(d / (welt * 4), u / (welt * 9)), d / (welt * 9) + 6.1));
+      v -= pleats * welt * 1.5 * bend * (fo - 0.45) * inside;
+    }
+    hf[i] = Math.max(0, v);
+  }
+  const surface = blur(hf, w, h, Math.max(0.55, typ * 0.012));
+  // the skin's own grain: a fine leather pebble (cells), hairline creases, never a perfect mirror
+  const pebble = Math.max(0.9, typ * 0.022), creaseS = Math.max(3, typ * 0.12);
+  const micro = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!alpha[i]) continue;
+    const cx = x / pebble, cy = y / pebble, ix = Math.floor(cx), iy = Math.floor(cy);
+    let f1 = 9, f2 = 9;
+    for (let by = -1; by <= 1; by++) for (let bx = -1; bx <= 1; bx++) {
+      const px = ix + bx + hash(ix + bx, iy + by), py = iy + by + hash(iy + by + 31.7, ix + bx + 7.3);
+      const dd = (px - cx) ** 2 + (py - cy) ** 2;
+      if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+    }
+    const pit = smooth(0, 0.35, Math.sqrt(f2) - Math.sqrt(f1));     // 0 on the borders between pebbles
+    const a = 6.28 * vnoise(x / (creaseS * 4), y / (creaseS * 4) + 3.3), ca = Math.cos(a), sa = Math.sin(a);
+    const crease = smooth(0.86, 0.98, ridged(vnoise((x * ca + y * sa) / creaseS, (y * ca - x * sa) / (creaseS * 5))));
+    micro[i] = welt * (0.022 * pit - 0.012 * crease * (0.4 + slack[i]));
+  }
+  const tw = Math.max(2, typ * 0.35);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, coverage = alpha[i] / 255;
+    if (!coverage) continue;
+    const H = (xx, yy) => at(surface, xx, yy) + at(micro, xx, yy);
+    let nx = 0.5 * (H(x - 1, y) - H(x + 1, y)), ny = 0.5 * (H(x, y - 1) - H(x, y + 1)), nz = 1;
+    // highlights stretched and wavered along each limb: the skin was pulled that way
+    const gx = at(field, x + 1, y) - at(field, x - 1, y), gy = at(field, x, y + 1) - at(field, x, y - 1);
+    const len = Math.hypot(gx, gy) || 1, tx = -gy / len, ty = gx / len, d = field[i];
+    const warp = 0.12 * (vnoise((x * tx + y * ty) / tw, d / (tw * 3) + 11) - 0.5);
+    nx += tx * warp; ny += ty * warp;
+    const ln = Math.hypot(nx, ny, nz); nx /= ln; ny /= ln; nz /= ln;
+    const along = nx * lx + ny * ly;
+    // curvature: tight bends give narrow, sharp highlights, broad crowns wide soft ones
+    const lap = 4 * at(surface, x, y) - at(surface, x - 2, y) - at(surface, x + 2, y) - at(surface, x, y - 2) - at(surface, x, y + 2);
+    const curv = sat(lap / (welt * 1.2));
+    // the coating is not even: worn duller in patches, sharper in others
+    const sp = soft * (0.75 + 0.5 * vnoise(x / (typ * 0.8) + 7.7, y / (typ * 0.8) + 2.2)) * (1 - 0.3 * curv) * (1 + 0.3 * slack[i]);
+    const gloss = 0.8 + 0.4 * vnoise(x / (typ * 1.3) + 3.1, y / (typ * 1.3) + 9.4);
+    const edge = 1 - smooth(0, typ * 0.18, d);                     // where it rolls down onto the backing
+    const occl = (1 - 0.65 * sat(line[i])) * (1 - 0.3 * (1 - smooth(0, welt * 1.5, d)) * (G >= 1.5 ? 1 : 0.3));
+    const diff = sat(along * 0.6 + nz * 0.5);
+    const env = balloonStudio(2 * nz * nx, 2 * nz * ny, 2 * nz * nz - 1, lx, ly, Math.min(1, sp));
+    const bounce = fresnel(nz) * (1 - smooth(0.0, 0.45, 2 * nz * nz - 1)) * (G >= 1.5 ? 0.1 : 0.03) * (0.5 + 0.5 * edge);
+    const spec = fresnel(nz) * env * occl * gloss, th = sat(threadAt[i]);
+    for (let c = 0; c < 3; c++) rgb[c] = mix(col[c] * (0.12 + 0.88 * diff) * occl + spec * cool[c] + bounce * rearCol[c], thread[c] * (0.35 + diff), th);
+    put(i * 4, coverage);
+  }
+  return out;
 }
 
 function shadePencil(alpha, w, h, ppu, material) {
@@ -997,6 +1322,462 @@ function shadeTar(alpha, w, h, pxPerUnit, material) {
   return out;
 }
 
+/* ----- Fractured Rock ----- */
+// Split convex pieces along oblique planes. Later cuts end at the earlier ones, making T-junctions.
+function rockFractures(width, height, random) {
+  let index = 0;
+  function split(poly, level, lift) {
+    const id = index++;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    let cx = 0, cy = 0, twiceArea = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x, y] = poly[i], [nx, ny] = poly[(i + 1) % poly.length];
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      cx += x; cy += y; twiceArea += x * ny - y * nx;
+    }
+    const area = Math.abs(twiceArea) * 0.5, across = maxX - minX, down = maxY - minY;
+    // Each piece is a chiselled block: three to five planes leaning away from a ridge point off its centre,
+    // so its top breaks into a few flat facets that meet in sharp ridges and fall towards its seams.
+    const leaf = () => {
+      const turn = random(id, level, 10) * Math.PI * 2, count = 3 + Math.floor(random(id, level, 11) * 3), facets = [];
+      for (let k = 0; k < count; k++) {
+        const a = turn + (k + 0.5 * (random(id, level, 12 + k) - 0.5)) * Math.PI * 2 / count;
+        facets.push(Math.cos(a), Math.sin(a), mix(0.18, 0.62, random(id, level, 17 + k)));
+      }
+      return {
+        lift, x: cx / poly.length + (random(id, level, 22) - 0.5) * 0.3, y: cy / poly.length + (random(id, level, 23) - 0.5) * 0.3,
+        dx: (random(id, level, 2) - 0.5) * 0.68, dy: (random(id, level, 3) - 0.5) * 0.68,
+        tone: (random(id, level, 4) - 0.5) * 0.16, facets,
+      };
+    };
+    if (level >= 14 || area < mix(0.56, 1.52, random(id, level, 5))) return leaf();
+    const angle = (across < down ? Math.PI * 0.5 : 0) + (random(id, level, 6) - 0.5) * 1.88;
+    const nx = Math.cos(angle), ny = Math.sin(angle);
+    const line = (nx * cx + ny * cy) / poly.length + (random(id, level, 7) - 0.5) * Math.sqrt(area) * 0.34;
+    const parts = [[], []];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const a = nx * p[0] + ny * p[1] - line, b = nx * q[0] + ny * q[1] - line;
+      parts[+(a > 0)].push(p);
+      if ((a > 0) !== (b > 0)) {
+        const t = a / (a - b), crossing = [mix(p[0], q[0], t), mix(p[1], q[1], t)];
+        parts[0].push(crossing); parts[1].push(crossing);
+      }
+    }
+    if (parts.some(part => part.length < 3)) return leaf();
+    // Some seams are hairline faults. Others separate masses whose tops sit at very different levels.
+    const weight = random(id, level, 8);
+    const step = (weight < 0.21 ? 0.014 : mix(0.040, 0.18, weight)) * Math.min(1, Math.sqrt(area) * 0.44);
+    const shift = step * (random(id, level, 9) < 0.5 ? -1 : 1);
+    return { nx, ny, line, weight, step, parts: [split(parts[0], level + 1, lift - shift), split(parts[1], level + 1, lift + shift)] };
+  }
+  return split([[-0.17, -0.17], [width + 0.17, -0.17], [width + 0.17, height + 0.17], [-0.17, height + 0.17]], 0, 0);
+}
+
+// Bilinear sampling of a height field, including an empty border for a mask that touches the canvas.
+function rockHeightAt(field, w, h, x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  if (ix < -1 || iy < -1 || ix >= w || iy >= h) return 0;
+  const left = ix >= 0, right = ix + 1 < w, upper = iy >= 0, lower = iy + 1 < h;
+  const i = iy * w + ix, fx = x - ix, fy = y - iy;
+  const a = upper ? mix(left ? field[i] : 0, right ? field[i + 1] : 0, fx) : 0;
+  const b = lower ? mix(left ? field[i + w] : 0, right ? field[i + w + 1] : 0, fx) : 0;
+  return mix(a, b, fy);
+}
+
+// Exact distance from each inside pixel to the nearest outside one (Felzenszwalb's squared transform, rows then
+// columns). The rim is a curve of this distance; the 3 x 3 chamfer one steps by direction and banded the light.
+function rockDistance(alpha, w, h) {
+  const BIG = 1e20, f = new Float64Array(Math.max(w, h)), g = new Float64Array(w * h);
+  const v = new Int32Array(Math.max(w, h)), z = new Float64Array(Math.max(w, h) + 1), line = new Float64Array(Math.max(w, h));
+  const pass = n => {
+    let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let q = 1; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+      k++; v[k] = q; z[k] = s; z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; line[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) f[x] = alpha[y * w + x] >= 128 ? BIG : 0;
+    pass(w);
+    for (let x = 0; x < w; x++) g[y * w + x] = line[x];
+  }
+  const d = new Float32Array(w * h);
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) f[y] = g[y * w + x];
+    pass(h);
+    for (let y = 0; y < h; y++) d[y * w + x] = Math.sqrt(line[y]);
+  }
+  return d;
+}
+
+// Propagate the nearby interior radius towards the edge without carrying it across empty pixels.
+function rockStrokeRadius(alpha, distance, w, h) {
+  const radius = new Float32Array(w * h), falloff = 0.26;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (alpha[i] < 128) continue;
+    distance[i] = Math.min(distance[i], x + 1, y + 1, w - x, h - y);
+    radius[i] = Math.max(distance[i], x > 0 ? radius[i - 1] - falloff : 0, y > 0 ? radius[i - w] - falloff : 0);
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x;
+    if (alpha[i] < 128) continue;
+    radius[i] = Math.max(radius[i], x + 1 < w ? radius[i + 1] - falloff : 0, y + 1 < h ? radius[i + w] - falloff : 0);
+  }
+  return radius;
+}
+
+function shadeRock(alpha, w, h, m, extra, pxPerUnit) {
+  const preset = PRESETS.rock, out = new Uint8ClampedArray(w * h * 4);
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!alpha[y * w + x]) continue;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (x1 < 0) return out;
+
+  const width = x1 - x0 + 1, height = y1 - y0 + 1, span = Math.min(width, height);
+  const strength = key => {
+    const v = Math.max(0, m[key] ?? preset[key]);
+    return v <= 1 ? v : 1 + Math.log1p(v - 1);
+  };
+  const depth = Math.min(3, strength('depth')), fissures = Math.min(3, strength('fissures'));
+  const grit = Math.min(3, strength('grit')), chips = Math.min(4, strength('chips'));
+  const distance = depth || chips || grit ? rockDistance(alpha, w, h) : null;
+  const radius = distance ? rockStrokeRadius(alpha, distance, w, h) : null;
+  // How thick the strokes are, for the most part: a paragraph of text on one layer is cut into plates a few strokes
+  // across, not into plates the size of its whole box (which left each letter one plate with a sliver of a slab).
+  let stroke = Infinity;
+  if (radius) {
+    const counts = new Uint32Array(1024);
+    let n = 0;
+    for (let i = 0; i < w * h; i++) if (alpha[i] >= 128) { counts[Math.min(1023, Math.round(radius[i]))]++; n++; }
+    for (let r = 0, seen = 0; r < 1024; r++) if ((seen += counts[r]) >= n * 0.5) { stroke = Math.max(1, r); break; }
+  }
+  const size = Math.max(3, Math.min(Math.sqrt(width * height) * 0.19, stroke * 9) * (0.32 + 1.62 * strength('scale')));
+  const seed = Math.round(m.rockSeed ?? preset.rockSeed) | 0;
+  const random = (x, y, salt) => {
+    let bits = Math.imul(x, 0x1e35a7bd) ^ Math.imul(y, 0x6b9d535f) ^ Math.imul(seed ^ salt, 0x9e3779b1);
+    bits = Math.imul(bits ^ (bits >>> 15), 0x2c1b3c6d);
+    return ((bits ^ (bits >>> 12)) >>> 0) / 4294967296;
+  };
+  const noise = (x, y, salt) => {
+    const ix = Math.floor(x), iy = Math.floor(y), dx = x - ix, dy = y - iy;
+    const u = dx * dx * (3 - 2 * dx), v = dy * dy * (3 - 2 * dy);
+    return mix(mix(random(ix, iy, salt), random(ix + 1, iy, salt), u),
+      mix(random(ix, iy + 1, salt), random(ix + 1, iy + 1, salt), u), v);
+  };
+  const grainSize = Math.max(size, 150);
+  const angle = m.light ?? preset.light, rayX = Math.cos(angle), rayY = Math.sin(angle);
+  const tree = rockFractures(width / size, height / size, random);
+  // The width a part's height is built from, smoothed along it: measured in whole pixels it steps as a spike narrows,
+  // and the height followed in terraces (stripes across a thin spike). Averaged over the ink only, so the edge keeps it.
+  let widthSoft = null;
+  if (radius) {
+    const inkMask = Float32Array.from(alpha, v => v >= 128 ? 1 : 0), sum = blur(radius, w, h, 2), cover = blur(inkMask, w, h, 2);
+    widthSoft = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) widthSoft[i] = cover[i] > 0.01 ? sum[i] / cover[i] : radius[i];
+  }
+  const top = new Float32Array(w * h), surface = new Float32Array(w * h), stone = new Float32Array(w * h), scarCut = new Float32Array(w * h);
+  const relief = Math.min(size, span * 0.74);
+  const wallMost = Math.min(size * 0.32 * Math.max(1, depth), Math.sqrt(width * height) * 0.06 * Math.max(1, depth), pxPerUnit ? pxPerUnit * 0.8 : Infinity);
+  const erode = Math.min(span * 0.065, size * 0.19) * chips;
+  let highest = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * w + x;
+    if (!alpha[i]) continue;
+    const u = (x - x0) / size, v = (y - y0) / size;
+    // Small changes along the cuts create angular splinters, while long sections stay planar.
+    const px = u + 0.19 * (noise(u * 3.8, v * 4.5, 11) - 0.5) + 0.07 * (noise(u * 12, v * 15, 12) - 0.5);
+    const py = v + 0.18 * (noise(u * 4.2, v * 3.5, 13) - 0.5) + 0.08 * (noise(u * 14, v * 10, 14) - 0.5);
+    const patches = noise(u * 4.2, v * 4.7, 15);
+    let piece = tree, crack = 0, edgeBreak = 0, plateEdge = 0;
+    while (piece.parts) {
+      const d = px * piece.nx + py * piece.ny - piece.line;
+      const wide = (0.004 + 0.016 * piece.weight) * (0.46 + 0.84 * patches) * (0.72 + 0.28 * fissures);
+      const seam = (1 - smooth(0, wide, Math.abs(d))) * (0.11 + 0.89 * piece.weight);
+      crack = Math.max(crack, seam);
+      // How close a break is that lies toward the light: there the plate's edge rounds down into it and catches the light
+      // (the lit lip along a ledge). The edge on the far side stays sharp, so a crack isn't a dark valley on both sides.
+      plateEdge = Math.max(plateEdge, (1 - smooth(0, 0.07, Math.abs(d))) * piece.weight * sat((d > 0 ? -1 : 1) * (piece.nx * rayX + piece.ny * rayY) * 1.6));
+      edgeBreak = Math.max(edgeBreak, (1 - smooth(0, 0.027 + piece.step * 0.7, Math.abs(d))) * piece.weight);
+      piece = piece.parts[+(d > 0)];
+    }
+    const halfWidth = Math.max(1, radius?.[i] || 0);
+    // The edge follows the part it belongs to: a thin part is a ridge (two faces meeting along its middle), a thick one
+    // a block whose rim rolls over. Along the outline it is broken into flakes, flat chamfers of their own depth,
+    // sized by the part's width, so a thick limb loses big chips and a spike small ones.
+    const d = distance ? distance[i] : halfWidth;
+    const thin = 1 - smooth(size * 0.12, size * 0.5, halfWidth);
+    const bevel = Math.max(1, Math.min(halfWidth, size * 0.4));
+    // Spalls: the top corner of the slab broken off in shell-shaped scars (as a hammer takes a flake off a stone's edge).
+    // Each cell of a coarse pattern along the outline is one scar: it runs in from the edge by its own reach, bowl-shaped
+    // (deepest at the edge, meeting the top face at a sharp line), one end deeper than the other. Neighbouring scars meet in
+    // ridges. The outline stays whole (bitten only where a crack runs out of it), so it reads as one solid piece.
+    let scar = 0, scarDepth = 0, ripple = 0;
+    if (chips) {
+      const cu = u * 3.4 + 0.25 * (noise(u * 9, v * 9, 37) - 0.5), cv = v * 3.4 + 0.25 * (noise(u * 9 + 4, v * 9, 38) - 0.5);
+      const ix = Math.floor(cu), iy = Math.floor(cv);
+      let f1 = 9, cell = 0, slant = 0;
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const gx = ix + k, gy = iy + j, ox = gx + random(gx, gy, 31) - cu, oy = gy + random(gx, gy, 32) - cv, dd = Math.hypot(ox, oy);
+        if (dd < f1) {
+          f1 = dd; cell = random(gx, gy, 33);
+          const a = random(gx, gy, 34) * Math.PI * 2;
+          slant = ox * Math.cos(a) + oy * Math.sin(a);
+        }
+      }
+      const amount = Math.min(1.6, chips * 3.2);
+      if (cell < 0.25 + 0.5 * Math.min(1, amount)) {
+        const reach = Math.min(halfWidth * (0.45 + 0.1 * thin), size * (0.06 + 0.11 * random(ix, iy, 39) + 0.08 * cell) * (1 + 0.6 * slant)) * Math.min(1.3, 0.45 + amount);
+        if (reach > 1 && d < reach) {
+          const t = d / reach;
+          scar = 1 - Math.pow(t, 1.8);                                    // a hollow, meeting the face in a sharp line
+          scarDepth = (0.3 + 0.35 * cell + 0.25 * slant) * Math.min(1, amount);
+          ripple = Math.sin(t * 17 + cell * 6) * (1 - t) * t;            // faint rings round where the blow landed
+        }
+      }
+    }
+    let coverage = 1;
+    if (chips) {
+      // Where a crack runs out of the stone the outline has a V of a notch (the only cut through the whole thickness:
+      // the rest of the breakage is in the top edge, so the foot of the stone stays one clean line).
+      const bite = Math.min(erode, halfWidth * 0.25 * chips) * edgeBreak * smooth(0.15, 0.76, fissures);
+      // A spike keeps its point: the bite is a share of the part's own width, never through it.
+      let cut = Math.min(bite, halfWidth * (0.3 - 0.18 * thin), size * 0.05);
+      if (cut > distance[i]) {
+        // How wide the part really is here: walk inward and keep the deepest distance met (the width carried in from a
+        // thicker neighbour overstates a spike's), and never bite more than a third of it.
+        const gx = (x + 2 < w ? distance[i + 2] : 0) - (x > 1 ? distance[i - 2] : 0);           // two pixels each way, so the
+        const gy = (y + 2 < h ? distance[i + 2 * w] : 0) - (y > 1 ? distance[i - 2 * w] : 0);   // soft edge outside sees inward too
+        const gl = Math.hypot(gx, gy) || 1;
+        let deepest = distance[i];
+        for (let t = 1; t <= 4; t++) {
+          const step = Math.max(1, cut * t * 0.75), qx = Math.round(x + gx / gl * step), qy = Math.round(y + gy / gl * step);
+          if (qx < 0 || qy < 0 || qx >= w || qy >= h) break;
+          deepest = Math.max(deepest, distance[qy * w + qx]);
+        }
+        cut = Math.min(cut, deepest * 0.34);
+      }
+      if (cut > 0) coverage = smooth(-0.47, 0.52, Math.max(distance[i], alpha[i] / 255) - cut - 0.5);
+    }
+    out[i * 4 + 3] = alpha[i] * coverage;
+    if (!out[i * 4 + 3]) continue;
+
+    // Grain: lumps, pits and sandy grit, every octave about as steep as the last, so the stone reads rough at any zoom.
+    // Grain is measured against a grain size no smaller than 1.5 px for its finest octave, so small plates (text)
+    // don't get grain finer than a pixel, which drew as stripes.
+    const gu = (x - x0) / grainSize, gv = (y - y0) / grainSize;
+    const lumps = noise(gu * 7.3 + 3.1, gv * 6.9 - 1.7, 17);
+    const coarse = noise(gu * 17, gv * 19, 24);
+    const grains = noise(gu * 41, gv * 46, 18);
+    const fine = noise(gu * 97, gv * 89, 19);
+    const pits = smooth(0.74, 0.95, noise(gu * 31 + 5.3, gv * 34 - 2.9, 25)) * smooth(0.45, 0.85, patches)
+      + 0.6 * smooth(0.8, 0.97, noise(gu * 120 + 1.7, gv * 131 - 4.4, 26));
+    // Hairlines: the edges of a finer cell pattern, drawn only in places, so they wander across chunks and stop.
+    let hair = 0;
+    if (fissures) {
+      const hu = u * 6.5 + 0.06 * (noise(u * 30, v * 30, 27) - 0.5), hv = v * 6.5 + 0.06 * (noise(u * 30 + 9, v * 30, 28) - 0.5);
+      const ix = Math.floor(hu), iy = Math.floor(hv);
+      let f1 = 9, f2 = 9;
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const gx = ix + k, gy = iy + j, dd = Math.hypot(gx + random(gx, gy, 35) - hu, gy + random(gx, gy, 36) - hv);
+        if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+      }
+      hair = (1 - smooth(0.005, 0.05, f2 - f1)) * smooth(0.5, 0.68, noise(u * 3.1 - 2, v * 3.3 + 7, 29)) * Math.min(1, fissures) * (1 - 0.85 * thin);   // a narrow stroke keeps its few real breaks, not a mud-crack web
+    }
+    const tilt = piece.dx * (u - piece.x) + piece.dy * (v - piece.y);
+    // A layer's usual stroke is still a slab of stone (letters stand as thick as the reference's spikes), not a skin;
+    // a detail much thinner than the rest (a spike, a hairline beside a block) keeps a relief of its own width.
+    const typical = smooth(0.3, 0.8, halfWidth / stroke);
+    const localRelief = Math.min(relief, Math.max(Math.max(1, widthSoft ? widthSoft[i] : halfWidth) * 1.64, Math.min(size * 0.42, stroke * 2.6) * typical));
+    // The wall is a rim under the face, never the main thing: at most a third of a plate, 6 % of the whole shape,
+    // and what the render's margin round the ink can show (its top is seen shifted up and left by its height).
+    const thickness = Math.min(localRelief * (0.6 - (0.3 - 0.15 * typical) * thin) * depth, wallMost);
+    const stepHeight = localRelief * depth * Math.min(fissures, 1.4) * (1 - 0.4 * thin);
+    // Chiselled facets: the lowest of the piece's planes, so its top is a low pyramid with flat faces and sharp ridges.
+    let facet = Infinity;
+    for (let k = 0; k < piece.facets.length; k += 3)
+      facet = Math.min(facet, -piece.facets[k + 2] * Math.max(0, (u - piece.x) * piece.facets[k] + (v - piece.y) * piece.facets[k + 1]));
+    // A thick part is a slab: a short steep shoulder off the wall, then a broad rounded top. A thin one a ridge.
+    const shoulder = Math.max(1, Math.min(bevel, size * 0.09)), r0 = sat(d / shoulder), r1 = sat(d / bevel);
+    const rim = mix(0.78 * r0 * (2 - r0) + 0.22 * r1 * (2 - r1), r1, thin * (1 - 0.5 * typical));   // a usual stroke's edge rolls over too
+    // Facets fade into the rim, so the bevel, not a facet, decides how the stone meets its outline.
+    const facetHere = facet * (0.35 + 0.65 * rim) * (1 - scar);
+    // A thin part's ridge stays low, so both its faces still catch some light (a stroke of lettering reads lit).
+    const rimLift = 1 - 0.75 * thin;
+    const level = thickness * (1 - 0.5 * rimLift + 0.5 * rimLift * rim)
+      + stepHeight * (piece.lift * 0.42 + tilt * (0.12 + 0.2 * thin) + facetHere * 0.42 - crack * 0.2)
+      - (scarCut[i] = thickness * scarDepth * scar * (1 - 0.2 * thin)
+        + stepHeight * 0.32 * plateEdge * plateEdge)   // a plate's edge rounds down into the break, its lip catching the light
+      - localRelief * Math.min(1, depth) * grit * pits * 0.018;
+    const floor = thickness * 0.19, soft = Math.max(0.5, thickness * 0.15);   // a soft floor: no flat clamped strip
+    top[i] = (floor + soft * Math.log1p(Math.exp(Math.min(30, (level - floor) / soft)))) * coverage;
+    highest = Math.max(highest, top[i]);
+    // Facets steeper on the surface than in the solid's height, so they catch the light without hiding each other.
+    // A scar is a fresh break: smoother than the weathered face (no lumps, less grit), a touch paler, with faint rings.
+    const weathered = 1 - 0.7 * smooth(0, 0.08, scar);
+    surface[i] = top[i] - hair * Math.min(1.5, size * 0.006) + rimLift * mix(bevel, shoulder, rimLift) * 0.5 * Math.min(1, depth) * rim * (1 - scar) + facetHere * size * 0.6 * Math.min(1, fissures) * Math.min(1, depth) * Math.min(1, halfWidth * 2 / size)
+      + ripple * size * 0.015 * Math.min(1, depth) + size * grit * Math.min(1, halfWidth * 4 / size) * weathered * ((lumps - 0.5) * 0.016
+      + (coarse - 0.5) * 0.013 + (grains - 0.5) * 0.014) + size * grit * Math.min(1, halfWidth * 4 / size) * (fine - 0.5) * 0.009;
+    stone[i] = (0.94 + piece.tone + 0.06 * smooth(0, 0.08, scar) +grit * weathered * (0.05 * (patches - 0.5) + 0.07 * (grains - 0.5) + 0.05 * (fine - 0.5) - 0.12 * pits))
+      * (1 - 0.55 * sat(crack * fissures * 1.3)) * (1 - 0.7 * hair);
+  }
+
+  if (chips) {
+    const kept = Uint8ClampedArray.from({ length: w * h }, (_, i) => out[i * 4 + 3]);
+    const drawn = inkPieces(alpha, w, h), now = inkPieces(kept, w, h), area = new Map(), owner = new Map(), best = new Map();
+    for (let i = 0; i < w * h; i++) if (now[i]) { area.set(now[i], (area.get(now[i]) || 0) + 1); if (!owner.has(now[i])) owner.set(now[i], drawn[i]); }
+    for (const [label, n] of area) best.set(owner.get(label), Math.max(best.get(owner.get(label)) || 0, n));
+    for (let i = 0; i < w * h; i++) {
+      const label = now[i];
+      // only crumbs go: a whole part the chips happened to cut loose (a hand off its wrist) stays
+      if (label && area.get(label) < Math.min(best.get(owner.get(label)) * 0.2, (size * 0.35) ** 2)) { out[i * 4 + 3] = 0; top[i] = surface[i] = 0; }
+    }
+  }
+  // Crevices: how far the surface sits below its neighbourhood, for the light that can't reach into seams and pits.
+  // A spall's hollow is a face of its own, not a crevice: measured with it filled back in.
+  for (let i = 0; i < w * h; i++) scarCut[i] += surface[i];
+  const around = blur(scarCut, w, h, Math.max(1.5, size * 0.07)), sideHeight = blur(top, w, h, 2), sideStone = blur(stone, w, h, Math.max(3, size * 0.08));
+  const tint = hex(m.tint || preset.tint).map(toLin), elevation = m.lightH ?? 0.56;
+  const lx = rayX * Math.cos(elevation), ly = rayY * Math.cos(elevation), lz = Math.sin(elevation);
+  const normals = givenNormals(extra, w, h), normal = [0, 0, 1];
+  const parts = highest > 0.9 ? inkPieces(alpha, w, h) : null;
+  const projectX = 0.60, projectY = 0.75;
+  const surfaceAt = (u, v) => rockHeightAt(surface, w, h, u, v);
+  const highestOf = [];
+  if (parts) for (let i = 0; i < w * h; i++) if (parts[i] && !(top[i] <= highestOf[parts[i]])) highestOf[parts[i]] = top[i];
+  const topAt = (u, v, part) => {
+    const x = Math.round(u), y = Math.round(v);
+    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+    const target = parts[y * w + x];
+    return part && target && target !== part ? 0 : rockHeightAt(top, w, h, u, v);
+  };
+  // The solid's outline seen past the ink is found on the smoothed height: on the raw one every step of the ink's
+  // pixel staircase stood up as a tooth and was drawn out along the view into a comb of hairs.
+  const outlineAt = (u, v, part) => {
+    const x = Math.round(u), y = Math.round(v);
+    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+    const target = parts[y * w + x];
+    return part && target && target !== part ? 0 : rockHeightAt(sideHeight, w, h, u, v);
+  };
+  // The face stands up and is seen shifted up and left, so up and left of the ink it shows past the outline: those
+  // pixels are drawn too (a ray from them meets the face), or the face would be cut off flat along the ink's edge.
+  const past = parts && !normals ? Math.ceil(highest * 0.96) + 1 : 0;
+  for (let y = Math.max(0, y0 - Math.ceil(past * 0.78)); y <= y1; y++) for (let x = Math.max(0, x0 - Math.ceil(past * 0.63)); x <= x1; x++) {
+    const i = y * w + x, p = i * 4;
+    const outside = !alpha[i] || !out[p + 3], soft = outside || out[p + 3] < 255;   // soft: the ink's own edge, where the face may show over it
+    if (!out[p + 3] && !(outside && past)) continue;
+    const own = normals && normals[p + 3] > 8;
+    const part = parts?.[i] || 0, halfWidth = Math.max(1, radius?.[i] || 0);
+    let sx = x, sy = y, z = top[i];
+    // Find the first surface along the view ray. A raised slab can hide the one behind it and show its exposed wall.
+    if (!own && highest > 0.9) {
+      // Start above everything this part can reach, so a ray that meets higher ground nearby isn't stopped at once
+      // (that stuck it at the starting height and drew contour bands along the stroke's width).
+      const start = highestOf[part] || highest;
+      const zStep = Math.max(0.65, Math.min(start / 24, 1.1));   // under ~1.4 px of travel a step   // under ~1.4 px of travel a step, or a thin spike is stepped over in stripes
+      let above = start, below = 0, nearest = -Infinity, nearestH = 0;
+      for (let h0 = start; h0 > 0; h0 -= zStep) {
+        const top0 = topAt(x + projectX * h0, y + projectY * h0, part), here = top0 - h0;
+        if (top0 > 0 && here > nearest) { nearest = here; nearestH = h0; }
+        if (here >= 0) { below = h0; break; }
+        above = h0;
+      }
+      if (soft) {
+        // Whether the face shows here at all, and how much (a soft edge a pixel wide where the ray only grazes it),
+        // is read off the smoothed height; what is shaded is the real surface the ray comes nearest to.
+        let clear = -Infinity, hitH = 0;
+        const clearAt = h0 => outlineAt(x + projectX * h0, y + projectY * h0, part) - h0;
+        for (let h0 = start; h0 > 0; h0 -= 1.5) {
+          const here = clearAt(h0);
+          if (here > clear) { clear = here; hitH = h0; }
+          if (here >= 1) break;
+        }
+        if (clear > -2 && clear < 1) for (let h0 = hitH + 1.5; h0 > hitH - 1.5; h0 -= 0.3) {   // close to it: look finely
+          if (h0 <= 0 || h0 > start) continue;
+          const here = clearAt(h0);
+          if (here > clear) { clear = here; hitH = h0; }
+        }
+        if (outside && (clear <= 0 || hitH < 0.5)) continue;
+        if (hitH >= 0.5) out[p + 3] = Math.max(out[p + 3], Math.round(255 * sat(clear)));
+        if (!(below > 0) && nearestH > 0) { below = nearestH; above = Math.min(start, nearestH + zStep); }
+      }
+      for (let j = 0; j < 7; j++) {
+        const mid = (above + below) * 0.5;
+        if (topAt(x + projectX * mid, y + projectY * mid, part) >= mid) below = mid;
+        else above = mid;
+      }
+      z = below;
+      sx = x + projectX * z; sy = y + projectY * z;
+    }
+    const iHit = Math.min(h - 1, Math.round(sy)) * w + Math.min(w - 1, Math.round(sx));
+    let dx = (surfaceAt(sx - 0.84, sy) - surfaceAt(sx + 0.84, sy)) / 1.68;
+    let dy = (surfaceAt(sx, sy - 0.84) - surfaceAt(sx, sy + 0.84)) / 1.68;
+    // A side is a step of about a pixel in the height grid, and the ray lands somewhere on it: the slope across it
+    // swings with where (hatching). The side faces the way the smoothed height falls, and takes the smoothed colour.
+    // (A spall is steep but a face, not a side: judged with it filled back in.)
+    const wall = !own ? smooth(0.72, 3.2, Math.hypot(rockHeightAt(scarCut, w, h, sx - 0.84, sy) - rockHeightAt(scarCut, w, h, sx + 0.84, sy),
+      rockHeightAt(scarCut, w, h, sx, sy - 0.84) - rockHeightAt(scarCut, w, h, sx, sy + 0.84)) / 1.68) : 0;
+    if (wall > 0) {
+      const fx = rockHeightAt(sideHeight, w, h, sx - 1.5, sy) - rockHeightAt(sideHeight, w, h, sx + 1.5, sy);
+      const fy = rockHeightAt(sideHeight, w, h, sx, sy - 1.5) - rockHeightAt(sideHeight, w, h, sx, sy + 1.5);
+      const fl = Math.hypot(fx, fy) || 1, steep = Math.max(3.2, Math.hypot(dx, dy));
+      dx = mix(dx, fx / fl * steep, wall); dy = mix(dy, fy / fl * steep, wall);
+    }
+    if (own) normalAt(normals, i, normal);
+    let nx = dx + (own ? normal[0] : 0), ny = dy + (own ? normal[1] : 0), nz = own ? normal[2] : 1;
+    const norm = Math.hypot(nx, ny, nz) || 1;
+    nx /= norm; ny /= norm; nz /= norm;
+    let cutTone = 1;
+    if (wall > 0 && grit > 0) {
+      // Grain across and down the exposed face perturbs its own normal, even on an almost vertical cut.
+      // In the wall's own place on the screen (where its hit point barely moves down a wall, it stretched into streaks).
+      const across = (x - y - x0 + y0) / grainSize, along = (x + y - x0 - y0) / grainSize, down = z / grainSize;
+      const chip = noise(across * 14 + down * 9, along * 14 - down * 11, 21);
+      const pit = smooth(0.54, 0.83, noise(across * 11 - down * 8, along * 11 + down * 9, 23));
+      const broken = (chip - 0.5) * (0.55 + 0.75 * pit);
+      const grain = noise(across * 45 + down * 31, along * 45 - down * 37, 22) - 0.5;
+      const tangent = wall * grit * (broken * 1.25 + grain * 0.39);
+      [nx, ny] = [nx - ny * tangent, ny + nx * tangent];
+      nz += wall * grit * (broken * 1.21 - grain * 0.48);
+      cutTone += wall * grit * (broken * 0.76 + grain * 0.28 - pit * 0.39);
+      cutTone *= 1 - 0.3 * wall;
+      // Ledges: the wall is broken in layers that run along it, each a step catching a little light on its lip.
+      // (warped, so a narrow wall doesn't show them as a ladder of even stripes)
+      const warp = noise(across * 3.1 + 7, along * 3.3, 44) - 0.5;
+      const layer = noise(along * 2.2 + warp * 1.5, down * 5 + across * 0.8 + warp * 2.4, 41), lip = smooth(0.55, 0.62, layer) - smooth(0.62, 0.8, layer);
+      nz += wall * grit * 0.9 * (lip - 0.3 * smooth(0.3, 0.5, layer));
+      cutTone *= 1 + wall * grit * (0.2 * lip - 0.15 * (1 - smooth(0.25, 0.45, layer)));
+    }
+    // The foot of a wall gets less of the sky than its top edge, so the slab stands up off the ground.
+    if (wall > 0) cutTone *= 1 - 0.35 * wall * sat(1 - 1.4 * z / Math.max(1, highestOf[part] || highest));
+    const length = Math.hypot(nx, ny, nz) || 1;
+    const diffuse = Math.max(0, (nx * lx + ny * ly + nz * lz) / length);
+    let shadow = 0;
+    // Toward the light at every pixel or so: a few far-apart samples left steps that drew bands along the shadow.
+    const reach = Math.max(1.1, Math.min(relief, halfWidth * 2.2) * 0.14), samples = Math.min(20, Math.ceil(reach));
+    if (parts) for (let k = 1; k <= samples; k++) {
+      const d = Math.max(1.1, reach * k / samples);
+      const rise = (topAt(sx + d * rayX, sy + d * rayY, part) - z) / d;
+      shadow = Math.max(shadow, smooth(lz + 0.13, lz + 0.97, rise));
+    }
+    const hollow = 1 - 0.95 * smooth(0, Math.max(1, size * 0.035), around[iHit] - scarCut[iHit]);
+    const sky = (0.035 + 0.07 * Math.max(0, nz / length)) * (1 - 0.47 * shadow) * hollow;
+    const reflected = wall * (0.05 + 0.34 * Math.max(0, (-nx * rayX - ny * rayY + 0.22 * nz) / length));   // bounce off the ground and the room
+    const albedo = mix(stone[iHit] || stone[i], rockHeightAt(sideStone, w, h, sx, sy) || stone[i], wall) * cutTone;
+    const shade = Math.max(0.012, albedo * (sky + reflected + 3.1 * diffuse * (1 - 0.88 * shadow) * (0.35 + 0.65 * hollow)));
+    for (let c = 0; c < 3; c++) out[p + c] = LUT[Math.round(sat(toneMap(tint[c] * shade)) * 4095)];
+  }
+  return out;
+}
+
 /* ----- Real materials: gold, brushed steel, copper patina, car paint, marble, walnut, jade, leather, concrete, velvet -----
    The same lit dome as the other lit materials, plus what makes the real thing read as real:
      a surface texture (a bump on top of the dome), colour that varies across the surface, roughness that varies
@@ -1028,6 +1809,71 @@ function normalAt(NR, i, out) {
   out[0] = x / l; out[1] = y / l; out[2] = z / l;
   return out;
 }
+// Side-lit charcoal: a rounded mass with eroded ridges, pores and fine mineral grit.
+function shadeCharcoal(alpha, w, h, ppu, material, extra) {
+  const preset = PRESETS.charcoal, out = new Uint8ClampedArray(w * h * 4);
+  const detail = Math.max(0, material.rough ?? preset.rough);
+  const relief = Math.max(0, material.depth ?? preset.depth);
+  const scale = Math.max(0, material.scale ?? preset.scale);
+  const size = ppu * (0.14 + 0.54 * scale);
+  const grain = Math.max(1.4, size * 0.11), poreSize = Math.max(2, size * 0.28);
+  const large = Math.max(3, size * 1.25), amp = Math.min(3, detail) * 1.25;
+  const dark = hex(material.tint || preset.tint).map(c => 255 * c);
+  const angle = material.light ?? preset.light, elevation = material.lightH ?? 0.24;
+  const lx = Math.cos(angle), ly = Math.sin(angle), lz = Math.tan(elevation);
+  const invLight = 1 / Math.hypot(1, lz);
+  const ops = extra ? [...(extra.heightOps || []), ...(extra.fromPaths || []).map(p => ({ kind: p.grow.kind, profile: p.grow.profile }))] : [];
+  const dome = ops.length ? heightWithParts(alpha, w, h, ppu, ops, { base: 0.75, detail: extra.detail }) : heightField(alpha, w, h);
+  const base = blur(dome, w, h, Math.max(1, ppu * 0.035));
+  const bump = new Float32Array(w * h), pores = new Float32Array(w * h);
+  if (amp > 0) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!alpha[i]) continue;
+    const swell = vnoise(x / large, y / large);
+    const ridge = 1 - Math.abs(2 * vnoise(x / (poreSize * 1.3) + 1.8 * swell, y / poreSize + 1.4 * swell) - 1);
+    const micro = vnoise(x / grain + 13.8, y / (grain * 0.72) + 7.4);
+    const grit = vnoise(x / (grain * 0.58) + 39.3, y / (grain * 0.62) + 27.5);
+    const pore = smooth(0.58, 0.91, vnoise(x / poreSize + 77, y / poreSize + 13.4));
+    pores[i] = pore;
+    bump[i] = amp * (large * 0.22 * (swell - 0.5) + poreSize * (0.19 * ridge ** 2 - 0.49 * pore) + grain * (0.68 * (micro - 0.5) + 0.53 * (grit - 0.5)));
+  }
+  const normals = givenNormals(extra, w, h), normal = [0, 0, 1];
+  const depth = relief * 2.25;
+  const shadowStep = Math.max(2, ppu * 0.21);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, a = alpha[i];
+    if (!a) continue;
+    const left = x > 0 ? i - 1 : i, right = x + 1 < w ? i + 1 : i;
+    const up = y > 0 ? i - w : i, down = y + 1 < h ? i + w : i;
+    const bx = ((alpha[left] ? bump[left] : bump[i]) - (alpha[right] ? bump[right] : bump[i])) * 0.5;
+    const by = ((alpha[up] ? bump[up] : bump[i]) - (alpha[down] ? bump[down] : bump[i])) * 0.5;
+    const own = normals && normals[i * 4 + 3] > 8;
+    if (own) normalAt(normals, i, normal);
+    else {
+      normal[0] = (base[left] - base[right]) * depth * 0.5;
+      normal[1] = (base[up] - base[down]) * depth * 0.5;
+      normal[2] = 1;
+    }
+    const nx = normal[0], ny = normal[1], nz = normal[2];
+    const facing = (nx * lx + ny * ly + nz * lz) * invLight / (Math.hypot(nx, ny, nz) || 1);
+    const textured = ((nx + bx) * lx + (ny + by) * ly + nz * lz) * invLight / (Math.hypot(nx + bx, ny + by, nz) || 1);
+    let shadow = 0;
+    if (!own) for (let step = 1; step <= 3; step++) {
+      const d = shadowStep * step * step, sx = Math.round(x + lx * d), sy = Math.round(y + ly * d);
+      if (sx < 0 || sx >= w || sy < 0 || sy >= h) break;
+      const rise = (base[sy * w + sx] - base[i]) * depth / d;
+      shadow = Math.max(shadow, smooth(lz + 0.24, lz + 0.75, rise));
+    }
+    // Broad shading sets the form; small slopes and pores break up the pale lit ridges.
+    const light = smooth(0.05, 0.98, mix(facing, textured, 0.85));
+    const direct = light * (1 - 0.78 * shadow) * (1 - 0.56 * pores[i] * Math.min(1, detail));
+    const o = i * 4;
+    for (let c = 0; c < 3; c++) out[o + c] = dark[c] * (0.33 + 0.58 * light) + (221 - 0.4 * dark[c]) * direct;
+    out[o + 3] = a;
+  }
+  return out;
+}
+
 function shadeReal(alpha, w, h, ppu, material, extra) {
   const n = w * h, out = new Uint8ClampedArray(n * 4), type = material.type, preset = PRESETS[type];
   const r0 = Math.max(0.03, sat(material.rough ?? preset.rough));
@@ -1245,6 +2091,9 @@ function shade(alpha, w, h, pxPerUnit, material, extra) {
   else if (type === 'graphite') out = shadeGraphite(alpha, w, h, pxPerUnit, material);
   else if (type === 'tar') out = shadeTar(alpha, w, h, pxPerUnit, material);
   else if (type === 'acrylic') out = shadeAcrylic(alpha, w, h, pxPerUnit, material);
+  else if (type === 'rock') out = shadeRock(alpha, w, h, material, extra, pxPerUnit);
+  else if (type === 'charcoal') out = shadeCharcoal(alpha, w, h, pxPerUnit, material, extra);
+  else if (type === 'balloon') out = shadeBalloon(alpha, w, h, pxPerUnit, material);
   else if (REAL[type]) out = shadeReal(alpha, w, h, pxPerUnit, material, extra);
   else out = shadeLit(alpha, w, h, pxPerUnit, material, extra);
   return material.stipple && material.stipple.on ? stippleOver(out, w, h, material.stipple) : out;

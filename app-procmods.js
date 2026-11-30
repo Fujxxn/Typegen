@@ -78,6 +78,48 @@ function pmRows(def, v, kit) {
   rows.push(pSlider('', 'Seed: another roll of the node\'s dice', 1, 999, 1, () => v.seed, x => { v.seed = Math.round(x); kit.live(); }, x => String(Math.round(x))));
   return rows;
 }
+/* ----- Compress: the picture as a low-quality JPEG ----- */
+// Compress's extra settings on the layer (the brush node can't hold them: brushes.js is lock-hashed): the result, or the
+// layer as it is (Shape: Keep), saved as a JPEG of that quality (TGJpeg: 8 × 8 blocks, colour at half size, ringing).
+// q 0 = off; px = one picture pixel in px at 100 %; matte = what see-through parts are flattened on; gens = saved again.
+const PM_JPEG = [['off', 'Off', 0, 1, 1], ['slight', 'Slightly compressed', 55, 1, 1], ['low', 'Low quality', 18, 1.5, 2], ['awful', 'Very low', 8, 2, 3]];      // (id, name, quality, pixel, saves)
+const pmJpegClean = (v, o) => Object.assign(o, {
+  q: Math.round(lmN(v.q, 0, 0, 100)), jpx: lmN(v.jpx, 1, 1, 16), gens: Math.round(lmN(v.gens, 1, 1, 8)),
+  matte: ['white', 'black', 'own'].includes(v.matte) ? v.matte : 'white', keep: !!v.keep,
+});
+function pmJpegPass(def, data, w, h, v, k) {
+  if (!v.q) return pmPass(def, data, w, h, v, k);
+  let c, ox, oy;
+  if (v.keep) {      // the layer's own pixels, with room for the blocks that cross its edge
+    const pad = Math.ceil(pmJpegReach(v) * k);
+    c = stkCanvas(w + 2 * pad, h + 2 * pad); c.getContext('2d').drawImage(stkFrom(data, w, h), pad, pad); ox = oy = pad;
+  } else {
+    const r = pmPass(def, data, w, h, v, k);
+    if (!r) return null;
+    ({ canvas: c, ox, oy } = r);
+  }
+  const g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
+  const px = Math.max(1, v.jpx * k / Z100), d = g.getImageData(0, 0, W, H).data;
+  g.putImageData(new ImageData(TGJpeg.degrade(d, W, H, { q: v.q, px, matte: v.matte, gens: v.gens }), W, H), 0, 0);
+  return { canvas: c, ox, oy };
+}
+const pmJpegReach = v => v.q ? v.jpx * 8 / Z100 : 0;      // (a block that holds the edge rings to its far side)
+function pmJpegRows(v, kit) {
+  const preset = () => (PM_JPEG.find(p => p[2] === v.q && (!v.q || (p[3] === v.jpx && p[4] === v.gens))) || ['custom'])[0];
+  const rows = [pSelect('', 'JPEG: the result saved as a low-quality picture (blocks, colour bleed, ringing round edges)',
+    PM_JPEG.map(p => [p[0], p[1]]).concat(preset() === 'custom' ? [['custom', 'Custom']] : []), preset,
+    x => { const p = PM_JPEG.find(q => q[0] === x); if (p) [v.q, v.jpx, v.gens] = p.slice(2); fxRev++; kit.redo(); })];
+  if (!v.q) return rows;
+  rows.push(
+    pSlider('', 'Quality: as in Save for Web, 100 best, 1 worst', 1, 100, 1, () => v.q, x => { v.q = Math.round(x); kit.live(); }, x => String(Math.round(x))),
+    pSlider('', 'Pixel: one picture pixel, px at 100 % (bigger: a smaller picture blown up, softer and blockier)', 1, 16, 0.5, () => v.jpx, x => { v.jpx = +x; kit.live(); }, x => (Math.round(x * 10) / 10) + ' px'),
+    pSlider('', 'Saved again: times the picture was re-saved', 1, 8, 1, () => v.gens, x => { v.gens = Math.round(x); kit.live(); }, x => '× ' + Math.round(x)),
+    pSelect('', 'Matte: what see-through parts are flattened on (JPEG has no transparency)', [['white', 'White'], ['black', 'Black'], ['own', 'Own colour']], () => v.matte, x => { v.matte = x; fxRev++; kit.redo(); }),
+    pSelect('', 'Shape: the Compress reshaping first, or the layer as it is', [['reshape', 'Reshape'], ['keep', 'Keep shape']], () => v.keep ? 'keep' : 'reshape', x => { v.keep = x === 'keep'; fxRev++; kit.redo(); }),
+  );
+  return rows;
+}
+
 // every shape-in, shape-out node the live engine has (its own, and those geonodes.js / wildstyle.js plugged in)
 function pmInstall() {
   const defs = BR.NODE_DEFS, order = [];
@@ -93,6 +135,15 @@ function pmInstall() {
       pass: (data, w, h, v, k) => pmPass(def, data, w, h, v, k),
       rows: (v, kit) => pmRows(def, v, kit),
     };
+    if (t === 'compress') {
+      const m = LMOD[id], clean = m.clean, rows = m.rows;
+      Object.assign(m, {
+        clean: v => pmJpegClean(v || {}, clean(v)),
+        reach: v => Math.max(pmReach(v), pmJpegReach(v)),
+        pass: (data, w, h, v, k) => pmJpegPass(def, data, w, h, v, k),
+        rows: (v, kit) => rows(v, kit).concat(pmJpegRows(v, kit)),
+      });
+    }
     if (!PM_HIDE.has(t)) pmTypes.push(id);
     if (typeof THUMB_TIPS !== 'undefined' && !THUMB_TIPS[id]) THUMB_TIPS[id] = def.hint || def.name;      // (the line under its moving preview in the Add menu: app-stack-thumbs.js)
   }

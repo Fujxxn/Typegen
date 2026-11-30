@@ -111,6 +111,7 @@ function designToolCursor(p, e) {
 // the cursor at p (gpos) with the keys e holds; no drag going on
 function canvasCursor(p, e) {
   if (zoomKey) return e.altKey ? 'zoom-out' : 'zoom-in';
+  if (designing() && !spaceDown && lmGrainCanvasActive()) return 'crosshair';
   if (spaceDown || tool === 'hand') return 'grab';
   if (designing()) {
     const step = stepCursor(p, e);

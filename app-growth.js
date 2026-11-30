@@ -143,9 +143,9 @@ function growthThumb(look) {
   g.clearRect(0, 0, S, S); g.putImageData(new ImageData(px, S, S), 0, 0);
   return (GROW_THUMB[look] = c.toDataURL());
 }
-// a slider held: quick, coarse growth until it is let go
+// An adjustment held: quick, coarse growth until release.
 function growSlider(row) {
-  const inp = row.querySelector('input[type=range]');
+  const inp = row.querySelector('input[type=range], input[data-scrub-number]');
   if (inp) {      // (let go anywhere ends it: a press that moved nothing sends no change)
     inp.addEventListener('pointerdown', () => {
       growHold(true);

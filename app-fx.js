@@ -585,9 +585,9 @@ function fxRender() {
   if (sh.kind === 'blend' && l) pane.append(fxEl('h4', { textContent: 'Blending Options' }), ...fxBlendRows(l));
   else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
-  else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...procSettings(it.key, l)); }
+  else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l))); }
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
-  else if (sh.kind === 'volume') volFxPane(pane);
+  else if (sh.kind === 'volume') withModifierFields(() => volFxPane(pane));
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
   const ok = fxEl('button', { type: 'button', className: 'primary', textContent: 'OK', title: 'Keep the changes (Enter)' }); ok.onclick = () => closeFx(true);
   const cancel = fxEl('button', { type: 'button', textContent: 'Cancel', title: 'Put everything back as it was (Esc)' }); cancel.onclick = () => closeFx(false);

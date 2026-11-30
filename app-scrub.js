@@ -8,8 +8,8 @@
 
 /* ---------------- scrubbing values ---------------- */
 // what can be grabbed: a row's name / icon / value, the X Y W H letters, the brush size icon
-const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .ly-num > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
-const SCRUB_BOX = '#tfBar .tb-num, .row, .ly-prow, .ly-num, #bbSize, #wordChip label';
+const SCRUB_GRIP = '#tfBar .tb-num > span, .row > span:not(.spacer), .row > .row-ico, .row > output, .ly-prow > .ly-ico, .ly-prow > output, .vfield > input[type="range"], .vfield > input[data-scrub-number], .ly-num > span, .pc-body .gn-row > span, #bbSize > .bb-ico, #bbSize > output, #wordChip label > .row-ico, #wordChip label > .sr';
+const SCRUB_BOX = '#tfBar .tb-num, .row, .ly-prow, .ly-num, .pc-body .gn-row, #bbSize, #wordChip label';
 const scrubInput = grip => { const box = grip.closest(SCRUB_BOX); const i = box && box.querySelector('input[type="range"], input[type="number"]'); return i && !i.disabled ? i : null; };
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
 let scrub = null;
@@ -24,11 +24,11 @@ document.addEventListener('pointerdown', e => {
   const range = input.type === 'range', min = input.min === '' ? -Infinity : +input.min, max = input.max === '' ? Infinity : +input.max;
   const step = +input.step || 1;
   // a range covers its whole span in 220 px of drag; a number field moves one step per 2 px
-  const perPx = range ? (max - min) / 220 : step / 2;
+  const perPx = range && !input.dataset.scrubStep ? (max - min) / 220 : step / 2;
   scrub = { input, grip, v0: +input.value, v: +input.value, acc: 0, min, max, step, perPx, moved: false, sx: e.clientX };
   grip.classList.add('scrubbing');
   document.body.classList.add('scrubbing');
-  try { grip.requestPointerLock?.(); } catch (er) { /* not allowed here: plain drag */ }
+  try { grip.requestPointerLock?.()?.catch(() => {}); } catch (er) { /* not allowed here: plain drag */ }
 }, true);
 document.addEventListener('pointermove', e => {
   if (!scrub) return;
@@ -38,7 +38,8 @@ document.addEventListener('pointermove', e => {
   scrub.acc += dx;
   const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
   scrub.v = clamp(scrub.v + dx * scrub.perPx * k, scrub.min, scrub.max);
-  const snapped = Math.round(scrub.v / scrub.step) * scrub.step, dec = (String(scrub.step).split('.')[1] || '').length;
+  const snapped = clamp(Math.round(scrub.v / scrub.step) * scrub.step, scrub.min, scrub.max), dec = (String(scrub.step).split('.')[1] || '').length;
+  if (!Number.isFinite(snapped)) return;
   const val = String(+snapped.toFixed(dec));
   if (scrub.input.value !== val) { scrub.input.value = val; fire(scrub.input, 'input'); }
 }, true);
@@ -55,30 +56,46 @@ document.addEventListener('pointerup', endScrub, true);
 document.addEventListener('pointercancel', endScrub, true);
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && scrub && !scrub.moved) { /* released before moving: a click */ } });
 
-// double-click a value (or a name) to type it
-document.addEventListener('dblclick', e => {
-  const grip = e.target.closest(SCRUB_GRIP);
-  if (!grip) return;
-  const input = scrubInput(grip);
-  if (!input || input.type !== 'range') return;      // (a number field is typed into already)
-  const out = grip.closest(SCRUB_BOX).querySelector('output') || grip;
+function scrubEdit(input, grip, firstKey) {
+  const out = input.closest(SCRUB_BOX).querySelector('output') || grip;
   const r = out.getBoundingClientRect(), ed = document.createElement('input');
-  ed.className = 'scrub-edit'; ed.value = input.value; ed.inputMode = 'decimal';
-  Object.assign(ed.style, { left: r.left + 'px', top: (r.top + r.height / 2 - 12) + 'px', width: Math.max(56, r.width + 16) + 'px' });
+  const scale = +input.dataset.scrubScale || 1;
+  ed.className = 'scrub-edit'; ed.value = String(+input.value * scale); ed.inputMode = 'decimal';
+  ed.setAttribute('aria-label', input.getAttribute('aria-label') || input.title || 'Value');
+  const width = Math.max(72, r.width + 16);
+  Object.assign(ed.style, { left: clamp(r.right - width, 0, Math.max(0, innerWidth - width)) + 'px', top: (r.top + r.height / 2 - 12) + 'px', width: width + 'px', boxSizing: 'border-box' });
   document.body.append(ed);
   ed.focus(); ed.select();
+  if (firstKey !== undefined) ed.value = firstKey;
   let done = false;
   const finish = keep => {
     if (done) return;
     done = true;
-    const v = parseFloat(ed.value);
+    const v = ed.value.trim() === '' ? NaN : Number(ed.value) / scale;
     ed.remove();
     if (!keep || !Number.isFinite(v)) return;
-    input.value = String(clamp(v, +input.min, +input.max));
+    input.value = String(clamp(v, input.min === '' ? -Infinity : +input.min, input.max === '' ? Infinity : +input.max));
     fire(input, 'input'); fire(input, 'change');
   };
-  ed.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+  ed.addEventListener('keydown', ev => {
+    ev.stopPropagation();
+    if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
+    ev.preventDefault();
+    finish(ev.key === 'Enter');
+    input.focus({ preventScroll: true });
+  });
   ed.addEventListener('blur', () => finish(true));
+}
+document.addEventListener('dblclick', e => {
+  const grip = e.target.closest(SCRUB_GRIP), input = grip && scrubInput(grip);
+  if (input && (input.type === 'range' || input.hasAttribute('data-scrub-number'))) scrubEdit(input, grip);
+}, true);
+document.addEventListener('keydown', e => {
+  const input = e.target;
+  if (!input.matches?.('.vfield > input[data-scrub-number]')) return;
+  const typing = !e.ctrlKey && !e.metaKey && !e.altKey && /^[0-9.+-]$/.test(e.key);
+  if (!typing && e.key !== 'Enter' && e.key !== 'F2') return;
+  e.preventDefault(); e.stopPropagation(); scrubEdit(input, input, typing ? e.key : undefined);
 }, true);
 
 /* ---------------- value fields: every slider row in a window ---------------- */

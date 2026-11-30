@@ -49,7 +49,12 @@ function f3pKit(l) {
   // a value field; after(): what must follow a change (a camera refit, ...); draw() always follows
   const slider = (icon, title, min, max, step, get, set, fmt, after) => pSlider(icon, title, min, max, step, () => +get(), v => { set(v); if (after) after(); }, fmt || (v => String(v)));
   // an unbounded value (a place, a size): the field's range is centred on the value each time Properties is drawn
-  const free = (icon, title, step, get, set, fmt, after) => { const v = +get(), span = Math.max(1000 * step, Math.abs(v) * 4), lo = +(Math.floor((v - span) / step) * step).toFixed(6), hi = +(Math.ceil((v + span) / step) * step).toFixed(6); return slider(icon, title, lo, hi, step, get, set, fmt, after); };      // (ends on the step's grid, so typed values stay as typed)
+  const free = (icon, title, step, get, set, fmt, after) => {
+    if (modifierFields) return slider(icon, title, -Infinity, Infinity, step, get, set, fmt, after);
+    const v = +get(), span = Math.max(1000 * step, Math.abs(v) * 4);
+    const lo = +(Math.floor((v - span) / step) * step).toFixed(6), hi = +(Math.ceil((v + span) / step) * step).toFixed(6);
+    return slider(icon, title, lo, hi, step, get, set, fmt, after);
+  };
   const pair = (...rows) => mk('div', { className: 'ly-pair' }, ...rows.filter(Boolean));
   const three = (...rows) => mk('div', { className: 'ly-pair f3p-3' }, ...rows.filter(Boolean));
   const tog = (icon, title, get, set, after) => pToggle(icon, title, get, v => { set(v); if (after) after(); });

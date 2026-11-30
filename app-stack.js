@@ -327,6 +327,7 @@ document.body.append(stkPop);
 function stkShow(l, i) {
   if (stkOpen && stkOpen.l === l && stkOpen.i === i) return stkClose();
   stkLibClose();
+  lmGrainCanvasEnd();
   stkOpen = { l, i, s: stkOf(l)[i] };
   stkFill();
   renderProps();
@@ -334,6 +335,8 @@ function stkShow(l, i) {
 function stkFill() {
   if (!stkOpen) return;
   const { l, s } = stkOpen, on = s.on !== false;
+  const grain = s.type === 'grain';
+  stkPop.classList.toggle('grain-pop', grain);
   const head = mk('div', { className: 'stk-pop-head', innerHTML: stkSvg(s.type) });
   head.append(mk('b', { textContent: stkName(l, s) }));
   const eye = mk('button', { type: 'button', className: 'stk-eye', title: on ? 'Hide it' : 'Show it', innerHTML: `<svg viewBox="0 0 16 16">${on ? LY_ICONS.eye : LY_ICONS.eyeOff}</svg>` });
@@ -343,17 +346,25 @@ function stkFill() {
   head.append(eye, x);
   stkPopDrag(head);
   const body = mk('div', { className: 'stk-pop-body' + (STACK_LOOKS[s.type] ? ' stk-look' : '') });
-  if (STACK_LOOKS[s.type]) body.append(...stkLookRows(l, s));
-  else body.append(...fxRows(s, FX_FIELDS[s.type]));
-  if (s.type === 'bevel') for (const sub of ['contour', 'texture']) {
-    const make = () => (sub === 'contour' ? { curve: 'cone', range: 0.5 } : { pattern: 'noise', scale: 1, depth: 1, invert: false });
-    body.append(pToggle('fx', sub === 'contour' ? 'Contour' : 'Texture', () => !!s[sub], v => { s[sub] = v ? make() : null; fxRev++; }));
-    if (s[sub]) body.append(...fxRows(s[sub], FX_FIELDS[sub], s));
-  }
+  withModifierFields(() => {
+    if (STACK_LOOKS[s.type]) body.append(...stkLookRows(l, s));
+    else body.append(...fxRows(s, FX_FIELDS[s.type]));
+    if (s.type === 'bevel') for (const sub of ['contour', 'texture']) {
+      const make = () => (sub === 'contour' ? { curve: 'cone', range: 0.5 } : { pattern: 'noise', scale: 1, depth: 1, invert: false });
+      body.append(pToggle('fx', sub === 'contour' ? 'Contour' : 'Texture', () => !!s[sub], v => { s[sub] = v ? make() : null; fxRev++; }));
+      if (s[sub]) body.append(...fxRows(s[sub], FX_FIELDS[sub], s));
+    }
+  });
   const top = stkPop.querySelector('.stk-pop-body'), scroll = top ? top.scrollTop : 0;
+  const active = document.activeElement;
+  const label = (grain || s.type === 'fractalGlass') && top?.contains(active) && active.getAttribute('aria-label');
   stkPop.replaceChildren(head, body);
   body.scrollTop = scroll;
   stkPop.hidden = false;
+  if (label) {
+    const match = [...body.querySelectorAll('[aria-label]')].find(el => el.getAttribute('aria-label') === label);
+    match?.focus({ preventScroll: true });
+  }
   stkPlace();
 }
 // beside the Properties panel, level with the card (where it was dragged to, once moved)
@@ -378,6 +389,7 @@ function stkPopDrag(head) {
 function stkClose() {
   if (!stkOpen) return;
   stkOpen = null;
+  lmGrainCanvasEnd();
   stkPop.hidden = true; delete stkPop.dataset.moved;
   if (designing()) renderProps();
 }
@@ -389,6 +401,7 @@ function stkSync() {
   if (!a.includes(stkOpen.s)) {
     const s = a[stkOpen.i];
     if (!s || s.type !== stkOpen.s.type) return stkClose();
+    if (lmGrainCanvasActive(stkOpen.s)) Object.assign(GRAIN_CANVAS, { layer: l, card: s, line: null });
     Object.assign(stkOpen, { l, s });
     stkFill();
   } else if (stkOpen.l !== l) stkOpen.l = l;
@@ -480,13 +493,17 @@ function stkLibClose() { if (stkLibEl) { stkLibEl.remove(); stkLibEl = null; } }
 // closing: Esc, or a press anywhere else (not on a card, which opens or closes its own window, and not in a menu)
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !(stkOpen || stkLibEl)) return;
+  if (e.target.matches?.('.scrub-edit')) return;
   if (e.target.closest && e.target.closest('.stk-pop') && e.target.matches('input[type=search]') && e.target.value) return;      // (Esc clears the search first)
   e.preventDefault(); e.stopPropagation();
-  if (stkLibEl) stkLibClose(); else stkClose();
+  if (stkLibEl) stkLibClose();
+  else if (lmGrainCanvasActive() && lmGrainCanvasEnd()) stkFill();
+  else stkClose();
 }, true);
 addEventListener('pointerdown', e => {
   if (!(stkOpen || stkLibEl) || !e.target.closest) return;
-  if (e.target.closest('.stk-pop, .stk-card .stk-name, .stk-add, .con-card, #pop, .menu')) return;
+  if (e.target === cv && lmGrainCanvasActive()) return;
+  if (e.target.closest('.stk-pop, .stk-card .stk-name, .stk-add, .con-card, .scrub-edit, #pop, .menu')) return;
   stkLibClose(); stkClose();
 }, true);
 addEventListener('resize', () => { stkLibPlace(); stkPlace(); });

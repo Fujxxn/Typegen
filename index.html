@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Typegen</title>
-<link rel="stylesheet" href="styles.css?v=20261127-grain-canvas">
+<link rel="stylesheet" href="styles.css?v=20261130-3itvg5">
 </head>
 <body>
 
@@ -160,6 +160,7 @@
   <header class="panel-head">
     <span class="p-title p-ico" title="Material"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.6a3 3 0 012.4-2.4"/></svg><span class="sr">Material</span></span>
     <span class="spacer"></span>
+    <button class="icon-btn" id="matReset" title="Reset to default: this material's tuned settings"><svg viewBox="0 0 16 16"><path d="M3 8a5 5 0 105-5H5.5"/><path d="M7 1.5L5.2 3 7 4.5"/></svg></button>
     <button class="icon-btn p-close" title="Close"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
   <div class="panel-body pad">
@@ -184,6 +185,8 @@
       <button data-mat="concrete" title="Concrete: Cast concrete: mottled, stone specks, air holes" aria-label="Concrete" data-label="Concrete"></button>
       <button data-mat="velvet" title="Velvet: Velvet: dark face, glowing edges" aria-label="Velvet" data-label="Velvet"></button>
       <button data-mat="tar" title="Tar: Glossy black goo that strings between strokes, drips and spatters" aria-label="Tar" data-label="Tar"></button>
+      <button data-mat="charcoal" title="Charcoal: Rounded, porous black stone with pale ridges" aria-label="Charcoal" data-label="Charcoal"></button>
+      <button data-mat="balloon" title="Inflated Balloon: glossy vinyl, welded seams and a coloured backing" aria-label="Inflated Balloon" data-label="Inflated Balloon"></button>
     </div>
     <label class="row" title="Colour"><span class="row-ico" title="Colour" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2c2.4 3 4 5.1 4 7.1a4 4 0 01-8 0c0-2 1.6-4.1 4-7.1z"/></svg></span><span class="sr">Colour</span><input data-mat-k="tint" type="color" aria-label="Material colour"></label>
     <label class="row" data-mat-for="lit" title="Roughness"><span class="row-ico" title="Roughness" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 11l2-3 2 2 2-4 2 3 2-2 2 2"/></svg></span><span class="sr">Roughness</span><input data-mat-k="rough" type="range" min="0.03" max="1" step="0.01"><output></output></label>
@@ -205,6 +208,11 @@
     <label class="row" data-mat-for="tar" title="Texture: soft swellings on the wet surface that break up its highlights"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 10c2-3 3 1 5-2s3 1 5-2 2 1 2 1"/><path d="M5 6.5l.5-1M10.5 4.5l.5-1"/></svg></span><span class="sr">Texture</span><input data-mat-k="texture" type="range" min="0" max="1" step="0.01"><output></output></label>
     <label class="row check" data-mat-for="liquid" title="Thin film: a soap-bubble rainbow on the water"><input data-mat-k="film" type="checkbox"><span class="row-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/></svg></span><span class="sr">Thin film</span></label>
     <label class="row check" title="Shadow underneath"><input data-mat-k="shadow" type="checkbox"><span class="row-ico" title="Shadow underneath" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M13 5.5v7a.5.5 0 01-.5.5h-7" stroke-width="2.2" opacity=".5"/></svg></span><span class="sr">Shadow underneath</span></label>
+    <div class="row vf" data-mat-for="balloon" hidden><div class="vfield" data-name="Edge seam" title="Edge seam"><input data-mat-k="seam" data-scrub-number data-scrub-scale="100" type="number" min="0" step="0.01" aria-label="Edge seam"><output></output></div></div>
+    <div class="row vf" data-mat-for="balloon" hidden><div class="vfield" data-name="Wrinkles" title="Wrinkles"><input data-mat-k="pleats" data-scrub-number data-scrub-scale="100" type="number" min="0" step="0.01" aria-label="Wrinkles"><output></output></div></div>
+    <div class="row vf" data-mat-for="balloon" hidden><div class="vfield" data-name="Panel seams" title="Panel seams"><input data-mat-k="panels" data-scrub-number data-scrub-scale="100" type="number" min="0" step="0.01" aria-label="Panel seams"><output></output></div></div>
+    <div class="row vf" data-mat-for="balloon" hidden><div class="vfield" data-name="Backing" title="Backing"><input data-mat-k="backing" data-scrub-number data-scrub-scale="100" type="number" min="0" step="0.01" aria-label="Backing"><output></output></div></div>
+    <label class="row" data-mat-for="balloon" hidden><span>Backing colour</span><input data-mat-k="backTint" type="color" aria-label="Backing colour"></label>
     <div id="matGrowth" class="mat-growth" hidden></div>
   </div>
 </section>
@@ -423,9 +431,9 @@
 <script src="photomatch.js?v=20261123-pm1"></script>
 <script src="a11y.js?v=20261123-t8wlvy"></script>
 <script src="nodes-ui.js?v=20261121-qnn694"></script>
-<script src="processor.js?v=20261123-sjr6gz"></script>
-<script src="lettering.js?v=20261127-yze89d"></script>
-<script src="material.js?v=20261127-yzrcx7"></script>
+<script src="processor.js?v=20261128-zo8p8e"></script>
+<script src="lettering.js?v=20261128-zkv32p"></script>
+<script src="material.js?v=20261130-3iqajx"></script>
 <script src="growth.js?v=20261123-sh5sbf"></script>
 <script src="shapetool.js?v=20261119e"></script>
 <script src="sweepfill.js?v=20261119e"></script>
@@ -448,6 +456,7 @@
 
 <script src="liveshape.js?v=20261123-t74bdg"></script>
 <script src="bucket.js?v=20261124-rbk2"></script>
+<script src="jpegsim.js?v=20261130-3iux7h"></script>
 <script src="pixsel.js?v=20261124-v2gg4g"></script>
 <script src="adjust.js?v=20261125-vp1zop"></script>
 <script src="adjust-gpu.js?v=20261124-v0zvcn"></script>
@@ -465,26 +474,26 @@
 <script src="svgimport.js?v=20261130-2w2fa2"></script>
 <script src="smart.js?v=20261125-s1"></script>
 <script src="app-kinds.js?v=20261125-vmoa9d"></script>
-<script src="app.js?v=20261128-zpy34j"></script>
+<script src="app.js?v=20261130-2s9i05"></script>
 <script src="app-canvas.js?v=20261126-x248or"></script>
-<script src="app-cursors.js?v=20261124-v41xn3"></script>
-<script src="app-pointer.js?v=20261126-x248os"></script>
+<script src="app-cursors.js?v=20261127-grain-canvas"></script>
+<script src="app-pointer.js?v=20261127-grain-canvas"></script>
 <script src="app-finish.js?v=20261127-yl5b37"></script>
 
 <script src="app-glyph.js?v=20261126-xaoe33"></script>
 <script src="app-ui.js?v=20261127-yigsqq"></script>
 <script src="app-dock.js?v=20261127-yigsqp"></script>
-<script src="app-scrub.js?v=20261123-svrtus"></script>
+<script src="app-scrub.js?v=20261127-grain-stops"></script>
 
 <script src="app-panels.js?v=20261126-x248or"></script>
 <script src="app-prefs.js?v=20261125-w1h9mx"></script>
-<script src="app-lettering.js?v=20261130-2s9i05"></script>
+<script src="app-lettering.js?v=20261130-2swnuq"></script>
 <script src="app-hud.js?v=20261126-xfug45"></script>
 <script src="app-switchskin.js?v=20261125-arc4"></script>
 <script src="app-pvwork.js?v=20261125-w4l3qr"></script>
-<script src="app-design.js?v=20261130-2swnuq"></script>
+<script src="app-design.js?v=20261130-3el8i8"></script>
 <script src="app-transform.js?v=20261125-vpfx5t"></script>
-<script src="app-layers.js?v=20261127-yze89d"></script>
+<script src="app-layers.js?v=20261128-zps9q7"></script>
 
 <script src="app-layermask.js?v=20261125-vqt9bq"></script>
 <script src="app-blend.js?v=20261125-b1"></script>
@@ -510,13 +519,13 @@
 <script src="app-retouch.js?v=20261125-vqwh6c"></script>
 <script src="app-seethru.js?v=20261123-seh33m"></script>
 <script src="app-commands.js?v=20261125-vqt9bq"></script>
-<script src="app-growth.js?v=20261125-v4munq"></script>
-<script src="app-fx.js?v=20261125-vuokzz"></script>
-<script src="app-stack.js?v=20261127-grain"></script>
+<script src="app-growth.js?v=20261128-zo8p8e"></script>
+<script src="app-fx.js?v=20261128-zo8p8e"></script>
+<script src="app-stack.js?v=20261128-zkxt05"></script>
 <script src="app-volume.js?v=20261125-v4munq"></script>
 <script src="app-volgizmo.js?v=20261124-uxr623"></script>
-<script src="app-grain.js"></script>
-<script src="app-layermods.js?v=20261127-yznk9i"></script>
+<script src="app-grain.js?v=20261127-grain-finish"></script>
+<script src="app-layermods.js?v=20261127-z6cb7i"></script>
 <script src="app-layermods-blender.js?v=20261127-yze89d"></script>
 <script src="app-asciimarks.js?v=20261130-am1"></script>
 <script src="app-stack-thumbs.js?v=20261127-yznk9i"></script>
@@ -534,14 +543,14 @@
 <script src="app-depthmesh.js?v=20261124-dm9"></script>
 <script src="app-depthmod.js?v=20261126-xiy5gy"></script>
 <script src="app-frame3d-match.js?v=20261126-xg2xi0"></script>
-<script src="app-frame3d-props.js?v=20261124-uy16ts"></script>
+<script src="app-frame3d-props.js?v=20261128-zo8p8e"></script>
 <script src="app-frame3d-mesh.js?v=20261127-yigsqp"></script>
-<script src="app-frame3d-mods.js?v=20261123-t988p3"></script>
+<script src="app-frame3d-mods.js?v=20261128-zo8p8d"></script>
 <script src="app-mode3d.js?v=20261124-v1uk03"></script>
 <script src="app-shapes.js?v=20261125-vztk9g"></script>
 <script src="app-wild.js?v=20261125-v4pbwl"></script>
 <script src="app-strokes.js?v=20261124-rbk2"></script>
-<script src="app-procmods.js?v=20261127-yze89d"></script>
+<script src="app-procmods.js?v=20261130-3isuzx"></script>
 <script src="app-console-gl.js?v=20261125-con1"></script>
 <script src="app-console.js?v=20261125-con1"></script>
 <script src="app-multisel.js?v=20261130-3ejmh5"></script>

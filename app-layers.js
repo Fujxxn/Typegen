@@ -391,19 +391,46 @@ const propEnd = () => { propGesture = false; scheduleSave(); layersSoon(); };
 const propDone = () => { draw(); scheduleSave(); renderLayers(); };
 function mk(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
 const pRow = (icon, title, ...controls) => mk('div', { className: 'ly-prow' }, pIcon(icon, title), ...controls);
+let modifierFields = false;
+function withModifierFields(build) {
+  const previous = modifierFields;
+  modifierFields = true;
+  try { return build(); } finally { modifierFields = previous; }
+}
 function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
-  // A value field (Photoshop's): the name as plain text, then a small box with the value. Drag the name or the box
-  // to change it (Shift: fast, Alt: fine), double-click to type, arrow keys when it has focus. The range
-  // input is still there underneath (keyboard, screen readers, the same events), only drawn differently (styles.css).
-  const input = mk('input', { type: 'range', min, max, step, value: get(), title }), out = mk('output', { textContent: fmt(get()) });
+  // Modifier controls use a number input so the old slider's maximum never limits entry or scrubbing.
+  const numeric = modifierFields;
+  const input = mk('input', { type: numeric ? 'number' : 'range', step, title }), out = mk('output', { textContent: fmt(get()) });
+  if (Number.isFinite(min)) input.min = min;
+  if (!numeric) input.max = max;
+  input.value = get();
   const field = mk('div', { className: 'vfield' }, input, out);
+  if (numeric) {
+    input.dataset.scrubNumber = '';
+    // Convert the few settings stored in different units to the units shown on the field.
+    if (fmt === pxOf) input.dataset.scrubScale = Z100;
+    else if (fmt(1) === '100%') input.dataset.scrubScale = '100';
+    else if (fmt(1) === '360\u00b0') input.dataset.scrubScale = '360';
+    input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Double-click or press Enter to type.');
+  }
   field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
   field.toggleAttribute('data-long', field.dataset.name.length > 9);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
-  const sync = () => { field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
+  const sync = () => { if (!numeric) field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);
-  input.addEventListener('input', () => { propStart(); set(+input.value); sync(); draw(); });
-  input.addEventListener('change', propEnd);
+  const apply = () => {
+    const v = input.valueAsNumber;
+    if (!Number.isFinite(v) || (numeric && (v < min || v === get()))) return;
+    propStart(); set(v); sync(); draw();
+  };
+  input.addEventListener('input', apply);
+  input.addEventListener('change', () => {
+    if (numeric) {
+      input.value = Number.isFinite(input.valueAsNumber) ? Math.max(min, input.valueAsNumber) : get();
+      apply(); sync();
+    }
+    propEnd();
+  });
   sync();
   return pRow(icon, title, field);
 }
@@ -741,22 +768,50 @@ function procSettings(key, l) {
   if (key === 'material') {
     const m = l.material, deg = v => Math.round(((-v * 180 / Math.PI) % 360 + 360) % 360) + '°';
     // the materials as thumbnails: click one to switch (its preset is the starting point)
-    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['acrylic', 'Acrylic'], ['pencil', 'Pencil'], ['gel', 'Gel'], ['bone', 'Bone'], ['gold', 'Gold'], ['brushed', 'Brushed steel'], ['patina', 'Patina'], ['carpaint', 'Car paint'], ['marble', 'Marble'], ['walnut', 'Walnut'], ['jade', 'Jade'], ['leather', 'Leather'], ['concrete', 'Concrete'], ['velvet', 'Velvet'], ['tar', 'Tar']].map(([v, t]) => {
+    const typeSel = mk('div', { className: 'seg ly-matseg' }, ...[['chrome', 'Chrome'], ['liquid', 'Liquid'], ['plastic', 'Plastic'], ['polycarbon', 'Polycarbon'], ['acrylic', 'Acrylic'], ['pencil', 'Pencil'], ['gel', 'Gel'], ['bone', 'Bone'], ['gold', 'Gold'], ['brushed', 'Brushed steel'], ['patina', 'Patina'], ['carpaint', 'Car paint'], ['marble', 'Marble'], ['walnut', 'Walnut'], ['jade', 'Jade'], ['leather', 'Leather'], ['concrete', 'Concrete'], ['rock', 'Fractured Rock'], ['velvet', 'Velvet'], ['tar', 'Tar'], ['charcoal', 'Charcoal'], ['balloon', 'Inflated Balloon']].map(([v, t]) => {
       const b = mk('button', { type: 'button', title: t, className: m.type === v ? 'on' : '' }, matThumbImg(v));
       b.setAttribute('aria-label', t);
       b.addEventListener('click', () => { if (m.type === v) return; checkpoint(); Object.assign(m, TGMaterial.PRESETS[v] || {}, { type: v }); propDone(); });
       return b;
     }));
-    const rows = [typeSel, pRow('colour', 'Colour', pColor(() => m.tint, v => { m.tint = v; }, 'Material colour'))];
-    if (m.type === 'pencil') rows.push(pRow('colour', 'Halo', pColor(() => m.halo, v => { m.halo = v; }, 'Halo colour')),
+    const balloon = m.type === 'balloon', charcoal = m.type === 'charcoal';
+    const colour = balloon ? 'Front colour' : 'Colour';
+    // Reset to default: every setting of this material back to its tuned preset (the type and on / off stay)
+    const resetMat = pAction('reset', 'Reset to default: this material’s tuned settings', () => {
+      checkpoint();
+      const keep = { type: m.type, off: m.off };
+      for (const k of Object.keys(m)) delete m[k];
+      Object.assign(m, LT.newMaterial(), TGMaterial.PRESETS[keep.type] || {}, keep);
+      propDone();
+    });
+    const rows = [typeSel, pRow('colour', colour, pColor(() => m.tint, v => { m.tint = v; }, balloon ? colour : 'Material colour'), resetMat)];
+    if (m.type === 'rock') {
+      const p = TGMaterial.PRESETS.rock, percent = v => Math.round(v * 100) + '%';
+      const setting = (key, icon, label) => pSlider(icon, label, 0, 1, 0.01, () => m[key] ?? p[key], v => { m[key] = v; }, percent);
+      rows.push(setting('scale', 'width', 'Piece size: how large the broken faces are'),
+        setting('fissures', 'stroke', 'Cracks: how deep and dark the fractures look'),
+        setting('depth', 'opacity', 'Depth: how strongly the faces and rim stand out'),
+        setting('grit', 'grayscale', 'Surface grit: fine bumps and rough flakes'),
+        setting('chips', 'bevel', 'Edge chips: how much the outline breaks up'),
+        pSlider('brightness', 'Light direction', 0, 360, 1, () => ((-m.light * 180 / Math.PI) % 360 + 360) % 360, v => { m.light = -(v % 360) * Math.PI / 180; }, v => Math.round(v) + '\u00b0'),
+        pSlider('rotate', 'Seed: change the arrangement of broken faces', 0, 999, 1, () => m.rockSeed ?? p.rockSeed, v => { m.rockSeed = Math.round(v); }));
+    } else if (m.type === 'pencil') rows.push(pRow('colour', 'Halo', pColor(() => m.halo, v => { m.halo = v; }, 'Halo colour')),
       pSlider('width', 'Halo width', 0, 0.88, 0.01, () => m.haloW, v => { m.haloW = v; }, v => v.toFixed(2)),
       pSlider('grayscale', 'Grain', 0, 1, 0.01, () => m.grain, v => { m.grain = v; }, v => Math.round(v * 100) + '%'));
-    else rows.push(...[pSlider('opacity', 'Depth', 0, 1, 0.01, () => m.depth, v => { m.depth = v; }, v => Math.round(v * 100) + '%'),
-      m.type === 'acrylic' ? null : pSlider('blur', 'Roughness', 0.03, 1, 0.01, () => m.rough, v => { m.rough = v; }, v => Math.round(v * 100) + '%'),      // (acrylic: depth and light only)
+    else rows.push(...[pSlider('opacity', balloon ? 'Inflation' : 'Depth', 0, 1, 0.01, () => m.depth, v => { m.depth = v; }, v => Math.round(v * 100) + '%'),
+      m.type === 'acrylic' ? null : pSlider('blur', charcoal ? 'Surface detail: strength of the pores and ridges' : 'Roughness', charcoal || balloon ? 0 : 0.03, 1, 0.01, () => m.rough, v => { m.rough = v; }, v => Math.round(v * 100) + '%'),
       pSlider('brightness', 'Light', -3.14, 3.14, 0.02, () => m.light, v => { m.light = v; }, deg)].filter(Boolean));
+    if (balloon) {
+      const preset = TGMaterial.PRESETS.balloon;
+      const control = (key, icon, label) => pSlider(icon, label, 0, 1, 0.01,
+        () => m[key] ?? preset[key], value => { m[key] = value; }, v => Math.round(v * 100) + '%');
+      rows.push(control('seam', 'stroke', 'Edge seam'), control('pleats', 'grayscale', 'Wrinkles'),
+        control('panels', 'width', 'Panel seams'), control('backing', 'opacity', 'Backing'),
+        pRow('colour', 'Backing colour', pColor(() => m.backTint ?? preset.backTint, v => { m.backTint = v; }, 'Backing colour')));
+    }
     if (m.type === 'liquid') rows.push(pSlider('bend', 'Distortion: what is behind the water, bent and magnified through it', 0, 1, 0.01, () => m.refract ?? TGMaterial.PRESETS.liquid.refract, v => { m.refract = v; }, v => Math.round(v * 100) + '%'),
       pRow('film', 'Thin film', pToggle('film', 'Thin film: a soap-bubble rainbow on the water', () => !!m.film, v => { m.film = v; })));
-    if (TGMaterial.REAL[m.type]) rows.push(pSlider('width', 'Texture scale: how big the grain, veins or flakes are', 0, 1, 0.01, () => m.scale ?? 0.5, v => { m.scale = v; }, v => Math.round(v * 100) + '%'));
+    if (TGMaterial.REAL[m.type] || charcoal) rows.push(pSlider('width', charcoal ? 'Grain size: size of the pores and ridges' : 'Texture scale: how big the grain, veins or flakes are', 0, 1, 0.01, () => m.scale ?? 0.5, v => { m.scale = v; }, v => Math.round(v * 100) + '%'));
     if (m.type === 'tar') {      // tar: how the goo pulls apart, strings, drips and spatters
       const P = TGMaterial.PRESETS.tar, pc = v => Math.round(v * 100) + '%', ts = (k, icon, title) => pSlider(icon, title, 0, 1, 0.01, () => m[k] ?? P[k], v => { m[k] = v; }, pc);
       rows.push(ts('fibres', 'width', 'Fibres: long gaps along thick strokes, as if pulled apart'), ts('strands', 'stroke', 'Strings: threads stretched between nearby ink'),

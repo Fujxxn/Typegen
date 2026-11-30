@@ -103,7 +103,7 @@ function pieceBounds(raw) {
 function renderPiece(ppu, pad, maxPx) {
   const b = pieceBounds();
   if (!b) return null;
-  if (['gel', 'acrylic', 'tar'].includes(piece().material.type)) pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));      // (a gel glow and acrylic's walls need more room; every other word keeps the margin it asks for)
+  if (['gel', 'acrylic', 'tar', 'balloon'].includes(piece().material.type)) pad = Math.max(pad, TGMaterial.padFor(piece().material, 0));
   const wu = b[2] - b[0] + 2 * pad, hu = b[3] - b[1] + 2 * pad;
   ppu = Math.min(ppu, Math.sqrt(maxPx / (wu * hu)), 16000 / Math.max(wu, hu));
   const w = Math.max(1, Math.ceil(wu * ppu)), h = Math.max(1, Math.ceil(hu * ppu));
@@ -462,7 +462,7 @@ function materialThumb(type) {
   if (MAT_THUMB[type]) return MAT_THUMB[type];
   const S = MAT_THUMB_PX * 3, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d', { willReadFrequently: true });
-  const pencil = type === 'pencil', k = pencil ? 0.62 : type === 'acrylic' || type === 'tar' ? 0.72 : 0.86, o = S * (1 - k) / 2;   // (the pencil halo and acrylic's walls need room round the ink)
+  const pencil = type === 'pencil', k = pencil ? 0.62 : ['acrylic', 'tar', 'balloon'].includes(type) ? 0.72 : 0.86, o = S * (1 - k) / 2;
   g.setTransform(k, 0, 0, k, o, o);
   g.lineCap = 'round'; g.lineWidth = S * 0.2;
   g.beginPath(); g.moveTo(S * 0.78, S * 0.2); g.bezierCurveTo(S * 0.3, S * 0.02, S * 0.08, S * 0.42, S * 0.5, S * 0.5);
@@ -492,19 +492,32 @@ function matTarget(attach) {
 function matChanged(quick) { if (designing()) { draw(); renderLayers(); scheduleSave(); } else if (quick) scheduleMaterial(0); else pieceChanged(); }
 function syncMaterial() {
   const m = matTarget(false) || LT.newMaterial();
+  const preset = TGMaterial.PRESETS[m.type] || {};
+  const charcoal = m.type === 'charcoal', balloon = m.type === 'balloon';
   matSegThumbs();
   $('#p-material').classList.toggle('dim-all', !matTarget(false));
   $$('#matSeg button').forEach(b => b.classList.toggle('on', b.dataset.mat === m.type));
   $$('[data-mat-k]').forEach(el => {
     const k = el.dataset.matK;
     if (el.type === 'checkbox') el.checked = !!m[k];
-    else if (el.type === 'color') el.value = m[k];
-    else { const v = m[k] ?? (TGMaterial.PRESETS[m.type] || {})[k] ?? 0; el.value = v; el.nextElementSibling.textContent = MAT_FMT[k](+v); }
+    else if (el.type === 'color') el.value = m[k] ?? preset[k] ?? '#000000';
+    else {
+      const v = m[k] ?? preset[k] ?? 0;
+      if (k === 'rough') {
+        el.min = charcoal || balloon ? 0 : 0.03;
+        el.closest('.row').title = charcoal ? 'Surface detail: strength of the pores and ridges' : 'Roughness';
+      }
+      el.value = v;
+      el.nextElementSibling.textContent = (MAT_FMT[k] || MAT_FMT.depth)(+v);
+    }
     el.closest('.row').classList.toggle('dim', m.type === 'none');
   });
-  $$('[data-mat-for]').forEach(r => { const f = r.dataset.matFor; r.hidden = f === 'liquid' ? m.type !== 'liquid' : f === 'tar' ? m.type !== 'tar' : f === 'real' ? !TGMaterial.REAL[m.type] : (f === 'pencil') !== (m.type === 'pencil'); });      // each material shows its own settings
+  $$('[data-mat-for]').forEach(r => {
+    const f = r.dataset.matFor;
+    r.hidden = f === 'lit' ? m.type === 'pencil' : f === 'real' ? !(TGMaterial.REAL[m.type] || charcoal) : f !== m.type;
+  });
   if (m.type === 'acrylic') ['rough', 'metal'].forEach(k => { $(`[data-mat-k="${k}"]`).closest('.row').hidden = true; });      // (acrylic: depth and light only)
-  if (TGMaterial.REAL[m.type] || m.type === 'tar') $('[data-mat-k="metal"]').closest('.row').hidden = true;      // (a real material is metal or not by what it is)
+  if (TGMaterial.REAL[m.type] || m.type === 'tar' || charcoal || balloon) $('[data-mat-k="metal"]').closest('.row').hidden = true;
   $('#matBtn').classList.toggle('on', layout.material.open);
   if (typeof syncMatGrowth === 'function') syncMatGrowth();      // (the word's Growth rows: app-growth.js)
 }
@@ -516,10 +529,20 @@ $$('#matSeg button').forEach(b => b.onclick = () => {
   if (TGMaterial.PRESETS[m.type]) Object.assign(m, TGMaterial.PRESETS[m.type]);      // a material button is a starting point
   syncMaterial(); matChanged();
 });
+$('#matReset').onclick = () => {                                                     // every setting back to the material's tuned preset
+  const m = matTarget(false);
+  if (!m || m.type === 'none') return;
+  checkpoint();
+  const keep = { type: m.type, off: m.off };
+  for (const k of Object.keys(m)) delete m[k];
+  Object.assign(m, LT.newMaterial(), TGMaterial.PRESETS[keep.type] || {}, keep);
+  syncMaterial(); matChanged();
+};
 $$('[data-mat-k]').forEach(el => {
   const k = el.dataset.matK;
   el.addEventListener('input', () => {
     if (!matTarget(false)) return;
+    if (el.type === 'number' && (!Number.isFinite(el.valueAsNumber) || el.valueAsNumber < +el.min)) return;
     gesture(el);
     const m = matTarget(true);
     m[k] = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : +el.value;
@@ -528,7 +551,11 @@ $$('[data-mat-k]').forEach(el => {
     if (designing()) { draw(); scheduleSave(); }
     else { if (k === 'shadow') draw(); else scheduleMaterial(0); scheduleSave(); }
   });
-  el.addEventListener('change', () => { matLow = false; scheduleMaterial(0); if (el.type !== 'color') gestureEnd(el); else el._g = false; });
+  el.addEventListener('change', () => {
+    if (el.type === 'number') syncMaterial();
+    matLow = false; scheduleMaterial(0);
+    if (el.type !== 'color') gestureEnd(el); else el._g = false;
+  });
 });
 $('#matBtn').onclick = () => { togglePanel('material'); syncMaterial(); };
 

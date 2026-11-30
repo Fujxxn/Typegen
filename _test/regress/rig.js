@@ -1652,6 +1652,18 @@
         need(ink > 0, lmodOf(id).name + ' left nothing of the shape');
       }
       need(/^changed [1-9]/.test(facts['node-dots']) && /^changed [1-9]/.test(facts['node-compress']), 'Dot matrix / Compress did not change the shape: ' + JSON.stringify(facts));
+      // Compress's JPEG look (jpegsim.js): off by default; on, with the shape kept, the colours change but the shape stays
+      {
+        const m = lmodOf('node-compress'), v0 = m.clean({});
+        need(v0.q === 0 && v0.keep === false, 'JPEG is not off by default: ' + JSON.stringify(v0));
+        const v = m.clean({ q: 18, jpx: 1.5, gens: 2, keep: true }), r = m.pass(src.slice(), 240, 150, v, 30);
+        const out = r.canvas.getContext('2d').getImageData(r.ox, r.oy, 240, 150).data;
+        let col = 0, shape = 0;
+        for (let i = 0; i < out.length; i += 4) { if (Math.abs(out[i] - src[i]) > 6 && src[i + 3] > 200) col++; if (Math.abs(out[i + 3] - src[i + 3]) > 128) shape++; }
+        need(col > 50 && shape < 400, 'JPEG look: colour changed ' + col + ', shape changed ' + shape);
+        need(m.rows(v, { live() {}, redo() {} }).length > lmodOf('node-compress').rows(v0, { live() {}, redo() {} }).length, 'no JPEG controls when on');
+        facts.jpeg = 'colour ' + col + ', shape ' + shape;
+      }
       // on a text layer, through the stack
       const txt = T.newTextLayer('Dots', 0, 0); txt.size = 5; T.insertLayer(txt); selectLayer(txt.id);
       view.x = 200; view.y = 200; view.z = 30; T.refresh(); await wait(300);
@@ -2392,17 +2404,15 @@
       need(tl3.growth.parts.thorns.on === !was, 'the Thorns switch did not flip thorns');
       await until(() => settled(tl3), 4000, 'parts never regrew after the Thorns switch');
       need(T.growthPaths(tl3).some(p => p.grow.kind === 'thorn') === !was, 'thorns grown: ' + !was + ' expected');
-      // a slider: blade length
-      const row = $$('#fxDlg .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths');
-      need(row, 'no blade length slider');
-      const inp = row.querySelector('input[type=range]'); inp.value = 4.5; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
-      need(Math.abs(T.design.layers.find(l => l.id === tl.id).growth.parts.blades.length - 4.5) < 1e-9, 'the slider did not set blade length');
-      // a slider pressed and let go without moving: growth goes back to full quality (a range input sends no change then)
-      const inp2 = $$('#fxDlg .ly-prow').find(r => (r.querySelector('input[type=range]') || {}).title === 'Blade length: how far blades reach, in stroke widths').querySelector('input[type=range]');
-      inp2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 })); await wait(20);
-      need(T.growthQuickMode(), 'pressing a Growth slider did not switch to the quick pass');
+      const inp = $$('#fxDlg .ly-prow input[data-scrub-number]').find(i => i.title === 'Blade length: how far blades reach, in stroke widths');
+      need(inp, 'no blade length field');
+      inp.value = 4.5; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(T.design.layers.find(l => l.id === tl.id).growth.parts.blades.length - 4.5) < 1e-9, 'the field did not set blade length');
+      // Press and release without moving must also restore full quality.
+      inp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 })); await wait(20);
+      need(T.growthQuickMode(), 'pressing a Growth field did not switch to the quick pass');
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 5 })); await wait(20);
-      need(!T.growthQuickMode(), 'letting go of a Growth slider without moving it left growth coarse');
+      need(!T.growthQuickMode(), 'letting go of a Growth field without moving it left growth coarse');
       // switched off: the layer's bounds are its own again
       const tl4 = T.design.layers.find(l => l.id === tl.id), grownBox = T.layerBox(tl4);
       tl4.growth.off = true; T.refresh(); await wait(30);
@@ -3051,6 +3061,8 @@
           b.w = 4; adoptLayers(); need(on('Pd') === 'PB*', 'a board made smaller lost its pinned layer: ' + on('Pd')); b.w = 10; adoptLayers(); }
         { const keep = L('Pd'), made = await mergeLayers([keep]); need(made && made.board === 'PB' && made.pin, 'a merged pinned layer lost its board: ' + (made && made.board)); undo(); adoptLayers(); }
         const d = L('Pd'); deleteBoard('PB'); adoptLayers(); need(!d.pin && on('Pd') !== 'PB', 'a pin outlived its board');
+      }
+      res.ok = true;
     } else if (scene === 'boardprint') {
       // print sizes on artboards, as Photoshop's New Document and Illustrator's artboards: a business card preset gives
       // units, 300 dpi, bleed and safe zone; the board is the trim, the bleed drawn red outside it and exported with it;
@@ -4386,9 +4398,81 @@
         field.value = value;
         field.dispatchEvent(new Event('change', { bubbles: true }));
       };
-      change('Preset', 'gradient'); await wait(40);
-      change('Gradient shape: fade the grain across the layer', 'radial'); await wait(40);
+      const basic = document.querySelector('.stk-pop-body .grain-panel');
+      const panel = key => {
+        const panel = document.querySelector('.stk-pop-body .grain-panel');
+        if (key === 'basic') return panel;
+        return [...panel.querySelectorAll(':scope > details')].find(detail =>
+          detail.querySelector('summary').textContent === (key === 'gradient' ? 'Gradient' : 'More texture settings'));
+      };
+      need(basic && !basic.querySelector('[role="tablist"]') && !panel('advanced').open && !panel('gradient').open,
+        'Grain did not open as a single panel');
+      const gallery = basic.querySelector('.grain-gallery');
+      const starters = basic.querySelectorAll('.grain-starters button');
+      need(starters.length === 4 && [...starters].every(button => button.querySelector('canvas') && button.querySelector('span').textContent),
+        'starting looks are missing previews or descriptions');
+      need(gallery && !gallery.open && gallery.querySelectorAll('.grain-textures button').length === 13, 'complete texture gallery did not start collapsed');
+      gallery.open = true; await wait(20);
+      const amount = stack()[0].v.amount;
+      gallery.querySelector('[aria-label="Cloudy patches"]').click(); await wait(40);
+      need(stack()[0].v.pattern === 'cloud' && stack()[0].v.amount === amount &&
+        panel('basic').querySelector('.grain-gallery').open &&
+        panel('basic').querySelector('[aria-label="Cloudy patches"]').getAttribute('aria-pressed') === 'true',
+        'browsing a texture did not keep the amount or show the selection');
+      const preset = panel('basic').querySelector('[aria-label="Gradient speckles"]');
+      need(preset?.querySelector('canvas'), 'specialty preset preview is missing');
+      preset.focus(); preset.click(); await wait(40);
+      need(document.activeElement?.getAttribute('aria-label') === 'Gradient speckles' &&
+        document.activeElement.getAttribute('aria-pressed') === 'true', 'choosing a preset lost focus or selection');
+      need(panel('gradient').open && !panel('advanced').open, 'applying a gradient preset did not reveal its controls');
+      panel('gradient').querySelector('.grain-directions button:nth-child(2)').click(); await wait(40);
+      need(stack()[0].v.gradient === 'linear' && stack()[0].v.gradientAngle === 90 && stack()[0].v.startStrength === 0, 'one-click vertical fade did not apply');
+      change('Gradient shape', 'radial'); await wait(40);
+      need(panel('gradient').open && !panel('basic').querySelector('[aria-label="Grain colour"]'),
+        'the gradient controls closed or the colour control was duplicated');
       need(stack()[0].v.gradient === 'radial' && stack()[0].v.colorMode === 'gradient' && stack()[0].v.preset === 'custom', 'gradient controls did not update');
+      panel('gradient').querySelector('.grain-stop-action').click(); await wait(40);
+      need(stack()[0].v.stops?.length === 3, 'adding a gradient stop failed');
+      const preview = panel('gradient').querySelector('.grain-stop-track canvas');
+      const strength = panel('gradient').querySelector('[aria-label="Stop strength"]');
+      const ramp = preview.toDataURL();
+      strength.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      const editor = document.querySelector('.scrub-edit');
+      need(editor && strength.dataset.scrubScale === '100' && getComputedStyle(strength).opacity === '0', 'the strength is not a scrubbable numeric field');
+      editor.value = '42';
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      need(ramp !== preview.toDataURL() && stack()[0].v.stops[2].strength === 0.42, 'typing a percentage did not update the preview and selected stop');
+      const handle = panel('gradient').querySelector('[aria-pressed="true"].grain-stop');
+      const beforeNudge = stack()[0].v.stops[2].at;
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      need(stack()[0].v.stops[2].at === Math.round((beforeNudge + 0.01) * 100) / 100, 'keyboard stop movement failed');
+      const colour = panel('gradient').querySelector('[aria-label="Stop colour"]');
+      colour.value = '#147aff';
+      colour.dispatchEvent(new Event('input', { bubbles: true }));
+      colour.dispatchEvent(new Event('change', { bubbles: true }));
+      need(stack()[0].v.stops[2].color === '#147aff', 'stop colour did not update');
+      const checkbox = panel('gradient').querySelector('[aria-label="Draw on canvas"]');
+      checkbox.click(); await wait(30);
+      need(lmGrainCanvasActive(), 'the canvas drawing checkbox did not activate');
+      const bounds = cv.getBoundingClientRect(), box = layerBounds(T.design.layers[0]);
+      const beforeDrag = T.hist.length, beforeDraw = png();
+      const point = (type, x, y) => new PointerEvent(type, { bubbles: true, button: 0, pointerId: 7,
+        clientX: bounds.left + view.x + view.z * grainMix(box[0], box[2], x),
+        clientY: bounds.top + view.y + view.z * grainMix(box[1], box[3], y) });
+      cv.dispatchEvent(point('pointerdown', 0.2, 0.25));
+      cv.dispatchEvent(point('pointermove', 0.7, 0.6));
+      cv.dispatchEvent(point('pointerup', 0.7, 0.6));
+      const points = stack()[0].v.points;
+      need(points && Math.abs(points[0][0] - 0.2) < 0.001 && Math.abs(points[1][1] - 0.6) < 0.001 &&
+        T.hist.length === beforeDrag + 1 && png() !== beforeDraw, 'drawing on the canvas did not position the rendered gradient');
+      cv.dispatchEvent(point('pointerdown', 0.7, 0.6));
+      cv.dispatchEvent(point('pointermove', 0.9, 0.65));
+      cv.dispatchEvent(point('pointerup', 0.9, 0.65));
+      need(Math.abs(stack()[0].v.points[1][0] - 0.9) < 0.001 && T.hist.length === beforeDrag + 2, 'dragging the end point failed');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      need(!lmGrainCanvasActive() && !panel('gradient').querySelector('[aria-label="Draw on canvas"]').checked,
+        'Escape did not exit canvas drawing while keeping the settings open');
+
       const saved = JSON.stringify(stack()), rendered = png();
       await T.openProject(T.projectJSON()); await wait(200);
       need(JSON.stringify(stack()) === saved && png() === rendered, 'settings or pixels changed after reopening');
@@ -4404,6 +4488,20 @@
       for (const data of views) {
         need(data.some((c, i) => i % 4 !== 3 && c !== src[i]), 'a texture did not affect the artwork');
         need(data.every((c, i) => i % 4 !== 3 || c === src[i]), 'a colour blend changed source alpha');
+      }
+      const flat = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < flat.length; i += 4) flat.set([42, 206, 74, 255], i);
+      for (const preset of ['film', 'paper', 'fibres']) {
+        const settings = lmGrainClean({ preset });
+        const textured = pixels(lmGrainPass(flat, w, h, settings, Z100));
+        const green = textured.filter((_, i) => i % 4 === 1);
+        const peak = green.reduce((max, n) => Math.max(max, Math.abs(n - 206)), 0);
+        const mean = green.reduce((sum, n) => sum + n, 0) / green.length;
+        need(peak >= 2 && peak < 24 && Math.abs(mean - 206) < 4 && textured.every((n, i) => i % 4 < 3 || n === 255),
+          preset + ' changed the source tone too much or produced no visible grain');
+        const otherSeed = pixels(lmGrainPass(flat, w, h, { ...settings, seed: settings.seed + 1 }, Z100));
+        need(stkSig(textured) !== stkSig(otherSeed) && stkSig(textured) === stkSig(pixels(lmGrainPass(flat, w, h, settings, Z100))),
+          preset + ' did not use the seed consistently');
       }
       const v = { gradient: 'linear', startStrength: 0, endStrength: 1, colorMode: 'gradient',
         colorA: '#0000ff', colorB: '#ff0000', contrast: 0.1, density: 1, amount: 1 };
@@ -4438,12 +4536,56 @@
       tile.click(); await wait(60);
       const stack = () => T.layerFx(T.design.layers[0]).stack;
       const s = stack()[0];
+      const panel = () => document.querySelector('.stk-pop:not(.stk-lib) .stk-pop-body');
       need(s?.type === 'fractalGlass' && T.hist.length === hist + 1, 'modifier was not added in one undo step');
-      need(document.querySelectorAll('.stk-pop:not(.stk-lib) input[type=range]').length === 5, 'modifier controls missing');
-      need(png() !== plain, 'modifier did not change the PNG export');
+      need(panel().querySelectorAll(':scope > .ly-prow input[type=number]:not([max])').length === 2 && !panel().querySelector('details').open,
+        'quick controls or collapsed advanced settings missing');
+      const previews = [...panel().querySelectorAll('.stk-glass-looks canvas')].map(c => c.toDataURL());
+      need(previews.length === 4 && new Set(previews).size === 4, 'preset previews are missing or identical');
+      const reeded = png();
+      need(reeded !== plain, 'modifier did not change the PNG export');
+      const beforeLook = T.hist.length;
+      panel().querySelector('[data-look="Prism"]').click(); await wait(40);
+      need(s.v.angle === 45 && s.v.profile === 'mirrored' && png() !== reeded && T.hist.length === beforeLook + 1,
+        'Prism did not apply its settings in one undo step');
+      need(panel().querySelector('[data-look="Prism"]').getAttribute('aria-pressed') === 'true', 'active preset is not marked');
+      panel().querySelector('summary').click(); await wait(30);
+      need(panel().querySelector('details').open, 'advanced settings do not expand');
+      const direction = panel().querySelector('select[title="Direction"]');
+      direction.focus(); direction.value = '90'; direction.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(30);
+      need(s.v.angle === 90 && panel().querySelector('details').open && document.activeElement.title === 'Direction',
+        'direction picker did not apply the angle or keep focus');
+      const angle = panel().querySelector('input[title^="Angle:"]');
+      angle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      const editor = document.querySelector('.scrub-edit');
+      need(editor, 'double-click did not open numeric entry');
+      editor.value = '720';
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      need(s.v.angle === 720 && cleanStackList(stack())[0].v.angle === 720, 'angle stopped at the old maximum');
+      angle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 100 }));
+      angle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 110 }));
+      angle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 110 }));
+      need(s.v.angle === 725, 'scrubbing stopped above the old maximum');
+      angle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const cancelled = document.querySelector('.scrub-edit');
+      need(cancelled, 'Enter did not open numeric entry');
+      cancelled.value = '30';
+      cancelled.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      need(s.v.angle === 725 && panel()?.contains(angle) && !document.querySelector('.scrub-edit'), 'Escape closed the modifier or kept the edit');
+      angle.value = '22'; angle.dispatchEvent(new Event('input', { bubbles: true }));
+      angle.dispatchEvent(new Event('change', { bubbles: true }));
+      need(s.v.angle === 22 && panel().querySelector('select[title="Direction"]').value === 'custom', 'custom angle did not update Direction');
+      const previousSeed = s.v.seed;
+      panel().querySelector('button[title="Shuffle rib pattern"]').click();
+      const seedField = panel().querySelector('input[title="Pattern seed"]');
+      need(s.v.seed !== previousSeed && +seedField.value === s.v.seed && seedField.getBoundingClientRect().width >= 44,
+        'shuffle did not update the visible seed field');
+      s.v.strength = 0; fxRev++; T.refresh();
+      need(png() === plain, 'zero strength did not restore the original');
       s.on = false; fxRev++; T.refresh();
       need(png() === plain, 'disabling the modifier did not restore the original');
-      s.on = true; Object.assign(s.v, { width: 26, refraction: 21, stretch: 35, variation: 0.8, seed: 19 });
+      s.on = true; Object.assign(s.v, { width: 26, refraction: 21, stretch: 35, variation: 0.8, seed: 19, strength: 1.35, bend: 0.7, taper: 0.25 });
       fxRev++; T.refresh();
       const before = png(), saved = JSON.stringify(stack());
       await T.openProject(T.projectJSON()); await wait(200);
@@ -4453,6 +4595,8 @@
       const w = 128, h = 80, src = new Uint8ClampedArray(w * h * 4).fill(255);
       for (let y = 0; y < h; y++) for (let x = 73; x <= 76; x++) src.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3);
       const v = LMOD.fractalGlass.clean({ width: 24, refraction: 36, stretch: 20, variation: 0 });
+      need(v.angle === 0 && v.strength === 1 && v.profile === 'rounded' && v.bend === 0 && v.taper === 1,
+        'legacy glass settings changed');
       const r = lmFractalGlass(src, w, h, v, Z100);
       const g = r.canvas.getContext('2d'), row = g.getImageData(0, r.oy + h / 2, r.canvas.width, 1).data;
       let stripes = 0, wasDark = false;

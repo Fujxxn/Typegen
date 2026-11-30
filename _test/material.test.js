@@ -6,6 +6,69 @@ const bars = () => { const a = new Uint8ClampedArray(W * H); for (let y = 0; y <
 const mat = (type, extra) => ({ type, depth: 0.6, light: -0.8, ...M.PRESETS[type], ...extra });
 const at = (x, y) => y * W + x;
 
+test('fractured rock preserves holes, responds to seed and keeps alpha when chips are off', () => {
+  const a = bars();
+  for (let y = 70; y < 88; y++) for (let x = 74; x < 113; x++) a[at(x, y)] = 0;
+  const settings = { type: 'rock', chips: 0, rockSeed: 23 };
+  const base = M.shade(a, W, H, 30, settings);
+  assert.deepEqual(M.shade(a, W, H, 30, settings), base);
+  assert.notDeepEqual(M.shade(a, W, H, 30, { ...settings, rockSeed: 7201 }), base);
+  assert.notDeepEqual(M.shade(a, W, H, 30, { ...settings, fissures: 0 }), base);
+  assert.notDeepEqual(M.shade(a, W, H, 30, { ...settings, grit: 0 }), base);
+  assert.notDeepEqual(M.shade(a, W, H, 30, { ...settings, depth: 0 }), base);
+  // Without chips nothing of the ink is lost; the raised face may show past its up-left edge (it is seen shifted
+  // up and left by its height), but a hole stays a hole. Chips cut into the ink.
+  const chipped = M.shade(a, W, H, 30, { ...settings, chips: 2 });
+  let cut = 0, open = 0;
+  for (let i = 0; i < a.length; i++) {
+    const p = i * 4 + 3;
+    assert.ok(base[p] >= a[i]);
+    cut += chipped[p] < a[i];
+  }
+  for (let y = 70; y < 88; y++) for (let x = 74; x < 113; x++) open += base[at(x, y) * 4 + 3] === 0;
+  assert.ok(open > 18 * 39 * 0.4, 'the hole stays open');
+  assert.ok(cut > 0);
+});
+
+test('fractured rock handles empty, fully opaque and tiny rasters', () => {
+  assert.deepEqual(M.shade(new Uint8ClampedArray(1), 1, 1, 30, { type: 'rock' }), new Uint8ClampedArray(4));
+  const a = new Uint8ClampedArray([255]);
+  const px = M.shade(a, 1, 1, 30, { type: 'rock', scale: 1e100, chips: 0 });
+  assert.ok(px[0] > 0);
+  assert.equal(px[3], 255);
+});
+
+test('rock depth exposes a side face even with cracks, grit and edge chips off', () => {
+  const w = 160, h = 160, alpha = new Uint8ClampedArray(w * h);
+  for (let y = 20; y < 140; y++) alpha.fill(255, y * w + 20, y * w + 140);
+  const rock = { type: 'rock', fissures: 0, grit: 0, chips: 0, light: -2.25 };
+  const flat = M.shade(alpha, w, h, 30, { ...rock, depth: 0 });
+  const solid = M.shade(alpha, w, h, 30, { ...rock, depth: 0.92 });
+  const mean = (image, top, bottom) => {
+    let sum = 0;
+    for (let y = top; y < bottom; y++) for (let x = 36; x < 122; x++) sum += image[(y * w + x) * 4];
+    return sum / ((bottom - top) * 86);
+  };
+  assert.ok(Math.abs(mean(solid, 50, 95) - mean(flat, 50, 95)) < 8);
+  assert.ok(mean(solid, 128, 138) < mean(flat, 128, 138) * 0.82);
+});
+
+test('rock keeps a narrow stroke lit beside a wide shape on the same layer', () => {
+  const w = 340, h = 250, alpha = new Uint8ClampedArray(w * h);
+  for (let y = 14; y < 28; y++) alpha.fill(255, y * w + 20, y * w + 310);
+  for (let y = 50; y < 225; y++) alpha.fill(255, y * w + 25, y * w + 306);
+  const rock = { type: 'rock', fissures: 0, grit: 0, chips: 0, light: -2.25 };
+  const flat = M.shade(alpha, w, h, 30, { ...rock, depth: 0 });
+  const solid = M.shade(alpha, w, h, 30, { ...rock, depth: 0.92 });
+  const mean = (image, top, bottom) => {
+    let sum = 0;
+    for (let y = top; y < bottom; y++) for (let x = 40; x < 290; x++) sum += image[(y * w + x) * 4];
+    return sum / ((bottom - top) * 250);
+  };
+  assert.ok(mean(solid, 16, 25) > mean(flat, 16, 25) * 0.90, 'the thin stroke should keep a lit front');
+  assert.ok(mean(solid, 205, 221) < mean(flat, 205, 221) * 0.80, 'the wide shape should keep a shaded side');
+});
+
 test('domes fully, by local thickness', () => {
   const h = M.heightField(bars(), W, H);
   const c = h[at(100, 80)], in10 = h[at(100, 60)], thin = h[at(100, 20)];
@@ -214,7 +277,7 @@ test('given normals (a Volume\'s surface) are shaded in place of the height fiel
   for (let y = 10; y < 70; y++) for (let x = 10; x < 70; x++) a[y * w + x] = 255;
   const facing = nx => { const n = new Uint8ClampedArray(w * h * 4), z = Math.sqrt(1 - nx * nx); for (let i = 0; i < w * h; i++) if (a[i]) { n[i * 4] = Math.round((nx + 1) * 127.5); n[i * 4 + 1] = 128; n[i * 4 + 2] = Math.round((z + 1) * 127.5); n[i * 4 + 3] = 255; } return n; };
   const lum = out => { let s = 0; for (let y = 30; y < 50; y++) for (let x = 30; x < 50; x++) { const o = (y * w + x) * 4; s += out[o] + out[o + 1] + out[o + 2]; } return s; };
-  for (const type of ['plastic', 'gold']) {
+  for (const type of ['plastic', 'gold', 'rock']) {
     const m = { ...mat(type), light: Math.PI, lightH: 30 * Math.PI / 180 };      // (light from the left, low)
     const left = M.shade(a, w, h, 30, m, { normals: facing(-0.8) }), right = M.shade(a, w, h, 30, m, { normals: facing(0.8) }), none = M.shade(a, w, h, 30, m);
     assert.ok(lum(left) > lum(right) * 1.15, `${type}: a face turned toward the light is not brighter: ${lum(left)} vs ${lum(right)}`);

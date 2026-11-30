@@ -70,7 +70,7 @@ function f3mSection(l, K) {
 function f3mRows(K, id) {
   const { L, mk } = K, O = () => L().scene.objects.find(o => o.id === id) || {}, mods = O().mods || [];
   const add = K.strip(...TGMods3D.TYPES.map(t => K.act(F3M_ICON[t], 'Add ' + TGMods3D.NAMES[t] + ' modifier', () => f3mAdd(t, [O()]))));
-  return [...mods.map((m, i) => f3mCard(K, id, i, m)), add];
+  return [...withModifierFields(() => mods.map((m, i) => f3mCard(K, id, i, m))), add];
 }
 function f3mCard(K, id, i, m0) {
   const { L, mk, slider, free, pair, three, tog } = K;

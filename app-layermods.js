@@ -36,6 +36,7 @@ const LMOD = {
     clean: v => lmGrainClean(v),
     reach: v => v.pattern === 'graphite' && !lmGrainIsPlainGraphite(v) ? TGMaterial.padFor({ type: 'graphite' }, 0) : 0,
     pass: lmGrainPass,
+    key: (l, v, k, t) => lmGrainPixelPoints(v, l, t)?.flat().map(n => n.toFixed(2)).join(',') || '',
     rows: lmGrainRows,
   },
   ascii: {
@@ -52,27 +53,10 @@ const LMOD = {
     name: 'Fractal Glass',
     words: 'ribbed fluted reeded glass refraction prism lens flutes strips slices repeat distortion',
     icon: '<path d="M3 4v8m3-10v12m4-11v10m3-8v6M2 8l2-1m1 2 2-3m2 4 2-4m1 3 2-1"/>',
-    clean: v => ({
-      width: lmN(v?.width ?? 32, 32, 4, 240),
-      refraction: lmN(v?.refraction ?? 32, 32, 0, 240),
-      stretch: lmN(v?.stretch ?? 68, 68, 0, 400),
-      variation: lmN(v?.variation ?? 0.65, 0.65, 0, 1),
-      seed: Math.round(lmN(v?.seed ?? 23, 23, 0, 9999)),
-    }),
-    reach: v => (v.refraction || v.stretch ? (v.refraction + v.stretch + 2) / Z100 : 0),
+    clean: lmGlassClean,
+    reach: v => (v.strength && (v.refraction || v.stretch) ? ((v.refraction + v.stretch) * v.strength + 2) / Z100 : 0),
     pass: lmFractalGlass,
-    rows(v, { live }) {
-      const row = (icon, title, key, lo, hi, step, format) =>
-        pSlider(icon, title, lo, hi, step, () => v[key], x => { v[key] = x; live(); }, format);
-      const px = x => Math.round(x) + ' px';
-      return [
-        row('size', 'Rib width: average spacing between the glass ribs', 'width', 4, 240, 1, px),
-        row('width', 'Refraction: how far adjacent ribs repeat the same details', 'refraction', 0, 240, 1, px),
-        row('size', 'Stretch: how far the ribs lengthen the layer toward its middle', 'stretch', 0, 400, 1, px),
-        row('stipple', 'Variation: uneven rib widths and offsets', 'variation', 0, 1, 0.01, x => Math.round(x * 100) + '%'),
-        row('stipple', 'Seed: change the rib pattern', 'seed', 0, 9999, 1, x => String(Math.round(x))),
-      ];
-    },
+    rows: lmGlassRows,
   },
 };
 const lmodOf = type => (Object.prototype.hasOwnProperty.call(LMOD, type) ? LMOD[type] : null);
@@ -99,6 +83,7 @@ function lmAsciiClean(v) {
   }));
   return {
     cell: lmN(v?.cell ?? 18, 18, 4, 120),
+    tightness: lmN(v?.tightness ?? 0, 0, 0, Infinity),
     cutoff: lmN(v?.cutoff ?? 0.12, 0.12, 0, 1),
     split: lmN(v?.split ?? 0.46, 0.46, 0, 1),
     opacity: lmN(v?.opacity ?? 1, 1, 0, 1),
@@ -106,7 +91,7 @@ function lmAsciiClean(v) {
     color: typeof v?.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '#000000',
     characters: /\S/u.test(text) ? text : '10', tiles,
     images: v?.images === true, rebuild: v?.rebuild === true, shuffle: v?.shuffle === true,
-    seed: Math.round(lmN(v?.seed ?? 1, 1, 0, 9999)),
+    seed: Math.round(lmN(v?.seed ?? 1, 1, 0, Infinity)),
     size: lmN(v?.size ?? 1, 1, 0.25, 1),
   };
 }
@@ -176,8 +161,9 @@ function lmAsciiRows(v, controls) {
     ...(v.images ? lmAsciiImageRows(v, controls) : [pRow('stipple', 'Characters: order from light to dark', input)]),
     select('Placement: reordering seeds changes their assigned tones', 'shuffle', [['false', 'By tone'], ['true', 'Seeded shuffle']]),
     ...(v.shuffle ? [row('stipple', 'Random seed', 'seed', 0, 9999, 1, String)] : []),
-    row('size', 'Grid size: spacing between tiles at 100% zoom', 'cell', 4, 120, 1, x => Math.round(x) + ' px'),
-    row('size', 'Tile size: percentage of a grid cell', 'size', 0.25, 1, 0.01),
+    row('size', 'Grid size: base spacing and tile size at 100% zoom', 'cell', 4, 120, 1, x => Math.round(x) + ' px'),
+    row('size', 'Tightness: pack tiles closer without shrinking them', 'tightness', 0, Infinity, 0.01),
+    row('size', 'Tile size: percentage of the base grid size', 'size', 0.25, 1, 0.01),
     ...(!v.rebuild ? [row('stipple', 'Highlight cutoff: leave brighter areas blank', 'cutoff', 0, 1, 0.01)] : []),
     ...(!v.shuffle && count === 2 ? [row('stipple', 'Tone threshold: above this darkness, use the second seed', 'split', 0, 1, 0.01)] : []),
     row('opacity', 'Tile opacity', 'opacity', 0, 1, 0.01),
@@ -186,14 +172,15 @@ function lmAsciiRows(v, controls) {
   ];
 }
 
+const lmAsciiCell = (v, k) => Math.max(3, v.cell * k / Z100);
 function lmAsciiGrid(v, k, t) {
-  const cell = Math.max(3, v.cell * k / Z100);
+  const pitch = Math.max(3, lmAsciiCell(v, k) / (1 + v.tightness));
   const at = typeof fxPassAt !== 'undefined' && fxPassAt?.t === t ? fxPassAt : null;
-  if (!at) return [cell, 0, 0, 0, 0];
+  if (!at) return [pitch, 0, 0, 0, 0];
   // Align to the design origin, including any offset added by earlier stack passes.
   const x = at.x0 - at.ox + (at.R[0] - t.e) * at.s, y = at.y0 - at.oy + (at.R[1] - t.f) * at.s;
-  const col = Math.floor(x / cell), row = Math.floor(y / cell);
-  return [cell, x - col * cell, y - row * cell, col, row];
+  const col = Math.floor(x / pitch), row = Math.floor(y / pitch);
+  return [pitch, x - col * pitch, y - row * pitch, col, row];
 }
 
 function lmAsciiImagePainter(g, tiles, size, rebuild) {
@@ -227,8 +214,9 @@ function lmAsciiImagePainter(g, tiles, size, rebuild) {
 function lmAscii(data, w, h, v, k, t) {
   const source = v.rebuild ? 0 : v.source;
   const seeds = v.images ? v.tiles : lmAsciiCharacters(v.characters);
-  const [cell, phaseX, phaseY, firstCol, firstRow] = lmAsciiGrid(v, k, t);
-  const hasTiles = v.opacity && seeds.length, pad = hasTiles ? Math.ceil(cell) : 0;
+  const [pitch, phaseX, phaseY, firstCol, firstRow] = lmAsciiGrid(v, k, t);
+  const baseCell = lmAsciiCell(v, k);
+  const hasTiles = v.opacity && seeds.length, pad = hasTiles ? Math.ceil(baseCell) : 0;
   if (!hasTiles && source === 1) return { canvas: stkFrom(data, w, h), ox: 0, oy: 0 };
   const canvas = stkCanvas(w + 2 * pad, h + 2 * pad), g = canvas.getContext('2d');
   if (source) {
@@ -239,7 +227,7 @@ function lmAscii(data, w, h, v, k, t) {
 
   g.globalAlpha = v.opacity;
   g.fillStyle = v.color;
-  const size = cell * v.size;
+  const size = baseCell * v.size;
   g.font = `600 ${size}px monospace`;
   g.textAlign = 'center';
   const baselines = v.images ? null : seeds.map(ch => {
@@ -248,10 +236,10 @@ function lmAscii(data, w, h, v, k, t) {
   });
   const drawImage = v.images ? lmAsciiImagePainter(g, seeds, size, v.rebuild) : null;
   const cutoff = v.rebuild ? 0 : v.cutoff;
-  for (let y = -phaseY, gy = firstRow; y < h; y += cell, gy++) {
-    const top = Math.max(0, Math.round(y)), bottom = Math.min(h, Math.round(y + cell));
-    for (let x = -phaseX, gx = firstCol; x < w; x += cell, gx++) {
-      const left = Math.max(0, Math.round(x)), right = Math.min(w, Math.round(x + cell));
+  for (let y = -phaseY, gy = firstRow; y < h; y += pitch, gy++) {
+    const top = Math.max(0, Math.round(y)), bottom = Math.min(h, Math.round(y + pitch));
+    for (let x = -phaseX, gx = firstCol; x < w; x += pitch, gx++) {
+      const left = Math.max(0, Math.round(x)), right = Math.min(w, Math.round(x + pitch));
       if (left >= right || top >= bottom) continue;
       let total = 0, peak = 0, coverage = 0, peakAlpha = 0, red = 0, green = 0, blue = 0;
       for (let row = top; row < bottom; row++) {
@@ -287,7 +275,7 @@ function lmAscii(data, w, h, v, k, t) {
       if (v.shuffle) i = Math.floor(lbHash(gx, gy, v.seed) * seeds.length);
       else if (seeds.length === 2) i = Number(tone >= v.split);
       else i = Math.min(seeds.length - 1, Math.floor((tone - cutoff) / (1 - cutoff) * seeds.length));
-      const cx = x + cell / 2 + pad, cy = y + cell / 2 + pad;
+      const cx = x + pitch / 2 + pad, cy = y + pitch / 2 + pad;
       if (drawImage) drawImage(i, cx, cy, red, green, blue);
       else g.fillText(seeds[i], cx, cy + baselines[i], size);
     }
@@ -296,14 +284,123 @@ function lmAscii(data, w, h, v, k, t) {
 }
 
 /* ----- Fractal Glass ----- */
+const LM_GLASS_DEFAULT = { width: 32, refraction: 32, stretch: 68, variation: 0.65, strength: 1, angle: 0, profile: 'rounded', bend: 0, taper: 1 };
+const LM_GLASS_LOOKS = {
+  Reeded: LM_GLASS_DEFAULT,
+  Fine: { ...LM_GLASS_DEFAULT, width: 12, refraction: 10, stretch: 6, variation: 0.12, taper: 0 },
+  Prism: { ...LM_GLASS_DEFAULT, width: 46, refraction: 43, stretch: 18, variation: 0.25, angle: 45, profile: 'mirrored' },
+  Ripple: { ...LM_GLASS_DEFAULT, width: 30, refraction: 21, stretch: 31, variation: 0.22, angle: 90, bend: 0.9, taper: 0.3 },
+};
+const LM_GLASS_PROFILES = [['rounded', 'Rounded'], ['stepped', 'Stepped'], ['mirrored', 'Mirrored']];
+const LM_GLASS_DIRECTIONS = [['0', 'Vertical'], ['90', 'Horizontal'], ['45', 'Diagonal 45°'], ['-45', 'Diagonal −45°']];
+const LM_GLASS_PREVIEWS = new Map();
+let lmGlassAdvancedOpen = false;
+
+function lmGlassClean(v) {
+  const n = (key, lo, hi) => lmN(v?.[key] ?? LM_GLASS_DEFAULT[key], LM_GLASS_DEFAULT[key], lo, hi);
+  return {
+    width: n('width', 4, 240), refraction: n('refraction', 0, 240), stretch: n('stretch', 0, 400),
+    variation: n('variation', 0, 1), strength: n('strength', 0, 2), angle: n('angle', -Infinity, Infinity),
+    profile: LM_GLASS_PROFILES.some(([id]) => id === v?.profile) ? v.profile : LM_GLASS_DEFAULT.profile,
+    bend: n('bend', -1, 1), taper: n('taper', 0, 1),
+    seed: Math.round(lmN(v?.seed ?? 23, 23, 0, Infinity)),
+  };
+}
+
+function lmGlassPreview(name, look) {
+  let preview = LM_GLASS_PREVIEWS.get(name);
+  if (!preview) {
+    const sample = thumbSample('word'), frame = thumbPass(sample, { type: 'fractalGlass', on: true, v: lmGlassClean(look) });
+    preview = stkCanvas(120, 72);
+    const g = preview.getContext('2d'), scale = 0.51;
+    g.imageSmoothingQuality = 'high';
+    const { canvas, ox, oy } = frame || { canvas: sample.canvas, ox: 0, oy: 0 };
+    g.drawImage(canvas, (preview.width - sample.w * scale) / 2 - ox * scale,
+      (preview.height - sample.h * scale) / 2 - oy * scale, canvas.width * scale, canvas.height * scale);
+    LM_GLASS_PREVIEWS.set(name, preview);
+  }
+  const copy = stkCanvas(preview.width, preview.height);
+  copy.getContext('2d').drawImage(preview, 0, 0);
+  copy.setAttribute('aria-hidden', 'true');
+  return copy;
+}
+
+function lmGlassRows(v, { live, redo }) {
+  const presets = mk('div', { className: 'stk-glass-looks' });
+  presets.setAttribute('role', 'group');
+  presets.setAttribute('aria-label', 'Glass presets');
+  const matches = look => Object.keys(look).every(key => look[key] === v[key]);
+  const syncPresets = () => {
+    for (const button of presets.children) button.setAttribute('aria-pressed', String(matches(LM_GLASS_LOOKS[button.dataset.look])));
+  };
+  for (const [name, look] of Object.entries(LM_GLASS_LOOKS)) {
+    const button = mk('button', { type: 'button' }, lmGlassPreview(name, look), mk('span', { textContent: name }));
+    button.dataset.look = name;
+    button.onclick = e => {
+      e.stopPropagation();
+      if (matches(look)) return;
+      checkpoint();
+      Object.assign(v, look);
+      redo();
+      stkPop.querySelector(`[data-look="${name}"]`)?.focus({ preventScroll: true });
+    };
+    presets.append(button);
+  }
+  syncPresets();
+
+  const directionOf = () => LM_GLASS_DIRECTIONS.some(([key]) => +key === v.angle) ? String(v.angle) : 'custom';
+  const direction = pSelect('turns', 'Direction', [...LM_GLASS_DIRECTIONS, ['custom', 'Custom angle']],
+    directionOf, x => { v.angle = +x; live(); });
+  const directionSelect = direction.querySelector('select');
+  directionSelect.lastElementChild.disabled = true;
+  const set = (key, x) => {
+    v[key] = x;
+    if (key === 'angle') directionSelect.value = directionOf();
+    syncPresets();
+    live();
+  };
+  const row = (icon, title, key, lo, hi, step, fmt) => pSlider(icon, title, lo, hi, step, () => v[key], x => set(key, x), fmt);
+  const px = x => Math.round(x) + ' px', percent = x => Math.round(x * 100) + '%';
+  const seed = pNum('Seed', 'Pattern seed', () => v.seed, x => {
+    set('seed', Math.round(lmN(x, 23, 0, Infinity)));
+    seed.querySelector('input').value = v.seed;
+  });
+  const shuffle = pAction('reset', 'Shuffle rib pattern', () => {
+    checkpoint(); set('seed', (v.seed + 1 + Math.floor(Math.random() * 9999)) % 10000);
+    seed.querySelector('input').value = v.seed; propDone();
+  });
+  shuffle.dataset.label = 'Shuffle';
+  shuffle.addEventListener('click', e => e.stopPropagation());
+  const advanced = mk('details', { className: 'stk-group', open: lmGlassAdvancedOpen },
+    mk('summary', { textContent: 'Advanced' }),
+    pSelect('width', 'Lens shape', LM_GLASS_PROFILES, () => v.profile, x => set('profile', x)),
+    row('turns', 'Angle: tilt the ribs relative to the layer', 'angle', -Infinity, Infinity, 1, x => Math.round(x) + '°'),
+    row('width', 'Refraction: how far adjacent ribs repeat the same details', 'refraction', 0, 240, 1, px),
+    row('size', 'Stretch: how far the ribs lengthen the layer', 'stretch', 0, 400, 1, px),
+    row('size', 'Taper: concentrate the stretch at the centre', 'taper', 0, 1, 0.01, percent),
+    row('turns', 'Bend: curve the ribs to either side', 'bend', -1, 1, 0.01, percent),
+    row('stipple', 'Variation: uneven rib widths and offsets', 'variation', 0, 1, 0.01, percent),
+    pRow('stipple', 'Seed', mk('div', { className: 'stk-glass-seed' }, seed, shuffle)));
+  advanced.ontoggle = () => {
+    if (!advanced.isConnected) return;
+    lmGlassAdvancedOpen = advanced.open;
+    stkPlace();
+  };
+  return [presets,
+    row('opacity', 'Strength: overall amount of the glass distortion', 'strength', 0, 2, 0.01, percent),
+    row('size', 'Rib width: average spacing between the glass ribs', 'width', 4, 240, 1, px),
+    direction, advanced];
+}
+
 function lmFractalGlass(data, w, h, v, k, t, l) {
   const scale = k / Z100, pitch = v.width * scale;
   // Fade out ribs that fall below the render's pixel spacing.
-  const strength = Math.min(1, Math.max(0, pitch - 1)), depth = v.refraction * scale * strength;
+  const strength = v.strength * Math.min(1, Math.max(0, pitch - 1)), depth = v.refraction * scale * strength;
   if (!strength || (!depth && !v.stretch)) return null;
   // A perpendicular pair keeps the lenses rectangular even when the source is skewed.
-  const [across] = lmAxes(t, l);
-  const F = lbFrame(data, w, h, t, l, [across, [-across[1], across[0]]]);
+  const [[ax, ay]] = lmAxes(t, l), angle = (v.angle % 360) * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle), ux = ax * cos - ay * sin, uy = ax * sin + ay * cos;
+  const F = lbFrame(data, w, h, t, l, [[ux, uy], [-uy, ux]]);
   if (!F) return null;
   const lift = Math.min(v.stretch * scale * strength, F.hh * 0.45);
   const limitU = F.hw + depth + 1, limitV = F.hh + lift + 1;
@@ -312,22 +409,27 @@ function lmFractalGlass(data, w, h, v, k, t, l) {
   // Jitter the shared boundaries. Each rib samples a strip wide enough to overlap
   // its neighbour's source, so details repeat across the sharp seams.
   const edge = i => pitch * (i - 0.5 + (lbHash(i, 0, v.seed) * 2 - 1) * 0.3 * v.variation);
-  const first = Math.floor(-limitU / pitch) - 2, last = Math.ceil(limitU / pitch) + 2;
+  const bend = v.bend * pitch * 0.75 * strength, ribLimit = limitU + Math.abs(bend);
+  const first = Math.floor(-ribLimit / pitch) - 2, last = Math.ceil(ribLimit / pitch) + 2;
   const ribs = [];
   for (let i = first; i <= last; i++) {
     const lo = edge(i), hi = edge(i + 1);
     ribs.push({ lo, hi, invWidth: 1 / (hi - lo), shift: (lbHash(i, 1, v.seed) * 2 - 1) * 0.28 * v.variation });
   }
   const stretch = lift / F.hh;
+  const lens = v.profile === 'mirrored' ? phase => (2 * Math.abs(phase) - 1) * 0.72
+    : v.profile === 'stepped' ? phase => (phase < 0 ? -0.6 : 0.6)
+      : (phase, bulge) => phase * (0.72 + 0.25 * bulge);
   return lbRemap(data, w, h, F, pad, (x, y, q) => {
     if (Math.abs(x) > limitU || Math.abs(y) > limitV) return false;
-    const i = Math.floor(x / pitch + 0.5) - first;
+    const u = bend ? x + bend * (2 * (y / limitV) ** 2 - 1) : x;
+    const i = Math.floor(u / pitch + 0.5) - first;
     let rib = ribs[i];
-    if (x < rib.lo) rib = ribs[i - 1];
-    else if (x >= rib.hi) rib = ribs[i + 1];
-    const phase = 2 * (x - rib.lo) * rib.invWidth - 1, bulge = 1 - phase * phase;
-    const centre = 1 - Math.abs(x) / limitU;
-    q[0] = x + depth * (phase * (0.72 + 0.25 * bulge) + rib.shift);
+    if (u < rib.lo) rib = ribs[i - 1];
+    else if (u >= rib.hi) rib = ribs[i + 1];
+    const phase = 2 * (u - rib.lo) * rib.invWidth - 1, bulge = 1 - phase * phase;
+    const centre = 1 - v.taper * (Math.abs(x) / limitU);
+    q[0] = x + depth * (lens(phase, bulge) + rib.shift);
     q[1] = y / (1 + stretch * (0.12 + 0.63 * centre + 0.25 * bulge));
     return true;
   });
@@ -651,7 +753,7 @@ function lmodRows(l, s) {
   const tog = (icon, title, get, set) => pToggle(icon, title, get, x => { set(x); fxRev++; redo(); });
   const XY = ['X: across', 'Y: down'];
   const current = () => layerFx(l).stack.includes(s) ? s.v : null;
-  if (LMOD[s.type].rows) return LMOD[s.type].rows(v, { live, redo, tog, current });
+  if (LMOD[s.type].rows) return LMOD[s.type].rows(v, { live, redo, tog, current, card: s, layer: l });
   if (s.type === 'array') return [
     pSlider('leading', 'Count: how many copies, the shape included', 1, 50, 1, () => v.count, x => { v.count = Math.round(x); live(); }, x => String(Math.round(x))),
     pRow('size', 'Relative offset: each copy steps by the shape\'s own size',

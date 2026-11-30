@@ -695,6 +695,7 @@ function drawDesignOverlay() {
   if (typeof visionOverlay === 'function') visionOverlay();              // a picture tool's step: the mask being made, its points (app-vision.js)
   drawSelection();
   strokeSelOverlay();                   // the strokes of a drawing layer selected with the Move tool (app-strokes.js)
+  lmGrainCanvasOverlay();
   lmMirrorOverlay();                    // a Mirror's line on the design, and one being drawn (app-layermods.js)
   shpOverlay();                         // a shape's dot, its hints and the drag's guides; a shape being drawn (app-shapes.js)
   drawPickOverlay();                    // the stack panel's hovered layer (app-pick.js)
@@ -1178,8 +1179,8 @@ function designMenu(e) {
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
       { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
       { label: `Export SVG${boardBleed(bd) ? ' with bleed' : ''}`, run: () => exportBoardSVG(bd) },
-      boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
       ...pdfMenuRows(bd, 'Export '),
+      boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
       { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',
       ...boardMenuRows(bd),      // (duplicate, copy, paste: app-boards.js)

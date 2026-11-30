@@ -450,6 +450,7 @@ cv.addEventListener('pointerdown', e => {
   if (lettering() && !letteringDown(e)) return;
   const p = gpos(e);
   let g = G();
+  if (designing() && e.button === 0 && !spaceDown && lmGrainCanvasDown(p, e)) return;
   if (e.button === 1 || spaceDown || tool === 'hand') {
     drag = { k: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
     cv.style.cursor = 'grabbing';
