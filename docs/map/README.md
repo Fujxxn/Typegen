@@ -110,7 +110,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vision.js` | 1136 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
-| `app-boards.js` | 697 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
+| `app-boards.js` | 786 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
 | `app-svg.js` | 266 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 208 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
@@ -151,7 +151,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-procmods.js` | 104 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
 | `app-console.js` | 580 | [app-console.md](app-console.md) | Typegen app: the Modifier console (design mode; Window › Modifier console, Ctrl Alt M, the button beside Add modifier). The current layer's… |
-| `app-multisel.js` | 276 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
+| `app-multisel.js` | 312 | [app-multisel.md](app-multisel.md) | Typegen app: several layers selected at once, in design mode. In the Layers window: Ctrl + click a row adds it or takes it away, Shift + cl… |
 | `app-groups.js` | 854 | [app-groups.md](app-groups.md) | Typegen app: layer groups and the layer commands that work on whole layers, in design mode (Photoshop's Layer menu). Groups (layerSection):… |
 | `app-strokegroups.js` | 421 | [app-strokegroups.md](app-strokegroups.md) | Typegen app: groups of strokes, the box that selects strokes, and their order in the stack, as Illustrator's, in design mode with the Move … |
 | `app-raster.js` | 187 | [app-raster.md](app-raster.md) | Typegen app: Rasterize, as Photoshop's Layer › Rasterize, for everything in design mode (and a glyph, the lettering word or the 3D scene in… |
@@ -832,17 +832,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-boards.js
 
-- 23–697  artboards  _(675 lines)_
+- 23–786  artboards  _(764 lines)_
   - 43–102  print: b.print = { unit: 'px' | 'mm' | 'in', dpi, bleed, safe } (bleed and safe in the unit; printmeta.js). The board is  _(60 lines)_
   - 103–121  background: the canvas and its grid as always; each board a white sheet with a soft shadow on top  _(19 lines)_
   - 122–150  focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards  _(29 lines)_
-  - 151–215  overlay: names above the boards, the selected one's outline, handles and size  _(65 lines)_
-  - 216–241  hit tests  _(26 lines)_
-  - 242–345  ownership: the layers on a board belong to it  _(104 lines)_
-  - 346–438  pointer: create, move, resize  _(93 lines)_
-  - 439–542  duplicate, copy and paste an artboard with everything on it  _(104 lines)_
-  - 543–569  export: one board at its own pixel size, white, with its own visible layers  _(27 lines)_
-  - 570–697  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
+  - 151–230  what prints, what is cut off, what is at risk (print boards; over the layers, under the handles)  _(80 lines)_
+  - 231–290  overlay: names above the boards, the selected one's outline, handles and size  _(60 lines)_
+  - 291–316  hit tests  _(26 lines)_
+  - 317–420  ownership: the layers on a board belong to it  _(104 lines)_
+  - 421–521  pointer: create, move, resize  _(101 lines)_
+  - 522–631  duplicate, copy and paste an artboard with everything on it  _(110 lines)_
+  - 632–658  export: one board at its own pixel size, white, with its own visible layers  _(27 lines)_
+  - 659–786  the options bar: size of the selected board (or of the next one placed), lock, export, delete  _(128 lines)_
 
 ### app-svg.js
 
@@ -1145,9 +1146,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 16–44  which layers are selected  _(29 lines)_
 - 45–108  the layer operations, on all of them  _(64 lines)_
 - 109–154  the Layers window: Ctrl / Shift + click, a box dragged from the empty part  _(46 lines)_
-- 155–276  the canvas: Shift / Ctrl + click, a box dragged from nothing, moving them together  _(122 lines)_
-  - 243–254  keys, while several are selected  _(12 lines)_
-  - 255–276  drawn over the design (drawPickOverlay, app-pick.js): each selected layer's box, the box being dragged  _(22 lines)_
+- 155–312  the canvas: Shift / Ctrl + click, a box dragged from nothing, moving them together  _(158 lines)_
+  - 198–278  Alt-drag duplicates, as in Photoshop and Illustrator  _(81 lines)_
+  - 279–290  keys, while several are selected  _(12 lines)_
+  - 291–312  drawn over the design (drawPickOverlay, app-pick.js): each selected layer's box, the box being dragged  _(22 lines)_
 
 ### app-groups.js
 

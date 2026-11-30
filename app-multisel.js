@@ -158,6 +158,7 @@ function msDown(p, e) {
   if (!e || e.button !== 0 || tool !== 'move' || textEd) return false;
   const s = selMedia(), mod = e.shiftKey || e.ctrlKey || e.metaKey;
   if (s && (tfModeOf(s) !== 'free' || tfActive(s) || cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s))) return false;      // (its handles, a transform: theirs)
+  if (e.altKey && !mod && altDupeDown(p, e)) return true;      // Alt-drag: a copy, dragged off
   const stack = pickStack(p), top = stack[0] || null, ids = msIds();
   if (mod && top) {
     // (Shift on a stroke of the current drawing layer adds the stroke: app-strokes.js)
@@ -194,6 +195,34 @@ function msMoveStart(p, e, hit) {
   draw();
   return true;
 }
+/* ----- Alt-drag duplicates, as in Photoshop and Illustrator ----- */
+// Alt + press with the Move tool: what is under the pointer is copied right above itself and the copy is dragged (the
+// several selected, a selected group as a whole group, else the top layer there; on an empty part of an artboard, the
+// artboard: boardAltDrag, app-boards.js). One undo step; an Alt-click that does not move leaves no copy (msDragEnd).
+function altDupeDown(p, e) {
+  const stack = pickStack(p), top = stack[0] || null;
+  if (!top) {
+    const b = typeof boardAt === 'function' ? boardAt(p) : null;
+    return !!(b && typeof boardAltDrag === 'function' && boardAltDrag(b, p));
+  }
+  const g = typeof currentGroup === 'function' ? currentGroup() : null, inG = g && groupLayers(g.id).some(l => l.id === top.id);
+  const sel = msIds().length && stack.some(l => MS.has(l.id)) ? msLayers() : inG ? groupLayers(g.id) : [top];
+  const ls = font.design.layers.filter(l => sel.includes(l));      // (in stack order)
+  if (!ls.length || ls.some(l => l.locked)) return false;
+  const ids = new Set(ls.map(l => l.id)), gs = groupList().filter(x => { const k = groupLayers(x.id); return k.length && k.every(l => ids.has(l.id)); });
+  const last = ls[ls.length - 1], at = font.design.layers.indexOf(last) + 1, parent = inG ? g.parent : last.group;
+  const before = new Set(font.design.layers.map(l => l.id));
+  checkpoint();
+  layersIn(layersOut(ls, gs), at, parent, 0);
+  const copies = font.design.layers.filter(l => !before.has(l.id)), hit = copies[ls.indexOf(top)] || copies[copies.length - 1];
+  const ink = copies.filter(l => l.kind === 'ink' && !isEmpty(l));
+  drag = { k: 'multi', at: [p.x, p.y], s0: [e.clientX, e.clientY], hit: hit.id, off: [0, 0], whole: ink.some(l => l.cells.size), dupe: copies.map(l => l.id),
+    box: copies.filter(isBox).map(l => ({ l, x: l.x, y: l.y })),
+    ink: ink.map(l => ({ l, base: { cells: [...l.cells], strokes: l.strokes, paths: l.paths } })), inkIds: new Set(ink.map(l => l.id)) };
+  draw();
+  return true;
+}
+
 // (both drags are the canvas's own while they last: the app's pointer handlers never see their moves)
 addEventListener('pointermove', e => {
   const d = drag;
@@ -222,6 +251,13 @@ function msDragEnd(e) {
     return;
   }
   const [dx, dy] = d.off;
+  if (!dx && !dy && d.dupe) {           // an Alt-click that did not move: no copy after all (back to the step made before it)
+    const keep = typeof designKeep === 'function' ? designKeep() : null;
+    font = keepState(deserialize(hist.pop()));
+    afterLoad(false, keep);
+    syncUndo();
+    return;
+  }
   if (!dx && !dy) {                     // a click: no history step; on one of them without moving: that layer alone
     hist.pop(); syncUndo();
     if (still) selectLayer(d.hit); else draw();

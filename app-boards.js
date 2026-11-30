@@ -121,22 +121,22 @@ function boardsBackground(c, dark) {
 
 /* ----- focus mode (the Focus artboards button by the grid button, on the options bar while a board is selected, or View › Focus artboards): the canvas round the boards
    is a flat dark pasteboard, as in Photoshop and Figma; whatever reaches past a board is dimmed under it. Screen only: exports never draw it. ----- */
-const boardFocusOn = () => !!ui.boardFocus && designing() && boardList().length > 0;
+const boardFocusOn = () => (!!ui.boardFocus || !!ui.trimPreview) && designing() && boardList().length > 0;
 const pasteboardGrey = () => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#1e1e1e';      // the app's own dark canvas colour, on a light or dark design
 const focusCvs = document.createElement('canvas');
 let focusKey = '';
 // over the layers, under the overlays: the grey (85%) everywhere but the boards (overlapping boards stay clear)
 function boardFocusMask() {
   if (!boardFocusOn()) return;
-  const dark = isDarkBg(), key = [cv.width, cv.height, dpr, view.x, view.y, view.z, dark, JSON.stringify(boardList())].join('|');
+  const dark = isDarkBg(), trim = !!ui.trimPreview, key = [cv.width, cv.height, dpr, view.x, view.y, view.z, dark, trim, JSON.stringify(boardList())].join('|');
   if (key !== focusKey) {
     focusKey = key;
     if (focusCvs.width !== cv.width || focusCvs.height !== cv.height) { focusCvs.width = cv.width; focusCvs.height = cv.height; }
     const g = focusCvs.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, focusCvs.width, focusCvs.height);
-    g.globalAlpha = 0.85; g.fillStyle = pasteboardGrey(); g.fillRect(0, 0, focusCvs.width, focusCvs.height);
+    g.globalAlpha = trim ? 1 : 0.85; g.fillStyle = pasteboardGrey(); g.fillRect(0, 0, focusCvs.width, focusCvs.height);
     g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const b of boardList()) { const [x, y, w, h] = boardScreenOut(b, boardBleed(b)); g.fillRect(x, y, w, h); }
+    for (const b of boardList()) { const [x, y, w, h] = trim ? boardScreen(b) : boardScreenOut(b, boardBleed(b)); g.fillRect(x, y, w, h); }      // (Trim preview: only what is left once cut)
     g.globalCompositeOperation = 'source-over';
   }
   if (!focusCvs.width || !focusCvs.height) return;
@@ -147,6 +147,86 @@ function toggleBoardFocus() {
   syncDesignBar(); syncBoardBar();
   if (!boardList().length) toast(ui.boardFocus ? 'Focus artboards on (shows once there is an artboard)' : 'Focus artboards off');
 }
+
+/* ----- what prints, what is cut off, what is at risk (print boards; over the layers, under the handles) ----- */
+// The bleed band is hatched red and named: it prints, then the knife cuts it off. The trim (the board's edge, where it is
+// cut) is a solid line with crop-mark ticks outside the bleed. The safe zone is dashed and named. A layer that reaches past
+// the safe line but stops before the edge may be cut into (orange); one that reaches the edge but stops short of the bleed
+// leaves a white sliver when the cut wanders (red). View › Trim preview shows only what is left after cutting.
+const PM_RED = 'rgba(232,48,40,', PM_SAFE = 'rgba(0,150,190,', PM_WARN = '#ff8a00';
+// [x0, y0, x1, y1] of what a layer really covers (a text without its overhang allowance), or null
+function printBounds(l) {
+  if (l.kind === 'text') { const o = ownBounds(l), pad = (textLayout(l).pad || 0); return o && [o[0] + pad, o[1] + pad, o[2] - pad, o[3] - pad]; }
+  return layerBounds(l);
+}
+// the layers of a print board at risk: [{ l, bb, kind: 'safe' | 'bleed' }]
+function boardPrintRisks(b) {
+  if (!boardPrint(b)) return [];
+  const e = boardBleed(b), sf = boardSafe(b), tol = 1 / Z100;
+  const T = [b.x, b.y, b.x + b.w, b.y + b.h], S = sf * 2 < Math.min(b.w, b.h) ? [T[0] + sf, T[1] + sf, T[2] - sf, T[3] - sf] : T, B = [T[0] - e, T[1] - e, T[2] + e, T[3] + e];
+  const out = [];
+  for (const l of font.design.layers) {
+    if (l.board !== b.id || !l.visible || l.adjust || (l.kind === 'ink' && isEmpty(l))) continue;
+    const bb = printBounds(l);
+    if (!bb || bb[2] <= bb[0] || bb[3] <= bb[1]) continue;
+    let kind = null;
+    for (let side = 0; side < 4 && kind !== 'bleed'; side++) {
+      const lo = side < 2, i = side % 2, v = bb[lo ? i : i + 2];      // (left, top, right, bottom)
+      const past = lo ? v < S[i] - tol : v > S[i + 2] + tol;
+      if (!past) continue;
+      const atTrim = lo ? v <= T[i] + tol : v >= T[i + 2] - tol, atBleed = lo ? v <= B[i] + tol : v >= B[i + 2] - tol;
+      if (atTrim && !atBleed && e > 0) kind = 'bleed';
+      else if (!atTrim) kind = 'safe';
+    }
+    if (kind) out.push({ l, bb, kind });
+  }
+  return out;
+}
+function boardPrintMarks(b, dark) {
+  const e = boardBleed(b), sf = boardSafe(b), T = boardScreen(b), B = e ? boardScreenOut(b, e) : T;
+  const S = sf && sf * 2 < Math.min(b.w, b.h) ? boardScreenOut(b, -sf) : null, band = B[1] < T[1] ? T[1] - B[1] : 0;
+  const label = (text, x, y, col) => {      // (a small word on a pale chip, so it reads over any art)
+    ctx.font = '600 9px Inter, "Segoe UI", system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 6;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x, y - 9, w, 12);
+    ctx.fillStyle = col; ctx.fillText(text, x + 3, y);
+  };
+  ctx.save();
+  ctx.lineWidth = 1;
+  if (band > 0) {
+    // the bleed band: printed, then cut off (hatched over the art)
+    ctx.save();
+    ctx.beginPath(); ctx.rect(B[0], B[1], B[2], B[3]); ctx.rect(T[0], T[1], T[2], T[3]); ctx.clip('evenodd');
+    ctx.fillStyle = PM_RED + '0.08)'; ctx.fillRect(B[0], B[1], B[2], B[3]);
+    ctx.strokeStyle = PM_RED + '0.32)'; ctx.beginPath();
+    for (let k = -B[3]; k < B[2]; k += 7) { ctx.moveTo(B[0] + k, B[1] + B[3]); ctx.lineTo(B[0] + k + B[3], B[1]); }
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = PM_RED + '0.9)'; ctx.strokeRect(B[0] + 0.5, B[1] + 0.5, B[2] - 1, B[3] - 1);
+  }
+  // the trim: where it is cut; crop-mark ticks just outside the bleed
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.8)'; ctx.strokeRect(T[0] + 0.5, T[1] + 0.5, T[2] - 1, T[3] - 1);
+  const gap = (B[0] < T[0] ? T[0] - B[0] : 0) + 3, len = 10;
+  ctx.beginPath();
+  for (const [cx, sx] of [[T[0], -1], [T[0] + T[2], 1]]) for (const [cy, sy] of [[T[1], -1], [T[1] + T[3], 1]]) {
+    ctx.moveTo(cx + 0.5, cy + sy * gap); ctx.lineTo(cx + 0.5, cy + sy * (gap + len));
+    ctx.moveTo(cx + sx * gap, cy + 0.5); ctx.lineTo(cx + sx * (gap + len), cy + 0.5);
+  }
+  ctx.stroke();
+  if (S) { ctx.strokeStyle = PM_SAFE + '0.9)'; ctx.setLineDash([4, 3]); ctx.strokeRect(S[0] + 0.5, S[1] + 0.5, S[2] - 1, S[3] - 1); ctx.setLineDash([]); }
+  // names, where there is room
+  if (band >= 12) label('BLEED · printed, then cut off', B[0] + 4, B[1] + B[3] - band / 2 + 4, PM_RED + '1)');      // (on the bottom band)
+  if (T[2] > 140) label('TRIM', T[0] + T[2] - 34, T[1] + 13, dark ? '#000' : '#000');
+  if (S && S[2] > 120 && S[3] > 40) label('SAFE · keep text inside', S[0] + 4, S[1] + 13, PM_SAFE + '1)');
+  // layers at risk
+  for (const k of boardPrintRisks(b)) {
+    const x0 = view.x + k.bb[0] * view.z, y0 = view.y + k.bb[1] * view.z, x1 = view.x + k.bb[2] * view.z, y1 = view.y + k.bb[3] * view.z, col = k.kind === 'bleed' ? PM_RED + '1)' : PM_WARN;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); ctx.setLineDash([]); ctx.lineWidth = 1;
+    label(k.kind === 'bleed' ? '! stops short of the bleed: white edge after cutting' : '! past the safe line: may be cut', Math.max(x0, 4) + 2, y0 - 3 < 34 ? Math.max(y0, 22) + 13 : y0 - 3, col);      // (inside it near the top of the view, where the rulers are)
+  }
+  ctx.restore();
+}
+function toggleTrimPreview() { setDesignUI({ trimPreview: !ui.trimPreview }); toast(ui.trimPreview ? 'Trim preview: only what is left after cutting' : 'Trim preview off'); draw(); }
 
 /* ----- overlay: names above the boards, the selected one's outline, handles and size ----- */
 const BOARD_FONT = '11px Inter, "Segoe UI", system-ui, sans-serif';
@@ -172,12 +252,7 @@ function drawBoardsOverlay() {
     const [bx, by, w, h] = boardScreen(b), on = s === b, e = boardBleed(b), sf = boardSafe(b), [x, y] = boardScreenOut(b, e);
     if (x > cw || y - 20 > chh || x + w + 2 * (bx - x) < 0 || y + h + 2 * (by - y) < 0) continue;
     if (hv === b && !on) { ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, h + 1); }
-    if (ui.showGuides !== false && (e || sf)) {      // print: the bleed's outer edge red, the safe zone dashed (hidden with the guides)
-      ctx.save(); ctx.lineWidth = 1;
-      if (e) { const r = boardScreenOut(b, e); ctx.strokeStyle = 'rgba(255,59,48,0.9)'; ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
-      if (sf && sf * 2 < Math.min(b.w, b.h)) { const r = boardScreenOut(b, -sf); ctx.strokeStyle = 'rgba(0,170,200,0.9)'; ctx.setLineDash([4, 3]); ctx.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1); }
-      ctx.restore();
-    }
+    if (ui.showGuides !== false && boardPrint(b) && !ui.trimPreview) boardPrintMarks(b, dark);      // (hidden with the guides, and in Trim preview)
     ctx.fillStyle = on || hv === b ? '#0d99ff' : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
     ctx.fillText(b.name, x, y - 6);
     let lx = x + ctx.measureText(b.name).width + 5;
@@ -357,9 +432,8 @@ function boardDown(p, e) {
   if (b) {
     selectBoard(b.id);
     checkpoint();
-    let dupe = false;
-    if (e && e.altKey) { b = boardPlace(boardSnap(b), b.x, b.y, false, b); dupe = b.made; }      // Alt-drag: a copy, dragged off (one undo step with the move)
-    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h }, cargo: boardCargo(b.id, dupe || null), dupe };
+    if (e && e.altKey) return boardAltDrag(b, p, true);
+    drag = { k: 'board', id: b.id, handle: -1, at: [p.x, p.y], r0: { x: b.x, y: b.y, w: b.w, h: b.h }, cargo: boardCargo(b.id) };
     return true;
   }
   if (tool !== 'board') { clearBoardSel(); return false; }
@@ -368,6 +442,15 @@ function boardDown(p, e) {
   boardList().push(nb);
   selectBoard(nb.id);
   drag = { k: 'board', id: nb.id, create: true, at: [nb.x, nb.y], r0: { x: nb.x, y: nb.y, w: 0, h: 0 } };
+  return true;
+}
+// Alt-drag a board (its name, its body with the Artboard tool, or an empty part of it with the Move tool: app-multisel.js):
+// a copy laid on it and dragged off, one undo step with the move (made: its history step is already taken)
+function boardAltDrag(b, p, made) {
+  selectBoard(b.id);
+  if (!made) checkpoint();
+  const nb = boardPlace(boardSnap(b), b.x, b.y, false, b);
+  drag = { k: 'board', id: nb.id, handle: -1, at: [p.x, p.y], r0: { x: nb.x, y: nb.y, w: nb.w, h: nb.h }, cargo: boardCargo(nb.id, nb.made), dupe: nb.made };
   return true;
 }
 function boardDragMove(p, e) {
@@ -536,7 +619,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 const boardMenuRows = b => [{ label: 'Duplicate artboard', kbd: 'Ctrl D', run: () => duplicateBoard(b) }, { label: 'Copy artboard', kbd: 'Ctrl C', run: () => copyBoard(b) },
-  boardClip && { label: 'Paste artboard', kbd: 'Ctrl V', run: pasteBoard }];
+  boardClip && { label: 'Paste artboard', kbd: 'Ctrl V', run: pasteBoard },
+  boardPrint(b) && { label: 'Trim preview', checked: !!ui.trimPreview, run: toggleTrimPreview }];
+// View › Trim preview (with print boards)
+document.addEventListener('DOMContentLoaded', () => {
+  const em = essentialsMenu;
+  essentialsMenu = function (name) { const out = em.apply(this, arguments); return name === 'view' && designing() && boardList().some(b => boardPrint(b)) ? [...out, { label: 'Trim preview', checked: !!ui.trimPreview, run: toggleTrimPreview }] : out; };
+});
 
 function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 

@@ -3081,7 +3081,7 @@
       T.view.z = 500 / b.w; T.view.x = cr.width / 2 - (b.x + b.w / 2) * T.view.z; T.view.y = cr.height / 2 - (b.y + b.h / 2) * T.view.z;
       clearBoardSel();
       const reds = [], sr = g.strokeRect;
-      g.strokeRect = function (...a) { if (/^rgba\(255, 59, 48/.test(String(this.strokeStyle))) reds.push(a.map(Math.round)); return sr.apply(this, a); };
+      g.strokeRect = function (...a) { if (/^rgba\(232, 48, 40/.test(String(this.strokeStyle))) reds.push(a.map(Math.round)); return sr.apply(this, a); };      // (PM_RED, app-boards.js)
       try { T.refresh(); draw(); await wait(60); } finally { delete g.strokeRect; }
       const o = boardScreenOut(b, boardBleed(b));
       res.redLine = reds[0];
@@ -3426,9 +3426,92 @@
       need(Math.abs(src.x) < 1e-9 && src.y === 0 && ad.y > 0, 'the original moved, or the copy did not: ' + [src.x, src.y, ad.y]);
       need(on(ad.id).length === n0 && on('Bsrc').length === n0, 'Alt-drag layers: ' + on(ad.id).length + ' / ' + on('Bsrc').length);
       // the menus
-      need(boardMenuRows(src).filter(Boolean).map(r => r.label).join() === 'Duplicate artboard,Copy artboard', 'menu rows: ' + boardMenuRows(src).filter(Boolean).map(r => r.label));
+      need(boardMenuRows(src).filter(Boolean).map(r => r.label).join() === 'Duplicate artboard,Copy artboard,Trim preview' /* (Trim preview: a print board's) */, 'menu rows: ' + boardMenuRows(src).filter(Boolean).map(r => r.label));
       res.boards = T.design.boards.map(b => [b.name, +b.x.toFixed(2), +b.y.toFixed(2)]);
       fitView && fitView(); T.refresh(); await wait(40);
+      res.ok = true;
+    } else if (scene === 'altdupe') {
+      // Alt-drag with the Move tool (app-multisel.js altDupeDown, app-boards.js boardAltDrag): a layer, a selected group,
+      // an artboard by an empty part of it; each one undo step; an Alt-click that does not move leaves nothing
+      const need = (ok, msg) => { if (!ok) throw new Error('altdupe: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      font.design = newDesign(); T.refresh(); await wait(20);
+      T.design.boards = [{ id: 'Ba', name: 'Card', x: 0, y: 0, w: 40, h: 25, locked: false }];
+      const a = newVecLayer('rect', { x: 2, y: 2, w: 8, h: 6 }, { name: 'Box', color: '#e8b04b' });
+      const b1 = newVecLayer('ellipse', { x: 15, y: 2, w: 6, h: 6 }, { name: 'Dot', color: '#1b2a4a' });
+      const b2 = newVecLayer('rect', { x: 22, y: 2, w: 6, h: 6 }, { name: 'Sq', color: '#1b2a4a' });
+      selectLayer(b1.id); msSet([b1.id, b2.id]); groupSelected();
+      const gId = b1.group;
+      adoptLayers(); clearBoardSel(); T.setTool('move');
+      T.view.z = 20; T.view.x = 40; T.view.y = 60; T.refresh(); await wait(40);
+      const cv2 = $('#cv'), cr = cv2.getBoundingClientRect(), S = (x, y) => [cr.left + T.view.x + x * T.view.z, cr.top + T.view.y + y * T.view.z];
+      const pe = (ty, xy, alt) => cv2.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, clientX: xy[0], clientY: xy[1], button: 0, buttons: ty === 'pointerup' ? 0 : 1, pointerId: 11, pointerType: 'mouse', altKey: alt }));
+      const dragAlt = async (from, dx, dy) => { const p0 = S(...from); pe('pointerdown', p0, true); await wait(10); pe('pointermove', [p0[0] + dx / 2, p0[1] + dy / 2], true); pe('pointermove', [p0[0] + dx, p0[1] + dy], true); await wait(10); pe('pointerup', [p0[0] + dx, p0[1] + dy], true); await wait(60); };
+      const count = () => T.design.layers.length;
+      // an Alt-click on the box: nothing
+      selectLayer(a.id); await wait(20);
+      let n = count(), h = hist.length;
+      { const p0 = S(5, 5); pe('pointerdown', p0, true); pe('pointerup', p0, true); await wait(60); }
+      need(count() === n && hist.length === h, 'an Alt-click left a copy: ' + (count() - n) + ' layers, ' + (hist.length - h) + ' steps');
+      // Alt-drag the box: a copy, moved; the box stays
+      await dragAlt([5, 5], 0, 200);
+      need(count() === n + 1 && hist.length === h + 1, 'Alt-drag on the box: ' + (count() - n) + ' layers, ' + (hist.length - h) + ' steps');
+      const cp = T.design.layers.find(l => l.name === 'Box copy'), A = layerById(a.id);      // (the Alt-click put the design back from its history: the box by its id)
+      need(cp && A && Math.abs(cp.y - (2 + 10)) < 0.01 && A.y === 2 && cp.x === A.x, 'the copy: ' + JSON.stringify(cp && [cp.x, cp.y]) + ', the box: ' + [A.x, A.y]);
+      need(T.design.layers.indexOf(cp) === T.design.layers.indexOf(A) + 1, 'the copy is not right above the box: ' + T.design.layers.map(l => l.name + (l.group ? '[g]' : '')).join(', '));
+      undo(); await wait(30);
+      need(count() === n && !T.design.layers.some(l => l.name === 'Box copy'), 'undo left the copy');
+      // a selected group: the group copied whole
+      selectGroup(layerById(b1.id).group); await wait(20);
+      const g0 = T.design.groups.length;
+      await dragAlt([18, 5], 0, 200);
+      need(T.design.groups.length === g0 + 1, 'the group was not copied: ' + (T.design.groups.length - g0));
+      const ng = T.design.groups[T.design.groups.length - 1], kids = T.design.layers.filter(l => l.group === ng.id);
+      need(kids.length === 2 && kids.every(l => Math.abs(l.y - 12) < 0.01) && layerById(b1.id).y === 2 && layerById(b2.id).y === 2, 'group copy: ' + kids.map(l => l.name + '@' + l.y));
+      // an empty part of the artboard: the artboard copied with everything on it
+      clearBoardSel(); MS = new Set(); designSel = null; T.refresh(); await wait(20);
+      const nb0 = T.design.boards.length, onA = T.design.layers.filter(l => l.board === 'Ba').length;
+      await dragAlt([35, 22], 0, 700);
+      need(T.design.boards.length === nb0 + 1, 'Alt-drag on the artboard made no copy');
+      const nb = T.design.boards.find(x => x.id !== 'Ba');
+      need(nb.y > 25 && boardById('Ba').y === 0 && T.design.layers.filter(l => l.board === nb.id).length === onA && T.design.layers.filter(l => l.board === 'Ba').length === onA, 'artboard copy: ' + [nb.y, T.design.layers.filter(l => l.board === nb.id).length, onA]);
+      res.ok = true;
+    } else if (scene === 'printmarks') {
+      // what prints and what is cut off (app-boards.js boardPrintMarks / boardPrintRisks): a background that stops at the
+      // trim (white edge: red), a text past the safe line (orange), art into the bleed and art inside the safe zone (fine);
+      // Trim preview hides everything outside the trim
+      const need = (ok, msg) => { if (!ok) throw new Error('printmarks: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      font.design = newDesign(); T.refresh(); await wait(20);
+      const u = v => TGPrintMeta.toPx(v, 'mm', 300) / Z100;
+      T.design.boards = [{ id: 'Bp', name: 'Card', x: 0, y: 0, w: u(85), h: u(55), locked: false, print: { unit: 'mm', dpi: 300, bleed: 3, safe: 4 } }];
+      const short = newVecLayer('rect', { x: 0, y: 0, w: u(85), h: u(20) }, { name: 'Band at trim', color: '#1b2a4a' });
+      const full = newVecLayer('rect', { x: -u(3), y: u(35), w: u(91), h: u(23) }, { name: 'Band into bleed', color: '#e8b04b' });
+      const edge = newVecLayer('ellipse', { x: u(78), y: u(24), w: u(5), h: u(5) }, { name: 'Dot near edge', color: '#ff0000' });
+      const ok = newVecLayer('rect', { x: u(10), y: u(24), w: u(20), h: u(5) }, { name: 'Inside', color: '#00aa00' });
+      adoptLayers(); clearBoardSel(); T.refresh(); await wait(30);
+      const risks = boardPrintRisks(T.design.boards[0]), kindOf = l => (risks.find(r => r.l === l) || {}).kind || 'none';
+      res.risks = [short, full, edge, ok].map(l => l.name + ': ' + kindOf(l));
+      need(kindOf(short) === 'bleed', 'a band stopping at the trim is not flagged red: ' + kindOf(short));
+      need(kindOf(full) === 'none', 'a band into the bleed is flagged: ' + kindOf(full));
+      need(kindOf(edge) === 'safe', 'a dot past the safe line is not flagged orange: ' + kindOf(edge));
+      need(kindOf(ok) === 'none', 'art inside the safe zone is flagged: ' + kindOf(ok));
+      // the marks are drawn: the bleed band hatched red over the art, the labels
+      const b = T.design.boards[0];
+      T.view.z = 700 / b.w; T.view.x = 60; T.view.y = 80; T.refresh(); await wait(40);
+      const g = $('#cv').getContext('2d'), k = $('#cv').width / $('#cv').getBoundingClientRect().width;
+      const reds = (() => { const x0 = T.view.x - boardBleed(b) * T.view.z, w = 0.7 * boardBleed(b) * T.view.z, d = g.getImageData(Math.round((x0 + 1) * k), Math.round(200 * k), Math.max(1, Math.round(w * k)), 60).data; let n2 = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 40 && d[i] > d[i + 2] + 40) n2++; return n2; })();
+      res.redPixelsInBand = reds;
+      need(reds > 20, 'the bleed band is not hatched red');
+      // Trim preview: what is outside the trim hidden (the bleed band's art too)
+      setDesignUI({ trimPreview: true }); T.refresh(); await wait(40);
+      const px = (x, y) => [...g.getImageData(Math.round((T.view.x + x * T.view.z) * k), Math.round((T.view.y + y * T.view.z) * k), 1, 1).data].slice(0, 3);
+      const inBleed = px(-boardBleed(b) / 2, u(45)), inTrim = px(u(40), u(45));
+      res.trimPreview = { inBleed, inTrim };
+      need(inTrim[0] > 200 && inTrim[2] < 120, 'inside the trim the gold band does not show: ' + inTrim);
+      need(Math.max(...inBleed) - Math.min(...inBleed) < 12 && !(inBleed[0] > 200 && inBleed[2] < 120), 'the bleed still shows art in Trim preview: ' + inBleed);
+      need(essentialsMenu('view').some(r => r && r.label === 'Trim preview' && r.checked), 'View › Trim preview is not ticked');
+      setDesignUI({ trimPreview: false }); T.refresh(); await wait(30);
       res.ok = true;
     } else if (scene === 'boardcolor') {
       // colour labels on artboards: picked from the options bar's swatch, the canvas menu or the Layers row's right-click;
