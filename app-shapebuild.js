@@ -3,6 +3,9 @@
    they are cut into faces (shapebuild.js), and lines cut them too.
    - Hover: the face under the pointer is lit. Click or drag across faces: they become one new shape, in the look of the top
      shape under the press, and the shapes they came from lose them. Alt: the faces are deleted instead. Shift + drag: a box.
+   - Ctrl held, on whole shapes: drag from one shape across others. Ctrl: Subtract (the others are cut out of the one pressed,
+     which keeps its own look and settings), Ctrl Alt: Intersect, Ctrl Shift: Exclude (SB_MODES, sbMode; the name rides
+     beside the pointer, the result is lit before letting go).
    - The options bar (#sbBar) has Pathfinder's operations, done at once on all of them: Unite, Minus front, Minus back,
      Intersect, Exclude, Divide (each face its own shape).
    Curves stay curves (cut where they meet), so a result can be built on again. One undo step each.
@@ -12,7 +15,7 @@
 
 /* ---------------- what it works on ---------------- */
 Object.assign(ICONS, { sbuild: '<circle cx="5.6" cy="6.6" r="3.9"/><circle cx="10.4" cy="6.6" r="3.9"/><path d="M12 10.6v4.2M9.9 12.7h4.2"/>' });
-Object.assign(TOOL_INFO, { sbuild: ['Shape builder — drag across shapes to join their parts (Alt: delete, Shift: box)', 'Shift U'] });
+Object.assign(TOOL_INFO, { sbuild: ['Shape builder — drag across shapes to join their parts (Alt: delete, Shift: box; Ctrl: subtract, Ctrl Alt: intersect, Ctrl Shift: exclude)', 'Shift U'] });
 Object.assign(TOOL_CURSOR, { sbuild: 'sbuild' });
 const sbShapeLayer = l => l && ['vec', 'shape'].includes(l.kind) && l.visible && !l.locked;
 // the shapes it works on, bottom first
@@ -138,61 +141,103 @@ function sbOp(op) {
 }
 
 /* ---------------- the tool on the canvas ---------------- */
+// what the keys held mean: on parts (join, delete) or on whole shapes (subtract, intersect, exclude: from the shape pressed
+// across the shapes the drag passes over)
+const SB_MODES = { join: ['Join', '13,153,255'], delete: ['Delete', '230,60,60'], subtract: ['Subtract', '240,130,20'], intersect: ['Intersect', '150,80,220'], exclude: ['Exclude', '20,165,145'] };
+const sbMode = e => (e.ctrlKey || e.metaKey ? (e.altKey ? 'intersect' : e.shiftKey ? 'exclude' : 'subtract') : e.altKey ? 'delete' : 'join');
+const sbWhole = m => m === 'subtract' || m === 'intersect' || m === 'exclude';
+const SB_KEYS = { ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
 let sbHot = -1;
+const sbTop = (A, f) => (f >= 0 && A.faces[f].in.length ? A.faces[f].in[A.faces[f].in.length - 1] : -1);
+// the faces a whole-shape operation leaves: s0 the shape pressed, K the shapes taken in (s0 too)
+function sbWholeFaces(A, mode, s0, K) {
+  const n = f => A.faces[f].in.filter(i => K.has(i)).length, all = A.faces.map((f, i) => i);
+  if (mode === 'subtract') return all.filter(f => A.faces[f].in.includes(s0) && n(f) === 1);
+  if (mode === 'intersect') return all.filter(f => n(f) === K.size);
+  return all.filter(f => n(f) % 2);
+}
 function sbDown(p, e) {
   const S = sbNow();
   if (!S) { toast('Draw or select shapes to build with'); return; }
-  const f = TGShapeBuild.faceAt(S.A, p.x, p.y);
-  drag = { k: 'sbuild', del: e.altKey, box: e.shiftKey, at: [p.x, p.y], to: [p.x, p.y], line: [[p.x, p.y]], F: new Set(f >= 0 ? [f] : []), start: f };
+  const f = TGShapeBuild.faceAt(S.A, p.x, p.y), m = sbMode(e), s0 = sbTop(S.A, f);
+  drag = { k: 'sbuild', mode: m, box: e.shiftKey && !e.ctrlKey && !e.metaKey, at: [p.x, p.y], to: [p.x, p.y], line: [[p.x, p.y]], F: new Set(f >= 0 ? [f] : []), start: f, s0, K: new Set(s0 >= 0 ? [s0] : []) };
   draw();
 }
 function sbMove(p, e) {
   const d = drag, S = sbNow();
-  d.del = e.altKey;
+  d.mode = d.box ? (e.altKey ? 'delete' : 'join') : sbMode(e); d.to = [p.x, p.y];
   if (!S) return;
-  if (d.box) { d.to = [p.x, p.y]; d.F = new Set(TGShapeBuild.facesIn(S.A, [d.at[0], d.at[1], p.x, p.y])); }
+  if (d.box) d.F = new Set(TGShapeBuild.facesIn(S.A, [d.at[0], d.at[1], p.x, p.y]));
   else {
     const [x0, y0] = d.line[d.line.length - 1], n = Math.max(1, Math.ceil(Math.hypot(p.x - x0, p.y - y0) * view.z / 3));
-    for (let k = 1; k <= n; k++) { const f = TGShapeBuild.faceAt(S.A, x0 + (p.x - x0) * k / n, y0 + (p.y - y0) * k / n); if (f >= 0) { d.F.add(f); if (d.start < 0) d.start = f; } }
+    for (let k = 1; k <= n; k++) {
+      const f = TGShapeBuild.faceAt(S.A, x0 + (p.x - x0) * k / n, y0 + (p.y - y0) * k / n);
+      if (f < 0) continue;
+      d.F.add(f); if (d.start < 0) d.start = f;
+      const t = sbTop(S.A, f);
+      if (t >= 0) { if (d.s0 < 0) d.s0 = t; d.K.add(t); }
+    }
     d.line.push([p.x, p.y]);
   }
   drawSoon();
 }
 function sbEnd(d) {
-  if (d.F.size) sbApply(d.F, d.del, d.start); else draw();
+  if (sbWhole(d.mode)) return sbWholeApply(d);
+  if (d.F.size) sbApply(d.F, d.mode === 'delete', d.start); else draw();
 }
-// the pieces outlined, the lit faces hatched (blue: joined; red: deleted), the drag's line or box
+function sbWholeApply(d) {
+  const S = sbNow(), name = SB_MODES[d.mode][0];
+  if (!S || d.s0 < 0 || d.K.size < 2) { draw(); return toast(`${name}: drag from one shape across another`); }
+  const { A, layers } = S, F = sbWholeFaces(A, d.mode, d.s0, d.K), K = [...d.K].sort((a, b) => a - b), base = layers[d.s0];
+  checkpoint();
+  if (d.mode === 'subtract') {
+    const gone = K.filter(i => i !== d.s0).map(i => layers[i]);
+    if (F.length) sbReshape(base, TGShapeBuild.outline(A, F)); else gone.push(base);
+    return sbFinish(S, [], gone, K.map(i => layers[i].id), F.length ? `Subtract: ${gone.length === 1 ? 'one shape' : gone.length + ' shapes'} cut out of “${base.name}”` : 'Subtract: nothing was left');
+  }
+  const n = F.length ? sbNew(base, TGShapeBuild.outline(A, F)) : null, gone = K.map(i => layers[i]);
+  sbFinish(S, n ? [n] : [], gone, gone.map(l => l.id), n ? `${name}: ${K.length} shapes made one` : `${name}: nothing was left`);
+}
+// the pieces outlined; what the press would make lit (hatched in the colour of what it does); the drag's line or box; its name
 let sbHatch = null;
 function sbOverlay() {
   if (!designing() || tool !== 'sbuild') return;
   const S = sbNow();
   if (!S) return;
-  const d = drag && drag.k === 'sbuild' ? drag : null, lit = d ? [...d.F] : sbHot >= 0 && sbHot < S.A.faces.length ? [sbHot] : [], del = d ? d.del : CUR_KEYS.altKey;
-  const col = del ? [230, 60, 60] : [13, 153, 255];
-  if (!sbHatch || sbHatch.del !== del) {
+  const d = drag && drag.k === 'sbuild' ? drag : null, mode = d ? d.mode : sbMode(SB_KEYS), A = S.A;
+  let lit;
+  if (d) lit = sbWhole(mode) ? (d.K.size > 1 ? sbWholeFaces(A, mode, d.s0, d.K) : TGShapeBuild.covered(A, d.s0)) : [...d.F];
+  else if (sbHot < 0 || sbHot >= A.faces.length) lit = [];
+  else if (sbWhole(mode)) { const t = sbTop(A, sbHot); lit = t >= 0 ? TGShapeBuild.covered(A, t) : []; }
+  else lit = [sbHot];
+  const col = SB_MODES[mode][1];
+  if (!sbHatch || sbHatch.col !== col) {
     const c = document.createElement('canvas'); c.width = c.height = 6;
     const q = c.getContext('2d'); q.strokeStyle = `rgba(${col},.75)`; q.lineWidth = 1; q.beginPath(); q.moveTo(-1, 7); q.lineTo(7, -1); q.moveTo(5, 7); q.lineTo(7, 5); q.moveTo(-1, 1); q.lineTo(1, -1); q.stroke();
-    sbHatch = { del, pat: ctx.createPattern(c, 'repeat') };
+    sbHatch = { col, pat: ctx.createPattern(c, 'repeat') };
   }
   ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.z, view.z);
   ctx.lineWidth = 1 / view.z; ctx.strokeStyle = 'rgba(13,153,255,.55)';
-  S.A.faces.forEach((f, i) => ctx.stroke(sbPath(S, i)));
-  for (const i of lit) { const p = sbPath(S, i); ctx.fillStyle = `rgba(${col},.16)`; ctx.fill(p, 'evenodd'); }
+  A.faces.forEach((f, i) => ctx.stroke(sbPath(S, i)));
+  for (const i of lit) { ctx.fillStyle = `rgba(${col},.16)`; ctx.fill(sbPath(S, i), 'evenodd'); }
   ctx.restore();
   if (lit.length) {               // (the hatching in screen pixels, so it stays fine at any zoom)
-    ctx.save(); ctx.beginPath();
-    const m = new DOMMatrix([view.z, 0, 0, view.z, view.x, view.y]), all = new Path2D();
+    ctx.save();
+    const m = new DOMMatrix([view.z, 0, 0, view.z, view.x, view.y]), all = new Path2D(), edge = new Path2D();
     for (const i of lit) all.addPath(sbPath(S, i), m);
+    edge.addPath(new Path2D(TGShapeBuild.outline(A, lit).map(s => TGVec.d({ subs: [s] })).join('')), m);
     ctx.fillStyle = sbHatch.pat; ctx.fill(all, 'evenodd');
-    ctx.lineWidth = 1.5; ctx.strokeStyle = `rgb(${col})`; ctx.stroke(all);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = `rgb(${col})`; ctx.stroke(edge);
     ctx.restore();
   }
+  const at = d ? d.to : hover && [hover.x, hover.y];
   if (d) {
     ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = `rgb(${col})`;
     if (d.box) { const a = scr(d.at), b = scr(d.to); ctx.setLineDash([4, 3]); ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); }
     else { ctx.beginPath(); d.line.forEach((q, k) => { const s = scr(q); if (k) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); }); ctx.stroke(); }
     ctx.restore();
   }
+  if (at && (d || mode !== 'join')) { const q = scr(at); ctx.save(); shpPill(SB_MODES[mode][0], q[0] + 18, q[1] + 26, false); ctx.restore(); }
 }
 {
   const hover0 = shpHover, over0 = shpOverlay, move0 = vecDragMove, end0 = vecDragEnd, cur0 = designToolCursor;
@@ -203,10 +248,15 @@ function sbOverlay() {
   shpOverlay = function () { over0.apply(this, arguments); sbOverlay(); };
   vecDragMove = function (p, e) { if (drag.k === 'sbuild') { sbMove(p, e); return true; } return move0.apply(this, arguments); };
   vecDragEnd = function (d) { if (d.k === 'sbuild') { sbEnd(d); return true; } return end0.apply(this, arguments); };
-  designToolCursor = function (p, e) { return tool === 'sbuild' ? cur(e.altKey ? 'sbuildDel' : 'sbuild') : cur0.apply(this, arguments); };
+  designToolCursor = function (p, e) { return tool === 'sbuild' ? cur(['delete', 'subtract'].includes(sbMode(e)) ? 'sbuildDel' : 'sbuild') : cur0.apply(this, arguments); };
 }
-// Alt down or up: the lit face changes colour
-for (const type of ['keydown', 'keyup']) addEventListener(type, e => { if (e.key === 'Alt' && designing() && tool === 'sbuild') drawSoon(); });
+// a key down or up: what a press would do changes (its colour, its name, the cursor)
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  const was = sbMode(SB_KEYS);
+  for (const k in SB_KEYS) SB_KEYS[k] = e[k];
+  if (designing() && tool === 'sbuild' && sbMode(SB_KEYS) !== was) { drawSoon(); if (hover && !drag) cv.style.cursor = canvasCursor(hover, SB_KEYS); }
+});
+addEventListener('blur', () => { for (const k in SB_KEYS) SB_KEYS[k] = false; });
 
 /* ---------------- the options bar ---------------- */
 const sbBar = mk('div', { id: 'sbBar', hidden: true });

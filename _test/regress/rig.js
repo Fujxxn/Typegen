@@ -980,6 +980,12 @@
       need(shapes()[0].vec.subs[0].pts.length === 8, 'joined: eight corners: ' + shapes()[0].vec.subs[0].pts.length);
       // Alt: deleted
       two(); click(3, 3, { altKey: true }); await wait(20); { const p = shot(); is(p, 3, 3, W, 'Alt deletes the overlap'); is(p, 1, 1, R, 'Alt: A stays'); is(p, 5, 5, G2, 'Alt: B stays'); } need(shapes().length === 2, 'Alt: two left');
+      // keys held on whole shapes: Ctrl subtract (the one pressed keeps its id), Ctrl Alt intersect, Ctrl Shift exclude
+      { const [a] = two(); pull([1, 1], [5, 5], { ctrlKey: true }); await wait(20); const p = shot(); is(p, 1, 1, R, 'Ctrl: A stays'); is(p, 3, 3, W, 'Ctrl: B cut out of A'); is(p, 5, 5, W, 'Ctrl: B gone'); need(shapes().length === 1 && shapes()[0].id === a.id && hist.length === 1, 'Ctrl: A kept, one step: ' + shapes().length); }
+      { two(); pull([5, 5], [1, 1], { ctrlKey: true }); await wait(20); const p = shot(); is(p, 5, 5, G2, 'Ctrl from B: B stays'); is(p, 3, 3, W, 'Ctrl from B: A cut out'); is(p, 1, 1, W, 'Ctrl from B: A gone'); }
+      { two(); pull([1, 1], [5, 5], { ctrlKey: true, altKey: true }); await wait(20); const p = shot(); is(p, 3, 3, R, 'Ctrl Alt: the overlap, in the look pressed'); is(p, 1, 1, W, 'Ctrl Alt: A'); is(p, 5, 5, W, 'Ctrl Alt: B'); need(shapes().length === 1, 'Ctrl Alt: one'); }
+      { two(); pull([1, 1], [5, 5], { ctrlKey: true, shiftKey: true }); await wait(20); const p = shot(); is(p, 3, 3, W, 'Ctrl Shift: the overlap out'); is(p, 1, 1, R, 'Ctrl Shift: A'); is(p, 5, 5, R, 'Ctrl Shift: B'); need(shapes().length === 1, 'Ctrl Shift: one'); }
+      { two(); click(1, 1, { ctrlKey: true }); await wait(20); need(shapes().length === 2 && hist.length === 0, 'Ctrl click on one shape: nothing'); }
       // Shift: a box over all three
       two(); pull([0.5, 0.5], [5.5, 5.5], { shiftKey: true }); await wait(20); need(shapes().length === 1, 'a box joins all: ' + shapes().length);
       // Pathfinder

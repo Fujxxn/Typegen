@@ -170,7 +170,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vector.js` | 652 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 178 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
 | `app-gradtool.js` | 360 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
-| `app-shapebuild.js` | 225 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
+| `app-shapebuild.js` | 275 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 652 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -1303,11 +1303,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-shapebuild.js
 
-- 13–43  what it works on  _(31 lines)_
-- 44–139  results  _(96 lines)_
-  - 111–139  Pathfinder: on all of them at once  _(29 lines)_
-- 140–210  the tool on the canvas  _(71 lines)_
-- 211–225  the options bar  _(15 lines)_
+- 16–46  what it works on  _(31 lines)_
+- 47–142  results  _(96 lines)_
+  - 114–142  Pathfinder: on all of them at once  _(29 lines)_
+- 143–260  the tool on the canvas  _(118 lines)_
+- 261–275  the options bar  _(15 lines)_
 
 ### app-smart.js
 
