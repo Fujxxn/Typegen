@@ -445,22 +445,22 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-console.js:562 | `if (e.key === 'Escape' && conTray && !conDrag) {` |
 | `Escape` | app-multisel.js:286 | `if (e.key === 'Escape') { if (MT) return; take(); msClear(); } // (MT: Free Transform of several, its own Esc…` |
 | `Delete` `Backspace` | app-multisel.js:287 | `else if ((e.key === 'Delete' \|\| e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }` |
-| `enter` `escape` | app-groups.js:849 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
-| `delete` `backspace` | app-groups.js:850 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
-| `g` `j` | app-groups.js:854 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
-| `g` | app-groups.js:855 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
-| `g` | app-groups.js:856 | `if (k === 'g' && al && !sh) return run(clipSel);` |
-| `j` | app-groups.js:857 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
-| `n` | app-groups.js:858 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
-| `a` | app-groups.js:859 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
-| `,` | app-groups.js:860 | `if (k === ',' && !sh && !al) return run(hideSel);` |
-| `/` | app-groups.js:861 | `if (k === '/' && !sh && !al) return run(lockSel);` |
-| `BracketRight` | app-groups.js:862 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
-| `BracketLeft` | app-groups.js:863 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
-| `e` | app-groups.js:864 | `if (k === 'e' && sh && al) return run(stampVisible);` |
-| `e` | app-groups.js:865 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
-| `e` | app-groups.js:866 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
-| `t` | app-groups.js:867 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
+| `enter` `escape` | app-groups.js:935 | `if (MT && (k === 'enter' \|\| k === 'escape')) return run(() => mtEnd(k === 'escape'));` |
+| `delete` `backspace` | app-groups.js:936 | `if ((k === 'delete' \|\| k === 'backspace') && !al && !(t && t.closest && t.closest('.adj-curve')) && !msIds().…` |
+| `g` `j` | app-groups.js:940 | `if (typeof strokeSelCount === 'function' && strokeSelCount() && !msIds().length && (k === 'g' \|\| k === 'j' \|\|…` |
+| `g` | app-groups.js:941 | `if (k === 'g' && !al) return run(sh ? ungroupSelected : groupSelected);` |
+| `g` | app-groups.js:942 | `if (k === 'g' && al && !sh) return run(clipSel);` |
+| `j` | app-groups.js:943 | `if (k === 'j' && !al && !sh) return run(() => duplicateLayer(currentLayer().id));` |
+| `n` | app-groups.js:944 | `if (k === 'n' && sh && !al) return run(addInkLayer);` |
+| `a` | app-groups.js:945 | `if (k === 'a' && al && !sh) return run(selectAllLayers);` |
+| `,` | app-groups.js:946 | `if (k === ',' && !sh && !al) return run(hideSel);` |
+| `/` | app-groups.js:947 | `if (k === '/' && !sh && !al) return run(lockSel);` |
+| `BracketRight` | app-groups.js:948 | `if (e.code === 'BracketRight' && !al) return run(() => arrangeSel(sh ? 'front' : 'forward'));` |
+| `BracketLeft` | app-groups.js:949 | `if (e.code === 'BracketLeft' && !al) return run(() => arrangeSel(sh ? 'back' : 'backward'));` |
+| `e` | app-groups.js:950 | `if (k === 'e' && sh && al) return run(stampVisible);` |
+| `e` | app-groups.js:951 | `if (k === 'e' && sh && !al) return run(mergeVisible);` |
+| `e` | app-groups.js:952 | `if (k === 'e' && !sh && !al && many) return run(mergeSelected);` |
+| `t` | app-groups.js:953 | `if (k === 't' && !sh && !al && many) return run(mtStart);` |
 | `s` | app-strokegroups.js:25 | `const sgOk = l => { const P = sgPath(l); return P.length ? (k, i) => sgIn((k === 's' ? l.strokes : l.paths)[i…` |
 | `Escape` | app-strokegroups.js:408 | `if (e.key === 'Escape' && pop.hidden && sgIsoNow()) return run(sgIsoExit);` |
 | `f` `b` | app-strokegroups.js:409 | `if (mod && !sh && !al && (k === 'f' \|\| k === 'b') && strokeClip && clipOurs && !layerClip) return run(() => s…` |

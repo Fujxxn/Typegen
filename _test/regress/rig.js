@@ -951,6 +951,44 @@
       const ink = font.design.layers.find(x => x.kind === 'ink'); view.y = -300; ink.strokes.push({ w: 2, pts: [0, 25, 10, 25] }); designCache.delete(ink); ink.userMask = { ...lmNew('reveal'), ops: [{ k: 'a', v: 0, o: 1, p: [0, 22, 5, 22, 5, 28, 0, 28] }] };
       need(is(px(3, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask: ' + [px(3, 25), px(8, 25)]); shiftLayers([ink], 2, 0); need(is(px(5, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask did not move with the ink');
       res.ok = true;
+    } else if (scene === 'mtfree') {
+      // several layers transformed freely (app-groups.js, Ctrl T): a side stretches, Shift + corner stretches freely, Ctrl + side
+      // slants, a drag past the far side mirrors; turned layers keep their outline under any of it; a click on a grouped layer
+      // takes its group, a double-click goes in
+      const need = (ok, msg) => { if (!ok) throw new Error('mtfree: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const fresh = () => { font.design = Object.assign(newDesign(), { layers: [newInkLayer('Layer 1')] }); font.design.active = font.design.layers[0].id; designSel = null; MS = new Set(); grpSel = null; grpIn = null; MT = null; hist.length = 0; fut.length = 0; view.x = 200; view.y = 150; view.z = 20; renderLayers(); draw(); };
+      const vec = (v, o = {}) => { const l = { id: layerId('V'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 6, h: 6, color: '#ff0000', vec: TGVec.clean(v), ...o }; font.design.layers.push(l); return l; };
+      const at = (type, x, y, o = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: cv.getBoundingClientRect().left + view.x + x * view.z, clientY: cv.getBoundingClientRect().top + view.y + y * view.z, ...o }));
+      const pull = (a, b, o = {}) => { at('pointermove', a[0], a[1], { buttons: 0, ...o }); at('pointerdown', a[0], a[1], o); for (let i = 1; i <= 6; i++) at('pointermove', a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6, o); at('pointerup', b[0], b[1], o); };
+      const near = (q, r, why, t = 0.02) => need(Math.hypot(q[0] - r[0], q[1] - r[1]) <= t, why + ': ' + q.map(v => v.toFixed(3)) + ' not ' + r);
+      const two = () => { fresh(); const a = vec({ t: 'rect', r: 0 }), b = vec({ t: 'ellipse' }, { x: 8, color: '#00ff00' }); msSet([a.id, b.id]); T.setTool('move'); mtStart(); draw(); need(MT && mtBox().join() === '0,0,14,6', 'the box: ' + mtBox()); return [a, b]; };
+      // each layer's corners go where the map takes them
+      const check = (ls, f, why) => { const before = ls.map(l => worldQuad(l).map(q => f(q[0], q[1]))); return () => ls.forEach((l, i) => { const now = worldQuad(layerById(l.id)); before[i].forEach((q, k) => near(now.reduce((m, r) => (Math.hypot(r[0] - q[0], r[1] - q[1]) < Math.hypot(m[0] - q[0], m[1] - q[1]) ? r : m)), q, why + ' corner ' + k)); }); };      // (as a set: a mirror lists them in another order)
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [x * 2, y], 'a side'); pull([14, 3], [28, 3]); await wait(20); ok(); need(hist.length === 1 && Math.abs(layerById(a.id).w - 12) < 1e-6 && !layerById(a.id).rot, 'a side: one step, a plain box: ' + JSON.stringify(layerById(a.id))); }
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [x * 1.5, y * 2], 'Shift corner'); pull([14, 6], [21, 12], { shiftKey: true }); await wait(20); ok(); }
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [x * 1.5, y * 1.5], 'a corner'); pull([14, 6], [21, 9]); await wait(20); ok(); }
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [x + (6 - y) * 0.5, y], 'Ctrl side: slant'); pull([7, 0], [10, 0], { ctrlKey: true }); await wait(20); ok(); need(Math.abs(layerById(a.id).skx) > 1, 'slanted: ' + layerById(a.id).skx); }
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [x + (3 - y) * 0.5, y], 'Ctrl Alt side: slant from the middle'); pull([7, 0], [8.5, 0], { ctrlKey: true, altKey: true }); await wait(20); ok(); }
+      { const [a, b] = two(), ok = check([a, b], (x, y) => [-x, y], 'mirrored'); pull([14, 3], [-14, 3]); await wait(20); ok(); }
+      { fresh(); const a = vec({ t: 'rect', r: 0 }, { rot: 30 }), b = vec({ t: 'rect', r: 0 }, { x: 8, skx: 15, flipX: true }); msSet([a.id, b.id]); T.setTool('move'); mtStart(); draw();
+        const bx = mtBox(), sx = 1.7, ok = check([a, b], (x, y) => [bx[0] + (x - bx[0]) * sx, y], 'turned and slanted, stretched');
+        pull([bx[2], (bx[1] + bx[3]) / 2], [bx[0] + (bx[2] - bx[0]) * sx, (bx[1] + bx[3]) / 2]); await wait(20); ok();
+        undo(); need(layerById(a.id).rot === 30 && layerById(b.id).flipX === true && layerById(b.id).skx === 15, 'undo'); }
+      { const [a, b] = two(); pull([14, 3], [21, 3]); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); mtEnd(true); need(layerById(a.id).w === 6 && layerById(b.id).x === 8, 'Esc puts them back'); }
+      // groups: a click takes the group, a double-click goes in, a click out forgets it
+      fresh(); { const a = vec({ t: 'rect', r: 0 }), b = vec({ t: 'ellipse' }, { x: 8 }), c = vec({ t: 'rect', r: 0 }, { x: 20 }); msSet([a.id, b.id]); groupSelected(); await wait(20);
+        const gid = layerById(a.id).group; need(gid && layerById(b.id).group === gid, 'grouped: ' + gid);
+        selectLayer(c.id); T.setTool('move');
+        pull([3, 3], [3, 3]); await wait(20); need(currentGroup() && currentGroup().id === gid, 'a click takes the group');
+        pull([3, 3], [5, 4]); await wait(20); need(layerById(a.id).x === 2 && layerById(b.id).x === 10, 'the group moves as one: ' + [layerById(a.id).x, layerById(b.id).x]);
+        cv.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: cv.getBoundingClientRect().left + view.x + 5 * view.z, clientY: cv.getBoundingClientRect().top + view.y + 4 * view.z })); await wait(20);
+        need(!currentGroup() && designSel === a.id && !msIds().length, 'a double-click goes in: ' + designSel);
+        pull([5, 4], [6, 4]); await wait(20); need(layerById(a.id).x === 3 && layerById(b.id).x === 10, 'inside: it moves alone');
+        pull([23, 3], [23, 3]); await wait(20); need(designSel === c.id && !grpIn, 'a click out forgets it');
+        pull([4, 4], [4, 4]); await wait(20); need(currentGroup() && currentGroup().id === gid, 'and the group is taken again');
+        mtStart(); need(MT && mtBox(), 'Ctrl T on the group'); }
+      T.setTool('move'); MT = null; draw(); await wait(30);
     } else if (scene === 'shapebuild') {
       // the Shape builder (app-shapebuild.js): faces lit, clicked out, dragged together, Alt deleted, a box; Pathfinder's operations; curves kept
       const need = (ok, msg) => { if (!ok) throw new Error('shapebuild: ' + msg); };

@@ -675,9 +675,53 @@ function alignBar() {
   return true;
 }
 
+/* ----- a click on a grouped layer takes its group (Illustrator's Selection tool) ----- */
+// The Move tool on a layer in a group selects the whole group, its outermost one, and drags it as one; a group round it
+// already selected keeps it. A double-click goes one group further in, down to the layer itself (grpIn: the group gone
+// into; a click out of it forgets it). Shift / Ctrl + click still add one layer.
+let grpIn = null;
+function grpClickTarget(l) {
+  const chain = groupChain(l);
+  if (!chain.length) return null;
+  const cur = currentGroup(), sel = msIds().length ? msIds() : designSel ? [designSel] : [];
+  if (cur && chain.includes(cur)) return null;      // (it, or a group round it, is what is selected: moved as it is)
+  const inAt = grpIn ? chain.findIndex(g => g.id === grpIn) : -1;
+  if (grpIn && inAt < 0) grpIn = null;
+  if (inAt < 0) return chain[0];
+  if (sel.includes(l.id) && sel.length === 1) return null;      // (gone in down to it)
+  return chain[inAt + 1] || null;
+}
+{
+  const md0 = mediaDown;
+  mediaDown = function (p, e) {
+    if (designing() && tool === 'move' && e && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !MT && !textEd) {
+      const s = selMedia();
+      if (!(s && (cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s) || tfActive(s)))) {
+        const top = pickStack(p)[0], g = top && grpClickTarget(top);
+        if (g) { selectGroup(g.id); if (groupLayers(g.id).length > 1) return msMoveStart(p, e, top); }
+        else if (top && !groupChain(top).length) grpIn = null;
+      }
+    }
+    return md0.apply(this, arguments);
+  };
+}
+cv.addEventListener('dblclick', e => {
+  if (!designing() || tool !== 'move' || textEd) return;
+  const p = gpos(e), top = pickStack(p)[0], chain = top ? groupChain(top) : [];
+  if (!chain.length) return;
+  const cur = currentGroup(), at = cur ? chain.indexOf(cur) : -1;
+  if (at < 0) return;
+  grpIn = cur.id;
+  const next = chain[at + 1];
+  if (next) selectGroup(next.id); else selectLayer(top.id);
+});
+
 /* ---------------- Free Transform of several layers (Ctrl T) ---------------- */
-// MT: { steps: the undo steps it has made, rot } while it is on: a box round them all; a corner scales them (Alt: from the
-// middle), outside a corner turns them (Shift: steps of 15), inside moves them. Enter keeps, Esc puts them back.
+// MT: { ids, from: the undo steps before it } while it is on: a box round them all (Photoshop's Free Transform of several).
+// A corner scales them (Shift: stretched freely), a side stretches them one way, Ctrl + a side slants them, Alt: from the
+// middle; a drag past the opposite side mirrors them. Outside a corner turns them (Shift: steps of 15), inside moves them.
+// Each layer is given the same affine map: drawings point by point, box layers by their turn, slant, mirror and size
+// (mtFit). Enter keeps, Esc puts them back.
 let MT = null;
 function mtStart() {
   if (!selUnits().length) return;
@@ -698,12 +742,25 @@ function mtBox() {
   if (!designing() || tool !== 'move' || textEd || ids.length !== MT.ids.length || !ids.every(id => MT.ids.includes(id))) { MT = null; return null; }
   return boundsOf(selLayers().filter(l => !l.locked));
 }
-const mtCorners = b => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
+// the box's corners (top-left, top-right, bottom-right, bottom-left), then the middles of its sides (top, right, bottom, left)
+const mtPts = b => { const c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; return [...c, ...c.map((q, i) => [(q[0] + c[(i + 1) % 4][0]) / 2, (q[1] + c[(i + 1) % 4][1]) / 2])]; };
+const mtCorners = b => mtPts(b).slice(0, 4).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]);
 // every layer as it was, so each step of a drag starts from it
-const mtTake = ls => ls.map(l => ({ l, s: JSON.parse(JSON.stringify({ x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot, size: l.size, bw: l.bw, bh: l.bh, warp: l.warp, userMask: l.kind === 'ink' ? l.userMask : undefined })), units: l.kind === 'text' ? textUnits(l) : null, c: isBox(l) ? tfCentre(l) : null, strokes: l.strokes, paths: l.paths }));
-// k: how much larger, deg: turned by, about c
-function mtApply(take, groups, k, deg, c) {
-  const a = deg * Math.PI / 180, co = Math.cos(a) * k, si = Math.sin(a) * k, at = (x, y) => [c[0] + co * (x - c[0]) - si * (y - c[1]), c[1] + si * (x - c[0]) + co * (y - c[1])], r4 = v => Math.round(v * 1e4) / 1e4;
+const mtTake = ls => ls.map(l => ({ l, s: JSON.parse(JSON.stringify({ x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot, skx: l.skx, sky: l.sky, flipX: l.flipX, flipY: l.flipY, size: l.size, bw: l.bw, bh: l.bh, warp: l.warp, vec: l.vec, userMask: l.kind === 'ink' ? l.userMask : undefined })), units: l.kind === 'text' ? textUnits(l) : null, c: isBox(l) ? tfCentre(l) : null, strokes: l.strokes, paths: l.paths }));
+// M = [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f (the canvas's order)
+const mtMat = (k, deg, c) => { const r = deg * Math.PI / 180, co = Math.cos(r) * k, si = Math.sin(r) * k; return [co, si, -si, co, c[0] - co * c[0] + si * c[1], c[1] - si * c[0] - co * c[1]]; };
+const mtScaleAt = (sx, sy, c) => [sx, 0, 0, sy, c[0] - sx * c[0], c[1] - sy * c[1]];
+// a box layer under M: the new turn, slant (x only), mirror and size of its box. Its map is c + T F v (v: a point of the
+// upright box from its middle, T its turn and slant, F its mirror); M T F is split into a turn, a slant and two sizes
+function mtFit(s, M) {
+  const T = tfMat(s), fx = s.flipX ? -1 : 1, fy = s.flipY ? -1 : 1;
+  const A0 = (M[0] * T[0] + M[2] * T[1]) * fx, A1 = (M[1] * T[0] + M[3] * T[1]) * fx, A2 = (M[0] * T[2] + M[2] * T[3]) * fy, A3 = (M[1] * T[2] + M[3] * T[3]) * fy;
+  const sx = Math.hypot(A0, A1) || 1e-9, r = Math.atan2(A1, A0), co = Math.cos(r), si = Math.sin(r), u12 = co * A2 + si * A3, u22 = -si * A2 + co * A3;
+  return { sx, sy: Math.abs(u22) || 1e-9, flip: u22 < 0, rot: r * 180 / Math.PI, skx: Math.atan(u12 / (u22 || 1e-9)) * 180 / Math.PI };
+}
+function mtApply(take, groups, M) {
+  const at = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]], r4 = v => Math.round(v * 1e4) / 1e4, k = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2]));
+  const similar = Math.abs(M[0] - M[3]) < 1e-9 && Math.abs(M[1] + M[2]) < 1e-9, deg0 = Math.atan2(M[1], M[0]) * 180 / Math.PI;
   for (const t of take) {
     const l = t.l, s = t.s;
     if (l.kind === 'ink') {
@@ -717,23 +774,44 @@ function mtApply(take, groups, k, deg, c) {
     }
     if (!isBox(l)) continue;      // (not a box, and no drawing: a layer this version does not know)
     const m = at(t.c[0], t.c[1]);
-    kindHook(l, 'grow', k, { ...s, units: t.units });
-    if (s.warp) l.warp = s.warp.map(v => r4(v * k));
-    const rot = (((s.rot || 0) + deg) % 360 + 360) % 360;
-    if (rot > 1e-6) l.rot = Math.round(rot * 100) / 100; else delete l.rot;
+    for (const key of ['rot', 'skx', 'sky', 'flipX', 'flipY', 'warp', 'vec']) if (s[key] === undefined) delete l[key]; else l[key] = JSON.parse(JSON.stringify(s[key]));
+    if (similar) {                // (turned and scaled the same both ways: as before, so a text keeps its own size steps)
+      kindHook(l, 'grow', k, { ...s, units: t.units });
+      if (s.warp) l.warp = s.warp.map(v => r4(v * k));
+      const rot = (((s.rot || 0) + deg0) % 360 + 360) % 360;
+      if (rot > 1e-6) l.rot = Math.round(rot * 100) / 100; else delete l.rot;
+    } else {
+      const f = mtFit(s, M);
+      if (l.kind === 'text') kindHook(l, 'grow', Math.sqrt(f.sx * f.sy), { ...s, units: t.units });      // (a text keeps its letters' shape: its size goes by the area)
+      else {
+        l.w = Math.max(1e-3, s.w * f.sx); l.h = Math.max(1e-3, s.h * f.sy);
+        if (l.kind === 'vec' && s.vec && s.vec.t === 'rect') l.vec = { ...s.vec, r: s.vec.r.map(v => v * Math.min(f.sx, f.sy)) };
+        if (s.warp) l.warp = s.warp.map((v, i) => r4(v * (i % 2 ? f.sy : f.sx)));
+      }
+      const rot = ((f.rot % 360) + 360) % 360, skx = Math.round(f.skx * 100) / 100;
+      if (rot > 1e-6 && rot < 360 - 1e-6) l.rot = Math.round(rot * 100) / 100; else delete l.rot;
+      if (Math.abs(skx) > 1e-6) l.skx = skx; else delete l.skx;
+      delete l.sky; delete l.flipX;
+      if (f.flip) l.flipY = true; else delete l.flipY;
+    }
     const b = boxOf(l);
     l.x = m[0] - b.w / 2; l.y = m[1] - b.h / 2;
   }
   for (const g of groups) { g.g.userMask = g.m; lmMap(g.g, at, k); }
 }
+// what a press at screen point (sx, sy) on the box does, with the keys of e
+function mtHit(b, sx, sy, e) {
+  const ps = mtPts(b).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), ds = ps.map(q => Math.hypot(q[0] - sx, q[1] - sy)), i = ds.indexOf(Math.min(...ds));
+  const inside = sx > ps[0][0] && sx < ps[2][0] && sy > ps[0][1] && sy < ps[2][1], cd = Math.min(...ds.slice(0, 4));
+  if (ds[i] <= 9) return { mode: i < 4 ? 'scale' : e && (e.ctrlKey || e.metaKey) ? 'skew' : 'side', i };
+  return inside ? { mode: null, inside } : cd <= 34 ? { mode: 'turn', i: ds.indexOf(cd) } : { mode: null, inside: false };
+}
 addEventListener('pointerdown', e => {
   if (!MT || e.target !== cv || e.button !== 0 || spaceDown || zoomKey || drag) return;
   const b = mtBox();
   if (!b) return;
-  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, cs = mtCorners(b), ds = cs.map(q => Math.hypot(q[0] - sx, q[1] - sy)), i = ds.indexOf(Math.min(...ds));
-  const inside = sx > cs[0][0] && sx < cs[2][0] && sy > cs[0][1] && sy < cs[2][1];
-  const mode = ds[i] <= 9 ? 'scale' : inside ? null : ds[i] <= 34 ? 'turn' : null;
-  if (!mode && !inside) return mtEnd(false);
+  const r = cv.getBoundingClientRect(), h = mtHit(b, e.clientX - r.left, e.clientY - r.top, e), mode = h.mode;
+  if (!mode && !h.inside) return mtEnd(false);
   if (!mode && selLayers().length < 2) return;
   e.stopImmediatePropagation(); e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
@@ -742,23 +820,31 @@ addEventListener('pointerdown', e => {
   if (ls.some(l => l.kind === 'ink' && l.cells.size)) return toast('A drawing with grid cells can only be moved: take it out of the selection');
   checkpoint();
   const ids = new Set(ls.map(l => l.id)), p = gpos(e);
-  drag = { k: 'mt', mode, i, b, at: [p.x, p.y], s0: [e.clientX, e.clientY], take: mtTake(ls), groups: (font.design.groups || []).filter(g => g.userMask && groupLayers(g.id).every(l => ids.has(l.id))).map(g => ({ g, m: g.userMask })), k1: 1, deg: 0 };
+  drag = { k: 'mt', mode, i: h.i, b, at: [p.x, p.y], s0: [e.clientX, e.clientY], take: mtTake(ls), groups: (font.design.groups || []).filter(g => g.userMask && groupLayers(g.id).every(l => ids.has(l.id))).map(g => ({ g, m: g.userMask })), M: [1, 0, 0, 1, 0, 0], read: '' };
 }, true);
 addEventListener('pointermove', e => {
   const d = drag;
   if (!d || d.k !== 'mt') return;
   e.stopImmediatePropagation();
-  const p = gpos(e), b = d.b, mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], corner = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+  const p = gpos(e), b = d.b, P = mtPts(b), mid = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], pct = v => Math.round(v * 1000) / 10 + '%', no0 = v => (Math.abs(v) < 1e-3 ? (v < 0 ? -1e-3 : 1e-3) : v);
   if (d.mode === 'scale') {
-    const c = e.altKey ? mid : corner[(d.i + 2) % 4], v = [corner[d.i][0] - c[0], corner[d.i][1] - c[1]], len = v[0] * v[0] + v[1] * v[1] || 1e-9;
-    d.k1 = Math.max(0.01, ((p.x - c[0]) * v[0] + (p.y - c[1]) * v[1]) / len);
-    mtApply(d.take, d.groups, d.k1, 0, c);
+    const c = e.altKey ? mid : P[(d.i + 2) % 4], v = [P[d.i][0] - c[0], P[d.i][1] - c[1]];
+    let sx = no0((p.x - c[0]) / v[0]), sy = no0((p.y - c[1]) / v[1]);
+    if (!e.shiftKey) { const len = v[0] * v[0] + v[1] * v[1] || 1e-9; sx = sy = no0(((p.x - c[0]) * v[0] + (p.y - c[1]) * v[1]) / len); }
+    d.M = mtScaleAt(sx, sy, c); d.read = sx === sy ? pct(sx) : `${pct(sx)} × ${pct(sy)}`;
+  } else if (d.mode === 'side') {
+    const s = d.i - 4, across = s % 2 === 0, far = P[4 + (s + 2) % 4], c = e.altKey ? mid : far, k = no0(across ? (p.y - c[1]) / (P[d.i][1] - c[1]) : (p.x - c[0]) / (P[d.i][0] - c[0]));
+    d.M = across ? mtScaleAt(1, k, c) : mtScaleAt(k, 1, c); d.read = pct(k);
+  } else if (d.mode === 'skew') {
+    const s = d.i - 4, across = s % 2 === 0, far = P[4 + (s + 2) % 4], c = e.altKey ? mid : far;
+    if (across) { const k = (p.x - d.at[0]) / ((P[d.i][1] - c[1]) || 1e-9); d.M = [1, 0, k, 1, -k * c[1], 0]; d.read = Math.round(Math.atan(k) * 1800 / Math.PI) / 10 + '°'; }
+    else { const k = (p.y - d.at[1]) / ((P[d.i][0] - c[0]) || 1e-9); d.M = [1, k, 0, 1, 0, -k * c[0]]; d.read = Math.round(Math.atan(k) * 1800 / Math.PI) / 10 + '°'; }
   } else {
     let deg = (Math.atan2(p.y - mid[1], p.x - mid[0]) - Math.atan2(d.at[1] - mid[1], d.at[0] - mid[0])) * 180 / Math.PI;
     if (e.shiftKey) deg = Math.round(deg / 15) * 15;
-    d.deg = deg;
-    mtApply(d.take, d.groups, 1, deg, mid);
+    d.M = mtMat(1, deg, mid); d.read = Math.round(deg * 10) / 10 + '°';
   }
+  mtApply(d.take, d.groups, d.M);
   drawSoon();
 }, true);
 function mtUp(e) {
@@ -767,7 +853,7 @@ function mtUp(e) {
   const d = drag;
   drag = null;
   if (typeof flushDeferred === 'function') flushDeferred();
-  if (d.k1 === 1 && !d.deg) { hist.pop(); syncUndo(); return draw(); }
+  if (d.M.every((v, i) => Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9)) { hist.pop(); syncUndo(); return draw(); }
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); layersSoon(); scheduleSave();
 }
@@ -776,12 +862,12 @@ addEventListener('pointercancel', mtUp, true);
 function mtDraw() {
   const b = mtBox();
   if (!b) return;
-  const cs = mtCorners(b), d = drag && drag.k === 'mt' ? drag : null;
+  const ps = mtPts(b).map(q => [view.x + q[0] * view.z, view.y + q[1] * view.z]), cs = ps.slice(0, 4), d = drag && drag.k === 'mt' ? drag : null;
   ctx.save();
   ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1.5; ctx.strokeRect(cs[0][0], cs[0][1], cs[2][0] - cs[0][0], cs[2][1] - cs[0][1]);
   ctx.lineWidth = 1; ctx.fillStyle = '#fff';
-  for (const [x, y] of cs) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
-  const text = d ? (d.mode === 'scale' ? Math.round(d.k1 * 1000) / 10 + '%' : Math.round(d.deg * 10) / 10 + '°') : `${Math.round((b[2] - b[0]) * Z100)} × ${Math.round((b[3] - b[1]) * Z100)}`;
+  for (const [x, y] of ps) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
+  const text = d ? d.read || '100%' : `${Math.round((b[2] - b[0]) * Z100)} × ${Math.round((b[3] - b[1]) * Z100)}`;
   ctx.font = '600 11px Inter, system-ui, sans-serif';
   const w = Math.ceil(ctx.measureText(text).width) + 12, x = Math.round((cs[0][0] + cs[2][0]) / 2 - w / 2), y = Math.round(cs[2][1] + 10);
   ctx.fillStyle = '#0c77d8'; ctx.beginPath(); ctx.roundRect(x, y, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, y + 9.5);

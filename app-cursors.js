@@ -75,7 +75,7 @@ function stepCursor(p, e) {
   if (PCR) return cur('eyedropper');
   if (PSM) return 'default';
   if (PST) { const cs = pstCorners(), mids = cs.map((q, i) => [(q[0] + cs[(i + 1) % 4][0]) / 2, (q[1] + cs[(i + 1) % 4][1]) / 2]); return turnCursor([...cs, ...mids], p, inQuad(cs, p.x, p.y), Infinity); }
-  if (MT) { const b = mtBox(), c = b && turnCursor([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], p, p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3], 34); if (c) return c; }
+  if (MT) { const b = mtBox(), c = b && turnCursor(mtPts(b), p, p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3], 34); if (c) return c; }
   if (RT) {
     if (RT.mode === 'crop') { const h = cropHit(RT, p.sx, p.sy); return h === 'move' ? cur('move') : h ? { n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' }[h] + '-resize' : cur('crop'); }
     return !RT_PAINT_MODES.includes(RT.mode) ? null : cur(e.altKey && (RT.mode === 'stamp' || RT.mode === 'heal') ? 'target' : 'dot');

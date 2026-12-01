@@ -260,7 +260,7 @@ function msDragEnd(e) {
   }
   if (!dx && !dy) {                     // a click: no history step; on one of them without moving: that layer alone
     hist.pop(); syncUndo();
-    if (still) selectLayer(d.hit); else draw();
+    if (still && !(typeof currentGroup === 'function' && currentGroup())) selectLayer(d.hit); else draw();      // (a group selected stays: a double-click goes in, app-groups.js)
     return;
   }
   for (const k of d.ink) {
