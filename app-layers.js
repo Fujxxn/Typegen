@@ -146,30 +146,48 @@ function clipBases() {
 const clipKey = b => (b.items ? 'g' + b.g.id : b.id);
 // the visible layers clipped to layer l, bottom first
 const clipsOf = l => { const out = []; for (const [id, b] of clipBases()) if (b === l) { const x = layerById(id); if (x && x.visible) out.push(x); } return out; };
-// Photoshop's marks: a clipped row is set in, an accent line runs down its rows into the base's thumbnail (an arrow on the
-// lowest), the base's name is underlined, and the whole set is tinted while one of it is the current layer
+// Photoshop's marks, drawn as a bracket: each clipped row is set in, a hook runs from its thumbnail into a line that goes down
+// the clipped rows and ends in an arrow on the base's thumbnail; the base's name is underlined. The whole set is tinted while
+// one of it is the current layer, and lit while the pointer is on one of its rows (lyClipHover). Tooltips say it in words
 function lyClipMarks(rows, cur) {
   const of = clipBases(), ls = font.design.layers, count = new Map();
+
+  lyList.dataset.cliphover = '';      // (rows rebuilt: the next pointer move lights them again)
   for (const b of of.values()) count.set(clipKey(b), (count.get(clipKey(b)) || 0) + 1);
   const g = typeof currentGroup === 'function' && currentGroup();
   const curKey = g ? (count.has('g' + g.id) ? 'g' + g.id : null) : cur && (of.has(cur.id) ? clipKey(of.get(cur.id)) : count.has(cur.id) ? cur.id : null);
   for (const row of rows) {
     const id = row.dataset && row.dataset.id, gid = row.dataset && row.dataset.group;
     if (!id && !gid) continue;
-    const key = id || 'g' + gid, base = id && of.get(id), n = count.get(key) || 0;
+    const key = id || 'g' + gid, base = id && of.get(id), n = count.get(key) || 0, set = base ? clipKey(base) : n ? key : '';
     row.classList.toggle('clip', !!base);
     row.classList.toggle('clip-base', n > 0);
-    row.classList.toggle('clip-set', !!curKey && (base ? clipKey(base) === curKey : key === curKey));
-    const name = row.querySelector(':scope > .ly-name');
-    if (name) { if (name.dataset.t === undefined) name.dataset.t = name.title; name.title = n ? `Clipping base: ${n} layer${n > 1 ? 's' : ''} above show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : name.dataset.t; }
+    row.classList.toggle('clip-set', !!curKey && set === curKey);
+    if (set) row.dataset.clipset = set; else delete row.dataset.clipset;
+    const name = row.querySelector(':scope > .ly-name'), baseName = base && (base.items ? base.g.name : base.name);
+    if (name) {
+      if (name.dataset.t === undefined) name.dataset.t = name.title;
+      name.title = n ? `Clipping base: the ${n} layer${n > 1 ? 's' : ''} above with the arrow show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : base ? `Clipped to “${baseName}”: shows only inside it (Ctrl Alt G releases) · ${name.dataset.t}` : name.dataset.t;
+    }
     let cm = row.querySelector(':scope > .ly-cm');
     if (!base) { if (cm) cm.remove(); continue; }
-    if (!cm) { cm = mk('span', { className: 'ly-cm' }); cm.setAttribute('aria-hidden', 'true'); (row.querySelector(':scope > .ly-thumb') || name)?.before(cm); }
-    const below = ls[ls.findIndex(x => x.id === id) - 1], baseName = base.items ? base.g.name : base.name;
+    if (!cm) { cm = mk('span', { className: 'ly-cm', innerHTML: '<i></i>' }); (row.querySelector(':scope > .ly-thumb') || name)?.before(cm); }
+    const i = ls.findIndex(x => x.id === id), below = ls[i - 1], above = ls[i + 1];
     cm.classList.toggle('end', !(below && of.get(below.id) === base));
+    cm.classList.toggle('top', !(above && of.get(above.id) === base));
     cm.title = `Clipped to “${baseName}”: shows only inside it`;
   }
 }
+// the pointer on a row of a clipping set: all of its rows lit, so the base and what is clipped to it are seen together
+function lyClipHover(e) {
+  const row = e.type === 'pointerleave' ? null : e.target.closest && e.target.closest('[data-clipset]'), key = row ? row.dataset.clipset : '';
+  if (lyList.dataset.cliphover === key) return;
+  lyList.dataset.cliphover = key;
+  for (const r of lyList.querySelectorAll('.clip-hover')) r.classList.remove('clip-hover');
+  if (key) for (const r of lyList.querySelectorAll('[data-clipset]')) if (r.dataset.clipset === key) r.classList.add('clip-hover');
+}
+lyList.addEventListener('pointerover', lyClipHover);
+lyList.addEventListener('pointerleave', lyClipHover);
 
 // one layer's row, built once and kept while the layer shows the same (rowFresh)
 function layerRow(l) {
