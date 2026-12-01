@@ -105,6 +105,7 @@ function renderLayers() {
     lySpacer.style.height = left * 26 + 'px'; rows.push(lySpacer);
     lyTimer = setTimeout(() => { lyMore = true; try { renderLayers(); } finally { lyMore = false; } }, 0);
   }
+  lyClipMarks(rows, cur);
   const now = lyList.children;
   if (now.length !== rows.length || rows.some((r, k) => now[k] !== r)) {      // (nothing moved: the rows stay put)
     const keep = new Set(rows);
@@ -122,6 +123,52 @@ function renderLayers() {
   if (layout.props.open) renderProps();
   renderColours(); syncTextBar();
   if (layout.material.open) syncMaterial();
+}
+
+/* ----- clipping masks in the list ----- */
+// which layer (or group) each clipped layer shows inside, as drawItems draws them (app-design.js): at each level of the
+// tree the clip layers right above a layer or group show only inside it (never inside an adjustment layer); a clip layer
+// with nothing under it at its level is drawn plain, so it is not in the map. Values: a layer, or a tree group { g, items }
+function clipBases() {
+  const of = new Map();
+  const walk = items => {
+    for (let i = 0; i < items.length;) {
+      const base = items[i];
+      let j = i + 1;
+      while (j < items.length && items[j].clip && !base.adjust) of.set(items[j++].id, base);
+      if (base.items) walk(base.items);
+      i = j;
+    }
+  };
+  walk(layerTree());
+  return of;
+}
+const clipKey = b => (b.items ? 'g' + b.g.id : b.id);
+// the visible layers clipped to layer l, bottom first
+const clipsOf = l => { const out = []; for (const [id, b] of clipBases()) if (b === l) { const x = layerById(id); if (x && x.visible) out.push(x); } return out; };
+// Photoshop's marks: a clipped row is set in, an accent line runs down its rows into the base's thumbnail (an arrow on the
+// lowest), the base's name is underlined, and the whole set is tinted while one of it is the current layer
+function lyClipMarks(rows, cur) {
+  const of = clipBases(), ls = font.design.layers, count = new Map();
+  for (const b of of.values()) count.set(clipKey(b), (count.get(clipKey(b)) || 0) + 1);
+  const g = typeof currentGroup === 'function' && currentGroup();
+  const curKey = g ? (count.has('g' + g.id) ? 'g' + g.id : null) : cur && (of.has(cur.id) ? clipKey(of.get(cur.id)) : count.has(cur.id) ? cur.id : null);
+  for (const row of rows) {
+    const id = row.dataset && row.dataset.id, gid = row.dataset && row.dataset.group;
+    if (!id && !gid) continue;
+    const key = id || 'g' + gid, base = id && of.get(id), n = count.get(key) || 0;
+    row.classList.toggle('clip', !!base);
+    row.classList.toggle('clip-base', n > 0);
+    row.classList.toggle('clip-set', !!curKey && (base ? clipKey(base) === curKey : key === curKey));
+    const name = row.querySelector(':scope > .ly-name');
+    if (name) { if (name.dataset.t === undefined) name.dataset.t = name.title; name.title = n ? `Clipping base: ${n} layer${n > 1 ? 's' : ''} above show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : name.dataset.t; }
+    let cm = row.querySelector(':scope > .ly-cm');
+    if (!base) { if (cm) cm.remove(); continue; }
+    if (!cm) { cm = mk('span', { className: 'ly-cm' }); cm.setAttribute('aria-hidden', 'true'); (row.querySelector(':scope > .ly-thumb') || name)?.before(cm); }
+    const below = ls[ls.findIndex(x => x.id === id) - 1], baseName = base.items ? base.g.name : base.name;
+    cm.classList.toggle('end', !(below && of.get(below.id) === base));
+    cm.title = `Clipped to “${baseName}”: shows only inside it`;
+  }
 }
 
 // one layer's row, built once and kept while the layer shows the same (rowFresh)

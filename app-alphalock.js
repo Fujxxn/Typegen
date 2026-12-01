@@ -146,7 +146,7 @@ function alphaToggle(l) {
 }
 // the two rows a right-click menu gets for layer l
 const clipAlphaItems = l => (l && designing() ? [
-  { svg: `<svg viewBox="0 0 16 16">${LY_ICONS.clip}</svg>`, label: l.clip ? 'Release clipping mask' : 'Clip to layer below', kbd: 'Ctrl Alt G', checked: !!l.clip, disabled: layerIndex(l.id) <= 0, run: () => clipToggle(l) },
+  { svg: `<svg viewBox="0 0 16 16">${LY_ICONS.clip}</svg>`, label: l.clip ? 'Release clipping mask' : 'Clip to layer below', kbd: 'Ctrl Alt G', checked: !!l.clip, disabled: layerIndex(l.id) <= 0, preview: () => { const i = layerIndex(l.id); return [font.design.layers[i - 1].id, l.id]; }, run: () => clipToggle(l) },
   { svg: `<svg viewBox="0 0 16 16">${PI.lockalpha}</svg>`, label: 'Lock transparent pixels', kbd: '/', checked: !!l.lockAlpha, disabled: l.locked || !!l.adjust, run: () => alphaToggle(l) },
 ] : []);
 {

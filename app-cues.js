@@ -311,6 +311,19 @@ for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
 }, true);
 addEventListener('blur', () => { Object.assign(CUE_KEYS, { shift: false, alt: false, ctrl: false }); cueChip(); });
 // a row under the pointer: its layers on the canvas
+// a menu command pointed at (its item's preview(), popPreview in app-ui.js): the layers it would change are lit in Layers
+// (always) and outlined on the canvas (with Action highlights on; hidden ones dashed); null: over
+function menuPreview(ids) {
+  for (const r of lyList.querySelectorAll('.pre-hit')) r.classList.remove('pre-hit');
+  ids = ids && ids.length ? ids : null;
+  if (ids) for (const id of ids) {
+    const l = layerById(id);
+    let row = lyList.querySelector(`.ly-row[data-id="${id}"]`);
+    if (!row && l && l.group) for (const g of groupChain(l)) row = lyList.querySelector(`.ly-grp[data-group="${g.id}"]`) || row;      // (in a folded group: the group's row)
+    if (row) row.classList.add('pre-hit');
+  }
+  CUE.row = ids; cuePaint();
+}
 function cueRowSet(ids) { const key = ids ? ids.join() : ''; if ((CUE.row ? CUE.row.join() : '') === key) return; CUE.row = ids; cuePaint(); }
 lyList.addEventListener('pointerover', e => {
   const row = e.target.closest && e.target.closest('.ly-row, .ly-grp');

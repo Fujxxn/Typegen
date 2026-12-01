@@ -251,6 +251,7 @@ function popFill(level, items) {
         if (m.danger) b.classList.add('danger');
         b.onclick = () => run(m, m.keep);
         b.addEventListener('mouseenter', () => popHover(level, null));
+        popPreview(b, m);
         row.append(b);
       }
       el.append(row);
@@ -284,8 +285,17 @@ function popFill(level, items) {
       b._sub = it;
     } else b.onclick = () => run(it, 'checked' in it && !it.close);
     b.addEventListener('mouseenter', () => popHover(level, kind && kind !== 'run' && !it.disabled ? [b, it] : null));
+    popPreview(b, it);
     el.append(b);
   }
+}
+// a row whose item has preview() (the layer ids it would change: Merge…, Clip): those layers are lit while it is pointed at
+// or focused (menuPreview, app-cues.js)
+function popPreview(b, it) {
+  if (!it.preview || it.disabled || typeof menuPreview !== 'function') return;
+  const on = () => menuPreview(it.preview()), off = () => menuPreview(null);
+  b.addEventListener('mouseenter', on); b.addEventListener('focus', on);
+  b.addEventListener('mouseleave', off); b.addEventListener('blur', off);
 }
 // hovering a row: its submenu opens after a moment, another row's closes
 function popHover(level, sub) {
@@ -374,6 +384,7 @@ let menuName = null;                    // the menu-bar menu that is open ('file
 function closePop() {
   const had = pop.contains(document.activeElement) || popStack.some(p => p.el.contains(document.activeElement));
   clearTimeout(popHoverT);
+  if (typeof menuPreview === 'function' && (CUE.row || lyList.querySelector('.pre-hit'))) menuPreview(null);
   popCloseFrom(1);
   if (popStack[0]) popStack[0].src = null;
   pop.hidden = true;

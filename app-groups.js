@@ -508,6 +508,7 @@ async function mergeLayers(ls, name, pixels) {
     checkpoint();
     const put = { ...top, id: layerId('L'), name: name || top.name, cells: new Set(ls.flatMap(l => [...l.cells])), strokes: ls.flatMap(l => l.strokes), paths: ls.flatMap(l => l.paths) };
     for (const k in put) if (k[0] === '_') delete put[k];
+    if (ls[0].clip) put.clip = true; else delete put.clip;      // (clipped as the bottom one was, as Photoshop's merge)
     finishMerge(ls, put, font.design.layers.indexOf(top) + 1);
     toast(`Merged ${ls.length} drawings`);
     return put;
@@ -522,6 +523,7 @@ async function mergeLayers(ls, name, pixels) {
     if (!ls.every(l => font.design.layers.includes(l))) return null;      // (undone, or another project, meanwhile)
     checkpoint();
     if (single) { put.opacity = o0; for (const k of ['blend', 'clip']) if (single[k] !== undefined) put[k] = single[k]; }
+    else if (ls[0].clip) put.clip = true;      // (the bottom one was clipped, so its base is not among them: the result stays inside that base, as Photoshop's)
     if (top.group) { const set = new Set(ls.map(l => l.id)), ch = groupChain(top); const g = ch.reverse().find(x => !groupLayers(x.id).every(l => set.has(l.id))); if (single) put.group = top.group; else if (g) put.group = g.id; }
     boardCarry(top, put);
     finishMerge(ls, put, font.design.layers.indexOf(top) + 1);
@@ -529,13 +531,24 @@ async function mergeLayers(ls, name, pixels) {
     return put;
   } catch (e) { toast('Could not merge them: ' + (e && e.message || e)); return null; } finally { mergeBusy = false; }
 }
-// Merge (Ctrl E with several selected, or a group); Merge Down with one
-function mergeSelected() {
+// what Merge would do with what is selected, said the same way by the menus, their preview and the command:
+// a group or several layers merge together; one layer that is a clipping base merges with the layers clipped to it
+// (Photoshop's Merge Clipping Mask); any other one merges down into the visible layer below it
+function mergePlan() {
   const g = currentGroup(), ls = selLayers();
-  if (g || ls.length > 1) return mergeLayers(ls, g ? g.name : undefined);
-  const all = font.design.layers, i = all.indexOf(ls[0]), below = all.slice(0, i).reverse().find(l => l.visible && l.group === ls[0].group && l.board === ls[0].board);
-  if (!below) return toast('There is no visible layer below to merge with');
-  return mergeLayers([below, ls[0]], below.name);
+  if (g) return { ls, name: g.name, label: `Merge group “${g.name}”`, short: 'Group' };
+  if (ls.length > 1) return { ls, label: `Merge ${ls.length} layers`, short: 'Selected' };
+  const l = ls[0], clips = l ? clipsOf(l) : [];
+  if (clips.length) return { ls: [l, ...clips], name: l.name, label: `Merge clipping mask into “${l.name}” (${clips.length + 1} layers)`, short: 'Clipping mask' };
+  const all = font.design.layers, below = l && all.slice(0, all.indexOf(l)).reverse().find(x => x.visible && x.group === l.group && x.board === l.board);
+  if (!below) return { ls: [], label: 'Merge down', short: 'Down', none: 'There is no visible layer below to merge with' };
+  return { ls: [below, l], name: below.name, label: `Merge down into “${below.name}”`, short: 'Down' };
+}
+// Merge (Ctrl E with several selected, or a group); Merge Down or Merge Clipping Mask with one
+function mergeSelected() {
+  const p = mergePlan();
+  if (!p.ls.length) return toast(p.none);
+  return mergeLayers(p.ls, p.name);
 }
 const boardHere = () => { const b = typeof selBoard === 'function' && selBoard(), l = currentLayer(); return b ? b.id : l && l.board; };
 const visibleHere = () => { const b = boardHere(); return font.design.layers.filter(l => l.visible && (b ? l.board === b : !l.board || !(font.design.boards || []).length)); };
@@ -780,7 +793,8 @@ function layerMenuItems(short) {
   if (!designing()) return [];
   const g = currentGroup(), ls = selLayers(), l = currentLayer(), n = ls.length, many = n > 1 || !!g, o = lmTarget(), m = o && o.userMask, ing = g || groupById(l.group);
   const sub = items => Object.assign(ev => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => openPop(items, x, y, false, 'layerSub'), 0); }, { items });
-  const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && layerIndex(ls[0].id) > 0;
+  const hidden = ls.every(x => !x.visible), locked = ls.every(x => x.locked), clipOk = !g && layerIndex(ls[0].id) > 0, mp = mergePlan();
+  const clipPre = () => { const all = font.design.layers, i = all.indexOf(ls[0]); return [...(i > 0 ? [all[i - 1].id] : []), ...ls.map(x => x.id)]; };
   return [
     !short && { label: 'New layer', fold: 'New', kbd: 'Ctrl Shift N', run: addInkLayer },
     !short && { label: 'New adjustment layer', fold: 'New', more: true, run: sub(adjustMenuItems()) },
@@ -797,16 +811,16 @@ function layerMenuItems(short) {
     !m && { label: 'Add layer mask: reveal all', fold: 'Add layer mask', run: () => lmAdd(o, 'reveal') },
     !m && { label: 'Add layer mask: hide all', fold: 'Add layer mask', run: () => lmAdd(o, 'hide') },
     m && { label: 'Layer mask', more: true, run: () => { const x = cmdAt[0], y = cmdAt[1]; setTimeout(() => lmMenu(o, x, y), 0); } },
-    { label: ls.every(x => x.clip) ? 'Release clipping mask' : 'Create clipping mask', kbd: 'Ctrl Alt G', disabled: !clipOk, run: clipSel },
+    { label: ls.every(x => x.clip) ? 'Release clipping mask' : 'Create clipping mask', kbd: 'Ctrl Alt G', disabled: !clipOk, preview: clipPre, run: clipSel },
     'sep',
     { label: 'Arrange', more: true, run: sub([{ label: 'Bring to front', kbd: 'Ctrl Shift ]', run: () => arrangeSel('front') }, { label: 'Bring forward', kbd: 'Ctrl ]', run: () => arrangeSel('forward') }, { label: 'Send backward', kbd: 'Ctrl [', run: () => arrangeSel('backward') }, { label: 'Send to back', kbd: 'Ctrl Shift [', run: () => arrangeSel('back') }]) },
     { label: many ? 'Align' : 'Align to artboard', more: true, disabled: !many && !boardOf(l), run: sub(ALIGNS.map(([k, t]) => ({ label: t, run: () => alignSel(k) }))) },
     { label: 'Distribute', more: true, disabled: selUnits().length < 3, run: sub([{ label: 'Spacing across', run: () => distributeSel('x', true) }, { label: 'Spacing down', run: () => distributeSel('y', true) }, { label: 'Centres across', run: () => distributeSel('x') }, { label: 'Centres down', run: () => distributeSel('y') }]) },
     many && { label: 'Free transform', kbd: 'Ctrl T', run: mtStart },
     'sep',
-    { label: g ? 'Merge group' : many ? 'Merge layers' : 'Merge down', inline: 'Merge', short: g ? 'Group' : many ? 'Selected' : 'Down', kbd: many ? 'Ctrl E' : undefined, run: () => mergeSelected() },
-    !short && { label: 'Merge visible', inline: 'Merge', short: 'Visible', kbd: 'Ctrl Shift E', run: () => mergeVisible() },
-    !short && { label: 'Stamp visible', inline: 'Merge', short: 'Stamp', kbd: 'Ctrl Alt Shift E', run: () => stampVisible() },
+    { label: mp.label, inline: 'Merge', short: mp.short, kbd: many ? 'Ctrl E' : undefined, disabled: !mp.ls.length, preview: () => mp.ls.map(x => x.id), run: () => mergeSelected() },
+    !short && { label: 'Merge visible', inline: 'Merge', short: 'Visible', kbd: 'Ctrl Shift E', preview: () => visibleHere().map(x => x.id), run: () => mergeVisible() },
+    !short && { label: 'Stamp visible (a merged copy on top)', inline: 'Merge', short: 'Stamp', kbd: 'Ctrl Alt Shift E', preview: () => visibleHere().map(x => x.id), run: () => stampVisible() },
     rasterRow(),                        // (Photoshop's Rasterize submenu: app-raster.js)
     many && short && { label: 'Copy', kbd: 'Ctrl C', run: copyAny },
   ].filter(Boolean).filter((it, i, a) => !(it === 'sep' && (!i || a[i - 1] === 'sep' || i === a.length - 1)));

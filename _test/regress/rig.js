@@ -1570,7 +1570,18 @@
       L(b).visible = false; await mergeVisible(); await wait(80); need(L(b) && !L(r) && font.design.layers.filter(l => l.visible && l.kind === 'media').length === 1, 'merge visible took a hidden layer, or left one'); T.undo(); await wait(30); L(b).visible = true;
       const t = T.newTextLayer('Hi', 0, 30); T.insertLayer(t); selectLayer(t.id); t.blend = 'multiply'; t.opacity = 0.5; await rasterizeLayer(t.id); await wait(60); need(currentLayer().kind === 'media' && currentLayer().blend === 'multiply' && near(currentLayer().opacity, 0.5), 'rasterize keeps blend and opacity');
       // the menu and the other keys
-      need(menuItems('layer').some(i => i.label === 'Merge down'), 'no Layer menu'); openMenu('layer'); await wait(30); need(!pop.hidden && pop.querySelectorAll('button').length > 12, 'the Layer menu did not open'); closeMenu();
+      // clipping: marks in Layers, the layer below named in Merge, two clipped layers merged stay clipped, Merge clipping mask on the base, the menu's preview
+      { const at = i => font.design.layers.findIndex(l => l.id === i), row = i => $('#layerList').querySelector(`.ly-row[data-id="${i}"]`);
+        need(at(g) === at(r) + 1 && at(b) === at(g) + 1, 'r g b are not next to each other: ' + order());
+        L(g).clip = true; L(b).clip = true; selectLayer(b); renderLayers(); await wait(20);
+        need(row(g).querySelector('.ly-cm.end') && row(b).querySelector('.ly-cm:not(.end)') && row(r).classList.contains('clip-base') && row(r).classList.contains('clip-set') && !row(r).querySelector('.ly-cm'), 'no clip marks in Layers');
+        need(mergePlan().label === `Merge down into “${L(g).name}”`, 'merge label: ' + mergePlan().label);
+        menuPreview(mergePlan().ls.map(l => l.id)); need($('#layerList').querySelectorAll('.pre-hit').length === 2, 'Merge did not light its rows'); menuPreview(null); need(!$('#layerList').querySelector('.pre-hit'), 'the rows stayed lit');
+        await mergeSelected(); await wait(60); need(currentLayer().clip && L(r) && !L(g) && !L(b), 'two clipped layers merged came out unclipped'); T.undo(); await wait(40);
+        selectLayer(r); need(/^Merge clipping mask/.test(mergePlan().label) && mergePlan().ls.length === 3, 'no Merge clipping mask on the base: ' + mergePlan().label);
+        await mergeSelected(); await wait(60); need(!L(r) && !L(g) && !L(b) && currentLayer().kind === 'media' && !currentLayer().clip, 'Merge clipping mask'); T.undo(); await wait(40);
+        delete L(g).clip; delete L(b).clip; renderLayers(); }
+      need(menuItems('layer').some(i => /^Merge down/.test(i.label)), 'no Layer menu'); openMenu('layer'); await wait(30); need(!pop.hidden && pop.querySelectorAll('button').length > 12, 'the Layer menu did not open'); closeMenu();
       selectLayer(r); key(',', { ctrlKey: true }); need(!L(r).visible, 'Ctrl ,'); key(',', { ctrlKey: true }); key('/', { ctrlKey: true }); need(L(r).locked && L(r).visible, 'Ctrl /'); key('/', { ctrlKey: true }); selectLayer(g); key('g', { ctrlKey: true, altKey: true }); need(L(g).clip, 'Ctrl Alt G'); key('g', { ctrlKey: true, altKey: true });
       const n2 = font.design.layers.length; key('j', { ctrlKey: true }); need(font.design.layers.length === n2 + 1, 'Ctrl J'); key('a', { ctrlKey: true, altKey: true }); need(msIds().length >= 4, 'Ctrl Alt A'); key('n', { ctrlKey: true, shiftKey: true }); need(currentLayer().kind === 'ink', 'Ctrl Shift N');
       need(cmdGather().some(c => c.group === 'Layer' && c.label === 'Group layers'), 'the palette has no Layer commands');
