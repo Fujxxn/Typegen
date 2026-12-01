@@ -55,6 +55,29 @@ test('readPicture finds the margins, three columns and the gutter', () => {
   assert.ok(g.blocks.some(b => b.kind === 'image'), 'the picture block');
   assert.ok(text.every(b => b.color === '#141414'));
 });
+// the same page on a poster's backdrop: a green gradient with grain (as a photo, paper or a textured print), no flat colour
+function posterPage() {
+  const { px, W, H } = page();
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = (j * W + i) * 4;
+    if (px[k] !== 255) continue;      // (letters and the picture block stay)
+    const t = (i / W + j / H) / 2, n = (rnd() - 0.5) * 70;
+    px[k] = 58 + 66 * t + n; px[k + 1] = 107 + 67 * t + n; px[k + 2] = 58 + 32 * t + n;
+  }
+  return { px, W, H };
+}
+test('readPicture on a textured gradient: the layout, not the whole picture', () => {
+  const { px, W, H } = posterPage();
+  const g = L.readPicture(px, W, H);
+  near(g.m[3], 40, 3, 'left margin'); near(g.m[1], 40, 3, 'right margin'); near(g.m[0], 40, 3, 'top margin');
+  assert.strictEqual(g.cols, 3);
+  near(g.colGut, 20, 6, 'gutter');
+  const text = g.blocks.filter(b => b.kind === 'text');
+  assert.strictEqual(text.length, 3, 'one block per column, no grain read as text: ' + text.length);
+  assert.ok(text.every(b => b.lines.length === 6), 'six lines each');
+  assert.ok(g.blocks.some(b => b.kind === 'image'), 'the picture block');
+});
 test('blocksOf: alignment from the line edges, text kept', () => {
   const lines = [{ x: 100, y: 0, w: 200, h: 10, text: 'One' }, { x: 150, y: 14, w: 100, h: 10, text: 'Two' }, { x: 125, y: 28, w: 150, h: 10, text: 'Three' }];
   const [b] = L.blocksOf(lines);

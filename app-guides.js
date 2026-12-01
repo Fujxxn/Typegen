@@ -393,7 +393,7 @@ function applyExtract(l, g, where, o) {
       const [x, y] = map(b.x, b.y), lines = b.lines.length;
       const size = Math.max(0.2, b.lineH * s / 0.85), leading = lines > 1 ? Math.min(3, Math.max(0.8, b.pitch * s / size)) : 1.2;
       const text = b.text || Array.from({ length: lines }, () => 'Text').join('\n');
-      const t = Object.assign(newTextLayer(text, x, y), { size, leading, align: b.align, color: b.color || '#111111', weight: lines >= 3 ? 400 : 600, bw: b.w * sx * 1.15, bh: Math.max(b.h * sy, size * leading), pv: 1, autoName: true });
+      const t = Object.assign(newTextLayer(text, x, y), { size, leading, align: b.align, color: b.color || '#111111', weight: lines >= 3 ? 400 : 600, bw: b.w * sx * 1.15, bh: Math.max(b.h * sy, size * leading * lines), pv: 1, autoName: true });
       if (b.text) { t.name = b.text.split('\n')[0].slice(0, 28); t.autoName = false; }
       insertLayer(t); nT++;
     }

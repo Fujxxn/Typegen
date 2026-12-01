@@ -58,7 +58,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `blend.js` | 67 | [blend.md](blend.md) | TGBlend: the blend modes a canvas does not have (Photoshop's Dissolve, Linear Burn, Darker Color, Linear Dodge, Lighter Color, Vivid, Linea… |
 | `blend-gpu.js` | 98 | [blend-gpu.md](blend-gpu.md) | TGBlendGpu: TGBlend.top (blend.js) worked out by WebGL2, on the part of two canvases that counts. run(src, back, mode, fill, rect, at) -> a… |
 | `layerfx-gpu.js` | 353 | [layerfx-gpu.md](layerfx-gpu.md) | Typegen layer style on the graphics card (TGLayerFxGpu) The same job as TGLayerFx.render (layerfx.js), worked out by WebGL2 fragment shader… |
-| `layout-grid.js` | 225 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
+| `layout-grid.js` | 400 | [layout-grid.md](layout-grid.md) | TGLayout: guide layouts (columns, rows, margins, baseline) and reading a layout grid out of a picture of a design. No DOM, no model: pure m… |
 | `liveshape.js` | 178 | [liveshape.md](liveshape.md) | TGLiveShape: the geometry of live shape layers (design mode). Pure maths, no DOM: the app side is app-shapes.js. Test: node --test _test/li… |
 | `bucket.js` | 121 | [bucket.md](bucket.md) | TGBucket: the Paint bucket's pixel maths, as Photoshop's: which pixels are like the one pressed (within a tolerance, joined to it or anywhe… |
 | `jpegsim.js` | 112 | [jpegsim.md](jpegsim.md) | TGJpeg: a picture made to look saved as a low-quality JPEG, as a real encoder would spoil it (no file is written). degrade(rgba, w, h, { q,… |
@@ -467,7 +467,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### layout-grid.js
 
 - 12–47  layouts  _(36 lines)_
-- 48–225  reading a picture  _(178 lines)_
+- 48–400  reading a picture  _(353 lines)_
 
 ### pixsel.js
 
