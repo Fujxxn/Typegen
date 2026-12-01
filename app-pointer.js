@@ -469,6 +469,7 @@ cv.addEventListener('pointerdown', e => {
   if (designing() && tool === 'board') return;
   if (designing() && tool === 'frame3d') return f3dNewDown(p, e);                   // a 3D frame: drag its box (app-frame3d.js)
   if (designing() && shpDotDown(p, e)) return;                                      // the selected shape's dot (app-shapes.js)
+  if (designing() && tool === 'sbuild') return sbDown(p, e);                       // the Shape builder (app-shapebuild.js)
   if (designing() && VEC_TOOLS[tool]) return vecNewDown(p);                          // a vector shape: drag its box (app-vector.js)
   if (gradDown(p, e)) return;                                                       // the Gradient tool
   if (designing() && tool === 'shapes') { const s = selMedia(); if (!(s && s.kind === 'shape' && cornerAt(p, s) >= 0 && mediaDown(p, e))) shpNewDown(p, e); return; }      // a shape layer: drag its box; the selected one's frame handles resize it

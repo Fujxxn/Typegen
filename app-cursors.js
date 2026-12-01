@@ -49,6 +49,8 @@ const CURSORS = (() => {
     stamp: cross('<path fill="#fff" d="M17.3 18.6c0-1.5-.9-1.8-.9-3a2.1 2.1 0 014.2 0c0 1.2-.9 1.5-.9 3H22v2h-7v-2z"/><path d="M15 22.5h7"/>'),
     heal: cross('<g transform="rotate(-45 18.5 18.5)"><rect x="13.5" y="16.2" width="10" height="4.6" rx="2.3" fill="#fff"/><path d="M16.8 16.2v4.6M20.2 16.2v4.6"/></g>'),
     spot: cross('<circle cx="18.5" cy="18.5" r="3.8" fill="#fff" stroke-dasharray="1.6 1.4"/><circle cx="18.5" cy="18.5" r="1" fill="#111"/>'),
+    sbuild: cross('<path stroke-width="1.8" d="M18.5 14v9M14 18.5h9"/>'),
+    sbuildDel: cross('<path stroke-width="1.8" d="M14 18.5h9"/>'),
     surface: cross('<path fill="#fff" d="M13.5 21.5l2.5-6h7l-2.5 6z"/>'),
   };
 })();

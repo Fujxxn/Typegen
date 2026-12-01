@@ -951,6 +951,49 @@
       const ink = font.design.layers.find(x => x.kind === 'ink'); view.y = -300; ink.strokes.push({ w: 2, pts: [0, 25, 10, 25] }); designCache.delete(ink); ink.userMask = { ...lmNew('reveal'), ops: [{ k: 'a', v: 0, o: 1, p: [0, 22, 5, 22, 5, 28, 0, 28] }] };
       need(is(px(3, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask: ' + [px(3, 25), px(8, 25)]); shiftLayers([ink], 2, 0); need(is(px(5, 25), WHITE) && !is(px(8, 25), WHITE, 60), 'a drawing mask did not move with the ink');
       res.ok = true;
+    } else if (scene === 'shapebuild') {
+      // the Shape builder (app-shapebuild.js): faces lit, clicked out, dragged together, Alt deleted, a box; Pathfinder's operations; curves kept
+      const need = (ok, msg) => { if (!ok) throw new Error('shapebuild: ' + msg); };
+      T.setMode('design'); await wait(150); T.view.user = true;
+      const fresh = () => { font.design = Object.assign(newDesign(), { layers: [newInkLayer('Layer 1')] }); font.design.active = font.design.layers[0].id; designSel = null; MS = new Set(); grpSel = null; hist.length = 0; fut.length = 0; view.x = 300; view.y = 200; view.z = 20; renderLayers(); draw(); };
+      const vec = (v, o = {}) => { const l = { id: layerId('V'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 4, h: 4, color: '#ff0000', vec: TGVec.clean(v), ...o }; font.design.layers.push(l); return l; };
+      const shot = () => { const c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160); g.setTransform(10, 0, 0, 10, 40, 40); T.drawDesignLayers(g, true); return (x, y) => [...g.getImageData(x * 10 + 40, y * 10 + 40, 1, 1).data].slice(0, 3); };
+      const R = [255, 0, 0], G2 = [0, 255, 0], W = [255, 255, 255];
+      const is = (p, x, y, c, why) => { const v = p(x, y); need(c.every((n, i) => Math.abs(v[i] - n) <= 8), why + ' at ' + x + ',' + y + ': ' + v + ' not ' + c); };
+      const at = (type, x, y, o = {}) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: cv.getBoundingClientRect().left + view.x + x * view.z, clientY: cv.getBoundingClientRect().top + view.y + y * view.z, ...o }));
+      const pull = (a, b, o = {}) => { at('pointermove', a[0], a[1], { buttons: 0, ...o }); at('pointerdown', a[0], a[1], o); for (let i = 1; i <= 8; i++) at('pointermove', a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8, o); at('pointerup', b[0], b[1], o); };
+      const click = (x, y, o = {}) => pull([x, y], [x, y], o);
+      const shapes = () => font.design.layers.filter(l => l.kind === 'vec');
+      // two squares, red under green: A-only (1,1), both (3,3), B-only (5,5)
+      const two = () => { fresh(); const a = vec({ t: 'rect', r: 0 }), b = vec({ t: 'rect', r: 0 }, { x: 2, y: 2, color: '#00ff00' }); msSet([a.id, b.id]); T.setTool('sbuild'); draw(); return [a, b]; };
+      two(); need(!$('#sbBar').hidden && $('#sbBar').querySelectorAll('button').length === 6, 'the bar');
+      need(sbNow().A.faces.length === 3, 'three faces: ' + sbNow().A.faces.length);
+      at('pointermove', 3, 3, { buttons: 0 }); need(sbHot >= 0 && sbNow().A.faces[sbHot].in.length === 2, 'the overlap is lit');
+      click(3, 3); await wait(20);
+      need(shapes().length === 3 && hist.length === 1, 'a click takes the overlap out: ' + shapes().length + ' ' + hist.length);
+      { const p = shot(); is(p, 3, 3, G2, 'the overlap, green'); is(p, 1, 1, R, 'A'); is(p, 5, 5, G2, 'B'); }
+      need(shapes()[2].color === '#00ff00' && Math.abs(shapes()[2].w - 2) < 1e-3, 'the new one: ' + JSON.stringify([shapes()[2].color, shapes()[2].w]));
+      undo(); need(shapes().length === 2, 'undo');
+      // a drag from A across the overlap into B: one red shape
+      two(); pull([1, 1], [5, 5]); await wait(20); need(shapes().length === 1, 'a drag joins them: ' + shapes().length);
+      { const p = shot(); is(p, 5, 5, R, 'joined, in the look where it started'); is(p, 5, 1, W, 'joined: outside'); }
+      need(shapes()[0].vec.subs[0].pts.length === 8, 'joined: eight corners: ' + shapes()[0].vec.subs[0].pts.length);
+      // Alt: deleted
+      two(); click(3, 3, { altKey: true }); await wait(20); { const p = shot(); is(p, 3, 3, W, 'Alt deletes the overlap'); is(p, 1, 1, R, 'Alt: A stays'); is(p, 5, 5, G2, 'Alt: B stays'); } need(shapes().length === 2, 'Alt: two left');
+      // Shift: a box over all three
+      two(); pull([0.5, 0.5], [5.5, 5.5], { shiftKey: true }); await wait(20); need(shapes().length === 1, 'a box joins all: ' + shapes().length);
+      // Pathfinder
+      for (const [op, a, both, b, n] of [['unite', G2, G2, G2, 1], ['front', R, W, W, 1], ['back', W, W, G2, 1], ['intersect', W, G2, W, 1], ['exclude', G2, W, G2, 1], ['divide', R, G2, G2, 3]]) {
+        two(); $(`#sbBar [data-op="${op}"]`).click(); await wait(20);
+        const p = shot(); is(p, 1, 1, a, op + ': A'); is(p, 3, 3, both, op + ': both'); is(p, 5, 5, b, op + ': B');
+        need(shapes().length === n && hist.length === 1, op + ': ' + shapes().length + ' shapes, ' + hist.length + ' steps');
+      }
+      // curves stay curves; a line cuts
+      fresh(); { const a = vec({ t: 'ellipse' }), b = vec({ t: 'ellipse' }, { x: 2, color: '#00ff00' }); msSet([a.id, b.id]); T.setTool('sbuild'); click(3, 2); await wait(20); const n = shapes()[2]; need(n && n.vec.subs[0].pts.length <= 4, 'the lens is arcs: ' + (n && n.vec.subs[0].pts.length)); }
+      fresh(); { const a = vec({ t: 'rect', r: 0 }), l = vec({ t: 'line' }, { x: -1, y: 2, w: 6, h: 0.001, stroke: strokeClean({ w: 0.1 }) }); msSet([a.id, l.id]); T.setTool('sbuild'); need(sbNow().A.faces.length === 2, 'a line cuts: ' + sbNow().A.faces.length); click(2, 1, { altKey: true }); await wait(20); const p = shot(); is(p, 2, 1, W, 'the top half deleted'); is(p, 2, 3, R, 'the bottom half stays'); }
+      // Shift U reaches it
+      T.setTool('vline'); dispatchEvent(new KeyboardEvent('keydown', { key: 'U', shiftKey: true, bubbles: true })); dispatchEvent(new KeyboardEvent('keydown', { key: 'U', shiftKey: true, bubbles: true })); need(tool === 'sbuild', 'Shift U: ' + tool);
+      T.setTool('move'); draw(); await wait(30);
     } else if (scene === 'vector') {
       // vector shapes (app-vector.js): the tools, corner dots, points edited with Edit points and the Pen, fill, stroke, gradient and
       // pattern paints in every style, operations of parts, turned and warped, styles and masks, the Gradient tool, fill layers, convert,

@@ -67,6 +67,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `adjust-gpu.js` | 70 | [adjust-gpu.md](adjust-gpu.md) | TGAdjustGpu: an adjustment (adjust.js) worked out by WebGL2, on a whole canvas at once. Reads the same tables the processor does. run(canva… |
 | `app-modes.js` | 79 | [app-modes.md](app-modes.md) | ---------------- the mode registry ---------------- |
 | `vecshape.js` | 153 | [vecshape.md](vecshape.md) | TGVec: vector shapes: rectangles with real corner radii, ellipses, lines and free paths, in a box { x, y, w, h }. v = { t: 'rect', r: [tl, … |
+| `shapebuild.js` | 249 | [shapebuild.md](shapebuild.md) | TGShapeBuild: the maths of the Shape Builder (Illustrator's Shift M tool): overlapping shapes cut one another into faces, and any set of fa… |
 | `paint.js` | 143 | [paint.md](paint.md) | TGPaint: what fills a shape besides one colour. A paint is { kind: 'none' } { kind: 'gradient', style: linear \| radial \| angle \| reflected … |
 | `psd.js` | 865 | [psd.md](psd.md) | TGPsd: reads Photoshop files (.psd, .psb), written from Adobe's published file format document and the files themselves. A file is read by … |
 | `psd-map.js` | 217 | [psd-map.md](psd-map.md) | TGPsdMap: an open Photoshop file (psd.js) as Typegen layers: what goes where, with no pixels and no DOM. plan(doc, { z, ox, oy, id, place }… |
@@ -81,8 +82,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1076 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-cursors.js` | 145 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
-| `app-pointer.js` | 766 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-cursors.js` | 147 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
+| `app-pointer.js` | 767 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 842 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 254 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1170 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -169,6 +170,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-vector.js` | 652 | [app-vector.md](app-vector.md) | Typegen app: vector shapes, fills and strokes, fill layers and the Gradient tool (design mode). A vector shape is a box layer (kind 'vec'):… |
 | `app-alphalock.js` | 178 | [app-alphalock.md](app-alphalock.md) | Typegen app: Lock transparent pixels (Photoshop's alpha lock, `l.lockAlpha`, saved) and Photoshop's Alt + click between two rows of Layers … |
 | `app-gradtool.js` | 360 | [app-gradtool.md](app-gradtool.md) | Typegen app: the Gradient tool's settings, set before dragging, as Photoshop's (design mode). - The options bar (#gradToolBar, while the to… |
+| `app-shapebuild.js` | 225 | [app-shapebuild.md](app-shapebuild.md) | Typegen app: the Shape Builder tool (Illustrator's Shift M), design mode, in the Shape layer button's list (Shift U steps to it). It works … |
 | `app-smart.js` | 652 | [app-smart.md](app-smart.md) | Typegen app: smart objects (design mode). A layer (kind 'smart', a box layer) that shows a whole design of its own; its copies share it, an… |
 | `app-modeldl.js` | 70 | [app-modeldl.md](app-modeldl.md) | Typegen: the model card. What is happening to a picture model (vision.js, TGVision.jobs) is shown at the foot of the canvas, in every mode:… |
 | `app-boot.js` | 35 | [app-boot.md](app-boot.md) | Typegen app: boot. Restores the saved font, lays out the panels and draws. Loaded last, so every app file is loaded before it runs. Shares … |
@@ -566,12 +568,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-cursors.js
 
-- 11–65  the pictures  _(55 lines)_
-- 66–145  which one  _(80 lines)_
+- 11–67  the pictures  _(57 lines)_
+- 68–147  which one  _(80 lines)_
 
 ### app-pointer.js
 
-- 6–766  pointer tools  _(761 lines)_
+- 6–767  pointer tools  _(762 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
@@ -580,8 +582,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 197–231  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 232–340  finishing a stroke: smooth, thin out, split at corners  _(109 lines)_
   - 341–444  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 445–605  canvas pointer down: what a press starts, per tool  _(161 lines)_
-  - 606–766  canvas pointer move: dragging, per tool  _(161 lines)_
+  - 445–606  canvas pointer down: what a press starts, per tool  _(162 lines)_
+  - 607–767  canvas pointer move: dragging, per tool  _(161 lines)_
 
 ### app-finish.js
 
@@ -1298,6 +1300,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 74–142  what a drag does  _(69 lines)_
 - 143–192  the options bar  _(50 lines)_
 - 193–360  the Gradient Editor  _(168 lines)_
+
+### app-shapebuild.js
+
+- 13–43  what it works on  _(31 lines)_
+- 44–139  results  _(96 lines)_
+  - 111–139  Pathfinder: on all of them at once  _(29 lines)_
+- 140–210  the tool on the canvas  _(71 lines)_
+- 211–225  the options bar  _(15 lines)_
 
 ### app-smart.js
 

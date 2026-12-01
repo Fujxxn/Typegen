@@ -647,6 +647,6 @@ function vecProps(l) {
 window.addEventListener('keydown', e => {
   if (!designing() || e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || e.repeat || F3D || LM || RT || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"], dialog'))) return;
   const k = e.key.toLowerCase();
-  if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes']; e.preventDefault(); e.stopImmediatePropagation(); setTool(list[(list.indexOf(tool) + 1) % 4]); }
+  if (k === 'u') { const list = ['vrect', 'vellipse', 'vline', 'shapes', 'sbuild']; e.preventDefault(); e.stopImmediatePropagation(); setTool(list[(list.indexOf(tool) + 1) % list.length]); }
   if (k === 'g') { e.preventDefault(); e.stopImmediatePropagation(); setTool(tool === 'gradient' ? 'bucket' : 'gradient'); }
 }, true);
