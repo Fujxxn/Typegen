@@ -2075,7 +2075,7 @@ body.lbl-icons .grain-panel .ly-prow { grid-template-columns: 20px minmax(0, 1fr
 /* clipping masks (lyClipMarks, app-layers.js): a bracket in the indent of the clipped rows, a hook from each thumbnail into a
    line that runs down to an arrow on the base's thumbnail; the base's name underlined; the set tinted while one of it is in
    hand, lit while the pointer is on one of its rows */
-.ly-cm { flex: none; align-self: stretch; width: 18px; margin: -3px -4px -3px -2px; position: relative; color: var(--accent); cursor: help; }
+.ly-cm { flex: none; align-self: stretch; width: 18px; margin: -3px -4px -3px -2px; position: relative; color: var(--cc, var(--accent)); cursor: help; }
 .ly-cm::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: currentColor; }      /* the line down to the base */
 .ly-cm.top::before { top: calc(50% - 1px); }
 .ly-cm.end::before { bottom: 6px; }
@@ -2083,10 +2083,16 @@ body.lbl-icons .grain-panel .ly-prow { grid-template-columns: 20px minmax(0, 1fr
 .ly-cm.top::after { border-top-left-radius: 2px; }
 .ly-cm.end > i { position: absolute; left: 2px; bottom: 0; border: 5px solid transparent; border-top: 6px solid currentColor; border-bottom: 0; }      /* the arrow into the base */
 .ly-row.off .ly-cm { opacity: 0.45; }
-.ly-row.clip-base > .ly-name, .ly-grp.clip-base > .ly-name { text-decoration: underline 1.5px var(--accent); text-underline-offset: 3px; }
-.ly-row.clip-base > .ly-thumb:first-of-type { box-shadow: 0 -2px 0 var(--accent); }      /* where the arrow lands */
-.ly-row.clip-set:not(.on), .ly-grp.clip-set:not(.on) { background: rgba(13, 153, 255, 0.1); }
-.ly-row.clip-hover:not(.on), .ly-grp.clip-hover:not(.on) { background: rgba(13, 153, 255, 0.16); }
+/* the box round a set, in its colour (--cc, lyClipMarks): sides on every row, the top on the topmost clipped row, the foot on the base */
+#layerList .ly-row[data-clipset], #layerList .ly-grp[data-clipset] { border: 0 solid var(--cc); border-left-width: 1.5px; border-right-width: 1.5px; border-radius: 0; }
+#layerList .ly-row.clip-top { border-top-width: 1.5px; border-radius: 7px 7px 0 0; margin-top: 3px; }
+#layerList .ly-row.clip-base, #layerList .ly-grp.clip-base { border-bottom-width: 1.5px; border-radius: 0 0 7px 7px; margin-bottom: 3px;
+  background: radial-gradient(120% 160% at 0% 50%, color-mix(in srgb, var(--cc) 42%, transparent), transparent 70%), linear-gradient(90deg, color-mix(in srgb, var(--cc) 22%, transparent), color-mix(in srgb, var(--cc) 4%, transparent)); }      /* the base: an ambient glow of the colour */
+.ly-row.clip-base > .ly-name, .ly-grp.clip-base > .ly-name { text-decoration: underline 1.5px var(--cc, var(--accent)); text-underline-offset: 3px; }
+.ly-row.clip-base > .ly-thumb:first-of-type { box-shadow: 0 -2px 0 var(--cc, var(--accent)); }      /* where the arrow lands */
+#layerList .ly-row.clip:not(.on) { background: color-mix(in srgb, var(--cc) 7%, transparent); }
+#layerList .ly-row.clip.clip-set:not(.on), #layerList .ly-row.clip.clip-hover:not(.on) { background: color-mix(in srgb, var(--cc) 16%, transparent); }
+#layerList .ly-row.clip-base.clip-hover:not(.on), #layerList .ly-grp.clip-base.clip-hover:not(.on) { filter: brightness(1.25); }
 /* rows a menu command is about to change (Merge…, Clip): lit while the command is pointed at (menuPreview, app-cues.js) */
 .ly-row.pre-hit, .ly-grp.pre-hit { background: rgba(13, 153, 255, 0.3) !important; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .ly-thumb.ly-mask { width: 24px; background: #000; cursor: pointer; outline: 1px solid rgba(255, 255, 255, 0.18); outline-offset: -1px; }

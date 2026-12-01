@@ -146,12 +146,17 @@ function clipBases() {
 const clipKey = b => (b.items ? 'g' + b.g.id : b.id);
 // the visible layers clipped to layer l, bottom first
 const clipsOf = l => { const out = []; for (const [id, b] of clipBases()) if (b === l) { const x = layerById(id); if (x && x.visible) out.push(x); } return out; };
+// each clipping set's colour, picked by its base's id so it stays the same from one look to the next: its box, bracket and the
+// base's glow
+const CLIP_COLORS = ['#0d99ff', '#a259ff', '#ff7262', '#14ae5c', '#ffb020', '#1bc4c4', '#f24ea0', '#8f9cff'];
+const clipHue = key => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % CLIP_COLORS.length; };
+// each set sits in a box of its colour (the clipped rows, then the base at its foot, lit by a glow of the colour), and inside it
 // Photoshop's marks, drawn as a bracket: each clipped row is set in, a hook runs from its thumbnail into a line that goes down
 // the clipped rows and ends in an arrow on the base's thumbnail; the base's name is underlined. The whole set is tinted while
 // one of it is the current layer, and lit while the pointer is on one of its rows (lyClipHover). Tooltips say it in words
 function lyClipMarks(rows, cur) {
-  const of = clipBases(), ls = font.design.layers, count = new Map();
-
+  const of = clipBases(), ls = font.design.layers, count = new Map(), hue = new Map();
+  let lastHue = -1;
   lyList.dataset.cliphover = '';      // (rows rebuilt: the next pointer move lights them again)
   for (const b of of.values()) count.set(clipKey(b), (count.get(clipKey(b)) || 0) + 1);
   const g = typeof currentGroup === 'function' && currentGroup();
@@ -164,17 +169,21 @@ function lyClipMarks(rows, cur) {
     row.classList.toggle('clip-base', n > 0);
     row.classList.toggle('clip-set', !!curKey && set === curKey);
     if (set) row.dataset.clipset = set; else delete row.dataset.clipset;
+    if (set && !hue.has(set)) { let h = clipHue(set); if (h === lastHue) h = (h + 1) % CLIP_COLORS.length; hue.set(set, lastHue = h); }      // (two sets one above the other never share a colour)
+    if (set) row.style.setProperty('--cc', CLIP_COLORS[hue.get(set)]); else row.style.removeProperty('--cc');
     const name = row.querySelector(':scope > .ly-name'), baseName = base && (base.items ? base.g.name : base.name);
     if (name) {
       if (name.dataset.t === undefined) name.dataset.t = name.title;
       name.title = n ? `Clipping base: the ${n} layer${n > 1 ? 's' : ''} above with the arrow show${n > 1 ? '' : 's'} only inside it · ${name.dataset.t}` : base ? `Clipped to “${baseName}”: shows only inside it (Ctrl Alt G releases) · ${name.dataset.t}` : name.dataset.t;
     }
     let cm = row.querySelector(':scope > .ly-cm');
+    row.classList.remove('clip-top');
     if (!base) { if (cm) cm.remove(); continue; }
     if (!cm) { cm = mk('span', { className: 'ly-cm', innerHTML: '<i></i>' }); (row.querySelector(':scope > .ly-thumb') || name)?.before(cm); }
     const i = ls.findIndex(x => x.id === id), below = ls[i - 1], above = ls[i + 1];
     cm.classList.toggle('end', !(below && of.get(below.id) === base));
     cm.classList.toggle('top', !(above && of.get(above.id) === base));
+    row.classList.toggle('clip-top', cm.classList.contains('top'));      // (the box round the set starts here)
     cm.title = `Clipped to “${baseName}”: shows only inside it`;
   }
 }
