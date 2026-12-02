@@ -6118,6 +6118,53 @@
       st().splice(0, 1); st().push(TGLayerFx.make('dropShadow'), { type: 'random3d', on: true, v: TGDeform3D.clean('random3d', { tilt: 30 }) }); await paint();
       txt = await popText(2); need(/Needs a Volume above/.test(txt), 'Randomize after a Drop Shadow: ' + txt.slice(0, 120));
       res.ok = true;
+    } else if (scene === 'brushshape') {
+      // a layer's outline saved as a brush shape (app-brushshape.js), a brush made from it drawing it along each stroke
+      // (Shape along stroke, artbrush.js); the brush keeps its own copy; saved with the project; each stroke one piece
+      const need = (ok, msg) => { if (!ok) throw new Error('brushshape: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'bs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        { id: 'K', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#d04020', cells: [], strokes: [], paths: [] },
+        { id: 'S', kind: 'shape', name: 'Blade', visible: true, locked: false, opacity: 1, shape: { n: 3 }, color: '#2050d0', x: -20, y: -20, w: 9, h: 3 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      // right-click the shape layer: Save as brush shape
+      T.selectLayer('S'); await wait(20);
+      layerMenu(100, 100); await wait(20);
+      const row = [...document.querySelectorAll('#pop [role=menuitem], #pop button')].find(b => b.textContent.trim().startsWith('Save as brush shape'));
+      need(row, 'the layer menu has no Save as brush shape');
+      let h = T.hist.length; row.click(); await wait(40);
+      need(T.font.brushShapes && T.font.brushShapes.length === 1 && T.font.brushShapes[0].rings.length >= 1 && T.font.brushShapes[0].rings[0].length >= 3, 'no brush shape saved: ' + JSON.stringify(T.font.brushShapes).slice(0, 120));
+      need(T.hist.length === h + 1, 'saving made ' + (T.hist.length - h) + ' undo steps');
+      // Make a brush from it: a new brush, selected
+      const n0 = T.font.brushes.length; h = T.hist.length;
+      const b = bsMakeBrush(T.font.brushShapes[0]); await wait(20);
+      need(b && T.font.brushes.length === n0 + 1 && T.ui.nib === 'brush:' + b.id, 'no brush made and selected');
+      need(T.hist.length === h + 1, 'making the brush made ' + (T.hist.length - h) + ' undo steps');
+      // a stroke drawn with it: its ink as long as the stroke
+      T.selectLayer('K'); T.setTool('brush'); await wait(20);
+      const r = cv.getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y]) => cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 11, pointerType: 'mouse', bubbles: true }));
+      const draw1 = async (y) => { const a = S(-10, y); ev('pointerdown', a); for (let i = 1; i <= 10; i++) ev('pointermove', S(-10 + i * 2, y)); ev('pointerup', S(10, y)); await wait(80); };
+      await draw1(0);
+      const K = () => T.design.layers.find(x => x.id === 'K');
+      need(K().strokes.length === 1 && K().strokes[0].brush === b.id, 'the stroke was not drawn with the new brush');
+      designCache.delete(K()); const bb = inkBounds(K());
+      need(bb && Math.abs((bb[2] - bb[0]) - 20) < 2, 'the ink is ' + (bb && (bb[2] - bb[0]).toFixed(2)) + ' long, the stroke 20');
+      const ink0 = toD(layerPath(K()).cs);
+      // the library entry gone: the brush keeps its own copy
+      T.font.brushShapes.length = 0; designCache.delete(K());
+      need(toD(layerPath(K()).cs) === ink0, 'deleting the brush shape changed the brush');
+      // saved and opened again: the shape library and the brush's outline
+      bsSave(T.design.layers.find(x => x.id === 'S'));
+      await T.openProject(T.serialize()); await wait(100);
+      const b2 = T.font.brushes.find(x => x.id === b.id), node = b2 && b2.nodes.find(n => n.type === 'shapeAlong');
+      need(T.font.brushShapes.length === 1 && node && Array.isArray(node.params.shape) && node.params.shape[0].length >= 3, 'not kept through save and open');
+      designCache.delete(K()); need(toD(layerPath(K()).cs) === ink0, 'the stroke draws differently after opening the project');
+      // Volume By stroke: one piece per stroke
+      T.selectLayer('K'); T.ui.nib = 'brush:' + b.id; T.setTool('brush'); await wait(20);
+      await draw1(8);
+      K().fx = { element: [], layer: [], stack: [stkNew('volume', K())] }; fxRev++; T.refresh(); await wait(80);
+      need(pcLastOf('K') && pcLastOf('K').pieces.length === 2, 'Volume By stroke: ' + (pcLastOf('K') && pcLastOf('K').pieces.length) + ' pieces');
+      res.ok = true;
     } else if (scene === 'volume-old') {
       // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was
       const need = (ok, msg) => { if (!ok) throw new Error('volume-old: ' + msg); };

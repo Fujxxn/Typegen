@@ -397,6 +397,7 @@ function layerMenu(x, y) {
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
     { label: 'Copy as SVG', run: () => copySVG(l) },
     rasterRow(),                        // (app-raster.js)
+    ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => openFx({ kind: 'layer', layer: l }, 'depth') },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
     pmPicItem(l),      // (app-frame3d-match.js)

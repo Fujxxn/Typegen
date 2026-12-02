@@ -317,7 +317,17 @@ function nodeEl(node) {
   const body = make('div', 'gn-body');
   const params = d.unknown ? {} : BR.paramsOf(node);
   for (const key in d.params) {
-    if (d.params[key].hidden) continue;      // (a saved outline: set by Save as brush shape, not here)
+    if (d.params[key].hidden) {      // (a saved outline: picked from the brush shapes, app-brushshape.js)
+      const lib = typeof font !== 'undefined' && font.brushShapes ? font.brushShapes : [];
+      if (d.params[key].kind === 'shape' && lib.length) {
+        const row = make('label', 'gn-row'), sel = document.createElement('select');
+        row.append(make('span', '', 'shape'));
+        sel.append(new Option('Pick a brush shape…', ''), ...lib.map((e, i) => new Option(e.name, String(i))));
+        sel.onchange = () => { const e = lib[+sel.value]; if (!e) return; api.checkpoint(); node.params = { ...params, ...node.params, [key]: e.rings.map(r => r.map(p => p.slice())) }; sum.textContent = summary(node); api.changed(); preview(); };
+        row.append(sel); body.append(row);
+      }
+      continue;
+    }
     const spec = d.params[key], row = make('label', 'gn-row');
     row.append(make('span', '', key));
     const set = v => {

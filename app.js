@@ -114,6 +114,7 @@ function serialize(embed) {
   if (font.scene3d) o.scene3d = typeof vxSaved === 'function' ? vxSaved(font.scene3d) : font.scene3d;      // (the 3D mode's own scene: app-mode3d.js; a chrome vortex as its settings)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
+  if (font.brushShapes && font.brushShapes.length) o.brushShapes = font.brushShapes;      // (saved outlines for Shape along stroke: app-brushshape.js)
   o.design = designOut(font.design);
   if (embed) { const m = mediaEmbed(font.design); if (m) o.media = m; }      // a project file carries its pictures and videos
   for (const cp in font.glyphs) {
@@ -568,7 +569,8 @@ function deserialize(str) {
   f.scene3d = f3dClean(o.scene3d || M3D_EMPTY());      // the 3D mode's scene (app-mode3d.js); a project without one starts with Blender's cube
   if (o.design) f.design = cleanDesign(o.design);
   if (Array.isArray(o.fx)) { const tf = TGLayerFx.clean(o.fx); if (tf.length) f.fx = tf; }
-  if (o.volume) { const vo = volCleanFont(o.volume); if (vo) f.volume = vo; }      // the typeface's own styles (every glyph, wherever it is drawn)
+  if (o.volume) { const vo = volCleanFont(o.volume); if (vo) f.volume = vo; }
+  f.brushShapes = bsClean(o.brushShapes);      // (app-brushshape.js)      // the typeface's own styles (every glyph, wherever it is drawn)
   if (o.media && typeof o.media === 'object') f._media = o.media;       // embedded files: stored by openProject (mediaImport)
   try { f.piece = LT.sanitizePiece(o.piece, cleanStrokes, cleanPaths); } catch (e) { f.piece = LT.newPiece(); }
   if (o.piece && typeof o.piece === 'object') {      // the word's Growth, and the material fields lettering.js does not know (gel glow, stipple, baked detail)
