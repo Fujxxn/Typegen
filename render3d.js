@@ -597,7 +597,7 @@ void main() {      // a 9-tap tent upsample added onto the level above
 const TONE_FS = `#version 300 es
 precision highp float;
 in vec2 vP;
-uniform sampler2D uLit, uDepth, uCurve, uBloom; uniform mat3 uIn, uOut; uniform float uSat, uExp, uLo, uSpan, uBloomOn, uBloomK;
+uniform sampler2D uLit, uDepth, uCurve, uBloom; uniform highp usampler2D uIdT; uniform uint uOnly; uniform mat3 uIn, uOut; uniform float uSat, uExp, uLo, uSpan, uBloomOn, uBloomK;
 out vec4 o;
 float encS(float v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055; }
 vec3 agx(vec3 c) {
@@ -609,6 +609,7 @@ vec3 agx(vec3 c) {
   return vec3(encS(s.r), encS(s.g), encS(s.b));
 }
 void main() {
+  if (uOnly > 0u && texelFetch(uIdT, ivec2(gl_FragCoord.xy), 0).x != uOnly) discard;      // (one object's pixels only: app-volrender.js cuts each layer out)
   vec4 c = texture(uLit, vP);
   gl_FragDepth = texture(uDepth, vP).r;
   vec3 rad = c.rgb + (uBloomOn > 0.5 ? texture(uBloom, vP).rgb * uBloomK : vec3(0.0));
@@ -869,13 +870,24 @@ function frame(kit, scene, cam, w, h, opts = {}) {
     final = r.final; ids = r.ids; lastSettle = { key: null, n: 1, samples: N, done: N <= 1 && !opts.moving };
   }
   present(kit, scene, cam, w, h, final, rs, prevFb);
+  lastFrame = { kit, scene, cam, w, h, final, rs, ids };
   return ids;
 }
+// the last frame's picture again onto the bound framebuffer, one object's pixels only (its id from the frame's ids); the
+// bloom already worked out is used again
+let lastFrame = null;
+function presentOnly(objectId) {
+  const f = lastFrame;
+  if (!f || !f.ids.has(objectId)) return false;
+  const gl = f.kit.gl;
+  present(f.kit, f.scene, f.cam, f.w, f.h, f.final, f.rs, gl.getParameter(gl.FRAMEBUFFER_BINDING), f.ids.get(objectId), true);
+  return true;
+}
 // bloom (from the HDR picture) and AgX onto the framebuffer that was bound, with the G-buffer's depth
-function present(kit, scene, cam, w, h, final, rs, prevFb) {
+function present(kit, scene, cam, w, h, final, rs, prevFb, only = 0, again = false) {
   const gl = kit.gl, c = tables(gl), T = targets(gl, w, h), px = [1 / w, 1 / h];
   // 7. bloom: the bright part halved down the chain, then added back up
-  if (rs.bloom.on) {
+  if (rs.bloom.on && !again) {
     const bp = screenProg(gl, 'bright', BRIGHT_FS), dn = screenProg(gl, 'down', DOWN_FS), up = screenProg(gl, 'up', UP_FS), B = T.bloom;
     gl.useProgram(bp.p); gl.bindFramebuffer(gl.FRAMEBUFFER, B[0].fb); gl.viewport(0, 0, B[0].w, B[0].h);
     tx(gl, bp, 'uSrc', 1, final); gl.uniform1f(bp.u.uThr, rs.bloom.threshold); gl.uniform1f(bp.u.uKnee, rs.bloom.knee); gl.uniform2fv(bp.u.uPx, px); fullDraw(gl);
@@ -897,6 +909,7 @@ function present(kit, scene, cam, w, h, final, rs, prevFb) {
   gl.uniformMatrix3fv(ou.uIn, false, mat3of(AGX_IN)); gl.uniformMatrix3fv(ou.uOut, false, mat3of(AGX_OUT));
   gl.uniform1f(ou.uSat, AGX.sat[rs.look] ?? 1); gl.uniform1f(ou.uExp, Math.pow(2, rs.exposure)); gl.uniform1f(ou.uLo, AGX_LO); gl.uniform1f(ou.uSpan, AGX_SPAN);
   gl.uniform1f(ou.uBloomOn, rs.bloom.on ? 1 : 0); gl.uniform1f(ou.uBloomK, rs.bloom.intensity * 4);
+  tx(gl, op, 'uIdT', 5, T.id); gl.uniform1ui(ou.uOnly, only);
   fullDraw(gl);
   gl.depthFunc(gl.LEQUAL);
   for (let i = 1; i <= 8; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
@@ -905,6 +918,6 @@ function present(kit, scene, cam, w, h, final, rs, prevFb) {
 }
 
 const TGRender = { WORLDS, PRESET_NAMES, LOOKS, cleanWorld, cleanPanel, panelFrame, spectrum, worldAt, agx, AGX, AGX_IN, AGX_OUT, AGX_LO, AGX_SPAN, brdfLut, cleanRender, hexLin, linHex,
-  available, envFor, envDebug, program, fullDraw, frame, inv4, settle: () => lastSettle, accDrop, halton, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
+  available, envFor, envDebug, program, fullDraw, frame, inv4, settle: () => lastSettle, accDrop, halton, presentOnly, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
 if (typeof module !== 'undefined') module.exports = TGRender; else window.TGRender = TGRender;
 })();

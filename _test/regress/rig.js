@@ -5980,6 +5980,58 @@
       tog.click(); need(!('render' in v) && !('surface' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
       need(T.serialize() === s1, 'on and off again left the project changed');
       holder.remove(); res.ok = true;
+    } else if (scene === 'volrender' || scene === 'volrender-undo' || scene === 'volrender-type') {
+      // Rendered Volumes share one scene (app-volrender.js): a letter reflects the letter beside it, as in Blender
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      const vol = { type: 'volume', on: true, v: TGVolume.clean({ depth: 50, bevel: 6, round: 3, tilt: 0, turn: -35, persp: 20, render: 'rendered', surface: 'chrome' }) };
+      const txt = (id, text, x) => ({ id, kind: 'text', name: text, visible: true, locked: false, opacity: 1, text, color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x, y: 0, fx: { element: [], layer: [], stack: [JSON.parse(JSON.stringify(vol))] } });
+      const proj = { app: 'typegen', version: 1, name: 'volrender', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'A', bg: '#ffffff', world: TGRender.WORLDS.dark, layers: [txt('A', 'I', 0), txt('B', 'I', 3.2)] } };
+      const settle = async () => { for (let i = 0; i < 400; i++) { T.refresh(); await wait(30); const st = rvState(); if (st.done && st.n > 0 && !st.want) return st; } return rvState(); };
+      // A's right bevel: a strip three pixels inside its right edge, row by row
+      const strip = () => {
+        const o = rvCutOf('A'); need(o && o.canvas, 'no Rendered pixels for A');
+        const c = o.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, m = [0, 0, 0]; let n = 0;
+        for (let y = Math.round(c.height * 0.2); y < c.height * 0.8; y++) { let r = -1; for (let x = c.width - 1; x >= 0; x--) if (d[(y * c.width + x) * 4 + 3] > 200) { r = x; break; } if (r < 4) continue; const i = (y * c.width + r - 3) * 4; for (let k = 0; k < 3; k++) m[k] += d[i + k]; n++; }
+        need(n > 5, 'A has no right edge to measure'); return m.map(v => v / n);
+      };
+      const diff = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+      if (scene !== 'volrender-type') {
+        await T.openProject(JSON.stringify(proj)); await wait(100);
+        let st = await settle(); need(st.done, 'the shared scene did not settle: ' + JSON.stringify(st));
+        need(st.objects === 2, 'the shared scene holds ' + st.objects + ' objects');
+        const withB = strip();
+        const B = T.font.design.layers.find(l => l.id === 'B');
+        if (scene === 'volrender') {
+          B.visible = false; st = await settle();
+          const without = strip();
+          need(diff(withB, without) > 8, 'A does not reflect B: ' + withB.map(Math.round) + ' vs ' + without.map(Math.round));
+          need(st.objects === 1, 'a hidden layer is still in the scene');
+          res.d = +diff(withB, without).toFixed(1);
+        } else {
+          B.visible = false; await settle(); const never = strip(); B.visible = true; await settle();
+          const h0 = T.hist.length; T.checkpoint(); T.font.design.layers.splice(T.font.design.layers.indexOf(B), 1); T.refresh();
+          await settle(); const gone = strip();
+          need(diff(gone, never) <= 2, 'after deleting B, A still shows it: ' + gone.map(Math.round) + ' vs ' + never.map(Math.round));
+          T.undo(); await settle(); const back = strip();
+          need(diff(back, withB) <= 2, 'after undo A does not reflect B again: ' + back.map(Math.round) + ' vs ' + withB.map(Math.round));
+          res.ok = true; void h0;
+        }
+      } else {
+        // the typeface's Volume (volPass with FX_TYPEFACE, as typefaceFxPaint runs it): drawn alone, 4 samples
+        await T.openProject(JSON.stringify({ ...proj, design: { active: 'A', bg: '#ffffff', layers: [txt('A', 'I', 0)] } })); await wait(100);
+        const W = 60, H = 80, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d'); g.fillStyle = '#cccccc'; g.fillRect(15, 10, 30, 60);
+        const data = g.getImageData(0, 0, W, H).data;
+        const pic = r => { const d = r.canvas.getContext('2d').getImageData(0, 0, r.canvas.width, r.canvas.height).data; let x = 2166136261; for (let i = 0; i < d.length; i++) x = Math.imul(x ^ d[i], 16777619); return x >>> 0; };
+        const plain = volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean({ depth: 40, turn: -30 }) }, 1, FX_TYPEFACE);
+        const ren = volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean({ depth: 40, turn: -30, render: 'rendered', surface: 'chrome' }) }, 1, FX_TYPEFACE);
+        need(plain && ren && ren.canvas, 'no picture from the typeface Volume');
+        need(pic(plain) !== pic(ren), 'the typeface Volume looks the same Rendered');
+        need(rvAloneSamples() === 4, 'type drawn alone settles at ' + rvAloneSamples() + ' samples, not 4');
+        need(Math.abs(ren.ox - plain.ox) < 6 && Math.abs(ren.oy - plain.oy) < 6, 'the Rendered solid is not where the plain one is: ' + [ren.ox, ren.oy, plain.ox, plain.oy].map(Math.round));
+        res.ok = true;
+      }
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth

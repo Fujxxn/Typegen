@@ -54,10 +54,11 @@ function volMesh(data, w, h, v, size, sig = stkSig(data)) {
 // (the typeface's: 100 % is its em at this zoom; VOL_UNIT: device px per unit when the run is drawn without a scale, as
 // Lettering's PNG draws the word's own picture)
 let VOL_UNIT = 1;
-function volPass(data, w, h, s, k, l) {
+function volPass(data, w, h, s, k, l, forExport = false) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
   const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data), m = volMesh(data, w, h, v, size, sig);
   if (!m) return null;
+  if (v.render === 'rendered' && typeof rvPixels === 'function') { const rv = rvPixels(l, s, m, data, w, h, k, v, size, forExport); if (rv) return rv; }      // (Rendered: the shared scene, app-volrender.js)
   // (a Material as the next modifier shades the solid's real surface: its normals are drawn too and handed on as geo)
   const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], at = st.indexOf(s), next = at >= 0 ? st.slice(at + 1).find(x => x && x.on !== false) : null;
   const r = TGVolume.render(m, data, w, h, v, 8192, size, !!next && next.type === 'material', sig);      // (the front picture kept on the card by its content)
@@ -108,7 +109,17 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
   const surf = rendered ? mk('div', { className: 'ly-tools vol-surf' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'ly-chip' + (v.surface === k ? ' on' : ''), textContent: m.name, title: 'Surface: ' + m.name, onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))) : null;
   const looks = mk('div', { className: 'ly-tools vol-looks' });
   for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'ly-chip', textContent: name, title: 'Look: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
-  return [pRow('fx', 'Rendered', rtog), ...(surf ? [surf] : []), looks,
+  // the design's world and render settings, shared by every Rendered Volume (font.design.world / .render): folded under the surfaces
+  let worldBox = null;
+  if (rendered && typeof r3WorldRows === 'function' && typeof rvWorldEdit === 'function') {
+    worldBox = mk('details', { className: 'vol-world' }, mk('summary', { textContent: 'World and render', title: 'What every Rendered Volume reflects and is lit by, and how the picture is made' }));
+    worldBox.addEventListener('toggle', () => {
+      if (!worldBox.open || worldBox.childElementCount > 1) return;
+      const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
+      worldBox.append(...r3WorldRows(rvWorldEdit, touch, redo), ...r3RenderRows(rend, touch, redo));
+    });
+  }
+  return [pRow('fx', 'Rendered', rtog), ...(surf ? [surf] : []), ...(worldBox ? [worldBox] : []), looks,
     sl('size', 'Depth: how deep the shape goes, in % of its larger side', 'depth', 0, 200, '%'),
     sl('width', 'Bevel: the rounded edge, in % of its larger side', 'bevel', 0, 30, '%'),
     sl('leading', 'Bevel steps: how round the edge is (0: a flat chamfer)', 'round', 0, 8, ''),

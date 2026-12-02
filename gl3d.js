@@ -646,7 +646,7 @@ function render(scene, camState, w, h, opts = {}) {
   const { cv, gl, u } = G;
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const cam = TGCam3D.create({ ...camState, w, h, set: {} });
+  const cam = opts.camObj || TGCam3D.create({ ...camState, w, h, set: {} });      // (camObj: a camera made by the caller, app-volrender.js)
   // look: 'wire' (opts.shading, while working inside), 'material' (scene.look: Material Preview, kept with the scene, so the
   // frame on the design and its exports show it too) or 'solid'
   // 'rendered' (render3d.js, EEVEE's way) where float render targets exist; without them it draws as Material Preview

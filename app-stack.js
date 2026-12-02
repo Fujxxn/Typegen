@@ -200,7 +200,7 @@ function stkLookPass(data, w, h, s, k, l, forExport, t, geo) {
     g.filter = f; g.drawImage(stkFrom(data, w, h), pad, pad);
     return { canvas: c, ox: pad, oy: pad };
   }
-  if (s.type === 'volume') return volPass(data, w, h, s, k, l);
+  if (s.type === 'volume') return volPass(data, w, h, s, k, l, forExport);
   if (s.type === 'grain' && lmGrainIsPlainGraphite(s.v)) {
     return stkLookPass(data, w, h, { type: 'material', m: lmGrainGraphiteMaterial(s.v) }, k, l, forExport, t, geo);
   }

@@ -105,7 +105,7 @@ function designInk() {
 // embed: a project file (saveProject) also carries the frozen engines, helpers and data its locks use (Locks.embed);
 // autosave and undo store the lock table only. A lock key seen for the first time is locked here, on sight.
 // a design as it is saved
-const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...((d.boards || []).length ? { boards: d.boards } : {}), ...((d.groups || []).length ? { groups: d.groups } : {}), ...(d.pxsel ? { pxsel: d.pxsel } : {}), ...((d.channels || []).length ? { channels: d.channels } : {}), ...((d.guides || []).length ? { guides: d.guides } : {}), ...(d.light ? { light: d.light } : {}), layers: d.layers.map(layerOut) });
+const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...((d.boards || []).length ? { boards: d.boards } : {}), ...((d.groups || []).length ? { groups: d.groups } : {}), ...(d.pxsel ? { pxsel: d.pxsel } : {}), ...((d.channels || []).length ? { channels: d.channels } : {}), ...((d.guides || []).length ? { guides: d.guides } : {}), ...(d.light ? { light: d.light } : {}), ...(d.world ? { world: d.world } : {}), ...(d.render ? { render: d.render } : {}), layers: d.layers.map(layerOut) });
 // the whole project as text, for saving (while a smart object's contents are open font.design is theirs: app-smart.js)
 let projectText = embed => serialize(embed);
 function serialize(embed) {
@@ -419,6 +419,8 @@ function cleanDesign(od) {
   if (isHex(od.bg) || od.bg === 'transparent') d.bg = od.bg;
   if (Array.isArray(od.swatches)) d.swatches = od.swatches.filter(isHex).slice(0, 96);
   if (od.light && typeof od.light === 'object') d.light = TGLayerFx.cleanLight(od.light);      // the global light of Layer Style
+  if (od.world && typeof od.world === 'object') d.world = TGRender.cleanWorld(od.world);      // the world Rendered Volumes reflect (app-volrender.js)
+  if (od.render && typeof od.render === 'object') d.render = TGRender.cleanRender(od.render);
   if (Array.isArray(od.boards)) d.boards = od.boards.slice(0, 20000).filter(b => b && typeof b === 'object').map(b => ({      // artboards: a box in units, a name, size lock
     id: typeof b.id === 'string' && /^[\w-]{1,40}$/.test(b.id) ? b.id : layerId('B'), name: txt(b.name, 'Artboard'),
     x: num(b.x, 0), y: num(b.y, 0), w: clamp(num(b.w, 36), 1 / 30, 4000), h: clamp(num(b.h, 36), 1 / 30, 4000), locked: !!b.locked, ...(/^(red|orange|yellow|green|blue|violet|grey)$/.test(b.color) ? { color: b.color } : {}), ...(b.clip === false ? { clip: false } : {}), ...(cleanLayout(b.layout) ? { layout: cleanLayout(b.layout) } : {}), ...(TGPrintMeta.clean(b.print) ? { print: TGPrintMeta.clean(b.print) } : {}) }));      // print: units, dpi, bleed, safe zone (app-boards.js)
