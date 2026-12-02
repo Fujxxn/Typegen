@@ -62,3 +62,12 @@ test('clean keeps render and surface; drops unknowns; old settings stay as they 
   assert.ok(!('render' in old) && !('surface' in old), 'an old Volume gains no keys');
   assert.deepEqual(V.SURFACES, ['chrome', 'darkchrome', 'silver', 'gold', 'neon', 'plastic', 'paint']);
 });
+
+test('mesh has uv matching the position formula', () => {
+  const { a, w, h } = ring(), m = V.mesh(a, w, h, { depth: 30, bevel: 4, round: 2 });
+  assert.ok(m.uv && m.uv.length === m.pos.length / 3 * 2, 'no uv per vertex');
+  for (let i = 0; i < m.pos.length / 3; i++) {
+    assert.ok(Math.abs(m.uv[2 * i] - m.pos[3 * i] / w) < 1e-6, 'u at ' + i);
+    assert.ok(Math.abs(m.uv[2 * i + 1] + m.pos[3 * i + 1] / h) < 1e-6, 'v at ' + i);
+  }
+});

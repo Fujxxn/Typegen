@@ -101,9 +101,12 @@ function solid(tr, opts, size = 0) {
   // faces out of the page, never 0, which the shader's normalize turns into black pixels)
   for (let i = 0; i < m.nrm.length; i += 3) if (Math.abs(m.nrm[i]) + Math.abs(m.nrm[i + 1]) + Math.abs(m.nrm[i + 2]) < 1e-9) m.nrm[i + 2] = 1;
   // zs: which way each point goes when the depth changes (front +1, back -1); face: 1 on the front cap (it takes the picture)
-  const N = m.pos.length / 3, zs = new Float32Array(N), face = new Float32Array(N);
+  // uv: where each point takes the front picture from (x / w, -y / h of the crop: the shader's own formula, kept on the mesh
+  // so pieces moved apart still take their own pixels: TGPieces.merge)
+  const N = m.pos.length / 3, zs = new Float32Array(N), face = new Float32Array(N), uv = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { uv[i * 2] = m.pos[i * 3] / tr.w; uv[i * 2 + 1] = -m.pos[i * 3 + 1] / tr.h; }
   for (let i = 0; i < N; i++) { const z = m.pos[i * 3 + 2]; zs[i] = z > 1e-9 ? 1 : z < -1e-9 ? -1 : 0; face[i] = m.nrm[i * 3 + 2] > 0.999 && z > -1e-6 ? 1 : 0; }
-  return { pos: m.pos, nrm: m.nrm, idx: m.idx, front: Math.max(D / 2, 1e-3), zs, face, ext, bev, tr, size };
+  return { pos: m.pos, nrm: m.nrm, idx: m.idx, uv, front: Math.max(D / 2, 1e-3), zs, face, ext, bev, tr, size };
 }
 function mesh(alpha, w, h, opts, most = 640, size = 0) { return solid(trace(alpha, w, h, most), opts, size); }
 
@@ -272,14 +275,14 @@ let gl = null, cv = null, prog = null, failed = false;
 // (the vertex shader turns each point, moves the front and back apart by the depth and puts it in perspective: the same
 // sums render() does once in JavaScript to size the canvas)
 const VS = `#version 300 es
-in vec3 p; in vec3 n; in float f; in float zs;
-uniform mat3 R; uniform vec4 c; uniform vec4 v; uniform vec2 sz; uniform vec2 wh; uniform vec2 zr;
+in vec3 p; in vec3 n; in float f; in float zs; in vec2 uv0;
+uniform mat3 R; uniform vec4 c; uniform vec4 v; uniform vec2 sz; uniform vec2 wh; uniform vec2 zr; uniform float ownUV;
 out vec3 vn; out vec2 vuv; out float vf;
 void main() {
   vec3 q = R * vec3(p.x - c.x, p.y - c.y, p.z + zs * c.z);
   float s = v.x / max(v.x * 0.2, v.x - (q.z - c.w));
   float sx = (c.x + q.x * s + v.y) * v.w, sy = (v.z - (c.y + q.y * s)) * v.w;
-  vn = R * n; vuv = vec2(p.x / wh.x, -p.y / wh.y); vf = f;
+  vn = R * n; vuv = ownUV > 0.5 ? uv0 : vec2(p.x / wh.x, -p.y / wh.y); vf = f;
   gl_Position = vec4(sx / sz.x * 2.0 - 1.0, 1.0 - sy / sz.y * 2.0, 0.98 - 1.96 * (q.z - zr.x) * zr.y, 1.0);
 }`;
 const FS = `#version 300 es
@@ -353,7 +356,7 @@ function gpuMesh(m) {
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
   };
-  attr('p', m.pos, 3); attr('n', m.nrm, 3); attr('f', face, 1); attr('zs', zs, 1);
+  attr('p', m.pos, 3); attr('n', m.nrm, 3); attr('f', face, 1); attr('zs', zs, 1); attr('uv0', m.uv || new Float32Array(N * 2), 2);
   const ib = gl.createBuffer(); bufs.push(ib);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
@@ -426,7 +429,7 @@ function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, fac
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
   gl.useProgram(prog);
-  const U = GPU.U || (GPU.U = Object.fromEntries(['R', 'c', 'v', 'sz', 'wh', 'zr', 'tex', 'side', 'L', 'shine', 'nm'].map(n => [n, gl.getUniformLocation(prog, n)])));
+  const U = GPU.U || (GPU.U = Object.fromEntries(['R', 'c', 'v', 'sz', 'wh', 'zr', 'tex', 'side', 'L', 'shine', 'nm', 'ownUV'].map(n => [n, gl.getUniformLocation(prog, n)])));
   const e = gpuMesh(m);
   gl.bindVertexArray(e.vao);
   gl.activeTexture(gl.TEXTURE0);
@@ -444,6 +447,7 @@ function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, fac
   gl.uniform3fv(U.L, L);
   gl.uniform1f(U.shine, o.shine / 100);
   gl.uniform1f(U.nm, 0);
+  gl.uniform1f(U.ownUV, m.ownUV ? 1 : 0);      // (pieces moved apart: their own uv; a plain solid: the formula, as it always drew)
   gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_INT, 0);
   const copy = () => { const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(cv, 0, 0, W, H, 0, 0, W, H); return out; };
   const out = copy();

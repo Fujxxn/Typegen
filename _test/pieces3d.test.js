@@ -63,3 +63,16 @@ test('group: merged ink groups', () => {
   assert.strictEqual(g.length, 1);
   assert.strictEqual(g[0].mode, 'group');
 });
+
+test('merge: two pieces, one moved by +10 x and turned 90° about z', () => {
+  const tri = () => ({ pos: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), nrm: new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0]), idx: new Uint32Array([0, 1, 2]), uv: new Float32Array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]) });
+      // (column-major: turned 90° about z, then moved +10 x)
+  const m = new Float32Array([0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1]), I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const out = P.merge([{ id: 'a', mesh: tri(), pivot: [0, 0, 0], m: I }, { id: 'b', mesh: tri(), pivot: [0, 0, 0], m }]);
+  assert.strictEqual(out.pos.length, 18);
+  assert.deepStrictEqual([...out.idx], [0, 1, 2, 3, 4, 5]);
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  assert.ok(near([...out.pos.slice(9, 12)], [10, 1, 0]), 'moved vertex at ' + [...out.pos.slice(9, 12)]);
+  assert.ok(near([...out.nrm.slice(9, 12)], [0, 1, 0]), 'turned normal ' + [...out.nrm.slice(9, 12)]);
+  assert.ok(near([...out.uv.slice(6, 12)], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]), 'uv changed');
+});

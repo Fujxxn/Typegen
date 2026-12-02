@@ -33,8 +33,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `vortex.js` | 278 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 464 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
-| `pieces3d.js` | 129 | [pieces3d.md](pieces3d.md) | TGPieces: the pieces of a 3D run (app-pieces.js, app-rendermod.js), pure maths, no DOM. - parts(alpha, w, h, { min }): a picture's separate… |
+| `volume.js` | 468 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `pieces3d.js` | 153 | [pieces3d.md](pieces3d.md) | TGPieces: the pieces of a 3D run (app-pieces.js, app-rendermod.js), pure maths, no DOM. - parts(alpha, w, h, { min }): a picture's separate… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
 | `meshopt.js` | 124 | [meshopt.md](meshopt.md) | TGMeshopt: reads glTF buffers packed with EXT_meshopt_compression (Tripo, gltfpack and many web models), written from the extension's speci… |
 | `model-io.js` | 639 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
@@ -352,8 +352,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### volume.js
 
-- 26–269  the mesh  _(244 lines)_
-- 270–464  WebGL2  _(195 lines)_
+- 26–272  the mesh  _(247 lines)_
+- 273–468  WebGL2  _(196 lines)_
 
 ### depthmesh.js
 

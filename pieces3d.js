@@ -124,6 +124,30 @@ function group(full, solos, opts = {}) {
   return reading(out);
 }
 
-const TGPieces = { parts, group };
+// every piece's mesh placed by its m (column-major 4 × 4, as gl3d.js's modelMatrix): points through m, normals through its
+// turn (the upper 3 × 3, normalised), indices moved on; uv kept. ownUV: volume.js reads the uv, not the position.
+function merge(pieces) {
+  let nv = 0, ni = 0;
+  for (const p of pieces) { nv += p.mesh.pos.length / 3; ni += p.mesh.idx.length; }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni), face = new Float32Array(nv), zs = new Float32Array(nv);
+  let v = 0, k = 0;
+  for (const p of pieces) {
+    const M = p.m, P = p.mesh.pos, Q = p.mesh.nrm, n = P.length / 3;
+    for (let i = 0; i < n; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], j = (v + i) * 3;
+      pos[j] = M[0] * x + M[4] * y + M[8] * z + M[12]; pos[j + 1] = M[1] * x + M[5] * y + M[9] * z + M[13]; pos[j + 2] = M[2] * x + M[6] * y + M[10] * z + M[14];
+      const a = Q[i * 3], b = Q[i * 3 + 1], c = Q[i * 3 + 2];
+      let nx = M[0] * a + M[4] * b + M[8] * c, ny = M[1] * a + M[5] * b + M[9] * c, nz = M[2] * a + M[6] * b + M[10] * c;
+      const l = Math.hypot(nx, ny, nz) || 1; nrm[j] = nx / l; nrm[j + 1] = ny / l; nrm[j + 2] = nz / l;
+    }
+    if (p.mesh.uv) uv.set(p.mesh.uv, v * 2);
+    if (p.mesh.face) face.set(p.mesh.face, v);
+    for (let i = 0; i < p.mesh.idx.length; i++) idx[k + i] = p.mesh.idx[i] + v;
+    v += n; k += p.mesh.idx.length;
+  }
+  return { pos, nrm, idx, uv, face, zs, ownUV: true, front: 1e-3 };
+}
+
+const TGPieces = { parts, group, merge };
 if (typeof module !== 'undefined') module.exports = TGPieces; else window.TGPieces = TGPieces;
 })();
