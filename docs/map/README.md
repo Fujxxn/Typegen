@@ -12,7 +12,6 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 
 | File | Lines | Map | What it is |
 |---|---|---|---|
-| `version.js` | 1 | — |  **Generated data; never grep-print it.** |
 | `outline-seeds.js` | 5 | — | Seeds chopped out of the F-055 outline references (both scans) by training-data/seeds/extract2.py. Do not edi… **Generated data; never grep-print it.** |
 | `rib-seeds.js` | 7 | — | Seeds chopped out of the Ribcage loop reference by training-data/ribseeds/extract.py. Do not edit by hand: re… **Generated data; never grep-print it.** |
 | `sigil-seeds.js` | 7 | — | Spikes and blades traced on the Cyber sigil references, one seed each, in two decks: blade - the original Cyb… **Generated data; never grep-print it.** |
@@ -28,6 +27,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 755 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `render3d.js` | 177 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 459 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
@@ -307,6 +307,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 164–227  objects  _(64 lines)_
 - 228–755  WebGL2  _(528 lines)_
   - 562–755  shadows  _(194 lines)_
+
+### render3d.js
+
+- 19–113  worlds  _(95 lines)_
+- 114–138  AgX  _(25 lines)_
+- 139–161  split-sum table  _(23 lines)_
+- 162–177  render settings  _(16 lines)_
 
 ### mesh3d.js
 
