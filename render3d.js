@@ -53,7 +53,7 @@ const WORLDS = {
   overcast: { preset: 'overcast', base: 'studio', color: '#8a8f96', strength: 0.8, hdri: null, panels: [
     panelAt('sky', [1, 1, 1], 1.5, [0, 0, 1], [1.6, 1.6])] },
 };
-const PRESET_NAMES = { studio: 'Studio', dark: 'Strip lights', neon: 'Neon strips', prism: 'Spectrum strip', overcast: 'Overcast' };
+const PRESET_NAMES = { studio: 'Studio', dark: 'Strip lights', neon: 'Emissive strips', prism: 'Spectrum strip', overcast: 'Overcast' };
 function cleanPanel(p) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.dir) || p.dir.length !== 3 || !p.dir.every(Number.isFinite)) return null;
   const dir = norm(p.dir.map(Number));

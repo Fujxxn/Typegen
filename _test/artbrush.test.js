@@ -66,3 +66,17 @@ test('repeat on a long stroke: hundreds of copies stay quick (holes decided once
   assert.strictEqual(out.contours.length, 1000);
   assert.ok(ms < 400, 'took ' + ms + ' ms');
 });
+
+test('stretch along a long curve: points along the shape as close as the stroke has them', () => {
+  const R = 5000, pts = line(200, t => [R * Math.sin(t * Math.PI / 2), R - R * Math.cos(t * Math.PI / 2)]), step = R * Math.PI / 2 / 200;
+  const out = ART.along(square, pts, pts.map(() => 10), { width: 1, mode: 'stretch', flip: 'no', taper: 0 })[0];
+  let most = 0; for (let i = 1; i < out.length; i++) most = Math.max(most, Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+  assert.ok(most <= 2.5 * step, 'points ' + most.toFixed(1) + ' apart, the stroke ' + step.toFixed(1));
+});
+
+test('the Processor never offers Shape along stroke nor shows its outline as a number', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'processor.js'), 'utf8');
+  assert.match(src, /const SKIP = new Set\([^)]*'shapeAlong'/);
+  assert.match(src, /if \(d\.params\[key\]\.hidden\) continue;/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'app-console.js'), 'utf8'), /stkNew\(d\.type \|\| h\.card\.type, l\)/);
+});

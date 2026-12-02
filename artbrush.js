@@ -29,10 +29,10 @@ function TGArtBrushFactory() {
     return out.length ? out : null;
   }
   // a ring with points close enough along x that it bends with the line (an edge 1 long becomes 64 pieces)
-  function dense(P) {
+  function dense(P, per = 64) {
     const out = [];
     for (let i = 0; i < P.length; i++) {
-      const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.abs(b[0] - a[0]) * 64));
+      const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.abs(b[0] - a[0]) * per));
       for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
     }
     return out;
@@ -56,7 +56,7 @@ function TGArtBrushFactory() {
     };
     const mean = widths.reduce((s, x) => s + x, 0) / widths.length * k;
     const n = p.mode === 'repeat' ? Math.max(1, Math.round(L / (mean / H))) : 1;      // (repeat: each copy as long as its height at the stroke's width makes it)
-    const out = [], D = rings.map(dense);
+    const per = Math.max(64, Math.min(4096, Math.ceil(2 * pts.length / n))), out = [], D = rings.map(r => dense(r, per));      // (a copy gets as many points along it as the stroke has under it)
     for (let c = 0; c < n; c++) for (const R of D) out.push(R.map(([x, y]) => {
       const d = (c + Math.max(0, Math.min(1, x))) * L / n, t = d / L, q = at(d);
       const f = e > 0 ? Math.max(0, Math.min(1, Math.min(t, 1 - t) / e)) : 1, off = flip * (y - (y0 + y1) / 2) / H * q[4] * k * f;

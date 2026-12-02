@@ -89,7 +89,11 @@ function rmNeedsVolume(l, s, what) {
 function rmRows(l, s) {
   s.v = rmClean(s.v);
   const st = stkOf(l), i = st.indexOf(s);
-  if (!inRun(st, i)) return rmNeedsVolume(l, s, 'Render');
+  if (!inRun(st, i)) {
+    // (a second Render right after one in use: the run has its Render already)
+    if (i > 0 && st[i - 1] && st[i - 1].type === 'render' && inRun(st, i - 1)) return [mk('div', { className: 'r3-label', textContent: 'Not used: this Volume already has a Render above this one (one Render per Volume)' })];
+    return rmNeedsVolume(l, s, 'Render');
+  }
   const v = s.v, redo = () => { stkChanged(); stkFill(); };
   const rows = volRenderRows(v, checkpoint, redo);
   rows.push(pRow('colour', 'Base colour: tints a metal, sets an emissive colour (off: the surface’s own)',

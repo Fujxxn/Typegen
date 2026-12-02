@@ -16,7 +16,7 @@ const { BR } = api;
 const $ = s => document.querySelector(s);
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SLOT_NAME = { line: 'Line effect · after Stroke', draw: 'Drawn alongside the brush', shape: 'Shape effect · before Output' };
-const SKIP = new Set(['stroke', 'output', 'circuit', 'iron', 'wing']);   // these three need the app's own layout pass
+const SKIP = new Set(['stroke', 'output', 'circuit', 'iron', 'wing', 'shapeAlong']);      // (shapeAlong: its outline comes from a brush shape, made in the node editor or by Make a brush)   // these three need the app's own layout pass
 
 const host = api.host || document.createElement('div');
 const addSel = make('select', 'head-add'), who = make('span', 'proc-brush'), clearBtn = make('button', 'icon-btn', 'Clear');
@@ -75,6 +75,7 @@ function card(p, i, all) {
 
   const body = make('div', 'pc-body');
   for (const key in d.params) {
+    if (d.params[key].hidden) continue;      // (a saved outline, artbrush.js: not a number to type)
     const spec = d.params[key], row = make('label', 'gn-row');
     row.append(make('span', '', key));
     if (spec.options) {

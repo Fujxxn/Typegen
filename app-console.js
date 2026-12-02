@@ -510,7 +510,7 @@ function conSeat(h, i, d) {
       const from = stkOf(l).indexOf(d.s);
       if (from >= 0) { CON_CARDS.set(d.s, h.card); if (from !== i) stkMove(l, from, i); }
     } else {
-      const s = stkNew(d.type || h.card.type);
+      const s = stkNew(d.type || h.card.type, l);      // (the layer: a Volume on a drawing starts By stroke, thin)
       h.card.seated = true; CON_CARDS.set(s, h.card);
       checkpoint(); stkMake(l).splice(Math.min(i, stkOf(l).length), 0, s); stkChanged();
     }

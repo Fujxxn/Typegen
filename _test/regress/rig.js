@@ -6212,6 +6212,63 @@
       L('K').cells = new Set(['20,20', '21,20', '20,21', '21,21']); designCache.delete(L('K')); fxRev++; await paint();
       need(pcLastOf('K').pieces.some(q => /^r[0-9]+$/.test(q.id)), 'the cells are not a piece: ' + pcLastOf('K').pieces.map(q => q.id));
       res.ok = true;
+    } else if (scene === 'pieces-minors') {
+      // the final review's smaller findings: the Array's pivot press is dropped by Esc, closing the card or another layer; a
+      // second Render says it is not used; no theme word in environment names; the ink cache follows locks; a group drawn
+      // over keeps its shape while the pen is down; strokes read without ids get the same ids every load; deleted layers'
+      // pieces are let go
+      const need = (ok, msg) => { if (!ok) throw new Error('pieces-minors: ' + msg); };
+      need(TGVolume.available(), 'no WebGL 2');
+      need(!Object.values(TGRender.PRESET_NAMES).some(n => /neon|chrome|vortex/i.test(n)), 'environment names: ' + Object.values(TGRender.PRESET_NAMES));
+      const vol = () => ({ type: 'volume', on: true, v: { depth: 4, bevel: 1, round: 2, tilt: 10, turn: -20, persp: 20, pieces: 'stroke' } });
+      const old = { app: 'typegen', version: 1, name: 'pm', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        { id: 'K', kind: 'ink', name: 'K', visible: true, locked: false, opacity: 1, color: '#d04020', cells: [], strokes: [{ w: 1.2, pts: [13, 0, 19, 0], brush: 'cybersigil', s: 1, seed: 3 }, { w: 1.2, pts: [19, 0, 19, 6], brush: 'cybersigil', s: 1, seed: 4 }, { w: 1.2, pts: [-10, -3, -4, 3] }], paths: [], fx: { element: [], layer: [], stack: [vol(), { type: 'array3d', on: true, v: TGDeform3D.clean('array3d', { count: 1 }) }] } },
+        { id: 'J', kind: 'ink', name: 'J', visible: true, locked: false, opacity: 1, color: '#2050d0', cells: [], strokes: [{ w: 1.2, pts: [-10, 10, -4, 12] }], paths: [], fx: { element: [], layer: [], stack: [vol()] } }] } };
+      // strokes read without ids: the same ids each time the file is opened
+      await T.openProject(JSON.stringify(old)); await wait(100);
+      const L = id => T.design.layers.find(x => x.id === id), ids1 = L('K').strokes.map(x => x.id).join();
+      await T.openProject(JSON.stringify(old)); await wait(100);
+      need(L('K').strokes.map(x => x.id).join() === ids1, 'opened twice, the ids differ: ' + ids1 + ' / ' + L('K').strokes.map(x => x.id).join());
+      const paint = async () => { T.refresh(); await wait(60); };
+      await paint();
+      // the Array's pivot press: dropped by Esc, by closing the card, by another layer
+      T.selectLayer('K'); T.renderProps(); await wait(20);
+      const arm = async () => { stkShow(L('K'), 1); await wait(30); const b = [...document.querySelectorAll('.stk-pop:not(.stk-lib) button')].find(x => x.textContent === 'Set pivot on canvas'); need(b, 'no Set pivot on canvas'); b.click(); await wait(20); need(M3_PIVOT, 'the pivot press is not armed'); };
+      await arm(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
+      need(!M3_PIVOT, 'Esc left the pivot press armed');
+      await arm(); stkClose(); need(!M3_PIVOT, 'closing the card left the pivot press armed');
+      await arm(); T.selectLayer('J'); await wait(20);
+      const r = cv.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2];
+      cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: at[0], clientY: at[1], button: 0, buttons: 1, pointerId: 21, pointerType: 'mouse', bubbles: true }));
+      cv.dispatchEvent(new PointerEvent('pointerup', { clientX: at[0], clientY: at[1], button: 0, buttons: 0, pointerId: 21, pointerType: 'mouse', bubbles: true })); await wait(30);
+      need(L('K').fx.stack[1].v.pivot === 'center', 'a press on another layer set the forgotten pivot: ' + JSON.stringify(L('K').fx.stack[1].v.pivot));
+      // a second Render: says it is not used
+      L('K').fx.stack.splice(1, 1, { type: 'render', on: true, v: { surface: 'chrome' } }, { type: 'render', on: true, v: { surface: 'gold' } }); fxRev++;
+      T.selectLayer('K'); T.renderProps(); await wait(20); stkShow(L('K'), 2); await wait(30);
+      const txt = document.querySelector('.stk-pop:not(.stk-lib)').textContent;
+      need(/already has a Render/.test(txt) && !/Needs a Volume above/.test(txt), 'a second Render says: ' + txt.slice(0, 100));
+      stkClose(); L('K').fx.stack.splice(1); fxRev++; await paint();
+      // the ink cache follows the locks
+      const w0 = pcWorld(); T.font.locks = { ...(T.font.locks || {}), 'zz-test': 'x' }; fxRev++;
+      need(pcWorld() !== w0, 'the ink cache key ignores the locks');
+      // a group drawn over: its shape does not take the new stroke's ink while the pen is down
+      const grp = () => pcLastOf('K').pieces.find(q => q.mode === 'group');
+      need(grp(), 'no group to draw over: ' + pcLastOf('K').pieces.map(q => q.id + ':' + q.mode));
+      const a0 = grp().area;
+      T.selectLayer('K'); T.ui.nib = 'ink'; T.setTool('brush'); await wait(20);
+      const S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y]) => cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 22, pointerType: 'mouse', bubbles: true }));
+      // (first a stroke far away: the group's area while a pen is down, drawn quick; then one alongside it)
+      ev('pointerdown', S(-12, 14)); ev('pointermove', S(-9, 14)); ev('pointermove', S(-6, 14)); await paint();
+      const aFar = grp() && grp().area; ev('pointerup', S(-6, 14)); await wait(60); await paint();
+      ev('pointerdown', S(13.5, 1.3)); ev('pointermove', S(16, 1.3)); ev('pointermove', S(18.3, 1.3)); await paint();      // (alongside the group's arm, just past its edge: inside the margin a group's mask is cut from)
+      res.areas = [a0, aFar, grp() && grp().area]; need(grp() && grp().area <= aFar, 'mid-drag the group grew from ' + a0 + ' to ' + (grp() && grp().area));
+      ev('pointerup', S(18.3, 1.3)); await wait(60);
+      // a deleted layer's pieces are let go
+      await paint(); need(pcLastOf('J'), 'J built nothing');
+      T.design.layers.splice(T.design.layers.findIndex(x => x.id === 'J'), 1); fxRev++; await paint();
+      need(!pcLastOf('J'), 'the deleted layer is still kept');
+      res.ok = true;
     } else if (scene === 'volume-old') {
       // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was
       const need = (ok, msg) => { if (!ok) throw new Error('volume-old: ' + msg); };
@@ -7007,9 +7064,10 @@
       zoomToPct(2000, [400, 300]);
       zoomStep(1, [400, 300]); need(Math.abs(pct() - 4000) < 1e-6, '+ past 2000% went to ' + pct());
       for (let i = 0; i < 40; i++) zoomStep(1, [400, 300]);
-      need(Math.abs(pct() - 25600) < 1e-6, 'zooming in did not stop at 25600%: ' + pct());
-      need(readout() === '25600%', 'the readout shows ' + readout());
-      zoomStep(-1, [400, 300]); need(Math.abs(pct() - 12800) < 1e-6, '- from 25600% went to ' + pct());
+      const top = DESIGN_ZOOM_MAX / Z100 * 100;      // (Design's zoom limit, app-finish.js)
+      need(Math.abs(pct() - top) < 1e-6, 'zooming in did not stop at ' + top + '%: ' + pct());
+      need(readout().replace(/[^0-9]/g, '') === String(top), 'the readout shows ' + readout());
+      zoomStep(-1, [400, 300]); need(Math.abs(pct() - top / 2) < 1e-6, '- from ' + top + '% went to ' + pct());
       for (let i = 0; i < 12; i++) zoomStep(-1, [400, 300]);
       need(pct() <= 2000 && pct() >= 5, 'stepping back did not rejoin the ladder: ' + pct());
       // Fit takes in layers 90000 units apart

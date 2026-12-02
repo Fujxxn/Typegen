@@ -62,7 +62,8 @@ function m3Apply(l, placed, mods, fr, w, h, baseKey) {
 }
 
 /* ----- the cards' controls ----- */
-let M3_PIVOT = null;      // { l, s }: the next press on the canvas sets the Array's pivot
+let M3_PIVOT = null;      // { l, s }: the next press on the canvas sets the Array's pivot (closing its card drops it: Esc and another layer close the card)
+{ const close0 = stkClose; stkClose = function () { M3_PIVOT = null; return close0.apply(this, arguments); }; }
 function m3Rows(l, s) {
   const st = stkOf(l), i = st.indexOf(s), name = M3_NAMES[s.type];
   if (!inRun(st, i)) return rmNeedsVolume(l, s, name);

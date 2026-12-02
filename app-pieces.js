@@ -63,11 +63,22 @@ function pcFrame(at, k) {
 
 /* ----- a stroke's ink alone ----- */
 // its outlines in design units, as the drawing draws it (its place in the seed deck kept); kept by content and brush
+// what else a stroke's ink depends on (the style, brushes with their Circuit / Ironwork settings, metrics, locks, the Snap brain):
+// worked out once per change of the design, a short hash in every ink key
+let PC_WORLD = { rev: -1, key: '' };
+function pcWorld() {
+  if (PC_WORLD.rev === fxRev) return PC_WORLD.key;
+  let s = inkWorld();
+  try { const b = brainUse(); s += b ? '|brain:' + (b.rev || b.id || b.n || 'on') : '|nobrain'; } catch (e) { /* no brain */ }      // (Circuit / Ironwork settings are their brushes', in inkWorld)
+  let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
+  PC_WORLD = { rev: fxRev, key: (x >>> 0).toString(36) };
+  return PC_WORLD.key;
+}
 function pcInk(l, st, i) {
   const one = { ...st, di: st.di === undefined ? i : st.di };
   delete one.id; delete one.d3;
   const quick = !!(drag && drag.st === st), b = st.brush && font.brushes.find(x => x.id === st.brush);
-  const key = JSON.stringify(one) + '|' + (b ? JSON.stringify(b) : '') + (quick ? '|q' : '');
+  const key = JSON.stringify(one) + '|' + (b ? JSON.stringify(b) : '') + '|' + pcWorld() + (quick ? '|q' : '');
   const make = () => {
     const cs = buildContours({ strokes: [one], paths: [], cells: [] }, { quick });
     let bx = [Infinity, Infinity, -Infinity, -Infinity];
@@ -139,7 +150,8 @@ function pcSplit(l, mode, data, w, h, at) {
     return groups.map(out);
   }
   // a stroke being drawn: the others as they were grouped before the pen went down, the new one a piece of its own
-  const res = [], done = new Set();
+  const res = [], done = new Set(), handInk = new Uint8Array(w * h), hs = byId.get(hand);
+  if (hs) { const bw = hs.box[2] - hs.box[0]; for (let y = hs.box[1]; y < hs.box[3]; y++) for (let x = hs.box[0]; x < hs.box[2]; x++) if (hs.alpha[(y - hs.box[1]) * bw + x - hs.box[0]] > 24) handInk[y * w + x] = 1; }
   for (const g of was) {
     const ids = g.ids.filter(id => byId.has(id) && id !== hand);
     if (!ids.length) continue;
@@ -151,7 +163,7 @@ function pcSplit(l, mode, data, w, h, at) {
     for (let i = 0; i < w * h; i++) if (g2[i] && alpha[i]) { const x = i % w, y = (i - x) / w; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); }
     if (box[2] <= box[0]) continue;
     const bw = box[2] - box[0], mask = new Uint8ClampedArray(bw * (box[3] - box[1]));
-    for (let y = box[1]; y < box[3]; y++) for (let x = box[0]; x < box[2]; x++) if (g2[y * w + x]) mask[(y - box[1]) * bw + x - box[0]] = alpha[y * w + x];
+    for (let y = box[1]; y < box[3]; y++) for (let x = box[0]; x < box[2]; x++) { const i = y * w + x; if (g2[i] && (near[i] || !handInk[i])) mask[(y - box[1]) * bw + x - box[0]] = alpha[i]; }      // (the stroke in hand's ink is not the group's)
     res.push(out({ ids: ids.slice().sort(), mode: 'group', box, mask }));
   }
   for (const x of solos) if (!done.has(x.id)) res.push(out({ ids: [x.id], mode: 'own', box: x.box, mask: x.alpha }));
@@ -166,6 +178,7 @@ function pcSolid(p, v, S, hand) {
 }
 // the merged mesh of a layer's Volume pass (null: no pieces), and its pieces in PC.last for tests and the 3D modifiers
 function pcBuild(l, s, data, w, h, k, v, size) {
+  if (font.design && PC.last.size > font.design.layers.length) { const ids = new Set(font.design.layers.map(x => String(x.id))); for (const m of [PC.last, PC.grp, PC.mesh]) for (const k2 of [...m.keys()]) if (!ids.has(k2)) m.delete(k2); }      // (layers deleted: what was kept for them goes)
   const mode = pcMode(l, s), mods = s.run && s.run.mods ? s.run.mods : [];
   // (no place on the design, a preview of one: Whole with 3D modifiers works in the crop's own pixels)
   const at = (typeof fxPassAt !== 'undefined' && fxPassAt) || (mode === 'whole' && mods.length ? { t: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, R: [0, 0], s: 1, x0: 0, y0: 0, ox: 0, oy: 0 } : null);
@@ -180,9 +193,9 @@ function pcBuild(l, s, data, w, h, k, v, size) {
     if (!sol) continue;
     const bb = p.bbU, pv = bb ? [(bb[0] + bb[2]) / 2, -(bb[1] + bb[3]) / 2, 0] : [0, 0, 0];
     const d3 = p.ids.map(id => dOf.get(id)).find(Boolean) || null;
-    pieces.push({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, sol, box: p.box, pivot: pv, m: pcPlace(d3, pv) });
+    pieces.push({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, area: p.mask ? p.mask.reduce((a, x) => a + (x > 24 ? 1 : 0), 0) : 0, sol, box: p.box, pivot: pv, m: pcPlace(d3, pv) });
   }
-  const last = { pieces: pieces.map(p => ({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, m: p.m, pivot: p.pivot })), key: mode };
+  const last = { pieces: pieces.map(p => ({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, area: p.area, m: p.m, pivot: p.pivot })), key: mode };
   PC.last.set(String(l.id), last);
   if (!pieces.length) return null;
   // each piece: its box -> crop, then design placement (Cm · m · Cm⁻¹)

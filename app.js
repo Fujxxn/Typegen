@@ -137,6 +137,15 @@ const STROKE_ID = /^s[a-z0-9]{4,12}$/;
 let strokeIdN = 0;
 const freshStrokeId = () => 's' + (Date.now() % 1679616).toString(36).padStart(4, '0') + ((Math.random() * 46656 | 0) + 46656 * (++strokeIdN % 36)).toString(36).slice(-4);
 const freshIds = list => list.map(x => ({ ...x, id: freshStrokeId() }));
+// a stroke or path read with no id: one from its content, so an old file opened twice gives its strokes the same ids
+// (and so the same random draws) until it is saved with them; a twin of the same content is told apart by a count
+function stableStrokeId(x, seen) {
+  const s = JSON.stringify([x.pts || x.nodes, x.w, x.brush, x.seed]);
+  let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  let id = 's' + (h >>> 0).toString(36).padStart(7, '0').slice(0, 8), n = 0;
+  while (seen.has(id)) id = 's' + (h >>> 0).toString(36).padStart(7, '0').slice(0, 8) + (++n).toString(36);
+  return id;
+}
 function strokeIds(l) {
   const seen = new Set();
   for (const k of ['strokes', 'paths']) for (const x of Array.isArray(l && l[k]) ? l[k] : []) {
@@ -159,7 +168,7 @@ function cleanStrokes(arr) {
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
           const o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: st.pts.map(Number).filter(Number.isFinite) };
-          o.id = STROKE_ID.test(st.id || '') && !seen.has(st.id) ? st.id : freshStrokeId(); seen.add(o.id);
+          o.id = STROKE_ID.test(st.id || '') && !seen.has(st.id) ? st.id : stableStrokeId(st, seen); seen.add(o.id);
           const d3 = cleanD3(st.d3); if (d3) o.d3 = d3;
           if (st.s) o.s = 1;
           if (st.traced) o.traced = 1;
@@ -196,7 +205,7 @@ function cleanGrowTag(g) {
   return out;
 }
 // (a path's id and its 3D placement, as a stroke's: cleanStrokes)
-const pathIdOf = (pt, seen) => { const id = STROKE_ID.test(pt.id || '') && !seen.has(pt.id) ? pt.id : freshStrokeId(), d3 = cleanD3(pt.d3); seen.add(id); return d3 ? { id, d3 } : { id }; };
+const pathIdOf = (pt, seen) => { const id = STROKE_ID.test(pt.id || '') && !seen.has(pt.id) ? pt.id : stableStrokeId(pt, seen), d3 = cleanD3(pt.d3); seen.add(id); return d3 ? { id, d3 } : { id }; };
 function cleanPaths(arr) {
   const seen = new Set();
   return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.length >= 2).map(pt => ({
