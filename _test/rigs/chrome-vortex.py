@@ -1,5 +1,5 @@
 # Chrome vortex study (reference: dark chrome blades swirling round a red neon sigil).
-# Run: blender -b -P _test/rigs/chrome-vortex.py -- [--samples N] [--size PX] [--seed S]
+# Run: blender -b -P _test/rigs/chrome-vortex.py -- [--samples N] [--size PX] [--seed S] [--engine eevee]
 # Writes passes/chrome-vortex/vortex.png and vortex.blend.
 #
 # What makes the look, one block each below:
@@ -17,6 +17,7 @@ def arg(name, d):
 SAMPLES = arg('--samples', 128)
 SIZE = arg('--size', 1080)
 SEED = arg('--seed', 7)
+ENGINE = arg('--engine', 'cycles')      # eevee: Blender's real-time renderer, what Typegen's Rendered look copies (writes vortex-eevee.png)
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'passes', 'chrome-vortex')
 os.makedirs(OUT, exist_ok=True)
@@ -214,7 +215,17 @@ cam.data.dof.focus_distance = 8.6
 cam.data.dof.aperture_fstop = 4.0
 sc.camera = cam
 
-sc.render.engine = 'CYCLES'
+if ENGINE == 'eevee':
+    for name in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):
+        try:
+            sc.render.engine = name; break
+        except TypeError:
+            pass
+    ev = sc.eevee
+    for k, v in (('use_raytracing', True), ('taa_render_samples', SAMPLES), ('use_shadows', True)):
+        if hasattr(ev, k): setattr(ev, k, v)
+else:
+    sc.render.engine = 'CYCLES'
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
 sc.render.resolution_x = sc.render.resolution_y = SIZE
@@ -238,7 +249,7 @@ try:
 except Exception as e:
     print('gpu off', e)
 
-sc.render.filepath = os.path.join(OUT, 'vortex.png')
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'vortex.blend'))
+sc.render.filepath = os.path.join(OUT, 'vortex-eevee.png' if ENGINE == 'eevee' else 'vortex.png')
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'vortex-eevee.blend' if ENGINE == 'eevee' else 'vortex.blend'))
 bpy.ops.render.render(write_still=True)
 print('wrote', sc.render.filepath)

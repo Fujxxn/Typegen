@@ -30,7 +30,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `render3d.js` | 923 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
 | `hdrimage.js` | 162 | [hdrimage.md](hdrimage.md) | TGHdr: HDRI pictures (the world of the Rendered look, as Blender's Environment Texture) read to half floats, RGB, rows from the top: Radian… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
-| `vortex.js` | 121 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
+| `vortex.js` | 127 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 462 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
@@ -341,9 +341,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### vortex.js
 
-- 22–48  a blade  _(27 lines)_
-- 49–87  tubes (the sigil)  _(39 lines)_
-- 88–121  the piece  _(34 lines)_
+- 22–54  a blade  _(33 lines)_
+- 55–93  tubes (the sigil)  _(39 lines)_
+- 94–127  the piece  _(34 lines)_
 
 ### volume.js
 

@@ -31,10 +31,16 @@ function crescent(L, W, bend, bias, n = 48, inset = 0) {
     const tx = Math.cos(a), ty = Math.sin(Math.abs(a)) * sg;
     Nn.push([-ty, tx]);
   }
-  const w = t => W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.85);
-  const left = C.map((c, i) => { const d = Math.max(0, w(i / n) * (1 + bias) - inset); return [c[0] + Nn[i][0] * d, c[1] + Nn[i][1] * d]; });
-  const right = C.map((c, i) => { const d = Math.max(0, w(i / n) * (1 - bias) - inset); return [c[0] - Nn[i][0] * d, c[1] - Nn[i][1] * d]; });
-  return left.concat(right.reverse().slice(1, -1));
+  // (never quite zero: a tip of no width gives the bevel's miter no angle, and it shot out as a long spike)
+  const w = t => Math.max(W * 0.012, W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.85));
+  const dl = C.map((c, i) => w(i / n) * (1 + bias) - inset), dr = C.map((c, i) => w(i / n) * (1 - bias) - inset), floor = W * 0.012;
+  // (an inset outline (the rib) keeps only the stretch that still has width: zero-width tails spiked the bevel)
+  let i0 = 0, i1 = n;
+  if (inset > 0) { while (i0 < n && (dl[i0] <= floor || dr[i0] <= floor)) i0++; while (i1 > i0 && (dl[i1] <= floor || dr[i1] <= floor)) i1--; if (i1 - i0 < 2) return []; }
+  const D = (d, i) => (i === i0 || i === i1 ? Math.max(floor, Math.min(d, floor)) : Math.max(floor, d));
+  const left = [], right = [];
+  for (let i = i0; i <= i1; i++) { const c = C[i], m = Nn[i]; left.push([c[0] + m[0] * D(dl[i], i), c[1] + m[1] * D(dl[i], i)]); right.push([c[0] - m[0] * D(dr[i], i), c[1] - m[1] * D(dr[i], i)]); }
+  return inset > 0 ? left.concat(right.reverse()) : left.concat(right.reverse().slice(1, -1));      // (a plain blade: its right side's two ends are the left's, within a hair)
 }
 // (the extrude wants a ring without repeated points: the pointed ends' zero-width points are merged)
 const ring = pts => { const out = []; for (const p of pts) { const q = out[out.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) out.push(p); } return out; };
