@@ -2644,3 +2644,6 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #csStudio > .cs-body > .ly-prow > .vfield[data-name]::before { content: none; }
 #csStudio > .cs-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
 #csStudio .r3-dial canvas { width: 200px !important; height: 200px !important; }
+#csStudio .cs-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+#csStudio .cs-go { display: block; width: 100%; margin: 12px 0 4px; padding: 9px 0; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: var(--fs); cursor: pointer; }
+#csStudio .cs-go:hover { filter: brightness(1.1); }

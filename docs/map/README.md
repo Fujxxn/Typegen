@@ -31,7 +31,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `render3d.js` | 950 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
 | `hdrimage.js` | 162 | [hdrimage.md](hdrimage.md) | TGHdr: HDRI pictures (the world of the Rendered look, as Blender's Environment Texture) read to half floats, RGB, rows from the top: Radian… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
-| `vortex.js` | 127 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
+| `vortex.js` | 278 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 464 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
@@ -153,8 +153,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
 | `app-render3d.js` | 220 | [app-render3d.md](app-render3d.md) | The Rendered look's controls (render3d.js does the drawing; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md): a 3D frame plu… |
 | `app-volrender.js` | 234 | [app-volrender.md](app-volrender.md) | Rendered Volumes (a Volume with render: 'rendered', app-volume.js): every one on the design is put into one shared 3D scene (RVS) and drawn… |
-| `app-vortex.js` | 140 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
-| `app-chromestudio.js` | 274 | [app-chromestudio.md](app-chromestudio.md) | The Chrome studio (design mode): one wide panel docked on the right for making Rendered pieces, the canvas beside it as the live picture. P… |
+| `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
+| `app-chromestudio.js` | 424 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): one wide panel docked on the right for rendered (PBR) 3D, the canvas beside it as the live picture. Page… |
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
@@ -343,9 +343,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### vortex.js
 
-- 22–54  a blade  _(33 lines)_
-- 55–93  tubes (the sigil)  _(39 lines)_
-- 94–127  the piece  _(34 lines)_
+- 49–81  a blade  _(33 lines)_
+- 82–120  tubes (the sigil)  _(39 lines)_
+- 121–152  the piece  _(32 lines)_
+- 153–278  the other rules  _(126 lines)_
 
 ### volume.js
 
@@ -1154,12 +1155,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-chromestudio.js
 
-- 36–77  making a piece  _(42 lines)_
-- 78–114  Shuffle  _(37 lines)_
-- 115–139  pictures: a word in a look  _(25 lines)_
-- 140–236  the panel  _(97 lines)_
-- 237–264  aiming a light on the canvas  _(28 lines)_
-- 265–274  in the app  _(10 lines)_
+- 37–78  making a piece  _(42 lines)_
+- 79–115  Shuffle  _(37 lines)_
+- 116–140  pictures: a word in a look  _(25 lines)_
+- 141–288  Generate: an array of extruded profiles  _(148 lines)_
+- 289–386  the panel  _(98 lines)_
+- 387–414  aiming a light on the canvas  _(28 lines)_
+- 415–424  in the app  _(10 lines)_
 
 ### app-mode3d.js
 

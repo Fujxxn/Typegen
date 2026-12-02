@@ -97,8 +97,8 @@ app.js and the other files reach the engine only through these (as `BR.name`).
 | file | New design canvas | Ctrl Alt N | 663 |
 | file | Place image, GIF or video… |  | 664 |
 | file | New 3D frame |  | 665 |
-| file | New chrome piece… |  | 666 |
-| file | New chrome vortex |  | 667 |
+| file | New 3D render… |  | 666 |
+| file | New spiral array |  | 667 |
 | file | New Photo Floor… |  | 668 |
 | file | New wildstyle piece… |  | 669 |
 | file | New blank font |  | 670 |
@@ -220,7 +220,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 | `font` | `ink` `changed` app.js:1027 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:770 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (260 lines)
+## Keyboard — every key test in the app files (261 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -428,7 +428,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `c` | app-essentials.js:381 | `if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);` |
 | `g` | app-essentials.js:382 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
 | `Escape` | app-pick.js:190 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
-| `Enter` | app-chromestudio.js:195 | `input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') csCreate(input.value, 'c…` |
+| `custom` | app-chromestudio.js:266 | `const b = k === 'custom'` |
+| `Enter` | app-chromestudio.js:345 | `input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') csCreate(input.value, 'c…` |
 | `Escape` | app-shapes.js:391 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
 | `a` | app-strokes.js:177 | `if (mod && !e.shiftKey && !e.altKey && k === 'a') { // every stroke of the current drawing layer (of the isol…` |
 | `c` | app-strokes.js:186 | `if (mod && !e.shiftKey && k === 'c') strokeClip = null; // (the whole drawing copied, as before: its paste wi…` |

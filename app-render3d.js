@@ -155,15 +155,15 @@ function r3LightDial(world, touch, redo) {
 // world(): the world object to edit (made if missing); touch: before a click changes it (an undo step); redo: after it
 function r3WorldRows(world, touch = checkpoint, redo = propDone) {
   const W = world(), f2 = v => (+v).toFixed(2);
-  const rows = [r3Chips(Object.keys(TGRender.WORLDS).map(k => [TGRender.PRESET_NAMES[k], 'Room: ' + TGRender.PRESET_NAMES[k] + ' (its lights replace these)', W.preset === k,
+  const rows = [r3Chips(Object.keys(TGRender.WORLDS).map(k => [TGRender.PRESET_NAMES[k], 'Environment: ' + TGRender.PRESET_NAMES[k] + ' (its lights replace these)', W.preset === k,
     () => { touch(); const w = world(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[k])), { hdri: keep }); R3_SEL.set(w, 0); redo(); }])),
-    pRow('colour', 'Room colour: what is everywhere round the lights', pColor(() => world().color, v => { world().color = v; }, 'Room colour')),
-    pSlider('f3dstrength', 'Brightness: of the room', 0, 10, 0.05, () => world().strength, v => { world().strength = v; }, f2)];
+    pRow('colour', 'Ambient colour: the environment between the lights', pColor(() => world().color, v => { world().color = v; }, 'Ambient colour')),
+    pSlider('f3dstrength', 'Ambient strength', 0, 10, 0.05, () => world().strength, v => { world().strength = v; }, f2)];
   if (W.hdri) rows.push(mk('div', { className: 'r3-hdri' },
     mk('span', { className: 'r3-hname', textContent: W.hdri.name || 'HDRI', title: 'The picture round the scene (as Blender\'s Environment Texture)' }),
     mk('button', { type: 'button', className: 'r3-x', title: 'Remove the HDRI', textContent: '×', onclick: () => { touch(); world().hdri = null; redo(); } })),
     pSlider('f3dturn', 'HDRI turn: round the scene, in degrees', -180, 180, 1, () => world().hdri.rot, v => { world().hdri.rot = v; }, v => Math.round(v) + '°'),
-    pSlider('f3dstrength', 'HDRI power: how bright the picture lights it', 0, 10, 0.05, () => world().hdri.strength, v => { world().hdri.strength = v; }, f2));
+    pSlider('f3dstrength', 'HDRI strength', 0, 10, 0.05, () => world().hdri.strength, v => { world().hdri.strength = v; }, f2));
   else rows.push(r3Chips([['Load HDRI…', 'Light it with a picture of a real place (.hdr or .exr)', false, () => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.hdr,.exr';
     i.onchange = () => { const f = i.files[0]; if (f) r3SetHdri(world(), f, redo); };
@@ -174,26 +174,26 @@ function r3WorldRows(world, touch = checkpoint, redo = propDone) {
 }
 function r3RenderRows(render, touch = checkpoint, redo = propDone) {
   const R = render(), sub = (k, f) => { const r = render(); r[k] = { ...r[k] }; f(r[k]); };
-  const NAMES = { base: 'Soft', punchy: 'Punchy', high: 'Contrast', veryhigh: 'Hard' };
+  const NAMES = { base: 'Base contrast', punchy: 'Punchy', high: 'High contrast', veryhigh: 'Very high contrast' };
   const tog = (label, title, on, set) => [label, title, on, () => { touch(); set(!on); redo(); }];
   const rows = [
-    r3Chips(TGRender.LOOKS.map(k => [NAMES[k], 'Tone (Blender\'s AgX): ' + NAMES[k], R.look === k, () => { touch(); render().look = k; redo(); }])),
+    r3Chips(TGRender.LOOKS.map(k => [NAMES[k], 'Tone mapping (AgX look): ' + NAMES[k], R.look === k, () => { touch(); render().look = k; redo(); }])),
     pSlider('f3dsoft', 'Exposure: brighter or darker, in stops', -5, 5, 0.1, () => render().exposure, v => { render().exposure = v; }, v => (v > 0 ? '+' : '') + (+v).toFixed(1)),
-    r3Chips([tog('Glow', 'Glow: the brightest parts bloom', R.bloom.on, v => sub('bloom', b => { b.on = v; })),
+    r3Chips([tog('Bloom', 'Bloom: light spreads from the brightest parts', R.bloom.on, v => sub('bloom', b => { b.on = v; })),
       tog('Reflections', 'Reflections of the other objects (ray tracing)', R.rt.on, v => sub('rt', t => { t.on = v; })),
-      tog('Crevices', 'Soft shadow in the crevices (ambient occlusion)', R.ao.on, v => sub('ao', a => { a.on = v; })),
-      tog('Focus blur', 'Depth of field: what is not in focus blurs', R.dof.on, v => sub('dof', d => { d.on = v; }))]),
+      tog('Ambient occlusion', 'Ambient occlusion: soft shadow in crevices and contacts', R.ao.on, v => sub('ao', a => { a.on = v; })),
+      tog('Depth of field', 'Depth of field: what is out of focus blurs', R.dof.on, v => sub('dof', d => { d.on = v; }))]),
   ];
-  if (R.bloom.on) rows.push(pSlider('f3dstrength', 'Glow power: how strongly bright parts glow', 0, 1, 0.01, () => render().bloom.intensity, v => sub('bloom', b => { b.intensity = v; }), v => Math.round(v * 100) + '%'),
-    pSlider('size', 'Glow size: how far the glow spreads', 0, 10, 0.1, () => render().bloom.radius, v => sub('bloom', b => { b.radius = v; }), v => (+v).toFixed(1)));
+  if (R.bloom.on) rows.push(pSlider('f3dstrength', 'Bloom intensity', 0, 1, 0.01, () => render().bloom.intensity, v => sub('bloom', b => { b.intensity = v; }), v => Math.round(v * 100) + '%'),
+    pSlider('size', 'Bloom radius', 0, 10, 0.1, () => render().bloom.radius, v => sub('bloom', b => { b.radius = v; }), v => (+v).toFixed(1)));
   if (R.dof.on) rows.push(pSlider('f3dsoft', 'F-stop: lower blurs more', 0.5, 32, 0.1, () => render().dof.fstop, v => sub('dof', d => { d.fstop = v; }), v => 'f/' + (+v).toFixed(1)));
-  rows.push(pSlider('f3dstrength', 'Quality: passes a still picture is settled over (more: smoother, slower to settle)', 1, 128, 1, () => render().samples, v => { render().samples = v; }, v => String(Math.round(v))));
+  rows.push(pSlider('f3dstrength', 'Samples: frames a still image is accumulated over (more: smoother, slower to settle)', 1, 128, 1, () => render().samples, v => { render().samples = v; }, v => String(Math.round(v))));
   return rows;
 }
 // material presets for an object (Properties › Object while Rendered, or any time)
 const R3_MATERIALS = {
-  Chrome: { color: '#bfc3ca', metal: 1, rough: 0.05 }, 'Dark chrome': { color: '#34373f', metal: 1, rough: 0.08 }, Silver: { color: '#c9cbcf', metal: 1, rough: 0.15 },
-  Gold: { color: '#e6bf6b', metal: 1, rough: 0.18 }, Neon: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 }, 'Glossy plastic': { color: '#e8e8e8', metal: 0, rough: 0.12 },
+  'Polished metal': { color: '#bfc3ca', metal: 1, rough: 0.05 }, 'Dark metal': { color: '#34373f', metal: 1, rough: 0.08 }, Silver: { color: '#c9cbcf', metal: 1, rough: 0.15 },
+  Gold: { color: '#e6bf6b', metal: 1, rough: 0.18 }, Emissive: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 }, 'Gloss plastic': { color: '#e8e8e8', metal: 0, rough: 0.12 },
 };
 function r3MaterialRows(objs, touch = checkpoint, redo = propDone) {
   const o = objs()[0] || {}, f2 = v => (+v).toFixed(2);
@@ -202,19 +202,19 @@ function r3MaterialRows(objs, touch = checkpoint, redo = propDone) {
     mk('div', { className: 'ly-pair' }, pSlider('f3dmetal', 'Thin film thickness (nm): soap-bubble colours, 0 off', 0, 2000, 10, () => (objs()[0] && objs()[0].film ? objs()[0].film.nm : 0), v => { for (const x of objs()) { if (v > 0) x.film = { nm: v, ior: (x.film && x.film.ior) || 1.45 }; else delete x.film; } }, v => Math.round(v) + ' nm'),
       pSlider('f3drough', 'Thin film index of refraction', 1, 3, 0.01, () => (objs()[0] && objs()[0].film ? objs()[0].film.ior : 1.45), v => { for (const x of objs()) if (x.film) x.film.ior = v; }, f2),
       pSlider('f3dalpha', 'Dispersion: rainbow fringes through see-through parts', 0, 1, 0.01, () => (objs()[0] && objs()[0].dispersion) || 0, v => { for (const x of objs()) { if (v > 0) x.dispersion = v; else delete x.dispersion; } }, f2)),
-    mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Glow strength', 0, 100, 0.5, () => (objs()[0] && objs()[0].emitStrength) ?? 2, v => { for (const x of objs()) if (x.emissive) x.emitStrength = v; }, v => (+v).toFixed(1)))];
+    mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Emission strength', 0, 100, 0.5, () => (objs()[0] && objs()[0].emitStrength) ?? 2, v => { for (const x of objs()) if (x.emissive) x.emitStrength = v; }, v => (+v).toFixed(1)))];
 }
 
 /* ---------------- the frame plugin ---------------- */
 F3D_PLUGINS.push({
   props(l, K) {
     const L = () => (l.id === M3D_ID ? m3dHost() : layerById(l.id) || l), out = [];
-    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: presets, thin film, glow', 'f3dmetal', () => r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()])));
+    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: presets, thin film, emission', 'f3dmetal', () => r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()])));
     if (L().scene.look !== 'rendered') return out;
     const world = () => { const sc = L().scene; if (!sc.world) sc.world = TGRender.cleanWorld(null); return sc.world; };
     const render = () => { const sc = L().scene; if (!sc.render) sc.render = TGRender.cleanRender(null); return sc.render; };
-    out.push(K.sec('f3d-world', 'Room and lights: what the scene reflects and is lit by', 'f3dlight', () => r3WorldRows(world)));
-    out.push(K.sec('f3d-render', 'Picture: tone, exposure, glow, reflections, crevices, focus, quality', 'f3dview', () => r3RenderRows(render)));
+    out.push(K.sec('f3d-world', 'Lighting: environment and area lights', 'f3dlight', () => r3WorldRows(world)));
+    out.push(K.sec('f3d-render', 'Output: tone mapping, exposure, bloom, reflections, AO, depth of field, samples', 'f3dview', () => r3RenderRows(render)));
     return out;
   },
 });

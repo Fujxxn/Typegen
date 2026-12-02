@@ -51,3 +51,87 @@ test('a blade is extruded as the study: half thickness 0.22 W each side plus its
   const want = 2 * (0.22 * W + 0.22 * W * 0.28);
   assert.ok(Math.abs((z1 - z0) - want) < want * 0.06, 'z extent ' + (z1 - z0).toFixed(4) + ' vs ' + want.toFixed(4));
 });
+
+/* ----- the other rules and blades (the Chrome studio's Make page) ----- */
+test('rules and layers: clean keeps the rule, fills its layers, an unknown rule is the vortex', () => {
+  assert.equal(V.clean({}).pattern, 'vortex');
+  assert.equal(V.clean({ pattern: 'nope' }).pattern, 'vortex');
+  for (const p of ['ring', 'wings', 'emblem']) {
+    const c = V.clean({ pattern: p });
+    assert.equal(c.pattern, p);
+    assert.ok(Array.isArray(c.layers) && c.layers.length >= 1, p + ' has layers');
+    for (const l of c.layers) assert.ok(V.SHAPES.includes(l.shape) && l.count >= 1 && /^(chrome|bright|dark|iris|gold|color|metal|neon)$/.test(l.mat), JSON.stringify(l));
+  }
+  assert.deepEqual(V.SHAPES, ['crescent', 'thorn', 'feather', 'hook', 'custom']);
+});
+
+test('the vortex rule builds as before', () => {
+  const a = V.build({ seed: 7, count: 12 }).map(p => p.key), b = V.build({ seed: 7, count: 12, pattern: 'vortex' }).map(p => p.key);
+  assert.deepEqual(a, b);
+  assert.ok(a.includes('b0') && a.includes('b11.rib'));
+});
+
+test('a ring leaves its middle open', () => {
+  const p = V.build({ pattern: 'ring', seed: 2 }), blades = p.filter(x => /^L\d+b\d+$/.test(x.key));
+  assert.ok(blades.length >= 20, 'blades ' + blades.length);
+  const R = V.clean({ pattern: 'ring' }).layers[0].radius;
+  for (const b of blades) assert.ok(Math.hypot(b.pos[0], b.pos[1]) > R * 0.5, b.key + ' too near the middle');
+});
+
+test('wings are mirrored: each part on the right has its twin on the left, mesh and place', () => {
+  const p = V.build({ pattern: 'wings', seed: 4 }), by = new Map(p.map(x => [x.key, x]));
+  const right = p.filter(x => /^L\d+b\d+$/.test(x.key));
+  assert.ok(right.length >= 6);
+  for (const r of right) {
+    const l = by.get(r.key + 'm');
+    assert.ok(l, 'no twin for ' + r.key);
+    assert.ok(Math.abs(l.pos[0] + r.pos[0]) < 1e-4 && Math.abs(l.pos[1] - r.pos[1]) < 1e-4, 'twin of ' + r.key + ' not mirrored in place');
+    assert.ok(Math.abs(l.mesh.pos[0] + r.mesh.pos[0]) < 1e-5 && Math.abs(l.mesh.pos[1] - r.mesh.pos[1]) < 1e-5, 'twin mesh not mirrored');
+  }
+});
+
+test('an emblem has a centre plate and its layers in their own materials', () => {
+  const v = V.clean({ pattern: 'emblem', seed: 1 }), p = V.build(v);
+  assert.ok(p.some(x => x.key === 'center'), 'no centre');
+  v.layers.forEach((l, i) => {
+    const parts = p.filter(x => x.key.startsWith('L' + i + 'b') && !x.key.includes('.'));
+    assert.equal(parts.length, l.count, 'layer ' + i);
+    for (const x of parts) assert.equal(x.mat, l.mat === 'color' || l.mat === 'metal' ? l.mat + ':' + l.color : l.mat);
+  });
+});
+
+test('blades: each shape is a closed outline; a feather is serrated', () => {
+  for (const s of ['crescent', 'thorn', 'feather', 'hook']) {
+    const o = V.profile(s, 4, 0.6, 1, 0.3);
+    assert.ok(o.length > 20, s + ' outline has ' + o.length + ' points');
+    assert.ok(V.blade(s, 4, 0.6, 1, 0.3).idx.length > 30, s + ' makes a solid');
+  }
+  const f = V.profile('feather', 4, 0.6, 0.2, 0.3), ys = f.slice(0, 60).map(p => p[1]);
+  let bumps = 0; for (let i = 1; i < ys.length - 1; i++) if (ys[i] > ys[i - 1] && ys[i] > ys[i + 1]) bumps++;
+  assert.ok(bumps >= 4, 'feather edge bumps ' + bumps);
+});
+
+test('a blade of its own: the drawn outline, laid along x, as long as asked', () => {
+  const ring = [[0, 0], [10, 2], [20, 0], [10, -6]];      // (a drawn shape, any size, any way round)
+  const own = V.ownBlade([ring]);
+  assert.ok(own && own.length === 1);
+  const xs = own[0].map(p => p[0]);
+  assert.ok(Math.abs(Math.min(...xs)) < 1e-6 && Math.abs(Math.max(...xs) - 1) < 1e-6, 'not 0..1 along x: ' + xs);
+  const p = V.build({ pattern: 'ring', seed: 3, custom: own, layers: [{ shape: 'custom', count: 5, length: [2, 2], width: [0.5, 0.5], curl: [0, 0], radius: 2, mat: 'chrome' }] });
+  const b = p.find(x => x.key === 'L0b0');
+  let x0 = Infinity, x1 = -Infinity; for (let i = 0; i < b.mesh.pos.length; i += 3) { x0 = Math.min(x0, b.mesh.pos[i]); x1 = Math.max(x1, b.mesh.pos[i]); }
+  assert.ok(Math.abs((x1 - x0) - 2) < 0.25, 'the own blade is ' + (x1 - x0) + ' long, not 2');
+});
+
+test('a spiral (vortex) of another blade: layers kept and built round the middle at many heights', () => {
+  const v = V.clean({ pattern: 'vortex', layers: [{ shape: 'thorn', count: 30, length: [2, 4], radius: 3 }] });
+  assert.equal(v.layers.length, 1);
+  assert.equal(v.layers[0].shape, 'thorn');
+  const parts = V.build(v), blades = parts.filter(p => /^L0b\d+$/.test(p.key));
+  assert.equal(blades.length, 30);
+  const zs = blades.map(p => p.pos[2]), rs = blades.map(p => Math.hypot(p.pos[0], p.pos[1]));
+  assert.ok(Math.max(...zs) - Math.min(...zs) > 1.5, 'heights spread');
+  assert.ok(Math.max(...rs) / Math.min(...rs) > 1.8, 'radii spread');
+  assert.ok(parts.some(p => p.key.startsWith('sigil.')), 'the spiral keeps its sigil');
+  assert.equal(V.clean({ pattern: 'vortex' }).layers, undefined, 'the plain vortex stays as it was');
+});

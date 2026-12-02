@@ -6,13 +6,34 @@
    meshes; reading rebuilds them. Properties › Vortex changes the settings (rebuilt, edits kept by key, objects added by hand
    kept); Detach makes the parts plain meshes (then saved whole). */
 
-const VX_MAT = { chrome: { color: '#34373f', metal: 1, rough: 0.08 }, rib: { color: '#3a3d45', metal: 1, rough: 0.05 }, neon: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 } };
+const VX_MAT = { chrome: { color: '#34373f', metal: 1, rough: 0.08 }, rib: { color: '#3a3d45', metal: 1, rough: 0.05 }, neon: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 },
+  bright: { color: '#bfc3ca', metal: 1, rough: 0.05 }, dark: { color: '#1e2026', metal: 1, rough: 0.06 }, iris: { color: '#34373f', metal: 1, rough: 0.07, film: { nm: 480, ior: 1.45 } }, gold: { color: '#e6bf6b', metal: 1, rough: 0.18 } };
+// colour schemes: what each of vortex.js's materials becomes (the Chrome studio's Make page); none: as built
+const VX_SCHEMES = {
+  dark: { chrome: 'chrome', rib: 'rib', bright: 'chrome', iris: 'chrome', gold: 'chrome', dark: 'dark' },
+  bright: { chrome: 'bright', rib: 'bright', dark: 'bright', iris: 'bright', gold: 'bright' },
+  iris: { chrome: 'iris', rib: 'iris', bright: 'iris', dark: 'iris', gold: 'iris' },
+  gold: { chrome: 'gold', rib: 'dark', bright: 'gold', iris: 'gold', dark: 'dark' },
+  candy: { chrome: 'bright', rib: 'bright', dark: 'bright', iris: 'bright', gold: 'bright' },
+};
+// a part's material: a name (VX_MAT), or color:#hex (glossy), metal:#hex (coloured metal), neon:#hex (glowing), through the scheme
+function vxMat(mat, scheme, i, key = '') {
+  const sc = VX_SCHEMES[scheme];
+  if (sc && sc[mat]) mat = sc[mat];
+  if (scheme === 'candy' && /^(color|metal):/.test(mat)) mat = 'color:' + ['#ff4f7a', '#7dff4a', '#3d6bff', '#ffd23f'][i % 4];
+  const m = /^(color|metal|neon):(#[0-9a-f]{6})$/i.exec(mat);
+  if (m) return m[1] === 'color' ? { color: m[2], metal: 0, rough: 0.12 } : m[1] === 'metal' ? { color: m[2], metal: 1, rough: 0.1 } : { color: '#000000', metal: 0, rough: 0.3, emissive: m[2], emitStrength: 6 };
+  const out = VX_MAT[mat] || VX_MAT.chrome;
+  if (out.film && key) { let h = 2166136261; for (let k = 0; k < key.length; k++) h = Math.imul(h ^ key.charCodeAt(k), 16777619); return { ...out, film: { ...out.film, nm: 260 + ((h >>> 0) % 460) } }; }      // (thin-film: each part its own thickness, so the colours shift across the piece)
+  return out;
+}
 const VX_BUILT = new Map();
 // the piece the settings give, as frame objects (kept for the last few settings: a reload or an undo builds nothing)
+const vxLayerOf = k => { const m = /^L(\d+)/.exec(k); return m ? +m[1] : 0; };
 function vxBase(v) {
   const key = JSON.stringify(TGVortex.clean(v));
   if (VX_BUILT.has(key)) { const b = VX_BUILT.get(key); VX_BUILT.delete(key); VX_BUILT.set(key, b); return b; }
-  const b = TGVortex.build(v).map(p => ({ id: 'vx-' + p.key.replace(/\./g, '_'), type: 'mesh', name: p.key, vortex: p.key, pos: p.pos.slice(), rot: p.rot.slice(), scale: p.scale.slice(), smooth: true, mesh: vxJsonSafe(p.mesh), ...VX_MAT[p.mat] }));
+  const b = TGVortex.build(v).map(p => ({ id: 'vx-' + p.key.replace(/\./g, '_'), type: 'mesh', name: p.key, vortex: p.key, pos: p.pos.slice(), rot: p.rot.slice(), scale: p.scale.slice(), smooth: true, mesh: vxJsonSafe(p.mesh), ...vxMat(p.mat, v.scheme, vxLayerOf(p.key), p.key.split('.')[0]) }));
   VX_BUILT.set(key, b);
   while (VX_BUILT.size > 4) VX_BUILT.delete(VX_BUILT.keys().next().value);
   return b;
@@ -56,7 +77,7 @@ function vxEdits(scene) {
   return edits;
 }
 const vxClean = v => { const c = TGVortex.clean(v), ed = v && v.edits && typeof v.edits === 'object' ? v.edits : {}, out = {};
-  for (const [k, e] of Object.entries(ed).slice(0, 4000)) if (/^(b\d+(\.(rib|t\d+))?|sigil\.[a-z]+\d+)$/.test(k) && e && typeof e === 'object') {
+  for (const [k, e] of Object.entries(ed).slice(0, 4000)) if (/^(b\d+(\.(rib|t\d+))?|sigil\.[a-z]+\d+|L\d+b\d+m?(\.(rib|t\d+))?|center)$/.test(k) && e && typeof e === 'object') {
     const x = {}; if (e.deleted) x.deleted = true;
     for (const f of VX_FIELDS) if (f in e) x[f] = e[f] === null ? null : JSON.parse(JSON.stringify(e[f]));
     out[k] = x;
@@ -88,7 +109,7 @@ function vxNew() {
   const l = F3D ? f3dLayer() : font.design.layers.find(x => x.id === font.design.active);
   if (!l || l.kind !== 'frame3d') return;
   const q = TGCam3D.math.qLookAlong([0.05, 0.12, -1], [0, 1, 0]);
-  l.name = 'Chrome vortex';
+  l.name = 'Spiral array';
   l.scene.look = 'rendered';
   l.scene.world = TGRender.cleanWorld({ preset: 'dark' });
   l.scene.render = TGRender.cleanRender({ look: 'punchy' });
@@ -125,16 +146,16 @@ F3D_PLUGINS.push({
     const rows = () => [
       K.mk('div', { className: 'ly-pair' }, pSlider('f3dturn', 'Seed: another arrangement', 0, 9999, 1, () => vx().seed, x => { vx().seed = x; vxSoon(L()); }, x => String(Math.round(x))),
         pAction('f3dlight', 'New seed', () => { checkpoint(); vx().seed = Math.floor(Math.random() * 10000); vxRebuild(L().scene); f3dCache.clear(); f3dChanged(); renderProps(); })),
-      K.mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Blades', 1, 300, 1, () => vx().count, x => { vx().count = x; vxSoon(L()); }, x => String(Math.round(x))),
+      K.mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Count', 1, 300, 1, () => vx().count, x => { vx().count = x; vxSoon(L()); }, x => String(Math.round(x))),
         pSlider('size', 'Length', 0.2, 3, 0.05, () => scaleOf('length'), x => setScale('length', x), x => (+x).toFixed(2) + '×')),
       K.mk('div', { className: 'ly-pair' }, pSlider('size', 'Width', 0.2, 3, 0.05, () => scaleOf('width'), x => setScale('width', x), x => (+x).toFixed(2) + '×'),
         pSlider('f3dturn', 'Curl', 0, 2, 0.05, () => scaleOf('curl'), x => setScale('curl', x), x => (+x).toFixed(2) + '×')),
-      K.mk('div', { className: 'ly-pair' }, pSlider('f3dheight', 'Spread from the middle', 0.2, 3, 0.05, () => scaleOf('spread'), x => setScale('spread', x), x => (+x).toFixed(2) + '×'),
-        pSlider('f3dsoft', 'Thorns at most', 0, 8, 1, () => vx().thorns[1], x => { vx().thorns = [Math.min(vx().thorns[0], x), x]; vxSoon(L()); }, x => String(Math.round(x)))),
-      K.strip(pToggle('f3dmetal', 'Ribs: a raised step along each blade', () => vx().rib, x => { vx().rib = x; vxRebuild(L().scene); f3dCache.clear(); f3dChanged(); }),
-        pToggle('f3dsun', 'The neon sigil', () => vx().sigil, x => { vx().sigil = x; vxRebuild(L().scene); f3dCache.clear(); f3dChanged(); }),
+      K.mk('div', { className: 'ly-pair' }, pSlider('f3dheight', 'Radial spread', 0.2, 3, 0.05, () => scaleOf('spread'), x => setScale('spread', x), x => (+x).toFixed(2) + '×'),
+        pSlider('f3dsoft', 'Spikes per profile (max)', 0, 8, 1, () => vx().thorns[1], x => { vx().thorns = [Math.min(vx().thorns[0], x), x]; vxSoon(L()); }, x => String(Math.round(x)))),
+      K.strip(pToggle('f3dmetal', 'Inset rib: a raised step along each profile', () => vx().rib, x => { vx().rib = x; vxRebuild(L().scene); f3dCache.clear(); f3dChanged(); }),
+        pToggle('f3dsun', 'Emissive emblem', () => vx().sigil, x => { vx().sigil = x; vxRebuild(L().scene); f3dCache.clear(); f3dChanged(); }),
         pAction('f3dx', 'Detach: the parts become plain objects (saved whole)', () => vxDetach(L()))),
     ];
-    return [K.sec('f3d-vortex', 'Vortex: blades, sigil, seed', 'f3dview', rows)];
+    return [K.sec('f3d-vortex', 'Array: profiles, emblem, seed', 'f3dview', rows)];
   },
 });

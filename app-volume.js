@@ -84,17 +84,17 @@ function volReach(s, l) {
 // ready-made looks: a click sets the angles and depth
 // Rendered surfaces (render3d.js's materials for a Rendered Volume; app-volrender.js): useFace takes the layer's own colours
 const VOL_SURFACES = {
-  chrome: { name: 'Chrome', color: '#bfc3ca', metal: 1, rough: 0.05 }, darkchrome: { name: 'Dark chrome', color: '#34373f', metal: 1, rough: 0.08 },      // (Chrome: a bright mirror; Dark chrome: the vortex study's)
+  chrome: { name: 'Polished metal', color: '#bfc3ca', metal: 1, rough: 0.05 }, darkchrome: { name: 'Dark metal', color: '#34373f', metal: 1, rough: 0.08 },      // (Chrome: a bright mirror; Dark chrome: the vortex study's)
   silver: { name: 'Silver', color: '#c9cbcf', metal: 1, rough: 0.15 }, gold: { name: 'Gold', color: '#e6bf6b', metal: 1, rough: 0.18 },
-  neon: { name: 'Neon', color: '#000000', metal: 0, rough: 0.3, glow: 4, useFace: true }, plastic: { name: 'Glossy plastic', metal: 0, rough: 0.12, useFace: true },
-  paint: { name: 'Paint', metal: 0, rough: 0.45, useFace: true },
+  neon: { name: 'Emissive', color: '#000000', metal: 0, rough: 0.3, glow: 4, useFace: true }, plastic: { name: 'Gloss plastic', metal: 0, rough: 0.12, useFace: true },
+  paint: { name: 'Satin', metal: 0, rough: 0.45, useFace: true },
 };
 // Looks for a Rendered Volume: a surface with the room (world preset), tone and glow that suit it
 const VOL_STYLES = [
-  ['Dark chrome', { surface: 'darkchrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Mirror silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
-  ['Gold', { surface: 'gold', world: 'studio', look: 'punchy', glow: 0.04 }], ['Neon sign', { surface: 'neon', world: 'neon', look: 'punchy', glow: 0.15 }],
-  ['Prism foil', { surface: 'silver', world: 'prism', look: 'high', glow: 0.06 }], ['Toy plastic', { surface: 'plastic', world: 'overcast', look: 'base', glow: 0 }],
-  ['Satin paint', { surface: 'paint', world: 'overcast', look: 'base', glow: 0 }],
+  ['Dark metal', { surface: 'darkchrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Polished silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
+  ['Gold', { surface: 'gold', world: 'studio', look: 'punchy', glow: 0.04 }], ['Emissive', { surface: 'neon', world: 'neon', look: 'punchy', glow: 0.15 }],
+  ['Spectral reflection', { surface: 'silver', world: 'prism', look: 'high', glow: 0.06 }], ['Gloss plastic', { surface: 'plastic', world: 'overcast', look: 'base', glow: 0 }],
+  ['Satin', { surface: 'paint', world: 'overcast', look: 'base', glow: 0 }],
 ];
 const VOL_LOOKS = [
   ['Front', { tilt: 0, turn: 0, persp: 0 }],
@@ -114,10 +114,10 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
   const flip = x => { touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); draw(); };
   // the switch, with what it is for in its name
   const rsw = mk('button', { type: 'button', className: 'r3-switch' + (rendered ? ' on' : ''), title: 'Rendered: drawn as Blender’s EEVEE draws it: chrome and other surfaces, reflections of the other Rendered layers, glow', onclick: () => flip(!rendered) },
-    mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered' : 'Rendered: chrome, glow, reflections' }));
+    mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered (PBR)' : 'Rendered (PBR): metals, emission, reflections' }));
   rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
   const rows = [rsw];
-  if (typeof csOpen === 'function') rows.push(r3Chips([['Open the Chrome studio', 'A wide panel for this piece: recipes, Shuffle, lights you aim on the canvas', false, () => csOpen(rendered ? 'look' : 'new')]]));
+  if (typeof csOpen === 'function') rows.push(r3Chips([['Open the 3D Render panel', 'A wide panel for this layer: presets, variations, lights aimed on the canvas', false, () => csOpen(rendered ? 'look' : 'new')]]));
   if (rendered && typeof r3WorldRows === 'function' && typeof rvWorldEdit === 'function') {
     const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
     const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);
@@ -134,8 +134,8 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
       mk('div', { className: 'r3-swatches' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'r3-sw' + (v.surface === k ? ' on' : ''), title: 'Surface: ' + m.name + (m.useFace ? ' (in the layer’s own colours)' : ''),
         style: 'background:' + (m.useFace ? 'conic-gradient(#e33,#fc3,#3c6,#39f,#c3f,#e33)' : 'radial-gradient(circle at 35% 30%, #fff 0, ' + m.color + ' 45%, #000 100%)'),
         onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))));
-    rows.push(r3Group('vol-world', 'Room and lights', 'What every Rendered layer reflects and is lit by', () => r3WorldRows(rvWorldEdit, touch, redo)),
-      r3Group('vol-picture', 'Picture', 'Tone, exposure, glow, reflections, crevice shadows, focus blur, quality', () => r3RenderRows(rend, touch, redo)),
+    rows.push(r3Group('vol-world', 'Lighting', 'Environment and area lights shared by every rendered layer', () => r3WorldRows(rvWorldEdit, touch, redo)),
+      r3Group('vol-picture', 'Output', 'Tone mapping, exposure, bloom, reflections, ambient occlusion, depth of field, samples', () => r3RenderRows(rend, touch, redo)),
       mk('div', { className: 'r3-label', textContent: 'Angle' }));
   }
   const looks = mk('div', { className: 'r3-chips vol-looks' });      // (the angle it is seen from)

@@ -5923,7 +5923,7 @@
       const worldRows = () => show(r3WorldRows(() => l().scene.world));
       // a preset: one undo step
       let h0 = T.hist.length;
-      [...worldRows().querySelectorAll('.r3-chip')].find(b => b.textContent === 'Dark studio').click();
+      [...worldRows().querySelectorAll('.r3-chip')].find(b => b.textContent === 'Strip lights').click();
       need(l().scene.world.preset === 'dark' && l().scene.world.panels.length === 9, 'Dark studio did not take: ' + l().scene.world.preset);
       need(T.hist.length === h0 + 1, 'a preset made ' + (T.hist.length - h0) + ' undo steps');
       // a new panel, recoloured: the reflection changes
@@ -5955,7 +5955,7 @@
       // a material preset
       const o = l().scene.objects[0];
       Object.assign(o, { color: '#888888', metal: 0, rough: 0.5 });
-      [...show(r3MaterialRows(() => [o])).querySelectorAll('.r3-chip')].find(b => b.textContent === 'Chrome').click();
+      [...show(r3MaterialRows(() => [o])).querySelectorAll('.r3-chip')].find(b => b.textContent === 'Polished metal').click();
       need(o.color === '#bfc3ca' && o.metal === 1 && o.rough === 0.05, 'Chrome did not set its values: ' + JSON.stringify(o));
       holder.remove();
       res.ok = true;
@@ -6038,8 +6038,8 @@
       const proj = { app: 'typegen', version: 1, name: 'vortex', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
         { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(100);
-      const item = T.menuItems('file').find(i => i && i.label === 'New chrome vortex');
-      need(item, 'File has no New chrome vortex');
+      const item = T.menuItems('file').find(i => i && i.label === 'New spiral array');
+      need(item, 'File has no New spiral array');
       let h = T.hist.length; item.run(); await wait(100);
       const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), sc = () => fr().scene, part = k => sc().objects.find(o => o.vortex === k);
       need(fr() && sc().look === 'rendered' && sc().world.preset === 'dark', 'not a Rendered frame in the Dark studio');
@@ -6162,7 +6162,7 @@
       const proj = { app: 'typegen', version: 1, name: 'vxr', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
         { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(60);
-      T.menuItems('file').find(i => i && i.label === 'New chrome vortex').run(); await wait(60);
+      T.menuItems('file').find(i => i && i.label === 'New spiral array').run(); await wait(60);
       const sc = () => T.font.design.layers.find(l => l.kind === 'frame3d').scene, byId = id => sc().objects.find(o => o.id === id);
       // a duplicate of a part (Shift D): its own object, the original stays where it is
       const b2 = byId('vx-b2'), copy = { ...JSON.parse(JSON.stringify(b2)), id: 'dup1', name: 'b2.001' }; copy.pos = copy.pos.map(v => v + 3);
@@ -6190,8 +6190,8 @@
       const proj = { app: 'typegen', version: 1, name: 'cs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#111111', layers: [
         { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(60);
-      const item = T.menuItems('file').find(i => i && i.label === 'New chrome piece…');
-      need(item, 'File has no New chrome piece…'); item.run(); await wait(60);
+      const item = T.menuItems('file').find(i => i && i.label === 'New 3D render…');
+      need(item, 'File has no New 3D render…'); item.run(); await wait(60);
       need(CS.open && document.querySelector('#csStudio'), 'the studio did not open');
       need(CS_RECIPES.length >= 6 && CS_RECIPES.some(r => r.id === 'vortex'), 'recipes: ' + CS_RECIPES.map(r => r.id));
       // a word and a recipe: one chrome text layer, one undo step
@@ -6229,6 +6229,36 @@
       need(d1[0] > 0 && d1[1] > 0, 'a drag to the top right did not aim the light top right: ' + d1);
       need(T.hist.length === h + 1, 'aiming made ' + (T.hist.length - h) + ' undo steps');
       csClose(); need(!CS.open && !document.querySelector('#csStudio'), 'the studio did not close');
+      res.ok = true;
+    } else if (scene === 'studio-make') {
+      // the 3D Render panel's Generate page: a profile, an arrangement, a material set and background, then Generate; a profile from the selection; editing
+      const need = (ok, msg) => { if (!ok) throw new Error('studio-make: ' + msg); };
+      need(TGRender.available(TGGL3D.glContext()), 'no float targets');
+      const proj = { app: 'typegen', version: 1, name: 'sm', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'S', bg: '#ffffff', layers: [
+        { id: 'S', kind: 'text', name: 'S', visible: true, locked: false, opacity: 1, text: 'S', color: '#222222', family: 'Inter, system-ui, sans-serif', size: 8, weight: 900, x: 0, y: 0 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(60);
+      T.selectLayer('S'); csOpen(); await wait(30);
+      need(CS.tab === 'make', 'the studio does not open on Make with no piece in hand: ' + CS.tab);
+      need(document.querySelectorAll('#csStudio .cs-card').length >= 9, 'the Make page has ' + document.querySelectorAll('#csStudio .cs-card').length + ' cards');
+      // a blade drawn by hand: the S
+      need(csOwnShape(), 'the S was not taken as a blade');
+      need(CS.make.shape === 'custom' && Array.isArray(CS.make.custom) && CS.make.custom.length >= 1, 'no custom blade kept');
+      csMakeSet({ pattern: 'ring' }); let h = T.hist.length; csMake(); await wait(60);
+      let fr = T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
+      need(fr && fr.scene.vortex.pattern === 'ring' && fr.scene.vortex.custom && fr.scene.vortex.layers.every(l => l.shape === 'custom'), 'the ring was not made of the drawn blade');
+      need(T.hist.length === h + 1, 'Make it made ' + (T.hist.length - h) + ' undo steps');
+      // wings, feathers, bright chrome on light grey
+      csMakeSet({ pattern: 'wings', shape: 'feather', scheme: 'bright', bg: '#e4e4e6', custom: null }); h = T.hist.length; csMake(); await wait(60);
+      fr = T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
+      need(fr.scene.vortex.pattern === 'wings' && fr.scene.background === '#e4e4e6' && fr.scene.look === 'rendered', 'not wings on light grey: ' + JSON.stringify({ p: fr.scene.vortex.pattern, bg: fr.scene.background }));
+      need(fr.scene.objects.some(o => o.vortex === 'L0b0m') && fr.scene.objects.find(o => o.vortex === 'L0b0').color === '#bfc3ca', 'no mirrored bright-chrome feathers');
+      need(fr.scene.world && fr.scene.world.preset === 'dark', 'polished metal is not lit by the strip lights: ' + (fr.scene.world && fr.scene.world.preset));
+      // editing the piece in hand: fewer blades, rebuilt
+      T.selectLayer(fr.id); csGo('make'); await wait(20);
+      const n0 = fr.scene.objects.filter(o => /^L0b[0-9]+$/.test(o.vortex || '')).length;
+      csMakeSet({ count: 0.5 }); await wait(400);
+      const n1 = T.font.design.layers.find(l => l.id === fr.id).scene.objects.filter(o => /^L0b[0-9]+$/.test(o.vortex || '')).length;
+      need(n1 < n0, 'fewer blades did not rebuild the piece: ' + n0 + ' -> ' + n1);
       res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
@@ -8204,7 +8234,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New chrome piece…', 'New chrome vortex', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New 3D render…', 'New spiral array', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
