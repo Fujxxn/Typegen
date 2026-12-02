@@ -6095,9 +6095,7 @@
       const proj = { app: 'typegen', version: 1, name: 'vortex', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
         { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(100);
-      const item = T.menuItems('file').find(i => i && i.label === 'New spiral array');
-      need(item, 'File has no New spiral array');
-      let h = T.hist.length; item.run(); await wait(100);
+      let h = T.hist.length; vxNew(); await wait(100);
       const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), sc = () => fr().scene, part = k => sc().objects.find(o => o.vortex === k);
       need(fr() && sc().look === 'rendered' && sc().world.preset === 'dark', 'not a Rendered frame in the Dark studio');
       need(sc().objects.filter(o => /^b[0-9]+$/.test(o.vortex || '')).length === 78, 'not 78 blades: ' + sc().objects.length + ' objects');
@@ -6219,7 +6217,7 @@
       const proj = { app: 'typegen', version: 1, name: 'vxr', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
         { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
       await T.openProject(JSON.stringify(proj)); await wait(60);
-      T.menuItems('file').find(i => i && i.label === 'New spiral array').run(); await wait(60);
+      vxNew(); await wait(60);
       const sc = () => T.font.design.layers.find(l => l.kind === 'frame3d').scene, byId = id => sc().objects.find(o => o.id === id);
       // a duplicate of a part (Shift D): its own object, the original stays where it is
       const b2 = byId('vx-b2'), copy = { ...JSON.parse(JSON.stringify(b2)), id: 'dup1', name: 'b2.001' }; copy.pos = copy.pos.map(v => v + 3);
@@ -6240,41 +6238,56 @@
       need(saved && saved.vortex && JSON.stringify(saved).length < 50000, 'the 3D mode saved its vortex as meshes: ' + JSON.stringify(saved || {}).length + ' bytes');
       res.ok = true;
     } else if (scene === 'chromestudio') {
-      // the Chrome studio (app-chromestudio.js): a piece from nothing (a word and a recipe), Shuffle, lights aimed on the canvas,
-      // a surface of its own colour and shine
+      // the 3D Render panel (app-chromestudio.js): tabs, extruded text from a word and a preset (Volume + Render), the Material
+      // page on the Render card, variations, a base colour and gloss, lights aimed on the canvas; no preset arrangements
       const need = (ok, msg) => { if (!ok) throw new Error('chromestudio: ' + msg); };
       need(TGRender.available(TGGL3D.glContext()), 'no float targets');
       const proj = { app: 'typegen', version: 1, name: 'cs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#111111', layers: [
-        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] },
+        { id: 'P', kind: 'text', name: 'Plain', visible: true, locked: false, opacity: 1, text: 'P', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 4, weight: 900, x: -20, y: 0 }] } };
       await T.openProject(JSON.stringify(proj)); await wait(60);
+      need(!T.menuItems('file').some(i => i && i.label === 'New spiral array'), 'File still has New spiral array');
       const item = T.menuItems('file').find(i => i && i.label === 'New 3D render…');
       need(item, 'File has no New 3D render…'); item.run(); await wait(60);
-      need(CS.open && document.querySelector('#csStudio'), 'the studio did not open');
-      need(CS_RECIPES.length >= 6 && CS_RECIPES.some(r => r.id === 'vortex'), 'recipes: ' + CS_RECIPES.map(r => r.id));
-      // a word and a recipe: one chrome text layer, one undo step
-      let h = T.hist.length;
+      need(CS.open && document.querySelector('#csStudio'), 'the panel did not open');
+      const tabs = [...document.querySelectorAll('#csStudio .cs-tab')].map(t => t.textContent);
+      need(JSON.stringify(tabs) === JSON.stringify(['Text', 'Material', 'Lighting', 'Geometry', 'Output']), 'tabs: ' + tabs);
+      need(CS_RECIPES.length >= 5 && !CS_RECIPES.some(r => r.id === 'vortex' || r.vortex), 'recipes: ' + CS_RECIPES.map(r => r.id));
+      // the selected layer has no Volume and Render: the Material page says so and adds both (one undo step)
+      T.selectLayer('P'); csTab('look'); await wait(30);
+      const body = () => document.querySelector('#csStudio .cs-body');
+      need(/Select a layer with Volume and Render modifiers, or add them to the selected layer/.test(body().textContent), 'empty state: ' + body().textContent.slice(0, 120));
+      const addBoth = [...body().querySelectorAll('button')].find(x => x.textContent === 'Add Volume and Render');
+      need(addBoth, 'no Add Volume and Render');
+      let h = T.hist.length; addBoth.click(); await wait(40);
+      const P = () => T.font.design.layers.find(l => l.id === 'P');
+      need(JSON.stringify(P().fx.stack.map(x => x.type)) === '["volume","render"]', 'Add Volume and Render made ' + JSON.stringify(P().fx && P().fx.stack.map(x => x.type)));
+      need(T.hist.length === h + 1, 'Add Volume and Render made ' + (T.hist.length - h) + ' undo steps');
+      // a word and a preset: one text layer with Volume + Render, one undo step
+      h = T.hist.length;
       csCreate('NOVA', 'chrome'); await wait(60);
-      const L = () => T.font.design.layers.find(l => l.kind === 'text' && l.text === 'NOVA'), vol = () => L().fx.stack.find(x => x.type === 'volume');
-      need(L() && vol() && vol().v.render === 'rendered' && vol().v.surface === 'chrome', 'no chrome NOVA layer');
+      const L = () => T.font.design.layers.find(l => l.kind === 'text' && l.text === 'NOVA'), ren = () => L().fx.stack.find(x => x.type === 'render');
+      need(L() && JSON.stringify(L().fx.stack.map(x => x.type)) === '["volume","render"]' && ren().v.surface === 'chrome', 'NOVA stack: ' + JSON.stringify(L() && L().fx.stack));
+      need(L().fx.stack[0].v.pieces === 'whole' && !('render' in L().fx.stack[0].v), 'the Volume holds render settings');
       need(T.hist.length === h + 1, 'a new piece made ' + (T.hist.length - h) + ' undo steps');
-      need(T.font.design.world && T.font.design.world.preset === 'dark', 'the recipe did not set the room');
-      // the vortex recipe: a vortex frame behind the word
-      h = T.hist.length; csCreate('VX', 'vortex'); await wait(60);
-      const vx = T.font.design.layers.findIndex(l => l.kind === 'frame3d' && l.scene.vortex), tx = T.font.design.layers.findIndex(l => l.kind === 'text' && l.text === 'VX');
-      need(vx >= 0 && tx > vx, 'no vortex behind the word (frame ' + vx + ', word ' + tx + ')');
-      need(T.hist.length === h + 1, 'the vortex piece made ' + (T.hist.length - h) + ' undo steps');
-      // Shuffle: six variations of the layer in hand, each a picture; one picked changes the piece in one step
+      need(T.font.design.world && T.font.design.world.preset === 'dark', 'the preset did not set the environment');
+      // the Material page: a swatch sets the Render card's surface
       T.selectLayer(L().id); csTab('look'); await wait(30);
+      const gold = [...body().querySelectorAll('.r3-sw')].find(x => x.title.startsWith('Surface: Gold'));
+      need(gold, 'no Gold swatch'); gold.click(); await wait(30);
+      need(ren().v.surface === 'gold', 'the swatch did not set the Render card: ' + ren().v.surface);
+      // variations: six, each a picture; one picked changes the piece in one step
       const vars = csShuffle();
-      need(vars.length === 6 && vars.every(x => x.thumb && x.thumb.width > 20), 'Shuffle gave ' + vars.length + ' variations');
-      const before = JSON.stringify([vol().v, T.font.design.world, T.font.design.render]);
+      need(vars.length === 6 && vars.every(x => x.thumb && x.thumb.width > 20), 'variations: ' + vars.length);
+      const before = JSON.stringify([L().fx.stack, T.font.design.world, T.font.design.render]);
       h = T.hist.length; csApplyVariant(3);
-      need(JSON.stringify([vol().v, T.font.design.world, T.font.design.render]) !== before, 'a variation changed nothing');
+      need(JSON.stringify([L().fx.stack, T.font.design.world, T.font.design.render]) !== before, 'a variation changed nothing');
+      need(JSON.stringify(L().fx.stack.map(x => x.type)) === '["volume","render"]', 'a variation broke the stack');
       need(T.hist.length === h + 1, 'a variation made ' + (T.hist.length - h) + ' undo steps');
-      // a surface of its own: colour and shine kept
+      // a base colour and gloss of its own, kept on the Render card
       csSetSurface({ tint: '#ff3366', rough: 0.3 });
-      const saved = JSON.parse(T.serialize()).design.layers.find(l => l.text === 'NOVA').fx.stack.find(x => x.type === 'volume').v;
-      need(saved.tint === '#ff3366' && Math.abs(saved.rough - 0.3) < 1e-9, 'own colour and shine not kept: ' + JSON.stringify(saved));
+      const saved = JSON.parse(T.serialize()).design.layers.find(l => l.text === 'NOVA').fx.stack.find(x => x.type === 'render').v;
+      need(saved.tint === '#ff3366' && Math.abs(saved.rough - 0.3) < 1e-9, 'own colour and gloss not kept: ' + JSON.stringify(saved));
       // lights: a drag on the lettering aims the light in hand
       csTab('lights'); await wait(30);
       const w = T.font.design.world, sel = CS.light, d0 = w.panels[sel].dir.slice(), r0 = cv.getBoundingClientRect();
@@ -6285,37 +6298,7 @@
       need(d1.some((v, i) => Math.abs(v - d0[i]) > 0.05), 'dragging on the lettering did not move the light');
       need(d1[0] > 0 && d1[1] > 0, 'a drag to the top right did not aim the light top right: ' + d1);
       need(T.hist.length === h + 1, 'aiming made ' + (T.hist.length - h) + ' undo steps');
-      csClose(); need(!CS.open && !document.querySelector('#csStudio'), 'the studio did not close');
-      res.ok = true;
-    } else if (scene === 'studio-make') {
-      // the 3D Render panel's Generate page: a profile, an arrangement, a material set and background, then Generate; a profile from the selection; editing
-      const need = (ok, msg) => { if (!ok) throw new Error('studio-make: ' + msg); };
-      need(TGRender.available(TGGL3D.glContext()), 'no float targets');
-      const proj = { app: 'typegen', version: 1, name: 'sm', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'S', bg: '#ffffff', layers: [
-        { id: 'S', kind: 'text', name: 'S', visible: true, locked: false, opacity: 1, text: 'S', color: '#222222', family: 'Inter, system-ui, sans-serif', size: 8, weight: 900, x: 0, y: 0 }] } };
-      await T.openProject(JSON.stringify(proj)); await wait(60);
-      T.selectLayer('S'); csOpen(); await wait(30);
-      need(CS.tab === 'make', 'the studio does not open on Make with no piece in hand: ' + CS.tab);
-      need(document.querySelectorAll('#csStudio .cs-card').length >= 9, 'the Make page has ' + document.querySelectorAll('#csStudio .cs-card').length + ' cards');
-      // a blade drawn by hand: the S
-      need(csOwnShape(), 'the S was not taken as a blade');
-      need(CS.make.shape === 'custom' && Array.isArray(CS.make.custom) && CS.make.custom.length >= 1, 'no custom blade kept');
-      csMakeSet({ pattern: 'ring' }); let h = T.hist.length; csMake(); await wait(60);
-      let fr = T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
-      need(fr && fr.scene.vortex.pattern === 'ring' && fr.scene.vortex.custom && fr.scene.vortex.layers.every(l => l.shape === 'custom'), 'the ring was not made of the drawn blade');
-      need(T.hist.length === h + 1, 'Make it made ' + (T.hist.length - h) + ' undo steps');
-      // wings, feathers, bright chrome on light grey
-      csMakeSet({ pattern: 'wings', shape: 'feather', scheme: 'bright', bg: '#e4e4e6', custom: null }); h = T.hist.length; csMake(); await wait(60);
-      fr = T.font.design.layers.filter(l => l.kind === 'frame3d').pop();
-      need(fr.scene.vortex.pattern === 'wings' && fr.scene.background === '#e4e4e6' && fr.scene.look === 'rendered', 'not wings on light grey: ' + JSON.stringify({ p: fr.scene.vortex.pattern, bg: fr.scene.background }));
-      need(fr.scene.objects.some(o => o.vortex === 'L0b0m') && fr.scene.objects.find(o => o.vortex === 'L0b0').color === '#bfc3ca', 'no mirrored bright-chrome feathers');
-      need(fr.scene.world && fr.scene.world.preset === 'dark', 'polished metal is not lit by the strip lights: ' + (fr.scene.world && fr.scene.world.preset));
-      // editing the piece in hand: fewer blades, rebuilt
-      T.selectLayer(fr.id); csGo('make'); await wait(20);
-      const n0 = fr.scene.objects.filter(o => /^L0b[0-9]+$/.test(o.vortex || '')).length;
-      csMakeSet({ count: 0.5 }); await wait(400);
-      const n1 = T.font.design.layers.find(l => l.id === fr.id).scene.objects.filter(o => /^L0b[0-9]+$/.test(o.vortex || '')).length;
-      need(n1 < n0, 'fewer blades did not rebuild the piece: ' + n0 + ' -> ' + n1);
+      csClose(); need(!CS.open && !document.querySelector('#csStudio'), 'the panel did not close');
       res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
@@ -8291,7 +8274,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New 3D render…', 'New spiral array', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New 3D render…', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

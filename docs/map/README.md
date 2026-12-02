@@ -89,7 +89,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 767 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 842 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 254 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 1172 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 1171 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 689 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 144 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 633 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -155,7 +155,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-volrender.js` | 234 | [app-volrender.md](app-volrender.md) | Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design … |
 | `app-rendermod.js` | 101 | [app-rendermod.md](app-rendermod.md) | Typegen app: Render, a modifier in the Effects stack (app-stack.js) that draws the solid of the Volume above it with physically based surfa… |
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
-| `app-chromestudio.js` | 424 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): one wide panel docked on the right for rendered (PBR) 3D, the canvas beside it as the live picture. Page… |
+| `app-chromestudio.js` | 280 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): one wide panel docked on the right for the rendered (PBR) look of the layer in hand (a Volume with a Ren… |
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
@@ -637,21 +637,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–1172  UI wiring  _(1167 lines)_
+- 6–1171  UI wiring  _(1166 lines)_
   - 20–120  tools  _(101 lines)_
   - 121–425  one shared popup: main menu, right-click menu, tool flyouts  _(305 lines)_
   - 426–506  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
   - 507–593  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
   - 594–627  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
   - 628–657  main menu  _(30 lines)_
-  - 658–773  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(116 lines)_
-  - 774–789  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 790–839  style panel  _(50 lines)_
-  - 840–885  project files  _(46 lines)_
-  - 886–905  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 906–981  import an existing font as editable outlines  _(76 lines)_
-  - 982–1010  add character dialog  _(29 lines)_
-  - 1011–1172  keyboard  _(162 lines)_
+  - 658–772  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(115 lines)_
+  - 773–788  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 789–838  style panel  _(50 lines)_
+  - 839–884  project files  _(46 lines)_
+  - 885–904  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 905–980  import an existing font as editable outlines  _(76 lines)_
+  - 981–1009  add character dialog  _(29 lines)_
+  - 1010–1171  keyboard  _(162 lines)_
 
 ### app-dock.js
 
@@ -1161,13 +1161,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-chromestudio.js
 
-- 37–78  making a piece  _(42 lines)_
-- 79–115  Shuffle  _(37 lines)_
-- 116–140  pictures: a word in a look  _(25 lines)_
-- 141–288  Generate: an array of extruded profiles  _(148 lines)_
-- 289–386  the panel  _(98 lines)_
-- 387–414  aiming a light on the canvas  _(28 lines)_
-- 415–424  in the app  _(10 lines)_
+- 48–80  making a piece  _(33 lines)_
+- 81–117  Shuffle  _(37 lines)_
+- 118–142  pictures: a word in a look  _(25 lines)_
+- 143–242  the panel  _(100 lines)_
+- 243–270  aiming a light on the canvas  _(28 lines)_
+- 271–280  in the app  _(10 lines)_
 
 ### app-mode3d.js
 
