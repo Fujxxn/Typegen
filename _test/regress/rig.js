@@ -5907,6 +5907,58 @@
         need(lit > 10, 'the export is blank');
         res.size = cv.width + 'x' + cv.height;
       }
+    } else if (scene === 'rendered-props') {
+      // the Rendered look's controls (app-render3d.js): World presets and panels, HDRI files, material presets
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      const q = TGCam3D.math.qLookAlong, sc0 = { objects: [{ id: 'S', type: 'sphere', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#34373f', metal: 1, rough: 0.05, smooth: true }],
+        camera: { target: [0, 0, 0], rot: q([0, 1, -0.2], [0, 0, 1]), dist: 5, ortho: false, lens: 50 }, background: null, look: 'rendered', world: TGRender.WORLDS.studio };
+      const proj = { app: 'typegen', version: 1, name: 'props', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'F1', bg: '#ffffff', layers: [
+        { id: 'F1', kind: 'frame3d', name: '3D', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 300, h: 200, scene: sc0 }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(50);
+      const l = () => T.font.design.layers[0], W = 128;
+      const hash = () => { const cv = TGGL3D.render(l().scene, l().scene.camera, W, W, {}), c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, W, W).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
+      const holder = document.createElement('div'); document.body.append(holder);
+      const show = rows => { holder.replaceChildren(...rows); return holder; };
+      const worldRows = () => show(r3WorldRows(() => l().scene.world));
+      // a preset: one undo step
+      let h0 = T.hist.length;
+      [...worldRows().querySelectorAll('.ly-chip')].find(b => b.textContent === 'Dark studio').click();
+      need(l().scene.world.preset === 'dark' && l().scene.world.panels.length === 9, 'Dark studio did not take: ' + l().scene.world.preset);
+      need(T.hist.length === h0 + 1, 'a preset made ' + (T.hist.length - h0) + ' undo steps');
+      // a new panel, recoloured: the reflection changes
+      worldRows().querySelector('[title="Add a light panel"]').click();
+      need(l().scene.world.panels.length === 10, 'Add a light panel did not add one');
+      const before = hash();
+      const col = worldRows().querySelector('.r3-panel[data-panel="9"] input[type=color]');
+      need(col, 'the new panel has no colour field');
+      col.value = '#ff0000'; col.dispatchEvent(new Event('input')); col.dispatchEvent(new Event('change'));
+      need(l().scene.world.panels[9].color === '#ff0000', 'the colour field did not set the panel');
+      need(hash() !== before, 'recolouring the panel did not change the picture');
+      // an HDRI dropped on the frame: kept, saved with the project
+      const bytes = n => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', '_test/regress/fixtures/hdr/' + n); x.responseType = 'arraybuffer'; x.onload = () => ok(new Uint8Array(x.response)); x.onerror = no; x.send(); });
+      const exr = await bytes('zip.exr');
+      need(r3DropHdri([new File([exr], 'zip.exr')], { x: 20, y: 20 }), 'the drop was not taken');
+      for (let i = 0; i < 40 && !l().scene.world.hdri; i++) await wait(25);
+      const hd = l().scene.world.hdri;
+      need(hd && hd.id && hd.name === 'zip.exr', 'no HDRI set: ' + JSON.stringify(hd));
+      const saved = JSON.parse(T.serialize()).design.layers[0].scene.world.hdri;
+      need(saved && saved.id === hd.id, 'the HDRI is not in the saved project');
+      need(r3HdriIds().includes(hd.id) && mediaIds().includes(hd.id), 'the HDRI is not among the files a project file carries');
+      // a compression it cannot read: refused by name
+      const bad = await bytes('none.exr'), s = Array.from(bad.subarray(0, 600), c => String.fromCharCode(c)).join(''), at = s.indexOf('compression compression ') + 'compression compression '.length + 4;
+      bad[at] = 5;
+      const said = [], t0 = window.toast; window.toast = m => said.push(m);
+      const ok = await r3SetHdri(l().scene.world, new File([bad], 'bad.exr'));
+      window.toast = t0;
+      need(!ok && said.some(m => /PXR24/.test(m)), 'a PXR24 EXR was not refused by name: ' + said.join(' | '));
+      // a material preset
+      const o = l().scene.objects[0];
+      Object.assign(o, { color: '#888888', metal: 0, rough: 0.5 });
+      [...show(r3MaterialRows(() => [o])).querySelectorAll('.ly-chip')].find(b => b.textContent === 'Chrome').click();
+      need(o.color === '#34373f' && o.metal === 1 && o.rough === 0.08, 'Chrome did not set its values: ' + JSON.stringify(o));
+      holder.remove();
+      res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth

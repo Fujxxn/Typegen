@@ -325,18 +325,19 @@ function f3dShadingMenu() {
   ], r.left + F3D.last[0], r.top + F3D.last[1]);
 }
 // Wireframe (while working inside), Solid, Material Preview (kept with the scene: the frame on the design shows it too)
-function f3dLook() { const l = f3dLayer(); return F3D.shading === 'wire' ? 'wire' : l && l.scene.look === 'material' ? 'material' : 'solid'; }
+function f3dLook() { const l = f3dLayer(); return F3D.shading === 'wire' ? 'wire' : l && (l.scene.look === 'material' || l.scene.look === 'rendered') ? l.scene.look : 'solid'; }
 function f3dSetLook(k) {
   const l = f3dLayer();
   if (!l) return;
   F3D.shading = k === 'wire' ? 'wire' : 'solid';
-  if (k !== 'wire' && (l.scene.look === 'material') !== (k === 'material')) { checkpoint(); if (k === 'material') l.scene.look = 'material'; else delete l.scene.look; f3dChanged(); }
+  if (k !== 'wire' && (l.scene.look || 'solid') !== k) { checkpoint(); if (k === 'material' || k === 'rendered') l.scene.look = k; else delete l.scene.look; f3dChanged(); renderProps(); }
   else f3dChanged(false);
 }
 const f3dShadingItems = () => [
   { label: 'Wireframe', inline: 'Shading', short: 'Wire', kbd: 'Shift Z', checked: f3dLook() === 'wire', run: () => f3dSetLook('wire') },
   { label: 'Solid', inline: 'Shading', checked: f3dLook() === 'solid', run: () => f3dSetLook('solid') },
   { label: 'Material Preview', inline: 'Shading', short: 'Material', hint: 'Materials in a studio: metal mirrors it, glass is see-through, plastic shines at its edges', checked: f3dLook() === 'material', run: () => f3dSetLook('material') },
+  { label: 'Rendered', inline: 'Shading', hint: 'As in Blender (EEVEE): reflections of everything, glow, soft light from the world; settles while still', checked: f3dLook() === 'rendered', run: () => f3dSetLook('rendered') },
 ];
 function f3dSetSmooth(on) {
   if (!f3dSelObjs().length) return f3dHint();

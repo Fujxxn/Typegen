@@ -71,7 +71,7 @@ function cleanWorld(w) {
   const h = w.hdri && typeof w.hdri === 'object' && typeof w.hdri.id === 'string' && w.hdri.id ? w.hdri : null;
   return { preset, base: w.base === 'studio' || w.base === 'flat' ? w.base : d.base, color: isHex(w.color) ? w.color.toLowerCase() : d.color,
     strength: num(w.strength, 0, 100, d.strength),
-    hdri: h ? { id: h.id, rot: num(h.rot, -360, 360, 0), strength: num(h.strength, 0, 100, 1), blur: num(h.blur, 0, 1, 0) } : null,
+    hdri: h ? { id: h.id, rot: num(h.rot, -360, 360, 0), strength: num(h.strength, 0, 100, 1), blur: num(h.blur, 0, 1, 0), ...(typeof h.name === 'string' && h.name ? { name: h.name.slice(0, 60) } : {}) } : null,
     panels: (Array.isArray(w.panels) ? w.panels : d.panels).map(cleanPanel).filter(Boolean).slice(0, 32) };
 }
 for (const w of Object.values(WORLDS)) w.panels = w.panels.map(cleanPanel);      // (the presets in their cleaned form, so cleaning one changes nothing)
@@ -689,7 +689,7 @@ function viewUniforms(gl, pr, cam) {
 // so far (Screen-Trace reflects it, so bounces build up), or null.
 function passes(kit, scene, cam, w, h, opts, sample, history) {
   const gl = kit.gl, c = tables(gl), T = targets(gl, w, h);
-  const world = cleanWorld(scene.world || WORLDS.studio), rs = cleanRender(scene.render), env = envFor(gl, world, opts.hdri || null);
+  const world = cleanWorld(scene.world || WORLDS.studio), rs = cleanRender(scene.render), env = envFor(gl, world, opts.hdri || (TGRender.hdriOf ? TGRender.hdriOf(world) : null));
   const light = scene.light || {}, power = light.strength ?? 1;
   const px = [1 / w, 1 / h];
   const VP = new Float32Array(cam.viewProj), V = new Float32Array(cam.view);
