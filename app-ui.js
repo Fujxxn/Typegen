@@ -663,6 +663,7 @@ function menuItems(name) {
       { label: 'New design canvas', fold: 'New', kbd: 'Ctrl Alt N', run: newDesignCanvas },
       designing() && { label: 'Place image, GIF or video…', fold: 'Import', run: () => $('#mediaIn').click() },
       designing() && { label: 'New 3D frame', fold: 'New', run: newFrame3d },
+      designing() && typeof csOpen === 'function' && { label: 'New chrome piece…', fold: 'New', run: () => csOpen('new') },
       designing() && typeof vxNew === 'function' && { label: 'New chrome vortex', fold: 'New', run: vxNew },
       designing() && { label: 'New Photo Floor…', fold: 'New', hint: 'Stand 3D objects on a photo: on the selected picture, or upload one', run: () => pmNew() },
       designing() && { label: 'New wildstyle piece…', fold: 'New', run: () => newWildLayer() },

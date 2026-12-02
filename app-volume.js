@@ -84,14 +84,14 @@ function volReach(s, l) {
 // ready-made looks: a click sets the angles and depth
 // Rendered surfaces (render3d.js's materials for a Rendered Volume; app-volrender.js): useFace takes the layer's own colours
 const VOL_SURFACES = {
-  chrome: { name: 'Chrome', color: '#34373f', metal: 1, rough: 0.08 }, darkchrome: { name: 'Dark chrome', color: '#1e2026', metal: 1, rough: 0.05 },
+  chrome: { name: 'Chrome', color: '#bfc3ca', metal: 1, rough: 0.05 }, darkchrome: { name: 'Dark chrome', color: '#34373f', metal: 1, rough: 0.08 },      // (Chrome: a bright mirror; Dark chrome: the vortex study's)
   silver: { name: 'Silver', color: '#c9cbcf', metal: 1, rough: 0.15 }, gold: { name: 'Gold', color: '#e6bf6b', metal: 1, rough: 0.18 },
-  neon: { name: 'Neon', color: '#000000', metal: 0, rough: 0.3, glow: 12, useFace: true }, plastic: { name: 'Glossy plastic', metal: 0, rough: 0.12, useFace: true },
+  neon: { name: 'Neon', color: '#000000', metal: 0, rough: 0.3, glow: 4, useFace: true }, plastic: { name: 'Glossy plastic', metal: 0, rough: 0.12, useFace: true },
   paint: { name: 'Paint', metal: 0, rough: 0.45, useFace: true },
 };
 // Looks for a Rendered Volume: a surface with the room (world preset), tone and glow that suit it
 const VOL_STYLES = [
-  ['Dark chrome', { surface: 'chrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Mirror silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
+  ['Dark chrome', { surface: 'darkchrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Mirror silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
   ['Gold', { surface: 'gold', world: 'studio', look: 'punchy', glow: 0.04 }], ['Neon sign', { surface: 'neon', world: 'neon', look: 'punchy', glow: 0.15 }],
   ['Prism foil', { surface: 'silver', world: 'prism', look: 'high', glow: 0.06 }], ['Toy plastic', { surface: 'plastic', world: 'overcast', look: 'base', glow: 0 }],
   ['Satin paint', { surface: 'paint', world: 'overcast', look: 'base', glow: 0 }],
@@ -117,6 +117,7 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
     mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered' : 'Rendered: chrome, glow, reflections' }));
   rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
   const rows = [rsw];
+  if (typeof csOpen === 'function') rows.push(r3Chips([['Open the Chrome studio', 'A wide panel for this piece: recipes, Shuffle, lights you aim on the canvas', false, () => csOpen(rendered ? 'look' : 'new')]]));
   if (rendered && typeof r3WorldRows === 'function' && typeof rvWorldEdit === 'function') {
     const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
     const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);

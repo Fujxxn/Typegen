@@ -192,7 +192,7 @@ function r3RenderRows(render, touch = checkpoint, redo = propDone) {
 }
 // material presets for an object (Properties › Object while Rendered, or any time)
 const R3_MATERIALS = {
-  Chrome: { color: '#34373f', metal: 1, rough: 0.08 }, 'Dark chrome': { color: '#1e2026', metal: 1, rough: 0.05 }, Silver: { color: '#c9cbcf', metal: 1, rough: 0.15 },
+  Chrome: { color: '#bfc3ca', metal: 1, rough: 0.05 }, 'Dark chrome': { color: '#34373f', metal: 1, rough: 0.08 }, Silver: { color: '#c9cbcf', metal: 1, rough: 0.15 },
   Gold: { color: '#e6bf6b', metal: 1, rough: 0.18 }, Neon: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 }, 'Glossy plastic': { color: '#e8e8e8', metal: 0, rough: 0.12 },
 };
 function r3MaterialRows(objs, touch = checkpoint, redo = propDone) {

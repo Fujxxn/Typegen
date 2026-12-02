@@ -17,7 +17,9 @@ function clean(v) {
     tilt: num(v.tilt, -180, 180, DEF.tilt), turn: num(v.turn, -180, 180, DEF.turn), spin: num(v.spin, -180, 180, DEF.spin), persp: num(v.persp, 0, 100, DEF.persp),
     light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '',
     // render: 'rendered' draws the solid in the Rendered look (render3d.js, app-volrender.js) with a surface; absent: as before
-    ...(v.render === 'rendered' ? { render: 'rendered', surface: SURFACES.includes(v.surface) ? v.surface : 'chrome' } : {}) };
+    ...(v.render === 'rendered' ? { render: 'rendered', surface: SURFACES.includes(v.surface) ? v.surface : 'chrome',
+      // (a colour and a shine of its own over the surface's: the Chrome studio)
+      ...(hex(v.tint) ? { tint: v.tint.toLowerCase() } : {}), ...(Number.isFinite(+v.rough) && v.rough !== null && v.rough !== '' ? { rough: num(v.rough, 0, 1, 0.1) } : {}) } : {}) };
 }
 const SURFACES = ['chrome', 'darkchrome', 'silver', 'gold', 'neon', 'plastic', 'paint'];
 

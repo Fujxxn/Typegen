@@ -5956,7 +5956,7 @@
       const o = l().scene.objects[0];
       Object.assign(o, { color: '#888888', metal: 0, rough: 0.5 });
       [...show(r3MaterialRows(() => [o])).querySelectorAll('.r3-chip')].find(b => b.textContent === 'Chrome').click();
-      need(o.color === '#34373f' && o.metal === 1 && o.rough === 0.08, 'Chrome did not set its values: ' + JSON.stringify(o));
+      need(o.color === '#bfc3ca' && o.metal === 1 && o.rough === 0.05, 'Chrome did not set its values: ' + JSON.stringify(o));
       holder.remove();
       res.ok = true;
     } else if (scene === 'volume-old') {
@@ -6181,6 +6181,54 @@
       T.font.scene3d = JSON.parse(JSON.stringify({ ...sc(), objects: [] })); T.font.scene3d.objects = sc().objects.filter(o => o.vortex);
       const saved = JSON.parse(T.serialize()).scene3d;
       need(saved && saved.vortex && JSON.stringify(saved).length < 50000, 'the 3D mode saved its vortex as meshes: ' + JSON.stringify(saved || {}).length + ' bytes');
+      res.ok = true;
+    } else if (scene === 'chromestudio') {
+      // the Chrome studio (app-chromestudio.js): a piece from nothing (a word and a recipe), Shuffle, lights aimed on the canvas,
+      // a surface of its own colour and shine
+      const need = (ok, msg) => { if (!ok) throw new Error('chromestudio: ' + msg); };
+      need(TGRender.available(TGGL3D.glContext()), 'no float targets');
+      const proj = { app: 'typegen', version: 1, name: 'cs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#111111', layers: [
+        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(60);
+      const item = T.menuItems('file').find(i => i && i.label === 'New chrome piece…');
+      need(item, 'File has no New chrome piece…'); item.run(); await wait(60);
+      need(CS.open && document.querySelector('#csStudio'), 'the studio did not open');
+      need(CS_RECIPES.length >= 6 && CS_RECIPES.some(r => r.id === 'vortex'), 'recipes: ' + CS_RECIPES.map(r => r.id));
+      // a word and a recipe: one chrome text layer, one undo step
+      let h = T.hist.length;
+      csCreate('NOVA', 'chrome'); await wait(60);
+      const L = () => T.font.design.layers.find(l => l.kind === 'text' && l.text === 'NOVA'), vol = () => L().fx.stack.find(x => x.type === 'volume');
+      need(L() && vol() && vol().v.render === 'rendered' && vol().v.surface === 'chrome', 'no chrome NOVA layer');
+      need(T.hist.length === h + 1, 'a new piece made ' + (T.hist.length - h) + ' undo steps');
+      need(T.font.design.world && T.font.design.world.preset === 'dark', 'the recipe did not set the room');
+      // the vortex recipe: a vortex frame behind the word
+      h = T.hist.length; csCreate('VX', 'vortex'); await wait(60);
+      const vx = T.font.design.layers.findIndex(l => l.kind === 'frame3d' && l.scene.vortex), tx = T.font.design.layers.findIndex(l => l.kind === 'text' && l.text === 'VX');
+      need(vx >= 0 && tx > vx, 'no vortex behind the word (frame ' + vx + ', word ' + tx + ')');
+      need(T.hist.length === h + 1, 'the vortex piece made ' + (T.hist.length - h) + ' undo steps');
+      // Shuffle: six variations of the layer in hand, each a picture; one picked changes the piece in one step
+      T.selectLayer(L().id); csTab('look'); await wait(30);
+      const vars = csShuffle();
+      need(vars.length === 6 && vars.every(x => x.thumb && x.thumb.width > 20), 'Shuffle gave ' + vars.length + ' variations');
+      const before = JSON.stringify([vol().v, T.font.design.world, T.font.design.render]);
+      h = T.hist.length; csApplyVariant(3);
+      need(JSON.stringify([vol().v, T.font.design.world, T.font.design.render]) !== before, 'a variation changed nothing');
+      need(T.hist.length === h + 1, 'a variation made ' + (T.hist.length - h) + ' undo steps');
+      // a surface of its own: colour and shine kept
+      csSetSurface({ tint: '#ff3366', rough: 0.3 });
+      const saved = JSON.parse(T.serialize()).design.layers.find(l => l.text === 'NOVA').fx.stack.find(x => x.type === 'volume').v;
+      need(saved.tint === '#ff3366' && Math.abs(saved.rough - 0.3) < 1e-9, 'own colour and shine not kept: ' + JSON.stringify(saved));
+      // lights: a drag on the lettering aims the light in hand
+      csTab('lights'); await wait(30);
+      const w = T.font.design.world, sel = CS.light, d0 = w.panels[sel].dir.slice(), r0 = cv.getBoundingClientRect();
+      const b = csBox(L()), cx = view.x + (b.x + b.w * 0.9) * view.z, cy = view.y + (b.y + b.h * 0.1) * view.z;
+      const ptr = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r0.left + x, clientY: r0.top + y, pointerId: 7 }));
+      h = T.hist.length; ptr('pointerdown', cx - 40, cy + 20); ptr('pointermove', cx, cy); ptr('pointerup', cx, cy);
+      const d1 = T.font.design.world.panels[sel].dir;
+      need(d1.some((v, i) => Math.abs(v - d0[i]) > 0.05), 'dragging on the lettering did not move the light');
+      need(d1[0] > 0 && d1[1] > 0, 'a drag to the top right did not aim the light top right: ' + d1);
+      need(T.hist.length === h + 1, 'aiming made ' + (T.hist.length - h) + ' undo steps');
+      csClose(); need(!CS.open && !document.querySelector('#csStudio'), 'the studio did not close');
       res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
@@ -8156,7 +8204,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New chrome vortex', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New chrome piece…', 'New chrome vortex', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

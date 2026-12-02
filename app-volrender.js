@@ -13,10 +13,12 @@ let RV_BAKE_N = 0;
 // the design's world and render settings for Rendered Volumes (font.design.world / .render, saved in the project)
 // (drawing reads a default without storing it; editing (rvWorldEdit) stores the design's own, so a project changes only when the world is changed)
 const RV_WORLD0 = TGRender.cleanWorld({ preset: 'dark' });
-const rvWorld = () => font.design.world || RV_WORLD0;
+// (RV_OVERRIDE: a world and render settings for pictures made aside, the Chrome studio's thumbnails)
+let RV_OVERRIDE = null;
+const rvWorld = () => (RV_OVERRIDE && RV_OVERRIDE.world) || font.design.world || RV_WORLD0;
 const rvWorldEdit = () => { const d = font.design; if (!d.world) d.world = TGRender.cleanWorld({ preset: 'dark' }); return d.world; };
 // (sizes here are design units: AO and ray thickness reach as far as a letter's bevel, not 0.2 of one)
-const rvRender = () => { const r = TGRender.cleanRender(font.design.render); return { ...r, ao: { ...r.ao, distance: Math.max(r.ao.distance, 2) }, rt: { ...r.rt, thickness: Math.max(r.rt.thickness, 6) } }; };
+const rvRender = () => { const r = TGRender.cleanRender((RV_OVERRIDE && RV_OVERRIDE.render) || font.design.render); return { ...r, ao: { ...r.ao, distance: Math.max(r.ao.distance, 2) }, rt: { ...r.rt, thickness: Math.max(r.rt.thickness, 6) } }; };
 
 /* ----- a solid in the scene ----- */
 // The solid as TGVolume.render draws it (turned, its depth set, put in perspective), baked to points centred on the crop:
@@ -41,7 +43,7 @@ function rvBake(m, v, w, h, size = 0, slot = '') {
     pos[i * 3] = lx; pos[i * 3 + 1] = ly; pos[i * 3 + 2] = lz;
     const nx = Q[i * 3], ny = Q[i * 3 + 1], nz = Q[i * 3 + 2];
     nrm[i * 3] = a[0] * nx + b[0] * ny + c[0] * nz; nrm[i * 3 + 1] = a[1] * nx + b[1] * ny + c[1] * nz; nrm[i * 3 + 2] = a[2] * nx + b[2] * ny + c[2] * nz;
-    uv[i * 2] = P[i * 3] / w; uv[i * 2 + 1] = -P[i * 3 + 1] / h;
+    uv[i * 2] = P[i * 3] / w; uv[i * 2 + 1] = 1 + P[i * 3 + 1] / h;      // (gl3d.js uploads pictures flipped: v counts from the bottom)
     if (lx < box[0]) box[0] = lx; if (ly < box[1]) box[1] = ly; if (lz < box[2]) box[2] = lz; if (lx > box[3]) box[3] = lx; if (ly > box[4]) box[4] = ly; if (lz > box[5]) box[5] = lz;
   }
   const bk = { pos, nrm, uv, idx: m.idx, box, key: 'rvb:' + (++RV_BAKE_N) };      // (its own key: baked once, never changed)
@@ -55,6 +57,8 @@ function rvObject(id, bk, cx, cy, q, v, face) {
   const S = VOL_SURFACES[v.surface] || VOL_SURFACES.chrome, o = { id, type: 'mesh', pos: [cx, cy, 0], rot: [0, 0, 0, 1], scale: [q, q, q], mesh: bk, smooth: true, metal: S.metal, rough: S.rough, color: S.color || '#ffffff' };
   if (S.useFace) { o.image = { canvas: face }; o.color = '#ffffff'; }
   if (S.glow) { o.emissive = '#ffffff'; o.emitStrength = S.glow; o.maps = { emit: { canvas: face } }; o.color = '#000000'; }
+  if (v.tint) { if (S.glow) o.emissive = v.tint; else { delete o.image; o.color = v.tint; } }      // (a colour of its own: the metal's tint, the glow's colour)
+  if (v.rough != null) o.rough = v.rough;
   return o;
 }
 // the face's picture per slot, made again only when it changes; the one it replaces is let go on the card

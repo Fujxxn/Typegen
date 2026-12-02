@@ -2616,3 +2616,31 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 :is(.r3-group, .r3-light) > .ly-prow > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
 :is(.r3-group, .r3-light) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
 .r3-group { display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------------- the Chrome studio (app-chromestudio.js) ---------------- */
+#csStudio { position: fixed; top: var(--bar-h); right: 0; bottom: 0; width: 400px; z-index: 60; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); box-shadow: var(--shadow); color: var(--text); }
+#csStudio .cs-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; font-size: var(--fs-head); }
+#csStudio .cs-tabs { display: flex; gap: 2px; padding: 0 10px 8px; border-bottom: 1px solid var(--border); }
+#csStudio .cs-tab { flex: 1; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--muted); font-size: var(--fs-main); cursor: pointer; }
+#csStudio .cs-tab:hover { background: var(--panel-2); color: var(--text); }
+#csStudio .cs-tab.on { background: var(--accent-fill); color: #fff; }
+#csStudio .cs-body { flex: 1; overflow: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+#csStudio .cs-word { height: 38px; padding: 0 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 700 20px Inter, system-ui, sans-serif; letter-spacing: 0.04em; outline: none; }
+#csStudio .cs-word:focus { border-color: var(--accent); }
+#csStudio .cs-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 0; }
+#csStudio .cs-cards.small { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+#csStudio .cs-card { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: var(--canvas); color: var(--text); font-size: var(--fs-small); cursor: pointer; text-align: left; }
+#csStudio .cs-card:hover { border-color: var(--accent); }
+#csStudio .cs-card > span { padding: 0 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#csStudio .cs-pic { aspect-ratio: 168 / 92; border-radius: 6px; overflow: hidden; background: #08080a; }
+#csStudio .cs-pic canvas { display: block; width: 100%; height: 100%; }
+#csStudio .cs-pic.wait { background: linear-gradient(90deg, #0b0b0e 25%, #16161c 50%, #0b0b0e 75%); background-size: 200% 100%; animation: csWait 1.2s linear infinite; }
+@keyframes csWait { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#csStudio .cs-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#csStudio .cs-hint, #csStudio .cs-empty p { margin: 2px 0 6px; padding: 7px 9px; border-radius: 7px; background: var(--panel-2); color: var(--muted); font-size: var(--fs-small); }
+#csStudio .r3-swatches.big .r3-sw { width: 30px; height: 30px; }
+#csStudio > .cs-body > .ly-prow, #csStudio .r3-light > .ly-prow { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+#csStudio > .cs-body > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
+#csStudio > .cs-body > .ly-prow > .vfield[data-name]::before { content: none; }
+#csStudio > .cs-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+#csStudio .r3-dial canvas { width: 200px !important; height: 200px !important; }
