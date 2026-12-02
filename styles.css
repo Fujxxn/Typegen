@@ -2574,3 +2574,45 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 /* the Shape builder's options bar (app-shapebuild.js) */
 #sbBar { display: flex; align-items: center; gap: 3px; margin-left: 6px; }
 #sbBar[hidden] { display: none; }
+
+/* ---------------- the Rendered look's controls (app-render3d.js, app-volume.js) ---------------- */
+/* a switch with its name; rows of choices (the one in force filled); surface swatches; folded groups; the lights dial */
+.r3-switch { display: flex; align-items: center; gap: 7px; width: 100%; height: 24px; padding: 0 6px; margin: 2px 0 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; color: var(--muted); font-size: var(--fs-small); text-align: left; cursor: pointer; }
+.r3-switch .r3-knob { flex: none; width: 22px; height: 12px; border-radius: 6px; background: #555; position: relative; transition: background 120ms var(--ease); }
+.r3-switch .r3-knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #ddd; transition: left 120ms var(--ease); }
+.r3-switch.on { color: var(--text); border-color: var(--accent); }
+.r3-switch.on .r3-knob { background: var(--accent-fill); }
+.r3-switch.on .r3-knob::after { left: 12px; background: #fff; }
+.r3-label { margin: 5px 0 1px; color: var(--muted); font-size: var(--fs-small); }
+.r3-chips { display: flex; flex-wrap: wrap; gap: 3px; padding: 2px 0; }
+.r3-chip { height: 20px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: var(--fs-small); line-height: 18px; white-space: nowrap; cursor: pointer; }
+.r3-chip:hover { border-color: var(--muted); }
+.r3-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.r3-swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 0 4px; }
+.r3-sw { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 50%; cursor: pointer; }
+.r3-sw.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.r3-group { margin: 4px 0; border-top: 1px solid var(--border); }
+.r3-group > summary { padding: 5px 0 3px; color: var(--text); font-size: var(--fs-small); font-weight: 600; cursor: pointer; list-style: none; }
+.r3-group > summary::before { content: '\25B8'; display: inline-block; width: 12px; color: var(--muted); transition: transform 120ms var(--ease); }
+.r3-group[open] > summary::before { transform: rotate(90deg); }
+.r3-group > summary::-webkit-details-marker { display: none; }
+.r3-hdri { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: var(--fs-small); }
+.r3-hname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.r3-x { flex: none; width: 18px; height: 18px; padding: 0; border: none; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; line-height: 16px; cursor: pointer; }
+.r3-x:hover { background: var(--panel-2); color: var(--text); }
+.r3-dial { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 2px; }
+.r3-dial canvas { border-radius: 50%; cursor: grab; touch-action: none; }
+.r3-dial canvas:active { cursor: grabbing; }
+.r3-dialside { width: 100%; }
+.r3-light .r3-lhead { display: flex; align-items: center; justify-content: space-between; padding: 2px 0; font-size: var(--fs-small); color: var(--text); }
+.r3-note { color: var(--muted); font-size: var(--fs-small); padding: 2px 0; }
+.r3-dialside > .r3-chip { margin-top: 3px; }
+/* rows inside the Rendered groups and the light's details: the same name column and value as the window's own rows */
+:is(.r3-group, .r3-light) > .ly-prow { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body.lbl-icons :is(.r3-group, .r3-light) > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.r3-group, .r3-light) > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
+:is(.r3-group, .r3-light) > .ly-prow > .vfield[data-name]::before { content: none; }
+:is(.r3-group, .r3-light) > .ly-prow > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
+:is(.r3-group, .r3-light) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
+.r3-group { display: flex; flex-direction: column; gap: 4px; }

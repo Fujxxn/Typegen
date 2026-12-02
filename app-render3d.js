@@ -71,58 +71,124 @@ const r3HdriIds = (design = font.design) => [...new Set([...(design.layers || []
 const R3_DEG = Math.PI / 180;
 const r3AzEl = d => [Math.atan2(d[1], d[0]) / R3_DEG, Math.asin(Math.max(-1, Math.min(1, d[2]))) / R3_DEG];
 const r3Dir = (az, el) => [Math.cos(el * R3_DEG) * Math.cos(az * R3_DEG), Math.cos(el * R3_DEG) * Math.sin(az * R3_DEG), Math.sin(el * R3_DEG)].map(v => +v.toFixed(6));
-const r3Chips = (items, cls = 'ly-tools r3-chips') => mk('div', { className: cls }, ...items.map(([label, title, on, run]) => mk('button', { type: 'button', className: 'ly-chip' + (on ? ' on' : ''), textContent: label, title, onclick: run })));
+// a row of choices, the one in force lit: [label, title, on, run]
+const r3Chips = items => mk('div', { className: 'r3-chips' }, ...items.map(([label, title, on, run]) => mk('button', { type: 'button', className: 'r3-chip' + (on ? ' on' : ''), textContent: label, title, onclick: run })));
+// a folded group that stays as it was left while the panel is drawn again after each change
+const R3_OPEN = new Set();
+function r3Group(id, title, hint, rows) {
+  const d = mk('details', { className: 'r3-group', open: R3_OPEN.has(id) }, mk('summary', { textContent: title, title: hint }));
+  const fill = () => { if (d.childElementCount === 1) d.append(...(typeof rows === 'function' ? rows() : rows)); };
+  if (d.open) fill();
+  d.addEventListener('toggle', () => { if (d.open) { R3_OPEN.add(id); fill(); } else R3_OPEN.delete(id); });
+  return d;
+}
+const r3Pair = (...xs) => mk('div', { className: 'ly-pair' }, ...xs.filter(Boolean));
+
+/* ----- the lights dial ----- */
+// Every light panel of a world as a dot on one round map of all directions (the middle: straight ahead / overhead, the dashed
+// ring: the horizon, the rim: behind): drag a dot to move its light, click one to set its colour, strength and size under the
+// dial, double-click an empty place to add a light there. Dot size: the light's size; its glow: how strong it is.
+const R3_SEL = new WeakMap();
+function r3LightDial(world, touch, redo) {
+  const S = 132, R = S / 2 - 7, wrap = mk('div', { className: 'r3-dial' }), cv = mk('canvas', { title: 'Lights: drag a dot to move a light, click one to change it, double-click an empty place to add one' });
+  const d = window.devicePixelRatio || 1; cv.width = S * d; cv.height = S * d; cv.style.width = cv.style.height = S + 'px';
+  const detail = mk('div', { className: 'r3-light' });
+  const sel = () => { const n = R3_SEL.get(world()) ?? 0; return Math.min(n, world().panels.length - 1); };
+  const at = p => { const [az, el] = r3AzEl(p.dir), r = (90 - el) / 180 * R; return [S / 2 + Math.cos(az * R3_DEG) * r, S / 2 - Math.sin(az * R3_DEG) * r]; };
+  const dirAt = (x, y) => { const dx = x - S / 2, dy = S / 2 - y, r = Math.min(R, Math.hypot(dx, dy)); return r3Dir(Math.atan2(dy, dx) / R3_DEG, 90 - r / R * 180); };
+  const paint = () => {
+    const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, S, S);
+    const w = world(), bg = TGRender.hexLin(w.color).map(v => Math.round(Math.min(1, v * w.strength) * 255 * 0.6 + 26));
+    g.fillStyle = `rgb(${bg})`; g.beginPath(); g.arc(S / 2, S / 2, R, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.25)'; g.setLineDash([3, 3]); g.beginPath(); g.arc(S / 2, S / 2, R / 2, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.font = '9px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('ahead', S / 2, S / 2 + 3);
+    w.panels.forEach((p, i) => {
+      const [x, y] = at(p), rr = 3 + Math.min(9, (p.size[0] + p.size[1]) / R3_DEG / 14);
+      const glow = Math.min(1, p.strength / 10);
+      g.shadowColor = p.color; g.shadowBlur = 4 + glow * 10;
+      g.fillStyle = p.spectral ? (() => { const gr = g.createLinearGradient(x - rr, y, x + rr, y); ['#ff3030', '#ffd030', '#30ff60', '#3080ff', '#c040ff'].forEach((c, k) => gr.addColorStop(k / 4, c)); return gr; })() : p.color;
+      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+      if (i === sel()) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, rr + 3, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1; }
+    });
+  };
+  const hit = (x, y) => { let best = -1, bd = 12; world().panels.forEach((p, i) => { const [px, py] = at(p), dd = Math.hypot(px - x, py - y); if (dd < bd) { bd = dd; best = i; } }); return best; };
+  const fillDetail = () => {
+    const w = world(), i = sel(), P = () => world().panels[sel()];
+    if (i < 0) { detail.replaceChildren(mk('div', { className: 'r3-note', textContent: 'No lights: double-click the dial to add one' })); return; }
+    const p = w.panels[i], deg = v => Math.round(v) + '°';
+    detail.replaceChildren(
+      mk('div', { className: 'r3-lhead' }, mk('span', { textContent: (p.name ? p.name.replace(/([a-z])([A-Z])/g, (m, a, b) => a + ' ' + b.toLowerCase()).replace(/^./, c => c.toUpperCase()).replace(/(D)(d+)$/, '$1 $2') : 'Light ' + (i + 1)) }),
+        mk('button', { type: 'button', className: 'r3-x', title: 'Remove this light', textContent: '×', onclick: () => { touch(); world().panels.splice(sel(), 1); R3_SEL.set(world(), Math.max(0, sel() - 1)); redo(); } })),
+      pRow('colour', 'Colour: of this light', pColor(() => P().color, v => { P().color = v; paint(); }, 'Colour of this light')),
+      pSlider('f3dstrength', 'Strength: how bright this light is', 0, 50, 0.1, () => P().strength, v => { P().strength = v; paint(); }, v => (+v).toFixed(1)),
+      pSlider('size', 'Width: of this light, in degrees', 1, 150, 1, () => P().size[0] / R3_DEG, v => { P().size[0] = v * R3_DEG; paint(); }, deg),
+      pSlider('size', 'Length: of this light, in degrees', 1, 150, 1, () => P().size[1] / R3_DEG, v => { P().size[1] = v * R3_DEG; paint(); }, deg));
+  };
+  let drag = null;
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, i = hit(x, y);
+    if (i < 0) return;
+    R3_SEL.set(world(), i); paint(); fillDetail();
+    drag = { i, moved: false }; cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.moved) { touch(); drag.moved = true; }
+    const r = cv.getBoundingClientRect();
+    world().panels[drag.i].dir = dirAt(e.clientX - r.left, e.clientY - r.top);
+    paint(); draw();
+  });
+  const end = () => { if (drag && drag.moved) redo(); drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('dblclick', e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (hit(x, y) >= 0 || world().panels.length >= 32) return;
+    touch(); world().panels.push(TGRender.cleanPanel({ dir: dirAt(x, y), size: [0.3, 0.8], color: '#ffffff', strength: 5 })); R3_SEL.set(world(), world().panels.length - 1); redo();
+  });
+  paint(); fillDetail();
+  const add = mk('button', { type: 'button', className: 'r3-chip', textContent: '+ Light', title: 'Add a light', onclick: () => { if (world().panels.length >= 32) return; touch(); world().panels.push(TGRender.cleanPanel({ dir: [0.3, -0.8, 0.5], size: [0.3, 0.8], color: '#ffffff', strength: 5 })); R3_SEL.set(world(), world().panels.length - 1); redo(); } });
+  wrap.append(cv, mk('div', { className: 'r3-dialside' }, detail, add));
+  return wrap;
+}
+
+/* ----- World and Picture ----- */
 // world(): the world object to edit (made if missing); touch: before a click changes it (an undo step); redo: after it
 function r3WorldRows(world, touch = checkpoint, redo = propDone) {
-  const W = world(), f2 = v => (+v).toFixed(2), deg = v => Math.round(v) + '°';
-  const rows = [r3Chips(Object.keys(TGRender.WORLDS).map(k => [TGRender.PRESET_NAMES[k], 'World: ' + TGRender.PRESET_NAMES[k], W.preset === k,
-    () => { touch(); const w = world(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[k])), { hdri: keep }); redo(); }]))];
-  rows.push(mk('div', { className: 'ly-pair' }, pColor(() => world().color, v => { world().color = v; }, 'World colour (round everything)'),
-    pSlider('f3dstrength', 'World strength', 0, 10, 0.05, () => world().strength, v => { world().strength = v; }, f2)));
-  if (W.hdri) {
-    rows.push(mk('div', { className: 'r3-hdri', textContent: 'HDRI: ' + (W.hdri.name || 'picture'), title: 'The world picture (as Blender\'s Environment Texture)' }));
-    rows.push(mk('div', { className: 'ly-pair' }, pSlider('f3dturn', 'HDRI turn (degrees)', -180, 180, 1, () => world().hdri.rot, v => { world().hdri.rot = v; }, deg),
-      pSlider('f3dstrength', 'HDRI strength', 0, 10, 0.05, () => world().hdri.strength, v => { world().hdri.strength = v; }, f2),
-      pAction('f3dx', 'Remove the HDRI', () => { touch(); delete world().hdri; world().hdri = null; redo(); })));
-  } else rows.push(pAction('f3dlight', 'Load an HDRI (.hdr, .exr)…', () => {
+  const W = world(), f2 = v => (+v).toFixed(2);
+  const rows = [r3Chips(Object.keys(TGRender.WORLDS).map(k => [TGRender.PRESET_NAMES[k], 'Room: ' + TGRender.PRESET_NAMES[k] + ' (its lights replace these)', W.preset === k,
+    () => { touch(); const w = world(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[k])), { hdri: keep }); R3_SEL.set(w, 0); redo(); }])),
+    pRow('colour', 'Room colour: what is everywhere round the lights', pColor(() => world().color, v => { world().color = v; }, 'Room colour')),
+    pSlider('f3dstrength', 'Brightness: of the room', 0, 10, 0.05, () => world().strength, v => { world().strength = v; }, f2)];
+  if (W.hdri) rows.push(mk('div', { className: 'r3-hdri' },
+    mk('span', { className: 'r3-hname', textContent: W.hdri.name || 'HDRI', title: 'The picture round the scene (as Blender\'s Environment Texture)' }),
+    mk('button', { type: 'button', className: 'r3-x', title: 'Remove the HDRI', textContent: '×', onclick: () => { touch(); world().hdri = null; redo(); } })),
+    pSlider('f3dturn', 'HDRI turn: round the scene, in degrees', -180, 180, 1, () => world().hdri.rot, v => { world().hdri.rot = v; }, v => Math.round(v) + '°'),
+    pSlider('f3dstrength', 'HDRI power: how bright the picture lights it', 0, 10, 0.05, () => world().hdri.strength, v => { world().hdri.strength = v; }, f2));
+  else rows.push(r3Chips([['Load HDRI…', 'Light it with a picture of a real place (.hdr or .exr)', false, () => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.hdr,.exr';
     i.onchange = () => { const f = i.files[0]; if (f) r3SetHdri(world(), f, redo); };
     i.click();
-  }));
-  W.panels.forEach((p, n) => {
-    const P = () => world().panels[n] || p, ae = () => r3AzEl(P().dir);
-    const row = mk('div', { className: 'r3-panel', title: 'Light panel ' + (n + 1) + (p.name ? ' (' + p.name + ')' : '') + ': seen in reflections, lights the scene' },
-      pColor(() => P().color, v => { P().color = v; }, 'Panel ' + (n + 1) + ' colour'),
-      pSlider('f3dstrength', 'Panel ' + (n + 1) + ' strength', 0, 50, 0.1, () => P().strength, v => { P().strength = v; }, v => (+v).toFixed(1)),
-      pSlider('f3dturn', 'Panel ' + (n + 1) + ' around (degrees)', -180, 180, 1, () => ae()[0], v => { P().dir = r3Dir(v, ae()[1]); }, deg),
-      pSlider('f3dheight', 'Panel ' + (n + 1) + ' height (degrees)', -90, 90, 1, () => ae()[1], v => { P().dir = r3Dir(ae()[0], v); }, deg),
-      pSlider('size', 'Panel ' + (n + 1) + ' width (degrees)', 1, 150, 1, () => P().size[0] / R3_DEG, v => { P().size[0] = v * R3_DEG; }, deg),
-      pSlider('size', 'Panel ' + (n + 1) + ' length (degrees)', 1, 150, 1, () => P().size[1] / R3_DEG, v => { P().size[1] = v * R3_DEG; }, deg),
-      pAction('f3dx', 'Remove panel ' + (n + 1), () => { touch(); world().panels.splice(n, 1); redo(); }));
-    row.dataset.panel = n;
-    rows.push(row);
-  });
-  if (W.panels.length < 32) rows.push(pAction('f3dlight', 'Add a light panel', () => { touch(); world().panels.push(TGRender.cleanPanel({ dir: [0.3, -0.8, 0.5], size: [0.3, 0.8], color: '#ffffff', strength: 5 })); redo(); }));
+  }]]));
+  rows.push(r3LightDial(world, touch, redo));
   return rows;
 }
 function r3RenderRows(render, touch = checkpoint, redo = propDone) {
-  const R = render(), f2 = v => (+v).toFixed(2), sub = (k, f) => { const r = render(); r[k] = { ...r[k] }; f(r[k]); };
-  const LOOK_NAMES = { base: 'Base', punchy: 'Punchy', high: 'High contrast', veryhigh: 'Very high contrast' };
-  return [
-    r3Chips(TGRender.LOOKS.map(k => [LOOK_NAMES[k], 'AgX look: ' + LOOK_NAMES[k], R.look === k, () => { touch(); render().look = k; redo(); }])),
-    mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Samples: how many passes a still picture settles over', 1, 128, 1, () => render().samples, v => { render().samples = v; }, v => String(Math.round(v))),
-      pSlider('f3dsoft', 'Exposure (stops)', -5, 5, 0.1, () => render().exposure, v => { render().exposure = v; }, v => (+v).toFixed(1))),
-    mk('div', { className: 'ly-pair' }, pToggle('f3dsun', 'Bloom: bright parts glow', () => render().bloom.on, v => sub('bloom', b => { b.on = v; })),
-      pSlider('f3dstrength', 'Bloom strength', 0, 1, 0.01, () => render().bloom.intensity, v => sub('bloom', b => { b.intensity = v; }), f2),
-      pSlider('f3dsoft', 'Bloom threshold: how bright before it glows', 0, 10, 0.05, () => render().bloom.threshold, v => sub('bloom', b => { b.threshold = v; }), f2),
-      pSlider('size', 'Bloom radius', 0, 10, 0.1, () => render().bloom.radius, v => sub('bloom', b => { b.radius = v; }), v => (+v).toFixed(1))),
-    mk('div', { className: 'ly-pair' }, pToggle('f3dcontact', 'Ambient occlusion: crevices darken', () => render().ao.on, v => sub('ao', a => { a.on = v; })),
-      pSlider('size', 'AO distance (metres)', 0.01, 5, 0.01, () => render().ao.distance, v => sub('ao', a => { a.distance = v; }), f2)),
-    mk('div', { className: 'ly-pair' }, pToggle('f3dmetal', 'Ray tracing: reflections of the other objects', () => render().rt.on, v => sub('rt', t => { t.on = v; })),
-      pSlider('f3drough', 'Ray tracing up to this roughness (rougher: the world only)', 0, 1, 0.05, () => render().rt.maxRough, v => sub('rt', t => { t.maxRough = v; }), f2)),
-    mk('div', { className: 'ly-pair' }, pToggle('f3dshadow', 'Depth of field', () => render().dof.on, v => sub('dof', d => { d.on = v; })),
-      pSlider('f3dsoft', 'F-stop: lower blurs more', 0.5, 32, 0.1, () => render().dof.fstop, v => sub('dof', d => { d.fstop = v; }), v => 'f/' + (+v).toFixed(1))),
+  const R = render(), sub = (k, f) => { const r = render(); r[k] = { ...r[k] }; f(r[k]); };
+  const NAMES = { base: 'Soft', punchy: 'Punchy', high: 'Contrast', veryhigh: 'Hard' };
+  const tog = (label, title, on, set) => [label, title, on, () => { touch(); set(!on); redo(); }];
+  const rows = [
+    r3Chips(TGRender.LOOKS.map(k => [NAMES[k], 'Tone (Blender\'s AgX): ' + NAMES[k], R.look === k, () => { touch(); render().look = k; redo(); }])),
+    pSlider('f3dsoft', 'Exposure: brighter or darker, in stops', -5, 5, 0.1, () => render().exposure, v => { render().exposure = v; }, v => (v > 0 ? '+' : '') + (+v).toFixed(1)),
+    r3Chips([tog('Glow', 'Glow: the brightest parts bloom', R.bloom.on, v => sub('bloom', b => { b.on = v; })),
+      tog('Reflections', 'Reflections of the other objects (ray tracing)', R.rt.on, v => sub('rt', t => { t.on = v; })),
+      tog('Crevices', 'Soft shadow in the crevices (ambient occlusion)', R.ao.on, v => sub('ao', a => { a.on = v; })),
+      tog('Focus blur', 'Depth of field: what is not in focus blurs', R.dof.on, v => sub('dof', d => { d.on = v; }))]),
   ];
+  if (R.bloom.on) rows.push(pSlider('f3dstrength', 'Glow power: how strongly bright parts glow', 0, 1, 0.01, () => render().bloom.intensity, v => sub('bloom', b => { b.intensity = v; }), v => Math.round(v * 100) + '%'),
+    pSlider('size', 'Glow size: how far the glow spreads', 0, 10, 0.1, () => render().bloom.radius, v => sub('bloom', b => { b.radius = v; }), v => (+v).toFixed(1)));
+  if (R.dof.on) rows.push(pSlider('f3dsoft', 'F-stop: lower blurs more', 0.5, 32, 0.1, () => render().dof.fstop, v => sub('dof', d => { d.fstop = v; }), v => 'f/' + (+v).toFixed(1)));
+  rows.push(pSlider('f3dstrength', 'Quality: passes a still picture is settled over (more: smoother, slower to settle)', 1, 128, 1, () => render().samples, v => { render().samples = v; }, v => String(Math.round(v))));
+  return rows;
 }
 // material presets for an object (Properties › Object while Rendered, or any time)
 const R3_MATERIALS = {
@@ -147,8 +213,8 @@ F3D_PLUGINS.push({
     if (L().scene.look !== 'rendered') return out;
     const world = () => { const sc = L().scene; if (!sc.world) sc.world = TGRender.cleanWorld(null); return sc.world; };
     const render = () => { const sc = L().scene; if (!sc.render) sc.render = TGRender.cleanRender(null); return sc.render; };
-    out.push(K.sec('f3d-world', 'World: what the scene reflects and is lit by', 'f3dlight', () => r3WorldRows(world)));
-    out.push(K.sec('f3d-render', 'Render: samples, tone, bloom, AO, ray tracing, depth of field', 'f3dview', () => r3RenderRows(render)));
+    out.push(K.sec('f3d-world', 'Room and lights: what the scene reflects and is lit by', 'f3dlight', () => r3WorldRows(world)));
+    out.push(K.sec('f3d-render', 'Picture: tone, exposure, glow, reflections, crevices, focus, quality', 'f3dview', () => r3RenderRows(render)));
     return out;
   },
 });

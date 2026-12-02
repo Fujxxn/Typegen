@@ -89,6 +89,13 @@ const VOL_SURFACES = {
   neon: { name: 'Neon', color: '#000000', metal: 0, rough: 0.3, glow: 12, useFace: true }, plastic: { name: 'Glossy plastic', metal: 0, rough: 0.12, useFace: true },
   paint: { name: 'Paint', metal: 0, rough: 0.45, useFace: true },
 };
+// Looks for a Rendered Volume: a surface with the room (world preset), tone and glow that suit it
+const VOL_STYLES = [
+  ['Dark chrome', { surface: 'chrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Mirror silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
+  ['Gold', { surface: 'gold', world: 'studio', look: 'punchy', glow: 0.04 }], ['Neon sign', { surface: 'neon', world: 'neon', look: 'punchy', glow: 0.15 }],
+  ['Prism foil', { surface: 'silver', world: 'prism', look: 'high', glow: 0.06 }], ['Toy plastic', { surface: 'plastic', world: 'overcast', look: 'base', glow: 0 }],
+  ['Satin paint', { surface: 'paint', world: 'overcast', look: 'base', glow: 0 }],
+];
 const VOL_LOOKS = [
   ['Front', { tilt: 0, turn: 0, persp: 0 }],
   ['Three quarter', { tilt: 18, turn: -24, persp: 35 }],
@@ -104,22 +111,35 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
   const sl = (icon, title, key, lo, hi, unit) => pSlider(icon, title, lo, hi, 1, () => Math.round(v[key]), x => { v[key] = x; live(); }, x => x + unit);
   // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun
   const rendered = v.render === 'rendered';
-  const rtog = pToggle('fx', 'Rendered: drawn as Blender’s EEVEE draws it: chrome and other surfaces, reflections of the other Rendered layers, glow', () => v.render === 'rendered',
-    x => { if (!undoable) touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); }, false, undoable);
-  const surf = rendered ? mk('div', { className: 'ly-tools vol-surf' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'ly-chip' + (v.surface === k ? ' on' : ''), textContent: m.name, title: 'Surface: ' + m.name, onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))) : null;
-  const looks = mk('div', { className: 'ly-tools vol-looks' });
-  for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'ly-chip', textContent: name, title: 'Look: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
-  // the design's world and render settings, shared by every Rendered Volume (font.design.world / .render): folded under the surfaces
-  let worldBox = null;
+  const flip = x => { touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); draw(); };
+  // the switch, with what it is for in its name
+  const rsw = mk('button', { type: 'button', className: 'r3-switch' + (rendered ? ' on' : ''), title: 'Rendered: drawn as Blender’s EEVEE draws it: chrome and other surfaces, reflections of the other Rendered layers, glow', onclick: () => flip(!rendered) },
+    mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered' : 'Rendered: chrome, glow, reflections' }));
+  rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
+  const rows = [rsw];
   if (rendered && typeof r3WorldRows === 'function' && typeof rvWorldEdit === 'function') {
-    worldBox = mk('details', { className: 'vol-world' }, mk('summary', { textContent: 'World and render', title: 'What every Rendered Volume reflects and is lit by, and how the picture is made' }));
-    worldBox.addEventListener('toggle', () => {
-      if (!worldBox.open || worldBox.childElementCount > 1) return;
-      const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
-      worldBox.append(...r3WorldRows(rvWorldEdit, touch, redo), ...r3RenderRows(rend, touch, redo));
-    });
+    const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
+    const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);
+    // looks: a surface with the room and tone that suit it (the room and tone are shared by every Rendered layer)
+    rows.push(mk('div', { className: 'r3-label', textContent: 'Look' }), r3Chips(VOL_STYLES.map(([name, st]) => [name, name + ': ' + VOL_SURFACES[st.surface].name + ' in ' + TGRender.PRESET_NAMES[st.world] + ' (the room and tone are shared by all Rendered layers)',
+      v.surface === st.surface && W0 && W0.preset === st.world, () => {
+        touch(); v.surface = st.surface;
+        const w = rvWorldEdit(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[st.world])), { hdri: keep });
+        font.design.render = TGRender.cleanRender({ ...rend(), look: st.look, bloom: { ...rend().bloom, on: st.glow > 0, intensity: st.glow || rend().bloom.intensity } });
+        fxRev++; redo(); draw();
+      }])));
+    // the surface on its own: a swatch each, the one in use ringed
+    rows.push(mk('div', { className: 'r3-label', textContent: 'Surface: ' + (VOL_SURFACES[v.surface] || VOL_SURFACES.chrome).name }),
+      mk('div', { className: 'r3-swatches' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'r3-sw' + (v.surface === k ? ' on' : ''), title: 'Surface: ' + m.name + (m.useFace ? ' (in the layer’s own colours)' : ''),
+        style: 'background:' + (m.useFace ? 'conic-gradient(#e33,#fc3,#3c6,#39f,#c3f,#e33)' : 'radial-gradient(circle at 35% 30%, #fff 0, ' + m.color + ' 45%, #000 100%)'),
+        onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))));
+    rows.push(r3Group('vol-world', 'Room and lights', 'What every Rendered layer reflects and is lit by', () => r3WorldRows(rvWorldEdit, touch, redo)),
+      r3Group('vol-picture', 'Picture', 'Tone, exposure, glow, reflections, crevice shadows, focus blur, quality', () => r3RenderRows(rend, touch, redo)),
+      mk('div', { className: 'r3-label', textContent: 'Angle' }));
   }
-  return [pRow('fx', 'Rendered', rtog), ...(surf ? [surf] : []), ...(worldBox ? [worldBox] : []), looks,
+  const looks = mk('div', { className: 'r3-chips vol-looks' });      // (the angle it is seen from)
+  for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'r3-chip', textContent: name, title: 'Angle: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
+  return [...rows, looks,
     sl('size', 'Depth: how deep the shape goes, in % of its larger side', 'depth', 0, 200, '%'),
     sl('width', 'Bevel: the rounded edge, in % of its larger side', 'bevel', 0, 30, '%'),
     sl('leading', 'Bevel steps: how round the edge is (0: a flat chamfer)', 'round', 0, 8, ''),

@@ -5923,14 +5923,14 @@
       const worldRows = () => show(r3WorldRows(() => l().scene.world));
       // a preset: one undo step
       let h0 = T.hist.length;
-      [...worldRows().querySelectorAll('.ly-chip')].find(b => b.textContent === 'Dark studio').click();
+      [...worldRows().querySelectorAll('.r3-chip')].find(b => b.textContent === 'Dark studio').click();
       need(l().scene.world.preset === 'dark' && l().scene.world.panels.length === 9, 'Dark studio did not take: ' + l().scene.world.preset);
       need(T.hist.length === h0 + 1, 'a preset made ' + (T.hist.length - h0) + ' undo steps');
       // a new panel, recoloured: the reflection changes
-      worldRows().querySelector('[title="Add a light panel"]').click();
+      worldRows().querySelector('[title="Add a light"]').click();
       need(l().scene.world.panels.length === 10, 'Add a light panel did not add one');
       const before = hash();
-      const col = worldRows().querySelector('.r3-panel[data-panel="9"] input[type=color]');
+      const col = worldRows().querySelector('.r3-light input[type=color]');      // (the light just added is the one in hand)
       need(col, 'the new panel has no colour field');
       col.value = '#ff0000'; col.dispatchEvent(new Event('input')); col.dispatchEvent(new Event('change'));
       need(l().scene.world.panels[9].color === '#ff0000', 'the colour field did not set the panel');
@@ -5955,7 +5955,7 @@
       // a material preset
       const o = l().scene.objects[0];
       Object.assign(o, { color: '#888888', metal: 0, rough: 0.5 });
-      [...show(r3MaterialRows(() => [o])).querySelectorAll('.ly-chip')].find(b => b.textContent === 'Chrome').click();
+      [...show(r3MaterialRows(() => [o])).querySelectorAll('.r3-chip')].find(b => b.textContent === 'Chrome').click();
       need(o.color === '#34373f' && o.metal === 1 && o.rough === 0.08, 'Chrome did not set its values: ' + JSON.stringify(o));
       holder.remove();
       res.ok = true;
@@ -5973,11 +5973,11 @@
       need(T.serialize() === s1, 'saving it again changed the project');
       const v = T.font.design.layers[0].fx.stack[0].v, rows = volRows(v, () => {}, () => {}), holder = document.createElement('div');
       holder.append(...rows); document.body.append(holder);
-      const tog = holder.querySelector('.ly-tog[title^="Rendered"]');
+      const tog = holder.querySelector('.r3-switch');
       need(tog, 'no Rendered switch in the Volume rows');
       tog.click(); need(v.render === 'rendered' && v.surface === 'chrome', 'the switch did not turn Rendered on: ' + JSON.stringify(v));
       need(T.serialize() !== s1, 'Rendered on did not reach the project');
-      tog.click(); need(!('render' in v) && !('surface' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
+      holder.replaceChildren(...volRows(v, () => {}, () => {})); holder.querySelector('.r3-switch').click(); need(!('render' in v) && !('surface' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
       need(T.serialize() === s1, 'on and off again left the project changed');
       holder.remove(); res.ok = true;
     } else if (scene === 'volrender' || scene === 'volrender-undo' || scene === 'volrender-type') {
