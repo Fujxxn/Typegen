@@ -43,7 +43,8 @@ function rvBake(m, v, w, h, size = 0, slot = '') {
     pos[i * 3] = lx; pos[i * 3 + 1] = ly; pos[i * 3 + 2] = lz;
     const nx = Q[i * 3], ny = Q[i * 3 + 1], nz = Q[i * 3 + 2];
     nrm[i * 3] = a[0] * nx + b[0] * ny + c[0] * nz; nrm[i * 3 + 1] = a[1] * nx + b[1] * ny + c[1] * nz; nrm[i * 3 + 2] = a[2] * nx + b[2] * ny + c[2] * nz;
-    uv[i * 2] = P[i * 3] / w; uv[i * 2 + 1] = 1 + P[i * 3 + 1] / h;      // (gl3d.js uploads pictures flipped: v counts from the bottom)
+    if (m.ownUV) { uv[i * 2] = m.uv[i * 2]; uv[i * 2 + 1] = 1 - m.uv[i * 2 + 1]; }      // (pieces moved apart: their own place in the picture, app-pieces.js)
+    else { uv[i * 2] = P[i * 3] / w; uv[i * 2 + 1] = 1 + P[i * 3 + 1] / h; }      // (gl3d.js uploads pictures flipped: v counts from the bottom)
     if (lx < box[0]) box[0] = lx; if (ly < box[1]) box[1] = ly; if (lz < box[2]) box[2] = lz; if (lx > box[3]) box[3] = lx; if (ly > box[4]) box[4] = ly; if (lz > box[5]) box[5] = lz;
   }
   const bk = { pos, nrm, uv, idx: m.idx, box, key: 'rvb:' + (++RV_BAKE_N) };      // (its own key: baked once, never changed)

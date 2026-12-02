@@ -76,3 +76,12 @@ test('merge: two pieces, one moved by +10 x and turned 90° about z', () => {
   assert.ok(near([...out.nrm.slice(9, 12)], [0, 1, 0]), 'turned normal ' + [...out.nrm.slice(9, 12)]);
   assert.ok(near([...out.uv.slice(6, 12)], [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]), 'uv changed');
 });
+
+test('group: solos given in their own boxes match full-size solos', () => {
+  const a = barA(), b = barB(), full = union(W, H, a, b);
+  const boxed = (al, box) => { const bw = box[2] - box[0], bh = box[3] - box[1], m = new Uint8ClampedArray(bw * bh); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) m[y * bw + x] = al[(y + box[1]) * W + x + box[0]]; return m; };
+  const g1 = P.group({ alpha: full, w: W, h: H }, [{ id: 'a', alpha: a }, { id: 'b', alpha: b }]);
+  const g2 = P.group({ alpha: full, w: W, h: H }, [{ id: 'a', alpha: boxed(a, [8, 25, 52, 35]), box: [8, 25, 52, 35] }, { id: 'b', alpha: boxed(b, [25, 8, 35, 52]), box: [25, 8, 35, 52] }]);
+  assert.deepStrictEqual(g2.map(x => [x.ids, x.mode, x.box]), g1.map(x => [x.ids, x.mode, x.box]));
+  assert.deepStrictEqual(g2.map(x => [...x.mask]), g1.map(x => [...x.mask]));
+});

@@ -49,9 +49,9 @@ const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
 const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
-const stkNew = type => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
+const stkNew = (type, l) => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
-    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: volCardClean() } : type === 'render' ? { type, on: true, v: rmClean() } : TGLayerFx.make(type));
+    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: { ...volCardClean(), pieces: !l ? 'whole' : l.kind === 'ink' ? 'stroke' : 'part' } } : type === 'render' ? { type, on: true, v: rmClean() } : TGLayerFx.make(type));
 // a modifier's name: its type, numbered when the stack holds more than one of it
 function stkName(l, s) {
   const same = stkOf(l).filter(x => x.type === s.type);
@@ -437,7 +437,7 @@ function stkLibOpen(l) {
         run = () => { stkLibClose(); if (!it.has(l)) { checkpoint(); it.add(l); stkChanged(); } stkWindow(l, { kind: 'item', key: it.key }); };
       } else {
         name = stkTypeName(id); icon = id; words = FX_WORDS[id] || (lmodOf(id) && lmodOf(id).words); tip = name + ': added to the bottom of the stack, over everything above it';
-        run = () => { stkLibClose(); checkpoint(); stkMake(l).push(stkNew(id)); stkChanged(); stkShow(l, stkOf(l).length - 1); };
+        run = () => { stkLibClose(); checkpoint(); stkMake(l).push(stkNew(id, l)); stkChanged(); stkShow(l, stkOf(l).length - 1); };
       }
       const t = mk('button', { type: 'button', className: 'stk-tile' + (have ? ' have' : ''), title: tip, innerHTML: stkSvg(icon) });
       t.append(mk('span', { textContent: name }));

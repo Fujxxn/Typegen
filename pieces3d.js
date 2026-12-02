@@ -89,16 +89,27 @@ function grow(on, w, h) {
   }
   return o;
 }
-function boxOf(a, w, h) {
-  const b = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x]) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x + 1 > b[2]) b[2] = x + 1; if (y + 1 > b[3]) b[3] = y + 1; }
-  return b[0] === Infinity ? null : b;
+// a solo's pixels as (index in the whole, value): a solo is whole-sized, or given in its own box (solo.box, [x0, y0, x1, y1))
+function each(sol, w, h, fn) {
+  const a = sol.alpha, b = sol.box;
+  if (!b) { for (let i = 0; i < w * h; i++) if (a[i]) fn(i, a[i]); return; }
+  const bw = b[2] - b[0];
+  for (let y = Math.max(0, b[1]); y < Math.min(h, b[3]); y++) for (let x = Math.max(0, b[0]); x < Math.min(w, b[2]); x++) { const v = a[(y - b[1]) * bw + x - b[0]]; if (v) fn(y * w + x, v); }
+}
+// a solo's own pixels cropped to where it has any: { box, mask }
+function soloCrop(sol, w, h) {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  each(sol, w, h, i => { const x = i % w, y = (i - x) / w; if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x + 1 > box[2]) box[2] = x + 1; if (y + 1 > box[3]) box[3] = y + 1; });
+  if (box[0] === Infinity) return null;
+  const bw = box[2] - box[0], mask = new Uint8ClampedArray(bw * (box[3] - box[1]));
+  each(sol, w, h, (i, v) => { const x = i % w, y = (i - x) / w; mask[(y - box[1]) * bw + x - box[0]] = v; });
+  return { box, mask };
 }
 function group(full, solos, opts = {}) {
   const tol = opts.tol == null ? 0.03 : opts.tol, { alpha, w, h } = full, { lab, n } = label(alpha, w, h), B = boxes(lab, w, h, n);
   // which parts each stroke touches; parts sharing a stroke are looked at together (a stroke the brush broke in two)
   const up = Array.from({ length: n + 1 }, (_, i) => i), find = i => (up[i] === i ? i : (up[i] = find(up[i])));
-  const touch = solos.map(s => { const set = new Set(); for (let i = 0; i < w * h; i++) if (s.alpha[i] > SEED && lab[i]) set.add(lab[i]); return set; });
+  const touch = solos.map(s => { const set = new Set(); each(s, w, h, (i, v) => { if (v > SEED && lab[i]) set.add(lab[i]); }); return set; });
   for (const set of touch) { const [first, ...rest] = [...set]; for (const v of rest) up[find(v)] = find(first); }
   const clusters = new Map();
   for (let v = 1; v <= n; v++) { const r = find(v); if (!clusters.has(r)) clusters.set(r, { parts: [], ids: [] }); clusters.get(r).parts.push(v); }
@@ -106,15 +117,21 @@ function group(full, solos, opts = {}) {
   const out = [];
   for (const c of clusters.values()) {
     if (!c.ids.length) continue;      // (ink no stroke drew alone: left to the caller, as a part)
-    const inC = new Set(c.parts), C = new Uint8Array(w * h), U = new Uint8Array(w * h);
+    // (worked out inside the cluster's own box, its parts' and strokes' grown by a pixel: many strokes stay quick)
+    const inC = new Set(c.parts), bx = [w, h, 0, 0];
+    const take = bb => { bx[0] = Math.min(bx[0], bb[0]); bx[1] = Math.min(bx[1], bb[1]); bx[2] = Math.max(bx[2], bb[2]); bx[3] = Math.max(bx[3], bb[3]); };
+    for (const v of c.parts) take(B[v]);
+    for (const k of c.ids) { const so = solos[k]; if (so.box) take(so.box); else take([0, 0, w, h]); }
+    const X0 = Math.max(0, bx[0] - 2), Y0 = Math.max(0, bx[1] - 2), X1 = Math.min(w, bx[2] + 2), Y1 = Math.min(h, bx[3] + 2), cw = X1 - X0, ch = Y1 - Y0;
+    const C = new Uint8Array(cw * ch), U = new Uint8Array(cw * ch);
     let nC = 0;
-    for (let i = 0; i < w * h; i++) if (inC.has(lab[i]) && alpha[i] > SEED) { C[i] = 1; nC++; }
-    for (const k of c.ids) { const a = solos[k].alpha; for (let i = 0; i < w * h; i++) if (a[i] > SEED) U[i] = 1; }
-    const gC = grow(C, w, h), gU = grow(U, w, h);
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const i = y * w + x; if (inC.has(lab[i]) && alpha[i] > SEED) { C[(y - Y0) * cw + x - X0] = 1; nC++; } }
+    for (const k of c.ids) each(solos[k], w, h, (i, v) => { if (v > SEED) { const x = i % w, y = (i - x) / w; if (x >= X0 && x < X1 && y >= Y0 && y < Y1) U[(y - Y0) * cw + x - X0] = 1; } });
+    const gC = grow(C, cw, ch), gU = grow(U, cw, ch);
     let extra = 0, missing = 0;
-    for (let i = 0; i < w * h; i++) { if (C[i] && !gU[i]) extra++; if (U[i] && !gC[i]) missing++; }
+    for (let i = 0; i < cw * ch; i++) { if (C[i] && !gU[i]) extra++; if (U[i] && !gC[i]) missing++; }
     if (extra <= tol * nC && missing <= tol * nC) {
-      for (const k of c.ids) { const box = boxOf(solos[k].alpha, w, h); if (box) out.push({ ids: [solos[k].id], mode: 'own', box, mask: crop(solos[k].alpha, w, box) }); }
+      for (const k of c.ids) { const sc = soloCrop(solos[k], w, h); if (sc) out.push({ ids: [solos[k].id], mode: 'own', box: sc.box, mask: sc.mask, fit: [extra, missing, nC] }); }
     } else {
       const box = [Infinity, Infinity, -Infinity, -Infinity];
       for (const v of c.parts) { const b = B[v]; box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]); }

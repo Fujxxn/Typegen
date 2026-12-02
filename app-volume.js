@@ -56,7 +56,10 @@ function volMesh(data, w, h, v, size, sig = stkSig(data)) {
 let VOL_UNIT = 1;
 function volPass(data, w, h, s, k, l, forExport = false) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
-  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data), m = volMesh(data, w, h, v, size, sig);
+  const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data);
+  // (Pieces: By stroke / By part, a solid each, placed and merged: app-pieces.js; Whole: one solid, as always)
+  const pc = l && l !== FX_TYPEFACE && l.id && s.v && s.v.pieces && s.v.pieces !== 'whole' && typeof pcBuild === 'function' ? pcBuild(l, s, data, w, h, k, v, size) : null;
+  const m = pc || volMesh(data, w, h, v, size, sig);
   if (!m) return null;
   if (v.render === 'rendered' && typeof rvPixels === 'function') { const rv = rvPixels(l, s, m, data, w, h, k, v, size, forExport); if (rv) return rv; }      // (Rendered: the shared scene, app-volrender.js)
   // (a Material as the next modifier shades the solid's real surface: its normals are drawn too and handed on as geo)
@@ -170,7 +173,7 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
       ...(v.side ? [pColor(() => v.side, x => { v.side = x; live(); }, 'Side colour')] : [])),
   ];
 }
-const volStackRows = (l, s) => { s.v = volCardClean(s.v); return volRows(s.v, checkpoint, () => { stkChanged(); stkFill(); }, true, { l, s }); };
+const volStackRows = (l, s) => { s.v = volCardClean(s.v); return [...pcRows(l, s), ...volRows(s.v, checkpoint, () => { stkChanged(); stkFill(); }, true, { l, s })]; };
 
 /* ---------------- the typeface's Volume ---------------- */
 const volEm = () => Math.max(1, font.metrics.ascent + font.metrics.descent);

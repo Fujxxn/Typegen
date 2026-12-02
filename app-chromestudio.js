@@ -37,7 +37,7 @@ function csAddBoth(l) {
   if (!l) return;
   checkpoint();
   const st = stkMake(l);
-  st.push(stkNew('volume'), { type: 'render', on: true, v: rmClean({ surface: 'chrome' }) });
+  st.push(stkNew('volume', l), { type: 'render', on: true, v: rmClean({ surface: 'chrome' }) });
   stkChanged(); renderProps(); draw(); csRefresh();
 }
 const csRend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };

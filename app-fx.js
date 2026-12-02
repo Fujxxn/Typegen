@@ -133,7 +133,9 @@ function fxLateKey(l) {
   return out.join(',');
 }
 const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) || k[0] === '_' ? undefined : k === 'mesh' && v && v.pos ? f3dMeshSig(v) : v)) +      // (a 3D frame's meshes: as sums, app-frame3d.js)
- (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) : '') + '#' + fxLateKey(l);
+ (l.kind === 'ink' ? '#' + tokenOf(layerPath(l)) + fxD3Key(l) : '') + '#' + fxLateKey(l);
+// (the strokes' own 3D placements, app-pieces.js: they change no outline, only the Volume's pieces)
+const fxD3Key = l => { let k = ''; for (const a of [l.strokes, l.paths]) if (a) for (const x of a) if (x && x.d3) k += x.id + ':' + x.d3.z + ',' + x.d3.tilt + ',' + x.d3.turn + ',' + x.d3.s + ';'; return k ? '#d3' + k : ''; };
 // t: the canvas transform (its turn and zoom count; where it sits does not), rel: the box relative to the origin
 // (p: the parts that do not depend on the view, fxKeyParts: fxPaint works them out once for the several keys of one paint)
 const fxKeyParts = l => ({ content: fxContentKey(l), fx: JSON.stringify(layerFx(l)), tail: [JSON.stringify(font.fx || null), JSON.stringify(font.volume || null), l.fill, JSON.stringify(fxLight()), fxPatternIds, l.fx && l.fx.stack && l.fx.stack.some(s => s && s.type === 'depth3d') ? LMOD.depth3d.key(l) : '', typeof rvKeyOf === 'function' ? rvKeyOf(l) : ''].join('|') });      // (rvKeyOf: a Rendered Volume's pixels change as its shared scene settles)      // (a 3D Model: its picture's depth map may come later)

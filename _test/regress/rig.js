@@ -6001,6 +6001,72 @@
       need(o.color === '#bfc3ca' && o.metal === 1 && o.rough === 0.05, 'Chrome did not set its values: ' + JSON.stringify(o));
       holder.remove();
       res.ok = true;
+    } else if (scene === 'volume-pieces') {
+      // Volume makes a solid per stroke (strokes the brush joins: one) or per part (app-pieces.js); a selected stroke's own
+      // Depth / Tilt / Turn / Size move only its piece, one undo step; a stroke being drawn leaves the others' pieces alone
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-pieces: ' + msg); };
+      need(TGVolume.available(), 'no WebGL 2');
+      const vol = pieces => ({ type: 'volume', on: true, v: { depth: 30, bevel: 4, round: 2, tilt: 10, turn: -20, persp: 20, ...(pieces ? { pieces } : {}) } });
+      const ink = (id, strokes, pieces = 'stroke') => ({ id, kind: 'ink', name: id, visible: true, locked: false, opacity: 1, color: '#d04020', cells: [], strokes, paths: [], fx: { element: [], layer: [], stack: [vol(pieces)] } });
+      const cross = (x, extra = {}) => [{ w: 1.2, pts: [x - 5, 0, x + 5, 0], ...extra }, { w: 1.2, pts: [x, -5, x, 5], ...extra }];
+      const proj = { app: 'typegen', version: 1, name: 'pieces', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        ink('K', [{ w: 1.2, pts: [-24, -4, -24, 4] }, { w: 1.2, pts: [-14, -4, -14, 4] }]),
+        ink('X', cross(0)),
+        ink('Y', [{ w: 1.2, pts: [13, 0, 19, 0], brush: 'cybersigil', s: 1, seed: 3 }, { w: 1.2, pts: [19, 0, 19, 6], brush: 'cybersigil', s: 1, seed: 4 }]),      // (an L whose ends meet: Cyber sigil joins them)
+        { id: 'T', kind: 'text', name: 'AB', visible: true, locked: false, opacity: 1, text: 'AB', color: '#2050d0', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x: -10, y: 12, fx: { element: [], layer: [], stack: [vol('part')] } },
+        ink('O', [{ w: 1.2, pts: [30, -4, 30, 4] }, { w: 1.2, pts: [34, -4, 34, 4] }], null)] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      const L = id => T.design.layers.find(x => x.id === id), paint = async () => { T.refresh(); await wait(60); };
+      const shot = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x = 2166136261; for (let i = 0; i < d.length; i += 4) x = Math.imul(x ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16) ^ (d[i + 3] << 24), 16777619); return x >>> 0; };
+      const built = id => { const b = pcLastOf(id); need(b, 'no pieces built for ' + id); return b; };
+      const mats = id => Object.fromEntries(built(id).pieces.map(q => [q.id, Array.from(q.m).map(v => +v.toFixed(4)).join(',')]));
+      await paint();
+      // two strokes apart: two pieces named by the strokes
+      need(JSON.stringify(built('K').pieces.map(q => q.id).sort()) === JSON.stringify(L('K').strokes.map(st => st.id).sort()), 'K pieces: ' + built('K').pieces.map(q => q.id) + ' strokes: ' + L('K').strokes.map(st => st.id));
+      // two crossing plain strokes: two pieces of their own; two Cyber sigil strokes meeting end to end (it joins them): one
+      need(built('X').pieces.length === 2 && built('X').pieces.every(q => q.mode === 'own'), 'crossing plain strokes: ' + built('X').pieces.map(q => q.id + ':' + q.mode));
+      need(built('Y').pieces.length === 1 && built('Y').pieces[0].mode === 'group', 'Cyber sigil corner: ' + built('Y').pieces.map(q => q.id + ':' + q.mode + ':' + q.fit));
+      // a text by part: one piece per letter
+      need(built('T').pieces.length === 2, 'AB by part: ' + built('T').pieces.length + ' pieces');
+      // an old Volume (no Pieces): whole, as before
+      need(L('O').fx.stack[0].v.pieces === 'whole' && !pcLastOf('O'), 'an old Volume is not whole');
+      // the selected stroke's own placement: rows in the Volume card; Tilt 40 moves only its piece; one undo puts it back
+      const before = mats('K'), shot0 = shot(), id0 = L('K').strokes[0].id, id1 = L('K').strokes[1].id;
+      T.selectLayer('K'); strokeSelect(L('K'), [0]); T.renderProps(); await wait(20);
+      stkShow(L('K'), 0); await wait(30);
+      const pop = document.querySelector('.stk-pop:not(.stk-lib)'), field = n => [...pop.querySelectorAll('.vfield')].find(f => f.dataset.name === n);
+      for (const n of ['Depth', 'Tilt', 'Turn', 'Size']) need(field(n) && /stroke/i.test(field(n).title), 'no selected-stroke field ' + n + ': ' + [...pop.querySelectorAll('.vfield')].map(f => f.dataset.name));
+      const h0 = T.hist.length, inp = field('Tilt').querySelector('input');
+      inp.value = 40; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); await paint();
+      need(L('K').strokes[0].d3 && L('K').strokes[0].d3.tilt === 40, 'Tilt did not reach the stroke: ' + JSON.stringify(L('K').strokes[0].d3));
+      need(T.hist.length === h0 + 1, 'Tilt made ' + (T.hist.length - h0) + ' undo steps');
+      const after = mats('K');
+      need(after[id0] !== before[id0] && after[id1] === before[id1], 'Tilt moved the wrong pieces');
+      need(shot() !== shot0, 'Tilt did not change the picture');
+      T.undo(); await paint();
+      need(!('d3' in L('K').strokes[0]) && shot() === shot0, 'undo did not put the picture back exactly');
+      // a stroke being drawn: the others keep their ids and placements
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      L('K').strokes[1].d3 = { z: 0, tilt: 0, turn: 25, s: 100 }; fxRev++; await paint();
+      const held = mats('K');
+      T.selectLayer('K'); T.setTool('brush'); await wait(20);
+      const r = cv.getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y]) => cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 9, pointerType: 'mouse', bubbles: true }));
+      const a0 = S(-19, -6), a1 = S(-19, 6);
+      ev('pointerdown', a0); ev('pointermove', [a0[0], (a0[1] + a1[1]) / 2]); ev('pointermove', a1);
+      need(T.drag, 'no stroke in hand');
+      await paint();
+      const mid = mats('K');
+      need(mid[id0] === held[id0] && mid[id1] === held[id1], 'mid-drag the other pieces changed: ' + JSON.stringify([mid, held]));
+      ev('pointerup', a1); await wait(80); await paint();
+      need(built('K').pieces.length === 3, 'after the stroke K has ' + built('K').pieces.length + ' pieces');
+      // with a Render card: the layer's pieces in the shared scene
+      if (TGRender.available(TGGL3D.glContext())) {
+        T.checkpoint(); L('X').fx.stack.push({ type: 'render', on: true, v: { surface: 'chrome' } }); fxRev++;
+        for (let i = 0; i < 100; i++) { await paint(); if (rvState().done && rvCutOf('X')) break; }
+        need(rvCutOf('X') && rvState().objects >= 1, 'X with Render is not in the shared scene');
+      }
+      res.ok = true;
     } else if (scene === 'volume-old') {
       // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was
       const need = (ok, msg) => { if (!ok) throw new Error('volume-old: ' + msg); };

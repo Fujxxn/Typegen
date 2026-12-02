@@ -82,7 +82,7 @@ function inRun(st, i) {
 function rmNeedsVolume(l, s, what) {
   const st = stkOf(l), i = st.indexOf(s);
   return [mk('div', { className: 'r3-label', textContent: 'Needs a Volume above: ' + what + ' works on the solid a Volume makes' }),
-    r3Chips([['Add Volume above', 'Insert a Volume right above this card', false, () => { checkpoint(); stkMake(l).splice(i, 0, stkNew('volume')); stkChanged(); stkClose(); renderProps(); draw(); }]])];
+    r3Chips([['Add Volume above', 'Insert a Volume right above this card', false, () => { checkpoint(); stkMake(l).splice(i, 0, stkNew('volume', l)); stkChanged(); stkClose(); renderProps(); draw(); }]])];
 }
 
 /* ---------------- the Render card's controls ---------------- */
