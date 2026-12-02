@@ -391,13 +391,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `d` | app-commands.js:182 | `if (mod && !e.altKey && !e.shiftKey && k === 'd' && designing() && !cmdOverIs('#p-brush') && !e.target.closes…` |
 | `delete` `backspace` | app-commands.js:184 | `if ((k === 'delete' \|\| k === 'backspace') && !mod && designing() && cmdOverIs('#p-layers')) { e.preventDefaul…` |
 | `Backquote` | app-commands.js:186 | `addEventListener('keyup', e => { if (e.code === 'Backquote' && pie) { pieMark(); pieEnd(true); } }, true);` |
-| `mesh` | app-fx.js:135 | `const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) \|\| k[0] === '_' ? undefined : k === 'me…` |
-| `Escape` | app-fx.js:580 | `if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = fxWin.q = ''; fxFilte…` |
-| `Enter` | app-fx.js:581 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
-| `ArrowDown` | app-fx.js:582 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
-| `color` | app-fx.js:632 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
-| `Escape` | app-fx.js:676 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
-| `Enter` | app-fx.js:677 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
+| `mesh` | app-fx.js:136 | `const fxContentKey = l => JSON.stringify(l, (k, v) => (FX_SKIP.has(k) \|\| k[0] === '_' ? undefined : k === 'me…` |
+| `Escape` | app-fx.js:581 | `if (e.key === 'Escape' && q.value) { e.preventDefault(); e.stopPropagation(); q.value = fxWin.q = ''; fxFilte…` |
+| `Enter` | app-fx.js:582 | `else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const r = [...nav.querySelectorAll('.f…` |
+| `ArrowDown` | app-fx.js:583 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const r = [...nav.querySelectorAll('.fxdlg-row')].find(…` |
+| `color` | app-fx.js:633 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
+| `Escape` | app-fx.js:677 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
+| `Enter` | app-fx.js:678 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
 | `volume` `render` | app-stack.js:47 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (k === 'render' && RM_ICON) \|…` |
 | `ArrowUp` `ArrowDown` `Delete` | app-stack.js:115 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
 | `Enter` | app-stack.js:465 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |

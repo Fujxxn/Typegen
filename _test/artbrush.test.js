@@ -48,3 +48,21 @@ test('cleanShape keeps up to 4 rings of 400 points, numbers only', () => {
   assert.ok(c.length <= 4 && c.every(r => r.length >= 3 && r.length <= 400 && r.every(p => p.length === 2 && p.every(Number.isFinite))), JSON.stringify(c.map(r => r.length)));
   assert.strictEqual(ART.cleanShape('nope'), null);
 });
+
+test('repeat with taper: no copy turns into a hole, and holes are only the shape own holes', () => {
+  const ring = [[[0, -0.5], [1, -0.5], [1, 0.5], [0, 0.5]], [[0.4, -0.2], [0.6, -0.2], [0.6, 0.2], [0.4, 0.2]]];
+  const pts = line(40, t => [t * 400, 0]);
+  const out = win.TGArtBrush.DEFS.shapeAlong.fn([{ pts, pr: pts.map(() => 1) }], { shape: ring, width: 1, mode: 'repeat', flip: 'no', taper: 1 }, 10);
+  const area = c => { const P = c.map(s => [s[1], s[2]]); let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const outer = out.contours.filter((_, i) => i % 2 === 0), holes = out.contours.filter((_, i) => i % 2 === 1);
+  assert.ok(outer.length >= 10 && outer.every(c => area(c) > 0), 'an outer ring was drawn as a hole');
+  assert.ok(holes.every(c => area(c) < 0), 'a hole was drawn as ink');
+});
+
+test('repeat on a long stroke: hundreds of copies stay quick (holes decided once, on the shape)', () => {
+  const long = [[[0, -1 / 6], [1, -1 / 6], [1, 1 / 6], [0, 1 / 6]]], pts = line(200, t => [t * 3000, 0]);
+  const t0 = Date.now(), out = win.TGArtBrush.DEFS.shapeAlong.fn([{ pts, pr: pts.map(() => 1) }], { shape: long, width: 1, mode: 'repeat', flip: 'no', taper: 0 }, 1);
+  const ms = Date.now() - t0;
+  assert.strictEqual(out.contours.length, 1000);
+  assert.ok(ms < 400, 'took ' + ms + ' ms');
+});

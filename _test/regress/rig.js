@@ -6165,6 +6165,53 @@
       K().fx = { element: [], layer: [], stack: [stkNew('volume', K())] }; fxRev++; T.refresh(); await wait(80);
       need(pcLastOf('K') && pcLastOf('K').pieces.length === 2, 'Volume By stroke: ' + (pcLastOf('K') && pcLastOf('K').pieces.length) + ' pieces');
       res.ok = true;
+    } else if (scene === 'pieces-review') {
+      // the final review's findings (app-pieces.js, app-mods3d.js): Follow path follows its path layer as it changes; copies
+      // moved past the layer reach past it; drawing a stroke keeps one cache slot; a settled render bakes its pieces once;
+      // ink no stroke drew alone stays as its own piece
+      const need = (ok, msg) => { if (!ok) throw new Error('pieces-review: ' + msg); };
+      need(TGVolume.available(), 'no WebGL 2');
+      const vol = (extra = {}) => ({ type: 'volume', on: true, v: { depth: 4, bevel: 1, round: 2, tilt: 10, turn: -20, persp: 20, pieces: 'stroke', ...extra } });
+      const proj = { app: 'typegen', version: 1, name: 'pr', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        { id: 'P', kind: 'ink', name: 'Path', visible: true, locked: false, opacity: 0.01, color: '#888888', cells: [], strokes: [{ w: 0.3, pts: [-30, 20, 10, -10] }], paths: [] },
+        { id: 'K', kind: 'ink', name: 'K', visible: true, locked: false, opacity: 1, color: '#d04020', cells: [], strokes: [{ w: 1.2, pts: [-4, -3, 4, -3] }, { w: 1.2, pts: [-4, 3, 4, 3] }], paths: [], fx: { element: [], layer: [], stack: [vol(), { type: 'path3d', on: true, v: TGDeform3D.clean('path3d', { layer: 'P' }) }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      const L = id => T.design.layers.find(x => x.id === id), paint = async () => { draw(); await wait(60); };      // (draw, not T.refresh: refresh empties every cache, and stale ones are what is looked for)
+      const shot = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x = 2166136261; for (let i = 0; i < d.length; i += 4) x = Math.imul(x ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16), 16777619); return x >>> 0; };
+      T.refresh(); await wait(60); await paint(); const along = shot();
+      // 1. the path layer moved, then hidden: K follows at once, though nothing of K changed
+      L('P').strokes[0].pts = [-30, -20, 10, 10]; designCache.delete(L('P')); await paint();
+      need(shot() !== along, 'K did not follow its path when the path moved');
+      L('K').fx.stack[1].on = false; fxRev++; await paint(); const off = shot(); L('K').fx.stack[1].on = true; fxRev++; await paint();
+      L('P').visible = false; await paint();
+      const hidOff = (() => { L('K').fx.stack[1].on = false; fxRev++; return true; })(); await paint(); const plainHidden = shot(); L('K').fx.stack[1].on = true; fxRev++; await paint();
+      need(hidOff && shot() === plainHidden, 'with its path hidden, Follow path still bends the pieces');
+      void off;
+      // 2. copies moved far past the layer: its reach grows with them
+      L('P').visible = true; L('K').fx.stack.splice(1, 1, { type: 'array3d', on: true, v: TGDeform3D.clean('array3d', { count: 3, rot: [0, 0, 0], offset: [400, 0, 0] }) }); fxRev++; await paint();
+      need(fxStackReach(L('K')) > 15, 'the reach of copies 400 px apart is ' + fxStackReach(L('K')).toFixed(1));
+      // 3. a stroke being drawn: the ink cache does not grow with every pointer move
+      L('K').fx.stack.splice(1); fxRev++; await paint();
+      T.selectLayer('K'); T.setTool('brush'); await wait(20);
+      const r = cv.getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y]) => cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 13, pointerType: 'mouse', bubbles: true }));
+      ev('pointerdown', S(-8, 8)); ev('pointermove', S(-7, 8)); await paint();
+      const n0 = PC.ink.size;
+      for (let i = 2; i < 12; i++) { ev('pointermove', S(-8 + i, 8 + (i % 2) * 0.3)); await paint(); }
+      need(PC.ink.size - n0 <= 1, 'drawing one stroke added ' + (PC.ink.size - n0) + ' ink cache entries');
+      ev('pointerup', S(4, 8)); await wait(60); await paint();
+      // 4. a rendered run that has settled bakes its pieces no more
+      if (TGRender.available(TGGL3D.glContext())) {
+        L('K').fx.stack.push({ type: 'render', on: true, v: { surface: 'chrome' } }); fxRev++;
+        for (let i = 0; i < 200; i++) { await paint(); if (rvState().done && rvCutOf('K')) break; }
+        const b0 = RV_BAKE_N; for (let i = 0; i < 4; i++) { RVS.want = true; RVS.done = false; await paint(); }
+        need(RV_BAKE_N === b0, 'repaints baked the pieces ' + (RV_BAKE_N - b0) + ' more times');
+        L('K').fx.stack.pop(); fxRev++;
+      }
+      // 6. ink no stroke drew alone (cells) is a piece of its own, not dropped
+      L('K').cells = new Set(['20,20', '21,20', '20,21', '21,21']); designCache.delete(L('K')); fxRev++; await paint();
+      need(pcLastOf('K').pieces.some(q => /^r[0-9]+$/.test(q.id)), 'the cells are not a piece: ' + pcLastOf('K').pieces.map(q => q.id));
+      res.ok = true;
     } else if (scene === 'volume-old') {
       // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was
       const need = (ok, msg) => { if (!ok) throw new Error('volume-old: ' + msg); };

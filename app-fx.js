@@ -126,6 +126,7 @@ function fxLateKey(l) {
   const out = [];
   if (l.fx && Array.isArray(l.fx.stack) && l.fx.stack.some(x => x && x.type === 'mirror' && x.v && x.v.line === 'board')) { const b = boardOf(l); out.push(b ? [b.x, b.y, b.w, b.h].join(':') : 'noboard'); }      // (a Mirror on its artboard's middle: the board moving changes it)
   out.push(...kindHook(l, 'fxKey'));
+  if (l.fx && Array.isArray(l.fx.stack)) for (const x of l.fx.stack) if (x && x.type === 'path3d' && x.on !== false && typeof m3PathKey === 'function') out.push(m3PathKey(l, x.v || {}));      // (Follow path: the stroke it follows, app-mods3d.js)
   if (typeof matOn === 'function' && matOn(l)) { const m = matImage(l); out.push(m ? tokenOf(m) : 'none'); }
   if (l.growth && typeof growResult === 'function') { const g = growResult(l); out.push(g ? tokenOf(g) : 'none'); }
   const cutBy = !l.depthOff && (l.behind && l.behind.on && typeof behindPic === 'function' && behindPic(l)) || (((l.plane && l.plane.occlude) || l.occlude) && font.design.layers.find(x => x.id === (l.plane || l.occlude).layer));

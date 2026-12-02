@@ -10,7 +10,14 @@
    The 3D modifiers (app-mods3d.js) work on the list of pieces before they are merged (pcBuild's mods).
    Shares one scope with the other app files: classic scripts, loaded in order by index.html (see app.js). */
 
-const PC = { ink: new Map(), solid: new Map(), grp: new Map(), last: new Map(), memo: new Map() };
+const PC = { ink: new Map(), solid: new Map(), grp: new Map(), last: new Map(), memo: new Map(), mesh: new Map(), hand: null, handSol: null };
+// how far a layer's pieces last reached past its own box (design units): copies, paths, Depth and Size move them out
+function pcReach(l) {
+  const b = PC.last.get(String(l && l.id)), o = b && b.boxU;
+  let own = null; try { own = l && l.kind ? ownBounds(l) : null; } catch (e) { /* none */ }
+  if (!o || !own) return 0;
+  return Math.max(0, own[0] - o[0], own[1] - o[1], o[2] - own[2], o[3] - own[3]) * 1.1;
+}
 const pcLastOf = id => PC.last.get(String(id)) || null;
 const pcKept = (map, key, make, most) => {
   if (map.has(key)) { const v = map.get(key); map.delete(key); map.set(key, v); return v; }
@@ -61,12 +68,14 @@ function pcInk(l, st, i) {
   delete one.id; delete one.d3;
   const quick = !!(drag && drag.st === st), b = st.brush && font.brushes.find(x => x.id === st.brush);
   const key = JSON.stringify(one) + '|' + (b ? JSON.stringify(b) : '') + (quick ? '|q' : '');
-  return pcKept(PC.ink, key, () => {
+  const make = () => {
     const cs = buildContours({ strokes: [one], paths: [], cells: [] }, { quick });
     let bx = [Infinity, Infinity, -Infinity, -Infinity];
     for (const c of cs) for (const sg of c) for (let j = 1; j + 1 < sg.length; j += 2) { const x = sg[j], y = sg[j + 1]; if (x < bx[0]) bx[0] = x; if (y < bx[1]) bx[1] = y; if (x > bx[2]) bx[2] = x; if (y > bx[3]) bx[3] = y; }
     return { p: new Path2D(toD(cs)), bb: bx[0] <= bx[2] ? bx : null };
-  }, 600);
+  };
+  if (quick) { if (!PC.hand || PC.hand.key !== key) PC.hand = { key, v: make() }; return PC.hand.v; }      // (the stroke in hand: one slot, made again as it grows)
+  return pcKept(PC.ink, key, make, 600);
 }
 function pcPathInk(pt) {
   return pcKept(PC.ink, 'path|' + JSON.stringify({ ...pt, id: 0, d3: 0 }), () => {
@@ -101,6 +110,13 @@ function pcSoloDraw(ink, tc, w, h) {
 const pcGrow = (on, w, h, r) => { let a = on; for (let k = 0; k < r; k++) { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) o[Y * w + X] = 1; } a = o; } return a; };
 
 /* ----- the pieces ----- */
+// the grouped pieces plus the ink none of them took (parts no stroke drew alone: Growth, cells), as parts of their own
+function pcRest(alpha, w, h, groups) {
+  const left = alpha.slice();
+  for (const g of groups) { const bw = g.box[2] - g.box[0]; for (let y = g.box[1]; y < g.box[3]; y++) for (let x = g.box[0]; x < g.box[2]; x++) if (g.mask[(y - g.box[1]) * bw + x - g.box[0]] > 24) left[y * w + x] = 0; }
+  const rest = TGPieces.parts(left, w, h, { min: 12 }).map(p => ({ ids: [], mode: 'part', box: p.box, mask: p.mask, rid: 'r' + p.id.slice(1) }));
+  return groups.concat(rest);
+}
 // [{ id, ids, mode, box, mask, bbU (the ink's box in design units, for the pivot) }] in the crop
 function pcSplit(l, mode, data, w, h, at) {
   const alpha = new Uint8ClampedArray(w * h);
@@ -114,11 +130,11 @@ function pcSplit(l, mode, data, w, h, at) {
   for (const it of items) { const so = pcSolo(it.ink, frame.toCrop, w, h); if (so) solos.push({ id: it.id, alpha: so.alpha, box: so.box, bbU: it.ink.bb }); }
   const byId = new Map(solos.map(x => [x.id, x]));
   const unionU = ids => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const id of ids) { const x = byId.get(id); if (x && x.bbU) { b[0] = Math.min(b[0], x.bbU[0]); b[1] = Math.min(b[1], x.bbU[1]); b[2] = Math.max(b[2], x.bbU[2]); b[3] = Math.max(b[3], x.bbU[3]); } } return b[0] <= b[2] ? b : null; };
-  const out = g => ({ id: g.ids.join('+'), ids: g.ids, mode: g.mode, box: g.box, mask: g.mask, bbU: unionU(g.ids), fit: g.fit });
+  const out = g => ({ id: g.rid || g.ids.join('+'), ids: g.ids, mode: g.mode, box: g.box, mask: g.mask, bbU: unionU(g.ids), fit: g.fit });
   const hand = drag && drag.k === 'brush' && drag.st && l.strokes.includes(drag.st) ? drag.st.id : null, was = PC.grp.get(String(l.id));
   if (!hand || !was) {
     const key = stkSig(alpha) + '|' + w + 'x' + h + '|' + solos.map(x => x.id + ':' + stkSig(x.alpha) + ':' + x.box.join(',')).join(';');
-    const groups = pcKept(PC.memo, key, () => TGPieces.group({ alpha, w, h }, solos), 24);
+    const groups = pcKept(PC.memo, key, () => pcRest(alpha, w, h, TGPieces.group({ alpha, w, h }, solos)), 24);
     if (!hand) PC.grp.set(String(l.id), groups.map(g => ({ ids: g.ids, mode: g.mode })));
     return groups.map(out);
   }
@@ -142,10 +158,11 @@ function pcSplit(l, mode, data, w, h, at) {
   return res;
 }
 // a piece's solid in its own box (pixels, y up), kept by its pixels and the bevel; depth measured against S (shared)
-function pcSolid(p, v, S) {
+function pcSolid(p, v, S, hand) {
   const bw = p.box[2] - p.box[0], bh = p.box[3] - p.box[1], most = fxLive.on ? 160 : 420;
-  const key = [stkSig(p.mask), bw, bh, most, v.depth, v.bevel, v.round, S.toFixed(2)].join('|');
-  return pcKept(PC.solid, key, () => TGVolume.solid(TGVolume.trace(p.mask, bw, bh, most), v, S), 400);
+  const key = [stkSig(p.mask), bw, bh, most, v.depth, v.bevel, v.round, S.toFixed(2)].join('|'), make = () => TGVolume.solid(TGVolume.trace(p.mask, bw, bh, most), v, S);
+  if (hand) { if (!PC.handSol || PC.handSol.key !== key) PC.handSol = { key, v: make() }; return PC.handSol.v; }      // (the stroke in hand: its own slot)
+  return pcKept(PC.solid, key, make, 400);
 }
 // the merged mesh of a layer's Volume pass (null: no pieces), and its pieces in PC.last for tests and the 3D modifiers
 function pcBuild(l, s, data, w, h, k, v, size) {
@@ -159,7 +176,7 @@ function pcBuild(l, s, data, w, h, k, v, size) {
   if (mode === 'stroke') for (const x of [...l.strokes, ...l.paths]) if (x.id && x.d3) dOf.set(x.id, x.d3);
   let pieces = [];
   for (const p of split) {
-    const sol = p.whole ? volMesh(data, w, h, v, size) : pcSolid(p, v, S);
+    const sol = p.whole ? volMesh(data, w, h, v, size) : pcSolid(p, v, S, !!(drag && drag.st && p.ids.includes(drag.st.id)));
     if (!sol) continue;
     const bb = p.bbU, pv = bb ? [(bb[0] + bb[2]) / 2, -(bb[1] + bb[3]) / 2, 0] : [0, 0, 0];
     const d3 = p.ids.map(id => dOf.get(id)).find(Boolean) || null;
@@ -183,8 +200,15 @@ function pcBuild(l, s, data, w, h, k, v, size) {
   }
   last.out = out.map(p => ({ id: p.id }));
   if (!out.length) return null;
+  const mkey = String(l.id) + '|' + out.map(p => p.id + ':' + Array.from(p.m, x => x.toFixed(4)).join(',') + ':' + p.mesh.pos.length + ':' + (p.mesh.pos[0] || 0).toFixed(3)).join(';') + '|' + w + 'x' + h;
+  const keptM = PC.mesh.get(String(l.id));
+  if (keptM && keptM.key === mkey && keptM.pos.length === out.length && out.every((p, i) => p.mesh.pos === keptM.pos[i]))      // (the same solids, placed the same)
+     { last.box = keptM.box; last.boxU = keptM.boxU; return keptM.mesh; }
   const mesh = TGPieces.merge(out);
   { const b = [Infinity, Infinity, -Infinity, -Infinity], P = mesh.pos; for (let i = 0; i < P.length; i += 3) { b[0] = Math.min(b[0], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[2] = Math.max(b[2], P[i]); b[3] = Math.max(b[3], P[i + 1]); } last.box = b; }
+  // (the box in design units, for the run's reach: pcReach)
+  { const [A, B, C, D, E, F] = fr.toCrop, det = A * D - B * C, u = (x, y) => { const X = x - E, Y = -y - F; return [(D * X - C * Y) / det, (-B * X + A * Y) / det]; }, q = [u(last.box[0], last.box[1]), u(last.box[2], last.box[3])]; last.boxU = [Math.min(q[0][0], q[1][0]), Math.min(q[0][1], q[1][1]), Math.max(q[0][0], q[1][0]), Math.max(q[0][1], q[1][1])]; }
+  PC.mesh.set(String(l.id), { key: mkey, pos: out.map(p => p.mesh.pos), mesh, box: last.box, boxU: last.boxU });
   mesh.front = pieces[0].sol.front;
   return mesh;
 }

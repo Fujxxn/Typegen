@@ -29,12 +29,19 @@ const M3_TIPS = {
 // a Follow path's path in the run's space (crop px, y up), or null (its layer gone, hidden, empty or not a drawing)
 function m3Path(l, v, toCrop) {
   const pl = v.layer ? font.design.layers.find(x => String(x.id) === v.layer) : l;
-  if (!pl || pl.kind !== 'ink' || pl.visible === false || !Array.isArray(pl.strokes)) return null;
+  if (!pl || pl.kind !== 'ink' || pl.visible === false || pl.gHid || !Array.isArray(pl.strokes)) return null;
   const st = pl.strokes[Math.max(0, Math.min(pl.strokes.length - 1, v.index | 0))];
   if (!st || !st.pts || st.pts.length < 4) return null;
   const [A, B, C, D, E, F] = toCrop, out = [];
   for (let i = 0; i + 1 < st.pts.length; i += 2) { const x = st.pts[i], y = st.pts[i + 1]; out.push([A * x + C * y + E, -(B * x + D * y + F)]); }
   return out;
+}
+// what the path a Follow path reads looks like now, for the layer's picture key (its layer moved, changed, hidden or gone)
+function m3PathKey(l, v) {
+  const pl = v.layer ? font.design.layers.find(x => String(x.id) === v.layer) : l;
+  if (!pl || pl.kind !== 'ink' || pl.visible === false || pl.gHid || !Array.isArray(pl.strokes) || !pl.strokes.length) return 'path:none';
+  const st = pl.strokes[Math.max(0, Math.min(pl.strokes.length - 1, v.index | 0))];
+  return 'path:' + (st && st.pts ? st.pts.join(',') : 'none');
 }
 const M3_STEP = new Map();
 // the pieces through the run's 3D modifiers; w, h: the crop; fr: pcFrame. Returns { pieces, pathBox }
@@ -82,7 +89,7 @@ function m3Rows(l, s) {
     rows.push(sel('Path: a drawing whose stroke the pieces follow (this layer: its own stroke)', 'layer', [['', 'This layer'], ...inks.map(x => [String(x.id), x.name || String(x.id)])]),
       sl('size', 'Stroke: which stroke of that drawing (0: the first)', 'index', 0, 999, ''));
     const pl = v.layer ? font.design.layers.find(x => String(x.id) === v.layer) : l;
-    if (!pl || pl.kind !== 'ink' || pl.visible === false || !pl.strokes || !pl.strokes.length) rows.push(mk('div', { className: 'r3-label', textContent: 'Path missing: the pieces are left as they are' }));
+    if (!pl || pl.kind !== 'ink' || pl.visible === false || pl.gHid || !pl.strokes || !pl.strokes.length) rows.push(mk('div', { className: 'r3-label', textContent: 'Path missing: the pieces are left as they are' }));
     rows.push(sel('Fit: stretched over the whole path, or kept at their own length', 'fit', [['stretch', 'Stretch'], ['keep', 'Keep length']]),
       sl('size', 'Depth at start (px)', 'z0', -10000, 10000, 'px'), sl('size', 'Depth at end (px)', 'z1', -10000, 10000, 'px'), sl('turns', 'Twist along the path', 'twist', -3600, 3600, '°'));
   } else if (s.type === 'displace3d') {

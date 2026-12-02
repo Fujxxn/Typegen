@@ -169,7 +169,7 @@ function stkWindow(l, shown) {
 function stkLookReach(s, l) {
   if (s.type === 'adj') return Math.max(0, (s.a && s.a.blur) || 0) * 3;
   if (s.type === 'material') return Math.max(0, TGMaterial.padFor(s.m || {}, 0) - 1.2);
-  if (s.type === 'volume') return volReach(s, l);
+  if (s.type === 'volume') return Math.max(volReach(s, l), typeof pcReach === 'function' ? pcReach(l) : 0);      // (pieces moved past the layer by its 3D modifiers or their own Depth / Size: app-pieces.js)
   if (s.type === 'render' || MOD3D_TYPES.has(s.type)) return 0;
   if (lmodOf(s.type)) return lmodReach(s, l);
   return 3;

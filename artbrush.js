@@ -71,11 +71,13 @@ function TGArtBrushFactory() {
       fn: (paths, p, w) => {
         const rings = cleanShape(p.shape), contours = [];
         if (!rings) return { contours, blobs: [] };
+        // (which of the shape's rings are holes: decided once, in the shape's own units, for every copy)
+        const hole = rings.map(P => rings.some(o => o !== P && Math.abs(area(o)) > Math.abs(area(P)) && inside(o, P[0][0], P[0][1])));
         for (const q of paths) {
           if (!q || !q.pts || q.pts.length < 2) continue;
           const widths = q.pts.map((_, i) => w * (q.pr && Number.isFinite(q.pr[i]) ? q.pr[i] : 1));
-          const R = along(rings, q.pts, widths, p);
-          for (const P of R) contours.push(contour(P, R.some(o => o !== P && Math.abs(area(o)) > Math.abs(area(P)) && inside(o, P[0][0], P[0][1]))));
+          const R = along(rings, q.pts, widths, p);      // (copy by copy, each in the shape's ring order)
+          R.forEach((P, j) => contours.push(contour(P, hole[j % rings.length])));
         }
         return { contours, blobs: [] };
       },
