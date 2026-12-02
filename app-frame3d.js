@@ -127,8 +127,8 @@ function f3dNewOverlay() {
 }
 defineKind('frame3d', { noun: '3D frame', base: '3D frame', letter: 'F', box: true,
   read: (l, { num }) => ({ scene: f3dClean(l.scene), x: num(l.x, 0), y: num(l.y, 0), w: Math.max(0.01, num(l.w, 10)), h: Math.max(0.01, num(l.h, 10)) }),
-  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, scene: l.scene }),
-  copy: l => ({ scene: JSON.parse(JSON.stringify(l.scene)) }),
+  write: l => ({ x: l.x, y: l.y, w: l.w, h: l.h, scene: typeof vxSaved === 'function' ? vxSaved(l.scene) : l.scene }),      // (a chrome vortex saves its settings and edits, not its parts: app-vortex.js)
+  copy: l => ({ scene: l.scene.vortex && typeof vxCopy === 'function' ? vxCopy(l.scene) : JSON.parse(JSON.stringify(l.scene)) }),
   paint: (l, c, { forExport, k, sh, shadowOn }) => f3dPaint(c, l, forExport, k, sh.on ? shadowOn : null),
   texture(l, k, forExport) { const tex = f3dImage(l, Math.max(k, 1), forExport); return tex ? { tex } : null; },
   count: '3D frame',

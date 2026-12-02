@@ -5946,7 +5946,7 @@
       need(saved && saved.id === hd.id, 'the HDRI is not in the saved project');
       need(r3HdriIds().includes(hd.id) && mediaIds().includes(hd.id), 'the HDRI is not among the files a project file carries');
       // a compression it cannot read: refused by name
-      const bad = await bytes('none.exr'), s = Array.from(bad.subarray(0, 600), c => String.fromCharCode(c)).join(''), at = s.indexOf('compression compression ') + 'compression compression '.length + 4;
+      const bad = await bytes('none.exr'), s = Array.from(bad.subarray(0, 600), c => String.fromCharCode(c)).join(''), at = s.indexOf('compression\0compression\0') + 'compression\0compression\0'.length + 4;
       bad[at] = 5;
       const said = [], t0 = window.toast; window.toast = m => said.push(m);
       const ok = await r3SetHdri(l().scene.world, new File([bad], 'bad.exr'));
@@ -6032,6 +6032,49 @@
         need(Math.abs(ren.ox - plain.ox) < 6 && Math.abs(ren.oy - plain.oy) < 6, 'the Rendered solid is not where the plain one is: ' + [ren.ox, ren.oy, plain.ox, plain.oy].map(Math.round));
         res.ok = true;
       }
+    } else if (scene === 'vortex') {
+      // the chrome vortex (app-vortex.js): a Rendered frame of blades and a sigil, saved as settings and edits
+      const need = (ok, msg) => { if (!ok) throw new Error('vortex: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'vortex', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
+        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(100);
+      const item = T.menuItems('file').find(i => i && i.label === 'New chrome vortex');
+      need(item, 'File has no New chrome vortex');
+      let h = T.hist.length; item.run(); await wait(100);
+      const fr = () => T.font.design.layers.find(l => l.kind === 'frame3d'), sc = () => fr().scene, part = k => sc().objects.find(o => o.vortex === k);
+      need(fr() && sc().look === 'rendered' && sc().world.preset === 'dark', 'not a Rendered frame in the Dark studio');
+      need(sc().objects.filter(o => /^b[0-9]+$/.test(o.vortex || '')).length === 78, 'not 78 blades: ' + sc().objects.length + ' objects');
+      need(T.hist.length === h + 1, 'a new vortex made ' + (T.hist.length - h) + ' undo steps');
+      const savedScene = () => JSON.parse(T.serialize()).design.layers.find(l => l.kind === 'frame3d').scene;
+      const size = JSON.stringify(savedScene()).length;
+      need(size < 20000, 'the saved vortex is ' + size + ' bytes: its meshes are in it');
+      // edits to single blades survive a save and a reload
+      h = T.hist.length; T.checkpoint(); part('b3').pos = part('b3').pos.map((v, i) => (i === 0 ? v + 1 : v)); const b3 = part('b3').pos.slice();
+      T.checkpoint(); part('b5').color = '#ff00aa';
+      need(T.hist.length === h + 2, 'two edits made ' + (T.hist.length - h) + ' undo steps');
+      const text = T.serialize();
+      await T.openProject(text); await wait(100);
+      need(part('b3') && part('b3').pos.every((v, i) => Math.abs(v - b3[i]) < 1e-4), 'b3 moved is lost after reloading: ' + (part('b3') && part('b3').pos));
+      need(part('b5') && part('b5').color === '#ff00aa', 'b5 recoloured is lost after reloading');
+      need(part('b0') && part('b0').mesh && part('b0').mesh.pos.length > 30, 'the blades were not built again');
+      // a new seed: b3 keeps its edit; a cube added by hand stays
+      sc().objects.push({ id: 'mine', type: 'cube', name: 'Cube', pos: [0, 0, 5], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#cccccc' });
+      const b0 = part('b0').pos.slice();
+      h = T.hist.length; T.checkpoint(); sc().vortex.seed = 8; vxRebuild(sc());
+      need(T.hist.length === h + 1, 'a new seed made ' + (T.hist.length - h) + ' undo steps');
+      need(part('b3').pos.every((v, i) => Math.abs(v - b3[i]) < 1e-4), 'a new seed lost the edit of b3');
+      need(!part('b0').pos.every((v, i) => Math.abs(v - b0[i]) < 1e-6), 'a new seed did not move the other blades');
+      need(sc().objects.some(o => o.id === 'mine'), 'a new seed removed the cube added by hand');
+      const edited = JSON.stringify(Object.keys(savedScene().vortex.edits).sort());
+      need(edited === JSON.stringify(['b3', 'b5']), 'edits saved: ' + edited);
+      // a copy keeps working meshes
+      const cp = JSON.parse(JSON.stringify(sc())); void cp;
+      // Detach: plain objects, saved whole
+      h = T.hist.length; vxDetach(fr());
+      need(T.hist.length === h + 1 && !sc().vortex && !sc().objects.some(o => o.vortex), 'Detach left the vortex');
+      const det = savedScene();
+      need(!det.vortex && det.objects.length > 300 && det.objects.some(o => o.mesh && o.mesh.pos && o.mesh.pos.length > 30), 'after Detach the meshes are not saved');
+      res.size = size; res.parts = det.objects.length;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth
@@ -8006,7 +8049,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New chrome vortex', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

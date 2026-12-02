@@ -78,6 +78,7 @@ function mesh(type) {
 
 function meshKey(o) {
   if (o.type !== 'mesh') return o.type;
+  if (o.mesh && typeof o.mesh.key === 'string') return o.mesh.key;      // (a mesh never changed in place carries its own key: vortex parts, Rendered Volumes' solids)
   const P = o.mesh && o.mesh.pos;
   if (!P || !P.length) return 'mesh:empty';
   let h = 2166136261;
@@ -115,10 +116,14 @@ function baseGeometry(o) {
     m = { pos: Float32Array.from(src.pos || []), nrm: src.nrm && src.nrm.length === (src.pos || []).length ? Float32Array.from(src.nrm) : null, idx: Uint32Array.from(src.idx || []), uv: src.uv && src.uv.length * 3 === (src.pos || []).length * 2 ? Float32Array.from(src.uv) : null };
     if (!m.nrm) m.nrm = smoothNormals(m.pos, m.idx);
     objMeshCache.set(key, m);
-    if (objMeshCache.size > 256) objMeshCache.delete(objMeshCache.keys().next().value);
+    if (objMeshCache.size > meshRoom) objMeshCache.delete(objMeshCache.keys().next().value);
   }
   return m;
 }
+// how many meshes are kept (here and on the card): enough for the biggest scene drawn lately, so a scene of 400 parts never
+// pushes its own parts out and uploads them again each frame
+let meshRoom = 256;
+const meshRoomFor = n => { meshRoom = Math.max(meshRoom, Math.min(4096, n * 2 + 32)); };
 function smoothNormals(P, I) {
   const N = new Float32Array(P.length);
   for (let i = 0; i < I.length; i += 3) {
@@ -450,7 +455,7 @@ function gpuMesh(o) {
   if (m.uv) for (let k = 0; k < m.uv.length; k++) if (m.uv[k] < -0.001 || m.uv[k] > 1.001) { rep = true; break; }
   const out = { vao, n: m.idx.length, wvao: null, wn: 0, wire, bufs, rep, uv: !!m.uv };
   meshes.set(key, out);
-  if (meshes.size > 128) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); if (old.wvao) gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
+  if (meshes.size > Math.max(128, meshRoom)) { const [k, old] = meshes.entries().next().value; meshes.delete(k); gl.deleteVertexArray(old.vao); if (old.wvao) gl.deleteVertexArray(old.wvao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
   return out;
 }
 // draw order: solid objects as they are, then see-through ones farthest first (by their place in view space, V)
@@ -646,6 +651,7 @@ function render(scene, camState, w, h, opts = {}) {
   const { cv, gl, u } = G;
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  meshRoomFor(scene.objects.length);
   const cam = opts.camObj || TGCam3D.create({ ...camState, w, h, set: {} });      // (camObj: a camera made by the caller, app-volrender.js)
   // look: 'wire' (opts.shading, while working inside), 'material' (scene.look: Material Preview, kept with the scene, so the
   // frame on the design and its exports show it too) or 'solid'

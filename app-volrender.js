@@ -9,6 +9,7 @@
 
 const RVS = { scene: new Map(), next: null, out: new Map(), sceneSig: '', drawnSig: '', want: false, asked: 0, n: 0, done: true, gen: 0, last: { sig: '', t: 0 }, alone: 0 };
 const RV_BAKE = new Map();
+let RV_BAKE_N = 0;
 // the design's world and render settings for Rendered Volumes (font.design.world / .render, saved in the project)
 // (drawing reads a default without storing it; editing (rvWorldEdit) stores the design's own, so a project changes only when the world is changed)
 const RV_WORLD0 = TGRender.cleanWorld({ preset: 'dark' });
@@ -40,7 +41,7 @@ function rvBake(m, v, w, h) {
     uv[i * 2] = P[i * 3] / w; uv[i * 2 + 1] = -P[i * 3 + 1] / h;
     if (lx < box[0]) box[0] = lx; if (ly < box[1]) box[1] = ly; if (lz < box[2]) box[2] = lz; if (lx > box[3]) box[3] = lx; if (ly > box[4]) box[4] = ly; if (lz > box[5]) box[5] = lz;
   }
-  const bk = { pos, nrm, uv, idx: m.idx, box };
+  const bk = { pos, nrm, uv, idx: m.idx, box, key: 'rvb:' + (++RV_BAKE_N) };      // (its own key: baked once, never changed)
   RV_BAKE.set(m, { key, b: bk });
   if (RV_BAKE.size > 64) RV_BAKE.delete(RV_BAKE.keys().next().value);
   return bk;

@@ -200,6 +200,23 @@ const SCENARIOS = {
     const hash = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) >>> 0; return h; };
     const settled = hash(); FX_CACHE.clear(); FX_CHAIN.clear(); fxCachePx = 0; draw(); out.settledSameAsFresh = String(settled === hash());
     return out;`,
+  // the Rendered look (render3d.js) on the chrome vortex (vortex.js: 78 blades, ribs, thorns, the sigil) at 1920 x 1080:
+  // each frame of a turning camera (one sample, as while orbiting) and the time to settle to 16 samples, each timed until
+  // the graphics card is done (a one-pixel read)
+  rendered: `
+    const out = {}, gl = TGGL3D.glContext(), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const parts = TGVortex.build({}), mat = { chrome: { color: '#34373f', metal: 1, rough: 0.08 }, rib: { color: '#3a3d45', metal: 1, rough: 0.05 }, neon: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 } };
+    const scene = { objects: parts.map((x, i) => ({ id: 'p' + i, type: 'mesh', pos: x.pos, rot: x.rot, scale: x.scale, mesh: x.mesh, smooth: true, ...mat[x.mat] })), background: null, look: 'rendered', world: TGRender.WORLDS.dark, render: { look: 'punchy' } };
+    out.points = parts.reduce((s, x) => s + x.mesh.pos.length / 3, 0);
+    const W = 1920, H = 1080, cam = a => ({ target: [0.3, -0.6, 0], rot: TGCam3D.math.qLookAlong([Math.sin(a) * 0.3, 0.12 + Math.cos(a) * 0.3, -1], [0, 1, 0]), dist: 15, ortho: false, lens: 40 });
+    let t0 = performance.now(); TGGL3D.render(scene, cam(0), W, H, {}); done(); out.first = ms(t0);
+    const ts = [];
+    for (let i = 0; i < 60; i++) { const t = performance.now(); TGGL3D.render(scene, cam(i * 0.02), W, H, { accKey: 'orbit' + i, moving: true }); done(); ts.push(performance.now() - t); await frame(); }
+    ts.sort((a, b) => a - b); out.movingMedian = +ts[30].toFixed(1); out.movingWorst = +ts[59].toFixed(1);
+    t0 = performance.now(); let n = 0;
+    for (; n < 40; n++) { TGGL3D.render(scene, cam(0.5), W, H, { accKey: 'still' }); done(); if (TGRender.settle().done) break; await frame(); }
+    out.settle = ms(t0); out.samples = TGRender.settle().n;
+    return out;`,
   // a Move-tool drag, by real pointer events on the canvas, of each of: a word with an Array of 14 and a Volume, a word
   // with Layer Style and an Array of 40, and a plain word beside them. Each move's time from the event to its painted
   // frame (worst and mean), and how many Layer Style results were worked out (misses) during each drag.

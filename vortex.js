@@ -41,7 +41,9 @@ const ring = pts => { const out = []; for (const p of pts) { const q = out[out.l
 // the blade's solid: the study's thickness (half 0.22 W each side) and bevel (0.28 of it)
 function bladeMesh(L, W, bend, bias, inset = 0, k = 1, bevK = 0.28, res = 3) {
   const thick = W * 0.22 * k;
-  return M3.extrude([ring(crescent(L, W, bend, bias, 48, inset))], { extrude: thick, bevelDepth: thick * bevK, bevelResolution: res });
+  const m = M3.extrude([ring(crescent(L, W, bend, bias, 48, inset))], { extrude: thick, bevelDepth: thick * bevK, bevelResolution: res });
+  m.key = 'vxb:' + [L, W, bend, bias, inset, k, bevK, res].map(v => +v.toFixed(6)).join(',');      // (its own key: gl3d.js need not hash its points every frame)
+  return m;
 }
 
 /* ---------------- tubes (the sigil) ---------------- */
@@ -68,7 +70,7 @@ function tube(pts, r, closed, sides = 8) {
     pos.push(...p); nrm.push(...T);
     for (let s = 0; s < sides; s++) { const s2 = (s + 1) % sides; if (dir > 0) idx.push(c, i * sides + s, i * sides + s2); else idx.push(c, i * sides + s2, i * sides + s); }
   }
-  return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), idx: Uint32Array.from(idx) };
+  return { pos: Float32Array.from(pos), nrm: Float32Array.from(nrm), idx: Uint32Array.from(idx), key: 'vxt:' + n + ':' + r + ':' + closed + ':' + pts[0].map(v => +v.toFixed(5)) + ':' + pts[n - 1].map(v => +v.toFixed(5)) };
 }
 function sigil() {
   const out = [], circle = (R, n) => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return [R * Math.cos(a), R * Math.sin(a), 0]; });
