@@ -174,7 +174,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `adjust` | app-adjust.js:12 |
 | `text` | app-text.js:87 |
 | `media` | app-media.js:15 |
-| `frame3d` | app-frame3d.js:121 |
+| `frame3d` | app-frame3d.js:126 |
 | `shape` | app-shapes.js:13 |
 | `wild` | app-wild.js:16 |
 | `vec` | app-vector.js:176 |

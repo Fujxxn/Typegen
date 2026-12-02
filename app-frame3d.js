@@ -34,6 +34,8 @@ function f3dClean(sc) {
       name: typeof o.name === 'string' ? o.name.slice(0, 60) : TGGL3D.SHAPE_NAMES[o.type] || 'Mesh',
       pos: n3(o.pos, [0, 0, 0]), rot: q4(o.rot), scale: n3(o.scale, [1, 1, 1]).map(v => Math.abs(v) < 1e-6 ? 1e-6 : v), color: col(o.color), ...(o.hidden ? { hidden: true } : {}) };
     if (o.smooth) out.smooth = true;
+    if (typeof o.emissive === 'string' && /^#[0-9a-f]{6}$/i.test(o.emissive)) out.emissive = o.emissive;      // (glow, any object: Rendered's neon)
+    if (out.emissive && Number.isFinite(+o.emitStrength) && o.emitStrength !== null) out.emitStrength = Math.max(0, Math.min(1000, +o.emitStrength));
     if (Number.isFinite(+o.rough)) out.rough = Math.max(0, Math.min(1, +o.rough));
     if (Number.isFinite(+o.metal)) out.metal = Math.max(0, Math.min(1, +o.metal));
     if (o.alpha != null && Number.isFinite(+o.alpha) && +o.alpha < 0.999) out.alpha = +Math.max(0.02, Math.min(1, +o.alpha)).toFixed(3);   // see-through (imported glass; Properties › Opacity)
@@ -51,6 +53,9 @@ function f3dClean(sc) {
   const shot = f3dCleanShot(sc);
   const out = { objects, camera, ...shot, background: typeof sc.background === 'string' && /^#[0-9a-f]{6}$/i.test(sc.background) ? sc.background : null };
   if (sc.look === 'material') out.look = 'material';      // (Material Preview: drawn in a studio, gl3d.js; absent: Solid)
+  if (sc.look === 'rendered') out.look = 'rendered';      // (Rendered: EEVEE's way, render3d.js)
+  if (sc.world && typeof sc.world === 'object') out.world = TGRender.cleanWorld(sc.world);      // (the world Rendered lights it with; absent: Studio)
+  if (sc.render && typeof sc.render === 'object') out.render = TGRender.cleanRender(sc.render);
   if (sc.shot && +sc.shot.w > 0 && +sc.shot.h > 0) out.shot = { w: +sc.shot.w, h: +sc.shot.h };      // (the camera picture's size: the 3D mode's camera frame, Place in design, PNG)
   const lt = sc.light && typeof sc.light === 'object' ? sc.light : null;
   if (lt) out.light = { type: lt.type === 'sun' ? 'sun' : 'studio', strength: Number.isFinite(+lt.strength) ? Math.max(0, Math.min(10, +lt.strength)) : 1, azimuth: Number.isFinite(+lt.azimuth) ? +lt.azimuth : 45, elevation: Number.isFinite(+lt.elevation) ? +lt.elevation : 45 };

@@ -649,7 +649,9 @@ function render(scene, camState, w, h, opts = {}) {
   const cam = TGCam3D.create({ ...camState, w, h, set: {} });
   // look: 'wire' (opts.shading, while working inside), 'material' (scene.look: Material Preview, kept with the scene, so the
   // frame on the design and its exports show it too) or 'solid'
-  const look = opts.shading === 'wire' ? 'wire' : scene.look === 'material' ? 'material' : 'solid';
+  // 'rendered' (render3d.js, EEVEE's way) where float render targets exist; without them it draws as Material Preview
+  const rendered = scene.look === 'rendered' && opts.shading !== 'wire' && typeof TGRender !== 'undefined' && TGRender.available(gl);
+  const look = opts.shading === 'wire' ? 'wire' : scene.look === 'material' || scene.look === 'rendered' ? 'material' : 'solid';
   const light = scene.light || {}, sunOn = light.type === 'sun', ground = scene.ground && opts.shading !== 'wire' ? scene.ground : null;
   const sunDir = sunOn ? (() => { const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180; return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]; })() : null;
   const SHD = ground ? shadowPasses(scene, sunDir) : { sun: null, low: null }, soft = Math.max(0, Math.min(1, light.soft ?? 0.3));
@@ -681,7 +683,28 @@ function render(scene, camState, w, h, opts = {}) {
   gl.uniform3fv(u.uSunCol, hex(light.color || '#ffffff').slice(0, 3)); gl.uniform3fv(u.uSky, hex(light.sky || '#ffffff').slice(0, 3));
   const sel = opts.selected || new Set(), outline = Math.max(1, Math.round((opts.outlinePx || 1.5) * (opts.scale || 1))), wire = opts.shading === 'wire';
   let mark = 0;
-  for (const o of drawOrder(scene.objects, V)) {
+  if (rendered) {
+    const kit = { gl, VS, SHADOW_GLSL, gpuMesh, modelMatrix, gpuTex, texSource: () => texSource, repeatSampler, shadowUniforms, hex, SHD, soft, sunDir };
+    TGRender.frame(kit, scene, cam, w, h, opts);
+    gl.useProgram(G.main); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    for (const o of scene.objects) {
+      if (o.hidden || !sel.has(o.id)) continue;
+      const g = gpuMesh(o), outCol = o.id === opts.active ? [0.05, 0.6, 1, 1] : [0.05, 0.47, 0.85, 1];
+      gl.uniformMatrix4fv(u.uModel, false, modelMatrix(o));
+      gl.uniform3f(u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
+      gl.bindVertexArray(g.vao);
+      mark = mark % 255 + 1;
+      gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      gl.colorMask(false, false, false, false); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
+      gl.uniform1f(u.uPush, 0); gl.uniform1f(u.uFlat, 1); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
+      gl.stencilFunc(gl.NOTEQUAL, mark, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.uPush, outline); gl.uniform4fv(u.uColor, outCol);
+      gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(true);
+    }
+  }
+  for (const o of rendered ? [] : drawOrder(scene.objects, V)) {
     if (o.hidden) continue;
     const see = (o.alpha ?? 1) < 1;
     gl.depthMask(!see);

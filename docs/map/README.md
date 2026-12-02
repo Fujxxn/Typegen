@@ -26,8 +26,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `locks.js` | 769 | [locks.md](locks.md) | Brush locks: snapshots, hashing and engine instances. Loaded after brushes.js and helpers.js, before app.js. Locks.hash(str) -> 16 lowercas… |
 | `cam3d.js` | 474 | [cam3d.md](cam3d.md) | TGCam3D: camera for a 3D frame. Orbit, pan, zoom, axis views, framing and smooth moves, with Blender's feel and numbers. Screen coordinates… |
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
-| `gl3d.js` | 755 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
-| `render3d.js` | 374 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
+| `gl3d.js` | 778 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
+| `render3d.js` | 589 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
 | `hdrimage.js` | 162 | [hdrimage.md](hdrimage.md) | TGHdr: HDRI pictures (the world of the Rendered look, as Blender's Environment Texture) read to half floats, RGB, rows from the top: Radian… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
@@ -134,7 +134,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-stack-thumbs.js` | 229 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 383 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 191 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
-| `app-frame3d.js` | 618 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
+| `app-frame3d.js` | 623 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 687 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
 | `app-frame3d-select.js` | 93 | [app-frame3d-select.md](app-frame3d-select.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): box select and the pivot point, as Blender's. Drag from empty space (or B, then… |
 | `app-frame3d-guides.js` | 52 | [app-frame3d-guides.md](app-frame3d-guides.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): the axis a Move / Rotate / Scale is locked to, drawn as a solid line in Blender… |
@@ -306,8 +306,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 7–163  shapes  _(157 lines)_
 - 164–227  objects  _(64 lines)_
-- 228–755  WebGL2  _(528 lines)_
-  - 562–755  shadows  _(194 lines)_
+- 228–778  WebGL2  _(551 lines)_
+  - 562–778  shadows  _(217 lines)_
 
 ### render3d.js
 
@@ -315,7 +315,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 114–138  AgX  _(25 lines)_
 - 139–161  split-sum table  _(23 lines)_
 - 162–174  render settings  _(13 lines)_
-- 175–374  graphics card  _(200 lines)_
+- 175–371  graphics card  _(197 lines)_
+- 372–589  the frame  _(218 lines)_
 
 ### hdrimage.js
 
@@ -1044,13 +1045,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-frame3d.js
 
 - 7–18  plugins  _(12 lines)_
-- 19–138  the layer  _(120 lines)_
-- 139–197  drawing  _(59 lines)_
-- 198–618  working inside a frame  _(421 lines)_
-  - 310–472  fit to view, locked  _(163 lines)_
-  - 473–495  selecting  _(23 lines)_
-  - 496–529  keys  _(34 lines)_
-  - 530–618  adding, duplicating, deleting  _(89 lines)_
+- 19–143  the layer  _(125 lines)_
+- 144–202  drawing  _(59 lines)_
+- 203–623  working inside a frame  _(421 lines)_
+  - 315–477  fit to view, locked  _(163 lines)_
+  - 478–500  selecting  _(23 lines)_
+  - 501–534  keys  _(34 lines)_
+  - 535–623  adding, duplicating, deleting  _(89 lines)_
 
 ### app-frame3d-edit.js
 

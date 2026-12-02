@@ -5737,6 +5737,75 @@
       T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5], edge: 'wave', ea: 0.45, ec: 14 }; await wait(20);
       { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); const r = hs().sides; ev('pointermove', r[0], r[1], { buttons: 0 }); await wait(40); }
       res.pixels = ink;
+    } else if (scene === 'rendered' || scene === 'rendered-context-lost' || scene === 'rendered-old-project') {
+      // the Rendered look (render3d.js through gl3d.js): a chrome sphere and a red glowing cube in the Dark studio
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      const frameScene = look => ({ objects: [
+        { id: 'S', type: 'sphere', pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#34373f', metal: 1, rough: 0.08, smooth: true },
+        { id: 'C', type: 'cube', pos: [2.4, 0, 0], rot: [0, 0, 0, 1], scale: [0.5, 0.5, 0.5], color: '#000000', emissive: '#ff1010' }],
+        camera: { target: [0.8, 0, 0], rot: [0.4304593, 0.1729874, 0.3394201, 0.8205905], dist: 9, ortho: false, lens: 50 }, background: null,
+        ...(look ? { look } : {}), world: TGRender.WORLDS.dark });
+      const proj = (look) => ({ app: 'typegen', version: 1, name: 'rendered', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'F1', bg: '#ffffff', layers: [
+        { id: 'F1', kind: 'frame3d', name: '3D', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 400, h: 300, scene: frameScene(look) }] } });
+      const pixels = cv => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+      const hash = d => { let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return (h >>> 0).toString(16); };
+      const shot = (sc, size = 256) => pixels(TGGL3D.render(sc, sc.camera, size, size, {}));
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      if (scene === 'rendered') {
+        await T.openProject(JSON.stringify(proj(null))); await wait(100);
+        const sc = () => T.font.design.layers.find(l => l.kind === 'frame3d').scene;
+        need(sc().world && sc().world.preset === 'dark', 'the frame lost its world on load');
+        const solid0 = hash(shot(sc())); sc().look = 'material'; const mat0 = hash(shot(sc()));
+        sc().look = 'rendered';
+        const P = shot(sc()), W = 256, px = (x, y) => Array.from(P.subarray((y * W + x) * 4, (y * W + x) * 4 + 4));
+        if (location.search.includes('png=1')) { const c = document.createElement('canvas'); c.width = c.height = W; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(P), W, W), 0, 0); const im = document.createElement('img'); im.id = 'dbgpng'; im.src = c.toDataURL(); document.body.append(im); }
+        need(hash(P) !== mat0, 'Rendered looks the same as Material Preview');
+        const cam = TGCam3D.create({ ...sc().camera, w: W, h: W, set: {} }), c0 = TGCam3D.toScreen(cam, [0, 0, 0]), top = TGCam3D.toScreen(cam, [0, 0, 1]);
+        const rad = Math.abs(top[1] - c0[1]);
+        let low = 0, nl = 0, blue = 0;
+        for (let y = Math.round(c0[1]); y < c0[1] + rad * 0.9; y++) for (let x = Math.round(c0[0] - rad * 0.9); x < c0[0] + rad * 0.9; x++) {
+          if (Math.hypot(x - c0[0], y - c0[1]) > rad * 0.85) continue;
+          const p = px(x, y); low += (p[0] + p[1] + p[2]) / 3; nl++;
+        }
+        for (let y = Math.round(c0[1] - rad); y < c0[1] + rad; y++) for (let x = Math.round(c0[0] - rad); x < c0[0] + rad; x++) {
+          const p = px(x, y); if (p[2] > 80 && p[2] > 1.5 * p[0]) blue++;
+        }
+        need(nl > 50 && low / nl < 40, 'the lower half of the sphere is not dark: mean ' + (low / Math.max(nl, 1)).toFixed(1));
+        const cc = TGCam3D.toScreen(cam, [2.4, 0, 0]), cp = px(Math.round(cc[0]), Math.round(cc[1]));
+        let smax = [0, 0, 0]; for (let y = Math.round(c0[1] - rad); y < c0[1] + rad; y++) for (let x = Math.round(c0[0] - rad); x < c0[0] + rad; x++) { const p = px(x, y); for (let k = 0; k < 3; k++) smax[k] = Math.max(smax[k], p[k]); }
+        need(blue > 3, 'no blue highlight on the sphere (brightest there ' + smax + '; cube ' + cp + '; sphere at ' + c0.map(Math.round) + ' r ' + rad.toFixed(1) + ')');
+        need(cp[0] > 150 && cp[1] < 120 && cp[3] > 250, 'the glowing cube is not red: ' + cp);
+        need(px(2, 2)[3] === 0, 'the world shows behind the objects: ' + px(2, 2));
+        sc().look = undefined; need(hash(shot(sc())) === solid0, 'Solid changed after Rendered');
+        sc().look = 'material'; need(hash(shot(sc())) === mat0, 'Material Preview changed after Rendered');
+        sc().look = 'rendered';
+        const saved = JSON.parse(T.serialize()).design.layers[0].scene;
+        need(saved.look === 'rendered' && saved.world && saved.world.preset === 'dark' && saved.render === undefined, 'the scene saved as ' + JSON.stringify({ look: saved.look, world: !!saved.world }));
+        res.low = +(low / nl).toFixed(1); res.blue = blue; res.cube = cp;
+      } else if (scene === 'rendered-context-lost') {
+        const sc = frameScene('rendered'), lose = TGGL3D.glContext().getExtension('WEBGL_lose_context');
+        need(lose, 'no WEBGL_lose_context');
+        shot(sc);
+        const errs = []; const onErr = e => errs.push(e.message || String(e)); window.addEventListener('error', onErr);
+        lose.loseContext(); await wait(30);
+        try { TGGL3D.render(sc, sc.camera, 64, 64, {}); } catch (e) { errs.push('while lost: ' + e.message); }
+        lose.restoreContext(); await wait(60);
+        let after = null;
+        try { after = shot(sc); } catch (e) { errs.push('after: ' + e.message); }
+        window.removeEventListener('error', onErr);
+        need(!errs.length, errs.join('; '));
+        need(after && after.some((v, i) => i % 4 === 3 && v > 0), 'the picture after the context came back is blank');
+        res.ok = true;
+      } else {
+        const p = proj('material'); p.design.layers[0].scene.world = undefined;
+        await T.openProject(JSON.stringify(p)); await wait(100);
+        const s1 = T.serialize();
+        await T.openProject(s1); await wait(50); T.refresh(); await wait(50);
+        const s2 = T.serialize(), sc2 = JSON.parse(s2).design.layers[0].scene;
+        need(s1 === s2, 'saving again changed the project');
+        need(sc2.look === 'material' && !('world' in sc2) && !('render' in sc2), 'an old frame gained ' + JSON.stringify(Object.keys(sc2)));
+        res.ok = true;
+      }
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth
