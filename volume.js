@@ -15,8 +15,11 @@ function clean(v) {
   const hex = s => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
   return { depth: num(v.depth, 0, 200, DEF.depth), bevel: num(v.bevel, 0, 50, DEF.bevel), round: Math.round(num(v.round, 0, 8, DEF.round)),
     tilt: num(v.tilt, -180, 180, DEF.tilt), turn: num(v.turn, -180, 180, DEF.turn), spin: num(v.spin, -180, 180, DEF.spin), persp: num(v.persp, 0, 100, DEF.persp),
-    light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '' };
+    light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '',
+    // render: 'rendered' draws the solid in the Rendered look (render3d.js, app-volrender.js) with a surface; absent: as before
+    ...(v.render === 'rendered' ? { render: 'rendered', surface: SURFACES.includes(v.surface) ? v.surface : 'chrome' } : {}) };
 }
+const SURFACES = ['chrome', 'darkchrome', 'silver', 'gold', 'neon', 'plastic', 'paint'];
 
 /* ---------------- the mesh ---------------- */
 // The mesh is made in two stages, so a change to the bevel or the depth never traces the picture again:
@@ -454,6 +457,6 @@ function render(m, face, w, h, opts, most = 8192, size = 0, normals = false, fac
   return { canvas: out, ox: ox * k, oy: oy * k, k, geo };
 }
 
-const TGVolume = { DEF, clean, mesh, trace, solid, dims, render, orient, keep, available: () => !!setup() };
+const TGVolume = { DEF, SURFACES, clean, mesh, trace, solid, dims, render, orient, keep, available: () => !!setup() };
 if (typeof module !== 'undefined') module.exports = TGVolume; else window.TGVolume = TGVolume;
 })();

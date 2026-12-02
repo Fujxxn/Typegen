@@ -50,3 +50,15 @@ test('mesh: a big crop is traced on fewer pixels but keeps its size', () => {
   for (let i = 0; i < m.pos.length; i += 3) { x0 = Math.min(x0, m.pos[i]); x1 = Math.max(x1, m.pos[i]); }
   assert.ok(x0 <= 302 && x0 > 300 - 14 && x1 >= 1698 && x1 < 1700 + 14, x0 + '..' + x1);      // (grown by the bevel, 10 px here)
 });
+
+test('clean keeps render and surface; drops unknowns; old settings stay as they were', () => {
+  const V = require('../volume.js');
+  const a = V.clean({ render: 'rendered', surface: 'gold' });
+  assert.equal(a.render, 'rendered'); assert.equal(a.surface, 'gold');
+  assert.equal(V.clean({ render: 'rendered' }).surface, 'chrome');
+  const b = V.clean({ render: 'cycles', surface: 'cheese' });
+  assert.ok(!('render' in b) && !('surface' in b), JSON.stringify(b));
+  const old = V.clean({ depth: 30 });
+  assert.ok(!('render' in old) && !('surface' in old), 'an old Volume gains no keys');
+  assert.deepEqual(V.SURFACES, ['chrome', 'darkchrome', 'silver', 'gold', 'neon', 'plastic', 'paint']);
+});

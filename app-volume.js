@@ -81,6 +81,13 @@ function volReach(s, l) {
   return S * (0.06 + v.persp / 100 * 0.15) + D * v.depth / 100 * 0.75 + over;
 }
 // ready-made looks: a click sets the angles and depth
+// Rendered surfaces (render3d.js's materials for a Rendered Volume; app-volrender.js): useFace takes the layer's own colours
+const VOL_SURFACES = {
+  chrome: { name: 'Chrome', color: '#34373f', metal: 1, rough: 0.08 }, darkchrome: { name: 'Dark chrome', color: '#1e2026', metal: 1, rough: 0.05 },
+  silver: { name: 'Silver', color: '#c9cbcf', metal: 1, rough: 0.15 }, gold: { name: 'Gold', color: '#e6bf6b', metal: 1, rough: 0.18 },
+  neon: { name: 'Neon', color: '#000000', metal: 0, rough: 0.3, glow: 12, useFace: true }, plastic: { name: 'Glossy plastic', metal: 0, rough: 0.12, useFace: true },
+  paint: { name: 'Paint', metal: 0, rough: 0.45, useFace: true },
+};
 const VOL_LOOKS = [
   ['Front', { tilt: 0, turn: 0, persp: 0 }],
   ['Three quarter', { tilt: 18, turn: -24, persp: 35 }],
@@ -94,9 +101,14 @@ const VOL_LOOKS = [
 function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }, undoable = true) {
   const live = () => { fxRev++; };
   const sl = (icon, title, key, lo, hi, unit) => pSlider(icon, title, lo, hi, 1, () => Math.round(v[key]), x => { v[key] = x; live(); }, x => x + unit);
+  // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun
+  const rendered = v.render === 'rendered';
+  const rtog = pToggle('fx', 'Rendered: drawn as Blender’s EEVEE draws it: chrome and other surfaces, reflections of the other Rendered layers, glow', () => v.render === 'rendered',
+    x => { if (!undoable) touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); }, false, undoable);
+  const surf = rendered ? mk('div', { className: 'ly-tools vol-surf' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'ly-chip' + (v.surface === k ? ' on' : ''), textContent: m.name, title: 'Surface: ' + m.name, onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))) : null;
   const looks = mk('div', { className: 'ly-tools vol-looks' });
   for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'ly-chip', textContent: name, title: 'Look: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
-  return [looks,
+  return [pRow('fx', 'Rendered', rtog), ...(surf ? [surf] : []), looks,
     sl('size', 'Depth: how deep the shape goes, in % of its larger side', 'depth', 0, 200, '%'),
     sl('width', 'Bevel: the rounded edge, in % of its larger side', 'bevel', 0, 30, '%'),
     sl('leading', 'Bevel steps: how round the edge is (0: a flat chamfer)', 'round', 0, 8, ''),
@@ -104,9 +116,9 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
     sl('turns', 'Turn (Y): turned about the up axis, left or right side toward you', 'turn', -180, 180, '°'),
     sl('turns', 'Spin (Z): turned in the page, about the axis toward you', 'spin', -180, 180, '°'),
     sl('size', 'Perspective: 0 is flat (orthographic), more is a closer camera', 'persp', 0, 100, '%'),
-    sl('turns', 'Light angle (as Photoshop\'s: 135° is from the top left)', 'light', -180, 180, '°'),
-    sl('leading', 'Light height: 90° straight on, lower rakes across the sides', 'height', 0, 90, '°'),
-    sl('opacity', 'Shine: the highlight on the bevel and sides', 'shine', 0, 100, '%'),
+    sl('turns', (rendered ? 'Sun' : 'Light') + ' angle (as Photoshop\'s: 135° is from the top left)', 'light', -180, 180, '°'),
+    sl('leading', (rendered ? 'Sun' : 'Light') + ' height: 90° straight on, lower rakes across the sides', 'height', 0, 90, '°'),
+    ...(rendered ? [] : [sl('opacity', 'Shine: the highlight on the bevel and sides', 'shine', 0, 100, '%')]),      // (Rendered: the surface's roughness is its shine)
     pRow('colour', 'Side colour (off: the face\'s own colour, shaded by the light)',
       pToggle('fx', 'Own side colour: off uses the face\'s own colour, shaded by the light', () => !!v.side, x => { if (!undoable) touch(); v.side = x ? '#3a3a3a' : ''; fxRev++; redo(); }, false, undoable),
       ...(v.side ? [pColor(() => v.side, x => { v.side = x; live(); }, 'Side colour')] : [])),

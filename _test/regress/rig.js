@@ -5959,6 +5959,27 @@
       need(o.color === '#34373f' && o.metal === 1 && o.rough === 0.08, 'Chrome did not set its values: ' + JSON.stringify(o));
       holder.remove();
       res.ok = true;
+    } else if (scene === 'volume-old') {
+      // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was
+      const need = (ok, msg) => { if (!ok) throw new Error('volume-old: ' + msg); };
+      const vt = { id: 'V1', kind: 'text', name: 'Solid', visible: true, locked: false, opacity: 1, text: 'TG', color: '#2a6fe0', family: 'Inter, system-ui, sans-serif', size: 5, weight: 800, x: 0, y: 0,
+        fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { depth: 40, bevel: 4, round: 3, tilt: 15, turn: -20, spin: 0, persp: 30, light: 135, height: 45, shine: 35, side: '' } }] } };
+      const proj = { app: 'typegen', version: 1, name: 'volold', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'V1', bg: '#ffffff', layers: [vt] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150); T.refresh(); await wait(100);
+      const s1 = T.serialize();
+      const st = () => JSON.parse(T.serialize()).design.layers[0].fx.stack[0].v;
+      need(!('render' in st()) && !('surface' in st()), 'an old Volume gained ' + JSON.stringify(Object.keys(st())));
+      await T.openProject(s1); await wait(100); T.refresh(); await wait(60);
+      need(T.serialize() === s1, 'saving it again changed the project');
+      const v = T.font.design.layers[0].fx.stack[0].v, rows = volRows(v, () => {}, () => {}), holder = document.createElement('div');
+      holder.append(...rows); document.body.append(holder);
+      const tog = holder.querySelector('.ly-tog[title^="Rendered"]');
+      need(tog, 'no Rendered switch in the Volume rows');
+      tog.click(); need(v.render === 'rendered' && v.surface === 'chrome', 'the switch did not turn Rendered on: ' + JSON.stringify(v));
+      need(T.serialize() !== s1, 'Rendered on did not reach the project');
+      tog.click(); need(!('render' in v) && !('surface' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
+      need(T.serialize() === s1, 'on and off again left the project changed');
+      holder.remove(); res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth
