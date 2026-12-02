@@ -129,7 +129,7 @@ function drawWires() {
 function summary(node) {
   const d = def(node);
   if (d.unknown) return 'Not in this brush code';
-  const params = BR.paramsOf(node), keys = Object.keys(d.params);
+  const params = BR.paramsOf(node), keys = Object.keys(d.params).filter(k => !d.params[k].hidden);      // (hidden: a saved outline, artbrush.js)
   if (!keys.length) return d.hint || '';
   return keys.map(k => `${k} ${params[k]}`).join(' · ');
 }
@@ -317,6 +317,7 @@ function nodeEl(node) {
   const body = make('div', 'gn-body');
   const params = d.unknown ? {} : BR.paramsOf(node);
   for (const key in d.params) {
+    if (d.params[key].hidden) continue;      // (a saved outline: set by Save as brush shape, not here)
     const spec = d.params[key], row = make('label', 'gn-row');
     row.append(make('span', '', key));
     const set = v => {

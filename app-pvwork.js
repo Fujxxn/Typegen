@@ -35,6 +35,7 @@ function pvWorkerBody() {
     if (m.fast) { try { self.TGEngineFast = ev('(' + m.fast + ')')(); } catch (e) { self.TGEngineFast = undefined; } }
     if (m.geonodes) { try { self.TGGeoNodes = ev('(' + m.geonodes + ')')(); } catch (e) { self.TGGeoNodes = undefined; } }
     if (m.wild) { try { self.TGWild = ev('(' + m.wild + ')')(); } catch (e) { self.TGWild = undefined; } }
+    if (m.art) { try { self.TGArtBrush = ev('(' + m.art + ')')(); } catch (e) { self.TGArtBrush = undefined; } }
     if (m.ribwork) { try { self.TGRibwork = ev('(' + m.ribwork + ')')(); } catch (e) { self.TGRibwork = undefined; } }
     self.TGLocks = ev('(' + m.locks + ')');
     self.Locks = self.TGLocks();
@@ -127,6 +128,7 @@ function pvwStart() {
       fast: typeof TGEngineFastFactory === 'function' ? TGEngineFastFactory.toString() : '',
       geonodes: typeof TGGeoNodesFactory === 'function' ? TGGeoNodesFactory.toString() : '',
       wild: typeof TGWildFactory === 'function' ? TGWildFactory.toString() : '',
+      art: typeof TGArtBrushFactory === 'function' ? TGArtBrushFactory.toString() : '',
       ribwork: typeof TGRibworkFactory === 'function' ? TGRibworkFactory.toString() : '',
       ribgpu: rib ? rib.make.toString() : '', ribMode: rib ? rib.mode() : 'off', ribDefault: RIB_KEY_DEFAULT,
       ironParams: ironParams.toString(), circuitParams: circuitParams.toString(), f3: f3.toString(), toD: toD.toString(), brainFrom: brainFrom.toString() });

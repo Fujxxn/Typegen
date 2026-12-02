@@ -181,7 +181,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:331, `blend` app.js:332, `clip` app.js:333, `flipX` app.js:334, `flipY` app.js:335, `rot, skx, sky` app.js:336, `warp` app.js:337, `mesh` app.js:338, `fx` app.js:340, `fill` app.js:346, `bg` app.js:347, `adj` app.js:350, `material` app.js:354, `growth` app.js:372, `mask` app.js:373, `relight` app.js:374, `lightFrom` app.js:382, `occlude` app.js:383, `plane` app.js:384, `behind` app.js:390, `depthOff` app.js:391, `seeThru` app.js:392, `wildLook` app.js:393, `wildParts` app.js:394, `userMask` app.js:395, `adjust` app.js:397, `group` app.js:398, `gHid` app.js:399, `pin` app.js:400, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:332, `blend` app.js:333, `clip` app.js:334, `flipX` app.js:335, `flipY` app.js:336, `rot, skx, sky` app.js:337, `warp` app.js:338, `mesh` app.js:339, `fx` app.js:341, `fill` app.js:347, `bg` app.js:348, `adj` app.js:351, `material` app.js:355, `growth` app.js:373, `mask` app.js:374, `relight` app.js:375, `lightFrom` app.js:383, `occlude` app.js:384, `plane` app.js:385, `behind` app.js:391, `depthOff` app.js:392, `seeThru` app.js:393, `wildLook` app.js:394, `wildParts` app.js:395, `userMask` app.js:396, `adjust` app.js:398, `group` app.js:399, `gHid` app.js:400, `pin` app.js:401, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -214,9 +214,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1058 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:721 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:607 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:600 · `status` app-status.js:66 · `svg` app-svg.js:264 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
-| `lettering` | `ink` `changed` app.js:1059 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:606 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:601 · `status` app-status.js:77 · `svg` app-svg.js:265 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:1060 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:770 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:1059 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:721 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:607 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:600 · `status` app-status.js:66 · `svg` app-svg.js:264 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
+| `lettering` | `ink` `changed` app.js:1060 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:606 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:601 · `status` app-status.js:77 · `svg` app-svg.js:265 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:1061 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:770 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (260 lines)
@@ -225,8 +225,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 
 | keys | where | code |
 |---|---|---|
-| `rot` | app.js:336 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
-| `seed` | app.js:367 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
+| `rot` | app.js:337 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
+| `seed` | app.js:368 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
 | `Alt` | app-finish.js:306 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:307 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
 | `ArrowDown` `ArrowUp` | app-ui.js:402 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |

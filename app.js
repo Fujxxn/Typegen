@@ -252,7 +252,8 @@ function rawBrush(b) {
     for (const k of Object.keys(src)) {
       if (!/^[\w-]{1,40}$/.test(k)) continue;
       const d = def && has(def.params, k) ? def.params[k] : null, v = src[k];
-      if (d && d.options) { if (d.options.includes(v) || (typeof v === 'string' && v.length <= 40)) params[k] = v; }      // (an option this engine does not list is kept raw: a locked stroke's engine may have it; brushFor filters per engine)
+      if (d && d.kind === 'shape') { const c = typeof TGArtBrush !== 'undefined' ? TGArtBrush.cleanShape(v) : null; if (c) params[k] = c; }      // (a saved outline: Shape along stroke, artbrush.js)
+      else if (d && d.options) { if (d.options.includes(v) || (typeof v === 'string' && v.length <= 40)) params[k] = v; }      // (an option this engine does not list is kept raw: a locked stroke's engine may have it; brushFor filters per engine)
       else if (d) { if (v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(+v)) params[k] = Locks.band(d, +v); }      // (raw, but inside the safety band: a wild value cannot hang a draw loop)
       else if (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && v.length <= 40) params[k] = v;      // (a param this engine does not know: kept as it is)
     }

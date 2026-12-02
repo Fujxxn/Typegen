@@ -130,6 +130,7 @@ window.TGLocks = function () {
     try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ }
     try { if (e && typeof window !== 'undefined' && window.TGGeoNodes) window.TGGeoNodes.install(e); } catch (x) { /* the engine's own nodes still draw */ }
     try { if (e && typeof window !== 'undefined' && window.TGWild) window.TGWild.install(e); } catch (x) { /* the Wildstyle brush's nodes (wildstyle.js) are missing: it draws nothing */ }
+    try { if (e && typeof window !== 'undefined' && window.TGArtBrush) window.TGArtBrush.install(e); } catch (x) { /* Shape along stroke (artbrush.js) is missing: a brush using it draws nothing */ }
     // Ribwork (ribwork.js) adds its node and routes Ribcage's Loop strokes (any style but Bands) through it, in every
     // engine, frozen ones too: the user chose to have old Ribcage strokes redraw as Ribwork.
     try { if (e && typeof window !== 'undefined' && window.TGRibwork) window.TGRibwork.install(e); } catch (x) { /* Ribcage keeps its old look */ }
@@ -425,7 +426,7 @@ window.TGLocks = function () {
   function brushFor(e, b, odd) {
     const D = e.NODE_DEFS, has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k), defOf = t => has(D, t) ? D[t] : null;
     if (!b || !Array.isArray(b.nodes)) return b;
-    const okParam = (d, v) => v === undefined || (d.options ? d.options.includes(v) : finite(v) && band(d, v) === v);
+    const okParam = (d, v) => v === undefined || (d.kind === 'shape' ? v === null || (typeof window !== 'undefined' && window.TGArtBrush ? !!window.TGArtBrush.cleanShape(v) : Array.isArray(v)) : d.options ? d.options.includes(v) : finite(v) && band(d, v) === v);      // (kind shape: a saved outline, artbrush.js)
     const fits = n => { const d = n && defOf(n.type); if (!d) return false; for (const k in d.params) if (n.params && !okParam(d.params[k], n.params[k])) return false; return true; };
     if (b.nodes.every(fits)) return b;
     const gone = new Set(), nodes = [];
