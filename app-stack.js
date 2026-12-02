@@ -37,13 +37,14 @@ const STK_SHELVES = [
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
   ['Generate', ['array', 'mirror', 'screw', 'solidify', 'facets', 'smooth', 'wireframe']],
   ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode', 'fractalGlass']],
+  ['3D', TGDeform3D.TYPES],      // (on a Volume's pieces: app-mods3d.js)
   ['Surface', ['material', 'grain', 'ascii', 'growth', 'volume', 'render', 'depth3d']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
 ];
-const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume', render: 'Render' };
+const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume', render: 'Render', array3d: 'Array 3D', deform3d: 'Simple Deform 3D', path3d: 'Follow path', displace3d: 'Displace 3D', random3d: 'Randomize' };
 const STK_LOOK_ICONS = { adj: 'adj', material: 'material', growth: 'grow' };
-const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (k === 'render' && RM_ICON) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
+const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (k === 'render' && RM_ICON) || (typeof M3_ICONS !== 'undefined' && M3_ICONS[k]) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
 const stkKind = l => !!(l && l.kind);      // (every layer: drawing, text, picture, shape, wildstyle, 3D frame; all paint through fxPaint)
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
@@ -51,7 +52,7 @@ const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
 const stkNew = (type, l) => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
-    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: { ...volCardClean(), pieces: !l ? 'whole' : l.kind === 'ink' ? 'stroke' : 'part' } } : type === 'render' ? { type, on: true, v: rmClean() } : TGLayerFx.make(type));
+    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: { ...volCardClean(), pieces: !l ? 'whole' : l.kind === 'ink' ? 'stroke' : 'part' } } : type === 'render' ? { type, on: true, v: rmClean() } : TGDeform3D.TYPES.includes(type) ? { type, on: true, v: TGDeform3D.clean(type, {}) } : TGLayerFx.make(type));
 // a modifier's name: its type, numbered when the stack holds more than one of it
 function stkName(l, s) {
   const same = stkOf(l).filter(x => x.type === s.type);
@@ -62,7 +63,7 @@ function stkSwatch(l, s) {
   if (s.type === 'material') return s.m && s.m.tint;
   if (s.type === 'grain') return s.v.colorA;
   if (s.type === 'growth') return s.color || l.color || '#111111';
-  if (s.type === 'adj' || s.type === 'volume' || s.type === 'render' || lmodOf(s.type)) return null;
+  if (s.type === 'adj' || s.type === 'volume' || s.type === 'render' || MOD3D_TYPES.has(s.type) || lmodOf(s.type)) return null;
   const g = (s.fill === 'gradient' || s.type === 'gradientOverlay' || (s.gradient && s.type !== 'stroke')) && s.gradient;
   if (g) return `linear-gradient(90deg, ${g.stops.map(([p, c]) => c + ' ' + Math.round(p * 100) + '%').join(', ')})`;
   return s.color || s.hiColor || null;
@@ -311,6 +312,7 @@ function stkGrowth(data, w, h, s, k, l) {
 function stkLookRows(l, s) {
   if (s.type === 'volume') return volStackRows(l, s);
   if (s.type === 'render') return rmRows(l, s);
+  if (MOD3D_TYPES.has(s.type)) return m3Rows(l, s);
   if (lmodOf(s.type)) return lmodRows(l, s);
   const proxy = { kind: l.kind, id: l.id, color: l.color,
     get adj() { return s.a; }, set adj(v) { if (s.type === 'adj') s.a = v; },

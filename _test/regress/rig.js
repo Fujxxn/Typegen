@@ -5389,7 +5389,7 @@
       // for the screenshot: the Add modifier menu open over the stack
       T.renderProps(); await wait(20);
       add().click(); await wait(60);
-      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 10 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
+      need(document.querySelectorAll('.stk-lib .stk-shelf').length === 11 && [...document.querySelectorAll('.stk-lib .stk-tile')].every(t => t.querySelector('svg')), 'the menu lacks its columns or icons');
     } else if (scene === 'wildref' || scene === 'wildref-spines' || scene === 'wildref-mouse') {      // (-spines: wild_spines.py's centre-line strokes; -mouse: the same with even pressure, each stroke only its own size, as a mouse draws)
       // the reference redrawn IN THE APP: every shard measured from references/wildstyle/ (training-data/wildstyle/ref-strokes.js,
       // _test/measure/wild_shards.py) as one Wildstyle stroke with its measured pressure, on a design drawing layer, rim on;
@@ -6066,6 +6066,57 @@
         for (let i = 0; i < 100; i++) { await paint(); if (rvState().done && rvCutOf('X')) break; }
         need(rvCutOf('X') && rvState().objects >= 1, 'X with Render is not in the shared scene');
       }
+      res.ok = true;
+    } else if (scene === 'mods3d') {
+      // the 3D modifiers in the Effects stack (app-mods3d.js): Array 3D, Randomize, Simple Deform 3D, Follow path work on the
+      // Volume's pieces; outside a run they draw nothing and say so; a missing path passes the pieces through
+      const need = (ok, msg) => { if (!ok) throw new Error('mods3d: ' + msg); };
+      need(TGVolume.available(), 'no WebGL 2');
+      const vol = { type: 'volume', on: true, v: { depth: 30, bevel: 4, round: 2, tilt: 10, turn: -20, persp: 20, pieces: 'stroke' } };
+      const proj = { app: 'typegen', version: 1, name: 'mods3d', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        { id: 'P', kind: 'ink', name: 'Path', visible: true, locked: false, opacity: 1, color: '#888888', cells: [], strokes: [{ w: 0.3, pts: [-30, 20, 10, -10] }], paths: [] },
+        { id: 'K', kind: 'ink', name: 'K', visible: true, locked: false, opacity: 1, color: '#d04020', cells: [], strokes: [{ w: 1.2, pts: [-4, -3, 4, -3] }, { w: 1.2, pts: [-4, 0, 4, 0] }, { w: 1.2, pts: [-4, 3, 4, 3] }], paths: [], fx: { element: [], layer: [], stack: [vol] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      const K = () => T.design.layers.find(x => x.id === 'K'), st = () => K().fx.stack, paint = async () => { fxRev++; T.refresh(); await wait(60); };
+      const shot = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x = 2166136261, ink = 0; for (let i = 0; i < d.length; i += 4) { x = Math.imul(x ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16), 16777619); if (d[i] > d[i + 1] + 50 && d[i] > d[i + 2] + 40) ink++; } return { h: x >>> 0, ink }; };      // (ink: the layer's own reddish pixels, not the grid)
+      const out = () => { const b = pcLastOf('K'); need(b && b.out, 'no pieces after the 3D modifiers'); return b.out; };
+      const popText = async i => { T.selectLayer('K'); T.renderProps(); await wait(20); stkClose(); stkShow(K(), i); await wait(30); const pop = document.querySelector('.stk-pop:not(.stk-lib)'); return pop ? pop.textContent + '|' + [...pop.querySelectorAll('button')].map(b => b.textContent).join('|') : ''; };
+      // the Add modifier menu: a 3D column with the five
+      T.selectLayer('K'); T.renderProps(); await wait(20);
+      document.querySelector('#lyProps .stk-add').click(); await wait(30);
+      const col = [...document.querySelectorAll('.stk-lib .stk-shelf')].find(x => x.querySelector('h5').textContent === '3D');
+      need(col && JSON.stringify([...col.querySelectorAll('.stk-tile')].map(t => t.textContent)) === JSON.stringify(['Array 3D', 'Simple Deform 3D', 'Follow path', 'Displace 3D', 'Randomize']), 'the 3D column: ' + (col && [...col.querySelectorAll('.stk-tile')].map(t => t.textContent)));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await paint(); const plain = shot();
+      // Array 3D: four copies of the three pieces
+      T.checkpoint(); st().push(stkNew('array3d', K())); st()[1].v.count = 4; await paint();
+      need(out().length === 12 && out().every(q => /#[0-3]$/.test(q.id)), 'Array 3D gave ' + out().length + ' pieces');
+      const arr = shot(); need(arr.ink > plain.ink * 1.5, 'the array did not add ink: ' + arr.ink + ' vs ' + plain.ink);
+      need(/Duplicate/.test(stkMenu(K(), 1).filter(Boolean).map(x => x.label).join()), 'a 3D card has no Duplicate');
+      // Randomize: changes the picture, the same seed gives the same picture
+      st().push({ type: 'random3d', on: true, v: TGDeform3D.clean('random3d', { seed: 1, tilt: 30, turn: 30 }) }); await paint();
+      const r1 = shot(); need(r1.h !== arr.h, 'Randomize changed nothing');
+      st()[2].v.seed = 2; await paint(); const r2 = shot(); need(r2.h !== r1.h, 'another seed looks the same');
+      st()[2].v.seed = 1; await paint(); need(shot().h === r1.h, 'seed 1 again looks different');
+      // Simple Deform 3D: a twist changes the picture
+      st().push({ type: 'deform3d', on: true, v: TGDeform3D.clean('deform3d', { deform_method: 'twist', angle: 90 }) }); await paint();
+      need(shot().h !== r1.h, 'a twist changed nothing');
+      // Follow path: the pieces lie along P's stroke
+      st().splice(1); st().push({ type: 'path3d', on: true, v: TGDeform3D.clean('path3d', { layer: 'P', index: 0 }) }); await paint();
+      const b = pcLastOf('K'); need(b.box && b.pathBox, 'no boxes to compare');
+      const W = (x) => x[2] - x[0], H = (x) => x[3] - x[1], big = Math.max(W(b.pathBox), H(b.pathBox));
+      need(Math.abs(W(b.box) - W(b.pathBox)) < 0.05 * big + 30 && Math.abs(H(b.box) - H(b.pathBox)) < 0.05 * big + 30, 'pieces ' + b.box.map(Math.round) + ' vs path ' + b.pathBox.map(Math.round));
+      // its path layer deleted: passed through, the card says so
+      T.design.layers.splice(T.design.layers.findIndex(x => x.id === 'P'), 1);
+      st()[1].on = false; await paint(); const noPath = shot(); st()[1].on = true; await paint();
+      need(shot().h === noPath.h, 'with its path gone, Follow path still changes the picture');
+      need(/Path missing/.test(await popText(1)), 'the card does not say the path is missing');
+      // outside a run: an Array above the Volume, a Randomize after a Drop Shadow
+      st().splice(1); await paint(); const alone = shot(); st().unshift(stkNew('array3d', K())); await paint();
+      let txt = await popText(0); need(/Needs a Volume above/.test(txt) && /Add Volume above/.test(txt), 'Array 3D above the Volume: ' + txt.slice(0, 120));
+      need(shot().h === alone.h, 'an Array above the Volume changed the picture');
+      st().splice(0, 1); st().push(TGLayerFx.make('dropShadow'), { type: 'random3d', on: true, v: TGDeform3D.clean('random3d', { tilt: 30 }) }); await paint();
+      txt = await popText(2); need(/Needs a Volume above/.test(txt), 'Randomize after a Drop Shadow: ' + txt.slice(0, 120));
       res.ok = true;
     } else if (scene === 'volume-old') {
       // a Volume saved before Rendered existed: loads, draws and saves unchanged; Rendered on and off again leaves it as it was

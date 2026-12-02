@@ -85,7 +85,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 212 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1110 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1111 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 147 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 768 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -128,14 +128,14 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-commands.js` | 206 | [app-commands.md](app-commands.md) | Typegen app: ways to reach things that take no room on screen until they are wanted. - the command palette (Ctrl P): type a few letters of … |
 | `app-growth.js` | 363 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 774 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
-| `app-stack.js` | 512 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
+| `app-stack.js` | 514 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
 | `app-volume.js` | 197 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
 | `app-layermods.js` | 844 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
-| `app-stack-thumbs.js` | 229 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
+| `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
 | `app-essentials.js` | 383 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 191 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 656 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
@@ -156,7 +156,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-render3d.js` | 220 | [app-render3d.md](app-render3d.md) | The Rendered look's controls (render3d.js does the drawing; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md): a 3D frame plu… |
 | `app-volrender.js` | 235 | [app-volrender.md](app-volrender.md) | Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design … |
 | `app-rendermod.js` | 101 | [app-rendermod.md](app-rendermod.md) | Typegen app: Render, a modifier in the Effects stack (app-stack.js) that draws the solid of the Volume above it with physically based surfa… |
-| `app-pieces.js` | 197 | [app-pieces.md](app-pieces.md) | Typegen app: the pieces of a Volume (app-volume.js): one solid per stroke of a drawing layer (strokes the brush joins, merges or grows betw… |
+| `app-pieces.js` | 209 | [app-pieces.md](app-pieces.md) | Typegen app: the pieces of a Volume (app-volume.js): one solid per stroke of a drawing layer (strokes the brush joins, merges or grows betw… |
+| `app-mods3d.js` | 103 | [app-mods3d.md](app-mods3d.md) | Typegen app: the 3D modifiers in the Effects stack (Add modifier › 3D): Array 3D, Simple Deform 3D, Follow path, Displace 3D, Randomize (TG… |
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
 | `app-chromestudio.js` | 280 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): one wide panel docked on the right for the rendered (PBR) look of the layer in hand (a Volume with a Ren… |
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
@@ -595,14 +596,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–643  state  _(595 lines)_
-  - 326–643  the looks a layer may carry (app-kinds.js), checked on load in this order  _(318 lines)_
-- 644–692  history & persistence  _(49 lines)_
-- 693–1020  geometry: glyph -> contours  _(328 lines)_
-  - 798–987  vector outlines: paths of nodes with bezier handles  _(190 lines)_
-  - 988–1020  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
-- 1021–1110  change notifications  _(90 lines)_
-  - 1023–1110  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–644  state  _(596 lines)_
+  - 327–644  the looks a layer may carry (app-kinds.js), checked on load in this order  _(318 lines)_
+- 645–693  history & persistence  _(49 lines)_
+- 694–1021  geometry: glyph -> contours  _(328 lines)_
+  - 799–988  vector outlines: paths of nodes with bezier handles  _(190 lines)_
+  - 989–1021  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
+- 1022–1111  change notifications  _(90 lines)_
+  - 1024–1111  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -978,10 +979,10 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack.js
 
-- 13–512  the modifier stack  _(500 lines)_
-  - 165–324  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(160 lines)_
-  - 325–416  a modifier's controls: a small window beside Properties  _(92 lines)_
-  - 417–512  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
+- 13–514  the modifier stack  _(502 lines)_
+  - 166–326  Typegen's own effects as modifiers: Colour & blur, Material, Growth, each over the result above it  _(161 lines)_
+  - 327–418  a modifier's controls: a small window beside Properties  _(92 lines)_
+  - 419–514  Add modifier: a wide menu, one column per kind (Blender's Add Modifier)  _(96 lines)_
 
 ### app-volume.js
 
@@ -1043,9 +1044,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-stack-thumbs.js
 
-  - 70–133  the sample and the frames  _(64 lines)_
-  - 134–213  the card  _(80 lines)_
-  - 214–229  hooked onto the menu  _(16 lines)_
+  - 76–149  the sample and the frames  _(74 lines)_
+  - 150–229  the card  _(80 lines)_
+  - 230–245  hooked onto the menu  _(16 lines)_
 
 ### app-essentials.js
 
@@ -1176,8 +1177,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
   - 36–56  placement  _(21 lines)_
   - 57–102  a stroke's ink alone  _(46 lines)_
-  - 103–179  the pieces  _(77 lines)_
-  - 180–197  the Volume card: Pieces and the selected strokes' placement  _(18 lines)_
+  - 103–191  the pieces  _(89 lines)_
+  - 192–209  the Volume card: Pieces and the selected strokes' placement  _(18 lines)_
+
+### app-mods3d.js
+
+  - 28–56  the run's steps  _(29 lines)_
+  - 57–103  the cards' controls  _(47 lines)_
 
 ### app-chromestudio.js
 

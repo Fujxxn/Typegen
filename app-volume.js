@@ -58,7 +58,7 @@ function volPass(data, w, h, s, k, l, forExport = false) {
   // (a text layer's: 100 % is its font size, so a long word and a short one, or one repeated by an Array, are as deep)
   const size = l === FX_TYPEFACE ? volEm() * k * VOL_UNIT : l && l.kind === 'text' && +l.size > 0 ? +l.size * k : 0, v = TGVolume.clean(s.v), sig = stkSig(data);
   // (Pieces: By stroke / By part, a solid each, placed and merged: app-pieces.js; Whole: one solid, as always)
-  const pc = l && l !== FX_TYPEFACE && l.id && s.v && s.v.pieces && s.v.pieces !== 'whole' && typeof pcBuild === 'function' ? pcBuild(l, s, data, w, h, k, v, size) : null;
+  const pc = l && l !== FX_TYPEFACE && l.id && s.v && ((s.v.pieces && s.v.pieces !== 'whole') || (s.run && s.run.mods && s.run.mods.length)) && typeof pcBuild === 'function' ? pcBuild(l, s, data, w, h, k, v, size) : null;
   const m = pc || volMesh(data, w, h, v, size, sig);
   if (!m) return null;
   if (v.render === 'rendered' && typeof rvPixels === 'function') { const rv = rvPixels(l, s, m, data, w, h, k, v, size, forExport); if (rv) return rv; }      // (Rendered: the shared scene, app-volrender.js)

@@ -23,7 +23,7 @@ function pcStrokeOk(l, at) {
   if (!l || l.kind !== 'ink' || (typeof wildLookOn === 'function' && wildLookOn(l))) return false;
   const f = layerFx(l);
   if (f.layer.some(x => x.on !== false) || f.element.some(x => x.on !== false)) return false;
-  return f.stack.slice(0, at).every(x => !x || x.on === false);
+  return f.stack.slice(0, at).every(x => !x || x.on === false || x.type === 'render' || MOD3D_TYPES.has(x.type));      // (cards that draw nothing out of a run are no pass)
 }
 // what the Volume card's Pieces setting comes to on this layer
 function pcMode(l, s) {
@@ -149,22 +149,24 @@ function pcSolid(p, v, S) {
 }
 // the merged mesh of a layer's Volume pass (null: no pieces), and its pieces in PC.last for tests and the 3D modifiers
 function pcBuild(l, s, data, w, h, k, v, size) {
-  const mode = pcMode(l, s), at = typeof fxPassAt !== 'undefined' ? fxPassAt : null;
-  if (mode === 'whole' || !at) return null;
+  const mode = pcMode(l, s), mods = s.run && s.run.mods ? s.run.mods : [];
+  // (no place on the design, a preview of one: Whole with 3D modifiers works in the crop's own pixels)
+  const at = (typeof fxPassAt !== 'undefined' && fxPassAt) || (mode === 'whole' && mods.length ? { t: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, R: [0, 0], s: 1, x0: 0, y0: 0, ox: 0, oy: 0 } : null);
+  if ((mode === 'whole' && !mods.length) || !at) return null;      // (Whole with no 3D modifiers: volPass's one solid, as always)
   const S = size > 0 ? size : Math.max(Math.min(w, h), Math.max(w, h) / 12), fr = pcFrame(at, k);
-  const split = pcSplit(l, mode, data, w, h, at), dOf = new Map();
+  // (Whole with 3D modifiers: the one solid as a single piece, already in the crop's pixels)
+  const split = mode === 'whole' ? [{ id: 'p0', ids: [], mode: 'whole', box: [0, 0, w, h], whole: true, bbU: null }] : pcSplit(l, mode, data, w, h, at), dOf = new Map();
   if (mode === 'stroke') for (const x of [...l.strokes, ...l.paths]) if (x.id && x.d3) dOf.set(x.id, x.d3);
   let pieces = [];
   for (const p of split) {
-    const sol = pcSolid(p, v, S);
+    const sol = p.whole ? volMesh(data, w, h, v, size) : pcSolid(p, v, S);
     if (!sol) continue;
     const bb = p.bbU, pv = bb ? [(bb[0] + bb[2]) / 2, -(bb[1] + bb[3]) / 2, 0] : [0, 0, 0];
     const d3 = p.ids.map(id => dOf.get(id)).find(Boolean) || null;
     pieces.push({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, sol, box: p.box, pivot: pv, m: pcPlace(d3, pv) });
   }
-  const mods = s.run && s.run.mods ? s.run.mods : [];
-  if (mods.length && typeof m3Apply === 'function') pieces = m3Apply(l, pieces, mods);
-  PC.last.set(String(l.id), { pieces: pieces.map(p => ({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, m: p.m, pivot: p.pivot })), key: mode });
+  const last = { pieces: pieces.map(p => ({ id: p.id, ids: p.ids, mode: p.mode, fit: p.fit, m: p.m, pivot: p.pivot })), key: mode };
+  PC.last.set(String(l.id), last);
   if (!pieces.length) return null;
   // each piece: its box -> crop, then design placement (Cm · m · Cm⁻¹)
   const placed = pieces.map(p => {
@@ -172,7 +174,17 @@ function pcBuild(l, s, data, w, h, k, v, size) {
     for (let i = 0; i < n; i++) { uv[i * 2] = (P[i * 3] + p.box[0]) / w; uv[i * 2 + 1] = -(P[i * 3 + 1] - p.box[1]) / h; }
     return { id: p.id, mesh: { pos: P, nrm: p.sol.nrm, idx: p.sol.idx, uv, face: p.sol.face }, pivot: p.pivot, m: M };
   });
-  const mesh = TGPieces.merge(placed);
+  // the run's 3D modifiers on the placed pieces (app-mods3d.js), each step kept by what it was given
+  let out = placed;
+  if (mods.length && typeof m3Apply === 'function') {
+    const base = [String(l.id), mode, stkSig(data), w, h, fr.toCrop.map(x => x.toFixed(3)), v.depth, v.bevel, v.round, pieces.map(p => p.id + ':' + Array.from(p.m, x => x.toFixed(4)).join(','))].join('|');
+    const r = m3Apply(l, placed, mods, fr, w, h, base);
+    out = r.pieces; last.pathBox = r.pathBox;
+  }
+  last.out = out.map(p => ({ id: p.id }));
+  if (!out.length) return null;
+  const mesh = TGPieces.merge(out);
+  { const b = [Infinity, Infinity, -Infinity, -Infinity], P = mesh.pos; for (let i = 0; i < P.length; i += 3) { b[0] = Math.min(b[0], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[2] = Math.max(b[2], P[i]); b[3] = Math.max(b[3], P[i + 1]); } last.box = b; }
   mesh.front = pieces[0].sol.front;
   return mesh;
 }

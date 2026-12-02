@@ -300,7 +300,7 @@ function cleanGrowth(g, n) {
 // their settings under one key (Colour & blur: a, Material: m, Growth: g), cleaned as the layer's own are.
 // (Array, Mirror, Solidify and every other LMOD modifier, app-layermods.js and app-layermods-blender.js: settings under v,
 // known to the stack through lmodOf, so one added there needs nothing here)
-const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v', render: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : undefined)) });
+const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v', render: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : TGDeform3D.TYPES.includes(k) ? 'v' : undefined)) });
 function cleanStackList(list) {
   const out = [];
   for (let s of Array.isArray(list) ? list : []) {
@@ -311,6 +311,7 @@ function cleanStackList(list) {
     if (!key) { const c = TGLayerFx.cleanStack([s])[0]; if (c) out.push(c); continue; }
     if (s.type === 'volume') { out.push(...rmSplit(s)); continue; }      // (an old rendered Volume: Volume + Render, app-rendermod.js)
     if (s.type === 'render') { out.push({ type: 'render', on: s.on !== false, v: rmClean(s.v) }); continue; }
+    if (TGDeform3D.TYPES.includes(s.type)) { out.push({ type: s.type, on: s.on !== false, v: TGDeform3D.clean(s.type, s.v) }); continue; }      // (the 3D modifiers, app-mods3d.js)
     if (typeof lmodOf === 'function' && lmodOf(s.type)) { out.push({ type: s.type, on: s.on !== false, v: lmodOf(s.type).clean(s.v) }); continue; }
     const o = {};
     cleanLook({ [s.type]: s[key] }, o);

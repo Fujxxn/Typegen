@@ -20,7 +20,7 @@ function clean(type, v) {
   const o = v && typeof v === 'object' ? v : {};
   if (type === 'array3d') return { count: Math.round(num(o.count, 1, 200, 6)), offset: vec(o.offset, -1e5, 1e5, [0, 0, 0]), rot: vec(o.rot, -360, 360, [0, 0, 60]), scale: num(o.scale, 1, 1000, 100), pivot: Array.isArray(o.pivot) && o.pivot.length === 2 && o.pivot.every(Number.isFinite) ? o.pivot.slice() : 'center' };
   if (type === 'deform3d') return { deform_method: pick(o.deform_method, ['twist', 'bend', 'taper']), angle: num(o.angle, -3600, 3600, 45), factor: num(o.factor, -10, 10, 0.5), axis: pick(o.axis, ['piece', 'x', 'y', 'z']), scope: pick(o.scope, ['piece', 'whole']) };
-  if (type === 'path3d') return { fit: pick(o.fit, ['stretch', 'keep']), z0: num(o.z0, -1e5, 1e5, 0), z1: num(o.z1, -1e5, 1e5, 0), twist: num(o.twist, -3600, 3600, 0), layer: typeof o.layer === 'string' ? o.layer.slice(0, 40) : '' };
+  if (type === 'path3d') return { fit: pick(o.fit, ['stretch', 'keep']), z0: num(o.z0, -1e5, 1e5, 0), z1: num(o.z1, -1e5, 1e5, 0), twist: num(o.twist, -3600, 3600, 0), layer: typeof o.layer === 'string' ? o.layer.slice(0, 40) : '', index: Math.round(num(o.index, 0, 1e5, 0)) };
   if (type === 'displace3d') return { strength: num(o.strength, -1e4, 1e4, 10), size: num(o.size, 0.1, 1e5, 40), seed: Math.round(num(o.seed, 0, 1e9, 1)) };
   if (type === 'random3d') return { seed: Math.round(num(o.seed, 0, 1e9, 1)), z: num(o.z, 0, 1e5, 0), tilt: num(o.tilt, 0, 180, 0), turn: num(o.turn, 0, 180, 0), spin: num(o.spin, 0, 180, 0), size: num(o.size, 0, 99, 0) };
   return {};

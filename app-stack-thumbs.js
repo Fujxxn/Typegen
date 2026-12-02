@@ -13,6 +13,12 @@ const THUMB_CSS = `.stk-thumb{position:fixed;z-index:65;pointer-events:none;padd
 .stk-thumb p{margin:5px 2px 1px;width:${THUMB_W - 4}px;font-size:var(--fs-small,11px);line-height:14px;color:rgba(255,255,255,.92)}`;
 // what each one is good for, under its preview: one plain line
 const THUMB_TIPS = {
+  render: 'Metals, gloss and emission with real reflections, on the solid a Volume makes',
+  array3d: 'Repeat pieces round a point in 3D: fans, rings, spirals',
+  deform3d: 'Twist, bend or taper solid pieces',
+  path3d: 'Sweep pieces along a stroke you drew',
+  displace3d: 'A rough, hammered or melted surface',
+  random3d: 'Scatter pieces in depth so no two sit the same',
   stroke: 'Outline a shape, a drawing or a word so it stands out',
   bevel: 'Raised or carved look for badges, buttons, logos and type',
   dropShadow: 'Lift anything off the background: a photo, a sticker, a title',
@@ -90,6 +96,7 @@ const THUMB_DRAW = {
 };
 // which subject each modifier shows itself on (the star for any not listed)
 const THUMB_SUBJECT = {
+  render: 'badge', array3d: 'bar', deform3d: 'bar', path3d: 'bar', displace3d: 'badge', random3d: 'star',
   stroke: 'heart', bevel: 'badge', dropShadow: 'picture', innerShadow: 'badge', outerGlow: 'star', innerGlow: 'heart', satin: 'word',
   colorOverlay: 'stroke', gradientOverlay: 'word', patternOverlay: 'heart',
   array: 'star', mirror: 'halfheart', screw: 'leaf', solidify: 'badge', facets: 'heart', smooth: 'square', wireframe: 'heart', displace: 'badge', wave: 'flag', simpledeform: 'bar', cast: 'square', warp: 'square', explode: 'star',
@@ -108,7 +115,16 @@ function thumbSample(kind = 'star') {
 }
 // one pass of a modifier over the sample, as the stack runs it (a stand-in drawing layer holding just this modifier)
 function thumbPass(smp, s) {
+  // (Render and the 3D modifiers work on a Volume's solid: shown inside a run of their own, the sample as one piece)
+  if (s.type === 'render' || MOD3D_TYPES.has(s.type)) {
+    const v = { ...volCardClean({ depth: 40, bevel: 6, round: 3, tilt: 14, turn: -24, persp: 30 }), pieces: 'whole' };
+    s = { type: 'volume', on: true, at: 0, v: s.type === 'render' ? { ...v, ...rmClean(s.v), render: 'rendered' } : v, run: { mods: s.type === 'render' ? [] : [s], render: s.type === 'render' ? s : null } };
+  }
   const l = { id: '__thumb', kind: 'ink', name: 'Sample', color: '#e0402a', strokes: [], paths: [], cells: [], fx: { element: [], layer: [], stack: [s] } };
+  const at0 = fxPassAt; fxPassAt = null;      // (no place on the design: a stale one would put the sample's pieces there)
+  try { return thumbPassRun(smp, s, l); } finally { fxPassAt = at0; }
+}
+function thumbPassRun(smp, s, l) {
   const T = typeof DOMMatrix !== 'undefined' ? new DOMMatrix([THUMB_K, 0, 0, THUMB_K, 0, 0]) : { a: THUMB_K, b: 0, c: 0, d: THUMB_K, e: 0, f: 0 };
   const r = STACK_LOOKS[s.type] ? stkLookPass(smp.data.slice(), smp.w, smp.h, s, THUMB_K, l, true, T) : fxRun(smp.data.slice(), smp.w, smp.h, [s], THUMB_K, 1, true);
   return r && !r.later ? { canvas: r.canvas, ox: r.ox, oy: r.oy } : null;
