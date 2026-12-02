@@ -34,7 +34,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `vortex.js` | 278 | [vortex.md](vortex.md) | TGVortex: the chrome vortex's geometry, after the Blender study _test/rigs/chrome-vortex.py: blades (crescent outlines pointed at both ends… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
-| `volume.js` | 468 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
+| `volume.js` | 470 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `pieces3d.js` | 170 | [pieces3d.md](pieces3d.md) | TGPieces: the pieces of a 3D run (app-pieces.js, app-rendermod.js), pure maths, no DOM. - parts(alpha, w, h, { min }): a picture's separate… |
 | `deform3d.js` | 175 | [deform3d.md](deform3d.md) | TGDeform3D: the 3D modifiers of a Volume's run (app-mods3d.js), pure maths, no DOM. They work on pieces { id, mesh: { pos, nrm, idx, uv, fa… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
@@ -92,7 +92,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pointer.js` | 768 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 842 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 254 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
-| `app-ui.js` | 1171 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
+| `app-ui.js` | 1170 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 689 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 144 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
 | `app-panels.js` | 633 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
@@ -130,7 +130,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-growth.js` | 363 | [app-growth.md](app-growth.md) | Typegen app: Growth on ink and text layers (design mode). The layer's own shape is read as a mask, growth.js grows parts from its skeleton … |
 | `app-fx.js` | 775 | [app-fx.md](app-fx.md) | Typegen app: Layer Style (Photoshop's fx), the app side. Shares one scope with the other app files: classic scripts, loaded in order by ind… |
 | `app-stack.js` | 515 | [app-stack.md](app-stack.md) | Typegen app: the modifier stack (Blender's), in Properties › Effects. A layer's effects as cards, first applied at the top: Typegen's own e… |
-| `app-volume.js` | 197 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
+| `app-volume.js` | 179 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
 | `app-layermods.js` | 844 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
@@ -149,19 +149,19 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-frame3d-ui.js` | 226 | [app-frame3d-ui.md](app-frame3d-ui.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Blender's 3D view interface inside the frame, kept to what keys and menus don't… |
 | `app-frame3d-planes.js` | 142 | [app-frame3d-planes.md](app-frame3d-planes.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Images as Planes, as Blender's. Shift A > Image as Plane puts a picture layer o… |
 | `app-depthmesh.js` | 272 | [app-depthmesh.md](app-depthmesh.md) | Typegen app: a picture's depth made into a real 3D model (TGDepthMesh, depthmesh.js). Layer Style › Depth Map › 3D Model on a photo with a … |
-| `app-depthmod.js` | 262 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
+| `app-depthmod.js` | 255 | [app-depthmod.md](app-depthmod.md) | Typegen app: 3D Model, a modifier in any layer's Effects stack (Add modifier › Surface), outside 3D frames: the layer made into a real 3D o… |
 | `app-frame3d-match.js` | 483 | [app-frame3d-match.md](app-frame3d-match.md) | Typegen app: Photo Floor (was Photo match; what Blender's fSpy does), a 3D frame plugin. Started from menus: File › New Photo Floor…, the f… |
 | `app-frame3d-props.js` | 198 | [app-frame3d-props.md](app-frame3d-props.md) | Typegen app: a 3D frame's settings in Properties, like every other layer's: foldable sections of value fields (drag the name or the box, do… |
 | `app-frame3d-mesh.js` | 483 | [app-frame3d-mesh.md](app-frame3d-mesh.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): Object Mode and Edit Mode, as Blender's. Tab (or the mode button at the left of… |
 | `app-frame3d-mods.js` | 122 | [app-frame3d-mods.md](app-frame3d-mods.md) | Typegen app: 3D frame plugin (F3D_PLUGINS, app-frame3d.js): modifiers on objects, as Blender's: Array, Mirror and Solidify (mods3d.js), kep… |
-| `app-render3d.js` | 220 | [app-render3d.md](app-render3d.md) | The Rendered look's controls (render3d.js does the drawing; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md): a 3D frame plu… |
-| `app-volrender.js` | 235 | [app-volrender.md](app-volrender.md) | Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design … |
-| `app-rendermod.js` | 105 | [app-rendermod.md](app-rendermod.md) | Typegen app: Render, a modifier in the Effects stack (app-stack.js) that draws the solid of the Volume above it with physically based surfa… |
+| `app-render3d.js` | 217 | [app-render3d.md](app-render3d.md) | The Rendered look's controls (render3d.js does the drawing; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md): a 3D frame plu… |
+| `app-volrender.js` | 234 | [app-volrender.md](app-volrender.md) | Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design … |
+| `app-rendermod.js` | 107 | [app-rendermod.md](app-rendermod.md) | Typegen app: Render, a modifier in the Effects stack (app-stack.js) that draws the solid of the Volume above it with physically based surfa… |
 | `app-pieces.js` | 246 | [app-pieces.md](app-pieces.md) | Typegen app: the pieces of a Volume (app-volume.js): one solid per stroke of a drawing layer (strokes the brush joins, merges or grows betw… |
 | `app-mods3d.js` | 111 | [app-mods3d.md](app-mods3d.md) | Typegen app: the 3D modifiers in the Effects stack (Add modifier › 3D): Array 3D, Simple Deform 3D, Follow path, Displace 3D, Randomize (TG… |
 | `app-brushshape.js` | 61 | [app-brushshape.md](app-brushshape.md) | Typegen app: brush shapes. Any layer's outline (a shape, a drawing, a word, a picture's cut-out) saved as a brush shape (font.brushShapes =… |
 | `app-vortex.js` | 161 | [app-vortex.md](app-vortex.md) | The chrome vortex (a 3D frame plugin; spec docs/superpowers/specs/2026-12-02-rendered-look-design.md §5): File › New chrome vortex makes a … |
-| `app-chromestudio.js` | 280 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): one wide panel docked on the right for the rendered (PBR) look of the layer in hand (a Volume with a Ren… |
+| `app-chromestudio.js` | 114 | [app-chromestudio.md](app-chromestudio.md) | The 3D Render panel (design mode): a wide panel docked on the right with the rendered (PBR) settings of the selected layer, the canvas besi… |
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
@@ -357,8 +357,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### volume.js
 
-- 26–272  the mesh  _(247 lines)_
-- 273–468  WebGL2  _(196 lines)_
+- 28–274  the mesh  _(247 lines)_
+- 275–470  WebGL2  _(196 lines)_
 
 ### deform3d.js
 
@@ -653,21 +653,21 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-ui.js
 
-- 6–1171  UI wiring  _(1166 lines)_
+- 6–1170  UI wiring  _(1165 lines)_
   - 20–120  tools  _(101 lines)_
   - 121–425  one shared popup: main menu, right-click menu, tool flyouts  _(305 lines)_
   - 426–506  toolbar: tap to select, hold or right-click for the rest  _(81 lines)_
   - 507–593  toolbar place: floating over the left edge of the canvas, or a row along its bottom (drag the corner grip)  _(87 lines)_
   - 594–627  right-click on the canvas: everything you can do to this glyph  _(34 lines)_
   - 628–657  main menu  _(30 lines)_
-  - 658–772  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(115 lines)_
-  - 773–788  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
-  - 789–838  style panel  _(50 lines)_
-  - 839–884  project files  _(46 lines)_
-  - 885–904  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
-  - 905–980  import an existing font as editable outlines  _(76 lines)_
-  - 981–1009  add character dialog  _(29 lines)_
-  - 1010–1171  keyboard  _(162 lines)_
+  - 658–771  the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title  _(114 lines)_
+  - 772–787  panels: the window system (floating, dock columns, tabs, layouts) is app-dock.js  _(16 lines)_
+  - 788–837  style panel  _(50 lines)_
+  - 838–883  project files  _(46 lines)_
+  - 884–903  a picture behind the glyph to trace over (kept for this session only, never saved or exported)  _(20 lines)_
+  - 904–979  import an existing font as editable outlines  _(76 lines)_
+  - 980–1008  add character dialog  _(29 lines)_
+  - 1009–1170  keyboard  _(162 lines)_
 
 ### app-dock.js
 
@@ -988,8 +988,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-volume.js
 
-- 13–177  the Volume modifier  _(165 lines)_
-- 178–197  the typeface's Volume  _(20 lines)_
+- 13–159  the Volume modifier  _(147 lines)_
+- 160–179  the typeface's Volume  _(20 lines)_
 
 ### app-volgizmo.js
 
@@ -1122,7 +1122,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 16–150  the mesh  _(135 lines)_
 - 151–208  drawing  _(58 lines)_
-- 209–262  the modifier  _(54 lines)_
+- 209–255  the modifier  _(47 lines)_
 
 ### app-frame3d-match.js
 
@@ -1158,22 +1158,22 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-render3d.js
 
 - 7–69  HDRI files  _(63 lines)_
-- 70–207  Properties rows  _(138 lines)_
+- 70–204  Properties rows  _(135 lines)_
   - 87–153  the lights dial  _(67 lines)_
-  - 154–207  World and Picture  _(54 lines)_
-- 208–220  the frame plugin  _(13 lines)_
+  - 154–204  World and Picture  _(51 lines)_
+- 205–217  the frame plugin  _(13 lines)_
 
 ### app-volrender.js
 
-  - 23–74  a solid in the scene  _(52 lines)_
-  - 75–118  drawing the scene and cutting it  _(44 lines)_
-  - 119–193  the passes  _(75 lines)_
-  - 194–235  a paint  _(42 lines)_
+  - 23–73  a solid in the scene  _(51 lines)_
+  - 74–117  drawing the scene and cutting it  _(44 lines)_
+  - 118–192  the passes  _(75 lines)_
+  - 193–234  a paint  _(42 lines)_
 
 ### app-rendermod.js
 
-- 11–87  the 3D run  _(77 lines)_
-- 88–105  the Render card's controls  _(18 lines)_
+- 12–94  the 3D run  _(83 lines)_
+- 95–107  the Render card's controls  _(13 lines)_
 
 ### app-pieces.js
 
@@ -1189,12 +1189,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-chromestudio.js
 
-- 48–80  making a piece  _(33 lines)_
-- 81–117  Shuffle  _(37 lines)_
-- 118–142  pictures: a word in a look  _(25 lines)_
-- 143–242  the panel  _(100 lines)_
-- 243–270  aiming a light on the canvas  _(28 lines)_
-- 271–280  in the app  _(10 lines)_
+- 31–76  the panel  _(46 lines)_
+- 77–104  aiming a light on the canvas  _(28 lines)_
+- 105–114  in the app  _(10 lines)_
 
 ### app-mode3d.js
 

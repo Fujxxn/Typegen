@@ -55,11 +55,10 @@ function rvBake(m, v, w, h, size = 0, slot = '') {
 }
 // the object for render3d.js: the baked solid placed at (cx, cy) design units, q design units per crop pixel; its surface
 function rvObject(id, bk, cx, cy, q, v, face) {
-  const S = VOL_SURFACES[v.surface] || VOL_SURFACES.chrome, o = { id, type: 'mesh', pos: [cx, cy, 0], rot: [0, 0, 0, 1], scale: [q, q, q], mesh: bk, smooth: true, metal: S.metal, rough: S.rough, color: S.color || '#ffffff' };
-  if (S.useFace) { o.image = { canvas: face }; o.color = '#ffffff'; }
-  if (S.glow) { o.emissive = '#ffffff'; o.emitStrength = S.glow; o.maps = { emit: { canvas: face } }; o.color = '#000000'; }
-  if (v.tint) { if (S.glow) o.emissive = v.tint; else { delete o.image; o.color = v.tint; } }      // (a colour of its own: the metal's tint, the glow's colour)
-  if (v.rough != null) o.rough = v.rough;
+  const M = rmClean(v), o = { id, type: 'mesh', pos: [cx, cy, 0], rot: [0, 0, 0, 1], scale: [q, q, q], mesh: bk, smooth: true, metal: M.metal, rough: M.rough, color: M.color };
+  if (M.face) { o.image = { canvas: face }; o.color = '#ffffff'; }      // (the layer's own colours)
+  if (M.emit > 0) { o.emissive = M.face ? '#ffffff' : M.color; o.emitStrength = M.emit; if (M.face) o.maps = { emit: { canvas: face } }; o.color = '#000000'; }      // (it gives off its colour as light)
+  if (M.film > 0) o.film = { nm: M.film, ior: 1.45 };
   return o;
 }
 // the face's picture per slot, made again only when it changes; the one it replaces is let go on the card

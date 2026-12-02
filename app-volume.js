@@ -84,52 +84,36 @@ function volReach(s, l) {
   }
   return S * (0.06 + v.persp / 100 * 0.15) + D * v.depth / 100 * 0.75 + over;
 }
-// ready-made looks: a click sets the angles and depth
-// Rendered surfaces (render3d.js's materials for a Rendered Volume; app-volrender.js): useFace takes the layer's own colours
+// Named surfaces of older files (a Volume's surface: 'gold', …): read as their settings by rmClean (app-rendermod.js),
+// never offered as choices; useFace: the layer's own colours
 const VOL_SURFACES = {
-  chrome: { name: 'Polished metal', color: '#bfc3ca', metal: 1, rough: 0.05 }, darkchrome: { name: 'Dark metal', color: '#34373f', metal: 1, rough: 0.08 },      // (Chrome: a bright mirror; Dark chrome: the vortex study's)
+  chrome: { name: 'Polished metal', color: '#bfc3ca', metal: 1, rough: 0.05 }, darkchrome: { name: 'Dark metal', color: '#34373f', metal: 1, rough: 0.08 },
   silver: { name: 'Silver', color: '#c9cbcf', metal: 1, rough: 0.15 }, gold: { name: 'Gold', color: '#e6bf6b', metal: 1, rough: 0.18 },
   neon: { name: 'Emissive', color: '#000000', metal: 0, rough: 0.3, glow: 4, useFace: true }, plastic: { name: 'Gloss plastic', metal: 0, rough: 0.12, useFace: true },
   paint: { name: 'Satin', metal: 0, rough: 0.45, useFace: true },
 };
-// Looks for a Rendered Volume: a surface with the room (world preset), tone and glow that suit it
-const VOL_STYLES = [
-  ['Dark metal', { surface: 'darkchrome', world: 'dark', look: 'punchy', glow: 0.05 }], ['Polished silver', { surface: 'silver', world: 'studio', look: 'base', glow: 0 }],
-  ['Gold', { surface: 'gold', world: 'studio', look: 'punchy', glow: 0.04 }], ['Emissive', { surface: 'neon', world: 'neon', look: 'punchy', glow: 0.15 }],
-  ['Spectral reflection', { surface: 'silver', world: 'prism', look: 'high', glow: 0.06 }], ['Gloss plastic', { surface: 'plastic', world: 'overcast', look: 'base', glow: 0 }],
-  ['Satin', { surface: 'paint', world: 'overcast', look: 'base', glow: 0 }],
-];
-const VOL_LOOKS = [
-  ['Front', { tilt: 0, turn: 0, persp: 0 }],
-  ['Three quarter', { tilt: 18, turn: -24, persp: 35 }],
-  ['From below', { tilt: -28, turn: 16, persp: 45 }],
-  ['Side on', { tilt: 6, turn: -58, persp: 30 }],
-  ['Deep block', { depth: 60, bevel: 2, round: 1, tilt: 22, turn: -30, persp: 50 }],
-  ['Soft pillow', { depth: 14, bevel: 7, round: 6, tilt: 12, turn: -14, persp: 25 }],
-];
-// the rendered look's controls on settings v (a Render card's, or the typeface's rendered Volume): looks, surface swatches,
-// the shared Lighting and Output groups
-function volRenderRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }) {
-  const rows = [];
-  if (typeof r3WorldRows !== 'function' || typeof rvWorldEdit !== 'function') return rows;
+// the rendered material of settings v (a Render card's, or the typeface's rendered Volume), Blender's Principled BSDF in
+// a few plain fields: the layer's own colours or a base colour, metallic, roughness, emission, thin film
+function volMatRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }, undoable = true) {
+  if (v.surface !== undefined || v.metal === undefined) { const m = rmClean(v); delete v.surface; delete v.tint; Object.assign(v, m); }      // (an older named surface: its settings)
+  const live = () => { fxRev++; }, f2 = x => (+x).toFixed(2);
+  return [
+    pRow('colour', 'Layer colours: the front shows the layer’s own colours (off: one base colour)',
+      pToggle('fx', 'Layer colours: the front shows the layer’s own colours (off: one base colour)', () => !!v.face, x => { if (!undoable) touch(); v.face = x; fxRev++; redo(); }, false, undoable),
+      ...(v.face ? [] : [pColor(() => v.color, x => { v.color = x; live(); }, 'Base colour')])),
+    pSlider('f3dmetal', 'Metallic: 1 a metal (reflects in its own colour), 0 a plastic or paint', 0, 1, 0.01, () => v.metal, x => { v.metal = x; live(); }, f2),
+    pSlider('f3drough', 'Roughness: 0 a sharp mirror, 1 fully matt', 0, 1, 0.01, () => v.rough, x => { v.rough = x; live(); }, f2),
+    pSlider('f3dstrength', 'Emission: the surface gives off its colour as light (0 off)', 0, 50, 0.1, () => v.emit, x => { v.emit = x; live(); }, x => (+x).toFixed(1)),
+    pSlider('f3dmetal', 'Thin film: an interference layer, its thickness in nm (0 off)', 0, 2000, 10, () => v.film, x => { v.film = x; live(); }, x => Math.round(x) + ' nm'),
+  ];
+}
+// the rendered look's controls: the material, then the shared Lighting and Output groups
+function volRenderRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }, undoable = true) {
+  if (typeof r3WorldRows !== 'function' || typeof rvWorldEdit !== 'function') return [];
   const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
-  const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);
-  // looks: a surface with the room and tone that suit it (the room and tone are shared by every Rendered layer)
-  rows.push(mk('div', { className: 'r3-label', textContent: 'Look' }), r3Chips(VOL_STYLES.map(([name, st]) => [name, name + ': ' + VOL_SURFACES[st.surface].name + ' in ' + TGRender.PRESET_NAMES[st.world] + ' (the environment and tone are shared by all rendered layers)',
-    v.surface === st.surface && W0 && W0.preset === st.world, () => {
-      touch(); v.surface = st.surface;
-      const w = rvWorldEdit(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[st.world])), { hdri: keep });
-      font.design.render = TGRender.cleanRender({ ...rend(), look: st.look, bloom: { ...rend().bloom, on: st.glow > 0, intensity: st.glow || rend().bloom.intensity } });
-      fxRev++; redo(); draw();
-    }])));
-  // the surface on its own: a swatch each, the one in use ringed
-  rows.push(mk('div', { className: 'r3-label', textContent: 'Surface: ' + (VOL_SURFACES[v.surface] || VOL_SURFACES.chrome).name }),
-    mk('div', { className: 'r3-swatches' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'r3-sw' + (v.surface === k ? ' on' : ''), title: 'Surface: ' + m.name + (m.useFace ? ' (in the layer’s own colours)' : ''),
-      style: 'background:' + (m.useFace ? 'conic-gradient(#e33,#fc3,#3c6,#39f,#c3f,#e33)' : 'radial-gradient(circle at 35% 30%, #fff 0, ' + m.color + ' 45%, #000 100%)'),
-      onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))));
-  rows.push(r3Group('vol-world', 'Lighting', 'Environment and area lights shared by every rendered layer', () => r3WorldRows(rvWorldEdit, touch, redo)),
-    r3Group('vol-picture', 'Output', 'Tone mapping, exposure, bloom, reflections, ambient occlusion, depth of field, samples', () => r3RenderRows(rend, touch, redo)));
-  return rows;
+  return [...volMatRows(v, touch, redo, undoable),
+    r3Group('vol-world', 'Lighting', 'Environment and area lights shared by every rendered layer', () => r3WorldRows(rvWorldEdit, touch, redo)),
+    r3Group('vol-picture', 'Output', 'Tone mapping, exposure, bloom, reflections, ambient occlusion, depth of field, samples', () => r3RenderRows(rend, touch, redo))];
 }
 // the controls of a Volume's settings v; touch: before a click changes it (an undo step, or the Layer Style window's
 // own), redo: after it (the controls drawn again); card: { l, s } for a layer's Volume card (its rendered look is the Render
@@ -144,20 +128,18 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
     rendered = !!(run && run.render);
     if (run && !st.slice(i + 1, run.end).some(x => x.type === 'render'))
       rows.push(r3Chips([['Add Render below', 'A Render modifier after this Volume: physically based surfaces (metals, emission), reflections of the other rendered layers', false, () => {
-        checkpoint(); stkMake(card.l).splice(run.end, 0, { type: 'render', on: true, v: rmClean({ surface: 'chrome' }) }); stkChanged(); renderProps(); draw(); }]]));
+        checkpoint(); stkMake(card.l).splice(run.end, 0, stkNew('render', card.l)); stkChanged(); renderProps(); draw(); }]]));
   } else {
     // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun
     rendered = v.render === 'rendered';
-    const flip = x => { touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); draw(); };
+    const flip = x => { touch(); if (x) { v.render = 'rendered'; Object.assign(v, rmClean(v.metal === undefined ? {} : v)); } else { delete v.render; for (const k of ['surface', 'tint', ...Object.keys(RM_DEF)]) delete v[k]; } fxRev++; redo(); draw(); };
     const rsw = mk('button', { type: 'button', className: 'r3-switch' + (rendered ? ' on' : ''), title: 'Rendered: physically based surfaces, reflections, emission', onclick: () => flip(!rendered) },
       mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered (PBR)' : 'Rendered (PBR): metals, emission, reflections' }));
     rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
     rows.push(rsw);
-    if (rendered) rows.push(...volRenderRows(v, touch, redo), mk('div', { className: 'r3-label', textContent: 'Angle' }));
+    if (rendered) rows.push(...volRenderRows(v, touch, redo, undoable), mk('div', { className: 'r3-label', textContent: 'Shape' }));
   }
-  const looks = mk('div', { className: 'r3-chips vol-looks' });      // (the angle it is seen from)
-  for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'r3-chip', textContent: name, title: 'Angle: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
-  return [...rows, looks,
+  return [...rows,
     sl('size', 'Depth: how deep the shape goes, in % of its larger side', 'depth', 0, 200, '%'),
     sl('width', 'Bevel: the rounded edge, in % of its larger side', 'bevel', 0, 30, '%'),
     sl('leading', 'Bevel steps: how round the edge is (0: a flat chamfer)', 'round', 0, 8, ''),

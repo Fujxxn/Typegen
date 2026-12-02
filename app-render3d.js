@@ -155,9 +155,7 @@ function r3LightDial(world, touch, redo) {
 // world(): the world object to edit (made if missing); touch: before a click changes it (an undo step); redo: after it
 function r3WorldRows(world, touch = checkpoint, redo = propDone) {
   const W = world(), f2 = v => (+v).toFixed(2);
-  const rows = [r3Chips(Object.keys(TGRender.WORLDS).map(k => [TGRender.PRESET_NAMES[k], 'Environment: ' + TGRender.PRESET_NAMES[k] + ' (its lights replace these)', W.preset === k,
-    () => { touch(); const w = world(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[k])), { hdri: keep }); R3_SEL.set(w, 0); redo(); }])),
-    pRow('colour', 'Ambient colour: the environment between the lights', pColor(() => world().color, v => { world().color = v; }, 'Ambient colour')),
+  const rows = [pRow('colour', 'Ambient colour: the environment between the lights', pColor(() => world().color, v => { world().color = v; }, 'Ambient colour')),
     pSlider('f3dstrength', 'Ambient strength', 0, 10, 0.05, () => world().strength, v => { world().strength = v; }, f2)];
   if (W.hdri) rows.push(mk('div', { className: 'r3-hdri' },
     mk('span', { className: 'r3-hname', textContent: W.hdri.name || 'HDRI', title: 'The picture round the scene (as Blender\'s Environment Texture)' }),
@@ -190,26 +188,25 @@ function r3RenderRows(render, touch = checkpoint, redo = propDone) {
   rows.push(pSlider('f3dstrength', 'Samples: frames a still image is accumulated over (more: smoother, slower to settle)', 1, 128, 1, () => render().samples, v => { render().samples = v; }, v => String(Math.round(v))));
   return rows;
 }
-// material presets for an object (Properties › Object while Rendered, or any time)
-const R3_MATERIALS = {
-  'Polished metal': { color: '#bfc3ca', metal: 1, rough: 0.05 }, 'Dark metal': { color: '#34373f', metal: 1, rough: 0.08 }, Silver: { color: '#c9cbcf', metal: 1, rough: 0.15 },
-  Gold: { color: '#e6bf6b', metal: 1, rough: 0.18 }, Emissive: { color: '#000000', metal: 0, rough: 0.3, emissive: '#ff1a1a', emitStrength: 12 }, 'Gloss plastic': { color: '#e8e8e8', metal: 0, rough: 0.12 },
-};
+// an object's rendered material beyond its colour, metallic and roughness (Properties › Object): emission, thin film,
+// dispersion (no presets: a look is made from the settings)
 function r3MaterialRows(objs, touch = checkpoint, redo = propDone) {
-  const o = objs()[0] || {}, f2 = v => (+v).toFixed(2);
-  const apply = m => { touch(); for (const x of objs()) { delete x.emissive; delete x.emitStrength; Object.assign(x, m); } f3dCache.clear(); redo(); };
-  return [r3Chips(Object.entries(R3_MATERIALS).map(([k, m]) => [k, 'Material: ' + k, o.color === m.color && (o.metal ?? 0) === m.metal && (o.rough ?? 0.5) === m.rough, () => apply(m)])),
-    mk('div', { className: 'ly-pair' }, pSlider('f3dmetal', 'Thin film thickness (nm): soap-bubble colours, 0 off', 0, 2000, 10, () => (objs()[0] && objs()[0].film ? objs()[0].film.nm : 0), v => { for (const x of objs()) { if (v > 0) x.film = { nm: v, ior: (x.film && x.film.ior) || 1.45 }; else delete x.film; } }, v => Math.round(v) + ' nm'),
-      pSlider('f3drough', 'Thin film index of refraction', 1, 3, 0.01, () => (objs()[0] && objs()[0].film ? objs()[0].film.ior : 1.45), v => { for (const x of objs()) if (x.film) x.film.ior = v; }, f2),
-      pSlider('f3dalpha', 'Dispersion: rainbow fringes through see-through parts', 0, 1, 0.01, () => (objs()[0] && objs()[0].dispersion) || 0, v => { for (const x of objs()) { if (v > 0) x.dispersion = v; else delete x.dispersion; } }, f2)),
-    mk('div', { className: 'ly-pair' }, pSlider('f3dstrength', 'Emission strength', 0, 100, 0.5, () => (objs()[0] && objs()[0].emitStrength) ?? 2, v => { for (const x of objs()) if (x.emissive) x.emitStrength = v; }, v => (+v).toFixed(1)))];
+  const o = objs()[0] || {}, f2 = v => (+v).toFixed(2), done = () => { if (typeof f3dCache !== 'undefined') f3dCache.clear(); };
+  const rows = [pRow('f3dstrength', 'Emission: the object gives off light in its own colour',
+    pToggle('fx', 'Emission: the object gives off light in its own colour', () => !!o.emissive, v => { for (const x of objs()) { if (v) { x.emissive = x.color || '#ffffff'; if (x.emitStrength == null) x.emitStrength = 2; } else { delete x.emissive; delete x.emitStrength; } } done(); }),
+    ...(o.emissive ? [pColor(() => objs()[0].emissive, v => { for (const x of objs()) if (x.emissive) x.emissive = v; done(); }, 'Emission colour')] : []))];
+  if (o.emissive) rows.push(pSlider('f3dstrength', 'Emission strength', 0, 100, 0.5, () => (objs()[0] && objs()[0].emitStrength) ?? 2, v => { for (const x of objs()) if (x.emissive) x.emitStrength = v; done(); }, v => (+v).toFixed(1)));
+  rows.push(mk('div', { className: 'ly-pair' }, pSlider('f3dmetal', 'Thin film thickness (nm): soap-bubble colours, 0 off', 0, 2000, 10, () => (objs()[0] && objs()[0].film ? objs()[0].film.nm : 0), v => { for (const x of objs()) { if (v > 0) x.film = { nm: v, ior: (x.film && x.film.ior) || 1.45 }; else delete x.film; } done(); }, v => Math.round(v) + ' nm'),
+    pSlider('f3drough', 'Thin film index of refraction', 1, 3, 0.01, () => (objs()[0] && objs()[0].film ? objs()[0].film.ior : 1.45), v => { for (const x of objs()) if (x.film) x.film.ior = v; }, f2)),
+    pSlider('f3dalpha', 'Dispersion: rainbow fringes through see-through parts', 0, 1, 0.01, () => (objs()[0] && objs()[0].dispersion) || 0, v => { for (const x of objs()) { if (v > 0) x.dispersion = v; else delete x.dispersion; } }, f2));
+  return rows;
 }
 
 /* ---------------- the frame plugin ---------------- */
 F3D_PLUGINS.push({
   props(l, K) {
     const L = () => (l.id === M3D_ID ? m3dHost() : layerById(l.id) || l), out = [];
-    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: presets, thin film, emission', 'f3dmetal', () => r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()])));
+    if (F3D && F3D.id === l.id && typeof f3pActive === 'function' && f3pActive()) out.push(K.sec('f3d-mat', 'Material: emission, thin film, dispersion', 'f3dmetal', () => r3MaterialRows(() => f3dSelObjs().length ? f3dSelObjs() : [f3pActive()])));
     if (L().scene.look !== 'rendered') return out;
     const world = () => { const sc = L().scene; if (!sc.world) sc.world = TGRender.cleanWorld(null); return sc.world; };
     const render = () => { const sc = L().scene; if (!sc.render) sc.render = TGRender.cleanRender(null); return sc.render; };

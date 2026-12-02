@@ -52,7 +52,7 @@ const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
 const stkNew = (type, l) => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
-    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: l && l.kind === 'ink' ? { ...volCardClean({ depth: 4, bevel: 1 }), pieces: 'stroke' } : { ...volCardClean(), pieces: l ? 'part' : 'whole' } } : type === 'render' ? { type, on: true, v: rmClean() } : TGDeform3D.TYPES.includes(type) ? { type, on: true, v: TGDeform3D.clean(type, {}) } : TGLayerFx.make(type));
+    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: l && l.kind === 'ink' ? { ...volCardClean({ depth: 4, bevel: 1 }), pieces: 'stroke' } : { ...volCardClean(), pieces: l ? 'part' : 'whole' } } : type === 'render' ? { type, on: true, v: rmClean({ face: !!l && l.kind !== 'ink' && l.kind !== 'text' ? true : false }) } : TGDeform3D.TYPES.includes(type) ? { type, on: true, v: TGDeform3D.clean(type, {}) } : TGLayerFx.make(type));
 // (a Volume on a drawing: By stroke, its depth and bevel thin, since they are measured in the drawing's larger side: each stroke a blade, not a slab)
 // a modifier's name: its type, numbered when the stack holds more than one of it
 function stkName(l, s) {

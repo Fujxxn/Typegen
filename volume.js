@@ -17,9 +17,11 @@ function clean(v) {
     tilt: num(v.tilt, -180, 180, DEF.tilt), turn: num(v.turn, -180, 180, DEF.turn), spin: num(v.spin, -180, 180, DEF.spin), persp: num(v.persp, 0, 100, DEF.persp),
     light: num(v.light, -180, 180, DEF.light), height: num(v.height, 0, 90, DEF.height), shine: num(v.shine, 0, 100, DEF.shine), side: hex(v.side) ? v.side.toLowerCase() : '',
     // render: 'rendered' draws the solid in the Rendered look (render3d.js, app-volrender.js) with a surface; absent: as before
-    ...(v.render === 'rendered' ? { render: 'rendered', surface: SURFACES.includes(v.surface) ? v.surface : 'chrome',
-      // (a colour and a shine of its own over the surface's: the Chrome studio)
-      ...(hex(v.tint) ? { tint: v.tint.toLowerCase() } : {}), ...(Number.isFinite(+v.rough) && v.rough !== null && v.rough !== '' ? { rough: num(v.rough, 0, 1, 0.1) } : {}) } : {}) };
+    ...(v.render === 'rendered' ? { render: 'rendered', ...(v.metal !== undefined
+      // (its material: the layer's own colours or a base colour, metallic, roughness, emission, thin film; app-rendermod.js)
+      ? { face: !!v.face, color: hex(v.color) ? v.color.toLowerCase() : '#c8ccd4', metal: num(v.metal, 0, 1, 1), rough: num(v.rough, 0, 1, 0.08), emit: num(v.emit, 0, 50, 0), film: num(v.film, 0, 2000, 0) }
+      // (an older file's named surface, read as its settings when drawn)
+      : { surface: SURFACES.includes(v.surface) ? v.surface : 'chrome', ...(hex(v.tint) ? { tint: v.tint.toLowerCase() } : {}), ...(Number.isFinite(+v.rough) && v.rough !== null && v.rough !== '' ? { rough: num(v.rough, 0, 1, 0.1) } : {}) }) } : {}) };
 }
 const SURFACES = ['chrome', 'darkchrome', 'silver', 'gold', 'neon', 'plastic', 'paint'];
 

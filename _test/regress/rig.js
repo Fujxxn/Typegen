@@ -4192,7 +4192,7 @@
         need(stk(i).length === 1 && stk(i)[0].type === 'volume', 'Volume was not added to ' + lay(i).name + ': ' + JSON.stringify(stk(i)));
         need(T.hist.length === h0 + 1, 'adding made ' + (T.hist.length - h0) + ' undo steps');
         need(pop() && !pop().hidden && pop().querySelectorAll('.vfield').length >= 9, 'its controls are missing');
-        need(pop().querySelectorAll('.vol-looks button').length === 6, 'the looks are missing');
+        need(!pop().querySelector('.vol-looks'), 'the Volume card still offers angle presets');
         esc(); await wait(10);
       }
       T.refresh(); await wait(50);
@@ -4954,12 +4954,13 @@
         const r = [...$('#fxDlg').querySelectorAll('.fxdlg-name')].find(b => b.textContent === 'Volume'); need(r, 'the typeface\'s Layer Style window has no Volume'); r.click(); await wait(40); };
       await openVol();
       need(T.font.volume && T.font.volume.on, 'Volume was not turned on: ' + JSON.stringify(T.font.volume));
-      need($('#fxDlg .fxdlg-pane').querySelectorAll('.vfield').length >= 9 && $('#fxDlg .fxdlg-pane').querySelectorAll('.vol-looks button').length === 6, 'its controls are missing');
+      need($('#fxDlg .fxdlg-pane').querySelectorAll('.vfield').length >= 9 && !$('#fxDlg .fxdlg-pane').querySelector('.vol-looks'), 'its controls are missing, or it offers angle presets');
       T.closeFx(false); await wait(30);
       need(!T.font.volume, 'Cancel kept the Volume');
       await openVol();
-      $$('#fxDlg .vol-looks button').find(b => b.textContent === 'Deep block').click(); await wait(30);
-      need(T.font.volume.v.depth === 60, 'the Deep block look did not set the depth');
+      const din = [...document.querySelectorAll('#fxDlg .vfield')].find(f => f.dataset.name === 'Depth').querySelector('input');
+      din.value = 60; din.dispatchEvent(new Event('input', { bubbles: true })); din.dispatchEvent(new Event('change', { bubbles: true })); await wait(30);
+      need(T.font.volume.v.depth === 60, 'the Depth field did not set the depth');
       T.closeFx(true); await wait(30);
       T.refresh(); await wait(150);
       res.editor = changed(ed0, $('#cv')); res.strip = changed(pv0, $('#pvCanvas'));
@@ -5963,11 +5964,9 @@
       const holder = document.createElement('div'); document.body.append(holder);
       const show = rows => { holder.replaceChildren(...rows); return holder; };
       const worldRows = () => show(r3WorldRows(() => l().scene.world));
-      // a preset: one undo step
-      let h0 = T.hist.length;
-      [...worldRows().querySelectorAll('.r3-chip')].find(b => b.textContent === 'Strip lights').click();
-      need(l().scene.world.preset === 'dark' && l().scene.world.panels.length === 9, 'Dark studio did not take: ' + l().scene.world.preset);
-      need(T.hist.length === h0 + 1, 'a preset made ' + (T.hist.length - h0) + ' undo steps');
+      // no environment presets to pick: the lights are the user's own (nine to start with here)
+      need(![...worldRows().querySelectorAll('.r3-chip')].some(b => Object.values(TGRender.PRESET_NAMES).includes(b.textContent)), 'the environment rows still offer presets');
+      l().scene.world = TGRender.cleanWorld(TGRender.WORLDS.dark);
       // a new panel, recoloured: the reflection changes
       worldRows().querySelector('[title="Add a light"]').click();
       need(l().scene.world.panels.length === 10, 'Add a light panel did not add one');
@@ -5994,11 +5993,11 @@
       const ok = await r3SetHdri(l().scene.world, new File([bad], 'bad.exr'));
       window.toast = t0;
       need(!ok && said.some(m => /PXR24/.test(m)), 'a PXR24 EXR was not refused by name: ' + said.join(' | '));
-      // a material preset
+      // the material rows: emission switched on gives the object its glow; no presets
       const o = l().scene.objects[0];
-      Object.assign(o, { color: '#888888', metal: 0, rough: 0.5 });
-      [...show(r3MaterialRows(() => [o])).querySelectorAll('.r3-chip')].find(b => b.textContent === 'Polished metal').click();
-      need(o.color === '#bfc3ca' && o.metal === 1 && o.rough === 0.05, 'Chrome did not set its values: ' + JSON.stringify(o));
+      const er = show(r3MaterialRows(() => [o])), et = [...er.querySelectorAll('button')].find(b => /^Emission/.test(b.title || ''));
+      need(et && !er.querySelector('.r3-chip'), 'the material rows: no Emission switch, or presets');
+      et.click(); need(o.emissive, 'Emission on gave no glow colour');
       holder.remove();
       res.ok = true;
     } else if (scene === 'volume-pieces') {
@@ -6285,9 +6284,9 @@
       holder.append(...rows); document.body.append(holder);
       const tog = holder.querySelector('.r3-switch');
       need(tog, 'no Rendered switch in the Volume rows');
-      tog.click(); need(v.render === 'rendered' && v.surface === 'chrome', 'the switch did not turn Rendered on: ' + JSON.stringify(v));
+      tog.click(); need(v.render === 'rendered' && v.metal === 1 && !('surface' in v), 'the switch did not turn Rendered on: ' + JSON.stringify(v));
       need(T.serialize() !== s1, 'Rendered on did not reach the project');
-      holder.replaceChildren(...volRows(v, () => {}, () => {})); holder.querySelector('.r3-switch').click(); need(!('render' in v) && !('surface' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
+      holder.replaceChildren(...volRows(v, () => {}, () => {})); holder.querySelector('.r3-switch').click(); need(!('render' in v) && !('surface' in v) && !('metal' in v), 'the switch did not turn Rendered off: ' + JSON.stringify(v));
       need(T.serialize() === s1, 'on and off again left the project changed');
       holder.remove(); res.ok = true;
     } else if (scene === 'volrender' || scene === 'volrender-undo' || scene === 'volrender-type') {
@@ -6367,7 +6366,7 @@
       const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack;
       need(JSON.stringify(stk().map(x => x.type)) === '["volume","render"]', 'the stack after load is ' + stk().map(x => x.type));
       need(stk()[0].v.pieces === 'whole' && !('render' in stk()[0].v) && !('surface' in stk()[0].v), 'the Volume kept render settings: ' + JSON.stringify(stk()[0].v));
-      need(stk()[1].v.surface === 'gold', 'the Render card has surface ' + stk()[1].v.surface);
+      need(!('surface' in stk()[1].v) && stk()[1].v.color === '#e6bf6b' && stk()[1].v.metal === 1 && Math.abs(stk()[1].v.rough - 0.18) < 1e-9 && !stk()[1].v.face, 'the old Gold surface became ' + JSON.stringify(stk()[1].v));
       need(Math.abs(m.alpha / ALPHA0 - 1) < 0.01 && Math.abs(m.lum / LUM0 - 1) < 0.01, 'the look changed: alpha ' + m.alpha.toFixed(0) + ' vs ' + ALPHA0 + ', luminance ' + m.lum.toFixed(2) + ' vs ' + LUM0);
       const shotRendered = screen();
       // Render off: out of the shared scene, drawn as the flat Volume
@@ -6548,67 +6547,63 @@
       need(saved && saved.vortex && JSON.stringify(saved).length < 50000, 'the 3D mode saved its vortex as meshes: ' + JSON.stringify(saved || {}).length + ' bytes');
       res.ok = true;
     } else if (scene === 'chromestudio') {
-      // the 3D Render panel (app-chromestudio.js): tabs, extruded text from a word and a preset (Volume + Render), the Material
-      // page on the Render card, variations, a base colour and gloss, lights aimed on the canvas; no preset arrangements
+      // the Render modifier and the 3D Render panel (app-rendermod.js, app-chromestudio.js): no presets and nothing about
+      // text: a material is its settings (layer colours or a base colour, metallic, roughness, emission, thin film), the
+      // lighting its own lights; the panel works on any selected layer
       const need = (ok, msg) => { if (!ok) throw new Error('chromestudio: ' + msg); };
       need(TGRender.available(TGGL3D.glContext()), 'no float targets');
-      const proj = { app: 'typegen', version: 1, name: 'cs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#111111', layers: [
-        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] },
-        { id: 'P', kind: 'text', name: 'Plain', visible: true, locked: false, opacity: 1, text: 'P', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 4, weight: 900, x: -20, y: 0 }] } };
+      const proj = { app: 'typegen', version: 1, name: 'cs', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'P', bg: '#111111', layers: [
+        { id: 'P', kind: 'ink', name: 'Drawing', visible: true, locked: false, opacity: 1, color: '#cccccc', cells: [], strokes: [{ w: 2, pts: [-6, -4, 6, 4] }], paths: [], fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { depth: 10, pieces: 'stroke' } }, { type: 'render', on: true, v: {} }] } },
+        { id: 'Q', kind: 'text', name: 'Plain', visible: true, locked: false, opacity: 1, text: 'Q', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 4, weight: 900, x: -20, y: 0 }] } };
       await T.openProject(JSON.stringify(proj)); await wait(60);
-      need(!T.menuItems('file').some(i => i && i.label === 'New spiral array'), 'File still has New spiral array');
-      const item = T.menuItems('file').find(i => i && i.label === 'New 3D render…');
-      need(item, 'File has no New 3D render…'); item.run(); await wait(60);
-      need(CS.open && document.querySelector('#csStudio'), 'the panel did not open');
+      const P = () => T.font.design.layers.find(l => l.id === 'P'), ren = () => P().fx.stack[1];
+      const files = T.menuItems('file').filter(Boolean).map(i => i.label);
+      need(!files.includes('New 3D render…') && !files.includes('New spiral array'), 'File still makes preset pieces: ' + files);
+      need(typeof csCreate === 'undefined' && typeof CS_RECIPES === 'undefined' && typeof csShuffle === 'undefined' && typeof VOL_STYLES === 'undefined' && typeof VOL_LOOKS === 'undefined' && typeof R3_MATERIALS === 'undefined', 'preset code is still there');
+      const presetWords = [...Object.values(TGRender.PRESET_NAMES), ...Object.values(VOL_SURFACES).map(x => x.name)];
+      const chips = el => [...el.querySelectorAll('.r3-chip, .r3-sw')].map(x => x.textContent || x.title);
+      const noPresets = (el, where) => { const bad = chips(el).filter(t => presetWords.some(w => t.includes(w))); need(!bad.length && !el.querySelector('.r3-sw, .cs-card, .vol-looks'), where + ' has presets: ' + bad.join(', ')); };
+      const fields = el => [...el.querySelectorAll('.vfield')].map(f => f.dataset.name);
+      // the Render card in Properties: its settings, no presets
+      T.selectLayer('P'); T.renderProps(); await wait(20); stkShow(P(), 1); await wait(30);
+      let pop = document.querySelector('.stk-pop:not(.stk-lib)');
+      for (const n of ['Metallic', 'Roughness', 'Emission', 'Thin film']) need(fields(pop).includes(n), 'the Render card has no ' + n + ': ' + fields(pop));
+      need([...pop.querySelectorAll('button')].some(b => /Layer colours/.test(b.title || b.textContent)), 'no Layer colours switch');
+      noPresets(pop, 'the Render card');
+      const h = T.hist.length, inp = [...pop.querySelectorAll('.vfield')].find(f => f.dataset.name === 'Metallic').querySelector('input');
+      inp.value = 0.25; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+      need(Math.abs(ren().v.metal - 0.25) < 1e-9 && T.hist.length === h + 1, 'Metallic did not set the card in one step: ' + JSON.stringify(ren().v));
+      stkClose(); stkShow(P(), 0); await wait(30); pop = document.querySelector('.stk-pop:not(.stk-lib)');
+      noPresets(pop, 'the Volume card');
+      need(['Depth', 'Tilt', 'Turn'].every(n => fields(pop).includes(n)), 'the Volume card lost its own settings: ' + fields(pop));
+      stkClose();
+      // what the renderer is given: the settings as they are
+      const o = rvObject('t', { box: [0, 0, 0, 1, 1, 1] }, 0, 0, 1, rmClean({ color: '#ff0000', metal: 0.3, rough: 0.4, emit: 2, film: 300 }), document.createElement('canvas'));
+      need(o.metal === 0.3 && o.rough === 0.4 && o.emitStrength === 2 && o.film && o.film.nm === 300, 'the renderer got ' + JSON.stringify({ m: o.metal, r: o.rough, e: o.emitStrength, f: o.film }));
+      // the panel: four pages on the layer in hand
+      csOpen(); await wait(30);
       const tabs = [...document.querySelectorAll('#csStudio .cs-tab')].map(t => t.textContent);
-      need(JSON.stringify(tabs) === JSON.stringify(['Text', 'Material', 'Lighting', 'Geometry', 'Output']), 'tabs: ' + tabs);
-      need(CS_RECIPES.length >= 5 && !CS_RECIPES.some(r => r.id === 'vortex' || r.vortex), 'recipes: ' + CS_RECIPES.map(r => r.id));
-      // the selected layer has no Volume and Render: the Material page says so and adds both (one undo step)
-      T.selectLayer('P'); csTab('look'); await wait(30);
+      need(JSON.stringify(tabs) === JSON.stringify(['Material', 'Lighting', 'Geometry', 'Output']), 'tabs: ' + tabs);
       const body = () => document.querySelector('#csStudio .cs-body');
-      need(/Select a layer with Volume and Render modifiers, or add them to the selected layer/.test(body().textContent), 'empty state: ' + body().textContent.slice(0, 120));
+      for (const t of ['look', 'lights', 'shape', 'picture']) { csTab(t); await wait(20); noPresets(body(), 'the panel page ' + t); }
+      csTab('look'); await wait(20);
+      need(fields(body()).includes('Metallic'), 'the panel Material page has no Metallic');
+      // a layer without Volume and Render: the panel offers to add them
+      T.selectLayer('Q'); csTab('look'); await wait(30);
       const addBoth = [...body().querySelectorAll('button')].find(x => x.textContent === 'Add Volume and Render');
-      need(addBoth, 'no Add Volume and Render');
-      let h = T.hist.length; addBoth.click(); await wait(40);
-      const P = () => T.font.design.layers.find(l => l.id === 'P');
-      need(JSON.stringify(P().fx.stack.map(x => x.type)) === '["volume","render"]', 'Add Volume and Render made ' + JSON.stringify(P().fx && P().fx.stack.map(x => x.type)));
-      need(T.hist.length === h + 1, 'Add Volume and Render made ' + (T.hist.length - h) + ' undo steps');
-      // a word and a preset: one text layer with Volume + Render, one undo step
-      h = T.hist.length;
-      csCreate('NOVA', 'chrome'); await wait(60);
-      const L = () => T.font.design.layers.find(l => l.kind === 'text' && l.text === 'NOVA'), ren = () => L().fx.stack.find(x => x.type === 'render');
-      need(L() && JSON.stringify(L().fx.stack.map(x => x.type)) === '["volume","render"]' && ren().v.surface === 'chrome', 'NOVA stack: ' + JSON.stringify(L() && L().fx.stack));
-      need(L().fx.stack[0].v.pieces === 'whole' && !('render' in L().fx.stack[0].v), 'the Volume holds render settings');
-      need(T.hist.length === h + 1, 'a new piece made ' + (T.hist.length - h) + ' undo steps');
-      need(T.font.design.world && T.font.design.world.preset === 'dark', 'the preset did not set the environment');
-      // the Material page: a swatch sets the Render card's surface
-      T.selectLayer(L().id); csTab('look'); await wait(30);
-      const gold = [...body().querySelectorAll('.r3-sw')].find(x => x.title.startsWith('Surface: Gold'));
-      need(gold, 'no Gold swatch'); gold.click(); await wait(30);
-      need(ren().v.surface === 'gold', 'the swatch did not set the Render card: ' + ren().v.surface);
-      // variations: six, each a picture; one picked changes the piece in one step
-      const vars = csShuffle();
-      need(vars.length === 6 && vars.every(x => x.thumb && x.thumb.width > 20), 'variations: ' + vars.length);
-      const before = JSON.stringify([L().fx.stack, T.font.design.world, T.font.design.render]);
-      h = T.hist.length; csApplyVariant(3);
-      need(JSON.stringify([L().fx.stack, T.font.design.world, T.font.design.render]) !== before, 'a variation changed nothing');
-      need(JSON.stringify(L().fx.stack.map(x => x.type)) === '["volume","render"]', 'a variation broke the stack');
-      need(T.hist.length === h + 1, 'a variation made ' + (T.hist.length - h) + ' undo steps');
-      // a base colour and gloss of its own, kept on the Render card
-      csSetSurface({ tint: '#ff3366', rough: 0.3 });
-      const saved = JSON.parse(T.serialize()).design.layers.find(l => l.text === 'NOVA').fx.stack.find(x => x.type === 'render').v;
-      need(saved.tint === '#ff3366' && Math.abs(saved.rough - 0.3) < 1e-9, 'own colour and gloss not kept: ' + JSON.stringify(saved));
-      // lights: a drag on the lettering aims the light in hand
-      csTab('lights'); await wait(30);
-      const w = T.font.design.world, sel = CS.light, d0 = w.panels[sel].dir.slice(), r0 = cv.getBoundingClientRect();
-      const b = csBox(L()), cx = view.x + (b.x + b.w * 0.9) * view.z, cy = view.y + (b.y + b.h * 0.1) * view.z;
+      need(addBoth, 'no Add Volume and Render'); addBoth.click(); await wait(30);
+      need(JSON.stringify(T.font.design.layers.find(l => l.id === 'Q').fx.stack.map(x => x.type)) === '["volume","render"]', 'Add Volume and Render did not add both');
+      // lights aimed by a drag on the layer
+      T.selectLayer('P'); csTab('lights'); await wait(30);
+      const w = rvWorldEdit(), sel = CS.light, d0 = w.panels[sel].dir.slice(), r0 = cv.getBoundingClientRect();
+      const bx = csBox(P()), cx = view.x + (bx.x + bx.w * 0.9) * view.z, cy = view.y + (bx.y + bx.h * 0.1) * view.z;
       const ptr = (type, x, y) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r0.left + x, clientY: r0.top + y, pointerId: 7 }));
-      h = T.hist.length; ptr('pointerdown', cx - 40, cy + 20); ptr('pointermove', cx, cy); ptr('pointerup', cx, cy);
-      const d1 = T.font.design.world.panels[sel].dir;
-      need(d1.some((v, i) => Math.abs(v - d0[i]) > 0.05), 'dragging on the lettering did not move the light');
-      need(d1[0] > 0 && d1[1] > 0, 'a drag to the top right did not aim the light top right: ' + d1);
-      need(T.hist.length === h + 1, 'aiming made ' + (T.hist.length - h) + ' undo steps');
-      csClose(); need(!CS.open && !document.querySelector('#csStudio'), 'the panel did not close');
+      ptr('pointerdown', cx - 40, cy + 20); ptr('pointermove', cx, cy); ptr('pointerup', cx, cy);
+      need(T.font.design.world.panels[sel].dir.some((v, i) => Math.abs(v - d0[i]) > 0.05), 'dragging did not move the light');
+      csClose();
+      // a 3D frame object's material: its settings, no presets
+      const ob = { color: '#888888', metal: 0, rough: 0.5 }, hold = document.createElement('div'); hold.append(...r3MaterialRows(() => [ob])); document.body.append(hold);
+      noPresets(hold, 'a 3D object material'); hold.remove();
       res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
@@ -8585,7 +8580,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New 3D render…', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
@@ -9502,7 +9497,7 @@
         const kept = JSON.parse(serialize()).design.layers.find(x => x.id === l.id);
         need(kept.fx.stack[0].type === 'depth3d' && kept.fx.stack[0].v.turn === 60, 'not saved: ' + JSON.stringify(kept.fx));
         stkShow(l, 0); await wait(60);
-        need([...document.querySelectorAll('.vol-looks button')].some(b => b.textContent === 'Three quarter'), 'no controls');
+        need([...document.querySelectorAll('.stk-pop .vfield')].some(f => f.dataset.name === 'Tilt') && !document.querySelector('.vol-looks'), 'no controls, or angle presets');
         stkClose();
         undo(); await wait(50);
         need(!(font.design.layers.find(x => x.id === l.id).fx || {}).stack?.length, 'undo did not take it off');

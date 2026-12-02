@@ -207,10 +207,6 @@ function dmodDetect(l) {
 }
 
 /* ---------------- the modifier ---------------- */
-const DMOD_LOOKS = [
-  ['Front', { tilt: 0, turn: 0, spin: 0, persp: 0 }], ['Three quarter', { tilt: 12, turn: -32, spin: 0, persp: 35 }], ['Other side', { tilt: 12, turn: 32, spin: 0, persp: 35 }],
-  ['Side', { tilt: 4, turn: -75, spin: 0, persp: 30 }], ['Back', { tilt: 8, turn: 160, spin: 0, persp: 30 }], ['From above', { tilt: 42, turn: -20, spin: 0, persp: 40 }],
-];
 LMOD.depth3d = {
   name: '3D Model', words: 'depth map volume volumize relief inflate balloon 3d object model photo picture turn rotate mesh',
   icon: '<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2c-3 3.4-3 8.2 0 11.6M2.4 6.6c3.5 2 7.700 2 11.200 0"/>',
@@ -226,8 +222,6 @@ LMOD.depth3d = {
   pass: dmodPass,
   rows(v, { live, redo }) {
     const l = currentLayer(), S = (icon, title, key, lo, hi, unit, mul = 1) => pSlider(icon, title, lo, hi, 1, () => Math.round(v[key] * mul), x => { v[key] = x / mul; live(); }, x => Math.round(x) + unit);
-    const looks = mk('div', { className: 'ly-tools vol-looks' });
-    for (const [name, set] of DMOD_LOOKS) looks.append(mk('button', { type: 'button', className: 'ly-chip', textContent: name, title: 'Look: ' + name, onclick: () => { checkpoint(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
     const out = [];
     if (l && depthIsPic(l) && !depthReady(l)) {      // (the relief is the picture's depth: worked out when the card is first open; a failure waits for the button)
       const e = DEPTH.get(l.media.id), busy = e && e.status === 'busy';
@@ -236,8 +230,7 @@ LMOD.depth3d = {
       out.push(mk('p', { className: 'fxdlg-note', textContent: failed ? 'No depth map yet' + (e.error ? ': ' + e.error : '') : 'Finding what is near and far in the picture…' }));
       if (failed) out.push(mk('button', { type: 'button', className: 'fxdlg-act', textContent: 'Find depth', title: 'Find what is near and far in the picture', onclick: () => { dmodDetect(l); redo(); } }));
     }
-    out.push(looks,
-      pSelect('turns', 'Back: Auto mirrors a cut-out, a drawing or a text and leaves a whole photo open; Solid is a hard-surface object (no balloon)', [['auto', 'Auto'], ['mirror', 'Mirrored (full object)'], ['solid', 'Solid (hard surface)'], ['open', 'Open (front only)'], ['flat', 'Flat']], () => v.back, x => { v.back = x; fxRev++; redo(); }));
+    out.push(      pSelect('turns', 'Back: Auto mirrors a cut-out, a drawing or a text and leaves a whole photo open; Solid is a hard-surface object (no balloon)', [['auto', 'Auto'], ['mirror', 'Mirrored (full object)'], ['solid', 'Solid (hard surface)'], ['open', 'Open (front only)'], ['flat', 'Flat']], () => v.back, x => { v.back = x; fxRev++; redo(); }));
     const whole = v.back === 'auto' || v.back === 'mirror' || v.back === 'solid';
     if (whole) out.push(S('size', v.back === 'solid' ? 'Thickness: of the slab under the relief' : 'Thickness: of a full object', 'body', 5, 200, '%', 100));
     out.push(S('size', 'Depth: how far the picture\'s relief stands out', 'strength', 0, 150, '%', 100));
