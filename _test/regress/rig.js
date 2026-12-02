@@ -6075,6 +6075,113 @@
       const det = savedScene();
       need(!det.vortex && det.objects.length > 300 && det.objects.some(o => o.mesh && o.mesh.pos && o.mesh.pos.length > 30), 'after Detach the meshes are not saved');
       res.size = size; res.parts = det.objects.length;
+    } else if (scene === 'review-render') {
+      // final-review fixes in render3d.js / gl3d.js / app-frame3d.js: a renderer failure falls back (I3), settle state is per key
+      // (I2), many keys all settle (I1), targets are kept per size and exports let theirs go (I4)
+      const need = (ok, msg) => { if (!ok) throw new Error('review-render: ' + msg); };
+      const gl = TGGL3D.glContext(); need(gl && TGRender.available(gl), 'no float targets');
+      const q = TGCam3D.math.qLookAlong, ob = (id, type, pos, more = {}) => ({ id, type, pos, rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#cccccc', ...more });
+      const sc = { objects: [ob('S', 'sphere', [0, 0, 0], { color: '#34373f', metal: 1, rough: 0.1, smooth: true })], camera: { target: [0, 0, 0], rot: q([0, 1, -0.2], [0, 0, 1]), dist: 5, ortho: false, lens: 50 }, background: null, look: 'rendered', world: TGRender.WORLDS.dark };
+      const lit = cv => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+      // I1: eight pictures settling side by side all get there
+      for (let round = 0; round < 17; round++) for (let k = 0; k < 8; k++) TGGL3D.render(sc, sc.camera, 48, 48, { accKey: 'many' + k });
+      const ns = []; for (let k = 0; k < 8; k++) { TGGL3D.render(sc, sc.camera, 48, 48, { accKey: 'many' + k }); ns.push(TGRender.settle().n); }
+      need(ns.every(n => n === 16), 'eight settling pictures got ' + ns.join(','));
+      // I4: two sizes in turn make their targets once each; an export lets its accumulation go
+      const made0 = TGRender.targetsMade();
+      for (let i = 0; i < 6; i++) { TGGL3D.render(sc, sc.camera, 64, 64, {}); TGGL3D.render(sc, sc.camera, 96, 80, {}); }
+      need(TGRender.targetsMade() - made0 <= 2, 'two sizes in turn made targets ' + (TGRender.targetsMade() - made0) + ' times');
+      TGGL3D.render(sc, sc.camera, 64, 64, { exportFull: true });
+      need(!TGRender.accKeys().some(k => /export/.test(k)), 'an export kept its accumulation: ' + TGRender.accKeys());
+      // I2: the settle state answers for the key asked about, not the last frame drawn
+      TGGL3D.render(sc, sc.camera, 48, 48, { accKey: 'stale' });
+      need(TGRender.settleOf('stale') && !TGRender.settleOf('stale').done, 'no state for a picture just started');
+      need(TGRender.settleOf('never drawn') === null, 'a key never drawn has a state');
+      // I2 in the app: a frame that stops being Rendered while settling stops asking for paints
+      const proj = { app: 'typegen', version: 1, name: 'rr', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'F1', bg: '#ffffff', layers: [
+        { id: 'F1', kind: 'frame3d', name: '3D', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 200, h: 150, scene: sc }] } };
+      await T.openProject(JSON.stringify(proj)); T.refresh(); await wait(60);
+      T.font.design.layers[0].scene.look = 'material'; T.refresh(); await wait(300);
+      let draws = 0; const d0 = draw; draw = function () { draws++; return d0.apply(this, arguments); };
+      await wait(600); draw = d0;
+      need(draws <= 2, 'a frame no longer Rendered keeps asking for paints: ' + draws + ' in 0.6 s');
+      // I3: a renderer that throws falls back to Material Preview and never throws through
+      const f0 = TGRender.frame; TGRender.frame = () => { throw new Error('boom'); };
+      let cv = null, err = null; try { cv = TGGL3D.render(sc, sc.camera, 64, 64, {}); } catch (e) { err = e.message; }
+      TGRender.frame = f0;
+      need(!err, 'a renderer failure threw: ' + err);
+      need(cv && lit(cv) > 100, 'nothing drawn after a renderer failure');
+      need(!TGRender.available(gl), 'a failed renderer is still taken as available');
+      TGRender.reset(gl);
+      res.ok = true;
+    } else if (scene === 'review-volume') {
+      // final-review fixes in app-volrender.js: far layers and the 4096 cap (C1), exports from one shared drawing (I7), the
+      // same perspective as Volume (I8), no mesh build-up while turning (I9)
+      const need = (ok, msg) => { if (!ok) throw new Error('review-volume: ' + msg); };
+      need(TGRender.available(TGGL3D.glContext()), 'no float targets');
+      const W = 80, H = 60, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.fillStyle = '#cccccc'; g.fillRect(8, 12, 64, 36);
+      const data = g.getImageData(0, 0, W, H).data;
+      const vPlain = { depth: 40, turn: -30, persp: 60 }, vRen = { ...vPlain, render: 'rendered', surface: 'chrome' };
+      const alphaBox = r => { const cv = r.canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3] > 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0 - r.ox, y0 - r.oy, x1 - r.ox, y1 - r.oy]; };
+      const close = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+      // I8: a text layer's Volume (its size sets the perspective) looks the same Rendered as plain
+      const tl = { id: 'TXT', kind: 'text', size: 10 }, k = 30;      // (its size, 300 px here, sets the perspective's distance, not the crop's)
+      fxPassAt = null;
+      const p8 = volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean(vPlain) }, k, tl), r8 = volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean(vRen) }, k, tl);
+      need(p8 && r8, 'no pictures');
+      need(close(alphaBox(p8), alphaBox(r8), 4), 'Rendered with perspective has another shape: ' + alphaBox(r8) + ' vs ' + alphaBox(p8));
+      // C1: a layer far away (off screen) neither leaves the scene's box past 4096 px nor shifts this one
+      const proj = { app: 'typegen', version: 1, name: 'rv', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'A', bg: '#ffffff', layers: [
+        { id: 'A', kind: 'text', name: 'A', visible: true, locked: false, opacity: 1, text: 'I', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x: 0, y: 0, fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: TGVolume.clean(vRen) }] } },
+        { id: 'B', kind: 'text', name: 'B', visible: true, locked: false, opacity: 1, text: 'I', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x: 0, y: 0, fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: TGVolume.clean(vRen) }] } }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(60);
+      const at = (cx, cy, z) => ({ t: { a: z, b: 0, c: 0, d: z, e: cv.width / 2 - cx * z, f: cv.height / 2 - cy * z }, R: [0, 0], s: 1, x0: 0, y0: 0, ox: 0, oy: 0 });
+      const L = id => T.font.design.layers.find(l => l.id === id);
+      RVS.next = new Map(); fxPassAt = at(5000, 0, 20); rvPixels(L('B'), L('B').fx.stack[0], volMesh(data, W, H, TGVolume.clean(vRen), 0), data, W, H, 20, TGVolume.clean(vRen), 0, false);
+      RVS.scene.set(L('B').id + '#0', RVS.next.get(L('B').id + '#0')); fxPassAt = at(0, 0, 20);
+      need(RVS.scene.get(L('B').id + '#0') && RVS.scene.get(L('B').id + '#0').pos[0] > 1000, 'the far layer did not enter the scene');
+      const a1 = volPass(data, W, H, L('A').fx.stack[0], 20, L('A'));
+      const aP = volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean(vPlain) }, 20, L('A'));
+      need(a1 && aP && close(alphaBox(a1), alphaBox(aP), 4), 'with a far layer the Rendered one moved or shrank: ' + (a1 && alphaBox(a1)) + ' vs ' + alphaBox(aP));
+      RVS.next = null; fxPassAt = null;
+      // I7: an export of several Rendered layers draws the shared scene once
+      const d0 = RV_DRAWS(); rvExportBegin();
+      fxPassAt = at(0, 0, 3); rvPixels(L('A'), L('A').fx.stack[0], volMesh(data, W, H, TGVolume.clean(vRen), 0), data, W, H, 3, TGVolume.clean(vRen), 0, true);
+      fxPassAt = at(0, 0, 3); rvPixels(L('B'), L('B').fx.stack[0], volMesh(data, W, H, TGVolume.clean(vRen), 0), data, W, H, 3, TGVolume.clean(vRen), 0, true);
+      rvExportEnd(); fxPassAt = null;
+      need(RV_DRAWS() - d0 === 1, 'an export of two Rendered layers drew ' + (RV_DRAWS() - d0) + ' scenes');
+      // I9: turning a Volume does not pile up meshes on the card
+      const m0 = TGGL3D.meshCount();
+      for (let i = 0; i < 30; i++) volPass(data, W, H, { type: 'volume', on: true, v: TGVolume.clean({ ...vRen, turn: -30 + i }) }, k, tl);
+      need(TGGL3D.meshCount() - m0 <= 3, 'turning piled up ' + (TGGL3D.meshCount() - m0) + ' meshes');
+      res.ok = true;
+    } else if (scene === 'review-vortex') {
+      // final-review fixes in app-vortex.js / app.js: parts changed past the kept fields, duplicates, copies (I5), the 3D mode (I6)
+      const need = (ok, msg) => { if (!ok) throw new Error('review-vortex: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'vxr', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'L1', bg: '#ffffff', layers: [
+        { id: 'L1', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(60);
+      T.menuItems('file').find(i => i && i.label === 'New chrome vortex').run(); await wait(60);
+      const sc = () => T.font.design.layers.find(l => l.kind === 'frame3d').scene, byId = id => sc().objects.find(o => o.id === id);
+      // a duplicate of a part (Shift D): its own object, the original stays where it is
+      const b2 = byId('vx-b2'), copy = { ...JSON.parse(JSON.stringify(b2)), id: 'dup1', name: 'b2.001' }; copy.pos = copy.pos.map(v => v + 3);
+      sc().objects.push(copy);
+      need(Array.isArray(copy.mesh.pos) && copy.mesh.pos.length > 30, 'a JSON copy of a part has no usable mesh');
+      // a part given a modifier, a part renamed
+      byId('vx-b4').mods = [{ type: 'array', count: 3 }]; byId('vx-b6').name = 'my blade';
+      const b2pos = b2.pos.slice();
+      await T.openProject(T.serialize()); await wait(80);
+      need(byId('dup1') && byId('dup1').mesh && byId('dup1').mesh.pos.length > 30, 'the duplicate was lost');
+      need(byId('vx-b2') && byId('vx-b2').pos.every((v, i) => Math.abs(v - b2pos[i]) < 1e-4), 'the original moved to where its duplicate was');
+      need(byId('vx-b4') && Array.isArray(byId('vx-b4').mods) && byId('vx-b4').mods.length === 1, 'the modifier was lost');
+      need(byId('vx-b6') && byId('vx-b6').name === 'my blade', 'the name was lost');
+      need(!byId('dup1').vortex, 'the duplicate still counts as a vortex part');
+      // the 3D mode: a vortex saved as its settings
+      T.font.scene3d = JSON.parse(JSON.stringify({ ...sc(), objects: [] })); T.font.scene3d.objects = sc().objects.filter(o => o.vortex);
+      const saved = JSON.parse(T.serialize()).scene3d;
+      need(saved && saved.vortex && JSON.stringify(saved).length < 50000, 'the 3D mode saved its vortex as meshes: ' + JSON.stringify(saved || {}).length + ' bytes');
+      res.ok = true;
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth

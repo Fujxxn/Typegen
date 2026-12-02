@@ -183,12 +183,13 @@ function f3dSettleSoon(moving, paint = draw) {
   f3dSettleAsked = moving ? setTimeout(go, 160) : requestAnimationFrame(go);
 }
 // the render options for settling: { accKey, moving } on screen, { exportFull } for an export, nothing off Rendered
-function f3dSettleOpts(l, id, key, forExport) {
-  if (l.scene.look !== 'rendered') return {};
+function f3dSettleOpts(l, id, key, forExport, shading) {
+  if (l.scene.look !== 'rendered' || shading === 'wire') return {};
   if (forExport) return { exportFull: true };
   return { accKey: id + '|' + key, moving: f3dMoving(id, key) };
 }
-const f3dSettled = (l, forExport) => forExport || l.scene.look !== 'rendered' || !TGRender.settle() || TGRender.settle().done;
+// (asked about this picture's own key: a frame drawn otherwise since (Wireframe, another look, the renderer off) is done)
+const f3dSettled = (l, forExport, so) => { if (forExport || !so || !so.accKey) return true; if (so.moving) return false; const st = TGRender.settleOf(so.accKey); return !st || st.done; };
 function f3dImage(l, k, forExport) {
   let pw = l.w * k, ph = l.h * k;
   const cap = 4096 / Math.max(pw, ph, 1);
@@ -198,9 +199,9 @@ function f3dImage(l, k, forExport) {
   const key = [pw, ph, f3dSceneKey(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
   if (e && e.key === key && e.done) return e.cv;
-  const so = f3dSettleOpts(l, id, key, forExport);
+  const so = f3dSettleOpts(l, id, key, forExport, editing ? F3D.shading : '');
   const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, { ...(editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: F3D_BACKDROP, ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) }), ...so });
-  const done = f3dSettled(l, forExport);
+  const done = f3dSettled(l, forExport, so);
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
@@ -394,9 +395,9 @@ function f3dFullDraw(l) {
   const key = [pw, ph, f3dSceneKey(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
   if (key === F3D.vpKey) return;
   F3D.vpKey = key;
-  const so = f3dSettleOpts(l, 'vp:' + l.id, key, false);
+  const so = f3dSettleOpts(l, 'vp:' + l.id, key, false, opts.shading);
   const gcv = TGGL3D.render(l.scene, cam, pw, ph, { ...opts, ...so });
-  if (!f3dSettled(l, false)) { F3D.vpKey = ''; f3dSettleSoon(so.moving, () => { const fl = f3dLayer(); if (F3D && fl) f3dFullDraw(fl); }); }
+  if (!f3dSettled(l, false, so)) { F3D.vpKey = ''; f3dSettleSoon(so.moving, () => { const fl = f3dLayer(); if (F3D && fl) f3dFullDraw(fl); }); }
   if (vp.width !== pw || vp.height !== ph) { vp.width = pw; vp.height = ph; }
   const g = vp.getContext('2d'), k = pw / W, rx = s.x * k, ry = s.y * k, rw = s.w * k, rh = s.h * k;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph);

@@ -21,11 +21,14 @@ const rvRender = () => { const r = TGRender.cleanRender(font.design.render); ret
 /* ----- a solid in the scene ----- */
 // The solid as TGVolume.render draws it (turned, its depth set, put in perspective), baked to points centred on the crop:
 // x right, y up, z toward the viewer, in crop pixels; normals turned (not bent by the perspective). Kept per mesh and settings.
-function rvBake(m, v, w, h) {
-  const key = [m.pos.length, m.idx.length, w, h, v.depth, v.bevel, v.round, v.tilt, v.turn, v.spin, v.persp].join(',');
+// (size: a text's font size in pixels, as volPass gives TGVolume.render: it sets the perspective's distance there too; slot: the
+// layer's Volume, so a solid baked again replaces its own on the card instead of piling up)
+const RV_SLOT = new Map();
+function rvBake(m, v, w, h, size = 0, slot = '') {
+  const key = [m.pos.length, m.idx.length, w, h, size, v.depth, v.bevel, v.round, v.tilt, v.turn, v.spin, v.persp].join(',');
   const kept = RV_BAKE.get(m);
   if (kept && kept.key === key) return kept.b;
-  const o = TGVolume.clean(v), S = Math.max(w, h), cx = w / 2, cy = -h / 2, dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2));
+  const o = TGVolume.clean(v), S = size > 0 ? Math.max(size, Math.max(w, h) * 0.5) : Math.max(w, h), cx = w / 2, cy = -h / 2, dist = S * (0.6 + 12 * Math.pow(1 - o.persp / 100, 2.2));
   let dz = 0, front = m.front;
   if (m.tr && m.zs) { const d = TGVolume.dims(m.tr, o, m.size); if (Math.abs(d.bev - m.bev) < 1e-6 && (d.ext > 0) === (m.ext > 0)) { dz = d.ext - m.ext; front = Math.max(d.D / 2, 1e-3); } }
   const turn = TGVolume.orient(o), a = turn(1, 0, 0), b = turn(0, 1, 0), c = turn(0, 0, 1), N = m.pos.length / 3, P = m.pos, Q = m.nrm;
@@ -42,6 +45,7 @@ function rvBake(m, v, w, h) {
     if (lx < box[0]) box[0] = lx; if (ly < box[1]) box[1] = ly; if (lz < box[2]) box[2] = lz; if (lx > box[3]) box[3] = lx; if (ly > box[4]) box[4] = ly; if (lz > box[5]) box[5] = lz;
   }
   const bk = { pos, nrm, uv, idx: m.idx, box, key: 'rvb:' + (++RV_BAKE_N) };      // (its own key: baked once, never changed)
+  if (slot) { const old = RV_SLOT.get(slot); if (old && old !== bk.key) TGGL3D.dropMesh(old); RV_SLOT.set(slot, bk.key); }
   RV_BAKE.set(m, { key, b: bk });
   if (RV_BAKE.size > 64) RV_BAKE.delete(RV_BAKE.keys().next().value);
   return bk;
@@ -53,7 +57,15 @@ function rvObject(id, bk, cx, cy, q, v, face) {
   if (S.glow) { o.emissive = '#ffffff'; o.emitStrength = S.glow; o.maps = { emit: { canvas: face } }; o.color = '#000000'; }
   return o;
 }
-const rvFace = (data, w, h) => { const c = stkCanvas(w, h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0); return c; };
+// the face's picture per slot, made again only when it changes; the one it replaces is let go on the card
+const RV_FACE = new Map();
+const rvFace = (data, w, h, slot = '') => {
+  const sig = w + 'x' + h + '|' + stkSig(data), kept = slot && RV_FACE.get(slot);
+  if (kept && kept.sig === sig) return kept.c;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+  if (slot) { if (kept) TGGL3D.dropTexture(kept.c); RV_FACE.set(slot, { sig, c }); }
+  return c;
+};
 
 /* ----- drawing the scene and cutting it ----- */
 // a camera looking straight down -Z at the box [x0, y0, x1, y1] (design units, y up), drawn w x h pixels
@@ -69,16 +81,20 @@ function rvCamera(x0, y0, x1, y1, z0, z1, w, h) {
 const rvBox = o => { const b = o.mesh.box, q = o.scale[0]; return [o.pos[0] + b[0] * q, o.pos[1] + b[1] * q, b[2] * q, o.pos[0] + b[3] * q, o.pos[1] + b[4] * q, b[5] * q]; };
 // Draws objs (the scene) through the box at k pixels per design unit; returns Map id -> { canvas, box } of each object's
 // own pixels. opts: { accKey, moving, exportFull, samples }
+let RV_DRAWN = 0;
+const RV_DRAWS = () => RV_DRAWN;
 function rvDraw(objs, box, k, opts) {
+  RV_DRAWN++;
   const pad = 2 / k, x0 = box[0] - pad, y0 = box[1] - pad, x1 = box[3] + pad, y1 = box[4] + pad;
-  const W = Math.max(1, Math.min(4096, Math.round((x1 - x0) * k))), H = Math.max(1, Math.min(4096, Math.round((y1 - y0) * k)));
+  k = Math.min(k, 4096 / Math.max(x1 - x0, 1e-9), 4096 / Math.max(y1 - y0, 1e-9));      // (past 4096 px drawn smaller, at its true scale: the cuts say so)
+  const W = Math.max(1, Math.round((x1 - x0) * k)), H = Math.max(1, Math.round((y1 - y0) * k));
   const z0 = Math.min(...objs.map(o => rvBox(o)[2])), z1 = Math.max(...objs.map(o => rvBox(o)[5]));
   const cam = rvCamera(x0, y0, x1, y1, z0, z1, W, H), first = objs[0] && objs[0].v ? objs[0].v : null;
   const la = (first ? first.light : 135) * Math.PI / 180, le = (first ? first.height : 45) * Math.PI / 180;      // (x right, y up: 135 points to the top left, as Photoshop's light)
   const render = opts.samples ? { ...rvRender(), samples: opts.samples } : rvRender();
   const scene = { objects: objs, background: null, look: 'rendered', world: rvWorld(), render,
     light: { type: 'sun', strength: 1, azimuth: la / Math.PI * 180, elevation: le / Math.PI * 180 } };      // (the Volume's light angle, Photoshop's way: 135 from the top left, as the sun)
-  const gcv = TGGL3D.render(scene, null, W, H, { camObj: cam, accKey: opts.accKey, moving: opts.moving, exportFull: opts.exportFull });
+  const gcv = TGGL3D.render(scene, null, W, H, { camObj: cam, accKey: opts.accKey, moving: opts.moving, exportFull: opts.exportFull, keepExport: true });
   if (!gcv) return null;
   const gl = TGGL3D.glContext(), out = new Map();
   for (const o of objs) {
@@ -91,6 +107,7 @@ function rvDraw(objs, box, k, opts) {
     c.getContext('2d').drawImage(gcv, px0, py0, pw, ph, 0, 0, pw, ph);
     out.set(o.id, { canvas: c, x: x0 + px0 / k, y: y1 - py0 / k, k });      // (x, y: the cut's top left in design units, y up)
   }
+  if (opts.exportFull) TGRender.exportDone(gl);
   return out;
 }
 
@@ -98,14 +115,18 @@ function rvDraw(objs, box, k, opts) {
 // a Volume pass with render 'rendered' (volPass): m the solid, data its face (crop w x h), k crop pixels per unit
 function rvPixels(l, s, m, data, w, h, k, v, size, forExport) {
   if (!TGRender.available(TGGL3D.glContext())) return null;
-  const at = typeof fxPassAt !== 'undefined' ? fxPassAt : null, bk = rvBake(m, v, w, h);
+  const at = typeof fxPassAt !== 'undefined' ? fxPassAt : null;
   const onDesign = l && l !== FX_TYPEFACE && l.id && designing() && at && Math.abs(at.t.b) < 1e-9 && Math.abs(at.t.c) < 1e-9;
-  if (!onDesign) return rvAlone(bk, v, data, w, h);
+  if (!onDesign) return rvAlone(m, v, data, w, h, size);
   // where the crop's middle is on the design: crop pixel -> device pixel (fxPaint's box R at scale s) -> design unit
   const { t, R, s: sc, x0, y0, ox, oy } = at, dx = R[0] + (x0 - ox + w / 2) / sc, dy = R[1] + (y0 - oy + h / 2) / sc;
+  if (!forExport) {      // (what the screen shows, in design units, y up, half as much again round it: the scene is drawn for that only)
+    const vw = (typeof cv !== 'undefined' && cv.width) || 2000, vh = (typeof cv !== 'undefined' && cv.height) || 1500, X0 = -t.e / t.a, Y0 = -t.f / t.d, X1 = (vw - t.e) / t.a, Y1 = (vh - t.f) / t.d, mx = (X1 - X0) / 2, my = (Y1 - Y0) / 2;
+    RVS.view = [X0 - mx, -(Y1 + my), X1 + mx, -(Y0 - my)]; RVS.k = t.a * sc;
+  }
   const ux = (dx - t.e) / t.a, uy = (dy - t.f) / t.d, q = 1 / (sc * t.a);
-  const id = l.id + '#' + (l.fx.stack.indexOf(s)), o = rvObject(id, bk, ux, -uy, q, v, rvFace(data, w, h));
-  o.v = v; o.sig = [id, gl3dMeshSig(bk), JSON.stringify(v), ux.toFixed(3), uy.toFixed(3), q.toFixed(5), stkSig(data)].join('|');
+  const id = l.id + '#' + (l.fx.stack.indexOf(s)), o = rvObject(id, rvBake(m, v, w, h, size, id), ux, -uy, q, v, rvFace(data, w, h, id));
+  o.v = v; o.sig = [id, gl3dMeshSig(o.mesh), JSON.stringify(v), ux.toFixed(3), uy.toFixed(3), q.toFixed(5), stkSig(data)].join('|');
   const cut = forExport ? rvExportCut(o, t.a * sc) : rvScreenCut(o);
   if (!cut) return null;
   // back in the crop's pixels: the cut's top left relative to the crop's own (design units -> crop pixels)
@@ -126,26 +147,37 @@ function rvScreenCut(o) {
   return RVS.out.get(o.id) || null;
 }
 // draws the scene on screen (at the view's zoom) and keeps each object's cut with its signature
+const rvInView = o => { const V = RVS.view, b = rvBox(o); return !V || (b[3] >= V[0] && b[0] <= V[2] && b[4] >= V[1] && b[1] <= V[3]); };
 function rvDrawScene(objs, opts) {
-  objs = objs.filter(o => o && o.mesh);
-  if (!objs.length) return;
-  const B = objs.map(rvBox), box = [Math.min(...B.map(b => b[0])), Math.min(...B.map(b => b[1])), 0, Math.max(...B.map(b => b[3])), Math.max(...B.map(b => b[4])), 0];
-  const k = 1 / objs[0].scale[0], cuts = rvDraw(objs, box, k, opts);
-  if (!cuts) return;
+  objs = objs.filter(o => o && o.mesh && rvInView(o));      // (off the screen: out of the scene, as Blender's screen tracing sees only the view)
+  if (!objs.length) { RVS.done = true; return; }
+  const B = objs.map(rvBox), V = RVS.view;
+  let box = [Math.min(...B.map(b => b[0])), Math.min(...B.map(b => b[1])), 0, Math.max(...B.map(b => b[3])), Math.max(...B.map(b => b[4])), 0];
+  if (V) box = [Math.max(box[0], V[0]), Math.max(box[1], V[1]), 0, Math.min(box[3], V[2]), Math.min(box[4], V[3]), 0];
+  const k = RVS.k || 1 / objs[0].scale[0], cuts = rvDraw(objs, box, k, opts);
+  if (!cuts) { RVS.done = true; RVS.want = false; return; }
   for (const o of objs) { const c = cuts.get(o.id); if (c) RVS.out.set(o.id, { ...c, sig: o.sig }); }
   const st = TGRender.settle();
   RVS.n = st ? st.n : 1; RVS.done = !!(st && st.done); RVS.gen++;
 }
 // exports: the scene as last seen on screen with this object as the export has it, all samples, at the export's scale
+// (one drawing per export: the first Rendered layer an export meets draws the whole scene at the export's scale, the rest
+// take their cuts from it; a screen paint ends it. rvExportBegin / rvExportEnd make it explicit)
+let RV_EXP = null;
+function rvExportBegin() { RV_EXP = { k: null, cuts: null }; }
+function rvExportEnd() { RV_EXP = null; }
 function rvExportCut(o, k) {
   const objs = new Map(RVS.scene); objs.set(o.id, o);
-  const list = [...objs.values()].map(x => (x === o ? x : { ...x, scale: x.scale }));
-  const b = rvBox(o), cuts = rvDraw(list, b, k, { exportFull: true });
+  const list = [...objs.values()].filter(x => x && x.mesh), sig = rvSig(new Map(list.map(x => [x.id, x]))).length + ':' + list.length;
+  if (RV_EXP && RV_EXP.cuts && Math.abs(RV_EXP.k - k) < 1e-9 && RV_EXP.cuts.has(o.id)) return RV_EXP.cuts.get(o.id);
+  const B = list.map(rvBox), box = [Math.min(...B.map(b => b[0])), Math.min(...B.map(b => b[1])), 0, Math.max(...B.map(b => b[3])), Math.max(...B.map(b => b[4])), 0];
+  const cuts = rvDraw(list, box, k, { exportFull: true });
+  RV_EXP = { k, cuts, sig, keep: !!RV_EXP };
   return cuts && cuts.get(o.id);
 }
 // off the design (the typeface's Volume, a glyph tile): the solid alone, at its own pixels, 4 samples
-function rvAlone(bk, v, data, w, h) {
-  const o = rvObject('alone', bk, 0, 0, 1, v, rvFace(data, w, h));
+function rvAlone(m, v, data, w, h, size) {
+  const o = rvObject('alone', rvBake(m, v, w, h, size, 'alone'), 0, 0, 1, v, rvFace(data, w, h, 'alone'));
   o.v = v;
   const b = rvBox(o), cuts = rvDraw([o], b, 1, { exportFull: true, samples: 4 });
   RVS.alone = 4;
@@ -158,6 +190,7 @@ function rvAlone(bk, v, data, w, h) {
 // before the layers are painted: the scene seen in the paint before, drawn (a sample more, or again after a change)
 function rvBegin() {
   RVS.next = new Map();
+  if (RV_EXP && !RV_EXP.keep) RV_EXP = null;      // (a screen paint: an export's drawing is over)
   if (!RVS.want || !RVS.scene.size) return;
   RVS.want = false;
   const sig = rvSig(RVS.scene), now = performance.now(), moving = sig !== RVS.last.sig && now - RVS.last.t < 150;
@@ -176,6 +209,7 @@ function rvEnd() {
     const [lid, at] = k.split('#'), l = designing() && font.design.layers.find(x => String(x.id) === lid), st = l && l.fx && l.fx.stack && l.fx.stack[+at];
     if (!l || l.visible === false || l.gHid || !st || st.type !== 'volume' || st.on === false || !st.v || st.v.render !== 'rendered') { RVS.scene.delete(k); RVS.out.delete(k); }
   }
+  for (const [k, o] of [...RVS.scene]) if (!rvInView(o)) { RVS.scene.delete(k); RVS.out.delete(k); }      // (scrolled off the screen: out of the scene)
   if (!RVS.scene.size) { RVS.done = true; return; }
   const sig = rvSig(RVS.scene);
   if (sig !== RVS.drawnSig || !RVS.done) {

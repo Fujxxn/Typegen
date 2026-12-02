@@ -12,12 +12,25 @@ const VX_BUILT = new Map();
 function vxBase(v) {
   const key = JSON.stringify(TGVortex.clean(v));
   if (VX_BUILT.has(key)) { const b = VX_BUILT.get(key); VX_BUILT.delete(key); VX_BUILT.set(key, b); return b; }
-  const b = TGVortex.build(v).map(p => ({ id: 'vx-' + p.key.replace(/\./g, '_'), type: 'mesh', name: p.key, vortex: p.key, pos: p.pos.slice(), rot: p.rot.slice(), scale: p.scale.slice(), smooth: true, mesh: p.mesh, ...VX_MAT[p.mat] }));
+  const b = TGVortex.build(v).map(p => ({ id: 'vx-' + p.key.replace(/\./g, '_'), type: 'mesh', name: p.key, vortex: p.key, pos: p.pos.slice(), rot: p.rot.slice(), scale: p.scale.slice(), smooth: true, mesh: vxJsonSafe(p.mesh), ...VX_MAT[p.mat] }));
   VX_BUILT.set(key, b);
   while (VX_BUILT.size > 4) VX_BUILT.delete(VX_BUILT.keys().next().value);
   return b;
 }
-const VX_FIELDS = ['pos', 'rot', 'scale', 'color', 'metal', 'rough', 'emissive', 'emitStrength', 'alpha', 'film', 'dispersion', 'hidden'];
+// a part's mesh copied as JSON (Shift D, Ctrl C, a frame duplicated) gives plain arrays, not { 0: … } objects, and no key: the
+// copy is a mesh of its own from then on
+function vxJsonSafe(m) { if (m && !m.toJSON) Object.defineProperty(m, 'toJSON', { value() { return { pos: Array.from(this.pos), nrm: Array.from(this.nrm), idx: Array.from(this.idx) }; } }); return m; }
+// a tagged object is still its part only with the part's own id and mesh and nothing changed outside VX_FIELDS; anything else
+// (a duplicate, a mesh changed in Edit Mode, a modifier, a new name, pictures) is saved whole, as any object
+const VX_KEEP = new Set(['id', 'type', 'name', 'vortex', 'mesh', 'smooth']);
+function vxIsPart(o, base) {
+  if (!base || o.id !== base.id || !o.mesh || o.mesh.key !== base.mesh.key || o.name !== base.name || !!o.smooth !== !!base.smooth) return false;
+  for (const k of Object.keys(o)) if (!VX_KEEP.has(k) && !VX_FIELDS.includes(k)) return false;
+  return true;
+}
+const vxBaseMap = scene => new Map(vxBase(vxFrom(scene)).map(o => [o.vortex, o]));
+const vxWhole = o => { const { vortex, ...x } = o; return JSON.parse(JSON.stringify(x)); };      // (saved as any mesh object: plain arrays)
+const VX_FIELDS =['pos', 'rot', 'scale', 'color', 'metal', 'rough', 'emissive', 'emitStrength', 'alpha', 'film', 'dispersion', 'hidden'];
 const vxSame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 // the parts as the settings give them, with the edits by key: changed fields replaced, deleted ones left out
 function vxParts(vx) {
@@ -32,7 +45,7 @@ function vxParts(vx) {
 const vxFrom = scene => scene._vxFrom || TGVortex.clean(scene.vortex);
 // what differs from the piece those settings give: { [key]: { field: value | null (taken off), deleted } }
 function vxEdits(scene) {
-  const base = new Map(vxBase(vxFrom(scene)).map(o => [o.vortex, o])), now = new Map(scene.objects.filter(o => o.vortex).map(o => [o.vortex, o])), edits = {};
+  const base = vxBaseMap(scene), now = new Map(scene.objects.filter(o => o.vortex && vxIsPart(o, base.get(o.vortex))).map(o => [o.vortex, o])), edits = {};
   for (const [k, b] of base) {
     const o = now.get(k);
     if (!o) { edits[k] = { deleted: true }; continue; }
@@ -52,8 +65,9 @@ const vxClean = v => { const c = TGVortex.clean(v), ed = v && v.edits && typeof 
 // the frame's scene as saved: the parts left out, their edits kept (app-frame3d.js's write)
 function vxSaved(scene) {
   if (!scene || !scene.vortex) return scene;
-  const { _vxFrom, ...rest } = scene;
-  return { ...rest, vortex: { ...vxFrom(scene), edits: vxEdits(scene) }, objects: scene.objects.filter(o => !o.vortex) };      // (the settings the parts match, not ones still waiting to be built)
+  const { _vxFrom, ...rest } = scene, base = vxBaseMap(scene);
+  // (the settings the parts match, not ones still waiting to be built; objects no longer their part saved whole)
+  return { ...rest, vortex: { ...vxFrom(scene), edits: vxEdits(scene) }, objects: scene.objects.filter(o => !o.vortex || !vxIsPart(o, base.get(o.vortex))).map(o => (o.vortex ? vxWhole(o) : o)) };
 }
 // a copy (duplicate, paste): the saved form, its parts built again (a JSON copy would turn the meshes' typed arrays into objects)
 function vxCopy(scene) {
@@ -63,7 +77,7 @@ function vxCopy(scene) {
 }
 // the settings changed (Properties, a new seed): the parts built again, each keeping its edits; objects added by hand stay
 function vxRebuild(scene) {
-  const keep = scene.objects.filter(o => !o.vortex), edits = vxEdits(scene);
+  const base = vxBaseMap(scene), keep = scene.objects.filter(o => !o.vortex || !vxIsPart(o, base.get(o.vortex))).map(o => (o.vortex ? vxWhole(o) : o)), edits = vxEdits(scene);
   scene.vortex = { ...TGVortex.clean(scene.vortex), edits };
   scene.objects = [...vxParts(scene.vortex), ...keep];
   scene._vxFrom = TGVortex.clean(scene.vortex);
@@ -101,7 +115,7 @@ F3D_PLUGINS.push({
     if (!raw.vortex || typeof raw.vortex !== 'object') return;
     out.vortex = vxClean(raw.vortex);
     const tagged = new Set((raw.objects || []).filter(o => o && o.vortex).map(o => o.id));
-    out.objects = [...vxParts(out.vortex), ...out.objects.filter(o => !tagged.has(o.id) && !/^vx-/.test(o.id))];
+    out.objects = [...vxParts(out.vortex), ...out.objects.filter(o => !tagged.has(o.id))];      // (a part saved whole, no longer tagged, stays)
     out._vxFrom = TGVortex.clean(out.vortex);
   },
   props(l, K) {

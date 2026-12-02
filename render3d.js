@@ -186,6 +186,10 @@ function available(gl) {
   return ok;
 }
 const ctx = gl => (available(gl) ? CTX.get(gl) : null);
+// a renderer that failed on this context (a shader that would not build, the context lost mid-frame): off until reset; the
+// frames draw as Material Preview meanwhile (gl3d.js)
+function fail(gl) { const c = CTX.get(gl); if (c) c.ok = false; }
+function reset(gl) { CTX.delete(gl); return available(gl); }
 function program(gl, key, vs, fs) {
   const c = ctx(gl);
   if (c.progs[key]) return c.progs[key];
@@ -306,12 +310,13 @@ function envFor(gl, world, hdri) {
   const w = cleanWorld(world), key = JSON.stringify(w) + hdriSig(hdri);
   const kept = c.envs.get(key);
   if (kept) { c.envs.delete(key); c.envs.set(key, kept); return kept; }
-  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), prevVp = gl.getParameter(gl.VIEWPORT);
+  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), prevVp = gl.getParameter(gl.VIEWPORT) || [0, 0, 1, 1];      // (null on a context being lost)
   let hTex = null;
   if (hdri && w.hdri) {
     hTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, hTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB16F, hdri.w, hdri.h, 0, gl.RGB, gl.HALF_FLOAT, hdri.data);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);      // (put back: gl3d.js's uploads expect the default)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
@@ -632,10 +637,15 @@ function inv4(m) {
 }
 const BLOOM_LEVELS = 6;
 // the targets of a w x h frame, kept per context; a new size makes them again
+// (a few sizes are kept: two frames of different sizes and the shared Volume scene would otherwise make them all again on
+// every paint)
+let targetsN = 0;
 function targets(gl, w, h) {
-  const c = ctx(gl);
-  if (c.T && c.T.w === w && c.T.h === h) return c.T;
-  if (c.T) { for (const t of c.T.texs) gl.deleteTexture(t); for (const f of c.T.fbs) gl.deleteFramebuffer(f); }
+  const c = ctx(gl), key = w + 'x' + h;
+  c.Ts = c.Ts || new Map();
+  if (c.Ts.has(key)) { const T0 = c.Ts.get(key); c.Ts.delete(key); c.Ts.set(key, T0); return (c.T = T0); }
+  while (c.Ts.size >= 3) { const [k0, old] = c.Ts.entries().next().value; for (const t of old.texs) gl.deleteTexture(t); for (const f of old.fbs) gl.deleteFramebuffer(f); c.Ts.delete(k0); }
+  targetsN++;
   const texs = [], fbs = [];
   const tex = (fmt, tw = w, th = h, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, tw, th);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
@@ -650,6 +660,7 @@ function targets(gl, w, h) {
   T.bloom = []; let bw = w, bh = h;
   for (let i = 0; i < BLOOM_LEVELS; i++) { bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); const t = tex(gl.RGBA16F, bw, bh), u = tex(gl.RGBA16F, bw, bh); T.bloom.push({ w: bw, h: bh, t, fb: fbo([t]), u, ufb: fbo([u]) }); }
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);      // (nothing left bound that a pass draws into)
+  c.Ts.set(key, T);
   return (c.T = T);
 }
 function tables(gl) {
@@ -811,15 +822,22 @@ function accEntry(gl, key, w, h) {
   const c = ctx(gl); c.acc = c.acc || new Map();
   let e = c.acc.get(key);
   if (e && (e.w !== w || e.h !== h)) { accDrop(gl, key); e = null; }
-  if (e) { c.acc.delete(key); c.acc.set(key, e); return e; }
+  if (e) { c.acc.delete(key); c.acc.set(key, e); e.used = performance.now(); return e; }
   const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; };
-  e = { w, h, n: 0, a: mk(), b: mk(), ids: null };
+  e = { w, h, n: 0, a: mk(), b: mk(), ids: null, used: performance.now() };
   gl.bindTexture(gl.TEXTURE_2D, null);
   c.acc.set(key, e);
-  while (c.acc.size > 6) accDrop(gl, c.acc.keys().next().value);
+  // (room for every picture still settling: one in use in the last half second is never pushed out, the room grows instead,
+  // or pictures settling side by side would push each other out for ever)
+  c.accRoom = c.accRoom || 6;
+  while (c.acc.size > c.accRoom) {
+    const [k0, old] = c.acc.entries().next().value;
+    if (performance.now() - old.used < 500 && c.accRoom < 48) { c.accRoom += 2; continue; }
+    accDrop(gl, k0);
+  }
   return e;
 }
 function accDrop(gl, key) {
@@ -846,8 +864,10 @@ function jittered(cam, i, w, h) {
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { let s = 0; for (let k = 0; k < 4; k++) s += p[k * 4 + b] * v[a * 4 + k]; vp[a * 4 + b] = s; }
   return { ...cam, proj: p, viewProj: vp };
 }
-// What settling has reached for the last frame drawn: { key, n, samples, done }
+// What settling has reached for the last frame drawn: { key, n, samples, done }; and per key (settleOf), so a caller asks
+// about its own picture, not whichever was drawn last
 let lastSettle = null;
+const SETTLES = new Map();
 // Draws the scene's Rendered picture onto the bound framebuffer, blended over what is there, with its depth.
 // opts.accKey: a name for this picture (it changes whenever what it shows changes): each call adds one sample to its
 // running average until render.samples, so a still picture settles over successive frames; opts.moving: one plain sample,
@@ -860,11 +880,15 @@ function frame(kit, scene, cam, w, h, opts = {}) {
     const e = accEntry(gl, ' export', w, h); e.n = 0;
     for (let i = 0; i < N; i++) { const r = passes(kit, scene, jittered(cam, i, w, h), w, h, opts, i, i ? e.a.t : null); accAdd(gl, e, r.final); ids = r.ids; }
     final = e.a.t; lastSettle = { key: null, n: N, samples: N, done: true };
+    present(kit, scene, cam, w, h, final, rs, prevFb);
+    lastFrame = { kit, scene, cam, w, h, final, rs, ids, exportKey: true };
+    return ids;
   } else if (opts.accKey != null && !opts.moving) {
     const e = accEntry(gl, opts.accKey, w, h);
     if (e.n < N) { const r = passes(kit, scene, jittered(cam, e.n, w, h), w, h, opts, e.n, e.n ? e.a.t : null); accAdd(gl, e, r.final); e.ids = r.ids; }
     else passes(kit, scene, cam, w, h, opts, 0, e.a.t);      // (settled: the depth for the overlays is made again, the colour kept)
     final = e.a.t; ids = e.ids; lastSettle = { key: opts.accKey, n: e.n, samples: N, done: e.n >= N };
+    SETTLES.set(opts.accKey, lastSettle); if (SETTLES.size > 256) SETTLES.delete(SETTLES.keys().next().value);
   } else {
     const r = passes(kit, scene, cam, w, h, opts, 0, null);
     final = r.final; ids = r.ids; lastSettle = { key: null, n: 1, samples: N, done: N <= 1 && !opts.moving };
@@ -876,6 +900,8 @@ function frame(kit, scene, cam, w, h, opts = {}) {
 // the last frame's picture again onto the bound framebuffer, one object's pixels only (its id from the frame's ids); the
 // bloom already worked out is used again
 let lastFrame = null;
+// after an export frame and its cuts: its accumulation let go (an export is not drawn again)
+function exportDone(gl) { accDrop(gl, '\u0000export'); }
 function presentOnly(objectId) {
   const f = lastFrame;
   if (!f || !f.ids.has(objectId)) return false;
@@ -918,6 +944,7 @@ function present(kit, scene, cam, w, h, final, rs, prevFb, only = 0, again = fal
 }
 
 const TGRender = { WORLDS, PRESET_NAMES, LOOKS, cleanWorld, cleanPanel, panelFrame, spectrum, worldAt, agx, AGX, AGX_IN, AGX_OUT, AGX_LO, AGX_SPAN, brdfLut, cleanRender, hexLin, linHex,
-  available, envFor, envDebug, program, fullDraw, frame, inv4, settle: () => lastSettle, accDrop, halton, presentOnly, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
+  available, envFor, envDebug, program, fullDraw, frame, inv4, settle: () => lastSettle, settleOf: k => SETTLES.get(k) || null, accDrop, halton, presentOnly, fail, reset, targetsMade: () => targetsN,
+  accKeys: () => { const c = CTX.get(TGGL3D.glContext()); return c && c.acc ? [...c.acc.keys()] : []; }, exportDone, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
 if (typeof module !== 'undefined') module.exports = TGRender; else window.TGRender = TGRender;
 })();

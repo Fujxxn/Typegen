@@ -656,7 +656,7 @@ function render(scene, camState, w, h, opts = {}) {
   // look: 'wire' (opts.shading, while working inside), 'material' (scene.look: Material Preview, kept with the scene, so the
   // frame on the design and its exports show it too) or 'solid'
   // 'rendered' (render3d.js, EEVEE's way) where float render targets exist; without them it draws as Material Preview
-  const rendered = scene.look === 'rendered' && opts.shading !== 'wire' && typeof TGRender !== 'undefined' && TGRender.available(gl);
+  let rendered = scene.look === 'rendered' && opts.shading !== 'wire' && typeof TGRender !== 'undefined' && TGRender.available(gl);
   const look = opts.shading === 'wire' ? 'wire' : scene.look === 'material' || scene.look === 'rendered' ? 'material' : 'solid';
   const light = scene.light || {}, sunOn = light.type === 'sun', ground = scene.ground && opts.shading !== 'wire' ? scene.ground : null;
   const sunDir = sunOn ? (() => { const az = (light.azimuth ?? 45) * Math.PI / 180, el = (light.elevation ?? 45) * Math.PI / 180; return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)]; })() : null;
@@ -691,9 +691,15 @@ function render(scene, camState, w, h, opts = {}) {
   let mark = 0;
   if (rendered) {
     const kit = { gl, VS, SHADOW_GLSL, gpuMesh, modelMatrix, gpuTex, texSource: () => texSource, repeatSampler, shadowUniforms, hex, SHD, soft, sunDir };
-    TGRender.frame(kit, scene, cam, w, h, opts);
+    try { TGRender.frame(kit, scene, cam, w, h, opts); }
+    catch (err) {      // (a shader that would not build, a context lost mid-frame: Material Preview from now on, never an error through the paint)
+      console.warn('Rendered look off: ' + err.message); TGRender.fail(gl); rendered = false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+      gl.useProgram(G.main); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    if (opts.exportFull && rendered && !opts.keepExport) TGRender.exportDone(gl);
     gl.useProgram(G.main); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    for (const o of scene.objects) {
+    for (const o of rendered ? scene.objects : []) {
       if (o.hidden || !sel.has(o.id)) continue;
       const g = gpuMesh(o), outCol = o.id === opts.active ? [0.05, 0.6, 1, 1] : [0.05, 0.47, 0.85, 1];
       gl.uniformMatrix4fv(u.uModel, false, modelMatrix(o));
@@ -777,7 +783,9 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { glContext: () => (setup() ? G.gl : null), drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; },
+const TGGL3D = { glContext: () => (setup() ? G.gl : null), meshCount: () => (G ? G.meshes.size : 0),
+  // a mesh by its own key let go (its replacement is on the way: app-volrender.js)
+  dropMesh: key => { if (!G) return; for (const k of [...G.meshes.keys()]) if (k.startsWith(key + ':') || k === key) { const m = G.meshes.get(k); G.gl.deleteVertexArray(m.vao); if (m.wvao) G.gl.deleteVertexArray(m.wvao); m.bufs.forEach(b => G.gl.deleteBuffer(b)); G.meshes.delete(k); } for (const k of [...objMeshCache.keys()]) if (k === key || k.startsWith(key + '|')) objMeshCache.delete(k); }, drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; },
   // a picture given outright (o.image.canvas) is done with: its copy on the card goes
   dropTexture: img => { const t = G && G.texs && G.texs.get(img); if (t) { G.gl.deleteTexture(t); G.texs.delete(img); } } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;

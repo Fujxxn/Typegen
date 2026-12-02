@@ -111,7 +111,7 @@ let projectText = embed => serialize(embed);
 function serialize(embed) {
   Locks.lockAll(font);
   const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 53, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
-  if (font.scene3d) o.scene3d = font.scene3d;      // (the 3D mode's own scene: app-mode3d.js)
+  if (font.scene3d) o.scene3d = typeof vxSaved === 'function' ? vxSaved(font.scene3d) : font.scene3d;      // (the 3D mode's own scene: app-mode3d.js; a chrome vortex as its settings)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
   o.design = designOut(font.design);
