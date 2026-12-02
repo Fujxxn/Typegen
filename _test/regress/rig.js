@@ -5737,6 +5737,32 @@
       T.setTool('shapes'); selectLayer(sh().id); sh().shape = { ...sh().shape, notch: 0, hole: 0.35, tail: [-0.45, 1.5], edge: 'wave', ea: 0.45, ec: 14 }; await wait(20);
       { const q = hs().corners; ev('pointerdown', q[0], q[1]); ev('pointerup', q[0], q[1]); const r = hs().sides; ev('pointermove', r[0], r[1], { buttons: 0 }); await wait(40); }
       res.pixels = ink;
+    } else if (scene === 'rendered-world') {
+      // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
+      // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth
+      const need = (ok, msg) => { if (!ok) throw new Error('rendered-world: ' + msg); };
+      const gl = TGGL3D.glContext();
+      need(gl, 'no WebGL 2');
+      need(TGRender.available(gl), 'no float render targets');
+      const env = TGRender.envFor(gl, TGRender.WORLDS.dark, null);
+      need(env && env.cube && env.sh && env.sh.length === 27, 'envFor gave no cube or irradiance');
+      const W = 64, H = 32, at = (img, x, y) => img.subarray((y * W + x) * 4, (y * W + x) * 4 + 3);
+      const m0 = TGRender.envDebug(gl, env, W, H, 0), m5 = TGRender.envDebug(gl, env, W, H, 5);
+      let worst = 0;
+      for (let x = 0; x < W; x++) for (const c of at(m0, x, H - 1)) worst = Math.max(worst, c);
+      need(worst < 1 / 255, 'straight down is not black: ' + worst);
+      const blue = TGRender.WORLDS.dark.panels.find(p => p.name === 'blueStrip').dir;
+      const bx = Math.round((Math.atan2(blue[1], -blue[0]) / (2 * Math.PI) + 0.5) * W - 0.5) % W, by = Math.round((0.5 - Math.atan2(blue[2], Math.hypot(blue[0], blue[1])) / Math.PI) * H - 0.5);
+      const bc = at(m0, (bx + W) % W, by);
+      need(bc[2] > 2 * bc[0] && bc[2] > 1, 'the blue strip is not blue at ' + bx + ',' + by + ': ' + Array.from(bc).map(v => v.toFixed(3)));
+      const tm = v => v / (1 + v);
+      let jump = 0;
+      // (speckle: how far a pixel strays from the middle of its two neighbours; a smooth slope strays not at all)
+      for (let y = 1; y < H - 1; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 3; c++) jump = Math.max(jump, Math.abs(tm(at(m5, x, y)[c]) - (tm(at(m5, (x + W - 1) % W, y)[c]) + tm(at(m5, (x + 1) % W, y)[c])) / 2));
+      need(jump < 4 / 255, 'the roughest mip is speckled: ' + (jump * 255).toFixed(1) + '/255');
+      const sh0 = env.sh.slice(0, 3);
+      need(sh0[2] > sh0[0], 'the irradiance is not bluish: ' + Array.from(sh0));
+      res.ok = true; res.blue = Array.from(bc).map(v => +v.toFixed(3)); res.jump = +(jump * 255).toFixed(2);
     } else if (scene === 'frame3d') {
       // 3D frames (app-frame3d.js, gl3d.js, cam3d.js): File › New 3D frame, drawn by WebGL into its box, working inside it
       // (Shift A, G / R / S with an axis and a typed number, X, undo), its keys kept from the design, the camera saved, Esc

@@ -748,7 +748,7 @@ function render(scene, camState, w, h, opts = {}) {
   return cv;
 }
 
-const TGGL3D = { drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; },
+const TGGL3D = { glContext: () => (setup() ? G.gl : null), drawOrder, gridStep, gridPlane, SHAPES: Object.keys(SHAPES), SHAPE_NAMES, mesh, geometry, modelMatrix, rayHit, pick, pickHit, bounds, dimensions, wireEdges, flatten, render, available: () => !!setup(), qApply, baseGeometry, setTextureSource: fn => { texSource = typeof fn === 'function' ? fn : null; },
   // a picture given outright (o.image.canvas) is done with: its copy on the card goes
   dropTexture: img => { const t = G && G.texs && G.texs.get(img); if (t) { G.gl.deleteTexture(t); G.texs.delete(img); } } };
 if (typeof module !== 'undefined') module.exports = TGGL3D; else window.TGGL3D = TGGL3D;

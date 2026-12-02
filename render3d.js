@@ -172,6 +172,203 @@ function cleanRender(r) {
     look: RLOOKS.includes(r.look) ? r.look : 'punchy', exposure: num(r.exposure, -10, 10, 0) };
 }
 
-const TGRender = { WORLDS, PRESET_NAMES, LOOKS, cleanWorld, cleanPanel, panelFrame, spectrum, worldAt, agx, AGX, AGX_IN, AGX_OUT, AGX_LO, AGX_SPAN, brdfLut, cleanRender, hexLin, linHex };
+/* ---------------- graphics card ---------------- */
+// Everything below needs a WebGL2 context with float render targets (EXT_color_buffer_float). Programs, tables and targets
+// are kept per context (CTX), so gl3d.js's context and any other share nothing by accident.
+const CTX = new WeakMap();
+function available(gl) {
+  if (!gl) return false;
+  const c = CTX.get(gl);
+  if (c) return c.ok;
+  const ok = !!gl.getExtension('EXT_color_buffer_float');
+  gl.getExtension('OES_texture_float_linear');
+  CTX.set(gl, { ok, progs: {}, envs: new Map() });
+  return ok;
+}
+const ctx = gl => (available(gl) ? CTX.get(gl) : null);
+function program(gl, key, vs, fs) {
+  const c = ctx(gl);
+  if (c.progs[key]) return c.progs[key];
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('render3d ' + key + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('render3d ' + key + ': ' + gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), name = a.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, a.name); }
+  return (c.progs[key] = { p, u });
+}
+// one triangle over the whole target; the fragment shader works out its own direction or pixel
+const FULL_VS = `#version 300 es
+out vec2 vP; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); vP = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+function fullDraw(gl) { gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+// the direction a texel of a cube face looks along (the same convention for writing and for reading)
+const CUBE_DIR_GLSL = `vec3 cubeDir(int f, vec2 st) {
+  vec2 c = st * 2.0 - 1.0;
+  if (f == 0) return normalize(vec3(1.0, -c.y, -c.x)); if (f == 1) return normalize(vec3(-1.0, -c.y, c.x));
+  if (f == 2) return normalize(vec3(c.x, 1.0, c.y)); if (f == 3) return normalize(vec3(c.x, -1.0, -c.y));
+  if (f == 4) return normalize(vec3(c.x, -c.y, 1.0)); return normalize(vec3(-c.x, -c.y, -1.0));
+}`;
+// the world as a shader: worldAt's twin (keep them in step: the rendered-world scene compares them)
+const MAX_PANELS = 32;
+const WORLD_GLSL = `uniform int uPN; uniform vec3 uPD[${MAX_PANELS}], uPU[${MAX_PANELS}], uPV[${MAX_PANELS}]; uniform vec2 uPS[${MAX_PANELS}]; uniform vec4 uPC[${MAX_PANELS}];
+uniform vec3 uTint; uniform float uBase; uniform sampler2D uHdri; uniform float uHdriOn, uHdriRot, uHdriStr;
+vec3 spectrum(float x) {
+  float h = clamp(x + 0.5, 0.0, 1.0) * 4.5; int i = int(floor(h)); float f = h - floor(h);
+  if (i == 0) return vec3(1.0, f, 0.0); if (i == 1) return vec3(1.0 - f, 1.0, 0.0); if (i == 2) return vec3(0.0, 1.0, f);
+  if (i == 3) return vec3(0.0, 1.0 - f, 1.0); return vec3(f, 0.0, 1.0);
+}
+vec3 studioBase(vec3 d) {
+  float z = d.z; vec3 sky = mix(vec3(0.82, 0.84, 0.88), vec3(0.42, 0.47, 0.55), smoothstep(0.0, 0.85, z));
+  vec3 gnd = mix(vec3(0.3, 0.29, 0.28), vec3(0.08), smoothstep(0.0, -0.7, z));
+  return mix(gnd, sky, smoothstep(-0.02, 0.02, z)) + vec3(0.35 * exp(-abs(z) / 0.025));
+}
+vec3 worldAt(vec3 d) {
+  vec3 c = uBase > 0.5 ? studioBase(d) * uTint : uTint;
+  if (uHdriOn > 0.5) {
+    float u = atan(d.y, -d.x) / 6.2831853 + 0.5 + uHdriRot, v = 0.5 - atan(d.z, length(d.xy)) / 3.14159265;
+    c += texture(uHdri, vec2(fract(u), v)).rgb * uHdriStr;
+  }
+  for (int i = 0; i < ${MAX_PANELS}; i++) {
+    if (i >= uPN) break;
+    float k = dot(d, uPD[i]); if (k <= 0.0) continue;
+    float x = atan(dot(d, uPU[i]), k) / uPS[i].x, y = atan(dot(d, uPV[i]), k) / uPS[i].y;
+    float m = smoothstep(0.5, 0.46, abs(x)) * smoothstep(0.5, 0.46, abs(y));
+    if (m <= 0.0) continue;
+    c += (uPC[i].w > 0.5 ? spectrum(x) * uPC[i].x : uPC[i].rgb) * m;
+  }
+  return c;
+}`;
+// (JS spectrum must match: hue 0..270 in six steps of 60 from red; the GLSL above walks the same five pieces)
+function worldUniforms(gl, u, w, hdriTex) {
+  w = w.panels ? w : cleanWorld(w);
+  const P = w.panels.slice(0, MAX_PANELS), D = [], U = [], V = [], S = [], C = [];
+  for (const p of P) {
+    const f = panelFrame(p), col = hexLin(p.color);
+    D.push(...p.dir); U.push(...f.u); V.push(...f.v); S.push(...p.size);
+    C.push(...(p.spectral ? [p.strength, 0, 0, 1] : [col[0] * p.strength, col[1] * p.strength, col[2] * p.strength, 0]));
+  }
+  gl.uniform1i(u.uPN, P.length);
+  if (P.length) { gl.uniform3fv(u.uPD, D); gl.uniform3fv(u.uPU, U); gl.uniform3fv(u.uPV, V); gl.uniform2fv(u.uPS, S); gl.uniform4fv(u.uPC, C); }
+  gl.uniform3fv(u.uTint, hexLin(w.color).map(x => x * w.strength)); gl.uniform1f(u.uBase, w.base === 'studio' ? 1 : 0);
+  gl.uniform1f(u.uHdriOn, hdriTex && w.hdri ? 1 : 0);
+  if (hdriTex && w.hdri) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, hdriTex); gl.uniform1i(u.uHdri, 7); gl.uniform1f(u.uHdriRot, w.hdri.rot / 360); gl.uniform1f(u.uHdriStr, w.hdri.strength); gl.activeTexture(gl.TEXTURE0); }
+}
+const ENV_SIZE = 256, ENV_MIPS = 6;
+const SKY_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform int uFace; out vec4 o;
+${CUBE_DIR_GLSL}
+${WORLD_GLSL}
+void main() { o = vec4(worldAt(cubeDir(uFace, vP)), 1.0); }`;
+// GGX importance sampling of the sharp cube into one roughness mip (filtered importance sampling: each sample read from
+// the mip whose texel covers its share of the lobe, so 64 samples give no speckle)
+const PRE_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform int uFace, uS; uniform float uRough, uSize; uniform samplerCube uSrc; out vec4 o;
+${CUBE_DIR_GLSL}
+float radInv(uint b) { b = (b << 16u) | (b >> 16u); b = ((b & 0x55555555u) << 1u) | ((b & 0xAAAAAAAAu) >> 1u); b = ((b & 0x33333333u) << 2u) | ((b & 0xCCCCCCCCu) >> 2u); b = ((b & 0x0F0F0F0Fu) << 4u) | ((b & 0xF0F0F0F0u) >> 4u); b = ((b & 0x00FF00FFu) << 8u) | ((b & 0xFF00FF00u) >> 8u); return float(b) * 2.3283064365386963e-10; }
+void main() {
+  vec3 N = cubeDir(uFace, vP);
+  if (uRough < 0.001) { o = vec4(textureLod(uSrc, N, 0.0).rgb, 1.0); return; }
+  vec3 up = abs(N.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), T = normalize(cross(up, N)), B = cross(N, T);
+  float a = uRough * uRough, a2 = a * a, texel = 4.0 * 3.14159265 / (6.0 * uSize * uSize);
+  vec3 sum = vec3(0.0); float wsum = 0.0;
+  int S = uS;
+  for (int i = 0; i < 1024; i++) {
+    if (i >= S) break;
+    float u1 = float(i) / float(S), u2 = radInv(uint(i)), ph = 6.2831853 * u1, ct = sqrt((1.0 - u2) / (1.0 + (a2 - 1.0) * u2)), st = sqrt(1.0 - ct * ct);
+    vec3 H = T * (st * cos(ph)) + B * (st * sin(ph)) + N * ct, L = 2.0 * dot(N, H) * H - N;
+    float nl = dot(N, L);
+    if (nl <= 0.0) continue;
+    float nh = ct, d = (nh * nh * (a2 - 1.0) + 1.0), D = a2 / (3.14159265 * d * d), pdf = D / 4.0 + 1e-6;
+    float lod = clamp(0.5 * log2((1.0 / (float(S) * pdf)) / texel) + 1.5, 0.0, ${ENV_MIPS - 1}.0);
+    sum += textureLod(uSrc, L, lod).rgb * nl; wsum += nl;
+  }
+  o = vec4(sum / max(wsum, 1e-6), 1.0);
+}`;
+const DBG_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform samplerCube uEnv; uniform float uLod; out vec4 o;
+void main() {
+  float u = vP.x, v = 1.0 - vP.y, ph = (u - 0.5) * 6.2831853, th = (0.5 - v) * 3.14159265;
+  vec3 d = vec3(-cos(th) * cos(ph), cos(th) * sin(ph), sin(th));
+  o = vec4(textureLod(uEnv, d, uLod).rgb, 1.0);
+}`;
+const hdriSig = h => (h ? h.id + ':' + h.w + 'x' + h.h : '');
+// The world baked for lighting: { cube (RGBA16F, ENV_SIZE, ENV_MIPS mips by roughness: mip m = roughness m / (ENV_MIPS - 1)),
+// sh (27 numbers: the irradiance as 9 spherical harmonics per channel) }. Kept per world (and HDRI) until either changes.
+// hdri: null | { id, w, h, data (half floats, RGB) }
+function envFor(gl, world, hdri) {
+  const c = ctx(gl);
+  if (!c) return null;
+  const w = cleanWorld(world), key = JSON.stringify(w) + hdriSig(hdri);
+  const kept = c.envs.get(key);
+  if (kept) { c.envs.delete(key); c.envs.set(key, kept); return kept; }
+  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), prevVp = gl.getParameter(gl.VIEWPORT);
+  let hTex = null;
+  if (hdri && w.hdri) {
+    hTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, hTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB16F, hdri.w, hdri.h, 0, gl.RGB, gl.HALF_FLOAT, hdri.data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, ENV_MIPS, gl.RGBA16F, ENV_SIZE, ENV_SIZE);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; };
+  const sharp = mk(), cube = mk(), fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
+  const sky = program(gl, 'sky', FULL_VS, SKY_FS);
+  gl.useProgram(sky.p); worldUniforms(gl, sky.u, w, hTex);
+  gl.viewport(0, 0, ENV_SIZE, ENV_SIZE);
+  for (let f = 0; f < 6; f++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, sharp, 0); gl.uniform1i(sky.u.uFace, f); fullDraw(gl); }
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, sharp); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  const pre = program(gl, 'prefilter', FULL_VS, PRE_FS);
+  gl.useProgram(pre.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, sharp); gl.uniform1i(pre.u.uSrc, 0); gl.uniform1f(pre.u.uSize, ENV_SIZE);
+  for (let m = 0; m < ENV_MIPS; m++) {
+    const s = ENV_SIZE >> m; gl.viewport(0, 0, s, s); gl.uniform1f(pre.u.uRough, m / (ENV_MIPS - 1));
+    gl.uniform1i(pre.u.uS, [1, 64, 128, 256, 512, 1024][m]);      // (the rough mips are small and need more samples, never speckled)
+    for (let f = 0; f < 6; f++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, cube, m); gl.uniform1i(pre.u.uFace, f); fullDraw(gl); }
+  }
+  // irradiance: the 16 x 16 mip of the sharp cube read back and projected on 9 spherical harmonics (once per world)
+  const sh = new Float32Array(27), n = ENV_SIZE >> 4, px = new Float32Array(n * n * 4);
+  let wsum = 0;
+  for (let f = 0; f < 6; f++) {
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + f, sharp, 4);
+    gl.readPixels(0, 0, n, n, gl.RGBA, gl.FLOAT, px);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const s = (x + 0.5) / n * 2 - 1, t = (y + 0.5) / n * 2 - 1;
+      const d = [[1, -t, -s], [-1, -t, s], [s, 1, t], [s, -1, -t], [s, -t, 1], [-s, -t, -1]][f], l = Math.hypot(...d), [X, Y, Z] = d.map(v => v / l);
+      const wgt = 1 / (l * l * l); wsum += wgt;
+      const b = [0.282095, 0.488603 * Y, 0.488603 * Z, 0.488603 * X, 1.092548 * X * Y, 1.092548 * Y * Z, 0.315392 * (3 * Z * Z - 1), 1.092548 * X * Z, 0.546274 * (X * X - Y * Y)];
+      const i = (y * n + x) * 4;
+      for (let k = 0; k < 9; k++) for (let ch = 0; ch < 3; ch++) sh[k * 3 + ch] += px[i + ch] * b[k] * wgt;
+    }
+  }
+  for (let i = 0; i < 27; i++) sh[i] *= 4 * Math.PI / wsum;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb); gl.viewport(prevVp[0], prevVp[1], prevVp[2], prevVp[3]);
+  gl.deleteFramebuffer(fb); gl.deleteTexture(sharp); if (hTex) gl.deleteTexture(hTex);
+  const env = { cube, sh, mips: ENV_MIPS };
+  c.envs.set(key, env);
+  while (c.envs.size > 4) { const [k, e] = c.envs.entries().next().value; gl.deleteTexture(e.cube); c.envs.delete(k); }
+  return env;
+}
+// for tests: the baked world at a roughness mip as an equirect (w x h, Blender's layout: -X in the middle, Z up), RGBA floats
+function envDebug(gl, env, w, h, lod) {
+  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), prevVp = gl.getParameter(gl.VIEWPORT);
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  const d = program(gl, 'envdbg', FULL_VS, DBG_FS);
+  gl.useProgram(d.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, env.cube); gl.uniform1i(d.u.uEnv, 0); gl.uniform1f(d.u.uLod, lod);
+  gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); fullDraw(gl);
+  const out = new Float32Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, out);
+  const flip = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) flip.set(out.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);      // (rows from the top)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb); gl.viewport(prevVp[0], prevVp[1], prevVp[2], prevVp[3]); gl.deleteFramebuffer(fb); gl.deleteTexture(t);
+  return flip;
+}
+
+const TGRender = { WORLDS, PRESET_NAMES, LOOKS, cleanWorld, cleanPanel, panelFrame, spectrum, worldAt, agx, AGX, AGX_IN, AGX_OUT, AGX_LO, AGX_SPAN, brdfLut, cleanRender, hexLin, linHex,
+  available, envFor, envDebug, program, fullDraw, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
 if (typeof module !== 'undefined') module.exports = TGRender; else window.TGRender = TGRender;
 })();
