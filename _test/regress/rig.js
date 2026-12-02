@@ -5864,6 +5864,49 @@
         need(z === h(pixels(sc)), 'a film of 0 nm is not plain chrome');
         res.spread = Math.round(spread);
       }
+    } else if (scene === 'rendered-settle' || scene === 'rendered-export-huge') {
+      // settling: one sample per frame into a running average until render.samples; exports render them all at once
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      const q = TGCam3D.math.qLookAlong, ob = (id, type, pos, more = {}) => ({ id, type, pos, rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#cccccc', ...more });
+      const sc = { objects: [ob('L', 'cube', [-1, 0, 0], { scale: [0.6, 0.6, 0.6], color: '#34373f', metal: 1, rough: 0.2 }), ob('R', 'sphere', [1, 0.5, 0], { color: '#e6e6e6', rough: 0.5, smooth: true })],
+        camera: { target: [0, 0, 0], rot: q([0.2, 1, -0.3], [0, 0, 1]), dist: 7, ortho: false, lens: 50 }, background: null, look: 'rendered', world: TGRender.WORLDS.dark };
+      const W = 160, read = cv => { const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, W, W).data; };
+      if (scene === 'rendered-settle') {
+        const ns = [];
+        for (let i = 0; i < 18; i++) { TGGL3D.render(sc, sc.camera, W, W, { accKey: 'settle-test' }); ns.push(TGRender.settle().n); }
+        need(ns.slice(0, 16).every((n, i) => n === i + 1) && ns[16] === 16 && ns[17] === 16, 'samples went ' + ns.join(','));
+        need(TGRender.settle().done, 'not done after 16');
+        const screen = read(TGGL3D.render(sc, sc.camera, W, W, { accKey: 'settle-test' }));
+        const exp = read(TGGL3D.render(sc, sc.camera, W, W, { exportFull: true }));
+        let worst = 0; for (let i = 0; i < screen.length; i++) worst = Math.max(worst, Math.abs(screen[i] - exp[i]));
+        let at = -1, cnt = 0; for (let i = 0; i < screen.length; i++) if (Math.abs(screen[i] - exp[i]) > 2) { cnt++; if (at < 0) at = i; }
+        need(worst <= 2, 'the export differs from the settled screen by ' + worst + '/255 at ' + cnt + ' values, first ' + (at >> 2) % W + ',' + ((at >> 2) / W | 0) + ' ch ' + (at & 3) + ': ' + Array.from(screen.subarray(at & ~3, (at & ~3) + 4)) + ' vs ' + Array.from(exp.subarray(at & ~3, (at & ~3) + 4)));
+        const one = read(TGGL3D.render(sc, sc.camera, W, W, {}));
+        let moved = 0; for (let i = 0; i < one.length; i++) moved = Math.max(moved, Math.abs(one[i] - exp[i]));
+        need(moved > 2, 'one sample looks the same as sixteen');
+        // a frame on the design settles by itself, a frame at a time
+        const proj = { app: 'typegen', version: 1, name: 'settle', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'F1', bg: '#ffffff', layers: [
+          { id: 'F1', kind: 'frame3d', name: '3D', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 200, h: 150, scene: sc }] } };
+        await T.openProject(JSON.stringify(proj)); T.refresh();
+        let st = null;
+        for (let i = 0; i < 600 && !(st && st.done && String(st.key).startsWith('F1')); i++) { await wait(50); st = TGRender.settle(); }
+        need(st && st.done && String(st.key).startsWith('F1'), 'the frame on the design did not settle: ' + (st ? st.n + '/' + st.samples : 'nothing'));
+        res.ns = ns.join(','); res.worst = worst; res.moved = moved;
+      } else {
+        const proj = { app: 'typegen', version: 1, name: 'huge', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'F1', bg: '#ffffff', layers: [
+          { id: 'F1', kind: 'frame3d', name: '3D', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 20000, h: 12000, scene: sc }] } };
+        await T.openProject(JSON.stringify(proj)); await wait(50);
+        const l = T.font.design.layers[0];
+        let cv = null, err = null;
+        try { cv = f3dImage(l, 1, true); } catch (e) { err = e.message; }
+        need(!err, 'export threw: ' + err);
+        need(cv && Math.max(cv.width, cv.height) <= 4096, 'no picture or too big: ' + (cv && cv.width + 'x' + cv.height));
+        const g = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        let lit = 0; for (let i = 3; i < g.length; i += 4 * 97) if (g[i]) lit++;
+        need(lit > 10, 'the export is blank');
+        res.size = cv.width + 'x' + cv.height;
+      }
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth

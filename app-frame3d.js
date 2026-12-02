@@ -164,6 +164,31 @@ function f3dMeshSig(m) {
 const f3dSceneKey = sc => JSON.stringify(sc, (k, v) => (k === 'mesh' && v && v.pos ? f3dMeshSig(v) : v));
 function f3dStateKey(l) { return F3D && F3D.id === l.id ? 'e' + [...F3D.sel].join(',') + '|' + F3D.active + '|' + f3dEditKey() : ''; }
 // the scene drawn at k device pixels per unit, as a canvas the size of the box; null when WebGL is missing
+/* ----- settling (the Rendered look) ----- */
+// A Rendered frame adds one sample per paint until its render.samples (render3d.js keeps the running average under the
+// picture's key); while its key keeps changing (a turn, a drag) it draws one plain sample. A picture still settling asks
+// for another paint: the next animation frame, or 160 ms after the last change while it moves.
+const F3D_MOVED = new Map();
+function f3dMoving(id, key) {
+  const m = F3D_MOVED.get(id), now = performance.now();
+  if (m && m.key === key) return false;
+  F3D_MOVED.set(id, { key, t: now });
+  if (F3D_MOVED.size > 64) F3D_MOVED.delete(F3D_MOVED.keys().next().value);
+  return !!m && now - m.t < 150;
+}
+let f3dSettleAsked = 0;
+function f3dSettleSoon(moving, paint = draw) {
+  if (f3dSettleAsked) return;
+  const go = () => { f3dSettleAsked = 0; paint(); };
+  f3dSettleAsked = moving ? setTimeout(go, 160) : requestAnimationFrame(go);
+}
+// the render options for settling: { accKey, moving } on screen, { exportFull } for an export, nothing off Rendered
+function f3dSettleOpts(l, id, key, forExport) {
+  if (l.scene.look !== 'rendered') return {};
+  if (forExport) return { exportFull: true };
+  return { accKey: id + '|' + key, moving: f3dMoving(id, key) };
+}
+const f3dSettled = (l, forExport) => forExport || l.scene.look !== 'rendered' || !TGRender.settle() || TGRender.settle().done;
 function f3dImage(l, k, forExport) {
   let pw = l.w * k, ph = l.h * k;
   const cap = 4096 / Math.max(pw, ph, 1);
@@ -172,14 +197,17 @@ function f3dImage(l, k, forExport) {
   const editing = !forExport && F3D && F3D.id === l.id;
   const key = [pw, ph, f3dSceneKey(l.scene), editing ? f3dStateKey(l) : ''].join('|');
   const id = l.id + ':' + pw + 'x' + ph, e = f3dCache.get(id);
-  if (e && e.key === key) return e.cv;
-  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: F3D_BACKDROP, ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) });
+  if (e && e.key === key && e.done) return e.cv;
+  const so = f3dSettleOpts(l, id, key, forExport);
+  const gcv = TGGL3D.render(l.scene, editing ? f3dViewState(l) : (f3dPlug('camera', l) || l.scene.camera), pw, ph, { ...(editing ? { selected: F3D.sel, active: F3D.active, editing: true, scale: dpr, backdrop: F3D_BACKDROP, ...f3dEditOpts() } : { scale: k / Math.max(view.z, 1e-6) }), ...so });
+  const done = f3dSettled(l, forExport);
   if (!gcv) return null;
   const cv2 = e && e.cv && e.cv.width === pw && e.cv.height === ph ? e.cv : document.createElement('canvas');
   cv2.width = pw; cv2.height = ph;
   const g = cv2.getContext('2d');
   g.clearRect(0, 0, pw, ph); g.drawImage(gcv, 0, 0);
-  f3dCache.delete(id); f3dCache.set(id, { key, cv: cv2 });
+  f3dCache.delete(id); f3dCache.set(id, { key, cv: cv2, done });
+  if (!done) f3dSettleSoon(so.moving);
   if (f3dCache.size > 64) f3dCache.delete(f3dCache.keys().next().value);
   return cv2;
 }
@@ -366,7 +394,9 @@ function f3dFullDraw(l) {
   const key = [pw, ph, f3dSceneKey(l.scene), f3dStateKey(l), JSON.stringify(cam), [s.x, s.y, s.w, s.h].map(v => Math.round(v)).join(',')].join('|');
   if (key === F3D.vpKey) return;
   F3D.vpKey = key;
-  const gcv = TGGL3D.render(l.scene, cam, pw, ph, opts);
+  const so = f3dSettleOpts(l, 'vp:' + l.id, key, false);
+  const gcv = TGGL3D.render(l.scene, cam, pw, ph, { ...opts, ...so });
+  if (!f3dSettled(l, false)) { F3D.vpKey = ''; f3dSettleSoon(so.moving, () => { const fl = f3dLayer(); if (F3D && fl) f3dFullDraw(fl); }); }
   if (vp.width !== pw || vp.height !== ph) { vp.width = pw; vp.height = ph; }
   const g = vp.getContext('2d'), k = pw / W, rx = s.x * k, ry = s.y * k, rw = s.w * k, rh = s.h * k;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph);

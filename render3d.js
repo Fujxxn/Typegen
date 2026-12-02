@@ -685,11 +685,13 @@ function viewUniforms(gl, pr, cam) {
 // frame, or null), hdri, moving } plus gl3d's own.
 // Draws the scene's Rendered picture onto the bound framebuffer, blended over what is there, with its depth. Returns the ids
 // given to objects (Map id -> uint).
-function frame(kit, scene, cam, w, h, opts = {}) {
+// One sample of the picture: passes 1 to 6 into T.comb / T.dof (HDR). cam may be jittered; history: the running average
+// so far (Screen-Trace reflects it, so bounces build up), or null.
+function passes(kit, scene, cam, w, h, opts, sample, history) {
   const gl = kit.gl, c = tables(gl), T = targets(gl, w, h);
   const world = cleanWorld(scene.world || WORLDS.studio), rs = cleanRender(scene.render), env = envFor(gl, world, opts.hdri || null);
-  const light = scene.light || {}, power = light.strength ?? 1, sample = opts.sample || 0;
-  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), px = [1 / w, 1 / h];
+  const light = scene.light || {}, power = light.strength ?? 1;
+  const px = [1 / w, 1 / h];
   const VP = new Float32Array(cam.viewProj), V = new Float32Array(cam.view);
   const SH = []; for (let i = 0; i < 9; i++) SH.push(env.sh[i * 3], env.sh[i * 3 + 1], env.sh[i * 3 + 2]);
   gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE);
@@ -698,6 +700,7 @@ function frame(kit, scene, cam, w, h, opts = {}) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.gfb);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
   gl.viewport(0, 0, w, h);
+  gl.depthMask(true); gl.colorMask(true, true, true, true);      // (clears obey the write masks: a mask left off kept the last sample's depth)
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 1, 1]); gl.clearBufferfv(gl.COLOR, 2, [0, 0, 0, 0]); gl.clearBufferuiv(gl.COLOR, 3, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
   gl.useProgram(gp.p);
@@ -765,9 +768,9 @@ function frame(kit, scene, cam, w, h, opts = {}) {
   const tp = screenProg(gl, 'trace', TRACE_FS);
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.tfb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.useProgram(tp.p);
   viewUniforms(gl, tp, cam);
-  tx(gl, tp, 'uDepth', 1, T.depth); tx(gl, tp, 'uNrm', 2, T.nrm); tx(gl, tp, 'uLit', 3, T.lit); tx(gl, tp, 'uSpec', 4, T.spec); tx(gl, tp, 'uW', 5, T.wgt); tx(gl, tp, 'uSrc', 6, opts.history || T.lit);
+  tx(gl, tp, 'uDepth', 1, T.depth); tx(gl, tp, 'uNrm', 2, T.nrm); tx(gl, tp, 'uLit', 3, T.lit); tx(gl, tp, 'uSpec', 4, T.spec); tx(gl, tp, 'uW', 5, T.wgt); tx(gl, tp, 'uSrc', 6, history || T.lit);
   gl.uniform1f(tp.u.uOn, rs.rt.on ? 1 : 0); gl.uniform1f(tp.u.uMaxRough, rs.rt.maxRough); gl.uniform1f(tp.u.uThick, rs.rt.thickness); gl.uniform1f(tp.u.uSample, sample);
-  gl.uniform1f(tp.u.uHasSrc, opts.history ? 1 : 0); gl.uniform2fv(tp.u.uPx, px);
+  gl.uniform1f(tp.u.uHasSrc, history ? 1 : 0); gl.uniform2fv(tp.u.uPx, px);
   fullDraw(gl);
   // 5. see-through objects, farthest first
   if (see.length) {
@@ -797,6 +800,80 @@ function frame(kit, scene, cam, w, h, opts = {}) {
     gl.uniform1f(dp.u.uSample, sample); gl.uniform2fv(dp.u.uPx, px);
     fullDraw(gl); final = T.dof;
   }
+  return { final, ids };
+}
+// the running average of one picture's samples: two HDR textures in turn, avg += (new - avg) / n
+const ACC_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform sampler2D uOld, uNew; uniform float uK; out vec4 o;
+void main() { o = mix(texture(uOld, vP), texture(uNew, vP), uK); }`;
+function accEntry(gl, key, w, h) {
+  const c = ctx(gl); c.acc = c.acc || new Map();
+  let e = c.acc.get(key);
+  if (e && (e.w !== w || e.h !== h)) { accDrop(gl, key); e = null; }
+  if (e) { c.acc.delete(key); c.acc.set(key, e); return e; }
+  const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; };
+  e = { w, h, n: 0, a: mk(), b: mk(), ids: null };
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  c.acc.set(key, e);
+  while (c.acc.size > 6) accDrop(gl, c.acc.keys().next().value);
+  return e;
+}
+function accDrop(gl, key) {
+  const c = ctx(gl), e = c && c.acc && c.acc.get(key);
+  if (!e) return;
+  for (const x of [e.a, e.b]) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); }
+  c.acc.delete(key);
+}
+function accAdd(gl, e, tex) {
+  e.n++;
+  const p = program(gl, 'acc', FULL_VS, ACC_FS);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, e.b.f); gl.viewport(0, 0, e.w, e.h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(p.p); tx(gl, p, 'uOld', 1, e.a.t); tx(gl, p, 'uNew', 2, tex); gl.uniform1f(p.u.uK, 1 / e.n);
+  fullDraw(gl);
+  const s = e.a; e.a = e.b; e.b = s;      // (a: the average now)
+}
+// the camera moved by a part of a pixel (Halton 2, 3), for sample i > 0: edges smooth out as samples add up
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+function jittered(cam, i, w, h) {
+  if (!i) return cam;
+  const jx = (halton(i + 1, 2) - 0.5) * 2 / w, jy = (halton(i + 1, 3) - 0.5) * 2 / h, p = Float64Array.from(cam.proj);
+  if (cam.ortho) { p[12] += jx; p[13] += jy; } else { p[8] -= jx; p[9] -= jy; }
+  const v = cam.view, vp = new Float64Array(16);
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { let s = 0; for (let k = 0; k < 4; k++) s += p[k * 4 + b] * v[a * 4 + k]; vp[a * 4 + b] = s; }
+  return { ...cam, proj: p, viewProj: vp };
+}
+// What settling has reached for the last frame drawn: { key, n, samples, done }
+let lastSettle = null;
+// Draws the scene's Rendered picture onto the bound framebuffer, blended over what is there, with its depth.
+// opts.accKey: a name for this picture (it changes whenever what it shows changes): each call adds one sample to its
+// running average until render.samples, so a still picture settles over successive frames; opts.moving: one plain sample,
+// nothing kept; opts.exportFull: every sample at once (exports); none of them: one plain sample. Returns the object ids.
+function frame(kit, scene, cam, w, h, opts = {}) {
+  const gl = kit.gl, c = tables(gl), rs = cleanRender(scene.render), N = rs.samples;
+  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  let final, ids;
+  if (opts.exportFull) {
+    const e = accEntry(gl, ' export', w, h); e.n = 0;
+    for (let i = 0; i < N; i++) { const r = passes(kit, scene, jittered(cam, i, w, h), w, h, opts, i, i ? e.a.t : null); accAdd(gl, e, r.final); ids = r.ids; }
+    final = e.a.t; lastSettle = { key: null, n: N, samples: N, done: true };
+  } else if (opts.accKey != null && !opts.moving) {
+    const e = accEntry(gl, opts.accKey, w, h);
+    if (e.n < N) { const r = passes(kit, scene, jittered(cam, e.n, w, h), w, h, opts, e.n, e.n ? e.a.t : null); accAdd(gl, e, r.final); e.ids = r.ids; }
+    else passes(kit, scene, cam, w, h, opts, 0, e.a.t);      // (settled: the depth for the overlays is made again, the colour kept)
+    final = e.a.t; ids = e.ids; lastSettle = { key: opts.accKey, n: e.n, samples: N, done: e.n >= N };
+  } else {
+    const r = passes(kit, scene, cam, w, h, opts, 0, null);
+    final = r.final; ids = r.ids; lastSettle = { key: null, n: 1, samples: N, done: N <= 1 && !opts.moving };
+  }
+  present(kit, scene, cam, w, h, final, rs, prevFb);
+  return ids;
+}
+// bloom (from the HDR picture) and AgX onto the framebuffer that was bound, with the G-buffer's depth
+function present(kit, scene, cam, w, h, final, rs, prevFb) {
+  const gl = kit.gl, c = tables(gl), T = targets(gl, w, h), px = [1 / w, 1 / h];
   // 7. bloom: the bright part halved down the chain, then added back up
   if (rs.bloom.on) {
     const bp = screenProg(gl, 'bright', BRIGHT_FS), dn = screenProg(gl, 'down', DOWN_FS), up = screenProg(gl, 'up', UP_FS), B = T.bloom;
@@ -825,10 +902,9 @@ function frame(kit, scene, cam, w, h, opts = {}) {
   for (let i = 1; i <= 8; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
   gl.activeTexture(gl.TEXTURE0);
   T.final = final;
-  return ids;
 }
 
 const TGRender = { WORLDS, PRESET_NAMES, LOOKS, cleanWorld, cleanPanel, panelFrame, spectrum, worldAt, agx, AGX, AGX_IN, AGX_OUT, AGX_LO, AGX_SPAN, brdfLut, cleanRender, hexLin, linHex,
-  available, envFor, envDebug, program, fullDraw, frame, inv4, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
+  available, envFor, envDebug, program, fullDraw, frame, inv4, settle: () => lastSettle, accDrop, halton, FULL_VS, CUBE_DIR_GLSL, WORLD_GLSL, worldUniforms, ENV_MIPS, ctx };
 if (typeof module !== 'undefined') module.exports = TGRender; else window.TGRender = TGRender;
 })();
