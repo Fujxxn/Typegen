@@ -5806,6 +5806,64 @@
         need(sc2.look === 'material' && !('world' in sc2) && !('render' in sc2), 'an old frame gained ' + JSON.stringify(Object.keys(sc2)));
         res.ok = true;
       }
+    } else if (scene === 'rendered-reflect' || scene === 'rendered-glow' || scene === 'rendered-film') {
+      // EEVEE's finishing passes in the Rendered look: reflections of other objects (Screen-Trace), bloom, thin film
+      const need = (ok, msg) => { if (!ok) throw new Error(scene + ': ' + msg); };
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      const W = 256, q = TGCam3D.math.qLookAlong, cam = (look, target, dist) => ({ target, rot: q(look, [0, 0, 1]), dist, ortho: false, lens: 50 });
+      const ob = (id, type, pos, more = {}) => ({ id, type, pos, rot: [0, 0, 0, 1], scale: [1, 1, 1], color: '#cccccc', ...more });
+      const zrot = deg => [0, 0, Math.sin(deg * Math.PI / 360), Math.cos(deg * Math.PI / 360)];
+      const pixels = sc => { const cv = TGGL3D.render(sc, sc.camera, W, W, {}), c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, W, W).data; };
+      const px = (P, x, y) => Array.from(P.subarray((y * W + x) * 4, (y * W + x) * 4 + 4));
+      const dump = (P, mark) => { if (!location.search.includes('png=1') || document.getElementById('dbgpng')) return; const Q = new Uint8ClampedArray(P); if (mark) for (let k = -3; k <= 3; k++) { for (const [x, y] of [[mark[0] + k, mark[1]], [mark[0], mark[1] + k]]) Q.set([0, 255, 0, 255], (y * W + x) * 4); } const c = document.createElement('canvas'); c.width = c.height = W; c.getContext('2d').putImageData(new ImageData(Q, W, W), 0, 0); const im = document.createElement('img'); im.id = 'dbgpng'; im.src = c.toDataURL(); document.body.append(im); };
+      const mean = (P, cx, cy, r = 2) => { const m = [0, 0, 0]; let n = 0; for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { const p = px(P, x, y); for (let k = 0; k < 3; k++) m[k] += p[k]; n++; } return m.map(v => v / n); };
+      const scr = (sc, p) => { const c = TGCam3D.create({ ...sc.camera, w: W, h: W, set: {} }), s = TGCam3D.toScreen(c, p); return [Math.round(s[0]), Math.round(s[1])]; };
+      if (scene === 'rendered-reflect') {
+        const sc = { objects: [ob('L', 'cube', [-1.3, 0, 0], { rot: zrot(-35), scale: [0.6, 0.6, 0.6], color: '#34373f', metal: 1, rough: 0.05 }),
+          ob('R', 'cube', [1.6, 0.9, 0], { scale: [0.7, 0.7, 0.7], color: '#e6e6e6', metal: 0, rough: 0.5 })],
+          camera: cam([0.15, 1, -0.3], [0, 0.3, 0], 7), background: null, look: 'rendered', world: TGRender.WORLDS.dark };
+        const M = TGGL3D.modelMatrix(sc.objects[0]), f = [M[0] * 1 + M[12], M[1] * 1 + M[13], M[2] * 1 + M[14]];      // (the middle of the left cube's +X face)
+        const [fx, fy] = scr(sc, f);
+        const PA = pixels(sc); dump(PA, [fx, fy]); const a = mean(PA, fx, fy); sc.objects[1].hidden = true; const b = mean(pixels(sc), fx, fy); sc.objects[1].hidden = false;
+        const d1 = Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+        need(d1 > 8, 'the left cube does not reflect the right one: ' + a.map(Math.round) + ' vs hidden ' + b.map(Math.round) + ' at ' + fx + ',' + fy);
+        sc.render = { rt: { on: false } };
+        const c = mean(pixels(sc), fx, fy); sc.objects[1].hidden = true; const d = mean(pixels(sc), fx, fy);
+        const d2 = Math.max(...c.map((v, k) => Math.abs(v - d[k])));
+        need(d2 <= 2, 'with ray tracing off the reflection is still there: ' + d2.toFixed(1));
+        res.d1 = +d1.toFixed(1); res.d2 = +d2.toFixed(1);
+      } else if (scene === 'rendered-glow') {
+        const sc = { objects: [ob('C', 'cube', [0, 0, 0], { scale: [0.6, 0.6, 0.6], color: '#000000', emissive: '#ff2010', emitStrength: 12 })],
+          camera: cam([0, 1, 0], [0, 0, 0], 8), background: null, look: 'rendered', world: TGRender.WORLDS.dark };
+        let P = pixels(sc), right = 0; const cy = W / 2;
+        for (let x = W / 2; x < W; x++) if (px(P, x, cy)[3] > 250) right = x;
+        need(right > W / 2, 'no cube');
+        const out = px(P, right + 5, cy);
+        need(out[3] > 10 && out[0] > out[2], 'no red glow 5 px past the edge: ' + out);
+        sc.render = { bloom: { on: false } }; P = pixels(sc);
+        const off = px(P, right + 5, cy);
+        need(off[3] === 0, 'with bloom off there is still glow: ' + off);
+        res.glow = out;
+      } else {
+        const chrome = { color: '#34373f', metal: 1, rough: 0.06, smooth: true };
+        const sc = { objects: [ob('S', 'sphere', [0, 0, 0], { ...chrome, film: { nm: 500, ior: 1.45 } })], camera: cam([0, 1, -0.2], [0, 0, 0], 5), background: null, look: 'rendered', world: TGRender.WORLDS.studio };
+        const P = pixels(sc), [cx, cy] = scr(sc, [0, 0, 0]), [, ty] = scr(sc, [0, 0, 1]), rad = Math.abs(ty - cy);
+        const hues = [];
+        // (thin film's colour turns with the viewing angle: sample from the middle out to the rim, round the sphere)
+        for (let a = 0; a < 360; a += 30) for (let f = 0.1; f < 0.96; f += 0.05) {
+          const x = Math.round(cx + Math.cos(a * Math.PI / 180) * rad * f), y = Math.round(cy + Math.sin(a * Math.PI / 180) * rad * f), p = px(P, x, y);
+          const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
+          if (mx > 40 && (mx - mn) / mx > 0.2) { const h = mx === p[0] ? (p[1] - p[2]) / (mx - mn) : mx === p[1] ? 2 + (p[2] - p[0]) / (mx - mn) : 4 + (p[0] - p[1]) / (mx - mn); hues.push((h * 60 + 360) % 360); }
+        }
+        hues.sort((a, b) => a - b);
+        let gap = 0; for (let i = 0; i < hues.length; i++) gap = Math.max(gap, ((hues[(i + 1) % hues.length] - hues[i]) + 360) % 360 || 0);
+        const spread = hues.length > 1 ? 360 - gap : 0;
+        need(spread > 60, 'thin film gives no colours across the sphere: spread ' + spread.toFixed(0) + ' from ' + hues.length + ' coloured points');
+        const h = d => { let x = 2166136261; for (let i = 0; i < d.length; i++) x = Math.imul(x ^ d[i], 16777619); return x >>> 0; };
+        sc.objects[0].film = { nm: 0, ior: 1.45 }; const z = h(pixels(sc)); delete sc.objects[0].film;
+        need(z === h(pixels(sc)), 'a film of 0 nm is not plain chrome');
+        res.spread = Math.round(spread);
+      }
     } else if (scene === 'rendered-world') {
       // the Rendered look's world on the graphics card (render3d.js envFor): the Dark studio baked to a cube and its
       // roughness mips; read back as an equirect: black below, the blue strip blue, the roughest mip smooth

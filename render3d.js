@@ -370,16 +370,23 @@ function envDebug(gl, env, w, h, lod) {
 }
 
 /* ---------------- the frame ---------------- */
-// EEVEE's deferred frame: every solid object drawn once into the G-buffer (base colour + metal, view normal + roughness,
-// emission + cover, object id, depth), then one lighting pass (the world by split-sum from its pre-filtered cube and
-// spherical harmonics, the sun with gl3d's soft shadow) into an HDR buffer, then AgX onto the canvas with the depth, so
-// gl3d's lines, outlines and floor go on top as in its other looks. The world's panels are at infinity, so the pre-filtered
-// cube already holds their exact GGX highlight (no area-light tables needed).
+// EEVEE's deferred frame, pass by pass:
+//   1. G-buffer: every solid object once (base colour + metal, view normal + roughness, emission, id + film + dispersion, depth)
+//   2. AO: a horizon scan of the depth (EEVEE's horizon scan / GTAO), also its specular occlusion
+//   3. light: the world by split-sum (its pre-filtered cube, spherical harmonics), the sun with gl3d's soft shadow, thin film;
+//      the world's reflection kept apart (its own target) with its weight, for the next pass
+//   4. ray tracing (EEVEE's Screen-Trace): each smooth enough pixel's reflection marched through the depth; where it hits,
+//      the lit colour there (this frame's, or the last frame's when one is given: bounces build up) replaces the world's;
+//      rougher than Max roughness keeps the world (Fast GI's part is the AO above)
+//   5. see-through objects, forward, farthest first, lit by the same world (dispersion: the world's colours split)
+//   6. depth of field (when on), 7. bloom (EEVEE legacy's: threshold, knee, a chain of halves), 8. AgX onto the canvas with
+//   the depth, so gl3d's lines, outlines and floor go on top as in its other looks.
+// The world's panels are at infinity, so the pre-filtered cube already holds their exact GGX highlight (no area-light tables).
 const GBUF_FS = `#version 300 es
 precision highp float;
 in vec3 vN; in vec3 vW; in vec2 vUV;
-uniform sampler2D uTex, uNrmT, uRghT, uMtlT, uEmiT; uniform float uTexOn; uniform vec4 uColor, uMapOn, uRghCh, uMtlCh; uniform vec2 uMat; uniform vec3 uEmi; uniform mat4 uView; uniform uint uId;
-layout(location = 0) out vec4 oBase; layout(location = 1) out vec4 oNrm; layout(location = 2) out vec4 oEmi; layout(location = 3) out uint oId;
+uniform sampler2D uTex, uNrmT, uRghT, uMtlT, uEmiT; uniform float uTexOn; uniform vec4 uColor, uMapOn, uRghCh, uMtlCh; uniform vec2 uMat; uniform vec3 uEmi; uniform mat4 uView; uniform uvec4 uId;
+layout(location = 0) out vec4 oBase; layout(location = 1) out vec4 oNrm; layout(location = 2) out vec4 oEmi; layout(location = 3) out uvec4 oId;
 vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 void main() {
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -399,13 +406,57 @@ void main() {
   oEmi = vec4(uEmi * (uMapOn.w > 0.5 ? lin(texture(uEmiT, vUV).rgb) : vec3(1.0)), 1.0);
   oId = uId;
 }`;
+// shared by the screen passes: view position from depth, the BRDF's pieces, thin film
+const VIEW_GLSL = `uniform mat4 uProj, uInvProj, uInvView; uniform float uOrtho;
+vec3 viewPos(vec2 uv, float z) { vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+vec3 toUv(vec3 p) { vec4 c = uProj * vec4(p, 1.0); return vec3(c.xy / c.w * 0.5 + 0.5, (c.z / c.w) * 0.5 + 0.5); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
+const FILM_GLSL = `// thin film (Blender's Principled Thin Film): a film nm thick, of index ior, over the surface; Airy's sum for three wavelengths
+vec3 filmF(float nv, vec3 f0, float nm, float ior) {
+  float c1 = clamp(nv, 0.0, 1.0), s2 = (1.0 - c1 * c1) / (ior * ior), c2 = sqrt(max(1.0 - s2, 0.0));
+  float rs = (c1 - ior * c2) / (c1 + ior * c2), rp = (ior * c1 - c2) / (ior * c1 + c2), R12 = 0.5 * (rs * rs + rp * rp), r12 = sqrt(R12);
+  vec3 R23 = f0 + (1.0 - f0) * pow(1.0 - c2, 5.0), r23 = sqrt(R23);
+  vec3 lam = vec3(650.0, 532.0, 450.0), d = 12.5663706 * ior * nm * c2 / lam + 3.14159265;
+  vec3 k = 2.0 * r12 * r23 * cos(d);
+  return clamp((R12 + R23 + k) / (1.0 + R12 * R23 + k), 0.0, 1.0);
+}`;
+const AO_FS = `#version 300 es
+precision highp float; in vec2 vP;
+uniform sampler2D uDepth, uNrm; uniform float uDist, uSample; uniform vec2 uPx;
+out vec4 o;
+${'${VIEW}'}
+void main() {
+  float z = texture(uDepth, vP).r;
+  if (z >= 1.0) { o = vec4(1.0); return; }
+  vec3 P = viewPos(vP, z), N = normalize(texture(uNrm, vP).xyz);
+  float r = uDist, occ = 0.0, rot = hash(vP * 913.1 + uSample) * 6.2831853;
+  vec3 e = toUv(P + vec3(r, 0.0, 0.0)); float rpx = max(abs(e.x - vP.x) / uPx.x, 2.0);
+  const int D = 6, S = 6;
+  for (int d = 0; d < D; d++) {
+    float a = rot + float(d) * 3.14159265 / float(D); vec2 dir = vec2(cos(a), sin(a));
+    for (int sd = -1; sd <= 1; sd += 2) {
+      float best = 0.0;
+      for (int s = 1; s <= S; s++) {
+        vec2 uv = vP + dir * float(sd) * uPx * rpx * float(s) / float(S);
+        float zz = texture(uDepth, uv).r; if (zz >= 1.0) continue;
+        vec3 v = viewPos(uv, zz) - P; float l = length(v);
+        if (l > r || l < 1e-4) continue;
+        best = max(best, dot(v / l, N) * (1.0 - l / r));
+      }
+      occ += best;
+    }
+  }
+  o = vec4(vec3(1.0 - clamp(occ / float(D * 2) * 1.6, 0.0, 1.0)), 1.0);
+}`;
 const LIGHT_FS = `#version 300 es
 precision highp float; precision highp usampler2D;
 in vec2 vP;
-uniform sampler2D uBase, uNrm, uEmi, uDepth, uBrdf; uniform samplerCube uEnv; uniform vec3 uSH[9];
-uniform mat4 uInvProj, uInvView; uniform float uOrtho, uMips, uPower, uSunOn, uWorldOn; uniform vec3 uSunW, uSunCol;
-out vec4 o;
+uniform sampler2D uBase, uNrm, uEmi, uDepth, uBrdf, uAo; uniform usampler2D uIdT; uniform samplerCube uEnv; uniform vec3 uSH[9];
+uniform float uMips, uPower, uSunOn, uAoOn; uniform vec3 uSunW, uSunCol;
+layout(location = 0) out vec4 oLit; layout(location = 1) out vec4 oSpec; layout(location = 2) out vec4 oW;
 ${'${SHADOW_GLSL}'}
+${'${VIEW}'}
+${FILM_GLSL}
 vec3 shIrr(vec3 n) {      // irradiance / pi from the spherical harmonics (Ramamoorthi and Hanrahan)
   vec3 c = uSH[0] * 0.886227 + uSH[1] * (1.023328 * n.y) + uSH[2] * (1.023328 * n.z) + uSH[3] * (1.023328 * n.x)
     + uSH[4] * (0.858086 * n.x * n.y) + uSH[5] * (0.858086 * n.y * n.z) + uSH[6] * (0.247708 * (3.0 * n.z * n.z - 1.0))
@@ -414,44 +465,157 @@ vec3 shIrr(vec3 n) {      // irradiance / pi from the spherical harmonics (Ramam
 }
 void main() {
   float z = texture(uDepth, vP).r;
-  if (z >= 1.0) { o = vec4(0.0); return; }
+  if (z >= 1.0) { oLit = vec4(0.0); oSpec = vec4(0.0); oW = vec4(0.0); return; }
   vec4 b = texture(uBase, vP), nr = texture(uNrm, vP), em = texture(uEmi, vP);
-  vec4 vp = uInvProj * vec4(vP * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); vp /= vp.w;
-  vec3 wp = (uInvView * vp).xyz, N = normalize(nr.xyz), V = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vp.xyz);
+  uvec4 id = texelFetch(uIdT, ivec2(gl_FragCoord.xy), 0);
+  vec3 vp = viewPos(vP, z), wp = (uInvView * vec4(vp, 1.0)).xyz, N = normalize(nr.xyz), V = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-vp);
   mat3 toW = mat3(uInvView);
   vec3 Nw = normalize(toW * N), Rw = normalize(toW * reflect(-V, N));
-  float rough = nr.w, metal = b.w, nv = clamp(dot(N, V), 1e-3, 1.0);
+  float rough = nr.w, metal = b.w, nv = clamp(dot(N, V), 1e-3, 1.0), ao = uAoOn > 0.5 ? texture(uAo, vP).r : 1.0;
   vec3 base = b.rgb, f0 = mix(vec3(0.04), base, metal);
   vec2 ab = texture(uBrdf, vec2(nv, rough)).rg;
-  float occ = smoothstep(-0.6, 0.15, dot(Rw, Nw) + 0.2);      // (a reflection pointing into the surface sees less of the world)
-  vec3 spec = uWorldOn * textureLod(uEnv, Rw, rough * (uMips - 1.0)).rgb * (f0 * ab.x + ab.y) * occ * uPower;
-  vec3 dif = uWorldOn * base * (1.0 - metal) * (1.0 - f0 * ab.x - ab.y) * shIrr(Nw) * uPower;
+  vec3 Fe = f0 * ab.x + ab.y;
+  if (id.y > 0u) Fe = filmF(nv, f0, float(id.y), float(id.z) / 1000.0) * (ab.x + ab.y);
+  float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);      // (specular occlusion from the AO, Lagarde's)
+  float occ = smoothstep(-0.6, 0.15, dot(Rw, Nw) + 0.2) * so;
+  vec3 W = Fe * occ * uPower, spec = textureLod(uEnv, Rw, rough * (uMips - 1.0)).rgb * W;
+  vec3 dif = base * (1.0 - metal) * (1.0 - Fe) * shIrr(Nw) * uPower * ao;
   if (uSunOn > 0.5) {
-    vec3 L = normalize(uSunW), H = normalize(L + toW * V); float nl = max(dot(Nw, L), 0.0), nh = max(dot(Nw, H), 0.0), vh = max(dot(toW * V, H), 0.0);
+    vec3 L = normalize(uSunW), Vw = toW * V, H = normalize(L + Vw); float nl = max(dot(Nw, L), 0.0), nh = max(dot(Nw, H), 0.0), vh = max(dot(Vw, H), 0.0);
     float a = rough * rough, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159265 * d * d), k = a / 2.0;
     float G = (nl / (nl * (1.0 - k) + k)) * (nv / (nv * (1.0 - k) + k)), sh = sunShadow(wp, 0.002);
-    vec3 F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0), rad = uSunCol * uPower * 3.0 * sh;
-    spec += rad * D * G * F / max(4.0 * nv, 1e-3);
+    vec3 F = id.y > 0u ? filmF(vh, f0, float(id.y), float(id.z) / 1000.0) : f0 + (1.0 - f0) * pow(1.0 - vh, 5.0), rad = uSunCol * uPower * 3.0 * sh;
     dif += rad * base * (1.0 - metal) * (1.0 - F) * nl / 3.14159265;
+    oLit = vec4(dif + rad * D * G * F / max(4.0 * nv, 1e-3) + em.rgb, 1.0);
+  } else oLit = vec4(dif + em.rgb, 1.0);
+  oSpec = vec4(spec, 1.0); oW = vec4(W, rough);
+}`;
+const TRACE_FS = `#version 300 es
+precision highp float; in vec2 vP;
+uniform sampler2D uDepth, uNrm, uLit, uSpec, uW, uSrc; uniform float uOn, uMaxRough, uThick, uSample, uHasSrc; uniform vec2 uPx;
+out vec4 o;
+${'${VIEW}'}
+void main() {
+  vec4 lit = texture(uLit, vP), spec = texture(uSpec, vP), w = texture(uW, vP);
+  float z = texture(uDepth, vP).r;
+  if (z >= 1.0) { o = vec4(0.0); return; }
+  if (uOn < 0.5 || w.a > uMaxRough) { o = vec4(lit.rgb + spec.rgb, 1.0); return; }
+  vec3 P = viewPos(vP, z), N = normalize(texture(uNrm, vP).xyz), V = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(-P);
+  // a reflected ray, bent by roughness (GGX, a sample per accumulated frame)
+  float a = w.a * w.a, u1 = hash(vP * 517.3 + uSample), u2 = hash(vP.yx * 271.9 + uSample * 1.37);
+  float ct = sqrt((1.0 - u2) / (1.0 + (a * a - 1.0) * u2)), st = sqrt(1.0 - ct * ct), ph = 6.2831853 * u1;
+  vec3 up = abs(N.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), T = normalize(cross(up, N)), B = cross(N, T);
+  vec3 H = normalize(T * st * cos(ph) + B * st * sin(ph) + N * ct), R = reflect(-V, H);
+  if (dot(R, N) <= 0.0) R = reflect(-V, N);
+  // march in view space, each step a bit longer, then halve back onto the surface it went behind
+  vec3 p = P + N * 0.002 * max(1.0, -P.z); float t = 0.02 * max(1.0, -P.z), j = hash(vP * 91.7 + uSample * 3.1);
+  vec2 hitUv = vec2(-1.0);
+  for (int i = 0; i < 48; i++) {
+    vec3 q = p + R * t * (1.0 + 0.5 * j);
+    vec3 c = toUv(q);
+    if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || q.z > -1e-3) break;
+    float sz = texture(uDepth, c.xy).r;
+    if (sz < 1.0) {
+      float sv = viewPos(c.xy, sz).z, d = sv - q.z;
+      if (d > 0.0 && d < uThick * max(1.0, t)) {
+        float lo = t * 0.5, hi = t;
+        for (int k = 0; k < 6; k++) { float m = (lo + hi) * 0.5; vec3 qq = p + R * m * (1.0 + 0.5 * j), cc = toUv(qq); float s2 = texture(uDepth, cc.xy).r; if (viewPos(cc.xy, s2).z - qq.z > 0.0) hi = m; else lo = m; }
+        hitUv = toUv(p + R * hi * (1.0 + 0.5 * j)).xy; break;
+      }
+    }
+    t *= 1.18;
   }
-  o = vec4(dif + spec + em.rgb, 1.0);
+  if (hitUv.x < 0.0) { o = vec4(lit.rgb + spec.rgb, 1.0); return; }
+  vec2 e = min(hitUv, 1.0 - hitUv); float fade = clamp(min(e.x, e.y) * 12.0, 0.0, 1.0);
+  vec3 hit = uHasSrc > 0.5 ? texture(uSrc, hitUv).rgb : texture(uLit, hitUv).rgb + texture(uSpec, hitUv).rgb;
+  o = vec4(lit.rgb + mix(spec.rgb, hit * w.rgb, fade), 1.0);
+}`;
+const GLASS_FS = `#version 300 es
+precision highp float;
+in vec3 vN; in vec3 vW; in vec2 vUV;
+uniform samplerCube uEnv; uniform sampler2D uBrdf; uniform vec3 uSH[9]; uniform mat4 uView; uniform vec4 uColor; uniform vec2 uMat; uniform float uMips, uPower, uDisp, uIor;
+out vec4 o;
+vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 shIrr(vec3 n) {
+  vec3 c = uSH[0] * 0.886227 + uSH[1] * (1.023328 * n.y) + uSH[2] * (1.023328 * n.z) + uSH[3] * (1.023328 * n.x)
+    + uSH[4] * (0.858086 * n.x * n.y) + uSH[5] * (0.858086 * n.y * n.z) + uSH[6] * (0.247708 * (3.0 * n.z * n.z - 1.0))
+    + uSH[7] * (0.858086 * n.x * n.z) + uSH[8] * (0.429043 * (n.x * n.x - n.y * n.y));
+  return max(c, vec3(0.0)) / 3.14159265;
+}
+void main() {
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  mat3 toW = transpose(mat3(uView));
+  vec3 eye = -(transpose(mat3(uView)) * uView[3].xyz), Vw = normalize(eye - vW), Nw = normalize(toW * N);
+  float rough = clamp(uMat.x, 0.02, 1.0), nv = clamp(dot(Nw, Vw), 1e-3, 1.0), a = uColor.a;
+  vec2 ab = texture(uBrdf, vec2(nv, rough)).rg; float F = 0.04 * ab.x + ab.y;
+  vec3 base = lin(uColor.rgb), refl = textureLod(uEnv, reflect(-Vw, Nw), rough * (uMips - 1.0)).rgb;
+  vec3 col = F * refl * uPower + (1.0 - F) * a * base * shIrr(Nw) * uPower;
+  if (uDisp > 0.0) {      // the world seen through it, each colour bent its own amount: rainbow fringes (Principled Dispersion)
+    vec3 d = vec3(textureLod(uEnv, refract(-Vw, Nw, 1.0 / (uIor * (1.0 - uDisp * 0.06))), rough * 3.0).r, textureLod(uEnv, refract(-Vw, Nw, 1.0 / uIor), rough * 3.0).g,
+      textureLod(uEnv, refract(-Vw, Nw, 1.0 / (uIor * (1.0 + uDisp * 0.06))), rough * 3.0).b);
+    col += (1.0 - F) * (1.0 - a) * (d - vec3(dot(d, vec3(0.3333)))) * uPower;
+  }
+  o = vec4(col, clamp(a * (1.0 - F) + F, 0.0, 1.0));
+}`;
+const DOF_FS = `#version 300 es
+precision highp float; in vec2 vP;
+uniform sampler2D uSrc, uDepth; uniform float uFocus, uScale, uSample; uniform vec2 uPx;
+out vec4 o;
+${'${VIEW}'}
+float coc(vec2 uv) { float z = texture(uDepth, uv).r; float d = z >= 1.0 ? 1e4 : -viewPos(uv, z).z; return clamp(abs(1.0 / uFocus - 1.0 / d) * uScale, 0.0, 24.0); }
+void main() {
+  float c0 = coc(vP); vec4 sum = texture(uSrc, vP); float wsum = 1.0, rot = hash(vP * 333.3 + uSample) * 6.2831853;
+  for (int i = 1; i < 24; i++) {
+    float r = sqrt(float(i) / 24.0) * c0, a = float(i) * 2.39996 + rot; vec2 uv = vP + vec2(cos(a), sin(a)) * r * uPx;
+    float w = step(r * 0.8, coc(uv) + 0.5);      // (a sample blurs here only if it is itself as blurred: sharp things don't leak)
+    sum += texture(uSrc, uv) * w; wsum += w;
+  }
+  o = sum / wsum;
+}`;
+const BRIGHT_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform sampler2D uSrc; uniform float uThr, uKnee; uniform vec2 uPx; out vec4 o;
+void main() {
+  vec3 c = (texture(uSrc, vP + uPx * vec2(-0.5, -0.5)).rgb + texture(uSrc, vP + uPx * vec2(0.5, -0.5)).rgb + texture(uSrc, vP + uPx * vec2(-0.5, 0.5)).rgb + texture(uSrc, vP + uPx * vec2(0.5, 0.5)).rgb) * 0.25;
+  float br = max(c.r, max(c.g, c.b)), k = uThr * uKnee + 1e-5, s = clamp(br - uThr + k, 0.0, 2.0 * k); s = s * s / (4.0 * k);
+  o = vec4(c * max(s, br - uThr) / max(br, 1e-5), 1.0);
+}`;
+const DOWN_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform sampler2D uSrc; uniform vec2 uPx; out vec4 o;
+void main() {      // a 13-tap downsample (Jimenez), soft and without flicker
+  vec3 A = texture(uSrc, vP + uPx * vec2(-1, -1)).rgb, B = texture(uSrc, vP + uPx * vec2(1, -1)).rgb, C = texture(uSrc, vP + uPx * vec2(-1, 1)).rgb, D = texture(uSrc, vP + uPx * vec2(1, 1)).rgb;
+  vec3 E = texture(uSrc, vP + uPx * vec2(-2, -2)).rgb, F = texture(uSrc, vP + uPx * vec2(0, -2)).rgb, G = texture(uSrc, vP + uPx * vec2(2, -2)).rgb, H = texture(uSrc, vP + uPx * vec2(-2, 0)).rgb;
+  vec3 I = texture(uSrc, vP).rgb, J = texture(uSrc, vP + uPx * vec2(2, 0)).rgb, K = texture(uSrc, vP + uPx * vec2(-2, 2)).rgb, L = texture(uSrc, vP + uPx * vec2(0, 2)).rgb, M = texture(uSrc, vP + uPx * vec2(2, 2)).rgb;
+  o = vec4((A + B + C + D) * 0.125 + (E + G + K + M) * 0.03125 + (F + H + J + L) * 0.0625 + I * 0.125, 1.0);
+}`;
+const UP_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform sampler2D uSrc, uBase; uniform vec2 uPx; uniform float uR; out vec4 o;
+void main() {      // a 9-tap tent upsample added onto the level above
+  vec3 s = texture(uSrc, vP + uPx * vec2(-1, -1)).rgb + texture(uSrc, vP + uPx * vec2(1, -1)).rgb + texture(uSrc, vP + uPx * vec2(-1, 1)).rgb + texture(uSrc, vP + uPx * vec2(1, 1)).rgb
+    + 2.0 * (texture(uSrc, vP + uPx * vec2(0, -1)).rgb + texture(uSrc, vP + uPx * vec2(0, 1)).rgb + texture(uSrc, vP + uPx * vec2(-1, 0)).rgb + texture(uSrc, vP + uPx * vec2(1, 0)).rgb) + 4.0 * texture(uSrc, vP).rgb;
+  o = vec4(texture(uBase, vP).rgb + s / 16.0 * uR, 1.0);
 }`;
 const TONE_FS = `#version 300 es
 precision highp float;
 in vec2 vP;
-uniform sampler2D uLit, uDepth, uCurve; uniform mat3 uIn, uOut; uniform float uSat, uExp, uLo, uSpan;
+uniform sampler2D uLit, uDepth, uCurve, uBloom; uniform mat3 uIn, uOut; uniform float uSat, uExp, uLo, uSpan, uBloomOn, uBloomK;
 out vec4 o;
 float encS(float v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055; }
-void main() {
-  vec4 c = texture(uLit, vP);
-  gl_FragDepth = texture(uDepth, vP).r;
-  if (c.a <= 0.0) { o = vec4(0.0); return; }
-  vec3 t = clamp((log2(max(uIn * (c.rgb / c.a * uExp), vec3(1e-10))) - uLo) / uSpan, 0.0, 1.0);
+vec3 agx(vec3 c) {
+  vec3 t = clamp((log2(max(uIn * c, vec3(1e-10))) - uLo) / uSpan, 0.0, 1.0);
   float l = dot(t, vec3(0.2126, 0.7152, 0.0722)); t = l + uSat * (t - l);
   vec3 d = vec3(texture(uCurve, vec2(clamp(t.r, 0.0, 1.0) * 63.0 / 64.0 + 0.5 / 64.0, 0.5)).r, texture(uCurve, vec2(clamp(t.g, 0.0, 1.0) * 63.0 / 64.0 + 0.5 / 64.0, 0.5)).r,
     texture(uCurve, vec2(clamp(t.b, 0.0, 1.0) * 63.0 / 64.0 + 0.5 / 64.0, 0.5)).r);
   vec3 s = clamp(uOut * d, 0.0, 1.0);
-  o = vec4(vec3(encS(s.r), encS(s.g), encS(s.b)) * c.a, c.a);
+  return vec3(encS(s.r), encS(s.g), encS(s.b));
+}
+void main() {
+  vec4 c = texture(uLit, vP);
+  gl_FragDepth = texture(uDepth, vP).r;
+  vec3 rad = c.rgb + (uBloomOn > 0.5 ? texture(uBloom, vP).rgb * uBloomK : vec3(0.0));
+  // where nothing was drawn, glow still shows: as light over the see-through background, as much cover as it is bright
+  float a = c.a >= 0.999 ? 1.0 : clamp(c.a + max(rad.r, max(rad.g, rad.b)) * 2.0, 0.0, 1.0);
+  if (a <= 0.0) { o = vec4(0.0); return; }
+  o = vec4(agx(rad / a * uExp) * a, a);
 }`;
 const mat3of = M => new Float32Array([M[0][0], M[1][0], M[2][0], M[0][1], M[1][1], M[2][1], M[0][2], M[1][2], M[2][2]]);      // (column-major)
 function inv4(m) {
@@ -465,21 +629,27 @@ function inv4(m) {
   o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d; o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d; o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d; o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d;
   return o;
 }
-// the targets of a w x h frame, kept per context and grown as needed
+const BLOOM_LEVELS = 6;
+// the targets of a w x h frame, kept per context; a new size makes them again
 function targets(gl, w, h) {
   const c = ctx(gl);
   if (c.T && c.T.w === w && c.T.h === h) return c.T;
   if (c.T) { for (const t of c.T.texs) gl.deleteTexture(t); for (const f of c.T.fbs) gl.deleteFramebuffer(f); }
-  const tex = (fmt, filter = gl.NEAREST) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+  const texs = [], fbs = [];
+  const tex = (fmt, tw = w, th = h, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, tw, th);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
-  const base = tex(gl.RGBA8), nrm = tex(gl.RGBA16F), emi = tex(gl.RGBA16F), id = tex(gl.R32UI), depth = tex(gl.DEPTH_COMPONENT32F), lit = tex(gl.RGBA16F, gl.LINEAR);
-  const gfb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, gfb);
-  [base, nrm, emi, id].forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
-  const lfb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, lfb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lit, 0);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); texs.push(t); return t; };
+  const fbo = (cols, depth) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); cols.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+    if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); fbs.push(f); return f; };
+  const N = gl.NEAREST;
+  const base = tex(gl.RGBA8, w, h, N), nrm = tex(gl.RGBA16F, w, h, N), emi = tex(gl.RGBA16F, w, h, N), id = tex(gl.RGBA32UI, w, h, N), depth = tex(gl.DEPTH_COMPONENT32F, w, h, N);
+  const ao = tex(gl.RGBA8), lit = tex(gl.RGBA16F), spec = tex(gl.RGBA16F), wgt = tex(gl.RGBA16F), comb = tex(gl.RGBA16F), dof = tex(gl.RGBA16F);
+  const T = { w, h, base, nrm, emi, id, depth, ao, lit, spec, wgt, comb, dof, texs, fbs };
+  T.gfb = fbo([base, nrm, emi, id], depth); T.aofb = fbo([ao]); T.lfb = fbo([lit, spec, wgt]); T.tfb = fbo([comb]); T.cfb = fbo([comb], depth); T.dfb = fbo([dof]);      // (tfb: comb without the depth, which Screen-Trace reads)
+  T.bloom = []; let bw = w, bh = h;
+  for (let i = 0; i < BLOOM_LEVELS; i++) { bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); const t = tex(gl.RGBA16F, bw, bh), u = tex(gl.RGBA16F, bw, bh); T.bloom.push({ w: bw, h: bh, t, fb: fbo([t]), u, ufb: fbo([u]) }); }
   gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);      // (nothing left bound that a pass draws into)
-  return (c.T = { w, h, base, nrm, emi, id, depth, lit, gfb, lfb, texs: [base, nrm, emi, id, depth, lit], fbs: [gfb, lfb] });
+  return (c.T = T);
 }
 function tables(gl) {
   const c = ctx(gl);
@@ -496,39 +666,60 @@ function tables(gl) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     c.curves[k] = t;
   }
+  gl.bindTexture(gl.TEXTURE_2D, null);
   return c;
 }
+// a screen pass's program with VIEW / SHADOW_GLSL put in
+const screenProg = (gl, key, fs, kit) => program(gl, key, FULL_VS, fs.replace('${VIEW}', VIEW_GLSL).replace('${SHADOW_GLSL}', kit ? kit.SHADOW_GLSL : ''));
+// bind texture t on unit i as sampler name of program pr
+function tx(gl, pr, name, i, t, target) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target || gl.TEXTURE_2D, t); if (pr.u[name]) gl.uniform1i(pr.u[name], i); }
+function viewUniforms(gl, pr, cam) {
+  const u = pr.u;
+  if (u.uProj) gl.uniformMatrix4fv(u.uProj, false, new Float32Array(cam.proj));
+  if (u.uInvProj) gl.uniformMatrix4fv(u.uInvProj, false, inv4(cam.proj));
+  if (u.uInvView) gl.uniformMatrix4fv(u.uInvView, false, inv4(cam.view));
+  if (u.uOrtho) gl.uniform1f(u.uOrtho, cam.ortho ? 1 : 0);
+}
 // kit (from gl3d.js): { gl, VS, SHADOW_GLSL, gpuMesh, modelMatrix, gpuTex, texSource, repeatSampler, shadowUniforms, hex, SHD, soft, sunDir }
-// Draws the scene's Rendered picture onto the bound (default) framebuffer, blended over what is there, with its depth.
-// Returns the ids given to objects (Map id -> uint) for callers that cut pictures back out.
+// opts: { sample (the accumulation's index: noise and jitter turn with it), history (an HDR texture of the last settled
+// frame, or null), hdri, moving } plus gl3d's own.
+// Draws the scene's Rendered picture onto the bound framebuffer, blended over what is there, with its depth. Returns the ids
+// given to objects (Map id -> uint).
 function frame(kit, scene, cam, w, h, opts = {}) {
   const gl = kit.gl, c = tables(gl), T = targets(gl, w, h);
   const world = cleanWorld(scene.world || WORLDS.studio), rs = cleanRender(scene.render), env = envFor(gl, world, opts.hdri || null);
-  const light = scene.light || {}, power = light.strength ?? 1;
-  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  const light = scene.light || {}, power = light.strength ?? 1, sample = opts.sample || 0;
+  const prevFb = gl.getParameter(gl.FRAMEBUFFER_BINDING), px = [1 / w, 1 / h];
   const VP = new Float32Array(cam.viewProj), V = new Float32Array(cam.view);
+  const SH = []; for (let i = 0; i < 9; i++) SH.push(env.sh[i * 3], env.sh[i * 3 + 1], env.sh[i * 3 + 2]);
+  gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE);
   // 1. the G-buffer
   const gp = program(gl, 'gbuf', kit.VS, GBUF_FS), u = gp.u;
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.gfb);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
   gl.viewport(0, 0, w, h);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 1, 1]); gl.clearBufferfv(gl.COLOR, 2, [0, 0, 0, 0]); gl.clearBufferuiv(gl.COLOR, 3, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
   gl.useProgram(gp.p);
   gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uView, false, V);
   [['uTex', 2], ['uNrmT', 3], ['uRghT', 4], ['uMtlT', 5], ['uEmiT', 6]].forEach(([k, i]) => gl.uniform1i(u[k], i));
   if (u.uPush) gl.uniform1f(u.uPush, 0);
-  const ids = new Map(), CH = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0] };
+  const ids = new Map(), CH = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0] }, see = [];
   let next = 1;
-  for (const o of scene.objects) {
-    if (o.hidden || (o.alpha ?? 1) < 1) continue;
-    const g = kit.gpuMesh(o);
-    ids.set(o.id, next);
-    gl.uniform1ui(u.uId, next++);
-    gl.uniformMatrix4fv(u.uModel, false, kit.modelMatrix(o));
-    gl.uniform3f(u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
-    gl.uniform2f(u.uMat, o.rough ?? 0.5, o.metal ?? 0);
+  const placeObject = (pr, o, g) => {
+    gl.uniformMatrix4fv(pr.u.uModel, false, kit.modelMatrix(o));
+    gl.uniform3f(pr.u.uIS, 1 / Math.max(o.scale[0] ** 2, 1e-12), 1 / Math.max(o.scale[1] ** 2, 1e-12), 1 / Math.max(o.scale[2] ** 2, 1e-12));
+    gl.uniform2f(pr.u.uMat, o.rough ?? 0.5, o.metal ?? 0);
     if (o.type === 'plane' || o.type === 'mesh') gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+    gl.bindVertexArray(g.vao);
+  };
+  for (const o of scene.objects) {
+    if (o.hidden) continue;
+    if ((o.alpha ?? 1) < 1) { see.push(o); continue; }
+    const g = kit.gpuMesh(o), film = o.film && o.film.nm > 0 ? o.film : null;
+    ids.set(o.id, next);
+    gl.uniform4ui(u.uId, next++, film ? Math.round(film.nm) : 0, film ? Math.round((film.ior || 1.45) * 1000) : 0, Math.round((o.dispersion || 0) * 1000));
+    placeObject(gp, o, g);
     const src = kit.texSource(), img = o.image ? o.image.canvas || (src ? src(o) : null) : null;
     gl.uniform1f(u.uTexOn, img ? 1 : 0);
     if (img) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, kit.gpuTex(img)); gl.bindSampler(2, g.rep ? kit.repeatSampler() : null); }
@@ -542,44 +733,98 @@ function frame(kit, scene, cam, w, h, opts = {}) {
     gl.uniform4f(u.uMapOn, onN ? mp.normal.scale ?? 1 : 0, onR ? 1 : 0, onM ? 1 : 0, onE ? 1 : 0);
     if (onR) gl.uniform4fv(u.uRghCh, CH[mp.rough.ch] || CH.r);
     if (onM) gl.uniform4fv(u.uMtlCh, CH[mp.metal.ch] || CH.r);
-    const e = o.emissive ? hexLin(o.emissive).map(v => v * (o.emitStrength ?? 2)) : [0, 0, 0];
-    gl.uniform3fv(u.uEmi, e);
+    gl.uniform3fv(u.uEmi, o.emissive ? hexLin(o.emissive).map(v => v * (o.emitStrength ?? 2)) : [0, 0, 0]);
     gl.uniform4fv(u.uColor, img ? [1, 1, 1, 1] : kit.hex(o.color || '#cccccc', 1));
-    gl.bindVertexArray(g.vao);
     gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
   }
   gl.bindVertexArray(null); gl.disable(gl.CULL_FACE);
   for (let k = 2; k <= 6; k++) gl.bindSampler(k, null);
-  // 2. light, into the HDR buffer
-  const lp = program(gl, 'light', FULL_VS, LIGHT_FS.replace('${SHADOW_GLSL}', kit.SHADOW_GLSL)), lu = lp.u;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, T.lfb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+  // 2. AO (horizon scan)
+  if (rs.ao.on) {
+    const ap = screenProg(gl, 'ao', AO_FS);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.aofb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.useProgram(ap.p);
+    viewUniforms(gl, ap, cam); tx(gl, ap, 'uDepth', 1, T.depth); tx(gl, ap, 'uNrm', 2, T.nrm);
+    gl.uniform1f(ap.u.uDist, rs.ao.distance * 4); gl.uniform1f(ap.u.uSample, sample); gl.uniform2fv(ap.u.uPx, px);
+    fullDraw(gl);
+  }
+  // 3. light
+  const lp = screenProg(gl, 'light', LIGHT_FS, kit), lu = lp.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.lfb); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
   gl.useProgram(lp.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);      // (unit 0 is the shadow map's; with no sun nothing may sit there)
   kit.shadowUniforms(lu, kit.SHD, kit.soft);
-  const bind = (unit, target, t, name) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); gl.uniform1i(lu[name], unit); };
-  bind(1, gl.TEXTURE_2D, T.base, 'uBase'); bind(2, gl.TEXTURE_2D, T.nrm, 'uNrm'); bind(3, gl.TEXTURE_2D, T.emi, 'uEmi'); bind(4, gl.TEXTURE_2D, T.depth, 'uDepth');
-  bind(5, gl.TEXTURE_2D, c.brdf, 'uBrdf'); bind(6, gl.TEXTURE_CUBE_MAP, env.cube, 'uEnv');
-  const SH = []; for (let i = 0; i < 9; i++) SH.push(env.sh[i * 3], env.sh[i * 3 + 1], env.sh[i * 3 + 2]);
-  gl.uniform3fv(lu.uSH, SH);
-  gl.uniformMatrix4fv(lu.uInvProj, false, inv4(cam.proj)); gl.uniformMatrix4fv(lu.uInvView, false, inv4(cam.view));
-  gl.uniform1f(lu.uOrtho, cam.ortho ? 1 : 0); gl.uniform1f(lu.uMips, env.mips); gl.uniform1f(lu.uPower, power); gl.uniform1f(lu.uWorldOn, 1);
+  tx(gl, lp, 'uBase', 1, T.base); tx(gl, lp, 'uNrm', 2, T.nrm); tx(gl, lp, 'uEmi', 3, T.emi); tx(gl, lp, 'uDepth', 4, T.depth);
+  tx(gl, lp, 'uBrdf', 5, c.brdf); tx(gl, lp, 'uEnv', 6, env.cube, gl.TEXTURE_CUBE_MAP); tx(gl, lp, 'uIdT', 7, T.id); tx(gl, lp, 'uAo', 8, T.ao);
+  gl.uniform3fv(lu.uSH, SH); viewUniforms(gl, lp, cam);
+  gl.uniform1f(lu.uMips, env.mips); gl.uniform1f(lu.uPower, power); gl.uniform1f(lu.uAoOn, rs.ao.on ? 1 : 0);
   gl.uniform1f(lu.uSunOn, kit.sunDir ? 1 : 0);
   if (kit.sunDir) { gl.uniform3fv(lu.uSunW, kit.sunDir); gl.uniform3fv(lu.uSunCol, hexLin(light.color || '#ffffff')); }
   fullDraw(gl);
-  // 3. AgX onto the canvas, with the depth
-  const tp = program(gl, 'tone', FULL_VS, TONE_FS), tu = tp.u;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb);
+  // 4. Screen-Trace into the combined picture (with the G-buffer's depth attached, for the see-through pass after it)
+  const tp = screenProg(gl, 'trace', TRACE_FS);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.tfb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.useProgram(tp.p);
+  viewUniforms(gl, tp, cam);
+  tx(gl, tp, 'uDepth', 1, T.depth); tx(gl, tp, 'uNrm', 2, T.nrm); tx(gl, tp, 'uLit', 3, T.lit); tx(gl, tp, 'uSpec', 4, T.spec); tx(gl, tp, 'uW', 5, T.wgt); tx(gl, tp, 'uSrc', 6, opts.history || T.lit);
+  gl.uniform1f(tp.u.uOn, rs.rt.on ? 1 : 0); gl.uniform1f(tp.u.uMaxRough, rs.rt.maxRough); gl.uniform1f(tp.u.uThick, rs.rt.thickness); gl.uniform1f(tp.u.uSample, sample);
+  gl.uniform1f(tp.u.uHasSrc, opts.history ? 1 : 0); gl.uniform2fv(tp.u.uPx, px);
+  fullDraw(gl);
+  // 5. see-through objects, farthest first
+  if (see.length) {
+    const sp = program(gl, 'glass', kit.VS, GLASS_FS);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.cfb); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.useProgram(sp.p); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniformMatrix4fv(sp.u.uVP, false, VP); gl.uniformMatrix4fv(sp.u.uView, false, V); if (sp.u.uPush) gl.uniform1f(sp.u.uPush, 0);
+    tx(gl, sp, 'uEnv', 6, env.cube, gl.TEXTURE_CUBE_MAP); tx(gl, sp, 'uBrdf', 5, c.brdf);
+    gl.uniform3fv(sp.u.uSH, SH); gl.uniform1f(sp.u.uMips, env.mips); gl.uniform1f(sp.u.uPower, power);
+    const z = o => V[2] * o.pos[0] + V[6] * o.pos[1] + V[10] * o.pos[2] + V[14];
+    for (const o of see.sort((a, b) => z(a) - z(b))) {
+      const g = kit.gpuMesh(o);
+      placeObject(sp, o, g);
+      gl.uniform4fv(sp.u.uColor, kit.hex(o.color || '#cccccc', o.alpha ?? 1)); gl.uniform1f(sp.u.uDisp, o.dispersion || 0); gl.uniform1f(sp.u.uIor, (o.film && o.film.ior) || 1.45);
+      gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+    }
+    gl.bindVertexArray(null); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  }
+  let final = T.comb;
+  // 6. depth of field
+  if (rs.dof.on) {
+    const dp = screenProg(gl, 'dof', DOF_FS);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.dfb); gl.useProgram(dp.p); viewUniforms(gl, dp, cam);
+    tx(gl, dp, 'uSrc', 1, T.comb); tx(gl, dp, 'uDepth', 2, T.depth);
+    const focus = rs.dof.focus || opts.focus || Math.max(0.01, cam.dist || 5);
+    gl.uniform1f(dp.u.uFocus, focus); gl.uniform1f(dp.u.uScale, (cam.lens || 50) * (cam.lens || 50) / (rs.dof.fstop * 36 * 2) * h / 1000);
+    gl.uniform1f(dp.u.uSample, sample); gl.uniform2fv(dp.u.uPx, px);
+    fullDraw(gl); final = T.dof;
+  }
+  // 7. bloom: the bright part halved down the chain, then added back up
+  if (rs.bloom.on) {
+    const bp = screenProg(gl, 'bright', BRIGHT_FS), dn = screenProg(gl, 'down', DOWN_FS), up = screenProg(gl, 'up', UP_FS), B = T.bloom;
+    gl.useProgram(bp.p); gl.bindFramebuffer(gl.FRAMEBUFFER, B[0].fb); gl.viewport(0, 0, B[0].w, B[0].h);
+    tx(gl, bp, 'uSrc', 1, final); gl.uniform1f(bp.u.uThr, rs.bloom.threshold); gl.uniform1f(bp.u.uKnee, rs.bloom.knee); gl.uniform2fv(bp.u.uPx, px); fullDraw(gl);
+    gl.useProgram(dn.p);
+    for (let i = 1; i < B.length; i++) { gl.bindFramebuffer(gl.FRAMEBUFFER, B[i].fb); gl.viewport(0, 0, B[i].w, B[i].h); tx(gl, dn, 'uSrc', 1, B[i - 1].t); gl.uniform2fv(dn.u.uPx, [1 / B[i - 1].w, 1 / B[i - 1].h]); fullDraw(gl); }
+    gl.useProgram(up.p); const R = 0.5 + rs.bloom.radius / 20;
+    let src = B[B.length - 1].t;
+    for (let i = B.length - 2; i >= 0; i--) { gl.bindFramebuffer(gl.FRAMEBUFFER, B[i].ufb); gl.viewport(0, 0, B[i].w, B[i].h); tx(gl, up, 'uSrc', 1, src); tx(gl, up, 'uBase', 2, B[i].t); gl.uniform2fv(up.u.uPx, [1 / B[i + 1].w, 1 / B[i + 1].h]); gl.uniform1f(up.u.uR, R); fullDraw(gl); src = B[i].u; }
+    T.bloomOut = src;
+    gl.viewport(0, 0, w, h);
+  }
+  // 8. AgX onto the canvas, with the depth
+  const op = program(gl, 'tone', FULL_VS, TONE_FS), ou = op.u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, prevFb); gl.viewport(0, 0, w, h);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  gl.useProgram(tp.p);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.lit); gl.uniform1i(tu.uLit, 1);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.depth); gl.uniform1i(tu.uDepth, 2);
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, c.curves[rs.look] || c.curves.base); gl.uniform1i(tu.uCurve, 3);
-  gl.uniformMatrix3fv(tu.uIn, false, mat3of(AGX_IN)); gl.uniformMatrix3fv(tu.uOut, false, mat3of(AGX_OUT));
-  gl.uniform1f(tu.uSat, AGX.sat[rs.look] ?? 1); gl.uniform1f(tu.uExp, Math.pow(2, rs.exposure)); gl.uniform1f(tu.uLo, AGX_LO); gl.uniform1f(tu.uSpan, AGX_SPAN);
+  gl.useProgram(op.p);
+  tx(gl, op, 'uLit', 1, final); tx(gl, op, 'uDepth', 2, T.depth); tx(gl, op, 'uCurve', 3, c.curves[rs.look] || c.curves.base); tx(gl, op, 'uBloom', 4, rs.bloom.on ? T.bloomOut : null);
+  gl.uniformMatrix3fv(ou.uIn, false, mat3of(AGX_IN)); gl.uniformMatrix3fv(ou.uOut, false, mat3of(AGX_OUT));
+  gl.uniform1f(ou.uSat, AGX.sat[rs.look] ?? 1); gl.uniform1f(ou.uExp, Math.pow(2, rs.exposure)); gl.uniform1f(ou.uLo, AGX_LO); gl.uniform1f(ou.uSpan, AGX_SPAN);
+  gl.uniform1f(ou.uBloomOn, rs.bloom.on ? 1 : 0); gl.uniform1f(ou.uBloomK, rs.bloom.intensity * 4);
   fullDraw(gl);
-  gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE0);
+  gl.depthFunc(gl.LEQUAL);
+  for (let i = 1; i <= 8; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+  gl.activeTexture(gl.TEXTURE0);
+  T.final = final;
   return ids;
 }
 

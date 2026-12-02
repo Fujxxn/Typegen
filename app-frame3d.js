@@ -36,6 +36,8 @@ function f3dClean(sc) {
     if (o.smooth) out.smooth = true;
     if (typeof o.emissive === 'string' && /^#[0-9a-f]{6}$/i.test(o.emissive)) out.emissive = o.emissive;      // (glow, any object: Rendered's neon)
     if (out.emissive && Number.isFinite(+o.emitStrength) && o.emitStrength !== null) out.emitStrength = Math.max(0, Math.min(1000, +o.emitStrength));
+    if (o.film && Number.isFinite(+o.film.nm) && +o.film.nm > 0) out.film = { nm: Math.min(2000, +o.film.nm), ior: Number.isFinite(+o.film.ior) ? Math.max(1, Math.min(3, +o.film.ior)) : 1.45 };      // (Rendered's thin film, Blender's Principled)
+    if (Number.isFinite(+o.dispersion) && +o.dispersion > 0) out.dispersion = Math.min(1, +o.dispersion);
     if (Number.isFinite(+o.rough)) out.rough = Math.max(0, Math.min(1, +o.rough));
     if (Number.isFinite(+o.metal)) out.metal = Math.max(0, Math.min(1, +o.metal));
     if (o.alpha != null && Number.isFinite(+o.alpha) && +o.alpha < 0.999) out.alpha = +Math.max(0.02, Math.min(1, +o.alpha)).toFixed(3);   // see-through (imported glass; Properties › Opacity)
