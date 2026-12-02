@@ -28,6 +28,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `mods3d.js` | 171 | [mods3d.md](mods3d.md) | Typegen 3D modifiers (TGMods3D): Array, Mirror and Solidify on a triangle mesh, as Blender's modifiers do, with Blender's setting names and… |
 | `gl3d.js` | 755 | [gl3d.md](gl3d.md) | TGGL3D: the 3D frame's renderer. Shapes (Blender's default sizes, Z up), object matrices, picking by ray, and a WebGL2 drawing of a scene i… |
 | `render3d.js` | 177 | [render3d.md](render3d.md) | TGRender: the Rendered look of 3D frames, built the way Blender's EEVEE builds a frame (spec: docs/superpowers/specs/2026-12-02-rendered-lo… |
+| `hdrimage.js` | 162 | [hdrimage.md](hdrimage.md) | TGHdr: HDRI pictures (the world of the Rendered look, as Blender's Environment Texture) read to half floats, RGB, rows from the top: Radian… |
 | `mesh3d.js` | 339 | [mesh3d.md](mesh3d.md) | Typegen solid meshes from 2D outlines (TGMesh3D): fill, extrude, offset and round bevel, as Blender's 2D curve and text objects do. No DOM.… |
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 459 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
@@ -314,6 +315,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 114–138  AgX  _(25 lines)_
 - 139–161  split-sum table  _(23 lines)_
 - 162–177  render settings  _(16 lines)_
+
+### hdrimage.js
+
+  - 12–28  half floats  _(17 lines)_
+  - 29–51  rows to the picture, brought down by f  _(23 lines)_
+  - 52–80  Radiance .hdr  _(29 lines)_
+  - 81–162  OpenEXR  _(82 lines)_
 
 ### mesh3d.js
 
