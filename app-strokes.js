@@ -118,7 +118,7 @@ function strokePaste(where) {
   const k = where ? 0 : ++strokeClip.n * 10 / Z100;      // (each plain paste 10 px further down and right)
   checkpoint();
   const c = sgFresh(strokeClip, sgPath(l));      // (its groups are new ones; inside an isolated group it joins that group)
-  sgInsert(l, c.strokes.map(st => ({ ...st, pts: st.pts.map(v => v + k) })), c.paths.map(pt => mapPath(pt, x => x + k, y => y + k)), where);
+  sgInsert(l, freshIds(c.strokes).map(st => ({ ...st, pts: st.pts.map(v => v + k) })), freshIds(c.paths.map(pt => mapPath(pt, x => x + k, y => y + k))), where);      // (copies: ids of their own)
   designCache.delete(l); glyphChanged(); scheduleSave(); layersSoon();
   return true;
 }

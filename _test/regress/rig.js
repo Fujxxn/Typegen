@@ -2120,7 +2120,7 @@
       }
       // what is saved: every kind, twice through (undo compares this text)
       await open([pic(), shape({ rot: 5, fx: fx(S('stroke')) }), wild(), text({ bw: 5, hyphenate: true, indentL: 0.2 }), ink({ userMask: mask([{ k: 'f', v: 0 }]), group: 'G1' }), adjust(TGAdjust.create('invert'))], [group('G1', { opacity: 0.4 })], [{ id: 'B1', name: 'Board', x: -30, y: -3, w: 6, h: 6, locked: false }]);
-      const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v), saved = () => JSON.stringify(sorted(JSON.parse(T.serialize()).design));
+      const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => !(k === 'id' && /^s[a-z0-9]{4,12}$/.test(v[k]))).map(k => [k, sorted(v[k])])) : v), saved = () => JSON.stringify(sorted(JSON.parse(T.serialize()).design));
       tiles['saved json'] = sum(new TextEncoder().encode(saved()));
       const first = saved(); await T.openProject(T.serialize()); need(saved() === first, 'gallery: a project read and saved again is not the same');
       let svg = ''; const dl = window.download; window.download = d => { svg = d; };
@@ -4280,6 +4280,48 @@
       need(strokeSelCount() === 2, 'Ctrl A did not select every stroke: ' + strokeSelCount());
       key('Delete'); await wait(10);
       need(l().strokes.length === 0, 'Delete did not remove the selected strokes');
+      res.ok = true;
+    } else if (scene === 'stroke-ids') {
+      // every stroke and filled path keeps an id (app.js: strokeIds, freshIds) and its own 3D placement d3, through save,
+      // load and undo; copies (paste, Duplicate layer) get new ids and keep d3; a stroke drawn gets one
+      const need = (ok, msg) => { if (!ok) throw new Error('stroke-ids: ' + msg); };
+      const proj = { app: 'typegen', version: 1, name: 'ids', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'K', bg: '#ffffff', layers: [
+        { id: 'K', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, color: '#222222', cells: [], strokes: [{ w: 1, pts: [-10, -3, -6, 3], d3: { z: 30, tilt: 15 } }, { w: 1, pts: [4, -3, 8, 3] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(150);
+      const l = () => T.design.layers.find(x => x.id === 'K'), ids = () => l().strokes.map(st => st.id);
+      need(ids().every(id => /^s[a-z0-9]{4,12}$/.test(id || '')) && new Set(ids()).size === 2, 'ids after load: ' + JSON.stringify(ids()));
+      need(JSON.stringify(l().strokes[0].d3) === JSON.stringify({ z: 30, tilt: 15, turn: 0, s: 100 }), 'd3 after load: ' + JSON.stringify(l().strokes[0].d3));
+      need(!('d3' in l().strokes[1]), 'a stroke with no placement got one');
+      const first = ids();
+      await T.openProject(T.serialize()); await wait(100);
+      need(JSON.stringify(ids()) === JSON.stringify(first), 'ids changed through save and load: ' + JSON.stringify(ids()) + ' vs ' + JSON.stringify(first));
+      need(l().strokes[0].d3 && l().strokes[0].d3.z === 30, 'd3 lost through save and load');
+      T.checkpoint(); l().strokes[0].d3 = { z: -5, tilt: 0, turn: 40, s: 100 }; T.undo(); await wait(30);
+      need(l().strokes[0].d3.z === 30 && l().strokes[0].id === first[0], 'undo did not bring the placement back: ' + JSON.stringify(l().strokes[0]));
+      // a copy pasted: a new id, the placement copied
+      T.setTool('move'); await wait(20);
+      const r = document.getElementById('cv').getBoundingClientRect(), S = (x, y) => [r.left + view.x + x * view.z, r.top + view.y + y * view.z];
+      const ev = (t, [x, y]) => document.getElementById('cv').dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 7, pointerType: 'mouse', bubbles: true }));
+      const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const a = S(-8, 0); ev('pointerdown', a); ev('pointerup', a); await wait(30);
+      need(strokeSelCount() === 1, 'the first stroke is not selected');
+      key('c', { ctrlKey: true }); key('v', { ctrlKey: true }); await wait(30);
+      need(l().strokes.length === 3, 'the paste made ' + l().strokes.length + ' strokes');
+      const pasted = l().strokes.find(st => !first.includes(st.id));
+      need(pasted && /^s[a-z0-9]{4,12}$/.test(pasted.id) && new Set(ids()).size === 3, 'the pasted stroke has no new id: ' + JSON.stringify(ids()));
+      need(pasted.d3 && pasted.d3.z === 30, 'the pasted stroke lost its placement');
+      // Duplicate layer: new ids, placements copied
+      T.duplicateLayer('K'); await wait(30);
+      const dup = T.design.layers.find(x => x.kind === 'ink' && x.id !== 'K');
+      need(dup && dup.strokes.length === 3 && dup.strokes.every(st => /^s[a-z0-9]{4,12}$/.test(st.id) && !ids().includes(st.id)), 'Duplicate layer kept the ids: ' + JSON.stringify(dup && dup.strokes.map(st => st.id)));
+      need(dup.strokes.some(st => st.d3 && st.d3.z === 30), 'Duplicate layer lost the placements');
+      // a stroke drawn gets an id
+      T.selectLayer('K'); T.setTool('brush'); await wait(20);
+      const b0 = S(-2, 6), b1 = S(3, 9);
+      ev('pointerdown', b0); ev('pointermove', [(b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2]); ev('pointermove', b1); ev('pointerup', b1); await wait(60);
+      need(l().strokes.length === 4, 'drawing made ' + l().strokes.length + ' strokes');
+      const drawn = l().strokes[3];
+      need(/^s[a-z0-9]{4,12}$/.test(drawn.id || '') && new Set(ids()).size === 4, 'the drawn stroke has no id of its own: ' + JSON.stringify(ids()));
       res.ok = true;
     } else if (scene === 'strokegroups') {
       // groups of strokes, the box, isolation, order in both modes (app-strokegroups.js), each one undo step

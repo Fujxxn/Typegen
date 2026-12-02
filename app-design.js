@@ -1088,6 +1088,7 @@ function duplicateLayer(id) {
   const copy = { ...l, id: layerId(kindHook(l, 'letter')), ...(isBox(l) ? { x: l.x + 1, y: l.y + 1 } : {}), ...kindHook(l, 'copy') };
   lookCopy(l, copy);                    // (the copy's own settings: changing one does not change the other)
   copy.name = l.name + ' copy';
+  for (const k of ['strokes', 'paths']) if (Array.isArray(copy[k])) copy[k] = freshIds(copy[k]);      // (its strokes: ids of their own, placements kept)
   font.design.layers.splice(layerIndex(id) + 1, 0, copy);
   if (copy.kind === 'ink') font.design.active = copy.id; else designSel = copy.id;
   renderLayers(); draw(); scheduleSave();

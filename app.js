@@ -129,10 +129,37 @@ function serialize(embed) {
 
 // Strokes and outlines read from a file, with every value checked. Shared by glyphs and by the letters of a piece.
 const SG_OK = /^[\w-]{1,40}(\/[\w-]{1,40}){0,15}$/;
+// Every stroke and path of a drawing has an id of its own (st.id, p.id): what its 3D piece, its placement and its random
+// draws are kept by (app-pieces.js). Given on load and when drawn; a copy (paste, Duplicate layer) gets new ones; two of
+// one id in a drawing (a stroke split or twinned by its brush's finishing) are told apart again by strokeIds.
+const STROKE_ID = /^s[a-z0-9]{4,12}$/;
+let strokeIdN = 0;
+const freshStrokeId = () => 's' + (Date.now() % 1679616).toString(36).padStart(4, '0') + ((Math.random() * 46656 | 0) + 46656 * (++strokeIdN % 36)).toString(36).slice(-4);
+const freshIds = list => list.map(x => ({ ...x, id: freshStrokeId() }));
+function strokeIds(l) {
+  const seen = new Set();
+  for (const k of ['strokes', 'paths']) for (const x of Array.isArray(l && l[k]) ? l[k] : []) {
+    if (!x || typeof x !== 'object') continue;
+    if (!STROKE_ID.test(x.id || '') || seen.has(x.id)) x.id = freshStrokeId();
+    seen.add(x.id);
+  }
+  return l;
+}
+// a stroke's own 3D placement (its piece, before the 3D modifiers): z depth in px, tilt and turn in degrees, s size in %;
+// none when all are as they were
+function cleanD3(d) {
+  if (!d || typeof d !== 'object') return undefined;
+  const n = (v, lo, hi, def) => (v !== null && v !== '' && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : def);
+  const o = { z: n(d.z, -10000, 10000, 0), tilt: n(d.tilt, -180, 180, 0), turn: n(d.turn, -180, 180, 0), s: n(d.s, 1, 1000, 100) };
+  return o.z || o.tilt || o.turn || o.s !== 100 ? o : undefined;
+}
 function cleanStrokes(arr) {
+  const seen = new Set();
   return (Array.isArray(arr) ? arr : []).filter(st => st && Array.isArray(st.pts) && st.pts.length >= 2)
         .map(st => {
           const o = { w: clamp(+st.w || 1, SIZE_LEAST, 1e9), pts: st.pts.map(Number).filter(Number.isFinite) };
+          o.id = STROKE_ID.test(st.id || '') && !seen.has(st.id) ? st.id : freshStrokeId(); seen.add(o.id);
+          const d3 = cleanD3(st.d3); if (d3) o.d3 = d3;
           if (st.s) o.s = 1;
           if (st.traced) o.traced = 1;
           if (st.fit) o.fit = 1;
@@ -167,8 +194,12 @@ function cleanGrowTag(g) {
   else return null;
   return out;
 }
+// (a path's id and its 3D placement, as a stroke's: cleanStrokes)
+const pathIdOf = (pt, seen) => { const id = STROKE_ID.test(pt.id || '') && !seen.has(pt.id) ? pt.id : freshStrokeId(), d3 = cleanD3(pt.d3); seen.add(id); return d3 ? { id, d3 } : { id }; };
 function cleanPaths(arr) {
+  const seen = new Set();
   return (Array.isArray(arr) ? arr : []).filter(pt => pt && Array.isArray(pt.nodes) && pt.nodes.length >= 2).map(pt => ({
+        ...pathIdOf(pt, seen),
         closed: pt.closed !== false,
         ...(pt.cut ? { cut: true } : {}),
         ...(pt.guide ? { guide: true, ext: Number.isFinite(+pt.ext) ? +pt.ext : 0.3 } : {}),
