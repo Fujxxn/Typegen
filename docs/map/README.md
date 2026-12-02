@@ -35,6 +35,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `meshedit.js` | 204 | [meshedit.md](meshedit.md) | TGMeshEdit: the maths of a 3D frame's Edit Mode (app-frame3d-mesh.js), as Blender's. A mesh is { pos, idx, fg?, uv? }: welded vertices (pos… |
 | `volume.js` | 468 | [volume.md](volume.md) | Typegen: Volume (TGVolume). A flat shape given real depth the way Blender's text and curve objects get it: its outline traced from the pixe… |
 | `pieces3d.js` | 170 | [pieces3d.md](pieces3d.md) | TGPieces: the pieces of a 3D run (app-pieces.js, app-rendermod.js), pure maths, no DOM. - parts(alpha, w, h, { min }): a picture's separate… |
+| `deform3d.js` | 175 | [deform3d.md](deform3d.md) | TGDeform3D: the 3D modifiers of a Volume's run (app-mods3d.js), pure maths, no DOM. They work on pieces { id, mesh: { pos, nrm, idx, uv, fa… |
 | `depthmesh.js` | 525 | [depthmesh.md](depthmesh.md) | TGDepthMesh: a picture's depth map (depth.js: 0..1, 1 = nearest) made into a 3D model, a displaced grid (a heightfield) with UVs on the pic… |
 | `meshopt.js` | 124 | [meshopt.md](meshopt.md) | TGMeshopt: reads glTF buffers packed with EXT_meshopt_compression (Tripo, gltfpack and many web models), written from the extension's speci… |
 | `model-io.js` | 639 | [model-io.md](model-io.md) | TGModelIO: 3D models in and out of a 3D frame. OBJ (+ MTL) and glTF / GLB read into Typegen scene objects (Blender's axes: Z up), and a sce… |
@@ -355,6 +356,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 - 26–272  the mesh  _(247 lines)_
 - 273–468  WebGL2  _(196 lines)_
+
+### deform3d.js
+
+  - 29–40  matrices (column-major 4 × 4)  _(12 lines)_
+  - 41–66  meshes  _(26 lines)_
+  - 67–78  Array 3D  _(12 lines)_
+  - 79–109  Simple Deform  _(31 lines)_
+  - 110–138  Follow path  _(29 lines)_
+  - 139–154  Displace  _(16 lines)_
+  - 155–175  Randomize  _(21 lines)_
 
 ### depthmesh.js
 
