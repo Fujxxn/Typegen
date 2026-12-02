@@ -399,13 +399,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Escape` | app-fx.js:676 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
 | `Enter` | app-fx.js:677 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
 | `volume` `render` | app-stack.js:47 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (k === 'render' && RM_ICON) \|…` |
-| `ArrowUp` `ArrowDown` `Delete` | app-stack.js:114 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
-| `Enter` | app-stack.js:464 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
-| `ArrowDown` | app-stack.js:465 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.focus(); }` |
-| `ArrowDown` | app-stack.js:475 | `if (e.key === 'ArrowDown') t = vs[ci][ri + 1] \|\| (vs[ci + 1] && vs[ci + 1][0]);` |
-| `ArrowUp` | app-stack.js:476 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
-| `ArrowRight` | app-stack.js:477 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
-| `ArrowLeft` | app-stack.js:478 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
+| `ArrowUp` `ArrowDown` `Delete` | app-stack.js:115 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
+| `Enter` | app-stack.js:465 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
+| `ArrowDown` | app-stack.js:466 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.focus(); }` |
+| `ArrowDown` | app-stack.js:476 | `if (e.key === 'ArrowDown') t = vs[ci][ri + 1] \|\| (vs[ci + 1] && vs[ci + 1][0]);` |
+| `ArrowUp` | app-stack.js:477 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
+| `ArrowRight` | app-stack.js:478 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
+| `ArrowLeft` | app-stack.js:479 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
 | `escape` | app-volgizmo.js:183 | `if (k === 'escape') return vgEnd(false);` |
 | `enter` | app-volgizmo.js:184 | `if (k === 'enter') return vgEnd(true);` |
 | `x` `y` `z` | app-volgizmo.js:185 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |
