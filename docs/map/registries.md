@@ -182,7 +182,7 @@ What each kind of layer is and does. `kindHook(l, name, …)` calls the layer's 
 | `vec` | app-vector.js:176 |
 | `smart` | app-smart.js:160 |
 
-Looks (`defineLook`, checked and saved in this order): `color` app.js:298, `blend` app.js:299, `clip` app.js:300, `flipX` app.js:301, `flipY` app.js:302, `rot, skx, sky` app.js:303, `warp` app.js:304, `mesh` app.js:305, `fx` app.js:307, `fill` app.js:313, `bg` app.js:314, `adj` app.js:317, `material` app.js:321, `growth` app.js:339, `mask` app.js:340, `relight` app.js:341, `lightFrom` app.js:349, `occlude` app.js:350, `plane` app.js:351, `behind` app.js:357, `depthOff` app.js:358, `seeThru` app.js:359, `wildLook` app.js:360, `wildParts` app.js:361, `userMask` app.js:362, `adjust` app.js:364, `group` app.js:365, `gHid` app.js:366, `pin` app.js:367, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
+Looks (`defineLook`, checked and saved in this order): `color` app.js:299, `blend` app.js:300, `clip` app.js:301, `flipX` app.js:302, `flipY` app.js:303, `rot, skx, sky` app.js:304, `warp` app.js:305, `mesh` app.js:306, `fx` app.js:308, `fill` app.js:314, `bg` app.js:315, `adj` app.js:318, `material` app.js:322, `growth` app.js:340, `mask` app.js:341, `relight` app.js:342, `lightFrom` app.js:350, `occlude` app.js:351, `plane` app.js:352, `behind` app.js:358, `depthOff` app.js:359, `seeThru` app.js:360, `wildLook` app.js:361, `wildParts` app.js:362, `userMask` app.js:363, `adjust` app.js:365, `group` app.js:366, `gHid` app.js:367, `pin` app.js:368, `fillPs` app-blend.js:11, `psd` app-psd.js:16, `paint` app-vector.js:29, `stroke` app-vector.js:30, `lockAlpha` app-alphalock.js:18.
 
 ## Modes — `MODE_HOOKS` / `defineMode` in app-modes.js
 
@@ -215,9 +215,9 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 
 | mode | hooks (where each is given) |
 |---|---|
-| `design` | `ink` `changed` app.js:1025 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:721 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:607 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:600 · `status` app-status.js:66 · `svg` app-svg.js:264 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
-| `lettering` | `ink` `changed` app.js:1026 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:606 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:601 · `status` app-status.js:77 · `svg` app-svg.js:265 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
-| `font` | `ink` `changed` app.js:1027 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:770 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
+| `design` | `ink` `changed` app.js:1026 · `fit` app-canvas.js:119 · `draw` app-canvas.js:208 · `zoomRange` app-finish.js:721 · `inkBox` app-finish.js:768 · `toolOk` app-ui.js:82 · `canvasMenu` app-ui.js:607 · `windows` `preset` app-dock.js:163 · `exportButton` `exportItems` `fileExports` app-lettering.js:600 · `status` app-status.js:66 · `svg` app-svg.js:264 · `pieTools` `paletteTools` app-commands.js:111 · `picture` `quickExport` app-essentials.js:57 · `ink` app-vector.js:547 |
+| `lettering` | `ink` `changed` app.js:1027 · `fit` app-canvas.js:120 · `draw` app-canvas.js:209 · `inkBox` app-finish.js:769 · `toolOk` app-ui.js:83 · `canvasMenu` app-ui.js:606 · `windows` `preset` app-dock.js:165 · `keys` app-lettering.js:368 · `exportButton` `exportItems` `fileExports` app-lettering.js:601 · `status` app-status.js:77 · `svg` app-svg.js:265 · `pieTools` `paletteTools` app-commands.js:112 · `picture` `quickExport` app-essentials.js:58 |
+| `font` | `ink` `changed` app.js:1028 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:770 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
 ## Keyboard — every key test in the app files (261 lines)
@@ -226,8 +226,8 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 
 | keys | where | code |
 |---|---|---|
-| `rot` | app.js:303 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
-| `seed` | app.js:334 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
+| `rot` | app.js:304 | `for (const k of ['rot', 'skx', 'sky']) defineLook(k, { plain: true, clean(v) { v = +v; return Number.isFinite…` |
+| `seed` | app.js:335 | `for (const k of TAR_KEYS) if (m[k] !== undefined) out[k] = n(m[k], 0, k === 'seed' ? 999 : 1, TGMaterial.PRES…` |
 | `Alt` | app-finish.js:306 | `addEventListener('keydown', e => { if (e.key === 'Alt' && !altDown) { altDown = true; if (wingBrush() && tool…` |
 | `Alt` | app-finish.js:307 | `addEventListener('keyup', e => { if (e.key === 'Alt') { altDown = false; if (wingBrush() && tool === 'brush')…` |
 | `ArrowDown` `ArrowUp` | app-ui.js:402 | `if (k === 'ArrowDown' \|\| k === 'ArrowUp') { own(); list[(i + (k === 'ArrowDown' ? 1 : -1) + list.length) % li…` |
@@ -399,14 +399,14 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `color` | app-fx.js:630 | `else if (kind === 'color') { if (!(k === 'color' && (s.fill === 'gradient' \|\| (s.gradient && s.type !== 'stro…` |
 | `Escape` | app-fx.js:674 | `if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }` |
 | `Enter` | app-fx.js:675 | `else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }` |
-| `volume` | app-stack.js:46 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (lmodOf(k) && lmodOf(k).icon)…` |
+| `volume` `render` | app-stack.js:46 | `const stkSvg = k => '<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) \|\| (k === 'render' && RM_ICON) \|…` |
 | `ArrowUp` `ArrowDown` `Delete` | app-stack.js:113 | `name.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' \|\| e.key === 'ArrowDown')) { e.preventDefault();…` |
-| `Enter` | app-stack.js:459 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
-| `ArrowDown` | app-stack.js:460 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.focus(); }` |
-| `ArrowDown` | app-stack.js:470 | `if (e.key === 'ArrowDown') t = vs[ci][ri + 1] \|\| (vs[ci + 1] && vs[ci + 1][0]);` |
-| `ArrowUp` | app-stack.js:471 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
-| `ArrowRight` | app-stack.js:472 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
-| `ArrowLeft` | app-stack.js:473 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
+| `Enter` | app-stack.js:462 | `if (e.key === 'Enter') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.click(); }` |
+| `ArrowDown` | app-stack.js:463 | `else if (e.key === 'ArrowDown') { e.preventDefault(); const t = visible().flat()[0]; if (t) t.focus(); }` |
+| `ArrowDown` | app-stack.js:473 | `if (e.key === 'ArrowDown') t = vs[ci][ri + 1] \|\| (vs[ci + 1] && vs[ci + 1][0]);` |
+| `ArrowUp` | app-stack.js:474 | `else if (e.key === 'ArrowUp') { t = vs[ci][ri - 1]; if (!t && ri === 0) { e.preventDefault(); q.focus(); retu…` |
+| `ArrowRight` | app-stack.js:475 | `else if (e.key === 'ArrowRight') t = vs[ci + 1] && vs[ci + 1][Math.min(ri, vs[ci + 1].length - 1)];` |
+| `ArrowLeft` | app-stack.js:476 | `else if (e.key === 'ArrowLeft') t = vs[ci - 1] && vs[ci - 1][Math.min(ri, vs[ci - 1].length - 1)];` |
 | `escape` | app-volgizmo.js:183 | `if (k === 'escape') return vgEnd(false);` |
 | `enter` | app-volgizmo.js:184 | `if (k === 'enter') return vgEnd(true);` |
 | `x` `y` `z` | app-volgizmo.js:185 | `if (k === 'x' \|\| k === 'y' \|\| k === 'z') {` |

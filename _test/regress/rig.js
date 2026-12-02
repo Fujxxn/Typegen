@@ -6032,6 +6032,63 @@
         need(Math.abs(ren.ox - plain.ox) < 6 && Math.abs(ren.oy - plain.oy) < 6, 'the Rendered solid is not where the plain one is: ' + [ren.ox, ren.oy, plain.ox, plain.oy].map(Math.round));
         res.ok = true;
       }
+    } else if (scene === 'render-split') {
+      // Render is its own modifier after Volume (app-rendermod.js): an old rendered Volume loads as Volume + Render and looks
+      // the same; Render off or deleted falls back to the flat Volume and leaves the shared scene; a Render with no Volume
+      // above draws nothing and says so
+      const need = (ok, msg) => { if (!ok) throw new Error('render-split: ' + msg); };
+      need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
+      const ALPHA0 = 18601, LUM0 = 34.39;      // (measured on the commit before the split: the old rendered Volume's look)
+      const proj = { app: 'typegen', version: 1, name: 'render-split', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'A', bg: '#ffffff', world: TGRender.WORLDS.dark, render: TGRender.cleanRender({ samples: 4 }), layers: [
+        { id: 'A', kind: 'text', name: 'IO', visible: true, locked: false, opacity: 1, text: 'IO', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x: 0, y: 0,
+          fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { depth: 40, render: 'rendered', surface: 'gold' } }] } }] } };
+      const settle = async () => { for (let i = 0; i < 400; i++) { T.refresh(); await wait(30); const st = rvState(); if (st.done && st.n > 0 && !st.want) return st; } return rvState(); };
+      const measure = () => {
+        const o = rvCutOf('A'); need(o && o.canvas, 'no rendered pixels for A');
+        const c = o.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 0, lum = 0;
+        for (let i = 0; i < d.length; i += 4) { a += d[i + 3] / 255; lum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * d[i + 3] / 255; }
+        return { alpha: a, lum: lum / Math.max(1, a) };
+      };
+      const screen = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x = 2166136261; for (let i = 0; i < d.length; i += 4) x = Math.imul(x ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16), 16777619); return x >>> 0; };
+      await T.openProject(JSON.stringify(proj)); await wait(100);
+      let st = await settle(); need(st.done, 'the shared scene did not settle');
+      const m = measure(); res.alpha = Math.round(m.alpha); res.lum = +m.lum.toFixed(2);
+      need(ALPHA0, 'measured only: alpha ' + res.alpha + ', luminance ' + res.lum);
+      const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack;
+      need(JSON.stringify(stk().map(x => x.type)) === '["volume","render"]', 'the stack after load is ' + stk().map(x => x.type));
+      need(stk()[0].v.pieces === 'whole' && !('render' in stk()[0].v) && !('surface' in stk()[0].v), 'the Volume kept render settings: ' + JSON.stringify(stk()[0].v));
+      need(stk()[1].v.surface === 'gold', 'the Render card has surface ' + stk()[1].v.surface);
+      need(Math.abs(m.alpha / ALPHA0 - 1) < 0.01 && Math.abs(m.lum / LUM0 - 1) < 0.01, 'the look changed: alpha ' + m.alpha.toFixed(0) + ' vs ' + ALPHA0 + ', luminance ' + m.lum.toFixed(2) + ' vs ' + LUM0);
+      const shotRendered = screen();
+      // Render off: out of the shared scene, drawn as the flat Volume
+      T.checkpoint(); stk()[1].on = false; fxRev++; st = await settle();
+      need(rvState().objects === 0 && !rvCutOf('A'), 'Render off: the shared scene still holds the layer');
+      const shotFlat = screen();
+      need(shotFlat !== shotRendered, 'Render off: the layer still looks rendered');
+      T.undo(); st = await settle(); need(rvState().objects === 1, 'undo did not bring the rendered layer back');
+      // deleting the Render card: the same as off
+      T.checkpoint(); stk().splice(1, 1); fxRev++; await settle();
+      need(rvState().objects === 0 && screen() === shotFlat, 'deleting Render is not the same as turning it off');
+      T.undo(); await settle();
+      // Render above the Volume: nothing extra, and its card says why
+      T.checkpoint(); stk().reverse(); fxRev++; await settle();
+      need(rvState().objects === 0, 'a Render above the Volume still renders');
+      need(screen() === shotFlat, 'a Render above the Volume changed the drawing');
+      T.selectLayer('A'); T.renderProps(); await wait(30);
+      const c0 = document.querySelector('#lyProps .stk-card[data-i="0"] .stk-name'); need(c0, 'no card 0 in Properties: ' + [...document.querySelectorAll('#lyProps .stk-card')].length + ' cards, ' + document.querySelector('#lyProps').textContent.slice(0, 200)); c0.click(); await wait(40);
+      const pop = document.querySelector('.stk-pop:not(.stk-lib)');
+      need(pop && !pop.hidden && /Needs a Volume above/.test(pop.textContent), 'the misplaced Render does not say it needs a Volume above');
+      const addV = [...pop.querySelectorAll('button')].find(b => b.textContent === 'Add Volume above');
+      need(addV, 'no Add Volume above button');
+      addV.click(); await wait(40); await settle();
+      need(JSON.stringify(stk().map(x => x.type)) === '["volume","render","volume"]' && rvState().objects === 1, 'Add Volume above made ' + stk().map(x => x.type) + ', ' + rvState().objects + ' rendered');
+      // Add modifier lists Render in the Surface column
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      T.renderProps(); await wait(30);
+      document.querySelector('#lyProps .stk-add').click(); await wait(30);
+      const surf = [...document.querySelectorAll('.stk-lib .stk-shelf')].find(s => s.querySelector('h5').textContent === 'Surface');
+      need(surf && [...surf.querySelectorAll('.stk-tile')].some(t => t.textContent === 'Render'), 'Add modifier has no Render in Surface');
+      res.ok = true;
     } else if (scene === 'vortex') {
       // the chrome vortex (app-vortex.js): a Rendered frame of blades and a sigil, saved as settings and edits
       const need = (ok, msg) => { if (!ok) throw new Error('vortex: ' + msg); };

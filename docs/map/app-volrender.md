@@ -2,7 +2,7 @@
 
 # app-volrender.js — 234 lines
 
-Rendered Volumes (a Volume with render: 'rendered', app-volume.js): every one on the design is put into one shared 3D scene (RVS) and drawn by render3d.js as Blender's EEVEE draws a view, so a chrome…
+Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design is put into one shared 3D scene (RVS) and drawn by render3d.…
 
 Line numbers are as of the last map run; confirm with `grep -n "name" app-volrender.js` before editing.
 

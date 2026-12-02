@@ -1,4 +1,4 @@
-/* Rendered Volumes (a Volume with render: 'rendered', app-volume.js): every one on the design is put into one shared 3D
+/* Rendered Volumes (a Volume with a Render card after it, app-rendermod.js; the typeface's with render: 'rendered'): every one on the design is put into one shared 3D
    scene (RVS) and drawn by render3d.js as Blender's EEVEE draws a view, so a chrome letter reflects the letters and layers
    beside it. Each layer's pass hands in its solid; the scene is drawn once at the start of a paint from the solids seen
    in the paint before, and each layer takes back only its own pixels (cut by object id), so the stack after the Volume
@@ -129,7 +129,7 @@ function rvPixels(l, s, m, data, w, h, k, v, size, forExport) {
     RVS.view = [X0 - mx, -(Y1 + my), X1 + mx, -(Y0 - my)]; RVS.k = t.a * sc;
   }
   const ux = (dx - t.e) / t.a, uy = (dy - t.f) / t.d, q = 1 / (sc * t.a);
-  const id = l.id + '#' + (l.fx.stack.indexOf(s)), o = rvObject(id, rvBake(m, v, w, h, size, id), ux, -uy, q, v, rvFace(data, w, h, id));
+  const id = l.id + '#' + (s.at != null ? s.at : l.fx.stack.indexOf(s)), o = rvObject(id, rvBake(m, v, w, h, size, id), ux, -uy, q, v, rvFace(data, w, h, id));
   o.v = v; o.sig = [id, gl3dMeshSig(o.mesh), JSON.stringify(v), ux.toFixed(3), uy.toFixed(3), q.toFixed(5), stkSig(data)].join('|');
   const cut = forExport ? rvExportCut(o, t.a * sc) : rvScreenCut(o);
   if (!cut) return null;
@@ -210,8 +210,8 @@ function rvEnd() {
   if (!seen) return;
   if (seen.size) for (const [k, o] of seen) RVS.scene.set(k, o);
   for (const k of [...RVS.scene.keys()]) {
-    const [lid, at] = k.split('#'), l = designing() && font.design.layers.find(x => String(x.id) === lid), st = l && l.fx && l.fx.stack && l.fx.stack[+at];
-    if (!l || l.visible === false || l.gHid || !st || st.type !== 'volume' || st.on === false || !st.v || st.v.render !== 'rendered') { RVS.scene.delete(k); RVS.out.delete(k); }
+    const [lid, at] = k.split('#'), l = designing() && font.design.layers.find(x => String(x.id) === lid);
+    if (!l || l.visible === false || l.gHid || !volRenderAt(l.fx && l.fx.stack, +at)) { RVS.scene.delete(k); RVS.out.delete(k); RVS.gen++; }      // (gen: kept pictures of rendered layers are stale, so one coming back re-enters the scene; its Volume with a Render card after it: app-rendermod.js)
   }
   for (const [k, o] of [...RVS.scene]) if (!rvInView(o)) { RVS.scene.delete(k); RVS.out.delete(k); }      // (scrolled off the screen: out of the scene)
   if (!RVS.scene.size) { RVS.done = true; return; }
@@ -223,7 +223,7 @@ function rvEnd() {
 }
 function rvAgain() { RVS.asked = 0; draw(); }
 // what the Layer Style cache keys take in: a layer with a Rendered Volume changes as the scene settles
-const rvKeyOf = l => (l && l.fx && Array.isArray(l.fx.stack) && l.fx.stack.some(s => s && s.type === 'volume' && s.v && s.v.render === 'rendered') ? 'rv' + RVS.gen : '');
+const rvKeyOf = l => (volRendered(l) ? 'rv' + RVS.gen : '');
 {
   const draw0 = draw;
   draw = function () { rvBegin(); try { return draw0.apply(this, arguments); } finally { rvEnd(); } };

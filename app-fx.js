@@ -88,11 +88,11 @@ const FX_TYPEFACE = { id: '#typeface', kind: 'typeface' };
 const fontFxOn = () => !!(font.fx && font.fx.some(s => s.on !== false)) || fontVolOn();      // (fontVolOn: the typeface's Volume, app-volume.js)
 const fxTypefaceOf = l => ((l === FX_TYPEFACE || (l.kind === 'text' && l.family === 'own')) && font.fx ? font.fx.filter(s => s.on !== false) : []);
 // one list per renderer pass, in order: the layer scope is followed by the modifier stack, one pass per modifier (each
-// works on the result of the passes before it)
-const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l), ...fxTypefaceVol(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...layerFx(l).stack.filter(x => x.on !== false).map(x => [x])] : [layerFx(l)[s].filter(x => x.on !== false)]));
+// works on the result of the passes before it; a Volume and its 3D run are one pass: fxStackLists, app-rendermod.js)
+const fxLists = (l, scopes) => scopes.flatMap(s => (s === 'typeface' ? [fxTypefaceOf(l), ...fxTypefaceVol(l)] : s === 'layer' ? [layerFx(l).layer.filter(x => x.on !== false), ...fxStackLists(l)] : [layerFx(l)[s].filter(x => x.on !== false)]));
 // how far one pass reaches past what it is given (units): a Layer Style list, or one of Typegen's own effects as a modifier
 const fxListReach = (a, l) => (a.length === 1 && STACK_LOOKS[a[0].type] ? stkLookReach(a[0], l) : TGLayerFx.reach(a));
-const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false ? fxListReach([s], l) : 0), 0) : 0);
+const fxStackReach = l => (l.fx && l.fx.stack ? l.fx.stack.reduce((r, s) => r + (s.on !== false && s.type !== 'render' && !MOD3D_TYPES.has(s.type) ? fxListReach([s], l) : 0), 0) : 0);
 let fxFillFull = null;      // (a layer being painted at full fill: its blend mode takes the fill, app-blend.js)
 const fxFill = l => (l.fill == null || l === fxFillFull ? 1 : l.fill);
 // what the old canvas shadow / outline code draws by itself: no element styles, at most one plain drop shadow and one flat

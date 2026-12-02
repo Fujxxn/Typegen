@@ -60,7 +60,7 @@ function volPass(data, w, h, s, k, l, forExport = false) {
   if (!m) return null;
   if (v.render === 'rendered' && typeof rvPixels === 'function') { const rv = rvPixels(l, s, m, data, w, h, k, v, size, forExport); if (rv) return rv; }      // (Rendered: the shared scene, app-volrender.js)
   // (a Material as the next modifier shades the solid's real surface: its normals are drawn too and handed on as geo)
-  const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], at = st.indexOf(s), next = at >= 0 ? st.slice(at + 1).find(x => x && x.on !== false) : null;
+  const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [], at = s.at != null ? s.at : st.indexOf(s), end = s.at != null && typeof volRun === 'function' ? volRun(st, s.at).end : at + 1, next = at >= 0 ? st.slice(end).find(x => x && x.on !== false) : null;
   const r = TGVolume.render(m, data, w, h, v, 8192, size, !!next && next.type === 'material', sig);      // (the front picture kept on the card by its content)
   if (!r) return null;
   if (r.k === 1) return { canvas: r.canvas, ox: r.ox, oy: r.oy, geo: r.geo };
@@ -104,39 +104,53 @@ const VOL_LOOKS = [
   ['Deep block', { depth: 60, bevel: 2, round: 1, tilt: 22, turn: -30, persp: 50 }],
   ['Soft pillow', { depth: 14, bevel: 7, round: 6, tilt: 12, turn: -14, persp: 25 }],
 ];
+// the rendered look's controls on settings v (a Render card's, or the typeface's rendered Volume): looks, surface swatches,
+// the shared Lighting and Output groups
+function volRenderRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }) {
+  const rows = [];
+  if (typeof r3WorldRows !== 'function' || typeof rvWorldEdit !== 'function') return rows;
+  const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
+  const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);
+  // looks: a surface with the room and tone that suit it (the room and tone are shared by every Rendered layer)
+  rows.push(mk('div', { className: 'r3-label', textContent: 'Look' }), r3Chips(VOL_STYLES.map(([name, st]) => [name, name + ': ' + VOL_SURFACES[st.surface].name + ' in ' + TGRender.PRESET_NAMES[st.world] + ' (the environment and tone are shared by all rendered layers)',
+    v.surface === st.surface && W0 && W0.preset === st.world, () => {
+      touch(); v.surface = st.surface;
+      const w = rvWorldEdit(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[st.world])), { hdri: keep });
+      font.design.render = TGRender.cleanRender({ ...rend(), look: st.look, bloom: { ...rend().bloom, on: st.glow > 0, intensity: st.glow || rend().bloom.intensity } });
+      fxRev++; redo(); draw();
+    }])));
+  // the surface on its own: a swatch each, the one in use ringed
+  rows.push(mk('div', { className: 'r3-label', textContent: 'Surface: ' + (VOL_SURFACES[v.surface] || VOL_SURFACES.chrome).name }),
+    mk('div', { className: 'r3-swatches' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'r3-sw' + (v.surface === k ? ' on' : ''), title: 'Surface: ' + m.name + (m.useFace ? ' (in the layer’s own colours)' : ''),
+      style: 'background:' + (m.useFace ? 'conic-gradient(#e33,#fc3,#3c6,#39f,#c3f,#e33)' : 'radial-gradient(circle at 35% 30%, #fff 0, ' + m.color + ' 45%, #000 100%)'),
+      onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))));
+  rows.push(r3Group('vol-world', 'Lighting', 'Environment and area lights shared by every rendered layer', () => r3WorldRows(rvWorldEdit, touch, redo)),
+    r3Group('vol-picture', 'Output', 'Tone mapping, exposure, bloom, reflections, ambient occlusion, depth of field, samples', () => r3RenderRows(rend, touch, redo)));
+  return rows;
+}
 // the controls of a Volume's settings v; touch: before a click changes it (an undo step, or the Layer Style window's
-// own), redo: after it (the controls drawn again)
-function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }, undoable = true) {
+// own), redo: after it (the controls drawn again); card: { l, s } for a layer's Volume card (its rendered look is the Render
+// card after it: rendered tells the light rows; without card: the typeface's Volume, with its own Rendered switch)
+function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); }, undoable = true, card = null) {
   const live = () => { fxRev++; };
   const sl = (icon, title, key, lo, hi, unit) => pSlider(icon, title, lo, hi, 1, () => Math.round(v[key]), x => { v[key] = x; live(); }, x => x + unit);
-  // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun
-  const rendered = v.render === 'rendered';
-  const flip = x => { touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); draw(); };
-  // the switch, with what it is for in its name
-  const rsw = mk('button', { type: 'button', className: 'r3-switch' + (rendered ? ' on' : ''), title: 'Rendered: drawn as Blender’s EEVEE draws it: chrome and other surfaces, reflections of the other Rendered layers, glow', onclick: () => flip(!rendered) },
-    mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered (PBR)' : 'Rendered (PBR): metals, emission, reflections' }));
-  rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
-  const rows = [rsw];
-  if (typeof csOpen === 'function') rows.push(r3Chips([['Open the 3D Render panel', 'A wide panel for this layer: presets, variations, lights aimed on the canvas', false, () => csOpen(rendered ? 'look' : 'new')]]));
-  if (rendered && typeof r3WorldRows === 'function' && typeof rvWorldEdit === 'function') {
-    const rend = () => { const d = font.design; if (!d.render) d.render = TGRender.cleanRender(null); return d.render; };
-    const W0 = font.design.world || (typeof rvWorld === 'function' ? rvWorld() : null);
-    // looks: a surface with the room and tone that suit it (the room and tone are shared by every Rendered layer)
-    rows.push(mk('div', { className: 'r3-label', textContent: 'Look' }), r3Chips(VOL_STYLES.map(([name, st]) => [name, name + ': ' + VOL_SURFACES[st.surface].name + ' in ' + TGRender.PRESET_NAMES[st.world] + ' (the room and tone are shared by all Rendered layers)',
-      v.surface === st.surface && W0 && W0.preset === st.world, () => {
-        touch(); v.surface = st.surface;
-        const w = rvWorldEdit(), keep = w.hdri; Object.assign(w, JSON.parse(JSON.stringify(TGRender.WORLDS[st.world])), { hdri: keep });
-        font.design.render = TGRender.cleanRender({ ...rend(), look: st.look, bloom: { ...rend().bloom, on: st.glow > 0, intensity: st.glow || rend().bloom.intensity } });
-        fxRev++; redo(); draw();
-      }])));
-    // the surface on its own: a swatch each, the one in use ringed
-    rows.push(mk('div', { className: 'r3-label', textContent: 'Surface: ' + (VOL_SURFACES[v.surface] || VOL_SURFACES.chrome).name }),
-      mk('div', { className: 'r3-swatches' }, ...Object.entries(VOL_SURFACES).map(([k, m]) => mk('button', { type: 'button', className: 'r3-sw' + (v.surface === k ? ' on' : ''), title: 'Surface: ' + m.name + (m.useFace ? ' (in the layer’s own colours)' : ''),
-        style: 'background:' + (m.useFace ? 'conic-gradient(#e33,#fc3,#3c6,#39f,#c3f,#e33)' : 'radial-gradient(circle at 35% 30%, #fff 0, ' + m.color + ' 45%, #000 100%)'),
-        onclick: () => { touch(); v.surface = k; fxRev++; redo(); draw(); } }))));
-    rows.push(r3Group('vol-world', 'Lighting', 'Environment and area lights shared by every rendered layer', () => r3WorldRows(rvWorldEdit, touch, redo)),
-      r3Group('vol-picture', 'Output', 'Tone mapping, exposure, bloom, reflections, ambient occlusion, depth of field, samples', () => r3RenderRows(rend, touch, redo)),
-      mk('div', { className: 'r3-label', textContent: 'Angle' }));
+  const rows = [];
+  let rendered;
+  if (card) {
+    const st = stkOf(card.l), i = st.indexOf(card.s), run = i >= 0 ? volRun(st, i) : null;
+    rendered = !!(run && run.render);
+    if (run && !st.slice(i + 1, run.end).some(x => x.type === 'render'))
+      rows.push(r3Chips([['Add Render below', 'A Render modifier after this Volume: physically based surfaces (metals, emission), reflections of the other rendered layers', false, () => {
+        checkpoint(); stkMake(card.l).splice(run.end, 0, { type: 'render', on: true, v: rmClean({ surface: 'chrome' }) }); stkChanged(); renderProps(); draw(); }]]));
+  } else {
+    // Rendered (app-volrender.js): drawn as Blender's EEVEE draws it, with a surface; the Volume's light is then the sun
+    rendered = v.render === 'rendered';
+    const flip = x => { touch(); if (x) { v.render = 'rendered'; v.surface = v.surface || 'chrome'; } else { delete v.render; delete v.surface; } fxRev++; redo(); draw(); };
+    const rsw = mk('button', { type: 'button', className: 'r3-switch' + (rendered ? ' on' : ''), title: 'Rendered: physically based surfaces, reflections, emission', onclick: () => flip(!rendered) },
+      mk('span', { className: 'r3-knob' }), mk('span', { textContent: rendered ? 'Rendered (PBR)' : 'Rendered (PBR): metals, emission, reflections' }));
+    rsw.setAttribute('role', 'switch'); rsw.setAttribute('aria-checked', rendered ? 'true' : 'false');
+    rows.push(rsw);
+    if (rendered) rows.push(...volRenderRows(v, touch, redo), mk('div', { className: 'r3-label', textContent: 'Angle' }));
   }
   const looks = mk('div', { className: 'r3-chips vol-looks' });      // (the angle it is seen from)
   for (const [name, set] of VOL_LOOKS) looks.append(mk('button', { type: 'button', className: 'r3-chip', textContent: name, title: 'Angle: ' + name, onclick: () => { touch(); Object.assign(v, set); fxRev++; redo(); draw(); } }));
@@ -156,7 +170,7 @@ function volRows(v, touch = checkpoint, redo = () => { stkChanged(); stkFill(); 
       ...(v.side ? [pColor(() => v.side, x => { v.side = x; live(); }, 'Side colour')] : [])),
   ];
 }
-const volStackRows = (l, s) => { s.v = TGVolume.clean(s.v); return volRows(s.v); };
+const volStackRows = (l, s) => { s.v = volCardClean(s.v); return volRows(s.v, checkpoint, () => { stkChanged(); stkFill(); }, true, { l, s }); };
 
 /* ---------------- the typeface's Volume ---------------- */
 const volEm = () => Math.max(1, font.metrics.ascent + font.metrics.descent);

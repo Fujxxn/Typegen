@@ -37,13 +37,13 @@ const STK_SHELVES = [
   ['Fills', ['colorOverlay', 'gradientOverlay', 'patternOverlay']],
   ['Generate', ['array', 'mirror', 'screw', 'solidify', 'facets', 'smooth', 'wireframe']],
   ['Deform', ['displace', 'wave', 'simpledeform', 'cast', 'warp', 'explode', 'fractalGlass']],
-  ['Surface', ['material', 'grain', 'ascii', 'growth', 'volume', 'depth3d']],
+  ['Surface', ['material', 'grain', 'ascii', 'growth', 'volume', 'render', 'depth3d']],
   ['Colour & light', ['adj', 'item:lightFrom', 'item:bg']],
   ['Brush', ['brush']],
 ];
-const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume' };
+const STK_LOOK_NAMES = { adj: 'Colour & blur', material: 'Material', growth: 'Growth', volume: 'Volume', render: 'Render' };
 const STK_LOOK_ICONS = { adj: 'adj', material: 'material', growth: 'grow' };
-const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
+const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || (k === 'render' && RM_ICON) || (lmodOf(k) && lmodOf(k).icon) || STK_ICONS[k] || PI[STK_LOOK_ICONS[k] || k] || PI.fx}</svg>`;
 const stkKind = l => !!(l && l.kind);      // (every layer: drawing, text, picture, shape, wildstyle, 3D frame; all paint through fxPaint)
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
@@ -51,7 +51,7 @@ const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
 const stkNew = type => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
-    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: TGVolume.clean() } : TGLayerFx.make(type));
+    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: volCardClean() } : type === 'render' ? { type, on: true, v: rmClean() } : TGLayerFx.make(type));
 // a modifier's name: its type, numbered when the stack holds more than one of it
 function stkName(l, s) {
   const same = stkOf(l).filter(x => x.type === s.type);
@@ -62,7 +62,7 @@ function stkSwatch(l, s) {
   if (s.type === 'material') return s.m && s.m.tint;
   if (s.type === 'grain') return s.v.colorA;
   if (s.type === 'growth') return s.color || l.color || '#111111';
-  if (s.type === 'adj' || s.type === 'volume' || lmodOf(s.type)) return null;
+  if (s.type === 'adj' || s.type === 'volume' || s.type === 'render' || lmodOf(s.type)) return null;
   const g = (s.fill === 'gradient' || s.type === 'gradientOverlay' || (s.gradient && s.type !== 'stroke')) && s.gradient;
   if (g) return `linear-gradient(90deg, ${g.stops.map(([p, c]) => c + ' ' + Math.round(p * 100) + '%').join(', ')})`;
   return s.color || s.hiColor || null;
@@ -168,6 +168,7 @@ function stkLookReach(s, l) {
   if (s.type === 'adj') return Math.max(0, (s.a && s.a.blur) || 0) * 3;
   if (s.type === 'material') return Math.max(0, TGMaterial.padFor(s.m || {}, 0) - 1.2);
   if (s.type === 'volume') return volReach(s, l);
+  if (s.type === 'render' || MOD3D_TYPES.has(s.type)) return 0;
   if (lmodOf(s.type)) return lmodReach(s, l);
   return 3;
 }
@@ -201,6 +202,7 @@ function stkLookPass(data, w, h, s, k, l, forExport, t, geo) {
     return { canvas: c, ox: pad, oy: pad };
   }
   if (s.type === 'volume') return volPass(data, w, h, s, k, l, forExport);
+  if (s.type === 'render' || MOD3D_TYPES.has(s.type)) return null;      // (inside a run they are Volume's pass: fxStackLists)
   if (s.type === 'grain' && lmGrainIsPlainGraphite(s.v)) {
     return stkLookPass(data, w, h, { type: 'material', m: lmGrainGraphiteMaterial(s.v) }, k, l, forExport, t, geo);
   }
@@ -308,6 +310,7 @@ function stkGrowth(data, w, h, s, k, l) {
 // adj / material / growth are the modifier's); Bake and the Material window are for a layer's own effect only
 function stkLookRows(l, s) {
   if (s.type === 'volume') return volStackRows(l, s);
+  if (s.type === 'render') return rmRows(l, s);
   if (lmodOf(s.type)) return lmodRows(l, s);
   const proxy = { kind: l.kind, id: l.id, color: l.color,
     get adj() { return s.a; }, set adj(v) { if (s.type === 'adj') s.a = v; },
