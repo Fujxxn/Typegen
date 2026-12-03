@@ -7153,6 +7153,7 @@ const isMarble = st => { const o = st && !st.grown && !st.pc && !st.fit && !st.t
 // All Snap strokes in a letter are drawn together; a stroke never moves one drawn before it.
 //   items: [{ pts: [x, y, ...], w, seed, amount }] in drawing order; opts: { metrics, quick }.
 const snapCache = new Map();
+const snapParts = new Map();      // the outlines of each separate piece of ink in a big drawing, by what made it (see snapInk: the ink)
 const SNAP = {
   widthTol: 0.15,    // a stroke within this share of the key width takes the key width
   angleStep: 15,     // straight runs and lashes snap to multiples of this (degrees)
@@ -7244,7 +7245,14 @@ function snapBrainKey(it, f, m) { const a = snapBrainEnd(it, 0, m), b = snapBrai
 snapBrainOut.key = (it, idx, count, m) => snapBrainKey(it, snapBrainFeat(it, idx, count, m), m);
 // the brain's reading of one stroke: its own copy of the brush settings, a lash factor and a finish for each end
 function snapBrainOut(brain, it, idx, count, m, Pbase) {
-  const f = snapBrainFeat(it, idx, count, m), W = brain.W, P = { ...Pbase }, dot = (w, x) => { let z = 0; if (w) for (let i = 0; i < x.length; i++) z += (w[i] || 0) * x[i]; return z; };
+  const f = snapBrainFeat(it, idx, count, m), W = brain.W, P = { ...Pbase }, dot0 = (w, x) => { let z = 0; if (w) for (let i = 0; i < x.length; i++) z += (w[i] || 0) * x[i]; return z; };
+  // It knows letters in the glyph frame (between the ascender and the descender): where a stroke sits is one of the things
+  // it reads. A stroke far from that frame (anywhere on a Design page) read as 'fifty x-heights up': every setting was
+  // pushed to its limit, another way at each height - hairlines here, fat flares there. Outside the frame its say fades
+  // out over one x-height, and beyond that the plain rules draw (null), the same everywhere on a page.
+  const xh0 = m.xh || 7, away = Math.max(-(m.ascent || 12) / xh0 - f[4], f[4] - (m.descent || 4) / xh0, 0), trust = away >= 1 ? 0 : 1 - away;
+  if (!(trust > 0)) return null;
+  const dot = (w, x) => dot0(w, x) * trust;
   for (const p of SNAP_BRAIN_PARAMS) { const z = dot(W[p], f); if (z) { const L = SNAP_BRAIN_LIM[p] || 1.2; P[p] = Pbase[p] * Math.exp(clamp(z, -L, L)); } }
   const add = {}; for (const k in SNAP_BRAIN_ADDS) add[k] = clamp(dot(W[k], f) + ((it.brainAdd && it.brainAdd[k]) || 0), -SNAP_BRAIN_ADDS[k], SNAP_BRAIN_ADDS[k]);      // (brainAdd: a trainer's per-stroke try)
   // its memory: strokes it was taught a fix for, each kept with how it looked. A stroke like one it remembers gets that
@@ -7795,15 +7803,25 @@ function snapInk(items, opts) {
   if (opts && opts.only != null) { for (let k = prims.length - 1; k >= 0; k--) if (prims[k].own !== opts.only) prims.splice(k, 1); for (let k = polys.length - 1; k >= 0; k--) if (polys[k].own !== opts.only) polys.splice(k, 1); }
   if (!prims.length) { snapCache.set(key, []); return []; }
   // ---- the ink: the union of every tapered segment, traced as outlines ----
-  let X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity, rMin = Infinity;
-  for (const p of prims) { const r = Math.max(p[2], p[5]); X0 = Math.min(X0, p[0] - r, p[3] - r); X1 = Math.max(X1, p[0] + r, p[3] + r); Y0 = Math.min(Y0, p[1] - r, p[4] - r); Y1 = Math.max(Y1, p[1] + r, p[4] + r); }
+  let rMin = Infinity;
   for (const st of done) rMin = Math.min(rMin, st.R);      // (the grid is sized by the strokes' half-widths, not by their needle tips)
-  for (const poly of polys) for (const q of poly) { X0 = Math.min(X0, q[0]); X1 = Math.max(X1, q[0]); Y0 = Math.min(Y0, q[1]); Y1 = Math.max(Y1, q[1]); }
-  let step = Math.max(0.008, (Number.isFinite(rMin) ? rMin : 0.1) * (quick ? 0.2 : 0.06));
+  const boxOf = (prims, polys, mg) => {
+    let X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+    for (const p of prims) { const r = Math.max(p[2], p[5]); X0 = Math.min(X0, p[0] - r, p[3] - r); X1 = Math.max(X1, p[0] + r, p[3] + r); Y0 = Math.min(Y0, p[1] - r, p[4] - r); Y1 = Math.max(Y1, p[1] + r, p[4] + r); }
+    for (const poly of polys) for (const q of poly) { X0 = Math.min(X0, q[0]); X1 = Math.max(X1, q[0]); Y0 = Math.min(Y0, q[1]); Y1 = Math.max(Y1, q[1]); }
+    X0 -= mg; Y0 -= mg; X1 += mg; Y1 += mg;
+    return [X0, Y0, X1, Y1];
+  };
+  const step0 = Math.max(0.008, (Number.isFinite(rMin) ? rMin : 0.1) * (quick ? 0.2 : 0.06));
   const cap = quick ? 2.5e5 : 1.8e6;
   // (with self-repair on, the grid keeps a margin as wide as the repairs reach: its edge must read as paper, not ink)
   const mg = P.repair ? (P.repairCrack + P.repairStub) * (Number.isFinite(rMin) ? rMin : 0.5) + 0.0 : 0;
-  X0 -= mg; Y0 -= mg; X1 += mg; Y1 += mg;
+  // (what the repair knows about the letter: whose ink is where, how wide each stroke is, and which strokes are joined)
+  const joinedPairs = new Set(); done.forEach((st, si) => { for (const jo of st.join) { if (!jo || jo.self) continue; const host = jo.elbow ? jo.elbow.host : jo.host, hi = done.indexOf(host); if (hi >= 0) { joinedPairs.add(si + '|' + hi); joinedPairs.add(hi + '|' + si); } } for (const pi of st.piercedBy || []) { joinedPairs.add(si + '|' + pi); joinedPairs.add(pi + '|' + si); } });
+  const strokeR = done.map(st => st.R), joined = (a, b) => a === b || a < 0 || b < 0 || joinedPairs.has(a + '|' + b);
+  // one grid's worth of ink: laid down, repaired, traced
+  const lay = (prims, polys, mg, coarser = 1) => {
+  let [X0, Y0, X1, Y1] = boxOf(prims, polys, mg), step = step0 * coarser;
   while (((X1 - X0) / step + 3) * ((Y1 - Y0) / step + 3) > cap) step *= 1.15;
   const W = Math.ceil((X1 - X0) / step) + 3, H = Math.ceil((Y1 - Y0) / step) + 3, ox = X0 - step, oy = Y0 - step;
   const depth = new Float32Array(W * H).fill(-1e9);
@@ -7836,9 +7854,7 @@ function snapInk(items, opts) {
     }
   }
   // ---- self-repair: the finished ink checks itself before it is traced (see snapRepair) ----
-  // (what it knows about the letter: whose ink is where, how wide each stroke is, and which strokes are joined)
-  const joinedPairs = new Set(); done.forEach((st, si) => { for (const jo of st.join) { if (!jo || jo.self) continue; const host = jo.elbow ? jo.elbow.host : jo.host, hi = done.indexOf(host); if (hi >= 0) { joinedPairs.add(si + '|' + hi); joinedPairs.add(hi + '|' + si); } } for (const pi of st.piercedBy || []) { joinedPairs.add(si + '|' + pi); joinedPairs.add(pi + '|' + si); } });
-  snapInk.lastFix = P.repair ? snapRepair(depth, W, H, step, rMin, P, { owner, R: done.map(st => st.R), joined: (a, b) => a === b || a < 0 || b < 0 || joinedPairs.has(a + '|' + b) }) : null;
+  const fix = P.repair ? snapRepair(depth, W, H, step, rMin, P, { owner, R: strokeR, joined }) : null;
   const F = new Float32Array(W * H);
   for (let i = 0; i < F.length; i++) F[i] = Math.exp(clamp(depth[i] / step, -20, 20));
   const out = [];
@@ -7851,6 +7867,60 @@ function snapInk(items, opts) {
     let area = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
     if (pts.length >= 3 && Math.abs(area) > 8 * step * step) out.push(pts.map((p, i) => [i ? 'L' : 'M', p[0], p[1]]));      // (specks left by a needle's last hair are dropped)
   }
+  return { out, fix };
+  };
+  // A drawing that fits one grid at the brush's own fineness is laid on one grid, as ever. A bigger one (a page of letters
+  // in Design) used to share that one grid's cells out over the whole page: they grew coarser than the strokes, letters
+  // came out faceted, broke up or vanished while the pen was down, and every move of the pen redrew the page. Now each
+  // piece of ink that nothing else can reach (apart by more than the repairs' reach) has a grid of its own, as fine as
+  // a letter drawn alone, and is kept by what made it: only the pieces the stroke in hand changes are worked out again.
+  let out, fix = null;
+  const whole = boxOf(prims, polys, mg);
+  if (((whole[2] - whole[0]) / step0 + 3) * ((whole[3] - whole[1]) / step0 + 3) <= cap) { const r = lay(prims, polys, mg); out = r.out; fix = r.fix; }
+  else {
+    const rTop = Math.max(Number.isFinite(rMin) ? rMin : 0.5, ...strokeR.filter(Number.isFinite)), reach = P.repair ? (P.repairCrack + P.repairStub) * rTop : 0, sep = 1.5 * reach + 4 * step0;
+    const things = [...prims.map(p => ({ p })), ...polys.map(q => ({ q }))], B = things.map(t => (t.p ? boxOf([t.p], [], sep) : boxOf([], [t.q], sep)));
+    const n = things.length, up = new Int32Array(n), root = i => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+    for (let i = 0; i < n; i++) up[i] = i;
+    const order = B.map((b, i) => i).sort((a, b) => B[a][0] - B[b][0]);
+    for (let a = 0; a < n; a++) {
+      const i = order[a], A = B[i];
+      for (let c = a + 1; c < n; c++) {
+        const j = order[c], Q = B[j];
+        if (Q[0] > A[2]) break;
+        if (Q[1] > A[3] || A[1] > Q[3]) continue;
+        const x = root(i), y = root(j); if (x !== y) up[Math.max(x, y)] = Math.min(x, y);
+      }
+    }
+    const at = new Map(), parts = [];
+    for (let i = 0; i < n; i++) { const r = root(i); let g = at.get(r); if (!g) { at.set(r, g = { prims: [], polys: [] }); parts.push(g); } if (things[i].p) g.prims.push(things[i].p); else g.polys.push(things[i].q); }
+    // (a page full of fine strokes would take many seconds at a lone letter's fineness: past two grids' worth of cells every
+    //  piece is laid a little coarser, past six coarser again - still 13 cells across a stroke - in steps, so pieces stay kept)
+    let cells = 0; if (!quick) for (const g of parts) { const b = boxOf(g.prims, g.polys, reach); cells += ((b[2] - b[0]) / step0 + 3) * ((b[3] - b[1]) / step0 + 3); }
+    const coarser = cells <= 2 * cap ? 1 : cells <= 6 * cap ? 1.6 : 2.5;
+    const world = JSON.stringify(P) + '|' + rMin + '|' + rTop + '|' + coarser + '|';
+    const keyOf = (g, mode) => {
+      let a = 2166136261, b = 5381, c = 0;
+      const put = v => { const m = Math.round((+v || 0) * 1e5), lo = m | 0, hi = Math.floor(m / 4294967296) | 0; a = Math.imul(a ^ lo, 16777619) ^ hi; b = (Math.imul(b, 31) + lo + Math.imul(hi, 7)) | 0; c++; };
+      const owners = [];
+      const own = o => { const k = o == null ? -1 : o; put(k); if (k >= 0 && !owners.includes(k)) owners.push(k); };
+      for (const p of g.prims) { for (let i = 0; i < 7; i++) put(p[i]); own(p.own); }
+      for (const q of g.polys) { put(q.length); for (const v of q) { put(v[0]); put(v[1]); } if (q.disk) { put(q.disk[0]); put(q.disk[1]); put(q.disk[2]); } own(q.own); }
+      owners.sort((x, y) => x - y);
+      for (const o of owners) put(strokeR[o]);
+      for (let i = 0; i < owners.length; i++) for (let j = i + 1; j < owners.length; j++) if (joinedPairs.has(owners[i] + '|' + owners[j])) put(owners[i] * 4096 + owners[j]);
+      return mode + world + c + ':' + (a >>> 0) + ':' + (b >>> 0);
+    };
+    out = [];
+    for (const g of parts) {
+      const kf = keyOf(g, 'f'), kq = quick ? 'q' + kf.slice(1) : kf;
+      let r = snapParts.get(kf) || snapParts.get(kq);      // (while the pen is down, a piece already drawn in full is shown in full)
+      if (!r) { r = lay(g.prims, g.polys, reach, coarser); if (snapParts.size > 800) snapParts.delete(snapParts.keys().next().value); snapParts.set(kq, r); }
+      for (const c of r.out) out.push(c);
+      if (r.fix) { if (!fix) fix = {}; for (const k in r.fix) fix[k] = (fix[k] || 0) + r.fix[k]; }
+    }
+  }
+  snapInk.lastFix = fix;
   if (snapCache.size > 24) snapCache.delete(snapCache.keys().next().value);
   snapCache.set(key, out);
   return out;
