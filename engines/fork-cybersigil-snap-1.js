@@ -7692,7 +7692,7 @@ function snapInk(items, opts) {
       let r = rad0(k);
       for (const e of [0, 1]) if (hostR[e] > 0) {
         const lo = 0.95 * hostR[e]; if (!(r > lo)) continue;
-        if (wedge[1 - e] != null) { r = Math.min(r, 1.05 * hostR[e]); continue; }      // (a blade growing out of the join: its root is the host's width, then it thins)
+        if (wedge[1 - e] != null) { r = Math.min(r, Math.max(1.05 * hostR[e], Math.hypot(Q[n - 1][0] - Q[0][0], Q[n - 1][1] - Q[0][1]) / 8)); continue; }      // (a blade growing out of the join: a long needle keeps a root wider than what it leaves, up to an eighth of its reach, as the reference's needles stand on their bars as wedges; a short or curled one is held to the host's width, where a fat root sat on the host as a knob. 2026-12-03: all held to the host, the reference's d redrew as hairs)
         const d = e ? Math.abs(s1 - LL[k]) : Math.abs(LL[k] - s0), x = clamp((d - hostR[e]) / Math.max(2 * R, Math.min(P.joinFall, 0.6 * body, 2 * (join[e].pull || 0))), 0, 1);
         r = lo + (r - lo) * x * x * (3 - 2 * x);
       }
