@@ -7165,6 +7165,7 @@ const SNAP = {
   elbowReach: 1.6,   // an end this near another stroke's end (in the larger half-width) snaps onto it: one clean corner // ... or strays less than this (units): a wobbly bar is still a bar
   tremor: 0.12,      // fine wobble smoothed away first (units)
   steady: 0.45,      // a hand's drift smoothed at this scale between corners (units)
+  shake: [0.012, 0.03], // a line that strays this far (rms, units) from itself steadied is a clean one ... a shaky one: what the Snap brain reads goes from the line as drawn to the steadied line between them
   cornerReach: 0.9,  // a corner is read over at least this much line either side (units), so drift is not a corner    // a run is straight when it strays from its chord by less than this share of its length (a gentle crescent stays curved)
   corner: 50,
   mitreBend: 20,
@@ -7244,8 +7245,10 @@ function snapBrainEnd(it, e, m) {
 function snapBrainKey(it, f, m) { const a = snapBrainEnd(it, 0, m), b = snapBrainEnd(it, 1, m); return [f[1], f[2], f[3], f[4], f[5], f[6], a[2], b[2], a[0], a[1], b[0], b[1]]; }
 snapBrainOut.key = (it, idx, count, m) => snapBrainKey(it, snapBrainFeat(it, idx, count, m), m);
 // the brain's reading of one stroke: its own copy of the brush settings, a lash factor and a finish for each end
-function snapBrainOut(brain, it, idx, count, m, Pbase) {
-  const f = snapBrainFeat(it, idx, count, m), W = brain.W, P = { ...Pbase }, dot0 = (w, x) => { let z = 0; if (w) for (let i = 0; i < x.length; i++) z += (w[i] || 0) * x[i]; return z; };
+function snapBrainOut(brain, it, idx, count, m, Pbase, calm) {
+  const g = calm && calm.shake > 0 ? calm.shake : 0, mix = (x, y) => g ? x.map((v, i) => v + (y[i] - v) * g) : x;      // (calm: the same stroke steadied, and how shaky it was - see snapInk)
+  const endOf = e => g ? mix(snapBrainEnd(it, e, m), snapBrainEnd(calm, e, m)) : snapBrainEnd(it, e, m);
+  const f = g ? mix(snapBrainFeat(it, idx, count, m), snapBrainFeat(calm, idx, count, m)) : snapBrainFeat(it, idx, count, m), W = brain.W, P = { ...Pbase }, dot0 = (w, x) => { let z = 0; if (w) for (let i = 0; i < x.length; i++) z += (w[i] || 0) * x[i]; return z; };
   // It knows letters in the glyph frame (between the ascender and the descender): where a stroke sits is one of the things
   // it reads. A stroke far from that frame (anywhere on a Design page) read as 'fifty x-heights up': every setting was
   // pushed to its limit, another way at each height - hairlines here, fat flares there. Outside the frame its say fades
@@ -7259,7 +7262,7 @@ function snapBrainOut(brain, it, idx, count, m, Pbase) {
   // fix, blended by how alike they are; a stroke like nothing it knows gets none (so memory never makes a stranger worse)
   let memEnd = [{}, {}], memFin = [undefined, undefined];
   if (brain.mem && brain.mem.length) {
-    const key = snapBrainKey(it, f, m), h = brain.memH || 0.3, acc = {}; let ws = 0;
+    const ka = endOf(0), kb = endOf(1), key = [f[1], f[2], f[3], f[4], f[5], f[6], ka[2], kb[2], ka[0], ka[1], kb[0], kb[1]], h = brain.memH || 0.3, acc = {}; let ws = 0;
     for (const mm of brain.mem) { let d2 = 0; for (let i = 0; i < key.length; i++) { const d = key[i] - mm.key[i]; d2 += d * d; } const w = Math.exp(-d2 / (2 * h * h)); if (w < 1e-3) continue; ws += w; for (const k in mm.add) acc[k] = (acc[k] || 0) + w * mm.add[k]; }
     for (const k in acc) if (k in SNAP_BRAIN_ADDS) add[k] = clamp(add[k] + acc[k] / (ws + 0.2), -SNAP_BRAIN_ADDS[k], SNAP_BRAIN_ADDS[k]);
     // (and the fixes it remembers for each end, matched end to end)
@@ -7269,7 +7272,7 @@ function snapBrainOut(brain, it, idx, count, m, Pbase) {
   }
   const lashK = [1, 1], fin = [null, null], taperK = [1, 1], tpowK = [1, 1], endwK = [1, 1], lang = [0, 0];
   for (const e of [0, 1]) {
-    const x = f.concat(snapBrainEnd(it, e, m)), ov = (it.brainEnd && it.brainEnd[e]) || {}, z = k => dot(W[k], x) + (ov[k] || 0) + (memEnd[e][k] || 0);      // (ov: a trainer's per-end try)
+    const x = f.concat(endOf(e)), ov = (it.brainEnd && it.brainEnd[e]) || {}, z = k => dot(W[k], x) + (ov[k] || 0) + (memEnd[e][k] || 0);      // (ov: a trainer's per-end try)
     lashK[e] = Math.exp(clamp(z('lash'), -4, 1.5));      // (down to no lash at all)
     taperK[e] = Math.exp(clamp(z('taper'), -1, 1));      // (how far back the end's taper reaches)
     tpowK[e] = Math.exp(clamp(z('tpow'), -0.8, 0.8));    // (how it thins: full then fast, or early and even)
@@ -7344,9 +7347,33 @@ function snapInk(items, opts) {
     return false;
   };
   let keyW = null;
-  snapInk.lastBrain = [];
+  snapInk.lastBrain = []; snapInk.lastShake = [];
   for (const it of items) {
-    const bo = brain ? snapBrainOut(brain, it, items.indexOf(it), items.length, m, Pbase) : null, P = bo ? bo.P : Pbase;      // (the brain's settings for this stroke)
+    // (for a shaky hand the brain reads the line a steady hand would have drawn - tremor and drift smoothed out, corners
+    //  kept - at the hand's own points. Read as drawn, a shaky line counted as full of turns and half closed, a stroke
+    //  the brain had never seen: every end and setting came out another way, and the shake stood in the ink - user,
+    //  2026-12-03: "the lines are too irregular or needs extremely high stabilization". A clean line is read exactly
+    //  as before: what it remembers of the reference is keyed to lines as drawn)
+    const calm = (() => {
+      if (!brain) return it; const r = []; for (let i = 0; i + 1 < it.pts.length; i += 2) { const l = r[r.length - 1]; if (!l || Math.hypot(it.pts[i] - l[0], it.pts[i + 1] - l[1]) > 1e-6) r.push([it.pts[i], it.pts[i + 1]]); }
+      if (r.length < 3) return it; const Lr = [0]; for (let i = 1; i < r.length; i++) Lr.push(Lr[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]));
+      const tl = Lr[Lr.length - 1], nn = Math.max(3, Math.min(600, Math.ceil(tl / 0.1) + 1)), E = []; if (!(tl > 0.15)) return it;
+      for (let k = 0, j = 0; k < nn; k++) { const d = tl * k / (nn - 1); while (j < r.length - 2 && Lr[j + 1] < d) j++; const f = clamp((d - Lr[j]) / (Lr[j + 1] - Lr[j] || 1), 0, 1); E.push([r[j][0] + (r[j + 1][0] - r[j][0]) * f, r[j][1] + (r[j + 1][1] - r[j][1]) * f]); }
+      // (its corners stay corners: found as the engine finds them, on the drift-smoothed line, and held while the rest is eased)
+      const T1 = gsmooth(E, [], Pbase.tremor), Td = gsmooth(T1, [], Pbase.steady), hh = Math.max(2, Math.round(Math.max(Pbase.cornerReach, 0.55 * it.w * Pbase.weight) / (tl / (nn - 1)))), cs = [];
+      const ta = (Lq, k) => { if (k < hh || k + hh >= nn) return 0; const q = Lq[k], ax = q[0] - Lq[k - hh][0], ay = q[1] - Lq[k - hh][1], bx = Lq[k + hh][0] - q[0], by = Lq[k + hh][1] - q[1]; return Math.acos(clamp((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1), -1, 1)); };
+      const tS = Td.map((_, k) => ta(Td, k));
+      for (let k = hh; k + hh < nn; k++) { if (tS[k] < Pbase.corner * Math.PI / 180) continue; let top = true; for (let j = k - hh; j <= k + hh; j++) if (tS[j] > tS[k] || (tS[j] === tS[k] && j < k)) { top = false; break; } if (!top) continue; let kb = k; for (let j = Math.max(hh, k - hh); j <= Math.min(nn - 1 - hh, k + hh); j++) if (ta(T1, j) > ta(T1, kb)) kb = j; if (!cs.includes(kb)) cs.push(kb); }
+      // how unsteady the hand was: how far the line (its fine tremor aside, which is always smoothed away) swings from side to side of itself steadied. (A plain curve
+      // sits to one side of its steadied self all along, by its bend: that slow part is taken out, only the swing counts)
+      const C = gsmooth(T1, cs, Pbase.steady), off = T1.map((q, k) => { const a = C[Math.max(0, k - 1)], b = C[Math.min(nn - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return ((q[0] - C[k][0]) * -(b[1] - a[1]) + (q[1] - C[k][1]) * (b[0] - a[0])) / l; });
+      const slow = gsmooth(off.map((v, k) => [k * tl / (nn - 1), v]), [], 0.8); let d2 = 0; for (let k = 0; k < nn; k++) d2 += (off[k] - slow[k][1]) ** 2;
+      snapInk.lastShake.push(Math.sqrt(d2 / nn));
+      const at = d => { const x = clamp(d / tl, 0, 1) * (nn - 1), k0 = Math.min(nn - 2, Math.floor(x)), f = x - k0; return [C[k0][0] + (C[k0 + 1][0] - C[k0][0]) * f, C[k0][1] + (C[k0 + 1][1] - C[k0][1]) * f]; };      // (the steadied line at the hand's own points, so a clean stroke reads as it always did)
+      return { ...it, pts: Lr.map(at).flat(), shake: clamp((Math.sqrt(d2 / nn) - Pbase.shake[0]) / (Pbase.shake[1] - Pbase.shake[0]), 0, 1) };      // (0 a clean line, read as drawn; 1 a shaky one, read steadied)
+    })();
+    const bo = brain ? snapBrainOut(brain, it, items.indexOf(it), items.length, m, Pbase, calm) : null, P = bo ? bo.P : Pbase;      // (the brain's settings for this stroke)
+    if (bo && calm.shake > 0 && P.steady < Pbase.steady) P.steady += (Pbase.steady - P.steady) * calm.shake;      // (and it may not turn the steadying down for a shaky hand)      // (and it may not turn the steadying down for a shaky hand)      // (it may steady a stroke more, never less)
     if (bo) snapInk.lastBrain.push(bo);
     const amt = clamp(it.amount == null ? 0.6 : it.amount, 0, 1);
     let w = it.w;

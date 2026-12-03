@@ -1,7 +1,8 @@
 // Snap redraws its reference (references/sigil/snap.png) with the engines the user's lock names: the engine the fork
 // was cut from, and the fork as it is now, each with the plain rules and with the Snap brain. Per letter: overlay
 // accuracy (snap-measure.js's snapScore on strokes fitted to the reference's centre lines); a sheet of the whole word.
-//   node _test/measure/snap-recreate.js [out dir, default passes/snap/recreate] [--root <another copy of the app>] [--old <file of an older fork>]
+//   node _test/measure/snap-recreate.js [out dir, default passes/snap/recreate] [--root <another copy of the app>] [--old <file of an older fork>] [--wobble [--rules]]
+//   --wobble: steadiness instead: each letter redrawn by unsteady hands against the same letter from a steady one (sheets wobble-<engine>.png)
 'use strict';
 const path = require('path'), fs = require('fs');
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -9,7 +10,7 @@ const HERE = path.join(__dirname, '..', '..'), ROOT = arg('--root') ? path.resol
 const { open, sleep } = require('../tools/live.js');
 const OUT = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(HERE, 'passes/snap/recreate'));
 fs.mkdirSync(OUT, { recursive: true });
-const page = async (table, applied, refUrl, closeSrc, measureSrc, oldSrc) => {
+const page = async (table, applied, refUrl, closeSrc, measureSrc, oldSrc, wobSrc, WOB) => {
   const T = window.typegen, L = window.Locks;
   T.font.metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
   T.font.brushes = T.BR.defaultBrushes();
@@ -34,6 +35,35 @@ const page = async (table, applied, refUrl, closeSrc, measureSrc, oldSrc) => {
   const shim = { get BR() { return BRNOW; }, font: T.font };
   new Function('typegen', closeSrc)(shim); new Function('typegen', measureSrc)(shim);
   const brain = typeof snapBrain !== 'undefined' ? snapBrain : null;
+  if (WOB) {
+    // steadiness: each letter redrawn by unsteady hands (snap-wobble.js's snapWobbly: drift, tremor, ends that miss),
+    // against the same letter drawn with a steady one. same = shared ink / all ink of either, 12 px a unit.
+    new Function('typegen', wobSrc)(shim);
+    const ids = ['c-d', 'c-e', 'c-v', 'c-i', 'c-o', 'c-n'], amps = [0.12, 0.25, 0.4], takes = 3, K = 12, CW = 26 * K, CH = 16 * K, out = { lock, rows: [], warnings: [...L.warnings] };
+    const PXu = SNAP_MAP.PX, BASEu = SNAP_MAP.BASE;
+    const ras = (eng, items) => { const c = document.createElement('canvas'); c.width = CW; c.height = CH; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, CW, CH);
+      let x0 = 1e9; for (const it of items) for (let k = 0; k < it.pts.length; k += 2) x0 = Math.min(x0, it.pts[k]);
+      const ink = eng.snapInk(items.map(it => ({ ...it, pts: it.pts.map((v, k) => k % 2 ? v : v - x0 + 3) })), { metrics: T.font.metrics, brain: WOB === 'rules' ? null : brain });
+      g.setTransform(K, 0, 0, K, 0, 12 * K); const P = new Path2D(); for (const ct of ink) for (const cmd of ct) cmd[0] === 'M' ? P.moveTo(cmd[1], cmd[2]) : P.lineTo(cmd[1], cmd[2]); g.fillStyle = '#111'; g.fill(P, 'nonzero'); g.setTransform(1, 0, 0, 1, 0, 0);
+      const d = g.getImageData(0, 0, CW, CH).data, m = new Uint8Array(CW * CH); for (let i = 0; i < m.length; i++) m[i] = d[i * 4] < 128 ? 1 : 0; return { c, m }; };
+    for (const [name, eng] of engines) {
+      if (!eng) continue;
+      const sheet = document.createElement('canvas'); sheet.width = CW * (1 + amps.length * takes) / 2; sheet.height = CH * ids.length / 2; const sg = sheet.getContext('2d'); sg.fillStyle = '#fff'; sg.fillRect(0, 0, sheet.width, sheet.height);
+      const per = amps.map(() => []);
+      ids.forEach((id, row) => {
+        const sec = SNAP_REF_SECTIONS[id], base = sec.strokes.map(s => ({ pts: snapPenPts(s.pts).map(p => [(p[0] - 30) * PXu, (p[1] - BASEu) * PXu]).flat(), w: s.w || 1.65, amount: 0.6 }));
+        const clean = ras(eng, base); sg.drawImage(clean.c, 0, row * CH / 2, CW / 2, CH / 2);
+        amps.forEach((amp, ai) => { for (let t = 0; t < takes; t++) {
+          const wob = ras(eng, base.map((it, i) => ({ ...it, pts: snapWobbly(it.pts, 1000 * row + 31 * t + i + 7 * ai, amp) })));
+          let both = 0, any = 0; for (let i = 0; i < clean.m.length; i++) { if (clean.m[i] || wob.m[i]) any++; if (clean.m[i] && wob.m[i]) both++; }
+          per[ai].push(both / (any || 1)); sg.drawImage(wob.c, (1 + ai * takes + t) * CW / 2, row * CH / 2, CW / 2, CH / 2);
+        } });
+      });
+      out.rows.push({ name, same: amps.map((a, ai) => 'wobble ' + a + ': ' + (100 * per[ai].reduce((x, y) => x + y, 0) / per[ai].length).toFixed(1) + ' % (worst ' + (100 * Math.min(...per[ai])).toFixed(1) + ')').join('   ') });
+      shots['wobble-' + name.replace(/\s+/g, '-') + '.png'] = sheet.toDataURL();
+    }
+    out.shots = shots; return JSON.stringify(out);
+  }
   const im = await createImageBitmap(await (await realFetch(refUrl)).blob());
   const PX = SNAP_MAP.PX, BASE = SNAP_MAP.BASE, S = 3, W = im.width, H = im.height;
   // the whole word: every section's strokes once (a stroke two sections share is drawn by the first)
@@ -53,10 +83,10 @@ const page = async (table, applied, refUrl, closeSrc, measureSrc, oldSrc) => {
   for (const [name, eng] of engines) for (const br of [null, brain]) {
     if (!eng) { out.rows.push({ name, err: 'not built' }); row += 2; continue; }
     CUR = (name + (br ? ' brain' : ' rules')).replace(/\s+/g, '-');
-    BRNOW = { SNAP: eng.SNAP, snapInk: (items, o) => eng.snapInk(items, { ...o, brain: br }) };
+    const shakes = []; BRNOW = { SNAP: eng.SNAP, snapInk: (items, o) => { const r = eng.snapInk(items, { ...o, brain: br }); if (eng.snapInk.lastShake) shakes.push(eng.snapInk.lastShake.map(v => +v.toFixed(3)).join(' ')); return r; } };
     const sc = await snapScoreAll({ fit: true });
     const mean = k => +(sc.reduce((a, r) => a + r[k], 0) / sc.length).toFixed(1);
-    out.rows.push({ name: CUR, acc1: mean('acc1'), iou: mean('iou'), each: sc.map(r => r.id.slice(2) + ' ' + r.acc1 + '/' + r.iou).join('  ') });
+    out.rows.push({ name: CUR, acc1: mean('acc1'), iou: mean('iou'), each: sc.map(r => r.id.slice(2) + ' ' + r.acc1 + '/' + r.iou).join('  '), ...(shakes.some(x => x) ? { shake: shakes.join(' | ') } : {}) });
     const ink = eng.snapInk(word(), { metrics: T.font.metrics, brain: br });
     const P = new Path2D(); for (const ct of ink) for (const cmd of ct) cmd[0] === 'M' ? P.moveTo(cmd[1], cmd[2]) : P.lineTo(cmd[1], cmd[2]);
     for (const over of [false, true]) {
@@ -82,7 +112,7 @@ const page = async (table, applied, refUrl, closeSrc, measureSrc, oldSrc) => {
   const src = f => fs.readFileSync(path.join(HERE, '_test/measure', f), 'utf8');
   const old = arg('--old') ? fs.readFileSync(path.resolve(arg('--old')), 'utf8') : null;
   try {
-    const r = JSON.parse(await c.eval('(' + page.toString() + ')(' + table + ',' + applied + ',' + [ref, src('snap-closeup.js'), src('snap-measure.js'), old].map(x => JSON.stringify(x)).join(',') + ')', 600000));
+    const r = JSON.parse(await c.eval('(' + page.toString() + ')(' + table + ',' + applied + ',' + [ref, src('snap-closeup.js'), src('snap-measure.js'), old, fs.readFileSync(path.join(HERE, '_test/stress/snap-wobble.js'), 'utf8'), process.argv.includes('--wobble') ? (process.argv.includes('--rules') ? 'rules' : 'brain') : false].map(x => JSON.stringify(x)).join(',') + ')', 600000));
     for (const k in r.shots) fs.writeFileSync(path.join(OUT, k), Buffer.from(r.shots[k].split(',')[1], 'base64'));
     delete r.shots; console.log(JSON.stringify(r.lock), 'warnings', r.warnings); for (const row of r.rows) console.log(JSON.stringify(row));
   } catch (e) { console.error('ERROR', e.message); }
