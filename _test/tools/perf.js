@@ -478,6 +478,7 @@ function edge(url, port, keep) {
   const prof = keep || fs.mkdtempSync(path.join(os.tmpdir(), 'tgperf-'));
   const p = cp.spawn(EDGE, ['--headless=new', ...(GPU ? [] : ['--disable-gpu']), '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900',
     '--remote-debugging-port=' + port, '--user-data-dir=' + prof, url], { stdio: 'ignore' });
+  require('./live.js').guard(p);
   return { p, prof };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -5,9 +5,31 @@
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const EDGE = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Edge never outlives the script that started it (leftover headless Edges, each with its renderer, piled up and slowed the whole PC):
+// guard(p) ends it when this script ends, however it ends; a script killed outright leaves tg-owner.json in the profile, and the next
+// open() ends that Edge and removes the profile (sweep).
+const LIVE = new Set(), TMP = os.tmpdir();
+function guard(p) { LIVE.add(p); p.once('exit', () => LIVE.delete(p)); return p; }
+process.on('exit', () => { for (const p of LIVE) try { p.kill(); } catch (e) { /* gone */ } });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(sig, () => process.exit(130));
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+function sweep() {
+  let names = []; try { names = fs.readdirSync(TMP).filter(n => n.startsWith('tglive-')); } catch (e) { /* no temp folder */ }
+  for (const n of names) {
+    const dir = path.join(TMP, n); let o = null;
+    try { o = JSON.parse(fs.readFileSync(path.join(dir, 'tg-owner.json'), 'utf8')); } catch (e) { /* none */ }
+    if (o && alive(o.node)) continue;                                                              // its script still runs
+    if (!o) { try { if (Date.now() - fs.statSync(dir).mtimeMs < 3600e3) continue; } catch (e) { continue; } }   // no owner: just being made, or from before this; an hour old is nobody's
+    if (o && o.edge) try { cp.spawnSync('taskkill', ['/PID', String(o.edge), '/T', '/F', '/FI', 'IMAGENAME eq msedge.exe'], { stdio: 'ignore' }); } catch (e) { /* gone */ }
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* still held */ }
+  }
+}
 async function open(url, { args = [], size = '1280,800', onCrash } = {}) {
+  sweep();
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tglive-'));
   const p = cp.spawn(EDGE, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--user-data-dir=' + prof, '--window-size=' + size, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', ...args, 'about:blank'], { stdio: 'ignore' });
+  guard(p);
+  try { fs.writeFileSync(path.join(prof, 'tg-owner.json'), JSON.stringify({ node: process.pid, edge: p.pid })); } catch (e) { /* profile gone */ }
   let port = 0;
   for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = +fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { /* not yet */ } }
   if (!port) { p.kill(); throw new Error('Edge did not start'); }
@@ -33,7 +55,7 @@ async function open(url, { args = [], size = '1280,800', onCrash } = {}) {
     close() { try { ws.close(); } catch (e) { /* gone */ } p.kill(); setTimeout(() => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* Edge may still hold it */ } }, 800); },
   };
 }
-module.exports = { open, sleep };
+module.exports = { open, sleep, guard, sweep };
 if (require.main === module) (async () => {
   const [url, secs = '90', shot] = process.argv.slice(2);
   const c = await open(url);
