@@ -39,14 +39,14 @@ function pickStack(p) {
   const ls = font.design.layers, key = [p.x, p.y, view.z, ls.length, hist.length, designSel, font.design.active].join('|'), now = performance.now();
   if (pickMemo && pickMemo.key === key && now - pickMemo.t < 120) return pickMemo.out;
   const r = (PICK_R + 0.5) / view.z, out = [], baseHit = new Map();
-  // (a layer with an Array is hit on any of its copies: app-layermods.js)
+  // (a layer with an Array or a Mirror is hit on any of its copies: app-layermods.js)
   const PICK_R0 = r;
-  const copies = l => (typeof lmodCopies === 'function' ? lmodCopies(l) : [[0, 0]]);
-  const near = (l, o) => { const b = layerBox(l), r = PICK_R0 + (l.stroke ? strokeReach(l) : 0); return b && p.x - o[0] >= b[0] - r && p.x - o[0] <= b[2] + r && p.y - o[1] >= b[1] - r && p.y - o[1] <= b[3] + r; };
+  const copies = l => (typeof lmodPoints === 'function' ? lmodPoints(l, p) : [p]);      // (p as it lies in the layer itself, for each copy: an Array's steps, a Mirror's folds)
+  const near = (l, q) => { const b = layerBox(l), r = PICK_R0 + (l.stroke ? strokeReach(l) : 0); return b && q.x >= b[0] - r && q.x <= b[2] + r && q.y >= b[1] - r && q.y <= b[3] + r; };
   const hits = l => {
     if (baseHit.has(l)) return baseHit.get(l);
     const bd = typeof boardOf === 'function' ? boardOf(l) : null;
-    const h = (!bd || bd.clip === false || (r => p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3])(boardCut(bd))) && copies(l).some(o => near(l, o) && pickHits(l, { x: p.x - o[0], y: p.y - o[1] }));
+    const h = (!bd || bd.clip === false || (r => p.x >= r[0] && p.x <= r[0] + r[2] && p.y >= r[1] && p.y <= r[1] + r[3])(boardCut(bd))) && copies(l).some(q => near(l, q) && pickHits(l, q));
     baseHit.set(l, h);
     return h;
   };
@@ -93,11 +93,11 @@ function toolAutoSelect(e) {
 let pickPress = null;                   // the press being picked: { layer, stack, keep, at: [clientX, clientY] }
 // which layer a Move-tool press takes (null: none; the caller keeps its old behaviour)
 function pickDown(p, e) {
-  const stack = pickStack(p), cur = pickCurrent(), s = selMedia();
+  const stack = moveStack(p), cur = pickCurrent(), s = selMedia();      // (never a locked layer: app-design.js)
   let layer = null, keep = false;
   if (cur && stack.includes(cur)) { layer = cur; keep = true; }
   else if (stack.length) layer = stack[0];
-  else if (s && s.visible && inOutline(s, p.x, p.y)) { layer = s; keep = true; }      // (a see-through part of the selected picture still drags it)
+  else if (s && s.visible && !s.locked && inOutline(s, p.x, p.y)) { layer = s; keep = true; }      // (a see-through part of the selected picture still drags it)
   pickPress = layer ? { layer, stack, keep, at: [e ? e.clientX : p.sx, e ? e.clientY : p.sy] } : null;
   return layer;
 }

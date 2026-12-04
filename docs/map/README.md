@@ -89,7 +89,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app.js` | 1123 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 147 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
-| `app-pointer.js` | 768 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
+| `app-pointer.js` | 769 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 842 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 254 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1170 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
@@ -101,7 +101,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-hud.js` | 975 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 227 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
-| `app-design.js` | 1270 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
+| `app-design.js` | 1272 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 407 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
 | `app-layers.js` | 909 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 507 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
@@ -133,7 +133,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-volume.js` | 179 | [app-volume.md](app-volume.md) | Typegen app: Volume, a modifier in the Effects stack (app-stack.js) that gives a drawing or text layer real depth, outside 3D frames: every… |
 | `app-volgizmo.js` | 201 | [app-volgizmo.md](app-volgizmo.md) | Typegen app: Blender's rotate and move for 3D layers in design mode. A layer whose Effects stack has a Volume (app-volume.js) is a solid se… |
 | `app-grain.js` | 871 | [app-grain.md](app-grain.md) | Grain modifier: settings, controls and seeded texture over the incoming layer pixels. |
-| `app-layermods.js` | 844 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
+| `app-layermods.js` | 909 | [app-layermods.md](app-layermods.md) | Typegen app: Blender's Array, Mirror and Solidify as modifiers in a layer's Effects stack (app-stack.js, Add modifier › Generate), outside … |
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
@@ -620,7 +620,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-pointer.js
 
-- 6–768  pointer tools  _(763 lines)_
+- 6–769  pointer tools  _(764 lines)_
   - 8–86  pen and node editing  _(79 lines)_
   - 87–133  thickness tool: drag up or down on a stroke to fatten or thin it right there  _(47 lines)_
   - 134–160  magnetic tracing  _(27 lines)_
@@ -629,8 +629,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 197–231  Snap finish gesture: how a stroke was let go picks its ends (snapFinish)  _(35 lines)_
   - 232–340  finishing a stroke: smooth, thin out, split at corners  _(109 lines)_
   - 341–444  pointer helpers: glyph position, frame edges and guides, paint / erase / fill, shift  _(104 lines)_
-  - 445–607  canvas pointer down: what a press starts, per tool  _(163 lines)_
-  - 608–768  canvas pointer move: dragging, per tool  _(161 lines)_
+  - 445–608  canvas pointer down: what a press starts, per tool  _(164 lines)_
+  - 609–769  canvas pointer move: dragging, per tool  _(161 lines)_
 
 ### app-finish.js
 
@@ -736,19 +736,19 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-design.js
 
-- 7–1270  design mode  _(1264 lines)_
-  - 103–155  many layers: only what is on screen is painted  _(53 lines)_
-  - 156–243  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
-  - 244–297  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
-  - 298–342  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(45 lines)_
-  - 343–509  a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  _(167 lines)_
-  - 510–606  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(97 lines)_
-  - 607–765  drawing the layers  _(159 lines)_
-  - 766–818  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
-  - 819–869  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(51 lines)_
-  - 870–1032  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(163 lines)_
-  - 1033–1115  layer operations (the Layers panel, menus and keys call these)  _(83 lines)_
-  - 1116–1270  File > New design canvas, right-click menu, PNG export  _(155 lines)_
+- 7–1272  design mode  _(1266 lines)_
+  - 105–157  many layers: only what is on screen is painted  _(53 lines)_
+  - 158–245  a drawing layer moved whole: its traced contours shifted, not traced again  _(88 lines)_
+  - 246–299  the endless background: paper, a grid that keeps its spacing on screen at any zoom, the origin  _(54 lines)_
+  - 300–344  a layer's look: colour, blend, clipping, shadow, outline, adjustments, flip  _(45 lines)_
+  - 345–511  a layer carried by the Move tool: its styles and modifiers are not worked out again on every step  _(167 lines)_
+  - 512–608  materials on ink and text layers (the Processor's Material, the Material window): material.js shading  _(97 lines)_
+  - 609–767  drawing the layers  _(159 lines)_
+  - 768–820  rulers: design pixels (1 unit = 30 px, as at 100%) along the top and left, the pointer and the selection marked  _(53 lines)_
+  - 821–871  smart guides: a picture being moved or resized snaps to other layers' edges and centres and to the origin  _(51 lines)_
+  - 872–1034  the Move tool on media: click to select, drag to move, drag a corner to resize (Shift: free aspect)  _(163 lines)_
+  - 1035–1117  layer operations (the Layers panel, menus and keys call these)  _(83 lines)_
+  - 1118–1272  File > New design canvas, right-click menu, PNG export  _(155 lines)_
 
 ### app-transform.js
 
@@ -1005,18 +1005,18 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layermods.js
 
-- 10–737  the three modifiers  _(728 lines)_
+- 10–802  the three modifiers  _(793 lines)_
   - 65–285  ASCII  _(221 lines)_
   - 286–455  Fractal Glass  _(170 lines)_
   - 456–479  modifiers that became others: an old file's cards, as what they are now (cleanStackList in app.js)  _(24 lines)_
-  - 480–521  shared  _(42 lines)_
-  - 522–577  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(56 lines)_
-  - 578–617  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
-  - 618–633  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
-  - 634–679  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(46 lines)_
-  - 680–737  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
-- 738–844  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(107 lines)_
-  - 781–844  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
+  - 480–522  shared  _(43 lines)_
+  - 523–630  where an Array's copies are, for selecting: the outline round them all and clicks on any copy (app-pick.js)  _(108 lines)_
+  - 631–670  Free transform on the whole row: a corner of the outline round every copy scales the layer about the opposite one  _(40 lines)_
+  - 671–686  Array: copies stepped by the shape's size and / or a distance, along the layer's axes; the first copy in front  _(16 lines)_
+  - 687–744  Mirror: a flipped copy across the layer's X, then Y; the fold through the middle of the shape or along an edge  _(58 lines)_
+  - 745–802  Solidify: the shape as a wall along its edge, t thick, from -1 (all inside) to 1 (all outside)  _(58 lines)_
+- 803–909  the stack's hooks (app-stack.js, app-fx.js, app.js)  _(107 lines)_
+  - 846–909  Mirror's own line: drawn on the canvas, shown while its layer is selected  _(64 lines)_
 
 ### app-layermods-blender.js
 

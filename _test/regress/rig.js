@@ -1728,6 +1728,15 @@
       need(T.design.layers.length === n0 && T.hist.length === s2 + 1 && !msIds().length, 'Delete did not remove both in one step');
       msSet([a, c]); moveLayer(c, 0); await wait(30);
       { const order = T.design.layers.map(l => l.id); need([order.indexOf(a), order.indexOf(c)].sort().join() === '0,1', 'the rows did not move as a block: ' + order.map(i => T.design.layers.find(l => l.id === i).name)); }
+      // a locked layer is not there for the Move tool: a press on it selects nothing and a drag leaves it where it is
+      { msClear(); selectLayer(c); setLayer(a, { locked: true }); await wait(40);
+        const m = mid(a), at = [L(a).x, L(a).y], st = T.hist.length;
+        pickMemo = null; ev('pointerdown', ...m, {}); ev('pointermove', m[0] + 3, m[1] + 2, {}); await wait(40); ev('pointerup', m[0] + 3, m[1] + 2, {}); await wait(60);
+        need(near(L(a).x, at[0]) && near(L(a).y, at[1]), 'a locked layer was moved by a drag');
+        need(currentLayer().id !== a && !msIds().includes(a), 'a press on a locked layer selected it');
+        pickMemo = null; ev('pointerdown', ...m, { shiftKey: true }); ev('pointerup', ...m, { shiftKey: true }); await wait(40);
+        need(!msIds().includes(a), 'Shift + click added a locked layer to the selection');
+        setLayer(a, { locked: false }); }
       res.ok = true; done();
     } else if (scene === 'procmods') {
       // brush shape nodes as modifiers (app-procmods.js): each one changes a layer's pixels, the Add modifier menu lists
@@ -4445,6 +4454,15 @@
       stk(1)[0].v.line = 'end'; T.fxBump && T.fxBump(); T.refresh(); await wait(40);
       const word2 = look(1);
       need(Math.abs(word2.w / word0.w - 2) < 0.12 && Math.abs(word2.n / word0.n - 2) < 0.12 && Math.abs(word2.h - word0.h) <= 2, 'Mirror over the right edge did not double the word: ' + JSON.stringify([word0, word2]));
+      // the mirrored copy is part of the layer: a click on it finds the layer, one past it does not, and the outline goes round both
+      { const l = lay(1), q = window.quadBounds(l), w = q[2] - q[0], ys = [0.3, 0.5, 0.7].map(f => q[1] + (q[3] - q[1]) * f);
+        const hitAt = x => ys.some(y => { pickMemo = null; return pickStack({ x, y, sx: view.x + x * view.z, sy: view.y + y * view.z }).includes(l); });
+        let copyHit = false; for (let i = 1; i <= 20; i++) copyHit = copyHit || hitAt(q[2] + w * i / 22);
+        need(copyHit, 'a click on the mirrored copy did not find the layer');
+        need(!hitAt(q[2] + w * 1.6), 'a click past the mirrored copy found the layer');
+        const mb = lmodBox(l); need(mb[2] - mb[0] > w * 1.7 && mb[2] - mb[0] < w * 2.2, 'the outline does not go round the mirrored copy: ' + JSON.stringify([q, mb]));
+        // a drawing layer folded on a line of the design has a reach (it has no quad: this was not a number)
+        need(Number.isFinite(lmodReach({ type: 'mirror', v: { line: 'line', at: [0, null] } }, lay(0))), 'a drawing layer mirrored on a drawn line has no reach'); }
       // Mirror on a line drawn on the design, a box's width past the word: the copy lands that far beyond the line
       const qb = window.quadBounds(lay(1)), bw = qb[2] - qb[0];
       Object.assign(stk(1)[0].v, { line: 'line', at: [qb[2] + bw, null] }); T.fxBump && T.fxBump(); T.refresh(); await wait(40);

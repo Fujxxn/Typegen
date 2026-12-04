@@ -91,7 +91,7 @@ function bucketDown(e) {
 function bucketAt(p, at) {
   const top = pickStack(p)[0], cur = selMedia(), frame = bucketFrameAt(p, top);
   if (frame) return bucketFrame(frame, bucketFrameRay(frame, p));
-  const hit = top && pickHits(top, p) ? top : top && typeof lmodCopies === 'function' && lmodCopies(top).length > 1 ? top : null;      // (not the empty room between a text's letters)
+  const hit = top && pickHits(top, p) ? top : top && typeof lmodMaps === 'function' && lmodMaps(top).length > 1 ? top : null;      // (not the empty room between a text's letters)
   const l = hit && !hit.locked ? hit : !hit && cur && cur.kind === 'media' && cur.visible && !cur.locked && inOutline(cur, p.x, p.y) ? cur : null;
   if (!l) return bucketArea(p, hit);
   if (kindHook(l, 'fill')) return bucketColour(l);

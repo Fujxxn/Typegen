@@ -508,7 +508,8 @@ function lmodReach(s, l) {
   if (s.type === 'mirror') {
     const at = lmMirrorAt(v, l);
     if (at && l) {      // (a fold on a line of the design: the copy lands as far past it as the shape is short of it)
-      const q = quadBounds(l);
+      let q = null; try { q = layerBox(l); } catch (e) { /* not laid out yet */ }      // (layerBox: a drawing layer has no quad)
+      if (!q || !q.every(Number.isFinite)) return Math.max(W, H);
       return Math.max(...[0, 1].map(i => (v.use_axis[i] && at[i] !== null ? Math.abs(2 * at[i] - q[i] - q[i + 2]) : 0)));
     }
     return (v.line === 'centre' ? 0.5 : 1) * Math.max(W, H);
@@ -549,26 +550,78 @@ function lmodCopies(l) {
   }
   return offs;
 }
+// Mirror's copies are folds, not steps. A map [a, b, c, d, e, f] takes a point of the design to its place in a copy
+// (x' = ax + cy + e, y' = bx + dy + f).
+const lmAfMul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+const lmAfInv = A => { const q = A[0] * A[3] - A[1] * A[2] || 1e-12; return [A[3] / q, -A[1] / q, -A[2] / q, A[0] / q, (A[2] * A[5] - A[3] * A[4]) / q, (A[1] * A[4] - A[0] * A[5]) / q]; };
+const lmAfAt = (A, x, y) => [A[0] * x + A[2] * y + A[4], A[1] * x + A[3] * y + A[5]];
+// the folds a Mirror last drew with, as maps of the design, by layer, place in the stack and settings; b: where the
+// layer's box was then (a fold on the shape's own middle or edge moves with the layer)
+const LM_FOLDS = new Map();
+function lmFoldPut(l, s, v, i, M) {
+  const idx = l && l.id && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack.indexOf(s) : -1;
+  if (idx < 0 || !M.every(Number.isFinite)) return;
+  const key = l.id + '|' + idx + '|' + JSON.stringify(v);
+  let b = null; try { b = layerBox(l); } catch (e) { /* none yet */ }
+  let r = LM_FOLDS.get(key);
+  if (!r || i === 0 || !v.use_axis[0]) { r = { b: b ? [b[0], b[1]] : null, f: [null, null] }; LM_FOLDS.delete(key); LM_FOLDS.set(key, r); }
+  r.f[i] = M;
+  while (LM_FOLDS.size > 400) LM_FOLDS.delete(LM_FOLDS.keys().next().value);
+}
+// the folds of the Mirror card s (the idx-th of l's stack), as maps of the design, X's first; none until it has drawn
+function lmFoldsOf(l, s, idx) {
+  const v = LMOD.mirror.clean(s.v), at = lmMirrorAt(v, l);
+  if (at) return [0, 1].filter(i => v.use_axis[i] && at[i] !== null).map(i => (i ? [1, 0, 0, -1, 0, 2 * at[1]] : [-1, 0, 0, 1, 2 * at[0], 0]));      // (a line of the design)
+  const r = LM_FOLDS.get(l.id + '|' + idx + '|' + JSON.stringify(v));
+  if (!r) return [];
+  let b = null; try { b = layerBox(l); } catch (e) { /* none yet */ }
+  const dx = b && r.b ? b[0] - r.b[0] : 0, dy = b && r.b ? b[1] - r.b[1] : 0;
+  return [0, 1].filter(i => v.use_axis[i] && r.f[i]).map(i => lmAfMul([1, 0, 0, 1, dx, dy], lmAfMul(r.f[i], [1, 0, 0, 1, -dx, -dy])));
+}
+// every copy of the layer, as a map of the design, the layer itself first: each Array steps what is above it in the
+// stack, each Mirror folds it (at most 400)
+function lmodMaps(l) {
+  let maps = [[1, 0, 0, 1, 0, 0]];
+  const st = l && l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : null;
+  if (!st) return maps;
+  st.forEach((s, idx) => {
+    if (!s || s.on === false) return;
+    if (s.type === 'array') {
+      const v = LMOD.array.clean(s.v), d = lmStepOf(l, v), next = [];
+      for (const m of maps) for (let i = 0; i < v.count && next.length < 400; i++) next.push(lmAfMul([1, 0, 0, 1, d[0] * i, d[1] * i], m));
+      maps = next;
+    } else if (s.type === 'mirror') {
+      for (const F of lmFoldsOf(l, s, idx)) if (maps.length * 2 <= 400) maps = maps.concat(maps.map(m => lmAfMul(F, m)));
+    }
+  });
+  return maps;
+}
+// where the point p of the design is in the layer itself, for each copy that could hold it (p itself first): a click
+// on any copy is a click on the layer (app-pick.js)
+const lmodPoints = (l, p) => lmodMaps(l).map((m, i) => { if (!i) return p; const q = lmAfAt(lmAfInv(m), p.x, p.y); return { x: q[0], y: q[1] }; });
+// a Mirror on a line of the design is on: the copies do not grow with the layer (no handles on the whole row's corners)
+const lmodFixed = l => !!(l && l.fx && Array.isArray(l.fx.stack) && l.fx.stack.some(s => s && s.on !== false && s.type === 'mirror' && lmMirrorAt(LMOD.mirror.clean(s.v), l)));
 // the box round every copy (units), or the layer's own box
 function lmodBox(l) {
   const b = layerBox(l);
   if (!b) return null;
-  const offs = lmodCopies(l);
-  if (offs.length < 2) return b;
+  const maps = lmodMaps(l);
+  if (maps.length < 2) return b;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [dx, dy] of offs) { x0 = Math.min(x0, b[0] + dx); y0 = Math.min(y0, b[1] + dy); x1 = Math.max(x1, b[2] + dx); y1 = Math.max(y1, b[3] + dy); }
+  const own = isBox(l) && !growOn(l) ? worldOutline(l) : [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];      // (a turned or slanted box: its own corners, or a fold would take the box round it too far)
+  for (const m of maps) for (const [x, y] of own) { const q = lmAfAt(m, x, y); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
   return [x0, y0, x1, y1];
 }
-// the selected layer with an Array: an outline round all its copies (the layer's own box keeps its handles)
+// the selected layer with an Array or a Mirror: an outline round all its copies (the layer's own box keeps its handles)
 function lmodDrawSel() {
   const l = typeof selMedia === 'function' ? selMedia() : null;
-  if (!l || !l.visible || lmodCopies(l).length < 2) return;
+  if (!l || !l.visible || lmodMaps(l).length < 2) return;
   const b = lmodBox(l);
   if (!b) return;
   const x0 = Math.round(view.x + b[0] * view.z) + 0.5, y0 = Math.round(view.y + b[1] * view.z) + 0.5;
   const x1 = Math.round(view.x + b[2] * view.z) + 0.5, y1 = Math.round(view.y + b[3] * view.z) + 0.5;
   ctx.save(); ctx.strokeStyle = '#0d99ff'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-  if (typeof tfActive === 'function' && tfActive(l) && tfModeOf(l) === 'free') {      // Free transform (Ctrl T): handles on the whole row's corners too
+  if (typeof tfActive === 'function' && tfActive(l) && tfModeOf(l) === 'free' && !lmodFixed(l)) {      // Free transform (Ctrl T): handles on the whole row's corners too
     ctx.fillStyle = '#fff';
     for (const [x, y] of lmodCorners(l)) { ctx.fillRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); ctx.strokeRect(x - HANDLE, y - HANDLE, HANDLE * 2, HANDLE * 2); }
   }
@@ -584,7 +637,7 @@ let lmScale = null;                      // the drag: { l, A (fixed corner, unit
 function lmScaleAt(e) {
   if (!designing() || tool !== 'move' || e.button !== 0) return null;
   const l = selMedia();
-  if (!l || l.locked || !l.visible || !tfActive(l) || tfModeOf(l) !== 'free' || lmodCopies(l).length < 2) return null;
+  if (!l || l.locked || !l.visible || !tfActive(l) || tfModeOf(l) !== 'free' || lmodMaps(l).length < 2 || lmodFixed(l)) return null;
   const r = cv.getBoundingClientRect(), q = [e.clientX - r.left, e.clientY - r.top];
   const i = lmodCorners(l).findIndex(([x, y]) => Math.abs(q[0] - x) <= HANDLE + 3 && Math.abs(q[1] - y) <= HANDLE + 3);
   return i < 0 ? null : { l, i };
@@ -641,25 +694,37 @@ function lmMirrorAt(v, l) {
   const b = l && typeof boardOf === 'function' ? boardOf(l) : null;
   return b ? [b.x + b.w / 2, b.y + b.h / 2] : null;
 }
-function lmMirror(data, w, h, v, t, l) {
-  let ax = lmAxes(t, l), e = lmExtent(data, w, h, ax);
+// (a slanted layer's axes are not square to each other: its X fold runs along its own Y axis, as Blender's does in the
+// object's own space, so the place along X is measured square to Y: N)
+function lmNormals(ax) {
+  if (Math.abs(ax[0][0] * ax[1][0] + ax[0][1] * ax[1][1]) < 1e-9) return ax;
+  return [0, 1].map(i => { const o = ax[1 - i], n = [-o[1], o[0]], sg = n[0] * ax[i][0] + n[1] * ax[i][1] < 0 ? -1 : 1; return [n[0] * sg, n[1] * sg]; });
+}
+function lmMirror(data, w, h, v, t, l, s) {
+  let ax = lmAxes(t, l), N = lmNormals(ax), e = lmExtent(data, w, h, N);
   if (!e || (!v.use_axis[0] && !v.use_axis[1])) return null;
+  const P = typeof fxPassAt !== 'undefined' ? fxPassAt : null;
   // (a line of the design: where it is in this pass's pixels, fxPassAt: fxPaint says where the pixels it hands on are)
   const at = lmMirrorAt(v, l), F = at && typeof fxPassAt !== 'undefined' ? fxPassAt : null;
   let lines = null;
   if (F) {
     const T = F.t, dev = (x, y) => [((T.a * x + T.c * y + T.e) - F.R[0]) * F.s - (F.x0 - F.ox), ((T.b * x + T.d * y + T.f) - F.R[1]) * F.s - (F.y0 - F.oy)];
     const n = (x, y) => { const q = Math.hypot(x, y) || 1; return [x / q, y / q]; };
-    ax = [n(T.a, T.b), n(T.c, T.d)];
-    e = lmExtent(data, w, h, ax);
+    ax = [n(T.a, T.b), n(T.c, T.d)]; N = lmNormals(ax);
+    e = lmExtent(data, w, h, N);
     lines = [0, 1].map(i => { if (at[i] === null) return null; const p = dev(i ? 0 : at[0], i ? at[1] : 0); return p[0] * ax[i][0] + p[1] * ax[i][1]; });
   }
   let cur = stkFrom(data, w, h), ox = 0, oy = 0;
   for (const i of [0, 1]) {
     if (!v.use_axis[i] || (lines && lines[i] === null)) continue;
-    const [nx, ny] = ax[i], [lo, hi] = e[i], L = lines ? lines[i] + ox * nx + oy * ny : v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
+    const [nx, ny] = N[i], [dx, dy] = ax[i], dn = dx * nx + dy * ny, [lo, hi] = e[i], L = lines ? lines[i] + ox * nx + oy * ny : v.line === 'start' ? lo : v.line === 'end' ? hi : (lo + hi) / 2;
     if (lines && Math.abs(2 * L - lo - hi) * Math.max(cur.width, cur.height) > LM_MOST) continue;      // (a line too far off for the copy to be made)
-    const M = [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * L * nx, 2 * L * ny];
+    if (Math.abs(dn) < 1e-6) continue;      // (a layer slanted flat: no fold)
+    const q = 2 / dn, M = [1 - q * dx * nx, -q * dy * nx, -q * dx * ny, 1 - q * dy * ny, q * L * dx, q * L * dy];
+    if (P && s && l && !lines) {      // (the fold as a map of the design: selecting and clicking the copy, lmodMaps)
+      const T = P.t, G = lmAfMul(lmAfInv([T.a, T.b, T.c, T.d, T.e, T.f]), [1 / P.s, 0, 0, 1 / P.s, (P.x0 - P.ox - ox) / P.s + P.R[0], (P.y0 - P.oy - oy) / P.s + P.R[1]]);
+      lmFoldPut(l, s, v, i, lmAfMul(G, lmAfMul(M, lmAfInv(G))));
+    }
     const cw = cur.width, ch = cur.height, pts = [[0, 0], [cw, 0], [0, ch], [cw, ch]];
     const xs = [], ys = [];
     for (const [x, y] of pts) { xs.push(x, M[0] * x + M[2] * y + M[4]); ys.push(y, M[1] * x + M[3] * y + M[5]); }
@@ -670,7 +735,7 @@ function lmMirror(data, w, h, v, t, l) {
     g.drawImage(cur, 0, 0);
     g.setTransform(1, 0, 0, 1, 0, 0);
     ox += sx; oy += sy;
-    for (const j of [0, 1]) { const sh = sx * ax[j][0] + sy * ax[j][1]; e[j][0] += sh; e[j][1] += sh; }      // (the shape moved with the canvas)
+    for (const j of [0, 1]) { const sh = sx * N[j][0] + sy * N[j][1]; e[j][0] += sh; e[j][1] += sh; }      // (the shape moved with the canvas)
     if (i === 0) { const [a, b] = [e[0][0], e[0][1]]; e[0] = [Math.min(a, 2 * (L + sx * nx + sy * ny) - b), Math.max(b, 2 * (L + sx * nx + sy * ny) - a)]; }
     cur = c;
   }
@@ -743,7 +808,7 @@ function lmodPass(data, w, h, s, k, t, l) {
     return stkMemo(s.type + '|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + ax + '|' + (LMOD[s.type].key ? LMOD[s.type].key(l, v, k, t) + (fxLive.on ? 'q' : '') + '|' : '') + stkSig(data), () => LMOD[s.type].pass(data, w, h, v, k, t, l));
   }
   if (s.type === 'array') return lmArray(data, w, h, v, k, t, l);
-  if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l);
+  if (s.type === 'mirror') return lmMirror(data, w, h, v, t, l, s);
   return stkMemo('solidify|' + JSON.stringify(v) + '|' + w + 'x' + h + '|' + k.toFixed(3) + '|' + stkSig(data), () => lmSolidify(data, w, h, v, k));
 }
 // the card's controls
