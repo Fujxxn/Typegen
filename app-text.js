@@ -842,7 +842,17 @@ function textSpansClean(spans, len) {
   return out;
 }
 const textSpanAt = (l, i) => (textSpansOn(l) ? l.spans.find(s => i >= s.a && i < s.b) || null : null);
-function textSpansSet(l, spans) { const out = textSpansClean(spans, String(l.text || '').length); if (out.length) l.spans = out; else delete l.spans; }
+function textSpansSet(l, spans) { const out = textSpansClean(spans, String(l.text || '').length); if (out.length) l.spans = out; else delete l.spans; textSpansFold(l); }
+// one run over the whole text is the layer's own settings: given to the layer (its size times the run's)
+function textSpansFold(l) {
+  const s = textSpansOn(l) && l.spans.length === 1 && l.spans[0], len = String(l.text || '').length;
+  if (!s || s.a > 0 || s.b < len || !len) return;
+  const { a, b, sizeK, ...own } = s;
+  Object.assign(l, own);
+  for (const k in SPAN_OFF) if (k in own && own[k] === SPAN_OFF[k] && k !== 'italic' && k !== 'tracking') delete l[k];
+  if (sizeK && !textDyn(l)) l.size = Math.round(l.size * sizeK * 1000) / 1000;
+  delete l.spans;
+}
 // one setting on the letters a..b (v undefined: back to the layer's)
 function textSpanPut(l, a, b, k, v) {
   const cut = [];
@@ -870,10 +880,10 @@ function textSpansEdit(l, was, now) {
   textSpansSet(l, l.spans.map(s => ({ ...s, a: s.a <= p ? s.a : s.a >= p + del ? s.a + d : p, b: s.b < p ? s.b : s.b >= p + del ? s.b + d : p })));
 }
 // the letters selected in the text being typed in: [a, b], or null (none, or not this layer)
-function textSel(l) {
+function textSel(l, whole) {
   if (!textEd || textEd.l !== l) return null;
   const ta = textEd.ta, a = Math.min(ta.selectionStart, ta.selectionEnd), b = Math.max(ta.selectionStart, ta.selectionEnd);
-  return b > a ? [a, b] : null;
+  return b > a && (whole || !(a === 0 && b >= String(l.text || '').length)) ? [a, b] : null;      // (all of it: the layer's own settings)
 }
 // The layer as the controls see it. Letters selected: a letter setting reads as the first selected letter has it and
 // is written to the selected letters only. None selected: written to the layer and taken off every run. Everything
@@ -947,17 +957,27 @@ function textSpanLay(l, lay) {
     return { runs, W };
   });
   const point = !l.bw && !block, w = point ? Math.max(l.size * 0.3, ...rows.map(r => r.W)) : lay.w;      // (point text is as wide as its widest line)
+  // a line is as tall as its largest letters ask (Photoshop's auto leading): the lines below move down, the box grows
+  const tops = [];
+  lay.lines.forEach((ln, li) => {
+    const size = ln.size || l.size, r = rows[li];
+    r.m = block || !r.runs.length ? 1 : Math.max(...r.runs.map(q => q.size)) / size;
+    r.lh = (ln.lh || lay.lh) * r.m;
+    tops.push(li ? tops[li - 1] + rows[li - 1].lh + (ln.y - lay.lines[li - 1].y - (lay.lines[li - 1].lh || lay.lh)) : ln.y);
+  });
+  const n = lay.lines.length, th0 = n ? lay.lines[n - 1].y + (lay.lines[n - 1].lh || lay.lh) : 0, th = n ? tops[n - 1] + rows[n - 1].lh : 0, boxed = !!(l.bw && l.bh);
+  const h = boxed || block ? lay.h : Math.max(lay.h + th - th0, lay.lh * 0.2), top = (lay.top || 0) - (boxed && !block ? (th - th0) * (l.valign === 'middle' ? 0.5 : l.valign === 'bottom' ? 1 : 0) : 0);
   const lines = lay.lines.map((ln, li) => {
-    const size = ln.size || l.size, lh = ln.lh || lay.lh, { runs, W } = rows[li], side = ln.ws ? 0 : al === 'center' || al === 'justify-center' ? 0.5 : al === 'right' || al === 'justify-right' ? 1 : 0;
+    const size = ln.size || l.size, { runs, W, m } = rows[li], lh = block ? ln.lh || lay.lh : rows[li].lh, side = ln.ws ? 0 : al === 'center' || al === 'justify-center' ? 0.5 : al === 'right' || al === 'justify-right' ? 1 : 0;
     const was = ln.vw == null ? ln.w : ln.vw, k = block && W > 0 ? ln.w / W : 1, stretch = block && ln.sx, kk = stretch ? 1 : k;
     const x0 = block ? ln.x + (ln.hl || 0) : point ? (w - W) * side - (ln.hl || 0) : ln.x + (was - W) * side;
     textSetFont(g, textLineFont(l, ln.wt), size * TS);
-    const base = lay.top + ln.y + (lh - size * kk) / 2 + textBaseOff(g) / TS * kk;
+    const base = block ? lay.top + ln.y + (lh - size * kk) / 2 + textBaseOff(g) / TS * kk : top + tops[li] + (lh - size * m) / 2 + textBaseOff(g) / TS * m;
     for (const r of runs) if (r.t.trim()) glyphs.push({ ch: r.t, x: x0 + (r.at + r.w / 2) * k, y: base, a: 0, hw: r.w / 2, size: r.size, wt: r.wt, run: true, ws: ln.ws || 0, ...(r.s ? { L: r.L } : {}), ...(k === 1 ? {} : stretch ? { sx: k } : { k }) });
-    return block ? { ...ln, x: x0, w: W * k, vw: W * k, hl: 0, ws: 0 } : { ...ln, x: x0, w: W, vw: W };
+    return block ? { ...ln, x: x0, w: W * k, vw: W * k, hl: 0, ws: 0 } : { ...ln, x: x0, w: W, vw: W, y: tops[li], lh };
   });
-  const tall = Math.max(0, ...rows.flatMap((r, li) => r.runs.map(q => q.size - (lay.lines[li].size || l.size))));      // (larger letters reach above their line)
-  return { ...lay, lines, glyphs, w, pad: (lay.pad || 0) + tall };
+  const tall = block ? Math.max(0, ...rows.flatMap((r, li) => r.runs.map(q => q.size - (lay.lines[li].size || l.size)))) : 0;      // (Block: larger letters reach above their line)
+  return { ...lay, lines, glyphs, w, h, top, pad: (lay.pad || 0) + tall };
 }
 // Scatter: every letter turned, moved off its line and resized by chance (jitRot degrees, jitShift em, jitSize 0..1),
 // the same way every time for one jitSeed. Lines become glyphs first, each drawn about its own middle.
@@ -1014,6 +1034,7 @@ function textEcho(c, l, paint) {
 // reach outside the box (letters above a curve).
 function textLayout(l) {
   if (l._whole) l = l._whole;           // (the controls' view of it, textPart: the layer itself)
+  if (l.spans && l.spans.length === 1) textSpansFold(l);
   if (l.family === 'own') ensureOwnFont();
   const dyn = textDyn(l);
   const key = [textShown(l), l.hs || 1, l.vs || 1, l.shift || 0, l.script || '', l.caps || '', !!l.nokern, !!l.noliga, l.ot ? l.ot.join() : '', !!l.under, !!l.strike, !!l.fauxB, l.family, l.style || '', dyn ? 'dyn' : l.size, l.weight, l.italic, l.tracking, l.leading, l.align, ownToken, fontToken(), l.bw || 0, l.bh || 0, dyn || '',
@@ -1533,7 +1554,7 @@ document.addEventListener('selectionchange', () => { if (textEd && document.acti
 const textHoldAt = el => !!(el && el.closest && (el.closest('#textBar, #lyProps') || (fontPop && fontPop.el.contains(el))));
 addEventListener('pointerdown', e => {
   if (!textEd) return;
-  if (textHoldAt(e.target)) { if (textSel(textEd.l)) textEd.hold = true; return; }
+  if (textHoldAt(e.target)) { if (textSel(textEd.l, true)) textEd.hold = true; return; }
   if (textEd.hold) { const ed = textEd; ed.hold = false; setTimeout(() => { if (textEd === ed && !ed.keep && document.activeElement !== ed.ta) commitText(); }, 0); }
 }, true);
 function textHoldBack(e) {

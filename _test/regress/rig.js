@@ -7911,7 +7911,7 @@
       const ta = textEd.ta; ta.focus(); ta.value = 'Hello world'; ta.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);
       const l = textEd.l; l.size *= 1.6; l.color = '#111111'; T.refresh(); await wait(60);
       const count = () => { T.refresh(); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let red = 0, dark = 0; for (let k = 0; k < d.length; k += 4) { if (d[k] > 180 && d[k + 1] < 70 && d[k + 2] < 70) red++; else if (d[k] < 90 && d[k + 1] < 90 && d[k + 2] < 90) dark++; } return { red, dark }; };
-      const w0 = boxOf(l).w, c0 = count();
+      const w0 = boxOf(l).w, h0 = boxOf(l).h, c0 = count();
       need(c0.dark > 300 && c0.red < 20, 'the plain text is not drawn dark: ' + JSON.stringify(c0));
       // "world" selected: a colour and a size from the options bar go to those letters only, and the typing stays open
       ta.setSelectionRange(6, 11); await wait(40);
@@ -7927,7 +7927,15 @@
       size.value = String(Math.round(l.size * Z100 * 2)); size.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
       need(l.spans.length === 1 && Math.abs(l.spans[0].sizeK - 2) < 0.02, 'the size did not go to the selected letters: ' + JSON.stringify(l.spans));
       const c2 = count();
-      need(c2.red > c1.red * 2 && Math.abs(c2.dark - c1.dark) < c1.dark * 0.1, 'the selected letters did not grow alone: ' + JSON.stringify([c1, c2]));
+      // the line is as tall as its largest letters: the box grows with them and they stay inside it (no letters above the box)
+      { const bx = boxOf(l), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, dp = cv.width / cr.width, yTop = (T.view.y + bx.y * T.view.z) * dp; let above = 0;
+        for (let y = 0; y < Math.min(cv.height, Math.floor(yTop - 2)); y++) for (let x = 0; x < cv.width; x++) { const k = (y * cv.width + x) * 4; if (d[k] > 180 && d[k + 1] < 70 && d[k + 2] < 70) above++; }
+        need(Math.abs(bx.h - h0 * 2) < h0 * 0.05 && above < 20, 'the box did not grow with its largest letters: ' + JSON.stringify({ h0, h: bx.h, above })); }
+      // the whole text selected: the setting is the layer's own, no run made
+      { const sz = l.size, sp = JSON.stringify(l.spans); ta.setSelectionRange(0, ta.value.length); await wait(30); textPart(l).under = true;
+        need(l.under === true && l.size === sz, 'a setting with the whole text selected did not go to the layer'); delete l.under; l.spans = JSON.parse(sp); ta.setSelectionRange(6, 11); T.refresh(); await wait(30); }
+      need(c2.red > c1.red * 2 && Math.abs(c2.dark - c1.dark) < c1.dark * 0.3,      // (the dark bar under the text moves with the box)
+           'the selected letters did not grow alone: ' + JSON.stringify([c1, c2]));
       need(+$('#textBar input[type=number]').value === Math.round(l.size * Z100 * 2), 'the bar does not show the selected letters’ size');
       // the caret map follows the bigger letters: a press on them puts the caret among them
       const m = textCaretMap(l), q = m.chars[8], mid = [(q.a[0][0] + q.b[1][0]) / 2, (q.a[0][1] + q.b[1][1]) / 2];
