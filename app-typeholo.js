@@ -43,12 +43,12 @@ function holoTargets() {
   const ids = typeof msIds === 'function' ? msIds() : [], all = ids.map(layerById).filter(l => l && l.kind === 'text' && !l.locked);
   return all.length > 1 ? all : [one];
 }
-const holoT = () => textTarget() || TEXT_DEF;
+const holoT = () => { const l = textTarget(); return l ? textPart(l) : TEXT_DEF; };      // (letters selected: the window shows and sets theirs, textPart in app-text.js)
 const holoReal = () => holoT() !== TEXT_DEF;
 let holoBurst = 0;                      // a wheel or key burst is one undo step: ended a moment after its last step
 function holoStart() { if (holoReal()) propStart(); }
 function holoEnd() { clearTimeout(holoBurst); holoBurst = 0; if (holoReal()) { propEnd(); renderLayers(); syncTextBar(); } else { propGesture = false; syncTextBar(); } }
-function holoSet(fn) { for (const t of holoTargets()) fn(t); if (textEd) placeTextEditor(); draw(); holoSync(true); }
+function holoSet(fn) { for (const t of holoTargets()) fn(textPart(t)); if (textEd) placeTextEditor(); draw(); holoSync(true); }
 function holoOnce(fn) { holoStart(); holoSet(fn); holoEnd(); }
 const hxPut = (t, k, v, def) => { if (v === def || v === undefined || v === false || v === '') delete t[k]; else t[k] = v; };
 
@@ -161,7 +161,7 @@ const HT_GROUPS = [
   { id: 'loose', title: 'Scatter', layer: 1, main: () => hxNum('jr', 'Scatter', 'Scatter: each letter turned by chance', 0, 180, 1, q => q.jitRot || 0, (q, v) => hxPut(q, 'jitRot', v, 0), { def: 0, unit: '°', soft: 90 }), rows: t => [
     [hxPct('js', 'Shift', 'Each letter off its line by chance', 'jitShift', 0, 200, 0, { soft: 100 })], [hxPct('jz', 'Sizes', 'Each letter larger or smaller by chance', 'jitSize', 0, 95)],
     [hxNum('jd', 'Shuffle', 'Scattered another way', 0, 999, 1, q => q.jitSeed | 0, (q, v) => hxPut(q, 'jitSeed', v, 0), { def: 0, px: 12 })],
-    [hxNum('mix', 'Mix fonts', 'Fonts mixed in: each letter dealt one', 0, 10, 1, q => (q.mix || []).length, (q, v) => { if (!v) { delete q.mix; delete q.mixSeed; return; } const pool = [...(q.mix || []), ...TEXT_MIX_DEF, ...TEXT_FONTS.map(f => f[0]).filter(f => f !== 'own')]; q.mix = [...new Set(pool)].slice(0, v); }, { def: 0, px: 20 })],
+    [hxNum('mix', 'Mix fonts', 'Fonts mixed in: each letter dealt one', 0, 10, 1, q => (q.mix || []).length, (q, v) => { if (!v) { delete q.mix; delete q.mixSeed; return; } const pool = [...(q.mix || []), ...textMixPick(v, [q.family, ...(q.mix || [])])]; q.mix = [...new Set(pool)].slice(0, v); }, { def: 0, px: 20 })],
     textMixOn(t) ? [hxNum('mixd', 'Deal', 'The fonts dealt another way', 0, 999, 1, q => q.mixSeed | 0, (q, v) => hxPut(q, 'mixSeed', v, 0), { def: 0, px: 12 })] : null,
     [hxFlags('fillbox', 'Letters', [t.bw && !hxDyn(t) && { ...hxFlag('repeat', 'Texture', 'repeat'), title: 'Fill the box with the text, over and over' },
       { id: 'mask', name: 'Mask', title: 'The layer above shows only inside these letters', get: q => { const a = font.design.layers[layerIndex(q.id) + 1]; return !!(a && a.clip); }, set: (q, v) => { const a = font.design.layers[layerIndex(q.id) + 1]; if (!a) return toast('Put a picture or a drawing layer above this text first'); hxPut(a, 'clip', v, false); } }].filter(Boolean), { chips: 1 })],
@@ -470,7 +470,7 @@ function holoSync(force) {
   hxDirty = true; hxWake();
 }
 // what the window shows of a text, as one string
-const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' : '') + holoTargets().length + '#' + sysFonts.token + JSON.stringify(t, (k, v) => (k === 'x' || k === 'y' || k === 'mesh' || k === '_editing' ? undefined : v));
+const hxSigOf = t => (t === TEXT_DEF ? 'def' : t.id) + (textEd ? '+' + (textSel(textEd.l) ? 's' : '') : '') + holoTargets().length + '#' + sysFonts.token + JSON.stringify(t, (k, v) => (k === 'x' || k === 'y' || k === 'mesh' || k === '_editing' ? undefined : v));
 function holoShow(on) {
   holoOpen = on;
   clearTimeout(holoHide);

@@ -425,6 +425,7 @@ function textExtras(l, box = l) {
   for (const k of ['under', 'strike', 'fauxB', 'nokern', 'noliga']) if (l[k]) o[k] = true;
   if (Array.isArray(l.ot)) { const ot = [...new Set(l.ot.filter(t => typeof t === 'string' && /^[a-z0-9]{4}$/.test(t)))].slice(0, 24); if (ot.length) o.ot = ot; }
   n('jitRot', 0, 180); n('jitShift', 0, 2); n('jitSize', 0, 0.95); n('jitSeed', 0, 99999);
+  if (Array.isArray(l.spans)) { const spans = textSpansClean(l.spans, String(l.text == null ? '' : l.text).length); if (spans.length) o.spans = spans; }      // (letters with settings of their own, app-text.js)
   if (Array.isArray(l.mix)) { const mix = l.mix.filter(f => typeof f === 'string' && f).slice(0, 12).map(f => f.slice(0, 120)); if (mix.length) { o.mix = mix; n('mixSeed', 0, 99999); } }      // (mixed fonts)
   if (l.echoN >= 1) { o.echoN = Math.min(40, Math.round(+l.echoN) || 1); n('echoX', -2000, 2000); n('echoY', -2000, 2000); if (Number.isFinite(+l.echoFade) && l.echoFade != null) o.echoFade = Math.min(1, Math.max(0, +l.echoFade)); if (l.echoLine) o.echoLine = true; }
   if (!box.bw) return o;

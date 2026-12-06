@@ -35,7 +35,6 @@ function setTfMode(m, l = selMedia()) {
   if (!l || l.locked) return;
   if (typeof setTool === 'function' && tool !== 'move') setTool('move');
   tfBegin(l);
-  if (l.kind === 'text' && TF_RASTER[m]) { draw(); return rasterThen(l, m, nl => setTfMode(m, nl)); }      // (Distort, Perspective, Warp need the text as a picture; a No stays in Free transform)
   if ((m === 'distort' || m === 'persp') && l.plane && typeof planeDetach === 'function') { checkpoint(); planeDetach(l); toast('Taken off the surface: it keeps its corners'); }      // (a hand-made distortion replaces the surface's, one undo step; a turn, slant or warp takes it off when it happens)
   tfMode = m;
   toast(`${tfModeName(m)}: ${TF_TIPS[m]}`);
@@ -57,7 +56,6 @@ function stepTfMode(dir) {
   if (!l || l.locked) return false;
   if (!tfActive(l)) { setTfMode('free', l); return true; }
   const i = TF_MODES.findIndex(t => t[0] === tfModeOf(l)), next = TF_MODES[(i + dir + TF_MODES.length) % TF_MODES.length][0];
-  if (l.kind === 'text' && TF_RASTER[next]) { tfMode = 'free'; setTfMode(next, l); return true; }      // (asked first; a No leaves it on Free transform)
   setTfMode(next, l);
   return true;
 }
@@ -68,10 +66,11 @@ function tfCheck() {
   if (!s || s.id !== tfModeId || tool !== 'move' || !designing()) { tfModeId = null; tfMode = 'free'; tfHintHide(); }
 }
 let tfBusy = false;                     // (rasterizing: the text layer is being swapped for its picture)
-// Text stays live text for Free transform, Rotate and Skew (its editor box turns and slants with it). Distort, Perspective
-// and Warp bend it in ways a typed line cannot follow, so they first ask to rasterize it: the text becomes a picture layer
-// in its place, drawn exactly as it shows (letters, outline, background, material, echo), and the picture is transformed.
-// The layer's own turn, slant, opacity, blend, clipping, shadow, flip and adjustments carry over unchanged.
+// Text stays live text in every mode: Distort, Perspective and Warp keep it typed text too (drawn through its corners
+// or grid by paintWarped; the caret and the selection follow through boxPoint / boxBack). Rasterize text (its menus) is
+// for when a picture is wanted: the text becomes a picture layer in its place, drawn exactly as it shows (letters,
+// outline, background, material, echo). The layer's own turn, slant, opacity, blend, clipping, shadow, flip and
+// adjustments carry over unchanged.
 const TF_RASTER = { distort: 'Distort', persp: 'Perspective', warp: 'Warp' };
 const textPad = l => (layerOutline(l).on ? layerOutline(l).width : 0) + l.size * 0.15 + textBgReach(l);      // room for an outline, overhanging letters, the background
 async function rasterThen(l, why, then) {
@@ -172,6 +171,23 @@ function boxMap(l) {
   if (!meshOf(l)) return q;
   const P = meshPts(l);
   return (u, v) => { const s = patchAt(P, u, v); return q(s[0], s[1]); };
+}
+// a point of the upright box -> where it is on the canvas, through the warp grid, the distort corners and the turn; and back
+function boxPoint(l, x, y) {
+  if (!warpOf(l) && !meshOf(l)) return tfPoint(l, x, y);
+  const b = boxOf(l), f = boxMap(l);
+  if (!f || !(b.w > 0) || !(b.h > 0)) return tfPoint(l, x, y);
+  const q = f((x - b.x) / b.w, (y - b.y) / b.h);
+  return tfPoint(l, q[0], q[1]);
+}
+function boxBack(l, x, y) {
+  const q = tfBack(l, x, y);
+  if (!warpOf(l) && !meshOf(l)) return q;
+  const b = boxOf(l), inv = quadInverse(l);
+  if (!inv || !(b.w > 0) || !(b.h > 0)) return q;
+  let s = inv(q[0], q[1]);
+  if (meshOf(l)) s = patchInverse(meshPts(l), s);
+  return [b.x + s[0] * b.w, b.y + s[1] * b.h];
 }
 // the box's own frame -> the unit square, through the distort corners only (the inverse of the perspective mapping)
 function quadInverse(l) {
@@ -357,7 +373,6 @@ const TF_ICON = {
 // [icon, what it does, keys ('' = a plain drag), the held keys that light it ('-': never lit)]
 function tfHintRows(kind, mode, text) {
   const rows = tfHintRows0(kind, mode);
-  if (text) for (const r of rows) if (['distort', 'persp'].includes(r[0]) && mode === 'free') r[1] += ' · rasterizes';
   if (text === 'box' && kind === 'corner' && mode === 'free') for (const r of rows) if (r[0] === 'free') r[1] = 'Box only: text reflows';
   return rows;
 }

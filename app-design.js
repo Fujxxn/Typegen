@@ -914,7 +914,6 @@ function mediaDown(p, e) {
   if (l.locked) { draw(); return true; }
   const ctrl = !!(e && (e.ctrlKey || e.metaKey)), m = l === s ? mode : 'free';
   const distort = c >= 0 && c < 4 ? (m === 'distort' ? 'free' : m === 'persp' ? 'persp' : m === 'free' && ctrl ? (e.altKey ? 'persp' : 'free') : null) : null;
-  if (distort && l.kind === 'text') { draw(); rasterThen(l, distort === 'persp' ? 'persp' : 'distort', () => toast('Rasterized: drag the corner again')); return true; }      // (asked first: app-transform.js)
   const typing = !!(textEd && textEd.l === l);      // (resized while typed in: the edit's own undo step covers it)
   if (!typing) checkpoint();
   const skew = c >= 0 && (m === 'skew' || (m === 'free' && ctrl && c >= 4));

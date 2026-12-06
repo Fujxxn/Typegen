@@ -579,7 +579,7 @@ function sectionRows(key, l, ink) {
     // layer is selected; shape, its main settings and spacing are on the Dynamic text bar while it shows (dynBarOn).
     // Here: what neither bar has.
     const bar = dynBarOn();
-    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(l.tracking * 100), v => { l.tracking = v / 100; }, pct)));
+    if (!bar) body.push(pair(pSlider('leading', 'Line height', 60, 300, 1, () => Math.round(l.leading * 100), v => { l.leading = v / 100; }, pct), pSlider('tracking', 'Letter spacing', -20, 100, 1, () => Math.round(textPart(l).tracking * 100), v => { textPart(l).tracking = v / 100; }, pct)));
     const align = (a, title) => pToggle(a === 'left' || a === 'center' || a === 'right' ? 'align' + a : a.replace('-', ''), title, () => l.align === a, () => { l.align = a; live(); });
     const just = curve ? [align('justify', 'Justify: spread every line over its whole curve')]
         : box && !block && !warp ? [align('justify', 'Justify, last line left'), align('justify-center', 'Justify, last line centred'), align('justify-right', 'Justify, last line right'), align('justify-all', 'Justify all lines')] : [];
@@ -624,9 +624,10 @@ function sectionRows(key, l, ink) {
       textJit(l) ? tools(pAction('shuffle', 'Shuffle: scatter the letters another way', () => { checkpoint(); l.jitSeed = ((l.jitSeed | 0) + 1) % 99999; live(); propDone(); })) : null));
     // mixed fonts: a switch, another deal, one more font; then the fonts dealt from, each with its own menu
     const mixOn = textMixOn(l), mixDone = () => { live(); propDone(); renderProps(); };
-    body.push(tools(pToggle('mixfont', 'Mix fonts: each letter in a font of its own, dealt from this text\'s font and the list below', () => mixOn, v => { if (v) l.mix = TEXT_MIX_DEF.slice(); else { delete l.mix; delete l.mixSeed; } live(); }),
+    body.push(tools(pToggle('mixfont', 'Mix fonts: each letter in a font of its own, dealt from this text\'s font and the list below', () => mixOn, v => { if (v) l.mix = textMixPick(4, [l.family]); else { delete l.mix; delete l.mixSeed; } live(); }),
       mixOn ? pAction('shuffle', 'Shuffle: deal the fonts another way', () => { checkpoint(); l.mixSeed = ((l.mixSeed | 0) + 1) % 99999; mixDone(); }) : null,
-      mixOn && l.mix.length < 12 ? pAction('plus', 'Add a font to the mix', () => { checkpoint(); l.mix.push(TEXT_MIX_DEF.find(f => !l.mix.includes(f)) || 'Georgia, serif'); mixDone(); }) : null));
+      mixOn && l.mix.length < 12 ? pAction('plus', 'Add a font to the mix', () => { checkpoint(); l.mix.push(textMixPick(1, [l.family, ...l.mix])[0] || 'Georgia, serif'); mixDone(); }) : null,
+      mixOn ? pAction('reset', 'Other fonts: as many again, by chance from every installed font', () => { checkpoint(); l.mix = textMixPick(l.mix.length, [l.family]); mixDone(); }) : null));
     if (mixOn) l.mix.forEach((fam, i) => {
       const rm = mk('button', { className: 'ly-btn', type: 'button', title: 'Take this font out of the mix', innerHTML: `<svg viewBox="0 0 16 16">${PI.remove}</svg>` });
       rm.onclick = () => { checkpoint(); l.mix.splice(i, 1); if (!l.mix.length) { delete l.mix; delete l.mixSeed; } mixDone(); };

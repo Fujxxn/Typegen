@@ -7858,44 +7858,105 @@
       setTfMode('skew', l); dragBy(...corner(2), 30, 0); await wait(40);
       need(l.kind === 'text' && (l.skx || l.sky) && !ask(), 'Skew did not slant the live text');
       delete l.skx; delete l.sky; setTfMode('free', l); T.refresh(); await wait(40);
-      // Distort: asks; Cancel keeps the text and Free transform
-      setTfMode('distort', l); await answer('no');
-      need(T.design.layers.includes(l) && l.kind === 'text' && tfModeOf(l) === 'free', 'Cancel did not keep the text as it was');
-      // Ctrl on a corner asks too (and Cancel leaves no undo step and no drag)
-      const h0 = hist.length;
-      pe(cv, 'pointerdown', ...corner(2), { ctrlKey: true }); pe(cv, 'pointerup', ...corner(2), { ctrlKey: true });
-      await answer('no'); need(!drag && hist.length === h0 && l.kind === 'text' && !l.warp, 'Ctrl + corner on text did something before asking');
-      // the shortcut card says Distort rasterizes
-      cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: corner(2)[0], clientY: corner(2)[1], buttons: 0, pointerId: 3, pointerType: 'mouse' })); await wait(400);
-      need(/Distort · rasterizes/.test($('.tf-hint').textContent), 'the shortcut card does not say Distort rasterizes on text');
-      cv.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
-      // Warp: Rasterize; the picture takes the text's place and looks the same (turned 30 degrees)
-      const grab = () => { T.refresh(); const d = window.devicePixelRatio || 1; return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; };
-      l.rot = 30; T.refresh(); await wait(60);
+      // Distort, Ctrl on a corner, Perspective and Warp: no question, still typed text, and it is drawn through its corners
+      const grab = () => { T.refresh(); return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; };
       const ink = d => { let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] < 120 && d[k + 1] < 120 && d[k + 2] < 120) n++; return n; };
-      // (the selection outline and handles are blue: counting dark pixels measures the letters alone)
-      const idx = T.design.layers.indexOf(l), before = grab();
-      setTfMode('warp', l); await answer('yes');
-      await until(() => T.design.layers[idx] && T.design.layers[idx].kind === 'media', 8000, 'Rasterize did not finish');
-      const p = T.design.layers[idx];
-      need(p && p.kind === 'media' && !T.design.layers.some(x => x.kind === 'text') && p.rot === 30, 'Rasterize did not put a turned picture in the text\u2019s place: ' + JSON.stringify(p && { kind: p.kind, rot: p.rot }));
-      await until(() => T.MEDIA.get(p.media.id)?.status === 'ready', 5000, 'the rasterized picture did not load');
-      need(tfModeOf(p) === 'warp' && designSel === p.id, 'Warp did not go on after rasterizing');
-      T.refresh(); await wait(80);
-      const after = grab();
-      let diff = 0, n = 0;
-      for (let k = 0; k < before.length; k += 4) { const a = before[k] < 120 && before[k + 1] < 120 && before[k + 2] < 120, b = after[k] < 120 && after[k + 1] < 120 && after[k + 2] < 120; if (a || b) { n++; if (a !== b) diff++; } }
-      res.ink = [ink(before), ink(after)]; res.mismatch = Math.round(diff / Math.max(n, 1) * 1000) / 1000;
-      need(res.ink[0] > 200 && res.mismatch < 0.12, 'the picture does not cover the letters where they were: ' + JSON.stringify(res));
-      // the warp grid works on the picture
-      const P = meshScreenPts(p);
+      const flat = grab();
+      setTfMode('distort', l); await wait(60);
+      need(!ask() && l.kind === 'text' && tfModeOf(l) === 'distort', 'Distort asked or did not start on the live text');
+      dragBy(...corner(2), 30, 40); await wait(60);
+      need(l.kind === 'text' && warpOf(l) && T.design.layers.includes(l), 'Distort did not pull the live text’s corner');
+      const bent = grab(); let moved = 0;
+      for (let k = 0; k < flat.length; k += 4) if ((flat[k] < 120) !== (bent[k] < 120)) moved++;
+      res.ink = [ink(flat), ink(bent)]; res.moved = moved;
+      need(res.ink[1] > 200 && moved > 200, 'the distorted text is not drawn through its corners: ' + JSON.stringify(res));
+      delete l.warp; setTfMode('free', l); T.refresh(); await wait(40);
+      dragBy(...corner(2), 20, 20, { ctrlKey: true }); await wait(60);
+      need(!ask() && l.kind === 'text' && warpOf(l), 'Ctrl + corner did not distort the live text');
+      cv.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: corner(1)[0], clientY: corner(1)[1], buttons: 0, pointerId: 3, pointerType: 'mouse' })); await wait(400);
+      need($('.tf-hint') && !/rasterizes/.test($('.tf-hint').textContent), 'the shortcut card still says Distort rasterizes');
+      cv.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true }));
+      setTfMode('persp', l); dragBy(...corner(1), 0, -15); await wait(60);
+      need(!ask() && l.kind === 'text', 'Perspective did not keep the text');
+      setTfMode('warp', l); await wait(60);
+      const P = meshScreenPts(l);
       dragBy(cr.left + P[5][0], cr.top + P[5][1], 0, 25); await wait(60);
-      need(meshOf(p), 'Warp did nothing on the rasterized text');
-      // undo brings the text back
-      undo(); undo(); await wait(60);
-      need(T.design.layers.some(x => x.kind === 'text' && x.text === 'Typegen'), 'Undo did not bring the text back');
-      redo(); redo(); await wait(60);
-      const p2 = T.design.layers.find(x => x.kind === 'media'); T.selectLayer(p2.id); setTfMode('warp', p2); T.refresh(); await wait(80);
+      need(!ask() && l.kind === 'text' && meshOf(l), 'Warp did nothing on the live text');
+      // still editable: typed in while distorted, the caret sits on the bent letters, and a press picks the letter under it
+      tfEnd(); T.setTool('text'); await wait(40);
+      const mid = boxPoint(l, l.x + boxOf(l).w * 0.5, l.y + boxOf(l).h * 0.5), sx = cr.left + T.view.x + mid[0] * T.view.z, sy = cr.top + T.view.y + mid[1] * T.view.z;
+      pe(cv, 'pointerdown', sx, sy); pe(window, 'pointerup', sx, sy);
+      await until(() => textEd && textEd.l === l, 3000, 'the distorted text cannot be typed in');
+      await wait(120); const ta2 = textEd.ta;
+      const back = boxBack(l, mid[0], mid[1]);
+      need(Math.hypot(back[0] - (l.x + boxOf(l).w * 0.5), back[1] - (l.y + boxOf(l).h * 0.5)) < 0.02 * boxOf(l).w, 'boxBack is not the inverse of boxPoint');
+      need(ta2.selectionStart >= 2 && ta2.selectionStart <= 5, 'a press in the middle of the bent word put the caret at ' + ta2.selectionStart);
+      ta2.value = 'Typegens'; ta2.dispatchEvent(new Event('input', { bubbles: true })); ta2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
+      need(l.text === 'Typegens' && warpOf(l) && meshOf(l), 'typing in the distorted text lost its text or its shape');
+      // Rasterize text is still there for a picture
+      need(typeof rasterizeText === 'function', 'Rasterize text is gone');
+      T.setTool('move'); T.selectLayer(l.id); T.refresh(); await wait(80);
+      res.ok = true; done();
+    } else if (scene === 'textpart') {
+      // part of a text (app-text.js, l.spans): letters selected while typing take a setting of their own from the options
+      // bar; the rest keeps the layer's; the typing stays open; the runs follow typing, are saved, and undo as one step
+      T.view.user = true; await wait(250);
+      const need = (ok, msg) => { if (!ok) throw new Error('textpart: ' + msg); };
+      const cv = $('#cv'), cr = cv.getBoundingClientRect();
+      const pe = (el, t, x, y, more = {}) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: t === 'pointerup' ? 0 : 1, pointerId: 3, pointerType: 'mouse', ...more }));
+      T.setTool('text');
+      const x0 = cr.left + cr.width * 0.08, y0 = cr.top + cr.height * 0.4;
+      pe(cv, 'pointerdown', x0, y0); pe(window, 'pointerup', x0, y0);
+      await until(() => textEd, 3000, 'no text editor'); await wait(80);
+      const ta = textEd.ta; ta.focus(); ta.value = 'Hello world'; ta.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);
+      const l = textEd.l; l.size *= 1.6; l.color = '#111111'; T.refresh(); await wait(60);
+      const count = () => { T.refresh(); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let red = 0, dark = 0; for (let k = 0; k < d.length; k += 4) { if (d[k] > 180 && d[k + 1] < 70 && d[k + 2] < 70) red++; else if (d[k] < 90 && d[k + 1] < 90 && d[k + 2] < 90) dark++; } return { red, dark }; };
+      const w0 = boxOf(l).w, c0 = count();
+      need(c0.dark > 300 && c0.red < 20, 'the plain text is not drawn dark: ' + JSON.stringify(c0));
+      // "world" selected: a colour and a size from the options bar go to those letters only, and the typing stays open
+      ta.setSelectionRange(6, 11); await wait(40);
+      const col = $('#textBar input[type=color]'); need(col, 'no colour on the options bar');
+      pe(col, 'pointerdown', 5, 5); ta.blur(); await wait(30);
+      need(textEd && textEd.l === l, 'using the options bar with letters selected ended the typing');
+      col.value = '#ff0000'; col.dispatchEvent(new Event('input', { bubbles: true })); col.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
+      need(l.color === '#111111' && l.spans && l.spans.length === 1 && l.spans[0].a === 6 && l.spans[0].b === 11 && l.spans[0].color === '#ff0000', 'the colour did not go to the selected letters alone: ' + JSON.stringify([l.color, l.spans]));
+      need(textEd && document.activeElement === textEd.ta && ta.selectionStart === 6 && ta.selectionEnd === 11, 'the keys did not go back to the text with its selection');
+      const c1 = count();
+      need(c1.red > 100 && c1.dark > 100 && c1.dark < c0.dark, 'the selected letters are not drawn in their colour: ' + JSON.stringify([c0, c1]));
+      const size = $('#textBar input[type=number]'); pe(size, 'pointerdown', 5, 5);
+      size.value = String(Math.round(l.size * Z100 * 2)); size.dispatchEvent(new Event('change', { bubbles: true })); await wait(80);
+      need(l.spans.length === 1 && Math.abs(l.spans[0].sizeK - 2) < 0.02, 'the size did not go to the selected letters: ' + JSON.stringify(l.spans));
+      const c2 = count();
+      need(c2.red > c1.red * 2 && Math.abs(c2.dark - c1.dark) < c1.dark * 0.1, 'the selected letters did not grow alone: ' + JSON.stringify([c1, c2]));
+      need(+$('#textBar input[type=number]').value === Math.round(l.size * Z100 * 2), 'the bar does not show the selected letters’ size');
+      // the caret map follows the bigger letters: a press on them puts the caret among them
+      const m = textCaretMap(l), q = m.chars[8], mid = [(q.a[0][0] + q.b[1][0]) / 2, (q.a[0][1] + q.b[1][1]) / 2];
+      need(textHitIndex(l, { x: mid[0], y: mid[1] }) >= 8 && textHitIndex(l, { x: mid[0], y: mid[1] }) <= 9, 'a press on a restyled letter finds place ' + textHitIndex(l, { x: mid[0], y: mid[1] }));
+      // typing: before the run it moves along, at its end the new letters join it, deleting it all takes it away
+      ta.focus(); ta.setSelectionRange(0, 0); ta.setRangeText('Oh ', 0, 0, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); await wait(40);
+      need(l.text === 'Oh Hello world' && l.spans[0].a === 9 && l.spans[0].b === 14, 'the run did not move with the text: ' + JSON.stringify(l.spans));
+      ta.setRangeText('s', 14, 14, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); await wait(40);
+      need(l.spans[0].b === 15, 'letters typed at the run’s end did not join it: ' + JSON.stringify(l.spans));
+      // nothing selected: a setting goes to the whole layer and no run keeps its own
+      ta.setSelectionRange(2, 2); await wait(40);
+      setText({ color: '#111111' }); await wait(60);
+      need(l.color === '#111111' && l.spans && l.spans[0].color === undefined && l.spans[0].sizeK, 'a setting with nothing selected did not go to the whole text: ' + JSON.stringify(l.spans));
+      need(count().red < 20, 'letters kept their own colour after the layer was given one');
+      // saved and read back; a copy has runs of its own
+      const back = JSON.parse(T.serialize()).design.layers.find(x => x.kind === 'text');
+      need(back.spans && back.spans.length === 1 && back.spans[0].a === 9 && Math.abs(back.spans[0].sizeK - 2) < 0.02, 'the runs are not saved: ' + JSON.stringify(back.spans));
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
+      need(!textEd && boxOf(l).w > w0, 'the text did not end, or its box did not grow with its letters');
+      // a font for the part: its own family is drawn (widths change), the rest keeps the layer's
+      editText(l, false); await until(() => textEd, 2000, 'no editor again'); await wait(60);
+      textEd.ta.setSelectionRange(3, 8); await wait(30);
+      const wA = boxOf(l).w; textPart(l).family = '"Courier New", monospace'; T.refresh(); await wait(60);
+      need(l.spans.length === 2 && l.spans[0].family && l.family !== l.spans[0].family && Math.abs(boxOf(l).w - wA) > 0.01, 'a font for the selected letters did nothing: ' + JSON.stringify(l.spans));
+      textEd.ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(80);
+      undo(); await wait(60);
+      const lu = T.design.layers.find(x => x.kind === 'text');
+      need(lu && lu.spans && lu.spans.length === 1, 'undo did not take the part’s font back: ' + JSON.stringify(lu && lu.spans));
+      T.setTool('move'); T.refresh(); await wait(60);
       res.ok = true; done();
     } else if (scene === 'tftextsize') {
       // a text layer's corner: resizes in proportion (point text by its size; a text box by its box AND its size, so the
