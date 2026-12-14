@@ -2,7 +2,8 @@
 // Serves the worktree on a free localhost port, opens the app with ?regress=1 and draws tzThreadPic (app-tatreez-stitch.js)
 // into sheets in passes/tatreez/stitched/: threads.png (madder red, black, indigo, gold, white, green at cells 12, 24, 48,
 // 96 px, fills and single stitches, on a light and a dark cloth colour; strands 1/2/3 x sheen 0 / 0.5 / 1), compare.png
-// (crops of references/tatreez/ beside a fill drawn at the same cell size), and the build time of one picture.
+// (crops of references/tatreez/ beside a fill drawn at the same cell size), compare-48.png / compare-96.png (black-aida and
+// ramallah-leech at 48 and 96 px a cell), fill-10x10.png (mixed variants), and the build time of one picture.
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http'), L = require('../tools/live.js');
 const root = path.join(__dirname, '..', '..'), out = path.join(root, 'passes', 'tatreez', 'stitched');
@@ -18,11 +19,13 @@ function serve() {
 const PAGE = String.raw`
 const COLS = [['madder', '#a3201d'], ['black', '#1c1a1a'], ['indigo', '#283a78'], ['gold', '#d49a1c'], ['white', '#f1eee6'], ['green', '#2f7a3c']];
 const pick = (i, j) => ((i * 73856093) ^ (j * 19349663)) >>> 0;
-function fill(c, x0, y0, color, px, n, m, opts) {
-  const off = (Math.ceil(px * 1.5) - px) / 2;
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) c.drawImage(tzThreadPic(color, px, 'x', opts, pick(i, j) % TZ_VARIANTS), x0 + i * px - off, y0 + j * px - off);
+// every shadow first, then every thread (as Task 4 stamps them); a picture says its own cell px and offset
+function stamp(c, pic, x, y, px) { const k = px / pic.tzPx; c.drawImage(pic, x - pic.tzOff * k, y - pic.tzOff * k, pic.width * k, pic.height * k); }
+function fill(c, x0, y0, color, px, n, m, opts, kind = 'x') {
+  for (const layer of ['shadow', 'thread'])
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) stamp(c, tzThreadPic(color, px, kind, { ...opts, layer }, pick(i, j) % TZ_VARIANTS), x0 + i * px, y0 + j * px, px);
 }
-function one(c, x0, y0, color, px, kind, opts, v) { const off = (Math.ceil(px * 1.5) - px) / 2; c.drawImage(tzThreadPic(color, px, kind, opts, v), x0 - off, y0 - off); }
+function one(c, x0, y0, color, px, kind, opts, v) { for (const layer of ['shadow', 'thread']) stamp(c, tzThreadPic(color, px, kind, { ...opts, layer }, v), x0, y0, px); }
 function label(c, t, x, y, col) { c.fillStyle = col; c.font = '12px sans-serif'; c.fillText(t, x, y); }
 function threads() {
   const W = 1180, RH = 170, cv = document.createElement('canvas'); cv.width = W * 2 + 20; cv.height = 40 + RH * 6 + 260;
@@ -73,15 +76,47 @@ async function compare() {
   }
   return cv.toDataURL('image/png');
 }
+async function scales() {
+  // [file, sx, sy, source px a cell, cells shown, thread colour, cloth colour, sheen]
+  const refs = [['black-aida.jpg', 560, 420, 34.8, 6, '#118dce', '#101010', 0.85], ['ramallah-leech.jpg', 300, 1220, 23.75, 6, '#8a231c', '#e8dfcc', 0.45]];
+  const out = [];
+  for (const px of [48, 96]) {
+    const n = px === 48 ? 8 : 4, S = n * px, cv = document.createElement('canvas'); cv.width = S * 2 + 30; cv.height = refs.length * (S + 30) + 10;
+    const c = cv.getContext('2d'); c.fillStyle = '#777'; c.fillRect(0, 0, cv.width, cv.height);
+    for (let k = 0; k < refs.length; k++) {
+      const [f, sx, sy, cpx, , col, bg, sheen] = refs[k], y = 10 + k * (S + 30);
+      const im = new Image(); im.src = '/references/tatreez/' + f; await im.decode();
+      c.drawImage(im, sx, sy, n * cpx, n * cpx, 10, y, S, S);
+      c.fillStyle = bg; c.fillRect(20 + S, y, S, S);
+      c.save(); c.beginPath(); c.rect(20 + S, y, S, S); c.clip();
+      fill(c, 20 + S - px / 2, y - px / 2, col, px, n + 2, n + 2, { strands: 2, sheen, light: 135 });
+      c.restore();
+      label(c, f + ' / render, ' + px + ' px a cell', 10, y + S + 18, '#fff');
+    }
+    out.push(cv.toDataURL('image/png'));
+  }
+  // a 10 x 10 fill of mixed variants, 48 px, on linen colour and on black
+  const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 500; const c = cv.getContext('2d');
+  c.fillStyle = '#e8dfcc'; c.fillRect(0, 0, 500, 500); c.fillStyle = '#101010'; c.fillRect(500, 0, 500, 500);
+  fill(c, 10, 10, '#a3201d', 48, 10, 10, { strands: 2, sheen: 0.45, light: 135 });
+  fill(c, 510, 10, '#118dce', 48, 10, 10, { strands: 2, sheen: 0.85, light: 135 });
+  out.push(cv.toDataURL('image/png'));
+  return out;
+}
 function timing() {
   const t = {};
-  for (const px of [24, 48, 96]) {
+  for (const px of [24, 48, 96, 128]) {
     TZ_THREAD_PICS.clear(); const t0 = performance.now(); let n = 0;
     for (const col of ['#a3201d', '#283a78', '#d49a1c']) for (let v = 0; v < TZ_VARIANTS; v++) { tzThreadPic(col, px, 'x', { strands: 2, sheen: 0.5, light: 135 }, v); n++; }
     t[px] = +((performance.now() - t0) / n).toFixed(2);
   }
   const a = tzThreadPic('#a3201d', 48, 'x', { strands: 2, sheen: 0.5, light: 135 }, 2), b = (TZ_THREAD_PICS.clear(), tzThreadPic('#a3201d', 48, 'x', { strands: 2, sheen: 0.5, light: 135 }, 2));
   t.same = a.toDataURL() === b.toDataURL();
+  TZ_THREAD_PICS.clear(); let t0 = performance.now();
+  for (let v = 0; v < TZ_VARIANTS; v++) tzThreadPic('#a3201d', 48, 'x', { layer: 'shadow' }, v);
+  t.shadow48 = +((performance.now() - t0) / TZ_VARIANTS).toFixed(2);
+  const big = tzThreadPic('#A3201D', 400, 'x', {}, 0), sh = tzThreadPic('#a3201d', 400, 'x', { layer: 'shadow' }, 0);
+  t.cap = [big.tzPx, big.tzOff, big.width, sh !== big, tzThreadPic('#a3201d', 128, 'x', {}, 0) === big];
   return t;
 }
 `;
@@ -92,11 +127,13 @@ function timing() {
   let ok = false;
   for (let i = 0; i < 100 && !ok; i++) { await L.sleep(200); try { ok = await c.eval("typeof tzThreadPic === 'function' && !!window.typegen", 5000); } catch (e) { /* loading */ } }
   if (!ok) throw new Error("the app did not load: " + await c.eval("typeof tzThreadPic + ' ' + typeof window.typegen + ' ' + document.title + ' ' + location.href", 5000).catch(e => e.message));
-  await c.eval(PAGE.replace(/^\s*(const|function|async function) /gm, m => m) + '; window.__tz = { threads, compare, timing }; 1');
+  await c.eval(PAGE + '; window.__tz = { threads, compare, scales, timing }; 1');
   const save = (name, url) => fs.writeFileSync(path.join(out, name), Buffer.from(url.split(',')[1], 'base64'));
   save('threads.png', await c.eval('__tz.threads()'));
   save('compare.png', await c.eval('__tz.compare()'));
+  const sc = await c.eval('__tz.scales()');
+  save('compare-48.png', sc[0]); save('compare-96.png', sc[1]); save('fill-10x10.png', sc[2]);
   console.log('ms per picture (cell px: ms):', JSON.stringify(await c.eval('__tz.timing()')));
-  console.log('written', path.join(out, 'threads.png'), path.join(out, 'compare.png'));
+  console.log('written', out, ['threads', 'compare', 'compare-48', 'compare-96', 'fill-10x10'].map(n => n + '.png').join(' '));
   c.close(); srv.close(); setTimeout(() => process.exit(0), 1200);
 })().catch(e => { console.error(e); process.exit(1); });
