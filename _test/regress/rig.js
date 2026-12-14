@@ -5916,6 +5916,24 @@
         $('#toast').hidden = true; mtStart();
         need(!MT && said() === SAY, 'the Free Transform of several started: ' + said());
         T.undo(); await wait(30); msClear(); selectLayer('Lt'); }
+      // the drawing's own turn / slant (the options bar's ∠ / ▱, turnInk): no field on a Tatreez layer, and a turn asked
+      // as its field asks (propStart, then the turn) changes nothing, leaves no undo step, says why; a plain layer keeps them
+      { const angle = () => !tfBar.hidden && [...tfBar.querySelectorAll('.tb-num span')].some(x => x.textContent === '∠');
+        strokeSelClear(); setTool('move'); selectLayer('Lt'); syncTfBar();
+        need(!angle(), 'the options bar offers ∠ on a Tatreez layer');
+        const sig = JSON.stringify(cellsOf()), p0 = JSON.stringify(L().strokes), h0 = T.hist.length; $('#toast').hidden = true;
+        propStart(); turnInk(L(), 30, 0); turnInk(L(), 30, 12); propEnd(); await wait(20);
+        need(JSON.stringify(cellsOf()) === sig && JSON.stringify(L().strokes) === p0 && T.hist.length === h0 && said() === SAY, 'the ∠ turn on a Tatreez layer: steps ' + (T.hist.length - h0) + ', said ' + said());
+        selectLayer('Lp'); syncTfBar(); need(angle(), 'a plain drawing lost its ∠ field');
+        selectLayer('Lt'); syncTfBar(); }
+      // shifts: an arrow key goes one cell; any other shift to the nearest cell
+      { const p0 = L().strokes[0].pts.slice(), h0 = T.hist.length;
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); await wait(20);
+        need(L().strokes[0].pts.every((v, k) => Math.abs(v - (p0[k] + (k % 2 ? 0 : W))) < 1e-9), 'an arrow key did not move one cell: ' + JSON.stringify(L().strokes[0].pts));
+        T.undo(); await wait(20); need(T.hist.length === h0, 'the arrow was not one undo step');
+        T.checkpoint(); shiftGlyph(L(), 0.3 * W, 1.6 * W);
+        need(L().strokes[0].pts.every((v, k) => Math.abs(v - (p0[k] + (k % 2 ? 2 * W : 0))) < 1e-9), 'a shift of (0.3, 1.6) cells: ' + JSON.stringify(L().strokes[0].pts));
+        T.undo(); await wait(20); }
       // Change stitch size: the canvas menu row; twice the size: twice the bounds, the same cells
       { designMenu({ clientX: 300, clientY: 300, preventDefault() {} });
         need([...$('#pop').querySelectorAll('button')].some(b => /^Change stitch size/.test(b.textContent.trim())), 'no Change stitch size… row in the canvas menu');

@@ -840,9 +840,10 @@ function tztBar() {
 // The grid stays countable. A drawing with Tatreez strokes moves in whole cells: a drag of its strokes (app-strokes.js),
 // of the layer (app-pointer.js) or of several layers (app-multisel.js) has its offset rounded to whole cells as it is let
 // go (tzDragRound, a window capture listener: this file loads before those, so it runs first), and any other shift of it
-// (shiftGlyph: arrows, align) goes by whole cells, one at least. Ctrl T on Tatreez strokes (app-stroketf.js) offers only
+// (shiftGlyph: align, paste…) goes to the nearest whole cell, an arrow key one cell at least. Ctrl T on Tatreez strokes (app-stroketf.js) offers only
 // quarter turns and flips (tzTurn, from its rows through stCommand); a drag on its box, its options bar and its arrows are
-// refused with TZ_SAY, as is the Free Transform of several layers (mtStart). tzTurn turns the points about a grid corner,
+// refused with TZ_SAY, as are the Free Transform of several layers (mtStart) and the drawing's own turn / slant
+// (turnInk; its ∠ / ▱ fields left out of the options bar). tzTurn turns the points about a grid corner,
 // each point into the turned cell, and what is relative to a stroke with it: a motif's tz.rot / tz.flip, a text's cells,
 // edits, a fill's lattice (tz.at, as compose reads it) and a placed motif's centre, so every cell lands on the turned
 // cell. Change stitch size (canvas menu, tzResize) is the one way to rescale.
@@ -851,8 +852,11 @@ const TZ_SAY = 'Stitches move in whole cells and turn in quarter turns';
 const TZ_TURNS = {
   cw: { A: [0, -1, 1, 0], add: 90 }, ccw: { A: [0, 1, -1, 0], add: 270 }, half: { A: [-1, 0, 0, -1], add: 180 },
   fh: { A: [-1, 0, 0, 1], add: 0, neg: true, flip: true }, fv: { A: [1, 0, 0, -1], add: 180, neg: true, flip: true } };
-// d moved on a grid of w: whole cells, the nearest; a small move that is not nothing, one cell its way (arrows)
-const tzStep = (d, w) => (!d || !w ? d : Math.abs(d) < w / 2 ? Math.sign(d) * w : Math.round(d / w) * w);
+// d moved on a grid of w: whole cells, the nearest; for an arrow key (nudge) a small move that is not nothing goes one cell its way
+const tzStep = (d, w, nudge) => (!d || !w ? d : nudge && Math.abs(d) < w / 2 ? Math.sign(d) * w : Math.round(d / w) * w);
+// an arrow key is being handled (its keydown, set before app-ui.js / app-multisel.js take it): shifts are nudges
+const TZ_NUDGE = { on: false };
+addEventListener('keydown', e => { if (/^Arrow/.test(e.key)) { TZ_NUDGE.on = true; setTimeout(() => { TZ_NUDGE.on = false; }, 0); } }, true);
 const tzR6 = v => Math.round(v * 1e6) / 1e6 + 0;
 // what Ctrl T works on: { l, s, p, whole } (as stStart takes it), or null
 function tzTfTarget() {
@@ -1005,12 +1009,12 @@ addEventListener('DOMContentLoaded', () => {
   const shift0 = shiftGlyph;
   shiftGlyph = function (g, dc, dr, base) {
     const w = designing() && tzOn(g) && tzGrid(g);
-    return w ? shift0.call(this, g, tzStep(dc, w), tzStep(dr, w), base) : shift0.apply(this, arguments);
+    return w ? shift0.call(this, g, tzStep(dc, w, TZ_NUDGE.on), tzStep(dr, w, TZ_NUDGE.on), base) : shift0.apply(this, arguments);
   };
   const nudge0 = sgNudge;
   sgNudge = function (dx, dy) {
     const q = strokeSelNow(), w = tzTfHas(q) && tzGrid(q.l);
-    return w ? nudge0.call(this, tzStep(dx, w), tzStep(dy, w)) : nudge0.apply(this, arguments);
+    return w ? nudge0.call(this, tzStep(dx, w, true), tzStep(dy, w, true)) : nudge0.apply(this, arguments);
   };
   // Ctrl T: its rows on Tatreez strokes are the quarter turns and flips; anything else that would change them is refused
   const cmd0 = stCommand;
@@ -1031,6 +1035,20 @@ addEventListener('DOMContentLoaded', () => {
     if (!r || !r.more || r.kbd !== 'Ctrl T' || !tzTfHas(tzTfTarget())) return rows;
     const x = cmdAt[0], y = cmdAt[1], only = () => stRows().filter(it => it === 'sep' || it.label !== 'Free transform').filter((it, i, a) => !(it === 'sep' && (i === 0 || a[i - 1] === 'sep')));
     return [{ ...r, run: () => setTimeout(() => openPop(only(), x, y, false, 'strokeTf'), 0) }, ...rows.slice(1)];
+  };
+  // the drawing's own turn and slant (the options bar's ∠ / ▱, app-layers.js): not on a Tatreez drawing. The fields are
+  // left out; a turn asked anyway is refused, and the undo step its field made (propStart) taken back
+  const turn0 = turnInk;
+  turnInk = function (l) {
+    if (!tzOn(l)) return turn0.apply(this, arguments);
+    if (propGesture) { propGesture = false; hist.pop(); syncUndo(); }
+    toast(TZ_SAY);
+  };
+  const bar0 = syncTfBar;
+  syncTfBar = function () {
+    const ink = designing() && tool === 'move' && !(typeof ST !== 'undefined' && ST) && !selMedia() ? currentLayer() : null;
+    if (!tzOn(ink)) return bar0.apply(this, arguments);
+    tfBar.hidden = true;
   };
   // the Free Transform of several layers: not with a Tatreez drawing among them
   const mt0 = mtStart;
