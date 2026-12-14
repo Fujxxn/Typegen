@@ -597,7 +597,8 @@ function exportPNG(scale) {
     ...(boardBleed(b) ? [{ label: `${bName(b)} PNG trimmed (${boardOutPx(b, true).join(' × ')} px)`, run: () => exportBoardPNG(b, 1, true) }, { label: `${bName(b)} SVG trimmed`, run: () => exportBoardSVG(b, true) }] : []),
     'sep', { label: 'Whole canvas PNG at 2×', run: () => exportDesignPNG(2) }, { label: 'Whole canvas SVG', run: exportDesignSVG }];
   const boardFile = b => [{ label: `Export ${bName(b)} PNG`, kbd: 'Ctrl E', run: () => exportBoardPNG(b) }, { label: `Export ${bName(b)} SVG`, run: () => exportBoardSVG(b) }, ...pdfMenuRows(b, `Export ${bName(b)} `), { label: 'Export whole canvas PNG', run: () => exportDesignPNG(2) }];
-  defineMode('design', { exportButton: pngButton, exportItems: () => boardToExport() ? boardMenu(boardToExport()) : pngMenu(), fileExports: () => boardToExport() ? boardFile(boardToExport()) : pngFile() });
+  const tzRows = prefix => (typeof tzChartExportRows === 'function' ? tzChartExportRows(prefix) : []);      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
+  defineMode('design', { exportButton: pngButton, exportItems: () => [...(boardToExport() ? boardMenu(boardToExport()) : pngMenu()), ...tzRows('')], fileExports: () => [...(boardToExport() ? boardFile(boardToExport()) : pngFile()), ...tzRows('Export ')] });
   defineMode('lettering', { exportButton: pngButton, exportItems: pngMenu, fileExports: pngFile });
   defineMode('font', {
     exportButton: () => ({ label: 'Export', title: 'Export font (.otf)', run: exportFont }),

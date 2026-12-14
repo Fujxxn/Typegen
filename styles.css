@@ -2669,3 +2669,11 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #tzTextBar label { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
 #tzTextBar input[type=checkbox] { height: auto; margin: 0; }
 #tzThreads .tz-add { align-self: flex-start; width: 22px; height: 18px; margin-top: 2px; padding: 0; font-size: 12px; line-height: 1; }
+/* the stitch chart dialog (app-tatreez-chart.js): a small glass card in the middle */
+#tzChartDlg { position: fixed; z-index: 60; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 5px; min-width: 170px; padding: 9px 10px;
+  border-radius: 10px; font-size: 11px; color: var(--ink, #222); background: rgba(250, 250, 252, 0.78); backdrop-filter: blur(14px) saturate(1.4); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.5) inset; }
+#tzChartDlg label { display: flex; align-items: center; gap: 5px; }
+#tzChartDlg select { margin-left: auto; font-size: 11px; }
+#tzChartDlg .tzc-page { color: #666; }
+#tzChartDlg .tzc-btns { display: flex; gap: 4px; justify-content: flex-end; margin-top: 2px; }
+#tzChartDlg button { font-size: 11px; padding: 2px 8px; }

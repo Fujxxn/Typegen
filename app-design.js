@@ -1173,6 +1173,7 @@ function designMenu(e) {
     ...(l ? kindHook(l, 'menu', sub) : []),      // (its kind's own: play, edit text, wildstyle, 3D frame)
     !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle look', more: true, run: sub([{ label: 'Off (plain ink)', checked: !ink.wildLook, run: () => setWildLook(ink, null) }, ...WILD_LOOKS.map(([k, name]) => ({ label: name, checked: ink.wildLook === k, run: () => setWildLook(ink, k) })), ink.wildLook && { label: 'Parts', more: true, run: sub(WILD_LOOK_PARTS.map(([k, name]) => ({ label: name, checked: !(ink.wildParts && ink.wildParts[k] === false), run: () => setWildPart(ink, k) }))) }]) },      // (the Wildstyle brush's strokes painted like a real piece: app-wild.js)
     ...(!l && typeof tzMenuRows === 'function' ? tzMenuRows(e) : []),      // (Tatreez brush in hand: Build motif…, app-tatreez.js)
+    ...(!l && typeof tzChartRows === 'function' ? tzChartRows(ink, 'Export ') : []),      // (its stitch chart: app-tatreez-chart.js)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)
@@ -1184,6 +1185,7 @@ function designMenu(e) {
       { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
       { label: `Export SVG${boardBleed(bd) ? ' with bleed' : ''}`, run: () => exportBoardSVG(bd) },
       ...pdfMenuRows(bd, 'Export '),
+      ...(typeof tzChartRows === 'function' ? tzChartRows(bd, 'Export ') : []),      // (its Tatreez layers' stitch chart: app-tatreez-chart.js)
       boardBleed(bd) && { label: `Export PNG trimmed (${boardOutPx(bd, true).join(' × ')} px)`, run: () => exportBoardPNG(bd, 1, true) },
       { label: 'Rasterize to one picture', run: () => rasterBoard(bd) },
       'sep',

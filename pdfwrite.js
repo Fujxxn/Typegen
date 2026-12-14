@@ -7,6 +7,8 @@
    Colour: RGB (DeviceRGB), or CMYK (DeviceCMYK) when the caller gives a converter (o.ink, icc.js through app-pdf.js):
    every fill and stroke colour, the pictures (already converted by the caller), the transparency groups' blending space,
    trim marks in registration (all four inks), and the CMYK profile embedded as the document's Output Intent.
+   Text (<text>: x, y, font-size, text-anchor, fill) is written in Helvetica, a standard PDF font (no file embedded, WinAnsi
+   letters; others become '?'), used by the stitch chart (app-tatreez-chart.js).
    Parts: parseXml (only what the app's SVG uses), pathOps (every SVG path command, arcs as curves), svgToPage
    (SVG → content stream, its images, forms and graphics states), build (the file; deflate given by the caller:
    CompressionStream in the browser, zlib in Node). No DOM. Test: node --test _test/pdfwrite.test.js */
@@ -138,6 +140,16 @@
   const BM = { normal: 'Normal', multiply: 'Multiply', screen: 'Screen', overlay: 'Overlay', darken: 'Darken', lighten: 'Lighten', 'color-dodge': 'ColorDodge',
     'color-burn': 'ColorBurn', 'hard-light': 'HardLight', 'soft-light': 'SoftLight', difference: 'Difference', exclusion: 'Exclusion', hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity' };
   const CAP = { butt: 0, round: 1, square: 2 }, JOIN = { miter: 0, round: 1, bevel: 2 };
+  /* ----- text: <text> as Helvetica, one of the PDF's standard fonts (no file embedded), in WinAnsi ----- */
+  // Helvetica's advance widths (its AFM, per 1000) for ASCII 32-126; WinAnsi's others taken as 556
+  const HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  const WINANSI = { '\u20ac': 0x80, '\u2026': 0x85, '\u2018': 0x91, '\u2019': 0x92, '\u201c': 0x93, '\u201d': 0x94, '\u2022': 0x95, '\u2013': 0x96, '\u2014': 0x97 };
+  const ansiCode = ch => { const u = ch.codePointAt(0); return u >= 32 && u <= 126 ? u : u >= 0xa0 && u <= 0xff ? u : WINANSI[ch] || 63; };      // (63: '?', for what WinAnsi lacks)
+  // a string's width in Helvetica at this size, and the string as a PDF literal (octal escapes past ASCII)
+  const textWidth = (s, size) => Array.from(String(s)).reduce((w, ch) => { const c = ansiCode(ch); return w + (c >= 32 && c <= 126 ? HELV[c - 32] : 556); }, 0) * size / 1000;
+  const ansiStr = s => '(' + Array.from(String(s)).map(ch => { const c = ansiCode(ch); return c === 40 || c === 41 || c === 92 ? '\\' + ch : c > 126 ? '\\' + c.toString(8) : String.fromCharCode(c); }).join('') + ')';
   function transformOf(t) {
     if (!t) return null;
     let m = [1, 0, 0, 1, 0, 0];
@@ -163,7 +175,7 @@
     if (!root) throw new Error('no <svg> element');
     const vb = (root.attrs.viewBox || `0 0 ${parseFloat(root.attrs.width) || 0} ${parseFloat(root.attrs.height) || 0}`).split(/[\s,]+/).map(Number);
     const defs = new Map(), images = [], forms = [], gstates = {}, gkey = new Map();
-    let skipped = 0;
+    let skipped = 0, fonts = false;
     const collect = el => { if (el.attrs && el.attrs.id && el.tag !== 'g' && el.tag !== 'path') defs.set(el.attrs.id, el); for (const k of el.kids || []) collect(k); };
     collect(root);
     const gs = (ca, CA, bm) => {
@@ -212,6 +224,13 @@
         let d = `M${v[0]} ${v[1]}`;
         for (let i = 2; i + 1 < v.length; i += 2) d += `L${v[i]} ${v[i + 1]}`;
         body = shape(pathOps(el.tag === 'polygon' ? d + 'Z' : d), el.tag === 'line' ? { ...c, fill: 'none' } : c);      // (a line has no inside)
+      } else if (el.tag === 'text') {
+        const str = (el.kids || []).filter(k => k.tag === '#text').map(k => k.text).join('').replace(/\s+/g, ' ').trim();
+        const size = +(a('font-size') || 0) || 16, f = colour(c.fill === undefined ? 'black' : c.fill);
+        if (!str || !Array.isArray(f)) return '';
+        const anchor = a('text-anchor'), w = textWidth(str, size), x = (+el.attrs.x || 0) - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0), y = +el.attrs.y || 0;
+        fonts = true;
+        body = `q\n${f[3] < 1 ? `/${gs(f[3], 1)} gs\n` : ''}${o.ink ? `${o.ink(f.slice(0, 3)).map(N).join(' ')} k` : `${N(f[0])} ${N(f[1])} ${N(f[2])} rg`}\nBT /F1 ${N(size)} Tf 1 0 0 -1 ${N(x)} ${N(y)} Tm ${ansiStr(str)} Tj ET\nQ\n`;      // (the page is y-down: the text matrix turns the letters upright)
       } else if (el.tag === 'image') {
         const href = el.attrs['xlink:href'] || el.attrs.href;
         if (!href) return '';
@@ -251,7 +270,7 @@
       return `q\n${pre}${ops.join('\n')}\n${paint}\nQ\n`;
     };
     const content = (root.kids || []).map(k => draw(k, {})).join('');
-    return { view: vb, content, images, forms, gstates, skipped };
+    return { view: vb, content, images, forms, gstates, skipped, fonts };
   }
 
   /* ----- trim marks: eight short lines at the corners, outside the bleed (Photoshop's / Illustrator's Marks & Bleeds) ----- */
@@ -293,6 +312,8 @@
     const plain = (n, body) => set(n, enc(`${n} 0 obj\n${body}\nendobj\n`));
     const catalog = add(), pages = add(), info = add();
     const kids = [], CS = spec.cmyk ? '/DeviceCMYK' : '/DeviceRGB';
+    let helv = 0;      // (Helvetica, once for every page that has text)
+    if (spec.pages.some(p => p.fonts)) { helv = add(); plain(helv, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); }
     for (const pg of spec.pages) {
       const page = add(), contents = add(), xo = [];
       kids.push(page);
@@ -310,7 +331,7 @@
         xo.push(`/${fm.name} ${n} 0 R`);
       }
       const gsd = Object.entries(pg.gstates || {}).map(([k, g]) => `/${k} << /Type /ExtGState /ca ${N(g.ca)} /CA ${N(g.CA)}${g.BM ? ` /BM /${g.BM}` : ''} >>`).join(' ');
-      plain(res, `<< /ProcSet [/PDF /ImageC /ImageB] /XObject << ${xo.join(' ')} >> /ExtGState << ${gsd} >> >>`);
+      plain(res, `<< /ProcSet [/PDF /ImageC /ImageB${pg.fonts ? ' /Text' : ''}] /XObject << ${xo.join(' ')} >> /ExtGState << ${gsd} >>${pg.fonts ? ` /Font << /F1 ${helv} 0 R >>` : ''} >>`);
       await stream(contents, '', pg.content);
       plain(page, `<< /Type /Page /Parent ${pages} 0 R /MediaBox [0 0 ${N(pg.media[0])} ${N(pg.media[1])}]` +
         (pg.bleed ? ` /BleedBox ${box(pg.bleed)}` : '') + (pg.trim ? ` /TrimBox ${box(pg.trim)}` : '') +
@@ -352,9 +373,9 @@
     // SVG units (y down) → page points (y up), the viewBox's corner at the bleed's top left
     let content = `q\n${N(k)} 0 0 ${N(-k)} ${N(slug - vx * k)} ${N(slug + vh * k + vy * k)} cm\n${pg.content}Q\n`;
     if (o.marks) content += trimMarks(trim, off, MARK_LEN, 0.25, !!o.ink);
-    return { media: [W, H], bleed, trim, content, forms: pg.forms.map(f => ({ ...f, bbox: [vx, vy, vx + vw, vy + vh] })), gstates: pg.gstates, images: pg.images, skipped: pg.skipped };
+    return { media: [W, H], bleed, trim, content, forms: pg.forms.map(f => ({ ...f, bbox: [vx, vy, vx + vw, vy + vh] })), gstates: pg.gstates, images: pg.images, skipped: pg.skipped, fonts: pg.fonts };
   }
 
-  root.TGPdf = { parseXml, pathOps, colour, svgToPage, trimMarks, pageFromSvg, build };
+  root.TGPdf = { parseXml, pathOps, colour, svgToPage, trimMarks, pageFromSvg, build, textWidth };
   if (typeof module === 'object' && module.exports) module.exports = root.TGPdf;
 })(typeof window !== 'undefined' ? window : globalThis);

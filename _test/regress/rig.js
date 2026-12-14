@@ -5709,6 +5709,83 @@
       // tidy: the test motif out of IndexedDB
       await new Promise(done => { const r = indexedDB.open('typegen-tatreez', 1); r.onsuccess = () => { const tx = r.result.transaction('motifs', 'readwrite'); tx.objectStore('motifs').delete(m.id); tx.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; });
       res.ok = true;
+    } else if (scene === 'tatreez-chart') {
+      // the stitch chart (app-tatreez-chart.js): a fill of the diamond filler, a star in it, the rose and TATREEZ stitched as
+      // text with an outline; its menu rows (layer, canvas, Export button, File); the PDF (pages = the grid pages + key, the
+      // key's counts = the cells the screen shows) and the PNG (20 px a stitch); the dialog; an artboard of two layers of
+      // different stitch sizes refused, of one size merged. The PDF and PNG go back in res (ui.js writes them to
+      // passes/tatreez/ and reads the PDF with PyMuPDF)
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez-chart: ' + msg); };
+      need(typeof exportStitchChart === 'function' && typeof tzChartPages === 'function', 'app-tatreez-chart.js is not loaded');
+      const W = 4;
+      const proj = { app: 'typegen', version: 1, name: 'tatreez-chart', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Bethlehem panel', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt');
+      const mot = id => TZ_MOTIFS.find(m => m.id === id), raw = P => P.map(([x, y], k) => ({ x, y, t: k * 16 }));
+      const add = (P, hand) => { T.checkpoint(); Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 }, hand || {}); const st = { w: W, s: 1, brush: 'tatreez', seed: 1, pts: [] }; L().strokes.push(st); tzFinish(st, raw(P), {}); T.refresh(); return st; };
+      const sq = []; for (let k = 0; k <= 30; k++) sq.push([4 * k, 0]); for (let k = 0; k <= 30; k++) sq.push([120, 4 * k]); for (let k = 0; k <= 30; k++) sq.push([120 - 4 * k, 120]); for (let k = 0; k <= 30; k++) sq.push([0, 120 - 4 * k]);
+      add(sq, { motif: mot('tz-diamond-filler') });
+      add([[61, 61]], { motif: mot('tz-eight-pointed-star') });
+      add([[160, 40]], { motif: mot('tz-rose') });
+      setTool('brush'); T.ui.nib = 'brush:tatreez'; T.ui.brushW = W; Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 });
+      T.view.x = 400 - 80 * T.view.z; T.view.y = 300 - 190 * T.view.z;
+      const ts = await tzStitchText({ s: 'TATREEZ', family: 'Arial, Helvetica, sans-serif', rows: 9, outline: true });
+      need(ts && ts.tz && ts.tz.op === 'text', 'Stitch text made no text stroke');
+      T.refresh(); await wait(30);
+      const P = tzPiece(L()), m = tzChartModel([L()]);
+      need(!m.error, 'model: ' + m.error);
+      need(m.cells.size === P.cells.size, `the chart has ${m.cells.size} cells, the screen ${P.cells.size}`);
+      need(m.threads.reduce((s, t) => s + t.stitches, 0) === P.cells.size, 'the key does not count every cell');
+      need(m.threads.length === 2 && new Set(m.threads.map(t => t.sym)).size === 2, 'threads (red; the rose green, also the outline): ' + JSON.stringify(m.threads));
+      need(m.motifs.map(x => x.name).join() === 'Diamond filler,Eight-pointed star,Rose' && m.motifs.every(x => x.source === 'traditional'), 'motifs: ' + JSON.stringify(m.motifs));
+      res.size = m.size; res.cells = m.cells.size; res.threads = m.threads.map(t => ({ label: [t.code, t.name].filter(Boolean).join(' · ') || t.color, stitches: t.stitches }));
+      // the menus offer it
+      const labels = rows => rows.filter(Boolean).map(r => r.label || '');
+      need(labels(tzChartRows(L(), 'Export ')).join() === 'Export Stitch chart PDF…,Export Stitch chart PNG', 'layer rows: ' + labels(tzChartRows(L(), 'Export ')));
+      layerMenu(300, 300); await wait(20);
+      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the layer menu'); closePop && closePop();
+      need(labels(modeHook('exportItems')).some(l => /^Stitch chart PDF/.test(l)) && labels(modeHook('fileExports')).some(l => /^Export Stitch chart PNG/.test(l)), 'the Export menus have no Stitch chart rows');
+      designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); await wait(20);
+      need([...$('#pop').querySelectorAll('button')].some(b => /Stitch chart PDF/.test(b.textContent)), 'no Stitch chart row in the canvas menu'); closePop && closePop();
+      // the PDF and the PNG
+      const got = [], dl = window.download;
+      window.download = (d, n, ty) => { got.push([d, n, ty]); return Promise.resolve('completed'); };
+      const b64 = d => { let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return btoa(s); };
+      try {
+        const r = await exportStitchChart(L(), { fabric: 14, overTwo: false, symbols: true, colour: true });
+        need(r && got.length === 1 && got[0][1] === 'Bethlehem-panel-chart.pdf' && got[0][2] === 'application/pdf', 'PDF not written: ' + got.map(g => g[1]));
+        const svgs = tzChartPages(m, { fabric: 14, page: [595.28, 841.89], title: 'Bethlehem panel' }), Lo = tzChartLayout(m, {});
+        const txt = String.fromCharCode.apply(null, got[0][0].subarray(0, Math.min(got[0][0].length, 4e6)));
+        need((txt.match(/\/Type \/Page /g) || []).length === svgs.length && svgs.length === Lo.pages.length + Lo.keyPages, 'pages: ' + (txt.match(/\/Type \/Page /g) || []).length + ' of ' + svgs.length);
+        const key = svgs.slice(Lo.pages.length).join('');
+        for (const t of res.threads) need(key.includes(tzcEsc(t.label)) && key.includes('>' + t.stitches.toLocaleString('en') + '<'), 'the key lacks ' + t.label);
+        res.pages = svgs.length; res.gridPages = Lo.pages.length; res.pdf = b64(got[0][0]);
+        const p = await exportStitchChartPng(L());
+        need(p && got.length === 2 && got[1][2] === 'image/png' && p.cell === 20 && p.w === m.size[0] * 20 + 96, 'PNG: ' + JSON.stringify(p && { w: p.w, cell: p.cell }));
+        const sig = [...got[1][0].subarray(0, 8)].join();
+        need(sig === '137,80,78,71,13,10,26,10', 'not a PNG');
+        res.png = b64(got[1][0]); res.pngSize = [p.w, p.h];
+        // the dialog: fabric 18, then PDF
+        exportStitchChart(L()); await wait(20);
+        const dlg = $('#tzChartDlg'); need(dlg && /A4/.test(dlg.textContent), 'no dialog');
+        dlg.querySelector('.tzc-fab').value = '18'; dlg.querySelector('.tzc-pdf').click();
+        for (let k = 0; k < 40 && got.length < 3; k++) await wait(25);
+        need(got.length === 3 && !$('#tzChartDlg') && TZC.fabric === 18, 'the dialog did not export at 18-count');
+        TZC.fabric = 14;
+        // an artboard: a second layer at another stitch size is refused, at the same size merged
+        const L2 = newInkLayer('Border'); T.design.layers.push(L2); L2.strokes.push({ w: 6, s: 1, brush: 'tatreez', seed: 1, pts: [0, 200, 60, 200], tz: { op: 'stitch', thread: 0 } });
+        T.design.boards = [{ id: 'Bz', name: 'Panel', x: -20, y: -20, w: 400, h: 400, locked: false }];
+        L().board = 'Bz'; L2.board = 'Bz'; T.refresh();
+        const n0 = got.length, r2 = await exportStitchChart(T.design.boards[0], { fabric: 14 });
+        need(!r2 && got.length === n0 && /different stitch sizes/.test($('#toast').textContent), 'mixed sizes were not refused: ' + $('#toast').textContent);
+        need(labels(tzChartRows(T.design.boards[0], 'Export ')).length === 2, 'no artboard rows');
+        L2.strokes[0].w = W; T.refresh();
+        const r3 = await exportStitchChart(T.design.boards[0], { fabric: 14 });
+        need(r3 && r3.model.cells.size === P.cells.size + tzPiece(L2).cells.size - [...tzPiece(L2).cells.keys()].filter(k => P.cells.has(k)).length, 'the artboard chart did not merge the layers');
+        res.board = r3.model.size;
+      } finally { window.download = dl; }
+      res.ok = true;
     } else if (scene === 'tatreez-text') {
       // Stitch text… (app-tatreez.js): the canvas menu row with the Tatreez brush, its bar; "TATREEZ" in Arial (a family the
       // headless page draws; the installed-font list is off under ?regress) at 9 rows: one text stroke, one undo step, seven
