@@ -169,6 +169,58 @@ function tzHandTz() {
 // [x0, y0, x1, y1] of the cells in design units, or null
 const tzBounds = l => tzPiece(l).bounds;
 
+/* ---------------- the look: Chart or Stitched ---------------- */
+// l.tzLook = { look, cloth, clothColor, strands, sheen, light, margin }: only what differs from TZ_LOOK0 is kept. Chart: a
+// square per cell (tzChartPaint). Stitched: floss on cloth (tzStitchPaint, app-tatreez-stitch.js).
+const TZ_LOOK0 = { look: 'chart', cloth: 'linen', clothColor: '#efe6d2', strands: 2, sheen: 0.5, light: 135, margin: 2 };
+const TZ_LOOKS = [['chart', 'Chart'], ['stitched', 'Stitched']], TZ_CLOTHS = [['linen', 'Linen'], ['aida', 'Aida']];
+const tzLookOf = l => ({ ...TZ_LOOK0, ...((l && l.tzLook) || {}) });
+function tzLookClean(v) {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = {}, int = (x, lo, hi) => (Number.isFinite(+x) && x !== null && x !== '' ? Math.min(hi, Math.max(lo, Math.round(+x))) : undefined);
+  if (TZ_LOOKS.some(q => q[0] === v.look)) o.look = v.look;
+  if (TZ_CLOTHS.some(q => q[0] === v.cloth)) o.cloth = v.cloth;
+  if (typeof v.clothColor === 'string' && /^#[0-9a-f]{6}$/i.test(v.clothColor)) o.clothColor = v.clothColor.toLowerCase();
+  const st = int(v.strands, 1, 3), li = int(v.light, 0, 359), ma = int(v.margin, 0, 20);
+  if (st !== undefined) o.strands = st;
+  if (li !== undefined) o.light = li;
+  if (ma !== undefined) o.margin = ma;
+  if (Number.isFinite(+v.sheen) && v.sheen !== null && v.sheen !== '') o.sheen = Math.min(1, Math.max(0, +v.sheen));
+  return Object.keys(o).length ? o : undefined;
+}
+// a setting changed (no undo step: the caller's): what equals the default is not kept
+function tzLookSet(l, o) {
+  const m = { ...(l.tzLook || {}), ...o };
+  for (const k of Object.keys(m)) if (m[k] === TZ_LOOK0[k]) delete m[k];
+  const c = tzLookClean(m);
+  if (c) l.tzLook = c; else delete l.tzLook;
+}
+// the two canvas / layer menu rows, ticked by the current look: one undo step each
+function tzLookRows(l) {
+  if (!tzOn(l) || l.locked) return [];
+  const cur = tzLookOf(l).look;
+  return TZ_LOOKS.map(([id, name]) => ({ label: name, checked: cur === id, run: () => { if (cur === id) return; checkpoint(); tzLookSet(l, { look: id }); glyphChanged(); scheduleSave(); renderProps(); } }));
+}
+// Properties › Tatreez: the look and its cloth and thread settings (compact: a row each, the stitched ones only in that look)
+function tzLookProps(l) {
+  const lk = () => tzLookOf(l), set = o => { tzLookSet(l, o); };
+  const rows = [pSelect('look', 'Look: Chart (a square per cell) or Stitched (floss on cloth)', TZ_LOOKS, () => lk().look, v => set({ look: v }))];
+  if (lk().look !== 'stitched') return rows;
+  const sl = (icon, title, min, max, step, k, fmt) => pSlider(icon, title, min, max, step, () => lk()[k], v => set({ [k]: v }), fmt);
+  rows.push(pSelect('bg', 'Cloth: linen (an even weave) or aida (a block weave with holes)', TZ_CLOTHS, () => lk().cloth, v => set({ cloth: v })),
+    pRow('colour', 'Cloth colour', pColor(() => lk().clothColor, v => set({ clothColor: v }), 'Cloth colour')),
+    sl('width', 'Strands: how many strands of floss', 1, 3, 1, 'strands'),
+    sl('light', 'Sheen: how much the floss shines', 0, 1, 0.05, 'sheen', v => Math.round(v * 100) + '%'),
+    sl('rotate', 'Light: the direction it comes from, in degrees', 0, 359, 1, 'light', v => v + '°'),
+    sl('canvas', 'Margin: cloth left round the piece, in cells', 0, 20, 1, 'margin'));
+  return rows;
+}
+
+function tzPaint(c, l) {
+  const lk = tzLookOf(l);
+  return lk.look === 'stitched' && typeof tzStitchPaint === 'function' ? tzStitchPaint(c, l, lk) : tzChartPaint(c, l);
+}
+
 /* ---------------- the Chart look ---------------- */
 // grid line n of a piece `last` cells across (0: its first edge): bold every 10 and at the far edge
 const tzBoldLine = (n, last) => n % 10 === 0 || n === last;
@@ -177,7 +229,7 @@ const tzBoldLine = (n, last) => n % 10 === 0 || n === last;
 // once a cell is 6 screen pixels or more, bold every 10 cells counted from the piece's own first cell and at its far edge,
 // as the printed chart counts them (tzBoldLine, app-tatreez-chart.js's grid). Other brushes' strokes:
 // plain ink on top, as the Wildstyle look draws them.
-function tzPaint(c, l) {
+function tzChartPaint(c, l) {
   const P = tzPiece(l), w = P.w;
   if (w && P.cells.size) {
     const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1, ins = Math.min(0.5 / k, w * 0.25);
@@ -546,7 +598,7 @@ function tzBuildApply(l, st) {
   const [i0, j0, n] = TZB.box, w = tzGrid(l) || ui.brushW, th = tzThreads(l);
   const cells = TGTatreez.symComplete(TZB.src.slice().reverse(), [n, n], TZB.sym), seen = new Set(cells.map(tzbKey));
   for (const c of TZB.base) if (!seen.has(tzbKey(c))) { seen.add(tzbKey(c)); cells.push(c.slice()); }
-  const m = tzMotifCopy({ id: TZB.id, name: TZB.name || 'Motif', w: n, h: n, sym: TZB.sym, cells, threads: th, repeat: [n + 1, n + 1, 0] });
+  const m = tzMotifCopy({ id: TZB.id, name: TZB.name || 'Motif', w: n, h: n, sym: TZB.sym, cells, threads: th, repeat: TZB.repeat ? TZB.repeat.slice() : [n + 1, n + 1, 0] });      // (a typed repeat stays in the stroke's copy: opened again, it is read back)
   if (!st.id) st.id = freshStrokeId();
   st.pts = [(i0 + (n >> 1) + 0.5) * w, (j0 + (n >> 1) + 0.5) * w];
   st.tz = { op: 'place', m, motif: TZB.id, free: true, thread: th.map((_, i) => i) };
@@ -671,6 +723,7 @@ async function tzBuildSave(name, extra = {}) {
   { const at = TZ_USER.findIndex(x => x.id === id); if (at >= 0) TZ_USER[at] = c; else TZ_USER.push(c); }
   TZB.saveId = id; TZB.id = id; TZB.ids.add(id); TZB.name = name;
   bs.tz.motif = id; bs.tz.m.id = id; bs.tz.m.name = name;
+  if (TZB.repeat) bs.tz.m.repeat = c.repeat.slice();      // (a typed repeat stays in the stroke's copy: opened again, it is read back, not replaced by the automatic one)
   glyphChanged(); scheduleSave(); tzHandChanged();
   await tzUserPut(c);
   return c;
@@ -767,7 +820,7 @@ function tzbRepeatSet(x, y, o) {
 // (and, on a drawing with Tatreez strokes, with any tool: Change stitch size…)
 function tzMenuRows(e) {
   if (!designing()) return [];
-  const g = G(), size = tzOn(g) && !g.locked ? [{ label: 'Change stitch size…', run: () => tzResizeAsk(g) }] : [];
+  const g = G(), size = tzOn(g) && !g.locked ? [{ label: 'Change stitch size…', run: () => tzResizeAsk(g) }, ...tzLookRows(g)] : [];
   if (!tzInHand()) return size;
   const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => tztBar() }, ...size];
   const l = G(), w = l && tzGrid(l);

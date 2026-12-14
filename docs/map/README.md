@@ -88,7 +88,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `svgimport.js` | 212 | [svgimport.md](svgimport.md) | TGSvgIn: an SVG file read as vector shapes, so a dropped logo comes in as editable, sharp vector layers (app-import.js). What it reads: pat… |
 | `smart.js` | 67 | [smart.md](smart.md) | TGSmart: smart objects without a page: where one is placed, how it bends, how new contents fit. clean(s) a smart object's reference from a … |
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
-| `app.js` | 1142 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
+| `app.js` | 1143 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
 | `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 769 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
@@ -105,7 +105,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1274 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
 | `app-transform.js` | 422 | [app-transform.md](app-transform.md) | Typegen app: transform modes for pictures and text boxes (design mode, Move tool). Shares one scope with the other app files (classic scrip… |
-| `app-layers.js` | 911 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
+| `app-layers.js` | 914 | [app-layers.md](app-layers.md) | Typegen app: the Layers panel of design mode: every layer top first, with show / hide, lock, play / pause, rename, drag to reorder, opacity… |
 | `app-layermask.js` | 507 | [app-layermask.md](app-layermask.md) | Typegen app: layer masks (Photoshop's userMask) on every kind of layer, on adjustment layers and on groups, in design mode. A mask hides pa… |
 | `app-blend.js` | 64 | [app-blend.md](app-blend.md) | Typegen app: blend modes past a canvas's own (blend.js, blend-gpu.js) where layers are drawn: a layer, a clip group, a group, a clipped lay… |
 | `app-adjust.js` | 153 | [app-adjust.md](app-adjust.md) | Typegen app: adjustment layers (design mode): a layer that changes the colours of everything below it, and nothing on the layers themselves… |
@@ -167,8 +167,9 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1183 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 1236 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
+| `app-tatreez-stitch.js` | 8 | [app-tatreez-stitch.md](app-tatreez-stitch.md) | app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth. tzLookOf / tzLo… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
@@ -614,14 +615,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app.js
 
-- 49–662  state  _(614 lines)_
-  - 341–662  the looks a layer may carry (app-kinds.js), checked on load in this order  _(322 lines)_
-- 663–711  history & persistence  _(49 lines)_
-- 712–1052  geometry: glyph -> contours  _(341 lines)_
-  - 817–1019  vector outlines: paths of nodes with bezier handles  _(203 lines)_
-  - 1020–1052  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
-- 1053–1142  change notifications  _(90 lines)_
-  - 1055–1142  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
+- 49–663  state  _(615 lines)_
+  - 341–663  the looks a layer may carry (app-kinds.js), checked on load in this order  _(323 lines)_
+- 664–712  history & persistence  _(49 lines)_
+- 713–1053  geometry: glyph -> contours  _(341 lines)_
+  - 818–1020  vector outlines: paths of nodes with bezier handles  _(203 lines)_
+  - 1021–1053  sizes without limits: a brush size is any positive number, kept to three figures  _(33 lines)_
+- 1054–1143  change notifications  _(90 lines)_
+  - 1056–1143  redraw pacing: while a drag is going on, at most one canvas paint per screen frame  _(88 lines)_
 
 ### app-canvas.js
 
@@ -778,13 +779,13 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-layers.js
 
-- 7–911  layers panel  _(905 lines)_
+- 7–914  layers panel  _(908 lines)_
   - 24–127  many layers: rows kept, thumbnails painted only when they scroll into view  _(104 lines)_
-  - 128–414  clipping masks in the list  _(287 lines)_
-  - 415–658  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(244 lines)_
-  - 659–669  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
-  - 670–738  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
-  - 739–911  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
+  - 128–415  clipping masks in the list  _(288 lines)_
+  - 416–661  the selected layer's properties: icon tabs (layer, effects, adjust, transform, canvas), icon rows  _(246 lines)_
+  - 662–672  blend, opacity, clipping: one row at the top of the Layers window (where Photoshop keeps them)  _(11 lines)_
+  - 673–741  position, size, flip: in the options bar while a picture is selected with the Move tool  _(69 lines)_
+  - 742–914  the Processor: what a layer is put through (any layer), added from a menu, each switched or removed  _(173 lines)_
 
 ### app-layermask.js
 
@@ -1239,16 +1240,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 78–105  threads  _(28 lines)_
 - 106–139  a stroke let go  _(34 lines)_
 - 140–171  the piece  _(32 lines)_
-- 172–250  the Chart look  _(79 lines)_
-  - 211–250  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
-- 251–337  the motif library  _(87 lines)_
-- 338–362  the Switcher  _(25 lines)_
-- 363–380  keys while the brush is in hand  _(18 lines)_
-- 381–430  the cell cursor  _(50 lines)_
-- 431–495  threads on the strip  _(65 lines)_
-- 496–794  the symmetry builder  _(299 lines)_
-- 795–948  typed letters  _(154 lines)_
-- 949–1183  countable transforms  _(235 lines)_
+- 172–223  the look: Chart or Stitched  _(52 lines)_
+- 224–302  the Chart look  _(79 lines)_
+  - 263–302  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
+- 303–389  the motif library  _(87 lines)_
+- 390–414  the Switcher  _(25 lines)_
+- 415–432  keys while the brush is in hand  _(18 lines)_
+- 433–482  the cell cursor  _(50 lines)_
+- 483–547  threads on the strip  _(65 lines)_
+- 548–847  the symmetry builder  _(300 lines)_
+- 848–1001  typed letters  _(154 lines)_
+- 1002–1236  countable transforms  _(235 lines)_
 
 ### app-tatreez-chart.js
 

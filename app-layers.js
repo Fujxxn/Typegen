@@ -398,6 +398,7 @@ function layerMenu(x, y) {
     { label: 'Copy as SVG', run: () => copySVG(l) },
     rasterRow(),                        // (app-raster.js)
     ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
+    ...(typeof tzLookRows === 'function' ? tzLookRows(l) : []),      // (a Tatreez piece's look: Chart / Stitched, app-tatreez.js)
     ...(typeof tzChartRows === 'function' ? tzChartRows(l, 'Export ') : []),      // (a Tatreez piece's stitch chart: app-tatreez-chart.js)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => openFx({ kind: 'layer', layer: l }, 'depth') },
     seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => seeThru(l, x, y) },
@@ -417,6 +418,7 @@ $('#lyMore').onclick = e => { if (justClosed('layerMenu')) return; const r = e.c
 // icon toggle. A slider or colour drag makes one undo step at its start and saves at its end.
 const lyProps = $('#lyProps');
 const PI = {                            // property icons, 16 x 16, drawn like the toolbar's
+  tatreez: '<path d="M3 3l10 10M13 3L3 13"/>',
   look: '<circle cx="6" cy="8" r="4"/><circle cx="10" cy="8" r="4"/>',
   fx: '<path d="M8 2l1.3 3.7L13 7l-3.7 1.3L8 12l-1.3-3.7L3 7l3.7-1.3z"/>',
   adj: '<path d="M2.5 5h11M2.5 11h11"/><circle cx="6" cy="5" r="1.7" fill="var(--panel)"/><circle cx="10.5" cy="11" r="1.7" fill="var(--panel)"/>',
@@ -459,7 +461,7 @@ const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', tit
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;
 // rulers and snapping are in the View menu.
-const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask']];      // (effects: the Layer Style window, app-fx.js)
+const LY_SECTIONS = [['type', 'Type: font, size, style, spacing, paragraph, dynamic text'], ['letters', 'Letters: scatter, echo, texture, mask'], ['tatreez', 'Tatreez: look, cloth and thread']];      // (effects: the Layer Style window, app-fx.js)
 const lyFolded = new Set(['canvas', 'letters']);   // folded sections (this session): the canvas settings are a step away
 let propGesture = false;
 const propStart = () => { if (!propGesture) { propGesture = true; checkpoint(); if (typeof cueProps === 'function') cueProps(); } };      // (cueProps: the layers it changes lit, app-cues-tools.js)
@@ -551,7 +553,7 @@ function renderProps() {
   const out = [];
   if (l.adjust) out.push(adjProps(l));      // an adjustment layer: its settings only (app-adjust.js)
   for (const [k, title] of l.adjust ? [] : LY_SECTIONS) {
-    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l))) continue;
+    if ((k === 'vec' && !['vec', 'shape'].includes(l.kind)) || (k === 'tf' && l.kind !== 'media') || ((k === 'type' || k === 'letters') && l.kind !== 'text') || (k === 'stack' && !stkKind(l)) || (k === 'tatreez' && !(typeof tzOn === 'function' && tzOn(l)))) continue;
     const folded = lyFolded.has(k);
     const head = mk('button', { className: 'ly-sechead' + (folded ? ' folded' : ''), title, type: 'button', innerHTML: `<svg viewBox="0 0 16 16">${PI[k]}</svg>` });
     head.dataset.label = shortName(title); head.setAttribute('aria-expanded', folded ? 'false' : 'true');
@@ -565,6 +567,7 @@ function renderProps() {
 }
 function sectionRows(key, l, ink) {
   const body = [];
+  if (key === 'tatreez') return tzLookProps(l);
   if (key === 'type') {
     // Photoshop's Character and Paragraph panels, less what the bars hold: two fields a row, each named by its icon (the
     // name is the tooltip), then switches as strips. What a row needs decides whether it shows: paragraph settings want

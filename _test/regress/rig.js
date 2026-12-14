@@ -5713,6 +5713,9 @@
       // opened again in the builder: its symmetry and cells
       tzBuildOpen(places()[0]);
       need(TZB && TZB.sym === 'eight' && TZB.box[2] === 15 && TZB.box[0] === i0 && TZB.box[1] === j0, 'tzBuildOpen: ' + JSON.stringify(TZB && { box: TZB.box, sym: TZB.sym }));
+      // (ruling R3) the typed repeat survives Done, reopening the same place stroke and saving again
+      need(JSON.stringify(TZB.repeat) === '[8,9,4]', 'reopening the same stroke lost the typed repeat: ' + JSON.stringify(TZB.repeat));
+      { const m3 = await tzBuildSave('Test'); need(m3 && JSON.stringify(m3.repeat) === '[8,9,4]', 'saving the reopened stroke replaced the typed repeat: ' + JSON.stringify(m3 && m3.repeat)); }
       await click(6, 0);
       need(places().length === 1 && cellsNow() === 40, 'a stitch after reopening gave ' + cellsNow() + ' cells');
       tzBuildDone();
@@ -6165,6 +6168,58 @@
         need(k1 === k0, 'Scale design moved stitches to other cells: ' + [...tzPiece(L()).cells.keys()].filter(q => !k0.includes('"' + q + ':')).slice(0, 5));
         T.undo(); T.undo(); await wait(30); need(tzGrid(L()) === W && T.hist.length === h0 - 1, 'undo of Scale design'); }
       res.cells = c0.length; res.ok = true;
+    } else if (scene === 'tatreez-stitched') {
+      // the Stitched look's setting (app-tatreez.js, app-tatreez-stitch.js): the canvas menu's Chart / Stitched rows set
+      // l.tzLook as one undo step, saved and reopened it stays, a duplicate keeps it, tzLookClean keeps only valid values,
+      // Properties shows its rows only for a Tatreez layer
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez-stitched: ' + msg); };
+      need(typeof tzLookOf === 'function' && typeof tzStitchPaint === 'function', 'the look is not loaded');
+      const W = 4;
+      const proj = { app: 'typegen', version: 1, name: 'tatreez-stitched', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ id: 'a', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [2, 2, 30, 10], tz: { op: 'stitch', thread: 0 } }], paths: [] },
+        { id: 'Lp', kind: 'ink', name: 'Plain', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ id: 'p', w: 3, s: 1, brush: T.font.brushes[0].id, pts: [5, 5, 40, 40] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt');
+      const row = async (name, l) => {
+        designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); await wait(20);
+        const b = [...$('#pop').querySelectorAll('button')].find(x => x.textContent.trim() === name);
+        need(b, 'no ' + name + ' row in the canvas menu: ' + [...$('#pop').querySelectorAll('button')].map(x => x.textContent.trim()).join('|'));
+        b.click(); await wait(20);
+      };
+      need(tzLookOf(L()).look === 'chart' && !L().tzLook, 'a new layer is not on Chart');
+      selectLayer('Lt'); T.refresh();
+      const h0 = T.hist.length;
+      await row('Stitched');
+      need(L().tzLook && L().tzLook.look === 'stitched' && T.hist.length === h0 + 1, 'Stitched: ' + JSON.stringify(L().tzLook) + ' steps ' + (T.hist.length - h0));
+      T.undo(); await wait(20); need(!L().tzLook, 'undo did not put Chart back');
+      redo(); await wait(20); need(L().tzLook && L().tzLook.look === 'stitched', 'redo');
+      // settings, cleaned
+      T.checkpoint(); tzLookSet(L(), { strands: 3, sheen: 0.8, light: 200, margin: 5, cloth: 'aida', clothColor: '#112233' });
+      need(JSON.stringify(tzLookOf(L())) === JSON.stringify({ look: 'stitched', cloth: 'aida', clothColor: '#112233', strands: 3, sheen: 0.8, light: 200, margin: 5 }), 'settings ' + JSON.stringify(tzLookOf(L())));
+      const bad = tzLookClean({ look: 'x', cloth: 'silk', clothColor: 'red', strands: 9, sheen: 3, light: -5.4, margin: 99.6 });
+      need(bad && bad.strands === 3 && bad.sheen === 1 && bad.light === 0 && bad.margin === 20 && Object.keys(bad).length === 4, 'clean ' + JSON.stringify(bad));
+      need(tzLookClean(null) === undefined && tzLookClean({}) === undefined && tzLookClean({ look: 'stitched' }).look === 'stitched', 'clean of nothing');
+      // Properties rows: only for a Tatreez layer
+      selectLayer('Lt'); renderProps(); await wait(20);
+      const prop = () => $('#lyProps') ? $('#lyProps').textContent + [...$('#lyProps').querySelectorAll('[title]')].map(e => e.title).join('|') : '';
+      need(/Cloth colour/.test(prop()) && /Strands/.test(prop()) && /Sheen/.test(prop()) && /Light/.test(prop()) && /Margin/.test(prop()), 'Properties lacks the stitched rows: ' + prop().slice(0, 300));
+      selectLayer('Lp'); renderProps(); await wait(20);
+      need(!/Cloth colour/.test(prop()), 'a plain layer shows Tatreez rows');
+      selectLayer('Lt');
+      // saved and reopened; duplicated
+      const saved = T.serialize(), text = typeof saved === 'string' ? saved : JSON.stringify(saved);
+      await T.openProject(text); await wait(200);
+      need(L() && L().tzLook && L().tzLook.look === 'stitched' && L().tzLook.strands === 3 && L().tzLook.clothColor === '#112233', 'reopen lost it: ' + JSON.stringify(L() && L().tzLook));
+      duplicateLayer('Lt'); T.refresh();
+      const dup = T.font.design.layers.find(l => l.id !== 'Lt' && tzOn(l));
+      need(dup && dup.tzLook && dup.tzLook.look === 'stitched' && dup.tzLook !== L().tzLook, 'duplicate lost it');
+      // the stub paints what Chart paints
+      const draw1 = look => { const cv = document.createElement('canvas'); cv.width = cv.height = 60; const c = cv.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); const l = JSON.parse(JSON.stringify(L())); if (look) l.tzLook = { look }; else delete l.tzLook; tzPaint(c, tzOn(l) ? l : L()); return cv.toDataURL(); };
+      need(draw1('stitched') === draw1(), 'the stub does not paint the Chart look');
+      // Chart puts it back
+      selectLayer('Lt'); await row('Chart');
+      need(!L().tzLook || L().tzLook.look !== 'stitched', 'Chart did not put it back');
+      res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black
