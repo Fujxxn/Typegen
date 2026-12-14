@@ -6231,7 +6231,7 @@
         const paintTo = (l, W2, H2, k, ox, oy) => { const c2 = document.createElement('canvas'); c2.width = W2; c2.height = H2; const c = c2.getContext('2d', { willReadFrequently: true }); c.setTransform(k, 0, 0, k, ox, oy); tzPaint(c, l); return c2; };
         const pxOf = c2 => c2.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c2.width, c2.height).data;
         const same = (a, b) => { const p = pxOf(a), q = pxOf(b); if (p.length !== q.length) return false; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; };
-        const clearAll = () => { TZ_THREAD_PICS.clear(); TZ_CLOTH_TILES.clear(); TZ_CLOTH_GEO.clear(); TZ_CHUNKS.clear(); TZ_READY.clear(); TZ_LATER.jobs = []; };
+        const clearAll = () => { TZ_THREAD_PICS.clear(); TZ_CLOTH_TILES.clear(); TZ_CLOTH_GEO.clear(); TZ_CHUNKS.clear(); TZ_READY.clear(); TZ_LATER.jobs = new Map(); TZ_LATER.built.clear(); };
         const small = () => paintTo(Ls(), 300, 200, 8, 32, 32);      // 32 px a cell, margin 2 cells round the piece
         const chart0 = small();
         // Stitched: other pixels than Chart; a redraw is the same to the pixel, and so is one from empty caches (seeded)
@@ -6294,8 +6294,8 @@
           const paintCv = cellPx => { const k = cellPx / w; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH); g.setTransform(k, 0, 0, k, CW / 2 - mid * k, CH / 2 - mid * k); tzPaint(g, Lb()); g.restore(); };
           const time = cellPx => { const t0 = performance.now(); paintCv(cellPx); g.getImageData(0, 0, 1, 1); return performance.now() - t0; };
           const run = cellPx => {
-            clearAll(); const first = time(cellPx), left = TZ_LATER.jobs.length, t1 = performance.now(), jobs = TZ_LATER.jobs; TZ_LATER.jobs = [];
-            for (const f of jobs) f();
+            clearAll(); const first = time(cellPx), left = TZ_LATER.jobs.size, t1 = performance.now(), jobs = TZ_LATER.jobs; TZ_LATER.jobs = new Map();
+            for (const f of jobs.values()) f();
             const rest = performance.now() - t1, warm = Math.min(time(cellPx), time(cellPx), time(cellPx));
             const a = g.getImageData(0, 0, CW, CH).data.slice(); paintCv(cellPx); const b = g.getImageData(0, 0, CW, CH).data;
             let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
@@ -6307,6 +6307,33 @@
           T.refresh();
           need(res.ms12.warm < 40, '200 x 200 at 12 px a cell: ' + res.ms12.warm + ' ms (best of 3) ' + JSON.stringify(res));
           need(res.ms64.warm < 40, 'at 64 px a cell: ' + res.ms64.warm + ' ms (best of 3)'); }
+        // what is built after the paint (tzLater), through the app's own draw(): the turns end by themselves at 4 and 17 px
+        // a cell, with the chunk cache at its size and at a tenth of it, and then nothing turns or draws any more; two cold
+        // stitched layers both end up stitched with no input; Chart in the middle of it stops the work
+        { const idle = async (ms = 10000) => { const t0 = performance.now(); while ((TZ_LATER.on || TZ_LATER.jobs.size) && performance.now() - t0 < ms) await wait(30); return !TZ_LATER.on && !TZ_LATER.jobs.size; };
+          const at = (cellPx, cx = N * w / 2, cy = N * w / 2) => { const z = cellPx / w / (window.devicePixelRatio || 1); T.view.z = z; T.view.user = true; T.view.x = cw / 2 - cx * z; T.view.y = chh / 2 - cy * z; draw(); };
+          const cap0 = TZ_CHUNK.area; res.loop = [];
+          for (const cap of [cap0, cap0 / 10]) for (const cp of [4, 17]) {
+            TZ_CHUNK.area = cap; clearAll(); at(cp);
+            const ok = await idle(), d0 = TZ_LATER.draws, n0 = TZ_LATER.turns; await wait(400);
+            need(ok, 'the turns did not end at ' + cp + ' px a cell, cache ' + cap);
+            need(TZ_LATER.draws === d0 && TZ_LATER.turns === n0, 'still turning or drawing after the queue ran dry at ' + cp + ' px a cell, cache ' + cap);
+            draw(); res.loop.push({ px: cp, cap, turns: n0, chunks: TZ_CHUNKS.size, flat: TZ_LATER.flat });
+            if (cap === cap0) need(TZ_LATER.flat === 0, 'flat squares left at ' + cp + ' px a cell: ' + TZ_LATER.flat);
+          }
+          TZ_CHUNK.area = cap0;
+          clearAll(); at(12, 12, 8);
+          need(TZ_LATER.flat > 0, 'the cold paint of two layers had nothing left for later');
+          need(await idle(), 'the two layers\' turns did not end');
+          draw();
+          const ids = new Set([...TZ_CHUNKS.keys()].map(k => k.split('|')[0]));
+          need(TZ_LATER.flat === 0 && ids.has('Ls') && ids.has('Lb'), 'two stitched layers: flat ' + TZ_LATER.flat + ', chunks of ' + [...ids]);
+          clearAll(); at(12, 12, 8);
+          need(TZ_LATER.jobs.size > 0, 'nothing queued to stop');
+          tzLookSet(Ls(), { look: 'chart' }); tzLookSet(Lb(), { look: 'chart' }); draw();
+          const c0 = TZ_CHUNKS.size, n0 = TZ_LATER.turns; await wait(400);
+          need(!TZ_LATER.jobs.size && !TZ_LATER.on && TZ_CHUNKS.size === c0 && TZ_LATER.turns <= n0 + 1, 'Chart did not stop the work: jobs ' + TZ_LATER.jobs.size + ', chunks ' + c0 + ' -> ' + TZ_CHUNKS.size + ', turns ' + (TZ_LATER.turns - n0));
+          T.refresh(); }
         // back to Chart: the pixels of the Chart look before
         tzLookSet(Ls(), { look: 'chart' }); T.refresh();
         need(same(small(), chart0), 'back on Chart the piece is not the Chart look of before');

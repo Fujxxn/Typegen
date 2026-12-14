@@ -36,7 +36,7 @@ function tzSeen(c, t) {
 }
 const TZ_KINDS = ['x', '/', '\\'];
 function tzStitchPaint(c, l, look) {
-  const P = tzPiece(l), w = P.w, B = w && P.cells.size && tzShownBounds(l);
+  const P = tzPiece(l), w = P.w, B = w && P.cells.size && tzShownBounds(l, P);
   if (B) {
     const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1, cs = w * k, V = tzSeen(c, t);
     const X0 = Math.max(B[0], Math.floor(V[0] / w) * w), Y0 = Math.max(B[1], Math.floor(V[1] / w) * w);
@@ -88,26 +88,42 @@ function tzStitchRect(c, l, look, P, X0, Y0, X1, Y1, cs) {
 
 /* ----- on the editor canvas: chunks ----- */
 // Stamping every cell each paint is ~2 drawImage a cell (6,000 cells in view at 12 px a cell: ~90 ms). On the editor
-// canvas (upright, not turned) the piece is painted from chunks instead: blocks of whole cells (~512 px square at the
-// picture step) painted once by tzStitchRect at the step's own size and kept (TZ_CHUNKS, at most TZ_CHUNK_AREA pixels),
-// each drawn on whole device pixels so neighbours meet without a seam. A chunk is named by the layer, the look, the
-// threads, the step, its rectangle and a hash of the cells in and round it, so a stroke changes only the chunks it
-// touches and a zoom within a step or a pan builds nothing. A paint builds chunks for TZ_PAINT_MS at most, and only once
-// a chunk of that look, threads and step was built (TZ_READY: the cloth tile and pictures are there, so a chunk costs a
-// few ms); the rest show as flat squares (as below 4 px a cell) and are built after it, a little at a time (tzLater:
-// the cloth tile first, then the chunks), with a redraw after each turn.
+// canvas (upright, not turned) the piece is painted from chunks instead: blocks of whole cells (~512 px square) painted
+// once by tzStitchRect and kept (TZ_CHUNKS, at most TZ_CHUNK.area pixels), each drawn on whole device pixels so neighbours
+// meet without a seam. A chunk is painted at tzChunkPx(cs): the pictures' own step when that is at most 1.25x the cell
+// on screen (stamped unscaled, the quickest), else the cell size rounded up to a ladder of 1.25x steps from 4 px (the
+// pictures scaled into it), so it holds at most ~1.56x the screen's pixels and a zoom within a rung builds nothing. A chunk is named by the layer, the look, the threads, the rung, its rectangle and a
+// hash of the cells in and round it, so a stroke changes only the chunks it touches and a pan builds only what comes in.
+// When the chunks in view would not fit in TZ_CHUNK.area (a huge canvas), the piece is stamped directly instead.
+// A paint builds chunks for TZ_PAINT_MS at most, and only once a chunk of that look, threads and picture step was built
+// (TZ_READY: the cloth tile and pictures are there, so a chunk costs a few ms); the rest show as flat squares (as below
+// 4 px a cell) and are built after it (tzLater).
 // Exports, thumbnails and picking stamp directly (tzStitchRect): complete at once.
-const TZ_CHUNK_AREA = 16e6, TZ_CHUNKS = new Map(), TZ_PAINT_MS = 20, TZ_LATER = { jobs: [], on: false }, TZ_READY = new Set();
+const TZ_CHUNK = { area: 16e6 }, TZ_CHUNKS = new Map(), TZ_PAINT_MS = 20, TZ_READY = new Set();
+const tzChunkPx = cs => (tzPxStep(cs) <= 1.25 * cs ? tzPxStep(cs) : Math.round(4 * Math.pow(1.25, Math.max(0, Math.ceil(Math.log(cs / 4) / Math.log(1.25) - 1e-9))) * 1000) / 1000);
+// What is left to build, one queue for all the stitched layers of a paint of the canvas: draw() (wrapped below) starts a
+// fresh list (TZ_LATER.next), every chunk paint adds what it lacks (by key, so a chunk is listed once), and at the end of
+// draw() that list replaces the queue: what no paint asked for again (the look back on Chart, the layer hidden, deleted or
+// scrolled away) is dropped. Turns of ~30 ms build from the queue after the paint, each followed by a draw(); a key built
+// in this run of turns (TZ_LATER.built, cleared when the queue runs dry) is never asked for again in it, so even a cache
+// too small for the view cannot loop. turns / draws / flat: counts, for the regression scene.
+const TZ_LATER = { jobs: new Map(), next: null, on: false, built: new Set(), turns: 0, draws: 0, flat: 0 };
 function tzChunkPaint(c, l, look, P, B, V, cs, t) {
-  const w = P.w, step = tzPxStep(cs), n = Math.max(2, Math.floor(512 / step)), cw0 = n * w, t0 = performance.now();
+  const w = P.w, step = tzPxStep(cs), kc = tzChunkPx(cs), n = Math.max(2, Math.floor(512 / kc)), cw0 = n * w, t0 = performance.now();
   const th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0;
-  const head = (l.id || '') + '|' + JSON.stringify(look) + '|' + th.map(x => x.color).join() + '|' + step + '|';
-  const L = tzCellList(P), sigs = P.tzSig || (P.tzSig = new Map()), ready = [], flat = [], warm = TZ_READY.has(head);
-  const later = warm ? [] : [() => tzClothTile(look.cloth, look.clothColor, step)];
-  const build = (key, R) => { const ch = tzCacheKeep(TZ_CHUNKS, key, tzChunkBuild(l, look, P, R, step), TZ_CHUNK_AREA); if (TZ_READY.size > 200) TZ_READY.clear(); TZ_READY.add(head); return ch; };
+  const rk = JSON.stringify(look) + '|' + th.map(x => x.color).join() + '|' + step, head = (l.id || '') + '|' + rk + '|' + kc + '|';
+  const L = tzCellList(P), sigs = P.tzSig || (P.tzSig = new Map()), ready = [], flat = [], warm = TZ_READY.has(rk);
+  const jobs = TZ_LATER.next || new Map(), want = (key, f) => { if (!TZ_LATER.built.has(key) && !jobs.has(key)) jobs.set(key, f); };
+  const build = (key, R) => { const ch = tzCacheKeep(TZ_CHUNKS, key, tzChunkBuild(l, look, P, R, kc), TZ_CHUNK.area); if (TZ_READY.size > 200) TZ_READY.clear(); TZ_READY.add(rk); return ch; };
+  const Rs = []; let area = 0;
   for (let b = Math.floor(V[1] / cw0); b * cw0 < V[3]; b++) for (let a = Math.floor(V[0] / cw0); a * cw0 < V[2]; a++) {
     const R = [Math.max(a * cw0, B[0]), Math.max(b * cw0, B[1]), Math.min((a + 1) * cw0, B[2]), Math.min((b + 1) * cw0, B[3])];
     if (R[0] >= R[2] || R[1] >= R[3]) continue;
+    Rs.push([R, a, b]); area += Math.ceil((R[2] - R[0]) * kc / w) * Math.ceil((R[3] - R[1]) * kc / w);
+  }
+  if (area > 0.75 * TZ_CHUNK.area) { c.save(); tzStitchRect(c, l, look, P, V[0], V[1], V[2], V[3], cs); c.restore(); return; }
+  if (!warm) want('tile|' + look.cloth + '|' + look.clothColor + '|' + step, () => tzClothTile(look.cloth, look.clothColor, step));
+  for (const [R, a, b] of Rs) {
     const sk = n + ':' + a + ',' + b;
     let sig = sigs.get(sk);
     if (sig === undefined) sigs.set(sk, sig = tzChunkSig(L, a * n - 1, (a + 1) * n, b * n - 1, (b + 1) * n));
@@ -116,7 +132,7 @@ function tzChunkPaint(c, l, look, P, B, V, cs, t) {
     if (ch) { TZ_CHUNKS.delete(key); TZ_CHUNKS.set(key, ch); }
     else if (warm && performance.now() - t0 < TZ_PAINT_MS) ch = build(key, R);
     if (ch) ready.push([ch, R]);
-    else { flat.push(R); later.push(() => { if (!TZ_CHUNKS.has(key)) build(key, R); }); }
+    else { flat.push(R); want(key, () => { if (!TZ_CHUNKS.has(key)) build(key, R); }); }
   }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true;
   for (const [ch, R] of ready) {
@@ -125,7 +141,8 @@ function tzChunkPaint(c, l, look, P, B, V, cs, t) {
   }
   c.restore();
   for (const R of flat) { c.save(); tzStitchRect(c, l, look, P, R[0], R[1], R[2], R[3], 0); c.restore(); }
-  tzLater(flat.length ? later : []);
+  TZ_LATER.flat += flat.length;
+  if (!TZ_LATER.next) tzLaterSet(jobs);      // (painted outside draw(): its own list)
 }
 // a hash of the cells with i in [ia, ib] and j in [ja, jb] (cell list L, in rows)
 function tzChunkSig(L, ia, ib, ja, jb) {
@@ -137,29 +154,38 @@ function tzChunkSig(L, ia, ib, ja, jb) {
   }
   return h >>> 0;
 }
-// one chunk: the rectangle R (layer units) at step px a cell
-function tzChunkBuild(l, look, P, R, step) {
-  const k = step / P.w, W = Math.max(1, Math.ceil((R[2] - R[0]) * k - 1e-6)), H = Math.max(1, Math.ceil((R[3] - R[1]) * k - 1e-6));
+// one chunk: the rectangle R (layer units) at kc px a cell
+function tzChunkBuild(l, look, P, R, kc) {
+  const k = kc / P.w, W = Math.max(1, Math.ceil((R[2] - R[0]) * k - 1e-6)), H = Math.max(1, Math.ceil((R[3] - R[1]) * k - 1e-6));
   const ch = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : new OffscreenCanvas(W, H);
   const g = ch.getContext('2d');
   g.setTransform(k, 0, 0, k, -R[0] * k, -R[1] * k);
-  tzStitchRect(g, l, look, P, R[0], R[1], R[2], R[3], step);
+  tzStitchRect(g, l, look, P, R[0], R[1], R[2], R[3], kc);
   ch.tzW = Math.min(W, (R[2] - R[0]) * k); ch.tzH = Math.min(H, (R[3] - R[1]) * k);     // (what R covers of it: a cloth edge may end inside a pixel)
   return ch;
 }
-// chunks left by a paint, built after it in turns of ~30 ms, the canvas painted again after each turn (that paint
-// replaces the list with what it still lacks)
-function tzLater(jobs) {
+// the queue becomes `jobs` (a Map key -> build); turns run while it holds any
+function tzLaterSet(jobs) {
   TZ_LATER.jobs = jobs;
-  if (!jobs.length || TZ_LATER.on) return;
+  if (!jobs.size) { if (!TZ_LATER.on) TZ_LATER.built.clear(); return; }
+  if (TZ_LATER.on) return;
   TZ_LATER.on = true;
   const turn = () => {
+    TZ_LATER.turns++;
     const t0 = performance.now(); let made = 0;
-    while (TZ_LATER.jobs.length && performance.now() - t0 < 30) { TZ_LATER.jobs.shift()(); made++; }
-    if (made && typeof draw === 'function') draw();
-    if (TZ_LATER.jobs.length) setTimeout(turn, 0); else TZ_LATER.on = false;
+    for (const [key, f] of TZ_LATER.jobs) { if (made && performance.now() - t0 >= 30) break; TZ_LATER.jobs.delete(key); TZ_LATER.built.add(key); f(); made++; }
+    if (made && typeof draw === 'function') draw();      // (it replaces the queue with what the canvas still lacks)
+    if (TZ_LATER.jobs.size) setTimeout(turn, 0); else { TZ_LATER.on = false; TZ_LATER.built.clear(); }
   };
   setTimeout(turn, 0);
+}
+if (typeof draw === 'function') {
+  const draw0 = draw;
+  draw = function () {
+    const outer = !TZ_LATER.next;
+    if (outer) { TZ_LATER.next = new Map(); TZ_LATER.flat = 0; TZ_LATER.draws++; }
+    try { return draw0.apply(this, arguments); } finally { if (outer) { const q = TZ_LATER.next; TZ_LATER.next = null; tzLaterSet(q); } }
+  };
 }
 
 /* ---------------- thread pictures ---------------- */

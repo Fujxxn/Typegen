@@ -177,10 +177,10 @@ const TZ_LOOKS = [['chart', 'Chart'], ['stitched', 'Stitched']], TZ_CLOTHS = [['
 const tzLookOf = l => ({ ...TZ_LOOK0, ...((l && l.tzLook) || {}) });
 // [x0, y0, x1, y1] of what the layer paints of its piece, or null: its cells; in the Stitched look grown by the cloth's
 // margin (in cells; with none, by the 15 % a stitch may swell past its cell). inkBounds and layerBox (app-design.js) read it.
-function tzShownBounds(l) {
-  const b = tzBounds(l), lk = tzLookOf(l);
+function tzShownBounds(l, P = tzPiece(l)) {
+  const b = P.bounds, lk = tzLookOf(l);
   if (!b || lk.look !== 'stitched') return b;
-  const m = (lk.margin || 0.15) * tzPiece(l).w;
+  const m = (lk.margin || 0.15) * P.w;
   return [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
 }
 function tzLookClean(v) {
