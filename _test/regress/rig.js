@@ -5650,6 +5650,12 @@
       need(T.font.tatreez && T.font.tatreez.motifs.some(x => x.id === m.id), 'Test is not in the project');
       await tzUserLoad(); need(TZ_USER.some(x => x.id === m.id), 'Test is not in IndexedDB');
       need(tzLibrary().every(x => x === TGTatreez.cleanMotif(x) || JSON.stringify(x) === JSON.stringify(TGTatreez.cleanMotif(x))), 'tzLibrary returned uncleaned records');
+      // undo of Save keeps the builder on its stroke: the next stitch joins it (no second place stroke); saving again writes the same record
+      T.undo(); await wait(60);
+      need(TZB && places().length === 1 && cellsNow() === 24, 'undo of Save: builder ' + !!TZB + ', ' + places().length + ' place strokes, ' + (places()[0] && cellsNow()) + ' cells');
+      await click(4, 2);
+      need(places().length === 1 && cellsNow() === 32, 'a stitch after undoing Save gave ' + places().length + ' place strokes, ' + cellsNow() + ' cells');
+      { const m2 = await tzBuildSave('Test', { region: 'Ramallah', note: 'a test' }); need(m2 && m2.id === m.id && m2.cells.length === 32, 'saving again did not write the same record: ' + (m2 && [m2.id, m2.cells.length])); }
       // Done: one place stroke stays, the shading goes
       $('#tzBuildBar .tzb-done').click(); await wait(40);
       need(TZB === null && bar.hidden, 'Done did not close the builder');
@@ -5667,8 +5673,39 @@
       tzBuildOpen(places()[0]);
       need(TZB && TZB.sym === 'eight' && TZB.box[2] === 15 && TZB.box[0] === i0 && TZB.box[1] === j0, 'tzBuildOpen: ' + JSON.stringify(TZB && { box: TZB.box, sym: TZB.sym }));
       await click(6, 0);
-      need(places().length === 1 && cellsNow() === 32, 'a stitch after reopening gave ' + cellsNow() + ' cells');
-      // (left open: the screenshot shows the frame, its shaded wedge and the bar)
+      need(places().length === 1 && cellsNow() === 40, 'a stitch after reopening gave ' + cellsNow() + ' cells');
+      tzBuildDone();
+      // a motif placed twice: opening the second copy edits that copy, also after undo / redo
+      const byId = id => L().strokes.find(st => st.id === id);
+      const cellsOf = st => { const k = L().strokes.indexOf(st); return [...tzPiece(L()).cells].filter(([, v]) => v.from === k).map(([q, v]) => q + ':' + v.t).sort().join(';'); };
+      const placeAt = async (i, j, hand) => { Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 }, hand); const x = (i + 0.5) * W, y = (j + 0.5) * W; pe('pointerdown', x, y); pe('pointerup', x, y); await wait(40); Object.assign(TZ, { motif: null, rot: 0, flip: false }); return L().strokes[L().strokes.length - 1]; };
+      const clickIn = async (i, j) => { TZ.motif = null; const [bi, bj] = TZB.box, x = (bi + i + 0.5) * W, y = (bj + j + 0.5) * W; pe('pointerdown', x, y); pe('pointerup', x, y); await wait(40); };
+      zoomToBox([(i0 - 2) * W, (j0 - 4) * W, (i0 + 84) * W, (j0 + 20) * W]); await wait(30);
+      { const test = tzLibrary().find(x => x.id === m.id), cA = await placeAt(i0 + 30, j0 + 7, { motif: test }), cB = await placeAt(i0 + 50, j0 + 7, { motif: test });
+        need(cA.tz.op === 'place' && cB.tz.op === 'place' && cA.tz.motif === m.id && cB.tz.motif === m.id && cA.id && cB.id, 'two copies were not placed');
+        const aId = cA.id, bId = cB.id, a0 = cellsOf(cA), nB = cB.tz.m.cells.length;
+        tzBuildOpen(cB);
+        need(TZB && TZB.box[0] === i0 + 43 && TZB.box[1] === j0, 'opening the second copy framed ' + JSON.stringify(TZB && TZB.box));
+        await clickIn(7, 7);
+        need(byId(bId).tz.m.cells.length === nB + 1 && cellsOf(byId(aId)) === a0, 'the stitch went to the wrong copy: B ' + byId(bId).tz.m.cells.length + ' cells, A changed ' + (cellsOf(byId(aId)) !== a0));
+        T.undo(); await wait(60);
+        need(TZB && TZB.box[0] === i0 + 43 && byId(bId).tz.m.cells.length === nB, 'undo moved the builder: ' + JSON.stringify(TZB && TZB.box));
+        redo(); await wait(60);
+        need(TZB && byId(bId).tz.m.cells.length === nB + 1 && cellsOf(byId(aId)) === a0 && L().strokes.filter(st => st.tz && st.tz.op === 'place').length === 3, 'redo: B ' + byId(bId).tz.m.cells.length);
+        await clickIn(7, 1);
+        need(cellsOf(byId(aId)) === a0 && TZB.box[0] === i0 + 43, 'after undo / redo the stitch went to the wrong copy');
+        res.copies = [a0.split(';').length, byId(bId).tz.m.cells.length]; }
+      tzBuildDone();
+      // a mirror motif turned a quarter: opened as it is (no cells added), its mirror turned with it; undoing the opening closes the builder
+      { const cyp = TZ_MOTIFS.find(x => x.id === 'tz-cypress-tree'); need(cyp && cyp.sym === 'mirrorX', 'no mirrorX cypress');
+        const cR = await placeAt(i0 + 70, j0 + 7, { motif: cyp, rot: 90 }), rid = cR.id, r0 = cellsOf(cR);
+        need(cR.tz.rot === 90 && r0.split(';').length === cyp.cells.length, 'the turned cypress was not placed: ' + r0.split(';').length);
+        tzBuildOpen(cR);
+        need(TZB && TZB.sym === 'mirrorY' && cellsOf(byId(rid)) === r0, 'opening the turned cypress: sym ' + (TZB && TZB.sym) + ', cells ' + cellsOf(byId(rid)).split(';').length + ' (was ' + r0.split(';').length + ')');
+        T.undo(); await wait(60);
+        need(TZB === null && $('#tzBuildBar').hidden && byId(rid).tz.rot === 90 && cellsOf(byId(rid)) === r0, 'undoing the opening: builder ' + !!TZB + ', rot ' + byId(rid).tz.rot);
+        tzBuildOpen(byId(rid));      // (left open: the screenshot shows the frame, its shaded wedge and the bar)
+        zoomToBox([(TZB.box[0] - 2) * W, (TZB.box[1] - 2) * W, (TZB.box[0] + 15) * W, (TZB.box[1] + 15) * W]); }
       // tidy: the test motif out of IndexedDB
       await new Promise(done => { const r = indexedDB.open('typegen-tatreez', 1); r.onsuccess = () => { const tx = r.result.transaction('motifs', 'readwrite'); tx.objectStore('motifs').delete(m.id); tx.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; });
       res.ok = true;
