@@ -13,7 +13,7 @@
 // shift under 3 % of a cell (TZ_JIT), so a fill never repeats and a redraw is the same to the pixel. Below TZ_FLAT_PX
 // device px a cell: flat squares in the threads' colours on the flat cloth colour (no moire). Then other brushes'
 // strokes, plain, on top (tzRestPaint). Exports, thumbnails and picking paint the same, synchronously.
-const TZ_FLAT_PX = 4, TZ_JIT = 0.025, TZ_SIZE_JIT = 0.04, TZ_TURN_JIT = 0.05;   // (TZ_TURN_JIT: radians)
+const TZ_FLAT_PX = 4, TZ_JIT = 0.025, TZ_SIZE_JIT = 0.05, TZ_TURN_JIT = 0.06;   // (TZ_TURN_JIT: radians)
 // a piece's cells as typed arrays in rows (j, then i), kept on the piece (tzPiece keeps it until the strokes change)
 function tzCellList(P) {
   if (P.tzList) return P.tzList;
@@ -220,12 +220,14 @@ if (typeof draw === 'function') {
 // How a stitch is modelled (per pixel, ImageData): each leg is a band from corner hole to corner hole, its tips going into
 // the holes TZ_HOLE short of their middles and tapering to a point over TZ_TAPER of its length (power TZ_LENS), each tip a
 // little off its corner, width, sag, tone and hole seeded per leg. The top leg '\' (or a half stitch's one leg) is the
-// stitch: brighter and higher, creased along its flanks. The bottom leg '/' of a cross lies under it, darker and flatter,
-// with the top leg's soft shadow on it: in a fill it is wider (TZ_UNDER_W), so its arms swell out past the top leg to meet
-// the neighbours' and a fill reads as rows of slanted ovals with dark diamond holes at the corners; a cross with at most
-// one cross beside it (opts.lone) is slimmer (TZ_LONE_W, TZ_LONE_UNDER) and reads as an
-// X. Across a leg lie its strands (1-3), winding a little
-// round each other in plies; their fibres are short grooves across the twist (TZ_FIBRE apart), broken into pieces and
+// stitch: brighter, flat-topped, blunt to its corners, creased along its flanks. The bottom leg '/' of a cross lies under it,
+// darker and flatter, with the top leg's soft shadow on it: in a fill it is wider (TZ_UNDER_W) and more pointed
+// (TZ_UNDER_TAPER), so it shows only as wedges at its two corners and a fill reads as rows of slanted ovals (the top legs)
+// with diamond holes at the corners; a cross with at most one cross beside it (opts.lone) is a fat X of two equal legs with
+// straight arms pointed into the holes (TZ_LONE_W, TZ_LONE_TAPER); one with two beside it (opts.part) a fill's cross a little
+// slimmer and pointed (TZ_PART_W). On linen (opts.cloth 'linen') the floss is heavy for the cloth: wider legs, shallower
+// holes (TZ_HEAVY_W). Each leg turned up to TZ_LEG_TURN about the cell's middle. Across a leg lie its strands (1-3), winding a little
+// round each other in plies twisted 14-24 degrees; their fibres are grooves across the twist (TZ_FIBRE apart), broken into pieces and
 // by the finest hairs, crisp at large cells and fading at small ones. Dark floss shines less. The edge is soft and ragged, with a haze of
 // loose fibres and a few short stray fibres. Lighting: normals from the height map; wrapped, soft diffuse with a cool
 // ambient; shadows that deepen the colour instead of
@@ -237,11 +239,11 @@ const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.075;   // TZ_HOLE: where 
 // TZ_LENS: how pointed a leg's tips are (the power of its taper), TZ_TAPER: how long the taper (leg lengths); TZ_UNDER_W: the bottom leg's width against the
 // top one's (in a fill: the arms swell to meet the neighbours'); TZ_LONE_W, TZ_LONE_UNDER: the same for a cross with at most
 // one cross beside it (opts.lone: no neighbours to press against, so it stays a slim X); TZ_TIP_JIT: how far a tip may sit off its corner (cells)
-const TZ_LONE_W = 0.72, TZ_LONE_UNDER = 0.94, TZ_FIBRE = 0.065, TZ_LENS = 0.5, TZ_TAPER = 0.2, TZ_UNDER_W = 1.22, TZ_TIP_JIT = 0.012;
+const TZ_LONE_W = 0.78, TZ_LONE_UNDER = 0.94, TZ_FIBRE = 0.065, TZ_LENS = 0.5, TZ_TAPER = 0.2, TZ_UNDER_W = 1.22, TZ_TIP_JIT = 0.012;
 // a lone cross's legs: blunter (full width further out), then pointed into the hole; TZ_LEG_TURN: each leg turned this far (radians) about the cell's middle
 const TZ_LONE_TAPER = 0.3, TZ_LONE_LENS = 0.8, TZ_LEG_TURN = 0.052;
 // on linen (opts.cloth 'linen') the floss is heavy for the cloth: legs TZ_HEAVY_W wider, holes TZ_HEAVY_HOLE as deep (a fill merges into a pile)
-const TZ_HEAVY_W = 1.12, TZ_HEAVY_HOLE = 0.6;
+const TZ_HEAVY_W = 1.12, TZ_HEAVY_HOLE = 0.5;
 // a fill's bottom leg: pointed further out than the top one (its arms wedges at the two other corners)
 const TZ_UNDER_TAPER = 0.3, TZ_UNDER_LENS = 0.6;
 // a cross with two crosses beside it (opts.part): its legs this much of a fill's, both pointed as a fill's bottom leg
@@ -315,7 +317,7 @@ function tzStitchLegs(col, px, kind, strands, vr, lone, heavy, part) {
     const r = (rnd() - 0.5) * 2 * TZ_LEG_TURN, cr = Math.cos(r), sr = Math.sin(r), tw = (x, y) => [c + (x - c) * cr - (y - c) * sr, c + (x - c) * sr + (y - c) * cr];
     const [p0, q0] = tw(x0, y0), [p1, q1] = tw(x1, y1);
     const g = tzLeg(p0 + j(), q0 + j(), p1 + j(), q1 + j(), px, strands, rnd, top, lone, kind === 'x');
-    if (heavy && !lone) { g.W *= TZ_HEAVY_W; g.hole *= TZ_HEAVY_HOLE; }
+    if (heavy && !lone) { g.W *= TZ_HEAVY_W; g.hole *= TZ_HEAVY_HOLE * (0.6 + 0.8 * rnd()); }
     if (part) { g.W *= top ? TZ_PART_W : TZ_PART_UNDER; g.taper = TZ_UNDER_TAPER; g.lens = TZ_UNDER_LENS; }
     return g;
   };
@@ -342,7 +344,7 @@ function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone, cross) {
     ax, ay, bx, by, L, ux, uy, nx: -uy, ny: ux, W, top, lanes, n: strands,
     sag: (rnd() - 0.5) * 0.05 * px,                // tension: the middle pulled a little to one side
     hole: TZ_HOLE * (0.8 + 0.4 * rnd()),            // how far short of its holes the tips go out of sight
-    seed: (rnd() * 1e9) | 0, tone: (0.9 + 0.18 * rnd()) * (top ? 1.04 : lone ? 0.8 : 0.7),
+    seed: (rnd() * 1e9) | 0, tone: (0.86 + 0.26 * rnd()) * (top ? 1.04 : lone ? 0.8 : 0.7),
     taper: lone || !cross ? TZ_LONE_TAPER : top ? TZ_TAPER : TZ_UNDER_TAPER, lens: lone || !cross ? TZ_LONE_LENS : top ? TZ_LENS : TZ_UNDER_LENS, lone,
   };
 }
@@ -402,7 +404,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
   // the sheen: the floss's own hue, paler as it gets glossier; broad and soft (two lobes)
   const sat = 1 - Math.min(base[0], base[1], base[2]) / mb, wh = (0.05 + 0.2 * sheen) * (1 - 0.85 * sat), sc = base.map(v => (v / mb) * (1 - wh) + wh);
   // (dark floss shines less: a white sheen on black reads grey)
-  const dk = 0.15 + 0.85 * Math.min(1, Math.sqrt(lum / 0.12)), sp1 = (0.02 + 0.2 * sheen) * dk, e1 = 2 + 6 * sheen * sheen, sp2 = (0.03 + 0.08 * sheen) * dk;
+  const dk = 0.15 + 0.85 * Math.min(1, Math.sqrt(lum / 0.12)), sp1 = (0.03 + 0.28 * sheen) * dk, e1 = 2 + 6 * sheen * sheen, sp2 = (0.03 + 0.08 * sheen) * dk;
   const fine = 0.35 + 0.65 * tzSmooth(30, 96, px), fuzz = tzSmooth(16, 40, px), plyK = tzSmooth(12, 40, px);
   const N = S * S, nl = legs.length, cs = Math.max(1, 0.1 * px);
   // pass 1: per leg height, coverage, albedo, fibre direction, occlusion, sheen flecks
@@ -458,7 +460,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       if (cov <= 0 && haze <= 0) continue;
       if (cov < haze * 0.5) { C[i] = haze; O[i] = -1; A[i] = 1; continue; }
       // albedo: grains and choppy fibres
-      const al = (0.96 + 0.12 * (fb - 0.5)) * (1 - fine * (0.26 * (1 - fs) + 0.08 * (1 - fb))) * (1 + 0.18 * fine * tzSmooth(0.65, 0.95, fa));
+      const al = (0.96 + 0.12 * (fb - 0.5)) * (1 - fine * (0.17 * (1 - fs) + 0.07 * (1 - fb))) * (1 + 0.22 * fine * tzSmooth(0.65, 0.95, fa));
       // occlusion: the crease between strands, between plies, the dive into the hole, the flanks (soft)
       let ao = (0.88 + 0.12 * Math.pow(laneH, 0.5)) * (1 - 0.45 * plyK * (1 - tzSmooth(0, 0.45, ply)));
       ao *= (0.82 + 0.18 * Math.pow(h0, 0.5)) * (0.6 + 0.4 * dive);
@@ -542,11 +544,11 @@ function tzThreadDraw(geo, col, px, sheen, light) {
 //
 // How the cloth is modelled (per pixel, ImageData): a plain weave of round threads, weft along x and warp along y, each
 // thread going over one crossing and under the next (cos elevation), so a crossing shows the thread on top and its
-// neighbour diving under it. Linen: evenweave, two threads a cell each way, pulled a little towards their cell's middle so
-// the gaps at the cell sides are wider and the holes at the cell corners (where four threads part) are the biggest;
-// threads wander, swell into slubs and change tone thread by thread; fibres in a slight twist; a haze of loose fibres
-// over the gaps. Aida: one bundle a cell each way (square blocks), each bundle four strands side by side (the soft weave
-// on a block), even and crisp, small dark holes at the corners. Every thread's wander, width and tone are periodic over
+// neighbour diving under it. Linen: evenweave, three threads a cell each way (each of two plies), close together, pulled a
+// little towards their cell's middle so the gaps at the cell corners are the widest; threads wander, swell into slubs and
+// change tone and hue thread by thread; fibres in a twist; a haze of loose fibres over the gaps, which show light through.
+// Aida (tzAidaGeo): a block a cell, warp strands floating over it, weft between rows, a groove between blocks side by
+// side, a seeded diamond hole at every corner, no alternation from block to block. Every thread's wander, width and tone are periodic over
 // the tile, and the normals wrap, so the tile has no seam. Lighting as the floss: light from 135 degrees at 45 up,
 // wrapped diffuse, a cool ambient, shadows deepening the colour by channel, a faint sheen along the threads (so black
 // cloth still shows its weave); the gaps show the cloth's own colour deep in shadow.
@@ -559,7 +561,7 @@ const TZ_CLOTH = {
   linen: { cells: 8, per: 3, hw: 0.48, warp: 0.97, pull: 0.02, wob: 0.1, wobP: 5, slub: 0.4, slubP: 0.5, lw: 0.12, lanes: 2, laneH: 0.12, E: 0.08, sq: 1, twist: 0.9, sheen: 0.015, haze: 0.8, fuzz: 0.4, tone: 0.18, hue: 0.08, fib: 0.35, crev: 0.22, dip: 0.2, gapL: 0.4, scat: 0.01 },
   // aida (tzAidaGeo): lanes: warp strands across a block; band: half the weft group's height between blocks (cells); groove:
   // the groove between blocks side by side; hole: a corner hole's half diagonal; dips: weft passes under a block; E: the block's pillow
-  aida: { cells: 4, per: 1, lanes: 4, laneH: 0.03, E: 0.05, band: 0.1, groove: 0.05, hole: 0.1, dips: 4, lw: 0.3, sheen: 0.03, haze: 0.05, tone: 0.06, hue: 0.015, fib: 0.5, crev: 0.3, gapL: 0.02, scat: 0.025 }
+  aida: { cells: 4, per: 1, lanes: 4, laneH: 0.03, E: 0.05, band: 0.1, groove: 0.05, hole: 0.1, dips: 4, lw: 0.3, sheen: 0.03, haze: 0.05, tone: 0.06, hue: 0.015, fib: 0.5, crev: 0.3, gapL: 0.02, scat: 0.018 }
 };
 // value noise in [0, 1], periodic in x with period P lattice cells (and in y with period Q when given)
 const tzLat = (i, j, s) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + s; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
