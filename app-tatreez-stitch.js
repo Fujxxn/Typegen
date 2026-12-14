@@ -327,7 +327,7 @@ function tzStitchLegs(col, px, kind, strands, vr, lone, heavy, part) {
   else legs.push(leg(lo, lo, hi, hi, true));
   const pile = kind === 'x';
   for (const g of legs) g.pile = pile;
-  return { S, off, legs, lo: off - 0.15 * px, hi: off + 1.15 * px, rnd, heavy };
+  return { S, off, legs, lo: off - 0.15 * px, hi: off + 1.15 * px, rnd, heavy: heavy && !lone };
 }
 // one leg's geometry, from hole a to hole b (canvas pixels), its own seeded tension, swell and twist
 function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone, cross) {
@@ -642,7 +642,7 @@ function tzClothGeo(P, px, seed) {
     // fibres on the top thread: streaks along it, slanted by the twist
     const along = bdr ? Y : X, ai = bdr ? y : x, sd = (seed + bdr * 7919 + bk * 131) | 0, aa = along + bs * W[bdr][bk][ai] * P.twist;
     // (the finest: a tone per fibre across the thread, hashed, no noise call)
-    const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = 0.5 * tzLat(Math.floor((bs + 1) * 9), Math.floor(aa * 1.5) % (T * 2), sd + 6) + 0.5 * tzLat(Math.floor((bs + 1) * 9), 7, sd + 7);
+    const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = 0.5 * tzLat(Math.floor((bs + 1) * 9), ((Math.floor(aa * 1.5) % Math.round(T * 1.5)) + Math.round(T * 1.5)) % Math.round(T * 1.5), sd + 6) + 0.5 * tzLat(Math.floor((bs + 1) * 9), 7, sd + 7);
     H[i] = (bh + fine * 0.03 * (fb - 0.5)) * t; DR[i] = bdr; TH[i] = bdr * T + bk;
     AL[i] = TN[bdr][bk][ai] * (1 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.5 * (fb - 0.5)));
     AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (1 - P.dip + P.dip * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
