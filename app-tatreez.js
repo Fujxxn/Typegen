@@ -203,7 +203,7 @@ function tzLookRows(l) {
 }
 // Properties › Tatreez: the look and its cloth and thread settings (compact: a row each, the stitched ones only in that look)
 function tzLookProps(l) {
-  const lk = () => tzLookOf(l), set = o => { tzLookSet(l, o); };
+  const lk = () => tzLookOf(l), set = o => { tzLookSet(l, o); glyphChanged(); };
   const rows = [pSelect('look', 'Look: Chart (a square per cell) or Stitched (floss on cloth)', TZ_LOOKS, () => lk().look, v => set({ look: v }))];
   if (lk().look !== 'stitched') return rows;
   const sl = (icon, title, min, max, step, k, fmt) => pSlider(icon, title, min, max, step, () => lk()[k], v => set({ [k]: v }), fmt);
@@ -211,7 +211,7 @@ function tzLookProps(l) {
     pRow('colour', 'Cloth colour', pColor(() => lk().clothColor, v => set({ clothColor: v }), 'Cloth colour')),
     sl('width', 'Strands: how many strands of floss', 1, 3, 1, 'strands'),
     sl('light', 'Sheen: how much the floss shines', 0, 1, 0.05, 'sheen', v => Math.round(v * 100) + '%'),
-    sl('rotate', 'Light: the direction it comes from, in degrees', 0, 359, 1, 'light', v => v + '°'),
+    sl('lightdir', 'Light: the direction it comes from, in degrees', 0, 359, 1, 'light', v => v + '°'),
     sl('canvas', 'Margin: cloth left round the piece, in cells', 0, 20, 1, 'margin'));
   return rows;
 }

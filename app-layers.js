@@ -454,6 +454,7 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   rulers: '<path d="M2 11.5L11.5 2 14 4.5 4.5 14z"/><path d="M5.2 8.3l1.3 1.3M7.2 6.3l1.3 1.3M9.2 4.3l1.3 1.3"/>',
   snap: '<path d="M4 2.5v5.5a4 4 0 008 0V2.5"/><path d="M4 5h2.4M9.6 5H12M6.4 2.5v5.5a1.6 1.6 0 003.2 0V2.5"/>',
   bend: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 6c2-1 3.5-1.2 5.5-1.2S11.5 5 13.5 6M2.5 10c2 1 3.5 1.2 5.5 1.2s3.5-.2 5.5-1.2"/>',      // (liquid's distortion: lines bent through a lens)
+  lightdir: '<circle cx="4.5" cy="4.5" r="2"/><path d="M4.5 1v.8M1 4.5h.8M7.5 7.5L13 13M13 13v-3.2M13 13H9.8"/>',      // (where the light comes from: a sun and its ray)
   film: '<path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/>',      // (thin film: rainbow arcs)
 };
 const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
