@@ -5921,9 +5921,18 @@
       { const angle = () => !tfBar.hidden && [...tfBar.querySelectorAll('.tb-num span')].some(x => x.textContent === '∠');
         strokeSelClear(); setTool('move'); selectLayer('Lt'); syncTfBar();
         need(!angle(), 'the options bar offers ∠ on a Tatreez layer');
-        const sig = JSON.stringify(cellsOf()), p0 = JSON.stringify(L().strokes), h0 = T.hist.length; $('#toast').hidden = true;
-        propStart(); turnInk(L(), 30, 0); turnInk(L(), 30, 12); propEnd(); await wait(20);
-        need(JSON.stringify(cellsOf()) === sig && JSON.stringify(L().strokes) === p0 && T.hist.length === h0 && said() === SAY, 'the ∠ turn on a Tatreez layer: steps ' + (T.hist.length - h0) + ', said ' + said());
+        // a number typed in a bar field that would turn it (the field as app-layers.js makes it): nothing, no step, redo kept
+        T.checkpoint(); L().name = 'Ink 2'; T.undo(); await wait(20);
+        const sig = JSON.stringify(cellsOf()), p0 = JSON.stringify(L().strokes), h0 = T.hist.length, f0 = fut.length; $('#toast').hidden = true;
+        need(f0 === 1, 'no redo step to keep');
+        const fld = tfNum('∠', 'Turn the drawing', () => 0, v => turnInk(L(), v, 0)), inp = fld.querySelector('input'); tfBar.append(fld);
+        inp.value = '30'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.value = '45'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); fld.remove(); await wait(20);
+        need(JSON.stringify(cellsOf()) === sig && JSON.stringify(L().strokes) === p0 && T.hist.length === h0 && fut.length === f0 && said() === SAY, 'the ∠ turn on a Tatreez layer: steps ' + (T.hist.length - h0) + ', redo ' + fut.length + ', said ' + said());
+        need(!propGesture, 'the field\'s gesture stayed on');
+        // with another layer selected too, the bar is Align / Distribute's
+        msSet(['Lt', 'Lp'], 'Lt'); syncTfBar();
+        need(!tfBar.hidden && tfBar.querySelector('button[title="Align left edges"]'), 'no Align bar with the Tatreez layer and another selected');
+        msClear(); selectLayer('Lt');
         selectLayer('Lp'); syncTfBar(); need(angle(), 'a plain drawing lost its ∠ field');
         selectLayer('Lt'); syncTfBar(); }
       // shifts: an arrow key goes one cell; any other shift to the nearest cell

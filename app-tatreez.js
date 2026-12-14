@@ -943,6 +943,13 @@ function tzTurn(kind, q = tzTfTarget()) {
   if (typeof ST !== 'undefined' && ST && typeof syncTfBar === 'function') syncTfBar();
   return true;
 }
+// the drawing layer whose ∠ / ▱ the options bar would show (app-layers.js's syncTfBar), or null (several layers or a
+// group selected: the bar is Align / Distribute's)
+function tzBarInk() {
+  if (!designing() || tool !== 'move' || (typeof ST !== 'undefined' && ST) || selMedia()) return null;
+  if (((typeof msIds === 'function' && msIds().length > 1) || (typeof currentGroup === 'function' && currentGroup()))) return null;
+  return currentLayer();
+}
 // Change stitch size: every Tatreez stroke's size w2, its points scaled about the origin (each in the same cell), one undo step
 function tzResize(l, w2) {
   const w = tzGrid(l);
@@ -1037,19 +1044,24 @@ addEventListener('DOMContentLoaded', () => {
     return [{ ...r, run: () => setTimeout(() => openPop(only(), x, y, false, 'strokeTf'), 0) }, ...rows.slice(1)];
   };
   // the drawing's own turn and slant (the options bar's ∠ / ▱, app-layers.js): not on a Tatreez drawing. The fields are
-  // left out; a turn asked anyway is refused, and the undo step its field made (propStart) taken back
+  // left out (unless the bar is Align / Distribute's: several layers or a group, app-groups.js); a turn asked anyway is
+  // refused. A number typed in the bar while it would be refused makes no undo step (a capture listener, before its own)
   const turn0 = turnInk;
   turnInk = function (l) {
     if (!tzOn(l)) return turn0.apply(this, arguments);
-    if (propGesture) { propGesture = false; hist.pop(); syncUndo(); }
     toast(TZ_SAY);
   };
   const bar0 = syncTfBar;
   syncTfBar = function () {
-    const ink = designing() && tool === 'move' && !(typeof ST !== 'undefined' && ST) && !selMedia() ? currentLayer() : null;
-    if (!tzOn(ink)) return bar0.apply(this, arguments);
+    if (!tzOn(tzBarInk())) return bar0.apply(this, arguments);
     tfBar.hidden = true;
   };
+  // (propStart checkpoints only when no gesture is on: one marked as on takes no step, and the redo stack stays)
+  addEventListener('input', e => {
+    if (propGesture || !tfBar.contains(e.target)) return;
+    const n = typeof ST !== 'undefined' && ST && stNow();
+    if (n ? tzTfHas({ l: n.l, s: n.t.s }) : tzOn(tzBarInk())) propGesture = true;
+  }, true);
   // the Free Transform of several layers: not with a Tatreez drawing among them
   const mt0 = mtStart;
   mtStart = function () {
