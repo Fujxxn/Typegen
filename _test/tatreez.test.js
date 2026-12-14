@@ -280,3 +280,33 @@ test('compose: clearing reaches a copy 1 cell away and spares one 2 cells away',
   assert.strictEqual(r.cells.get('3,0').from, 0);
   assert.strictEqual(r.cells.get('5,0').from, 1);
 });
+
+/* ---------------- built-in motifs (tatreez-motifs.js) ---------------- */
+test('built-in motifs: clean, unique ids, known cats, symmetric as claimed, unreviewed traditional', () => {
+  const mctx = {};
+  vm.createContext(mctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'tatreez.js'), 'utf8') + '\n' +
+    fs.readFileSync(path.join(__dirname, '..', 'tatreez-motifs.js'), 'utf8') + '\n;this.M = TZ_MOTIFS; this.T = TGTatreez;', mctx);
+  const M = plain(mctx.M), TT = mctx.T;
+  assert.ok(Array.isArray(M) && M.length >= 16 && M.length <= 20, 'about 20 motifs');
+  const ids = new Set();
+  for (const m of M) {
+    assert.match(m.id, /^tz-[a-z0-9-]+$/, m.id);
+    assert.ok(!ids.has(m.id), 'duplicate id ' + m.id); ids.add(m.id);
+    assert.ok(['stars', 'trees', 'birds', 'borders', 'fillers'].includes(m.cat), m.id + ' cat');
+    assert.strictEqual(m.source, 'traditional', m.id);
+    assert.strictEqual(m.reviewed, false, m.id);
+    assert.ok(typeof m.name === 'string' && m.name.length > 0, m.id + ' name');
+    assert.ok(Array.isArray(m.repeat), m.id + ' repeat');
+    assert.ok(m.cells.length > 0, m.id + ' cells');
+    const c = plain(TT.cleanMotif(m));
+    assert.deepStrictEqual(sortCells(c.cells), sortCells(m.cells), m.id + ' cells change in cleanMotif');
+    assert.deepStrictEqual(c.repeat.slice(0, 2), m.repeat.slice(0, 2), m.id + ' repeat');
+    assert.strictEqual(c.sym, m.sym, m.id + ' sym');
+    for (const cell of m.cells) assert.ok(cell[2] < m.threads.length, m.id + ' thread index');
+    if (m.sym === 'four' || m.sym === 'eight')
+      assert.deepStrictEqual(sortCells(TT.symComplete(m.cells, [m.w, m.h], m.sym)), sortCells(m.cells), m.id + ' not ' + m.sym + '-way symmetric');
+    if (m.sym === 'mirrorX' || m.sym === 'mirrorY')
+      assert.deepStrictEqual(sortCells(TT.symComplete(m.cells, [m.w, m.h], m.sym)), sortCells(m.cells), m.id + ' not ' + m.sym);
+  }
+});
