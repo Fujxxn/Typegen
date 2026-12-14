@@ -22,7 +22,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
 | `artbrush.js` | 101 | [artbrush.md](artbrush.md) | Typegen: Shape along stroke, a brush node that draws a saved outline (a brush shape, app-brushshape.js) along each line a stroke has become… |
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
-| `tatreez.js` | 329 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
+| `tatreez.js` | 346 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
 | `tatreez-motifs.js` | 45 | [tatreez-motifs.md](tatreez-motifs.md) | Built-in tatreez motifs (TZ_MOTIFS): plain data, loaded after tatreez.js. Charted fresh for Typegen, cell by cell, from the traditional for… |
 | `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
@@ -122,7 +122,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 786 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
-| `app-svg.js` | 266 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
+| `app-svg.js` | 267 | [app-svg.md](app-svg.md) | Typegen app: SVG export, in every mode. Ink is written as vector paths: the same outlines the canvas fills (layerPath / gpath / lpath, thro… |
 | `app-pdf.js` | 208 | [app-pdf.md](app-pdf.md) | Typegen app: PDF export for print (design mode, an artboard at a time). The board is exported as SVG first (app-svg.js svgDesignBody, `flat… |
 | `app-color.js` | 237 | [app-color.md](app-color.md) | Typegen app: colour management for print (design mode), as Photoshop's Color Settings and Proof Colors. COLOR (kept in this browser): the w… |
 | `app-import.js` | 229 | [app-import.md](app-import.md) | Typegen app: SVG and PDF files dropped or placed (design mode). SVG: read by svgimport.js into shapes and placed as vector layers (kind 've… |
@@ -139,7 +139,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-layermods-blender.js` | 721 | [app-layermods-blender.md](app-layermods-blender.md) | Typegen app: more of Blender's modifiers in a layer's Effects stack (Add modifier › Generate and Deform), beside Array, Mirror and Solidify… |
 | `app-asciimarks.js` | 364 | [app-asciimarks.md](app-asciimarks.md) | Typegen app: the ASCII modifier's poster tools (Add modifier › Surface › ASCII; the modifier itself is in app-layermods.js). Adds to its ca… |
 | `app-stack-thumbs.js` | 245 | [app-stack-thumbs.md](app-stack-thumbs.md) | Typegen app: Add modifier's moving previews (app-stack.js's wide menu). Hovering a tile shows a small card at the pointer, following it (a … |
-| `app-essentials.js` | 383 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
+| `app-essentials.js` | 384 | [app-essentials.md](app-essentials.md) | Typegen app: essentials. Twenty everyday things every editor has, gathered in one file: 1 unsaved-changes dot in the window title 11 full s… |
 | `app-pick.js` | 191 | [app-pick.md](app-pick.md) | Typegen app: picking layers by their pixels with the Move tool in design mode. Shares one scope with the other app files (classic scripts, … |
 | `app-frame3d.js` | 656 | [app-frame3d.md](app-frame3d.md) | Typegen app: 3D frames in design mode. A 3D frame is a box layer (kind 'frame3d', like a picture) holding a scene: { objects: [{ id, type, … |
 | `app-frame3d-edit.js` | 688 | [app-frame3d-edit.md](app-frame3d-edit.md) | Typegen app: working inside a 3D frame (app-frame3d.js holds the layer and its drawing). Move / Rotate / Scale with Blender's behaviour: Sh… |
@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1075 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 1183 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
@@ -269,14 +269,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### tatreez.js
 
-  - 25–39  lines  _(15 lines)_
-  - 40–59  motif turns  _(20 lines)_
-  - 60–94  symmetry  _(35 lines)_
-  - 95–110  motif record  _(16 lines)_
-  - 111–142  typed letters  _(32 lines)_
-  - 143–271  compose  _(129 lines)_
-  - 272–290  ink  _(19 lines)_
-  - 291–329  the brush  _(39 lines)_
+  - 26–40  lines  _(15 lines)_
+  - 41–60  motif turns  _(20 lines)_
+  - 61–111  symmetry  _(51 lines)_
+  - 112–127  motif record  _(16 lines)_
+  - 128–159  typed letters  _(32 lines)_
+  - 160–288  compose  _(129 lines)_
+  - 289–307  ink  _(19 lines)_
+  - 308–346  the brush  _(39 lines)_
 
 ### ribwork.js
 
@@ -920,11 +920,11 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-svg.js
 
-- 14–266  SVG export  _(253 lines)_
-  - 32–168  design mode  _(137 lines)_
-  - 169–208  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
-  - 209–230  lettering mode: the word  _(22 lines)_
-  - 231–266  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
+- 14–267  SVG export  _(254 lines)_
+  - 32–169  design mode  _(138 lines)_
+  - 170–209  Copy as SVG: one layer (with the layers clipped to it), or the whole drawing, onto the clipboard  _(40 lines)_
+  - 210–231  lettering mode: the word  _(22 lines)_
+  - 232–267  font mode: the preview text (one line per line of text), or one glyph  _(36 lines)_
 
 ### app-pdf.js
 
@@ -1080,9 +1080,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 176–224  16-18 font mode glyph tools  _(49 lines)_
   - 225–257  19 glyph sheet  _(33 lines)_
   - 258–276  20 project statistics  _(19 lines)_
-  - 277–333  Scale design: every layer, artboard and guide made bigger or smaller together  _(57 lines)_
-  - 334–368  the menus: app-ui.js menuItems() splices these in  _(35 lines)_
-  - 369–383  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(15 lines)_
+  - 277–334  Scale design: every layer, artboard and guide made bigger or smaller together  _(58 lines)_
+  - 335–369  the menus: app-ui.js menuItems() splices these in  _(35 lines)_
+  - 370–384  keys (capture: before app-ui.js reads Ctrl S as a plain save)  _(15 lines)_
 
 ### app-pick.js
 
@@ -1238,16 +1238,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 29–77  the stroke's record  _(49 lines)_
 - 78–105  threads  _(28 lines)_
 - 106–139  a stroke let go  _(34 lines)_
-- 140–162  the piece  _(23 lines)_
-- 163–201  the Chart look  _(39 lines)_
-- 202–288  the motif library  _(87 lines)_
-- 289–313  the Switcher  _(25 lines)_
-- 314–331  keys while the brush is in hand  _(18 lines)_
-- 332–381  the cell cursor  _(50 lines)_
-- 382–446  threads on the strip  _(65 lines)_
-- 447–697  the symmetry builder  _(251 lines)_
-- 698–842  typed letters  _(145 lines)_
-- 843–1075  countable transforms  _(233 lines)_
+- 140–171  the piece  _(32 lines)_
+- 172–250  the Chart look  _(79 lines)_
+  - 211–250  the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks  _(40 lines)_
+- 251–337  the motif library  _(87 lines)_
+- 338–362  the Switcher  _(25 lines)_
+- 363–380  keys while the brush is in hand  _(18 lines)_
+- 381–430  the cell cursor  _(50 lines)_
+- 431–495  threads on the strip  _(65 lines)_
+- 496–794  the symmetry builder  _(299 lines)_
+- 795–948  typed letters  _(154 lines)_
+- 949–1183  countable transforms  _(235 lines)_
 
 ### app-tatreez-chart.js
 
