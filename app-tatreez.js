@@ -63,6 +63,7 @@ function tzClean(z) {
   if (z.m) { const m = tzMotifCopy(z.m); if (m) o.m = m; }
   const cellOk = c => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]);
   if (Array.isArray(z.cells)) o.cells = z.cells.filter(cellOk).slice(0, 200000).map(c => [c[0], c[1], tzIdx(c[2]) ? c[2] : 0, c[3] === '/' || c[3] === '\\' ? c[3] : 'x']);
+  if (Array.isArray(z.at) && z.at.length === 2 && z.at.every(v => Number.isInteger(v) && Math.abs(v) < 1e6)) o.at = z.at.slice();      // (a fill's lattice moved by a turn: › countable transforms)
   if (Array.isArray(z.edits)) o.edits = z.edits.filter(cellOk).slice(0, 200000).map(e => [e[0], e[1], tzIdx(e[2]) ? e[2] : null]);
   if (z.text && typeof z.text === 'object') {
     const t = z.text, r = { s: typeof t.s === 'string' ? t.s.slice(0, 2000) : '' };
@@ -671,9 +672,12 @@ function tzbBarSync() {
   bar.querySelector('.tzb-sym').value = TZB.sym;
 }
 // the canvas menu's rows (designMenu) while the Tatreez brush is in hand: Build motif…, and a placed motif under the pointer
+// (and, on a drawing with Tatreez strokes, with any tool: Change stitch size…)
 function tzMenuRows(e) {
-  if (!tzInHand() || !designing()) return [];
-  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => tztBar() }];
+  if (!designing()) return [];
+  const g = G(), size = tzOn(g) && !g.locked ? [{ label: 'Change stitch size…', run: () => tzResizeAsk(g) }] : [];
+  if (!tzInHand()) return size;
+  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => tztBar() }, ...size];
   const l = G(), w = l && tzGrid(l);
   if (w) {
     const p = gpos(e), v = tzPiece(l).cells.get(TGTatreez.key(...TGTatreez.cellOf(p.x, p.y, w))), st = v && l.strokes[v.from];
@@ -831,3 +835,207 @@ function tztBar() {
   bar.hidden = false;
   bar.querySelector('.tzt-text').focus();
 }
+
+/* ---------------- countable transforms ---------------- */
+// The grid stays countable. A drawing with Tatreez strokes moves in whole cells: a drag of its strokes (app-strokes.js),
+// of the layer (app-pointer.js) or of several layers (app-multisel.js) has its offset rounded to whole cells as it is let
+// go (tzDragRound, a window capture listener: this file loads before those, so it runs first), and any other shift of it
+// (shiftGlyph: arrows, align) goes by whole cells, one at least. Ctrl T on Tatreez strokes (app-stroketf.js) offers only
+// quarter turns and flips (tzTurn, from its rows through stCommand); a drag on its box, its options bar and its arrows are
+// refused with TZ_SAY, as is the Free Transform of several layers (mtStart). tzTurn turns the points about a grid corner,
+// each point into the turned cell, and what is relative to a stroke with it: a motif's tz.rot / tz.flip, a text's cells,
+// edits, a fill's lattice (tz.at, as compose reads it) and a placed motif's centre, so every cell lands on the turned
+// cell. Change stitch size (canvas menu, tzResize) is the one way to rescale.
+const TZ_SAY = 'Stitches move in whole cells and turn in quarter turns';
+// a quarter turn or flip: A = [a, b, c, d] (x' = a x + b y, y' = c x + d y, y down), and what it does to a motif's turn
+const TZ_TURNS = {
+  cw: { A: [0, -1, 1, 0], add: 90 }, ccw: { A: [0, 1, -1, 0], add: 270 }, half: { A: [-1, 0, 0, -1], add: 180 },
+  fh: { A: [-1, 0, 0, 1], add: 0, neg: true, flip: true }, fv: { A: [1, 0, 0, -1], add: 180, neg: true, flip: true } };
+// d moved on a grid of w: whole cells, the nearest; a small move that is not nothing, one cell its way (arrows)
+const tzStep = (d, w) => (!d || !w ? d : Math.abs(d) < w / 2 ? Math.sign(d) * w : Math.round(d / w) * w);
+const tzR6 = v => Math.round(v * 1e6) / 1e6 + 0;
+// what Ctrl T works on: { l, s, p, whole } (as stStart takes it), or null
+function tzTfTarget() {
+  const n = typeof ST !== 'undefined' && ST && typeof stNow === 'function' && stNow();
+  if (n) return { l: n.l, s: n.t.s, p: n.t.p, whole: !!n.t.whole };
+  const q = typeof strokeSelNow === 'function' && strokeSelNow();
+  if (q) return { l: q.l, s: q.s, p: q.p, whole: false };
+  const l = designing() && typeof designInk === 'function' && designInk();
+  if (!l || l.locked || !l.visible || !Array.isArray(l.strokes)) return null;
+  const ok = typeof sgOk === 'function' && sgOk(l), of = (a, kind) => a.map((_, i) => i).filter(i => !ok || ok(kind, i));
+  const s = of(l.strokes, 's'), p = of(l.paths, 'p');
+  return { l, s, p, whole: s.length === l.strokes.length && p.length === l.paths.length && !(l.cells && l.cells.size) };
+}
+const tzTfHas = q => !!(q && q.l && q.s.some(i => tzIs(q.l.strokes[i])));
+// a turn function of app-stroketf.js's rows (f(point, middle)) as one of TZ_TURNS, or null
+function tzTurnKind(f) {
+  let u, v;
+  try { u = f([1, 0], [0, 0]); v = f([0, 1], [0, 0]); } catch (e) { return null; }
+  const A = [u[0], v[0], u[1], v[1]];
+  if (!A.every(x => Math.abs(x - Math.round(x)) < 1e-9)) return null;
+  const R = A.map(Math.round);
+  return Object.keys(TZ_TURNS).find(k => TZ_TURNS[k].A.every((x, i) => x === R[i])) || null;
+}
+// one stroke of the turn (pivot P: a grid corner, in cells)
+function tzTurnStroke(st, T, P, w) {
+  const [a, b, c, d] = T.A, vec = (x, y) => [a * x + b * y + 0, c * x + d * y + 0];
+  const cellMap = (i, j) => { const v = vec(i + 0.5 - P[0], j + 0.5 - P[1]); return [Math.floor(P[0] + v[0]), Math.floor(P[1] + v[1])]; };
+  const pts = [];
+  for (let k = 0; k + 1 < st.pts.length; k += 2) {      // each point into the turned cell, where it was in its own
+    const x = st.pts[k] / w, y = st.pts[k + 1] / w, i = Math.floor(x), j = Math.floor(y), n = cellMap(i, j);
+    const o = vec(clamp(x - i - 0.5, -0.49, 0.49), clamp(y - j - 0.5, -0.49, 0.49));
+    pts.push(tzR6((n[0] + 0.5 + o[0]) * w), tzR6((n[1] + 0.5 + o[1]) * w));
+  }
+  const out = { ...st, pts };
+  if (!st.tz) return out;
+  const z = out.tz = JSON.parse(JSON.stringify(st.tz)), swap = (a === 0) !== (a * d - b * c < 0);
+  const sl = s => (!swap ? s : s === '/' ? '\\' : s === '\\' ? '/' : s);
+  if (z.op === 'text' && Array.isArray(z.cells)) z.cells = z.cells.map(q => { const v = vec(q[0], q[1]); return [v[0], v[1], q[2], sl(q[3])]; });
+  if (Array.isArray(z.edits)) z.edits = z.edits.map(e => { const v = vec(e[0], e[1]); return [v[0], v[1], e[2]]; });
+  if ((z.op === 'place' || z.op === 'fill') && pts.length >= 2) {
+    const r0 = [90, 180, 270].includes(z.rot) ? z.rot : 0, f0 = !!z.flip, r1 = ((((T.neg ? -r0 : r0) + T.add) % 360) + 360) % 360;
+    if (r1) z.rot = r1; else delete z.rot;
+    if (f0 !== !!T.flip) z.flip = true; else delete z.flip;
+    const m0 = TGTatreez.cleanMotif(z.m);
+    if (m0 && z.op === 'fill') {      // the lattice: the turned copies' origin, less the turned motif's re-basing
+      const m = TGTatreez.motifCells(m0, r0, f0), cs = [[0, 0], [m.w - 1, 0], [0, m.h - 1], [m.w - 1, m.h - 1]].map(([i, j]) => vec(i, j));
+      const sh = [-Math.min(...cs.map(v => v[0])), -Math.min(...cs.map(v => v[1]))], f1 = TGTatreez.cellOf(st.pts[0], st.pts[1], w), f2 = TGTatreez.cellOf(pts[0], pts[1], w);
+      const at0 = Array.isArray(st.tz.at) ? st.tz.at : [0, 0], O = cellMap(f1[0] + at0[0], f1[1] + at0[1]), at = [O[0] - sh[0] - f2[0] + 0, O[1] - sh[1] - f2[1] + 0];
+      if (at[0] || at[1]) z.at = at; else delete z.at;
+    } else if (m0) {                  // a placed motif: its centre cell moves with the re-basing (an even side shifts it a cell)
+      const was = TGTatreez.compose([st], w).cells, now = TGTatreez.compose([out], w).cells;
+      if (was.size && now.size) {
+        let ei = Infinity, ej = Infinity, gi = Infinity, gj = Infinity;
+        for (const k of was.keys()) { const [i, j] = k.split(',').map(Number), t = cellMap(i, j); ei = Math.min(ei, t[0]); ej = Math.min(ej, t[1]); }
+        for (const k of now.keys()) { const [i, j] = k.split(',').map(Number); gi = Math.min(gi, i); gj = Math.min(gj, j); }
+        if (ei !== gi || ej !== gj) out.pts = pts.map((v, k) => tzR6(v + (k % 2 ? ej - gj : ei - gi) * w));
+      }
+    }
+  }
+  return out;
+}
+// a quarter turn or flip (kind: a key of TZ_TURNS) of what Ctrl T works on, one undo step. true: done
+function tzTurn(kind, q = tzTfTarget()) {
+  const T = TZ_TURNS[kind];
+  if (!T || !tzTfHas(q)) return false;
+  const l = q.l, w = tzGrid(l);
+  if (!w) return false;
+  if (l.locked) { toast('This drawing is locked'); return false; }
+  const S = new Set(q.s), Pp = new Set(q.p), tzS = q.s.filter(i => tzIs(l.strokes[i]));
+  // the pivot: the grid corner nearest the middle of the Tatreez strokes
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of tzS) { const p = l.strokes[i].pts; for (let k = 0; k + 1 < p.length; k += 2) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]); } }
+  if (!(x0 <= x1)) return false;
+  const P = [Math.round((x0 + x1) / 2 / w), Math.round((y0 + y1) / 2 / w)], px = P[0] * w, py = P[1] * w, [a, b, c, d] = T.A;
+  const at = (x, y) => [px + a * (x - px) + b * (y - py), py + c * (x - px) + d * (y - py)], m = { at, k: () => 1, flat: true };
+  checkpoint();
+  l.strokes = l.strokes.map((st, i) => (!S.has(i) ? st : tzIs(st) ? tzTurnStroke(st, T, P, w) : stStroke(st, m)));
+  l.paths = l.paths.map((pt, i) => (Pp.has(i) ? stPath(pt, m) : pt));
+  if (q.whole && l.userMask && typeof lmMap === 'function') lmMap(l, at, 1);
+  delete l._tc;
+  designCache.delete(l);
+  if (!(typeof ST !== 'undefined' && ST) && typeof strokeSelNow === 'function' && !q.whole && (q.s.length || q.p.length)) strokeSelect(l, q.s, q.p);
+  glyphChanged(); scheduleSave(); layersSoon(); draw();
+  if (typeof ST !== 'undefined' && ST && typeof syncTfBar === 'function') syncTfBar();
+  return true;
+}
+// Change stitch size: every Tatreez stroke's size w2, its points scaled about the origin (each in the same cell), one undo step
+function tzResize(l, w2) {
+  const w = tzGrid(l);
+  w2 = tzR6(+w2);
+  if (!w || !(w2 > 0) || w2 === w || !l || l.locked) return false;
+  checkpoint();
+  l.strokes = l.strokes.map(st => {
+    if (!tzIs(st)) return st;
+    const pts = st.pts.map(v => { const x = v / w, i = Math.floor(x); return tzR6((i + 0.5 + clamp(x - i - 0.5, -0.49, 0.49)) * w2); });
+    return { ...st, w: w2, pts };
+  });
+  delete l._tc;
+  designCache.delete(l);
+  glyphChanged(); scheduleSave(); layersSoon(); draw();
+  return true;
+}
+function tzResizeAsk(l) {
+  const w = tzGrid(l);
+  if (!w) return;
+  const v = prompt('Stitch size (px): each cell this wide', String(tzR6(w * Z100)));
+  if (v == null) return;
+  const px = parseFloat(v);
+  if (!(px > 0)) return toast('Type a size in px');
+  tzResize(l, px / Z100);
+}
+// a drag let go: its offset in whole cells (before app-strokes.js, app-pointer.js and app-multisel.js read it)
+function tzDragRound() {
+  const d = typeof drag !== 'undefined' && drag;
+  if (!d || !designing() || !d.off) return;
+  if (d.k === 'strokes') {
+    const l = layerById(d.id), w = l && tzGrid(l);
+    if (!w || !d.base.s.some(tzIs)) return;
+    const dx = Math.round(d.off[0] / w) * w, dy = Math.round(d.off[1] / w) * w;
+    if (dx === d.off[0] && dy === d.off[1]) return;
+    d.off = [dx, dy];
+    d.s.forEach((i, k) => { const st = d.base.s[k]; l.strokes[i] = { ...st, pts: st.pts.map((v, j) => v + (j % 2 ? dy : dx)) }; });
+    d.p.forEach((i, k) => { l.paths[i] = mapPath(d.base.p[k], x => x + dx, y => y + dy); });
+    designCache.delete(l);
+  } else if (d.k === 'move') {
+    const w = tzOn(G()) && tzGrid(G());
+    if (w) d.off = [Math.round(d.off[0] / w) * w, Math.round(d.off[1] / w) * w];
+  } else if (d.k === 'multi' && Array.isArray(d.ink)) {
+    const tz = d.ink.map(k => k.l).filter(tzOn), g = tz.find(l => l.id === d.hit) || tz[0], w = g && tzGrid(g);
+    if (!w) return;
+    const dx = Math.round(d.off[0] / w) * w, dy = Math.round(d.off[1] / w) * w;
+    d.off = [dx, dy];
+    for (const k of d.box || []) { k.l.x = k.x + dx; k.l.y = k.y + dy; }
+  }
+}
+addEventListener('pointerup', tzDragRound, true);
+addEventListener('pointercancel', tzDragRound, true);
+// a press on Ctrl T's box round Tatreez strokes: refused, said why (before app-stroketf.js's own press)
+addEventListener('pointerdown', e => {
+  if (typeof ST === 'undefined' || !ST || e.target !== cv || e.button !== 0 || spaceDown || zoomKey || drag) return;
+  const n = stNow();
+  if (!n || !tzTfHas({ l: n.l, s: n.t.s })) return;
+  const p = gpos(e);
+  if (!stHit(n.t.q, p.sx, p.sy)) return;      // (a press elsewhere keeps the transform, as ever)
+  e.stopImmediatePropagation(); e.preventDefault();
+  toast(TZ_SAY);
+}, true);
+addEventListener('DOMContentLoaded', () => {
+  // any other shift of a Tatreez drawing: whole cells
+  const shift0 = shiftGlyph;
+  shiftGlyph = function (g, dc, dr, base) {
+    const w = designing() && tzOn(g) && tzGrid(g);
+    return w ? shift0.call(this, g, tzStep(dc, w), tzStep(dr, w), base) : shift0.apply(this, arguments);
+  };
+  const nudge0 = sgNudge;
+  sgNudge = function (dx, dy) {
+    const q = strokeSelNow(), w = tzTfHas(q) && tzGrid(q.l);
+    return w ? nudge0.call(this, tzStep(dx, w), tzStep(dy, w)) : nudge0.apply(this, arguments);
+  };
+  // Ctrl T: its rows on Tatreez strokes are the quarter turns and flips; anything else that would change them is refused
+  const cmd0 = stCommand;
+  stCommand = function (f) {
+    if (!tzTfHas(tzTfTarget())) return cmd0.apply(this, arguments);
+    const k = tzTurnKind(f);
+    if (k) tzTurn(k); else toast(TZ_SAY);
+  };
+  const put0 = stPut;
+  stPut = function () {
+    const n = stNow();
+    if (n && tzTfHas({ l: n.l, s: n.t.s })) { toast(TZ_SAY); return false; }
+    return put0.apply(this, arguments);
+  };
+  const rows0 = strokeMenuItems;
+  strokeMenuItems = function () {
+    const rows = rows0.apply(this, arguments), r = rows[0];
+    if (!r || !r.more || r.kbd !== 'Ctrl T' || !tzTfHas(tzTfTarget())) return rows;
+    const x = cmdAt[0], y = cmdAt[1], only = () => stRows().filter(it => it === 'sep' || it.label !== 'Free transform').filter((it, i, a) => !(it === 'sep' && (i === 0 || a[i - 1] === 'sep')));
+    return [{ ...r, run: () => setTimeout(() => openPop(only(), x, y, false, 'strokeTf'), 0) }, ...rows.slice(1)];
+  };
+  // the Free Transform of several layers: not with a Tatreez drawing among them
+  const mt0 = mtStart;
+  mtStart = function () {
+    if (selLayers().some(tzOn)) return toast(TZ_SAY);
+    return mt0.apply(this, arguments);
+  };
+});

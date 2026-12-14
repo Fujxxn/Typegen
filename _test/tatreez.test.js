@@ -180,6 +180,16 @@ test('compose: fill tiles whole copies inside the polygon at its step', () => {
   assert.deepStrictEqual([...keys].sort(), [...r.cells.keys()].sort());
 });
 
+test('compose: tz.at moves a fill\'s lattice by whole cells, the polygon and edits stay', () => {
+  const a = T.compose([fillOf(null, [3, 3, 0])], 1), st = fillOf(null, [3, 3, 0]);
+  st.tz.at = [1, 2];
+  const b = T.compose([st], 1);
+  assert.deepStrictEqual(plain(b.fills[0].origin), [1, 2]);
+  for (const c of b.fills[0].copies) { assert.strictEqual(((c.at[0] - 1) % 3 + 3) % 3, 0); assert.strictEqual(((c.at[1] - 2) % 3 + 3) % 3, 0); }
+  assert.notDeepStrictEqual([...a.cells.keys()].sort(), [...b.cells.keys()].sort());
+  for (const k of b.cells.keys()) { const [i, j] = k.split(',').map(Number); assert.ok(i >= 0 && i < 10 && j >= 0 && j < 10, k); }
+});
+
 test('compose: a place inside a fill snaps to its nearest copy and clears the copies within one cell', () => {
   const m = { w: 1, h: 1, cells: [[0, 0, 1, 'x']] };
   const fill = fillOf(null, [3, 3, 0]);

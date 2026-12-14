@@ -224,17 +224,20 @@ function TGTatreezFactory() {
         // a quarter turn turns the rhythm too: the steps swap and the half-drop runs along columns
         const [dx, dy, ox] = turned ? [m0.repeat[1], m0.repeat[0], m0.repeat[2]] : m0.repeat;
         polys[from] = P;
+        // the lattice's origin: the first point's cell, moved by tz.at (whole cells; a quarter turn or flip of the stroke
+        // sets it, so the copies land where the turned copies were: app-tatreez.js › countable transforms)
+        const org = Array.isArray(tz.at) && Number.isInteger(tz.at[0]) && Number.isInteger(tz.at[1]) ? [first[0] + tz.at[0], first[1] + tz.at[1]] : first;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
         const lo = cellOf(x0, y0, w), hi = cellOf(x1, y1, w);
-        const C = turned, f = { from, origin: first, step: [dx, dy, ox], cols: C, copies: [], centre: [m.w >> 1, m.h >> 1] };
-        const sp = C ? dx : dy, ss = C ? dy : dx, pl = C ? lo[0] - first[0] : lo[1] - first[1], ph = C ? hi[0] - first[0] : hi[1] - first[1];
-        const sl = C ? lo[1] - first[1] : lo[0] - first[0], sh = C ? hi[1] - first[1] : hi[0] - first[0], pm = C ? m.w : m.h, sm = C ? m.h : m.w;
+        const C = turned, f = { from, origin: org, step: [dx, dy, ox], cols: C, copies: [], centre: [m.w >> 1, m.h >> 1] };
+        const sp = C ? dx : dy, ss = C ? dy : dx, pl = C ? lo[0] - org[0] : lo[1] - org[1], ph = C ? hi[0] - org[0] : hi[1] - org[1];
+        const sl = C ? lo[1] - org[1] : lo[0] - org[0], sh = C ? hi[1] - org[1] : hi[0] - org[0], pm = C ? m.w : m.h, sm = C ? m.h : m.w;
         const claimed = new Set();                                   // copies of one fill never share a cell
         for (let pp = Math.floor((pl - pm) / sp); pp <= Math.ceil(ph / sp); pp++) {
           const off = ((pp % 2) + 2) % 2 ? ox : 0;
           for (let q2 = Math.floor((sl - off - sm) / ss); q2 <= Math.ceil((sh - off) / ss); q2++) {
-            const at = C ? [first[0] + pp * sp, first[1] + off + q2 * ss] : [first[0] + off + q2 * ss, first[1] + pp * sp], keys = [], cl = [];
+            const at = C ? [org[0] + pp * sp, org[1] + off + q2 * ss] : [org[0] + off + q2 * ss, org[1] + pp * sp], keys = [], cl = [];
             let bb = [Infinity, Infinity, -Infinity, -Infinity];
             for (const c of m.cells) {
               const i = at[0] + c[0], j = at[1] + c[1], k = key(i, j);

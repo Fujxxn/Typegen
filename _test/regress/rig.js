@@ -5812,6 +5812,124 @@
       need(texts().length === 1, 'undo left ' + texts().length + ' text strokes');
       zoomToBox([(fc[0] - 2) * W, (fc[1] - 2) * W, (fc[0] + bi1 + 6) * W, (fc[1] + 11) * W]); await wait(40);
       res.ok = true;
+    } else if (scene === 'tatreez-tf') {
+      // countable transforms (app-tatreez.js): a stroke drag, a layer drag and a drag of several layers move a Tatreez layer
+      // in whole cells (2.4 cells -> 2); Ctrl T on Tatreez strokes offers only quarter turns and flips, a drag on its box
+      // or a scale from the bar changes nothing and says so; each quarter turn / flip keeps every cell (the piece turned
+      // cell for cell: stitches, a turned + flipped even-sized motif with a half stitch, a fill and a motif snapped into it,
+      // a text with edits, an erase), one undo step; the Free Transform of several layers is refused; Change stitch size
+      // doubles the bounds and keeps the cells
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez-tf: ' + msg); };
+      need(typeof tzResize === 'function' && typeof tzTurn === 'function', 'the countable transforms are not loaded');
+      const W = 4, SAY = 'Stitches move in whole cells and turn in quarter turns';
+      const dia = TZ_MOTIFS.find(m => m.id === 'tz-diamond-filler'), cross = TZ_MOTIFS.find(m => m.id === 'tz-little-cross-filler');
+      const ell = { id: 'tz-test-ell', name: 'Ell', w: 4, h: 3, cells: [[0, 0, 0, 'x'], [0, 1, 0, 'x'], [0, 2, 0, 'x'], [1, 2, 0, '/'], [2, 2, 0, 'x'], [3, 1, 0, 'x']], repeat: [5, 4, 0], threads: [{ color: '#a3201d' }] };
+      const sq = [[1, 41], [61, 41], [61, 101], [1, 101], [1, 41]].flat();
+      const strokes = [
+        { id: 'a', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [2, 2, 30, 10], tz: { op: 'stitch', thread: 0 } },
+        { id: 'b', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [62, 22], tz: { op: 'place', m: ell, motif: ell.id, rot: 90, flip: true, free: true, thread: [0] } },
+        { id: 'c', w: W, s: 1, brush: 'tatreez', seed: 1, pts: sq, tz: { op: 'fill', m: dia, motif: dia.id, thread: [0] } },
+        { id: 'd', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [30, 70], tz: { op: 'place', m: cross, motif: cross.id, thread: [0] } },
+        { id: 'e', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [90, 10], tz: { op: 'text', cells: [[0, 0, 0, 'x'], [1, 0, 0, '/'], [2, 1, 0, 'x'], [0, 3, 0, '\\'], [5, 2, 0, 'x']], edits: [[3, 3, 0], [5, 2, null]], text: { s: 'x' } } },
+        { id: 'f', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [2, 2], tz: { op: 'erase' } }];
+      const proj = { app: 'typegen', version: 1, name: 'tatreez-tf', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] },
+        { id: 'Lp', kind: 'ink', name: 'Plain', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ id: 'p', w: 3, s: 1, brush: T.font.brushes[0].id, seed: 1, pts: [150, 150, 180, 160] }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt'), Lp = () => T.font.design.layers.find(l => l.id === 'Lp');
+      setTool('move'); selectLayer('Lt'); zoomToBox([-10, -10, 130, 120]); await wait(40);
+      const cellsOf = () => [...tzPiece(L()).cells].map(([k, v]) => { const [i, j] = k.split(',').map(Number); return [i, j, v.t, v.s]; });
+      const norm = cs => { const i0 = Math.min(...cs.map(c => c[0])), j0 = Math.min(...cs.map(c => c[1])); return JSON.stringify(cs.map(c => [c[0] - i0, c[1] - j0, c[2], c[3]].join()).sort()); };
+      const sw = s => (s === '/' ? '\\' : s === '\\' ? '/' : s);
+      const MAPS = { 'Rotate 180°': c => [-c[0], -c[1], c[2], c[3]], 'Rotate 90° clockwise': c => [-c[1], c[0], c[2], sw(c[3])], 'Rotate 90° anticlockwise': c => [c[1], -c[0], c[2], sw(c[3])],
+        'Flip horizontally': c => [-c[0], c[1], c[2], sw(c[3])], 'Flip vertically': c => [c[0], -c[1], c[2], sw(c[3])] };
+      const c0 = cellsOf(); need(c0.length > 40, 'the piece has ' + c0.length + ' cells');
+      need(c0.some(c => c[3] === '/') && c0.some(c => c[3] === '\\'), 'the piece has no half stitches of both slants');
+      const pe = (type, x, y, m) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m })); };
+      const said = () => ($('#toast').hidden ? '' : $('#toast').textContent);
+      // the rows of right-click › Transform, as buttons
+      const tfRows = async () => { closePop(); const it = strokeMenuItems()[0]; need(it && it.kbd === 'Ctrl T', 'no Transform row'); it.run(); await wait(30); return [...$('#pop').querySelectorAll('button')].filter(x => !x.hidden); };
+      const runRow = async label => { const r = (await tfRows()).find(x => x.textContent.trim().startsWith(label)); need(r, 'no row ' + label); r.click(); await wait(30); closePop(); };
+      const cellList = st => [...TGTatreez.compose([st], W).cells].map(([k, v]) => [...k.split(',').map(Number), v.t, v.s]);
+      // quarter turns and flips: only those rows; each keeps every cell, one undo step, undone exactly
+      { strokeSelClear(); const rows = (await tfRows()).map(x => x.textContent.trim()); closePop();
+        need(rows.length === 5 && Object.keys(MAPS).every(k => rows.some(r => r.startsWith(k))), 'Ctrl T rows on Tatreez strokes: ' + rows);
+        res.turns = {};
+        for (const label of Object.keys(MAPS)) {
+          const h0 = T.hist.length, before = norm(cellsOf());
+          await runRow(label);
+          const now = cellsOf();
+          need(T.hist.length === h0 + 1, label + ': ' + (T.hist.length - h0) + ' undo steps');
+          need(now.length === c0.length, label + ': ' + now.length + ' cells for ' + c0.length);
+          need(norm(now) === norm(c0.map(MAPS[label])), label + ': the piece is not the old one turned cell for cell');
+          need(L().strokes.every(st => st.pts.every(Number.isFinite)), label + ': a point is not a number');
+          res.turns[label] = now.length;
+          T.undo(); await wait(30);
+          need(norm(cellsOf()) === before, label + ': undo did not bring the piece back');
+        }
+        // four quarter turns: where it was, cell for cell (not only in shape)
+        const at0 = JSON.stringify(cellsOf().map(c => c.join()).sort());
+        for (let k = 0; k < 4; k++) await runRow('Rotate 90° clockwise');
+        need(JSON.stringify(cellsOf().map(c => c.join()).sort()) === at0, 'four quarter turns did not come back to the same cells');
+        for (let k = 0; k < 4; k++) T.undo();
+        // a selected stroke alone: its cells turn, the others stay
+        const others = () => JSON.stringify([...tzPiece(L()).cells].filter(([, v]) => v.from !== 1).map(([k]) => k).sort());
+        const o0 = others(), b0 = L().strokes[1];
+        strokeSelect(L(), [1], []);
+        need((await tfRows()).length === 5, 'the rows for one selected Tatreez stroke'); closePop();
+        await runRow('Rotate 90° clockwise');
+        const b1 = L().strokes[1];
+        need(b1.tz.rot === 180 && b1.tz.flip === true, 'the turned motif: rot ' + b1.tz.rot + ' flip ' + b1.tz.flip);
+        need(norm(cellList(b1)) === norm(cellList(b0).map(MAPS['Rotate 90° clockwise'])), 'the selected motif did not turn cell for cell');
+        need(others() === o0, 'turning one stroke moved others: ' + JSON.stringify(JSON.parse(others()).filter(k => !JSON.parse(o0).includes(k))) + ' gone ' + JSON.stringify(JSON.parse(o0).filter(k => !JSON.parse(others()).includes(k))) + ' b ' + JSON.stringify(cellList(b1).map(c => c[0] + ',' + c[1])));
+        T.undo(); strokeSelClear(); }
+      // Ctrl T: a drag on its box or a scale changes nothing and says why
+      { const sig = JSON.stringify(L().strokes), h0 = T.hist.length; $('#toast').hidden = true;
+        need(stStart() && ST, 'Ctrl T did not start on the Tatreez drawing');
+        const q = ST.q; pe('pointerdown', q[2][0], q[2][1]); pe('pointermove', q[2][0] + 20, q[2][1] + 20); pe('pointerup', q[2][0] + 20, q[2][1] + 20); await wait(30);
+        need(JSON.stringify(L().strokes) === sig && T.hist.length === h0, 'a corner drag changed the drawing');
+        need(said() === SAY, 'a corner drag said: ' + said());
+        $('#toast').hidden = true; stDo(stFlip(2, 2)); await wait(20);
+        need(JSON.stringify(L().strokes) === sig && T.hist.length === h0 && said() === SAY, 'a scale from the bar: ' + said());
+        stEnd(false); need(!ST, 'Ctrl T did not end'); }
+      // moves: a stroke dragged 2.4 cells lands 2 cells on; the layer; two layers
+      { const a0 = L().strokes[0].pts.slice();
+        // (pressed through strokeDown: the Move tool's own press, pickDown in app-pick.js, needs moveStack, which no file defines yet)
+        need(strokeDown(L(), { x: 18, y: 6 }, { button: 0 }) && drag && drag.k === 'strokes', 'strokeDown did not take the stroke');
+        pe('pointermove', 18 + 1.2 * W, 6 + 0.1 * W); pe('pointermove', 18 + 2.4 * W, 6 + 0.3 * W); pe('pointerup', 18 + 2.4 * W, 6 + 0.3 * W); await wait(40);
+        const a1 = L().strokes[0].pts;
+        need(a1.every((v, k) => Math.abs(v - (a0[k] + (k % 2 ? 0 : 2 * W))) < 1e-9), 'the stroke drag: ' + JSON.stringify(a0) + ' -> ' + JSON.stringify(a1));
+        strokeSelClear(); T.undo(); await wait(30); }
+      { const p0 = L().strokes.map(st => st.pts.slice()), g = L();
+        T.checkpoint(); drag = { k: 'move', c: 0, r: 0, base: { cells: [...g.cells], strokes: g.strokes, paths: g.paths }, off: [2.4 * W, -1.6 * W] };
+        pe('pointerup', 50, 50); await wait(40);
+        need(!drag && L().strokes.every((st, s) => st.pts.every((v, k) => Math.abs(v - (p0[s][k] + (k % 2 ? -2 * W : 2 * W))) < 1e-9)), 'the layer drag did not land 2 cells right, 2 up: ' + JSON.stringify(L().strokes[0].pts));
+        T.undo(); await wait(30); }
+      { const p0 = L().strokes.map(st => st.pts.slice()), q0 = Lp().strokes[0].pts.slice();
+        msSet(['Lt', 'Lp'], 'Lt'); const r = cv.getBoundingClientRect();
+        msMoveStart({ x: 16, y: 6 }, { clientX: r.left, clientY: r.top }, L());
+        drag.off = [2.4 * W, 0.3 * W];
+        pe('pointerup', 300, 300); await wait(40);
+        need(L().strokes.every((st, s) => st.pts.every((v, k) => Math.abs(v - (p0[s][k] + (k % 2 ? 0 : 2 * W))) < 1e-9)), 'two layers dragged: the Tatreez layer did not land 2 cells on: ' + JSON.stringify(L().strokes[0].pts));
+        need(Lp().strokes[0].pts.every((v, k) => Math.abs(v - (q0[k] + (k % 2 ? 0 : 2 * W))) < 1e-9), 'two layers dragged: the plain layer did not go with it');
+        // the Free Transform of several: refused
+        $('#toast').hidden = true; mtStart();
+        need(!MT && said() === SAY, 'the Free Transform of several started: ' + said());
+        T.undo(); await wait(30); msClear(); selectLayer('Lt'); }
+      // Change stitch size: the canvas menu row; twice the size: twice the bounds, the same cells
+      { designMenu({ clientX: 300, clientY: 300, preventDefault() {} });
+        need([...$('#pop').querySelectorAll('button')].some(b => /^Change stitch size/.test(b.textContent.trim())), 'no Change stitch size… row in the canvas menu');
+        closePop();
+        const b0 = tzBounds(L()).slice(), k0 = JSON.stringify([...tzPiece(L()).cells.keys()].sort()), h0 = T.hist.length;
+        tzResize(L(), 2 * W); await wait(30);
+        const b1 = tzBounds(L());
+        need(T.hist.length === h0 + 1, 'Change stitch size was ' + (T.hist.length - h0) + ' undo steps');
+        need(L().strokes.every(st => st.w === 2 * W), 'not every Tatreez stroke is ' + 2 * W);
+        need(b1.every((v, i) => Math.abs(v - 2 * b0[i]) < 1e-9), 'the bounds ' + JSON.stringify(b0) + ' -> ' + JSON.stringify(b1));
+        need(JSON.stringify([...tzPiece(L()).cells.keys()].sort()) === k0, 'the cells changed with the stitch size');
+        res.bounds = [b0, b1];
+        T.undo(); await wait(30); need(tzGrid(L()) === W, 'undo did not bring the stitch size back'); }
+      res.cells = c0.length; res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black
