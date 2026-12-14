@@ -210,7 +210,7 @@ test('compose: tz.free keeps a place where it was clicked', () => {
 });
 
 test('compose: text puts its cells at the first point, then edits', () => {
-  const r = T.compose([{ pts: pts([2, 3], [9, 9]), w: 1, tz: { op: 'text', cells: [[0, 0, 0, 'x'], [1, 0, 0, 'x'], [1, 1, 0, 'x']], edits: [[3, 3, 5], [2, 3, null]] } }], 1);
+  const r = T.compose([{ pts: pts([2, 3], [9, 9]), w: 1, tz: { op: 'text', cells: [[0, 0, 0, 'x'], [1, 0, 0, 'x'], [1, 1, 0, 'x']], edits: [[1, 0, 5], [0, 0, null]] } }], 1);      // (edits relative to the first point's cell, as the cells)
   assert.deepStrictEqual([...r.cells.keys()].sort(), ['3,3', '3,4']);
   assert.strictEqual(r.cells.get('3,3').t, 5);
 });
@@ -359,4 +359,18 @@ test('textCells: the end of a one-cell line, a diagonal step and a peak on a thi
   assert.strictEqual(count(['.#.', '.#.', '.#.', '###']), 6);          // a stem ending on top
   assert.strictEqual(count(['#..', '.#.', '..#']), 3);                 // a diagonal: no 4-neighbours, still a line
   assert.strictEqual(count(['.#.', '###', '#.#', '#.#']), 8);          // an A's peak on a top one cell thick
+});
+
+test('compose: edits move with their stroke (relative to its first point, text and fill alike)', () => {
+  const at = (x, y, op) => op === 'fill'
+    ? { pts: pts([x, y], [x + 6, y], [x + 6, y + 6], [x, y + 6], [x, y]), w: 1, tz: { op: 'fill', m: { w: 1, h: 1, cells: [[0, 0, 0, 'x']], repeat: [1, 1, 0] }, edits: [[2, 2, null], [9, 9, 3]] } }
+    : { pts: pts([x, y]), w: 1, tz: { op: 'text', cells: [[0, 0, 0, 'x'], [1, 0, 0, 'x'], [2, 0, 0, 'x']], edits: [[1, 0, null], [1, 1, 4]] } };
+  for (const op of ['text', 'fill']) {
+    const a = T.compose([at(2, 3, op)], 1).cells, b = T.compose([at(7, 1, op)], 1).cells;
+    const moved = [...a].map(([k, v]) => { const [i, j] = k.split(',').map(Number); return (i + 5) + ',' + (j - 2) + ':' + v.t; }).sort();
+    assert.deepStrictEqual([...b].map(([k, v]) => k + ':' + v.t).sort(), moved, op);
+  }
+  const r = T.compose([at(2, 3, 'text')], 1).cells;
+  assert.deepStrictEqual([...r.keys()].sort(), ['2,3', '3,4', '4,3']);
+  assert.strictEqual(r.get('3,4').t, 4);
 });

@@ -5776,6 +5776,24 @@
       await T.openProject(saved); await wait(150);
       need(sig() === sig0, 'the reopened piece differs');
       { const t2 = texts()[0]; need(t2 && t2.tz.text.s === 'TATREEZ' && t2.tz.edits.length === 2 && t2.tz.cells.length === ts.tz.cells.length, 'the reopened text stroke: ' + JSON.stringify(t2 && t2.tz.text)); }
+      // a motif placed over the text: an Alt stitch on its cell inside the box erases it (a stroke of its own, not an edit
+      // the motif would hide); edits move with the text stroke (relative to its first point's cell)
+      { const t2 = texts()[0], ti = L().strokes.indexOf(t2), f2 = TGTatreez.cellOf(t2.pts[0], t2.pts[1], W), e0 = t2.tz.edits.length, ns = L().strokes.length, hs = T.hist.length;
+        zoomToBox([(f2[0] - 2) * W, (f2[1] - 2) * W, (f2[0] + bi1 + 6) * W, (f2[1] + 11) * W]); await wait(40);
+        TZ.motif = TZ_MOTIFS.find(m => m.id === 'tz-eight-pointed-star'); need(TZ.motif, 'no star');
+        await click(f2[0] + 10, f2[1] + 4); TZ.motif = null;
+        const pi = L().strokes.length - 1; need(L().strokes[pi].tz.op === 'place', 'the star was not placed');
+        let mc = null; for (const [k, v] of tzPiece(L()).cells) { const [i, j] = k.split(',').map(Number); if (v.from === pi && i >= f2[0] && i <= f2[0] + bi1 && j >= f2[1] && j < f2[1] + 9) { mc = [i, j]; break; } }
+        need(mc, 'no star cell inside the text box');
+        await click(...mc, { altKey: true });
+        need(!has(...mc) && texts()[0].tz.edits.length === e0 && L().strokes.length === ns + 2, 'Alt on the star inside the box: cell ' + has(...mc) + ', edits ' + texts()[0].tz.edits.length + ', strokes ' + (L().strokes.length - ns));
+        T.undo(); T.undo(); await wait(60); need(L().strokes.length === ns && T.hist.length === hs, 'undo of star + erase');
+        const t3 = texts()[0], k = 3, p0 = t3.pts.slice();      // (undo gave new objects)
+        const look = sh => texts()[0].tz.edits.map(e => { const v = tzPiece(L()).cells.get((f2[0] + e[0] + sh) + ',' + (f2[1] + e[1])); return v ? v.from === ti : 'none'; }).join();
+        const want = look(0);
+        t3.pts = [p0[0] + k * W, p0[1]]; T.refresh();
+        need(look(k) === want, 'the edits did not move with the text: ' + look(k) + ' vs ' + want);
+        t3.pts = p0; T.refresh(); }
       // Outline and Fill with motif, at 31 rows
       const plainSt = await tzStitchText({ s: 'TO', family: FAM, rows: 31 });
       const outSt = await tzStitchText({ s: 'TO', family: FAM, rows: 31, outline: true });

@@ -695,7 +695,8 @@ function tzMenuRows(e) {
 // a label only). Outline: the edge cells (an empty 4-neighbour) in thread 1. Fill with motif: the cells inside (all of
 // them without Outline) come from the motif in hand, tiled on its repeat and clipped to the letters. Later stitch or erase
 // strokes wholly inside its box are edits on it (tzTextTake, from tzFinish after the builder: tz.edits [i, j, t | null]
-// in layer cells, one undo step: the press's).
+// relative to its first point's cell, as its cells, so they move with it; one undo step: the press's), unless a stroke
+// after it made one of those cells (it would hide the edit): then the stroke stays its own.
 const TZT = { s: '', family: 'Arial, Helvetica, sans-serif', style: '', rows: 9, outline: false, fill: false };
 const TZT_CELL = 8;
 const TZT_JOINED = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;      // Hebrew, Arabic, Syriac, Thaana, N'Ko…: no letter spacing
@@ -787,7 +788,11 @@ function tzTextTake(st, l) {
     let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
     for (const c of ts.tz.cells) { i0 = Math.min(i0, c[0]); j0 = Math.min(j0, c[1]); i1 = Math.max(i1, c[0]); j1 = Math.max(j1, c[1]); }
     if (!cells.every(([i, j]) => i >= fi + i0 && i <= fi + i1 && j >= fj + j0 && j <= fj + j1)) continue;
-    const t = st.tz.op === 'erase' ? null : tzIdx(st.tz.thread) ? st.tz.thread : 0, fresh = new Set(cells.map(c => c[0] + ',' + c[1]));
+    // a cell made by a stroke after the text (a motif placed over it) would hide the edit: then the stroke stays its own
+    // (the piece without this stroke: an erase would have cleared the very cell it is asked about)
+    const piece = TGTatreez.compose(l.strokes.map(x => (x === st || !tzIs(x) ? { pts: [] } : x.tz ? x : { pts: x.pts, w: x.w, tz: TZ_PLAIN })), w).cells;
+    if (cells.some(([i, j]) => { const v = piece.get(i + ',' + j); return v && v.from !== n; })) return false;
+    const t = st.tz.op === 'erase' ? null : tzIdx(st.tz.thread) ? st.tz.thread : 0, fresh = new Set(cells.map(([i, j]) => (i - fi) + ',' + (j - fj)));
     ts.tz.edits = (ts.tz.edits || []).filter(e => !fresh.has(e[0] + ',' + e[1])).concat([...fresh].map(k => { const [i, j] = k.split(',').map(Number); return [i, j, t]; }));
     const at = l.strokes.indexOf(st); if (at >= 0) l.strokes.splice(at, 1);
     return true;

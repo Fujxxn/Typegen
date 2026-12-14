@@ -143,7 +143,7 @@ st.tz = { op: 'stitch' | 'place' | 'chain' | 'fill' | 'text' | 'erase',
           motif?: id, rot?: 0|90|180|270, flip?: bool,
           thread?: t | map,              // stitch: one thread; place / chain / fill: the motif's threads mapped to the piece's
           text?: { s, family, style, rows },   // 'text': the string, its font, its height in cells
-          edits?: [[i, j, t|null]] }     // cells set or cleared by hand on top of what the op made ('text', 'fill')
+          edits?: [[i, j, t|null]] }     // cells set or cleared by hand on top of what the op made ('text', 'fill'), relative to the first point's cell
 ```
 The stroke's points stay as drawn (so the engine still sees a path); `op` is chosen by the gesture (below).
 

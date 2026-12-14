@@ -257,7 +257,8 @@ function TGTatreezFactory() {
       if ((tz.op === 'text' || tz.op === 'fill') && Array.isArray(tz.edits)) {
         for (const e of tz.edits) {
           if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isInteger(e[1])) continue;
-          if (e[2] === null || e[2] === undefined) cells.delete(key(e[0], e[1])); else put(e[0], e[1], thr(e[2]), 'x');
+          const i = first[0] + e[0], j = first[1] + e[1];      // (relative to the first point's cell, as a text's cells: they move with the stroke)
+          if (e[2] === null || e[2] === undefined) cells.delete(key(i, j)); else put(i, j, thr(e[2]), 'x');
         }
       }
     });
