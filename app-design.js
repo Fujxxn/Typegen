@@ -96,7 +96,7 @@ function inkBounds(l) {
     }
     e.bb = x0 <= x1 ? [x0, y0, x1, y1] : null;
   }
-  if (tzOn(l)) { const t = tzBounds(l); if (t) return e.bb ? [Math.min(e.bb[0], t[0]), Math.min(e.bb[1], t[1]), Math.max(e.bb[2], t[2]), Math.max(e.bb[3], t[3])] : t; }      // (a Tatreez piece: its cells, app-tatreez.js)
+  if (tzOn(l)) { const t = tzShownBounds(l); if (t) return e.bb ? [Math.min(e.bb[0], t[0]), Math.min(e.bb[1], t[1]), Math.max(e.bb[2], t[2]), Math.max(e.bb[3], t[3])] : t; }      // (a Tatreez piece: its cells, and the Stitched look's cloth round them, app-tatreez.js)
   if (wildLookOn(l)) { const w = wildLookBounds(l); if (w) return e.bb ? [Math.min(e.bb[0], w[0]), Math.min(e.bb[1], w[1]), Math.max(e.bb[2], w[2]), Math.max(e.bb[3], w[3])] : w; }      // (the Wildstyle look reaches past the strokes: spikes, rim, block)
   return e.bb;
 }
@@ -824,7 +824,8 @@ function layerBox(l) {
   if (isBox(l)) return growOn(l) ? growBox(l, quadBounds(l)) : quadBounds(l);      // (grown parts reach past the layer: app-growth.js)
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }
-  const b = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  let b = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  if (tzOn(l)) { const t = tzShownBounds(l); if (t) b = b ? [Math.min(b[0], t[0]), Math.min(b[1], t[1]), Math.max(b[2], t[2]), Math.max(b[3], t[3])] : t; }      // (the Stitched look's cloth is hit too: app-tatreez.js)
   return growOn(l) ? growBox(l, b) : b;
 }
 // Every target says what it is (xs.why / ys.why, the same places: 'Word · left edge'), and pts are points that snap both

@@ -175,6 +175,14 @@ const tzBounds = l => tzPiece(l).bounds;
 const TZ_LOOK0 = { look: 'chart', cloth: 'linen', clothColor: '#efe6d2', strands: 2, sheen: 0.5, light: 135, margin: 2 };
 const TZ_LOOKS = [['chart', 'Chart'], ['stitched', 'Stitched']], TZ_CLOTHS = [['linen', 'Linen'], ['aida', 'Aida']];
 const tzLookOf = l => ({ ...TZ_LOOK0, ...((l && l.tzLook) || {}) });
+// [x0, y0, x1, y1] of what the layer paints of its piece, or null: its cells; in the Stitched look grown by the cloth's
+// margin (in cells; with none, by the 15 % a stitch may swell past its cell). inkBounds and layerBox (app-design.js) read it.
+function tzShownBounds(l) {
+  const b = tzBounds(l), lk = tzLookOf(l);
+  if (!b || lk.look !== 'stitched') return b;
+  const m = (lk.margin || 0.15) * tzPiece(l).w;
+  return [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
+}
 function tzLookClean(v) {
   if (!v || typeof v !== 'object') return undefined;
   const o = {}, int = (x, lo, hi) => (Number.isFinite(+x) && x !== null && x !== '' ? Math.min(hi, Math.max(lo, Math.round(+x))) : undefined);
@@ -253,7 +261,11 @@ function tzChartPaint(c, l) {
       c.lineWidth = 1.6 / k; c.strokeStyle = 'rgba(0, 0, 0, 0.42)'; c.stroke(bold);
     }
   }
-  const rest = (l.strokes || []).filter(st => !tzIs(st));      // other brushes' strokes: plain ink, on top
+  tzRestPaint(c, l);
+}
+// other brushes' strokes on a Tatreez layer: plain ink in the layer's colour, on top (both looks)
+function tzRestPaint(c, l) {
+  const rest = (l.strokes || []).filter(st => !tzIs(st));
   if (rest.length || (l.paths || []).length || (l.cells && l.cells.size)) {
     const p = new Path2D(toD(buildContours({ ...l, strokes: rest })));
     c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero');

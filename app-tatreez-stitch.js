@@ -1,11 +1,165 @@
 /* app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth.
    tzLookOf / tzLookClean / tzLookSet and the menu and Properties rows are in app-tatreez.js; tzPaint hands over here.
-   tzStitchPaint for now paints what the Chart look paints; the thread pictures (tzThreadPic) and the cloth tile (tzClothTile) are below. Check: node _test/regress/ui.js tatreez-stitched
+   tzStitchPaint stamps the thread pictures (tzThreadPic) on the cloth tile (tzClothTile), both below. Check: node _test/regress/ui.js tatreez-stitched
    Look at the thread pictures: node _test/rigs/tatreez-stitch-sheet.js (passes/tatreez/stitched/) */
 
-// Painted into c in the layer's units, like tzChartPaint; look = tzLookOf(l)
+/* ---------------- the stitched paint ---------------- */
+// Painted into c in the layer's units, like tzChartPaint; look = tzLookOf(l). The cloth fills the piece's bounds grown
+// by look.margin cells (tzShownBounds, app-tatreez.js), a pattern of tzClothTile anchored at the grid origin (0, 0) so
+// its holes sit on the cell corners; on it every stitch's shadow, then every stitch (ledger R4: right for every light
+// angle), each a tzThreadPic stamped with drawImage at the cell's device size (pictures and tiles built at the step
+// above it, tzPxStep). Only what lies in the canvas is painted (the cells, one row and column more round it for the
+// 15 % a stitch reaches past its cell). Per cell, seeded by its i, j and the layer: one of TZ_VARIANTS pictures and a
+// shift under 3 % of a cell (TZ_JIT), so a fill never repeats and a redraw is the same to the pixel. Below TZ_FLAT_PX
+// device px a cell: flat squares in the threads' colours on the flat cloth colour (no moire). Then other brushes'
+// strokes, plain, on top (tzRestPaint). Exports, thumbnails and picking paint the same, synchronously.
+const TZ_FLAT_PX = 4, TZ_JIT = 0.025;
+// a piece's cells as typed arrays in rows (j, then i), kept on the piece (tzPiece keeps it until the strokes change)
+function tzCellList(P) {
+  if (P.tzList) return P.tzList;
+  const a = [];
+  for (const [key, v] of P.cells) { const ci = key.indexOf(','); a.push([+key.slice(0, ci), +key.slice(ci + 1), v.t | 0, v.s === '/' ? 1 : v.s === '\\' ? 2 : 0]); }
+  a.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+  const n = a.length, I = new Int32Array(n), J = new Int32Array(n), T = new Int32Array(n), K = new Uint8Array(n);
+  for (let q = 0; q < n; q++) { I[q] = a[q][0]; J[q] = a[q][1]; T[q] = a[q][2]; K[q] = a[q][3]; }
+  return (P.tzList = { n, I, J, T, K });
+}
+// what of the layer's plane lies in c's canvas: [x0, y0, x1, y1] in layer units
+function tzSeen(c, t) {
+  const W = c.canvas.width, H = c.canvas.height, inv = t.inverse();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [px, py] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+    const q = inv.transformPoint({ x: px, y: py });
+    if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y;
+  }
+  return [x0, y0, x1, y1];
+}
+const TZ_KINDS = ['x', '/', '\\'];
 function tzStitchPaint(c, l, look) {
-  return tzChartPaint(c, l);
+  const P = tzPiece(l), w = P.w, B = w && P.cells.size && tzShownBounds(l);
+  if (B) {
+    const t = c.getTransform(), k = Math.hypot(t.a, t.b) || 1, cs = w * k, V = tzSeen(c, t);
+    const X0 = Math.max(B[0], Math.floor(V[0] / w) * w), Y0 = Math.max(B[1], Math.floor(V[1] / w) * w);
+    const X1 = Math.min(B[2], Math.ceil(V[2] / w) * w), Y1 = Math.min(B[3], Math.ceil(V[3] / w) * w);
+    if (X0 < X1 && Y0 < Y1) {
+      const screen = typeof cv !== 'undefined' && c.canvas === cv && t.a > 0 && t.d > 0 && Math.abs(t.b) < 1e-9 && Math.abs(t.c) < 1e-9;
+      if (screen && cs >= TZ_FLAT_PX) tzChunkPaint(c, l, look, P, B, [X0, Y0, X1, Y1], cs, t);
+      else { c.save(); tzStitchRect(c, l, look, P, X0, Y0, X1, Y1, cs); c.restore(); }
+    }
+  }
+  tzRestPaint(c, l);
+}
+// the cloth and the stitches over the part X0..X1 x Y0..Y1 (layer units, inside the shown bounds) of the piece P into c
+// (its transform: the layer's units), cs device px a cell; stitches of the cells round it reach in as far as they swell
+function tzStitchRect(c, l, look, P, X0, Y0, X1, Y1, cs) {
+  const w = P.w, th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0, colOf = q => (th[q] || th[0]).color;
+  const L = tzCellList(P), i0 = Math.floor(X0 / w) - 1, i1 = Math.ceil(X1 / w), j0 = Math.floor(Y0 / w) - 1, j1 = Math.ceil(Y1 / w);
+  // the rows in view (the list is in rows): a binary search for the first
+  let q0 = 0, hi = L.n;
+  while (q0 < hi) { const m = (q0 + hi) >> 1; if (L.J[m] < j0) q0 = m + 1; else hi = m; }
+  c.beginPath(); c.rect(X0, Y0, X1 - X0, Y1 - Y0); c.clip();
+  if (cs < TZ_FLAT_PX) {
+    c.fillStyle = look.clothColor; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    const full = new Map(), half = new Map(), path = (m, col) => { let p = m.get(col); if (!p) m.set(col, p = new Path2D()); return p; };
+    for (let q = q0; q < L.n && L.J[q] <= j1; q++) {
+      const i = L.I[q]; if (i < i0 || i > i1) continue;
+      path(L.K[q] ? half : full, colOf(L.T[q])).rect(i * w, L.J[q] * w, w, w);
+    }
+    for (const [col, p] of full) { c.fillStyle = col; c.fill(p); }
+    c.globalAlpha = 0.55;
+    for (const [col, p] of half) { c.fillStyle = col; c.fill(p); }
+    return;
+  }
+  const tile = tzClothTile(look.cloth, look.clothColor, cs), pat = c.createPattern(tile, 'repeat'), ts = w / tile.tzPx;
+  pat.setTransform(new DOMMatrix([ts, 0, 0, ts, 0, 0]));
+  c.fillStyle = pat; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+  // the pictures this paint needs, found once each: [layer][thread, kind, variant]
+  const opts = [{ strands: look.strands, sheen: look.sheen, light: look.light, layer: 'shadow' }, { strands: look.strands, sheen: look.sheen, light: look.light, layer: 'thread' }];
+  const memo = [new Map(), new Map()], seed = tzHash(String(l.id || '')) | 0;
+  const pic = (ly, tq, kd, v) => { const key = (tq * 3 + kd) * TZ_VARIANTS + v; let p = memo[ly].get(key); if (!p) memo[ly].set(key, p = tzThreadPic(colOf(tq), cs, TZ_KINDS[kd], opts[ly], v)); return p; };
+  c.imageSmoothingEnabled = true;
+  for (let ly = 0; ly < 2; ly++) for (let q = q0; q < L.n && L.J[q] <= j1; q++) {
+    const i = L.I[q], j = L.J[q]; if (i < i0 || i > i1) continue;
+    const v = (tzLat(i, j, seed) * TZ_VARIANTS) | 0, jx = (tzLat(i, j, seed + 1) - 0.5) * 2 * TZ_JIT * w, jy = (tzLat(i, j, seed + 2) - 0.5) * 2 * TZ_JIT * w;
+    const p = pic(ly, L.T[q], L.K[q], v), s = w / p.tzPx;
+    c.drawImage(p, i * w + jx - p.tzOff * s, j * w + jy - p.tzOff * s, p.width * s, p.height * s);
+  }
+}
+
+/* ----- on the editor canvas: chunks ----- */
+// Stamping every cell each paint is ~2 drawImage a cell (6,000 cells in view at 12 px a cell: ~90 ms). On the editor
+// canvas (upright, not turned) the piece is painted from chunks instead: blocks of whole cells (~512 px square at the
+// picture step) painted once by tzStitchRect at the step's own size and kept (TZ_CHUNKS, at most TZ_CHUNK_AREA pixels),
+// each drawn on whole device pixels so neighbours meet without a seam. A chunk is named by the layer, the look, the
+// threads, the step, its rectangle and a hash of the cells in and round it, so a stroke changes only the chunks it
+// touches and a zoom within a step or a pan builds nothing. A paint builds chunks for TZ_PAINT_MS at most, and only once
+// a chunk of that look, threads and step was built (TZ_READY: the cloth tile and pictures are there, so a chunk costs a
+// few ms); the rest show as flat squares (as below 4 px a cell) and are built after it, a little at a time (tzLater:
+// the cloth tile first, then the chunks), with a redraw after each turn.
+// Exports, thumbnails and picking stamp directly (tzStitchRect): complete at once.
+const TZ_CHUNK_AREA = 16e6, TZ_CHUNKS = new Map(), TZ_PAINT_MS = 20, TZ_LATER = { jobs: [], on: false }, TZ_READY = new Set();
+function tzChunkPaint(c, l, look, P, B, V, cs, t) {
+  const w = P.w, step = tzPxStep(cs), n = Math.max(2, Math.floor(512 / step)), cw0 = n * w, t0 = performance.now();
+  const th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0;
+  const head = (l.id || '') + '|' + JSON.stringify(look) + '|' + th.map(x => x.color).join() + '|' + step + '|';
+  const L = tzCellList(P), sigs = P.tzSig || (P.tzSig = new Map()), ready = [], flat = [], warm = TZ_READY.has(head);
+  const later = warm ? [] : [() => tzClothTile(look.cloth, look.clothColor, step)];
+  const build = (key, R) => { const ch = tzCacheKeep(TZ_CHUNKS, key, tzChunkBuild(l, look, P, R, step), TZ_CHUNK_AREA); if (TZ_READY.size > 200) TZ_READY.clear(); TZ_READY.add(head); return ch; };
+  for (let b = Math.floor(V[1] / cw0); b * cw0 < V[3]; b++) for (let a = Math.floor(V[0] / cw0); a * cw0 < V[2]; a++) {
+    const R = [Math.max(a * cw0, B[0]), Math.max(b * cw0, B[1]), Math.min((a + 1) * cw0, B[2]), Math.min((b + 1) * cw0, B[3])];
+    if (R[0] >= R[2] || R[1] >= R[3]) continue;
+    const sk = n + ':' + a + ',' + b;
+    let sig = sigs.get(sk);
+    if (sig === undefined) sigs.set(sk, sig = tzChunkSig(L, a * n - 1, (a + 1) * n, b * n - 1, (b + 1) * n));
+    const key = head + R.join() + '|' + sig;
+    let ch = TZ_CHUNKS.get(key);
+    if (ch) { TZ_CHUNKS.delete(key); TZ_CHUNKS.set(key, ch); }
+    else if (warm && performance.now() - t0 < TZ_PAINT_MS) ch = build(key, R);
+    if (ch) ready.push([ch, R]);
+    else { flat.push(R); later.push(() => { if (!TZ_CHUNKS.has(key)) build(key, R); }); }
+  }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true;
+  for (const [ch, R] of ready) {
+    const x0 = Math.round(t.a * R[0] + t.e), y0 = Math.round(t.d * R[1] + t.f), x1 = Math.round(t.a * R[2] + t.e), y1 = Math.round(t.d * R[3] + t.f);
+    if (x1 > x0 && y1 > y0) c.drawImage(ch, 0, 0, ch.tzW, ch.tzH, x0, y0, x1 - x0, y1 - y0);
+  }
+  c.restore();
+  for (const R of flat) { c.save(); tzStitchRect(c, l, look, P, R[0], R[1], R[2], R[3], 0); c.restore(); }
+  tzLater(flat.length ? later : []);
+}
+// a hash of the cells with i in [ia, ib] and j in [ja, jb] (cell list L, in rows)
+function tzChunkSig(L, ia, ib, ja, jb) {
+  let q = 0, hi = L.n, h = 2166136261;
+  while (q < hi) { const m = (q + hi) >> 1; if (L.J[m] < ja) q = m + 1; else hi = m; }
+  for (; q < L.n && L.J[q] <= jb; q++) {
+    const i = L.I[q]; if (i < ia || i > ib) continue;
+    h = Math.imul(h ^ (Math.imul(i, 73856093) ^ Math.imul(L.J[q], 19349663) ^ Math.imul(L.T[q] + 1, 83492791) ^ L.K[q]), 16777619);
+  }
+  return h >>> 0;
+}
+// one chunk: the rectangle R (layer units) at step px a cell
+function tzChunkBuild(l, look, P, R, step) {
+  const k = step / P.w, W = Math.max(1, Math.ceil((R[2] - R[0]) * k - 1e-6)), H = Math.max(1, Math.ceil((R[3] - R[1]) * k - 1e-6));
+  const ch = typeof document !== 'undefined' ? Object.assign(document.createElement('canvas'), { width: W, height: H }) : new OffscreenCanvas(W, H);
+  const g = ch.getContext('2d');
+  g.setTransform(k, 0, 0, k, -R[0] * k, -R[1] * k);
+  tzStitchRect(g, l, look, P, R[0], R[1], R[2], R[3], step);
+  ch.tzW = Math.min(W, (R[2] - R[0]) * k); ch.tzH = Math.min(H, (R[3] - R[1]) * k);     // (what R covers of it: a cloth edge may end inside a pixel)
+  return ch;
+}
+// chunks left by a paint, built after it in turns of ~30 ms, the canvas painted again after each turn (that paint
+// replaces the list with what it still lacks)
+function tzLater(jobs) {
+  TZ_LATER.jobs = jobs;
+  if (!jobs.length || TZ_LATER.on) return;
+  TZ_LATER.on = true;
+  const turn = () => {
+    const t0 = performance.now(); let made = 0;
+    while (TZ_LATER.jobs.length && performance.now() - t0 < 30) { TZ_LATER.jobs.shift()(); made++; }
+    if (made && typeof draw === 'function') draw();
+    if (TZ_LATER.jobs.length) setTimeout(turn, 0); else TZ_LATER.on = false;
+  };
+  setTimeout(turn, 0);
 }
 
 /* ---------------- thread pictures ---------------- */
@@ -14,12 +168,12 @@ function tzStitchPaint(c, l, look) {
 // degrees the light comes from (0 = right, 90 = up), layer: 'thread' (default) | 'shadow' }.
 // - layer 'thread': the floss alone. layer 'shadow': what the stitch casts on the cloth alone (black, alpha only; same
 //   geometry, cached apart): stamp every shadow of a piece first, then every thread, so no cell's shadow darkens floss.
-// - The cell is capped at 128 px (TZ_THREAD_PX): above it the caller scales the stamp. The picture says its geometry:
+// - px is snapped up to a step of TZ_PX_STEPS (16 … 128, TZ_THREAD_PX the cap): the caller scales the stamp. The picture says its geometry:
 //   pic.tzPx (the cell's px inside it) and pic.tzOff (where the cell starts in it, may be a half pixel); draw it at scale
 //   cellPx / pic.tzPx with its cell's corner at (cellX - pic.tzOff * scale, cellY - pic.tzOff * scale). The canvas is
 //   ceil(tzPx * 1.5) square.
 // - color: '#rrggbb' or '#rgb' (case free); anything else is not accepted and draws grey.
-// - Cached by color|px|kind|strands|sheen|light|variant|layer, at most TZ_THREAD_MAX (oldest dropped). The canvas is shared
+// - Cached by color|px|kind|strands|sheen|light|variant|layer, at most TZ_THREAD_AREA pixels (oldest dropped). The canvas is shared
 //   by every caller: never draw into it. Deterministic: every random number is seeded from the arguments.
 //
 // How a stitch is modelled (per pixel, ImageData): the top leg '\' (or a half stitch's one leg) is the stitch: one
@@ -37,7 +191,20 @@ function tzStitchPaint(c, l, look) {
 // blow out. The top leg throws a soft shadow on the bottom leg. Nothing ever lies past 15 % of a cell outside the cell
 // (ledger R1), the fuzz and stray fibres included.
 const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.06;   // TZ_HOLE: where a leg goes out of sight, in leg lengths from the hole
-const TZ_THREAD_MAX = 600, TZ_THREAD_PICS = new Map();
+// The caches are bounded by the pixels they hold (oldest dropped first): TZ_THREAD_AREA for the thread pictures
+// (~64 MB), TZ_CLOTH_AREA for the cloth tiles, TZ_CLOTH_GEO_AREA for the cloth's colour-free passes.
+const TZ_THREAD_AREA = 16e6, TZ_THREAD_PICS = new Map();
+// a cell's px snapped up to a step (16, 24 … 128), so a zoom builds a picture only at a new step: drawImage scales the rest
+const TZ_PX_STEPS = [16, 24, 32, 48, 64, 96, 128];
+const tzPxStep = px => { for (const s of TZ_PX_STEPS) if (px <= s) return s; return TZ_THREAD_PX; };
+// put v in an LRU Map under key, then drop the oldest until the canvases (or { area }) hold at most `max` pixels
+function tzCacheKeep(map, key, v, max) {
+  map.set(key, v);
+  const area = x => (x.area != null ? x.area : x.width * x.height);
+  let tot = 0; for (const x of map.values()) tot += area(x);
+  while (tot > max && map.size > 1) { const k = map.keys().next().value; tot -= area(map.get(k)); map.delete(k); }
+  return v;
+}
 // leg width (in cells) for 1, 2, 3 strands, at the leg's middle (ledger R2: matched to references/tatreez/)
 const TZ_LEG_W = [0, 0.66, 0.72, 0.78];
 const tzHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -67,7 +234,7 @@ function tzCanvas(n) {
 
 function tzThreadPic(color, px, kind, opts, variant) {
   const col = tzColorKey(color) || '#808080';
-  px = Math.min(TZ_THREAD_PX, Math.max(4, Math.round(+px || 0)));
+  px = tzPxStep(Math.max(1, +px || 0));
   kind = kind === '/' || kind === '\\' ? kind : 'x';
   const o = opts || {}, strands = Math.min(3, Math.max(1, Math.round(o.strands || 2))), sheen = Math.min(1, Math.max(0, o.sheen == null ? 0.5 : +o.sheen || 0));
   const light = Number.isFinite(+o.light) ? ((Math.round(+o.light) % 360) + 360) % 360 : 135, vr = ((variant | 0) % TZ_VARIANTS + TZ_VARIANTS) % TZ_VARIANTS;
@@ -78,9 +245,7 @@ function tzThreadPic(color, px, kind, opts, variant) {
   const geo = tzStitchLegs(col, px, kind, strands, vr);
   const pic = layer === 'shadow' ? tzShadowDraw(geo, px, light) : tzThreadDraw(geo, col, px, sheen, light);
   pic.tzPx = px; pic.tzOff = geo.off;
-  TZ_THREAD_PICS.set(key, pic);
-  while (TZ_THREAD_PICS.size > TZ_THREAD_MAX) TZ_THREAD_PICS.delete(TZ_THREAD_PICS.keys().next().value);
-  return pic;
+  return tzCacheKeep(TZ_THREAD_PICS, key, pic, TZ_THREAD_AREA);
 }
 
 // the legs of one stitch, seeded by its arguments (the thread and its shadow share them)
@@ -145,7 +310,7 @@ const tzClipAt = (geo, x, y, cs) => tzSmooth(geo.lo, geo.lo + cs, x) * tzSmooth(
 // each leg goes into its holes
 function tzShadowDraw(geo, px, light) {
   const { S, legs } = geo, cv = tzCanvas(S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
-  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.075 * px, 2);
+  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.075 * px, 2), cs = Math.max(1, 0.05 * px);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const X = x + 0.5, Y = y + 0.5;
     let a = 0;
@@ -154,6 +319,7 @@ function tzShadowDraw(geo, px, light) {
       const e0 = (X - g.ax) ** 2 + (Y - g.ay) ** 2, e1 = (X - g.bx) ** 2 + (Y - g.by) ** 2;
       a = Math.max(a, 0.75 * Math.exp(-Math.min(e0, e1) / r2));   // the hole, in shadow
     }
+    a *= tzClipAt(geo, X, Y, cs);       // (nothing past the 15 % box, as the thread)
     if (a > 0.002) d[(y * S + x) * 4 + 3] = Math.round(a * 255);
   }
   ctx.putImageData(img, 0, 0);
@@ -305,12 +471,12 @@ function tzThreadDraw(geo, col, px, sheen, light) {
 // neighbour diving under it. Linen: evenweave, two threads a cell each way, pulled a little towards their cell's middle so
 // the gaps at the cell sides are wider and the holes at the cell corners (where four threads part) are the biggest;
 // threads wander, swell into slubs and change tone thread by thread; fibres in a slight twist; a haze of loose fibres
-// over the gaps. Aida: one bundle a cell each way (square blocks), each bundle three strands side by side (the soft weave
+// over the gaps. Aida: one bundle a cell each way (square blocks), each bundle four strands side by side (the soft weave
 // on a block), even and crisp, small dark holes at the corners. Every thread's wander, width and tone are periodic over
 // the tile, and the normals wrap, so the tile has no seam. Lighting as the floss: light from 135 degrees at 45 up,
 // wrapped diffuse, a cool ambient, shadows deepening the colour by channel, a faint sheen along the threads (so black
 // cloth still shows its weave); the gaps show the cloth's own colour deep in shadow.
-const TZ_CLOTH_MAX = 40, TZ_CLOTH_TILES = new Map();
+const TZ_CLOTH_AREA = 6e6, TZ_CLOTH_TILES = new Map(), TZ_CLOTH_GEO_AREA = 2.2e6, TZ_CLOTH_GEO = new Map();
 const TZ_CLOTH = {
   // hw: half width of a thread (in thread pitches); pull: threads drawn to their cell's middle; wob / wobP: wander and its
   // period (threads); slub: how much a slub swells; lanes: strands side by side in a thread; E: how far a thread rises and
@@ -333,16 +499,20 @@ function tzVnP(x, y, seed, P, Q) {
 function tzClothTile(cloth, color, px) {
   cloth = cloth === 'aida' ? 'aida' : 'linen';
   const col = tzColorKey(color) || '#efe6d2';
-  px = Math.min(TZ_THREAD_PX, Math.max(4, Math.round(+px || 0)));
+  px = tzPxStep(Math.max(1, +px || 0));
   const key = cloth + '|' + col + '|' + px, hit = TZ_CLOTH_TILES.get(key);
   if (hit) { TZ_CLOTH_TILES.delete(key); TZ_CLOTH_TILES.set(key, hit); return hit; }
-  const tile = tzClothDraw(TZ_CLOTH[cloth], col, px, tzHash(cloth));
+  // the colour-free passes (height, albedo, thread, occlusion, gap, crease) are kept per cloth|px: a new colour only lights them
+  const gk = cloth + '|' + px;
+  let geo = TZ_CLOTH_GEO.get(gk);
+  if (geo) { TZ_CLOTH_GEO.delete(gk); TZ_CLOTH_GEO.set(gk, geo); }
+  else geo = tzCacheKeep(TZ_CLOTH_GEO, gk, tzClothGeo(TZ_CLOTH[cloth], px, tzHash(cloth)), TZ_CLOTH_GEO_AREA);
+  const tile = tzClothLight(geo, col);
   tile.tzPx = px; tile.tzCells = TZ_CLOTH[cloth].cells;
-  TZ_CLOTH_TILES.set(key, tile);
-  while (TZ_CLOTH_TILES.size > TZ_CLOTH_MAX) TZ_CLOTH_TILES.delete(TZ_CLOTH_TILES.keys().next().value);
-  return tile;
+  return tzCacheKeep(TZ_CLOTH_TILES, key, tile, TZ_CLOTH_AREA);
 }
-function tzClothDraw(P, col, px, seed) {
+// the cloth's colour-free passes: { area, ... } (area: pixels, for the cache)
+function tzClothGeo(P, px, seed) {
   const T = P.cells * P.per, S = P.cells * px, t = px / P.per, N = S * S;   // threads across the tile, pixels, px a thread
   const fine = tzSmooth(5, 28, t);                                          // fibre detail fades on small threads
   const rnd = tzRng(seed);
@@ -411,7 +581,11 @@ function tzClothDraw(P, col, px, seed) {
     }
     CR[i] = o / 8;
   }
-  // pass 2: light it
+  return { area: N, P, px, seed, T, S, t, N, fine, H, AL, DR, AO, GAP, TH, CR, HU, gapH };
+}
+// pass 2: the cloth lit in a colour
+function tzClothLight(geo, col) {
+  const { P, seed, T, S, t, fine, H, AL, DR, AO, GAP, TH, CR, HU, gapH } = geo;
   const cv = tzCanvas(S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
   const base = tzLinRgb(col), mb = Math.max(1e-4, base[0], base[1], base[2]), ex = base.map(v => 1 + 0.8 * (1 - v / mb)), cool = [0.95, 0.98, 1.06];
   const la = 135 * Math.PI / 180, Lx = Math.cos(la) * 0.72, Ly = -Math.sin(la) * 0.72, Lz = 0.69;

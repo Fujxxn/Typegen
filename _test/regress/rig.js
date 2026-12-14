@@ -6213,12 +6213,104 @@
       duplicateLayer('Lt'); T.refresh();
       const dup = T.font.design.layers.find(l => l.id !== 'Lt' && tzOn(l));
       need(dup && dup.tzLook && dup.tzLook.look === 'stitched' && dup.tzLook !== L().tzLook, 'duplicate lost it');
-      // the stub paints what Chart paints
-      const draw1 = look => { const cv = document.createElement('canvas'); cv.width = cv.height = 60; const c = cv.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); const l = JSON.parse(JSON.stringify(L())); if (look) l.tzLook = { look }; else delete l.tzLook; tzPaint(c, tzOn(l) ? l : L()); return cv.toDataURL(); };
-      need(draw1('stitched') === draw1(), 'the stub does not paint the Chart look');
       // Chart puts it back
       selectLayer('Lt'); await row('Chart');
       need(!L().tzLook || L().tzLook.look !== 'stitched', 'Chart did not put it back');
+      // ---- the stitched paint (tzStitchPaint): a small piece Ls (single stitches in a checker, a half stitch, another
+      // brush's stroke beside it) and a 200 x 200 fill Lb in two threads; runs on a real clock (ui.js LIVE)
+      { const w = 4, ck = [[0, 0], [2, 0], [4, 0], [1, 1], [3, 1], [0, 2], [2, 2], [4, 2], [1, 3], [3, 3]];
+        const one = ([i, j], n) => ({ id: 's' + n, w, s: 1, brush: 'tatreez', seed: 1, pts: [(i + 0.5) * w, (j + 0.5) * w], tz: { op: 'stitch', thread: 0 } });
+        const solid = { id: 'tz-test-solid', name: 'Solid', w: 2, h: 2, cells: [[0, 0, 0, 'x'], [1, 0, 1, 'x'], [0, 1, 1, 'x'], [1, 1, 0, 'x']], repeat: [2, 2, 0], threads: [{ color: '#a3201d' }, { color: '#283a78' }] };
+        const N = 200, sqb = [[0, 0], [N * w, 0], [N * w, N * w], [0, N * w], [0, 0]].flat();
+        const proj2 = { app: 'typegen', version: 1, name: 'tatreez-stitched-paint', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Ls', bg: '#ffffff', layers: [
+          { id: 'Ls', kind: 'ink', name: 'Small', visible: true, locked: false, opacity: 1, cells: [], strokes: [...ck.map(one), { id: 'h', w, s: 1, brush: 'tatreez', seed: 1, pts: [5.5 * w, 3.5 * w], tz: { op: 'place', m: { id: 'tz-test-half', name: 'Half', w: 1, h: 1, cells: [[0, 0, 0, '/']], repeat: [1, 1, 0], threads: [{ color: '#a3201d' }] }, thread: [0] } },
+            { id: 'p', w: 2, s: 1, brush: T.font.brushes[0].id, seed: 1, pts: [44, 8, 60, 8] }], paths: [] },
+          { id: 'Lb', kind: 'ink', name: 'Big', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ id: 'f', w, s: 1, brush: 'tatreez', seed: 1, pts: sqb, tz: { op: 'fill', m: solid, motif: solid.id, thread: [0, 1] } }], paths: [] }] } };
+        await T.openProject(JSON.stringify(proj2)); await wait(200);
+        const Ls = () => T.font.design.layers.find(l => l.id === 'Ls'), Lb = () => T.font.design.layers.find(l => l.id === 'Lb');
+        const paintTo = (l, W2, H2, k, ox, oy) => { const c2 = document.createElement('canvas'); c2.width = W2; c2.height = H2; const c = c2.getContext('2d', { willReadFrequently: true }); c.setTransform(k, 0, 0, k, ox, oy); tzPaint(c, l); return c2; };
+        const pxOf = c2 => c2.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c2.width, c2.height).data;
+        const same = (a, b) => { const p = pxOf(a), q = pxOf(b); if (p.length !== q.length) return false; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; };
+        const clearAll = () => { TZ_THREAD_PICS.clear(); TZ_CLOTH_TILES.clear(); TZ_CLOTH_GEO.clear(); TZ_CHUNKS.clear(); TZ_READY.clear(); TZ_LATER.jobs = []; };
+        const small = () => paintTo(Ls(), 300, 200, 8, 32, 32);      // 32 px a cell, margin 2 cells round the piece
+        const chart0 = small();
+        // Stitched: other pixels than Chart; a redraw is the same to the pixel, and so is one from empty caches (seeded)
+        T.checkpoint(); tzLookSet(Ls(), { look: 'stitched' }); T.refresh();
+        const st1 = small();
+        need(!same(st1, chart0), 'Stitched paints what Chart paints');
+        need(same(small(), st1), 'a redraw of the stitched piece is not the same');
+        clearAll(); need(same(small(), st1), 'a redraw from empty caches is not the same (not seeded)');
+        // every stitch in its own cell: the pixels that change with the thread's colour lie in their cell (and the 15 %
+        // round it), never in the middle of an empty cell
+        { const recol = col => { const l = { ...Ls(), tzThreads: [{ color: col }] }; return paintTo(l, 300, 200, 8, 32, 32); };
+          const a = pxOf(recol('#a3201d')), b = pxOf(recol('#2a6fd0')), cs = 32, at = (x, y) => { const i = (y * 300 + x) * 4; return Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24; };
+          const cells = new Set(ck.map(q => q.join())); cells.add('5,3');
+          for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) {
+            let inOwn = 0, mid = 0;
+            for (let y = 0; y < cs; y++) for (let x = 0; x < cs; x++) {
+              const X = 32 + i * cs + x, Y = 32 + j * cs + y;
+              if (!at(X, Y)) continue;
+              inOwn++; if (x >= 0.3 * cs && x < 0.7 * cs && y >= 0.3 * cs && y < 0.7 * cs) mid++;
+            }
+            if (cells.has(i + ',' + j)) need(inOwn > 0.25 * cs * cs, 'cell ' + i + ',' + j + ' has only ' + inOwn + ' thread pixels');
+            else need(mid === 0, 'thread pixels in the middle of the empty cell ' + i + ',' + j + ': ' + mid);
+          }
+          // and nothing of the stitches more than 15 % (+ 3 % jitter, 1 px) past the piece
+          let out = 0; const e = Math.ceil(0.18 * cs) + 1;
+          for (let y = 0; y < 200; y++) for (let x = 0; x < 300; x++) if (at(x, y) && (x < 32 - e || y < 32 - e || x >= 32 + 6 * cs + e || y >= 32 + 4 * cs + e)) out++;
+          need(out === 0, out + ' thread pixels past 15 % round the piece'); }
+        // other brushes' strokes on top, in the layer's colour, in both looks
+        { const big = paintTo(Ls(), 600, 200, 8, 32, 0), q = pxOf(big), k2 = (Math.round(8 * 8) * 600 + Math.round(32 + 52 * 8)) * 4;
+          need(q[k2] === 0x11 && q[k2 + 1] === 0x11 && q[k2 + 2] === 0x11 && q[k2 + 3] === 255, 'the plain stroke is not drawn on top: ' + [q[k2], q[k2 + 1], q[k2 + 2], q[k2 + 3]]); }
+        // bounds: grown by the margin (in cells) in Stitched, as the cells in Chart; the Move tool's box too
+        { const b0 = tzBounds(Ls()), m = tzLookOf(Ls()).margin * w, ib = inkBounds(Ls()), lb = layerBox(Ls());
+          need(ib[0] === b0[0] - m && ib[1] === b0[1] - m && ib[3] === b0[3] + m && ib[2] >= b0[2] + m, 'inkBounds ' + JSON.stringify(ib) + ' for cells ' + JSON.stringify(b0) + ' margin ' + m);
+          need(lb[0] <= b0[0] - m && lb[1] <= b0[1] - m && lb[3] >= b0[3] + m, 'layerBox ' + JSON.stringify(lb));
+          T.checkpoint(); tzLookSet(Ls(), { margin: 5 }); T.refresh();
+          need(inkBounds(Ls())[0] === b0[0] - 5 * w, 'margin 5: ' + JSON.stringify(inkBounds(Ls())));
+          T.undo(); await wait(20);
+          res.bounds = { cells: b0, shown: ib }; }
+        // export: a PNG at 4x builds its pictures at the export's cell size and has stitched pixels
+        { Lb().visible = false; T.refresh();
+          const before = new Set(TZ_THREAD_PICS.keys()), png = designPNG(4), cs4 = w * png.ppu, step = tzPxStep(cs4);
+          const made = [...TZ_THREAD_PICS.keys()].filter(q => !before.has(q));
+          need(made.some(q => q.split('|')[1] === String(step)), 'no picture at the export cell size ' + cs4 + ' (step ' + step + '): ' + made.slice(0, 3));
+          need(step >= Math.min(cs4, TZ_THREAD_PX), 'the export pictures are smaller than its cells');
+          tzLookSet(Ls(), { look: 'chart' }); const pc = designPNG(4); tzLookSet(Ls(), { look: 'stitched' });
+          need(png.width / png.ppu > pc.width / pc.ppu && png.height / png.ppu > pc.height / pc.ppu, 'the export does not take in the cloth round the piece: ' + [pc.width / pc.ppu, pc.height / pc.ppu, png.width / png.ppu, png.height / png.ppu]);
+          const colours = c2 => { const d = pxOf(c2), u = new Set(); for (let i = 0; i < d.length; i += 4 * 7) u.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); return u.size; };
+          const nc = colours(png), np = colours(pc);
+          need(nc > 2000 && np < 300, 'the PNG export has no stitched pixels: ' + nc + ' colours (Chart ' + np + ')');
+          res.export = { cellPx: +cs4.toFixed(1), step, size: [png.width, png.height] };
+          Lb().visible = true; T.refresh(); }
+        // speed: the 200 x 200 fill in the editor canvas's size at 12 px a cell (centred), cold (empty caches) and best of 3
+        // warm; then 64 px a cell; then 3 px a cell (flat squares)
+        { tzLookSet(Lb(), { look: 'stitched' }); const P = tzPiece(Lb()); res.big = P.cells.size;
+          need(P.cells.size >= 190 * 190, 'the fill has ' + P.cells.size + ' cells');
+          // painted into the editor canvas itself (where the chunks are used), centred; the first paint from empty caches
+          // (it builds for TZ_PAINT_MS, flat squares for the rest), then the chunks it left built (the whole cold cost),
+          // then the best of 3 warm paints; two warm paints are the same to the pixel
+          const CW = cv.width, CH = cv.height, mid = N * w / 2, g = cv.getContext('2d');
+          const paintCv = cellPx => { const k = cellPx / w; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH); g.setTransform(k, 0, 0, k, CW / 2 - mid * k, CH / 2 - mid * k); tzPaint(g, Lb()); g.restore(); };
+          const time = cellPx => { const t0 = performance.now(); paintCv(cellPx); g.getImageData(0, 0, 1, 1); return performance.now() - t0; };
+          const run = cellPx => {
+            clearAll(); const first = time(cellPx), left = TZ_LATER.jobs.length, t1 = performance.now(), jobs = TZ_LATER.jobs; TZ_LATER.jobs = [];
+            for (const f of jobs) f();
+            const rest = performance.now() - t1, warm = Math.min(time(cellPx), time(cellPx), time(cellPx));
+            const a = g.getImageData(0, 0, CW, CH).data.slice(); paintCv(cellPx); const b = g.getImageData(0, 0, CW, CH).data;
+            let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+            need(d === 0, 'two warm paints at ' + cellPx + ' px a cell differ in ' + d + ' bytes');
+            return { first: Math.round(first), left, cold: Math.round(first + rest), warm: +warm.toFixed(1), chunks: TZ_CHUNKS.size };
+          };
+          res.canvas = [CW, CH]; res.ms12 = run(12); res.ms64 = run(64); res.ms32 = run(32); res.ms96 = run(96);
+          clearAll(); res.ms3 = run(3); need(TZ_THREAD_PICS.size === 0 && TZ_CHUNKS.size === 0, 'pictures built below 4 px a cell');
+          T.refresh();
+          need(res.ms12.warm < 40, '200 x 200 at 12 px a cell: ' + res.ms12.warm + ' ms (best of 3) ' + JSON.stringify(res));
+          need(res.ms64.warm < 40, 'at 64 px a cell: ' + res.ms64.warm + ' ms (best of 3)'); }
+        // back to Chart: the pixels of the Chart look before
+        tzLookSet(Ls(), { look: 'chart' }); T.refresh();
+        need(same(small(), chart0), 'back on Chart the piece is not the Chart look of before');
+      }
       res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
@@ -10981,7 +11073,7 @@
   }
 
   addEventListener('load', () => {
-    if (new URLSearchParams(location.search).has('ui')) { const q = new URLSearchParams(location.search); uiMode(q.get('ui'), (q.get('unlock') || '').split(',').filter(Boolean)).catch(e => out('ERROR ' + (e && e.message || e))); return; }
+    if (new URLSearchParams(location.search).has('ui')) { const q = new URLSearchParams(location.search); uiMode(q.get('ui'), (q.get('unlock') || '').split(',').filter(Boolean)).catch(e => out('ERROR ' + (e && e.message || e) + (new URLSearchParams(location.search).has('stack') && e && e.stack ? ' ' + e.stack.split('\n').slice(1, 6).join(' | ') : ''))); return; }
     if (new URLSearchParams(location.search).has('perf')) { try { out(JSON.stringify(perfMode())); } catch (e) { out('ERROR ' + (e && e.message || e)); } return; }
     if (new URLSearchParams(location.search).has('aslocked')) { const q = new URLSearchParams(location.search).get('only'); asLockedMode(q ? q.split(',') : undefined).catch(e => out('ERROR ' + (e && e.message || e))); return; }
     if (new URLSearchParams(location.search).has('fork')) { forkMode(new URLSearchParams(location.search).get('fork')).catch(e => out('ERROR ' + (e && e.message || e))); return; }
