@@ -232,11 +232,13 @@ if (typeof draw === 'function') {
 // fibres (two Kajiya-Kay lobes on the fibre tangent) in the floss's own hue; a soft shoulder so white and gold never
 // blow out. The top leg throws a soft shadow on the bottom leg. Nothing ever lies past 15 % of a cell outside the cell
 // (ledger R1), the fuzz and stray fibres included.
-const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.07;   // TZ_HOLE: where a leg goes out of sight, in leg lengths from the hole
+const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.075;   // TZ_HOLE: where a leg goes out of sight, in leg lengths from the hole
 // TZ_LENS: how pointed a leg's tips are (the power of its taper), TZ_TAPER: how long the taper (leg lengths); TZ_UNDER_W: the bottom leg's width against the
 // top one's (in a fill: the arms swell to meet the neighbours'); TZ_LONE_W, TZ_LONE_UNDER: the same for a cross with at most
 // one cross beside it (opts.lone: no neighbours to press against, so it stays a slim X); TZ_TIP_JIT: how far a tip may sit off its corner (cells)
-const TZ_LONE_W = 0.84, TZ_LONE_UNDER = 0.86, TZ_FIBRE = 0.065, TZ_LENS = 0.6, TZ_TAPER = 0.3, TZ_UNDER_W = 1.2, TZ_TIP_JIT = 0.025;
+const TZ_LONE_W = 0.8, TZ_LONE_UNDER = 0.94, TZ_FIBRE = 0.065, TZ_LENS = 0.5, TZ_TAPER = 0.2, TZ_UNDER_W = 1.28, TZ_TIP_JIT = 0.012;
+// a lone cross's legs: blunter (full width further out), then pointed into the hole; TZ_LEG_TURN: each leg turned this far (radians) about the cell's middle
+const TZ_LONE_TAPER = 0.4, TZ_LONE_LENS = 0.65, TZ_LEG_TURN = 0.052;
 // The caches are bounded by the pixels they hold (oldest dropped first): TZ_THREAD_AREA for the thread pictures
 // (~64 MB), TZ_CLOTH_AREA for the cloth tiles, TZ_CLOTH_GEO_AREA for the cloth's colour-free passes.
 const TZ_THREAD_AREA = 16e6, TZ_THREAD_PICS = new Map();
@@ -252,7 +254,7 @@ function tzCacheKeep(map, key, v, max) {
   return v;
 }
 // leg width (in cells) for 1, 2, 3 strands, at the leg's middle (ledger R2: matched to references/tatreez/)
-const TZ_LEG_W = [0, 0.66, 0.72, 0.78];
+const TZ_LEG_W = [0, 0.56, 0.62, 0.68];
 const tzHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 function tzRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // value noise in [0, 1], smooth, seeded
@@ -302,7 +304,11 @@ function tzStitchLegs(col, px, kind, strands, vr, lone) {
   const lo = off, hi = off + px;                  // the tips on the cell's corners, in its holes
   // each tip a little off its corner (a hand pulls each leg its own way: the angle and length of a leg vary)
   const j = () => (rnd() - 0.5) * 2 * TZ_TIP_JIT * px;
-  const leg = (x0, y0, x1, y1, top) => tzLeg(x0 + j(), y0 + j(), x1 + j(), y1 + j(), px, strands, rnd, top, lone);
+  const leg = (x0, y0, x1, y1, top) => {
+    const r = (rnd() - 0.5) * 2 * TZ_LEG_TURN, cr = Math.cos(r), sr = Math.sin(r), tw = (x, y) => [c + (x - c) * cr - (y - c) * sr, c + (x - c) * sr + (y - c) * cr];
+    const [p0, q0] = tw(x0, y0), [p1, q1] = tw(x1, y1);
+    return tzLeg(p0 + j(), q0 + j(), p1 + j(), q1 + j(), px, strands, rnd, top, lone, kind === 'x');
+  };
   const legs = [];
   if (kind === 'x') { legs.push(leg(lo, hi, hi, lo, false)); legs.push(leg(lo, lo, hi, hi, true)); }
   else if (kind === '/') legs.push(leg(lo, hi, hi, lo, true));
@@ -312,13 +318,13 @@ function tzStitchLegs(col, px, kind, strands, vr, lone) {
   return { S, off, legs, lo: off - 0.15 * px, hi: off + 1.15 * px, rnd };
 }
 // one leg's geometry, from hole a to hole b (canvas pixels), its own seeded tension, swell and twist
-function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone) {
+function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone, cross) {
   const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
-  const W = TZ_LEG_W[strands] * px * (0.92 + 0.14 * rnd()) * (lone ? (top ? TZ_LONE_W : TZ_LONE_W * TZ_LONE_UNDER) : top ? 1 : TZ_UNDER_W);
+  const W = TZ_LEG_W[strands] * px * (0.92 + 0.14 * rnd()) * (lone ? (top ? TZ_LONE_W : TZ_LONE_W * TZ_LONE_UNDER) : top || !cross ? 1 : TZ_UNDER_W);
   // the strands side by side, each with its own twist: long grains slanted a little off the leg
   const lanes = [];
   for (let k = 0; k < strands; k++) lanes.push({
-    sa: -(4 + 8 * rnd()) * Math.PI / 180,           // the twist: fibres and the creases between plies slant this far off the leg
+    sa: -(14 + 10 * rnd()) * Math.PI / 180,           // the twist: fibres and the creases between plies slant this far off the leg
     seed: (rnd() * 1e9) | 0, h: 0.9 + 0.2 * rnd(), off: (rnd() - 0.5) * 0.12,
     per: 0.42 + 0.12 * rnd(), ph: rnd(),             // the plies' period across the slant (in strand widths) and phase
   });
@@ -326,7 +332,8 @@ function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone) {
     ax, ay, bx, by, L, ux, uy, nx: -uy, ny: ux, W, top, lanes, n: strands,
     sag: (rnd() - 0.5) * 0.05 * px,                // tension: the middle pulled a little to one side
     hole: TZ_HOLE * (0.8 + 0.4 * rnd()),            // how far short of its holes the tips go out of sight
-    seed: (rnd() * 1e9) | 0, tone: (0.9 + 0.18 * rnd()) * (top ? 1.08 : 0.5),
+    seed: (rnd() * 1e9) | 0, tone: (0.9 + 0.18 * rnd()) * (top ? 1.04 : lone ? 0.8 : 0.7),
+    taper: lone || !cross ? TZ_LONE_TAPER : TZ_TAPER, lens: lone || !cross ? TZ_LONE_LENS : TZ_LENS, lone,
   };
 }
 // where (x, y) falls on a leg: { u, t, end, s, hw, v } (s: -1..1 across, hw: half width there)
@@ -337,8 +344,8 @@ function tzLegAt(g, x, y, px) {
   // neighbouring crosses meet along the cell sides), its ends tapering over TZ_TAPER of its length to a point g.hole short
   // of the holes' middles (so the holes stay open: the dark diamonds of a fill); the bottom leg of a cross is narrower and
   // lies under the top one, so it shows as the two arms at the other corners
-  const e = Math.max(0, end - g.hole) / TZ_TAPER;
-  let hw = 0.5 * g.W * (e < 1 ? Math.pow(e * (2 - e), TZ_LENS) : 1) * (1 + 0.05 * Math.sin(Math.PI * tc)) * (1 + 0.08 * (tzVn(u / (0.3 * px), 3.7, g.seed) - 0.5));
+  const e = Math.max(0, end - g.hole) / g.taper;
+  let hw = 0.5 * g.W * (e < 1 ? Math.pow(e * (2 - e), g.lens) : 1) * (1 + 0.05 * Math.sin(Math.PI * tc)) * (1 + 0.08 * (tzVn(u / (0.3 * px), 3.7, g.seed) - 0.5));
   hw = Math.max(1e-3, hw);
   const v = dx * g.nx + dy * g.ny - g.sag * Math.sin(Math.PI * tc);
   return { u, t, end, s: v / hw, hw, v };
@@ -357,14 +364,14 @@ const tzClipAt = (geo, x, y, cs) => tzSmooth(geo.lo, geo.lo + cs, x) * tzSmooth(
 // each leg goes into its holes
 function tzShadowDraw(geo, px, light) {
   const { S, legs } = geo, cv = tzCanvas(S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
-  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.1 * px, 2), cs = Math.max(1, 0.1 * px);
+  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.12 * px, 2), cs = Math.max(1, 0.1 * px);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const X = x + 0.5, Y = y + 0.5;
     let a = 0;
     for (const g of legs) {
-      a = Math.max(a, 0.4 * tzLegCov(g, X - sx, Y - sy, px, soft));
+      a = Math.max(a, 0.3 * tzLegCov(g, X - sx, Y - sy, px, soft));
       const e0 = (Math.abs(X - g.ax) + Math.abs(Y - g.ay)) ** 2, e1 = (Math.abs(X - g.bx) + Math.abs(Y - g.by)) ** 2;
-      a = Math.max(a, 0.5 * Math.exp(-Math.min(e0, e1) / r2));    // the hole, in shadow: a diamond (the threads part along the weave)
+      a = Math.max(a, 0.4 * Math.exp(-Math.min(e0, e1) / r2));    // the hole, in shadow: a diamond (the threads part along the weave)
     }
     a *= tzClipAt(geo, X, Y, cs);       // (nothing past the 15 % box, as the thread)
     if (a > 0.002) d[(y * S + x) * 4 + 3] = Math.round(a * 255);
@@ -419,11 +426,11 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       const fa = Math.min(1, 1.5 * Math.sin(Math.PI * gf)) * (0.55 + 0.45 * tzSmooth(0.25, 0.55, br)) * (0.8 + 0.2 * ft) * (0.6 + 0.8 * fine * (fn - 0.5) + 0.4 * (1 - fine));
       const fs = tzSmooth(0.2, 0.8, fa);
       const dive = tzSmooth(g.hole, 0.3, q.end);                          // into the hole, gently
-      let h = under ? q.hw * 0.5 * h0 : q.hw * (0.85 * h0 + 0.04 * laneH * ln.h);
+      let h = under ? q.hw * 0.35 * h0 : q.hw * ((g.lone ? 0.7 : 0.5) * Math.pow(h0, 0.6) + 0.12 * laneH * ln.h);
       h += q.hw * (plyK * 0.1 * (ply - 0.6) + fine * (0.035 * (fs - 0.5) + 0.05 * (fb - 0.5))) * h0;
       h *= 0.5 + 0.5 * dive;
       const m = q.t - 0.5;
-      if (g.pile && g.top) h += 0.1 * px * Math.exp(-m * m / 0.1);   // the top leg lies over the bottom one
+      if (g.pile && g.top) h += 0.05 * px * Math.exp(-m * m / 0.1);   // the top leg lies over the bottom one
       // coverage: a soft silhouette, ragged at two scales
       const fz = fuzz * (0.6 * (tzVn(q.u / (0.06 * px), q.v > 0 ? 5 : 9, g.seed + 17) - 0.5) + 0.5 * (tzVn(q.u / (0.016 * px + 0.4), q.v > 0 ? 25 : 29, g.seed + 21) - 0.5));
       const dEdge = (Math.abs(q.v) - q.hw * (1 + 0.26 * fz)) / edgeSoft;
@@ -446,7 +453,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       let ao = (0.88 + 0.12 * Math.pow(laneH, 0.5)) * (1 - 0.45 * plyK * (1 - tzSmooth(0, 0.45, ply)));
       ao *= (0.74 + 0.26 * Math.pow(h0, 0.5)) * (0.6 + 0.4 * dive);
       if (under) ao *= 0.85;
-      else if (g.pile) ao *= 1 - 0.45 * tzSmooth(0.62, 1, as);          // the top leg's flanks fold down over the bottom leg: a crease
+      else if (g.pile) ao *= 1 - 0.55 * tzSmooth(0.5, 1, as);          // the top leg's flanks fold down over the bottom leg: a crease
       FX[i] = g.ux * ca + g.nx * sa; FY[i] = g.uy * ca + g.ny * sa;
       H[i] = h; C[i] = Math.max(cov, haze); A[i] = al; O[i] = ao;
       G[i] = (0.5 + 1.0 * fine * fs) * (0.4 + 0.8 * Math.pow(h0, 1.5)) * (0.35 + 0.65 * ply);   // on the crowns, broken along the fibres
@@ -539,8 +546,10 @@ const TZ_CLOTH = {
   // period (threads); slub: how much a slub swells; lanes: strands side by side in a thread; E: how far a thread rises and
   // dives (pitches); sq: how square the rise is (aida: flat over the crossing, steep between); twist: fibre slant;
   // lw: how far strands wander across a bundle; dip: how much darker a thread is where it goes under; sheen; haze: loose fibres over the gaps; fuzz: ragged edges; crev: the crease where a thread goes under another; tone: thread-to-thread tone; hue: thread-to-thread colour; fib: fibre contrast
-  linen: { cells: 8, per: 2, hw: 0.34, warp: 0.9, pull: 0.035, wob: 0.12, wobP: 5, slub: 0.5, slubP: 0.45, lw: 0, lanes: 1, laneH: 0.12, E: 0.18, sq: 1, twist: 1.1, sheen: 0.015, haze: 0.6, fuzz: 0.3, tone: 0.2, hue: 0.07, fib: 0.3, crev: 0.3, dip: 0.4 },
-  aida: { cells: 4, per: 1, hw: 0.45, warp: 1, pull: 0, wob: 0.01, wobP: 2, slub: 0.05, slubP: 0.9, lw: 0.12, lanes: 5, laneH: 0.1, E: 0.1, sq: 0.35, twist: 0.25, sheen: 0.04, haze: 0.06, fuzz: 0.05, tone: 0.04, hue: 0.015, fib: 0.14, crev: 0.25, dip: 0.06 }
+  linen: { cells: 8, per: 2, hw: 0.42, warp: 1.06, pull: 0.025, wob: 0.08, wobP: 5, slub: 0.35, slubP: 0.5, lw: 0.12, lanes: 2, laneH: 0.12, E: 0.12, sq: 1, twist: 0.9, sheen: 0.015, haze: 0.8, fuzz: 0.35, tone: 0.18, hue: 0.08, fib: 0.35, crev: 0.3, dip: 0.3, gapL: 0.22 },
+  // aida (tzAidaGeo): lanes: warp strands across a block; band: half the weft group's height between blocks (cells); groove:
+  // the groove between blocks side by side; hole: a corner hole's half diagonal; dips: weft passes under a block; E: the block's pillow
+  aida: { cells: 4, per: 1, lanes: 4, laneH: 0.035, E: 0.05, band: 0.1, groove: 0.05, hole: 0.1, dips: 4, lw: 0.25, sheen: 0.02, haze: 0.05, tone: 0.05, hue: 0.015, fib: 0.4, crev: 0.3, gapL: 0.02 }
 };
 // value noise in [0, 1], periodic in x with period P lattice cells (and in y with period Q when given)
 const tzLat = (i, j, s) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + s; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -563,7 +572,7 @@ function tzClothTile(cloth, color, px) {
   const gk = cloth + '|' + px;
   let geo = TZ_CLOTH_GEO.get(gk);
   if (geo) { TZ_CLOTH_GEO.delete(gk); TZ_CLOTH_GEO.set(gk, geo); }
-  else geo = tzCacheKeep(TZ_CLOTH_GEO, gk, tzClothGeo(TZ_CLOTH[cloth], px, tzHash(cloth)), TZ_CLOTH_GEO_AREA);
+  else geo = tzCacheKeep(TZ_CLOTH_GEO, gk, (cloth === 'aida' ? tzAidaGeo : tzClothGeo)(TZ_CLOTH[cloth], px, tzHash(cloth)), TZ_CLOTH_GEO_AREA);
   const tile = tzClothLight(geo, col);
   tile.tzPx = px; tile.tzCells = TZ_CLOTH[cloth].cells;
   return tzCacheKeep(TZ_CLOTH_TILES, key, tile, TZ_CLOTH_AREA);
@@ -625,8 +634,12 @@ function tzClothGeo(P, px, seed) {
     AL[i] = TN[bdr][bk][ai] * (1 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.5 * (fb - 0.5)));
     AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (1 - P.dip + P.dip * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
   }
-  // the crease: what stands above a pixel close by (the thread it goes under) shades it
-  const CR = new Float32Array(N), r1 = Math.max(1, Math.round(0.1 * t)), r2 = Math.max(1, Math.round(0.22 * t)), gapH = -ER * t, inv = 1 / (0.3 * t);
+  const gapH = -ER * t;
+  return { area: N, P, px, seed, T, S, t, N, fine, H, AL, DR, AO, GAP, TH, CR: tzClothCrease(H, S, t, gapH), HU, gapH };
+}
+// the crease: what stands above a pixel close by (the thread it goes under) shades it (wraps round the tile)
+function tzClothCrease(H, S, t, gapH) {
+  const CR = new Float32Array(S * S), r1 = Math.max(1, Math.round(0.1 * t)), r2 = Math.max(1, Math.round(0.22 * t)), inv = 1 / (0.3 * t);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, h = H[i]; if (h < gapH) continue;
     let o = 0;
@@ -638,7 +651,52 @@ function tzClothGeo(P, px, seed) {
     }
     CR[i] = o / 8;
   }
-  return { area: N, P, px, seed, T, S, t, N, fine, H, AL, DR, AO, GAP, TH, CR, HU, gapH };
+  return CR;
+}
+// Aida: one block a cell, as the cloth is woven: a group of warp strands (along y) floats over each block, side by side,
+// rising and dipping a little where the weft under it passes (the fine weave on a block); between two blocks one above the
+// other the weft group shows, lower, its strands along x; between two blocks side by side a narrow groove; at every cell
+// corner a hole (a diamond, its size seeded per corner). Every block's tone and its strands' wander seeded per cell, so
+// no two blocks are alike and none alternates with its neighbour. Same passes as tzClothGeo, periodic over the tile.
+function tzAidaGeo(P, px, seed) {
+  const n = P.cells, T = n, S = n * px, t = px, N = S * S, fine = tzSmooth(5, 28, t / P.lanes * 2);
+  const H = new Float32Array(N), AL = new Float32Array(N), DR = new Uint8Array(N), AO = new Float32Array(N), GAP = new Float32Array(N), TH = new Int16Array(N);
+  const rnd = tzRng(seed), HU = [[], []];
+  for (let dir = 0; dir < 2; dir++) for (let k = 0; k < T; k++) HU[dir].push([1 + P.hue * (rnd() - 0.5) * 2, 1, 1 - P.hue * (rnd() - 0.3) * 2]);
+  const ER = P.E, gapH = -ER * t, ln = P.lanes, band = P.band, groove = P.groove;
+  const kf = n * ln * 6, ka = n * 3;                 // fibre noise: across / along a strand, periods over the tile
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, u = (x + 0.5) / px, v = (y + 0.5) / px, ci = Math.floor(u), cj = Math.floor(v), fx = u - ci, fy = v - cj;
+    // the nearest corner and its hole
+    const cx = fx < 0.5 ? 0 : 1, cy = fy < 0.5 ? 0 : 1, dc = Math.abs(fx - cx) + Math.abs(fy - cy);
+    const hr = P.hole * (0.85 + 0.3 * tzLat((ci + cx) % n, (cj + cy) % n, seed + 3));
+    if (dc < hr) { H[i] = gapH - 0.1 * t; GAP[i] = Math.min(1, (hr - dc) / (0.5 * hr)); continue; }
+    const ex = Math.min(fx, 1 - fx), ey = Math.min(fy, 1 - fy), bt = 1 + P.tone * (tzLat(ci, cj, seed + 5) - 0.5) * 2;
+    const ed = Math.max(0, 1 - (dc - hr) / 0.08);      // close to a hole: the strands dive into it
+    let h, dir, ao, al, ridge;
+    if (ey < band * (0.9 + 0.2 * tzLat(ci, cj, seed + 7))) {
+      // the weft group between the blocks: strands along x, lower
+      const q = (fy < 0.5 ? fy + band : fy - 1 + band) / (2 * band) * 3, f = q - Math.floor(q), s2 = 2 * f - 1;
+      ridge = Math.sqrt(Math.max(0, 1 - s2 * s2)); dir = 0;
+      h = 0.02 + 0.05 * ridge; ao = 0.62 + 0.25 * Math.sqrt(ridge);
+      const fa = tzVnP(u * ka / n, v * kf / n, seed + 11, ka, kf);
+      al = bt * (0.9 + P.fib * fine * (fa - 0.5) * 1.6);
+    } else {
+      // the warp group floating over the block: ln strands side by side along y, wandering a little across
+      const wob = P.lw * (tzVnP(v * 2, (ci % n) * 3.1 + 0.5, seed + 13, 2 * n) - 0.5);
+      const q = fx * ln + wob, f = q - Math.floor(q), s2 = 2 * f - 1, li = (Math.floor(q) + ln) % ln;
+      ridge = Math.sqrt(Math.max(0, 1 - s2 * s2)); dir = 1;
+      const pill = tzSmooth(0, 0.16, ex) * tzSmooth(band * 0.6, band + 0.14, ey);
+      const weave = Math.cos(Math.PI * (fy * P.dips + (li & 1) * 0.5)) * 0.5 + 0.5;   // the weft under it
+      h = 0.04 + ER * pill + P.laneH * ridge + 0.025 * weave;
+      ao = (0.7 + 0.3 * Math.sqrt(ridge)) * (0.85 + 0.15 * weave) * (ex < groove ? 0.55 + 0.45 * ex / groove : 1);
+      const fa = tzVnP(u * kf / n, v * ka / n, seed + 17, kf, ka), fb = tzVnP(u * kf * 2 / n, v * ka * 3 / n, seed + 19, kf * 2, ka * 3);
+      al = bt * (1 + 0.05 * (tzLat(ci * ln + li, cj, seed + 23) - 0.5)) * (0.92 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.6 * (fb - 0.5)));
+    }
+    h *= 1 - 0.6 * ed; ao *= 1 - 0.35 * ed;
+    H[i] = h * t; DR[i] = dir; TH[i] = dir * T + (dir ? ci : cj) % n; AO[i] = ao; AL[i] = al;
+  }
+  return { area: N, P, px, seed, T, S, t, N, fine, H, AL, DR, AO, GAP, TH, CR: tzClothCrease(H, S, t, gapH), HU, gapH };
 }
 // pass 2: the cloth lit in a colour
 function tzClothLight(geo, col) {
@@ -661,7 +719,7 @@ function tzClothLight(geo, col) {
       // the gap: the cloth's own colour deep in shadow, darkest in its middle; loose fibres across it
       const n = tzVnP((x + 0.5) * hP / S, (y + 0.5) * hQ / S, seed + 41, hP, hQ), m = tzVnP((y + 0.5) * hP / S, (x + 0.5) * hQ / S, seed + 43, hP, hQ);
       const hz = P.haze * fine * (tzSmooth(0.55, 0.85, n) + tzSmooth(0.55, 0.85, m)) * (1 - 0.5 * GAP[i]);
-      const g = (0.05 + 0.13 * (1 - GAP[i])) * (1 - hz) + 0.5 * hz;
+      const g = ((P.gapL || 0.05) + 0.13 * (1 - GAP[i])) * (1 - hz) + 0.5 * hz;
       c0 = pwr(0, g); c1 = pwr(1, g); c2 = pwr(2, g);
     } else {
       const hg = H[i] - 0.15 * t;
