@@ -95,12 +95,30 @@ async function scales() {
     }
     out.push(cv.toDataURL('image/png'));
   }
-  // a 10 x 10 fill of mixed variants, 48 px, on linen colour and on black
-  const cv = document.createElement('canvas'); cv.width = 1000; cv.height = 500; const c = cv.getContext('2d');
-  c.fillStyle = '#e8dfcc'; c.fillRect(0, 0, 500, 500); c.fillStyle = '#101010'; c.fillRect(500, 0, 500, 500);
-  fill(c, 10, 10, '#a3201d', 48, 10, 10, { strands: 2, sheen: 0.45, light: 135 });
-  fill(c, 510, 10, '#118dce', 48, 10, 10, { strands: 2, sheen: 0.85, light: 135 });
-  out.push(cv.toDataURL('image/png'));
+  // the main sheet: a 10 x 10 fill of mixed variants beside the reference crops at the same cell size (48 and 96 px),
+  // and a single cross at 128 px on its own
+  for (const px of [48, 96]) {
+    // the generated macro (thread texture only, not its geometry: NOTES.md) has 6 cells across at ~197 px each
+    const all = refs.concat([['generated-floss-macro.png', 40, 40, 197, 6, '#9a2422', '#e8dfcc', 0.15]]);
+    const n = 10, S = n * px, cv = document.createElement('canvas'); cv.width = S * 2 + 30 + 128 * 1.5 + 20; cv.height = all.length * (S + 30) + 10;
+    const c = cv.getContext('2d'); c.fillStyle = '#777'; c.fillRect(0, 0, cv.width, cv.height);
+    for (let k = 0; k < all.length; k++) {
+      const [f, sx, sy, cpx, , col, bg, sheen] = all[k], y = 10 + k * (S + 30);
+      const im = new Image(); im.src = '/references/tatreez/' + f; await im.decode();
+      const nc = Math.min(n, Math.floor((im.naturalWidth - sx) / cpx), Math.floor((im.naturalHeight - sy) / cpx));
+      c.drawImage(im, sx, sy, nc * cpx, nc * cpx, 10, y, nc * px, nc * px);
+      c.fillStyle = bg; c.fillRect(20 + S, y, S, S);
+      c.save(); c.beginPath(); c.rect(20 + S, y, S, S); c.clip();
+      fill(c, 20 + S, y, col, px, n, n, { strands: 2, sheen, light: 135 });
+      c.restore();
+      label(c, f + ' / 10 x 10 fill, ' + px + ' px a cell', 10, y + S + 18, '#fff');
+      const x1 = 30 + 2 * S, one = 128 * 1.5;
+      c.fillStyle = bg; c.fillRect(x1, y, one, one);
+      fill(c, x1 + 32, y + 32, col, 128, 1, 1, { strands: 2, sheen, light: 135 });
+      label(c, 'one cross, 128 px', x1, y + one + 18, '#fff');
+    }
+    out.push(cv.toDataURL('image/png'));
+  }
   return out;
 }
 function timing() {
@@ -132,8 +150,8 @@ function timing() {
   save('threads.png', await c.eval('__tz.threads()'));
   save('compare.png', await c.eval('__tz.compare()'));
   const sc = await c.eval('__tz.scales()');
-  save('compare-48.png', sc[0]); save('compare-96.png', sc[1]); save('fill-10x10.png', sc[2]);
+  save('compare-48.png', sc[0]); save('compare-96.png', sc[1]); save('fill-10x10.png', sc[2]); save('fill-10x10-96.png', sc[3]);
   console.log('ms per picture (cell px: ms):', JSON.stringify(await c.eval('__tz.timing()')));
-  console.log('written', out, ['threads', 'compare', 'compare-48', 'compare-96', 'fill-10x10'].map(n => n + '.png').join(' '));
+  console.log('written', out, ['threads', 'compare', 'compare-48', 'compare-96', 'fill-10x10', 'fill-10x10-96'].map(n => n + '.png').join(' '));
   c.close(); srv.close(); setTimeout(() => process.exit(0), 1200);
 })().catch(e => { console.error(e); process.exit(1); });
