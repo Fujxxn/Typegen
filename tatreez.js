@@ -139,7 +139,7 @@ function TGTatreezFactory() {
           f.copies = f.copies.filter(cp => {
             if (cp.bb[0] > x1 + gap || cp.bb[2] < x0 - gap || cp.bb[1] > y1 + gap || cp.bb[3] < y0 - gap) return true;
             const hit = cp.cl.some(([a, b]) => list.some(c => Math.abs(a - c[0]) <= gap && Math.abs(b - c[1]) <= gap));
-            if (hit) for (const k of cp.keys) { const v = cells.get(k); if (v && v.from === f.from) cells.delete(k); }
+            if (hit) for (const k of cp.keys) { const v = cells.get(k); if (v && v.from === f.from && !f.copies.some(o => o !== cp && o.keys.includes(k))) cells.delete(k); }
             return !hit;
           });
         }
@@ -166,14 +166,15 @@ function TGTatreezFactory() {
           for (let q = fills.length - 1; q >= 0; q--) {
             const f = fills[q];
             if (!polyHas(polys[f.from], (last[0] + 0.5) * w, (last[1] + 0.5) * w)) continue;
-            const [dx, dy, ox] = f.step, fc = f.centre;
-            // nearest lattice copy by its centre cell
+            const [dx, dy, ox] = f.step, fc = f.centre, C = f.cols;
+            // nearest lattice copy by its centre cell (the half-drop runs along rows, or along columns for a copy turned 90 / 270)
+            const sp = C ? dx : dy, ss = C ? dy : dx;
             let best = null, bd = Infinity;
-            const b0 = Math.round((last[1] - fc[1] - f.origin[1]) / dy);
-            for (let b = b0 - 1; b <= b0 + 1; b++) {
-              const off = ((b % 2) + 2) % 2 ? ox : 0, a0 = Math.round((last[0] - fc[0] - f.origin[0] - off) / dx);
-              for (let a = a0 - 1; a <= a0 + 1; a++) {
-                const ci = f.origin[0] + off + a * dx + fc[0], cj = f.origin[1] + b * dy + fc[1], d = (ci - last[0]) ** 2 + (cj - last[1]) ** 2;
+            const p0 = Math.round(((C ? last[0] - fc[0] - f.origin[0] : last[1] - fc[1] - f.origin[1])) / sp);
+            for (let p = p0 - 1; p <= p0 + 1; p++) {
+              const off = ((p % 2) + 2) % 2 ? ox : 0, s0 = Math.round((C ? last[1] - fc[1] - f.origin[1] - off : last[0] - fc[0] - f.origin[0] - off) / ss);
+              for (let q2 = s0 - 2; q2 <= s0 + 2; q2++) {
+                const ci = f.origin[0] + fc[0] + (C ? p * sp : off + q2 * ss), cj = f.origin[1] + fc[1] + (C ? off + q2 * ss : p * sp), d = (ci - last[0]) ** 2 + (cj - last[1]) ** 2;
                 if (d < bd) { bd = d; best = [ci, cj]; }
               }
             }
@@ -186,23 +187,28 @@ function TGTatreezFactory() {
       } else if (tz.op === 'fill') {
         const m0 = cleanMotif(tz.m);
         if (!m0) return;
-        const m = motifCells(m0, tz.rot, tz.flip), [dx, dy, ox] = m0.repeat;
+        const m = motifCells(m0, tz.rot, tz.flip), turned = (((tz.rot | 0) / 90) % 2 + 2) % 2 === 1;
+        // a quarter turn turns the rhythm too: the steps swap and the half-drop runs along columns
+        const [dx, dy, ox] = turned ? [m0.repeat[1], m0.repeat[0], m0.repeat[2]] : m0.repeat;
         polys[from] = P;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
         const lo = cellOf(x0, y0, w), hi = cellOf(x1, y1, w);
-        const f = { from, origin: first, step: [dx, dy, ox], copies: [], centre: [m.w >> 1, m.h >> 1] };
-        const bMin = Math.floor((lo[1] - first[1] - m.h) / dy), bMax = Math.ceil((hi[1] - first[1]) / dy);
-        for (let b = bMin; b <= bMax; b++) {
-          const off = ((b % 2) + 2) % 2 ? ox : 0, aMin = Math.floor((lo[0] - first[0] - off - m.w) / dx), aMax = Math.ceil((hi[0] - first[0] - off) / dx);
-          for (let a = aMin; a <= aMax; a++) {
-            const at = [first[0] + off + a * dx, first[1] + b * dy], keys = [], cl = [];
+        const C = turned, f = { from, origin: first, step: [dx, dy, ox], cols: C, copies: [], centre: [m.w >> 1, m.h >> 1] };
+        const sp = C ? dx : dy, ss = C ? dy : dx, pl = C ? lo[0] - first[0] : lo[1] - first[1], ph = C ? hi[0] - first[0] : hi[1] - first[1];
+        const sl = C ? lo[1] - first[1] : lo[0] - first[0], sh = C ? hi[1] - first[1] : hi[0] - first[0], pm = C ? m.w : m.h, sm = C ? m.h : m.w;
+        const claimed = new Set();                                   // copies of one fill never share a cell
+        for (let pp = Math.floor((pl - pm) / sp); pp <= Math.ceil(ph / sp); pp++) {
+          const off = ((pp % 2) + 2) % 2 ? ox : 0;
+          for (let q2 = Math.floor((sl - off - sm) / ss); q2 <= Math.ceil((sh - off) / ss); q2++) {
+            const at = C ? [first[0] + pp * sp, first[1] + off + q2 * ss] : [first[0] + off + q2 * ss, first[1] + pp * sp], keys = [], cl = [];
             let bb = [Infinity, Infinity, -Infinity, -Infinity];
             for (const c of m.cells) {
-              const i = at[0] + c[0], j = at[1] + c[1];
-              if (!polyHas(P, (i + 0.5) * w, (j + 0.5) * w)) continue;
+              const i = at[0] + c[0], j = at[1] + c[1], k = key(i, j);
+              if (claimed.has(k) || !polyHas(P, (i + 0.5) * w, (j + 0.5) * w)) continue;
+              claimed.add(k);
               put(i, j, thr(c[2]) === c[2] ? mapThread(c[2], tz.thread) : 0, c[3] === '/' || c[3] === '\\' ? c[3] : 'x');
-              keys.push(key(i, j)); cl.push([i, j]);
+              keys.push(k); cl.push([i, j]);
               bb = [Math.min(bb[0], i), Math.min(bb[1], j), Math.max(bb[2], i), Math.max(bb[3], j)];
             }
             if (keys.length) f.copies.push({ at, keys, cl, bb });
@@ -223,7 +229,7 @@ function TGTatreezFactory() {
       }
     });
     // the fills as plain data (no scratch fields)
-    return { cells, fills: fills.map(f => ({ from: f.from, origin: f.origin, step: f.step, copies: f.copies.map(c => ({ at: c.at, keys: c.keys })) })) };
+    return { cells, fills: fills.map(f => ({ from: f.from, origin: f.origin, step: f.step, cols: f.cols, copies: f.copies.map(c => ({ at: c.at, keys: c.keys })) })) };
   }
 
   /* ---------------- ink ---------------- */

@@ -174,7 +174,7 @@ test('compose: fill tiles whole copies inside the polygon at its step', () => {
   for (const c of f.copies) { assert.strictEqual(c.at[0] % 3, 0); assert.strictEqual(c.at[1] % 3, 0); }
   for (const k of r.cells.keys()) { const [i, j] = k.split(',').map(Number); assert.ok(i >= 0 && i < 10 && j >= 0 && j < 10, k); }
   assert.ok(r.cells.has('0,0') && r.cells.has('1,1') && !r.cells.has('1,0'));
-  assert.ok(r.cells.has('9,9') === false || true);
+  assert.deepStrictEqual(plain(f.copies.find(c => c.at.join() === '9,9').keys), ['9,9']);        // the edge copy keeps only its inside cell
   assert.ok(f.copies.length >= 9);
   const keys = new Set(f.copies.flatMap(c => c.keys));
   assert.deepStrictEqual([...keys].sort(), [...r.cells.keys()].sort());
@@ -198,7 +198,7 @@ test('compose: a place inside a fill snaps to its nearest copy and clears the co
   assert.ok(r.cells.has('0,0') && r.cells.has('7,7'));
   // snapping: clicked at 5,4 (off the lattice) lands on the copy centred 4,4
   const s = T.compose([fill, stroke([[5, 4]], { op: 'place', m })], 1);
-  assert.ok(s.cells.has('4,4') && !s.cells.has('5,4') || s.cells.get('4,4').from === 1);
+  assert.ok(!s.cells.has('5,4'));
   assert.strictEqual(s.cells.get('4,4').from, 1);
 });
 
@@ -238,4 +238,45 @@ test('inkOf: an X of two bars per cell, a half stitch one bar, clockwise contour
   assert.strictEqual(c.length, 3);
   for (const P of c) { assert.strictEqual(P[0][0], 'M'); assert.ok(area(P) > 0); }
   for (const P of c.slice(0, 2)) for (const g of P) assert.ok(g[1] >= 10 && g[1] <= 20 && g[2] >= 20 && g[2] <= 30);
+});
+
+test('compose: a fill turned 90 turns its rhythm too; copies share no cell; a place snaps to a copy centre', () => {
+  const m = { w: 1, h: 4, cells: [[0, 0, 0, 'x'], [0, 1, 0, 'x'], [0, 2, 0, 'x'], [0, 3, 0, 'x']], repeat: [2, 5, 0] };
+  const fill = { pts: [0.2, 0.2, 19.8, 0.2, 19.8, 19.8, 0.2, 19.8], w: 1, tz: { op: 'fill', m, rot: 90 } };
+  const r = T.compose([fill], 1), f = r.fills[0];
+  assert.deepStrictEqual(plain(f.step), [5, 2, 0]);
+  const all = f.copies.flatMap(c => c.keys);
+  assert.strictEqual(new Set(all).size, all.length);
+  assert.strictEqual(all.length, r.cells.size);
+  assert.ok(f.copies.every(c => c.keys.length === 4 || c.at[0] + 4 >= 20 || c.at[1] + 1 >= 20));
+  // a 4-wide, 1-tall copy at 5,2 has its centre cell (7,2); clicking at 8,2 snaps there
+  const s = T.compose([fill, stroke([[8, 2]], { op: 'place', m: { w: 1, h: 1, cells: [[0, 0, 1, 'x']] } })], 1);
+  assert.strictEqual(s.cells.get('7,2').from, 1);
+  assert.ok(!s.cells.has('8,2'));
+  // the half-drop runs along columns when turned
+  const d = T.compose([{ pts: fill.pts, w: 1, tz: { op: 'fill', m: Object.assign({}, m, { repeat: [2, 5, 1] }), rot: 90 } }], 1).fills[0];
+  assert.ok(d.copies.some(c => c.at[0] === 5 && c.at[1] === 1 + 2 * 0 + 0 || c.at[0] === 5 && c.at[1] % 2 === 1));
+});
+
+test('compose: a repeat smaller than the motif never makes copies share cells, and clearing keeps survivors whole', () => {
+  const m = { w: 2, h: 2, cells: [[0, 0, 0, 'x'], [1, 1, 0, 'x']], repeat: [1, 1, 0] };
+  const fill = { pts: SQ10, w: 1, tz: { op: 'fill', m } };
+  const before = T.compose([fill], 1).fills[0];
+  const all = before.copies.flatMap(c => c.keys);
+  assert.strictEqual(new Set(all).size, all.length);
+  const r = T.compose([fill, stroke([[5, 5]], { op: 'place', m: { w: 1, h: 1, cells: [[0, 0, 1, 'x']] } })], 1);
+  const keep = new Set(r.fills[0].copies.flatMap(c => c.keys));
+  for (const c of r.fills[0].copies) for (const k of c.keys) assert.strictEqual(r.cells.get(k).from, 0, 'survivor cell lost: ' + k);
+  assert.strictEqual([...r.cells.values()].filter(v => v.from === 0).length, keep.size);
+});
+
+test('compose: clearing reaches a copy 1 cell away and spares one 2 cells away', () => {
+  const m = { w: 1, h: 1, cells: [[0, 0, 0, 'x']] };
+  const fill = { pts: [0.2, 0.2, 9.8, 0.2, 9.8, 0.8, 0.2, 0.8], w: 1, tz: { op: 'fill', m: Object.assign({ repeat: [1, 1, 0] }, m) } };
+  const r = T.compose([fill, stroke([[5, 0]], { op: 'place', m: { w: 1, h: 1, cells: [[0, 0, 1, 'x']] }, free: true })], 1);
+  // fill copies sit at 0..9 on row 0; the placed cell at 5,0 removes copies 4, 5, 6 and keeps 3 and 7
+  const left = r.fills[0].copies.map(c => c.at[0]).sort((a, b) => a - b);
+  assert.deepStrictEqual(plain(left), [0, 1, 2, 3, 7, 8, 9]);
+  assert.strictEqual(r.cells.get('3,0').from, 0);
+  assert.strictEqual(r.cells.get('5,0').from, 1);
 });
