@@ -128,8 +128,10 @@ function tzFinish(st, raw, mods = TZ_PRESS.on ? { ...TZ_PRESS } : TZ_KEYS) {
     if (TZ.flip) tz.flip = true;
     if (l) tz.thread = (m.threads.length ? m.threads : TZ_THREADS0).map(t => tzMatchThread(l, t));
     if (tz.op === 'place' && mods && mods.shift) tz.free = true;
+    tzProjKeep(TZ.motif);
   } else tz = { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 };
   st.tz = tz;
+  if (TZB && l) tzBuildTake(st, l);      // (inside the builder's frame: the builder's motif takes it, app-tatreez.js › the symmetry builder)
   return true;
 }
 
@@ -218,8 +220,30 @@ function tzLibrary() {
   const seen = new Set(), out = [];
   const proj = typeof font !== 'undefined' && font && font.tatreez && Array.isArray(font.tatreez.motifs) ? font.tatreez.motifs : [];
   for (const [list, own] of [[TZ_USER, true], [proj, true], [typeof TZ_MOTIFS !== 'undefined' ? TZ_MOTIFS : [], false]])
-    for (const m of list) if (m && typeof m.id === 'string' && !seen.has(m.id)) { seen.add(m.id); out.push(own && !m.source ? { ...m, source: 'user' } : m); }
+    for (const m0 of list) {
+      const m = m0 && typeof m0.id === 'string' && !seen.has(m0.id) && TGTatreez.cleanMotif(m0);
+      if (!m) continue;
+      seen.add(m.id);
+      if (own && !m.source) m.source = 'user';
+      out.push(m);
+    }
   return out;
+}
+// the project's own motifs, as a file holds them (app.js load): cleaned, with an id, one per id
+function tzProjClean(o) {
+  if (!o || !Array.isArray(o.motifs)) return undefined;
+  const seen = new Set(), motifs = [];
+  for (const m0 of o.motifs.slice(0, 1000)) { const m = TGTatreez.cleanMotif(m0); if (m && typeof m.id === 'string' && !seen.has(m.id)) { seen.add(m.id); motifs.push(m); } }
+  return motifs.length ? { motifs } : undefined;
+}
+// a motif of the user's put on a layer: the project keeps a copy, so the file carries it (another browser has no IndexedDB copy)
+function tzProjKeep(m) {
+  if (!m || typeof m.id !== 'string' || !tzMine(m)) return;
+  const c = TGTatreez.cleanMotif(m);
+  if (!c) return;
+  if (!font.tatreez || !Array.isArray(font.tatreez.motifs)) font.tatreez = { motifs: [] };
+  const L = font.tatreez.motifs, at = L.findIndex(x => x.id === c.id);
+  if (at >= 0) L[at] = c; else L.push(c);
 }
 const tzMine = m => m.source === 'user' || m.source === 'photo';
 const tzInCat = cat => (cat === 'none' ? [] : tzLibrary().filter(m => (cat === 'mine' ? tzMine(m) : m.cat === cat)));
@@ -317,6 +341,7 @@ function tzCursorDraw(p) {
   if (tzCv.width !== cv.width || tzCv.height !== cv.height) { tzCv.width = cv.width; tzCv.height = cv.height; }
   const g = tzCv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tzCv.width, tzCv.height);
+  if (TZB) tzBuildPaint(g);      // (the builder's frame, the wedge drawn in: below)
   if (!p || !tzCursorOn() || (drag && drag.k === 'size')) return;
   const { w, m, k } = tzCursorFrame(), [ci, cj] = TGTatreez.cellOf(p.x, p.y, w);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(view.x, view.y); g.scale(view.z, view.z); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
@@ -412,3 +437,217 @@ function tzBarParts() {
   ];
 }
 const tzBarKey = () => (brushId() === 'tatreez' ? JSON.stringify([TZ.motif && TZ.motif.id, TZ.rot, TZ.flip, TZ.thread, (tzLayer() || {}).tzThreads || 0, tzLibrary().length]) : '');
+
+/* ---------------- the symmetry builder ---------------- */
+// Canvas menu (design mode, Tatreez brush) › Build motif…: a square frame of odd size (a centre cell) on the layer, right
+// of the piece, and a symmetry. A stitch or erase stroke started inside the frame is taken by the builder (tzBuildTake,
+// from tzFinish): its cells join the cells drawn so far (TZB.src, frame cells), and one place stroke of the layer (found by
+// its motif id, TZB.id, so undo and redo keep it) carries symComplete of them as its motif, centred on the frame. One undo
+// step per stroke (the press's). The cells outside the wedge are shaded on tzCv. The bar #tzBuildBar: size, symmetry,
+// Save to library (tzBuildSave: IndexedDB and the project, under Mine), Done. tzBuildOpen(st) opens a placed motif again.
+let TZB = null;      // { box: [i0, j0, w, h] in cells, sym, layer: id, stroke, id, name, src: [[i, j, t, s]] in frame cells, srcKey }
+const TZB_SYMS = [['none', 'None'], ['mirrorX', 'Mirror left-right'], ['mirrorY', 'Mirror top-bottom'], ['four', 'Four-way'], ['eight', 'Eight-way']];
+const tzbOdd = n => { n = clamp(Math.round(+n || 15), 5, 41); return n % 2 ? n : n + 1 > 41 ? n - 1 : n + 1; };
+const tzbLayer = () => (TZB && font.design && (font.design.layers || []).find(l => l.id === TZB.layer)) || null;
+// the builder's stroke, read back into TZB (after an undo or redo the stroke is a new object, its motif maybe older)
+function tzBuildSync() {
+  const l = tzbLayer();
+  if (!TZB || !l) return null;
+  const bs = (l.strokes || []).find(st => tzIs(st) && st.tz && st.tz.op === 'place' && st.tz.motif === TZB.id) || null;
+  TZB.stroke = bs;
+  if (!bs) { if (TZB.srcKey) { TZB.src = []; TZB.srcKey = ''; } return null; }
+  const m = bs.tz.m, key = JSON.stringify(m.cells);
+  if (key !== TZB.srcKey) {      // (changed behind the builder's back: undo, redo)
+    const w = tzGrid(l), c = TGTatreez.cellOf(bs.pts[bs.pts.length - 2], bs.pts[bs.pts.length - 1], w);
+    TZB.box = [c[0] - (m.w >> 1), c[1] - (m.h >> 1), m.w, m.h];
+    TZB.sym = m.sym; TZB.src = m.cells.map(x => x.slice()); TZB.srcKey = key;
+    tzbBarSync();
+  }
+  return bs;
+}
+// the builder's motif written into its stroke (made from st when there is none yet)
+function tzBuildApply(l, st) {
+  const [i0, j0, n] = TZB.box, w = tzGrid(l) || ui.brushW, th = tzThreads(l);
+  const m = tzMotifCopy({ id: TZB.id, name: TZB.name || 'Motif', w: n, h: n, sym: TZB.sym, cells: TGTatreez.symComplete(TZB.src.slice().reverse(), [n, n], TZB.sym),
+    threads: th, repeat: [n + 1, n + 1, 0] });
+  st.pts = [(i0 + (n >> 1) + 0.5) * w, (j0 + (n >> 1) + 0.5) * w];
+  st.tz = { op: 'place', m, motif: TZB.id, free: true, thread: th.map((_, i) => i) };
+  TZB.stroke = st; TZB.srcKey = JSON.stringify(m.cells);
+}
+// From tzFinish: a stitch or erase stroke begun inside the frame on the builder's layer becomes part of the motif
+function tzBuildTake(st, l) {
+  if (!TZB || l.id !== TZB.layer || !st.tz || (st.tz.op !== 'stitch' && st.tz.op !== 'erase')) return false;
+  const [i0, j0, n] = TZB.box, w = tzGrid(l), P = st.pts, inF = (i, j) => i >= 0 && j >= 0 && i < n && j < n;
+  if (!w || P.length < 2) return false;
+  const c0 = TGTatreez.cellOf(P[0], P[1], w);
+  if (!inF(c0[0] - i0, c0[1] - j0)) return false;
+  const bs = tzBuildSync(), cells = [];
+  let prev = null;
+  for (let k = 0; k < P.length - 1; k += 2) {
+    const c = TGTatreez.cellOf(P[k], P[k + 1], w);
+    for (const [i, j] of prev ? TGTatreez.lineCells(prev, c) : [c]) if (inF(i - i0, j - j0)) cells.push([i - i0, j - j0]);
+    prev = c;
+  }
+  if (st.tz.op === 'erase') {
+    const gone = new Set(cells.map(c => c[0] + ',' + c[1]));
+    TZB.src = TZB.src.filter(c => !TGTatreez.symComplete([c], [n, n], TZB.sym).some(q => gone.has(q[0] + ',' + q[1])));
+  } else {
+    const t = st.tz.thread, fresh = new Set(cells.map(c => c[0] + ',' + c[1]));
+    TZB.src = TZB.src.filter(c => !fresh.has(c[0] + ',' + c[1])).concat(cells.map(([i, j]) => [i, j, t, 'x']));
+  }
+  if (bs) { const at = l.strokes.indexOf(st); if (at >= 0) l.strokes.splice(at, 1); tzBuildApply(l, bs); }
+  else if (TZB.src.length) tzBuildApply(l, st);
+  else { const at = l.strokes.indexOf(st); if (at >= 0) l.strokes.splice(at, 1); }
+  return true;
+}
+// a change of size or symmetry: one undo step
+function tzBuildSet(o) {
+  const l = tzbLayer();
+  if (!TZB || !l) return;
+  const bs = tzBuildSync();
+  if (bs) checkpoint();
+  if (o.sym && TZB_SYMS.some(s => s[0] === o.sym)) TZB.sym = o.sym;
+  if (o.size) {
+    const n0 = TZB.box[2], n = tzbOdd(o.size), d = (n >> 1) - (n0 >> 1);
+    TZB.box = [TZB.box[0] - d, TZB.box[1] - d, n, n];
+    TZB.src = TZB.src.map(c => [c[0] + d, c[1] + d, c[2], c[3]]).filter(c => c[0] >= 0 && c[1] >= 0 && c[0] < n && c[1] < n);
+  }
+  if (bs) { tzBuildApply(l, bs); glyphChanged(); scheduleSave(); } else draw();
+  tzbBarSync();
+}
+function tzBuildStart(size = 15, sym = 'four') {
+  const l = G();
+  if (!designing() || !l || l.kind !== 'ink' || l.adjust || !Array.isArray(l.strokes)) { toast('Build motif needs a drawing layer'); return false; }
+  const w = tzGrid(l) || ui.brushW, n = tzbOdd(size), b = tzPiece(l).bounds;
+  let i0, j0;
+  if (b) { i0 = Math.floor(b[2] / w + 1e-9) + 3; j0 = Math.floor(b[1] / w + 1e-9); }
+  else { const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z; i0 = Math.floor(cx / w) - (n >> 1); j0 = Math.floor(cy / w) - (n >> 1); }
+  TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, id: 'tz-b-' + Date.now().toString(36), name: '', src: [], srcKey: '' };
+  tzbBar();
+  zoomToBox([i0 * w, j0 * w, (i0 + n) * w, (j0 + n) * w]);
+  return true;
+}
+// a placed motif opened in the builder: its turn and flip baked into its cells, centred in an odd square frame
+function tzBuildOpen(st) {
+  if (!st || !st.tz || st.tz.op !== 'place') return false;
+  const l = (font.design.layers || []).find(x => (x.strokes || []).includes(st)), m0 = TGTatreez.cleanMotif(st.tz.m);
+  if (!l || !m0) return false;
+  const mc = TGTatreez.motifCells(m0, st.tz.rot, st.tz.flip), n = tzbOdd(Math.max(mc.w, mc.h)), w = tzGrid(l);
+  if (Math.max(mc.w, mc.h) > n) { toast('That motif is bigger than the builder (41 cells)'); return false; }
+  const last = TGTatreez.cellOf(st.pts[st.pts.length - 2], st.pts[st.pts.length - 1], w), dx = (n - mc.w) >> 1, dy = (n - mc.h) >> 1;
+  const tmap = Array.isArray(st.tz.thread) ? st.tz.thread : null, t1 = Number.isInteger(st.tz.thread) ? st.tz.thread : 0;
+  TZB = { box: [last[0] - (mc.w >> 1) - dx, last[1] - (mc.h >> 1) - dy, n, n], sym: m0.sym, layer: l.id, stroke: st,
+    id: typeof m0.id === 'string' && /^tz-[ub]-/.test(m0.id) ? m0.id : 'tz-b-' + Date.now().toString(36), name: m0.name || '',
+    src: mc.cells.map(c => [c[0] + dx, c[1] + dy, tmap ? (tmap[c[2]] | 0) : t1, c[3]]), srcKey: '' };
+  checkpoint();
+  tzBuildApply(l, st);
+  glyphChanged();
+  tzbBar();
+  return true;
+}
+// Save to library: the motif as it is now, the user's (source 'user', category Mine), into IndexedDB and the project
+async function tzBuildSave(name, extra = {}) {
+  const l = tzbLayer(), bs = tzBuildSync();
+  if (!bs || !bs.tz.m.cells.length) { toast('Stitch something in the frame first'); return null; }
+  name = String(name || '').trim().slice(0, 80);
+  if (!name) return null;
+  const id = /^tz-u-/.test(TZB.id) ? TZB.id : 'tz-u-' + Date.now().toString(36), m = bs.tz.m;
+  const rec = { id, name, w: m.w, h: m.h, cells: m.cells, sym: m.sym, threads: m.threads, repeat: m.repeat, source: 'user', cat: 'mine' };
+  for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].trim().slice(0, k === 'note' ? 2000 : 200) : ''; if (v) rec[k] = v; }
+  const c = TGTatreez.cleanMotif(rec);
+  checkpoint();
+  if (!font.tatreez || !Array.isArray(font.tatreez.motifs)) font.tatreez = { motifs: [] };
+  { const L = font.tatreez.motifs, at = L.findIndex(x => x.id === id); if (at >= 0) L[at] = c; else L.push(c); }
+  { const at = TZ_USER.findIndex(x => x.id === id); if (at >= 0) TZ_USER[at] = c; else TZ_USER.push(c); }
+  TZB.id = id; TZB.name = name;
+  bs.tz.motif = id; bs.tz.m.id = id; bs.tz.m.name = name;
+  glyphChanged(); scheduleSave(); tzHandChanged();
+  await tzUserPut(c);
+  return c;
+}
+function tzUserPut(m) {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(false);
+  return new Promise(done => {
+    let r;
+    try { r = indexedDB.open('typegen-tatreez', 1); } catch (e) { done(false); return; }
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('motifs')) r.result.createObjectStore('motifs', { keyPath: 'id' }); };
+    r.onerror = () => done(false);
+    r.onsuccess = () => {
+      const db = r.result;
+      try { const tx = db.transaction('motifs', 'readwrite'); tx.objectStore('motifs').put(m); tx.oncomplete = () => { db.close(); done(true); }; tx.onerror = () => { db.close(); done(false); }; }
+      catch (e) { db.close(); done(false); }
+    };
+  });
+}
+function tzBuildDone() {
+  TZB = null;
+  const bar = $('#tzBuildBar'); if (bar) bar.hidden = true;
+  tzCursorDraw(TZ_CUR.p);
+}
+// the frame on tzCv: cells outside the wedge shaded, the frame and its centre lines
+function tzBuildPaint(g) {
+  const l = tzbLayer();
+  if (!designing() || !l) return;
+  tzBuildSync();
+  const [i0, j0, n] = TZB.box, w = tzGrid(l) || ui.brushW, k = view.z;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(view.x, view.y); g.scale(k, k);
+  const shade = new Path2D();
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!TGTatreez.symWedge(i, j, [n, n], TZB.sym)) shade.rect((i0 + i) * w, (j0 + j) * w, w, w);
+  g.fillStyle = 'rgba(40, 50, 70, 0.16)'; g.fill(shade);
+  const mid = new Path2D(), c = (n >> 1) + 0.5;
+  mid.moveTo((i0 + c) * w, j0 * w); mid.lineTo((i0 + c) * w, (j0 + n) * w); mid.moveTo(i0 * w, (j0 + c) * w); mid.lineTo((i0 + n) * w, (j0 + c) * w);
+  if (TZB.sym === 'eight') { mid.moveTo(i0 * w, j0 * w); mid.lineTo((i0 + n) * w, (j0 + n) * w); mid.moveTo((i0 + n) * w, j0 * w); mid.lineTo(i0 * w, (j0 + n) * w); }
+  g.setLineDash([4 / k, 3 / k]); g.lineWidth = 1 / k; g.strokeStyle = 'rgba(30, 90, 200, 0.55)'; g.stroke(mid); g.setLineDash([]);
+  g.lineWidth = 3 / k; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.strokeRect(i0 * w, j0 * w, n * w, n * w);
+  g.lineWidth = 1.5 / k; g.strokeStyle = '#1e5ac8'; g.strokeRect(i0 * w, j0 * w, n * w, n * w);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+// the bar: size, symmetry, Save to library (a second row: name, region, meaning, note), Done
+function tzbBar() {
+  let bar = $('#tzBuildBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'tzBuildBar';
+    bar.innerHTML = '<div class="tzb-row"><b>Motif</b><input class="tzb-size" type="number" min="5" max="41" step="2" title="Size in cells (odd: a centre cell)">'
+      + '<select class="tzb-sym" title="Symmetry: stitches are mirrored into the rest of the frame">' + TZB_SYMS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('') + '</select>'
+      + '<button class="tzb-save" title="Save the motif to your library (Mine)">Save to library</button><button class="tzb-done" title="Close the builder; the motif stays on the layer">Done</button></div>'
+      + '<div class="tzb-row tzb-form" hidden><input class="tzb-name" placeholder="Name"><input class="tzb-region" placeholder="Region"><input class="tzb-meaning" placeholder="Meaning"><input class="tzb-note" placeholder="Note"><button class="tzb-ok">Save</button></div>';
+    document.body.append(bar);
+    const q = s => bar.querySelector(s), form = q('.tzb-form');
+    q('.tzb-size').addEventListener('change', e => tzBuildSet({ size: e.target.value }));
+    q('.tzb-sym').addEventListener('change', e => tzBuildSet({ sym: e.target.value }));
+    q('.tzb-save').onclick = () => { form.hidden = !form.hidden; if (!form.hidden) { q('.tzb-name').value = TZB && TZB.name || ''; q('.tzb-name').focus(); } };
+    q('.tzb-done').onclick = tzBuildDone;
+    const ok = async () => {
+      const nm = q('.tzb-name').value.trim();
+      if (!nm) { q('.tzb-name').focus(); return; }
+      const m = await tzBuildSave(nm, { region: q('.tzb-region').value, meaning: q('.tzb-meaning').value, note: q('.tzb-note').value });
+      if (m) { form.hidden = true; toast(`Saved “${m.name}” to Mine`); }
+    };
+    q('.tzb-ok').onclick = ok;
+    form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden = true; e.stopPropagation(); });
+  }
+  bar.hidden = false;
+  tzbBarSync();
+}
+function tzbBarSync() {
+  const bar = $('#tzBuildBar');
+  if (!bar || !TZB) return;
+  bar.querySelector('.tzb-size').value = TZB.box[2];
+  bar.querySelector('.tzb-sym').value = TZB.sym;
+}
+// the canvas menu's rows (designMenu) while the Tatreez brush is in hand: Build motif…, and a placed motif under the pointer
+function tzMenuRows(e) {
+  if (!tzInHand() || !designing()) return [];
+  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }];
+  const l = G(), w = l && tzGrid(l);
+  if (w) {
+    const p = gpos(e), v = tzPiece(l).cells.get(TGTatreez.key(...TGTatreez.cellOf(p.x, p.y, w))), st = v && l.strokes[v.from];
+    if (st && st.tz && st.tz.op === 'place') rows.push({ label: 'Open motif in builder', run: () => tzBuildOpen(st) });
+  }
+  return rows;
+}
+// the frame follows the view (zoom, pan) and undo / redo
+{
+  const draw0 = draw;
+  draw = function () { const r = draw0.apply(this, arguments); if (TZB) tzCursorDraw(TZ_CUR.p); return r; };
+}

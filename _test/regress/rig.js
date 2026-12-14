@@ -5597,6 +5597,81 @@
           need(![...tzPiece(L()).cells.values()].some(v => v.from === si), 'cells of the stitched line stayed after the Alt drag'); }
         T.ui.nib = nib0; }
       res.cells = tzPiece(L()).cells.size; res.threads = L().tzThreads.length; res.ok = true;
+    } else if (scene === 'tatreez-build') {
+      // the symmetry builder (app-tatreez.js): canvas menu › Build motif… frames a 15 x 15 square right of the piece; stitches
+      // drawn (real pointer clicks) in the top-left quarter are mirrored four ways into one place stroke, one undo step each;
+      // eight-way adds the diagonal; the wedge is shaded; Save to library lists it under Mine (IndexedDB, the project file);
+      // Done leaves one place stroke; tzBuildOpen opens it again with its symmetry
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez-build: ' + msg); };
+      need(typeof tzBuildStart === 'function' && typeof tzBuildSave === 'function' && typeof tzBuildOpen === 'function', 'the builder is not loaded');
+      const W = 4;
+      const proj = { app: 'typegen', version: 1, name: 'tatreez-build', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [{ w: W, brush: 'tatreez', s: 1, seed: 1, pts: [2, 2, 38, 2], tz: { op: 'stitch', thread: 0 } }], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt');
+      setTool('brush'); T.ui.nib = 'brush:tatreez'; T.ui.brushW = W; Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 });
+      // the canvas menu offers it only with the Tatreez brush in hand
+      const menuRow = () => { designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); const b = [...$('#pop').querySelectorAll('button')].find(x => /^Build motif/.test(x.textContent.trim())); return b; };
+      { T.ui.nib = 'ink'; const none = menuRow(); closePop(); T.ui.nib = 'brush:tatreez'; need(!none, 'Build motif… shows without the Tatreez brush'); }
+      const row = menuRow(); need(row, 'no Build motif… row in the canvas menu'); row.click(); await wait(60);
+      need(TZB && TZB.box[2] === 15 && TZB.box[3] === 15 && TZB.sym === 'four' && TZB.layer === 'Lt', 'the builder did not start at 15, four: ' + JSON.stringify(TZB && { box: TZB.box, sym: TZB.sym }));
+      need(TZB.box[0] > 9, 'the frame is not right of the piece: ' + JSON.stringify(TZB.box));
+      const bar = $('#tzBuildBar'); need(bar && !bar.hidden, 'no builder bar');
+      { const b = TZB.box, cx = (b[0] + b[2] / 2) * W, cy = (b[1] + b[3] / 2) * W, sx = view.x + cx * view.z, sy = view.y + cy * view.z;
+        need(Math.abs(sx - cw / 2) < cw * 0.25 && Math.abs(sy - chh / 2) < chh * 0.25 && W * view.z >= 8, 'the view did not zoom to the frame: ' + [sx, sy, view.z]); }
+      // three stitches in the top-left quarter, real clicks: twelve cells, one place stroke, one undo step each
+      const pe = (type, x, y, m) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m })); };
+      const [i0, j0] = TZB.box, click = async (i, j) => { const x = (i0 + i + 0.5) * W, y = (j0 + j + 0.5) * W; pe('pointerdown', x, y); pe('pointerup', x, y); await wait(40); };
+      const places = () => L().strokes.filter(st => st.tz && st.tz.op === 'place');
+      const h0 = T.hist.length, n0 = L().strokes.length;
+      await click(1, 2);
+      need(T.hist.length === h0 + 1, 'the first stitch was ' + (T.hist.length - h0) + ' undo steps');
+      await click(3, 1); await click(5, 4);
+      need(T.hist.length === h0 + 3, 'three stitches were ' + (T.hist.length - h0) + ' undo steps');
+      need(L().strokes.length === n0 + 1 && places().length === 1, 'the stitches were not taken into one place stroke: ' + L().strokes.map(st => st.tz && st.tz.op));
+      const cellsNow = () => places()[0].tz.m.cells.length;
+      need(cellsNow() === 12, 'four-way made ' + cellsNow() + ' cells, not 12');
+      { const P = tzPiece(L()); let n = 0; for (const k of P.cells.keys()) { const [i, j] = k.split(',').map(Number); if (i >= i0 && j >= j0 && i < i0 + 15 && j < j0 + 15) n++; }
+        need(n === 12, 'the piece has ' + n + ' cells in the frame'); }
+      // the wedge shaded on tzCv
+      { const c = $('#tzCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; res.shaded = n; need(n > 1000, 'the frame outside the wedge is not shaded: ' + n); }
+      // undo takes back one stitch, redo puts it back
+      T.undo(); await wait(60); need(places().length === 1 && cellsNow() === 8, 'undo left ' + (places()[0] && cellsNow()) + ' cells');
+      redo(); await wait(60); need(cellsNow() === 12, 'redo gave ' + cellsNow() + ' cells');
+      // eight-way: the diagonal too
+      { const sel = bar.querySelector('select.tzb-sym'); need(sel, 'no symmetry choice'); sel.value = 'eight'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      need(TZB.sym === 'eight' && cellsNow() === 24, 'eight-way gave ' + cellsNow() + ' cells');
+      // the size: odd, 5..41
+      { const sz = bar.querySelector('input.tzb-size'); need(sz && +sz.min === 5 && +sz.max === 41, 'no size field 5..41'); }
+      // save to the library
+      const m = await tzBuildSave('Test', { region: 'Ramallah', note: 'a test' });
+      need(m && /^tz-u-[0-9a-z]+$/.test(m.id) && m.source === 'user' && m.cat === 'mine' && m.sym === 'eight' && m.cells.length === 24, 'the saved motif: ' + JSON.stringify(m && { id: m.id, source: m.source, cat: m.cat, sym: m.sym, n: m.cells.length }));
+      need(tzInCat('mine').some(x => x.id === m.id && x.name === 'Test' && x.region === 'Ramallah'), 'Test is not in the library under Mine');
+      need(T.font.tatreez && T.font.tatreez.motifs.some(x => x.id === m.id), 'Test is not in the project');
+      await tzUserLoad(); need(TZ_USER.some(x => x.id === m.id), 'Test is not in IndexedDB');
+      need(tzLibrary().every(x => x === TGTatreez.cleanMotif(x) || JSON.stringify(x) === JSON.stringify(TGTatreez.cleanMotif(x))), 'tzLibrary returned uncleaned records');
+      // Done: one place stroke stays, the shading goes
+      $('#tzBuildBar .tzb-done').click(); await wait(40);
+      need(TZB === null && bar.hidden, 'Done did not close the builder');
+      need(places().length === 1 && places()[0].tz.motif === m.id, 'Done did not leave one place stroke of Test');
+      tzCursorDraw(null);
+      { const c = $('#tzCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; need(n === 0, 'the shading stayed after Done'); }
+      // saved in the project file, and read back; the stroke's motif stays available without IndexedDB's copy
+      const sig = () => JSON.stringify([...tzPiece(L()).cells.keys()].sort());
+      const sig0 = sig(), saved = T.serialize();
+      need(JSON.parse(saved).tatreez && JSON.parse(saved).tatreez.motifs.some(x => x.id === m.id), 'the project file has no tatreez motifs');
+      const user0 = TZ_USER; TZ_USER = [];
+      try { await T.openProject(saved); await wait(150); need(sig() === sig0, 'the reopened piece differs'); need(tzLibrary().some(x => x.id === m.id && x.name === 'Test'), 'Test was not read back from the project'); }
+      finally { TZ_USER = user0; }
+      // opened again in the builder: its symmetry and cells
+      tzBuildOpen(places()[0]);
+      need(TZB && TZB.sym === 'eight' && TZB.box[2] === 15 && TZB.box[0] === i0 && TZB.box[1] === j0, 'tzBuildOpen: ' + JSON.stringify(TZB && { box: TZB.box, sym: TZB.sym }));
+      await click(6, 0);
+      need(places().length === 1 && cellsNow() === 32, 'a stitch after reopening gave ' + cellsNow() + ' cells');
+      // (left open: the screenshot shows the frame, its shaded wedge and the bar)
+      // tidy: the test motif out of IndexedDB
+      await new Promise(done => { const r = indexedDB.open('typegen-tatreez', 1); r.onsuccess = () => { const tx = r.result.transaction('motifs', 'readwrite'); tx.objectStore('motifs').delete(m.id); tx.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; });
+      res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black
