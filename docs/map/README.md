@@ -167,8 +167,8 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 1071 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
-| `app-tatreez-chart.js` | 366 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
+| `app-tatreez.js` | 1075 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez-chart.js` | 367 | [app-tatreez-chart.md](app-tatreez-chart.md) | Typegen app: the stitch chart of a Tatreez piece (the deliverable a stitcher works from), as a PDF and a PNG. The chart is made from the sa… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
@@ -1239,24 +1239,24 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 78–105  threads  _(28 lines)_
 - 106–139  a stroke let go  _(34 lines)_
 - 140–162  the piece  _(23 lines)_
-- 163–197  the Chart look  _(35 lines)_
-- 198–284  the motif library  _(87 lines)_
-- 285–309  the Switcher  _(25 lines)_
-- 310–327  keys while the brush is in hand  _(18 lines)_
-- 328–377  the cell cursor  _(50 lines)_
-- 378–442  threads on the strip  _(65 lines)_
-- 443–693  the symmetry builder  _(251 lines)_
-- 694–838  typed letters  _(145 lines)_
-- 839–1071  countable transforms  _(233 lines)_
+- 163–201  the Chart look  _(39 lines)_
+- 202–288  the motif library  _(87 lines)_
+- 289–313  the Switcher  _(25 lines)_
+- 314–331  keys while the brush is in hand  _(18 lines)_
+- 332–381  the cell cursor  _(50 lines)_
+- 382–446  threads on the strip  _(65 lines)_
+- 447–697  the symmetry builder  _(251 lines)_
+- 698–842  typed letters  _(145 lines)_
+- 843–1075  countable transforms  _(233 lines)_
 
 ### app-tatreez-chart.js
 
 - 16–67  symbols  _(52 lines)_
-- 68–116  the model  _(49 lines)_
-- 117–133  sizes and thread  _(17 lines)_
-- 134–263  pages  _(130 lines)_
-- 264–295  the app: what is charted  _(32 lines)_
-- 296–366  export  _(71 lines)_
+- 68–117  the model  _(50 lines)_
+- 118–134  sizes and thread  _(17 lines)_
+- 135–264  pages  _(130 lines)_
+- 265–296  the app: what is charted  _(32 lines)_
+- 297–367  export  _(71 lines)_
 
 ### app-strokes.js
 

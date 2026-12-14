@@ -161,9 +161,12 @@ function tzPiece(g) {
 const tzBounds = l => tzPiece(l).bounds;
 
 /* ---------------- the Chart look ---------------- */
+// grid line n of a piece `last` cells across (0: its first edge): bold every 10 and at the far edge
+const tzBoldLine = (n, last) => n % 10 === 0 || n === last;
 // Painted into c in the layer's units (from the ink kind's paint, in place of the plain ink fill): each cell a square of
 // its thread's colour, inset half a screen pixel (a half stitch: a bar along its slant); thin grid lines over the piece
-// once a cell is 6 screen pixels or more, bold every 10 cells (counted from the layer's origin). Other brushes' strokes:
+// once a cell is 6 screen pixels or more, bold every 10 cells counted from the piece's own first cell and at its far edge,
+// as the printed chart counts them (tzBoldLine, app-tatreez-chart.js's grid). Other brushes' strokes:
 // plain ink on top, as the Wildstyle look draws them.
 function tzPaint(c, l) {
   const P = tzPiece(l), w = P.w;
@@ -181,8 +184,9 @@ function tzPaint(c, l) {
     if (half.size) { c.lineWidth = w * 0.3; c.lineCap = 'butt'; for (const [col, p] of half) { c.strokeStyle = col; c.stroke(p); } }
     if (w * k >= 6) {
       const [x0, y0, x1, y1] = P.bounds, thin = new Path2D(), bold = new Path2D();
-      for (let x = x0; x <= x1 + w / 2; x += w) { const p = Math.round(x / w) % 10 === 0 ? bold : thin; p.moveTo(x, y0); p.lineTo(x, y1); }
-      for (let y = y0; y <= y1 + w / 2; y += w) { const p = Math.round(y / w) % 10 === 0 ? bold : thin; p.moveTo(x0, y); p.lineTo(x1, y); }
+      const nx = Math.round((x1 - x0) / w), ny = Math.round((y1 - y0) / w);
+      for (let n = 0; n <= nx; n++) { const x = x0 + n * w, p = tzBoldLine(n, nx) ? bold : thin; p.moveTo(x, y0); p.lineTo(x, y1); }
+      for (let n = 0; n <= ny; n++) { const y = y0 + n * w, p = tzBoldLine(n, ny) ? bold : thin; p.moveTo(x0, y); p.lineTo(x1, y); }
       c.lineCap = 'butt';
       c.lineWidth = 1 / k; c.strokeStyle = 'rgba(0, 0, 0, 0.14)'; c.stroke(thin);
       c.lineWidth = 1.6 / k; c.strokeStyle = 'rgba(0, 0, 0, 0.42)'; c.stroke(bold);

@@ -89,6 +89,17 @@ test('several layers: one cell size, threads merged, the upper layer wins, unuse
   assert.ok(C.tzChartJoin([]).error);
 });
 
+test('one layer: two close threads stay two in the key; a later layer still matches into them', () => {
+  const near = { color: '#a8251f' };      // (within RGB distance 12 of the red)
+  const one = { w: 4, cells: rect(4, 1, i => (i < 2 ? 0 : 1)), threads: [RED, near], motifs: [] };
+  const m = C.tzChartJoin([one]);
+  assert.ok(!m.error, m.error);
+  assert.deepStrictEqual(m.threads.map(t => [t.color, t.stitches]), [['#a3201d', 2], ['#a8251f', 2]]);
+  const upper = { w: 4, cells: rect(1, 1, () => 0, () => 'x', [0, 1]), threads: [{ color: '#a5221e' }], motifs: [] };
+  const two = C.tzChartJoin([one, upper]);
+  assert.strictEqual(two.threads.length, 2, 'the later layer joins an existing thread: ' + JSON.stringify(two.threads));
+});
+
 test('the pages as a PDF: TGPdf writes their text as Helvetica, one page each', async () => {
   const m = big(), svgs = C.tzChartPages(m, {});
   const pages = svgs.map(s => TGPdf.pageFromSvg(s, { ptPerUnit: 1 }));

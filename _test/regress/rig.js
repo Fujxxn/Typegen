@@ -5785,6 +5785,37 @@
         need(r3 && r3.model.cells.size === P.cells.size + tzPiece(L2).cells.size - [...tzPiece(L2).cells.keys()].filter(k => P.cells.has(k)).length, 'the artboard chart did not merge the layers');
         res.board = r3.model.size;
       } finally { window.download = dl; }
+      // the Chart look's bold lines are the printed chart's: every 10 from the piece's own first cell (13, 7 here, not a
+      // multiple of 10) and at its far edge, read off what tzPaint strokes and what the chart's SVG draws
+      {
+        const L3 = newInkLayer('Grid'); T.design.layers.push(L3);
+        L3.strokes.push({ w: W, s: 1, brush: 'tatreez', seed: 1, pts: [13 * W + 2, 7 * W + 2, 37 * W + 2, 7 * W + 2], tz: { op: 'stitch', thread: 0 } });
+        L3.strokes.push({ w: W, s: 1, brush: 'tatreez', seed: 1, pts: [13 * W + 2, 7 * W + 2, 13 * W + 2, 29 * W + 2], tz: { op: 'stitch', thread: 0 } });
+        T.refresh();
+        const P3 = tzPiece(L3), [bx0, by0] = P3.bounds, k = 2;
+        need(bx0 / W === 13 && by0 / W === 7, 'grid piece starts at ' + [bx0 / W, by0 / W]);
+        const P2D = window.Path2D, made = [];
+        window.Path2D = class extends P2D { constructor(...a) { super(...a); this.mv = []; made.push(this); } moveTo(x, y) { this.mv.push([x, y]); return super.moveTo(x, y); } };
+        const cv = document.createElement('canvas'); cv.width = cv.height = 400;
+        const c = cv.getContext('2d'), strokes = [], st0 = c.stroke.bind(c);
+        c.stroke = p => { strokes.push([c.lineWidth, p]); return st0(p); };
+        try { c.setTransform(k, 0, 0, k, 0, 0); tzPaint(c, L3); } finally { window.Path2D = P2D; }
+        const boldP = strokes.find(([lw]) => Math.abs(lw - 1.6 / k) < 1e-4);
+        need(boldP && boldP[1].mv, 'tzPaint drew no bold grid lines: ' + strokes.map(q => q[0] + (q[1].mv ? ':' + q[1].mv.length : '')) + ' made ' + made.length);
+        const sortN = a => [...new Set(a)].sort((a, b) => a - b).join();
+        const canvasCols = sortN(boldP[1].mv.filter(([x, y]) => y === by0).map(([x]) => Math.round((x - bx0) / W)));
+        const canvasRows = sortN(boldP[1].mv.filter(([x, y]) => x === bx0).map(([, y]) => Math.round((y - by0) / W)));
+        const m3 = tzChartModel([L3]), cs = tzChartSvg(m3, {}, 20), pad = Math.round(20 * 2.4);
+        need(m3.origin.join() === '13,7', 'chart origin ' + m3.origin);
+        const bd = (cs.svg.match(/<path d="([^"]*)" fill="none" stroke="#000000"[^>]*stroke-linecap="square"/) || [])[1] || '';
+        const chartCols = sortN([...bd.matchAll(/M([\d.]+) [\d.]+v/g)].map(q => Math.round((+q[1] - pad) / 20)));
+        const chartRows = sortN([...bd.matchAll(/M[\d.]+ ([\d.]+)h/g)].map(q => Math.round((+q[1] - pad) / 20)));
+        need(canvasCols === '0,10,20,25' && canvasRows === '0,10,20,23', 'canvas bold lines: columns ' + canvasCols + ', rows ' + canvasRows);
+        need(chartCols === canvasCols && chartRows === canvasRows, 'chart bold lines ' + chartCols + ' / ' + chartRows + ' differ from the canvas ' + canvasCols + ' / ' + canvasRows);
+        res.grid = { cols: canvasCols, rows: canvasRows };
+        T.design.layers.splice(T.design.layers.indexOf(L3), 1); T.refresh();
+      }
+      zoomToLayer(L()); T.refresh(); await wait(30);      // (the --shots picture: the piece close enough for the Chart look's grid)
       res.ok = true;
     } else if (scene === 'tatreez-text') {
       // Stitch text… (app-tatreez.js): the canvas menu row with the Tatreez brush, its bar; "TATREEZ" in Arial (a family the

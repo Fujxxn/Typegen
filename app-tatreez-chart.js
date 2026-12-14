@@ -87,7 +87,8 @@ function tzChartJoin(parts, match) {
   const own = p => (Array.isArray(p.threads) && p.threads.length ? p.threads : [{ color: '#a3201d' }]);
   const hold = { tzThreads: own(parts[0]).map(t => ({ ...t })) }, all = new Map();
   for (const p of parts) {
-    const map = own(p).map(t => match(hold, t));
+    // the first layer's threads are the key's first entries, one to one (two close colours in one layer stay two)
+    const map = p === parts[0] ? hold.tzThreads.map((_, k) => k) : own(p).map(t => match(hold, t));
     for (const [k, v] of p.cells) all.set(k, { t: map[v.t] ?? map[0], s: v.s === '/' || v.s === '\\' ? v.s : 'x' });
   }
   let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;

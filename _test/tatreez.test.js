@@ -235,9 +235,10 @@ test('compose: same strokes, same map, also after a JSON round trip', () => {
 
 test('compose: a 200 x 200 cell fill is quick', () => {
   const big = { pts: [0, 0, 200, 0, 200, 200, 0, 200], w: 1, tz: { op: 'fill', m: { w: 2, h: 2, cells: [[0, 0, 0, 'x'], [1, 1, 0, 'x']], repeat: [3, 3, 0] } } };
-  const t0 = Date.now();
-  const r = T.compose([big], 1);
-  assert.ok(Date.now() - t0 < 100, 'took ' + (Date.now() - t0));
+  // best of three runs, so a busy machine (check.js runs the test files side by side) doesn't fail it; ~30 ms alone
+  let best = Infinity, r;
+  for (let k = 0; k < 3 && best >= 150; k++) { const t0 = performance.now(); r = T.compose([big], 1); best = Math.min(best, performance.now() - t0); }
+  assert.ok(best < 150, 'took ' + Math.round(best) + ' ms');
   assert.ok(r.cells.size > 5000);
 });
 
@@ -265,7 +266,9 @@ test('compose: a fill turned 90 turns its rhythm too; copies share no cell; a pl
   assert.ok(!s.cells.has('8,2'));
   // the half-drop runs along columns when turned
   const d = T.compose([{ pts: fill.pts, w: 1, tz: { op: 'fill', m: Object.assign({}, m, { repeat: [2, 5, 1] }), rot: 90 } }], 1).fills[0];
-  assert.ok(d.copies.some(c => c.at[0] === 5 && c.at[1] === 1 + 2 * 0 + 0 || c.at[0] === 5 && c.at[1] % 2 === 1));
+  // (copies 5 apart across, 2 down; every other column dropped by one: columns 0, 10 on even rows, 5, 15 on odd rows)
+  assert.deepStrictEqual([...new Set(d.copies.map(c => c.at[0]))].sort((a, b) => a - b), [0, 5, 10, 15]);
+  for (const c of d.copies) assert.strictEqual(c.at[1] % 2, (c.at[0] / 5) % 2, 'copy at ' + c.at);
 });
 
 test('compose: a repeat smaller than the motif never makes copies share cells, and clearing keeps survivors whole', () => {
