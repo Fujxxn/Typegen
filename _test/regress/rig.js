@@ -5596,6 +5596,38 @@
           need(T.ui.brushW === bw, 'the Alt drag sized the brush');
           need(![...tzPiece(L()).cells.values()].some(v => v.from === si), 'cells of the stitched line stayed after the Alt drag'); }
         T.ui.nib = nib0; }
+      // the piece leaves the canvas in its threads (review I1): the design's SVG (also the PDF's and Copy as SVG's), its path
+      // for outlines and clip paths, the Layers thumbnail and the shape masks read the cells, not the engine's X bars
+      { const P = tzPiece(L()), used = new Set([...P.cells.values()].map(v => tzThreads(L())[v.t].color)), b = inkBounds(L());
+        need(used.size >= 2, 'the piece has ' + used.size + ' thread colours');
+        const svg = svgDesignBody(b, null, []).body.join('\n');
+        for (const col of used) need(svg.includes('fill="' + col + '"'), 'the SVG has no path in thread ' + col);
+        need(!svg.includes('fill="#111111"') && !svg.includes('<image'), 'the SVG drew the piece in the layer colour or as a picture');
+        const d = kindHook(L(), 'svgPath').d, nSub = (d.match(/M/g) || []).length;
+        need(nSub === P.cells.size, 'the SVG outline has ' + nSub + ' parts for ' + P.cells.size + ' cells');
+        const ppu = 2, cv2 = document.createElement('canvas'); cv2.width = Math.ceil((b[2] - b[0]) * ppu); cv2.height = Math.ceil((b[3] - b[1]) * ppu);
+        const g2 = cv2.getContext('2d', { willReadFrequently: true }); g2.setTransform(ppu, 0, 0, ppu, -b[0] * ppu, -b[1] * ppu); g2.fillStyle = '#000';
+        kindHook(L(), 'shapeFill', g2);
+        const a2 = g2.getImageData(0, 0, cv2.width, cv2.height).data; let cov = 0; for (let i = 3; i < a2.length; i += 4) cov += a2[i] / 255;
+        const full = [...P.cells.values()].filter(v => v.s === 'x').length * (W * ppu) ** 2;
+        need(cov > 0.9 * full, 'the shape mask covers ' + Math.round(cov) + ' px of ' + full + ' (X bars, not cells)');
+        const tc = document.createElement('canvas'); tc.width = 340; tc.height = 240; const tg = tc.getContext('2d'), k = Math.min(330 / (b[2] - b[0]), 230 / (b[3] - b[1]));
+        tg.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); kindHook(L(), 'thumb', tg, k, 1, {});
+        const td = tg.getImageData(0, 0, 340, 240).data, rgbOf = h => [1, 3, 5].map(q => parseInt(h.slice(q, q + 2), 16));
+        for (const col of used) { const [r, gg, bb] = rgbOf(col); let n = 0; for (let i = 0; i < td.length; i += 4) if (td[i + 3] > 200 && Math.abs(td[i] - r) < 10 && Math.abs(td[i + 1] - gg) < 10 && Math.abs(td[i + 2] - bb) < 10) n++; need(n > 20, 'the thumbnail shows ' + n + ' px of thread ' + col); }
+        res.svg = [used.size, nSub, Math.round(cov / full * 100)]; }
+      // the stroke in hand shows what letting it go does (review I2): Alt erases as it is drawn; a motif in hand lays no line
+      { const has0 = [...tzPiece(L()).cells.keys()], k0 = has0[0], [ci, cj] = k0.split(',').map(Number), hs = { w: W, s: 1, brush: 'tatreez', seed: 1, pts: [(ci + 0.5) * W, (cj + 0.5) * W, (ci + 3.5) * W, (cj + 0.5) * W] };
+        L().strokes.push(hs); const hi = L().strokes.length - 1, drag0 = drag, press0 = { ...TZ_PRESS };
+        try {
+          drag = { st: hs }; Object.assign(TZ_PRESS, { on: true, alt: true, shift: false }); TZ.motif = null;
+          let P = tzPiece(L()); need(!P.cells.has(k0) && ![...P.cells.values()].some(v => v.from === hi), 'an Alt drag showed stitches while drawn');
+          Object.assign(TZ_PRESS, { alt: false }); TZ.motif = star;
+          P = tzPiece(L()); need(![...P.cells.values()].some(v => v.from === hi) && P.cells.has(k0), 'a drag with a motif in hand showed a line of stitches');
+          TZ.motif = null; P = tzPiece(L()); need([...P.cells.values()].filter(v => v.from === hi).length === 4, 'a plain drag did not show its stitches');
+        } finally { drag = drag0; Object.assign(TZ_PRESS, press0); TZ.motif = null; L().strokes.splice(hi, 1); T.refresh(); } }
+      // Volume's Pieces By stroke never composes a Tatreez stroke alone (its fills and clearing need the others)
+      need(typeof pcStrokeOk === 'function' && pcStrokeOk(L(), 0) === false, 'Pieces By stroke is offered on a Tatreez layer');
       res.cells = tzPiece(L()).cells.size; res.threads = L().tzThreads.length; res.ok = true;
     } else if (scene === 'tatreez-build') {
       // the symmetry builder (app-tatreez.js): canvas menu › Build motif… frames a 15 x 15 square right of the piece; stitches
@@ -5646,6 +5678,11 @@
       // save to the library
       const m = await tzBuildSave('Test', { region: 'Ramallah', note: 'a test' });
       need(m && /^tz-u-[0-9a-z]+$/.test(m.id) && m.source === 'user' && m.cat === 'mine' && m.sym === 'eight' && m.cells.length === 24, 'the saved motif: ' + JSON.stringify(m && { id: m.id, source: m.source, cat: m.cat, sym: m.sym, n: m.cells.length }));
+      // saved as big as what was stitched (review I5): cut round the frame's centre, its repeat from its own size
+      need(m.w === m.h && m.w < 15 && m.w % 2 === 1 && JSON.stringify(m.repeat) === JSON.stringify([m.w + 1, m.h + 1, 0]), 'the saved motif was not cut to its cells: ' + JSON.stringify({ w: m.w, h: m.h, repeat: m.repeat }));
+      { const bx = Math.min(...m.cells.map(c => c[0])), by = Math.min(...m.cells.map(c => c[1])), ex = Math.max(...m.cells.map(c => c[0])), ey = Math.max(...m.cells.map(c => c[1]));
+        need(bx === 0 && by === 0 && ex === m.w - 1 && ey === m.h - 1, 'the cut motif has empty edges: ' + [bx, by, ex, ey, m.w]); }
+      need(bar.querySelector('.tzb-rx') && bar.querySelector('.tzb-rx').placeholder === String(m.w + 1), 'the bar has no repeat showing ' + (m.w + 1));
       need(tzInCat('mine').some(x => x.id === m.id && x.name === 'Test' && x.region === 'Ramallah'), 'Test is not in the library under Mine');
       need(T.font.tatreez && T.font.tatreez.motifs.some(x => x.id === m.id), 'Test is not in the project');
       await tzUserLoad(); need(TZ_USER.some(x => x.id === m.id), 'Test is not in IndexedDB');
@@ -5655,7 +5692,11 @@
       need(TZB && places().length === 1 && cellsNow() === 24, 'undo of Save: builder ' + !!TZB + ', ' + places().length + ' place strokes, ' + (places()[0] && cellsNow()) + ' cells');
       await click(4, 2);
       need(places().length === 1 && cellsNow() === 32, 'a stitch after undoing Save gave ' + places().length + ' place strokes, ' + cellsNow() + ' cells');
-      { const m2 = await tzBuildSave('Test', { region: 'Ramallah', note: 'a test' }); need(m2 && m2.id === m.id && m2.cells.length === 32, 'saving again did not write the same record: ' + (m2 && [m2.id, m2.cells.length])); }
+      // the repeat typed in the bar: across, down, half-drop
+      { const f = (c, v) => { const e = bar.querySelector(c); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+        f('.tzb-rx', '8'); f('.tzb-ry', '9'); f('.tzb-ro', '4'); }
+      { const m2 = await tzBuildSave('Test', { region: 'Ramallah', note: 'a test' }); need(m2 && m2.id === m.id && m2.cells.length === 32, 'saving again did not write the same record: ' + (m2 && [m2.id, m2.cells.length]));
+        need(JSON.stringify(m2.repeat) === '[8,9,4]', 'the typed repeat was not saved: ' + JSON.stringify(m2.repeat)); }
       // Done: one place stroke stays, the shading goes
       $('#tzBuildBar .tzb-done').click(); await wait(40);
       need(TZB === null && bar.hidden, 'Done did not close the builder');
@@ -5684,18 +5725,42 @@
       { const test = tzLibrary().find(x => x.id === m.id), cA = await placeAt(i0 + 30, j0 + 7, { motif: test }), cB = await placeAt(i0 + 50, j0 + 7, { motif: test });
         need(cA.tz.op === 'place' && cB.tz.op === 'place' && cA.tz.motif === m.id && cB.tz.motif === m.id && cA.id && cB.id, 'two copies were not placed');
         const aId = cA.id, bId = cB.id, a0 = cellsOf(cA), nB = cB.tz.m.cells.length;
+        const tw = test.w, n2 = tzbOdd(tw), bx = i0 + 50 - (tw >> 1) - ((n2 - tw) >> 1), by = j0 + 7 - (test.h >> 1) - ((n2 - test.h) >> 1), c2 = n2 >> 1;      // (the saved motif is cut to its cells: the frame is its size)
         tzBuildOpen(cB);
-        need(TZB && TZB.box[0] === i0 + 43 && TZB.box[1] === j0, 'opening the second copy framed ' + JSON.stringify(TZB && TZB.box));
-        await clickIn(7, 7);
+        need(TZB && TZB.box[0] === bx && TZB.box[1] === by && TZB.box[2] === n2, 'opening the second copy framed ' + JSON.stringify(TZB && TZB.box) + ', not ' + [bx, by, n2]);
+        need(JSON.stringify(TZB.repeat) === '[8,9,4]' && bar.querySelector('.tzb-rx').value === '8', 'the opened motif lost its repeat: ' + JSON.stringify(TZB.repeat));
+        await clickIn(c2, c2);
         need(byId(bId).tz.m.cells.length === nB + 1 && cellsOf(byId(aId)) === a0, 'the stitch went to the wrong copy: B ' + byId(bId).tz.m.cells.length + ' cells, A changed ' + (cellsOf(byId(aId)) !== a0));
         T.undo(); await wait(60);
-        need(TZB && TZB.box[0] === i0 + 43 && byId(bId).tz.m.cells.length === nB, 'undo moved the builder: ' + JSON.stringify(TZB && TZB.box));
+        need(TZB && TZB.box[0] === bx && byId(bId).tz.m.cells.length === nB, 'undo moved the builder: ' + JSON.stringify(TZB && TZB.box));
         redo(); await wait(60);
         need(TZB && byId(bId).tz.m.cells.length === nB + 1 && cellsOf(byId(aId)) === a0 && L().strokes.filter(st => st.tz && st.tz.op === 'place').length === 3, 'redo: B ' + byId(bId).tz.m.cells.length);
         await clickIn(7, 1);
-        need(cellsOf(byId(aId)) === a0 && TZB.box[0] === i0 + 43, 'after undo / redo the stitch went to the wrong copy');
+        need(cellsOf(byId(aId)) === a0 && TZB.box[0] === bx, 'after undo / redo the stitch went to the wrong copy');
         res.copies = [a0.split(';').length, byId(bId).tz.m.cells.length]; }
       tzBuildDone();
+      // a motif snapped to a fill's rhythm stays where it is when opened in the builder (review I4)
+      { const dia = TZ_MOTIFS.find(x => x.id === 'tz-diamond-filler'), star = TZ_MOTIFS.find(x => x.id === 'tz-eight-pointed-star');
+        const I = i0 + 100, J = j0, sqp = [[I, J], [I + 60, J], [I + 60, J + 60], [I, J + 60], [I, J]].flatMap(([i, j]) => [i * W + 1, j * W + 1]);
+        T.checkpoint(); L().strokes.push({ id: freshStrokeId(), w: W, s: 1, brush: 'tatreez', seed: 1, pts: sqp, tz: { op: 'fill', m: tzMotifCopy(dia), motif: dia.id, thread: [0] } });
+        let ps = null;
+        for (let d = 0; d < 8 && !ps; d++) {
+          const st = { id: freshStrokeId(), w: W, s: 1, brush: 'tatreez', seed: 1, pts: [(I + 30 + d + 0.5) * W, (J + 30 + 0.5) * W], tz: { op: 'place', m: tzMotifCopy(star), motif: star.id, thread: [0] } };
+          L().strokes.push(st); T.refresh();
+          const mine = cellsOf(st).split(';').map(x => x.split(':')[0]).sort().join(';'), free = [...TGTatreez.compose([{ ...st, tz: { ...st.tz, free: true } }], W).cells.keys()].sort().join(';');
+          if (mine !== free) ps = st; else L().strokes.pop();
+        }
+        need(ps, 'no click snapped the star to the fill');
+        T.refresh();
+        const before = cellsOf(ps);
+        need(tzBuildOpen(ps) && TZB, 'the snapped star did not open');
+        need(cellsOf(byId(ps.id)) === before, 'opening a snapped motif moved it');
+        tzBuildDone();
+        // a project opened (or a new canvas) closes the builder: its layer id may name a layer of the other project
+        tzBuildStart(); need(TZB, 'the builder did not start');
+        await T.openProject(T.serialize()); await wait(100);
+        need(TZB === null && $('#tzBuildBar').hidden, 'opening a project left the builder open');
+        setTool('brush'); T.ui.nib = 'brush:tatreez'; zoomToBox([(i0 - 2) * W, (j0 - 4) * W, (i0 + 84) * W, (j0 + 20) * W]); await wait(30); }
       // a mirror motif turned a quarter: opened as it is (no cells added), its mirror turned with it; undoing the opening closes the builder
       { const cyp = TZ_MOTIFS.find(x => x.id === 'tz-cypress-tree'); need(cyp && cyp.sym === 'mirrorX', 'no mirrorX cypress');
         const cR = await placeAt(i0 + 70, j0 + 7, { motif: cyp, rot: 90 }), rid = cR.id, r0 = cellsOf(cR);
@@ -5924,6 +5989,27 @@
       // the screenshot: TATREEZ with its edits
       T.undo(); T.undo(); T.undo(); await wait(60);
       need(texts().length === 1, 'undo left ' + texts().length + ' text strokes');
+      // a cell an erase cleared (the erase ran out of the box: a stroke of its own) stitched again inside the box: the
+      // stitch shows (a stroke of its own), never an edit the erase clears again (review I3)
+      { const t4 = texts()[0], ti = L().strokes.indexOf(t4), ns = L().strokes.length, hs = T.hist.length;
+        const raw = P => P.map(([x, y], k) => ({ x, y, t: k * 16 }));
+        const add = (P, mods) => { T.checkpoint(); const st = { w: W, s: 1, brush: 'tatreez', seed: 1, pts: [] }; L().strokes.push(st); tzFinish(st, raw(P), mods); T.refresh(); return st; };
+        let c = null; for (const [k, v] of tzPiece(L()).cells) if (v.from === ti) { c = k.split(',').map(Number); break; }
+        need(c, 'no text cell to erase');
+        TZ.motif = null; TZ.thread = 0;
+        add([[(c[0] + 0.5) * W, (c[1] + 0.5) * W], [(c[0] + 0.5) * W, (c[1] - 14.5) * W]], { alt: true });
+        need(L().strokes.length === ns + 1 && !has(...c), 'the erase running out of the box: strokes ' + (L().strokes.length - ns) + ', cell ' + has(...c));
+        add([[(c[0] + 0.5) * W, (c[1] + 0.5) * W]], {});
+        need(has(...c) && L().strokes.length === ns + 2, 'the stitch on the erased cell vanished: cell ' + has(...c) + ', strokes ' + (L().strokes.length - ns) + ', edits ' + JSON.stringify(texts()[0].tz.edits));
+        T.undo(); T.undo(); await wait(60);
+        need(L().strokes.length === ns && T.hist.length === hs && has(...c), 'undo of the erase and the stitch'); }
+      // Stitch clicked twice while the first is being made: one text stroke
+      { const n0 = texts().length; tztBar(); const b2 = $('#tzTextBar'); b2.querySelector('.tzt-text').value = 'AB'; b2.querySelector('.tzt-rows').value = 9;
+        b2.querySelector('.tzt-go').click(); b2.querySelector('.tzt-go').click();
+        for (let k = 0; k < 40 && texts().length === n0; k++) await wait(25);
+        await wait(150);
+        need(texts().length === n0 + 1, 'two clicks on Stitch made ' + (texts().length - n0) + ' text strokes');
+        T.undo(); await wait(60); need(texts().length === n0, 'undo of the stitched AB'); }
       zoomToBox([(fc[0] - 2) * W, (fc[1] - 2) * W, (fc[0] + bi1 + 6) * W, (fc[1] + 11) * W]); await wait(40);
       res.ok = true;
     } else if (scene === 'tatreez-tf') {
@@ -6070,6 +6156,14 @@
         need(JSON.stringify([...tzPiece(L()).cells.keys()].sort()) === k0, 'the cells changed with the stitch size');
         res.bounds = [b0, b1];
         T.undo(); await wait(30); need(tzGrid(L()) === W, 'undo did not bring the stitch size back'); }
+      // Edit › Scale design keeps every stitch in its cell (a point near a cell's edge far from the origin, a third the size)
+      { T.checkpoint(); L().strokes.push({ id: 'g', w: W, s: 1, brush: 'tatreez', seed: 1, pts: [(300 + 0.95) * W, (5 + 0.5) * W], tz: { op: 'stitch', thread: 0 } }); T.refresh();
+        const k0 = JSON.stringify([...tzPiece(L()).cells].map(([q, v]) => q + ':' + v.t + v.s).sort()), h0 = T.hist.length;
+        T.checkpoint(); scaleDesign(1 / 3); T.refresh();
+        const w2 = tzGrid(L()), k1 = JSON.stringify([...tzPiece(L()).cells].map(([q, v]) => q + ':' + v.t + v.s).sort());
+        need(Math.abs(w2 - W / 3) < 1e-5 && L().strokes.filter(st => st.brush === 'tatreez').every(st => st.w === w2), 'Scale design: stitch size ' + w2);
+        need(k1 === k0, 'Scale design moved stitches to other cells: ' + [...tzPiece(L()).cells.keys()].filter(q => !k0.includes('"' + q + ':')).slice(0, 5));
+        T.undo(); T.undo(); await wait(30); need(tzGrid(L()) === W && T.hist.length === h0 - 1, 'undo of Scale design'); }
       res.cells = c0.length; res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so

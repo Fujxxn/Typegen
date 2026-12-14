@@ -387,3 +387,23 @@ test('compose: edits move with their stroke (relative to its first point, text a
   assert.deepStrictEqual([...r.keys()].sort(), ['2,3', '3,4', '4,3']);
   assert.strictEqual(r.get('3,4').t, 4);
 });
+
+test('trimFrame: a builder frame cut to its cells, the symmetry centre kept in the middle', () => {
+  // four-way in a 15 frame (centre 7): cells reach 2 from the centre -> 5 x 5, centred
+  const four = T.symComplete([[5, 6, 0, 'x'], [6, 5, 1, 'x']], [15, 15], 'four');
+  const a = plain(T.trimFrame(four, 15, 'four'));
+  assert.deepStrictEqual([a.w, a.h, a.x0, a.y0], [5, 5, 5, 5]);
+  assert.strictEqual(a.cells.length, four.length);
+  assert.ok(a.cells.every(c => c[0] >= 0 && c[1] >= 0 && c[0] < a.w && c[1] < a.h));
+  assert.deepStrictEqual(sortCells(a.cells.map(c => [a.w - 1 - c[0], c[1]])), sortCells(a.cells.map(c => [c[0], c[1]])));      // still mirrored about its middle
+  // mirror left-right: x kept round the centre (one-sided cells widen it), y cut to the cells
+  const b = plain(T.trimFrame([[4, 10, 0, 'x'], [10, 12, 0, '/']], 15, 'mirrorX'));
+  assert.deepStrictEqual([b.w, b.h, b.x0, b.y0], [7, 3, 4, 10]);
+  assert.deepStrictEqual(b.cells, [[0, 0, 0, 'x'], [6, 2, 0, '/']]);
+  // eight-way stays square; none is the cells' extent; nothing stitched: the frame
+  const c = plain(T.trimFrame([[7, 3, 0, 'x']], 15, 'eight'));
+  assert.deepStrictEqual([c.w, c.h], [9, 9]);
+  const d = plain(T.trimFrame([[2, 3], [5, 4]], 15, 'none'));
+  assert.deepStrictEqual([d.w, d.h, d.x0, d.y0], [4, 2, 2, 3]);
+  assert.deepStrictEqual(plain(T.trimFrame([], 15, 'four')), { cells: [], w: 15, h: 15, x0: 0, y0: 0 });
+});

@@ -7,6 +7,7 @@
      motifCells(m, rot, flip)     a motif turned clockwise (0 / 90 / 180 / 270) and/or flipped left-right, re-based to 0,0
      symComplete(cells, size, s)  cells drawn in the wedge, mirrored into the whole frame (none, mirrorX, mirrorY, four, eight)
      symWedge(i, j, size, s)      is a cell in the wedge you draw in
+     trimFrame(cells, n, s)       the builder's n x n frame cut to its cells, the symmetry's centre kept in the middle
      cleanMotif(o)                a motif record with its defaults filled in, or null
      compose(strokes, w)          strokes -> { cells: Map, fills }: stitch, erase, place (rhythm, clearing), fill, text
      textCells(mask, cols, rows)  a typed text's mask as cells (more than half covered; spurs, lone cells and holes cleaned)
@@ -90,6 +91,22 @@ function TGTatreezFactory() {
     if (sym === 'four') return left && top;
     if (sym === 'eight') return w === h ? left && top && j <= i : left && top;
     return true;
+  }
+
+  // The builder's square frame (n cells, its centre cell n >> 1) cut down to the cells stitched in it, so a saved motif is
+  // as big as what was drawn and its rhythm follows it. Along an axis its symmetry mirrors, the cut reaches as far either
+  // side of the centre as the farthest cell (the centre stays the middle cell); eight-way stays square; along the others,
+  // the cells' extent. -> { cells (moved into the cut), w, h, x0, y0 (the cut's corner in the frame) }; none: the frame.
+  function trimFrame(cells, n, sym) {
+    const list = (cells || []).filter(q => Array.isArray(q) && Number.isInteger(q[0]) && Number.isInteger(q[1]));
+    if (!list.length) return { cells: [], w: n, h: n, x0: 0, y0: 0 };
+    const c = n >> 1, mx = sym === 'mirrorX' || sym === 'four' || sym === 'eight', my = sym === 'mirrorY' || sym === 'four' || sym === 'eight';
+    let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
+    for (const q of list) { i0 = Math.min(i0, q[0]); i1 = Math.max(i1, q[0]); j0 = Math.min(j0, q[1]); j1 = Math.max(j1, q[1]); }
+    let rx = Math.max(c - i0, i1 - c), ry = Math.max(c - j0, j1 - c);
+    if (sym === 'eight') rx = ry = Math.max(rx, ry);
+    const x0 = mx ? c - rx : i0, y0 = my ? c - ry : j0, w = mx ? 2 * rx + 1 : i1 - i0 + 1, h = my ? 2 * ry + 1 : j1 - j0 + 1;
+    return { cells: list.map(q => [q[0] - x0, q[1] - y0, ...q.slice(2)]), w, h, x0, y0 };
   }
 
   /* ---------------- motif record ---------------- */
@@ -323,7 +340,7 @@ function TGTatreezFactory() {
     links: [BL('n1', 'n3'), BL('n3', 'n5')],
   }];
 
-  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, textCells, compose, inkOf, NODE_DEFS, NODE_MENU, install, BRUSHES };
+  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, trimFrame, cleanMotif, textCells, compose, inkOf, NODE_DEFS, NODE_MENU, install, BRUSHES };
 }
 var TGTatreez = TGTatreezFactory();
 if (typeof module === 'object' && module.exports) { module.exports = TGTatreez; module.exports.factory = TGTatreezFactory; }

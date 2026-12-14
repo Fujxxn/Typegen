@@ -424,10 +424,10 @@ defineKind('ink', {
   title: () => 'Drawing layer',
   status: l => { const n = l.strokes.length + l.paths.length; return `${l.name} · ${n} stroke${n === 1 ? '' : 's'}`; },
   rasterName: () => 'Drawing',
-  svgPath: l => (matImage(l) ? null : { get d() { return toD(layerPath(l).cs); }, rule: 'nonzero' }),
-  thumb(l, g, k, d, row) { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); return row._thumb; },
+  svgPath: l => (matImage(l) ? null : tzOn(l) ? { get d() { return tzSvgD(l); }, rule: 'nonzero' } : { get d() { return toD(layerPath(l).cs); }, rule: 'nonzero' }),      // (a Tatreez piece: its cells, app-tatreez.js)
+  thumb(l, g, k, d, row) { if (tzOn(l)) tzPaint(g, l); else { g.fillStyle = l.color || '#111111'; g.fill(layerPath(l).p, 'nonzero'); } return row._thumb; },
   shapeKey: l => 'i' + inkShapeKey(l),
-  shapeFill: (l, g) => g.fill(layerPath(l).p, 'nonzero'),
+  shapeFill: (l, g) => g.fill(tzOn(l) ? new Path2D(tzSvgD(l)) : layerPath(l).p, 'nonzero'),
   shapeBox(l) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const c of layerPath(l).cs) for (const s of c) for (let i = 1; i + 1 < s.length; i += 2) { x0 = Math.min(x0, s[i]); x1 = Math.max(x1, s[i]); y0 = Math.min(y0, s[i + 1]); y1 = Math.max(y1, s[i + 1]); }

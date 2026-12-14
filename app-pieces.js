@@ -27,7 +27,7 @@ const pcKept = (map, key, make, most) => {
 };
 // By stroke needs the layer's own strokes as the Volume's input: a drawing layer, with no pass before the Volume
 function pcStrokeOk(l, at) {
-  if (!l || l.kind !== 'ink' || (typeof wildLookOn === 'function' && wildLookOn(l))) return false;
+  if (!l || l.kind !== 'ink' || (typeof wildLookOn === 'function' && wildLookOn(l)) || (typeof tzOn === 'function' && tzOn(l))) return false;      // (a Tatreez piece is composed from all its strokes together: app-tatreez.js)
   const f = layerFx(l);
   if (f.layer.some(x => x.on !== false) || f.element.some(x => x.on !== false)) return false;
   return f.stack.slice(0, at).every(x => !x || x.on === false || x.type === 'render' || MOD3D_TYPES.has(x.type));      // (cards that draw nothing out of a run are no pass)

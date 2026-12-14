@@ -2663,6 +2663,8 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #tzBuildBar .tzb-row, #tzTextBar .tzb-row { display: flex; align-items: center; gap: 4px; }
 #tzBuildBar input, #tzBuildBar select, #tzBuildBar button, #tzTextBar input, #tzTextBar button { height: 20px; font-size: 11px; padding: 0 5px; color: var(--text); background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; }
 #tzBuildBar .tzb-size { width: 44px; }
+#tzBuildBar .tzb-rep { display: flex; gap: 1px; }
+#tzBuildBar .tzb-rep input { width: 38px; }
 #tzBuildBar .tzb-form input { width: 80px; }
 #tzTextBar .tzt-text { width: 130px; }
 #tzTextBar .tzt-rows { width: 44px; }

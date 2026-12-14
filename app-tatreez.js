@@ -139,23 +139,32 @@ function tzFinish(st, raw, mods = TZ_PRESS.on ? { ...TZ_PRESS } : TZ_KEYS) {
 
 /* ---------------- the piece ---------------- */
 // { cells: Map 'i,j' → { t, s, from }, fills, ink, w, bounds } of a layer or glyph; from: the stroke's index in g.strokes.
-// Kept per layer by its Tatreez strokes and threads. The stroke still in the hand (drag.st, no st.tz yet) is a stitch in
-// the thread in hand; any other without st.tz a stitch in thread 0 (TZ_PLAIN, as cleanStrokes reads it).
+// Kept per layer by its Tatreez strokes and threads. The stroke still in the hand (drag.st, no st.tz yet) shows what
+// letting it go will do (tzHandTz): Alt (the press's) an erase, a motif in hand nothing (the cell cursor shows the motif;
+// it is placed or fills when let go), else a stitch in the thread in hand; any other without st.tz a stitch in thread 0
+// (TZ_PLAIN, as cleanStrokes reads it).
 // TZ_STATS.made counts the pieces composed (the regression scene checks a paint does not compose again).
 const TZ_KEPT = new WeakMap(), TZ_STATS = { made: 0 };
 function tzPiece(g) {
   const all = (g && g.strokes) || [], w = tzGrid(g);
-  const hand = typeof drag !== 'undefined' && drag && drag.st, inHand = st => (st === hand ? { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 } : TZ_PLAIN);
+  const hand = typeof drag !== 'undefined' && drag && drag.st, inHand = st => (st === hand ? tzHandTz() : TZ_PLAIN);
   const key = JSON.stringify([w, all.map(st => (tzIs(st) ? [st.pts, st.tz || inHand(st)] : 0)), g && g.tzThreads || 0]), kept = TZ_KEPT.get(g);
   if (kept && kept.key === key) return kept;
   TZ_STATS.made++;
-  const strokes = all.map(st => (!tzIs(st) ? { pts: [] } : st.tz ? st : { pts: st.pts, w: st.w, tz: inHand(st) }));
+  const strokes = all.map(st => { if (!tzIs(st)) return { pts: [] }; if (st.tz) return st; const z = inHand(st); return z.op === 'none' ? { pts: [] } : { pts: st.pts, w: st.w, tz: z }; });
   const { cells, fills } = w ? TGTatreez.compose(strokes, w) : { cells: new Map(), fills: [] };
   let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
   for (const k of cells.keys()) { const c = k.indexOf(','), i = +k.slice(0, c), j = +k.slice(c + 1); if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
   const out = { key, w, cells, fills, ink: w ? TGTatreez.inkOf(cells, w) : [], bounds: i0 <= i1 ? [i0 * w, j0 * w, (i1 + 1) * w, (j1 + 1) * w] : null };
   if (g) TZ_KEPT.set(g, out);
   return out;
+}
+// what the stroke in hand shows while it is drawn: what tzFinish will make of it (the press's keys, else those held now)
+function tzHandTz() {
+  const mods = TZ_PRESS.on ? TZ_PRESS : TZ_KEYS;
+  if (mods.alt) return { op: 'erase' };
+  if (TZ.motif) return { op: 'none' };
+  return { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 };
 }
 // [x0, y0, x1, y1] of the cells in design units, or null
 const tzBounds = l => tzPiece(l).bounds;
@@ -197,6 +206,46 @@ function tzPaint(c, l) {
     const p = new Path2D(toD(buildContours({ ...l, strokes: rest })));
     c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero');
   }
+}
+
+/* ----- the piece as shapes: SVG, PDF, Copy as SVG, the Layers thumbnail, clipping and masks ----- */
+// The cells as SVG path data, one per thread colour (Map colour → d): a full cross its whole square, a half stitch its bar
+// (0.3 w wide, corner to corner, as tzPaint strokes it), every part clockwise on the page so a nonzero fill joins them.
+// Other brushes' strokes on the layer: tzRestD, in the layer's colour (on top, as tzPaint draws them).
+function tzCellDs(l) {
+  const P = tzPiece(l), w = P.w, out = new Map();
+  if (!w || !P.cells.size) return out;
+  const th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0, f = v => String(Math.round(v * 10000) / 10000);
+  const parts = new Map(), add = (col, s) => { let a = parts.get(col); if (!a) parts.set(col, a = []); a.push(s); };
+  const bar = (x0, y0, x1, y1) => {
+    const h = 0.15 * w, d = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / d * h, ny = (x1 - x0) / d * h;
+    let q = [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]];
+    let a = 0; for (let k = 0; k < 4; k++) { const p = q[k], r = q[(k + 1) % 4]; a += p[0] * r[1] - r[0] * p[1]; }
+    if (a < 0) q = q.reverse();
+    return 'M' + q.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z';
+  };
+  for (const [key, v] of P.cells) {
+    const ci = key.indexOf(','), x = +key.slice(0, ci) * w, y = +key.slice(ci + 1) * w, col = (th[v.t] || th[0]).color;
+    if (v.s === '/') add(col, bar(x, y + w, x + w, y));
+    else if (v.s === '\\') add(col, bar(x, y, x + w, y + w));
+    else add(col, `M${f(x)} ${f(y)}h${f(w)}v${f(w)}h${f(-w)}Z`);
+  }
+  for (const [col, a] of parts) out.set(col, a.join(''));
+  return out;
+}
+function tzRestD(l) {
+  const rest = (l.strokes || []).filter(st => !tzIs(st));
+  return rest.length || (l.paths || []).length || (l.cells && l.cells.size) ? toD(buildContours({ ...l, strokes: rest })) : '';
+}
+// the whole layer as one outline: SVG's path for outlines and clip paths (app-design.js's ink kind, svgPath), masks
+const tzSvgD = l => [...tzCellDs(l).values(), tzRestD(l)].join('');
+// the layer as paths in its threads (svgInk, app-svg.js, in place of one fill in the layer's colour)
+function tzSvgFill(l, esc) {
+  const out = [];
+  for (const [col, d] of tzCellDs(l)) out.push(`<path d="${d}" fill="${esc(col)}" fill-rule="nonzero"/>`);
+  const r = tzRestD(l);
+  if (r) out.push(`<path d="${r}" fill="${esc(l.color || '#111111')}" fill-rule="nonzero"/>`);
+  return out;
 }
 
 /* ---------------- the motif library ---------------- */
@@ -461,6 +510,13 @@ const tzbOdd = n => { n = clamp(Math.round(+n || 15), 5, 41); return n % 2 ? n :
 const tzbLayer = () => (TZB && font.design && (font.design.layers || []).find(l => l.id === TZB.layer)) || null;
 const tzbKey = c => c[0] + ',' + c[1];
 const tzbNewId = () => 'tz-b-' + Date.now().toString(36) + (Math.random() * 1296 | 0).toString(36);
+// the rhythm a saved motif's fills take, [across, down, half-drop] in cells: the one typed in the bar (TZB.repeat), else
+// one cell more than what is stitched (the cut Save makes) each way
+function tzbRepeat() {
+  if (TZB && TZB.repeat) return TZB.repeat.slice();
+  const m = TZB && TZB.stroke && TZB.stroke.tz && TZB.stroke.tz.m, n = TZB ? TZB.box[2] : 15, cut = TGTatreez.trimFrame(m ? m.cells : [], n, TZB ? TZB.sym : 'none');
+  return [cut.w + 1, cut.h + 1, 0];
+}
 // the builder's stroke, read back into TZB (after an undo or redo the stroke is a new object, its motif maybe older).
 // Undone to before the builder opened it (its motif is none the builder gave): the builder closes.
 function tzBuildSync() {
@@ -495,6 +551,7 @@ function tzBuildApply(l, st) {
   st.pts = [(i0 + (n >> 1) + 0.5) * w, (j0 + (n >> 1) + 0.5) * w];
   st.tz = { op: 'place', m, motif: TZB.id, free: true, thread: th.map((_, i) => i) };
   TZB.stroke = st; TZB.sid = st.id; TZB.ids.add(TZB.id); TZB.srcKey = JSON.stringify(m.cells);
+  tzbBarSync();      // (the repeat's placeholder follows what is stitched)
 }
 // From tzFinish: a stitch or erase stroke begun inside the frame on the builder's layer becomes part of the motif
 function tzBuildTake(st, l) {
@@ -550,10 +607,22 @@ function tzBuildStart(size = 15, sym = 'four') {
   if (b) { i0 = Math.floor(b[2] / w + 1e-9) + 3; j0 = Math.floor(b[1] / w + 1e-9); }
   else { const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z; i0 = Math.floor(cx / w) - (n >> 1); j0 = Math.floor(cy / w) - (n >> 1); }
   const id = tzbNewId();
-  TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, sid: null, id, ids: new Set([id]), saveId: null, name: '', base: [], src: [], srcKey: '' };
+  TZB = { box: [i0, j0, n, n], sym: TZB_SYMS.some(s => s[0] === sym) ? sym : 'four', layer: l.id, stroke: null, sid: null, id, ids: new Set([id]), saveId: null, name: '', base: [], src: [], srcKey: '', repeat: null };
   tzbBar();
   zoomToBox([i0 * w, j0 * w, (i0 + n) * w, (j0 + n) * w]);
   return true;
+}
+// where a place stroke's motif (its turned cells mc) was laid: from the cells compose gave it (a motif snapped to a fill's
+// rhythm sits on the fill's lattice, not round the clicked cell), the strokes up to it composed so none after hides one
+function tzPlacedAt(l, st, mc, w) {
+  const idx = l.strokes.indexOf(st), last = TGTatreez.cellOf(st.pts[st.pts.length - 2], st.pts[st.pts.length - 1], w), free = [last[0] - (mc.w >> 1), last[1] - (mc.h >> 1)];
+  if (idx < 0 || !mc.cells.length) return free;
+  const cells = TGTatreez.compose(l.strokes.slice(0, idx + 1).map(x => (!tzIs(x) ? { pts: [] } : x.tz ? x : { pts: x.pts, w: x.w, tz: TZ_PLAIN })), w).cells;
+  let i0 = Infinity, j0 = Infinity;
+  for (const [k, v] of cells) if (v.from === idx) { const c = k.indexOf(','); i0 = Math.min(i0, +k.slice(0, c)); j0 = Math.min(j0, +k.slice(c + 1)); }
+  if (i0 === Infinity) return free;
+  let a0 = Infinity, b0 = Infinity; for (const c of mc.cells) { a0 = Math.min(a0, c[0]); b0 = Math.min(b0, c[1]); }
+  return [i0 - a0, j0 - b0];
 }
 // a placed motif opened in the builder: its turn and flip baked into its cells (kept as they are, never mirrored again),
 // centred in an odd square frame; its symmetry turned with it (a quarter turn swaps the mirrors; eight-way on a motif
@@ -565,16 +634,17 @@ function tzBuildOpen(st) {
   if (!l || !m0) return false;
   const mc = TGTatreez.motifCells(m0, st.tz.rot, st.tz.flip), n = tzbOdd(Math.max(mc.w, mc.h)), w = tzGrid(l);
   if (Math.max(mc.w, mc.h) > n) { toast('That motif is bigger than the builder (41 cells)'); return false; }
-  const last = TGTatreez.cellOf(st.pts[st.pts.length - 2], st.pts[st.pts.length - 1], w), dx = (n - mc.w) >> 1, dy = (n - mc.h) >> 1;
+  const dx = (n - mc.w) >> 1, dy = (n - mc.h) >> 1, at = tzPlacedAt(l, st, mc, w);
   const tmap = Array.isArray(st.tz.thread) ? st.tz.thread : null, t1 = Number.isInteger(st.tz.thread) ? st.tz.thread : 0;
   const quarter = ((((st.tz.rot | 0) / 90) % 2) + 2) % 2 === 1;
   let sym = m0.sym;
   if (quarter) sym = sym === 'mirrorX' ? 'mirrorY' : sym === 'mirrorY' ? 'mirrorX' : sym;
   if (sym === 'eight' && mc.w !== mc.h) sym = 'four';
   const id = tzbNewId();
-  TZB = { box: [last[0] - (mc.w >> 1) - dx, last[1] - (mc.h >> 1) - dy, n, n], sym, layer: l.id, stroke: st, sid: null, id, ids: new Set([id]),
+  TZB = { box: [at[0] - dx, at[1] - dy, n, n], sym, layer: l.id, stroke: st, sid: null, id, ids: new Set([id]),
     saveId: typeof m0.id === 'string' && /^tz-u-/.test(m0.id) ? m0.id : null, name: m0.name || '',
-    base: mc.cells.map(c => [c[0] + dx, c[1] + dy, tmap ? (tmap[c[2]] | 0) : t1, c[3]]), src: [], srcKey: '' };
+    base: mc.cells.map(c => [c[0] + dx, c[1] + dy, tmap ? (tmap[c[2]] | 0) : t1, c[3]]), src: [], srcKey: '',
+    repeat: m0.repeat[0] === m0.w + 1 && m0.repeat[1] === m0.h + 1 && !m0.repeat[2] ? null : quarter ? [m0.repeat[1], m0.repeat[0], m0.repeat[2]] : m0.repeat.slice() };      // (its own rhythm, turned with it; the default one: from what is stitched)
   if (!st.id) st.id = freshStrokeId();      // (before the undo step: undo and redo find it by it)
   checkpoint();
   delete st.tz.rot; delete st.tz.flip;
@@ -583,15 +653,16 @@ function tzBuildOpen(st) {
   tzbBar();
   return true;
 }
-// Save to library: the motif as it is now, the user's (source 'user', category Mine), into IndexedDB and the project.
-// Saving again (or a motif of the user's opened here) writes the same record.
+// Save to library: the motif as it is now, the user's (source 'user', category Mine), into IndexedDB and the project, cut
+// down to its stitched cells (TGTatreez.trimFrame: the symmetry's centre stays its middle) with the repeat of the bar
+// (tzbRepeat). Saving again (or a motif of the user's opened here) writes the same record.
 async function tzBuildSave(name, extra = {}) {
   const bs = tzBuildSync();
   if (!bs || !bs.tz.m.cells.length) { toast('Stitch something in the frame first'); return null; }
   name = String(name || '').trim().slice(0, 80);
   if (!name) return null;
-  const id = TZB.saveId || 'tz-u-' + Date.now().toString(36), m = bs.tz.m;
-  const rec = { id, name, w: m.w, h: m.h, cells: m.cells, sym: m.sym, threads: m.threads, repeat: m.repeat, source: 'user', cat: 'mine' };
+  const id = TZB.saveId || 'tz-u-' + Date.now().toString(36), m = bs.tz.m, cut = TGTatreez.trimFrame(m.cells, m.w, m.sym);      // (as big as what was stitched)
+  const rec = { id, name, w: cut.w, h: cut.h, cells: cut.cells, sym: m.sym, threads: m.threads, repeat: tzbRepeat(), source: 'user', cat: 'mine' };
   for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].trim().slice(0, k === 'note' ? 2000 : 200) : ''; if (v) rec[k] = v; }
   const c = TGTatreez.cleanMotif(rec);
   checkpoint();
@@ -649,12 +720,16 @@ function tzbBar() {
     bar = document.createElement('div'); bar.id = 'tzBuildBar';
     bar.innerHTML = '<div class="tzb-row"><b>Motif</b><input class="tzb-size" type="number" min="5" max="41" step="2" title="Size in cells (odd: a centre cell)">'
       + '<select class="tzb-sym" title="Symmetry: stitches are mirrored into the rest of the frame">' + TZB_SYMS.map(([k, v]) => `<option value="${k}">${v}</option>`).join('') + '</select>'
+      + '<span class="tzb-rep" title="Repeat: how far apart a fill lays the saved motif (cells across, down, half-drop); empty: one cell more than the motif">'
+      + '<input class="tzb-rx" type="number" min="1" max="400" step="1" aria-label="Repeat across"><input class="tzb-ry" type="number" min="1" max="400" step="1" aria-label="Repeat down">'
+      + '<input class="tzb-ro" type="number" min="0" max="400" step="1" aria-label="Half-drop"></span>'
       + '<button class="tzb-save" title="Save the motif to your library (Mine)">Save to library</button><button class="tzb-done" title="Close the builder; the motif stays on the layer">Done</button></div>'
       + '<div class="tzb-row tzb-form" hidden><input class="tzb-name" placeholder="Name"><input class="tzb-region" placeholder="Region"><input class="tzb-meaning" placeholder="Meaning"><input class="tzb-note" placeholder="Note"><button class="tzb-ok">Save</button></div>';
     document.body.append(bar);
     const q = s => bar.querySelector(s), form = q('.tzb-form');
     q('.tzb-size').addEventListener('change', e => tzBuildSet({ size: e.target.value }));
     q('.tzb-sym').addEventListener('change', e => tzBuildSet({ sym: e.target.value }));
+    for (const c of ['.tzb-rx', '.tzb-ry', '.tzb-ro']) q(c).addEventListener('change', () => tzbRepeatSet(q('.tzb-rx').value, q('.tzb-ry').value, q('.tzb-ro').value));
     q('.tzb-save').onclick = () => { form.hidden = !form.hidden; if (!form.hidden) { q('.tzb-name').value = TZB && TZB.name || ''; q('.tzb-name').focus(); } };
     q('.tzb-done').onclick = tzBuildDone;
     const ok = async () => {
@@ -674,6 +749,19 @@ function tzbBarSync() {
   if (!bar || !TZB) return;
   bar.querySelector('.tzb-size').value = TZB.box[2];
   bar.querySelector('.tzb-sym').value = TZB.sym;
+  const r = tzbRepeat(), own = !!TZB.repeat;
+  ['.tzb-rx', '.tzb-ry', '.tzb-ro'].forEach((c, k) => { const f = bar.querySelector(c); f.placeholder = String(r[k]); if (document.activeElement !== f) f.value = own ? String(r[k]) : ''; });
+}
+// the repeat typed in the bar (all empty: back to the one from what is stitched); kept with the builder, written by Save
+function tzbRepeatSet(x, y, o) {
+  if (!TZB) return;
+  const v = [x, y, o].map(t => String(t == null ? '' : t).trim());
+  if (v.every(t => !t)) TZB.repeat = null;
+  else {
+    const a = tzbRepeat(), n = (t, d, lo) => (t && Number.isFinite(+t) ? clamp(Math.round(+t), lo, 400) : d);
+    TZB.repeat = [n(v[0], a[0], 1), n(v[1], a[1], 1), n(v[2], a[2], 0)];
+  }
+  tzbBarSync();
 }
 // the canvas menu's rows (designMenu) while the Tatreez brush is in hand: Build motif…, and a placed motif under the pointer
 // (and, on a drawing with Tatreez strokes, with any tool: Change stitch size…)
@@ -688,6 +776,15 @@ function tzMenuRows(e) {
     if (st && st.tz && st.tz.op === 'place') rows.push({ label: 'Open motif in builder', run: () => tzBuildOpen(st) });
   }
   return rows;
+}
+// a project opened or a new one started: the builder closes (its layer id may name a layer of the new project)
+for (const name of ['openProject', 'newDesignCanvas', 'startNew']) {
+  const f0 = window[name];
+  if (typeof f0 === 'function') window[name] = function () {
+    const d0 = font.design, r = f0.apply(this, arguments);
+    if (TZB && font.design !== d0) tzBuildDone();      // (declined: the builder stays)
+    return r;
+  };
 }
 // the frame follows the view (zoom, pan) and undo / redo
 {
@@ -704,8 +801,8 @@ function tzMenuRows(e) {
 // them without Outline) come from the motif in hand, tiled on its repeat and clipped to the letters. Later stitch or erase
 // strokes wholly inside its box are edits on it (tzTextTake, from tzFinish after the builder: tz.edits [i, j, t | null]
 // relative to its first point's cell, as its cells, so they move with it; one undo step: the press's), unless a stroke
-// after it made one of those cells (it would hide the edit): then the stroke stays its own.
-const TZT = { s: '', family: 'Arial, Helvetica, sans-serif', style: '', rows: 9, outline: false, fill: false };
+// after it made or cleared one of those cells (it would hide the edit): then the stroke stays its own.
+const TZT = { s: '', family: 'Arial, Helvetica, sans-serif', style: '', rows: 9, outline: false, fill: false, busy: false };
 const TZT_CELL = 8;
 const TZT_JOINED = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;      // Hebrew, Arabic, Syriac, Thaana, N'Ko…: no letter spacing
 async function tzTextMask(s, family, style, rows) {
@@ -796,12 +893,17 @@ function tzTextTake(st, l) {
     let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
     for (const c of ts.tz.cells) { i0 = Math.min(i0, c[0]); j0 = Math.min(j0, c[1]); i1 = Math.max(i1, c[0]); j1 = Math.max(j1, c[1]); }
     if (!cells.every(([i, j]) => i >= fi + i0 && i <= fi + i1 && j >= fj + j0 && j <= fj + j1)) continue;
-    // a cell made by a stroke after the text (a motif placed over it) would hide the edit: then the stroke stays its own
-    // (the piece without this stroke: an erase would have cleared the very cell it is asked about)
-    const piece = TGTatreez.compose(l.strokes.map(x => (x === st || !tzIs(x) ? { pts: [] } : x.tz ? x : { pts: x.pts, w: x.w, tz: TZ_PLAIN })), w).cells;
-    if (cells.some(([i, j]) => { const v = piece.get(i + ',' + j); return v && v.from !== n; })) return false;
+    // decided by the result: the piece composed with the edits applied (and without this stroke) must show every cell as
+    // asked (a stitch in its thread, an erase empty). A stroke after the text that makes one of those cells (a motif placed
+    // over it) or clears it (an erase partly outside the box) would hide the edit: then the stroke stays its own.
     const t = st.tz.op === 'erase' ? null : tzIdx(st.tz.thread) ? st.tz.thread : 0, fresh = new Set(cells.map(([i, j]) => (i - fi) + ',' + (j - fj)));
-    ts.tz.edits = (ts.tz.edits || []).filter(e => !fresh.has(e[0] + ',' + e[1])).concat([...fresh].map(k => { const [i, j] = k.split(',').map(Number); return [i, j, t]; }));
+    const was = ts.tz.edits;
+    ts.tz.edits = (was || []).filter(e => !fresh.has(e[0] + ',' + e[1])).concat([...fresh].map(k => { const [i, j] = k.split(',').map(Number); return [i, j, t]; }));
+    const piece = TGTatreez.compose(l.strokes.map(x => (x === st || !tzIs(x) ? { pts: [] } : x.tz ? x : { pts: x.pts, w: x.w, tz: TZ_PLAIN })), w).cells;
+    if (cells.some(([i, j]) => { const v = piece.get(i + ',' + j); return t === null ? !!v : !v || v.from !== n || v.t !== t || v.s !== 'x'; })) {
+      if (was) ts.tz.edits = was; else delete ts.tz.edits;
+      return false;
+    }
     const at = l.strokes.indexOf(st); if (at >= 0) l.strokes.splice(at, 1);
     return true;
   }
@@ -822,10 +924,14 @@ function tztBar() {
     const pick = fontPicker(() => TZT.family, v => { TZT.family = v; TZT.style = ''; pick.textContent = fontLabel(v); });
     q('.tzt-font').replaceWith(pick);
     const go = async () => {
+      if (TZT.busy) return;      // (a stitch still being made: a second click or Enter makes no second text stroke)
       TZT.s = q('.tzt-text').value; TZT.rows = clamp(Math.round(+q('.tzt-rows').value || 9), 3, 200);
       TZT.outline = q('.tzt-outline').checked; TZT.fill = q('.tzt-fill').checked && !!TZ.motif;
       if (!TZT.s.trim()) { q('.tzt-text').focus(); return; }
-      const st = await tzStitchText({ s: TZT.s, family: TZT.family, style: TZT.style, rows: TZT.rows, outline: TZT.outline, fillMotif: TZT.fill });
+      TZT.busy = true; q('.tzt-go').disabled = true;
+      let st = null;
+      try { st = await tzStitchText({ s: TZT.s, family: TZT.family, style: TZT.style, rows: TZT.rows, outline: TZT.outline, fillMotif: TZT.fill }); }
+      finally { TZT.busy = false; q('.tzt-go').disabled = false; }
       if (st) bar.hidden = true;
     };
     q('.tzt-go').onclick = go;
@@ -954,17 +1060,19 @@ function tzBarInk() {
   if (((typeof msIds === 'function' && msIds().length > 1) || (typeof currentGroup === 'function' && currentGroup()))) return null;
   return currentLayer();
 }
+// a Tatreez stroke on a grid of w put on a grid of w2: its points scaled about the origin, each kept in its own cell (also
+// Edit › Scale design, app-essentials.js: the piece stays whole cells)
+function tzScaled(st, w, w2) {
+  const pts = st.pts.map(v => { const x = v / w, i = Math.floor(x); return tzR6((i + 0.5 + clamp(x - i - 0.5, -0.49, 0.49)) * w2); });
+  return { ...st, w: w2, pts };
+}
 // Change stitch size: every Tatreez stroke's size w2, its points scaled about the origin (each in the same cell), one undo step
 function tzResize(l, w2) {
   const w = tzGrid(l);
   w2 = tzR6(+w2);
   if (!w || !(w2 > 0) || w2 === w || !l || l.locked) return false;
   checkpoint();
-  l.strokes = l.strokes.map(st => {
-    if (!tzIs(st)) return st;
-    const pts = st.pts.map(v => { const x = v / w, i = Math.floor(x); return tzR6((i + 0.5 + clamp(x - i - 0.5, -0.49, 0.49)) * w2); });
-    return { ...st, w: w2, pts };
-  });
+  l.strokes = l.strokes.map(st => (tzIs(st) ? tzScaled(st, w, w2) : st));
   delete l._tc;
   designCache.delete(l);
   glyphChanged(); scheduleSave(); layersSoon(); draw();

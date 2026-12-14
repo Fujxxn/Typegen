@@ -309,7 +309,8 @@ function scaleDesign(k) {
   for (const g of d.guides || []) g.at = r3(g.at);
   for (const l of d.layers) {
     if (l.kind === 'ink') {
-      l.strokes = l.strokes.map(st => ({ ...st, pts: st.pts.map(r3), ...(st.w != null ? { w: r3(st.w) } : {}) }));
+      const tw = typeof tzOn === 'function' && tzOn(l) ? tzGrid(l) : 0, tw2 = tw ? tzR6(tw * k) : 0;      // (a Tatreez piece: its grid scaled, each stitch kept in its cell: app-tatreez.js)
+      l.strokes = l.strokes.map(st => (tw2 > 0 && tzIs(st) ? tzScaled(st, tw, tw2) : { ...st, pts: st.pts.map(r3), ...(st.w != null ? { w: r3(st.w) } : {}) }));
       l.paths = l.paths.map(pt => ({ ...pt,
         ...(pt.seed ? { seed: at(pt.seed[0], pt.seed[1]) } : {}),
         ...(pt.paint ? { paint: pt.paint.map(st => ({ ...st, pts: st.pts.map(q => at(q[0], q[1])), ...(st.w != null ? { w: r3(st.w) } : {}) })) } : {}),
