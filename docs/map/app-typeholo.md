@@ -18,7 +18,7 @@ Line numbers are as of the last map run; confirm with `grep -n "name" app-typeho
 ### what it edits  (38–54)
 
 - `holoTargets` :40 — the text layers it sets: every selected one that is not locked; none: TEXT_DEF, what the next text starts with
-- `holoT` :46
+- `holoT` :46 — (letters selected: the window shows and sets theirs, textPart in app-text.js)
 - `holoReal` :47
 - `holoStart` :49
 - `holoEnd` :50
