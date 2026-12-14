@@ -194,7 +194,7 @@ if (typeof draw === 'function') {
 // degrees the light comes from (0 = right, 90 = up), layer: 'thread' (default) | 'shadow' }.
 // - layer 'thread': the floss alone. layer 'shadow': what the stitch casts on the cloth alone (black, alpha only; same
 //   geometry, cached apart): stamp every shadow of a piece first, then every thread, so no cell's shadow darkens floss.
-// - px is snapped up to a step of TZ_PX_STEPS (16 … 128, TZ_THREAD_PX the cap): the caller scales the stamp. The picture says its geometry:
+// - px is snapped up to a step of TZ_PX_STEPS (16 â€¦ 128, TZ_THREAD_PX the cap): the caller scales the stamp. The picture says its geometry:
 //   pic.tzPx (the cell's px inside it) and pic.tzOff (where the cell starts in it, may be a half pixel); draw it at scale
 //   cellPx / pic.tzPx with its cell's corner at (cellX - pic.tzOff * scale, cellY - pic.tzOff * scale). The canvas is
 //   ceil(tzPx * 1.5) square.
@@ -216,11 +216,14 @@ if (typeof draw === 'function') {
 // fibres (two Kajiya-Kay lobes on the fibre tangent) in the floss's own hue; a soft shoulder so white and gold never
 // blow out. The top leg throws a soft shadow on the bottom leg. Nothing ever lies past 15 % of a cell outside the cell
 // (ledger R1), the fuzz and stray fibres included.
-const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.06;   // TZ_HOLE: where a leg goes out of sight, in leg lengths from the hole
+const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.07;   // TZ_HOLE: where a leg goes out of sight, in leg lengths from the hole
+// TZ_LENS: how pointed a leg's tips are (the power of its taper), TZ_TAPER: how long the taper (leg lengths); TZ_UNDER_W: the bottom leg's width against the
+// top one's; TZ_TIP_JIT: how far a tip may sit off its corner (cells)
+const TZ_FIBRE = 0.065, TZ_LENS = 0.6, TZ_TAPER = 0.3, TZ_UNDER_W = 0.86, TZ_TIP_JIT = 0.025;
 // The caches are bounded by the pixels they hold (oldest dropped first): TZ_THREAD_AREA for the thread pictures
 // (~64 MB), TZ_CLOTH_AREA for the cloth tiles, TZ_CLOTH_GEO_AREA for the cloth's colour-free passes.
 const TZ_THREAD_AREA = 16e6, TZ_THREAD_PICS = new Map();
-// a cell's px snapped up to a step (16, 24 … 128), so a zoom builds a picture only at a new step: drawImage scales the rest
+// a cell's px snapped up to a step (16, 24 â€¦ 128), so a zoom builds a picture only at a new step: drawImage scales the rest
 const TZ_PX_STEPS = [16, 24, 32, 48, 64, 96, 128];
 const tzPxStep = px => { for (const s of TZ_PX_STEPS) if (px <= s) return s; return TZ_THREAD_PX; };
 // put v in an LRU Map under key, then drop the oldest until the canvases (or { area }) hold at most `max` pixels
@@ -279,7 +282,9 @@ function tzStitchLegs(col, px, kind, strands, vr) {
   const S = Math.ceil(px * 1.5), off = (S - px) / 2, c = off + px / 2;
   const rnd = tzRng(tzHash(col + '|' + px + '|' + kind + '|' + strands + '|' + vr) ^ 0x9e3779b9);
   const lo = off, hi = off + px;                  // the tips on the cell's corners, in its holes
-  const leg = (x0, y0, x1, y1, top) => tzLeg(x0, y0, x1, y1, px, strands, rnd, top);
+  // each tip a little off its corner (a hand pulls each leg its own way: the angle and length of a leg vary)
+  const j = () => (rnd() - 0.5) * 2 * TZ_TIP_JIT * px;
+  const leg = (x0, y0, x1, y1, top) => tzLeg(x0 + j(), y0 + j(), x1 + j(), y1 + j(), px, strands, rnd, top);
   const legs = [];
   if (kind === 'x') { legs.push(leg(lo, hi, hi, lo, false)); legs.push(leg(lo, lo, hi, hi, true)); }
   else if (kind === '/') legs.push(leg(lo, hi, hi, lo, true));
@@ -291,33 +296,31 @@ function tzStitchLegs(col, px, kind, strands, vr) {
 // one leg's geometry, from hole a to hole b (canvas pixels), its own seeded tension, swell and twist
 function tzLeg(ax, ay, bx, by, px, strands, rnd, top) {
   const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
-  const W = TZ_LEG_W[strands] * px * (0.96 + 0.08 * rnd());
+  const W = TZ_LEG_W[strands] * px * (0.92 + 0.14 * rnd()) * (top ? 1 : TZ_UNDER_W);
   // the strands side by side, each with its own twist: long grains slanted a little off the leg
   const lanes = [];
   for (let k = 0; k < strands; k++) lanes.push({
-    sa: (12 + 12 * rnd()) * Math.PI / 180,           // the grains' slant off the leg
+    sa: -(4 + 8 * rnd()) * Math.PI / 180,           // the twist: fibres and the creases between plies slant this far off the leg
     seed: (rnd() * 1e9) | 0, h: 0.9 + 0.2 * rnd(), off: (rnd() - 0.5) * 0.12,
+    per: 0.42 + 0.12 * rnd(), ph: rnd(),             // the plies' period across the slant (in strand widths) and phase
   });
   return {
     ax, ay, bx, by, L, ux, uy, nx: -uy, ny: ux, W, top, lanes, n: strands,
-    sag: (rnd() - 0.5) * 0.03 * px,                // tension: the middle pulled a little to one side
-    seed: (rnd() * 1e9) | 0, tone: (0.96 + 0.08 * rnd()) * (top ? 1.04 : 0.7),
+    sag: (rnd() - 0.5) * 0.05 * px,                // tension: the middle pulled a little to one side
+    hole: TZ_HOLE * (0.8 + 0.4 * rnd()),            // how far short of its holes the tips go out of sight
+    seed: (rnd() * 1e9) | 0, tone: (0.9 + 0.18 * rnd()) * (top ? 1.08 : 0.56),
   };
 }
 // where (x, y) falls on a leg: { u, t, end, s, hw, v } (s: -1..1 across, hw: half width there)
 function tzLegAt(g, x, y, px) {
   const dx = x - g.ax, dy = y - g.ay, u = dx * g.ux + dy * g.uy, t = u / g.L;
   const tc = Math.min(1, Math.max(0, t)), end = Math.min(tc, 1 - tc);
-  let hw;
-  if (g.pile && !g.top) {
-    // the bottom leg of a cross: under the top one, it shows only as two short flat wedges fanning out of its holes
-    hw = Math.min(0.5 * g.W, 1.6 * Math.max(0, end - TZ_HOLE) * g.L);
-  } else {
-    // the top leg (or a half stitch): one clean oval from hole to hole, its tips going into the holes TZ_HOLE short of
-    // their middles, full enough over its quarters to meet the neighbouring crosses along the cell sides
-    const tt = Math.max(0, Math.min(1, (tc - TZ_HOLE) / (1 - 2 * TZ_HOLE)));
-    hw = 0.5 * g.W * Math.pow(4 * tt * (1 - tt), 0.5) * (1 + 0.04 * (tzVn(u / (0.35 * px), 3.7, g.seed) - 0.5));
-  }
+  // every leg a long band from hole to hole, as wide over its quarters as in its middle (the floss lies flat and spreads, so
+  // neighbouring crosses meet along the cell sides), its ends tapering over TZ_TAPER of its length to a point g.hole short
+  // of the holes' middles (so the holes stay open: the dark diamonds of a fill); the bottom leg of a cross is narrower and
+  // lies under the top one, so it shows as the two arms at the other corners
+  const e = Math.max(0, end - g.hole) / TZ_TAPER;
+  let hw = 0.5 * g.W * (e < 1 ? Math.pow(e * (2 - e), TZ_LENS) : 1) * (1 + 0.05 * Math.sin(Math.PI * tc)) * (1 + 0.08 * (tzVn(u / (0.3 * px), 3.7, g.seed) - 0.5));
   hw = Math.max(1e-3, hw);
   const v = dx * g.nx + dy * g.ny - g.sag * Math.sin(Math.PI * tc);
   return { u, t, end, s: v / hw, hw, v };
@@ -336,14 +339,14 @@ const tzClipAt = (geo, x, y, cs) => tzSmooth(geo.lo, geo.lo + cs, x) * tzSmooth(
 // each leg goes into its holes
 function tzShadowDraw(geo, px, light) {
   const { S, legs } = geo, cv = tzCanvas(S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
-  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.075 * px, 2), cs = Math.max(1, 0.05 * px);
+  const la = light * Math.PI / 180, sx = -Math.cos(la) * 0.045 * px, sy = Math.sin(la) * 0.045 * px, soft = 0.08 * px, r2 = Math.pow(0.1 * px, 2), cs = Math.max(1, 0.1 * px);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const X = x + 0.5, Y = y + 0.5;
     let a = 0;
     for (const g of legs) {
       a = Math.max(a, 0.4 * tzLegCov(g, X - sx, Y - sy, px, soft));
-      const e0 = (X - g.ax) ** 2 + (Y - g.ay) ** 2, e1 = (X - g.bx) ** 2 + (Y - g.by) ** 2;
-      a = Math.max(a, 0.75 * Math.exp(-Math.min(e0, e1) / r2));   // the hole, in shadow
+      const e0 = (Math.abs(X - g.ax) + Math.abs(Y - g.ay)) ** 2, e1 = (Math.abs(X - g.bx) + Math.abs(Y - g.by)) ** 2;
+      a = Math.max(a, 0.8 * Math.exp(-Math.min(e0, e1) / r2));    // the hole, in shadow: a diamond (the threads part along the weave)
     }
     a *= tzClipAt(geo, X, Y, cs);       // (nothing past the 15 % box, as the thread)
     if (a > 0.002) d[(y * S + x) * 4 + 3] = Math.round(a * 255);
@@ -363,9 +366,10 @@ function tzThreadDraw(geo, col, px, sheen, light) {
   const hl = Math.hypot(Lx, Ly, Lz + 1), Hx = Lx / hl, Hy = Ly / hl, Hz = (Lz + 1) / hl;
   // the sheen: the floss's own hue, paler as it gets glossier; broad and soft (two lobes)
   const sat = 1 - Math.min(base[0], base[1], base[2]) / mb, wh = (0.05 + 0.2 * sheen) * (1 - 0.85 * sat), sc = base.map(v => (v / mb) * (1 - wh) + wh);
-  const sp1 = 0.02 + 0.2 * sheen, e1 = 2 + 6 * sheen * sheen, sp2 = 0.03 + 0.08 * sheen;
-  const fine = 0.35 + 0.65 * tzSmooth(30, 96, px), fuzz = tzSmooth(16, 40, px);
-  const N = S * S, nl = legs.length, cs = Math.max(1, 0.05 * px);
+  // (dark floss shines less: a white sheen on black reads grey)
+  const dk = 0.15 + 0.85 * Math.min(1, Math.sqrt(lum / 0.12)), sp1 = (0.02 + 0.2 * sheen) * dk, e1 = 2 + 6 * sheen * sheen, sp2 = (0.03 + 0.08 * sheen) * dk;
+  const fine = 0.35 + 0.65 * tzSmooth(30, 96, px), fuzz = tzSmooth(16, 40, px), plyK = tzSmooth(12, 40, px);
+  const N = S * S, nl = legs.length, cs = Math.max(1, 0.1 * px);
   // pass 1: per leg height, coverage, albedo, fibre direction, occlusion, sheen flecks
   const Gm = [], Hm = [], Cm = [], Am = [], Dx = [], Dy = [], Om = [];
   for (let k = 0; k < nl; k++) {
@@ -383,22 +387,29 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       const sp = Math.max(0, Math.min(0.9999, (q.s + sw + 1) / 2)) * g.n, li = Math.floor(sp), ln = g.lanes[li];
       let sl = (sp - li) * 2 - 1 - ln.off; sl = Math.max(-1, Math.min(1, sl));
       const laneH = Math.sqrt(Math.max(0, 1 - sl * sl));
-      // grains along the twist: c across them, a along them (slanted a little off the leg)
+      // the twist: c across the slant, a along it (slanted off the leg); the plies lie side by side across the slant, a
+      // crease between each two (ply: 0 in a crease, 1 on a ply's crown), the leg reading as a twisted rope
       const ca = Math.cos(ln.sa), sa = Math.sin(ln.sa), c = q.v * ca - q.u * sa, a = q.u * ca + q.v * sa;
-      // short, choppy fibres, and the long grains they gather in
-      const fa = tzVn(c / (0.02 * px + 0.6), a / (0.13 * px), ln.seed + 11);
-      const fb = tzVn(c / (0.06 * px), a / (0.3 * px), ln.seed + 13);
-      const fs = tzSmooth(0.3, 0.72, fa);
-      const dive = tzSmooth(TZ_HOLE, 0.3, q.end);                         // into the hole, gently
-      let h = under ? q.hw * 0.35 * Math.pow(h0, 0.5) : q.hw * (0.85 * h0 + 0.04 * laneH * ln.h);
-      h += q.hw * fine * (0.05 * (fa - 0.5) + 0.1 * (fb - 0.5)) * h0;
+      const pf = c / (ln.per * g.W / g.n) + ln.ph, ply = Math.sin(Math.PI * (pf - Math.floor(pf)));
+      // short, choppy fibres along the twist, crisp; and the coarser grain they gather in
+      // (fibres: grooves across the slant every TZ_FIBRE of the leg's width, wandering a little, broken along it)
+      const fb = tzVn(c / (0.04 * px), a / (0.16 * px), ln.seed + 13);
+      const gp = c / (TZ_FIBRE * g.W) + 0.5 * tzVn(a / (0.08 * px + 1), c / (0.04 * px + 1), ln.seed + 7), gf = gp - Math.floor(gp), gi = Math.floor(gp);
+      const fn = tzVn(c / (0.006 * px + 0.35), a / (0.03 * px + 0.6), ln.seed + 17);   // the finest hairs
+      // each fibre its own run of short pieces: a break every so often along it (choppy), its own tone
+      const br = tzVn(a / (0.07 * px + 0.8) + gi * 7.31, gi * 3.7, ln.seed + 11), ft = tzLat(gi, 5, ln.seed);
+      const fa = Math.min(1, 1.5 * Math.sin(Math.PI * gf)) * (0.55 + 0.45 * tzSmooth(0.25, 0.55, br)) * (0.8 + 0.2 * ft) * (0.6 + 0.8 * fine * (fn - 0.5) + 0.4 * (1 - fine));
+      const fs = tzSmooth(0.2, 0.8, fa);
+      const dive = tzSmooth(g.hole, 0.3, q.end);                          // into the hole, gently
+      let h = under ? q.hw * 0.5 * h0 : q.hw * (0.85 * h0 + 0.04 * laneH * ln.h);
+      h += q.hw * (plyK * 0.1 * (ply - 0.6) + fine * (0.035 * (fs - 0.5) + 0.05 * (fb - 0.5))) * h0;
       h *= 0.5 + 0.5 * dive;
       const m = q.t - 0.5;
-      if (g.pile && g.top) h += 0.06 * px * Math.exp(-m * m / 0.08);   // the top leg lies over the bottom one
+      if (g.pile && g.top) h += 0.1 * px * Math.exp(-m * m / 0.1);   // the top leg lies over the bottom one
       // coverage: a soft silhouette, ragged at two scales
       const fz = fuzz * (0.6 * (tzVn(q.u / (0.06 * px), q.v > 0 ? 5 : 9, g.seed + 17) - 0.5) + 0.5 * (tzVn(q.u / (0.016 * px + 0.4), q.v > 0 ? 25 : 29, g.seed + 21) - 0.5));
-      const dEdge = (Math.abs(q.v) - q.hw * (1 + 0.16 * fz)) / edgeSoft;
-      let cov = Math.min(1, Math.max(0, 0.5 - dEdge)) * Math.min(1, Math.max(0, 0.5 + Math.min(q.u, g.L - q.u) / edgeSoft));
+      const dEdge = (Math.abs(q.v) - q.hw * (1 + 0.26 * fz)) / edgeSoft;
+      let cov = Math.min(1, Math.max(0, 0.5 - dEdge)) * Math.min(1, Math.max(0, 0.5 + Math.min(q.u, g.L - q.u) / edgeSoft)) * tzSmooth(g.hole, g.hole + 0.05, q.end);
       // a haze of loose fibres just past the edge (lit flat, O < 0 marks it)
       let haze = 0;
       if (fuzz > 0 && cov < 1) {
@@ -412,14 +423,15 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       if (cov <= 0 && haze <= 0) continue;
       if (cov < haze * 0.5) { C[i] = haze; O[i] = -1; A[i] = 1; continue; }
       // albedo: grains and choppy fibres
-      const al = (0.94 + 0.12 * (fb - 0.5)) * (1 - fine * (0.3 * (1 - fs) + 0.12 * (1 - fb))) * (1 + 0.18 * fine * tzSmooth(0.62, 0.95, fa));
-      // occlusion: the crease between strands, between grains, the dive into the hole, the flanks (soft)
-      let ao = (0.88 + 0.12 * Math.pow(laneH, 0.5)) * (1 - 0.25 * fine * tzSmooth(0.35, 0.1, fb));
+      const al = (0.94 + 0.12 * (fb - 0.5)) * (1 - fine * (0.4 * (1 - fs) + 0.1 * (1 - fb))) * (1 + 0.14 * fine * tzSmooth(0.7, 0.95, fa));
+      // occlusion: the crease between strands, between plies, the dive into the hole, the flanks (soft)
+      let ao = (0.88 + 0.12 * Math.pow(laneH, 0.5)) * (1 - 0.45 * plyK * (1 - tzSmooth(0, 0.45, ply)));
       ao *= (0.74 + 0.26 * Math.pow(h0, 0.5)) * (0.6 + 0.4 * dive);
       if (under) ao *= 0.85;
+      else if (g.pile) ao *= 1 - 0.45 * tzSmooth(0.62, 1, as);          // the top leg's flanks fold down over the bottom leg: a crease
       FX[i] = g.ux * ca + g.nx * sa; FY[i] = g.uy * ca + g.ny * sa;
       H[i] = h; C[i] = Math.max(cov, haze); A[i] = al; O[i] = ao;
-      G[i] = (0.5 + 1.2 * fine * fa * fa * fa) * (0.4 + 0.8 * Math.pow(h0, 1.5));   // on the crown, broken along the fibres
+      G[i] = (0.5 + 1.0 * fine * fs) * (0.4 + 0.8 * Math.pow(h0, 1.5)) * (0.35 + 0.65 * ply);   // on the crowns, broken along the fibres
     }
     Gm.push(G); Hm.push(H); Cm.push(C); Am.push(A); Dx.push(FX); Dy.push(FY); Om.push(O);
   }
@@ -449,8 +461,8 @@ function tzThreadDraw(geo, col, px, sheen, light) {
         const th = tx * Hx + ty * Hy + tz * Hz, sinTH = Math.sqrt(Math.max(0, 1 - th * th));
         let sp = (sp1 * Math.pow(sinTH, e1) * Gm[k][i] + sp2 * sinTH * sinTH) * Math.max(0, Math.min(1, ndl * 1.5 + 0.3)) * (0.5 + 0.5 * ao);
         let sh = 1;
-        if (g.pile && !g.top) sh = (1 - 0.35 * tzLegCov(legs[1], x + 0.5 - sdx * 0.05 * px, y + 0.5 - sdy * 0.05 * px, px, 0.07 * px)) * (1 - 0.5 * tzLegCov(legs[1], x + 0.5, y + 0.5, px, 0.04 * px));
-        const lit = (1.15 * diff * al * ao) * sh * g.tone;
+        if (g.pile && !g.top) sh = (1 - 0.45 * tzLegCov(legs[1], x + 0.5 - sdx * 0.05 * px, y + 0.5 - sdy * 0.05 * px, px, 0.07 * px)) * (1 - 0.5 * tzLegCov(legs[1], x + 0.5, y + 0.5, px, 0.04 * px));
+        const lit = (1.25 * diff * al * ao) * sh * g.tone;
         const amb = 0.28 * al * ao * sh * g.tone;
         const lc = [amb * cool[0] + lit, amb * cool[1] + lit, amb * cool[2] + lit];
         c0 = shoulder(base[0] * Math.pow(lc[0], ex[0]) + sp * sc[0] * sh);
@@ -474,7 +486,8 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       const g = legs[(rnd() * nl) | 0], t = 0.2 + 0.6 * rnd(), side = rnd() < 0.5 ? -1 : 1;
       const bx = g.ax + g.ux * g.L * t + g.nx * side * g.W * 0.42, by = g.ay + g.uy * g.L * t + g.ny * side * g.W * 0.42;
       const len = (0.04 + 0.06 * rnd()) * px, ang = Math.atan2(g.ny * side, g.nx * side) + (rnd() - 0.5) * 1.8;
-      const ex2 = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+      const ex2 = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len, m = 0.03 * px;
+      if (Math.min(ex2, ey) < geo.lo + m || Math.max(ex2, ey) > geo.hi - m) continue;   // (one that would reach the 15 % box: none)
       const mx = (bx + ex2) / 2 + (rnd() - 0.5) * len * 0.7, my = (by + ey) / 2 + (rnd() - 0.5) * len * 0.7;
       ctx.strokeStyle = `rgba(${lc[0]},${lc[1]},${lc[2]},${0.35 + 0.25 * rnd()})`; ctx.lineWidth = Math.max(0.5, px / 160);
       ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, ex2, ey); ctx.stroke();
@@ -507,9 +520,9 @@ const TZ_CLOTH = {
   // hw: half width of a thread (in thread pitches); pull: threads drawn to their cell's middle; wob / wobP: wander and its
   // period (threads); slub: how much a slub swells; lanes: strands side by side in a thread; E: how far a thread rises and
   // dives (pitches); sq: how square the rise is (aida: flat over the crossing, steep between); twist: fibre slant;
-  // lw: how far strands wander across a bundle; sheen; haze: loose fibres over the gaps; fuzz: ragged edges; crev: the crease where a thread goes under another; tone: thread-to-thread tone; hue: thread-to-thread colour; fib: fibre contrast
-  linen: { cells: 8, per: 2, hw: 0.32, warp: 0.92, pull: 0.035, wob: 0.085, wobP: 5, slub: 0.32, slubP: 0.45, lw: 0, lanes: 1, laneH: 0.12, E: 0.24, sq: 1, twist: 0.5, sheen: 0.03, haze: 0.45, fuzz: 0.16, tone: 0.14, hue: 0.05, fib: 0.11, crev: 0.35 },
-  aida: { cells: 4, per: 1, hw: 0.43, warp: 1, pull: 0, wob: 0.01, wobP: 2, slub: 0.05, slubP: 0.9, lw: 0.15, lanes: 4, laneH: 0.14, E: 0.2, sq: 0.45, twist: 0.3, sheen: 0.05, haze: 0.06, fuzz: 0.06, tone: 0.04, hue: 0.015, fib: 0.1, crev: 0.6 }
+  // lw: how far strands wander across a bundle; dip: how much darker a thread is where it goes under; sheen; haze: loose fibres over the gaps; fuzz: ragged edges; crev: the crease where a thread goes under another; tone: thread-to-thread tone; hue: thread-to-thread colour; fib: fibre contrast
+  linen: { cells: 8, per: 2, hw: 0.36, warp: 0.9, pull: 0.035, wob: 0.12, wobP: 5, slub: 0.5, slubP: 0.45, lw: 0, lanes: 1, laneH: 0.12, E: 0.18, sq: 1, twist: 0.5, sheen: 0.015, haze: 0.6, fuzz: 0.3, tone: 0.2, hue: 0.07, fib: 0.2, crev: 0.3, dip: 0.4 },
+  aida: { cells: 4, per: 1, hw: 0.45, warp: 1, pull: 0, wob: 0.01, wobP: 2, slub: 0.05, slubP: 0.9, lw: 0.12, lanes: 5, laneH: 0.1, E: 0.1, sq: 0.35, twist: 0.25, sheen: 0.04, haze: 0.06, fuzz: 0.05, tone: 0.04, hue: 0.015, fib: 0.14, crev: 0.25, dip: 0.15 }
 };
 // value noise in [0, 1], periodic in x with period P lattice cells (and in y with period Q when given)
 const tzLat = (i, j, s) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + s; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -592,7 +605,7 @@ function tzClothGeo(P, px, seed) {
     const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = tzVnP(aa * pf2 * 3 / T, bs * 9 + 17, sd + 6, pf2 * 3);
     H[i] = (bh + fine * 0.03 * (fb - 0.5)) * t; DR[i] = bdr; TH[i] = bdr * T + bk;
     AL[i] = TN[bdr][bk][ai] * (1 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.5 * (fb - 0.5)));
-    AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (0.55 + 0.45 * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
+    AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (1 - P.dip + P.dip * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
   }
   // the crease: what stands above a pixel close by (the thread it goes under) shades it
   const CR = new Float32Array(N), r1 = Math.max(1, Math.round(0.1 * t)), r2 = Math.max(1, Math.round(0.22 * t)), gapH = -ER * t, inv = 1 / (0.3 * t);
