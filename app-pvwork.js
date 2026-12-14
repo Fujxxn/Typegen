@@ -35,6 +35,7 @@ function pvWorkerBody() {
     if (m.fast) { try { self.TGEngineFast = ev('(' + m.fast + ')')(); } catch (e) { self.TGEngineFast = undefined; } }
     if (m.geonodes) { try { self.TGGeoNodes = ev('(' + m.geonodes + ')')(); } catch (e) { self.TGGeoNodes = undefined; } }
     if (m.wild) { try { self.TGWild = ev('(' + m.wild + ')')(); } catch (e) { self.TGWild = undefined; } }
+    if (m.tatreez) { try { self.TGTatreez = ev('(' + m.tatreez + ')')(); } catch (e) { self.TGTatreez = undefined; } }
     if (m.art) { try { self.TGArtBrush = ev('(' + m.art + ')')(); } catch (e) { self.TGArtBrush = undefined; } }
     if (m.ribwork) { try { self.TGRibwork = ev('(' + m.ribwork + ')')(); } catch (e) { self.TGRibwork = undefined; } }
     self.TGLocks = ev('(' + m.locks + ')');
@@ -128,6 +129,7 @@ function pvwStart() {
       fast: typeof TGEngineFastFactory === 'function' ? TGEngineFastFactory.toString() : '',
       geonodes: typeof TGGeoNodesFactory === 'function' ? TGGeoNodesFactory.toString() : '',
       wild: typeof TGWildFactory === 'function' ? TGWildFactory.toString() : '',
+      tatreez: typeof TGTatreezFactory === 'function' ? TGTatreezFactory.toString() : '',
       art: typeof TGArtBrushFactory === 'function' ? TGArtBrushFactory.toString() : '',
       ribwork: typeof TGRibworkFactory === 'function' ? TGRibworkFactory.toString() : '',
       ribgpu: rib ? rib.make.toString() : '', ribMode: rib ? rib.mode() : 'off', ribDefault: RIB_KEY_DEFAULT,

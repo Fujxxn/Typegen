@@ -310,3 +310,15 @@ test('built-in motifs: clean, unique ids, known cats, symmetric as claimed, unre
       assert.deepStrictEqual(sortCells(TT.symComplete(m.cells, [m.w, m.h], m.sym)), sortCells(m.cells), m.id + ' not ' + m.sym);
   }
 });
+
+test('install adds tzStitch once; the brush preset is Tatreez', () => {
+  const e = { NODE_DEFS: {}, NODE_MENU: [] };
+  T.install(e);
+  assert.strictEqual(typeof e.NODE_DEFS.tzStitch.fn, 'function');
+  assert.deepStrictEqual(plain(e.NODE_MENU), [['Draw the line', ['tzStitch']]]);
+  T.install(e);
+  assert.strictEqual(e.NODE_MENU[0][1].length, 1);
+  assert.strictEqual(T.BRUSHES[0].id, 'tatreez');
+  const r = e.NODE_DEFS.tzStitch.fn([{ pts: [[0, 0], [30, 0]] }], {}, 10, 1);
+  assert.ok(r.contours.length > 0 && Array.isArray(r.blobs));
+});

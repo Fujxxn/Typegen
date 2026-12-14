@@ -251,7 +251,42 @@ function TGTatreezFactory() {
     return out;
   }
 
-  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, compose, inkOf };
+  /* ---------------- the brush ---------------- */
+  // The node: a stroke's own cells as ink (previews only; the piece's threads come from compose on the layer).
+  const NODE_DEFS = {
+    tzStitch: {
+      name: 'Tatreez stitch', in: 'path', out: 'shape',
+      hint: 'The line becomes cross-stitches on a grid: each stroke sits on its own cells, one X per cell',
+      params: {},
+      fn: (paths, p, w) => {
+        const contours = [];
+        for (const q of paths) if (q && q.pts && q.pts.length) for (const c of inkOf(compose([{ pts: q.pts, w, tz: { op: 'stitch' } }], w).cells, w)) contours.push(c);
+        return { contours, blobs: [] };
+      },
+    },
+  };
+  const NODE_MENU = [['Draw the line', ['tzStitch']]];
+  // Plug the node into an engine (a TGBrush instance): only types it lacks are added. Safe to call more than once.
+  function install(e) {
+    if (!e || !e.NODE_DEFS || e.__tzNodes) return e;
+    for (const k in NODE_DEFS) if (!Object.prototype.hasOwnProperty.call(e.NODE_DEFS, k)) e.NODE_DEFS[k] = NODE_DEFS[k];
+    if (Array.isArray(e.NODE_MENU)) for (const [g, types] of NODE_MENU) {
+      let row = e.NODE_MENU.find(x => x[0] === g);
+      if (!row) e.NODE_MENU.push(row = [g, []]);
+      for (const ty of types) if (!row[1].includes(ty) && e.NODE_DEFS[ty] === NODE_DEFS[ty]) row[1].push(ty);
+    }
+    try { Object.defineProperty(e, '__tzNodes', { value: true }); } catch (x) { /* a frozen engine object */ }
+    return e;
+  }
+  const BN = (id, type, x, y, params) => ({ id, type, x, y, params: params || {} }), BL = (from, to) => ({ from, to });
+  const BRUSHES = [{
+    id: 'tatreez', name: 'Tatreez',
+    note: 'Tatreez (Palestinian cross-stitch): the line is stitched on a grid, one cross per cell; motifs, symmetry and fills are made on the layer.',
+    nodes: [BN('n1', 'stroke', 20, 110), BN('n3', 'tzStitch', 240, 90), BN('n5', 'output', 460, 110)],
+    links: [BL('n1', 'n3'), BL('n3', 'n5')],
+  }];
+
+  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, compose, inkOf, NODE_DEFS, NODE_MENU, install, BRUSHES };
 }
 var TGTatreez = TGTatreezFactory();
 if (typeof module === 'object' && module.exports) { module.exports = TGTatreez; module.exports.factory = TGTatreezFactory; }

@@ -54,7 +54,7 @@ function newFont() {
     metrics: { ascent: 12, descent: 4, cap: 10, xh: 7 },
     style: { shape: 'block', radius: 0, roundInner: true, cellScale: 0.86, width: 1, slant: 0, tracking: 0 },
     glyphs: {},
-    brushes: BR.defaultBrushes().concat(wildBrushes()),      // (the Wildstyle brush lives in wildstyle.js, outside the lock-hashed engine)
+    brushes: BR.defaultBrushes().concat(wildBrushes(), tzBrushes()),      // (the Wildstyle brush lives in wildstyle.js, outside the lock-hashed engine)
     mode: 'design',                   // 'design' (the primary mode: a new project starts here), 'font' or 'lettering'
     piece: LT.newPiece(),             // the hand-drawn word of lettering mode
     design: newDesign(),              // design mode: one endless canvas of layers (app-design.js, app-layers.js, app-media.js)
@@ -110,7 +110,7 @@ const designOut = d => ({ active: d.active, bg: d.bg, swatches: d.swatches, ...(
 let projectText = embed => serialize(embed);
 function serialize(embed) {
   Locks.lockAll(font);
-  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 53, wildBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
+  const o = { app: 'typegen', version: 1, name: font.name, metrics: font.metrics, style: font.style, brushes: font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: font.mode, piece: pieceOut(), locks: font.locks, glyphs: {} };
   if (font.scene3d) o.scene3d = typeof vxSaved === 'function' ? vxSaved(font.scene3d) : font.scene3d;      // (the 3D mode's own scene: app-mode3d.js; a chrome vortex as its settings)
   if (font.fx && font.fx.length) o.fx = font.fx;
   if (font.volume) o.volume = font.volume;      // (the typeface's Volume: app-volume.js)
@@ -234,6 +234,7 @@ function cleanPaths(arr) {
 // 0.0065 as 0.01 after every load.)
 // The Wildstyle preset brush (wildstyle.js: its nodes are plugged into every engine by Locks' wire, like geonodes.js),
 // a fresh copy each time so a project never shares the table.
+function tzBrushes() { return typeof TGTatreez !== 'undefined' && TGTatreez.BRUSHES ? JSON.parse(JSON.stringify(TGTatreez.BRUSHES)) : []; }
 function wildBrushes() { return typeof TGWild !== 'undefined' && TGWild.BRUSHES ? JSON.parse(JSON.stringify(TGWild.BRUSHES)) : []; }
 // Liquid's preset before brushVersion 42, as its node ids, types, settings and wires (x, y and settings left at their
 // defaults do not count): a project's Liquid that still is this was never changed by hand
@@ -556,6 +557,7 @@ function deserialize(str) {
     // the Wildstyle preset (add-only): a project saved without the wildBrush mark gets it once; one saved with the mark but
     // without the brush had it deleted on purpose. (Not keyed by brushVersion: a project saved at 41 before the preset existed would never get it.)
     if (!o.wildBrush) for (const b of wildBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);
+    if (!o.tatreezBrush) for (const b of tzBrushes()) if (!f.brushes.some(x => x.id === b.id)) f.brushes.push(b);      // (the Tatreez preset, add-only, as Wildstyle's)
     // 42: Liquid redrawn after a reference (references/liquid/woke.png): a project whose Liquid is still the old preset,
     // untouched, takes the new one, and its lock is let go so the engine that knows the new settings draws it (lockAll
     // locks it again at once). A Liquid the user has changed is left as it is.

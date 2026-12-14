@@ -15,7 +15,7 @@
   const dump = contours => contours.map(c => c.map(s => s.map(v => typeof v === 'number' ? r4(v) : v).join(',')).join(';')).join('|');
   const run1 = c => {
     T.font.metrics = { ascent: 12, descent: 4, cap: 10, xh: 7 };
-    T.font.brushes = T.BR.defaultBrushes();
+    T.font.brushes = T.BR.defaultBrushes().concat(window.TGTatreez ? JSON.parse(JSON.stringify(window.TGTatreez.BRUSHES)) : []);
     const g = { adv: 8, cells: new Set(), strokes: JSON.parse(JSON.stringify(c.strokes)), paths: [] };
     const out = T.buildContours(g);
     return { n: out.length, hash: cyrb53(dump(out)) };

@@ -130,6 +130,7 @@ window.TGLocks = function () {
     try { if (e && e.setRibField && typeof window !== 'undefined' && window.TGRibGpu) e.setRibField(window.TGRibGpu.field); } catch (x) { /* stays on the CPU */ }
     try { if (e && typeof window !== 'undefined' && window.TGGeoNodes) window.TGGeoNodes.install(e); } catch (x) { /* the engine's own nodes still draw */ }
     try { if (e && typeof window !== 'undefined' && window.TGWild) window.TGWild.install(e); } catch (x) { /* the Wildstyle brush's nodes (wildstyle.js) are missing: it draws nothing */ }
+    try { if (e && typeof window !== 'undefined' && window.TGTatreez) window.TGTatreez.install(e); } catch (x) { /* the Tatreez brush's node (tatreez.js) is missing: it draws nothing */ }
     try { if (e && typeof window !== 'undefined' && window.TGArtBrush) window.TGArtBrush.install(e); } catch (x) { /* Shape along stroke (artbrush.js) is missing: a brush using it draws nothing */ }
     // Ribwork (ribwork.js) adds its node and routes Ribcage's Loop strokes (any style but Bands) through it, in every
     // engine, frozen ones too: the user chose to have old Ribcage strokes redraw as Ribwork.
