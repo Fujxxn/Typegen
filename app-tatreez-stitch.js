@@ -1,6 +1,6 @@
 /* app-tatreez-stitch.js: the Stitched look of a Tatreez layer (l.tzLook.look === 'stitched'): every stitch as floss on cloth.
    tzLookOf / tzLookClean / tzLookSet and the menu and Properties rows are in app-tatreez.js; tzPaint hands over here.
-   tzStitchPaint for now paints what the Chart look paints; the thread pictures (tzThreadPic) are below. Check: node _test/regress/ui.js tatreez-stitched
+   tzStitchPaint for now paints what the Chart look paints; the thread pictures (tzThreadPic) and the cloth tile (tzClothTile) are below. Check: node _test/regress/ui.js tatreez-stitched
    Look at the thread pictures: node _test/rigs/tatreez-stitch-sheet.js (passes/tatreez/stitched/) */
 
 // Painted into c in the layer's units, like tzChartPaint; look = tzLookOf(l)
@@ -289,5 +289,164 @@ function tzThreadDraw(geo, col, px, sheen, light) {
     }
     ctx.restore();
   }
+  return cv;
+}
+
+/* ---------------- cloth ---------------- */
+// tzClothTile(cloth, color, px) -> a canvas that repeats seamlessly: TZ_CLOTH[cloth].cells x cells whole cells of cloth
+// at px device pixels a cell (capped at TZ_THREAD_PX like the thread pictures). Its top-left corner is a cell corner,
+// so a hole sits on every i * px: make a pattern of it anchored at the layer's grid origin, scaled cellPx / tile.tzPx.
+// tile.tzPx: the cell's px in it; tile.tzCells: cells across it (its width is tzCells * tzPx). cloth 'linen' | 'aida'
+// (anything else: linen); color as tzThreadPic (any colour: the cloth is shaded by it). Cached by cloth|color|px, at most
+// TZ_CLOTH_MAX (oldest dropped); shared, never draw into it. Deterministic.
+//
+// How the cloth is modelled (per pixel, ImageData): a plain weave of round threads, weft along x and warp along y, each
+// thread going over one crossing and under the next (cos elevation), so a crossing shows the thread on top and its
+// neighbour diving under it. Linen: evenweave, two threads a cell each way, pulled a little towards their cell's middle so
+// the gaps at the cell sides are wider and the holes at the cell corners (where four threads part) are the biggest;
+// threads wander, swell into slubs and change tone thread by thread; fibres in a slight twist; a haze of loose fibres
+// over the gaps. Aida: one bundle a cell each way (square blocks), each bundle three strands side by side (the soft weave
+// on a block), even and crisp, small dark holes at the corners. Every thread's wander, width and tone are periodic over
+// the tile, and the normals wrap, so the tile has no seam. Lighting as the floss: light from 135 degrees at 45 up,
+// wrapped diffuse, a cool ambient, shadows deepening the colour by channel, a faint sheen along the threads (so black
+// cloth still shows its weave); the gaps show the cloth's own colour deep in shadow.
+const TZ_CLOTH_MAX = 40, TZ_CLOTH_TILES = new Map();
+const TZ_CLOTH = {
+  // hw: half width of a thread (in thread pitches); pull: threads drawn to their cell's middle; wob / wobP: wander and its
+  // period (threads); slub: how much a slub swells; lanes: strands side by side in a thread; E: how far a thread rises and
+  // dives (pitches); sq: how square the rise is (aida: flat over the crossing, steep between); twist: fibre slant;
+  // lw: how far strands wander across a bundle; sheen; haze: loose fibres over the gaps; fuzz: ragged edges; crev: the crease where a thread goes under another; tone: thread-to-thread tone; hue: thread-to-thread colour; fib: fibre contrast
+  linen: { cells: 8, per: 2, hw: 0.32, warp: 0.92, pull: 0.035, wob: 0.085, wobP: 5, slub: 0.32, slubP: 0.45, lw: 0, lanes: 1, laneH: 0.12, E: 0.24, sq: 1, twist: 0.5, sheen: 0.03, haze: 0.45, fuzz: 0.16, tone: 0.14, hue: 0.05, fib: 0.11, crev: 0.35 },
+  aida: { cells: 4, per: 1, hw: 0.43, warp: 1, pull: 0, wob: 0.01, wobP: 2, slub: 0.05, slubP: 0.9, lw: 0.15, lanes: 4, laneH: 0.14, E: 0.2, sq: 0.45, twist: 0.3, sheen: 0.05, haze: 0.06, fuzz: 0.06, tone: 0.04, hue: 0.015, fib: 0.1, crev: 0.6 }
+};
+// value noise in [0, 1], periodic in x with period P lattice cells (and in y with period Q when given)
+const tzLat = (i, j, s) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + s; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+function tzVnP(x, y, seed, P, Q) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, s = Math.imul(seed, 1274126177);
+  const i0 = ((xi % P) + P) % P, i1 = i0 + 1 === P ? 0 : i0 + 1;
+  let j0 = yi, j1 = yi + 1;
+  if (Q) { j0 = ((yi % Q) + Q) % Q; j1 = j0 + 1 === Q ? 0 : j0 + 1; }
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = tzLat(i0, j0, s), b = tzLat(i1, j0, s), c = tzLat(i0, j1, s), d = tzLat(i1, j1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+function tzClothTile(cloth, color, px) {
+  cloth = cloth === 'aida' ? 'aida' : 'linen';
+  const col = tzColorKey(color) || '#efe6d2';
+  px = Math.min(TZ_THREAD_PX, Math.max(4, Math.round(+px || 0)));
+  const key = cloth + '|' + col + '|' + px, hit = TZ_CLOTH_TILES.get(key);
+  if (hit) { TZ_CLOTH_TILES.delete(key); TZ_CLOTH_TILES.set(key, hit); return hit; }
+  const tile = tzClothDraw(TZ_CLOTH[cloth], col, px, tzHash(cloth));
+  tile.tzPx = px; tile.tzCells = TZ_CLOTH[cloth].cells;
+  TZ_CLOTH_TILES.set(key, tile);
+  while (TZ_CLOTH_TILES.size > TZ_CLOTH_MAX) TZ_CLOTH_TILES.delete(TZ_CLOTH_TILES.keys().next().value);
+  return tile;
+}
+function tzClothDraw(P, col, px, seed) {
+  const T = P.cells * P.per, S = P.cells * px, t = px / P.per, N = S * S;   // threads across the tile, pixels, px a thread
+  const fine = tzSmooth(5, 28, t);                                          // fibre detail fades on small threads
+  const rnd = tzRng(seed);
+  // along every pixel row / column: the rise of a thread over its crossings (times (-1)^k), as a square-ish wave
+  const EL = new Float32Array(S);
+  for (let a = 0; a < S; a++) { const c = Math.cos(Math.PI * ((a + 0.5) / t - 0.5)); EL[a] = Math.sign(c) * Math.pow(Math.abs(c), P.sq); }
+  // per thread, per pixel along it: its centre (pitches, across), half width, tone; dir 0 weft (along x), 1 warp
+  const C = [[], []], W = [[], []], TN = [[], []], HU = [[], []], F = [[], []], LW = [[], []];
+  const pw = Math.max(1, Math.round(T / P.wobP)), ps = Math.max(1, Math.round(T * P.slubP)), pf = Math.max(1, T * 3), pz = Math.max(1, T * 5);
+  for (let dir = 0; dir < 2; dir++) for (let k = 0; k < T; k++) {
+    const c = new Float32Array(S), w = new Float32Array(S), lw = new Float32Array(S), tn = new Float32Array(S), fz = new Float32Array(2 * S), sd = (seed + dir * 7919 + k * 131) | 0;
+    const nom = k + 0.5 + (P.per > 1 ? (k % P.per === 0 ? P.pull : -P.pull) : 0), w0 = P.hw * (dir ? P.warp : 1) * (1 + 0.2 * (rnd() - 0.5) * Math.min(1, P.slub * 3));
+    const t0 = 1 + P.tone * (rnd() - 0.5) * 2;
+    for (let a = 0; a < S; a++) {
+      const u = (a + 0.5) / t;                                              // along, in pitches
+      c[a] = nom + P.wob * 2 * (tzVnP(u * pw / T, 0.37, sd, pw) - 0.5);
+      const sl = tzVnP(u * ps / T, 2.1, sd + 1, ps), bump = tzSmooth(0.5, 0.92, sl);
+      lw[a] = P.lw * (tzVnP(u * pf / T, 6.1, sd + 12, pf) - 0.5);       // strands wander across the bundle
+      // ragged edges, each side its own
+      fz[2 * a] = P.fuzz * (tzVnP(u * pz / T, 7.7, sd + 8, pz) + 0.5 * tzVnP(u * pz * 3 / T, 9.1, sd + 9, pz * 3) - 0.75);
+      fz[2 * a + 1] = P.fuzz * (tzVnP(u * pz / T, 3.3, sd + 10, pz) + 0.5 * tzVnP(u * pz * 3 / T, 5.9, sd + 11, pz * 3) - 0.75);
+      w[a] = w0 * (1 + P.slub * bump + 0.08 * (tzVnP(u * pf / T, 4.3, sd + 2, pf) - 0.5) * Math.min(1, P.slub * 2));
+      tn[a] = t0 * (1 + 0.35 * P.slub * bump);                             // a slub is a little paler
+    }
+    C[dir].push(c); W[dir].push(w); TN[dir].push(tn); F[dir].push(fz); LW[dir].push(lw);
+    HU[dir].push([1 + P.hue * (rnd() - 0.5) * 2, 1, 1 - P.hue * (rnd() - 0.3) * 2]);
+  }
+  // pass 1: the top surface: height (px), albedo, thread, occlusion; in the gaps how deep in them
+  const H = new Float32Array(N), AL = new Float32Array(N), DR = new Uint8Array(N), AO = new Float32Array(N), GAP = new Float32Array(N), TH = new Int16Array(N);
+  const pf2 = T * 2, ER = P.E;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, X = (x + 0.5) / t, Y = (y + 0.5) / t;
+    let bh = -1e9, bk = 0, bdr = 0, bs = 0, bh0 = 0, bel = 0, bw = 0, gd = 9;
+    for (let dir = 0; dir < 2; dir++) {
+      const across = dir ? X : Y, ai = dir ? y : x, k0 = Math.floor(across), el0 = dir ? -EL[ai] : EL[ai];
+      for (let kk = k0 - 1; kk <= k0 + 1; kk++) {
+        const k = ((kk % T) + T) % T, d = across - (C[dir][k][ai] + (kk - k)), ad = Math.abs(d), hw = W[dir][k][ai], he = hw * (1 + fine * F[dir][k][2 * ai + (d > 0 ? 1 : 0)]);
+        if (ad >= he) { if (ad - he < gd) gd = ad - he; continue; }
+        const s = Math.max(-1, Math.min(1, d / hw)), h0 = Math.sqrt(1 - s * s);   // the ragged edge only cuts the cover
+        const el = kk & 1 ? -el0 : el0;                                     // over one crossing, under the next
+        let lane = 1;
+        if (P.lanes > 1) { const q = ((s + 1) / 2) * P.lanes + LW[dir][k][ai], f = q - Math.floor(q); lane = Math.sqrt(Math.max(0, 1 - Math.pow(2 * f - 1, 2))); }
+        const h = ER * el + hw * ((1 - P.laneH) * h0 + P.laneH * lane);
+        if (h <= bh) continue;
+        bh = h; bk = k; bdr = dir; bs = s; bh0 = h0; bel = el; bw = hw * lane;
+      }
+    }
+    if (bh < -1e8) { H[i] = -(ER + 0.1) * t; GAP[i] = Math.min(1, gd / 0.12); continue; }
+    // fibres on the top thread: streaks along it, slanted by the twist
+    const along = bdr ? Y : X, ai = bdr ? y : x, sd = (seed + bdr * 7919 + bk * 131) | 0, aa = along + bs * W[bdr][bk][ai] * P.twist;
+    const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = tzVnP(aa * pf2 * 3 / T, bs * 9 + 17, sd + 6, pf2 * 3);
+    H[i] = (bh + fine * 0.03 * (fb - 0.5)) * t; DR[i] = bdr; TH[i] = bdr * T + bk;
+    AL[i] = TN[bdr][bk][ai] * (1 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.5 * (fb - 0.5)));
+    AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (0.55 + 0.45 * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
+  }
+  // the crease: what stands above a pixel close by (the thread it goes under) shades it
+  const CR = new Float32Array(N), r1 = Math.max(1, Math.round(0.1 * t)), r2 = Math.max(1, Math.round(0.22 * t)), gapH = -ER * t, inv = 1 / (0.3 * t);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, h = H[i]; if (h < gapH) continue;
+    let o = 0;
+    for (let q = 0; q < 8; q++) {
+      const r = q < 4 ? r1 : r2, m = q & 3;
+      const j = m === 0 ? y * S + (x + r) % S : m === 1 ? y * S + (x - r + S) % S : m === 2 ? ((y + r) % S) * S + x : ((y - r + S) % S) * S + x;
+      const hj = H[j], v = (hj - h) * inv;
+      if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+    }
+    CR[i] = o / 8;
+  }
+  // pass 2: light it
+  const cv = tzCanvas(S), ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
+  const base = tzLinRgb(col), mb = Math.max(1e-4, base[0], base[1], base[2]), ex = base.map(v => 1 + 0.8 * (1 - v / mb)), cool = [0.95, 0.98, 1.06];
+  const la = 135 * Math.PI / 180, Lx = Math.cos(la) * 0.72, Ly = -Math.sin(la) * 0.72, Lz = 0.69;
+  const hl = Math.hypot(Lx, Ly, Lz + 1), Hx = Lx / hl, Hy = Ly / hl, Hz = (Lz + 1) / hl;
+  const lum = 0.2126 * base[0] + 0.7152 * base[1] + 0.0722 * base[2], sheen = P.sheen * (1 + 0.6 * (1 - Math.min(1, lum * 4)));
+  const hP = Math.max(1, Math.round(T / 0.12)), hQ = Math.max(1, Math.round(T / 0.035));   // haze: fibres ~0.12 x 0.035 pitch
+  // tables: light level (0..2) -> the colour deepened by channel; linear (0..2) -> sRGB byte through a soft shoulder
+  const PW = [0, 1, 2].map(q => { const a = new Float32Array(1025); for (let j = 0; j <= 1024; j++) a[j] = base[q] * Math.pow(j / 512, ex[q]); return a; });
+  const OUT = new Uint8ClampedArray(2049);
+  for (let j = 0; j <= 2048; j++) { const v = j / 1024; OUT[j] = tzLin2S(v < 0.7 ? v : 0.7 + 0.3 * (1 - Math.exp(-(v - 0.7) / 0.3))); }
+  const pwr = (q, v) => PW[q][v >= 2 ? 1024 : (v * 512) | 0], out = v => OUT[v >= 2 ? 2048 : v <= 0 ? 0 : (v * 1024) | 0];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, xl = y * S + (x + S - 1) % S, xr = y * S + (x + 1) % S, yu = ((y + S - 1) % S) * S + x, yd = ((y + 1) % S) * S + x;
+    let c0, c1, c2;
+    if (H[i] < gapH) {
+      // the gap: the cloth's own colour deep in shadow, darkest in its middle; loose fibres across it
+      const n = tzVnP((x + 0.5) * hP / S, (y + 0.5) * hQ / S, seed + 41, hP, hQ), m = tzVnP((y + 0.5) * hP / S, (x + 0.5) * hQ / S, seed + 43, hP, hQ);
+      const hz = P.haze * fine * (tzSmooth(0.55, 0.85, n) + tzSmooth(0.55, 0.85, m)) * (1 - 0.5 * GAP[i]);
+      const g = (0.05 + 0.13 * (1 - GAP[i])) * (1 - hz) + 0.5 * hz;
+      c0 = pwr(0, g); c1 = pwr(1, g); c2 = pwr(2, g);
+    } else {
+      const hg = H[i] - 0.15 * t;
+      let hx = ((H[xr] < gapH ? hg : H[xr]) - (H[xl] < gapH ? hg : H[xl])) / 2, hy = ((H[yd] < gapH ? hg : H[yd]) - (H[yu] < gapH ? hg : H[yu])) / 2;
+      const hm = Math.sqrt(hx * hx + hy * hy); if (hm > 1.6) { hx *= 1.6 / hm; hy *= 1.6 / hm; }
+      const nn = 1 / Math.sqrt(hx * hx + hy * hy + 1), nx = -hx * nn, ny = -hy * nn, nz = nn;
+      const ndl = nx * Lx + ny * Ly + nz * Lz, diff = Math.max(0, (ndl + 0.3) / 1.3);
+      const tq = DR[i] ? hy : hx, tl = 1 / Math.sqrt(1 + tq * tq), tx = DR[i] ? 0 : tl, ty = DR[i] ? tl : 0, tz = tq * tl;
+      const th = tx * Hx + ty * Hy + tz * Hz, sinTH = Math.sqrt(Math.max(0, 1 - th * th));
+      const ao = AO[i] * (1 - P.crev * Math.min(1, 2 * CR[i])), al = AL[i], hu = HU[DR[i]][TH[i] - DR[i] * T];
+      const s2 = sinTH * sinTH, s4 = s2 * s2, sp = sheen * s4 * s4 * ao * Math.max(0, Math.min(1, ndl * 1.5 + 0.3));
+      const lit = 1.05 * diff * al * ao, amb = 0.26 * al * ao;
+      c0 = hu[0] * pwr(0, amb * cool[0] + lit) + sp; c1 = hu[1] * pwr(1, amb * cool[1] + lit) + sp; c2 = hu[2] * pwr(2, amb * cool[2] + lit) + sp;
+    }
+    d[i * 4] = out(c0); d[i * 4 + 1] = out(c1); d[i * 4 + 2] = out(c2); d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
   return cv;
 }
