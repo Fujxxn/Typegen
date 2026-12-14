@@ -5538,6 +5538,64 @@
       { const g = $('#cv').getContext('2d'), d = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data; let n = 0;
         for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0xa3) < 12 && Math.abs(d[i + 1] - 0x20) < 12 && Math.abs(d[i + 2] - 0x1d) < 12) n++;
         res.red = n; need(n > 2000, 'the Chart look painted ' + n + ' red pixels (zoom ' + T.view.z + ', canvas ' + g.canvas.width + ' x ' + g.canvas.height + ', box ' + JSON.stringify(inkBox()) + ')'); }
+      // the motif in hand (Task 6): the Switcher's library, R / Shift R / Esc, the cell cursor, threads, a real Alt drag erases
+      { const nib0 = T.ui.nib, rulers0 = T.ui.rulers;
+        setTool('brush'); T.ui.nib = 'brush:tatreez'; Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 });
+        need(typeof tzHudOpen === 'function' && tzHudOpen(false) === true, 'the Switcher did not open for the Tatreez brush');
+        need(wingHud.list.map(x => x[0]).join() === 'stars,trees,birds,borders,fillers,mine,none', 'the categories are ' + wingHud.list.map(x => x[0]));
+        wingHud.pick('stars'); tzHudOpen(true);
+        need(wingHud.list.some(x => x[0] === 'tz-eight-pointed-star') && wingHud.list.every(x => tzLibrary().find(m => m.id === x[0]).cat === 'stars'), 'Shift Tab did not list the stars: ' + wingHud.list.map(x => x[0]));
+        wingHud.pick('tz-eight-pointed-star'); wingHudDraw(); wingHudClose();
+        need(TZ.motif && TZ.motif.id === 'tz-eight-pointed-star', 'picking the star did not put it in hand');
+        need(tzLibrary().length >= TZ_MOTIFS.length, 'the library lost built-ins');
+        syncBar(); need([...$$('#bbKinds .bb-chip')].some(b => /Eight-pointed star/.test(b.textContent + (b.getAttribute('aria-label') || ''))), 'the strip does not name the motif in hand');
+        const key = (k, o) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+        key('r'); key('r');
+        need(TZ.rot === 180 && tool === 'brush', 'R twice: turn ' + TZ.rot + ', tool ' + tool);
+        key('R', { shiftKey: true });
+        need(TZ.flip === true && T.ui.rulers === rulers0, 'Shift R did not flip (or toggled the rulers)');
+        // the cell cursor: the OS pointer hidden, the cell (or the motif's outline) drawn on its own canvas
+        const pAt = (x, y) => ({ x, y, c: Math.floor(x), r: Math.floor(y), sx: view.x + x * view.z, sy: view.y + y * view.z, px: x, py: y });
+        need(W * view.z >= 4, 'the scene zoom is too far out for the cursor: ' + view.z);
+        need(canvasCursor(pAt(60, 60), { altKey: false, shiftKey: false }) === 'none', 'the pointer was not hidden over the canvas: ' + canvasCursor(pAt(60, 60), {}));
+        const inked = () => { const c = $('#tzCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+        tzCursorDraw(pAt(60, 60)); const withMotif = inked();
+        key('Escape');
+        need(TZ.motif === null, 'Esc did not put the motif down');
+        tzCursorDraw(pAt(60, 60)); const plain = inked();
+        need(withMotif > plain && plain > 0, 'the cursor drew ' + withMotif + ' px with the star, ' + plain + ' px plain');
+        res.cursor = [withMotif, plain];
+        { const z0 = view.z; view.z = 3 / W; need(canvasCursor(pAt(60, 60), {}) !== 'none', 'a cell under 4 px still hid the pointer'); tzCursorDraw(pAt(60, 60)); need(inked() === 0, 'a cell under 4 px was drawn'); view.z = z0; }
+        // threads: the strip's chip opens the list; + adds one, its code typed; a click puts it in hand; its colour is one undo step
+        syncBar(); const chip = $('#bbKinds .bb-chip[data-chip="Thread"]');
+        need(chip, 'no thread chip on the strip'); chip.click();
+        const box = () => $('#tzThreads'); need(box() && box().querySelectorAll('.tz-row').length === L().tzThreads.length, 'the thread list did not open with the layer\'s threads');
+        const n0 = L().tzThreads.length; box().querySelector('.tz-add').click();
+        need(L().tzThreads.length === n0 + 1, 'the + did not add a thread');
+        const row = () => box().querySelectorAll('.tz-row')[n0];
+        { const code = row().querySelector('input.tz-code'); code.value = '321'; code.dispatchEvent(new Event('change', { bubbles: true })); }
+        row().click();
+        need(TZ.thread === n0, 'a click on the row did not put the thread in hand: ' + TZ.thread);
+        const st = add([[2, 320], [30, 320]], { thread: n0 }), si = L().strokes.indexOf(st);
+        need(tzThreads(L())[n0].code === '321' && [...tzPiece(L()).cells.values()].filter(v => v.from === si).every(v => v.t === n0), 'stitching with the new thread: ' + JSON.stringify(tzThreads(L())[n0]));
+        const col0 = tzThreads(L())[n0].color, h1 = T.hist.length;
+        { const sw = row().querySelector('input[type=color]'); for (const c of ['#204f9f', '#2060a0', '#1060b0']) { sw.value = c; sw.dispatchEvent(new Event('input', { bubbles: true })); } sw.dispatchEvent(new Event('change', { bubbles: true })); }
+        need(T.hist.length === h1 + 1 && tzThreads(L())[n0].color === '#1060b0', 'the colour change was ' + (T.hist.length - h1) + ' undo steps, colour ' + tzThreads(L())[n0].color);
+        T.refresh(); need([...tzPiece(L()).cells.values()].some(v => v.t === n0), 'the recoloured thread has no cells');
+        T.undo(); await wait(60);
+        need(tzThreads(L())[n0].color === col0, 'undo did not bring the colour back: ' + tzThreads(L())[n0].color);
+        closeBarPop();
+        // a real Alt drag (pointer events) with the brush erases stitched cells, never sizes the brush
+        { Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 }); const bw = T.ui.brushW, nSt = L().strokes.length;
+          need([...tzPiece(L()).cells.values()].some(v => v.from === si), 'the test line has no cells');
+          const pe = (type, x, y, m) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m })); };
+          pe('pointerdown', 2, 322, { altKey: true }); for (let x = 4; x <= 30; x += 2) pe('pointermove', x, 322, { altKey: true }); pe('pointerup', 30, 322, { altKey: false });
+          await wait(60);
+          const er = L().strokes[L().strokes.length - 1];
+          need(L().strokes.length === nSt + 1 && er.tz && er.tz.op === 'erase', 'the Alt drag did not make an erase stroke: ' + JSON.stringify(er && er.tz) + ', strokes ' + (L().strokes.length - nSt) + ', brush ' + bw + ' -> ' + T.ui.brushW);
+          need(T.ui.brushW === bw, 'the Alt drag sized the brush');
+          need(![...tzPiece(L()).cells.values()].some(v => v.from === si), 'cells of the stitched line stayed after the Alt drag'); }
+        T.ui.nib = nib0; }
       res.cells = tzPiece(L()).cells.size; res.threads = L().tzThreads.length; res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so

@@ -90,17 +90,17 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-kinds.js` | 144 | [app-kinds.md](app-kinds.md) | Typegen app: the registries of layer kinds and layer looks (design mode), as app-modes.js is for modes. KINDS. Each kind of layer (ink, tex… |
 | `app.js` | 1140 | [app.md](app.md) | Typegen — grid + freehand typeface editor Coordinates: one unit = one grid cell, y grows downward, y = 0 is the baseline. A cell (c, r) cov… |
 | `app-canvas.js` | 349 | [app-canvas.md](app-canvas.md) | Typegen app: glyph overview (left panel) and the editor canvas: resize, fit, draw, vector overlay. Shares one scope with the other app file… |
-| `app-cursors.js` | 147 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
+| `app-cursors.js` | 149 | [app-cursors.md](app-cursors.md) | Typegen app: the pointer's look over the canvas, one per tool. `cur(name)` names a cursor of CURSORS, `toolCursor` is the tool's own, `canv… |
 | `app-pointer.js` | 769 | [app-pointer.md](app-pointer.md) | Typegen app: pointer tools: pen and node editing, thickness tool, magnetic tracing, the Snap brain, stroke finishing, canvas pointer events… |
 | `app-finish.js` | 843 | [app-finish.md](app-finish.md) | Typegen app: what a stroke becomes when let go: circuit / iron / wing finishing, the Shape, Sweep & fill and Paint tools, end of a drag, zo… |
 | `app-glyph.js` | 254 | [app-glyph.md](app-glyph.md) | Typegen app: glyph actions, the preview strip, export (.otf, project files). Shares one scope with the other app files: classic scripts, lo… |
 | `app-ui.js` | 1170 | [app-ui.md](app-ui.md) | Typegen app: UI wiring: toolbar, the shared popup, menu bar, panels, style panel, project files, tracing image, font import, add character,… |
 | `app-dock.js` | 689 | [app-dock.md](app-dock.md) | Typegen app: windows (the panels): float anywhere, dock in a column on the left or right edge, stack several in a column and group them as … |
 | `app-scrub.js` | 144 | [app-scrub.md](app-scrub.md) | Typegen app: scrubbable values. Drag a setting's name (or icon) or its value left / right to change it, in every panel: Shift moves 10x fas… |
-| `app-panels.js` | 633 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
+| `app-panels.js` | 636 | [app-panels.md](app-panels.md) | Typegen app: brush element lists (circuit, ironwork, wing blade), the brush status strip, how-to thumbnails. Shares one scope with the othe… |
 | `app-prefs.js` | 348 | [app-prefs.md](app-prefs.md) | Typegen app: brush locks UI, Edit > Preferences, the node editor and processor panels. Shares one scope with the other app files: classic s… |
 | `app-lettering.js` | 671 | [app-lettering.md](app-lettering.md) | Typegen app: lettering mode: one hand-drawn word, its material, PNG export, switching modes. Shares one scope with the other app files: cla… |
-| `app-hud.js` | 975 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
+| `app-hud.js` | 980 | [app-hud.md](app-hud.md) | Typegen app: switchers: wing blade icons and tooltips, hold Tab / Shift+Tab style switchers, hold B brush picker. Shares one scope with the… |
 | `app-switchskin.js` | 371 | [app-switchskin.md](app-switchskin.md) | Typegen app: Arcade, the skin of the Switcher (hold Tab) and the Variant Switcher (Shift + Tab): a game select screen after references/misc… |
 | `app-pvwork.js` | 229 | [app-pvwork.md](app-pvwork.md) | Typegen app: picture jobs off the page. The Switcher previews and the hold-B brush pictures are small drawings made with the real engine; s… |
 | `app-design.js` | 1271 | [app-design.md](app-design.md) | Typegen app: design mode: one endless canvas of layers, drawn on with every brush and tool, no glyph frame. Shares one scope with the other… |
@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 188 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 414 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
@@ -629,7 +629,7 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-cursors.js
 
 - 11–67  the pictures  _(57 lines)_
-- 68–147  which one  _(80 lines)_
+- 68–149  which one  _(82 lines)_
 
 ### app-pointer.js
 
@@ -704,8 +704,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
   - 6–28  circuit elements: picked on the brush status strip  _(23 lines)_
   - 29–77  ironwork elements: picked on the brush status strip  _(49 lines)_
   - 78–184  Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher)  _(107 lines)_
-  - 185–524  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(340 lines)_
-  - 525–633  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
+  - 185–527  brush status strip: what is in hand right now, always on screen with the brush and line tools  _(343 lines)_
+  - 528–636  how-to thumbnails: hover a stroke kind and watch it being drawn where the reference sigil uses it  _(109 lines)_
 
 ### app-prefs.js
 
@@ -729,8 +729,8 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 ### app-hud.js
 
   - 6–224  wing blade: icons, animated tooltips, hold-a-key switcher  _(219 lines)_
-  - 225–632  Switcher previews: worked out in idle time, kept between sessions  _(408 lines)_
-  - 633–975  hold B: every brush, each with a picture of what it is for  _(343 lines)_
+  - 225–637  Switcher previews: worked out in idle time, kept between sessions  _(413 lines)_
+  - 638–980  hold B: every brush, each with a picture of what it is for  _(343 lines)_
 
 ### app-switchskin.js
 
@@ -1231,12 +1231,17 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### app-tatreez.js
 
-- 12–26  what is in hand  _(15 lines)_
-- 27–74  the stroke's record  _(48 lines)_
-- 75–102  threads  _(28 lines)_
-- 103–131  a stroke let go  _(29 lines)_
-- 132–154  the piece  _(23 lines)_
-- 155–188  the Chart look  _(34 lines)_
+- 12–28  what is in hand  _(17 lines)_
+- 29–76  the stroke's record  _(48 lines)_
+- 77–104  threads  _(28 lines)_
+- 105–135  a stroke let go  _(31 lines)_
+- 136–158  the piece  _(23 lines)_
+- 159–193  the Chart look  _(35 lines)_
+- 194–258  the motif library  _(65 lines)_
+- 259–283  the Switcher  _(25 lines)_
+- 284–301  keys while the brush is in hand  _(18 lines)_
+- 302–350  the cell cursor  _(49 lines)_
+- 351–414  threads on the strip  _(64 lines)_
 
 ### app-strokes.js
 

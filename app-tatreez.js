@@ -11,13 +11,15 @@
 
 /* ---------------- what is in hand ---------------- */
 // the motif in hand (a motif record, or null: plain stitching), its turn and flip, the thread plain stitches take (not saved)
-const TZ = { motif: null, rot: 0, flip: false, thread: 0 };
+const TZ = { motif: null, rot: 0, flip: false, thread: 0, cat: null };      // (cat: the Switcher's category last picked)
 const TZ_RED = '#a3201d', TZ_THREADS0 = [{ color: TZ_RED }];
 // Shift and Alt as the stroke is let go (finishStroke has no event)
 const TZ_KEYS = { alt: false, shift: false };
 addEventListener('keydown', e => { TZ_KEYS.alt = e.altKey; TZ_KEYS.shift = e.shiftKey; }, true);
 addEventListener('keyup', e => { TZ_KEYS.alt = e.altKey; TZ_KEYS.shift = e.shiftKey; }, true);
 addEventListener('blur', () => { TZ_KEYS.alt = TZ_KEYS.shift = false; });
+// the keys the press had, when it was a Tatreez press (app-pointer.js has the event; read once by tzFinish)
+const TZ_PRESS = { on: false, alt: false, shift: false };
 
 const tzIs = st => !!st && st.brush === 'tatreez';
 const tzOn = l => !!(l && l.kind === 'ink' && (l.strokes || []).some(tzIs));
@@ -104,8 +106,10 @@ defineLook('tzThreads', { clean: v => {
 // From finishStroke, first thing, for a Tatreez stroke: its points stay as drawn (rounded; no smoothing, no magnet), and
 // st.tz says what it is, from what is in hand and the gesture: Alt erases; a motif in hand fills a closed stroke (its ends
 // within 1.5 cells, at least 3 cells long) or is placed where the stroke ends (Shift: off the fill's rhythm); with
-// none in hand the line is stitched in the current thread. mods: { alt, shift } (default: the keys held now).
-function tzFinish(st, raw, mods = TZ_KEYS) {
+// none in hand the line is stitched in the current thread. mods: { alt, shift } (default: the keys of the press, else
+// the keys held now).
+function tzFinish(st, raw, mods = TZ_PRESS.on ? { ...TZ_PRESS } : TZ_KEYS) {
+  TZ_PRESS.on = false;
   const l = G(), gw = l && tzGrid(l);
   if (gw) st.w = gw;      // (every Tatreez stroke of a layer is on its first one's grid)
   const f3 = handRound(st.w), w = st.w;
@@ -186,3 +190,225 @@ function tzPaint(c, l) {
     c.fillStyle = l.color || '#111111'; c.fill(p, 'nonzero');
   }
 }
+
+/* ---------------- the motif library ---------------- */
+// Every motif that can be put in hand: the user's own (IndexedDB typegen-tatreez, store motifs, read at boot), the open
+// project's (font.tatreez.motifs), then the built-ins (TZ_MOTIFS); one per id, the first found wins.
+const TZ_CATS = [['stars', 'Stars'], ['trees', 'Trees and plants'], ['birds', 'Birds'], ['borders', 'Borders'], ['fillers', 'Fillers'], ['mine', 'Mine'], ['none', 'Plain stitch']];
+let TZ_USER = [];
+function tzUserLoad() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve([]);
+  return new Promise(done => {
+    let r;
+    try { r = indexedDB.open('typegen-tatreez', 1); } catch (e) { done([]); return; }
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('motifs')) r.result.createObjectStore('motifs', { keyPath: 'id' }); };
+    r.onerror = () => done([]);
+    r.onsuccess = () => {
+      const db = r.result;
+      try {
+        const q = db.transaction('motifs').objectStore('motifs').getAll();
+        q.onsuccess = () => { TZ_USER = (q.result || []).filter(m => m && typeof m.id === 'string' && TGTatreez.cleanMotif(m)); db.close(); done(TZ_USER); };
+        q.onerror = () => { db.close(); done([]); };
+      } catch (e) { db.close(); done([]); }
+    };
+  });
+}
+tzUserLoad();
+function tzLibrary() {
+  const seen = new Set(), out = [];
+  const proj = typeof font !== 'undefined' && font && font.tatreez && Array.isArray(font.tatreez.motifs) ? font.tatreez.motifs : [];
+  for (const [list, own] of [[TZ_USER, true], [proj, true], [typeof TZ_MOTIFS !== 'undefined' ? TZ_MOTIFS : [], false]])
+    for (const m of list) if (m && typeof m.id === 'string' && !seen.has(m.id)) { seen.add(m.id); out.push(own && !m.source ? { ...m, source: 'user' } : m); }
+  return out;
+}
+const tzMine = m => m.source === 'user' || m.source === 'photo';
+const tzInCat = cat => (cat === 'none' ? [] : tzLibrary().filter(m => (cat === 'mine' ? tzMine(m) : m.cat === cat)));
+// the category in hand: the one last picked while the motif in hand is in it, else the motif's own
+function tzCatNow() {
+  if (!TZ.motif) return TZ.cat || 'none';
+  if (TZ.cat && TZ.cat !== 'none' && tzInCat(TZ.cat).some(m => m.id === TZ.motif.id)) return TZ.cat;
+  return tzMine(TZ.motif) ? 'mine' : TZ_CATS.some(c => c[0] === TZ.motif.cat) ? TZ.motif.cat : 'mine';
+}
+// a motif's cells as a 32 x 32 SVG picture (a list entry's icon, the strip's chip)
+function tzIcon(m) {
+  if (!m) return '<path d="M9 9 L23 23 M23 9 L9 23" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>';
+  const s = 28 / Math.max(m.w, m.h), ox = (32 - m.w * s) / 2, oy = (32 - m.h * s) / 2, f = v => +v.toFixed(2);
+  return '<path fill="currentColor" d="' + (m.cells || []).map(c => `M${f(ox + c[0] * s)} ${f(oy + c[1] * s)}h${f(s)}v${f(s)}h${f(-s)}z`).join('') + '"/>';
+}
+// the Switcher's picture of a motif: its cells in their threads on white, a faint grid
+function tzPreview(cvs, m) {
+  const g = cvs.getContext('2d'), W = cvs.width, H = cvs.height;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const mc = m ? TGTatreez.motifCells(m, 0, false) : { w: 7, h: 1, cells: [0, 1, 2, 3, 4, 5, 6].map(i => [i, 0, 0, 'x']) };
+  const s = Math.max(1, Math.floor(Math.min((W - 24) / mc.w, (H - 24) / mc.h, 18))), x0 = Math.round((W - mc.w * s) / 2), y0 = Math.round((H - mc.h * s) / 2);
+  const th = (m && m.threads && m.threads.length ? m.threads : TZ_THREADS0);
+  g.strokeStyle = 'rgba(0, 0, 0, 0.08)'; g.lineWidth = 1; g.beginPath();
+  for (let i = 0; i <= mc.w; i++) { g.moveTo(x0 + i * s + 0.5, y0); g.lineTo(x0 + i * s + 0.5, y0 + mc.h * s); }
+  for (let j = 0; j <= mc.h; j++) { g.moveTo(x0, y0 + j * s + 0.5); g.lineTo(x0 + mc.w * s, y0 + j * s + 0.5); }
+  g.stroke();
+  for (const c of mc.cells) {
+    g.fillStyle = (th[c[2]] || th[0]).color;
+    if (c[3] === 'x') g.fillRect(x0 + c[0] * s + 1, y0 + c[1] * s + 1, s - 1, s - 1);
+    else { g.strokeStyle = g.fillStyle; g.lineWidth = Math.max(1, s * 0.3); g.beginPath(); const a = x0 + c[0] * s, b = y0 + c[1] * s;
+      if (c[3] === '/') { g.moveTo(a, b + s); g.lineTo(a + s, b); } else { g.moveTo(a, b); g.lineTo(a + s, b + s); } g.stroke(); }
+  }
+}
+// what in hand changed: the strip, the cursor
+function tzHandChanged() { if (typeof syncBar === 'function') syncBar(); tzCursorDraw(TZ_CUR.p); }
+
+/* ---------------- the Switcher ---------------- */
+// Hold Tab with the Tatreez brush: the categories; Shift + Tab: the motifs of the one in hand. Picking puts it in hand.
+function tzHudOpen(sub) {
+  if (tool !== 'brush' || brushId() !== 'tatreez') return false;
+  const keys = 'scroll to switch<br><kbd>Tab</kbd> category &nbsp; <kbd>Shift</kbd><kbd>Tab</kbd> motif', cat = tzCatNow();
+  const catName = (TZ_CATS.find(c => c[0] === cat) || TZ_CATS[6])[1];
+  if (!sub) {
+    const list = TZ_CATS.map(([id, name]) => { const ms = tzInCat(id);
+      return [id, name, id === 'none' ? 'No motif in hand: the line is stitched cell by cell in the thread in hand.' : ms.length ? ms.length + (ms.length === 1 ? ' motif' : ' motifs') + '. Shift + Tab for them.' : 'None yet.', tzIcon(id === 'none' ? null : ms[0])]; });
+    wingHud = { key: 'tzcat', title: 'Motifs', list, g: 'tatreez', keys, ready: () => true, preview: (cvs, id) => tzPreview(cvs, id === 'none' ? null : tzInCat(id)[0] || null),
+      idx: Math.max(0, list.findIndex(x => x[0] === cat)),
+      pick: id => { TZ.cat = id; const ms = tzInCat(id); if (!TZ.motif || !ms.some(m => m.id === TZ.motif.id)) TZ.motif = ms[0] || null; hudPicked(); tzHandChanged(); } };
+  } else {
+    const ms = tzInCat(cat);
+    const list = ms.length ? ms.map(m => [m.id, m.name || m.id, m.region || '', tzIcon(m)])
+      : [['', cat === 'none' ? 'Plain stitch' : 'No motifs', cat === 'none' ? 'No motif in hand. Press Shift for the categories.' : catName + ' has none yet.', tzIcon(null)]];
+    wingHud = { key: 'tzmotif', title: catName, list, g: 'tatreez', keys, ready: () => true, preview: (cvs, id) => tzPreview(cvs, ms.find(m => m.id === id) || null),
+      idx: Math.max(0, list.findIndex(x => TZ.motif && x[0] === TZ.motif.id)),
+      pick: id => { const m = ms.find(x => x.id === id); if (!m) return; TZ.motif = m; TZ.cat = cat; hudPicked(); tzHandChanged(); } };
+  }
+  wingHud.cats = [['tzcat', 'Category', () => tzHudOpen(false)], ['tzmotif', 'Motif', () => tzHudOpen(true)]];
+  wingHudDraw();
+  return true;
+}
+
+/* ---------------- keys while the brush is in hand ---------------- */
+// R turns the motif in hand a quarter, Shift R flips it, Esc puts it down. Only with the Tatreez brush (or the Line
+// tool with it) in hand; otherwise R / Shift R / Esc keep their own meaning.
+const tzInHand = () => (tool === 'brush' || tool === 'line') && brushId() === 'tatreez';
+addEventListener('keydown', e => {
+  if (!tzInHand() || wingHud || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches?.('input, select, textarea, [contenteditable], [contenteditable] *') || document.querySelector('dialog[open]')) return;
+  const own = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (e.key.toLowerCase() === 'r') {
+    own();
+    if (e.repeat) return;
+    if (e.shiftKey) TZ.flip = !TZ.flip; else TZ.rot = ((TZ.rot | 0) + 90) % 360;
+    tzHandChanged();
+  } else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }
+}, true);
+// the keys a press had (finishStroke has no event; Alt or Shift let go mid-drag still count)
+cv.addEventListener('pointerdown', e => { if (tzInHand() && e.button === 0) Object.assign(TZ_PRESS, { on: true, alt: e.altKey, shift: e.shiftKey }); }, true);
+
+/* ---------------- the cell cursor ---------------- */
+// Drawn on a canvas of its own over the design (as cueCv): the cell under the pointer, or the motif in hand's outline in
+// cells, turned and flipped as it will be placed; a small cross at the pointer. Below 4 screen px a cell, nothing: the
+// plain dot cursor shows (canvasCursor asks tzCursorOn).
+const tzCv = document.createElement('canvas');
+tzCv.id = 'tzCv'; tzCv.setAttribute('aria-hidden', 'true');
+cv.after(tzCv);
+const TZ_CUR = { p: null };
+function tzCursorFrame() {
+  const g = G(), w = tzGrid(g) || ui.brushW, m = lettering() && active ? LT.matrix(active) : [1, 0, 0, 1, 0, 0];
+  return { w, m, k: view.z * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) };
+}
+const tzCursorOn = () => tzInHand() && !in3d() && (({ w, k }) => w * k >= 4)(tzCursorFrame());
+function tzCursorDraw(p) {
+  TZ_CUR.p = p || null;
+  if (tzCv.width !== cv.width || tzCv.height !== cv.height) { tzCv.width = cv.width; tzCv.height = cv.height; }
+  const g = tzCv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, tzCv.width, tzCv.height);
+  if (!p || !tzCursorOn() || (drag && drag.k === 'size')) return;
+  const { w, m, k } = tzCursorFrame(), [ci, cj] = TGTatreez.cellOf(p.x, p.y, w);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(view.x, view.y); g.scale(view.z, view.z); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+  const path = new Path2D();
+  if (TZ.motif) {
+    const mc = TGTatreez.motifCells(TZ.motif, TZ.rot, TZ.flip), ox = ci - (mc.w >> 1), oy = cj - (mc.h >> 1), on = new Set(mc.cells.map(c => c[0] + ',' + c[1]));
+    const fill = new Path2D();
+    for (const [i, j] of mc.cells) {          // the outline: each cell edge with no cell beyond it
+      const x = (ox + i) * w, y = (oy + j) * w;
+      fill.rect(x, y, w, w);
+      if (!on.has(i + ',' + (j - 1))) { path.moveTo(x, y); path.lineTo(x + w, y); }
+      if (!on.has(i + ',' + (j + 1))) { path.moveTo(x, y + w); path.lineTo(x + w, y + w); }
+      if (!on.has((i - 1) + ',' + j)) { path.moveTo(x, y); path.lineTo(x, y + w); }
+      if (!on.has((i + 1) + ',' + j)) { path.moveTo(x + w, y); path.lineTo(x + w, y + w); }
+    }
+    const th = TZ.motif.threads && TZ.motif.threads.length ? TZ.motif.threads : TZ_THREADS0;
+    g.globalAlpha = 0.3; g.fillStyle = th[0].color; g.fill(fill); g.globalAlpha = 1;
+  } else path.rect(ci * w, cj * w, w, w);
+  g.lineCap = 'square';
+  g.lineWidth = 3 / k; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.stroke(path);
+  g.lineWidth = 1 / k; g.strokeStyle = '#111'; g.stroke(path);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);       // the cross at the pointer, in screen px
+  const X = Math.round(p.sx) + 0.5, Y = Math.round(p.sy) + 0.5, cross = new Path2D();
+  cross.moveTo(X - 4, Y); cross.lineTo(X + 4, Y); cross.moveTo(X, Y - 4); cross.lineTo(X, Y + 4);
+  g.lineWidth = 3; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.stroke(cross);
+  g.lineWidth = 1; g.strokeStyle = '#111'; g.stroke(cross);
+}
+cv.addEventListener('pointermove', e => { if (tzInHand() || TZ_CUR.p) tzCursorDraw(tzInHand() ? gpos(e) : null); });
+cv.addEventListener('pointerleave', () => tzCursorDraw(null));
+cv.addEventListener('wheel', e => { if (TZ_CUR.p) requestAnimationFrame(() => tzCursorDraw(gpos(e))); }, { passive: true });
+
+/* ---------------- threads on the strip ---------------- */
+// The brush status strip: the motif in hand (a chip of every motif) and the thread in hand, whose chip opens #tzThreads:
+// the layer's threads, a row each (swatch: the colour picker; code; name), + to add one; a click on a row puts it in
+// hand. A colour change is one undo step and recolours every cell in that thread (cells name their thread by index).
+const tzLayer = () => { const l = G(); return l && Array.isArray(l.strokes) ? l : null; };
+function tzThreadAdd(l, t) {
+  checkpoint();
+  const th = tzThreads(l), r = { color: tzHex(t && t.color) || '#1d4f9f' };
+  if (t && typeof t.code === 'string' && t.code) r.code = t.code.slice(0, 40);
+  if (t && typeof t.name === 'string' && t.name) r.name = t.name.slice(0, 80);
+  th.push(r);
+  glyphChanged();
+  return th.length - 1;
+}
+let tzColourArmed = false;
+// a thread's colour, code or name; live: one of a run of colour picks (one undo step until the run ends)
+function tzThreadSet(l, i, props, live) {
+  const th = tzThreads(l), t = th[i];
+  if (!t) return;
+  if (!live || !tzColourArmed) checkpoint();
+  tzColourArmed = !!live;
+  if ('color' in props && tzHex(props.color)) t.color = tzHex(props.color);
+  for (const k of ['code', 'name']) if (k in props) { const v = String(props[k] || '').trim().slice(0, k === 'code' ? 40 : 80); if (v) t[k] = v; else delete t[k]; }
+  if (live) draw(); else glyphChanged();
+}
+function tzThreadsEl() {
+  const l = tzLayer(), box = document.createElement('div');
+  box.id = 'tzThreads';
+  const th = l ? tzThreads(l) : TZ_THREADS0;
+  th.forEach((t, i) => {
+    const row = document.createElement('div'), sw = document.createElement('input'), code = document.createElement('input'), name = document.createElement('input');
+    row.className = 'tz-row' + (i === TZ.thread ? ' on' : '');
+    row.title = 'Stitch in this thread';
+    Object.assign(sw, { type: 'color', value: t.color, title: 'Colour' });
+    Object.assign(code, { className: 'tz-code', value: t.code || '', placeholder: 'Code', title: 'Thread code (e.g. a DMC number)' });
+    Object.assign(name, { className: 'tz-name', value: t.name || '', placeholder: 'Name', title: 'Thread name' });
+    if (!l) sw.disabled = code.disabled = name.disabled = true;
+    sw.addEventListener('input', () => { const L = tzLayer(); if (L) tzThreadSet(L, i, { color: sw.value }, true); });
+    sw.addEventListener('change', () => { const L = tzLayer(); if (L) { tzColourArmed = false; glyphChanged(); } tzHandChanged(); });
+    for (const [inp, k] of [[code, 'code'], [name, 'name']]) {
+      inp.addEventListener('change', () => { const L = tzLayer(); if (L) tzThreadSet(L, i, { [k]: inp.value }); tzHandChanged(); });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+    }
+    row.addEventListener('click', e => { if (e.target.closest('input')) return; TZ.thread = i; tzHandChanged(); });
+    row.append(sw, code, name);
+    box.append(row);
+  });
+  const add = document.createElement('button');
+  add.className = 'tz-add'; add.textContent = '+'; add.title = 'Add a thread'; add.disabled = !l;
+  add.onclick = () => { const L = tzLayer(); if (!L) return; TZ.thread = tzThreadAdd(L, {}); tzHandChanged(); };
+  box.append(add);
+  return box;
+}
+// the strip's parts for the Tatreez brush (barControls, app-panels.js), and what makes it rebuild (syncBar)
+function tzBarParts() {
+  const l = tzLayer(), th = l && Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0, t = th[TZ.thread] || th[0];
+  const turn = (TZ.rot ? ' ' + TZ.rot + '°' : '') + (TZ.flip ? ' flipped' : '');
+  return [
+    { type: 'choice', title: 'Motif', options: [{ id: '', label: 'Plain stitch', svg: tzIcon(null) }, ...tzLibrary().map(m => ({ id: m.id, label: (m.name || m.id) + (TZ.motif && TZ.motif.id === m.id ? turn : ''), svg: tzIcon(m) }))],
+      cur: TZ.motif ? TZ.motif.id : '', pick: id => { TZ.motif = tzLibrary().find(m => m.id === id) || null; TZ.cat = TZ.motif ? null : 'none'; tzHandChanged(); } },
+    { type: 'el', chip: 'Thread', label: t.code || t.name || 'Thread ' + ((th.indexOf(t)) + 1), svg: `<rect x="5" y="5" width="22" height="22" rx="3" fill="${t.color}" stroke="currentColor" stroke-width="1.5"/>`, el: tzThreadsEl },
+  ];
+}
+const tzBarKey = () => (brushId() === 'tatreez' ? JSON.stringify([TZ.motif && TZ.motif.id, TZ.rot, TZ.flip, TZ.thread, (tzLayer() || {}).tzThreads || 0, tzLibrary().length]) : '');

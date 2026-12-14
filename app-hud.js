@@ -595,6 +595,11 @@ addEventListener('keydown', e => {
     if (!e.repeat && sigilHudOpen(e.shiftKey)) tabDouble(e);
     return;
   }
+  if (tab && tool === 'brush' && brushId() === 'tatreez' && typeof tzHudOpen === 'function') {   // Tatreez: the motif categories; with Shift, the motifs (app-tatreez.js)
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat && tzHudOpen(e.shiftKey)) tabDouble(e);
+    return;
+  }
   if (tab && !wingBrush() && tool === 'brush' && ui.nib.startsWith('brush:') && ribOf(ui.nib.slice(6))) {   // Ribcage: its styles
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat && ribHudOpen(e.shiftKey)) tabDouble(e);

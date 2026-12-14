@@ -132,7 +132,9 @@ function canvasCursor(p, e) {
     case 'width': return cur(hitStroke(p) ? 'width' : 'widthOff');
     case 'pen': return cur(penPath && penPath.nodes.length >= 3 && Math.hypot(p.x - penPath.nodes[0].x, p.y - penPath.nodes[0].y) < 9 / view.z ? 'penClose' : 'pen');
     case 'node': return cur(hitHandle(p) || hitNode(p) ? 'nodeOn' : 'node');
-    case 'brush': case 'line': if (e.altKey && !(tool === 'brush' && wingBrush())) return 'ew-resize';      // (Alt + drag: the brush size)
+    case 'brush': case 'line':
+      if (typeof tzCursorOn === 'function' && tzCursorOn()) return 'none';      // (Tatreez: the cell cursor is drawn on its own canvas, app-tatreez.js)
+      if (e.altKey && !(tool === 'brush' && wingBrush())) return 'ew-resize';      // (Alt + drag: the brush size)
   }
   return toolCursor();
 }

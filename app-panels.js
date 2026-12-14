@@ -321,6 +321,7 @@ function barControls(mode) {
         pick: id => { const x = at(nd.id)(); if (!x) return; checkpoint(); x.params[key] = id; fontChanged(); nodeUI.refresh(); draw(); } });
     }
     if (rows.length) parts.push({ type: 'sliders', chip: 'Adjust', rows });
+    if (has('tzStitch') && typeof tzBarParts === 'function') return { options: [], cur: '', pick: () => {}, parts: [...tzBarParts(), ...parts] };      // Tatreez: the motif and thread in hand (app-tatreez.js)
     if (has('flow')) {
       const vars = SIGIL_VARIANTS[ui.sigilStyle];
       return {
@@ -355,8 +356,8 @@ function barChips(parts) {
   }
   for (const c of chips) {
     const first = c.parts[0], now = c.own && first.options.find(o => o.id === first.cur);
-    c.label = now ? now.label : c.name;
-    c.svg = now ? now.svg : '';
+    c.label = now ? now.label : first.label || c.name;      // (a chip may name what it holds: the Tatreez thread in hand)
+    c.svg = now ? now.svg : first.svg || '';
     c.count = c.own ? 0 : c.parts.filter(x => x.type === 'switches').flatMap(x => x.items).filter(x => x.on).length;
     c.icon = first.icon || (c.name === 'Adjust' ? WING_ICONS.adjust : c.name === 'Switches' ? WING_ICONS.switches : '');      // a chip that is a picture, not a word
     c.tip = first.chipTip || (now && now.tip ? now : null);
@@ -403,6 +404,8 @@ function fillBarPop(chip) {
         row.append(name, input, out);
         barPopEl.append(row);
       }
+    } else if (part.type === 'el') {
+      barPopEl.append(part.el());                  // a sheet that builds its own content (the Tatreez threads)
     } else if (part.type === 'switches') {
       for (const it of part.items) {
         const row = document.createElement('label'), box = document.createElement('input'), name = document.createElement('span');
@@ -425,7 +428,7 @@ function syncBarPop(chips) {
   const chip = chips.find(c => c.name === barPop);
   const anchor = chip && [...$$('#bbKinds .bb-chip')].find(b => b.dataset.chip === chip.name);
   if (!chip || !anchor) { barPop = null; barPopEl.hidden = true; return; }
-  const dragging = !barPopEl.hidden && barPopEl.contains(document.activeElement) && document.activeElement.type === 'range';
+  const dragging = !barPopEl.hidden && barPopEl.contains(document.activeElement) && ['range', 'color'].includes(document.activeElement.type);      // (a colour being picked: the same)
   if (!dragging) fillBarPop(chip);              // a slider being dragged must not be rebuilt under the hand
   barPopEl.hidden = false;
   const r = anchor.getBoundingClientRect(), w = barPopEl.offsetWidth;
@@ -442,7 +445,7 @@ function syncBar() {
     : (NIBS.find(n => n[0] === ui.nib) || NIBS[1])[1].split(' — ')[0];
   const mode = circ ? 'circuit' : iron ? 'iron' : wing ? 'wing' : bid && tool === 'brush' ? 'node' : '';
   const cur = mode === 'circuit' ? ui.element : mode === 'iron' ? ui.iron : mode === 'wing' ? ui.wing : ui.kind;
-  const own = mode === 'node' ? [ui.ribStyle, ui.ribCol, ui.ribRib, ui.sigilStyle, ui.precise, JSON.stringify(ui.sigilVar), ui.sigilGrow, JSON.stringify(font.brushes.find(b => b.id === bid).nodes.map(n => [n.type, n.params]))].join('|') : '';
+  const own = mode === 'node' ? [ui.ribStyle, ui.ribCol, ui.ribRib, ui.sigilStyle, ui.precise, JSON.stringify(ui.sigilVar), ui.sigilGrow, JSON.stringify(font.brushes.find(b => b.id === bid).nodes.map(n => [n.type, n.params])), typeof tzBarKey === 'function' ? tzBarKey() : ''].join('|') : '';
   const state = [show, name, mode, cur, ui.latch, ui.brushW, ui.mirror, ui.neg, JSON.stringify((circ ? BR.circuitNode(circ) : iron ? BR.ironNode(iron) : wing ? BR.wingNode(wing) : null)?.params || 0), own].join('|');
   if (state === barState) return;
   barState = state;

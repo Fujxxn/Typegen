@@ -2647,3 +2647,14 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #csStudio .cs-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 #csStudio .cs-go { display: block; width: 100%; margin: 12px 0 4px; padding: 9px 0; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: var(--fs); cursor: pointer; }
 #csStudio .cs-go:hover { filter: brightness(1.1); }
+/* Tatreez: the cell cursor's canvas, the thread list on the brush strip (app-tatreez.js) */
+#tzCv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#tzThreads { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+#tzThreads .tz-row { display: flex; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 5px; cursor: pointer; }
+#tzThreads .tz-row:hover { background: var(--panel-2); }
+#tzThreads .tz-row.on { box-shadow: 0 0 0 1px var(--accent) inset; }
+#tzThreads input[type=color] { width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+#tzThreads input.tz-code, #tzThreads input.tz-name { min-width: 0; height: 18px; padding: 0 4px; font-size: 11px; }
+#tzThreads input.tz-code { width: 52px; }
+#tzThreads input.tz-name { flex: 1; }
+#tzThreads .tz-add { align-self: flex-start; width: 22px; height: 18px; margin-top: 2px; padding: 0; font-size: 12px; line-height: 1; }
