@@ -5815,7 +5815,13 @@
         res.grid = { cols: canvasCols, rows: canvasRows };
         T.design.layers.splice(T.design.layers.indexOf(L3), 1); T.refresh();
       }
-      zoomToLayer(L()); T.refresh(); await wait(30);      // (the --shots picture: the piece close enough for the Chart look's grid)
+      // the --shots picture: the piece alone (the artboard test's Border layer taken away), whole, close enough for the
+      // Chart look's grid (a thin margin round it)
+      for (let k = T.design.layers.length - 1; k >= 0; k--) if (T.design.layers[k].name === 'Border') T.design.layers.splice(k, 1);
+      delete L().board; T.design.boards = []; T.refresh();
+      need(T.design.layers.length === 1, 'layers left: ' + T.design.layers.map(l => l.name));
+      { const [x0, y0, x1, y1] = tzBounds(L()), m = (x1 - x0) * 0.06; zoomToBox([x0 - m, y0 - m, x1 + m, y1 + m]); }
+      T.refresh(); await wait(30);
       res.ok = true;
     } else if (scene === 'tatreez-text') {
       // Stitch text… (app-tatreez.js): the canvas menu row with the Tatreez brush, its bar; "TATREEZ" in Arial (a family the

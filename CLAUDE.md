@@ -221,7 +221,7 @@ The map comes from `_test/tools/map.js`. The pre-commit hook (`.githooks/pre-com
 
 | Command | What it checks | Time |
 |---|---|---|
-| `node _test/check.js [--unit\|--render\|--ui\|--full] [-v]` | the tiers above, one summary line per check, exit 1 on failure | 10 s / 3 min / 1 min / 4 min / ~8 min |
+| `node _test/check.js [--unit\|--render\|--ui\|--full] [-v]` | the tiers above, one summary line per check, exit 1 on failure | 10 s / 3 min / ~14 min / 4 min / over 15 min |
 | `node --test _test/locks.test.js _test/regress/plug.test.js` | lock logic; app talks to the engine only through the plug | seconds |
 | `node --test _test/*.test.js` | all Node unit tests (`sigil-growth` is the slow one) | ~2.5 min |
 | `python -W ignore -m unittest _test/test_autoupdate.py` | watcher, endpoint, `--fork`, `--snapshot` | ~10 s |
