@@ -75,16 +75,17 @@ function tzStitchRect(c, l, look, P, X0, Y0, X1, Y1, cs) {
   c.fillStyle = pat; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
   // the pictures this paint needs, found once each: [layer][thread, kind, variant]
   const cl = look.cloth === 'aida' ? 'aida' : 'linen', opts = [{ strands: look.strands, sheen: look.sheen, light: look.light, layer: 'shadow', cloth: cl }, { strands: look.strands, sheen: look.sheen, light: look.light, layer: 'thread', cloth: cl }];
-  const memo = [new Map(), new Map()], seed = tzHash(String(l.id || '')) | 0, lopts = opts.map(o => ({ ...o, lone: true }));
-  const pic = (ly, tq, kd, v, lone) => { const key = ((tq * 3 + kd) * TZ_VARIANTS + v) * 2 + lone; let p = memo[ly].get(key); if (!p) memo[ly].set(key, p = tzThreadPic(colOf(tq), cs, TZ_KINDS[kd], (lone ? lopts : opts)[ly], v)); return p; };
-  // a cross with at most one cross beside it (up, down, left, right) stands alone: a slim X
+  const memo = [new Map(), new Map()], seed = tzHash(String(l.id || '')) | 0, mopts = [opts, opts.map(o => ({ ...o, lone: true })), opts.map(o => ({ ...o, part: true }))];
+  const pic = (ly, tq, kd, v, md) => { const key = ((tq * 3 + kd) * TZ_VARIANTS + v) * 3 + md; let p = memo[ly].get(key); if (!p) memo[ly].set(key, p = tzThreadPic(colOf(tq), cs, TZ_KINDS[kd], mopts[md][ly], v)); return p; };
+  // a cross with at most one cross beside it (up, down, left, right) stands alone: a slim X; with two (a line, a corner) a part
+  // of a run: full, its legs a little slimmer and pointed (no round blob where nothing presses on it)
   const at = (i, j) => { const v = P.cells.get(i + ',' + j); return v && v.s !== '/' && v.s !== '\\' ? 1 : 0; };
   c.imageSmoothingEnabled = true;
   for (let ly = 0; ly < 2; ly++) for (let q = q0; q < L.n && L.J[q] <= j1; q++) {
     const i = L.I[q], j = L.J[q]; if (i < i0 || i > i1) continue;
     const v = (tzLat(i, j, seed) * TZ_VARIANTS) | 0, jx = (tzLat(i, j, seed + 1) - 0.5) * 2 * TZ_JIT * w, jy = (tzLat(i, j, seed + 2) - 0.5) * 2 * TZ_JIT * w;
-    const lone = L.K[q] ? 0 : at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1) <= 1 ? 1 : 0;
-    const p = pic(ly, L.T[q], L.K[q], v, lone), s = w / p.tzPx, sk = 1 + (tzLat(i, j, seed + 3) - 0.6) * 2 * TZ_SIZE_JIT, rot = (tzLat(i, j, seed + 4) - 0.5) * 2 * TZ_TURN_JIT;
+    const nb = L.K[q] ? 4 : at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1), md = nb <= 1 ? 1 : nb === 2 ? 2 : 0;
+    const p = pic(ly, L.T[q], L.K[q], v, md), s = w / p.tzPx, sk = 1 + (tzLat(i, j, seed + 3) - 0.6) * 2 * TZ_SIZE_JIT, rot = (tzLat(i, j, seed + 4) - 0.5) * 2 * TZ_TURN_JIT;
     // each stitch a little bigger or smaller and turned a little about its cell's middle (a hand's tension)
     c.save(); c.translate((i + 0.5) * w + jx, (j + 0.5) * w + jy); c.rotate(rot); c.scale(sk, sk);
     c.drawImage(p, -0.5 * w - p.tzOff * s, -0.5 * w - p.tzOff * s, p.width * s, p.height * s);
@@ -236,11 +237,15 @@ const TZ_VARIANTS = 6, TZ_THREAD_PX = 128, TZ_HOLE = 0.075;   // TZ_HOLE: where 
 // TZ_LENS: how pointed a leg's tips are (the power of its taper), TZ_TAPER: how long the taper (leg lengths); TZ_UNDER_W: the bottom leg's width against the
 // top one's (in a fill: the arms swell to meet the neighbours'); TZ_LONE_W, TZ_LONE_UNDER: the same for a cross with at most
 // one cross beside it (opts.lone: no neighbours to press against, so it stays a slim X); TZ_TIP_JIT: how far a tip may sit off its corner (cells)
-const TZ_LONE_W = 0.62, TZ_LONE_UNDER = 0.94, TZ_FIBRE = 0.065, TZ_LENS = 0.5, TZ_TAPER = 0.2, TZ_UNDER_W = 1.22, TZ_TIP_JIT = 0.012;
+const TZ_LONE_W = 0.72, TZ_LONE_UNDER = 0.94, TZ_FIBRE = 0.065, TZ_LENS = 0.5, TZ_TAPER = 0.2, TZ_UNDER_W = 1.22, TZ_TIP_JIT = 0.012;
 // a lone cross's legs: blunter (full width further out), then pointed into the hole; TZ_LEG_TURN: each leg turned this far (radians) about the cell's middle
 const TZ_LONE_TAPER = 0.3, TZ_LONE_LENS = 0.8, TZ_LEG_TURN = 0.052;
 // on linen (opts.cloth 'linen') the floss is heavy for the cloth: legs TZ_HEAVY_W wider, holes TZ_HEAVY_HOLE as deep (a fill merges into a pile)
 const TZ_HEAVY_W = 1.12, TZ_HEAVY_HOLE = 0.6;
+// a fill's bottom leg: pointed further out than the top one (its arms wedges at the two other corners)
+const TZ_UNDER_TAPER = 0.3, TZ_UNDER_LENS = 0.6;
+// a cross with two crosses beside it (opts.part): its legs this much of a fill's, both pointed as a fill's bottom leg
+const TZ_PART_W = 0.95, TZ_PART_UNDER = 0.78;
 // The caches are bounded by the pixels they hold (oldest dropped first): TZ_THREAD_AREA for the thread pictures
 // (~64 MB), TZ_CLOTH_AREA for the cloth tiles, TZ_CLOTH_GEO_AREA for the cloth's colour-free passes.
 const TZ_THREAD_AREA = 16e6, TZ_THREAD_PICS = new Map();
@@ -289,18 +294,18 @@ function tzThreadPic(color, px, kind, opts, variant) {
   const o = opts || {}, strands = Math.min(3, Math.max(1, Math.round(o.strands || 2))), sheen = Math.min(1, Math.max(0, o.sheen == null ? 0.5 : +o.sheen || 0));
   const light = Number.isFinite(+o.light) ? ((Math.round(+o.light) % 360) + 360) % 360 : 135, vr = ((variant | 0) % TZ_VARIANTS + TZ_VARIANTS) % TZ_VARIANTS;
   const layer = o.layer === 'shadow' ? 'shadow' : 'thread';
-  const lone = kind === 'x' && !!o.lone, heavy = o.cloth === 'linen';
-  const key = col + '|' + px + '|' + kind + '|' + strands + '|' + sheen + '|' + light + '|' + vr + '|' + layer + (lone ? '|l' : '') + (heavy ? '|h' : '');
+  const lone = kind === 'x' && !!o.lone, part = kind === 'x' && !lone && !!o.part, heavy = o.cloth === 'linen';
+  const key = col + '|' + px + '|' + kind + '|' + strands + '|' + sheen + '|' + light + '|' + vr + '|' + layer + (lone ? '|l' : part ? '|p' : '') + (heavy ? '|h' : '');
   const hit = TZ_THREAD_PICS.get(key);
   if (hit) { TZ_THREAD_PICS.delete(key); TZ_THREAD_PICS.set(key, hit); return hit; }
-  const geo = tzStitchLegs(col, px, kind, strands, vr, lone, heavy);
+  const geo = tzStitchLegs(col, px, kind, strands, vr, lone, heavy, part);
   const pic = layer === 'shadow' ? tzShadowDraw(geo, px, light) : tzThreadDraw(geo, col, px, sheen, light);
   pic.tzPx = px; pic.tzOff = geo.off;
   return tzCacheKeep(TZ_THREAD_PICS, key, pic, TZ_THREAD_AREA);
 }
 
 // the legs of one stitch, seeded by its arguments (the thread and its shadow share them)
-function tzStitchLegs(col, px, kind, strands, vr, lone, heavy) {
+function tzStitchLegs(col, px, kind, strands, vr, lone, heavy, part) {
   const S = Math.ceil(px * 1.5), off = (S - px) / 2, c = off + px / 2;
   const rnd = tzRng(tzHash(col + '|' + px + '|' + kind + '|' + strands + '|' + vr) ^ 0x9e3779b9);
   const lo = off, hi = off + px;                  // the tips on the cell's corners, in its holes
@@ -311,6 +316,7 @@ function tzStitchLegs(col, px, kind, strands, vr, lone, heavy) {
     const [p0, q0] = tw(x0, y0), [p1, q1] = tw(x1, y1);
     const g = tzLeg(p0 + j(), q0 + j(), p1 + j(), q1 + j(), px, strands, rnd, top, lone, kind === 'x');
     if (heavy && !lone) { g.W *= TZ_HEAVY_W; g.hole *= TZ_HEAVY_HOLE; }
+    if (part) { g.W *= top ? TZ_PART_W : TZ_PART_UNDER; g.taper = TZ_UNDER_TAPER; g.lens = TZ_UNDER_LENS; }
     return g;
   };
   const legs = [];
@@ -319,7 +325,7 @@ function tzStitchLegs(col, px, kind, strands, vr, lone, heavy) {
   else legs.push(leg(lo, lo, hi, hi, true));
   const pile = kind === 'x';
   for (const g of legs) g.pile = pile;
-  return { S, off, legs, lo: off - 0.15 * px, hi: off + 1.15 * px, rnd };
+  return { S, off, legs, lo: off - 0.15 * px, hi: off + 1.15 * px, rnd, heavy };
 }
 // one leg's geometry, from hole a to hole b (canvas pixels), its own seeded tension, swell and twist
 function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone, cross) {
@@ -337,7 +343,7 @@ function tzLeg(ax, ay, bx, by, px, strands, rnd, top, lone, cross) {
     sag: (rnd() - 0.5) * 0.05 * px,                // tension: the middle pulled a little to one side
     hole: TZ_HOLE * (0.8 + 0.4 * rnd()),            // how far short of its holes the tips go out of sight
     seed: (rnd() * 1e9) | 0, tone: (0.9 + 0.18 * rnd()) * (top ? 1.04 : lone ? 0.8 : 0.7),
-    taper: lone || !cross ? TZ_LONE_TAPER : TZ_TAPER, lens: lone || !cross ? TZ_LONE_LENS : TZ_LENS, lone,
+    taper: lone || !cross ? TZ_LONE_TAPER : top ? TZ_TAPER : TZ_UNDER_TAPER, lens: lone || !cross ? TZ_LONE_LENS : top ? TZ_LENS : TZ_UNDER_LENS, lone,
   };
 }
 // where (x, y) falls on a leg: { u, t, end, s, hw, v } (s: -1..1 across, hw: half width there)
@@ -349,7 +355,7 @@ function tzLegAt(g, x, y, px) {
   // of the holes' middles (so the holes stay open: the dark diamonds of a fill); the bottom leg of a cross is narrower and
   // lies under the top one, so it shows as the two arms at the other corners
   const e = Math.max(0, end - g.hole) / g.taper;
-  let hw = 0.5 * g.W * (e < 1 ? Math.pow(e * (2 - e), g.lens) : 1) * (1 + 0.05 * Math.sin(Math.PI * tc)) * (1 + 0.08 * (tzVn(u / (0.3 * px), 3.7, g.seed) - 0.5));
+  let hw = 0.5 * g.W * (e < 1 ? Math.pow(e * (2 - e), g.lens) : 1) * (1 + (g.lone ? -0.04 : 0.05) * Math.sin(Math.PI * tc)) * (1 + 0.08 * (tzVn(u / (0.3 * px), 3.7, g.seed) - 0.5));
   hw = Math.max(1e-3, hw);
   const v = dx * g.nx + dy * g.ny - g.sag * Math.sin(Math.PI * tc);
   return { u, t, end, s: v / hw, hw, v };
@@ -375,7 +381,7 @@ function tzShadowDraw(geo, px, light) {
     for (const g of legs) {
       a = Math.max(a, 0.24 * tzLegCov(g, X - sx, Y - sy, px, soft));
       const e0 = (Math.abs(X - g.ax) + Math.abs(Y - g.ay)) ** 2, e1 = (Math.abs(X - g.bx) + Math.abs(Y - g.by)) ** 2;
-      a = Math.max(a, 0.4 * Math.exp(-Math.min(e0, e1) / r2));    // the hole, in shadow: a diamond (the threads part along the weave)
+      a = Math.max(a, (geo.heavy ? 0.22 : 0.4) * Math.exp(-Math.min(e0, e1) / r2));    // the hole, in shadow: a diamond (the threads part along the weave)
     }
     a *= tzClipAt(geo, X, Y, cs);       // (nothing past the 15 % box, as the thread)
     if (a > 0.002) d[(y * S + x) * 4 + 3] = Math.round(a * 255);
@@ -426,7 +432,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       const gp = c / (TZ_FIBRE * g.W) + 0.5 * tzVn(a / (0.08 * px + 1), c / (0.04 * px + 1), ln.seed + 7), gf = gp - Math.floor(gp), gi = Math.floor(gp);
       const fn = tzVn(c / (0.006 * px + 0.35), a / (0.03 * px + 0.6), ln.seed + 17);   // the finest hairs
       // each fibre its own run of short pieces: a break every so often along it (choppy), its own tone
-      const br = tzVn(a / (0.07 * px + 0.8) + gi * 7.31, gi * 3.7, ln.seed + 11), ft = tzLat(gi, 5, ln.seed);
+      const br = tzVn(a / (0.16 * px + 0.8) + gi * 7.31, gi * 3.7, ln.seed + 11), ft = tzLat(gi, 5, ln.seed);
       const fa = Math.min(1, 1.5 * Math.sin(Math.PI * gf)) * (0.55 + 0.45 * tzSmooth(0.25, 0.55, br)) * (0.8 + 0.2 * ft) * (0.6 + 0.8 * fine * (fn - 0.5) + 0.4 * (1 - fine));
       const fs = tzSmooth(0.2, 0.8, fa);
       const dive = tzSmooth(g.hole, 0.3, q.end);                          // into the hole, gently
@@ -434,7 +440,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       h += q.hw * (plyK * 0.1 * (ply - 0.6) + fine * (0.035 * (fs - 0.5) + 0.05 * (fb - 0.5))) * h0;
       h *= 0.5 + 0.5 * dive;
       const m = q.t - 0.5;
-      if (g.pile && g.top) h += 0.05 * px * Math.exp(-m * m / 0.1);   // the top leg lies over the bottom one
+      if (g.pile && g.top && !g.lone) h += 0.05 * px * Math.exp(-m * m / 0.1);   // the top leg lies over the bottom one
       // coverage: a soft silhouette, ragged at two scales
       const fz = fuzz * (0.6 * (tzVn(q.u / (0.06 * px), q.v > 0 ? 5 : 9, g.seed + 17) - 0.5) + 0.5 * (tzVn(q.u / (0.016 * px + 0.4), q.v > 0 ? 25 : 29, g.seed + 21) - 0.5));
       const dEdge = (Math.abs(q.v) - q.hw * (1 + 0.26 * fz)) / edgeSoft;
@@ -460,7 +466,7 @@ function tzThreadDraw(geo, col, px, sheen, light) {
       else if (g.pile) ao *= 1 - 0.42 * tzSmooth(0.5, 1, as);          // the top leg's flanks fold down over the bottom leg: a crease
       FX[i] = g.ux * ca + g.nx * sa; FY[i] = g.uy * ca + g.ny * sa;
       H[i] = h; C[i] = Math.max(cov, haze); A[i] = al; O[i] = ao;
-      G[i] = (0.5 + 1.0 * fine * fs) * (0.4 + 0.8 * Math.pow(h0, 1.5)) * (0.35 + 0.65 * ply);   // on the crowns, broken along the fibres
+      G[i] = (0.3 + 1.5 * fine * fs * fs) * (0.4 + 0.8 * Math.pow(h0, 1.5)) * (0.35 + 0.65 * ply);   // on the crowns, broken along the fibres
     }
     Gm.push(G); Hm.push(H); Cm.push(C); Am.push(A); Dx.push(FX); Dy.push(FY); Om.push(O);
   }
@@ -550,7 +556,7 @@ const TZ_CLOTH = {
   // period (threads); slub: how much a slub swells; lanes: strands side by side in a thread; E: how far a thread rises and
   // dives (pitches); sq: how square the rise is (aida: flat over the crossing, steep between); twist: fibre slant;
   // lw: how far strands wander across a bundle; dip: how much darker a thread is where it goes under; sheen; haze: loose fibres over the gaps; fuzz: ragged edges; crev: the crease where a thread goes under another; tone: thread-to-thread tone; hue: thread-to-thread colour; fib: fibre contrast
-  linen: { cells: 8, per: 3, hw: 0.44, warp: 0.97, pull: 0.02, wob: 0.1, wobP: 5, slub: 0.4, slubP: 0.5, lw: 0.12, lanes: 2, laneH: 0.12, E: 0.08, sq: 1, twist: 0.9, sheen: 0.015, haze: 0.8, fuzz: 0.4, tone: 0.18, hue: 0.08, fib: 0.35, crev: 0.22, dip: 0.2, gapL: 0.4, scat: 0.01 },
+  linen: { cells: 8, per: 3, hw: 0.48, warp: 0.97, pull: 0.02, wob: 0.1, wobP: 5, slub: 0.4, slubP: 0.5, lw: 0.12, lanes: 2, laneH: 0.12, E: 0.08, sq: 1, twist: 0.9, sheen: 0.015, haze: 0.8, fuzz: 0.4, tone: 0.18, hue: 0.08, fib: 0.35, crev: 0.22, dip: 0.2, gapL: 0.4, scat: 0.01 },
   // aida (tzAidaGeo): lanes: warp strands across a block; band: half the weft group's height between blocks (cells); groove:
   // the groove between blocks side by side; hole: a corner hole's half diagonal; dips: weft passes under a block; E: the block's pillow
   aida: { cells: 4, per: 1, lanes: 4, laneH: 0.03, E: 0.05, band: 0.1, groove: 0.05, hole: 0.1, dips: 4, lw: 0.3, sheen: 0.03, haze: 0.05, tone: 0.06, hue: 0.015, fib: 0.5, crev: 0.3, gapL: 0.02, scat: 0.025 }
@@ -633,7 +639,8 @@ function tzClothGeo(P, px, seed) {
     if (bh < -1e8) { H[i] = -(ER + 0.1) * t; GAP[i] = Math.min(1, gd / 0.12); continue; }
     // fibres on the top thread: streaks along it, slanted by the twist
     const along = bdr ? Y : X, ai = bdr ? y : x, sd = (seed + bdr * 7919 + bk * 131) | 0, aa = along + bs * W[bdr][bk][ai] * P.twist;
-    const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = tzVnP(aa * pf2 * 3 / T, bs * 9 + 17, sd + 6, pf2 * 3);
+    // (the finest: a tone per fibre across the thread, hashed, no noise call)
+    const fa = tzVnP(aa * pf2 / T, bs * 4 + 11, sd + 5, pf2), fb = 0.5 * tzLat(Math.floor((bs + 1) * 9), Math.floor(aa * 1.5) % (T * 2), sd + 6) + 0.5 * tzLat(Math.floor((bs + 1) * 9), 7, sd + 7);
     H[i] = (bh + fine * 0.03 * (fb - 0.5)) * t; DR[i] = bdr; TH[i] = bdr * T + bk;
     AL[i] = TN[bdr][bk][ai] * (1 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.5 * (fb - 0.5)));
     AO[i] = (0.5 + 0.5 * Math.sqrt(bh0)) * (1 - P.dip + P.dip * (bel + 1) / 2) * (P.lanes > 1 ? 0.8 + 0.2 * bw / W[bdr][bk][ai] : 1);
@@ -643,17 +650,19 @@ function tzClothGeo(P, px, seed) {
 }
 // the crease: what stands above a pixel close by (the thread it goes under) shades it (wraps round the tile)
 function tzClothCrease(H, S, t, gapH) {
+  // (four neighbours, the near ones across x and the far ones across y, and the other way round on odd rows)
   const CR = new Float32Array(S * S), r1 = Math.max(1, Math.round(0.1 * t)), r2 = Math.max(1, Math.round(0.22 * t)), inv = 1 / (0.3 * t);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = y * S + x, h = H[i]; if (h < gapH) continue;
-    let o = 0;
-    for (let q = 0; q < 8; q++) {
-      const r = q < 4 ? r1 : r2, m = q & 3;
-      const j = m === 0 ? y * S + (x + r) % S : m === 1 ? y * S + (x - r + S) % S : m === 2 ? ((y + r) % S) * S + x : ((y - r + S) % S) * S + x;
-      const hj = H[j], v = (hj - h) * inv;
-      if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+  for (let y = 0; y < S; y++) {
+    const ra = y & 1 ? r2 : r1, rb = y & 1 ? r1 : r2, yu = ((y + rb) % S) * S, yd = ((y - rb + S) % S) * S, row = y * S;
+    for (let x = 0; x < S; x++) {
+      const i = row + x, h = H[i]; if (h < gapH) continue;
+      let o = 0, hj, v;
+      hj = H[row + (x + ra) % S]; v = (hj - h) * inv; if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+      hj = H[row + (x - ra + S) % S]; v = (hj - h) * inv; if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+      hj = H[yu + x]; v = (hj - h) * inv; if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+      hj = H[yd + x]; v = (hj - h) * inv; if (hj >= gapH && v > 0) o += v > 1 ? 1 : v;
+      CR[i] = o / 4;
     }
-    CR[i] = o / 8;
   }
   return CR;
 }
@@ -675,7 +684,7 @@ function tzAidaGeo(P, px, seed) {
     const cx = fx < 0.5 ? 0 : 1, cy = fy < 0.5 ? 0 : 1, dc = Math.abs(fx - cx) + Math.abs(fy - cy);
     const hr = P.hole * (0.85 + 0.3 * tzLat((ci + cx) % n, (cj + cy) % n, seed + 3));
     if (dc < hr) { H[i] = gapH - 0.1 * t; GAP[i] = Math.min(1, (hr - dc) / (0.5 * hr)); continue; }
-    const ex = Math.min(fx, 1 - fx), ey = Math.min(fy, 1 - fy), bt = 1 + P.tone * (tzLat(ci, cj, seed + 5) - 0.5) * 2;
+    const ex = Math.min(fx, 1 - fx), ey = Math.min(fy, 1 - fy), bt = (1 + P.tone * (tzLat(ci, cj, seed + 5) - 0.5) * 2) * (1 + 0.1 * (tzVnP(u * 3, v * 3, seed + 29, 3 * n, 3 * n) - 0.5));
     const ed = Math.max(0, 1 - (dc - hr) / 0.08);      // close to a hole: the strands dive into it
     let h, dir, ao, al, ridge;
     if (ey < band * (0.9 + 0.2 * tzLat(ci, cj, seed + 7))) {
@@ -688,12 +697,13 @@ function tzAidaGeo(P, px, seed) {
     } else {
       // the warp group floating over the block: ln strands side by side along y, wandering a little across
       const wob = P.lw * (tzVnP(v * 2, (ci % n) * 3.1 + 0.5, seed + 13, 2 * n) - 0.5);
-      const q = fx * ln + wob, f = q - Math.floor(q), s2 = 2 * f - 1, li = (Math.floor(q) + ln) % ln;
+      const lb = ln + (tzLat(ci, cj, seed + 31) < 0.35 ? 1 : 0), q = fx * lb + wob, f = q - Math.floor(q), s2 = 2 * f - 1, li = (Math.floor(q) + lb) % lb;
       ridge = Math.sqrt(Math.max(0, 1 - s2 * s2)); dir = 1;
       const pill = tzSmooth(0, 0.16, ex) * tzSmooth(band * 0.6, band + 0.14, ey);
       const weave = Math.cos(Math.PI * (fy * P.dips + (li & 1) * 0.5)) * 0.5 + 0.5;   // the weft under it
       h = 0.04 + ER * pill + P.laneH * ridge + 0.025 * weave;
-      ao = (0.7 + 0.3 * Math.sqrt(ridge)) * (0.85 + 0.15 * weave) * (ex < groove ? 0.55 + 0.45 * ex / groove : 1);
+      const gw = groove * (0.7 + 0.6 * tzLat(ci * 2 + (fx < 0.5 ? 0 : 1), cj, seed + 37));
+      ao = (0.7 + 0.3 * Math.sqrt(ridge)) * (0.85 + 0.15 * weave) * (ex < gw ? 0.55 + 0.45 * ex / gw : 1);
       const fa = tzVnP(u * kf / n, v * ka / n, seed + 17, kf, ka), fb = tzVnP(u * kf * 2 / n, v * ka * 3 / n, seed + 19, kf * 2, ka * 3);
       al = bt * (1 + 0.05 * (tzLat(ci * ln + li, cj, seed + 23) - 0.5)) * (0.92 + P.fib * fine * ((fa - 0.5) * 1.4 + 0.6 * (fb - 0.5)));
     }
