@@ -13,3 +13,7 @@
 - Linen (ramallah-*, surif): plain weave of uneven, slubby cream yarns, visibly coarse at this scale, gaps between
   yarns; colour varies yarn to yarn. Aida (aida-28, black-aida): regular blocks, holes at the corners.
 - Single crosses on bare linen (ramallah-leech, black lines) look like small fat X's with tucked, pointed ends.
+
+## generated-floss-macro.png (AI-generated with Codex image_gen, not a photo)
+Use it for the THREAD only: matte cotton with no glassy highlight, 2–3 twisted bundles per leg with fine fibres and soft fuzz on every edge, colour staying saturated in shadow, a few short stray fibres.
+Don't use it for stitch geometry: its crosses leave cloth showing inside each cell, like a lattice. Real crosses cover their cell (see black-aida.jpg).
