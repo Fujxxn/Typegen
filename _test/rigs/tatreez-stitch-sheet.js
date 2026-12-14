@@ -83,7 +83,7 @@ async function compare() {
 }
 async function scales() {
   // [file, sx, sy, source px a cell, cells shown, thread colour, cloth colour, sheen]
-  const refs = [['black-aida.jpg', 560, 420, 34.8, 6, '#118dce', '#101010', 0.85], ['ramallah-leech.jpg', 300, 1220, 23.75, 6, '#8a231c', '#e8dfcc', 0.45]];
+  const refs = [['black-aida.jpg', 560, 420, 48, 6, '#118dce', '#101010', 0.85], ['ramallah-leech.jpg', 300, 1220, 23.75, 6, '#8a231c', '#e8dfcc', 0.45]];
   const out = [];
   for (const px of [48, 96]) {
     const n = px === 48 ? 8 : 4, S = n * px, cv = document.createElement('canvas'); cv.width = S * 2 + 30; cv.height = refs.length * (S + 30) + 10;
@@ -173,7 +173,7 @@ async function cloth() {
   }
   y += 500;
   // the reference cloth at 48 px a cell beside the tile: [file, sx, sy, source px a cell, cloth, colour]
-  const refs = [['ramallah-leech.jpg', 790, 860, 23.75, 'linen', '#e8dfcc'], ['black-aida.jpg', 20, 2310, 34.8, 'aida', '#141414'], ['surif-front-back.jpg', 0, 0, 0, 'linen', '#e6dcc6']];
+  const refs = [['ramallah-leech.jpg', 790, 860, 23.75, 'linen', '#e8dfcc'], ['black-aida.jpg', 20, 2310, 42, 'aida', '#141414'], ['surif-front-back.jpg', 0, 0, 0, 'linen', '#e6dcc6']];
   label(c, 'reference cloth (left) / tile (right), 48 px a cell', 10, y + 14, '#fff'); y += 24; x = 10;
   for (const [f, sx, sy, cpx, cl, col] of refs) {
     if (!cpx) continue;

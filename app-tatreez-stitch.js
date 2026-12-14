@@ -115,7 +115,9 @@ const tzChunkPx = cs => (tzPxStep(cs) <= 1.25 * cs ? tzPxStep(cs) : Math.round(4
 // too small for the view cannot loop. turns / draws / flat: counts, for the regression scene.
 const TZ_LATER = { jobs: new Map(), next: null, on: false, built: new Set(), turns: 0, draws: 0, flat: 0 };
 function tzChunkPaint(c, l, look, P, B, V, cs, t) {
-  const w = P.w, step = tzPxStep(cs), kc = tzChunkPx(cs), n = Math.max(2, Math.floor(512 / kc)), cw0 = n * w, t0 = performance.now();
+  // (step: the pictures' and the cloth tile's px inside a chunk, which is painted at kc: the warm test and the tile built
+  // ahead go by it, so a new rung of the ladder never builds a cold tile inside a paint)
+  const w = P.w, kc = tzChunkPx(cs), step = tzPxStep(kc), n = Math.max(2, Math.floor(512 / kc)), cw0 = n * w, t0 = performance.now();
   const th = Array.isArray(l.tzThreads) && l.tzThreads.length ? l.tzThreads : TZ_THREADS0;
   const rk = JSON.stringify(look) + '|' + th.map(x => x.color).join() + '|' + step, head = (l.id || '') + '|' + rk + '|' + kc + '|';
   const L = tzCellList(P), sigs = P.tzSig || (P.tzSig = new Map()), ready = [], flat = [], warm = TZ_READY.has(rk);
@@ -179,9 +181,12 @@ function tzLaterSet(jobs) {
   const turn = () => {
     TZ_LATER.turns++;
     const t0 = performance.now(); let made = 0;
-    for (const [key, f] of TZ_LATER.jobs) { if (made && performance.now() - t0 >= 30) break; TZ_LATER.jobs.delete(key); TZ_LATER.built.add(key); f(); made++; }
-    if (made && typeof draw === 'function') draw();      // (it replaces the queue with what the canvas still lacks)
-    if (TZ_LATER.jobs.size) setTimeout(turn, 0); else { TZ_LATER.on = false; TZ_LATER.built.clear(); }
+    try {
+      for (const [key, f] of TZ_LATER.jobs) { if (made && performance.now() - t0 >= 30) break; TZ_LATER.jobs.delete(key); TZ_LATER.built.add(key); made++; f(); }
+      if (made && typeof draw === 'function') draw();      // (it replaces the queue with what the canvas still lacks)
+    } finally {      // (a job or the draw that throws never leaves the queue stuck on)
+      if (TZ_LATER.jobs.size) setTimeout(turn, 0); else { TZ_LATER.on = false; TZ_LATER.built.clear(); }
+    }
   };
   setTimeout(turn, 0);
 }
@@ -200,7 +205,7 @@ if (typeof draw === 'function') {
 // degrees the light comes from (0 = right, 90 = up), layer: 'thread' (default) | 'shadow' }.
 // - layer 'thread': the floss alone. layer 'shadow': what the stitch casts on the cloth alone (black, alpha only; same
 //   geometry, cached apart): stamp every shadow of a piece first, then every thread, so no cell's shadow darkens floss.
-// - px is snapped up to a step of TZ_PX_STEPS (16 â€¦ 128, TZ_THREAD_PX the cap): the caller scales the stamp. The picture says its geometry:
+// - px is snapped up to a step of TZ_PX_STEPS (16 … 128, TZ_THREAD_PX the cap): the caller scales the stamp. The picture says its geometry:
 //   pic.tzPx (the cell's px inside it) and pic.tzOff (where the cell starts in it, may be a half pixel); draw it at scale
 //   cellPx / pic.tzPx with its cell's corner at (cellX - pic.tzOff * scale, cellY - pic.tzOff * scale). The canvas is
 //   ceil(tzPx * 1.5) square.
@@ -208,14 +213,16 @@ if (typeof draw === 'function') {
 // - Cached by color|px|kind|strands|sheen|light|variant|layer, at most TZ_THREAD_AREA pixels (oldest dropped). The canvas is shared
 //   by every caller: never draw into it. Deterministic: every random number is seeded from the arguments.
 //
-// How a stitch is modelled (per pixel, ImageData): the top leg '\' (or a half stitch's one leg) is the stitch: one
-// clean oval from corner hole to corner hole, its tips going into the holes TZ_HOLE short of their middles, full enough
-// over its quarters to meet the neighbouring crosses along the cell sides, brighter and higher than what is under it.
-// The bottom leg '/' of a cross is hidden under it but for two short, flat, darker wedges fanning out of its holes past
-// the cell edges (no seam between cells), with the top leg's soft shadow and a thin crease along it. So a fill reads
-// as rows of slanted grains with small dark holes at the corners. Across a leg lie its strands (1-3), winding a little
-// round each other; their fibres run along the leg as short choppy streaks gathered in long grains slanted 12-24
-// degrees by the twist, crisp at large cells and fading at small ones. The edge is soft and ragged, with a haze of
+// How a stitch is modelled (per pixel, ImageData): each leg is a band from corner hole to corner hole, its tips going into
+// the holes TZ_HOLE short of their middles and tapering to a point over TZ_TAPER of its length (power TZ_LENS), each tip a
+// little off its corner, width, sag, tone and hole seeded per leg. The top leg '\' (or a half stitch's one leg) is the
+// stitch: brighter and higher, creased along its flanks. The bottom leg '/' of a cross lies under it, darker and flatter,
+// with the top leg's soft shadow on it: in a fill it is wider (TZ_UNDER_W), so its arms swell out past the top leg to meet
+// the neighbours' and a fill reads as rows of slanted ovals with dark diamond holes at the corners; a cross with at most
+// one cross beside it (opts.lone) is slimmer (TZ_LONE_W, TZ_LONE_UNDER) and reads as an
+// X. Across a leg lie its strands (1-3), winding a little
+// round each other in plies; their fibres are short grooves across the twist (TZ_FIBRE apart), broken into pieces and
+// by the finest hairs, crisp at large cells and fading at small ones. Dark floss shines less. The edge is soft and ragged, with a haze of
 // loose fibres and a few short stray fibres. Lighting: normals from the height map; wrapped, soft diffuse with a cool
 // ambient; shadows that deepen the colour instead of
 // greying it (each channel darkens by its own power, as light through dyed fibre does); a broad soft sheen along the
@@ -230,7 +237,7 @@ const TZ_LONE_W = 0.84, TZ_LONE_UNDER = 0.86, TZ_FIBRE = 0.065, TZ_LENS = 0.6, T
 // The caches are bounded by the pixels they hold (oldest dropped first): TZ_THREAD_AREA for the thread pictures
 // (~64 MB), TZ_CLOTH_AREA for the cloth tiles, TZ_CLOTH_GEO_AREA for the cloth's colour-free passes.
 const TZ_THREAD_AREA = 16e6, TZ_THREAD_PICS = new Map();
-// a cell's px snapped up to a step (16, 24 â€¦ 128), so a zoom builds a picture only at a new step: drawImage scales the rest
+// a cell's px snapped up to a step (16, 24 … 128), so a zoom builds a picture only at a new step: drawImage scales the rest
 const TZ_PX_STEPS = [16, 24, 32, 48, 64, 96, 128];
 const tzPxStep = px => { for (const s of TZ_PX_STEPS) if (px <= s) return s; return TZ_THREAD_PX; };
 // put v in an LRU Map under key, then drop the oldest until the canvases (or { area }) hold at most `max` pixels

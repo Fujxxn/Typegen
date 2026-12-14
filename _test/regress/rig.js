@@ -6312,14 +6312,20 @@
         // stitched layers both end up stitched with no input; Chart in the middle of it stops the work
         { const idle = async (ms = 10000) => { const t0 = performance.now(); while ((TZ_LATER.on || TZ_LATER.jobs.size) && performance.now() - t0 < ms) await wait(30); return !TZ_LATER.on && !TZ_LATER.jobs.size; };
           const at = (cellPx, cx = N * w / 2, cy = N * w / 2) => { const z = cellPx / w / (window.devicePixelRatio || 1); T.view.z = z; T.view.user = true; T.view.x = cw / 2 - cx * z; T.view.y = chh / 2 - cy * z; draw(); };
-          const cap0 = TZ_CHUNK.area; res.loop = [];
-          for (const cap of [cap0, cap0 / 10]) for (const cp of [4, 17]) {
+          // (cache sizes: full; a tenth, where the view outgrows it and is stamped directly; and 'tight', just over 4/3 of the
+          // view's chunks (the least that still takes the queue), measured from the full run, so the queue runs with a cache
+          // that holds little more than the view)
+          const cap0 = TZ_CHUNK.area, viewArea = {}; res.loop = [];
+          for (const kind of ['full', 'tenth', 'tight']) for (const cp of [4, 17]) {
+            const cap = kind === 'full' ? cap0 : kind === 'tenth' ? cap0 / 10 : Math.ceil(viewArea[cp] / 0.75 * 1.05);
             TZ_CHUNK.area = cap; clearAll(); at(cp);
             const ok = await idle(), d0 = TZ_LATER.draws, n0 = TZ_LATER.turns; await wait(400);
             need(ok, 'the turns did not end at ' + cp + ' px a cell, cache ' + cap);
             need(TZ_LATER.draws === d0 && TZ_LATER.turns === n0, 'still turning or drawing after the queue ran dry at ' + cp + ' px a cell, cache ' + cap);
-            draw(); res.loop.push({ px: cp, cap, turns: n0, chunks: TZ_CHUNKS.size, flat: TZ_LATER.flat });
-            if (cap === cap0) need(TZ_LATER.flat === 0, 'flat squares left at ' + cp + ' px a cell: ' + TZ_LATER.flat);
+            draw(); res.loop.push({ px: cp, kind, cap, turns: n0, chunks: TZ_CHUNKS.size, flat: TZ_LATER.flat });
+            if (kind === 'full') { let A = 0; for (const ch of TZ_CHUNKS.values()) A += ch.width * ch.height; viewArea[cp] = A; }
+            if (kind !== 'tenth') need(TZ_LATER.flat === 0, 'flat squares left at ' + cp + ' px a cell, cache ' + kind + ': ' + TZ_LATER.flat);
+            if (kind === 'tight') need(TZ_CHUNKS.size > 0 && n0 > 0, 'the tight cache at ' + cp + ' px a cell did not take the queue');
           }
           TZ_CHUNK.area = cap0;
           clearAll(); at(12, 12, 8);
