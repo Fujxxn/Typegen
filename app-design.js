@@ -96,6 +96,7 @@ function inkBounds(l) {
     }
     e.bb = x0 <= x1 ? [x0, y0, x1, y1] : null;
   }
+  if (tzOn(l)) { const t = tzBounds(l); if (t) return e.bb ? [Math.min(e.bb[0], t[0]), Math.min(e.bb[1], t[1]), Math.max(e.bb[2], t[2]), Math.max(e.bb[3], t[3])] : t; }      // (a Tatreez piece: its cells, app-tatreez.js)
   if (wildLookOn(l)) { const w = wildLookBounds(l); if (w) return e.bb ? [Math.min(e.bb[0], w[0]), Math.min(e.bb[1], w[1]), Math.max(e.bb[2], w[2]), Math.max(e.bb[3], w[3])] : w; }      // (the Wildstyle look reaches past the strokes: spikes, rim, block)
   return e.bb;
 }
@@ -403,7 +404,8 @@ defineKind('ink', {
     if (drag && drag.k === 'board' && drag.inkOff && l.board === drag.id) c.translate(drag.inkOff[0], drag.inkOff[1]);      // (its artboard is being moved: shifted for real when the pen lifts)
     if (drag && drag.k === 'multi' && drag.inkIds.has(l.id)) c.translate(drag.off[0], drag.off[1]);      // (one of several layers being moved together: app-multisel.js)
     if (drag && drag.k === 'move' && drag.off && l.id === font.design.active) c.translate(drag.off[0], drag.off[1]);      // (moved with the Move tool: the same)
-    if (wildLookOn(l)) wildLookPaint(c, l);      // (the Wildstyle look: painted shard by shard like a real piece, app-wild.js)
+    if (tzOn(l)) tzPaint(c, l);      // (a Tatreez piece: the Chart look, cell by cell in its threads, app-tatreez.js)
+    else if (wildLookOn(l)) wildLookPaint(c, l);      // (the Wildstyle look: painted shard by shard like a real piece, app-wild.js)
     else {
     const p = layerPath(l).p, ol = noLayerFx ? { on: false } : layerOutline(l), gr = growResult(l);      // (gr: grown parts, app-growth.js)
     if (sh.on) shadowOn();

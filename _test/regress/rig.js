@@ -5454,6 +5454,78 @@
       res.rows = rows;
       need(rows.every(n => n > 150), 'a stroke did not paint: ' + rows.join(', '));
       res.ok = true;
+    } else if (scene === 'tatreez') {
+      // the Tatreez piece on a drawing layer (app-tatreez.js): strokes become cells through compose, kept per layer; a stitch
+      // line, a one-point stitch, a fill of the diamond filler and the star placed inside it (whole copies cleared), the ink
+      // the layer hands back, undo, save and reopen without the star in the library, threads matched, the Chart look
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez: ' + msg); };
+      need(typeof tzFinish === 'function' && typeof tzPiece === 'function' && typeof tzPaint === 'function', 'app-tatreez.js is not loaded');
+      const W = 4;
+      const proj = { app: 'typegen', version: 1, name: 'tatreez', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt');
+      const mot = id => TZ_MOTIFS.find(m => m.id === id);
+      const dia = mot('tz-diamond-filler'), star = mot('tz-eight-pointed-star');
+      need(dia && star, 'the built-in motifs are missing');
+      const raw = P => P.map(([x, y], k) => ({ x, y, t: k * 16 }));
+      const add = (P, hand, mods) => { T.checkpoint(); Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 }, hand || {}); const st = { w: W, s: 1, brush: 'tatreez', seed: 1, pts: [] }; L().strokes.push(st); need(tzFinish(st, raw(P), mods || {}) === true, 'tzFinish did not take the stroke'); T.refresh(); return st; };
+      // a stitch line and a one-point stitch
+      const s1 = add([[2, 2], [20, 2], [38, 6]]);
+      need(s1.tz && s1.tz.op === 'stitch' && s1.pts.length === 6, 'the line is not a stitch of its raw points: ' + JSON.stringify(s1));
+      const s2 = add([[2, 30]]);
+      need(TGTatreez.compose([s2], W).cells.size === 1, 'a one-point stroke did not make one cell');
+      need(tzOn(L()) && tzGrid(L()) === W, 'the layer does not read as Tatreez');
+      // a fill of the diamond filler (a closed square), then the star placed inside it
+      const sq = []; for (let k = 0; k <= 40; k++) sq.push([40 + 4 * k, 40]); for (let k = 0; k <= 40; k++) sq.push([200, 40 + 4 * k]); for (let k = 0; k <= 40; k++) sq.push([200 - 4 * k, 200]); for (let k = 0; k <= 40; k++) sq.push([40, 200 - 4 * k]);
+      const s3 = add(sq, { motif: dia });
+      need(s3.tz.op === 'fill' && s3.tz.m && s3.tz.m.cells.length === dia.cells.length, 'a closed stroke with a motif in hand is not a fill');
+      const before = tzPiece(L()), copies0 = before.fills[0].copies.length;
+      need(copies0 > 20, 'the fill made ' + copies0 + ' copies');
+      const s4 = add([[121, 121]], { motif: star });
+      need(s4.tz.op === 'place' && s4.tz.m.id === star.id, 'a click with a motif in hand is not a place');
+      const P1 = tzPiece(L()), F = P1.fills[0], fi = L().strokes.indexOf(s3);
+      need(F.copies.length < copies0, 'the star cleared no fill copies');
+      { let kept = 0; for (const cp of F.copies) for (const k of cp.keys) { const v = P1.cells.get(k); need(v && v.from === fi, 'a kept copy lost a cell at ' + k); kept++; }
+        let fromFill = 0; for (const v of P1.cells.values()) if (v.from === fi) fromFill++;
+        need(fromFill === kept, 'fragments of cleared copies stayed: ' + (fromFill - kept)); }
+      res.copies = [copies0, F.copies.length];
+      // the ink the layer hands back: two bars per full cross, one per half
+      { let n = 0; for (const v of P1.cells.values()) n += v.s === 'x' ? 2 : 1;
+        const cs = T.buildContours(L()); need(cs.length === n, 'buildContours gave ' + cs.length + ' contours for ' + n + ' bars'); res.bars = n; }
+      // undo of the place brings the copies back; redo takes them away again
+      T.undo(); await wait(60);
+      need(tzPiece(L()).fills[0].copies.length === copies0, 'undo of the place did not bring the copies back');
+      redo(); await wait(60);
+      need(tzPiece(L()).fills[0].copies.length === F.copies.length, 'redo did not clear them again');
+      // threads: two near-same reds from two motifs are one thread; green is another
+      const red2 = { ...mot('tz-little-cross-filler'), id: 'tz-test-red', threads: [{ color: '#a8251f' }] };
+      add([[20, 240]], { motif: red2 });
+      need(L().tzThreads.length === 1, 'a near-same red made a new thread: ' + JSON.stringify(L().tzThreads));
+      add([[80, 260]], { motif: mot('tz-rose') });
+      need(L().tzThreads.length === 2 && tzMatchThread(L(), '#a3201d') === 0, 'the rose did not add its green as one thread: ' + JSON.stringify(L().tzThreads));
+      // save, then reopen with the star gone from the library: the same cell map
+      const sig = () => JSON.stringify([...tzPiece(L()).cells].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => [k, v.t, v.s]));
+      const sig0 = sig(), saved = T.serialize(), at = TZ_MOTIFS.indexOf(star);
+      TZ_MOTIFS.splice(at, 1);
+      try { await T.openProject(saved); await wait(150); need(sig() === sig0, 'the reopened piece differs without the star in the library'); }
+      finally { TZ_MOTIFS.splice(at, 0, star); }
+      need(L().tzThreads && L().tzThreads.length === 2, 'the threads were not saved');
+      // a second paint hits the kept piece: one compose per change
+      { const n0 = TZ_STATS.made; add([[2, 60], [30, 60]]); T.refresh(); T.refresh();
+        need(TZ_STATS.made - n0 === 1, 'paints composed the piece ' + (TZ_STATS.made - n0) + ' times for one change'); }
+      // bounds: the cells' extent in design units
+      { let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
+        for (const k of tzPiece(L()).cells.keys()) { const [i, j] = k.split(',').map(Number); i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j); }
+        const b = inkBounds(L()), want = [i0 * W, j0 * W, (i1 + 1) * W, (j1 + 1) * W];
+        need(b && b.every((v, q) => Math.abs(v - want[q]) < 1e-9), 'inkBounds ' + JSON.stringify(b) + ' is not the cells ' + JSON.stringify(want)); }
+      // the Chart look on the canvas: the thread's red painted
+      zoomToBox([40, 40, 160, 160]);      // (close enough for the grid lines: a cell is over 6 screen px)
+      T.refresh(); await wait(200);
+      { const g = $('#cv').getContext('2d'), d = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data; let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0xa3) < 12 && Math.abs(d[i + 1] - 0x20) < 12 && Math.abs(d[i + 2] - 0x1d) < 12) n++;
+        res.red = n; need(n > 2000, 'the Chart look painted ' + n + ' red pixels (zoom ' + T.view.z + ', canvas ' + g.canvas.width + ' x ' + g.canvas.height + ', box ' + JSON.stringify(inkBox()) + ')'); }
+      res.cells = tzPiece(L()).cells.size; res.threads = L().tzThreads.length; res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black

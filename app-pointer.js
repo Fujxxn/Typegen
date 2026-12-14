@@ -255,6 +255,7 @@ function strokeCatchUp(d) {
 // brush derive thickness from pen pressure (or drawing speed with a mouse) with tapered ends.
 // into: the strokes the pieces it is cut into are added to; live: the stroke is still in the hand (handPieces)
 function finishStroke(st, raw, tUp, into = G().strokes, live = false) {
+  if (tzIs(st) && tzFinish(st, raw)) return;      // a Tatreez stroke keeps its raw points and says what it is (app-tatreez.js)
   const n = raw.length, f3 = handRound(st.w);
   { const o = st.sty && BR.parseSigilSty(st.sty); if (o && o.style === 'snap') { const f = snapFinish(raw, tUp == null ? (raw.length ? raw[raw.length - 1].t : 0) : tUp, st.w, SNAP_FIN.px / view.z); if (f) st.fin = f; else delete st.fin; } }
   if (n < 4) { st.pts = raw.flatMap(q => [f3(q.x), f3(q.y)]); delete st.s; delete st.nib; delete st.a; return; }

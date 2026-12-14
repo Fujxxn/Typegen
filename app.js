@@ -189,6 +189,7 @@ function cleanStrokes(arr) {
           if (o.brush === 'cybertrace') { o.brush = 'cybersigil'; o.pc = 1; }      // 'Cyber sigil — precise' is now a switch on Cyber sigil, kept by the stroke
           if (st.nib === 'flat') { o.nib = 'flat'; o.a = +st.a || 0; }
           if (Array.isArray(st.pr) && st.pr.length === o.pts.length / 2) o.pr = st.pr.map(v => clamp(+v || 1, 0.05, 3));
+          if (st.tz && typeof tzClean === 'function') { const z = tzClean(st.tz); if (z) o.tz = z; }      // a Tatreez stroke: what it is (app-tatreez.js)
           return o;
         });
 }
@@ -946,11 +947,24 @@ function buildContours(g, opt) {
   // every stroke of the glyph is drawn by a brush engine (drawGlyph, through engineDraw: each stroke by the engine its
   // lock key resolves to): it hands back the outlines tagged with their place in the drawing order (pieces), the carves
   // and the drilled holes; the carves are applied here
-  const res = engineDraw({
-    strokes: g.strokes, mine: g.strokes.map(() => true), brushes: font.brushes, metrics: font.metrics, quick, brain: brainUse(), drag,
+  const drawOf = strokes => engineDraw({
+    strokes, mine: strokes.map(() => true), brushes: font.brushes, metrics: font.metrics, quick, brain: brainUse(), drag,
     ui: { ironParams, circuitParams },
     plain: strokeContours,      // (the plain no-brush pen stays in app.js)
   });
+  const tzAt = typeof tzIs === 'function' ? g.strokes.findIndex(tzIs) : -1;
+  let res;
+  if (tzAt < 0) res = drawOf(g.strokes);
+  else {
+    // Tatreez strokes are not drawn by the engine one by one: the piece is composed from all of them (app-tatreez.js) and
+    // its ink goes in at the first one's place in the drawing order; the engine draws the others, their orders mapped back
+    const idx = []; g.strokes.forEach((st, i) => { if (!tzIs(st)) idx.push(i); });
+    const r = idx.length ? drawOf(idx.map(i => g.strokes[i])) : { pieces: [], cuts: [] };
+    const back = k => (k < 0 ? k : k < idx.length ? idx[k] : g.strokes.length);
+    const pieces = r.pieces.map(p => ({ ...p, order: back(p.order) })).concat([{ order: tzAt, contours: tzPiece(g).ink }])
+      .map((p, i) => [p, i]).sort((a, b) => a[0].order - b[0].order || a[1] - b[1]).map(x => x[0]);
+    res = Object.defineProperty({ ...r, pieces, cuts: r.cuts.map(cv => (Number.isFinite(cv.at) ? { ...cv, at: back(cv.at) } : cv)) }, 'carveInk', { value: r.carveInk, enumerable: false });
+  }
   stackInk(res, out, quick);
   vectorContours(g, out);
   return out;
