@@ -8,6 +8,8 @@
      symComplete(cells, size, s)  cells drawn in the wedge, mirrored into the whole frame (none, mirrorX, mirrorY, four, eight)
      symWedge(i, j, size, s)      is a cell in the wedge you draw in
      cleanMotif(o)                a motif record with its defaults filled in, or null
+     compose(strokes, w)          strokes -> { cells: Map, fills }: stitch, erase, place (rhythm, clearing), fill, text
+     inkOf(cells, w)              the cells as engine contours (an X of two bars per cell)
 
    A cell is [i, j, t, s]: t the thread, s 'x' (full cross) or a half stitch '/' '\'. A backstitch is [i0, j0, i1, j1, t]
    on cell corners (0..w, 0..h). Test: node --test _test/tatreez.test.js */
@@ -105,7 +107,145 @@ function TGTatreezFactory() {
     return m;
   }
 
-  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif };
+  /* ---------------- compose ---------------- */
+  // Strokes -> the piece: a cell map and the fills (kept so a later motif can clear room in them). Strokes are applied in
+  // order, so a later one wins. A stroke is { pts: flat x,y in design units, w, tz }; tz.op: stitch, erase, place, fill, text.
+  const thr = t => (Number.isInteger(t) && t >= 0 ? t : 0);
+  function polyHas(P, x, y) {                                 // even-odd point in polygon, P flat
+    let inside = false;
+    for (let a = 0, b = P.length - 2; a < P.length; b = a, a += 2) {
+      const xa = P[a], ya = P[a + 1], xb = P[b], yb = P[b + 1];
+      if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) inside = !inside;
+    }
+    return inside;
+  }
+  const mapThread = (t, map) => thr(map && typeof map === 'object' ? (map[t] !== undefined ? map[t] : t) : Number.isInteger(map) ? map : t);
+
+  function compose(strokes, w) {
+    const cells = new Map(), fills = [], polys = [];
+    (strokes || []).forEach((st, from) => {
+      const tz = (st && st.tz) || {}, P = (st && st.pts) || [];
+      if (P.length < 2) return;
+      const first = cellOf(P[0], P[1], w), last = cellOf(P[P.length - 2], P[P.length - 1], w);
+      const put = (i, j, t, s) => cells.set(key(i, j), { t, s, from });
+
+      // clear whole copies of earlier fills that come within `gap` cells of these cells
+      const clearFor = list => {
+        if (!list.length) return;
+        const gap = Number.isFinite(tz.gap) ? tz.gap : 1;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const c of list) { x0 = Math.min(x0, c[0]); y0 = Math.min(y0, c[1]); x1 = Math.max(x1, c[0]); y1 = Math.max(y1, c[1]); }
+        for (const f of fills) {
+          f.copies = f.copies.filter(cp => {
+            if (cp.bb[0] > x1 + gap || cp.bb[2] < x0 - gap || cp.bb[1] > y1 + gap || cp.bb[3] < y0 - gap) return true;
+            const hit = cp.cl.some(([a, b]) => list.some(c => Math.abs(a - c[0]) <= gap && Math.abs(b - c[1]) <= gap));
+            if (hit) for (const k of cp.keys) { const v = cells.get(k); if (v && v.from === f.from) cells.delete(k); }
+            return !hit;
+          });
+        }
+      };
+      const lay = (list, origin, tmap) => {
+        for (const c of list) put(origin[0] + c[0], origin[1] + c[1], mapThread(thr(c[2]), tmap), c[3] === '/' || c[3] === '\\' ? c[3] : 'x');
+      };
+
+      if (tz.op === 'stitch' || tz.op === 'erase') {
+        let prev = null;
+        for (let k = 0; k < P.length - 1; k += 2) {
+          const c = cellOf(P[k], P[k + 1], w);
+          for (const [i, j] of prev ? lineCells(prev, c) : [c]) {
+            if (tz.op === 'erase') cells.delete(key(i, j)); else put(i, j, thr(tz.thread), 'x');
+          }
+          prev = c;
+        }
+      } else if (tz.op === 'place') {
+        const m0 = cleanMotif(tz.m);
+        if (!m0) return;
+        const m = motifCells(m0, tz.rot, tz.flip), cx = m.w >> 1, cy = m.h >> 1;
+        let at = [last[0] - cx, last[1] - cy];
+        if (!tz.free) {
+          for (let q = fills.length - 1; q >= 0; q--) {
+            const f = fills[q];
+            if (!polyHas(polys[f.from], (last[0] + 0.5) * w, (last[1] + 0.5) * w)) continue;
+            const [dx, dy, ox] = f.step, fc = f.centre;
+            // nearest lattice copy by its centre cell
+            let best = null, bd = Infinity;
+            const b0 = Math.round((last[1] - fc[1] - f.origin[1]) / dy);
+            for (let b = b0 - 1; b <= b0 + 1; b++) {
+              const off = ((b % 2) + 2) % 2 ? ox : 0, a0 = Math.round((last[0] - fc[0] - f.origin[0] - off) / dx);
+              for (let a = a0 - 1; a <= a0 + 1; a++) {
+                const ci = f.origin[0] + off + a * dx + fc[0], cj = f.origin[1] + b * dy + fc[1], d = (ci - last[0]) ** 2 + (cj - last[1]) ** 2;
+                if (d < bd) { bd = d; best = [ci, cj]; }
+              }
+            }
+            if (best) at = [best[0] - cx, best[1] - cy];
+            break;
+          }
+        }
+        clearFor(m.cells.map(c => [at[0] + c[0], at[1] + c[1]]));
+        lay(m.cells, at, tz.thread);
+      } else if (tz.op === 'fill') {
+        const m0 = cleanMotif(tz.m);
+        if (!m0) return;
+        const m = motifCells(m0, tz.rot, tz.flip), [dx, dy, ox] = m0.repeat;
+        polys[from] = P;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
+        const lo = cellOf(x0, y0, w), hi = cellOf(x1, y1, w);
+        const f = { from, origin: first, step: [dx, dy, ox], copies: [], centre: [m.w >> 1, m.h >> 1] };
+        const bMin = Math.floor((lo[1] - first[1] - m.h) / dy), bMax = Math.ceil((hi[1] - first[1]) / dy);
+        for (let b = bMin; b <= bMax; b++) {
+          const off = ((b % 2) + 2) % 2 ? ox : 0, aMin = Math.floor((lo[0] - first[0] - off - m.w) / dx), aMax = Math.ceil((hi[0] - first[0] - off) / dx);
+          for (let a = aMin; a <= aMax; a++) {
+            const at = [first[0] + off + a * dx, first[1] + b * dy], keys = [], cl = [];
+            let bb = [Infinity, Infinity, -Infinity, -Infinity];
+            for (const c of m.cells) {
+              const i = at[0] + c[0], j = at[1] + c[1];
+              if (!polyHas(P, (i + 0.5) * w, (j + 0.5) * w)) continue;
+              put(i, j, thr(c[2]) === c[2] ? mapThread(c[2], tz.thread) : 0, c[3] === '/' || c[3] === '\\' ? c[3] : 'x');
+              keys.push(key(i, j)); cl.push([i, j]);
+              bb = [Math.min(bb[0], i), Math.min(bb[1], j), Math.max(bb[2], i), Math.max(bb[3], j)];
+            }
+            if (keys.length) f.copies.push({ at, keys, cl, bb });
+          }
+        }
+        fills.push(f);
+      } else if (tz.op === 'text') {
+        const list = (Array.isArray(tz.cells) ? tz.cells : []).filter(c => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]));
+        clearFor(list.map(c => [first[0] + c[0], first[1] + c[1]]));
+        lay(list, first, null);
+      } else return;
+
+      if ((tz.op === 'text' || tz.op === 'fill') && Array.isArray(tz.edits)) {
+        for (const e of tz.edits) {
+          if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isInteger(e[1])) continue;
+          if (e[2] === null || e[2] === undefined) cells.delete(key(e[0], e[1])); else put(e[0], e[1], thr(e[2]), 'x');
+        }
+      }
+    });
+    // the fills as plain data (no scratch fields)
+    return { cells, fills: fills.map(f => ({ from: f.from, origin: f.origin, step: f.step, copies: f.copies.map(c => ({ at: c.at, keys: c.keys })) })) };
+  }
+
+  /* ---------------- ink ---------------- */
+  // Contours for the engine: clockwise on the page = ink. Each cell an X of two bars inset 12 % of w, 0.18 w wide.
+  const area = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+  const cw = P => (area(P) > 0 ? P : P.slice().reverse());
+  const toContour = P => P.map((c, k) => [k ? 'L' : 'M', c[0], c[1]]);
+  function bar(x0, y0, x1, y1, half) {
+    const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, nx = -dy / d * half, ny = dx / d * half;
+    return toContour(cw([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]));
+  }
+  function inkOf(cells, w) {
+    const out = [], ins = 0.12 * w, half = 0.09 * w;
+    for (const [k, v] of cells) {
+      const [i, j] = k.split(',').map(Number), x = i * w, y = j * w;
+      if (v.s !== '/') out.push(bar(x + ins, y + ins, x + w - ins, y + w - ins, half));
+      if (v.s !== '\\') out.push(bar(x + ins, y + w - ins, x + w - ins, y + ins, half));
+    }
+    return out;
+  }
+
+  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, compose, inkOf };
 }
 var TGTatreez = TGTatreezFactory();
 if (typeof module === 'object' && module.exports) { module.exports = TGTatreez; module.exports.factory = TGTatreezFactory; }

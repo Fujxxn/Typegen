@@ -191,7 +191,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `autoupdate.js` | 125 | [autoupdate.md](autoupdate.md) | Typegen auto update (the page side; autoupdate.py is the watcher). Every two seconds version.js is loaded again. When the build number in i… |
 | `ribwork-loop.js` | 848 | [ribwork-loop.md](ribwork-loop.md) | ribwork-loop.js: a working copy of ribwork.js (Ribwork's model) whose 3D model is being matched to OUR loop reference (references/rib/rib-r… _(not in index.html)_ |
 | `shapes-core.js` | 266 | [shapes-core.md](shapes-core.md) | Shape forge core: the model, its geometry, a rasterizer and the overlap score. Used by the reference test scripts in training-data/shapes (… _(not in index.html)_ |
-| `tatreez.js` | 111 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … _(not in index.html)_ |
+| `tatreez.js` | 251 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … _(not in index.html)_ |
 
 ## Sections
 
@@ -1424,7 +1424,9 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### tatreez.js
 
-  - 22–36  lines  _(15 lines)_
-  - 37–56  motif turns  _(20 lines)_
-  - 57–91  symmetry  _(35 lines)_
-  - 92–111  motif record  _(20 lines)_
+  - 24–38  lines  _(15 lines)_
+  - 39–58  motif turns  _(20 lines)_
+  - 59–93  symmetry  _(35 lines)_
+  - 94–109  motif record  _(16 lines)_
+  - 110–228  compose  _(119 lines)_
+  - 229–251  ink  _(23 lines)_

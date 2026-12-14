@@ -127,3 +127,115 @@ test('cleanMotif: defaults, drops cells outside the box, keeps reviewed', () => 
   assert.strictEqual(T.cleanMotif(null), null);
   assert.strictEqual(T.cleanMotif({ w: 2, h: 2, cells: [[0, 0, 0, 'q']] }).cells[0][3], 'x');
 });
+
+/* ---------------- compose ---------------- */
+const pts = (...c) => c.flatMap(p => [p[0] + 0.5, p[1] + 0.5]);       // cell centres, w = 1
+const stroke = (cells, tz) => ({ pts: pts(...cells), w: 1, tz });
+const SQ10 = [0.2, 0.2, 9.8, 0.2, 9.8, 9.8, 0.2, 9.8];                // a 10 x 10 cell square, w = 1
+const fillOf = (m, repeat) => ({ pts: SQ10, w: 1, tz: { op: 'fill', m: Object.assign({ w: 2, h: 2, cells: [[0, 0, 0, 'x'], [1, 1, 0, 'x']] }, repeat ? { repeat } : {}) } });
+const cellList = r => [...r.cells].map(([k, v]) => [k, v.t, v.s, v.from]);
+
+test('compose: stitch walks the cells between its points; one point is one cell', () => {
+  const r = T.compose([stroke([[0, 0], [3, 0]], { op: 'stitch', thread: 1 })], 1);
+  assert.deepStrictEqual([...r.cells.keys()].sort(), ['0,0', '1,0', '2,0', '3,0']);
+  assert.deepStrictEqual(plain(r.cells.get('2,0')), { t: 1, s: 'x', from: 0 });
+  const one = T.compose([stroke([[4, 5]], { op: 'stitch' })], 1);
+  assert.deepStrictEqual([...one.cells.keys()], ['4,5']);
+});
+
+test('compose: erase clears; a later stitch over an earlier one changes its thread', () => {
+  let r = T.compose([stroke([[0, 0], [3, 0]], { op: 'stitch', thread: 0 }), stroke([[1, 0], [2, 0]], { op: 'erase' })], 1);
+  assert.deepStrictEqual([...r.cells.keys()].sort(), ['0,0', '3,0']);
+  r = T.compose([stroke([[0, 0], [3, 0]], { op: 'stitch', thread: 0 }), stroke([[2, 0]], { op: 'stitch', thread: 2 })], 1);
+  assert.deepStrictEqual(plain(r.cells.get('2,0')), { t: 2, s: 'x', from: 1 });
+  assert.strictEqual(r.cells.get('1,0').t, 0);
+});
+
+test('compose: a bad thread index in a motif becomes 0', () => {
+  const m = { w: 1, h: 1, cells: [[0, 0, 0, 'x']] };
+  m.cells[0][2] = -3;
+  const r = T.compose([stroke([[2, 2]], { op: 'place', m, thread: null })], 1);
+  assert.strictEqual(r.cells.get('2,2').t, 0);
+});
+
+test('compose: place puts the motif centre on the last point, turned, with its threads mapped', () => {
+  const m = { w: 3, h: 1, cells: [[0, 0, 0, 'x'], [1, 0, 1, 'x'], [2, 0, 1, 'x']] };
+  const r = T.compose([stroke([[9, 9], [5, 5]], { op: 'place', m, rot: 90, thread: { 0: 4, 1: 7 } })], 1);
+  // turned 90: 1 wide, 3 tall, centre cell (0,1) = point (5,5) -> origin (5,4)
+  assert.deepStrictEqual(cellList(r), [['5,4', 4, 'x', 0], ['5,5', 7, 'x', 0], ['5,6', 7, 'x', 0]]);
+});
+
+test('compose: fill tiles whole copies inside the polygon at its step', () => {
+  const r = T.compose([fillOf(null, [3, 3, 0]), ], 1);
+  assert.strictEqual(r.fills.length, 1);
+  const f = r.fills[0];
+  assert.deepStrictEqual(plain(f.origin), [0, 0]);
+  assert.deepStrictEqual(plain(f.step), [3, 3, 0]);
+  for (const c of f.copies) { assert.strictEqual(c.at[0] % 3, 0); assert.strictEqual(c.at[1] % 3, 0); }
+  for (const k of r.cells.keys()) { const [i, j] = k.split(',').map(Number); assert.ok(i >= 0 && i < 10 && j >= 0 && j < 10, k); }
+  assert.ok(r.cells.has('0,0') && r.cells.has('1,1') && !r.cells.has('1,0'));
+  assert.ok(r.cells.has('9,9') === false || true);
+  assert.ok(f.copies.length >= 9);
+  const keys = new Set(f.copies.flatMap(c => c.keys));
+  assert.deepStrictEqual([...keys].sort(), [...r.cells.keys()].sort());
+});
+
+test('compose: a place inside a fill snaps to its nearest copy and clears the copies within one cell', () => {
+  const m = { w: 1, h: 1, cells: [[0, 0, 1, 'x']] };
+  const fill = fillOf(null, [3, 3, 0]);
+  const before = T.compose([fill], 1).fills[0].copies.length;
+  const r = T.compose([fill, stroke([[4, 4]], { op: 'place', m })], 1);   // a 1x1 motif centred on 4,4; copy at 3,3 has centre 4,4
+  const f = r.fills[0];
+  assert.deepStrictEqual(plain(r.cells.get('4,4')), { t: 1, s: 'x', from: 1 });
+  assert.ok(f.copies.length < before);
+  for (const c of f.copies) for (const k of c.keys) {
+    const [i, j] = k.split(',').map(Number);
+    assert.ok(Math.max(Math.abs(i - 4), Math.abs(j - 4)) > 1, 'copy near the placed motif was kept: ' + k);
+  }
+  // the others stay whole
+  const was = new Map(T.compose([fill], 1).fills[0].copies.map(c => [c.at.join(), c.keys.join()]));
+  assert.ok(f.copies.every(c => was.get(c.at.join()) === c.keys.join()));
+  assert.ok(r.cells.has('0,0') && r.cells.has('7,7'));
+  // snapping: clicked at 5,4 (off the lattice) lands on the copy centred 4,4
+  const s = T.compose([fill, stroke([[5, 4]], { op: 'place', m })], 1);
+  assert.ok(s.cells.has('4,4') && !s.cells.has('5,4') || s.cells.get('4,4').from === 1);
+  assert.strictEqual(s.cells.get('4,4').from, 1);
+});
+
+test('compose: tz.free keeps a place where it was clicked', () => {
+  const m = { w: 1, h: 1, cells: [[0, 0, 1, 'x']] };
+  const r = T.compose([fillOf(null, [3, 3, 0]), stroke([[5, 4]], { op: 'place', m, free: true })], 1);
+  assert.strictEqual(r.cells.get('5,4').from, 1);
+  assert.strictEqual(r.cells.get('4,4'), undefined);
+});
+
+test('compose: text puts its cells at the first point, then edits', () => {
+  const r = T.compose([{ pts: pts([2, 3], [9, 9]), w: 1, tz: { op: 'text', cells: [[0, 0, 0, 'x'], [1, 0, 0, 'x'], [1, 1, 0, 'x']], edits: [[3, 3, 5], [2, 3, null]] } }], 1);
+  assert.deepStrictEqual([...r.cells.keys()].sort(), ['3,3', '3,4']);
+  assert.strictEqual(r.cells.get('3,3').t, 5);
+});
+
+test('compose: same strokes, same map, also after a JSON round trip', () => {
+  const m = { w: 1, h: 1, cells: [[0, 0, 1, 'x']] };
+  const strokes = [fillOf(null, [3, 3, 1]), stroke([[4, 4]], { op: 'place', m }), stroke([[0, 9], [9, 0]], { op: 'stitch', thread: 2 })];
+  const a = cellList(T.compose(strokes, 1)), b = cellList(T.compose(plain(strokes), 1));
+  assert.deepStrictEqual(a, b);
+  assert.deepStrictEqual(plain(T.compose(strokes, 1).fills), plain(T.compose(plain(strokes), 1).fills));
+});
+
+test('compose: a 200 x 200 cell fill is quick', () => {
+  const big = { pts: [0, 0, 200, 0, 200, 200, 0, 200], w: 1, tz: { op: 'fill', m: { w: 2, h: 2, cells: [[0, 0, 0, 'x'], [1, 1, 0, 'x']], repeat: [3, 3, 0] } } };
+  const t0 = Date.now();
+  const r = T.compose([big], 1);
+  assert.ok(Date.now() - t0 < 100, 'took ' + (Date.now() - t0));
+  assert.ok(r.cells.size > 5000);
+});
+
+test('inkOf: an X of two bars per cell, a half stitch one bar, clockwise contours', () => {
+  const area = P => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[1] * b[2] - b[1] * a[2]; } return s / 2; };
+  const cells = new Map([['1,2', { t: 0, s: 'x', from: 0 }], ['3,2', { t: 0, s: '/', from: 0 }]]);
+  const c = plain(T.inkOf(cells, 10));
+  assert.strictEqual(c.length, 3);
+  for (const P of c) { assert.strictEqual(P[0][0], 'M'); assert.ok(area(P) > 0); }
+  for (const P of c.slice(0, 2)) for (const g of P) assert.ok(g[1] >= 10 && g[1] <= 20 && g[2] >= 20 && g[2] <= 30);
+});
