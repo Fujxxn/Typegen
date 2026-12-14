@@ -322,3 +322,41 @@ test('install adds tzStitch once; the brush preset is Tatreez', () => {
   const r = e.NODE_DEFS.tzStitch.fn([{ pts: [[0, 0], [30, 0]] }], {}, 10, 1);
   assert.ok(r.contours.length > 0 && Array.isArray(r.blobs));
 });
+
+// textCells: a mask (one alpha byte per pixel) laid on cols x rows cells; on above half covered, spurs and holes cleaned
+const maskOf = (w, h, on) => { const data = new Uint8ClampedArray(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) data[y * w + x] = 255; return { w, h, data }; };
+const cellsSet = list => plain(list).map(c => c[0] + ',' + c[1]).sort().join(' ');
+test('textCells: a filled square is a solid block; half covered is off, more than half on', () => {
+  assert.strictEqual(plain(T.textCells(maskOf(32, 32, () => true), 4, 4)).length, 16);
+  assert.deepStrictEqual(sortCells(T.textCells(maskOf(32, 32, () => true), 4, 4)).slice(0, 2), [[0, 0], [0, 1]]);
+  // the block 0..20 px: cells 0, 1 whole, cell 2 half (16..24 has 4 px) is off; 0..21: cell 2 on (5 of 8)
+  assert.strictEqual(plain(T.textCells(maskOf(32, 24, (x, y) => x < 20), 4, 3)).length, 6);
+  assert.strictEqual(plain(T.textCells(maskOf(32, 24, (x, y) => x < 21), 4, 3)).length, 9);
+});
+test('textCells: a one-cell spur is dropped, a one-pixel line never makes a cell', () => {
+  // a 3 x 3 block of cells and one cell sticking out to the right of its middle row
+  const spur = T.textCells(maskOf(48, 24, (x, y) => x < 24 || (x < 32 && y >= 8 && y < 16)), 6, 3);
+  assert.strictEqual(cellsSet(spur), cellsSet([[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]]));
+  // a lone cell goes too
+  assert.strictEqual(plain(T.textCells(maskOf(24, 24, (x, y) => x >= 8 && x < 16 && y >= 8 && y < 16), 3, 3)).length, 0);
+  const line = T.textCells(maskOf(48, 24, (x, y) => x < 24 || y === 12), 6, 3);
+  assert.strictEqual(plain(line).length, 9);
+});
+test('textCells: a one-cell hole is filled, a bigger one is kept', () => {
+  const ring = T.textCells(maskOf(24, 24, (x, y) => !(x >= 8 && x < 16 && y >= 8 && y < 16)), 3, 3);
+  assert.strictEqual(plain(ring).length, 9);
+  const big = T.textCells(maskOf(32, 32, (x, y) => !(x >= 8 && x < 24 && y >= 8 && y < 24)), 4, 4);
+  assert.strictEqual(plain(big).length, 12);
+});
+test('textCells: a mask of another size is shared out evenly over the cells', () => {
+  // 30 x 9 px on 10 x 3 cells: 3 px a cell
+  assert.strictEqual(plain(T.textCells(maskOf(30, 9, () => true), 10, 3)).length, 30);
+  assert.strictEqual(plain(T.textCells({ w: 0, h: 0, data: new Uint8ClampedArray(0) }, 0, 0)).length, 0);
+});
+test('textCells: the end of a one-cell line, a diagonal step and a peak on a thin top are kept (not spurs)', () => {
+  const grid = rows => maskOf(rows[0].length * 8, rows.length * 8, (x, y) => rows[y >> 3][x >> 3] === '#');
+  const count = rows => plain(T.textCells(grid(rows), rows[0].length, rows.length)).length;
+  assert.strictEqual(count(['.#.', '.#.', '.#.', '###']), 6);          // a stem ending on top
+  assert.strictEqual(count(['#..', '.#.', '..#']), 3);                 // a diagonal: no 4-neighbours, still a line
+  assert.strictEqual(count(['.#.', '###', '#.#', '#.#']), 8);          // an A's peak on a top one cell thick
+});

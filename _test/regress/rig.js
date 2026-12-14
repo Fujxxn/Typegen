@@ -5709,6 +5709,91 @@
       // tidy: the test motif out of IndexedDB
       await new Promise(done => { const r = indexedDB.open('typegen-tatreez', 1); r.onsuccess = () => { const tx = r.result.transaction('motifs', 'readwrite'); tx.objectStore('motifs').delete(m.id); tx.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; });
       res.ok = true;
+    } else if (scene === 'tatreez-text') {
+      // Stitch text… (app-tatreez.js): the canvas menu row with the Tatreez brush, its bar; "TATREEZ" in Arial (a family the
+      // headless page draws; the installed-font list is off under ?regress) at 9 rows: one text stroke, one undo step, seven
+      // separate letters 9 cells tall; a hand stitch inside its box is an edit on it (Alt: an erase), one undo step; outside
+      // it a stroke of its own; saved and reopened: the same cells; Outline: edge cells in thread 1; Fill with motif: the
+      // motif's cells clipped to the letters
+      const need = (ok, msg) => { if (!ok) throw new Error('tatreez-text: ' + msg); };
+      need(typeof tzStitchText === 'function' && typeof TGTatreez.textCells === 'function', 'Stitch text is not loaded');
+      const W = 4, FAM = 'Arial, Helvetica, sans-serif';
+      const proj = { app: 'typegen', version: 1, name: 'tatreez-text', brushes: T.font.brushes, brushVersion: 53, wildBrush: 1, tatreezBrush: 1, mode: 'design', glyphs: {}, design: { active: 'Lt', bg: '#ffffff', layers: [
+        { id: 'Lt', kind: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, cells: [], strokes: [], paths: [] }] } };
+      await T.openProject(JSON.stringify(proj)); await wait(200);
+      const L = () => T.font.design.layers.find(l => l.id === 'Lt');
+      setTool('brush'); T.ui.nib = 'brush:tatreez'; T.ui.brushW = W; Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 0 });
+      const texts = () => L().strokes.filter(st => st.tz && st.tz.op === 'text');
+      // the menu row opens the bar; typed and stitched through it
+      { designMenu({ clientX: 300, clientY: 300, preventDefault() {} }); const b = [...$('#pop').querySelectorAll('button')].find(x => /^Stitch text/.test(x.textContent.trim())); need(b, 'no Stitch text… row in the canvas menu'); b.click(); await wait(40); }
+      const bar = $('#tzTextBar'); need(bar && !bar.hidden && bar.querySelector('.font-pick'), 'no Stitch text bar with a font picker');
+      TZT.family = FAM; bar.querySelector('.tzt-text').value = 'TATREEZ'; bar.querySelector('.tzt-rows').value = 9;
+      const h0 = T.hist.length;
+      bar.querySelector('.tzt-go').click(); for (let k = 0; k < 40 && !texts().length; k++) await wait(25);
+      need(texts().length === 1 && bar.hidden, 'Stitch did not make one text stroke');
+      need(T.hist.length === h0 + 1, 'Stitch text was ' + (T.hist.length - h0) + ' undo steps');
+      const ts = texts()[0];
+      need(ts.tz.text.s === 'TATREEZ' && ts.tz.text.family === FAM && ts.tz.text.rows === 9 && ts.w === W, 'the stroke: ' + JSON.stringify(ts.tz.text));
+      const blobs = () => {
+        const on = new Set(tzPiece(L()).cells.keys()), seen = new Set(), out = [];
+        for (const k of on) {
+          if (seen.has(k)) continue;
+          const q = [k]; seen.add(k); let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity, n = 0;
+          while (q.length) { const [i, j] = q.pop().split(',').map(Number); n++; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const nk = (i + a) + ',' + (j + b); if (on.has(nk) && !seen.has(nk)) { seen.add(nk); q.push(nk); } } }
+          out.push({ i0, w: i1 - i0 + 1, h: j1 - j0 + 1, n });
+        }
+        return out.sort((a, b) => a.i0 - b.i0);
+      };
+      { const c0 = ts.tz.cells, mi = Math.max(...c0.map(c => c[0])), mj = Math.max(...c0.map(c => c[1])), S = new Set(c0.map(c => c[0] + ',' + c[1])); res.chart = []; for (let j = 0; j <= mj; j++) { let r = ''; for (let i = 0; i <= mi; i++) r += S.has(i + ',' + j) ? '#' : '.'; res.chart.push(r); } }
+      { const B = blobs(); res.letters = B.map(b => b.w + 'x' + b.h);
+        need(B.length === 7, 'TATREEZ made ' + B.length + ' blobs: ' + res.letters + '\n' + res.chart.join('\n'));
+        need(B.every(b => b.h === 9), 'not every letter is 9 cells tall: ' + res.letters); }
+      // a hand stitch inside its box: an edit on it, one undo step; Alt: an erase edit; outside: a stroke of its own
+      const fc = TGTatreez.cellOf(ts.pts[0], ts.pts[1], W);
+      let bi1 = -Infinity; for (const c of ts.tz.cells) bi1 = Math.max(bi1, c[0]);
+      zoomToBox([(fc[0] - 2) * W, (fc[1] - 2) * W, (fc[0] + bi1 + 6) * W, (fc[1] + 11) * W]); await wait(40);
+      const pe = (type, x, y, m) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z, ...m })); };
+      const click = async (i, j, m) => { const x = (i + 0.5) * W, y = (j + 0.5) * W; pe('pointerdown', x, y, m); pe('pointerup', x, y, m); await wait(40); };
+      const has = (i, j) => tzPiece(L()).cells.has(i + ',' + j);
+      const own = new Set(ts.tz.cells.map(c => (fc[0] + c[0]) + ',' + (fc[1] + c[1])));
+      let empty = null, full = null;
+      for (let j = fc[1]; j < fc[1] + 9 && !(empty && full); j++) for (let i = fc[0]; i <= fc[0] + bi1; i++) { const k = i + ',' + j; if (!own.has(k) && !empty) empty = [i, j]; if (own.has(k) && !full) full = [i, j]; }
+      need(empty && full, 'no empty / stitched cell in the box');
+      const n0 = L().strokes.length, h1 = T.hist.length;
+      await click(...empty);
+      need(L().strokes.length === n0 && T.hist.length === h1 + 1 && has(...empty), 'a stitch inside the box: strokes ' + (L().strokes.length - n0) + ', steps ' + (T.hist.length - h1) + ', on ' + has(...empty));
+      need(texts()[0].tz.edits && texts()[0].tz.edits.length === 1 && texts()[0].tz.edits[0][2] === 0, 'the edit: ' + JSON.stringify(texts()[0].tz.edits));
+      await click(...full, { altKey: true });
+      need(L().strokes.length === n0 && !has(...full) && texts()[0].tz.edits.length === 2 && texts()[0].tz.edits[1][2] === null, 'an Alt stitch inside the box: ' + JSON.stringify(texts()[0].tz.edits));
+      T.undo(); await wait(60); need(has(...full) && texts()[0].tz.edits.length === 1, 'undo did not take back the erase');
+      redo(); await wait(60); need(!has(...full), 'redo did not erase again');
+      await click(fc[0] + bi1 + 3, fc[1] + 4);
+      need(L().strokes.length === n0 + 1 && L().strokes[n0].tz.op === 'stitch', 'a stitch outside the box was not a stroke of its own');
+      // saved and reopened: the same cells, the text stroke as it was
+      const sig = () => JSON.stringify([...tzPiece(L()).cells].map(([k, v]) => k + ':' + v.t).sort());
+      const sig0 = sig(), saved = T.serialize();
+      await T.openProject(saved); await wait(150);
+      need(sig() === sig0, 'the reopened piece differs');
+      { const t2 = texts()[0]; need(t2 && t2.tz.text.s === 'TATREEZ' && t2.tz.edits.length === 2 && t2.tz.cells.length === ts.tz.cells.length, 'the reopened text stroke: ' + JSON.stringify(t2 && t2.tz.text)); }
+      // Outline and Fill with motif, at 31 rows
+      const plainSt = await tzStitchText({ s: 'TO', family: FAM, rows: 31 });
+      const outSt = await tzStitchText({ s: 'TO', family: FAM, rows: 31, outline: true });
+      need(plainSt && outSt && plainSt.tz.cells.length === outSt.tz.cells.length, 'Outline changed which cells are stitched');
+      { const t1 = outSt.tz.cells.filter(c => c[2] === 1).length, t0 = outSt.tz.cells.filter(c => c[2] === 0).length;
+        need(t1 > 0 && t0 > 0 && tzThreads(L()).length >= 2, 'Outline: ' + t1 + ' edge, ' + t0 + ' inside, ' + tzThreads(L()).length + ' threads'); }
+      TZ.motif = TZ_MOTIFS.find(m => m.id === 'tz-diamond-filler'); need(TZ.motif, 'no diamond filler');
+      const fillSt = await tzStitchText({ s: 'TO', family: FAM, rows: 31, outline: true, fillMotif: true });
+      TZ.motif = null;
+      { const all = new Set(plainSt.tz.cells.map(c => c[0] + ',' + c[1])), edge = outSt.tz.cells.filter(c => c[2] === 1).length;
+        need(fillSt && fillSt.tz.cells.every(c => all.has(c[0] + ',' + c[1])), 'Fill with motif stitched outside the letters');
+        need(fillSt.tz.cells.length > edge && fillSt.tz.cells.length < plainSt.tz.cells.length, 'Fill with motif: ' + fillSt.tz.cells.length + ' cells (edge ' + edge + ', all ' + plainSt.tz.cells.length + ')');
+        need(fillSt.tz.motif === 'tz-diamond-filler', 'the fill stroke does not name its motif'); }
+      // the screenshot: TATREEZ with its edits
+      T.undo(); T.undo(); T.undo(); await wait(60);
+      need(texts().length === 1, 'undo left ' + texts().length + ' text strokes');
+      zoomToBox([(fc[0] - 2) * W, (fc[1] - 2) * W, (fc[0] + bi1 + 6) * W, (fc[1] + 11) * W]); await wait(40);
+      res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
       // later runs part from earlier ones with a white line), then right-click › Wildstyle rim: a white band and a black

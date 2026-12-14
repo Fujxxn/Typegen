@@ -218,7 +218,7 @@ What each mode (`font.mode`) shows and handles. `modeHook(name, …)` calls the 
 | `font` | `ink` `changed` app.js:1091 · `fit` app-canvas.js:118 · `draw` app-canvas.js:207 · `inkBox` app-finish.js:771 · `toolOk` app-ui.js:84 · `canvasMenu` app-ui.js:605 · `windows` `preset` app-dock.js:164 · `exportButton` `exportItems` `fileExports` app-lettering.js:602 · `status` app-status.js:81 · `svg` app-svg.js:266 · `pieTools` `paletteTools` app-commands.js:113 · `picture` `quickExport` app-essentials.js:56 |
 | `3d` | `windows` `preset` `status` `picture` `quickExport` `exportButton` `exportItems` `fileExports` `svg` `menus` `canvasMenu` `ink` `changed` `draw` `fit` `inkBox` `toolOk` `pieTools` `paletteTools` `ownsPlainKeys` app-mode3d.js:25 |
 
-## Keyboard — every key test in the app files (269 lines)
+## Keyboard — every key test in the app files (270 lines)
 
 The main handler is the `keyboard` section of app-ui.js; lettering mode has its own (`letteringKey`, app-lettering.js); the switchers theirs (app-hud.js).
 
@@ -432,11 +432,12 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `g` | app-essentials.js:382 | `if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);` |
 | `Escape` | app-pick.js:190 | `document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pickEl.hidden) pickClose(); }, true);` |
 | `Escape` | app-shapes.js:391 | `window.addEventListener('keydown', e => { if (e.key === 'Escape' && shpPanel.open) { shpPanelClose(); e.stopP…` |
-| `Escape` | app-tatreez.js:321 | `} else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }` |
-| `code` | app-tatreez.js:398 | `for (const k of ['code', 'name']) if (k in props) { const v = String(props[k] \|\| '').trim().slice(0, k === 'c…` |
-| `Enter` | app-tatreez.js:417 | `inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });` |
-| `note` | app-tatreez.js:589 | `for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].t…` |
-| `Enter` `Escape` | app-tatreez.js:661 | `form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden…` |
+| `Escape` | app-tatreez.js:322 | `} else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }` |
+| `code` | app-tatreez.js:399 | `for (const k of ['code', 'name']) if (k in props) { const v = String(props[k] \|\| '').trim().slice(0, k === 'c…` |
+| `Enter` | app-tatreez.js:418 | `inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });` |
+| `note` | app-tatreez.js:590 | `for (const k of ['region', 'meaning', 'note']) { const v = extra && typeof extra[k] === 'string' ? extra[k].t…` |
+| `Enter` `Escape` | app-tatreez.js:662 | `form.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') form.hidden…` |
+| `Enter` `Escape` | app-tatreez.js:820 | `bar.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) go(); else if (e.k…` |
 | `a` | app-strokes.js:177 | `if (mod && !e.shiftKey && !e.altKey && k === 'a') { // every stroke of the current drawing layer (of the isol…` |
 | `c` | app-strokes.js:186 | `if (mod && !e.shiftKey && k === 'c') strokeClip = null; // (the whole drawing copied, as before: its paste wi…` |
 | `v` | app-strokes.js:187 | `if (mod && !e.shiftKey && k === 'v' && strokeClip && clipOurs && !layerClip) { take(); strokePaste(); }` |

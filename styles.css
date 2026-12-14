@@ -2657,11 +2657,15 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #tzThreads input.tz-code, #tzThreads input.tz-name { min-width: 0; height: 18px; padding: 0 4px; font-size: 11px; }
 #tzThreads input.tz-code { width: 52px; }
 #tzThreads input.tz-name { flex: 1; }
-#tzBuildBar { position: fixed; z-index: 30; top: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px; padding: 4px 6px;
+#tzBuildBar, #tzTextBar { position: fixed; z-index: 30; top: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 3px; padding: 4px 6px;
   border-radius: 8px; background: var(--panel); border: 1px solid var(--line, rgba(0, 0, 0, 0.15)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 11px; }
-#tzBuildBar[hidden], #tzBuildBar .tzb-row[hidden] { display: none; }
-#tzBuildBar .tzb-row { display: flex; align-items: center; gap: 4px; }
-#tzBuildBar input, #tzBuildBar select, #tzBuildBar button { height: 20px; font-size: 11px; padding: 0 5px; color: var(--text); background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; }
+#tzBuildBar[hidden], #tzBuildBar .tzb-row[hidden], #tzTextBar[hidden] { display: none; }
+#tzBuildBar .tzb-row, #tzTextBar .tzb-row { display: flex; align-items: center; gap: 4px; }
+#tzBuildBar input, #tzBuildBar select, #tzBuildBar button, #tzTextBar input, #tzTextBar button { height: 20px; font-size: 11px; padding: 0 5px; color: var(--text); background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; }
 #tzBuildBar .tzb-size { width: 44px; }
 #tzBuildBar .tzb-form input { width: 80px; }
+#tzTextBar .tzt-text { width: 130px; }
+#tzTextBar .tzt-rows { width: 44px; }
+#tzTextBar label { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+#tzTextBar input[type=checkbox] { height: auto; margin: 0; }
 #tzThreads .tz-add { align-self: flex-start; width: 22px; height: 18px; margin-top: 2px; padding: 0; font-size: 12px; line-height: 1; }

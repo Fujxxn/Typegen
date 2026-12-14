@@ -9,6 +9,7 @@
      symWedge(i, j, size, s)      is a cell in the wedge you draw in
      cleanMotif(o)                a motif record with its defaults filled in, or null
      compose(strokes, w)          strokes -> { cells: Map, fills }: stitch, erase, place (rhythm, clearing), fill, text
+     textCells(mask, cols, rows)  a typed text's mask as cells (more than half covered; spurs, lone cells and holes cleaned)
      inkOf(cells, w)              the cells as engine contours (an X of two bars per cell)
 
    A cell is [i, j, t, s]: t the thread, s 'x' (full cross) or a half stitch '/' '\'. A backstitch is [i0, j0, i1, j1, t]
@@ -105,6 +106,38 @@ function TGTatreezFactory() {
     const r = o.repeat;
     m.repeat = Array.isArray(r) && r.length >= 2 && r[0] >= 1 && r[1] >= 1 ? [r[0] | 0, r[1] | 0, r[2] | 0] : [w + 1, h + 1, 0];
     return m;
+  }
+
+  /* ---------------- typed letters ---------------- */
+  // A mask (one alpha byte per pixel, w x h) laid on cols x rows cells, the pixels shared out evenly: a cell is on when more
+  // than half of its pixels are covered (alpha 128 or more). Then, all read from that first map: a single-cell spur goes
+  // (one 4-neighbour, itself set on a solid part: that neighbour has all four on), and so does a lone cell (no neighbour,
+  // diagonals included); the end of a line one cell thick, a diagonal step and a peak on a thin top stay, as at small
+  // heights they are the letter. An empty cell with all four neighbours on is a hole and is stitched. -> [[i, j]], row by row.
+  function textCells(mask, cols, rows) {
+    const W = mask && mask.w | 0, H = mask && mask.h | 0, D = mask && mask.data, out = [];
+    cols = cols | 0; rows = rows | 0;
+    if (!W || !H || !D || cols < 1 || rows < 1) return out;
+    const on = new Uint8Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      const y0 = Math.floor(j * H / rows), y1 = Math.floor((j + 1) * H / rows);
+      for (let i = 0; i < cols; i++) {
+        const x0 = Math.floor(i * W / cols), x1 = Math.floor((i + 1) * W / cols), n = (x1 - x0) * (y1 - y0);
+        if (n <= 0) continue;
+        let k = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0, r = y * W; x < x1; x++) if (D[r + x] >= 128) k++;
+        if (k * 2 > n) on[j * cols + i] = 1;
+      }
+    }
+    const at = (i, j) => (i >= 0 && j >= 0 && i < cols && j < rows ? on[j * cols + i] : 0);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const n4 = (a, b) => at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1), nb = n4(i, j);
+      if (!on[j * cols + i]) { if (nb === 4) out.push([i, j]); continue; }
+      if (nb === 0 && !(at(i - 1, j - 1) + at(i + 1, j - 1) + at(i - 1, j + 1) + at(i + 1, j + 1))) continue;      // lone
+      if (nb === 1 && n4(...(at(i - 1, j) ? [i - 1, j] : at(i + 1, j) ? [i + 1, j] : at(i, j - 1) ? [i, j - 1] : [i, j + 1])) === 4) continue;      // spur
+      out.push([i, j]);
+    }
+    return out;
   }
 
   /* ---------------- compose ---------------- */
@@ -286,7 +319,7 @@ function TGTatreezFactory() {
     links: [BL('n1', 'n3'), BL('n3', 'n5')],
   }];
 
-  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, compose, inkOf, NODE_DEFS, NODE_MENU, install, BRUSHES };
+  return { key, cellOf, lineCells, motifCells, symComplete, symWedge, cleanMotif, textCells, compose, inkOf, NODE_DEFS, NODE_MENU, install, BRUSHES };
 }
 var TGTatreez = TGTatreezFactory();
 if (typeof module === 'object' && module.exports) { module.exports = TGTatreez; module.exports.factory = TGTatreezFactory; }

@@ -4,7 +4,7 @@
    cell map is the one source of truth: the layer's ink (buildContours, app.js), its bounds (inkBounds) and the Chart
    look (tzPaint, from the ink kind's paint in app-design.js) all read it.
 
-   A stroke keeps what it is in st.tz (op stitch / place / fill / erase, a copy of the motif it used, its turn, flip and
+   A stroke keeps what it is in st.tz (op stitch / place / fill / erase / text, a copy of the motif it used, its turn, flip and
    thread map; tzClean, called by cleanStrokes), decided when it is let go (tzFinish, first thing in finishStroke). The
    layer's threads are l.tzThreads = [{ color, code?, name? }] (a look, saved): a placed motif's threads are matched to
    them (tzMatchThread). Spec: docs/superpowers/specs/2026-12-14-tatreez-brush-design.md. Check: node _test/regress/ui.js tatreez */
@@ -131,7 +131,8 @@ function tzFinish(st, raw, mods = TZ_PRESS.on ? { ...TZ_PRESS } : TZ_KEYS) {
     tzProjKeep(TZ.motif);
   } else tz = { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 };
   st.tz = tz;
-  if (TZB && l) tzBuildTake(st, l);      // (inside the builder's frame: the builder's motif takes it, app-tatreez.js › the symmetry builder)
+  if (TZB && l && tzBuildTake(st, l)) return true;      // (inside the builder's frame: the builder's motif takes it, app-tatreez.js › the symmetry builder)
+  if (l) tzTextTake(st, l);      // (inside a typed text's box: edits on it, › typed letters)
   return true;
 }
 
@@ -672,7 +673,7 @@ function tzbBarSync() {
 // the canvas menu's rows (designMenu) while the Tatreez brush is in hand: Build motif…, and a placed motif under the pointer
 function tzMenuRows(e) {
   if (!tzInHand() || !designing()) return [];
-  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }];
+  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => tztBar() }];
   const l = G(), w = l && tzGrid(l);
   if (w) {
     const p = gpos(e), v = tzPiece(l).cells.get(TGTatreez.key(...TGTatreez.cellOf(p.x, p.y, w))), st = v && l.strokes[v.from];
@@ -684,4 +685,144 @@ function tzMenuRows(e) {
 {
   const draw0 = draw;
   draw = function () { const r = draw0.apply(this, arguments); if (TZB) tzCursorDraw(TZ_CUR.p); return r; };
+}
+
+/* ---------------- typed letters ---------------- */
+// Canvas menu (Tatreez brush) › Stitch text…: the bar #tzTextBar (the string, the font: fontPicker, the height in cells,
+// Outline, Fill with motif). tzStitchText draws the string into a mask, TZT_CELL px a cell, its ink exactly `rows` cells
+// tall, letters a cell apart (no spacing in scripts whose letters join), and TGTatreez.textCells makes the cells. One
+// `text` stroke at the view's centre keeps them (st.tz.cells, relative to its point's cell; st.tz.text: what was typed,
+// a label only). Outline: the edge cells (an empty 4-neighbour) in thread 1. Fill with motif: the cells inside (all of
+// them without Outline) come from the motif in hand, tiled on its repeat and clipped to the letters. Later stitch or erase
+// strokes wholly inside its box are edits on it (tzTextTake, from tzFinish after the builder: tz.edits [i, j, t | null]
+// in layer cells, one undo step: the press's).
+const TZT = { s: '', family: 'Arial, Helvetica, sans-serif', style: '', rows: 9, outline: false, fill: false };
+const TZT_CELL = 8;
+const TZT_JOINED = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;      // Hebrew, Arabic, Syriac, Thaana, N'Ko…: no letter spacing
+async function tzTextMask(s, family, style, rows) {
+  const C = TZT_CELL, H = rows * C;
+  let css = px => `${px}px ${family}`;
+  if (isSysFont(family)) {
+    const e = sysFaceOf(family, style, 400, false);
+    if (e) await loadSysFace(e);
+    css = px => sysFontCss({ family, style, weight: 400, italic: false }, px);
+  }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), sp = TZT_JOINED.test(s) ? 0 : C;
+  const set = px => { g.font = css(px); if ('letterSpacing' in g) g.letterSpacing = (px === 100 ? 0 : sp) + 'px'; };
+  set(100);
+  const m0 = g.measureText(s), h100 = m0.actualBoundingBoxAscent + m0.actualBoundingBoxDescent;
+  if (!(h100 > 0)) return null;
+  const px = 100 * H / h100;
+  set(px);
+  const m = g.measureText(s), asc = m.actualBoundingBoxAscent, left = m.actualBoundingBoxLeft, wid = left + m.actualBoundingBoxRight;
+  const cols = Math.max(1, Math.ceil(wid / C));
+  if (cols * C * H > 64e6) return null;
+  cv.width = cols * C; cv.height = H;      // (resets the context)
+  set(px); g.fillStyle = '#000';
+  g.fillText(s, left, asc + (H - asc - m.actualBoundingBoxDescent) / 2);
+  const d = g.getImageData(0, 0, cv.width, cv.height).data, a = new Uint8ClampedArray(cv.width * H);
+  for (let k = 0; k < a.length; k++) a[k] = d[k * 4 + 3];
+  return { mask: { w: cv.width, h: H, data: a }, cols, rows };
+}
+async function tzStitchText({ s, family = TZT.family, style = TZT.style, rows = 9, outline = false, fillMotif = false } = {}) {
+  const l = G();
+  if (!designing() || !l || l.kind !== 'ink' || l.adjust || !Array.isArray(l.strokes)) { toast('Stitch text needs a drawing layer'); return null; }
+  s = String(s || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  if (!s) return null;
+  if (family === 'own') { toast('This font is stitched from its own glyphs: not yet'); return null; }
+  rows = clamp(Math.round(+rows || 9), 3, 200);
+  const r = await tzTextMask(s, family, style, rows), cells = r ? TGTatreez.textCells(r.mask, r.cols, r.rows) : [];
+  if (!cells.length) { toast('Nothing to stitch at that height'); return null; }
+  const w = tzGrid(l) || ui.brushW, ks = (i, j) => i + ',' + j, on = new Set(cells.map(c => ks(c[0], c[1])));
+  const edge = ([i, j]) => !on.has(ks(i + 1, j)) || !on.has(ks(i - 1, j)) || !on.has(ks(i, j + 1)) || !on.has(ks(i, j - 1));
+  checkpoint();
+  if (outline) { const th = tzThreads(l); if (th.length < 2) th.push({ color: '#1d4f9f' }); }
+  let tile = null, m0 = null;
+  if (fillMotif && TZ.motif && (m0 = TGTatreez.cleanMotif(TZ.motif))) {
+    const mc = TGTatreez.motifCells(m0, TZ.rot, TZ.flip), turned = [90, 270].includes(TZ.rot);
+    const [dx, dy, ox] = turned ? [m0.repeat[1], m0.repeat[0], m0.repeat[2]] : m0.repeat;
+    const tmap = (m0.threads.length ? m0.threads : TZ_THREADS0).map(t => tzMatchThread(l, t));
+    tile = new Map();
+    for (let p = Math.floor(-mc.h / dy) - 1; p * dy < r.rows; p++) {
+      const off = ((p % 2) + 2) % 2 ? ox : 0;
+      for (let q = Math.floor((-mc.w - off) / dx) - 1; off + q * dx < r.cols; q++)
+        for (const c of mc.cells) {
+          const k = ks(off + q * dx + c[0], p * dy + c[1]);
+          if (!tile.has(k)) tile.set(k, [tmap[c[2]] !== undefined ? tmap[c[2]] : 0, c[3] === '/' || c[3] === '\\' ? c[3] : 'x']);
+        }
+    }
+    tzProjKeep(TZ.motif);
+  }
+  const out = [];
+  for (const c of cells) {
+    if (outline && edge(c)) out.push([c[0], c[1], 1, 'x']);
+    else if (tile) { const v = tile.get(ks(c[0], c[1])); if (v) out.push([c[0], c[1], v[0], v[1]]); }
+    else out.push([c[0], c[1], 0, 'x']);
+  }
+  const cx = (cw / 2 - view.x) / view.z, cy = (chh / 2 - view.y) / view.z, i0 = Math.floor(cx / w) - (r.cols >> 1), j0 = Math.floor(cy / w) - (rows >> 1);
+  const text = { s, family, rows };
+  if (style) text.style = style;
+  const st = { id: freshStrokeId(), w, s: 1, brush: 'tatreez', seed: 1, pts: [(i0 + 0.5) * w, (j0 + 0.5) * w], tz: { op: 'text', cells: out, text } };
+  if (tile && typeof m0.id === 'string') st.tz.motif = m0.id;
+  l.strokes.push(st);
+  glyphChanged(); scheduleSave();
+  return st;
+}
+// From tzFinish: a stitch or erase stroke whose cells all lie in a text stroke's box (the topmost such) becomes edits on it
+function tzTextTake(st, l) {
+  if (!st.tz || (st.tz.op !== 'stitch' && st.tz.op !== 'erase')) return false;
+  const w = tzGrid(l), P = st.pts;
+  if (!w || P.length < 2) return false;
+  const cells = [];
+  let prev = null;
+  for (let k = 0; k < P.length - 1; k += 2) {
+    const c = TGTatreez.cellOf(P[k], P[k + 1], w);
+    for (const q of prev ? TGTatreez.lineCells(prev, c) : [c]) cells.push(q);
+    prev = c;
+  }
+  for (let n = l.strokes.length - 1; n >= 0; n--) {
+    const ts = l.strokes[n];
+    if (ts === st || !tzIs(ts) || !ts.tz || ts.tz.op !== 'text' || !Array.isArray(ts.tz.cells) || !ts.tz.cells.length || ts.pts.length < 2) continue;
+    const [fi, fj] = TGTatreez.cellOf(ts.pts[0], ts.pts[1], w);
+    let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
+    for (const c of ts.tz.cells) { i0 = Math.min(i0, c[0]); j0 = Math.min(j0, c[1]); i1 = Math.max(i1, c[0]); j1 = Math.max(j1, c[1]); }
+    if (!cells.every(([i, j]) => i >= fi + i0 && i <= fi + i1 && j >= fj + j0 && j <= fj + j1)) continue;
+    const t = st.tz.op === 'erase' ? null : tzIdx(st.tz.thread) ? st.tz.thread : 0, fresh = new Set(cells.map(c => c[0] + ',' + c[1]));
+    ts.tz.edits = (ts.tz.edits || []).filter(e => !fresh.has(e[0] + ',' + e[1])).concat([...fresh].map(k => { const [i, j] = k.split(',').map(Number); return [i, j, t]; }));
+    const at = l.strokes.indexOf(st); if (at >= 0) l.strokes.splice(at, 1);
+    return true;
+  }
+  return false;
+}
+// the bar: text, font, height in cells, Outline, Fill with motif, Stitch, close
+function tztBar() {
+  let bar = $('#tzTextBar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'tzTextBar';
+    bar.innerHTML = '<div class="tzb-row"><input class="tzt-text" placeholder="Text" spellcheck="false"><span class="tzt-font"></span>'
+      + '<input class="tzt-rows" type="number" min="3" max="200" title="Height in cells">'
+      + '<label title="Edge cells in the second thread"><input class="tzt-outline" type="checkbox">Outline</label>'
+      + '<label title="The motif in hand tiled inside the letters"><input class="tzt-fill" type="checkbox">Fill with motif</label>'
+      + '<button class="tzt-go">Stitch</button><button class="tzt-x" title="Close">×</button></div>';
+    document.body.append(bar);
+    const q = c => bar.querySelector(c);
+    const pick = fontPicker(() => TZT.family, v => { TZT.family = v; TZT.style = ''; pick.textContent = fontLabel(v); });
+    q('.tzt-font').replaceWith(pick);
+    const go = async () => {
+      TZT.s = q('.tzt-text').value; TZT.rows = clamp(Math.round(+q('.tzt-rows').value || 9), 3, 200);
+      TZT.outline = q('.tzt-outline').checked; TZT.fill = q('.tzt-fill').checked && !!TZ.motif;
+      if (!TZT.s.trim()) { q('.tzt-text').focus(); return; }
+      const st = await tzStitchText({ s: TZT.s, family: TZT.family, style: TZT.style, rows: TZT.rows, outline: TZT.outline, fillMotif: TZT.fill });
+      if (st) bar.hidden = true;
+    };
+    q('.tzt-go').onclick = go;
+    q('.tzt-x').onclick = () => { bar.hidden = true; };
+    bar.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) go(); else if (e.key === 'Escape') bar.hidden = true; e.stopPropagation(); });
+  }
+  bar.querySelector('.tzt-text').value = TZT.s;
+  bar.querySelector('.tzt-rows').value = TZT.rows;
+  bar.querySelector('.tzt-outline').checked = TZT.outline;
+  const f = bar.querySelector('.tzt-fill'); f.disabled = !TZ.motif; f.checked = TZT.fill && !!TZ.motif;
+  bar.hidden = false;
+  bar.querySelector('.tzt-text').focus();
 }

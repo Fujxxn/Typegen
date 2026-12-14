@@ -22,7 +22,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `geonodes.js` | 616 | [geonodes.md](geonodes.md) | Typegen: geometry nodes. Blender's Geometry Nodes that mean something on a flat drawing (curves, points, instances, 2D shape operations), a… |
 | `artbrush.js` | 101 | [artbrush.md](artbrush.md) | Typegen: Shape along stroke, a brush node that draws a saved outline (a brush shape, app-brushshape.js) along each line a stroke has become… |
 | `wildstyle.js` | 832 | [wildstyle.md](wildstyle.md) | TGWild: wildstyle graffiti pieces, built from parts that each do one job. A piece is made in three steps, each swappable on its own: 1. bui… |
-| `tatreez.js` | 292 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
+| `tatreez.js` | 325 | [tatreez.md](tatreez.md) | TGTatreez: the maths of Tatreez (Palestinian cross-stitch) charts, on a grid of cells. Cell (i, j) covers [i*w, (i+1)*w) x [j*w, (j+1)*w); … |
 | `tatreez-motifs.js` | 45 | [tatreez-motifs.md](tatreez-motifs.md) | Built-in tatreez motifs (TZ_MOTIFS): plain data, loaded after tatreez.js. Charted fresh for Typegen, cell by cell, from the traditional for… |
 | `ribwork.js` | 870 | [ribwork.md](ribwork.md) | ribwork.js: the Ribcage brush's Loop style, drawn with Ribwork's method and model (Ribwork.html, ChatGPT's freehand rib brush). Each joint … |
 | `rib-gpu.js` | 740 | [rib-gpu.md](rib-gpu.md) | Typegen Ribcage on the graphics card. The Ribcage brush (ribInk in brushes.js) fills a grid with a field - how far each cell is inside the … |
@@ -167,7 +167,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-mode3d.js` | 189 | [app-mode3d.md](app-mode3d.md) | Typegen app: the 3D mode (font.mode '3d'): a full-window 3D view of the project's own scene, font.scene3d, worked with every tool a 3D fram… |
 | `app-shapes.js` | 396 | [app-shapes.md](app-shapes.md) | Typegen app: shape layers in design mode. A shape layer is a box layer (kind 'shape', like a picture or a text box) holding live settings, … |
 | `app-wild.js` | 213 | [app-wild.md](app-wild.md) | Typegen app: wildstyle pieces in design mode. A wildstyle layer is a box layer (kind 'wild', like a picture or a shape) holding its setting… |
-| `app-tatreez.js` | 687 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
+| `app-tatreez.js` | 828 | [app-tatreez.md](app-tatreez.md) | Typegen app: the Tatreez (Palestinian cross-stitch) brush on a layer. The brush engine only ever draws one stroke's own cells (tatreez.js's… |
 | `app-strokes.js` | 231 | [app-strokes.md](app-strokes.md) | Typegen app: the strokes of a drawing layer as objects of their own, in design mode. With the Move tool a press on a stroke (a brush stroke… |
 | `app-procmods.js` | 155 | [app-procmods.md](app-procmods.md) | Typegen app: the brush's shape nodes as modifiers. Every brush node that takes a shape and gives a shape (Dot matrix, Compress, and the sha… |
 | `app-console-gl.js` | 378 | [app-console-gl.md](app-console-gl.md) | Typegen app: the pictures of the Modifier console (app-console.js), drawn in WebGL2: a modifier's card, after references/misc/modifier-card… |
@@ -268,13 +268,14 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 
 ### tatreez.js
 
-  - 24–38  lines  _(15 lines)_
-  - 39–58  motif turns  _(20 lines)_
-  - 59–93  symmetry  _(35 lines)_
-  - 94–109  motif record  _(16 lines)_
-  - 110–234  compose  _(125 lines)_
-  - 235–253  ink  _(19 lines)_
-  - 254–292  the brush  _(39 lines)_
+  - 25–39  lines  _(15 lines)_
+  - 40–59  motif turns  _(20 lines)_
+  - 60–94  symmetry  _(35 lines)_
+  - 95–110  motif record  _(16 lines)_
+  - 111–142  typed letters  _(32 lines)_
+  - 143–267  compose  _(125 lines)_
+  - 268–286  ink  _(19 lines)_
+  - 287–325  the brush  _(39 lines)_
 
 ### ribwork.js
 
@@ -1234,15 +1235,16 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 12–28  what is in hand  _(17 lines)_
 - 29–76  the stroke's record  _(48 lines)_
 - 77–104  threads  _(28 lines)_
-- 105–137  a stroke let go  _(33 lines)_
-- 138–160  the piece  _(23 lines)_
-- 161–195  the Chart look  _(35 lines)_
-- 196–282  the motif library  _(87 lines)_
-- 283–307  the Switcher  _(25 lines)_
-- 308–325  keys while the brush is in hand  _(18 lines)_
-- 326–375  the cell cursor  _(50 lines)_
-- 376–440  threads on the strip  _(65 lines)_
-- 441–687  the symmetry builder  _(247 lines)_
+- 105–138  a stroke let go  _(34 lines)_
+- 139–161  the piece  _(23 lines)_
+- 162–196  the Chart look  _(35 lines)_
+- 197–283  the motif library  _(87 lines)_
+- 284–308  the Switcher  _(25 lines)_
+- 309–326  keys while the brush is in hand  _(18 lines)_
+- 327–376  the cell cursor  _(50 lines)_
+- 377–441  threads on the strip  _(65 lines)_
+- 442–689  the symmetry builder  _(248 lines)_
+- 690–828  typed letters  _(139 lines)_
 
 ### app-strokes.js
 
