@@ -847,7 +847,7 @@ for (const name of ['openProject', 'newDesignCanvas', 'startNew']) {
   const f0 = window[name];
   if (typeof f0 === 'function') window[name] = function () {
     const d0 = font.design, r = f0.apply(this, arguments);
-    if (TZB && font.design !== d0) tzBuildDone();      // (declined: the builder stays)
+    if (font.design !== d0) { if (TZB) tzBuildDone(); if (typeof tzStitchReset === 'function') tzStitchReset(); }      // (declined: the builder and the chunks stay)
     return r;
   };
 }

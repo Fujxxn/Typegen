@@ -134,7 +134,7 @@ function tzChunkPaint(c, l, look, P, B, V, cs, t) {
   for (const [R, a, b] of Rs) {
     const sk = n + ':' + a + ',' + b;
     let sig = sigs.get(sk);
-    if (sig === undefined) sigs.set(sk, sig = tzChunkSig(L, a * n - 1, (a + 1) * n, b * n - 1, (b + 1) * n));
+    if (sig === undefined) sigs.set(sk, sig = tzChunkSig(L, a * n - 2, (a + 1) * n + 1, b * n - 2, (b + 1) * n + 1));
     const key = head + R.join() + '|' + sig;
     let ch = TZ_CHUNKS.get(key);
     if (ch) { TZ_CHUNKS.delete(key); TZ_CHUNKS.set(key, ch); }
@@ -152,6 +152,7 @@ function tzChunkPaint(c, l, look, P, B, V, cs, t) {
   TZ_LATER.flat += flat.length;
   if (!TZ_LATER.next) tzLaterSet(jobs);      // (painted outside draw(): its own list)
 }
+// (two rings round a chunk: it stamps one ring of cells outside itself for the swell, and each of those reads its four neighbours for slim or full)
 // a hash of the cells with i in [ia, ib] and j in [ja, jb] (cell list L, in rows)
 function tzChunkSig(L, ia, ib, ja, jb) {
   let q = 0, hi = L.n, h = 2166136261;
@@ -190,6 +191,8 @@ function tzLaterSet(jobs) {
   };
   setTimeout(turn, 0);
 }
+// a project opened or a new one started (app-tatreez.js): no chunk of the old one is kept, and nothing of it is left to build
+function tzStitchReset() { TZ_CHUNKS.clear(); TZ_READY.clear(); TZ_LATER.jobs = new Map(); TZ_LATER.built.clear(); if (TZ_LATER.next) TZ_LATER.next = new Map(); }
 if (typeof draw === 'function') {
   const draw0 = draw;
   draw = function () {

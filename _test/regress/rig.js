@@ -6340,10 +6340,33 @@
           const c0 = TZ_CHUNKS.size, n0 = TZ_LATER.turns; await wait(400);
           need(!TZ_LATER.jobs.size && !TZ_LATER.on && TZ_CHUNKS.size === c0 && TZ_LATER.turns <= n0 + 1, 'Chart did not stop the work: jobs ' + TZ_LATER.jobs.size + ', chunks ' + c0 + ' -> ' + TZ_CHUNKS.size + ', turns ' + (TZ_LATER.turns - n0));
           T.refresh(); }
+        // a chunk's cache key reaches two cells past the chunk: it stamps one ring outside itself, and each cell of that ring
+        // is slim or full by its own four neighbours. A cross two cells outside the chunk's edge changes the ring's cross
+        // (slim -> full), so the chunk must be built again: the pixels equal those of a build from empty caches
+        { const strokes0 = Ls().strokes, cp = 16, kc = tzChunkPx(cp), n = Math.max(2, Math.floor(512 / kc)), k = cp / w;
+          const CW = cv.width, CH = cv.height, g = cv.getContext('2d', { willReadFrequently: true });
+          need(CW > (n + 4) * cp + 60 && CH > 3 * cp + 60, 'the canvas is too small for the chunk step: ' + [CW, CH, n]);
+          const paintCv = () => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, CW, CH); g.setTransform(k, 0, 0, k, 40, 40); tzPaint(g, Ls()); g.restore(); };
+          const settle = () => { for (let r = 0; r < 6; r++) { paintCv(); const jobs = TZ_LATER.jobs; TZ_LATER.jobs = new Map(); if (!jobs.size) break; for (const f of jobs.values()) f(); } paintCv(); };
+          Ls().strokes = [one([n - 1, 0], 'e1'), one([n, 0], 'e2')]; tzLookSet(Ls(), { look: 'stitched' });
+          clearAll(); settle();
+          need(TZ_CHUNKS.size > 0, 'no chunks built for the edge test (chunk step ' + n + ' cells)');
+          Ls().strokes = [...Ls().strokes, one([n + 1, 0], 'e3')];
+          settle();
+          const a = g.getImageData(0, 0, CW, CH).data.slice();
+          clearAll(); settle();
+          const b = g.getImageData(0, 0, CW, CH).data; let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+          need(d === 0, 'a cross two cells outside a chunk changed one in its ring (slim -> full) but the chunk was not rebuilt: ' + d + ' bytes differ from a fresh build');
+          res.edgeChunk = { n, kc };
+          Ls().strokes = strokes0; T.refresh(); }
         // back to Chart: the pixels of the Chart look before
         tzLookSet(Ls(), { look: 'chart' }); T.refresh();
         need(same(small(), chart0), 'back on Chart the piece is not the Chart look of before');
       }
+      // opening a project drops the stitch chunks and what was left to build
+      TZ_CHUNKS.set('stale', document.createElement('canvas')); TZ_LATER.jobs = new Map([['stale', () => {}]]);
+      await T.openProject(JSON.stringify(proj)); await wait(100);
+      need(!TZ_CHUNKS.has('stale') && !TZ_LATER.jobs.has('stale'), 'a project opened kept the old stitch chunks');
       res.ok = true;
     } else if (scene === 'wildbrush') {
       // the Wildstyle brush on a design drawing layer: NOSAK's letters drawn as Wildstyle strokes (several runs each, so
