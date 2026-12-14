@@ -5504,6 +5504,18 @@
       need(L().tzThreads.length === 1, 'a near-same red made a new thread: ' + JSON.stringify(L().tzThreads));
       add([[80, 260]], { motif: mot('tz-rose') });
       need(L().tzThreads.length === 2 && tzMatchThread(L(), '#a3201d') === 0, 'the rose did not add its green as one thread: ' + JSON.stringify(L().tzThreads));
+      // a Tatreez line drawn with the Line tool says what it is (tzFinish), on the layer's grid, its thread kept when the one in hand changes
+      { const nib0 = T.ui.nib, bw0 = T.ui.brushW; T.ui.nib = 'brush:tatreez'; T.ui.brushW = 3; Object.assign(TZ, { motif: null, rot: 0, flip: false, thread: 1 });
+        drag = { k: 'line', a: { x: 2, y: 100 }, b: { x: 30, y: 100 } }; endDrag({}); T.ui.nib = nib0; T.ui.brushW = bw0;
+        const ln = L().strokes[L().strokes.length - 1];
+        need(ln.brush === 'tatreez' && ln.tz && ln.tz.op === 'stitch' && ln.tz.thread === 1 && ln.w === W, 'a Line-tool Tatreez stroke was not finished: ' + JSON.stringify(ln));
+        const li = L().strokes.indexOf(ln), tOf = () => [...tzPiece(L()).cells.values()].filter(v => v.from === li).map(v => v.t);
+        need(tOf().length === 8 && tOf().every(t => t === 1), 'the line did not stitch 8 cells in thread 1: ' + tOf());
+        TZ.thread = 0; T.refresh();
+        need(tOf().every(t => t === 1), 'the line changed colour with the thread in hand');
+        const bare = cleanStrokes([{ w: W, pts: [0, 0, 8, 0], brush: 'tatreez' }])[0];
+        need(bare.tz && bare.tz.op === 'stitch' && bare.tz.thread === 0, 'a Tatreez stroke without tz was not read as a stitch: ' + JSON.stringify(bare.tz));
+        res.line = tOf().length; }
       // save, then reopen with the star gone from the library: the same cell map
       const sig = () => JSON.stringify([...tzPiece(L()).cells].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => [k, v.t, v.s]));
       const sig0 = sig(), saved = T.serialize(), at = TZ_MOTIFS.indexOf(star);
@@ -5511,6 +5523,7 @@
       try { await T.openProject(saved); await wait(150); need(sig() === sig0, 'the reopened piece differs without the star in the library'); }
       finally { TZ_MOTIFS.splice(at, 0, star); }
       need(L().tzThreads && L().tzThreads.length === 2, 'the threads were not saved');
+      { const ln = L().strokes.find(st => st.tz && st.tz.op === 'stitch' && st.tz.thread === 1); need(ln && ln.w === W, 'the Line-tool stroke did not survive save and reopen'); }
       // a second paint hits the kept piece: one compose per change
       { const n0 = TZ_STATS.made; add([[2, 60], [30, 60]]); T.refresh(); T.refresh();
         need(TZ_STATS.made - n0 === 1, 'paints composed the piece ' + (TZ_STATS.made - n0) + ' times for one change'); }

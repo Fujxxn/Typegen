@@ -26,6 +26,7 @@ function tzGrid(g) { const st = ((g && g.strokes) || []).find(tzIs); return st ?
 
 /* ---------------- the stroke's record ---------------- */
 const TZ_OPS = ['stitch', 'place', 'chain', 'fill', 'text', 'erase'];
+const TZ_PLAIN = Object.freeze({ op: 'stitch', thread: 0 });      // a Tatreez stroke that says nothing: a stitch in the first thread
 const tzIdx = v => Number.isInteger(v) && v >= 0 && v < 4096;
 const tzHex = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
 // a motif as a stroke carries it: only what compose and the chart need (cells, stitches, threads, rhythm, joins), checked
@@ -130,15 +131,17 @@ function tzFinish(st, raw, mods = TZ_KEYS) {
 
 /* ---------------- the piece ---------------- */
 // { cells: Map 'i,j' → { t, s, from }, fills, ink, w, bounds } of a layer or glyph; from: the stroke's index in g.strokes.
-// Kept per layer by its Tatreez strokes and threads. A stroke still in the hand (no st.tz yet) is a stitch in the thread
-// in hand. TZ_STATS.made counts the pieces composed (the regression scene checks a paint does not compose again).
+// Kept per layer by its Tatreez strokes and threads. The stroke still in the hand (drag.st, no st.tz yet) is a stitch in
+// the thread in hand; any other without st.tz a stitch in thread 0 (TZ_PLAIN, as cleanStrokes reads it).
+// TZ_STATS.made counts the pieces composed (the regression scene checks a paint does not compose again).
 const TZ_KEPT = new WeakMap(), TZ_STATS = { made: 0 };
 function tzPiece(g) {
   const all = (g && g.strokes) || [], w = tzGrid(g);
-  const key = JSON.stringify([w, all.map(st => (tzIs(st) ? [st.pts, st.tz || TZ.thread] : 0)), g && g.tzThreads || 0]), kept = TZ_KEPT.get(g);
+  const hand = typeof drag !== 'undefined' && drag && drag.st, inHand = st => (st === hand ? { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 } : TZ_PLAIN);
+  const key = JSON.stringify([w, all.map(st => (tzIs(st) ? [st.pts, st.tz || inHand(st)] : 0)), g && g.tzThreads || 0]), kept = TZ_KEPT.get(g);
   if (kept && kept.key === key) return kept;
   TZ_STATS.made++;
-  const strokes = all.map(st => (!tzIs(st) ? { pts: [] } : st.tz ? st : { pts: st.pts, w: st.w, tz: { op: 'stitch', thread: tzIdx(TZ.thread) ? TZ.thread : 0 } }));
+  const strokes = all.map(st => (!tzIs(st) ? { pts: [] } : st.tz ? st : { pts: st.pts, w: st.w, tz: inHand(st) }));
   const { cells, fills } = w ? TGTatreez.compose(strokes, w) : { cells: new Map(), fills: [] };
   let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
   for (const k of cells.keys()) { const c = k.indexOf(','), i = +k.slice(0, c), j = +k.slice(c + 1); if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }

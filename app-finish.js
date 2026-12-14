@@ -632,6 +632,7 @@ function endDrag(ev) {
     if (bid && wingOf(bid)) { const sty = BR.wingStyleOf(BR.paramsOf(BR.wingNode(wingOf(bid))), line.kind || ''); if (sty) line.sty = sty; }
     if (bid && wingOf(bid) && (ui.neg || line.kind === 'vents')) line.neg = 1;
     g.strokes.push(line);
+    if (tzIs(line)) tzFinish(line, [d.a, d.b].slice(0, pts.length / 2).map(q => ({ x: q.x, y: q.y })));      // a Tatreez line: what it is, on the layer's grid (app-tatreez.js)
     brushScaled(line, () => circuitFinish(line));
     brushScaled(line, () => { for (const made of ironFinish(line)) ironMirror(made); });
     brushScaled(line, () => wingFinish(line));
