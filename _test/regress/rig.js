@@ -2004,6 +2004,34 @@
       hist.length = 0; fut.length = 0; localStorage.removeItem(LS_KEY);
       need(await psdCleanup() === 1, 'the cleanup deleted the wrong number'); need((await dbKeys()).sort().join() === 'newfree,oldother,oldsrc,oldused,psd:oldlive,sel:oldmask', 'the cleanup left: ' + (await dbKeys()));
       res.ok = true; done();
+    } else if (scene === 'maskload') {
+      // the pixels of layer masks and selections a project file carries show as soon as it has come in, also when a paint
+      // asked for them before they were stored (and was told there are none): read from the screen, not from the store
+      const need = (ok, msg) => { if (!ok) throw new Error('maskload: ' + msg); };
+      T.setMode('design'); await wait(150); font.design.bg = '#ffffff';
+      const pic = color => new Promise(r2 => { const c = document.createElement('canvas'); c.width = 120; c.height = 90; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 120, 90); c.toBlob(b => r2(new File([b], 'p' + color.slice(1) + '.png', { type: 'image/png' })), 'image/png'); });
+      await T.addMediaFiles([await pic('#ff0000'), await pic('#0000ff')], [0, 0]); await wait(300);
+      const pics = () => font.design.layers.filter(l => l.kind === 'media'), [a, b] = pics(), full = v => ({ w: 8, h: 8, data: new Uint8Array(64).fill(v) });
+      Object.assign(a, { x: -10, y: 0, w: 8, h: 6 }); Object.assign(b, { x: 2, y: 0, w: 8, h: 6 });
+      await mediaPut('sel:maskone', full(255)); await mediaPut('sel:parttwo', full(255));
+      a.userMask = { on: true, density: 1, feather: 0, base: 'hide', ops: [{ k: 'm', v: 1, o: 1, id: 'maskone', p: [0, 0, 1, 0, 0, 1] }] };
+      b.mask = { parts: [{ kind: 'select', id: 'parttwo', points: [], box: null }], grow: 0, feather: 0, invert: false };
+      let file = null; const dl = window.download; window.download = d => { file = d; }; try { await saveProject(); } finally { window.download = dl; }
+      const saved = JSON.parse(await file.text()).media; need(Object.values(saved).some(m => m.sel && m.sel.maskone) && Object.values(saved).some(m => m.sel && m.sel.parttwo), 'the pixels are not in the file');
+      const at = l => { const k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round((view.x + (l.x + l.w / 2) * view.z) * k), Math.round((view.y + (l.y + l.h / 2) * view.z) * k), 1, 1).data; return [...d].slice(0, 3).join(); };
+      const store0 = mediaStore; res.seen = {};
+      for (const how of ['plain', 'late']) {
+        T.openProject(JSON.stringify({ app: 'typegen', version: 1, name: 'empty', brushes: T.font.brushes, brushVersion: 41, wildBrush: 1, mode: 'design', glyphs: {} })); await wait(100);
+        await mediaStore('readwrite', s => s.clear()); T.MEDIA.clear(); SELMAP.clear(); SELURL.clear(); LM_BMP.clear(); LM_KEPT.clear(); selMissing.clear();
+        // (late: the first lookup of each answers only after the file has come in, with what it saw before: nothing)
+        let come; const all = new Promise(r2 => { come = r2; }), asked = new Set();
+        if (how === 'late') mediaStore = async (mode, f) => { let id = ''; const r2 = await store0(mode, s => f(new Proxy(s, { get: (t, k) => (k === 'get' ? x => { id = String(x); return t.get(x); } : typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }))); if (/^sel:/.test(id) && !asked.has(id)) { asked.add(id); await all; } return r2; };
+        try { await openProjectFile(new File([file], 'p.typegen.json')); T.setMode('design'); view.x = 400; view.y = 200; view.z = 20; draw(); if (mediaComing) await mediaComing; await wait(50); come(); await wait(600); } finally { mediaStore = store0; }
+        res.seen[how] = pics().map(at);
+        need(res.seen[how][0] === '255,0,0', how + ': the masked picture shows ' + res.seen[how][0]);
+        need(res.seen[how][1] === '0,0,255', how + ': the picture with a selection shows ' + res.seen[how][1]);
+      }
+      res.ok = true; done();
     } else if (scene === 'bigproject') {
       // project files of any size: past the limit a project saves as a .typegen (a zip: project.json and the pictures beside
       // it), opened again on an empty store with every picture, depth map and selection; a small one stays a .typegen.json;

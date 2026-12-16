@@ -118,7 +118,7 @@ Line numbers are as of the last commit (the pre-commit hook rewrites the map); g
 | `app-status.js` | 274 | [app-status.md](app-status.md) | Typegen app: indicators that say where you are in the work. The status bar (Photoshop's, at the foot of the canvas): mode, tool, what is se… |
 | `app-media.js` | 488 | [app-media.md](app-media.md) | Typegen app: pictures, animated GIFs and videos on the design canvas: dropping and placing files, decoding them, keeping them between sessi… |
 | `app-depth.js` | 136 | [app-depth.md](app-depth.md) | Typegen app: depth for pictures. Each still picture file (media id) can get one depth map (TGDepth in depth.js: how near each pixel is, 1 =… |
-| `app-vision.js` | 1136 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
+| `app-vision.js` | 1138 | [app-vision.md](app-vision.md) | Typegen app: picture vision. What the picture models (vision.js) and their maths (vision-math.js) do for picture layers: - one layer mask p… |
 | `app-depthfx.js` | 318 | [app-depthfx.md](app-depthfx.md) | Typegen app: what the Layer Style window's Depth Map does to layers (spec docs/superpowers/specs/2026-11-23-layer-style-depth-design.md). S… |
 | `app-guides.js` | 448 | [app-guides.md](app-guides.md) | Typegen app: guides, snapping and layout grids in design mode. Shares one scope with the other app files (classic scripts, loaded in order … |
 | `app-boards.js` | 786 | [app-boards.md](app-boards.md) | Typegen app: artboards in design mode: white frames on the endless canvas, each a fixed size in pixels. Shares one scope with the other app… |
@@ -881,12 +881,12 @@ Big files, section by section (line ranges). Read a range with `sed -n START,END
 - 135–167  the Picture tools button and menu  _(33 lines)_
 - 168–171  depth  _(4 lines)_
 - 172–277  background removal  _(106 lines)_
-- 278–496  select object  _(219 lines)_
-  - 388–496  the step's bar and what it draws  _(109 lines)_
-- 497–697  relight  _(201 lines)_
-- 698–811  text on a surface  _(114 lines)_
-- 812–1068  erase  _(257 lines)_
-- 1069–1136  project files  _(68 lines)_
+- 278–497  select object  _(220 lines)_
+  - 389–497  the step's bar and what it draws  _(109 lines)_
+- 498–698  relight  _(201 lines)_
+- 699–812  text on a surface  _(114 lines)_
+- 813–1069  erase  _(257 lines)_
+- 1070–1138  project files  _(69 lines)_
 
 ### app-depthfx.js
 

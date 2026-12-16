@@ -290,6 +290,7 @@ const selId = () => 'S' + Date.now().toString(36) + Math.random().toString(36).s
 async function selOf(id) {
   if (SELMAP.has(id)) return SELMAP.get(id);
   const rec = await mediaGet('sel:' + id).catch(() => null);
+  if (SELMAP.has(id)) return SELMAP.get(id);      // (a project file brought it while the store was asked)
   const m = rec && rec.data ? { w: rec.w, h: rec.h, data: new Uint8ClampedArray(rec.data) } : null;
   if (m) SELMAP.set(id, m);
   return m;
@@ -1129,7 +1130,8 @@ async function visionImport(id, m) {
     try {
       const map = await maskFromPng(url);
       await mediaPut('sel:' + sid, { w: map.w, h: map.h, data: new Uint8Array(map.data) });
-      SELMAP.delete(sid); selMissing.delete(sid); SELURL.set(sid, url);
+      SELMAP.set(sid, map); selMissing.delete(sid); SELURL.set(sid, url);      // (in hand at once: a paint may have asked before it was stored, and been told there is none)
+      LM_BMP.delete(sid); LM_KEPT.clear();      // (layer masks drawn without it: app-layermask.js)
       maskVer++;
     } catch (err) { /* that part is left out */ }
   }

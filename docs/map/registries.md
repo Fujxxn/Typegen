@@ -367,13 +367,13 @@ The main handler is the `keyboard` section of app-ui.js; lettering mode has its 
 | `Enter` | app-colours.js:140 | `inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });` |
 | `v` | app-colours.js:149 | `lab.append(mk3('span', { textContent: k === 'v' ? 'B' : k.toUpperCase() }), inp); nums.append(lab);` |
 | `_depthView` | app-media.js:429 | `layerClip = { layer: JSON.stringify(l, (k, v) => k === '_depthView' ? undefined : v), n: 0 }; // (Show depth …` |
-| `Enter` | app-vision.js:486 | `if (k === 'Enter') selEnd('mask');` |
-| `Escape` | app-vision.js:487 | `else if (k === 'Escape') selEnd(null);` |
-| `Backspace` `Delete` | app-vision.js:488 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
-| `Enter` | app-vision.js:1051 | `if (k === 'Enter') eraseRun();` |
-| `Escape` | app-vision.js:1052 | `else if (k === 'Escape') eraseEnd();` |
-| `]` | app-vision.js:1053 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
-| `[` | app-vision.js:1054 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
+| `Enter` | app-vision.js:487 | `if (k === 'Enter') selEnd('mask');` |
+| `Escape` | app-vision.js:488 | `else if (k === 'Escape') selEnd(null);` |
+| `Backspace` `Delete` | app-vision.js:489 | `else if (k === 'Backspace' \|\| k === 'Delete' \|\| ((e.ctrlKey \|\| e.metaKey) && k.toLowerCase() === 'z')) selUnd…` |
+| `Enter` | app-vision.js:1052 | `if (k === 'Enter') eraseRun();` |
+| `Escape` | app-vision.js:1053 | `else if (k === 'Escape') eraseEnd();` |
+| `]` | app-vision.js:1054 | `else if (k === ']') { st.size = Math.min(300, st.size * 1.25); draw(); }` |
+| `[` | app-vision.js:1055 | `else if (k === '[') { st.size = Math.max(3, st.size / 1.25); draw(); }` |
 | `grow` | app-depthfx.js:277 | `const sl = (title, k) => pSlider('', title, k === 'grow' ? -50 : 0, 50, 1, () => l.mask[k], v => { l.mask[k] …` |
 | `d` | app-boards.js:610 | `if (k === 'd' && b) { e.preventDefault(); e.stopImmediatePropagation(); duplicateBoard(b); }` |
 | `c` | app-boards.js:611 | `else if (k === 'c' && b) { e.preventDefault(); e.stopImmediatePropagation(); copyBoard(b); }` |

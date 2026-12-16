@@ -1512,6 +1512,7 @@ body .ly-top > .ly-tog[data-label] > svg { width: 13px; height: 13px; }
 .ly-top { container-type: inline-size; }
 .ly-top > .ly-prow:has(select) { min-width: 84px; }
 @container (max-width: 270px) { .ly-top .vfield[data-name]::before { content: none; } }
+@container (max-width: 199px) { .ly-top > .ly-prow:has(select) { min-width: 60px; } }      /* (the narrowest column: its four controls fit, none past the edge) */
 
 /* a text box being dragged out with the Text tool */
 .text-drag { position: fixed; z-index: 29; border: 1px dashed var(--accent); background: rgba(13, 153, 255, 0.06); pointer-events: none; }
