@@ -159,7 +159,7 @@ function msDown(p, e) {
   const s = selMedia(), mod = e.shiftKey || e.ctrlKey || e.metaKey;
   if (s && (tfModeOf(s) !== 'free' || tfActive(s) || cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s))) return false;      // (its handles, a transform: theirs)
   if (e.altKey && !mod && altDupeDown(p, e)) return true;      // Alt-drag: a copy, dragged off
-  const stack = pickStack(p), top = stack[0] || null, ids = msIds();
+  const stack = moveStack(p), top = stack[0] || null, ids = msIds();
   if (mod && top) {
     // (Shift on a stroke of the current drawing layer adds the stroke: app-strokes.js)
     if (e.shiftKey && !e.ctrlKey && !e.metaKey && !ids.length && !designSel && top === designInk() && typeof strokeAt === 'function' && strokeAt(top, p)) return false;
@@ -171,7 +171,7 @@ function msDown(p, e) {
     if (hit) return msMoveStart(p, e, hit);
     MS = new Set();                     // (a press on another layer, or on nothing: the selection is over)
   }
-  if (top || (s && s.visible && inOutline(s, p.x, p.y))) return false;
+  if (top || (s && s.visible && !s.locked && inOutline(s, p.x, p.y))) return false;
   if (!mod && !designSel) {             // inside the current drawing layer's own box: it is moved whole, as before
     const l = designInk(), b = l && l.visible && !l.locked && !isEmpty(l) ? inkBounds(l) : null;
     if (b && p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3]) return false;
@@ -200,7 +200,7 @@ function msMoveStart(p, e, hit) {
 // several selected, a selected group as a whole group, else the top layer there; on an empty part of an artboard, the
 // artboard: boardAltDrag, app-boards.js). One undo step; an Alt-click that does not move leaves no copy (msDragEnd).
 function altDupeDown(p, e) {
-  const stack = pickStack(p), top = stack[0] || null;
+  const stack = moveStack(p), top = stack[0] || null;
   if (!top) {
     const b = typeof boardAt === 'function' ? boardAt(p) : null;
     return !!(b && typeof boardAltDrag === 'function' && boardAltDrag(b, p));

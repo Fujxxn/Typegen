@@ -598,6 +598,7 @@ cv.addEventListener('pointerdown', e => {
     case 'rect': drag = { k: 'rect', c0: p.c, r0: p.r, c1: p.c, r1: p.r, erase: e.altKey }; break;
     case 'fill': checkpoint(); floodFill(p.c, p.r); break;
     case 'move':
+      if (designing() && designInk().locked) return;      // (a locked drawing stays where it is)
       checkpoint();
       drag = { k: 'move', c: p.c, r: p.r, base: { cells: [...g.cells], strokes: g.strokes, paths: g.paths } };
       if (designing()) { draw(); return; }      // (nothing changed yet: the layer's traced strokes are kept, endDrag)

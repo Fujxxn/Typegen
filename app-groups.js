@@ -697,7 +697,7 @@ function grpClickTarget(l) {
     if (designing() && tool === 'move' && e && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !MT && !textEd) {
       const s = selMedia();
       if (!(s && (cornerAt(p, s) >= 0 || rotAt(p, s) || cornerRotAt(p, s) || tfActive(s)))) {
-        const top = pickStack(p)[0], g = top && grpClickTarget(top);
+        const top = moveStack(p)[0], g = top && grpClickTarget(top);
         if (g) { selectGroup(g.id); if (groupLayers(g.id).length > 1) return msMoveStart(p, e, top); }
         else if (top && !groupChain(top).length) grpIn = null;
       }
@@ -707,7 +707,7 @@ function grpClickTarget(l) {
 }
 cv.addEventListener('dblclick', e => {
   if (!designing() || tool !== 'move' || textEd) return;
-  const p = gpos(e), top = pickStack(p)[0], chain = top ? groupChain(top) : [];
+  const p = gpos(e), top = moveStack(p)[0], chain = top ? groupChain(top) : [];
   if (!chain.length) return;
   const cur = currentGroup(), at = cur ? chain.indexOf(cur) : -1;
   if (at < 0) return;

@@ -1123,7 +1123,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     if (designing() && nudgeMedia(...arrows[k], e.shiftKey)) return;
     if (designing() && nudgeBoard(...arrows[k], e.shiftKey)) return;
-    if (isEmpty(G())) return;
+    if (isEmpty(G()) || (designing() && designInk().locked)) return;
     finishPen();
     sel = null;
     checkpoint();

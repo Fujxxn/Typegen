@@ -62,7 +62,7 @@ function pickStack(p) {
     if (hits(l)) out.push(l);
   }
   if (!out.length) {                    // between a text box's letters: the box itself
-    for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && (ls[i].kind === 'text' || ls[i].kind === 'frame3d') && copies(ls[i]).some(o => inOutline(ls[i], p.x - o[0], p.y - o[1]))) { out.push(ls[i]); break; }
+    for (let i = ls.length - 1; i >= 0; i--) if (ls[i].visible && (ls[i].kind === 'text' || ls[i].kind === 'frame3d') && copies(ls[i]).some(q => inOutline(ls[i], q.x, q.y))) { out.push(ls[i]); break; }
   }
   pickMemo = { key, t: now, out };
   return out;

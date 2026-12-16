@@ -29,6 +29,8 @@ const layerById = id => font.design.layers.find(l => l.id === id) || null;
 // pictures and text are box layers: one box (x, y, w, h), moved and resized with the Move tool
 const isBox = l => !!KINDS[l.kind] && KINDS[l.kind].box;
 const boxOf = l => { if (l.kind !== 'text') return { x: l.x, y: l.y, w: l.w, h: l.h }; const t = textLayout(l); return { x: l.x, y: l.y, w: t.w, h: t.h }; };
+// what a Move-tool press can take at p: a locked layer is not there for it (the press goes to what is under it)
+const moveStack = p => pickStack(p).filter(l => !l.locked);
 const selMedia = () => { const l = designSel && layerById(designSel); return l && isBox(l) ? l : null; };
 // Turned and slanted boxes (pictures and text): rot (degrees, clockwise), skx / sky (slant along x / y, degrees), about the
 // box's centre. The box itself (x, y, w, h) stays upright; drawing, hit tests and handles go through this matrix.
@@ -892,8 +894,8 @@ function designCursor(p) {
   if (c >= 0 && (mode === 'skew' || mode === 'distort' || mode === 'persp')) return 'crosshair';
   if (c >= 4) return c % 2 ? 'ew-resize' : 'ns-resize';
   if (c >= 0) return c % 2 ? 'nesw-resize' : 'nwse-resize';
-  const l = pickStack(p)[0] || (s && s.visible && inOutline(s, p.x, p.y) ? s : null);      // (by its pixels: app-pick.js)
-  return l && !l.locked ? 'move' : 'default';
+  const l = moveStack(p)[0] || (s && s.visible && !s.locked && inOutline(s, p.x, p.y) ? s : null);      // (by its pixels: app-pick.js)
+  return l ? 'move' : 'default';
 }
 // pointer down with the Move tool. true: a media layer took it (selected, and moved or resized as the pointer goes)
 // e (the pointer event): Ctrl on a corner pulls that corner alone (free distort); Ctrl + Alt mirrors the pull on the
