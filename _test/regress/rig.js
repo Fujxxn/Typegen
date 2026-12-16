@@ -1322,7 +1322,7 @@
       I().adjust = TGAdjust.create('curves'); renderProps(); need(lyProps.querySelector('.adj-curve'), 'no curve'); for (const t of Object.keys(TGAdjust.TYPES)) { I().adjust = TGAdjust.create(t); renderProps(); }
       // saved, exported, SVG, copied apart
       I().adjust = TGAdjust.create('invert'); font = keepState(deserialize(serialize())); afterLoad(false); await wait(40); need(I().adjust.type === 'invert', 'not saved');
-      const c = designPNG(1), k = c.ppu, bx = designBox(), pad = 1 + fxReachAll(), d = c.getContext('2d').getImageData(Math.round((10 - bx[0] + pad) * k), Math.round((2 - bx[1] + pad) * k), 1, 1).data; need(is([...d], [204, 153, 102]), 'the export: ' + d);
+      const c = designPNG(1), k = c.ppu, d = c.getContext('2d').getImageData(Math.round((10 - c.x0) * k), Math.round((2 - c.y0) * k), 1, 1).data; need(is([...d], [204, 153, 102]), 'the export: ' + d);
       const sv = svgDesignBody([0, 0, 20, 10], null, []); need(sv.body.length === 1 && /<image/.test(sv.body[0]), 'SVG with an adjustment is not one picture');
       duplicateLayer(inv.id); const cp = currentLayer(); cp.adjust.type = 'posterization'; need(I().adjust.type === 'invert', 'a copy shares its settings'); deleteLayer(cp.id);
       // drawing with it in hand goes on a layer above
@@ -4263,6 +4263,25 @@
         res.outline = { err: +(diff / Math.max(1, edge)).toFixed(3), edge };
         need(edge > 1000 && diff / edge < 0.16, 'the Volume\'s outline is rough on a clean font: mean error ' + (diff / Math.max(1, edge)).toFixed(3) + ' px over ' + edge + ' edge px');
       }
+    } else if (scene === 'export-edge') {
+      // a picture that fills the canvas is exported with no frame of background round it and no pale line along a side
+      // (designPNG, app-design.js), whatever its place and the reach of the styles on it; what is painted past it stays in
+      const need = (ok, msg) => { if (!ok) throw new Error('export-edge: ' + msg); };
+      T.setMode('design'); await wait(150); font.design.bg = '#ffffff'; res.sizes = [];
+      const vec = o => { const l = { id: layerId('S'), kind: 'vec', name: 'v', visible: true, locked: false, opacity: 1, x: 0, y: 0, w: 36, h: 45, color: '#002d6c', vec: TGVec.clean({ t: 'rect', r: 0 }), ...o }; font.design.layers.push(l); return l; };
+      const worst = c => { const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data; let m = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < 2 || x > w - 3) !== (y < 2 || y > h - 3)) m = Math.max(m, d[(y * w + x) * 4]); return m; };
+      for (const [x, y, more] of [[0, 0], [0.0137, -3.3391], [-7.21, 2.005, 'second']]) for (const s of [1, 2]) {
+        font.design.layers = font.design.layers.filter(l => l.kind === 'ink');
+        vec({ x, y }); if (more) vec({ x: x - 0.009, y: y + 0.011 });      // (two that end between different pixels)
+        const c = designPNG(s), W = 36 * Z100 * s, H = 45 * Z100 * s;
+        res.sizes.push(c.width + 'x' + c.height);
+        need(Math.abs(c.width - W) <= 2 && Math.abs(c.height - H) <= 2, `${c.width} x ${c.height}, should be ${W} x ${H}`);
+        need(worst(c) < 12, `the edge is pale at ${x}, ${y}, ${s}x: ${worst(c)}`);
+      }
+      { font.design.layers = font.design.layers.filter(l => l.kind === 'ink'); const l = vec({ w: 6, h: 6 }); l.stroke = strokeClean({ w: 2, align: 'outside', color: '#0000ff' }); const c = designPNG(1); need(Math.abs(c.width - 10 * Z100) <= 2, 'a stroke past the box is cut: ' + c.width); }
+      { let svg = null; const dl = window.download; window.download = d => { svg = d; }; try { font.design.layers = font.design.layers.filter(l => l.kind === 'ink'); vec({}); exportDesignSVG(); await wait(200); } finally { window.download = dl; }
+        if (svg instanceof Blob) svg = await svg.text(); const vb = /viewBox="([^"]+)"/.exec(svg || ''); need(vb, 'no SVG'); const v = vb[1].split(/[ ,]+/).map(Number); need(Math.abs(v[2] / v[3] - 0.8) < 0.003, 'the SVG has a frame: ' + vb[1]); }
+      res.ok = true;
     } else if (scene === 'strokes') {
       // the strokes of a drawing layer as objects (app-strokes.js): with the Move tool a press on a stroke selects it and a
       // drag moves only it; Ctrl C / Ctrl V paste a copy; Ctrl Shift J moves it to a new layer; Delete removes it

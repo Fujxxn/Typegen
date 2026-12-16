@@ -1225,7 +1225,7 @@ function designMenu(e) {
 
 // Every visible layer as it shows (a GIF or video at the frame on screen now), on the canvas background (transparent
 // when the background is set so), cropped to
-// the drawing with a small margin. scale 1 = 100% zoom.
+// the pixels it paints. scale 1 = 100% zoom.
 // the canvas as a PNG-ready picture at scale (null: nothing drawn); room is left for styles that reach out (Layer Style)
 function designPNG(scale) {
   const b = designBox();
@@ -1234,19 +1234,46 @@ function designPNG(scale) {
   // paint first finds where the pixels really are, and the picture is that box. Padding every side by it made a frame far
   // bigger than the drawing, and past the size limit the whole picture, drawing too, was made smaller.
   const pad = 1 + fxReachAll(), R = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], seen = designSeen(R);
-  const x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
-  const w = Math.max(b[2], seen ? seen[2] : b[2]) - x0, h = Math.max(b[3], seen ? seen[3] : b[3]) - y0;
+  let x0 = Math.min(b[0], seen ? seen[0] : b[0]), y0 = Math.min(b[1], seen ? seen[1] : b[1]);
+  const x1 = Math.max(b[2], seen ? seen[2] : b[2]), y1 = Math.max(b[3], seen ? seen[3] : b[3]);
   let ppu = Z100 * scale;
   const maxPx = 16e6;
-  if (w * h * ppu * ppu > maxPx) ppu = Math.sqrt(maxPx / (w * h));
+  if ((x1 - x0) * (y1 - y0) * ppu * ppu > maxPx) ppu = Math.sqrt(maxPx / ((x1 - x0) * (y1 - y0)));
+  // That box has a spare pixel of the small paint on each side, several of the picture's: cut to the pixels really painted,
+  // or the background shows as a frame round a picture that fills the canvas. The drawing's own edge lies on a whole pixel.
+  x0 = b[0] - Math.ceil((b[0] - x0) * ppu - 1e-6) / ppu; y0 = b[1] - Math.ceil((b[1] - y0) * ppu - 1e-6) / ppu;
+  const E = designEdges(x0, y0, Math.max(1, Math.ceil((x1 - x0) * ppu - 1e-6)), Math.max(1, Math.ceil((y1 - y0) * ppu - 1e-6)), ppu);
+  x0 += E[0] / ppu; y0 += E[1] / ppu;
   const out = document.createElement('canvas');
-  out.width = Math.max(1, Math.ceil(w * ppu)); out.height = Math.max(1, Math.ceil(h * ppu));
+  out.width = E[2] - E[0]; out.height = E[3] - E[1];
   const g = out.getContext('2d');
   if (font.design.bg && font.design.bg !== 'transparent') { g.fillStyle = font.design.bg; g.fillRect(0, 0, out.width, out.height); }
   g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu);
   drawDesignLayers(g, true);
-  out.ppu = ppu;
+  out.ppu = ppu; out.x0 = x0; out.y0 = y0;      // (where it lies on the canvas, in units)
   return out;
+}
+// the pixels [x0, y0, x1, y1) the visible layers paint in a picture of w x h px from (ox, oy) in units at ppu (none: all of it).
+// A straight edge that covers its last row or column only in part (a picture that ends between two pixels) goes without it:
+// it would be a pale line along the side.
+function designEdges(ox, oy, w, h, ppu) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(ppu, 0, 0, ppu, -ox * ppu, -oy * ppu);
+  drawDesignLayers(g, true);
+  let d;
+  try { d = g.getImageData(0, 0, w, h).data; } catch (e) { return [0, 0, w, h]; }      // (a picture that blocks reading: the export says so)
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (d[i]) { if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; y1 = y + 1; }
+  if (x1 <= x0) return [0, 0, w, h];
+  const a = (x, y) => d[(y * w + x) * 4 + 3];
+  // (n pixels along a side: most of them covered in part, with a solid one right inside)
+  const soft = (n, edge, inner) => { let k = 0; for (let i = 0; i < n; i++) if (edge(i) < 250 && inner(i) >= 250) k++; return k > n * 0.6; };
+  const W = x1 - x0, H = y1 - y0, X0 = x0, Y0 = y0, X1 = x1, Y1 = y1;
+  if (W > 2) { if (soft(H, i => a(X0, Y0 + i), i => a(X0 + 1, Y0 + i))) x0++; if (soft(H, i => a(X1 - 1, Y0 + i), i => a(X1 - 2, Y0 + i))) x1--; }
+  if (H > 2) { if (soft(W, i => a(X0 + i, Y0), i => a(X0 + i, Y0 + 1))) y0++; if (soft(W, i => a(X0 + i, Y1 - 1), i => a(X0 + i, Y1 - 2))) y1--; }
+  return [x0, y0, x1, y1];
 }
 // the part of R (units) the visible layers paint, from a paint of about a million pixels, a pixel of it spare on each side (null: none)
 function designSeen(R) {

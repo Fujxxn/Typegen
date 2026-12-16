@@ -153,7 +153,7 @@ const svgLostNote = lost => (lost ? ` (${lost} layer${lost > 1 ? 's' : ''} left 
 function exportDesignSVG() {
   const b = designBox();
   if (!b) return toast('Draw something before exporting');
-  const pad = 1 + fxReachAll(), area = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], defs = [];
+  const pic = designPNG(1), area = [pic.x0, pic.y0, pic.x0 + pic.width / pic.ppu, pic.y0 + pic.height / pic.ppu], defs = [];      // (the same box as the PNG: no frame of background round it)
   const { body, lost } = svgDesignBody(area, null, defs);
   const bg = font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null;
   svgSave(svgDoc(area[0], area[1], area[2] - area[0], area[3] - area[1], body, defs, bg), fileBase() + '.svg', 'the canvas' + svgLostNote(lost));
