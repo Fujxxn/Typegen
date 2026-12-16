@@ -24,7 +24,7 @@ rig = 'file:///' + os.path.join(ROOT, '_test', 'rigs', 'ribwork-loop.html').repl
 
 def shot(view, png):
     q = '?view=' + view + '&w=' + w + ('&model=orig' if orig else '') + ('&loop=' + loop.replace(' ', '') if loop else '')
-    subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--virtual-time-budget=20000', '--allow-file-access-from-files',
+    subprocess.run([EDGE, '--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--virtual-time-budget=20000', '--allow-file-access-from-files',
                     '--screenshot=' + png, '--window-size=1472,981', rig + q], capture_output=True, timeout=120)
 
 demo = os.path.join(OUT, tag + '-demo.png'); shot('demo', demo)

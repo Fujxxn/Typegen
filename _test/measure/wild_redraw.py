@@ -26,7 +26,7 @@ def render(params, tag, block=None):
         q['block'] = json.dumps(block)
     for _ in range(3):
         try:
-            subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + PROFILE,
+            subprocess.run([EDGE, '--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + PROFILE,
                             '--window-size=960,381', '--screenshot=' + out, RIG + '?' + urllib.parse.urlencode(q)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
             break
         except subprocess.TimeoutExpired:

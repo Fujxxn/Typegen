@@ -17,7 +17,7 @@ const live = (scene, shot) => cp.spawnSync(process.execPath, [path.join(__dirnam
 const run = (scene, unlock, extra) => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgui-'));
   const url = 'file:///' + path.join(root, 'index.html').split(path.sep).join('/') + '?regress&ui=' + scene + (scene === 'stack-thumbs' ? '&thumbs=on' : '') + (scene.startsWith('depth') ? '&depth=' + (scene === 'depth-fail' ? 'fail' : 'stub') : '') + (VISION_STUB[scene] ? '&vision=' + VISION_STUB[scene] : '') + (unlock ? '&unlock=' + encodeURIComponent(unlock) : '') + (scene === 'fxgpu' ? '&fxgpu=on' : '') + (scene === 'blend' ? '&blendgpu=on' : '');
-  const r = cp.spawnSync(EDGE, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=' + (scene === 'ios-depth' ? 600000 : 60000), ...((scene === 'fxgpu' || scene === 'blend' || scene.startsWith('volume') || scene === 'stack-thumbs' || scene === 'array-select' || scene === 'layermods' || scene === 'asciimarks' || scene === 'blendermods' || scene.startsWith('frame3d') || scene.startsWith('rendered') || scene.startsWith('volrender') || scene === 'render-split' || scene === 'mods3d' || scene === 'brushshape' || scene === 'pieces-review' || scene === 'pieces-minors' || scene === 'vortex' || scene.startsWith('review-') || scene === 'chromestudio' || scene === 'fbx' || scene === 'modelmats' || scene.startsWith('depthmod')) ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), ...extra, url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 });
+  const r = cp.spawnSync(EDGE, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof, '--virtual-time-budget=' + (scene === 'ios-depth' ? 600000 : 60000), ...((scene === 'fxgpu' || scene === 'blend' || scene.startsWith('volume') || scene === 'stack-thumbs' || scene === 'array-select' || scene === 'layermods' || scene === 'asciimarks' || scene === 'blendermods' || scene.startsWith('frame3d') || scene.startsWith('rendered') || scene.startsWith('volrender') || scene === 'render-split' || scene === 'mods3d' || scene === 'brushshape' || scene === 'pieces-review' || scene === 'pieces-minors' || scene === 'vortex' || scene.startsWith('review-') || scene === 'chromestudio' || scene === 'fbx' || scene === 'modelmats' || scene.startsWith('depthmod')) ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), ...extra, url], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 });
   try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* edge may still hold it */ }
   return r;
 };
@@ -57,14 +57,17 @@ print(json.dumps({'pages': len(d), 'labels': [next((l for l in x.splitlines() if
   if (bad.length) process.exitCode = 1;
   return JSON.stringify(r);
 };
+// a scene that printed nothing, threw or says it is not ok: exit 1 (as check.js reads it)
+const failed = text => { if (/^NO OUTPUT|^ERROR |"ok":false|"error"/m.test(text)) process.exitCode = 1; };
 for (const [scene, unlock] of SCENES) {
   if (pick && !pick.split(',').includes(scene)) continue;
   const tag = scene + (unlock ? '-unlock-' + unlock.split('|')[1] : '');
-  if (LIVE.has(scene)) { const file = shots ? path.join(__dirname, 'ui-shots', tag + '.png') : '', r = live(scene, file); console.log('== ' + tag + '\n' + ((r.stdout || '').trim() || 'NO OUTPUT ' + (r.stderr || '').slice(0, 300))); continue; }
+  if (LIVE.has(scene)) { const file = shots ? path.join(__dirname, 'ui-shots', tag + '.png') : '', r = live(scene, file); const out = (r.stdout || '').trim() || 'NO OUTPUT ' + (r.stderr || '').slice(0, 300); failed(out); console.log('== ' + tag + '\n' + out); continue; }
   const r = run(scene, unlock, ['--dump-dom']);
   const m = (r.stdout || '').match(/<pre id="regress-out"[^>]*>([\s\S]*?)<\/pre>/);
   if (!m) console.log('status', r.status, r.error && r.error.message, (r.stdout||'').length, (r.stderr||'').slice(0,200));
   const text = m ? m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : 'NO OUTPUT ' + (r.stderr || '').slice(0, 300);
+  failed(text);
   const shown = scene === 'tatreez-chart' ? chartFiles(text) : text;
   console.log('== ' + tag + '\n' + shown);
   if (scene === 'gallery') galleryCheck(text);

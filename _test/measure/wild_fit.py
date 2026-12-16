@@ -25,7 +25,7 @@ def render(opts, word, seed, name):
     url = RIG + '?' + urllib.parse.urlencode({'w': word, 'seed': seed, 'pal': 'ink', 'px': 900, 'opts': json.dumps(opts)})
     for _ in range(3):      # (a headless Edge now and then never exits: kill it and try again)
         try:
-            subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + PROFILE, '--window-size=960,900', '--screenshot=' + out, url],
+            subprocess.run([EDGE, '--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--hide-scrollbars', '--no-first-run', '--user-data-dir=' + PROFILE, '--window-size=960,900', '--screenshot=' + out, url],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
             break
         except subprocess.TimeoutExpired:

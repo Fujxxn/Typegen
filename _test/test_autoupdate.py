@@ -708,7 +708,7 @@ class EdgeFromFile(Base):
         open(page, 'w', encoding='utf-8').write(self.PAGE % (scripts, 'http://127.0.0.1:%d' % self.s.port))
         prof = tempfile.mkdtemp(prefix='tgau-edge-')
         self.addCleanup(shutil.rmtree, prof, True)
-        r = subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof,
+        r = subprocess.run([EDGE, '--headless=new', '--edge-skip-compat-layer-relaunch', '--disable-gpu', '--allow-file-access-from-files', '--no-first-run', '--user-data-dir=' + prof,
                             '--virtual-time-budget=60000', '--dump-dom', 'file:///' + page.replace('\\', '/')],
                            capture_output=True, text=True, timeout=200, encoding='utf-8')
         import re, html

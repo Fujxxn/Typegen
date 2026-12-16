@@ -94,7 +94,7 @@ async function evalIn(c, expr) {
 }
 async function load(query, worker) {
   const port = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'tgpvsame-'));
-  const flags = ['--headless=new', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
+  const flags = ['--headless=new', '--edge-skip-compat-layer-relaunch', '--no-first-run', '--allow-file-access-from-files', '--window-size=1400,900', '--remote-debugging-port=' + port, '--user-data-dir=' + prof];
   if (SOFT) flags.push('--disable-gpu');
   const p = cp.spawn(EDGE, flags.concat('about:blank'), { stdio: 'ignore' });
   try {
