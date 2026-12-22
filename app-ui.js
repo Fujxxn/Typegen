@@ -382,10 +382,12 @@ function openPop(items, x, y, above = false, owner = null) {
   popOwner = owner;
   pop.removeAttribute('aria-label');
   if (popFrom && !items.some(it => it.input)) popItems()[0]?.focus();
+  const least = y > BAR_H ? BAR_H + 4 : 8;      // (a long one scrolls rather than lie over the menu bar)
+  pop.style.maxHeight = least > 8 ? innerHeight - least - 8 + 'px' : '';
   const r = pop.getBoundingClientRect();
   if (above) y -= r.height + 10;
   pop.style.left = clamp(x, 8, innerWidth - r.width - 8) + 'px';
-  pop.style.top = clamp(y, 8, innerHeight - r.height - 8) + 'px';
+  pop.style.top = clamp(y, least, Math.max(least, innerHeight - r.height - 8)) + 'px';
 }
 // every row of a menu, folds and inline rows opened out (tests, and anything that looks for a row by its name)
 function popFlat(items) {
@@ -1176,7 +1178,8 @@ document.addEventListener('keydown', e => {
     finishPen();
     sel = null;
     checkpoint();
-    shiftGlyph(G(), ...arrows[k]);
+    const by = designing() ? nudgeStep(e.shiftKey, [G()]) : 1;
+    shiftGlyph(G(), ...arrows[k].map(v => v * by));
     glyphChanged();
   }
 });

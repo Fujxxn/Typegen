@@ -99,6 +99,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   write: l => ({ autoName: !!l.autoName, text: l.text, family: l.family, size: l.size, weight: l.weight, italic: !!l.italic, tracking: l.tracking, leading: l.leading, align: l.align, x: l.x, y: l.y, ...(l.bw ? { bw: l.bw } : {}), ...(l.bh ? { bh: l.bh } : {}), ...(l.fit ? { fit: true } : {}), ...textExtras(l) }),
   copy: l => ({ autoName: false, ...(l.ot ? { ot: l.ot.slice() } : {}), ...(l.mix ? { mix: l.mix.slice() } : {}), ...(l.spans ? { spans: l.spans.map(s => ({ ...s })) } : {}) }),
   paint(l, c, { noLayerFx, sh, shadowOn, shadowOff }) {
+    if ((l.flipX || l.flipY) && !(textEd && textEd.l === l)) { const b = boxOf(l), x = b.x + b.w / 2, y = b.y + b.h / 2; c.translate(x, y); c.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); c.translate(-x, -y); }      // (mirrored; typed in the right way round)
     textBgPaint(c, l);                  // (the background: under the letters, their echo, shadow and outline)
     {                                   // (typed in or not, the text is drawn as it looks: the caret is drawn over it, app-text.js)
       const ol = noLayerFx ? { on: false } : layerOutline(l);
@@ -126,7 +127,7 @@ defineKind('text', { noun: 'Text layer', base: 'Text', letter: 'T', box: true,
   rasterName: () => 'Type',
   grow(l, k, s) { if (s.units) scaleText(l, s, k); else l.size = s.size * k; if (s.bw != null) l.bw = s.bw * k; if (s.bh != null) l.bh = s.bh * k; },
   thumb(l, g) { textPaint(g, l, (t, x, y) => { g.fillStyle = textInk(l); g.fillText(t, x, y); }); return 'ok'; },
-  fxKey: () => [ownToken, sysFonts.token],
+  fxKey: l => [ownToken, sysFonts.token, ...((l.flipX || l.flipY) && textEd && textEd.l === l ? ['typed'] : [])],
   pad: (l, bb) => Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (l.size || 0),      // (echoes, overhangs and a background panel reach past the box)
   shapeKey: l => 't' + textLayout(l).key + '|' + l.x + ',' + l.y,
   shapeFill: (l, g) => textPaint(g, l, (t, x, y) => g.fillText(t, x, y)),
@@ -1730,6 +1731,12 @@ function placeTextEditor() {
   caretBar.style.display = a === b ? '' : 'none';
   Object.assign(ta.style, { left: f(p0[0]) + 'px', top: f(p0[1]) + 'px', height: Math.max(8, Math.hypot(p1[0] - p0[0], p1[1] - p0[1])) + 'px' });
 }
+// how many presses in one place, one soon after another (a pointerdown's own `detail` is always 0): 2 a word, 3 the lot
+const textPress = { n: 0, t: 0, x: 0, y: 0 };
+addEventListener('pointerdown', e => {
+  const q = textPress, near = e.button === 0 && e.timeStamp - q.t < 450 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 5;
+  Object.assign(q, { n: near ? q.n + 1 : 1, t: e.timeStamp, x: e.clientX, y: e.clientY });
+}, true);
 // a press on the text being typed in (any tool): the caret there; dragged, a selection; twice, a word; three times, all
 function textCaretDown(p, e) {
   if (!textEd || e.button !== 0) return false;
@@ -1741,13 +1748,14 @@ function textCaretDown(p, e) {
   textEd.keep = true;
   const i = textHitIndex(l, p), src = String(l.text);
   let anchor = i;
-  if (e.detail === 2) {                 // a word (letters and digits), or the run of spaces / signs pressed on
+  const times = Math.max(e.detail || 0, textPress.n);
+  if (times === 2) {                    // a word (letters and digits), or the run of spaces / signs pressed on
     const w = ch => /[\p{L}\p{N}_'’-]/u.test(ch), kind = w(src[i] || src[i - 1] || '');
     let s = i, t = i;
     while (s > 0 && w(src[s - 1]) === kind && src[s - 1] !== '\n') s--;
     while (t < src.length && w(src[t]) === kind && src[t] !== '\n') t++;
     textCaretTo(s, t); anchor = null;
-  } else if (e.detail >= 3) { textCaretTo(0, src.length); anchor = null; }
+  } else if (times >= 3) { textCaretTo(0, src.length); anchor = null; }
   else if (e.shiftKey) { anchor = ta.selectionDirection === 'backward' ? ta.selectionEnd : ta.selectionStart; textCaretTo(anchor, i); }
   else textCaretTo(i);
   const move = ev => { if (anchor !== null) textCaretTo(anchor, textHitIndex(l, gpos(ev))); };

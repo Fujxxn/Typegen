@@ -44,7 +44,7 @@ defineKind('media', { noun: 'Picture', base: 'Picture', letter: 'M', box: true,
   texture(l, k, forExport) { const tex = mediaFrame(l, forExport); return tex ? { tex, moving: mediaMoves(l) } : null; },
   count: 'media',
   title: l => ({ image: 'Picture', anim: 'Animation', video: 'Video' }[l.media.type] + ': ' + l.media.name),
-  menu: l => (l.media.type === 'image' ? [] : [{ svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) }]),
+  menu: l => [mediaReplaceRow(l), ...(l.media.type === 'image' ? [] : [{ svg: cmSvg(l.paused ? 'play' : 'pause'), label: l.paused ? 'Play' : 'Pause', run: () => setLayer(l.id, { paused: !l.paused }, false) }])].filter(Boolean),
   rasterName: l => (l.media.type === 'image' ? 'Picture' : l.media.type === 'video' ? 'Video (this frame)' : 'Animation (this frame)'),
   thumb(l, g) { const src = mediaFrame(l); if (src) g.drawImage(src, l.x, l.y, l.w, l.h); return src ? 'ok' : 'missing'; },
   fxKey: l => { const f = mediaFrame(l, false); return [f ? tokenOf(f) : 'none']; },
@@ -272,6 +272,37 @@ $('#mediaIn').addEventListener('change', e => {
   e.target.value = '';
   if (files.length) addMediaFiles(files, null);
 });
+
+/* ----- another picture in a layer's place (Photoshop's Replace contents, Illustrator's Relink) ----- */
+// Its place, size, turn, Layer Style, mask, clipping and order stay. A picture of another shape is fitted into the old
+// one's box about its middle; one clipped to a shape covers it, so the shape stays full.
+async function mediaReplace(l, orig) {
+  const was = l.media, kind = mediaKindOf(orig), no = why => toast(`Can’t open ${orig.name}${why ? ': ' + why : ''}`, 5000);
+  if (!kind) return no('it is not a picture or a video');
+  try {
+    const f = await TGIos.prepare(orig), e = await decodeMedia(f, kind, f.name), id = layerId('m');
+    if (!font.design.layers.includes(l) || l.media !== was) { mediaDrop(e); return; }      // (undone or changed meanwhile)
+    Object.assign(e, { status: 'ready', blob: f });
+    MEDIA.set(id, e);
+    mediaPut(id, { blob: f, name: f.name, kind }).then(() => { e.stored = true; }, () => toast('This file is shown but not kept for next time: browser storage is full or turned off'));
+    checkpoint();
+    const a = e.pw / e.ph / (was.pw / was.ph), cx = l.x + l.w / 2, cy = l.y + l.h / 2, wide = (a > 1) !== !!l.clip;      // (a: how much wider in shape; a stretched picture stays stretched)
+    if (Math.abs(a - 1) > 0.005) { if (wide) l.h /= a; else l.w *= a; l.x = cx - l.w / 2; l.y = cy - l.h / 2; }
+    if (l.name === was.name.replace(/\.[^.]+$/, '')) l.name = orig.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture';
+    l.media = { id, type: e.type, name: f.name.slice(0, 40), pw: e.pw, ph: e.ph };
+    for (const k of ['mask', 'seeThru', 'psd']) delete l[k];      // (made from the picture that was there)
+    maskVer++;
+    if (e.type === 'video') e.video.play().catch(() => {});
+    selectLayer(l.id); renderLayers(); draw(); scheduleSave();
+    toast('Picture replaced: its size, place and effects are kept');
+  } catch (err) { const m = String(err && err.message || ''); no(m && m !== 'unreadable' ? m : 'the file is damaged or in a format this browser can’t read'); }
+}
+function mediaReplacePick(l) {
+  const inp = Object.assign(document.createElement('input'), { type: 'file', accept: $('#mediaIn').accept.replace(/,\.(pdf|psd|psb)|,application\/pdf/g, '') });
+  inp.onchange = () => { if (inp.files[0]) mediaReplace(l, inp.files[0]); };
+  inp.click();
+}
+const mediaReplaceRow = l => (l && l.kind === 'media' && !l.locked ? { label: 'Replace picture…', run: () => mediaReplacePick(l) } : null);
 
 // Drop files anywhere on the window: pictures, GIFs and videos go on the canvas where they land; a .typegen.json opens,
 // a font file is imported (as File > Import a font).

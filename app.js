@@ -751,11 +751,20 @@ function saveWork() {
   if (otherWork) { const w = otherWork; otherWork = null; if (typeof essKeepOther === 'function') essKeepOther(w); }      // (what the other window kept is about to go)
   try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
   catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
-    if (!saveFailed && typeof toast === 'function') toast('This project is too big to keep between sessions here: use File › Save project to keep it', 9000);
+    if (!saveFailed && typeof toast === 'function') toast(saveWhy(e), 9000);
     saveFailed = true;
   }
 }
 let saveFailed = false;
+// why the project could not be kept: storage turned off, the project itself (a browser gives a page some 5 million
+// characters), or what else is in there
+function saveWhy(e) {
+  const say = 'Use File › Save project to keep your work: ';
+  if (!e || !/quota/i.test(e.name + e.message)) return say + 'this browser does not let Typegen store it between sessions';
+  let other = 0;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== LS_KEY) other += k.length + (localStorage.getItem(k) || '').length; } } catch (err) { /* unread: said as the project's */ }
+  return say + (other > 1.5e6 ? 'the browser’s storage for this page is full of other data, so it is not kept between sessions' : 'the project is too big to be kept between sessions here');
+}
 // Closed or reloaded within those 400 ms, the last change was lost.
 addEventListener('pagehide', () => { if (savePending && !drag) saveWork(); });
 // Two windows of the app keep their work in one place: the last one changed is what the next start opens. Said once, and what

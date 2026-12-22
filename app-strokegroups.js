@@ -416,6 +416,6 @@ function sgKey(e, mod, k, take) {
     if (!al) return run(() => sgArrange(sh ? (up ? 'front' : 'back') : up ? 'forward' : 'backward'));
   }
   const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (a && pop.hidden && !mod && !al && !(e.target && e.target.closest && e.target.closest('#p-layers'))) return run(() => sgNudge(a[0] * (sh ? 10 : 1), a[1] * (sh ? 10 : 1)));
+  if (a && pop.hidden && !mod && !al && !(e.target && e.target.closest && e.target.closest('#p-layers'))) return run(() => sgNudge(a[0] * nudgeStep(sh), a[1] * nudgeStep(sh)));
   return false;
 }

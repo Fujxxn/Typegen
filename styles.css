@@ -314,7 +314,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 #pvCanvas { display: block; }
 
 /* ---------- brush node editor ---------- */
-#p-brush { width: min(960px, calc(100vw - 32px)); height: 540px; min-width: 440px; min-height: 300px; max-height: none; resize: both; }
+#p-brush { width: min(960px, max(440px, calc(100vw - 78px - var(--dock-r, 0px)))); /* (from its first place, 70 px in, up to the windows on the right) */ height: 540px; min-width: 440px; min-height: 300px; max-height: none; resize: both; }
 #brushSel, #brushName {
   background: var(--canvas); border: 1px solid transparent; border-radius: var(--radius);
   height: 24px; padding: 0 6px; font-weight: 400; user-select: text; width: 150px;

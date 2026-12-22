@@ -1,4 +1,4 @@
-/* Typegen app: PDF export for print (design mode, an artboard at a time).
+/* Typegen app: PDF export for print (design mode, an artboard at a time, or the whole canvas).
    The board is exported as SVG first (app-svg.js svgDesignBody, `flat`: what needs a filter or a gradient goes in as a
    picture) and that SVG is written as PDF by pdfwrite.js (TGPdf): drawings, vector shapes and live shapes stay vector;
    text is outlines where its font file is known and the outlines match the screen (vtPrepare, below), else a picture;
@@ -38,25 +38,29 @@ async function pdfDeflate(bytes) {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
+// bd: the artboard, or null: the whole canvas, cropped as its PNG and SVG are (1 px = 1 pt).
 // o: { trim: cut at the board's edge (no bleed), marks: trim marks outside the bleed }
 async function exportBoardPDF(bd, o = {}) {
   if (typeof CompressionStream !== 'function') return toast('This browser cannot write PDF files');
   if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
   const pr = boardPrint(bd), dpi = pr ? pr.dpi : 72, ptPerUnit = Z100 / dpi * 72;
-  const e = o.trim ? 0 : boardBleed(bd), r = boardCut(bd, o.trim), area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], defs = [];
+  const pic = bd ? null : designBox() && designPNG(1);
+  if (!bd && !pic) return toast('Draw something before exporting');
+  const e = !bd || o.trim ? 0 : boardBleed(bd), r = bd ? boardCut(bd, o.trim) : [pic.x0, pic.y0, pic.width / pic.ppu, pic.height / pic.ppu], area = [r[0], r[1], r[0] + r[2], r[1] + r[3]], defs = [];
   toast('Writing PDF…');
   adoptLayers();
-  const on = svgOnBoard(bd), vt = await vtPrepare(font.design.layers.filter(on));      // (text as outlines where it can be)
+  const on = bd ? svgOnBoard(bd) : null, vt = await vtPrepare(font.design.layers.filter(on || (() => true)));      // (text as outlines where it can be)
   const { body, lost } = svgDesignBody(area, on, defs, { board: bd, flat: true, ppu: Z100 * PDF_DPI / dpi, vec: vt.vec });
-  const svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, '#ffffff');
+  if (!bd) body.unshift(...boardSheets().map(b => `<rect x="${svgN(b[0])}" y="${svgN(b[1])}" width="${svgN(b[2])}" height="${svgN(b[3])}" fill="#ffffff"/>`));
+  const bg = bd ? '#ffffff' : font.design.bg && font.design.bg !== 'transparent' ? font.design.bg : null, svg = svgDoc(r[0], r[1], r[2], r[3], body, defs, bg);
   try {
     const cm = typeof colorPdf === 'function' ? await colorPdf() : null;      // (CMYK: app-color.js; null: RGB)
     const page = TGPdf.pageFromSvg(svg, { ptPerUnit, bleed: e, marks: !!o.marks, ink: cm && cm.ink });
     page.images = await Promise.all(page.images.map(h => pdfPixels(h, cm)));
-    const bytes = await TGPdf.build({ title: (font.name.trim() || 'Typegen') + ' – ' + bd.name, cmyk: cm && { icc: cm.icc, name: cm.name }, pages: [page] }, pdfDeflate);
-    const name = boardFileName(bd, o.trim) + (o.marks ? '-marks' : '') + '.pdf';
+    const bytes = await TGPdf.build({ title: (font.name.trim() || 'Typegen') + (bd ? ' – ' + bd.name : ''), cmyk: cm && { icc: cm.icc, name: cm.name }, pages: [page] }, pdfDeflate);
+    const name = (bd ? boardFileName(bd, o.trim) : fileBase()) + (o.marks ? '-marks' : '') + '.pdf';
     download(bytes, name, 'application/pdf');
-    const size = pr && pr.unit !== 'px' ? boardPhys(bd).split(' · ')[0] : `${boardPx(bd).join(' × ')} pt`;
+    const size = pr && pr.unit !== 'px' ? boardPhys(bd).split(' · ')[0] : `${(bd ? boardPx(bd) : [pic.width, pic.height]).join(' × ')} pt`;
     const txt = vt.vec.size || vt.why.length ? `; text: ${vt.vec.size} as outlines${vt.why.length ? `, ${vt.why.length} as pictures (${vt.why[0]}${vt.why.length > 1 ? ', …' : ''})` : ''}` : '';
     pdfLast = vt;
     toast(`Exported ${size}${e ? ' with bleed' : ''}${o.marks ? ' and trim marks' : ''}, ${cm ? 'CMYK ' + cm.name : 'RGB'}, to ${name}${txt}` + svgLostNote(lost), 6000);
@@ -74,10 +78,12 @@ const vtFonts = new Map();              // a face's css name → Promise<{ font:
 const vtExtra = new Map();              // css family → opentype font, given directly (the color / vectext UI scenes)
 const vtEligible = l => l.kind === 'text' && l.visible && !maskOn(l) && filterOf(l, 1) === 'none' && !fxWants(l) && !(l.behind && l.behind.on) && !growOn(l)
   && !matOn(l) && !l.bg && !layerShadow(l).on && !(isBox(l) && (warpOf(l) || meshOf(l))) && l.caps !== 'small' && !(l.ot && l.ot.length);
-function vtRecord(l) {
+// K: how many of the recording's units go into one of the canvas's (outlines kept to more decimals: app-vector.js textToPath)
+function vtRecord(l, K = 1) {
   const cvs = document.createElement('canvas'); cvs.width = cvs.height = 8;
   const g = cvs.getContext('2d'), ops = [];
   let bad = '';
+  g.setTransform(K, 0, 0, K, 0, 0);
   const M = () => { const t = g.getTransform(); return [t.a, t.b, t.c, t.d, t.e, t.f]; };
   // how far below the run's y its alphabetic baseline lies, in this font and baseline (measured as the browser lays it)
   const alpha = t => (g.textBaseline === 'alphabetic' ? 0 : -g.measureText(t).alphabeticBaseline);
@@ -124,13 +130,14 @@ function vtCandidates(fontStr) {
 }
 // the recorded runs as SVG paths in units, with these fonts (font string → opentype font)
 function vtSvg(l, ops, fonts) {
-  const parts = [];
+  const parts = [], runs = [];          // (runs: the same, a path per letter, for textToPath)
   let missing = 0;
   for (const o of ops) {
     const op = o.alpha < 1 ? ` fill-opacity="${svgN(o.alpha)}"` : '';
     if (o.kind === 'rect') {
-      const [a, b, c, d, e, f] = o.m, P = (x, y) => `${svgN(a * x + c * y + e)} ${svgN(b * x + d * y + f)}`;
-      parts.push(`<path d="M${P(o.x, o.y)}L${P(o.x + o.w, o.y)}L${P(o.x + o.w, o.y + o.h)}L${P(o.x, o.y + o.h)}Z" fill="${svgEsc(o.color)}"${op}/>`);
+      const [a, b, c, d, e, f] = o.m, P = (x, y) => `${svgN(a * x + c * y + e)} ${svgN(b * x + d * y + f)}`, box = `M${P(o.x, o.y)}L${P(o.x + o.w, o.y)}L${P(o.x + o.w, o.y + o.h)}L${P(o.x, o.y + o.h)}Z`;
+      parts.push(`<path d="${box}" fill="${svgEsc(o.color)}"${op}/>`);
+      runs.push({ ds: [box], color: o.color, alpha: o.alpha, w: 0 });
       continue;
     }
     const face = fonts.get(o.font);
@@ -138,6 +145,7 @@ function vtSvg(l, ops, fonts) {
     const r = TGVecText.runPath(face.font, { t: o.t, x: o.x, y: o.y, m: o.m, px: TGVecText.parseFont(o.font).px, ls: o.ls, ws: o.ws, kern: o.kern, alpha: o.base, vary: face.vary, pos: o.pos });
     missing += r.missing;
     if (!r.d) continue;
+    runs.push({ ds: r.ds, color: o.color, alpha: o.alpha, w: o.kind === 'fill' ? 0 : o.lw * Math.sqrt(Math.abs(o.m[0] * o.m[3] - o.m[1] * o.m[2])), join: o.join });
     if (o.kind === 'fill') parts.push(`<path d="${r.d}" fill="${svgEsc(o.color)}"${op}/>`);
     else {
       const sw = o.lw * Math.sqrt(Math.abs(o.m[0] * o.m[3] - o.m[1] * o.m[2]));
@@ -145,17 +153,11 @@ function vtSvg(l, ops, fonts) {
     }
   }
   if (missing) return { svg: null, why: `${missing} letter${missing > 1 ? 's' : ''} not in the font` };
-  return { svg: `<g data-name="${svgEsc(l.name || 'Text')}"${svgBlend(l)}>\n${parts.join('\n')}\n</g>`, why: '' };
+  return { svg: `<g data-name="${svgEsc(l.name || 'Text')}"${svgBlend(l)}>\n${parts.join('\n')}\n</g>`, runs, why: '' };
 }
 // the outlines against the canvas's own drawing: the share of pixels where one has ink and the other not
 function vtCheck(l, svg) {
-  const b = ownBounds(l);
-  if (!b) return 1;
-  const pad = (l.size || 1) * 0.6, x0 = b[0] - pad, y0 = b[1] - pad, w = b[2] - b[0] + 2 * pad, h = b[3] - b[1] + 2 * pad;
-  const k = Math.min(Z100 * 8, 1400 / Math.max(w, h)), W = Math.max(1, Math.ceil(w * k)), H = Math.max(1, Math.ceil(h * k));
-  const pic = paint => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); paint(g); return g.getImageData(0, 0, W, H).data; };
-  const A = pic(g => paintLayer(g, l, true));
-  const B = pic(g => {
+  return vtDiff(l, ownBounds(l), g => paintLayer(g, l, true), g => {
     for (const m of svg.matchAll(/<path d="([^"]*)"([^>]*)\/>/g)) {
       const at = k2 => (new RegExp(k2 + '="([^"]*)"').exec(m[2]) || [])[1], p = new Path2D(m[1]);
       g.globalAlpha = +(at('fill-opacity') || at('stroke-opacity') || 1);
@@ -163,6 +165,14 @@ function vtCheck(l, svg) {
       else { g.fillStyle = '#000'; g.fill(p, 'nonzero'); }
     }
   });
+}
+// the same share for any two paintings of the text l within the box b (units)
+function vtDiff(l, b, paintA, paintB) {
+  if (!b) return 1;
+  const pad = (l.size || 1) * 0.6, x0 = b[0] - pad, y0 = b[1] - pad, w = b[2] - b[0] + 2 * pad, h = b[3] - b[1] + 2 * pad;
+  const k = Math.min(Z100 * 8, 1400 / Math.max(w, h)), W = Math.max(1, Math.ceil(w * k)), H = Math.max(1, Math.ceil(h * k));
+  const pic = paint => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); paint(g); return g.getImageData(0, 0, W, H).data; };
+  const A = pic(paintA), B = pic(paintB);
   let top = 0;
   for (let i = 3; i < A.length; i += 4) if (A[i] > top) top = A[i];
   const cut = Math.max(1, top / 2), a = new Uint8Array(W * H), bb = new Uint8Array(W * H);
@@ -174,29 +184,38 @@ function vtCheck(l, svg) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (a[i] || bb[i]) { any++; if ((a[i] && !near(bb, x, y)) || (bb[i] && !near(a, x, y))) diff++; } }
   return any ? diff / any : 0;
 }
+// each installed face these layers use, loaded first: until it is, the screen draws a stand-in and nothing would match
+async function vtFacesReady(layers) {
+  const faces = layers.filter(l => l.kind === 'text').flatMap(l => [l, ...(l.spans || []).map(s => ({ ...l, ...s }))]).filter(q => typeof isSysFont === 'function' && isSysFont(q.family)).map(q => sysFaceOf(q.family, q.style, q.weight, q.italic)).filter(Boolean);
+  await Promise.all(faces.map(e => loadSysFace(e)));
+}
+// one text layer's outlines, trying the fonts it may be drawn with until one matches the screen. make(ops, fonts) gives
+// { got, off } (off: how far from the screen, 0-1) or { why }. → { got } or { why }
+async function vtTry(l, make, K) {
+  const { ops, bad } = vtRecord(l, K);
+  if (bad) return { why: bad };
+  const strs = [...new Set(ops.filter(o => o.kind !== 'rect').map(o => o.font))], cands = new Map(strs.map(s => [s, vtCandidates(s)]));
+  let last = 'no font file', best = 1;
+  for (let tryN = 0; tryN < 6; tryN++) {
+    const fonts = new Map();
+    for (const s of strs) { const list = cands.get(s); fonts.set(s, list.length ? await list[Math.min(tryN, list.length - 1)] : null); }
+    const r = make(ops, fonts);
+    if (r.why) last = r.why;
+    else if (r.off <= VT_TOLERANCE) return { got: r.got };
+    else { best = Math.min(best, r.off); last = `differs from the screen by ${Math.max(1, Math.round(best * 100))} %`; }
+    if (strs.every(s => cands.get(s).length <= tryN + 1)) break;
+  }
+  return { why: last };
+}
 // every text layer of these as outlines where they can be and match: Map(id → SVG), and why the others stay pictures
 async function vtPrepare(layers) {
   const out = new Map(), why = [];
-  // (each installed face these use, loaded first: until it is, the screen draws a stand-in and nothing would match)
-  const faces = layers.filter(l => l.kind === 'text' && typeof isSysFont === 'function' && isSysFont(l.family)).map(l => sysFaceOf(l.family, l.style, l.weight, l.italic)).filter(Boolean);
-  await Promise.all(faces.map(e => loadSysFace(e)));
+  await vtFacesReady(layers);
   for (const l of layers) {
     if (l.kind !== 'text' || !l.visible) continue;
     if (!vtEligible(l)) { why.push(`${l.name}: effects`); continue; }
-    const { ops, bad } = vtRecord(l);
-    if (bad) { why.push(`${l.name}: ${bad}`); continue; }
-    const strs = [...new Set(ops.filter(o => o.kind !== 'rect').map(o => o.font))], cands = new Map(strs.map(s => [s, vtCandidates(s)]));
-    let done = false, last = 'no font file', best = 1;
-    for (let tryN = 0; tryN < 6 && !done; tryN++) {
-      const fonts = new Map();
-      for (const s of strs) { const list = cands.get(s); fonts.set(s, list.length ? await list[Math.min(tryN, list.length - 1)] : null); }
-      const r = vtSvg(l, ops, fonts);
-      if (!r.svg) { last = r.why; if (strs.every(s => cands.get(s).length <= tryN + 1)) break; continue; }
-      const off = vtCheck(l, r.svg);
-      if (off <= VT_TOLERANCE) { out.set(l.id, r.svg); done = true; }
-      else { best = Math.min(best, off); last = `differs from the screen by ${Math.max(1, Math.round(best * 100))} %`; if (strs.every(s => cands.get(s).length <= tryN + 1)) break; }
-    }
-    if (!done) why.push(`${l.name}: ${last}`);
+    const r = await vtTry(l, (ops, fonts) => { const v = vtSvg(l, ops, fonts); return v.svg ? { got: v.svg, off: vtCheck(l, v.svg) } : { why: v.why }; });
+    if (r.why) why.push(`${l.name}: ${r.why}`); else out.set(l.id, r.got);
   }
   return { vec: out, why };
 }

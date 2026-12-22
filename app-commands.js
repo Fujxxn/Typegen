@@ -42,6 +42,7 @@ const CMD_WORDS = [
   [/^File: Restore snapshot/, 'backup, recover, version history, lost work, autosave, go back'],
   [/^(File|Export): .*(PNG)/, 'save as png, transparent png, download, save image, save for web, export as'],
   [/^(File|Export): .*PNG at [24]/, 'high resolution, high res, bigger, larger, retina, scale up'],
+  [/^Export: Selected layer/, 'export selection, export only this, save one layer, export selected'],
   [/^(File|Export): .*SVG/, 'vector, illustrator, figma, download'],
   [/^(File|Export): .*PDF/, 'print, vector, press, printer, print shop'],
   [/^(File|Export): .*(JPEG|WebP)/, 'jpg, save as jpg, save image, download, photo'],
@@ -54,20 +55,21 @@ const CMD_WORDS = [
   [/^Edit: Colour Settings/, 'cmyk, icc profile, colour management, print colours'],
   [/^Edit: Preferences/, 'settings, options, theme, skin, interface, config'],
   [/^Edit: Cut/, 'clipboard'], [/^Edit: Paste/, 'clipboard, insert'],
-  [/^(Edit|Transform): Free transform/, 'resize, scale, rotate, turn, stretch, size, bigger, smaller, enlarge'],
+  [/^(Edit|Transform): Free transform/, 'resize, scale, rotate, turn, stretch, size, bigger, smaller, enlarge, stretch text, bigger text, bigger picture'],
   [/^Transform: .*[Rr]otate/, 'turn, spin, angle'],
   [/^Transform: .*[Ww]arp/, 'liquify, bend, curve, envelope, mesh'], [/^Transform: .*([Dd]istort|[Pp]erspective)/, 'liquify, corners, tilt'],
-  [/^Edit: Flip/, 'mirror, reflect, reverse, invert'],
+  [/^Edit: Flip/, 'mirror, reflect, reverse, invert, mirror text, backwards text, mirror image, flip picture'],
   [/^Layer: New layer/, 'add layer, create layer'],
   [/^Layer: New fill layer/, 'background, solid colour, coloured background, backdrop'],
   [/^Layer: Duplicate/, 'copy layer, clone, repeat'], [/^Layer: Delete/, 'remove, trash, erase layer'],
   [/^Layer: Group/, 'folder, combine, join together, link'], [/^Layer: Lock$/, 'protect, freeze'], [/^Layer: Hide$/, 'visibility, invisible, eye'],
   [/^Layer: Lock transparent/, 'alpha lock, preserve transparency'],
-  [/^Layer: Create clipping/, 'clip, put image inside text, mask, fill text with photo, use as mask'], [/^Layer: Add layer mask/, 'hide part, vector mask'],
+  [/^Layer: Create clipping/, 'clip, put image inside text, put photo in a shape, crop photo to a circle, rounded photo, round corners of a picture, mask, fill text with photo, use as mask'], [/^Layer: Add layer mask/, 'hide part, vector mask'],
   [/^Layer: Arrange/, 'z order, stacking, move to front, on top, behind, layer order'],
   [/^Layer: (Align|Distribute)/, 'centre, middle, line up, even spacing, space evenly, justify'],
   [/^Layer: Merge/, 'flatten, combine, join'], [/^Layer: Stamp/, 'flatten copy'], [/^Layer: Rasterize/, 'convert to picture, flatten, pixels, bitmap'],
-  [/^Layer: Convert to path/, 'outline, vector, create outlines'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
+  [/^Layer: Copy Layer Style/, 'copy effects, copy style, copy appearance, same style, format painter'], [/^Layer: Paste Layer Style/, 'paste effects, paste style, paste appearance, same style, format painter'],
+  [/^Layer: Convert to path/, 'outline, vector, create outlines, outline text, text to outlines, text to shape, convert to shape, expand, expand appearance, vectorize text, curves, convert to curves'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
   [/^Select: All$/, 'select everything'], [/^Select: Inverse/, 'invert selection'], [/^Select: Subject/, 'cut out, person, remove background, ai'],
   [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Color range/, 'by colour, similar colour'],
   [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
@@ -77,14 +79,14 @@ const CMD_WORDS = [
   [/^View: Proof/, 'cmyk preview, soft proof'],
   [/^Window: Layout: |^Window: Reset layout/, 'workspace, restore panels, missing panel, lost panel'], [/^Window: Properties/, 'inspector, settings, options'],
   [/^Window: Colours/, 'color picker, swatches, palette, eyedropper, fill, recolour'], [/^Window: Glyphs/, 'characters, letters, alphabet'],
-  [/^Window: Text/, 'character, paragraph, type settings, font, letter spacing, kerning, tracking, leading, bold'], [/^Window: Brush nodes/, 'brush settings, brush editor, make a brush'],
+  [/^Window: Text/, 'character, paragraph, type settings, font, letter spacing, kerning, tracking, leading, line spacing, space between lines, bold, text size, text bigger, text smaller, bigger letters, size of letters'], [/^Window: Brush nodes/, 'brush settings, brush editor, make a brush, save my brush, duplicate brush, export brush, rename brush'],
   [/^Window: Typeface style/, 'font settings, slant, spacing'], [/^Window: Modifier console/, 'effects'],
   [/^Window: 3D Render/, 'chrome, realistic, light, metal'], [/^Window: Material/, 'chrome, gold, texture, gel'],
   [/^Help: Shortcuts/, 'keyboard, hotkeys, keys, help, how to, tutorial, guide, manual'],
   [/^Tool: Move/, 'select, selection tool, arrow, pointer, drag'], [/^Tool: Hand/, 'pan, scroll'], [/^Tool: Text/, 'type tool, add text, write, words, label, heading, font'],
-  [/^Tool: Artboard/, 'canvas size, page size, document size, image size, frame, a4, letter, instagram, story, poster, banner, new page, business card, dimensions'],
+  [/^Tool: Artboard/, 'canvas size, page size, document size, image size, frame, a4, letter, instagram, story, poster, banner, new page, second page, duplicate page, copy artboard, business card, dimensions, landscape, portrait, millimetres, inches, units, bleed'],
   [/^Tool: Shape layer/, 'star, polygon, triangle, arrow, speech bubble, badge, heart, custom shape, circle, square'],
-  [/^Tool: Rectangle$/, 'square, box, draw a rectangle, button'], [/^Tool: Ellipse$/, 'circle, oval, round, ring'], [/^Tool: Line shape/, 'straight line, arrow, rule, divider'],
+  [/^Tool: Rectangle$/, 'square, box, draw a rectangle, button, rounded corners, frame for a photo'], [/^Tool: Ellipse$/, 'circle, oval, round, ring'], [/^Tool: Line shape/, 'straight line, arrow, rule, divider, dashed line, dotted line'],
   [/^Tool: Shape builder/, 'pathfinder, unite, subtract, intersect, exclude, boolean, union, merge shapes, combine shapes, cut out'],
   [/^Tool: Gradient$/, 'fade, blend colours, ramp'], [/^Tool: Crop/, 'trim, cut picture, resize picture'], [/^Tool: Paint bucket/, 'fill, flood, colour in'],
   [/^Tool: Pen$/, 'bezier, vector, curve, path'], [/^Tool: Edit points/, 'direct selection, anchor points, nodes, node tool, reshape'], [/^Tool: Brush$/, 'draw, paint, pencil, marker, freehand, change brush'],
@@ -95,7 +97,7 @@ const CMD_WORDS = [
   [/^Mode: Font/, 'make a font, create a typeface, glyph editor, otf'], [/^Mode: Lettering/, 'logo, wordmark, draw a word'], [/^Mode: 3D/, 'blender, model, scene'], [/^Mode: Design/, 'canvas, photoshop, layers'],
   [/^Picture: Remove background/, 'cut out, background remover, transparent background, isolate, knock out, delete background'], [/^Picture: Erase/, 'remove object, magic eraser, inpaint, generative fill, clean up, remove text'],
   [/^Picture: Select object/, 'cut out, isolate, segment'], [/^Picture: Remove backdrop/, 'remove background, glass, transparent, cut out'], [/^Picture: (Content-aware fill|Spot)/, 'remove object, inpaint, fix'], [/^Picture: Depth/, '3d photo, relight, blur background, text behind subject'],
-  [/^Adjustment layer: Brightness/, 'lighten, darken, exposure, brighter'], [/^Adjustment layer: Black/, 'grayscale, greyscale, monochrome, desaturate, remove colour'],
+  [/^Adjustment layer: Brightness/, 'lighten, darken, exposure, brighter, lighter photo, darker photo, brighten picture'], [/^Adjustment layer: Black/, 'grayscale, greyscale, monochrome, desaturate, remove colour'],
   [/^Adjustment layer: Hue/, 'recolour, change colour, desaturate, tint'], [/^Adjustment layer: Invert/, 'negative'], [/^Adjustment layer: Gradient Map/, 'duotone'], [/^Adjustment layer: Vibrance/, 'more colour'], [/^Adjustment layer: Color Balance/, 'white balance, warmth, temperature'],
   [/^Layer Style: Layer Style/, 'effects, fx, blending options'], [/^Layer Style: Stroke/, 'outline, border, edge'], [/^Layer Style: Drop Shadow/, 'shadow, elevation'], [/^Layer Style: Bevel/, 'emboss, 3d, raised'], [/^Layer Style: Outer Glow/, 'neon, light'], [/^Layer Style: Colour Overlay/, 'recolour, tint, change colour'],
   [/^Effect: Volume/, 'extrude, 3d text, make 3d, depth, thickness'], [/^Effect: 3D Model/, 'inflate, make 3d, mesh'], [/^Effect: Colour & blur/, 'gaussian blur, soften, saturation, grayscale, hue'], [/^Effect: Array/, 'repeat, pattern, tile, copies, step and repeat'],
@@ -121,9 +123,11 @@ function cmdMore(add) {
   const pics = pic ? PIC_ROWS.map(p => p.row(l, innerWidth / 2 - 120, 160)).filter(Boolean) : null, was = ['Remove background', 'Select object…', 'Erase…', 'Crop…'];
   if (pics) for (const it of pics) add('Picture', it.label, () => it.run(innerWidth / 2 - 120, 160), it.kbd);
   else for (const t of was) add('Picture', t, null, '', false, 'Select a picture first (File › Place image)');
+  add('Picture', 'Replace picture…', l.kind === 'media' && !l.locked ? () => mediaReplacePick(l) : null, '', false, 'Select a picture first (File › Place image)', 'swap image, change photo, relink, replace contents, new picture same size');
   if (pic) add('Picture', 'Depth Map & picture…', () => openFx({ kind: 'layer', layer: l }, 'depth'));
   if (pic && seeThruPic(l)) add('Picture', seeThruLabel(l), () => seeThru(l, innerWidth / 2 - 120, 160));
   for (const [v, name] of TEXT_SHAPES.slice(1)) add('Text', name === 'Warp' ? 'Shape: Warp' : 'Shape: ' + name, txt && !l.locked ? () => { checkpoint(); textSetShape(l, v); draw(); renderLayers(); scheduleSave(); } : null, '', txt && textDyn(l) === v, 'Select a text first', 'dynamic text' + (['circle', 'arch', 'bow', 'wave', 'spiral'].includes(v) ? ', curve text, bend text, text on a path, type on a path' : v === 'warp' ? ', warp text, bend text, distort text' : '') + (v === 'arch' || v === 'bow' ? ', arc text' : ''));
+  if (!pathRow(selLayers())) add('Layer', 'Convert to path (outlines)', null, '', false, l.locked ? `“${l.name}” is locked` : 'Select a text or a shape first', 'create outlines, outline text, convert to shape, expand, convert to curves');
   const setT = (label, props, words) => add('Text', label, txt && !l.locked ? () => setText(props) : null, '', false, 'Select a text first', words);
   add('Text', 'Font…', txt && !l.locked ? () => { setTool('text'); selectLayer(l.id); setTool('text'); setTimeout(() => $('#textBar .font-pick')?.click(), 0); } : null, '', false, 'Select a text first', 'change font, typeface, font family, choose a font');
   setT('Bold', { weight: 700 }, 'heavy, strong, font weight'); setT('Regular weight', { weight: 400 }, 'not bold, normal'); setT('Italic', { italic: !(txt && l.italic) }, 'slanted, oblique');
@@ -159,7 +163,7 @@ function cmdGather() {
   const MENUS = [['file', 'File'], ['edit', 'Edit'], ['layer', 'Layer'], ['select', 'Select'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
   for (const [id, name] of MENUS) rows(name, menuItems(id), '');
   rows('Export', modeHook('exportItems'), '');
-  if (designing() && !boardToExport()) add('Export', 'PDF for print', null, '', false, 'Needs an artboard: draw one with Shift V', 'export pdf, save as pdf, press, print shop, vector');
+  if (designing() && !boardToExport()) add('Export', 'PDF with bleed and trim marks', null, '', false, 'Needs an artboard: draw one with Shift V', 'pdf for print, press, print shop');
   for (const t of modeHook('paletteTools')) if (TOOL_INFO[t]) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
   if (!in3d()) cmdMore(add);

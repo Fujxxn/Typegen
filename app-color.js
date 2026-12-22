@@ -186,7 +186,7 @@ function colorRender() {
   const sw = (on, label, flip) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lock-switch'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.onclick = flip; return b; };
   const head = document.createElement('header'); head.className = 'pf-head';
   head.innerHTML = '<div><h4>Colour</h4><p></p></div>';
-  head.querySelector('p').textContent = colorProf ? `Working CMYK: ${colorProf.name}` : 'No CMYK profile yet: choose one below, or load an .icc file.';
+  head.querySelector('p').textContent = colorProf ? `Working CMYK: ${colorProf.name}` : 'Looking for the CMYK profile…';
   const prof = document.createElement('div'); prof.className = 'pf-color-prof';
   const pick = sel([[COLOR.file, colorProf ? colorProf.name : COLOR.file]], COLOR.file, async v => {
     if (v === '#load') { pick.value = COLOR.file; return colorLoadFile(); }
@@ -196,6 +196,13 @@ function colorRender() {
     colorRender();
   }, 'Working CMYK profile');
   pick.append(Object.assign(document.createElement('option'), { value: '#load', textContent: 'Load a profile file…' }));
+  // (a profile is read when first needed: here, so the page says which there is, or that there is none)
+  if (!colorProf) colorLoad().then(p => {
+    if (p) return colorRender();
+    if (!pick.isConnected) return;
+    head.querySelector('p').textContent = `No CMYK profile yet (${COLOR.file} is not on this computer): PDFs come out RGB. Choose one below, or load an .icc file.`;
+    pick.options[0].textContent = 'None: choose or load one';
+  });
   colorList().then(list => {      // the installed ones, as Photoshop's list
     if (!list.length) return;
     for (const p of list) if (p.file !== COLOR.file) pick.insertBefore(Object.assign(document.createElement('option'), { value: p.file, textContent: p.name }), pick.lastChild);

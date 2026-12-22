@@ -597,7 +597,7 @@
       // said once: zoom, size, arrows, copied
       at(20, 20); cueSaid = null; zoomStep(1, [200, 200]); need(/%$/.test(chip(true)), 'the zoom: ' + chip(true)); view.x = 150; view.y = 60; view.z = 16; draw();
       nudgeSize(1); need(/^Size /.test(chip(true)), 'the size: ' + chip(true));
-      selectLayer(r); nudgeMedia(1, 0, false); nudgeMedia(1, 0, false); need(chip(true) === `Moved ${cuePx(2)}, 0`, 'the arrows: ' + chip(true)); copyAny(); need(CUE.last.label === 'Copied' && CUE.last.ids[0] === r, 'copied: ' + CUE.last.label);
+      selectLayer(r); nudgeMedia(1, 0, false); nudgeMedia(1, 0, false); need(chip(true) === 'Moved 2, 0', 'the arrows: ' + chip(true)); copyAny(); need(CUE.last.label === 'Copied' && CUE.last.ids[0] === r, 'copied: ' + CUE.last.label);
       // Layers: eyes, locks, a dragged row; settings
       setLayer(r, { visible: false }); need(CUE.last.label === 'Hidden “#ff0000”', 'the eye: ' + CUE.last.label); setLayer(r, { visible: true }); setLayer(r, { locked: true }); need(CUE.last.label === 'Locked “#ff0000”', 'the lock: ' + CUE.last.label); setLayer(r, { locked: false });
       msSet([r, txt.id]); groupSelected(); await wait(30); { const dt = new DataTransfer(); dt.setData('text/x-typegen-layer', ink.id); const go = (el, y) => { const b = el.getBoundingClientRect(); el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: b.left + 30, clientY: b.top + b.height * y })); }; go(lyList.querySelector('.ly-grp'), 0.8); need(chip() === 'Into Group 1', 'a row over a group: ' + chip()); go(lyList.querySelector('.ly-row[data-id="' + r + '"]'), 0.2); need(chip() === 'Above #ff0000 · in Group 1', 'a row over a row: ' + chip()); lyList.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: new DataTransfer() })); cueDropEnd(); need(chip() === '', 'the drop is over: ' + chip()); }
@@ -3487,6 +3487,81 @@
       need(res.images === 3, 'pictures in the PDF: ' + res.images + ' (want 3: the layers that stay pictures)');
       need(pdfLast && pdfLast.vec.size === 2, 'pdfLast: ' + (pdfLast && pdfLast.vec.size));
       res.ok = true;
+    } else if (scene === 'outlines') {
+      // Convert to path on text (app-vector.js layersToPath): the same look as one vector shape in its place, one undo step;
+      // a mirrored text is mirrored; several colours a group; a font that cannot be read is offered as a picture. And a PDF
+      // of the whole canvas without an artboard, menus that stay under the menu bar, why a project was not kept
+      const need = (ok, msg) => { if (!ok) throw new Error('outlines: ' + msg); };
+      T.setMode('design'); await wait(150);
+      const P = pts => { const q = new opentype.Path(); pts.forEach((c, k) => { c.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.close(); }); return q; };
+      const gl = [new opentype.Glyph({ name: '.notdef', advanceWidth: 600, path: new opentype.Path() }), new opentype.Glyph({ name: 'space', unicode: 32, advanceWidth: 300, path: new opentype.Path() }),
+        new opentype.Glyph({ name: 'A', unicode: 65, advanceWidth: 600, path: P([[[40, 0], [250, 700], [560, 0]]]) }),
+        new opentype.Glyph({ name: 'O', unicode: 79, advanceWidth: 640, path: P([[[40, 0], [40, 700], [600, 700], [600, 0]], [[180, 140], [460, 140], [460, 560], [180, 560]]]) }),      // (a hole)
+        new opentype.Glyph({ name: 'X', unicode: 88, advanceWidth: 640, path: P([[[40, 250], [40, 450], [600, 450], [600, 250]], [[220, 0], [220, 700], [420, 700], [420, 0]]]) })];      // (two strokes that overlap, as in a variable font)
+      const bytes = new opentype.Font({ familyName: 'OLA', styleName: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, glyphs: gl }).toArrayBuffer(), ff = new FontFace('OLA', bytes);
+      await ff.load(); document.fonts.add(ff); vtExtra.set('OLA', opentype.parse(bytes));
+      const pic = () => { const c = document.createElement('canvas'); c.width = 900; c.height = 500; const g = c.getContext('2d'); g.setTransform(40, 0, 0, 40, 100, 100); drawItems(g, layerTree(), { forExport: true }); return g.getImageData(0, 0, 900, 500).data; };
+      const off = (a, b) => { let d = 0, n = 0; for (let i = 0; i < a.length; i += 4) { if (a[i + 3] > 8) n++; if ([0, 1, 2, 3].some(k => Math.abs(a[i + k] - b[i + k]) > 90)) d++; } return n ? d / n : 1; };
+      const add = props => { const t = Object.assign(newTextLayer('AOX A', 2, 2), { family: 'OLA', weight: 400, color: '#2244aa', size: 3, name: 'Word', autoName: false }, props); insertLayer(t); selectLayer(t.id); draw(); return t; };
+      const drop = l => ({ fx: { element: [], layer: [{ ...TGLayerFx.make('dropShadow'), opacity: 0.6, distance: 0.3, size: 0.2 }] } });
+      res.off = {};
+      for (const [name, props] of [['plain', {}], ['turned', { rot: 15, skx: 10, opacity: 0.5 }], ['mirrored', { flipX: true, flipY: true }], ['shadow', drop()], ['warped', { warp: [0, 0, 1, 1, -1, 2, 0, 0] }], ['box', { bw: 9, text: 'AO XA OX AO', align: 'center' }]]) {
+        const t = add(props), id = t.id, a = pic(), n = T.design.layers.length;
+        if (name === 'plain') need(kindHook(t, 'menu', x => x).some(i => /^Convert to path/.test(i.label)) && menuItems('layer').some(i => /^Convert to path/.test(i.label || '')), 'the command is not in the menus');
+        const got = await layersToPath([t]), l = layerById(id);
+        need(got && got.length === 1 && l && l.kind === 'vec' && T.design.layers.length === n, name + ': no vector shape in its place: ' + $('#toast').textContent);
+        res.off[name] = +off(a, pic()).toFixed(4);
+        need(res.off[name] < 0.04, name + ': it looks different: ' + res.off[name]);
+        need(!l.rot && !l.flipX && !l.warp && l.opacity === t.opacity && !!l.fx === !!t.fx && l.color === '#2244aa', name + ': its looks');
+        if (name === 'plain') { need(l.vec.subs.length === 6 && l.vec.subs.filter(s => s.same).length === 1, 'contours: ' + l.vec.subs.length); }
+        T.undo(); need(layerById(id) && layerById(id).kind === 'text', name + ': one undo does not bring the text back');
+        deleteLayer(id);
+      }
+      // mirrored: the picture is the plain one's mirror (Flip on a text did nothing)
+      { const t = add({}), b = boxOf(t), a = pic(), side = (d, x0, x1) => { let n = 0; for (let y = 0; y < 500; y++) for (let x = x0; x < x1; x++) if (d[(y * 900 + x) * 4 + 3] > 128) n++; return n; }, cx = Math.round(100 + (b.x + b.w / 2) * 40), w = Math.round(b.w * 20);
+        t.flipX = true; const m = pic(); need(Math.abs(side(a, cx - w, cx) - side(m, cx, cx + w)) < side(a, cx - w, cx) * 0.03 && off(a, m) > 0.05, 'a flipped text is not mirrored'); deleteLayer(t.id); }
+      // two colours with a mask and an opacity: a group that takes both
+      { const t = add({ spans: [{ a: 0, b: 1, color: '#ff0000' }], opacity: 0.5, userMask: { on: true, density: 1, feather: 0, base: 'reveal', ops: [] } }), a = pic(), got = await layersToPath([t]), g = groupById(got[0].group);
+        need(got.length === 2 && got.map(l => l.color).join() === '#ff0000,#2244aa' && g && g.name === 'Word' && g.opacity === 0.5 && g.userMask, 'two colours: ' + got.map(l => l.color));
+        need(off(a, pic()) < 0.02, 'two colours look different'); T.undo(); need(T.design.layers.some(l => l.id === t.id) && !(T.design.groups || []).length, 'two colours: undo'); deleteLayer(t.id); }
+      // a font whose file is not there: asked, and a picture when wanted
+      { const t = add({ family: 'NoSuchFont' }), said = [], ask = askDialog; askDialog = async o => { said.push(o); return said.length > 1; };
+        try { need(await layersToPath([t]) === null && layerById(t.id).kind === 'text' && /can’t become outlines: the file of its font \(NoSuchFont\)/.test(said[0].text) && said[0].yes === 'Rasterize', 'the message: ' + (said[0] && said[0].text));
+          const got = await layersToPath([layerById(t.id)]); need(got && got[0].kind === 'media', 'no picture made of it'); deleteLayer(got[0].id); } finally { askDialog = ask; } }
+      // the whole canvas as a PDF, no artboard: in both menus, vector, the size of the PNG
+      { add({}); need(!(T.design.boards || []).length && modeHook('exportItems').some(i => i.label === 'PDF') && modeHook('fileExports').some(i => i.label === 'Export PDF'), 'no PDF in the export menus');
+        const got = [], dl = window.download, png = designPNG(1); window.download = (d, n) => got.push([d, n]);
+        try { await modeHook('exportItems').find(i => i.label === 'PDF').run(); } finally { window.download = dl; }
+        let txt = ''; for (const c of got[0] ? got[0][0] : []) txt += String.fromCharCode(c);
+        res.pdf = (/MediaBox *\[([^\]]*)\]/.exec(txt) || [])[1];
+        need(got.length === 1 && /\.pdf$/.test(got[0][1]) && res.pdf && Math.abs(+res.pdf.split(' ')[2] - png.width) < 1 && !/\/Im\d/.test(txt), 'the PDF: ' + res.pdf + ' for ' + png.width + ' × ' + png.height); }
+      // an arrow key is a pixel, Shift ten: a text, a drawing, several layers (they went 30 and 300)
+      { const press = (key, shiftKey) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })), t = add({}); T.setTool('move'); selectLayer(t.id); const x0 = t.x;
+        press('ArrowRight'); need(Math.abs((layerById(t.id).x - x0) * Z100 - 1) < 1e-6, 'an arrow key moved a text by ' + (layerById(t.id).x - x0) * Z100 + ' px'); press('ArrowRight', true); need(Math.abs((layerById(t.id).x - x0) * Z100 - 11) < 1e-6, 'Shift + arrow: ' + (layerById(t.id).x - x0) * Z100);
+        const u = add({}), ux = u.x, tx = layerById(t.id).x; msSet([t.id, u.id]); press('ArrowLeft', true); need(Math.abs((layerById(t.id).x - tx) * Z100 + 10) < 1e-6 && Math.abs((layerById(u.id).x - ux) * Z100 + 10) < 1e-6, 'several by the arrows'); msClear(); deleteLayer(t.id); deleteLayer(u.id); }
+      // another picture in its place, Layer Style from one layer to another, one layer alone as a PNG
+      { const pic2 = async (w, h, name) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').fillRect(0, 0, w, h); return new File([await new Promise(r => c.toBlob(r, 'image/png'))], name, { type: 'image/png' }); };
+        await addMediaFiles([await pic2(300, 200, 'one.png')], [0, 0]); const l = currentLayer(), id = l.id; Object.assign(l, { rot: 10, opacity: 0.7, w: 6, h: 4, x: 1, y: 1 }, drop()); const fx = JSON.stringify(l.fx), h0 = T.hist.length;
+        await mediaReplace(l, await pic2(400, 100, 'two.png')); need(l.media.pw === 400 && l.name === 'two' && l.id === id && l.rot === 10 && l.opacity === 0.7 && JSON.stringify(l.fx) === fx && T.hist.length === h0 + 1, 'replace: what was set on it');
+        need(Math.abs(l.w - 6) < 1e-6 && Math.abs(l.h - 1.5) < 1e-6 && Math.abs(l.x + l.w / 2 - 4) < 1e-6 && Math.abs(l.y + l.h / 2 - 3) < 1e-6, 'replace: fitted in the old box: ' + [l.x, l.y, l.w, l.h]);
+        l.clip = true; await mediaReplace(l, await pic2(100, 100, 'three.png')); need(Math.abs(l.w - 6) < 1e-6 && Math.abs(l.h - 6) < 1e-6, 'replace: a clipped picture covers its shape: ' + [l.w, l.h]); delete l.clip;
+        const t = add({}); need(styleRows([t])[0].disabled, 'Copy Layer Style on a plain layer'); styleCopy(l); stylePaste([t]); need(JSON.stringify(t.fx) === fx && JSON.stringify(l.fx) === fx && t.fx !== l.fx, 'Paste Layer Style'); T.undo(); need(!layerById(t.id).fx, 'Paste Layer Style: undo');
+        const got = [], dl = window.download; window.download = (d, n) => got.push([d, n]); selectLayer(t.id);
+        try { const row = modeHook('exportItems').find(i => i.label === 'Selected layer PNG'); need(row, 'no Selected layer PNG'); await row.run(); await wait(300); } finally { window.download = dl; }
+        need(got.length === 1 && got[0][1] === 'Word.png', 'the layer alone as PNG: ' + (got[0] && got[0][1])); const im = await createImageBitmap(got[0][0]); need(Math.abs(im.width - 6.9 * 0.9 * 60) < 120 && im.height < 160, 'its size: ' + im.width + ' × ' + im.height);
+        deleteLayer(t.id); deleteLayer(id); }
+      // two quick presses on a text being typed take the word (a real pointerdown has no click count: detail 0)
+      { const t = add({ text: 'AO XXA OX' }); T.setTool('text'); editText(t, false); await wait(50); const b = boxOf(t), r = $('#cv').getBoundingClientRect(), x = r.left + view.x + (b.x + b.w * 0.45) * view.z, y = r.top + view.y + (b.y + b.h / 2) * view.z, at = type => $('#cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, buttons: 1, pointerId: 1, isPrimary: true, bubbles: true, cancelable: true }));
+        for (let i = 0; i < 2; i++) { at('pointerdown'); at('pointerup'); } res.word = [textEd.ta.selectionStart, textEd.ta.selectionEnd].join(); need(res.word === '3,6', 'a double click in a text: ' + res.word); commitText(); T.setTool('move'); deleteLayer(t.id); }
+      // an artboard placed by a click is brought into view
+      { T.setTool('board'); boardNext = [1748, 2480]; const r = $('#cv').getBoundingClientRect(), at = type => (type === 'pointerdown' ? $('#cv') : document.body).dispatchEvent(new PointerEvent(type, { clientX: r.left + cw / 2, clientY: r.top + chh / 2, button: 0, pointerId: 1, isPrimary: true, bubbles: true, cancelable: true }));
+        at('pointerdown'); at('pointerup'); await wait(50); const b = T.design.boards[0], q = b && [view.x + b.x * view.z, view.y + b.y * view.z, view.x + (b.x + b.w) * view.z, view.y + (b.y + b.h) * view.z];
+        need(q && q[0] >= 0 && q[1] >= 0 && q[2] <= cw && q[3] <= chh, 'a new artboard runs out of the window: ' + q); T.design.boards = []; T.setTool('move'); }
+      // a menu longer than the window starts under the menu bar
+      openPop(Array.from({ length: 60 }, (_, i) => ({ label: 'Row ' + i, run() {} })), 200, 200); res.menuTop = Math.round(pop.getBoundingClientRect().top); need(res.menuTop > BAR_H && pop.getBoundingClientRect().bottom <= innerHeight, 'a long menu covers the menu bar: ' + res.menuTop); closePop();
+      // storage full of other data is not called a project too big
+      { const Q = new DOMException('full', 'QuotaExceededError'); need(/project is too big/.test(saveWhy(Q)), 'full with nothing else: ' + saveWhy(Q)); localStorage.setItem('other-data', 'x'.repeat(2e6)); try { need(/full of other data/.test(saveWhy(Q)), 'full of other data: ' + saveWhy(Q)); } finally { localStorage.removeItem('other-data'); } }
+      res.ok = true;
     } else if (scene === 'import-vector') {
       // SVG and PDF dropped (app-import.js, svgimport.js): an SVG with no file type (as Explorer gives it) and Illustrator's
       // CSS classes comes in as a group of vector layers in the file's order, a counter cut through; one with a gradient as
@@ -4554,7 +4629,7 @@
       T.setTool('move'); T.selectLayer('Sg1'); strokeSelect(l(), [1], []); key('c'); key('b');
       need(l().strokes.length === 5 && strokeSelNow().s[0] === 1 && l().strokes[1].pts[0] === l().strokes[2].pts[0], 'paste in back: ' + xs());
       key('f'); need(l().strokes.length === 6 && strokeSelNow().s[0] === 2, 'paste in front: ' + strokeSelNow().s);
-      const x0 = l().strokes[2].pts[0]; key('ArrowRight', { ctrlKey: false }); need(l().strokes[2].pts[0] === x0 + 1 && l().strokes[1].pts[0] === x0, 'the arrow keys did not move the selected stroke alone: ' + xs());
+      const x0 = l().strokes[2].pts[0]; key('ArrowRight', { ctrlKey: false }); need(Math.abs(l().strokes[2].pts[0] - x0 - 1 / Z100) < 1e-9 && l().strokes[1].pts[0] === x0, 'the arrow keys did not move the selected stroke alone: ' + xs());
       res.ok = true;
     } else if (scene === 'snap') {
       // snapping (app-guides.js, app-design.js): every target says what it is; a stroke's end snaps both ways at once; each
@@ -9974,7 +10049,7 @@
       need($$('#menuBar [data-menu], #modeSeg button, #exportBtn').every(b => b.querySelector('svg') && !b.textContent.trim()), 'menubar: a menu, mode or export button still shows a word');
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
-        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
+        file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', ...(T.font.mode === 'design' ? ['Export PDF'] : []), 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
         edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],

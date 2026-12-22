@@ -488,6 +488,8 @@ function boardDragEnd(d) {
   const b = boardById(d.id), r = d.r0;
   if (b && d.create && (b.w * Z100 < 4 || b.h * Z100 < 4)) {      // a click: a board at the size in the options bar, its corner at the click
     b.w = boardNext[0] / Z100; b.h = boardNext[1] / Z100;
+    const ins = insets(), c = boardCut(b), z = view.z;      // (most sizes run out of the window at 100 %: the view goes to the first one, so what comes next lands on it)
+    if (boardList().length === 1 && (view.x + (c[0] + c[2]) * z > cw - ins.r || view.y + (c[1] + c[3]) * z > chh - ins.b)) zoomToBox([c[0], c[1], c[0] + c[2], c[1] + c[3]]);
   } else if (b && d.dupe && b.x === r.x && b.y === r.y) {      // an Alt-click that did not move: no copy after all
     const made = new Set(d.dupe);
     font.design.layers = font.design.layers.filter(l => !made.has(l.id));

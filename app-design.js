@@ -1029,12 +1029,15 @@ function mediaDragEnd(d) {
   if (typeof adoptLayers === 'function') adoptLayers();      // (moved onto an artboard, or off one)
   draw(); layersSoon(); scheduleSave();
 }
-// arrow keys with a media layer selected: nudge it 1 unit (Shift: 10)
+// how far an arrow key goes in design mode, in units: a pixel (Shift: 10), as the X and Y fields count and as artboards and
+// selections go; a drawing with grid cells in it only goes by whole ones
+const nudgeStep = (big, ls = []) => (big ? 10 : 1) / (ls.some(l => l.cells && l.cells.size) ? 1 : Z100);
+// arrow keys with a media layer selected
 function nudgeMedia(dx, dy, big) {
   const l = selMedia();
   if (!l || l.locked) return false;
   checkpoint();
-  l.x += dx * (big ? 10 : 1); l.y += dy * (big ? 10 : 1);
+  l.x += dx * nudgeStep(big); l.y += dy * nudgeStep(big);
   if (typeof adoptLayers === 'function') adoptLayers();
   draw(); scheduleSave();
   return true;
@@ -1199,6 +1202,7 @@ function designMenu(e) {
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
     { svg: cmSvg('raster'), label: 'Rasterize', more: true, disabled: empty, run: () => { if (l && !msIds().length) { if (tool === 'move') pick(); else selectLayer(l.id); } setTimeout(() => openPop(rasterMenu(), x, y, false, 'rasterSub'), 0); } },      // (app-raster.js)
+    l && styleHas(l) && !msIds().length && styleRows([l])[0], l && styleClip && !msIds().length && styleRows([l])[1],      // (Copy / Paste Layer Style: app-fx.js)
     ...(l && !msIds().length ? bsRows(l) : []),      // (Save as brush shape: app-brushshape.js)
     bd && { svg: cmSvg('board'), label: `“${bd.name}”`, more: true, run: sub([
       { label: `Export PNG${boardBleed(bd) ? ' with bleed' : ''} (${boardOutPx(bd).join(' × ')} px)`, run: () => exportBoardPNG(bd) },
@@ -1220,6 +1224,8 @@ function designMenu(e) {
     { svg: cmSvg('export'), label: 'Export', more: true, disabled: empty, run: sub([
       { label: 'PNG at 2×', run: () => exportDesignPNG(2) },
       { label: 'SVG', run: exportDesignSVG },
+      { label: 'PDF', run: () => exportBoardPDF(null) },
+      (l || !isEmpty(ink)) && { label: `Only “${(l || ink).name}” as PNG`, run: () => exportLayersPNG([l || ink]) },
       'sep',
       { label: (l || !isEmpty(ink)) ? `Copy “${(l || ink).name}” as SVG` : 'Copy as SVG', run: () => copySVG(l || (isEmpty(ink) ? null : ink)) },
       { label: 'Copy drawing as SVG', run: () => copySVG(null) },
@@ -1316,6 +1322,17 @@ function designSeen(R) {
   for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) if (d[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return null;
   return [R[0] + (x0 - 1) / ppu, R[1] + (y0 - 1) / ppu, R[0] + (x1 + 2) / ppu, R[1] + (y1 + 2) / ppu];
+}
+// these layers alone, cropped to what they show, with their styles; no background
+async function exportLayersPNG(ls) {
+  if (await mediaAllReady() < 0) return toast('Not exported: some pictures are still loading, try again in a moment');
+  const pic = layersPicture(ls.map(l => l.id), { flat: true, uncut: true });
+  if (!pic) return toast('Nothing to export: it is hidden or empty');
+  const name = (ls.length === 1 ? ls[0].name || 'Layer' : fileBase()).replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.png';
+  const blob = await new Promise(r => pic.canvas.toBlob(r, 'image/png'));
+  if (!blob) return toast('Could not export: a picture on the canvas blocks it');
+  download(blob, name, 'image/png');
+  toast(`Exported ${pic.canvas.width} × ${pic.canvas.height} px to ${name}`);
 }
 async function exportDesignPNG(scale) {
   const unread = await mediaAllReady();      // (a picture still loading would be left out of the file)

@@ -783,3 +783,23 @@ function fxReachAll() {
   for (const l of font.design.layers) if (l.visible) for (const a of fxLists(l, ['typeface', 'element', 'layer'])) r = Math.max(r, a.length === 1 && a[0].type === 'volume' ? fxListReach(a, FX_TYPEFACE) / 2 : TGLayerFx.reach(a));
   return r * 2 + Math.max(0, ...font.design.layers.map(l => (l.visible ? fxStackReach(l) : 0)));      // (element and layer styles can both reach out, one after the other)
 }
+
+/* ----- Copy / Paste Layer Style (Photoshop's): a layer's effects on others ----- */
+// all that Properties › Effects lists: Layer Style, the modifiers, fill opacity and Typegen's own effects
+const STYLE_KEYS = ['fx', 'fill', 'fillPs', 'adj', 'material', 'growth'];
+let styleClip = null;
+const styleHas = l => fxOn(l) || STYLE_KEYS.some(k => k !== 'fx' && l[k] !== undefined);
+function styleCopy(l) {
+  styleClip = JSON.stringify(Object.fromEntries(STYLE_KEYS.filter(k => l[k] !== undefined).map(k => [k, l[k]])));
+  toast(`Copied the effects of “${l.name}”: select another layer, then Paste Layer Style`);
+}
+function stylePaste(ls) {
+  const to = ls.filter(l => !l.locked && !l.adjust);
+  if (!styleClip || !to.length) return toast(styleClip ? 'Unlock the layer first' : 'Copy a layer’s style first');
+  checkpoint();
+  for (const l of to) { for (const k of STYLE_KEYS) delete l[k]; Object.assign(l, JSON.parse(styleClip)); }
+  renderLayers(); draw(); scheduleSave();
+  toast(to.length === 1 ? `“${to[0].name}” has the same effects now` : `${to.length} layers have the same effects now`);
+}
+const styleRows = ls => [ls.length === 1 && { label: 'Copy Layer Style', disabled: !styleHas(ls[0]), why: 'This layer has no effects', run: () => styleCopy(ls[0]) },
+  { label: 'Paste Layer Style', disabled: !styleClip, why: 'Copy a layer’s style first', run: () => stylePaste(ls) }].filter(Boolean);

@@ -225,11 +225,11 @@ function vecPaintsMoved(n, l, box) {
   if (l.paint) n.paint = paintMoved(l.paint, l, box);
   if (l.stroke && l.stroke.paint) n.stroke = { ...l.stroke, paint: paintMoved(l.stroke.paint, l, box) };
 }
-function vecToPath(l) {
+function vecToPath(l, step = true) {
   if (!l || l.locked || !['vec', 'shape'].includes(l.kind)) return null;
   const u = TGVec.fromUnits(vecUnits(l));
   if (!u) return null;
-  checkpoint();
+  if (step) checkpoint();
   const n = l.kind === 'vec' ? l : { ...l, kind: 'vec', color: vecColor(l) };
   if (n !== l) { delete n.shape; font.design.layers[font.design.layers.indexOf(l)] = n; }
   const was = { ...l };
@@ -240,6 +240,146 @@ function vecToPath(l) {
   selectLayer(n.id); renderLayers(); draw(); scheduleSave();
   return n;
 }
+/* ----- text as outlines (Illustrator's Create Outlines, Photoshop's Convert to Shape) ----- */
+// The letters come from the font's file, checked against the screen (app-pdf.js vtTry), as one vector layer in the text's
+// place with its Layer Style, mask, opacity, blend, clipping and group. Text of several colours (or with an echo or a
+// background panel) is a layer for each, in a group that takes the opacity, blend and mask.
+const TXT_BENT = ['rot', 'skx', 'sky', 'warp', 'mesh', 'flipX', 'flipY'];      // (in the outlines themselves from then on)
+const TXT_WHOLE = ['blend', 'userMask', 'group'];                              // (the group's, when there is one)
+// a letter's subpaths as parts: every solid contour one, with the holes in it (`same`), so overlapping strokes of a
+// variable font stay filled as the font means them (nonzero) where a part alone is even-odd
+function glyphParts(subs) {
+  const flat = s => s.pts.map(p => [p[2], p[3]]), q = subs.filter(s => s.pts.length > 1).map(s => { let a = 0; const f = flat(s); f.forEach((p, i) => { const n = f[(i + 1) % f.length]; a += p[0] * n[1] - n[0] * p[1]; }); return { s, a, f }; }).sort((x, y) => Math.abs(y.a) - Math.abs(x.a));
+  const out = [];
+  for (const c of q) {
+    const inn = c.a * q[0].a < 0 && out.filter(o => c.f.filter(p => inPoly(o.f, p[0], p[1])).length * 2 > c.f.length).pop();      // (the smallest solid round it)
+    if (inn) inn.subs.push({ ...c.s, closed: true, same: true }); else out.push({ f: c.f, subs: [{ ...c.s, closed: true, op: 'add' }] });
+  }
+  return out.flatMap(o => o.subs.map(s => ({ op: 'add', ...s })));
+}
+// through at(x, y), a layer's turn or warp. bent: not a straight mapping, so each stretch goes in short pieces
+function subsThrough(subs, at, bent) {
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], P = p => [...at(p[0], p[1]), ...at(p[2], p[3]), ...at(p[4], p[5])];
+  if (!bent) return subs.map(s => ({ ...s, pts: s.pts.map(P) }));
+  return subs.map(s => {
+    const pts = [s.pts[0].slice()], n = s.pts.length, N = 6;
+    for (let i = 0; i < (s.closed ? n : n - 1); i++) {
+      const b = s.pts[(i + 1) % n];
+      let a = [pts[pts.length - 1][2], pts[pts.length - 1][3]], h = [s.pts[i][4], s.pts[i][5]], k = [b[0], b[1]];
+      const e = [b[2], b[3]];
+      if (h[0] === a[0] && h[1] === a[1] && k[0] === e[0] && k[1] === e[1]) { h = mix(a, e, 1 / 3); k = mix(a, e, 2 / 3); }
+      for (let j = N; j > 0; j--) {      // (de Casteljau, a piece off the front each time)
+        const t = 1 / j, m = mix(h, k, t), a1 = mix(a, h, t), k1 = mix(k, e, t), a2 = mix(a1, m, t), k2 = mix(m, k1, t), c = mix(a2, k2, t), z = pts[pts.length - 1];
+        z[4] = a1[0]; z[5] = a1[1];
+        pts.push([...a2, ...c, ...c]);
+        a = c; h = k2; k = k1;
+      }
+    }
+    if (s.closed) { const z = pts.pop(); pts[0][0] = z[0]; pts[0][1] = z[1]; }
+    return { ...s, pts: pts.map(P) };
+  });
+}
+// the text's background panel as shapes, or null for one they cannot say
+function textPanelBits(l) {
+  const b = textBg(l), t = b && { rect: 'rect', ellipse: 'ellipse' }[b.shape];
+  if (!t) return b ? null : [];
+  const subs = (dx, dy) => textBgRects(l, b).flatMap(([x, y, w, h]) => { const e = t === 'ellipse' ? 0.21 : 0; return TGVec.parts({ t, r: [0, 1, 2, 3].map(() => Math.min(b.radius, w / 2, h / 2)) }, { x: l.x + x - w * e + dx, y: l.y + y - h * e + dy, w: w * (1 + 2 * e), h: h * (1 + 2 * e) })[0].subs.map(s => ({ op: 'add', ...s })); });
+  const line = c => (b.line > 0 ? strokeClean({ w: b.line, color: c, join: 'round' }) : null);
+  return [(b.dropX || b.dropY) && { name: 'Panel drop', subs: subs(b.dropX, b.dropY), color: b.dropColor, alpha: 1, stroke: line(b.dropColor) }, { name: 'Panel', subs: subs(0, 0), color: b.color, alpha: clamp(b.opacity, 0, 1), stroke: line(b.lineColor) }].filter(Boolean);
+}
+// → { layers, group } standing in for the text layer l (nothing changed yet), or { why } in plain words
+async function textOutlines(l) {
+  if (fxWants(l, ['typeface'])) return { why: 'the typeface’s own style is drawn on it' };
+  if (l.plane && !l.depthOff) planeSync(l);
+  const bare = { ...l, visible: true, opacity: 1, _editing: false };      // (the letters alone, upright)
+  for (const k of LOOK_KEYS) if (k !== 'color' && !(k === 'warp' && !Array.isArray(l.warp))) delete bare[k];
+  const lays = { ...bare };
+  for (const k of TXT_BENT) if (l[k] !== undefined) lays[k] = l[k];
+  if (l.plane && l.depthOff) delete lays.warp;
+  const bent = !!(warpOf(lays) || meshOf(lays)), map = bent && boxMap(lays), b = boxOf(l), c = tfCentre(l);
+  const at = (x, y) => { if (l.flipX) x = 2 * (b.x + b.w / 2) - x; if (l.flipY) y = 2 * (b.y + b.h / 2) - y; if (map) [x, y] = map((x - b.x) / b.w, (y - b.y) / b.h); return tfPoint(lays, x, y, c); };
+  const K = 1000, vec = bit => { const u = TGVec.fromUnits(subsThrough(bit.subs, at, bent)); return u && { kind: 'vec', visible: true, locked: false, opacity: bit.alpha, ...u.box, vec: u.v, color: isHex(bit.color) ? bit.color : impColor(bit.color).hex, ...(bit.stroke ? { stroke: bit.stroke } : {}), ...(bit.bare ? { paint: { kind: 'none' } } : {}) }; };
+  const r = await vtTry(bare, (ops, fonts) => {
+    const v = vtSvg(bare, ops, fonts);
+    if (!v.svg) return { why: v.why };
+    const bits = new Map();
+    for (const q of v.runs) {
+      const key = [q.color, q.alpha, q.w, q.w && q.join].join();
+      if (!bits.has(key)) bits.set(key, { color: q.color, alpha: q.alpha, w: q.w, subs: [], ds: [], stroke: q.w ? strokeClean({ w: q.w / K, color: isHex(q.color) ? q.color : impColor(q.color).hex, join: q.join }) : null, bare: !!q.w });
+      const t = bits.get(key);
+      for (const d of q.ds) { t.ds.push(d); t.subs.push(...glyphParts(TGSvgIn.pathSubs(d, [1 / K, 0, 0, 1 / K, 0, 0]))); }
+    }
+    let out = [...bits.values()].filter(t => t.subs.length);
+    if (!out.length) return { why: 'empty' };
+    if (out.some(t => t.subs.length > 2000)) return { why: 'too long' };      // (TGVec.clean's limit)
+    // (a heavier drawing of the same letters, faux bold: one shape with a stroke)
+    if (out.length === 2 && out[0].bare !== out[1].bare && out[0].color === out[1].color && out[0].alpha === out[1].alpha && out[0].ds.join('') === out[1].ds.join('')) out = [{ ...out[0], bare: false, stroke: out[0].stroke || out[1].stroke }];
+    const made = out.map(vec);
+    if (made.some(m => !m)) return { why: 'empty' };
+    const x = made.flatMap(m => [[m.x, m.y], [m.x + m.w, m.y + m.h]]), q = quadBounds(lays), X = [q[0], q[2], ...x.map(p => p[0])], Y = [q[1], q[3], ...x.map(p => p[1])];
+    return { got: made, off: vtDiff(l, [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)], g => paintLayer(g, lays, true), g => made.forEach((m, i) => paintLayer(g, { ...m, id: 'outline' + i }, true))) };
+  }, K);
+  if (r.why) return r;
+  const panel = textPanelBits(l), all = font.design.layers, n = all.indexOf(l);
+  if (!panel) return { why: 'its background panel is a special shape' };
+  const layers = [...panel.map(q => ({ name: q.name, ...vec(q) })), ...r.got], many = layers.length > 1;
+  if (many && (panel.length || rasterStack(l)) && (fxOn(l) || matOn(l) || growOn(l))) return { why: 'its effects are worked out on the panel and all its colours together' };
+  if (many && !l.clip && all[n + 1] && all[n + 1].clip) return { why: 'another layer is clipped to it and it has several colours' };
+  const group = many && !l.clip ? { id: layerId('G'), name: l.name || 'Text', visible: true, opacity: l.opacity, open: false, ...(l.group ? { parent: l.group } : {}) } : null;
+  if (group) { if (l.blend) group.blend = l.blend; if (l.userMask) { group.userMask = l.userMask; lmCarry(l, group); } }
+  layers.forEach((m, i) => {
+    Object.assign(m, { id: many ? layerId('V') : l.id, name: many ? m.name || `${l.name || 'Text'} ${i + 1}` : l.name || 'Text', visible: l.visible, opacity: m.opacity * (group ? 1 : l.opacity) });
+    for (const k of ['board', ...LOOK_KEYS]) if (l[k] !== undefined && k !== 'color' && k !== 'bg' && k !== 'psd' && k !== 'plane' && k !== 'paint' && k !== 'stroke' && !TXT_BENT.includes(k) && !(group && TXT_WHOLE.includes(k))) m[k] = l[k] && typeof l[k] === 'object' ? JSON.parse(JSON.stringify(l[k])) : l[k];
+    if (group) m.group = group.id; else lmCarry(l, m);
+  });
+  return { layers, group };
+}
+const PATH_KINDS = ['vec', 'shape', 'text'], pathOk = l => PATH_KINDS.includes(l.kind) && !(l.kind === 'vec' && l.vec.t === 'path') && !(l.kind === 'text' && !String(l.text || '').trim());
+let pathBusy = false;
+// Convert to path on these layers, one undo step; text whose outlines cannot be read is offered as a picture
+async function layersToPath(ls = selLayers()) {
+  ls = ls.filter(pathOk);
+  if (pathBusy || !ls.length) return null;
+  if (ls.some(l => l.locked)) { toast(ls.length === 1 ? `“${ls[0].name}” is locked: unlock it first` : 'Unlock the layers first'); return null; }
+  if (!ls.some(l => l.kind === 'text')) { checkpoint(); const made = ls.map(l => vecToPath(l, false)).filter(Boolean); if (made.length > 1) msSet(made.map(l => l.id)); return made; }
+  pathBusy = true;
+  try {
+    if (textEd && ls.includes(textEd.l)) commitText();
+    for (let i = 0; i < 10 && sysFonts.src === ''; i++) { sysFonts.wait = 0; await pollFonts(true); if (sysFonts.gap || !FONT_BASE) { await localFonts(true); break; } if (sysFonts.src === '') await new Promise(r => setTimeout(r, 300)); }      // (the font files: the watcher may still be reading its list; without it the browser asks)
+    await vtFacesReady(ls);
+    const done = new Map(), no = [];
+    for (const l of ls.filter(q => q.kind === 'text')) { const r = await textOutlines(l); if (r.why) no.push([l, r.why]); else done.set(l, r); }
+    if (!ls.every(l => font.design.layers.includes(l))) return null;      // (undone, or another project, meanwhile)
+    const shapes = ls.filter(l => l.kind !== 'text');
+    let made = [];
+    if (done.size || shapes.length) {
+      checkpoint();                     // (one step for them all)
+      made = shapes.map(l => vecToPath(l, false)).filter(Boolean);
+      for (const [l, { layers, group }] of done) {
+        const all = font.design.layers;
+        all.splice(all.indexOf(l), 1, ...layers);
+        if (group) groupList().push(group);
+        made.push(...layers);
+      }
+      groupsTogether(); moveToolFor();
+      const g = done.size === 1 && !shapes.length && [...done.values()][0].group;
+      if (g) selectGroup(g.id); else if (made.length > 1) msSet(made.map(l => l.id)); else selectLayer(made[0].id);
+      renderLayers(); draw(); scheduleSave();
+      if (!no.length) toast(made.length === 1 ? `“${made[0].name}” is a vector shape now: Edit points (A) changes its letters` : `${made.length} vector shapes made`);
+    }
+    if (no.length) {
+      const [l, w] = no[0], font1 = /^no font file for (.*)/.exec(w);
+      const why = font1 ? `the file of its font (${font1[1]}) can’t be read here` : w === 'no font file' ? 'the file of its font can’t be read here' : /not in the font/.test(w) ? 'some of its letters come from another font' : /^differs|fill|drawImage|small caps/.test(w) ? 'its outlines would not look the same (a joined script such as Arabic, or a special shape or font feature)' : w === 'too long' ? 'it is too long (split it into smaller texts)' : w === 'empty' ? 'there is nothing to outline' : w;
+      const ok = await askDialog({ text: `“${l.name}”${no.length > 1 ? ` and ${no.length - 1} more` : ''} can’t become outlines: ${why}. Make ${no.length > 1 ? 'them pictures' : 'it a picture'} instead? Undo brings the text back.`, yes: 'Rasterize', no: 'Keep as text', focus: 'yes', primary: 'yes' });
+      if (ok) { const p = await rasterizeLayers(no.map(q => q[0]).filter(q => font.design.layers.includes(q))); if (p) made = [...made, ...p]; }
+    }
+    return made.length ? made : null;
+  } catch (e) { toast('Could not make outlines: ' + (e && e.message || e)); return null; } finally { pathBusy = false; }
+}
+// the row in the Layer menu and a layer's right-click menus
+const pathRow = ls => { const t = ls.filter(pathOk); return t.length && !t.some(l => l.locked) ? { label: t.some(l => l.kind === 'text') ? 'Convert to path (outlines)' : 'Convert to path', run: () => layersToPath(t) } : null; };
+{ const menu = KINDS.text.menu; defineKind('text', { menu: (l, sub) => [...(menu ? menu(l, sub) : []), ...[pathRow([l])].filter(Boolean)] }); }
+
 // several shapes made one path: add, subtract, intersect or exclude what is above from the one at the bottom
 function vecCombine(op) {
   const ls = selLayers().filter(l => ['vec', 'shape'].includes(l.kind)), all = font.design.layers;
@@ -280,6 +420,8 @@ function newFillLayer(kind, at) {
     if (!short) { const i = out.findIndex(it => it && it.label === 'New adjustment layer'); out.splice(i < 0 ? 1 : i, 0, { label: 'New fill layer', more: true, run: sub([{ label: 'Solid colour', run: () => newFillLayer('color') }, { label: 'Gradient', run: () => newFillLayer('gradient') }, { label: 'Pattern', run: () => newFillLayer('pattern') }]) }); }
     const ls = selLayers();
     if (ls.length > 1 && ls.every(l => ['vec', 'shape'].includes(l.kind))) { const i = out.findIndex(it => it && it.label === 'Group layers'); out.splice(i < 0 ? out.length : i, 0, { label: 'Combine shapes', more: true, run: sub([['add', 'Add'], ['subtract', 'Subtract the ones in front'], ['intersect', 'Intersect'], ['exclude', 'Exclude overlaps']].map(([op, t]) => ({ label: t, run: () => vecCombine(op) }))) }, 'sep'); }
+    const row = pathRow(ls), i = out.findIndex(it => it && it.label === 'Rasterize');
+    if (row) out.splice(i < 0 ? out.length : i, 0, row);
     return out;
   };
 }

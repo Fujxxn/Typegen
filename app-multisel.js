@@ -285,7 +285,7 @@ addEventListener('keydown', e => {
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, take = () => { e.preventDefault(); e.stopPropagation(); };
   if (e.key === 'Escape') { if (MT) return; take(); msClear(); }      // (MT: Free Transform of several, its own Esc: app-groups.js)
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) { take(); msDelete(); }
-  else if (arrows[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !(t && t.closest && t.closest('#p-layers'))) { take(); const k = e.shiftKey ? 10 : 1; msNudge(arrows[e.key][0] * k, arrows[e.key][1] * k); }
+  else if (arrows[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !(t && t.closest && t.closest('#p-layers'))) { take(); const k = nudgeStep(e.shiftKey, msLayers()); msNudge(arrows[e.key][0] * k, arrows[e.key][1] * k); }
 }, true);
 
 /* ----- drawn over the design (drawPickOverlay, app-pick.js): each selected layer's box, the box being dragged ----- */

@@ -408,7 +408,10 @@ function layerMenu(x, y) {
     { label: 'Duplicate', kbd: 'Ctrl J', run: () => duplicateLayer(l.id) },
     { label: 'Rename', kbd: 'F2', run: () => setTimeout(renameSel) },      // (once the menu has gone: it takes the focus with it)
     { label: 'Layer Style…', kbd: 'Shift F', run: () => openFx({ kind: 'layer', layer: l }) },
+    ...styleRows([l]),                  // (Copy / Paste Layer Style: app-fx.js)
     { label: 'Copy as SVG', run: () => copySVG(l) },
+    mediaReplaceRow(l),                 // (another picture in its place: app-media.js)
+    pathRow([l]),                       // (Convert to path: app-vector.js)
     rasterRow(),                        // (app-raster.js)
     ...bsRows(l),      // (Save as brush shape, Make a brush from this shape: app-brushshape.js)
     ...(typeof tzLookRows === 'function' ? tzLookRows(l) : []),      // (a Tatreez piece's look: Chart / Stitched, app-tatreez.js)

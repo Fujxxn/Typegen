@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let gone = null;
   const nudged = (dx, dy, ids) => { const now = performance.now(); if (!gone || now > gone.until || gone.ids !== ids.join()) gone = { x: 0, y: 0, ids: ids.join() }; gone.x += dx; gone.y += dy; gone.until = now + 900; cueSay(`Moved ${cuePx(gone.x)}, ${cuePx(gone.y)}`, 'move', { ms: 900, ids }); cueFlash({ boxes: ids.map(layerById).filter(Boolean).map(layerBounds).filter(Boolean).slice(0, 24), ms: 420, thin: true }); };
   const nm0 = nudgeMedia, ns0 = msNudge;
-  nudgeMedia = function (dx, dy, big) { const l = selMedia(), r = nm0.apply(this, arguments); if (r && l) nudged(dx * (big ? 10 : 1), dy * (big ? 10 : 1), [l.id]); return r; };
+  nudgeMedia = function (dx, dy, big) { const l = selMedia(), r = nm0.apply(this, arguments); if (r && l) nudged(dx * nudgeStep(big), dy * nudgeStep(big), [l.id]); return r; };
   msNudge = function (dx, dy) { const r = ns0.apply(this, arguments); nudged(dx, dy, msIds()); return r; };
   // copied, saved, placed
   const copy0 = copyAny;

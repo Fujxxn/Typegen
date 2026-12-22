@@ -90,7 +90,7 @@ async function rasterizeText(l) {
   const c = document.createElement('canvas'); c.width = cw0; c.height = ch0;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.setTransform(ppu, 0, 0, ppu, -(b.x - m) * ppu, -(b.y - m) * ppu);
-  paintLayer(g, { ...l, _editing: false }, true, true);      // (plain: its letters as they look; opacity, shadow and adjustments stay layer settings)
+  paintLayer(g, { ...l, _editing: false, flipX: false, flipY: false }, true, true);      // (plain: its letters as they look; opacity, shadow and adjustments stay layer settings)
   // cropped to the pixels that are there (unless it is already distorted: its corners are pinned to its box)
   let x0 = 0, y0 = 0, x1 = cw0, y1 = ch0;
   if (!warpOf(l) && !meshOf(l)) {
