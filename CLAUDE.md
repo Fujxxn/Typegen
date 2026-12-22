@@ -240,7 +240,7 @@ The checks above run there with nothing installed or set: `_test/tools/browser.j
 
 - `color` (needs `passes/color/CoatedFOGRA39.icc`) and `wildref`, `wildref-mouse`, `wildref-spines` (need `training-data/wildstyle/`): files that are not versioned.
 - `run.js --as-locked`: needs `engines/locks.json`, written on the user's PC by the running app.
-- `heavyfont` (a time limit), `render-split` (a pixel count measured in the PC's window), `volume-type` (the preview strip): not yet passing on Linux.
+- `heavyfont` (a time limit), `render-split` (a pixel count measured in the PC's window): not yet passing on Linux.
 - Unit tests that compare with Blender, Adobe's profiles or a Windows font skip.
 
 ## Brush locks: how to change a brush

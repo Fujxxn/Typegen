@@ -5051,6 +5051,53 @@
       stkLibClose();
       need(card().hidden && !thumbRaf, 'closing the menu did not stop the preview');
       res.ok = true;
+    } else if (scene === 'fontwork') {
+      // small things of Font, Lettering and the brushes, each once broken: every one is tried and all that fail are listed
+      const bad = [], ck = (ok, msg) => { if (!ok) bad.push(msg); };
+      const cv = $('#cv'), pe = (t, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1, clientX: r.left + view.x + x * view.z, clientY: r.top + view.y + y * view.z })); };
+      const said = () => $('#toast').textContent, cp = c => c.codePointAt(0);
+      // undo goes to the glyph it changed, and says so when the step was another mode's
+      T.setMode('font'); await wait(100);
+      for (const c of 'AB') { T.selectGlyph(cp(c)); checkpoint(); T.G().strokes.push({ w: 1.5, pts: [1, -1, 3, -9] }); glyphChanged(); }
+      undo(); ck(curCp === cp('B'), 'undo left the glyph it changed: ' + curCp);
+      undo(); ck(curCp === cp('A'), 'undo changed A and stayed on another glyph: ' + curCp);
+      redo(); redo(); ck(curCp === cp('B') && T.G().strokes.length === 1, 'redo stayed on another glyph: ' + curCp);
+      T.setMode('design'); await wait(60); undo(); ck(/in Font/.test(said()), 'undo of a Font step from Design says: ' + said()); redo();
+      // a font's vertical metrics hold its whole line, and a character past U+FFFF is named by its code
+      T.setMode('font'); await wait(60); T.selectGlyph(0x1F47B); T.G().strokes.push({ w: 1.5, pts: [1, -1, 3, -9] }); glyphChanged();
+      { const { otf } = buildOpenType(), o = otf.tables.os2, F = opentype.parse(otf.toArrayBuffer());
+        ck(o.usWinAscent >= otf.ascender && o.usWinDescent >= -otf.descender && o.sCapHeight > o.sxHeight && o.sxHeight > 0, 'OS/2: ' + [o.usWinAscent, o.usWinDescent, o.sCapHeight, o.sxHeight]);
+        ck(F.charToGlyph('\u{1F47B}').name === 'u1F47B', 'the ghost is named ' + F.charToGlyph('\u{1F47B}').name); }
+      // the space takes no ink (the font has none for it)
+      T.selectGlyph(32); setTool('brush'); pe('pointerdown', 1, -3); pe('pointermove', 2, -3); pe('pointermove', 3, -4); pe('pointerup', 3, -4); await wait(30);
+      ck(!T.G().strokes.length && /only a width/.test(said()), 'ink went onto the space: ' + T.G().strokes.length);
+      // the preview strip follows a style given to the typeface
+      T.selectGlyph(cp('A')); T.togglePanel('preview', true); $('#pvText').value = 'AAA'; $('#pvText').dispatchEvent(new Event('input', { bubbles: true })); await wait(100);
+      { const pic = () => $('#pvCanvas').toDataURL(), was = pic(); T.openFx({ kind: 'typeface' }); await wait(40);
+        [...$('#fxDlg').querySelectorAll('.fxdlg-name')].find(b => /Colou?r Overlay/i.test(b.textContent)).click(); await wait(40); T.closeFx(true); await wait(200);
+        ck(font.fx && font.fx.length && pic() !== was, 'the preview strip keeps the look from before the style'); font.fx = null; draw(); }
+      // a letter's own box beats a neighbour's ink reaching over it
+      T.setMode('lettering'); await wait(150);
+      { const p = T.piece; TGLettering.retext(p, 'Ra', () => 8); T.layoutPiece && T.layoutPiece(); const [R, a] = p.letters; R.x = 0; a.x = 9; R.y = a.y = 0; a.w = 8;
+        R.strokes.push({ w: 1, pts: [1, -1, 1, -9, 16, 1] }); T.pieceChanged(); selL = R; ck(pickLetter(15, -6) === a, 'a stroke begun in the middle of “a” goes to the R whose leg passes under it'); }
+      // a thin brush's own size is not left to the next brush; a size chosen by hand is
+      T.setMode('design'); await wait(60); setTool('brush');
+      { const take = id => { ui.nib = 'brush:' + id; setTool('brush'); return ui.brushW; };
+        take('liquid'); ui.brushW = 1.2; const iron = take('ironwork'); ck(iron === 0.12, 'Ironwork starts at ' + iron); const next = take('pencil'); ck(next === 1.2, 'after Ironwork the pencil draws at ' + next);
+        take('circuit'); take('wingblade'); const b = take('pencil'); ck(b === 1.2, 'after two thin brushes: ' + b);
+        take('ironwork'); ui.brushW = 0.25; const c = take('pencil'); ck(c === 0.25, 'a size set by hand is lost: ' + c); ui.brushW = 1.2; }
+      // a window opened in the middle of work leaves the view alone
+      { setTool('brush'); const mid = [(cv.clientWidth / 2 - view.x) / view.z, (cv.clientHeight / 2 - view.y) / view.z]; pe('pointerdown', ...mid); pe('pointermove', mid[0] + 2, mid[1]); pe('pointermove', mid[0] + 4, mid[1] + 1); pe('pointerup', mid[0] + 4, mid[1] + 1); await wait(40);
+        const v = [view.z, view.x, view.y].join(); T.togglePanel('brush', true); await wait(80); ck([view.z, view.x, view.y].join() === v, 'opening the Brush window moved the view: ' + v + ' to ' + [view.z, view.x, view.y].join()); }
+      // a brush changed in the node editor goes back to how it came
+      { const row = () => { $('#brushMenu').click(); return [...document.querySelectorAll('#pop button')].find(b => /Reset to the original/.test(b.textContent)); }, B = font.brushes.find(b => b.id === 'pencil'), was = JSON.stringify([B.nodes, B.links]);
+        ui.nib = 'brush:pencil'; nodeUI.refresh(); let r = row(); ck(r && r.disabled, 'Reset to the original: missing, or offered on an unchanged brush'); closePop();
+        B.nodes.find(n => n.type === 'pencil').params.size = 0.5; r = row(); if (r) r.click(); ck(JSON.stringify([B.nodes, B.links]) === was, 'the brush did not go back'); closePop(); }
+      // Preferences › Brush locks: nothing past the dialog's edge
+      openPrefs('locks'); await wait(80);
+      { const d = $('#prefsDlg').getBoundingClientRect(), out = [...document.querySelectorAll('#prefsDlg .pf-page button, #prefsDlg .pf-foot button')].filter(b => b.offsetWidth && b.getBoundingClientRect().right > d.right).length; ck(!out, out + ' buttons of Preferences are cut off'); $('#prefsDlg').close(); }
+      if (bad.length) throw new Error('fontwork: ' + bad.join(' | '));
+      res.ok = true;
     } else if (scene === 'volume-type') {
       // the typeface's Volume (font.volume, app-volume.js): turned on from the Layer Style window opened on the typeface (3D ›
       // Volume), it gives every glyph depth wherever it is drawn as type: the glyph editor, the preview strip, Lettering's word

@@ -871,12 +871,26 @@ function deleteBrush() {
   refresh();
   api.commit();
 }
+// the brush as Typegen came with it, or null: one of your own, or unchanged
+function presetOf() {
+  const p = brush && api.preset ? api.preset(brush.id) : null, look = b => JSON.stringify([b.nodes, b.links]);
+  return p && look(p) !== look(brush) ? p : null;
+}
+function resetBrush() {
+  const p = presetOf();
+  if (!p) return;
+  api.checkpoint();
+  brush.nodes = p.nodes; brush.links = p.links;
+  refresh();
+  api.commit();
+}
 $('#brushMenu').onclick = e => {
   const r = e.currentTarget.getBoundingClientRect();
   api.openPop([
     { label: 'Rename', disabled: !brush, run: renameBrush },
     { label: 'New brush', run: newBrush },
     { label: 'Duplicate brush', disabled: !brush, run: duplicateBrush },
+    { label: 'Reset to the original', disabled: !presetOf(), run: resetBrush },
     { label: 'Delete brush', disabled: !brush, run: deleteBrush },
     'sep',
     { label: 'Fit graph in view', kbd: 'F', disabled: !brush, run: fit },

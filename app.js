@@ -685,15 +685,26 @@ function undo() {
   if (!hist.length) return;
   fut.push(serialize());
   const keep = typeof designKeep === 'function' ? designKeep() : null;      // (unchanged drawing layers keep their ink: app-design.js)
-  font = keepState(deserialize(hist.pop()));
-  afterLoad(false, keep);
+  histLoad(deserialize(hist.pop()), keep, 'Undone');
 }
 function redo() {
   if (!fut.length) return;
   hist.push(serialize());
   const keep = typeof designKeep === 'function' ? designKeep() : null;
-  font = keepState(deserialize(fut.pop()));
+  histLoad(deserialize(fut.pop()), keep, 'Redone');
+}
+// A step back or forward is always seen: one that changed another glyph shows that glyph (Font), one made in another mode
+// says so. (Out of sight, a few presses more took back work nobody saw go.)
+function histLoad(f, keep, done) {
+  const old = font, at = f.mode;       // (the mode the step was taken in; the one on show stays: keepState)
+  font = keepState(f);
   afterLoad(false, keep);
+  if (at !== font.mode) return toast(`${done} in ${{ design: 'Design', font: 'Font', lettering: 'Lettering', '3d': '3D' }[at] || at}`);
+  if (!inFont()) return;
+  const same = cp => { const a = old.glyphs[cp], b = font.glyphs[cp]; return isEmpty(a) && isEmpty(b) ? !a || !b || a.adv === b.adv : !!a && !!b && a.adv === b.adv && JSON.stringify([[...a.cells], a.strokes, a.paths]) === JSON.stringify([[...b.cells], b.strokes, b.paths]); };
+  if (!same(curCp)) return;
+  const cp = Object.keys({ ...old.glyphs, ...font.glyphs }).map(Number).find(cp => !same(cp) && (font.glyphs[cp] || SET_CPS.has(cp)));
+  if (cp !== undefined) selectGlyph(cp);
 }
 
 let saveTimer = 0;

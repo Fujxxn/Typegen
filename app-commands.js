@@ -194,13 +194,13 @@ $('#glyphList').addEventListener('contextmenu', e => {
   const empty = isEmpty(G());
   openPop([
     { label: 'Copy glyph', kbd: 'Ctrl C', disabled: empty, run: () => runAct('copy') },
-    { label: 'Paste', kbd: 'Ctrl V', run: () => runAct('paste') },
+    { label: 'Paste glyph', kbd: 'Ctrl V', run: () => runAct('paste') },
     'sep',
-    { label: 'Flip left and right', disabled: empty, run: () => runAct('flipH') },
-    { label: 'Flip up and down', disabled: empty, run: () => runAct('flipV') },
-    { label: 'Fit width to the drawing', disabled: empty, run: () => runAct('fit') },
-    { label: 'Starter shape', run: () => runAct('trace') },
+    { label: 'Flip horizontal', disabled: empty, run: () => runAct('flipH') },
+    { label: 'Flip vertical', disabled: empty, run: () => runAct('flipV') },
+    { label: 'Fit width to shape', disabled: empty, run: () => runAct('fit') },
+    { label: 'Pixel starter shape', run: () => runAct('trace') },
     'sep',
-    { label: 'Clear', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
+    { label: 'Clear glyph', kbd: 'Del', disabled: empty, run: () => runAct('clear') },
   ], e.clientX, e.clientY, false, 'tileMenu');
 });

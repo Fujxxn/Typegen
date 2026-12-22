@@ -321,7 +321,8 @@ const nodeUI = TGNodeUI({
   BR, openPop, toast, toD, checkpoint,
   brushes: () => font.brushes,
   current: () => brushId(),
-  select: id => { ui.nib = id ? 'brush:' + id : 'ink'; syncElements(); },
+  preset: id => BR.defaultBrushes().concat(wildBrushes(), tzBrushes()).find(b => b.id === id) || null,
+  select: id => { ui.nib = id ? 'brush:' + id : 'ink'; syncFine(); },
   thickness: () => ui.brushW,
   // the editor's live sample: drawn like a letter (drawGlyph, by the engine the brush's lock key resolves to)
   // the engine that draws this brush in the style now selected (its lock key -> Locks -> frozen / fork / live); the node cards' thumbnails use it

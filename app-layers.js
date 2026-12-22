@@ -493,7 +493,7 @@ function pSlider(icon, title, min, max, step, get, set, fmt = v => String(v)) {
     input.setAttribute('aria-description', 'Drag to adjust. Alt-drag for finer steps. Double-click or press Enter to type.');
   }
   field.dataset.name = tinyName(shortName(title));      // (the name beside the box; the full one is the tooltip)
-  field.toggleAttribute('data-long', field.dataset.name.length > 9);      // (a long name: the field takes a whole row, styles.css)
+  field.toggleAttribute('data-long', field.dataset.name.length > 8);      // (a long name: the field takes a whole row, styles.css)
   field.title = title;
   const sync = () => { if (!numeric) field.style.setProperty('--p', clamp((+input.value - min) / ((max - min) || 1) * 100, 0, 100) + '%'); out.textContent = fmt(+input.value); input.setAttribute('aria-valuetext', out.textContent); };
   input.setAttribute('aria-label', title);

@@ -484,7 +484,6 @@ body.design #toolbar #styleBtn, body.design #toolbar #previewBtn { display: none
 body.lettering #toolbar #glyphChip, body.lettering #toolbar #glyphChip + .sep, body.lettering #toolbar [data-slot="grid"],
 body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display: none; }
 #p-material { width: 250px; }
-#p-material input[type="color"] { flex: 1; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: none; }
 .row.dim { opacity: 0.4; }
 
 /* ---------- processor: temporary nodes on the brush in hand ---------- */
@@ -539,7 +538,7 @@ body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display
 /* ---------- Preferences (Edit > Preferences…, Ctrl K) ---------- */
 dialog#prefsDlg { width: min(720px, 94vw); height: min(520px, 86vh); padding: 0; overflow: hidden; }
 dialog#prefsDlg[open] { display: block; }
-#prefsDlg .pf-wrap { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: 1fr auto; height: 100%; }
+#prefsDlg .pf-wrap { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 1fr auto; height: 100%; }
 #prefsDlg .pf-nav { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: var(--canvas); border-right: 1px solid var(--border); }
 #prefsDlg .pf-nav h3 { margin: 0 8px 10px; font-size: var(--fs-head); }
 #prefsDlg .pf-nav button { text-align: left; padding: 6px 10px; }
@@ -551,8 +550,8 @@ dialog#prefsDlg[open] { display: block; }
 #prefsDlg .pf-head p { margin: 0; color: var(--muted); font-size: var(--fs-body); line-height: 1.45; }
 #prefsDlg .pf-head button { flex: none; background: var(--panel-2); }
 #prefsDlg .pf-head button:disabled { opacity: 0.4; pointer-events: none; }
-#prefsDlg .pf-tools { display: flex; gap: 8px; align-items: center; padding: 10px 0 6px; }
-#prefsDlg #pfSearch { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas); color: var(--text); font: inherit; font-size: var(--fs-main); }
+#prefsDlg .pf-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 6px; }
+#prefsDlg #pfSearch { flex: 1; min-width: 160px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas); color: var(--text); font: inherit; font-size: var(--fs-main); }
 #prefsDlg #pfSearch:focus { outline: none; border-color: var(--accent); }
 #prefsDlg .pf-seg { display: flex; flex: none; padding: 2px; border-radius: 7px; background: var(--canvas); }
 #prefsDlg .pf-seg button { padding: 4px 9px; border-radius: 5px; color: var(--muted); font-size: var(--fs-body); white-space: nowrap; }
@@ -736,7 +735,7 @@ body.dropping::after { content: 'Drop to place on the canvas'; position: fixed; 
 #pfDisk { color: #f5a623; }
 #pfDisk.ok { color: #1abc9c; }
 #pfDisk svg { display: block !important; }
-#p-material .row input[type="color"] { flex: none; width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
+body.lbl-icons #p-material .row input[type="color"] { flex: none; width: 34px; height: 22px; padding: 0 2px; border: 1px solid var(--border); border-radius: 4px; background: var(--canvas); }
 
 /* ---------- labels (Edit > Preferences > Interface): Names (lbl-words, default) | Icons and names (lbl-both) | Icons only (lbl-icons) ---------- */
 /* a name kept in data-label is drawn after the icon; a name kept in a hidden .sr span is shown in place */
@@ -754,7 +753,7 @@ body:not(.lbl-icons) #menuBar .mb-ico, body:not(.lbl-icons) #menuBar #exportBtn.
 body:not(.lbl-icons) #menuBar #modeSeg button { padding: 0 9px; display: inline-flex; align-items: center; gap: 5px; }
 body:not(.lbl-icons) .seg button[data-label] { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: var(--fs-main); }
 body:not(.lbl-icons) #pfFilter button, body:not(.lbl-icons) #pfLockAll, body:not(.lbl-icons) #pfUnlockShown, body:not(.lbl-icons) #procClear { width: auto; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; }
-body:not(.lbl-icons) #prefsDlg .pf-wrap { grid-template-columns: 170px 1fr; }
+body:not(.lbl-icons) #prefsDlg .pf-wrap { grid-template-columns: 170px minmax(0, 1fr); }      /* (minmax: a long filter bar never pushes the page past the dialog) */
 body:not(.lbl-icons) #prefsDlg .pf-nav { align-items: stretch; padding: 14px 8px; }
 body:not(.lbl-icons) #prefsDlg .pf-nav button { width: auto; height: auto; padding: 6px 10px; justify-content: flex-start; }
 body:not(.lbl-icons) #prefsDlg .pf-nav h3 { justify-content: flex-start; margin: 0 8px 10px; }
@@ -1016,6 +1015,7 @@ body.win-dragging, body.win-dragging * { cursor: grabbing !important; user-selec
 .seg { --seg-min: 56px; }
 body.lbl-icons .seg { --seg-min: 30px; }
 .panel .seg, .panel #matSeg, .panel #shapeSeg { grid-template-columns: repeat(auto-fit, minmax(min(var(--seg-min), 100%), 1fr)); }
+body:not(.lbl-icons) #shapeSeg { --seg-min: 80px; }      /* (four names: two and two in a narrow column, never three and one) */
 .panel .seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-targets { grid-template-columns: repeat(auto-fit, minmax(min(60px, 100%), 1fr)); }
 .panel-body { min-width: 0; }
@@ -1915,13 +1915,13 @@ body.dens-comfy .panel > :not(.panel-head) { zoom: 1.12; }
 .stk-pop-body.stk-look .ly-matseg { flex-wrap: wrap; }
 /* its controls: the Layer Style window's rows (visible sliders, names in their own column), narrower */
 .stk-pop:not(.stk-lib) { width: 280px; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
-body.lbl-icons :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { grid-template-columns: 18px minmax(0, 1fr); }
-body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield[data-name]::before { content: none; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
-:is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > select { height: 24px; }
+:is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body.lbl-icons :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) { grid-template-columns: 18px minmax(0, 1fr); }
+body:not(.lbl-icons) :is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
+:is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield[data-name]::before { content: none; }
+:is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
+:is(.stk-pop-body > .ly-prow, .mat-growth > .ly-prow, .grain-panel .ly-prow, .stk-group > .ly-prow) > select { height: 24px; }
 :is(.stk-pop-body > .ly-prow, .grain-panel .ly-prow) > input[type=color] { width: 56px; height: 22px; }
 .stk-pop-body > .ly-prow > input[type=text] { min-width: 0; width: 100%; height: 22px; padding: 0 6px; background: var(--canvas); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; letter-spacing: 0.15em; }
 .stk-ascii-tiles { display: flex; align-items: center; gap: 4px; }

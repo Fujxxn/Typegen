@@ -60,7 +60,8 @@ const piecePos = e => { const r = cv.getBoundingClientRect(); return { x: (e.cli
 const toScreen = q => [view.x + q[0] * view.z, view.y + q[1] * view.z];
 const meanScale = L => (L ? Math.sqrt(Math.abs(L.sx * L.sy)) : 1);
 
-// Which letter is at this point of the piece: ink first, then the guide box, then (loose) the nearest box.
+// Which letter is at this point of the piece: ink first, then the guide box, then the box grown by the ink, then (loose)
+// the nearest box. (The guide before the grown box: a swash reaching under its neighbour took the neighbour's strokes too.)
 function pickLetter(x, y, loose) {
   const ls = piece().letters;
   for (let i = ls.length - 1; i >= 0; i--) {
@@ -68,7 +69,9 @@ function pickLetter(x, y, loose) {
     if (meas.isPointInPath(lpath(ls[i]).p, q[0], q[1], 'nonzero')) return ls[i];
   }
   let best = null, bestD = loose ? 3 : 0;
-  const order = selL ? [selL, ...ls.filter(l => l !== selL)] : ls;
+  const order = selL ? [selL, ...ls.filter(l => l !== selL)] : ls, cap = font.metrics.cap;
+  const own = order.find(L => { const q = LT.toLocal(L, x, y); return q[0] >= 0 && q[0] <= L.w && q[1] >= -cap && q[1] <= 0; });
+  if (own) return own;
   for (const L of order) {
     const q = LT.toLocal(L, x, y), b = letterBox(L);
     const dx = Math.max(b[0] - q[0], 0, q[0] - b[2]) * Math.abs(L.sx), dy = Math.max(b[1] - q[1], 0, q[1] - b[3]) * Math.abs(L.sy), d = Math.hypot(dx, dy);
@@ -669,6 +672,7 @@ function setMode(mode) {
   if (lettering()) layoutPiece();
   syncMode();
   setTool(tool);
+  view.user = false;                   // (a mode starts with its own fit)
   relayout();
   scheduleSave();
   if (lettering() && !piece().text) $('#wordIn').focus();

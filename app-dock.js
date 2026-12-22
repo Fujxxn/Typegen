@@ -290,7 +290,8 @@ function insets() {
   return { l, r, t: TOP_H + (designing() && ui.rulers ? 18 : 0) + 16, b: STATUS_H + 16 };
 }
 
-function relayout() { applyPanels(); saveUI(); fitView(); draw(); drawPreview(); }
+// (the view is fitted again only while it is the app's own: a window opened in the middle of work left the zoom somewhere else)
+function relayout() { applyPanels(); saveUI(); if (!view.user) fitView(); draw(); drawPreview(); }
 function afterShow(id) {
   if (id === 'brush') nodeUI.refresh();
   if (id === 'brain') brainRender();

@@ -446,6 +446,7 @@ const snapHalf = p => ({ x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 
 /* ----- canvas pointer down: what a press starts, per tool ----- */
 cv.addEventListener('pointerdown', e => {
   if (in3d()) return;                  // (the 3D mode: the canvas under its view draws nothing and takes no tool)
+  if (designing()) view.user = true;   // (worked on: the view stays where it is when a window opens or the browser changes size)
   try { cv.setPointerCapture(e.pointerId); } catch (er) { /* (a synthetic pointer, in the UI tests) */ }
   if (zoomKey && e.button === 0) return zoomDragStart(e);          // Z held: a zoom, not a stroke
   if (lettering() && !letteringDown(e)) return;
@@ -493,6 +494,8 @@ cv.addEventListener('pointerdown', e => {
   if (framed && !drawsFree && nearEdge(p)) { checkpoint(); drag = { k: 'adv' }; return; }
   const guideKey = framed && !drawsFree && nearGuide(p);
   if (guideKey) { checkpoint(); drag = { k: 'metric', key: guideKey }; return; }
+  // (the space is only a width: the preview and the exported font leave out what is drawn on it)
+  if (framed && curCp === 32 && ['brush', 'line', 'pen', 'pencil', 'rect', 'fill', 'shape', 'sweep', 'paint'].includes(tool)) return toast('The space is only a width: drag its right edge to change it');
   switch (tool) {
     case 'pencil': {
       if (!inFrame(p.c, p.r)) return;

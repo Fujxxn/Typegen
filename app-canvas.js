@@ -104,6 +104,7 @@ function stepGlyph(dir) {
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let cw = 0, chh = 0, dpr = 1;
 let drag = null, hover = null, spaceDown = false;
+let booted = false;      // (app-boot.js: a size watcher can fire while the later files are still loading; nothing is fitted or painted before they are in)
 
 function resizeCanvas() {
   const r = $('#canvasWrap').getBoundingClientRect();
@@ -114,7 +115,7 @@ function resizeCanvas() {
 
 // fit the view: each mode's `fit` hook (app-modes.js): Design fitDesign, Lettering fitLettering, 3D none (its own
 // camera, app-mode3d.js), Font the glyph below
-function fitView() { return modeHook('fit'); }
+function fitView() { return booted ? modeHook('fit') : undefined; }
 defineMode('font', { fit: fitGlyph });
 defineMode('design', { fit: () => fitDesign() });
 defineMode('lettering', { fit: () => fitLettering() });
@@ -196,13 +197,16 @@ function paintBackground(g, m, z, fx, fy, fw, fh) {
 }
 
 function draw() {
+  if (!booted) return;
   if (drawDefer) return drawSoon();                 // (a dragged value: one paint per screen frame, however many input events arrive)
   cancelFrame();                                   // (a paint waiting for its frame is replaced by this one)
   if (typeof statusSoon === 'function') statusSoon();      // (status bar and window counts, at most ten times a second)
   if (typeof syncToolRoom === 'function') syncToolRoom();      // (the floating tools stand clear of the rulers when those are shown)
   procSync();
   if (Locks.warnings.size) lockWarnCheck();         // (a locked key draws with the current code: one toast a session)
-  return modeHook('draw');                          // the mode's own paint (app-modes.js): Lettering drawLettering, 3D m3dDraw, Font and Design below
+  const r = modeHook('draw');                       // the mode's own paint (app-modes.js): Lettering drawLettering, 3D m3dDraw, Font and Design below
+  if (pvLook !== null && pvLook !== pvLookNow()) drawPreview();      // (the typeface's styles or Volume changed: the preview strip wears them too)
+  return r;
 }
 defineMode('font', { draw: () => drawEditor() });
 defineMode('design', { draw: () => drawEditor() });

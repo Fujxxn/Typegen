@@ -16,14 +16,20 @@ const CIRCUIT_ELS = [
 ];
 const CIRCUIT_SLIDERS = [['grid', 'Grid', 0, 1, 0.125], ['pad', 'Pad size', 1, 5, 0.1], ['hole', 'Hole', 0, 0.8, 0.02], ['bend', 'Bend', 0, 3, 0.05], ['lanes', 'Lanes', 2, 8, 1], ['gap', 'Lane gap', 0.3, 4, 0.1]];
 
-// A circuit brush picked up: a thin trace to start with.
-let circuitOn = false;
-function syncCircuit() {
-  const on = !!circuitBrush() && (tool === 'brush' || tool === 'line');
-  if (circuitOn !== on) {
-    circuitOn = on;
-    if (on && ui.brushW > 0.6) { ui.brushW = 0.2; nodeUI.preview(); }          // a trace is a thin thing: don't start with a marker-sized one
-  }
+// Brushes that draw thin things: picked up with a marker-sized tip in hand, they start at a size of their own (a circuit's
+// trace, an iron bar, a slender wing blade), and the size there was comes back with the next brush, unless it was changed
+// meanwhile. (It stayed: after Ironwork every brush drew hairlines.)
+const FINE_SIZE = { circuit: [0.6, 0.2], iron: [0.3, 0.12], wing: [0.7, 0.45] };      // [broader than this, becomes this]
+let fineKind = '', fineBack = null;
+function syncFine() {
+  if (tool !== 'brush' && tool !== 'line') return;
+  const k = circuitBrush() ? 'circuit' : ironBrush() ? 'iron' : wingBrush() ? 'wing' : '', w = ui.brushW, F = FINE_SIZE[k];
+  if (k === fineKind) return;
+  fineKind = k;
+  if (fineBack && w === fineBack.to) ui.brushW = fineBack.from;
+  fineBack = null;
+  if (F && ui.brushW > F[0]) { fineBack = { from: ui.brushW, to: F[1] }; ui.brushW = F[1]; }
+  if (ui.brushW !== w) nodeUI.preview();
 }
 
 /* ----- ironwork elements: picked on the brush status strip ----- */
@@ -66,15 +72,7 @@ const IRON_GATES = [
 ];
 
 // Sizes come from the drawing itself: a ring, finial, knot, husk or basket is as large as it is dragged, a curl as large
-// as its scroll and its room allow. An ironwork brush picked up: thin bars to start with.
-let ironOn = false;
-function syncIron() {
-  const on = !!ironBrush() && !circuitBrush() && (tool === 'brush' || tool === 'line');
-  if (ironOn !== on) {
-    ironOn = on;
-    if (on && ui.brushW > 0.3) { ui.brushW = 0.12; nodeUI.preview(); }         // iron bars are thin: don't start with a marker-sized one
-  }
-}
+// as its scroll and its room allow.
 /* ----- Wing blade: pieces, one-drag wings, armour cuts, looks (on the brush status strip and the Switcher) ----- */
 // [id, name, hint, picture]
 // Pictures for the strip's switches and chips (defined up here: the strip is first drawn while the file is still loading).
@@ -171,16 +169,8 @@ const wingP = () => { const b = wingBrush(); return b ? BR.paramsOf(BR.wingNode(
 function wingSet(vals) {
   const b = wingBrush(), n = b && BR.wingNode(b);
   if (!n) return;
-  checkpoint(); Object.assign(n.params, vals); fontChanged(); nodeUI.refresh(); syncWing(); draw();
+  checkpoint(); Object.assign(n.params, vals); fontChanged(); nodeUI.refresh(); draw();
 }
-// Wing blades are slender: picking the brush with a marker-sized tip in hand brings the size down once.
-let wingOn = false;
-function syncWing() {
-  const on = !!wingBrush() && (tool === 'brush' || tool === 'line');
-  if (on && !wingOn && ui.brushW > 0.7) { ui.brushW = 0.45; nodeUI.preview(); }
-  wingOn = on;
-}
-function syncElements() { syncCircuit(); syncIron(); syncWing(); }
 
 /* ----- brush status strip: what is in hand right now, always on screen with the brush and line tools ----- */
 // Brush name (click to change), the stroke kind with the key that holds it (click to keep it on), and the size.
@@ -246,25 +236,25 @@ function barControls(mode) {
   const els = list => list.map(([id, label, hint, svg]) => ({ id, label, hint, svg }));
   const node = () => { const c = circuitBrush(); if (c) return BR.circuitNode(c); const i = ironBrush(); if (i) return BR.ironNode(i); const w = wingBrush(); return w ? BR.wingNode(w) : null; };
   const n = node(), p = n ? BR.paramsOf(n) : {};
-  const setP = vals => { const x = node(); if (!x) return; checkpoint(); Object.assign(x.params, vals); fontChanged(); nodeUI.refresh(); syncElements(); draw(); };
+  const setP = vals => { const x = node(); if (!x) return; checkpoint(); Object.assign(x.params, vals); fontChanged(); nodeUI.refresh(); syncFine(); draw(); };
   const sliderOn = (node, [k, label, min, max, step]) => ({
     label, min, max, step,
     get: () => { const x = node(); return x ? BR.paramsOf(x)[k] : min; },
     set: v => { const x = node(); if (!x) return; if (!barArmed) { checkpoint(); barArmed = true; } x.params[k] = v; cache.clear(); draw(); drawPreview(); scheduleSave(); },   // one undo step per drag
-    done: () => { barArmed = false; fontChanged(); nodeUI.refresh(); syncElements(); },
+    done: () => { barArmed = false; fontChanged(); nodeUI.refresh(); syncFine(); },
   });
   const slider = row => sliderOn(node, row);
   const mirror = { label: 'Mirror', pin: true, on: ui.mirror, hint: 'Draw one side; the other side is drawn for you, mirrored across the middle of the glyph',
-    set: v => { ui.mirror = v; syncElements(); draw(); } };
+    set: v => { ui.mirror = v; syncFine(); draw(); } };
   if (mode === 'circuit') return {
-    options: els(CIRCUIT_ELS), cur: ui.element, pick: id => { ui.element = id; syncCircuit(); draw(); },
+    options: els(CIRCUIT_ELS), cur: ui.element, pick: id => { ui.element = id; draw(); },
     parts: [
       { type: 'sliders', chip: 'Adjust', rows: CIRCUIT_SLIDERS.map(slider) },
       { type: 'switches', chip: 'Switches', items: [{ label: 'Via where traces join', on: p.joints === 'via', set: v => setP({ joints: v ? 'via' : 'plain' }) }] },
     ],
   };
   if (mode === 'iron') return {
-    options: els(IRON_ELS), cur: ui.iron, pick: id => { ui.iron = id; syncIron(); draw(); },
+    options: els(IRON_ELS), cur: ui.iron, pick: id => { ui.iron = id; draw(); },
     parts: [
       ui.iron === 'fill' && { type: 'choice', title: 'Fill with', options: els(IRON_MOTIFS), cur: p.motif, pick: id => setP({ motif: id }) },
       ui.iron === 'gate' && { type: 'choice', title: 'Gate design', options: els(IRON_GATES), cur: p.gate, pick: id => setP({ gate: id }) },
@@ -287,7 +277,7 @@ function barControls(mode) {
       : ui.wing === 'panel' ? { type: 'choice', title: 'Armour cut', options: elsT(WING_PANELS, 'cut'), cur: p.panel, pick: id => setP({ panel: id }) }
       : ui.wing === 'vents' ? { type: 'choice', title: 'Vent shape', options: elsT(WING_VENTS, 'vent'), cur: p.vent, pick: id => setP({ vent: id }) } : null;
     return {
-      fold: true, options: elsT(WING_ELS, 'piece'), cur: ui.wing, pick: id => { ui.wing = id; syncWing(); draw(); },
+      fold: true, options: elsT(WING_ELS, 'piece'), cur: ui.wing, pick: id => { ui.wing = id; draw(); },
       parts: [
         sub,
         { type: 'choice', chip: 'Style', icon: WING_ICONS.style, chipTip: { label: 'Style', hint: 'The look of what is drawn next: a ready-made look, or the blade end and edge on their own.', tip: { g: 'chip', id: 'style' } },
@@ -298,7 +288,7 @@ function barControls(mode) {
           rows: rows.map(r => ({ ...slider(r), hint: '', tip: { g: 'slider', id: r[0], min: r[2], max: r[3] } })) },
         { type: 'switches', chip: 'Switches', icon: WING_ICONS.switches, chipTip: { label: 'Switches', hint: 'What the brush does on its own: bridge roots into a body, grow fins, soften corners, and so on.', tip: { g: 'chip', id: 'switches' } }, items: [
           // Cut: the piece in hand is bitten out of the design instead of added
-          { label: 'Cut', pin: true, svg: WING_ICONS.cut, on: ui.neg, hint: 'Take the piece in hand out of the design instead of adding it. Or just hold Alt while you draw.', tip: { g: 'pin', id: 'cut' }, set: v => { ui.neg = v; syncElements(); draw(); } },
+          { label: 'Cut', pin: true, svg: WING_ICONS.cut, on: ui.neg, hint: 'Take the piece in hand out of the design instead of adding it. Or just hold Alt while you draw.', tip: { g: 'pin', id: 'cut' }, set: v => { ui.neg = v; syncFine(); draw(); } },
           { ...mirror, svg: WING_ICONS.mirror, tip: { g: 'pin', id: 'mirror' } },
           ...WING_SWITCHES.map(([k, label, onVal, hint]) => ({ label, hint, on: p[k] > 0, tip: { g: 'switch', id: k, on: onVal }, set: v => setP({ [k]: v ? onVal : 0 }) }))] },
       ].filter(Boolean),

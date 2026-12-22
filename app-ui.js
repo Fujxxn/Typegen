@@ -110,7 +110,7 @@ function setTool(t) {
   for (const o of [SLOTS, SLOT_PARTS]) for (const s in o) if (o[s].includes(t)) slotTool[s] = t;
   if (window.SweepHUD) { if (t === 'shape' && SweepHUD.wanted()) SweepHUD.show(); else if (t !== 'shape') SweepHUD.hide(); }      // the how-to panel goes with the Shape tool
   syncTools();
-  syncElements();
+  syncFine();
   draw();
   if (typeof syncOptBar === 'function') syncOptBar();
   if (typeof rtToolChanged === 'function') rtToolChanged(t);      // the Crop tool's frame on the selected picture (app-retouch.js)

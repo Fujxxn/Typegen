@@ -79,8 +79,8 @@ defineMode('lettering', { status() {
   return { sel: p.text ? `“${p.text}” · ${p.letters.length} letter${p.letters.length === 1 ? '' : 's'}` : 'No word yet', count: '', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
 } });
 defineMode('font', { status() {
-  const g = font.glyphs[curCp];
-  return { sel: `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${g ? g.strokes.length + g.paths.length : 0} strokes`,
+  const g = font.glyphs[curCp], n = g ? g.strokes.length + g.paths.length : 0;
+  return { sel: `${String.fromCodePoint(curCp)}  ${cpLabel(curCp)} · ${g ? g.adv : 8} wide · ${n} stroke${n === 1 ? '' : 's'}`,
     count: panelBadge('glyphs') + ' glyphs', countTip: 'Glyphs drawn of all', pos: statusCells(), posTip: 'Pointer position (grid cells)' };
 } });
 function syncStatus() {

@@ -127,7 +127,7 @@ function fieldify(row) {
   field.className = 'vfield';
   const full = (src ? src.textContent : input.getAttribute('aria-label') || row.title || '').trim();
   field.dataset.name = tinyName(full);
-  field.toggleAttribute('data-long', field.dataset.name.length > 9);
+  field.toggleAttribute('data-long', field.dataset.name.length > 8);
   if (!field.title && !row.title) field.title = full;
   input.before(field);
   if (!out) { out = document.createElement('output'); out.textContent = input.value; input.addEventListener('input', () => { out.textContent = input.value; }); }

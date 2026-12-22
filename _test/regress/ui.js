@@ -60,6 +60,7 @@ print(json.dumps({'pages': len(d), 'labels': [next((l for l in x.splitlines() if
 };
 // a scene that printed nothing, threw or says it is not ok: exit 1 (as check.js reads it)
 const failed = text => { if (/^NO OUTPUT|^ERROR |"ok":false|"error"/m.test(text)) process.exitCode = 1; };
+SCENES.push(['fontwork', '']);
 for (const [scene, unlock] of SCENES) {
   if (pick && !pick.split(',').includes(scene)) continue;
   const tag = scene + (unlock ? '-unlock-' + unlock.split('|')[1] : '');

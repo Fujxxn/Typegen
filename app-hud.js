@@ -389,7 +389,7 @@ function wingHudOpen(group) {
     : group === 'sub' && ui.wing === 'wing' ? { title: 'Wing layout', list: WING_DESIGNS, g: 'design', cur: p.wing, pick: id => wingSet({ wing: id }) }
     : group === 'sub' && ui.wing === 'panel' ? { title: 'Armour cut', list: WING_PANELS, g: 'cut', cur: p.panel, pick: id => wingSet({ panel: id }) }
     : group === 'sub' && blade ? { title: 'Look', list: WING_LOOKS, g: 'look', cur: look ? look[0] : null, pick: id => wingSet(WING_LOOKS.find(x => x[0] === id)[4]) }
-    : { title: 'Piece', list: WING_ELS, g: 'piece', cur: ui.wing, pick: id => { ui.wing = id; syncWing(); draw(); } };
+    : { title: 'Piece', list: WING_ELS, g: 'piece', cur: ui.wing, pick: id => { ui.wing = id; draw(); } };
   // the tabs along the top: the piece, its type (when it has one), the vents
   const subName = ui.wing === 'wing' ? 'Wing layout' : ui.wing === 'panel' ? 'Armour cut' : blade ? 'Look' : null;
   const key = G.title === 'Vent shape' ? 'vent' : G.title === 'Piece' ? 'piece' : 'sub';
@@ -653,6 +653,9 @@ const BRUSH_USES = {
   ironwork: 'Wrought-iron gate work: bars, scrolls, rings, whole gates.',
   wingblade: 'Mecha wings: lances from shared hubs, armour, fins, cuts.',
   dotmatrix: 'Whatever you draw, redrawn as a screen of dots.',
+  wildstyle: 'Graffiti blades: every straight run of a stroke a shard, with a block behind it.',
+  thornlace: 'Gothic bone lace: spines, thorns and webs along a stroke.',
+  tatreez: 'Palestinian cross-stitch: lines and motifs, stitch by stitch on a grid.',
 };
 function brushEntries() {
   return NIBS.map(([id, label]) => ({ key: id, name: label.split(' — ')[0], use: BRUSH_USES[id] || '', nib: id }))
@@ -757,15 +760,15 @@ setTimeout(() => brushThumbWarm(), 400);
 const BRUSH_FAMILIES = [
   ['pens', 'Pens', 'Plain nibs: marker, ink, calligraphy.'],
   ['lettering', 'Lettering', 'Brushes made for letters.'],
-  ['ornament', 'Ornament', 'Sigils, ribs, circuits, iron work.'],
+  ['ornament', 'Ornament', 'Sigils, ribs, circuits, iron work, lace, cross-stitch.'],
   ['mecha', 'Mecha', 'Hard-surface pieces.'],
   ['effects', 'Effects', 'Redraw what you draw.'],
   ['custom', 'Custom', 'Brushes you built in the node editor.'],
 ];
 const BRUSH_FAMILY = {
   round: 'pens', ink: 'pens', flat: 'pens',
-  liquid: 'lettering', signscript: 'lettering', pencil: 'lettering', outlinesketch: 'lettering',
-  cybersigil: 'ornament', ribcage: 'ornament', sigil: 'ornament', ironwork: 'ornament',
+  liquid: 'lettering', signscript: 'lettering', pencil: 'lettering', outlinesketch: 'lettering', wildstyle: 'lettering',
+  thornlace: 'ornament', tatreez: 'ornament', cybersigil: 'ornament', ribcage: 'ornament', sigil: 'ornament', ironwork: 'ornament',
   wingblade: 'mecha',
   dotmatrix: 'effects',
 };

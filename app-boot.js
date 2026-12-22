@@ -9,6 +9,7 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
 (function boot() {
   modesCheck();                        // every mode has every required hook (app-modes.js): a half-made mode stops here, loudly
   kindsCheck();                        // and every kind of layer (app-kinds.js)
+  booted = true;                       // (every file is in: draw and fitView may run)
   let restored = false;
   try {
     const saved = localStorage.getItem(LS_KEY);
@@ -23,7 +24,7 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
   try {
     if (!localStorage.getItem('typegen.hint.v3')) {
       localStorage.setItem('typegen.hint.v3', '1');
-      toast('P pen · B brush · hold a tool for more · Menu → Import a font to start from a real one · ? for everything', 10000);
+      toast('P pen · B brush · hold a tool for more · File › Import a font to start from a real one · ? for everything', 10000);
     }
   } catch (e) { /* ignore */ }
 })();

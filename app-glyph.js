@@ -138,12 +138,17 @@ const glyphActions = {
 /* ---------------- preview strip ---------------- */
 
 const pv = $('#pvCanvas'), pctx = pv.getContext('2d');
+// what the strip was last painted in: the typeface's styles, Volume and light. draw() paints it again when they change
+// (the Layer Style window only asks for the canvas). null: never painted, or its window is closed.
+let pvLook = null;
+const pvLookNow = () => (fontFxOn() ? JSON.stringify([font.fx, font.volume, font.design && [font.design.light, font.volume && font.design.world]]) : '');
 
 function drawPreview() {
   const s = font.style, m = font.metrics, R = rows();
   const size = +$('#pvSize').value, k = size / R, pad = 14;
   const W = $('.pv-scroll').clientWidth;
-  if (!W) return;                      // preview panel is closed
+  if (!W) { pvLook = null; return; }   // preview panel is closed
+  pvLook = pvLookNow();
   const tan = slantTan();
   const items = [];
   let x = pad, line = 0;
@@ -207,7 +212,7 @@ function buildOpenType() {
       path.close();
     }
     glyphs.push(new opentype.Glyph({
-      name: 'uni' + cp.toString(16).toUpperCase().padStart(4, '0'), unicode: cp,
+      name: (cp > 0xffff ? 'u' : 'uni') + cp.toString(16).toUpperCase().padStart(4, '0'), unicode: cp,      // (Adobe's glyph names: uniXXXX has four digits only)
       advanceWidth: Math.round((g.adv * s.width + s.tracking) * U), path,
     }));
   }
@@ -215,6 +220,11 @@ function buildOpenType() {
     familyName: font.name.trim() || 'Untitled', styleName: 'Regular', unitsPerEm: 1000,
     ascender: Math.round(m.ascent * U), descender: -Math.round(m.descent * U), glyphs,
   });
+  // Line heights on Windows, cap and x-height: the typeface's own metrics (opentype.js measures the drawn glyphs, so a font
+  // with a few low letters was set with its lines on top of each other, or clipped)
+  let top = 0, low = 0;
+  for (const g of glyphs) { const b = g.getBoundingBox(); top = Math.max(top, b.y2); low = Math.min(low, b.y1); }
+  Object.assign(otf.tables.os2, { usWinAscent: Math.ceil(Math.max(top, otf.ascender)), usWinDescent: Math.ceil(Math.max(-low, -otf.descender)), sCapHeight: Math.round(m.cap * U), sxHeight: Math.round(m.xh * U) });
   return { otf, count: cps.length };
 }
 
