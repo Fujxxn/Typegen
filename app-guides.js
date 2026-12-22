@@ -198,10 +198,13 @@ function drawGuides() {
 }
 
 /* ---------------- layout grid on an artboard ---------------- */
-// the artboard a layout command works on: the selected one, else the one looked at (boardsByView)
+// the artboard a layout command and an export work on: the selected one, else the one the layer in hand is on while most of it
+// is in view (selecting a layer lets go of its artboard), else the one looked at (boardsByView)
 function layoutBoard() {
-  const bs = font.design.boards || [];
-  return selBoard() || boardsByView()[0] || null;
+  if (selBoard()) return selBoard();
+  const b = boardOf(currentLayer()), n = insets(), k = view.z;
+  const seen = b ? Math.max(0, Math.min((cw - n.r - view.x) / k, b.x + b.w) - Math.max((n.l - view.x) / k, b.x)) * Math.max(0, Math.min((chh - n.b - view.y) / k, b.y + b.h) - Math.max((n.t - view.y) / k, b.y)) : 0;
+  return b && seen >= b.w * b.h / 2 ? b : boardsByView()[0] || null;
 }
 // the artboards, the one a look at the canvas means first: under the middle of the view (of what the windows leave free of it),
 // else the most of it in view, else the nearest

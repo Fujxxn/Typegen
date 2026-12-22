@@ -588,6 +588,7 @@ let dragN = 0;
 cv.addEventListener('pointerdown', () => { dragN = histN; }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && dragCancel()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 function dragCancel() {
+  if (fxHold) return false;            // (the Layer Style window is open: a drag has no step of its own to go back to)
   if (!designing() || !drag || !DRAG_BACK.has(drag.k) || drag.typing || drag.turn || (drag.k === 'media' && tfActive(layerById(drag.id)))) return false;
   const n = Math.min(histN - dragN, hist.length), was = histPicked(), keep = designKeep();
   drag = null; snapShow = [];

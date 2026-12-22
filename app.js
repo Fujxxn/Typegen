@@ -728,7 +728,11 @@ function histLoad(f, keep, done) {
   afterLoad(false, keep);
   if (at !== font.mode) return toast(`${done} in ${{ design: 'Design', font: 'Font', lettering: 'Lettering', '3d': '3D' }[at] || at}`);
   if (!inFont()) return;
-  const same = cp => { const a = old.glyphs[cp], b = font.glyphs[cp]; return isEmpty(a) && isEmpty(b) ? !a || !b || a.adv === b.adv : !!a && !!b && a.adv === b.adv && JSON.stringify([[...a.cells], a.strokes, a.paths]) === JSON.stringify([[...b.cells], b.strokes, b.paths]); };
+  // (told apart by what is drawn: a stroke that has been painted also carries its place in the seed deck, dk, one just read
+  // does not, and an undone style or brush went to a glyph that had not changed)
+  const eq = (a, b) => { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.length !== b.length) return false; for (const k in a) if (k !== 'dk' && !eq(a[k], b[k])) return false; for (const k in b) if (k !== 'dk' && b[k] !== undefined && a[k] === undefined) return false; return true; };
+  const ink = (a, b) => (eq(a.strokes, b.strokes) && eq(a.paths, b.paths)) || (eq(cleanStrokes(a.strokes), b.strokes) && eq(cleanPaths(a.paths), b.paths));      // (cleaned: as reading rounds it)
+  const same = cp => { const a = old.glyphs[cp], b = font.glyphs[cp]; return isEmpty(a) && isEmpty(b) ? !a || !b || a.adv === b.adv : !!a && !!b && a.adv === b.adv && eq([...a.cells], [...b.cells]) && ink(a, b); };
   if (!same(curCp)) return;
   const cp = Object.keys({ ...old.glyphs, ...font.glyphs }).map(Number).find(cp => !same(cp) && (font.glyphs[cp] || SET_CPS.has(cp)));
   if (cp !== undefined) selectGlyph(cp);

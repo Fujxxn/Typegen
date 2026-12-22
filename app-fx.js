@@ -431,7 +431,7 @@ function openFx(target, focus) {
   checkpoint();                                   // (the window's one undo step: dropped again on Cancel, or on OK with nothing changed)
   fxHold = true;
   fxWin = { target, scope: target.kind === 'element' ? 'element' : 'layer', shown: null, preview: true, live: null, q: '' };
-  fxWin.snap = fxSnapshot();
+  fxWin.snap = fxSnapshot(); fxWin.steps = hist.slice();
   if (target.kind === 'brush' || focus === 'brush') fxWin.shown = { kind: 'brush' };
   else if (focus === 'depth' && target.layer) fxWin.shown = { kind: 'depth', idle: true };      // (idle: depth is found only when asked: Find depth)
   else if (focus && FX_NAMES[focus]) fxWin.shown = { kind: 'style', s: fxList(true).find(x => x.type === focus) || fxAdd(focus) };
@@ -455,6 +455,9 @@ function closeFx(keep) {
   const changed = wide || JSON.stringify(fxSnapshot()) !== JSON.stringify(fxWin.snap);
   if (!keep && !wide) fxRestore(fxWin.snap);
   fxHold = false;
+  // (a press on the canvas that moved nothing takes back the step it thinks it made, but none is made while the window is open:
+  // it took this window's own, and the next one work of the user's. They come back, unless Undo itself was used)
+  if (!fut.length && hist.length < fxWin.steps.length) hist.push(...fxWin.steps.slice(hist.length));
   if (!keep && wide) {                            // (Cancel: everything back as it was when the window opened, the undo step taken then)
     if (typeof fxBrushRestore === 'function' && fxWin.snap.brush !== undefined) fxBrushRestore(fxWin.snap.brush);
     fxWin = null;
@@ -680,7 +683,7 @@ fxDlg.addEventListener('keydown', e => {
 // … and with the focus anywhere else (after a press on the canvas, or when the window opened from a menu that has gone): Esc and
 // Enter are still this window's, unless a menu, a modifier's own window or a field is what they belong to
 addEventListener('keydown', e => {
-  if ((e.key !== 'Escape' && e.key !== 'Enter') || !fxWin || !fxDlg.open || fxDlg.contains(e.target) || !pop.hidden || stkOpen || stkLibEl) return;
+  if ((e.key !== 'Escape' && e.key !== 'Enter') || !fxWin || !fxDlg.open || fxDlg.contains(e.target) || !pop.hidden || stkOpen || stkLibEl || drag || !$('#help').hidden) return;
   if (e.target.closest?.('input, select, textarea, button, [contenteditable="true"]') || document.querySelector('dialog[open]:not(#fxDlg)')) return;
   e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');
 }, true);

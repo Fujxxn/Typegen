@@ -438,7 +438,7 @@ addEventListener('keydown', e => {
     if (e.shiftKey) TZ.flip = !TZ.flip; else TZ.rot = ((TZ.rot | 0) + 90) % 360;
     tzHandChanged();
   } else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }
-  else if (e.key === 'Escape' && TZB && $('#pop').hidden && !drag) { own(); tzBuildDone(); }      // (as Done: what was stitched stays)
+  else if (e.key === 'Escape' && TZB && $('#pop').hidden && $('#help').hidden && !drag) { own(); tzBuildDone(); }      // (as Done: what was stitched stays)
 }, true);
 // the keys a press had (finishStroke has no event; Alt or Shift let go mid-drag still count)
 cv.addEventListener('pointerdown', e => { if (tzInHand() && e.button === 0) Object.assign(TZ_PRESS, { on: true, alt: e.altKey, shift: e.shiftKey }); }, true);

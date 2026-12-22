@@ -630,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function setBoard(b, props) { checkpoint(); Object.assign(b, props); if (props.clip === true) delete b.clip; if ('color' in props && !props.color) delete b.color; if ('print' in props && !props.print) delete b.print; adoptLayers(); syncBoardBar(); draw(); layersSoon(); scheduleSave(); }
 
 /* ----- export: one board at its own pixel size, white, with its own visible layers ----- */
-// the board PNG / SVG exports take when the design has any: the selected one, else the one looked at (boardsByView, app-guides.js)
+// the board PNG / SVG exports take when the design has any: the selected one, else the one worked on or looked at (layoutBoard, app-guides.js)
 // (none selected: an empty one gives way to one with something on it; all of them empty and the drawing beside them: null, the whole canvas)
 function boardToExport() {
   const bs = font.design.boards || [], drawn = l => l.visible && !l.adjust && (isBox(l) || !isEmpty(l));
@@ -652,11 +652,18 @@ function boardSheets(g) {
 function boardShown(b) {
   const r = boardCut(b), m = fxReachAll() + 1, out = new Set();
   const over = l => { const q = l.adjust ? r : !isBox(l) && isEmpty(l) ? null : layerBounds(l); return !!q && q[2] + m > r[0] && q[0] - m < r[0] + r[2] && q[3] + m > r[1] && q[1] - m < r[1] + r[3]; };
-  let on = false;
-  for (const l of font.design.layers) {
-    if (!l.clip) { const o = boardOf(l); on = l.visible && (o === b || ((!o || o.clip === false) && over(l))); }      // (a clipped layer: with the one it is clipped to)
-    if (on) out.add(l.id);
-  }
+  const own = l => { const o = boardOf(l); return l.visible && (o === b || ((!o || o.clip === false) && over(l))); };
+  // (as drawItems walks them: a clipped layer goes with what it lies on, a layer or a whole group; first in its group, or on
+  // an adjustment, it is drawn by itself)
+  const walk = items => {
+    for (let i = 0; i < items.length;) {
+      const it = items[i++];
+      if (it.items) walk(it.items); else if (own(it)) out.add(it.id);
+      const on = treeLayers(it).some(l => out.has(l.id));
+      while (i < items.length && items[i].clip && !it.adjust) { if (on) out.add(items[i].id); i++; }
+    }
+  };
+  walk(layerTree());
   return out;
 }
 // With a print size: the bleed round it (trim: cut at the board's edge), the file saying its dpi (times the scale, so it

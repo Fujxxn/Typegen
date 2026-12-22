@@ -1714,6 +1714,13 @@
       { checkpoint(); const bd = { id: 'Bways', name: 'Board', x: 20, y: 0, w: 10, h: 10, locked: false }; boardList().push(bd); selectBoard(bd.id); await wait(60);
         T.selectLayer(a); need(!selBoard(), 'the artboard stayed selected with a layer: arrows and Del would be its own');
         selectBoard(bd.id); key('j', { ctrlKey: true }); await wait(40); need(boardList().length === 2, 'Ctrl J did not duplicate the selected artboard'); undo(); await wait(40); }
+      // the Layer Style window open: Esc in the middle of a drag neither ends the drag half way nor cancels the window, and a
+      // click that moves nothing does not cost an undo step
+      { T.selectLayer(a); await wait(40); const n = hist.length; openFx({ kind: 'layer', layer: L(a) }); await wait(60);
+        const q = quadBounds(L(a)), m = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; ev('pointerdown', ...m); ev('pointerup', ...m); await wait(40);
+        ev('pointerdown', ...m); ev('pointermove', m[0] + 4, m[1] + 3); await wait(40); key('Escape'); need(drag && fxWin, 'Esc in a drag with Layer Style open: ' + [!!drag, !!fxWin]);
+        ev('pointermove', ...m); ev('pointerup', ...m); await wait(40); key('Escape'); await wait(40);
+        need(!fxWin && hist.length === n, 'Layer Style, a click, Cancel: the undo steps went from ' + n + ' to ' + hist.length); }
       // typing: Ctrl B on part of it, and the caret past a full box
       { const ta = () => document.querySelector('textarea.text-edit');
         T.selectLayer(a); editText(L(a)); await wait(60); ta().setSelectionRange(0, 2); key('b', { ctrlKey: true }, ta()); await wait(40);
@@ -4394,6 +4401,14 @@
         need(boardToExport().id === 'B1', 'the export takes a board that is out of view'); look(5, 5);
         need(boardToExport().id === 'B1', 'the export takes an empty board'); selectBoard('B0'); need(boardToExport().id === 'B0', 'the selected board is not taken'); clearBoardSel();
         set([{ x: 0 }], vec({ x: 100 })); need(boardToExport() === null, 'an empty board beside the drawing gives a blank file');
+        // two boards in view: the one the layer in hand is on, for as long as it is in view
+        { const two = vec({ x: 13, y: 1, w: 8, h: 8 }); set([{ x: 0 }, { x: 12 }], vec({ x: 1, y: 1, w: 8, h: 8 }), two); look(5, 5); adoptLayers(); selectBoard('B1'); T.selectLayer(two.id);
+          need(boardToExport().id === 'B1', 'a layer of the second board selected: the first is exported'); look(-9, 5); need(boardToExport().id === 'B0', 'the layer in hand is out of view and its board is exported'); designSel = null; }
+        // what is clipped: to a group whose top layer does not show, or first in its group (drawn by itself)
+        { const c0 = vec({ clip: true, x: 2, y: 2, w: 5, h: 5 }), G = { id: 'Gx', name: 'g', visible: true, opacity: 1, open: true }, on = () => boardShown(D.boards[0]).has(c0.id);
+          set([{ x: 0 }], vec({ group: 'Gx' }), vec({ group: 'Gx', visible: false }), c0); D.groups = [G]; need(on(), 'a layer clipped to a group is left out when the top of the group is hidden');
+          c0.group = 'Gx'; set([{ x: 0 }], vec({ visible: false }), c0); D.groups = [G]; need(on(), 'a clipped layer first in its group is left out');
+          delete c0.group; set([{ x: 0 }], vec({ x: 40 }), c0); D.groups = []; need(!on(), 'a layer clipped to one off the board is in its file'); }
         // the whole of a coloured canvas has its white sheets
         set([{ x: 0 }], vec({ x: 2, y: 2, w: 4, h: 4 })); D.bg = '#202020';
         { const c = designPNG(1), q = c.getContext('2d').getImageData(c.width - 5, 5, 1, 1).data; need(c.width === 300 && q[0] === 255, 'no white sheet on a coloured canvas: ' + c.width + ' ' + q); }
@@ -5118,6 +5133,9 @@
       undo(); ck(curCp === cp('B'), 'undo left the glyph it changed: ' + curCp);
       undo(); ck(curCp === cp('A'), 'undo changed A and stayed on another glyph: ' + curCp);
       redo(); redo(); ck(curCp === cp('B') && T.G().strokes.length === 1, 'redo stayed on another glyph: ' + curCp);
+      // a step that changed no glyph stays where it is (the strokes have been painted since: they carry their place in the deck)
+      T.selectGlyph(cp('A')); setTool('brush'); pe('pointerdown', 1, -3); for (let i = 1; i < 6; i++) pe('pointermove', 1 + i / 2, -3 - i); pe('pointerup', 4, -8); await wait(60);
+      T.selectGlyph(cp('E')); await wait(40); checkpoint(); font.style.slant = 10; fontChanged(); undo(); ck(curCp === cp('E'), 'undo of a style went to a glyph it did not change: ' + curCp); undo(); ck(curCp === cp('A') && T.G().strokes.length === 1, 'undo of the stroke before it: ' + curCp); T.selectGlyph(cp('B'));
       T.setMode('design'); await wait(60); undo(); ck(/in Font/.test(said()), 'undo of a Font step from Design says: ' + said()); redo();
       // a font's vertical metrics hold its whole line, and a character past U+FFFF is named by its code
       T.setMode('font'); await wait(60); T.selectGlyph(0x1F47B); T.G().strokes.push({ w: 1.5, pts: [1, -1, 3, -9] }); glyphChanged();
@@ -5847,6 +5865,7 @@
       const row = menuRow(); need(row, 'no Build motif… row in the canvas menu'); row.click(); await wait(60);
       need(TZB && TZB.box[2] === 15 && TZB.box[3] === 15 && TZB.sym === 'four' && TZB.layer === 'Lt', 'the builder did not start at 15, four: ' + JSON.stringify(TZB && { box: TZB.box, sym: TZB.sym }));
       need(TZB.box[0] > 9, 'the frame is not right of the piece: ' + JSON.stringify(TZB.box));
+      toggleHelp(true); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); const kept = !!TZB; toggleHelp(false); need(kept, 'Esc with the shortcuts open ended the builder behind them');
       const bar = $('#tzBuildBar'); need(bar && !bar.hidden, 'no builder bar');
       { const b = TZB.box, cx = (b[0] + b[2] / 2) * W, cy = (b[1] + b[3] / 2) * W, sx = view.x + cx * view.z, sy = view.y + cy * view.z;
         need(Math.abs(sx - cw / 2) < cw * 0.25 && Math.abs(sy - chh / 2) < chh * 0.25 && W * view.z >= 8, 'the view did not zoom to the frame: ' + [sx, sy, view.z]); }
