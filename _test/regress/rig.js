@@ -9192,6 +9192,59 @@
       const k0 = bx.size; dragBy(...cornerOf(bx, 2), 50, 20); await wait(60);
       need(Math.abs(bx.indentL - bx.size / k0) < 0.01, 'the indent did not scale with the text: ' + [bx.indentL, bx.size / k0]);
       res.ok = true; done();
+    } else if (scene === 'find') {
+      // can someone new find things and do them: ordinary words in the palette, greyed rows that say why, Cut / Flip in
+      // Edit, Esc on a menu, windows behind a tab, keys from a field, Preferences inside its frame, damaged files
+      const need = (ok, msg) => { if (!ok) throw new Error('find: ' + msg); };
+      const press = (k, o = {}, el) => (el || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: /^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k, bubbles: true, cancelable: true, ...o }));
+      setMode('design'); await wait(30);
+      const box = () => $('#cmdPal input');
+      const ask = q => { press('p', { ctrlKey: true }); box().value = q; box().dispatchEvent(new Event('input', { bubbles: true })); return $$('#cmdList .cmd-row').map(r => ({ t: r.textContent, off: r.classList.contains('off') })); };
+      const shut = () => { if (!$('#cmdPal').hidden) press('Escape', {}, box()); };
+      const miss = [];
+      for (const [q, re] of [['make the background black', /Background colour/], ['rectangle', /Rectangle/], ['gradient tool', /Gradient/], ['drop shadow', /Drop Shadow/], ['flip', /Flip horizontally/], ['canvas size', /Artboard/],
+        ['keyboard shortcuts', /Shortcuts and gestures/], ['start over', /New design canvas/], ['remove background', /Remove background/], ['curve text', /Circle|Arch/], ['opacity', /Opacity/], ['multiply', /Multiply/],
+        ['bring to front', /Bring to front/], ['install font', /[Ff]ont/], ['blur', /blur/]]) {
+        const rows = ask(q); if (!rows.slice(0, 3).some(r => re.test(r.t))) miss.push(q + ' (' + rows.slice(0, 2).map(r => r.t).join(' | ') + ')');
+        shut();
+      }
+      need(!miss.length, 'ordinary words find nothing: ' + miss.join(', '));
+      // a row that cannot run yet is there, greyed, with its reason; Enter changes nothing
+      const row = ask('remove background')[0], was = serialize();
+      need(row.off && /picture/i.test(row.t), 'Remove background with no picture is not greyed with its reason: ' + row.t);
+      press('Enter', {}, box()); need(serialize() === was, 'a greyed command ran'); shut();
+      const rowOf = t => $$('#pop button').find(b => b.textContent.trim().startsWith(t));
+      hist.length = 0; openMenu('edit'); need(rowOf('Undo').disabled && /Nothing to undo/.test(rowOf('Undo').title), 'a greyed Undo does not say why'); closePop();
+      // Cut and Flip in the Edit menu; Ctrl X
+      designInk().strokes.push({ w: 1, pts: [-10, -3, -6, 3] }); glyphChanged(); await wait(30);
+      const x0 = () => designInk().strokes[0].pts[0], at0 = x0();
+      openMenu('edit'); need(rowOf('Horizontal'), 'no Flip in the Edit menu'); rowOf('Horizontal').click(); await wait(30); need(x0() !== at0, 'Edit › Flip did nothing');
+      openMenu('edit'); rowOf('Cut').click(); await wait(30); need(isEmpty(designInk()), 'Edit › Cut left the drawing');
+      undo(); need(!isEmpty(designInk()), 'Undo did not bring the cut drawing back');
+      press('x', { ctrlKey: true }); need(isEmpty(designInk()), 'Ctrl X does nothing'); undo();
+      // D with another tool and a plain brush in hand: the tool stays
+      ui.nib = 'round'; setTool('move'); press('d'); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true })); need(tool === 'move', 'D put the Brush in hand: ' + tool);
+      // Esc with a menu open and strokes selected: the menu goes, the selection stays
+      setTool('move'); strokeSelect(designInk(), [0]); openPop([{ label: 'One', run() {} }], 200, 200); if (document.activeElement) document.activeElement.blur(); press('Escape');
+      need($('#pop').hidden && strokeSelCount() === 1, 'Esc: menu ' + ($('#pop').hidden ? 'shut' : 'open') + ', strokes selected ' + strokeSelCount());
+      // a window behind its neighbour's tab is brought to the front, not closed
+      layout.props.open = layout.colours.open = true; applyPanels();
+      const back = panelEl('props').hidden ? 'props' : 'colours'; need(panelEl(back).hidden, 'the two are not tabs of one place');
+      togglePanel(back); need(!panelEl(back).hidden, 'Window › ' + back + ' closed the window that was behind its tab');
+      // the project's keys work from the word field of Lettering
+      setMode('lettering'); await wait(30); let asked = 0; const pr = window.prompt; window.prompt = () => { asked++; return null; };
+      press('S', { ctrlKey: true, shiftKey: true }, $('#wordIn')); await wait(30); window.prompt = pr; need(asked === 1, 'Ctrl Shift S in the word field is not Save as'); setMode('design'); await wait(30);
+      // Preferences keeps its pages inside its frame, and the page asked for has the focus
+      openPrefs('color'); await wait(30);
+      const box4 = s => $(s).getBoundingClientRect(), D = box4('#prefsDlg'), F = box4('#prefsDlg .pf-foot'), P = box4('#prefsDlg .pf-page:not([hidden])');
+      need(getComputedStyle($('#prefsDlg .pf-page:not([hidden])')).overflowY === 'auto' && P.bottom <= F.top + 1 && F.right <= D.right + 1 && P.right <= D.right + 1, 'a page of Preferences runs past its place: ' + [P.bottom, F.top, P.right, D.right].map(Math.round));
+      need(document.activeElement.dataset.page === 'color', 'the page asked for is not the one in focus'); $('#prefsDlg').close();
+      // a damaged file says so and leaves nothing behind
+      const have = font.design.layers.length, said = () => $('#toast').textContent;
+      await addMediaFiles([new File(['nope'], 'bad.png', { type: 'image/png' })], null); need(/damaged/.test(said()), 'a damaged PNG: ' + said());
+      await addMediaFiles([new File(['<svg><g'], 'bad.svg', { type: 'image/svg+xml' })], null); need(!/^Placed/.test(said()), 'a damaged SVG is said to be placed: ' + said());
+      need(font.design.layers.length === have, 'a damaged file left a layer');
+      res.find = 'ok';
     } else if (scene === 'reach') {
       // the command palette, the tool pie (and its flick), the swept eyes, opacity on a row, scoped keys, the maximized window
       const need = (ok, msg) => { if (!ok) throw new Error('reach: ' + msg); };
@@ -9851,7 +9904,7 @@
       for (const id of ['fontName', 'modeSeg', 'buildTag', 'zoomBtn', 'exportBtn']) need($('#menuBar #' + id), 'menubar: #' + id + ' is not in the bar');
       const WANT = {
         file: ['New design canvas', ...(T.font.mode === 'design' ? ['Place image, GIF or video…', 'New 3D frame', 'New Photo Floor…', 'New wildstyle piece…'] : []), 'New blank font', 'New pixel-style font', 'Import a font to edit…', 'Trace over an image…', 'Open project…', 'Open Photoshop file…', 'Save project', 'Save project as…', 'Take snapshot', 'Restore snapshot…', ...(T.font.mode === 'font' ? ['Export font (.otf)', 'Export preview text as SVG', 'Export this glyph as SVG', 'Export glyph sheet (PNG)'] : ['Export PNG', 'Export SVG', 'Export JPEG', 'Export WebP']), 'Copy picture', 'Print…'],
-        edit: ['Undo', 'Redo', 'History…', ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', ...(T.font.mode === 'design' ? ['Free transform'] : []), 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
+        edit: ['Undo', 'Redo', 'History…', 'Cut', 'Copy', 'Paste', ...(T.font.mode === 'lettering' ? [] : ['Flip horizontally', 'Flip vertically']), ...(T.font.mode === 'design' ? ['Free transform'] : []), ...(T.font.mode === 'font' ? ['Go to character…', 'Duplicate glyph to…', 'Centre glyph in its width'] : []), ...(T.font.mode === 'design' ? ['Scale design…'] : []), 'Colour Settings…', 'Preferences…'],      // (Colour Settings: app-color.js)      // (History and the glyph tools: app-essentials.js)      // (Transform mode: design mode only, app-transform.js)
         view: T.menuItems('view').filter(x => x !== 'sep').map(x => x.label),
         window: [...$$('#pop button .ml').length ? [] : [], ...(() => { const w = T.menuItems('window').filter(x => x !== 'sep').map(x => x.label); return w; })()],
         help: T.menuItems('help').filter(x => x !== 'sep').map(x => x.label),

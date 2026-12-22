@@ -24,7 +24,7 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
   try {
     if (!localStorage.getItem('typegen.hint.v3')) {
       localStorage.setItem('typegen.hint.v3', '1');
-      toast('P pen · B brush · hold a tool for more · File › Import a font to start from a real one · ? for everything', 10000);
+      toast((designing() ? 'B brush · T text · drop a picture on the canvas' : 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one') + ' · Ctrl P finds any command · ? shows every shortcut', 10000);
     }
   } catch (e) { /* ignore */ }
 })();

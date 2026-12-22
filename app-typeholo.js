@@ -842,7 +842,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('selectionchange', () => { if (holoOpen && textEd && document.activeElement === textEd.ta) { const was = HX.ch; hxLetterOf(textEd.l, textEd.ta.selectionStart || 1); if (HX.ch !== was) { hxDirty = true; hxWake(); } } });
 addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefault(); e.stopPropagation(); holoToggle(); }
+  if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.code === 'KeyT' && designing()) { e.preventDefault(); e.stopPropagation(); holoToggle(!(HOLO.on && holoWanted())); }      // (on, but no text in hand to show it for: it comes, with the Text tool)
 }, true);
 
 /* ----- in the app: every paint and every change of tool or selection comes through placeDynBar; Window › Text ----- */
@@ -851,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
   placeDynBar = function () { const r = place0.apply(this, arguments); holoSync(); return r; };
   windowMenuItems = function () {
     const list = menu0.apply(this, arguments);
-    if (designing()) list.splice(Math.max(0, list.indexOf('sep')), 0, { label: 'Text', kbd: 'Ctrl Alt T', checked: HOLO.on, run: () => holoToggle() });
+    if (designing()) list.splice(Math.max(0, list.indexOf('sep')), 0, { label: 'Text', kbd: 'Ctrl Alt T', checked: HOLO.on && holoWanted(), run: () => holoToggle(!(HOLO.on && holoWanted())) });
     return list;
   };
   holoSync();

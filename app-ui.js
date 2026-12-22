@@ -177,6 +177,19 @@ function popPanel(level) {
 function popCloseFrom(level) {
   for (const p of popStack.splice(level)) { if (p.el !== pop) p.el.remove(); if (p.row) p.row.classList.remove('open'); }
 }
+// why a row is greyed: its own `why`, else the reason for its name (its tooltip here; the command palette lists the row with it)
+const MENU_WHY = [
+  [/^Undo/, 'Nothing to undo yet'], [/^Redo/, 'Nothing has been undone'], [/^History/, 'Nothing has been done yet'],
+  [/^(Free transform|Transform)/, 'Select a layer that is not empty or locked'], [/^(Copy|Cut|Flip)/, 'There is nothing here yet: draw or select something first'],
+  [/^Ungroup layers/, 'Select a group, or a layer in one'], [/clipping mask|^Clip to layer below/, 'Needs a layer under this one to clip to'],
+  [/^Align to artboard/, 'Select two or more layers, or put this one on an artboard (Shift V)'], [/^Distribute/, 'Select three or more layers (Shift + click)'],
+  [/^Merge/, 'Needs another layer to merge with'], [/^Rasterize|^Export$/, 'There is nothing drawn yet'], [/^Lock transparent/, 'The layer is locked, or has no pixels of its own'],
+  [/^(Deselect|Select and mask|Modify|Grow|Similar|Transform selection|Layer via|Layer mask from|Hide selected|Fill…|Stroke…|Save selection|To a layer|Fill$)/, 'Select an area first (Rectangular marquee, M)'],
+  [/^Reselect/, 'No selection to bring back'], [/^Content-aware/, 'Select an area of a picture first (M)'], [/^Load selection/, 'No selection has been saved'],
+  [/^Grid inside|^Snap to grid/, 'Turn on Show grid (and Snap) first'], [/^Snap/, 'Turn on Snap first (Ctrl Shift ;)'], [/^Layout grid/, 'Needs an artboard (Shift V)'], [/^Clear guides/, 'There are no guides'],
+  [/^(Duplicate glyph|Centre glyph|Fit width|Clear)/, 'There is nothing drawn yet'], [/^Paste glyph/, 'Copy a glyph first'], [/^Photoshop file report/, 'Open a Photoshop file first'],
+];
+const menuWhy = it => (it.disabled ? it.why || (MENU_WHY.find(([re]) => re.test(it.label || '')) || [])[1] || '' : '');
 // the panel at level filled with items; src: how to build them again
 function popFill(level, items) {
   const el = popPanel(level);
@@ -227,6 +240,7 @@ function popFill(level, items) {
         b.innerHTML = ic.svg; b.title = tip; b.setAttribute('aria-label', tip);
         b.setAttribute('role', 'menuitem'); b.tabIndex = -1;
         b.disabled = !!ic.disabled;
+        if (menuWhy(ic)) b.title = ic.label + ': ' + menuWhy(ic);
         if (ic.danger) b.classList.add('danger');
         b.onclick = () => { closePop(); ic.run(); };
         b.addEventListener('mouseenter', () => popHover(level, null));
@@ -248,6 +262,7 @@ function popFill(level, items) {
         b.setAttribute('role', 'checked' in m ? 'menuitemcheckbox' : 'menuitem'); b.tabIndex = -1;
         if ('checked' in m) { b.setAttribute('aria-checked', m.checked ? 'true' : 'false'); b.classList.toggle('on', !!m.checked); }
         b.disabled = !!m.disabled;
+        if (menuWhy(m)) b.title = m.label + ': ' + menuWhy(m);
         if (m.danger) b.classList.add('danger');
         b.onclick = () => run(m, m.keep);
         b.addEventListener('mouseenter', () => popHover(level, null));
@@ -280,6 +295,7 @@ function popFill(level, items) {
     if (kind) { const c = document.createElement('span'); c.className = 'mchev'; c.textContent = '›'; c.setAttribute('aria-hidden', 'true'); b.append(c); b.setAttribute('aria-haspopup', 'menu'); b.classList.add('has-sub'); }
     b.disabled = !!it.disabled;
     if (it.hint) b.title = it.hint;
+    if (menuWhy(it)) b.title = menuWhy(it);
     if (kind) {
       b.onclick = () => { if (!popStack[level + 1] || popStack[level + 1].row !== b) popOpenSub(level, b, it, !b.matches(':hover')); };
       b._sub = it;
@@ -415,6 +431,13 @@ function popKeys(e) {
 pop.addEventListener('keydown', popKeys);
 const justClosed = owner => lastClosed.owner === owner && performance.now() - lastClosed.t < 400;
 
+// Esc with a menu open closes the menu and nothing else: seen before what else takes Esc (strokes and layers selected would
+// be let go and the menu stay). A menu that has focus has its own (popKeys, a submenu first)
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || pop.hidden || inPop(e.target)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (popStack.length > 1) popCloseFrom(popStack.length - 1); else closePop();
+}, true);
 document.addEventListener('pointerdown', e => {
   if (!pop.hidden && !inPop(e.target)) { lastClosed = { owner: popOwner, t: performance.now() }; closePop(); }
   if (peek && !panelEl('glyphs').contains(e.target) && !e.target.closest('#glyphChip, dialog')) setPeek(false);
@@ -657,6 +680,15 @@ $('#help').addEventListener('keydown', e => { if (e.key === 'Tab') e.preventDefa
 
 /* ----- the menu bar: File Edit View Window Help; each menu is the shared pop menu under its title ----- */
 
+// a menu row that is a key: pressed for it, so the row does exactly what the key does here
+const menuKey = k => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), ctrlKey: true, bubbles: true, cancelable: true }));
+const clipHas = () => !in3d() && (designing() ? !!(selMedia() || msIds().length || currentGroup() || !isEmpty(designInk())) : !isEmpty(G()));
+// Flip for the layer in hand: a box layer turned over in its place, a drawing (or the strokes selected) mirrored as strokes
+function flipRows() {
+  const l = currentLayer(), rows = l.locked || msIds().length ? [] : isBox(l) ? tfMenuItems(l) : isInk(l) && !isEmpty(l) ? stRows() : [];
+  return ['Horizontal', 'Vertical'].map(d => { const it = rows.find(r => r !== 'sep' && r.label === `Flip ${d.toLowerCase()}ly`); return { label: `Flip ${d.toLowerCase()}ly`, inline: 'Flip', short: d, disabled: !it, why: msIds().length ? 'One layer at a time: group or merge them first' : l.locked ? `“${l.name}” is locked` : '', run: it ? it.run : () => {} }; });
+}
+
 function menuItems(name) {
   const items = {
     file: () => [
@@ -684,11 +716,18 @@ function menuItems(name) {
     edit: () => [
       { label: 'Undo', kbd: 'Ctrl Z', disabled: !hist.length, run: undo },
       { label: 'Redo', kbd: 'Ctrl Shift Z', disabled: !fut.length, run: redo },
-      ...essentialsMenu('edit'),      // history, glyph tools (app-essentials.js)
+      ...essentialsMenu('edit').slice(0, 1),      // history (app-essentials.js)
       'sep',
+      // (the same as their keys: pixels, strokes, layers or the drawing, whichever the key would take)
+      { label: 'Cut', inline: 'Clipboard', kbd: 'Ctrl X', disabled: !clipHas(), run: () => menuKey('x') },
+      { label: 'Copy', inline: 'Clipboard', kbd: 'Ctrl C', disabled: !clipHas(), run: () => menuKey('c') },
+      { label: 'Paste', inline: 'Clipboard', kbd: 'Ctrl V', run: () => menuKey('v') },
+      ...(designing() ? flipRows() : inFont() ? [{ label: 'Flip horizontally', inline: 'Flip', short: 'Horizontal', disabled: isEmpty(G()), run: () => runAct('flipH') }, { label: 'Flip vertically', inline: 'Flip', short: 'Vertical', disabled: isEmpty(G()), run: () => runAct('flipV') }] : []),
       designing() && { label: tfActive(selMedia()) ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Free transform', kbd: 'Ctrl T', disabled: selMedia() ? selMedia().locked : isEmpty(designInk()) && msIds().length < 2, run: () => (msIds().length > 1 || currentGroup() ? mtStart() : selMedia() ? stepTfMode(1) : stStart()) },
       designing() && tfActive(selMedia()) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
       designing() && tfActive(selMedia()) && { label: 'Cancel transform', kbd: 'Esc', run: () => tfEnd(true) },
+      'sep',
+      ...essentialsMenu('edit').slice(1),      // Scale design, glyph tools, Colour Settings (app-essentials.js, app-color.js)
       { label: 'Preferences…', kbd: 'Ctrl K', run: () => openPrefs() },
     ],
     select: () => selectMenuItems(),     // pixel selections (app-select.js)
@@ -1063,6 +1102,11 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'y') { e.preventDefault(); return redo(); }
   if (mod && e.code === 'Semicolon' && guideKey(e)) return;      // Ctrl ; guides, Ctrl Alt ; lock them, Ctrl Shift ; snap (app-guides.js)
   if (mod && k === 'c') { e.preventDefault(); return copyAny(); }
+  if (mod && k === 'x' && !e.shiftKey && !e.altKey) {      // cut: what is selected goes to the clipboard and away (pixels and strokes: app-select.js, app-strokes.js)
+    if (!clipHas() || (designing() && currentLayer().locked)) return;
+    e.preventDefault(); copyAny();
+    return designing() && (selMedia() || msIds().length || currentGroup()) ? deleteLayer(currentLayer().id) : runAct('clear');
+  }
   if (mod && k === 't' && designing() && !e.altKey && stepTfMode(e.shiftKey ? -1 : 1)) { e.preventDefault(); return; }      // Ctrl T: Free transform, then the next mode (app-transform.js)
   if (mod && k === 'v') return pasteKey();      // (not prevented: the paste event that follows carries the clipboard, app-media.js)
   if (mod && (k === '=' || k === '+' || k === '-' || k === '_' || k === '0')) {      // Ctrl + / - / 0: the canvas zooms, not the page
@@ -1102,6 +1146,7 @@ document.addEventListener('keydown', e => {
   if (k === '{' || k === '}') return resizeHovered(k === '}' ? 1 : -1);     // Shift + [ ]: the stroke under the pointer
   if (k === ',' || k === '.') return stepGlyph(k === '.' ? 1 : -1);
   if (HOLD_KEYS[k] && !e.shiftKey) {
+    if (designing() && tool !== 'brush' && !flowBrush()) return;      // (D, X, Q… with another tool in hand and a brush without these strokes: nothing to hold, so the tool stays)
     if (!e.repeat) { kindKey = { k, t: performance.now(), drew: false }; if (tool !== 'brush') setTool('brush'); }
     return holdKind(HOLD_KEYS[k]);
   }

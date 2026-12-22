@@ -27,16 +27,144 @@ cmdBox.innerHTML = '<input type="text" spellcheck="false" autocomplete="off" pla
 document.body.append(cmdBox);
 const cmdIn = cmdBox.querySelector('input'), cmdList = cmdBox.querySelector('#cmdList');
 let cmdItems = [], cmdShown = [], cmdSel = 0, cmdFrom = null;
-// everything that can be run, gathered when the palette opens (so ticks, names and what is available are current)
+// Words people know a command by (Photoshop's, Illustrator's, Figma's, everyday ones) that are not in its name: [the row,
+// 'Group: Label', its phrases, separated by commas]. A row found by one of them shows it. What has no row yet gets one in cmdMore
+const CMD_WORDS = [
+  [/^File: New design canvas/, 'new document, new file, start over, start again, clear all, clear canvas, blank canvas, reset canvas, empty'],
+  [/^File: Place image/, 'import image, insert picture, add photo, upload, open image, jpg, video, gif, svg, pdf, embed'],
+  [/^File: Trace over/, 'image trace, tracing, template, sketch'],
+  [/^File: Import a font/, 'open font, edit a font, load font, otf, ttf'],
+  [/^File: New (blank|pixel)/, 'make a font, create font, typeface, my own font'],
+  [/^File: Open project/, 'load, recent, my work, file'],
+  [/^File: Open Photoshop/, 'psd, psb, adobe'],
+  [/^File: Save project/, 'save my work, download project, keep'],
+  [/^File: Take snapshot/, 'version, backup, checkpoint'],
+  [/^File: Restore snapshot/, 'backup, recover, version history, lost work, autosave, go back'],
+  [/^(File|Export): .*(PNG)/, 'save as png, transparent png, download, save image, save for web, export as'],
+  [/^(File|Export): .*PNG at [24]/, 'high resolution, high res, bigger, larger, retina, scale up'],
+  [/^(File|Export): .*SVG/, 'vector, illustrator, figma, download'],
+  [/^(File|Export): .*PDF/, 'print, vector, press, printer, print shop'],
+  [/^(File|Export): .*(JPEG|WebP)/, 'jpg, save as jpg, save image, download, photo'],
+  [/^File: Copy picture/, 'copy as png, clipboard'],
+  [/^File: Export font/, 'otf, install my font, save font, download font'],
+  [/^Edit: Undo/, 'go back, step back, mistake, bring back, deleted, recover'],
+  [/^Edit: Redo/, 'step forward'],
+  [/^Edit: History/, 'undo history, recover, steps, go back, deleted'],
+  [/^Edit: Scale design/, 'resize everything, image size, resize all, document size, enlarge'],
+  [/^Edit: Colour Settings/, 'cmyk, icc profile, colour management, print colours'],
+  [/^Edit: Preferences/, 'settings, options, theme, skin, interface, config'],
+  [/^Edit: Cut/, 'clipboard'], [/^Edit: Paste/, 'clipboard, insert'],
+  [/^(Edit|Transform): Free transform/, 'resize, scale, rotate, turn, stretch, size, bigger, smaller, enlarge'],
+  [/^Transform: .*[Rr]otate/, 'turn, spin, angle'],
+  [/^Transform: .*[Ww]arp/, 'liquify, bend, curve, envelope, mesh'], [/^Transform: .*([Dd]istort|[Pp]erspective)/, 'liquify, corners, tilt'],
+  [/^Edit: Flip/, 'mirror, reflect, reverse, invert'],
+  [/^Layer: New layer/, 'add layer, create layer'],
+  [/^Layer: New fill layer/, 'background, solid colour, coloured background, backdrop'],
+  [/^Layer: Duplicate/, 'copy layer, clone, repeat'], [/^Layer: Delete/, 'remove, trash, erase layer'],
+  [/^Layer: Group/, 'folder, combine, join together, link'], [/^Layer: Lock$/, 'protect, freeze'], [/^Layer: Hide$/, 'visibility, invisible, eye'],
+  [/^Layer: Lock transparent/, 'alpha lock, preserve transparency'],
+  [/^Layer: Create clipping/, 'clip, put image inside text, mask, fill text with photo, use as mask'], [/^Layer: Add layer mask/, 'hide part, vector mask'],
+  [/^Layer: Arrange/, 'z order, stacking, move to front, on top, behind, layer order'],
+  [/^Layer: (Align|Distribute)/, 'centre, middle, line up, even spacing, space evenly, justify'],
+  [/^Layer: Merge/, 'flatten, combine, join'], [/^Layer: Stamp/, 'flatten copy'], [/^Layer: Rasterize/, 'convert to picture, flatten, pixels, bitmap'],
+  [/^Layer: Convert to path/, 'outline, vector, create outlines'], [/^Layer: Smart object/, 'component, symbol, convert to smart object'],
+  [/^Select: All$/, 'select everything'], [/^Select: Inverse/, 'invert selection'], [/^Select: Subject/, 'cut out, person, remove background, ai'],
+  [/^Select: Select and mask/, 'refine edge, hair'], [/^Select: Color range/, 'by colour, similar colour'],
+  [/^View: Show grid/, 'gridlines, hide grid, squares, lines on the background'], [/^View: Show rulers/, 'measure, units'],
+  [/^View: Snap/, 'smart guides, magnet, stick'], [/^View: New guide/, 'margin, line'], [/^View: Layout grid/, 'columns, margins, baseline'],
+  [/^View: Zoom to (fit|drawing)/, 'fit to screen, see everything, centre view, find my drawing, lost, show all'], [/^View: Zoom to 100/, 'actual size, real size'],
+  [/^View: Hide interface/, 'hide panels, distraction free, zen, preview, presentation'], [/^View: Full screen/, 'presentation, bigger window'],
+  [/^View: Proof/, 'cmyk preview, soft proof'],
+  [/^Window: Layout: |^Window: Reset layout/, 'workspace, restore panels, missing panel, lost panel'], [/^Window: Properties/, 'inspector, settings, options'],
+  [/^Window: Colours/, 'color picker, swatches, palette, eyedropper, fill, recolour'], [/^Window: Glyphs/, 'characters, letters, alphabet'],
+  [/^Window: Text/, 'character, paragraph, type settings, font, letter spacing, kerning, tracking, leading, bold'], [/^Window: Brush nodes/, 'brush settings, brush editor, make a brush'],
+  [/^Window: Typeface style/, 'font settings, slant, spacing'], [/^Window: Modifier console/, 'effects'],
+  [/^Window: 3D Render/, 'chrome, realistic, light, metal'], [/^Window: Material/, 'chrome, gold, texture, gel'],
+  [/^Help: Shortcuts/, 'keyboard, hotkeys, keys, help, how to, tutorial, guide, manual'],
+  [/^Tool: Move/, 'select, selection tool, arrow, pointer, drag'], [/^Tool: Hand/, 'pan, scroll'], [/^Tool: Text/, 'type tool, add text, write, words, label, heading, font'],
+  [/^Tool: Artboard/, 'canvas size, page size, document size, image size, frame, a4, letter, instagram, story, poster, banner, new page, business card, dimensions'],
+  [/^Tool: Shape layer/, 'star, polygon, triangle, arrow, speech bubble, badge, heart, custom shape, circle, square'],
+  [/^Tool: Rectangle$/, 'square, box, draw a rectangle, button'], [/^Tool: Ellipse$/, 'circle, oval, round, ring'], [/^Tool: Line shape/, 'straight line, arrow, rule, divider'],
+  [/^Tool: Shape builder/, 'pathfinder, unite, subtract, intersect, exclude, boolean, union, merge shapes, combine shapes, cut out'],
+  [/^Tool: Gradient$/, 'fade, blend colours, ramp'], [/^Tool: Crop/, 'trim, cut picture, resize picture'], [/^Tool: Paint bucket/, 'fill, flood, colour in'],
+  [/^Tool: Pen$/, 'bezier, vector, curve, path'], [/^Tool: Edit points/, 'direct selection, anchor points, nodes, node tool, reshape'], [/^Tool: Brush$/, 'draw, paint, pencil, marker, freehand, change brush'],
+  [/^Tool: Line$/, 'straight line'], [/^Tool: Thickness/, 'width tool, stroke width, thicker, thinner, line weight'], [/^Tool: Eraser/, 'rubber, rub out, delete part'],
+  [/^Tool: Clone stamp/, 'copy part, duplicate part'], [/^Tool: (Spot healing|Healing)/, 'remove blemish, retouch, remove object, fix'],
+  [/^Tool: Magic wand/, 'select by colour, background'], [/^Tool: (Quick|Object) selection/, 'cut out, select subject, remove background'], [/^Tool: .*[Ll]asso/, 'freehand selection, cut out'],
+  [/^Tool: Rectangular marquee/, 'select area, box selection'], [/^Tool: Selection brush/, 'mask, paint selection'], [/^Tool: 3D frame/, 'cube, 3d object, model, import 3d, obj, glb'],
+  [/^Mode: Font/, 'make a font, create a typeface, glyph editor, otf'], [/^Mode: Lettering/, 'logo, wordmark, draw a word'], [/^Mode: 3D/, 'blender, model, scene'], [/^Mode: Design/, 'canvas, photoshop, layers'],
+  [/^Picture: Remove background/, 'cut out, background remover, transparent background, isolate, knock out, delete background'], [/^Picture: Erase/, 'remove object, magic eraser, inpaint, generative fill, clean up, remove text'],
+  [/^Picture: Select object/, 'cut out, isolate, segment'], [/^Picture: Remove backdrop/, 'remove background, glass, transparent, cut out'], [/^Picture: (Content-aware fill|Spot)/, 'remove object, inpaint, fix'], [/^Picture: Depth/, '3d photo, relight, blur background, text behind subject'],
+  [/^Adjustment layer: Brightness/, 'lighten, darken, exposure, brighter'], [/^Adjustment layer: Black/, 'grayscale, greyscale, monochrome, desaturate, remove colour'],
+  [/^Adjustment layer: Hue/, 'recolour, change colour, desaturate, tint'], [/^Adjustment layer: Invert/, 'negative'], [/^Adjustment layer: Gradient Map/, 'duotone'], [/^Adjustment layer: Vibrance/, 'more colour'], [/^Adjustment layer: Color Balance/, 'white balance, warmth, temperature'],
+  [/^Layer Style: Layer Style/, 'effects, fx, blending options'], [/^Layer Style: Stroke/, 'outline, border, edge'], [/^Layer Style: Drop Shadow/, 'shadow, elevation'], [/^Layer Style: Bevel/, 'emboss, 3d, raised'], [/^Layer Style: Outer Glow/, 'neon, light'], [/^Layer Style: Colour Overlay/, 'recolour, tint, change colour'],
+  [/^Effect: Volume/, 'extrude, 3d text, make 3d, depth, thickness'], [/^Effect: 3D Model/, 'inflate, make 3d, mesh'], [/^Effect: Colour & blur/, 'gaussian blur, soften, saturation, grayscale, hue'], [/^Effect: Array/, 'repeat, pattern, tile, copies, step and repeat'],
+  [/^Effect: Mirror/, 'symmetry, reflect, flip'], [/^Effect: Solidify/, 'outline, offset path, thicken'], [/^Effect: Grain/, 'noise, texture, film'], [/^Effect: ASCII/, 'halftone, text art, dither'], [/^Effect: Dot matrix/, 'halftone, dots'], [/^Effect: Material/, 'chrome, gold, metal, plastic, texture'], [/^Effect: (Displace|Wave|Warp)/, 'distort, liquify, ripple'], [/^Effect: Block shadow/, 'long shadow, extrude'], [/^Effect: Smooth/, 'round corners, soften'], [/^Effect: Fractal/, 'reeded glass, ribbed glass, blur'],
+  [/^Preferences: Interface/, 'theme, skin, dark mode, settings'], [/^Preferences: Brush AI/, 'snap brain'],
+];
+// Rows for what else lives in a panel or on a bar: the layer in hand's own (transform, picture tools, text shapes, effects), the
+// colours, the sizes. [group, label, run, kbd, on, why]: with a why the row is shown greyed and says it.
+function cmdMore(add) {
+  add('Brush', 'Bigger brush', () => nudgeSize(1), ']', false, null, 'brush size, thicker, larger, stroke width'); add('Brush', 'Smaller brush', () => nudgeSize(-1), '[', false, null, 'brush size, thinner, stroke width');
+  add('Brush', 'All brushes…', () => { setTool('brush'); openFlyout($('#toolbar [data-slot="draw"]')); }, '', false, null, 'change brush, brush library, choose a brush, brush size, thickness, steady, stabilizer, smooth my stroke, smoothing');
+  if (!designing()) return;
+  const l = currentLayer(), box = isBox(l) && !l.locked, pic = depthIsPic(l), txt = l.kind === 'text', ink = isInk(l) && !isEmpty(l);
+  const colours = k => () => { colourTarget = k; togglePanel('colours', true); renderColours(); };
+  add('Colour', 'Background colour…', colours('bg'), '', false, null, 'canvas colour, page colour, make the background black, white background');
+  add('Colour', 'Transparent background', () => { checkpoint(); if (font.design.bg === 'transparent') delete font.design.bg; else font.design.bg = 'transparent'; draw(); renderLayers(); scheduleSave(); }, '', font.design.bg === 'transparent', null, 'no background, see-through, checkerboard, remove white background');
+  add('Colour', 'Fill colour…', colours('fill'), '', false, null, 'change colour, recolour, colour picker, eyedropper, ink colour, text colour');
+  add('Colour', 'Outline colour…', colours('outline'), '', false, null, 'border colour, stroke colour');
+  const no = 'Select a picture, text, shape or drawing first';
+  const tf = box ? tfMenuItems(l) : ink && !l.locked ? stRows() : null;
+  if (tf) for (const it of tf) { if (it !== 'sep' && !/^(Apply|Cancel|Free)|^Flip/.test(it.label)) add('Transform', it.label.replace(/^Transform: /, ''), it.run, it.kbd, it.checked); }
+  else for (const t of ['Rotate', 'Skew', 'Distort', 'Perspective', 'Warp']) add('Transform', t, null, '', false, l.locked ? `“${l.name}” is locked` : no);
+  const pics = pic ? PIC_ROWS.map(p => p.row(l, innerWidth / 2 - 120, 160)).filter(Boolean) : null, was = ['Remove background', 'Select object…', 'Erase…', 'Crop…'];
+  if (pics) for (const it of pics) add('Picture', it.label, () => it.run(innerWidth / 2 - 120, 160), it.kbd);
+  else for (const t of was) add('Picture', t, null, '', false, 'Select a picture first (File › Place image)');
+  if (pic) add('Picture', 'Depth Map & picture…', () => openFx({ kind: 'layer', layer: l }, 'depth'));
+  if (pic && seeThruPic(l)) add('Picture', seeThruLabel(l), () => seeThru(l, innerWidth / 2 - 120, 160));
+  for (const [v, name] of TEXT_SHAPES.slice(1)) add('Text', name === 'Warp' ? 'Shape: Warp' : 'Shape: ' + name, txt && !l.locked ? () => { checkpoint(); textSetShape(l, v); draw(); renderLayers(); scheduleSave(); } : null, '', txt && textDyn(l) === v, 'Select a text first', 'dynamic text' + (['circle', 'arch', 'bow', 'wave', 'spiral'].includes(v) ? ', curve text, bend text, text on a path, type on a path' : v === 'warp' ? ', warp text, bend text, distort text' : '') + (v === 'arch' || v === 'bow' ? ', arc text' : ''));
+  const setT = (label, props, words) => add('Text', label, txt && !l.locked ? () => setText(props) : null, '', false, 'Select a text first', words);
+  add('Text', 'Font…', txt && !l.locked ? () => { setTool('text'); selectLayer(l.id); setTool('text'); setTimeout(() => $('#textBar .font-pick')?.click(), 0); } : null, '', false, 'Select a text first', 'change font, typeface, font family, choose a font');
+  setT('Bold', { weight: 700 }, 'heavy, strong, font weight'); setT('Regular weight', { weight: 400 }, 'not bold, normal'); setT('Italic', { italic: !(txt && l.italic) }, 'slanted, oblique');
+  setT('Align left', { align: 'left' }, 'left align'); setT('Align centre', { align: 'center' }, 'center text'); setT('Align right', { align: 'right' }, 'right align');
+  const each = f => (l.locked ? null : f), locked = `“${l.name}” is locked`;
+  for (const v of [100, 75, 50, 25]) add('Layer', `Opacity ${v}%`, each(() => setLayer(l.id, { opacity: v / 100 })), '', Math.round(l.opacity * 100) === v, locked, 'transparency, see-through, fade, transparent layer');
+  for (const b of BLENDS) if (b) add('Blend mode', b[1], each(() => setLayer(l.id, { blend: b[0] === 'source-over' ? undefined : b[0] })), '', (l.blend || 'source-over') === b[0], locked, 'blending mode, layer mode');
+  const fit = !l.locked && (l.kind !== 'ink' && isBox(l) || ink || txt);
+  for (const [, ids] of STK_SHELVES) for (const id of ids) {
+    if (id === 'brush' || id.startsWith('item:')) continue;
+    add('Effect', stkTypeName(id), fit ? () => { checkpoint(); stkMake(l).push(stkNew(id, l)); stkChanged(); togglePanel('props', true); stkShow(l, stkOf(l).length - 1); } : null, '', false, l.locked ? `“${l.name}” is locked` : no, String(FX_WORDS[id] || (lmodOf(id) && lmodOf(id).words) || '').replace(/ /g, ', '));
+  }
+}
+// everything that can be run, gathered when the palette opens (so ticks, names and what is available are current). A submenu's
+// rows are listed with its name before theirs. What can't be run now has no run: `why` says what it needs
 function cmdGather() {
   const out = [], seen = new Set();
-  const add = (group, label, run, kbd, on) => { const key = group + label; if (seen.has(key) || !run) return; seen.add(key); out.push({ group, label: String(label).trim(), run, kbd: kbd || '', on: !!on }); };
+  const add = (group, label, run, kbd, on, why, more) => {
+    label = String(label).trim(); const key = group + label; if (seen.has(key) || (!run && !why)) return; seen.add(key);
+    const id = group + ': ' + label;
+    out.push({ group, label, run, kbd: kbd || '', on: !!on, why: run ? '' : why, words: [...CMD_WORDS.filter(w => w[0].test(id)).map(w => w[1]), more].filter(Boolean).join(', ') });
+  };
+  const rows = (name, list, pre) => {
+    for (const it of list) {
+      if (!it || it === 'sep' || !it.label || it.slider || it.input || /^Typegen |^New adjustment layer/.test(it.label)) continue;      // (adjustments have a group of their own)
+      const label = pre + it.label.trim(), kids = it.run && it.run.items || (Array.isArray(it.sub) ? it.sub : null);
+      if (it.disabled) add(name, label, null, it.kbd, it.checked, menuWhy(it));
+      else if (kids) rows(name, kids, label + ' › ');
+      else if (it.run && !it.more) add(name, label, it.run, it.kbd, it.checked);
+      else if (it.run) add(name, label, () => { cmdAt = [innerWidth / 2 - 120, 160]; it.run(); }, it.kbd, it.checked);      // (it opens a menu: in the middle, where the palette was)
+    }
+  };
   const MENUS = [['file', 'File'], ['edit', 'Edit'], ['layer', 'Layer'], ['select', 'Select'], ['view', 'View'], ['window', 'Window'], ['help', 'Help']];
-  for (const [id, name] of MENUS) for (const it of menuItems(id)) if (it !== 'sep' && it.run && !it.disabled && !it.slider && !it.input) add(name, it.label, it.run, it.kbd, it.checked);
+  for (const [id, name] of MENUS) rows(name, menuItems(id), '');
+  rows('Export', modeHook('exportItems'), '');
+  if (designing() && !boardToExport()) add('Export', 'PDF for print', null, '', false, 'Needs an artboard: draw one with Shift V', 'export pdf, save as pdf, press, print shop, vector');
   for (const t of modeHook('paletteTools')) if (TOOL_INFO[t]) add('Tool', TOOL_INFO[t][0].split(' — ')[0], () => setTool(t), TOOL_INFO[t][1], tool === t);
   for (const [m, name] of [['design', 'Design'], ['font', 'Font'], ['lettering', 'Lettering'], ['3d', '3D']]) add('Mode', name, () => setMode(m), '', font.mode === m);
+  if (!in3d()) cmdMore(add);
   for (const b of font.brushes) add('Brush', b.name, () => { ui.nib = 'brush:' + b.id; setTool('brush'); nodeUI.refresh(); }, '', ui.nib === 'brush:' + b.id);
-  add('Preferences', 'Brush locks', () => openPrefs('locks'), 'Ctrl K'); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
+  add('Preferences', 'Brush locks', () => openPrefs('locks')); add('Preferences', 'Interface', () => openPrefs('interface')); add('Preferences', 'Brush AI', () => openPrefs('brain'));
   if (designing()) for (const it of adjustMenuItems()) if (it !== 'sep') add('Adjustment layer', it.label, it.run);
   if (designing()) { add('Layer Style', 'Layer Style…', () => openFx({ kind: 'layer' }), 'Shift F'); for (const t of TGLayerFx.TYPES) add('Layer Style', FX_NAMES[t] + '…', () => openFx({ kind: 'layer' }, t)); }
   else add('Layer Style', 'Typeface styles…', () => openFx({ kind: 'typeface' }), 'F');
@@ -44,29 +172,54 @@ function cmdGather() {
   add('Window', 'Maximize the window in use', () => cmdMaximize(), 'Shift \\');
   return out;
 }
-// every word typed must be somewhere in "Group Label"; names that start with what was typed come first
+// Every word typed must be in the row's name, or start a word of what it is also known by. Little words (a, the, add, make…) are left
+// out unless they are all there is; spelling is met half way (color, center, gray, a plural s). Best first: names that start
+// with what was typed, then names, then other words, rows that can't run now last. Nothing: the rows most of the words fit.
+const CMD_SMALL = new Set('a an the to my your of on in into for with and or it this that i is how do can add make change set put use get want something'.split(' '));
+const cmdNorm = s => s.toLowerCase().replace(/×/g, 'x').replace(/colou?r/g, 'color').replace(/centre/g, 'center').replace(/grey/g, 'gray').replace(/[’']/g, '').replace(/ise\b/g, 'ize');
+const cmdStem = w => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 function cmdFilter(q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = cmdItems.filter(it => { const t = (it.group + ' ' + it.label).toLowerCase(); return words.every(w => t.includes(w)); });
-  const first = q.trim().toLowerCase();
-  return hit.sort((a, b) => (b.label.toLowerCase().startsWith(first) - a.label.toLowerCase().startsWith(first))).slice(0, 60);
+  const typed = cmdNorm(q).split(/[\s,/]+/).filter(Boolean);
+  if (!typed.length) { for (const it of cmdItems) it.via = ''; return cmdItems.filter(it => it.run).slice(0, 80); }
+  const main = typed.filter(w => !CMD_SMALL.has(w)), words = (main.length ? main : typed).map(cmdStem), first = typed.join(' ');
+  const score = it => {
+    const label = cmdNorm(it.label), group = cmdNorm(it.group), known = it.words ? cmdNorm(it.words) : '', starts = (s, w) => (' ' + s.replace(/[^\p{L}\p{N}%+]+/gu, ' ')).includes(' ' + w);
+    let sum = 0, n = 0, via = '';
+    for (const w of words) {
+      const v = starts(label, w) ? 6 : label.includes(w) ? 3 : starts(known, w) ? 4 : group.includes(w) ? 2 : 0;
+      if (v === 4 && !via) via = w;
+      if (v) n++; sum += v;
+    }
+    if (label === first) sum += 20; else if (label.startsWith(first)) sum += 12; else if (label.includes(first)) sum += 6;
+    const all = known.split(', '), k = all.findIndex(p => p === first), k2 = k >= 0 ? k : all.findIndex(p => p.startsWith(first) || words.every(w => starts(p, w)));      // (the whole phrase is what it is known by)
+    if (k >= 0) sum += 8; else if (k2 >= 0) sum += 4;
+    it.via = via && it.words ? it.words.split(', ')[k2 >= 0 ? k2 : all.findIndex(p => starts(p, via))] || '' : '';
+    return [sum - (it.run ? 0 : 5), n];
+  };
+  const scored = cmdItems.map((it, i) => [it, score(it), i]), best = (list) => list.sort((a, b) => b[1][0] - a[1][0] || a[2] - b[2]).map(s => s[0]).slice(0, 60);
+  const hit = scored.filter(s => s[1][1] === words.length);
+  if (hit.length) return best(hit);
+  const most = Math.max(...scored.map(s => s[1][1]));
+  return words.length > 1 && most ? best(scored.filter(s => s[1][1] === most && s[1][0] >= 4)).slice(0, 12) : [];
 }
 function cmdRender() {
   cmdShown = cmdFilter(cmdIn.value);
   cmdSel = clamp(cmdSel, 0, Math.max(0, cmdShown.length - 1));
   cmdList.replaceChildren(...cmdShown.map((it, i) => {
     const row = document.createElement('div');
-    row.className = 'cmd-row' + (i === cmdSel ? ' on' : ''); row.id = 'cmd-' + i;
+    row.className = 'cmd-row' + (i === cmdSel ? ' on' : '') + (it.run ? '' : ' off'); row.id = 'cmd-' + i;
     row.setAttribute('role', 'option'); row.setAttribute('aria-selected', i === cmdSel ? 'true' : 'false');
     const g = document.createElement('span'); g.className = 'cmd-g'; g.textContent = it.group;
     const l = document.createElement('span'); l.className = 'cmd-l'; l.textContent = (it.on ? '✓ ' : '') + it.label;
     row.append(g, l);
+    if (!it.run) { row.setAttribute('aria-disabled', 'true'); const w = document.createElement('span'); w.className = 'cmd-w'; w.textContent = it.why; row.append(w); }
+    else if (it.via) { const w = document.createElement('span'); w.className = 'cmd-w'; w.textContent = it.via; row.append(w); }      // (the word it was found by)
     if (it.kbd) { const k = document.createElement('kbd'); k.textContent = it.kbd; row.append(k); }
     row.addEventListener('pointerdown', ev => { ev.preventDefault(); cmdRun(it); });
     row.addEventListener('pointermove', () => { if (cmdSel !== i) { cmdSel = i; cmdMark(); } });
     return row;
   }));
-  if (!cmdShown.length) cmdList.append(Object.assign(document.createElement('div'), { className: 'cmd-none', textContent: 'Nothing by that name' }));
+  if (!cmdShown.length) cmdList.append(Object.assign(document.createElement('div'), { className: 'cmd-none', textContent: 'Nothing found. Try another word for it, or ? for every shortcut' }));
   cmdIn.setAttribute('aria-activedescendant', cmdShown.length ? 'cmd-' + cmdSel : '');
 }
 function cmdMark() {
@@ -90,7 +243,7 @@ function cmdClose() {
   if (cmdFrom && cmdFrom.isConnected && kbdMode()) cmdFrom.focus();
   cmdFrom = null;
 }
-function cmdRun(it) { cmdClose(); try { it.run(); } catch (e) { toast('That did not work: ' + (e && e.message || e)); } }
+function cmdRun(it) { if (!it.run) return toast(it.why); cmdClose(); try { it.run(); } catch (e) { toast('That did not work: ' + (e && e.message || e)); } }
 cmdIn.addEventListener('input', () => { cmdSel = 0; cmdRender(); });
 cmdIn.addEventListener('keydown', e => {
   e.stopPropagation();
@@ -108,7 +261,7 @@ document.body.append(pieEl);
 let pie = null;                         // { c: [x, y], tools, timer, shown, pick }
 // each mode's tools in the command palette (`paletteTools`) and on the tool pie (`pieTools`), app-modes.js
 const pieTools = () => modeHook('pieTools');
-defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', ...PSEL_TOOLS, 'pen', 'node', 'text', 'board', 'frame3d', 'shapes', 'crop', 'bucket', 'brush', 'line', 'width', 'shape', 'eraser', 'stamp', 'heal', 'spot'] });
+defineMode('design', { pieTools: () => ['move', 'hand', 'pen', 'node', 'text', 'brush', 'line', 'eraser'], paletteTools: () => ['move', 'hand', ...PSEL_TOOLS, 'pen', 'node', 'text', 'board', 'frame3d', 'shapes', 'vrect', 'vellipse', 'vline', 'sbuild', 'crop', 'bucket', 'gradient', 'brush', 'line', 'width', 'shape', 'eraser', 'stamp', 'heal', 'spot'] });
 defineMode('lettering', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'eraser'] });
 defineMode('font', { pieTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'pencil', 'eraser'], paletteTools: () => ['move', 'pen', 'node', 'brush', 'line', 'width', 'shape', 'pencil', 'rect', 'fill', 'eraser'] });
 // the tool the pointer points at from the centre: the first is straight up, the rest go round clockwise

@@ -303,8 +303,10 @@ function afterShow(id) {
   if (id === 'colours') renderColours();
   if (id === 'material') syncMaterial();
 }
-function togglePanel(id, open = !layout[id].open) {
-  if (layout[id].open === open) return;
+// open, but behind another tab or folded away: asked for, it comes to the front (and only one that shows is closed)
+const winBehind = id => { const at = shownIn(id) && slotOf(id); return !!at && (panelEl(id).hidden || !!at.slot.folded); };
+function togglePanel(id, open = !layout[id].open || winBehind(id)) {
+  if (layout[id].open === open && !(open && winBehind(id))) return;
   layout[id].open = open;
   if (id === 'glyphs') peek = false;
   if (open) { const at = slotOf(id); if (at) { at.slot.active = id; at.slot.folded = false; lastOpened = at.slot; } layout[id].folded = false; }      // (a tab brought to the front, unfolded)
@@ -568,7 +570,7 @@ function deleteLayout(name) {
 }
 // Window menu: every window (show / hide) and the layouts
 const WINDOW_KEYS = { layers: 'Y', brush: 'N', style: 'S', preview: 'T', material: 'M' };      // (the keys that open them)
-const windowKey = id => (id === 'preview' && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool in Design; M opens Material in Lettering)
+const windowKey = id => ((id === 'preview' || id === 'style') && designing()) || (id === 'material' && !lettering()) ? '' : WINDOW_KEYS[id] || '';      // (T is the Text tool and S the Clone stamp in Design; M opens Material in Lettering)
 function windowMenuItems() {
   const names = { glyphs: 'Glyphs', style: 'Typeface style', preview: 'Preview', brush: 'Brush nodes', material: 'Material', brain: 'Brush AI', layers: 'Layers', props: 'Properties', colours: 'Colours' };
   const saved = Object.keys(savedLayouts());

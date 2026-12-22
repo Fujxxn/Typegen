@@ -272,6 +272,7 @@ function openPrefs(page = 'locks') {
   $$('#prefsDlg .pf-nav button').forEach(b => b.classList.toggle('on', b.dataset.page === page));
   $$('#prefsDlg .pf-page').forEach(p => { p.hidden = p.dataset.page !== page; });
   if (!d.open) d.showModal();
+  $('#prefsDlg .pf-nav button.on')?.focus();      // (the page asked for, not the first in the list)
   if (page === 'skins') skinsSync();
   if (page === 'brain') brainRender();      // (Brush AI: what the Snap brush learned; it used to be a window of its own)
   prefsRender();

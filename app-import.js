@@ -130,8 +130,8 @@ async function importSvgText(text, name, at) {
   at = at || viewMid();
   const got = !why && impShapes(r, name, at, 96);
   if (got) { toast(`Placed ${name} as ${got.n} vector shape${got.n > 1 ? 's' : ''} in a group (its parts are in Layers)`, 4000); return true; }
-  const ok = await impPicture([new File([text], name + '.svg', { type: 'image/svg+xml' })], at);
-  if (ok) toast(`Placed ${name} as a picture${why ? ` (${/^the font/.test(why) ? 'it uses ' : 'it has '}${why}${/^the font/.test(why) ? '' : ', which vector layers cannot hold'})` : ''}`, 6000);
+  const had = font.design.layers.length, ok = await impPicture([new File([text], name + '.svg', { type: 'image/svg+xml' })], at);
+  if (ok && font.design.layers.length > had) toast(`Placed ${name} as a picture${why ? ` (${/^the font/.test(why) ? 'it uses ' : 'it has '}${why}${/^the font/.test(why) ? '' : ', which vector layers cannot hold'})` : ''}`, 6000);
   return ok;
 }
 const importSvgFile = async (f, at) => importSvgText(await f.text(), f.name.replace(/\.svgz?$/i, ''), at);

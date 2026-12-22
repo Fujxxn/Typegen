@@ -71,7 +71,7 @@
 
   addEventListener('keydown', e => {
     if (document.querySelector('dialog[open]')) return;        // (a dialog keeps the browser's own Tab order)
-    if (e.key === 'F6' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); return stepPart(e.shiftKey ? -1 : 1); }
+    if (e.key === 'F6' && !(e.shiftKey && document.activeElement === document.body && typeof pselNow === 'function' && pselNow()) && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); return stepPart(e.shiftKey ? -1 : 1); }
     const t = e.target;
     if (!inControl(t) || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape' && !t.closest('[role="menu"]') && !t.matches('input, select, textarea')) return toCanvas();      // (the app's own Esc still runs: it closes what is open)

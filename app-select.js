@@ -681,7 +681,7 @@ async function pselSubject() {
   pselWorking = true; pselBar();
   try {
     if (pic) { src = pselPicSource(pic); if (!(await detectCutout(pic))) return; map = CUT.get(pic.media.id).map; }
-    else { const b = typeof selBoard === 'function' && selBoard() || boardOf(l), d = designBox(); if (!d) return toast('There is nothing to look at'); src = pselAllSource(b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null); map = maskUpsample(await TGVision.run('cutout', src.cv), src.cv); }
+    else { const b = typeof selBoard === 'function' && selBoard() || boardOf(l), d = designBox(); if (!d) return toast('There is nothing to look at yet: place a picture or draw something first'); src = pselAllSource(b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null); map = maskUpsample(await TGVision.run('cutout', src.cv), src.cv); }
   } catch (err) { return toast('Select subject failed: ' + String(err && err.message || err).replace(/^vision:\s*/, ''), 5000); } finally { pselWorking = false; pselBar(); }
   const area = pselOnSource(src, map.data, map.w, map.h);
   if (!area) return toast('No subject was found');
@@ -1100,7 +1100,8 @@ function selectMenuItems() {
   if (!designing()) return [];
   const s = pselNow(), at = () => cmdAt, sub = items => Object.assign(() => { const [x, y] = at(); setTimeout(() => openPop(items, x, y, false, 'selSub'), 0); }, { items }), ch = font.design.channels || [];
   return [
-    { label: 'All', inline: 'Select', kbd: 'Ctrl A', run: pselAll },
+    { label: 'All', inline: 'Select', kbd: pselTool() || selMedia() ? 'Ctrl A' : '',      // (on a drawing Ctrl A takes its strokes)
+      run: pselAll },
     { label: 'Deselect', inline: 'Select', short: 'None', kbd: 'Ctrl D', disabled: !s, run: pselNone },
     { label: 'Reselect', inline: 'Select', kbd: 'Ctrl Shift D', disabled: !!s || !PSEL.has(pselLast), run: pselAgain },
     { label: 'Inverse', inline: 'Select', kbd: 'Ctrl Shift I', run: pselInverse },

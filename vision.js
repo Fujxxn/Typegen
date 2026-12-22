@@ -92,7 +92,7 @@ const tell = () => { for (const f of told) { try { f(); } catch (err) { /* (a li
 const baseOf = row => 'https://huggingface.co/' + row.id + '/resolve/' + row.rev + '/';
 const mb = n => Math.round(n / 1e5) / 10;
 // (a library that would not import: said in words, not the browser's 'Failed to fetch dynamically imported module: https://…')
-const noReach = err => (err && err.name === 'DownloadError' ? err : downloadError('cdn.jsdelivr.net could not be reached, is there an internet connection?'));
+const noReach = err => (err && err.name === 'DownloadError' ? err : downloadError('no internet connection, or it is blocked (cdn.jsdelivr.net)'));
 const downloadError = why => Object.assign(new Error('vision: the model could not be downloaded (' + why + ')'), { name: 'DownloadError', why });
 // one file, read whole; onData(bytes just read)
 async function fetchFile(url, size, onData) {

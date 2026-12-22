@@ -377,13 +377,15 @@ window.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (e.key === 'F11') { e.preventDefault(); return essFullscreen(); }
   if (!mod) return;
-  if (e.target.matches?.('input, select, textarea, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]')) return;
+  const inField = e.target.matches?.('input, select, textarea, [contenteditable="true"]');      // (the project's own keys work from a field too, e.g. the word of Lettering: no field has a use for them)
   const run = f => { e.preventDefault(); e.stopImmediatePropagation(); if (typeof closeMenu === 'function') closeMenu(); f(); };
   if (k === 's' && e.shiftKey && !e.altKey) return run(essSaveAs);
   if (k === 's' && e.altKey) return run(() => essSnapshot('manual'));
   if (k === 'o' && !e.shiftKey && !e.altKey) return run(() => $('#fileIn').click());
   if (k === 'n' && e.altKey) return run(newDesignCanvas);
   if (k === 'e' && !e.shiftKey && !e.altKey && !(designing() && (msIds().length > 1 || currentGroup()))) return run(essQuickExport);      // (several layers or a group selected: Ctrl E merges them, app-groups.js)
+  if (inField) return;
   if (k === 'c' && e.shiftKey && !e.altKey) return run(essCopyPicture);
   if (k === 'g' && !e.shiftKey && !e.altKey && inFont()) return run(essGoTo);
 }, true);

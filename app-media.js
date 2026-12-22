@@ -252,7 +252,8 @@ async function addMediaFiles(files, at) {
     if (e.type === 'video') e.video.play().catch(() => {});
     n++;
   }
-  const cant = !bad.length ? '' : bad.length === 1 ? `Can’t open ${bad[0][0]}: ${bad[0][1] || 'this browser can’t read .' + (extOf(bad[0][0]) || 'that') + ' files'}`
+  const ext0 = bad.length ? extOf(bad[0][0]) : '';
+  const cant = !bad.length ? '' : bad.length === 1 ? `Can’t open ${bad[0][0]}: ${bad[0][1] || (/^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext0) ? 'the file is damaged, empty or not really a .' + ext0 : 'this browser can’t read .' + (ext0 || 'that') + ' files')}`
     : `Can’t open ${bad.map(b => b[0]).join(', ')}` + (bad.some(b => b[1]) ? ': ' + [...new Set(bad.map(b => b[1]).filter(Boolean))].join('; ') : ': this browser can’t read those formats');
   const liveNote = (live ? ` · Live Photo: placed the photo${live > 1 ? 's' : ''} (drop the .MOV alone for the motion)` : '') + (gone ? ' · another project was opened: the rest was not placed' : '')
     + (smaller ? ` · ${smaller > 1 ? 'animations' : 'animation'} too long to keep every frame at full size: played smaller` : '');

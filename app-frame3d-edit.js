@@ -528,7 +528,7 @@ async function f3dImportFiles(files) {
         await wear(TGModelIO.parseGLTF(doc, uri => got.get(uri)), base);
       } else if (/\.fbx$/i.test(f.name)) { const r = await TGFbx.parse(await f.arrayBuffer(), { name: base }); notes.push(...r.notes); await wear(r, base); }
     }
-  } catch (err) { return toast('Could not read the model: ' + (err && err.message || err), 7000); }
+  } catch (err) { return toast('Could not read the model: ' + (err instanceof RangeError || err instanceof SyntaxError || err instanceof TypeError ? 'the file is damaged or incomplete' : err && err.message || err), 7000); }
   if (!objs.length) return toast('No meshes found in that file');
   // (the same thing at several levels of detail, …_LOD0, _LOD1: only the finest is shown, the rest are there hidden)
   const lod = new Map();
@@ -598,7 +598,11 @@ async function f3dDropModels(files, at) {
   newFrame3d(null, at);
   if (!F3D) return;
   const L = f3dLayer(), start = L.scene.objects.map(o => o.id);
-  if (!await f3dImportFiles(files) || !F3D || f3dLayer() !== L) return;
+  if (!await f3dImportFiles(files)) {      // (nothing came of it: the frame made for it goes again, the reason stays up)
+    if (F3D && f3dLayer() === L && L.scene.objects.length === start.length) { f3dLeave(); undo(); }
+    return;
+  }
+  if (!F3D || f3dLayer() !== L) return;
   L.scene.objects = L.scene.objects.filter(o => !start.includes(o.id));      // (Blender's start cube makes way for the model)
   f3dChanged();
 }

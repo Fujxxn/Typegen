@@ -1192,8 +1192,9 @@ function designMenu(e) {
     !l && inkUsesWild(ink) && !ink.locked && { label: 'Wildstyle look', more: true, run: sub([{ label: 'Off (plain ink)', checked: !ink.wildLook, run: () => setWildLook(ink, null) }, ...WILD_LOOKS.map(([k, name]) => ({ label: name, checked: ink.wildLook === k, run: () => setWildLook(ink, k) })), ink.wildLook && { label: 'Parts', more: true, run: sub(WILD_LOOK_PARTS.map(([k, name]) => ({ label: name, checked: !(ink.wildParts && ink.wildParts[k] === false), run: () => setWildPart(ink, k) }))) }]) },      // (the Wildstyle brush's strokes painted like a real piece: app-wild.js)
     ...(!l && typeof tzMenuRows === 'function' ? tzMenuRows(e) : []),      // (Tatreez brush in hand: Build motif…, app-tatreez.js)
     ...(!l && typeof tzChartRows === 'function' ? tzChartRows(ink, 'Export ') : []),      // (its stitch chart: app-tatreez-chart.js)
+    depthIsPic(l) && !l.locked && { svg: picSvg('cutout'), label: 'Picture tools', more: true, run: sub(PIC_ROWS.map(p => p.row(l, x, y)).filter(Boolean).map(it => ({ ...it, run: () => { pick(); it.run(x, y); } }))) },      // (Remove background, Select object, Erase, Crop…: the Layer Style window's Picture list)
     (depthIsPic(l) || fxPicBelow(l)) && { svg: picSvg('pic'), label: 'Depth Map & picture…', run: () => { pick(); openFx({ kind: 'layer', layer: l }, 'depth'); } },
-    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l).replace(/ \(see-through\)$/, ''), run: () => { pick(); seeThru(l, x, y); } },
+    seeThruPic(l) && { svg: `<svg viewBox="0 0 16 16">${SEETHRU_ICON}</svg>`, label: seeThruLabel(l), run: () => { pick(); seeThru(l, x, y); } },
     pmPicItem(l),      // (app-frame3d-match.js)
     tf.length && { svg: cmSvg('tf'), label: 'Transform', kbd: 'Ctrl T', more: true, run: sub(tf) },
     ...(typeof clipAlphaItems === 'function' ? clipAlphaItems(l || ink) : []),      // (clip to the layer below, Lock transparent pixels: app-alphalock.js)
