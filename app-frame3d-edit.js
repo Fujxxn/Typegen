@@ -381,7 +381,6 @@ function f3dAddMore(x, y) {
   return [
     { label: 'From layer', more: true, disabled: !layers.length, run: () => openPop(layers.slice().reverse().map(l => ({ label: l.name, run: () => f3dFromLayer(l.id) })), x, y) },
     ...f3dPlugAll('add', x, y),
-    ...f3dPlugAll('add', x, y),
     { label: 'Import model (.obj, .glb, .fbx)…', run: f3dImportPick },
   ];
 }
@@ -594,7 +593,7 @@ async function f3dDropped(dt) {
 const f3dIsModel = f => /\.(obj|glb|gltf|fbx|zip)$/i.test(f.name);
 async function f3dDropModels(files, at) {
   if (F3D) return f3dImportFiles(files);
-  if (!TGGL3D.available()) return toast('3D needs WebGL 2, which this browser has turned off');
+  if (!TGGL3D.available()) return toast('3D ' + GL_OFF, 7000);
   if (!designing()) { setMode('design'); at = null; }
   newFrame3d(null, at);
   if (!F3D) return;

@@ -36,6 +36,14 @@ function m3Path(l, v, toCrop) {
   for (let i = 0; i + 1 < st.pts.length; i += 2) { const x = st.pts[i], y = st.pts[i + 1]; out.push([A * x + C * y + E, -(B * x + D * y + F)]); }
   return out;
 }
+// the drawings a Follow path can read: those with a stroke, and the one it reads now; a new one on a layer with no stroke of its
+// own (a text, a picture) starts with the nearest drawing below it, else above
+const m3Inks = (l, now) => font.design.layers.filter(x => x !== l && x.kind === 'ink' && !x.adjust && ((x.strokes || []).length || String(x.id) === now));
+function m3PathFor(l) {
+  if (!l || l.kind === 'ink') return '';
+  const ls = font.design.layers, at = ls.indexOf(l), near = m3Inks(l).filter(x => x.visible !== false).sort((a, b) => (ls.indexOf(a) > at) - (ls.indexOf(b) > at) || Math.abs(ls.indexOf(a) - at) - Math.abs(ls.indexOf(b) - at))[0];
+  return near ? String(near.id) : '';
+}
 // what the path a Follow path reads looks like now, for the layer's picture key (its layer moved, changed, hidden or gone)
 function m3PathKey(l, v) {
   const pl = v.layer ? font.design.layers.find(x => String(x.id) === v.layer) : l;
@@ -86,13 +94,13 @@ function m3Rows(l, s) {
       sel('Axis: each piece’s own length, or the layer’s X, Y or Z', 'axis', [['piece', 'Each piece'], ['x', 'X'], ['y', 'Y'], ['z', 'Z']]),
       sel('Scope: each piece by itself, or all as one', 'scope', [['piece', 'Per piece'], ['whole', 'Whole']]));
   } else if (s.type === 'path3d') {
-    const inks = font.design.layers.filter(x => x.kind === 'ink' && x !== l);
-    rows.push(sel('Path: a drawing whose stroke the pieces follow (this layer: its own stroke)', 'layer', [['', 'This layer'], ...inks.map(x => [String(x.id), x.name || String(x.id)])]),
+    const own = l.kind === 'ink', inks = m3Inks(l, v.layer), gone = v.layer && !font.design.layers.some(x => String(x.id) === v.layer);
+    rows.push(sel('Path: a drawing whose stroke the pieces follow (this layer: its own stroke)', 'layer', [...(own ? [['', 'This layer']] : v.layer ? [] : [['', 'None']]), ...(gone ? [[v.layer, 'Deleted layer']] : []), ...inks.map(x => [String(x.id), x.name || String(x.id)])]),
       sl('size', 'Stroke: which stroke of that drawing (0: the first)', 'index', 0, 999, ''));
     const pl = v.layer ? font.design.layers.find(x => String(x.id) === v.layer) : l;
-    if (!pl || pl.kind !== 'ink' || pl.visible === false || pl.gHid || !pl.strokes || !pl.strokes.length) rows.push(mk('div', { className: 'r3-label', textContent: 'Path missing: the pieces are left as they are' }));
+    if (!pl || pl.kind !== 'ink' || pl.visible === false || pl.gHid || !pl.strokes || !pl.strokes.length) rows.push(mk('div', { className: 'r3-label', textContent: 'Path missing: ' + (inks.length || own ? 'the pieces are left as they are. Pick a drawing above' : 'draw a stroke on a layer of its own, then pick it here') }));
     rows.push(sel('Fit: stretched over the whole path, or kept at their own length', 'fit', [['stretch', 'Stretch'], ['keep', 'Keep length']]),
-      sl('size', 'Depth at start (px)', 'z0', -10000, 10000, 'px'), sl('size', 'Depth at end (px)', 'z1', -10000, 10000, 'px'), sl('turns', 'Twist along the path', 'twist', -3600, 3600, '°'));
+      sl('size', 'Depth at start (px)', 'z0', -10000, 10000, 'px'), sl('size', 'Depth at end (px)', 'z1', -10000, 10000, 'px'), sl('turns', 'Twist: along the path', 'twist', -3600, 3600, '°'));
   } else if (s.type === 'displace3d') {
     rows.push(sl('size', 'Strength: how far the surface is pushed (px)', 'strength', -10000, 10000, 'px'), sl('size', 'Size: the size of the bumps (px)', 'size', 0.1, 100000, 'px'), sl('size', 'Seed', 'seed', 0, 99999, ''));
   } else if (s.type === 'random3d') {

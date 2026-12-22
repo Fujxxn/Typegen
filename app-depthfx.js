@@ -124,6 +124,10 @@ const dfCheck = (label, get, set, title) => {
   return pRow('', title || label, fxEl('label', { className: 'fxdlg-chk' }, c, ' ' + label));
 };
 const dfNote = text => fxEl('p', { className: 'fxdlg-note', textContent: text });
+// Light from Picture has nothing to set: its pane says what it does here, or what it still needs
+const fxLightNote = l => dfNote(!fxPicBelow(l) ? 'No picture is below this layer: its light has nowhere to come from.'
+  : !pictureLightBelow(l) ? `“${fxPicBelow(l).name}” below has no light yet: select it and turn on Relight (Layer Style › Depth Map).`
+    : 'This layer’s material and drop shadow take the light of the picture below.' + ((l.material && l.material.type && l.material.type !== 'none') || layerShadow(l).on ? '' : ' It has neither yet: add one here.'));
 function fxDepthRows(cat, row, sh, l) {
   const isPic = depthIsPic(l);
   if (!isPic && !fxPicBelow(l)) return;

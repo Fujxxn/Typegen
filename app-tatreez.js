@@ -425,7 +425,7 @@ function tzHudOpen(sub) {
 }
 
 /* ---------------- keys while the brush is in hand ---------------- */
-// R turns the motif in hand a quarter, Shift R flips it, Esc puts it down. Only with the Tatreez brush (or the Line
+// R turns the motif in hand a quarter, Shift R flips it, Esc puts it down (then closes the motif builder). Only with the Tatreez brush (or the Line
 // tool with it) in hand; otherwise R / Shift R / Esc keep their own meaning.
 const tzInHand = () => (tool === 'brush' || tool === 'line') && brushId() === 'tatreez';
 addEventListener('keydown', e => {
@@ -438,6 +438,7 @@ addEventListener('keydown', e => {
     if (e.shiftKey) TZ.flip = !TZ.flip; else TZ.rot = ((TZ.rot | 0) + 90) % 360;
     tzHandChanged();
   } else if (e.key === 'Escape' && TZ.motif) { own(); TZ.motif = null; tzHandChanged(); }
+  else if (e.key === 'Escape' && TZB && $('#pop').hidden && !drag) { own(); tzBuildDone(); }      // (as Done: what was stitched stays)
 }, true);
 // the keys a press had (finishStroke has no event; Alt or Shift let go mid-drag still count)
 cv.addEventListener('pointerdown', e => { if (tzInHand() && e.button === 0) Object.assign(TZ_PRESS, { on: true, alt: e.altKey, shift: e.shiftKey }); }, true);
@@ -834,7 +835,7 @@ function tzMenuRows(e) {
   if (!designing()) return [];
   const g = G(), size = tzOn(g) && !g.locked ? [{ label: 'Change stitch size…', run: () => tzResizeAsk(g) }, ...tzLookRows(g)] : [];
   if (!tzInHand()) return size;
-  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => tztBar() }, ...size];
+  const rows = [{ label: 'Build motif…', run: () => tzBuildStart() }, { label: 'Stitch text…', run: () => { if (TZB) tzBuildDone(); tztBar(); } }, ...size];
   const l = G(), w = l && tzGrid(l);
   if (w) {
     const p = gpos(e), v = tzPiece(l).cells.get(TGTatreez.key(...TGTatreez.cellOf(p.x, p.y, w))), st = v && l.strokes[v.from];

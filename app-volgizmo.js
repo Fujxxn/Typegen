@@ -18,7 +18,7 @@ const vgClean = s => (s.type === 'depth3d' ? LMOD.depth3d.clean(s.v) : TGVolume.
 function vgTarget() {
   if (!designing() || tool !== 'move' || (typeof F3D !== 'undefined' && F3D)) return null;
   const l = currentLayer();
-  if (!l || !l.visible || l.locked) return null;
+  if (!l || !l.visible || l.locked || !TGGL3D.available()) return null;      // (no WebGL: no solid to turn)
   const st = l.fx && Array.isArray(l.fx.stack) ? l.fx.stack : [];
   for (let i = st.length - 1; i >= 0; i--) if (st[i] && (st[i].type === 'volume' || st[i].type === 'depth3d') && st[i].on !== false) return { l, s: st[i] };
   return null;

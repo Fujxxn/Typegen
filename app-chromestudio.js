@@ -51,7 +51,8 @@ function csRender() {
     mk('button', { type: 'button', className: 'r3-x', title: 'Close the panel', textContent: '×', onclick: csClose }));
   const tabs = mk('div', { className: 'cs-tabs' }, ...CS_TABS.map(([k, n, t]) => mk('button', { type: 'button', className: 'cs-tab' + (CS.tab === k ? ' on' : ''), textContent: n, title: t, onclick: () => csGo(k) })));
   const body = mk('div', { className: 'cs-body' });
-  const l = csLayer();
+  const l = csLayer(), off = stkGlOff('render');
+  if (off) body.append(off);
   if (!l) body.append(mk('div', { className: 'cs-empty' }, mk('p', { textContent: 'Select a layer with Volume and Render modifiers, or add them to the selected layer.' }),
     ...(csSel() ? [mk('button', { type: 'button', className: 'r3-chip on', textContent: 'Add Volume and Render', title: 'Add a Volume and a Render modifier to the selected layer', onclick: () => csAddBoth(csSel()) })] : [])));
   else body.append(...({ look: csPageLook, lights: csPageLights, shape: csPageShape, picture: csPagePicture }[CS.tab] || csPageLook)(l));

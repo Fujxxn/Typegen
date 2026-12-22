@@ -315,10 +315,11 @@ function cleanGrowth(g, n) {
 // (Array, Mirror, Solidify and every other LMOD modifier, app-layermods.js and app-layermods-blender.js: settings under v,
 // known to the stack through lmodOf, so one added there needs nothing here)
 const STACK_LOOKS = new Proxy({ adj: 'a', material: 'm', growth: 'g', volume: 'v', render: 'v' }, { get: (o, k) => (typeof k !== 'string' ? o[k] : o[k] || (typeof lmodOf === 'function' && lmodOf(k) ? 'v' : TGDeform3D.TYPES.includes(k) ? 'v' : undefined)) });
+const STACK_MAX = 128;      // (a file with more is cut here, so nothing adds past it: stkFull, app-stack.js)
 function cleanStackList(list) {
   const out = [];
   for (let s of Array.isArray(list) ? list : []) {
-    if (out.length >= 32) break;
+    if (out.length >= STACK_MAX) break;
     if (!s || typeof s !== 'object') continue;
     if (typeof lmodLegacy === 'function') s = lmodLegacy(s);      // (modifiers that became others: app-layermods.js)
     const key = STACK_LOOKS[s.type];
@@ -678,7 +679,7 @@ function checkpoint() {
   fxRev++;
   if (fxHold) return;
   hist.push(serialize());
-  histN++;
+  histN++; selNote();
   fut.length = 0;
   histTrim();
   syncUndo();
@@ -695,11 +696,22 @@ function histPick({ ids, sel }) {
   const l = i >= 0 && ls.find(x => x.id === ids[i]);
   designSel = l && l.kind !== 'ink' ? l.id : null;
 }
+// The layer selected at each step (a text's or picture's selection is not in the project): taking back a new layer selects the
+// one that was in hand before it, not some drawing further down that Delete would then take
+let selTrail = [];
+const selNote = () => { if (!designing()) return; const id = currentLayer().id; if (selTrail[selTrail.length - 1] !== id) { selTrail.push(id); if (selTrail.length > 60) selTrail.shift(); } };
+const selBack = was => {
+  if (!was || !designing() || font.design.layers.some(l => l.id === was)) return;
+  const id = selTrail.slice().reverse().find(x => font.design.layers.some(l => l.id === x));
+  if (id && currentLayer().id !== id) selectLayer(id);
+};
 function undo() {
   if (!hist.length) return;
+  const was = designing() ? currentLayer().id : null;
   fut.push(serialize());
   const keep = typeof designKeep === 'function' ? designKeep() : null;      // (unchanged drawing layers keep their ink: app-design.js)
   histLoad(deserialize(hist.pop()), keep, 'Undone');
+  selBack(was);
 }
 function redo() {
   if (!fut.length) return;

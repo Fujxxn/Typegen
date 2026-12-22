@@ -7478,9 +7478,12 @@
       // above draws nothing and says so
       const need = (ok, msg) => { if (!ok) throw new Error('render-split: ' + msg); };
       need(TGGL3D.available() && TGRender.available(TGGL3D.glContext()), 'no WebGL 2 with float targets');
-      const ALPHA0 = 18601, LUM0 = 34.39;      // (measured on the commit before the split: the old rendered Volume's look)
+      // the look, in numbers that do not hang on the window or its fonts: an ellipse of known size at a
+      // zoom set here; the solid's cover as a multiple of the ellipse's own area, and its mean luminance. (Measured on the
+      // code as it was while 'IO' typed in Inter still gave the numbers taken before the split.)
+      const COVER0 = 1.0913, LUM0 = 28.81, Z = 24;
       const proj = { app: 'typegen', version: 1, name: 'render-split', brushes: T.font.brushes, brushVersion: 40, mode: 'design', glyphs: {}, design: { active: 'A', bg: '#ffffff', world: TGRender.WORLDS.dark, render: TGRender.cleanRender({ samples: 4 }), layers: [
-        { id: 'A', kind: 'text', name: 'IO', visible: true, locked: false, opacity: 1, text: 'IO', color: '#cccccc', family: 'Inter, system-ui, sans-serif', size: 6, weight: 900, x: 0, y: 0,
+        { id: 'A', kind: 'vec', name: 'IO', visible: true, locked: false, opacity: 1, color: '#cccccc', x: -4, y: -3, w: 8, h: 6, vec: TGVec.clean({ t: 'ellipse' }),
           fx: { element: [], layer: [], stack: [{ type: 'volume', on: true, v: { depth: 40, render: 'rendered', surface: 'gold' } }] } }] } };
       const settle = async () => { for (let i = 0; i < 400; i++) { T.refresh(); await wait(30); const st = rvState(); if (st.done && st.n > 0 && !st.want) return st; } return rvState(); };
       const measure = () => {
@@ -7491,14 +7494,15 @@
       };
       const screen = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let x = 2166136261; for (let i = 0; i < d.length; i += 4) x = Math.imul(x ^ d[i] ^ (d[i + 1] << 8) ^ (d[i + 2] << 16), 16777619); return x >>> 0; };
       await T.openProject(JSON.stringify(proj)); await wait(100);
+      view.z = Z / dpr; view.x = Math.round(cv.clientWidth / 2); view.y = Math.round(cv.clientHeight / 2);
       let st = await settle(); need(st.done, 'the shared scene did not settle');
-      const m = measure(); res.alpha = Math.round(m.alpha); res.lum = +m.lum.toFixed(2);
-      need(ALPHA0, 'measured only: alpha ' + res.alpha + ', luminance ' + res.lum);
+      const m = measure(), cover = m.alpha / (Math.PI * 4 * 3 * Z * Z); res.cover = +cover.toFixed(4); res.lum = +m.lum.toFixed(2);
+      need(COVER0, 'measured only: cover ' + res.cover + ', luminance ' + res.lum);
       const lay = () => T.design.layers[0], stk = () => T.layerFx(lay()).stack;
       need(JSON.stringify(stk().map(x => x.type)) === '["volume","render"]', 'the stack after load is ' + stk().map(x => x.type));
       need(stk()[0].v.pieces === 'whole' && !('render' in stk()[0].v) && !('surface' in stk()[0].v), 'the Volume kept render settings: ' + JSON.stringify(stk()[0].v));
       need(!('surface' in stk()[1].v) && stk()[1].v.color === '#e6bf6b' && stk()[1].v.metal === 1 && Math.abs(stk()[1].v.rough - 0.18) < 1e-9 && !stk()[1].v.face, 'the old Gold surface became ' + JSON.stringify(stk()[1].v));
-      need(Math.abs(m.alpha / ALPHA0 - 1) < 0.01 && Math.abs(m.lum / LUM0 - 1) < 0.01, 'the look changed: alpha ' + m.alpha.toFixed(0) + ' vs ' + ALPHA0 + ', luminance ' + m.lum.toFixed(2) + ' vs ' + LUM0);
+      need(Math.abs(cover / COVER0 - 1) < 0.005 && Math.abs(m.lum / LUM0 - 1) < 0.01, 'the look changed: cover ' + cover.toFixed(4) + ' vs ' + COVER0 + ', luminance ' + m.lum.toFixed(2) + ' vs ' + LUM0);
       const shotRendered = screen();
       // Render off: out of the shared scene, drawn as the flat Volume
       T.checkpoint(); stk()[1].on = false; fxRev++; st = await settle();
@@ -7528,6 +7532,72 @@
       document.querySelector('#lyProps .stk-add').click(); await wait(30);
       const surf = [...document.querySelectorAll('.stk-lib .stk-shelf')].find(s => s.querySelector('h5').textContent === 'Surface');
       need(surf && [...surf.querySelectorAll('.stk-tile')].some(t => t.textContent === 'Render'), 'Add modifier has no Render in Surface');
+      res.ok = true;
+    } else if (scene === 'polish3d') {
+      // small things of the 3D, effects and adjustment windows a user met (2026-12-22): keys, names, messages, limits
+      const need = (ok, msg) => { if (!ok) throw new Error('polish3d: ' + msg); };
+      const kd = (key, o = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o }));
+      const base = { app: 'typegen', version: 1, name: 'polish3d', brushes: T.font.brushes, brushVersion: 40, glyphs: {} };
+      const word = (id, o = {}) => ({ id, kind: 'text', name: id, visible: true, locked: false, opacity: 1, text: 'IO', color: '#111111', family: 'sans-serif', size: 4, weight: 700, x: 0, y: 0, ...o });
+      const ink = (id, strokes = []) => ({ id, kind: 'ink', name: id, visible: true, locked: false, opacity: 1, cells: [], strokes, paths: [] });
+      const open = layers => T.openProject(JSON.stringify({ ...base, mode: 'design', design: { active: layers.find(l => l.kind === 'ink').id, bg: '#ffffff', layers } }));
+      const stack = (l, ...types) => { for (const t of types) stkMake(l).push(stkNew(t, l)); stkChanged(); };
+      const card = async i => { stkClose(); T.renderProps(); await wait(20); document.querySelector('#lyProps .stk-card[data-i="' + i + '"] .stk-name').click(); await wait(40); return document.querySelector('.stk-pop:not(.stk-lib)'); };
+      await open([ink('E'), ink('P', [{ w: 1, pts: [-6, 4, 0, 8, 6, 4] }]), word('W')]); await wait(200);
+      const W = () => layerById('W');
+
+      // taking back a new layer selects the layer that was in hand, not a drawing further down
+      T.selectLayer('W'); T.checkpoint(); insertLayer(ink('N')); T.selectLayer('N'); T.undo(); await wait(30);
+      need(currentLayer().id === 'W', 'undoing a new layer selected ' + currentLayer().id);
+      // F's window: Shift F with nothing under the pointer takes the layer in hand; Esc and Enter close it wherever the focus is
+      need((fxTargetAt(-50, -50, true) || {}).layer === W(), 'Shift F over nothing has no target');
+      const dlg = $('#fxDlg'); openFx({ kind: 'layer', layer: W() }); await wait(40); need(dlg.open, 'Layer Style did not open');
+      document.activeElement.blur(); kd('Escape'); await wait(30); need(!dlg.open, 'Esc with the focus on the page leaves Layer Style open');
+      openFx({ kind: 'layer', layer: W() }); await wait(40); document.activeElement.blur(); kd('Enter'); await wait(30); need(!dlg.open, 'Enter with the focus on the page leaves Layer Style open');
+
+      // Follow path on a text starts on the drawing there is; its own layer is offered only where it has strokes; a deleted one is named
+      T.selectLayer('W'); stack(W(), 'volume', 'path3d');
+      need(stkOf(W())[1].v.layer === 'P', 'a new Follow path reads ' + JSON.stringify(stkOf(W())[1].v.layer) + ', not the drawing');
+      const opts = p => [...p.querySelector('select').options].map(o => o.textContent);
+      need(opts(await card(1)).join() === 'P', 'the paths offered to a text: ' + opts(await card(1)));
+      font.design.layers.splice(font.design.layers.findIndex(l => l.id === 'P'), 1);
+      { const p = await card(1); need(p.querySelector('select').selectedOptions[0]?.textContent === 'Deleted layer' && /draw a stroke/.test(p.textContent), 'a deleted path: ' + opts(p) + ' / ' + p.textContent); }
+      stkClose();
+
+      // a long stack is read back whole, and one past the limit is refused instead of lost at the next undo
+      W().fx.stack.length = 0; stack(W(), ...Array(40).fill('array'));
+      await T.openProject(T.serialize()); await wait(100); need(stkOf(W()).length === 40, '40 modifiers came back as ' + stkOf(W()).length);
+      stack(W(), ...Array(STACK_MAX - 40).fill('array')); need(stkFull(W()), 'a full stack takes more');
+      W().fx.stack.length = 0; stkChanged();
+
+      // without WebGL 2: the 3D cards and the 3D Render panel say so, no rotate gizmo over a flat layer
+      { const av = TGGL3D.available; TGGL3D.available = () => false;
+        try {
+          T.selectLayer('W'); T.setTool('move'); stack(W(), 'volume', 'render', 'array3d', 'depth3d');
+          for (let i = 0; i < 4; i++) { const p = await card(i); need(p.querySelector('.stk-gl-off') && /WebGL 2/.test(p.textContent), stkOf(W())[i].type + ' does not say that 3D is off'); }
+          stkClose(); need(!vgTarget(), 'a rotate gizmo with no solid to turn');
+        } finally { TGGL3D.available = av; }
+        need(!(await card(0)).querySelector('.stk-gl-off'), 'the note shows with WebGL 2 there'); stkClose(); W().fx.stack.length = 0; stkChanged(); }
+
+      // adjustments: every name whole, no two the same
+      for (const type of ['levels', 'blackAndWhite', 'channelMixer', 'selectiveColor']) {
+        const l = ink('J'); l.adjust = TGAdjust.create(type); font.design.layers.push(l); T.selectLayer('J'); T.renderProps(); await wait(30);
+        const f = [...document.querySelectorAll('#lyProps .adj-sec .vfield')], names = f.map(e => e.dataset.name);
+        need(f.length > 3 && new Set(names).size === names.length, type + ' has two settings of one name: ' + names);
+        need(new Set(f.map(e => Math.round(e.getBoundingClientRect().top))).size === f.length, type + ' has settings side by side, their names cut');
+        font.design.layers.pop(); T.selectLayer('W');
+      }
+
+      // the motif builder closes on Esc
+      T.selectLayer('E'); T.setTool('brush'); T.ui.nib = 'brush:tatreez';
+      need(brushId() === 'tatreez' && tzBuildStart(), 'the builder did not open'); kd('Escape'); await wait(20); need(TZB === null && $('#tzBuildBar').hidden, 'Esc leaves the motif builder open');
+
+      // the 3D mode: Esc closes a menu and the Help card; the status bar follows Edit Mode; Add lists a thing once
+      T.setMode('3d'); await wait(300); need(m3dOn(), 'no 3D mode');
+      openPop([{ label: 'x', run() {} }], 10, 10); kd('Escape'); await wait(20); need(pop.hidden, 'Esc leaves a menu open in the 3D mode');
+      toggleHelp(true); kd('Escape'); await wait(20); need($('#help').hidden, 'Esc leaves Help open in the 3D mode');
+      const st = () => modeHook('status'); F3D.sel = new Set([font.scene3d.objects[0].id]); F3D.active = font.scene3d.objects[0].id; f3dMeEnter(); await wait(60); need(/Edit Mode/.test(JSON.stringify(st())), 'the status bar in Edit Mode: ' + JSON.stringify(st())); kd('Tab', { code: 'Tab' }); await wait(40);
+      const flat = r => r.flatMap(i => (i && i.label ? [i.label] : [])), add = flat(f3dAddMore(100, 100)); need(new Set(add).size === add.length, 'Add lists twice: ' + add);
       res.ok = true;
     } else if (scene === 'vortex') {
       // the chrome vortex (app-vortex.js): a Rendered frame of blades and a sigil, saved as settings and edits

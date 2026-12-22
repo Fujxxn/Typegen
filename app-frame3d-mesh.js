@@ -152,6 +152,7 @@ function f3dMeText() {
   const t = f3dMeTopo(o), sel = F3D.me.sel, n = o.mesh.pos.length / 3;
   const fs = TGMeshEdit.selFaces(t, sel).length, es = TGMeshEdit.selEdges(t, sel).length;
   F3D.text.textContent = `Edit Mode · ${o.name} · Verts ${sel.size}/${n} · Edges ${es}/${t.edges.length} · Faces ${fs}/${t.faces.length}${F3D.me.xray ? ' · X-ray' : ''}`;
+  if (F3D.id === M3D_ID) statusSoon();
 }
 
 /* ---------------- selecting ---------------- */

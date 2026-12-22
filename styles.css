@@ -2618,7 +2618,8 @@ body.hx-scrubbing, body.hx-scrubbing * { cursor: ew-resize !important; }
 body.lbl-icons :is(.r3-group, .r3-light) > .ly-prow { grid-template-columns: 18px minmax(0, 1fr); }
 body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.r3-group, .r3-light) > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
-:is(.r3-group, .r3-light) > .ly-prow > .vfield[data-name]::before { content: none; }
+/* (in Properties the name is inside the field, as in its other rows) */
+:is(.r3-group, .r3-light):not(#lyProps *) > .ly-prow > .vfield[data-name]::before { content: none; }
 :is(.r3-group, .r3-light) > .ly-prow > .vfield > output { flex: none; min-width: 76px; max-width: 100%; }
 :is(.r3-group, .r3-light) > .ly-prow > input[type=color] { width: 56px; height: 22px; }
 .r3-group { display: flex; flex-direction: column; gap: 4px; }
@@ -2646,6 +2647,8 @@ body:not(.lbl-icons) :is(.r3-group, .r3-light) > .ly-prow > .ly-ico[data-label] 
 #csStudio .cs-hint, #csStudio .cs-empty p { margin: 2px 0 6px; padding: 7px 9px; border-radius: 7px; background: var(--panel-2); color: var(--muted); font-size: var(--fs-small); }
 #csStudio .r3-swatches.big .r3-sw { width: 30px; height: 30px; }
 #csStudio > .cs-body > .ly-prow, #csStudio .r3-light > .ly-prow { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 26px; }
+body:not(.lbl-icons) #csStudio .ly-prow > .ly-ico[data-label] { width: auto; min-width: 0; color: var(--muted); white-space: nowrap; }      /* (the whole name: the column is wider than the usual 78 px) */
+.adj-sec .ly-pbody > .ly-prow:has(.vfield) { flex-basis: 100%; }      /* (an adjustment's settings one under another: beside each other their names were cut: 'Mage...', 'From ...') */
 #csStudio > .cs-body > .ly-prow > .vfield { width: 100%; justify-content: flex-end; height: 24px; }
 #csStudio > .cs-body > .ly-prow > .vfield[data-name]::before { content: none; }
 #csStudio > .cs-body > .ly-prow > input[type=color] { width: 56px; height: 22px; }

@@ -91,6 +91,8 @@ const jobs = new Map(), told = new Set();
 const tell = () => { for (const f of told) { try { f(); } catch (err) { /* (a listener's own fault) */ } } };
 const baseOf = row => 'https://huggingface.co/' + row.id + '/resolve/' + row.rev + '/';
 const mb = n => Math.round(n / 1e5) / 10;
+// (a library that would not import: said in words, not the browser's 'Failed to fetch dynamically imported module: https://…')
+const noReach = err => (err && err.name === 'DownloadError' ? err : downloadError('cdn.jsdelivr.net could not be reached, is there an internet connection?'));
 const downloadError = why => Object.assign(new Error('vision: the model could not be downloaded (' + why + ')'), { name: 'DownloadError', why });
 // one file, read whole; onData(bytes just read)
 async function fetchFile(url, size, onData) {
@@ -178,7 +180,7 @@ function lib() {
     env.customCache = cache;
     env.backends.onnx.wasm.proxy = true;          // (models on the processor run in a worker: the page keeps drawing)
     return m;
-  }).catch(err => { libP = null; throw err; }));
+  }).catch(err => { libP = null; throw noReach(err); }));
 }
 // is there a graphics card the models can use
 function hasGpu() {
@@ -509,7 +511,7 @@ const ORT_DIR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 let ortP = null;
 function ort() {
   return ortP || (ortP = inTime(import(ORT_DIR + 'ort.wasm.min.mjs')).then(o => { o.env.wasm.wasmPaths = ORT_DIR; o.env.wasm.proxy = true; return o; })
-    .catch(err => { ortP = null; throw err; }));
+    .catch(err => { ortP = null; throw noReach(err); }));
 }
 RUNS.erase = async ({ image, mask }, { onProgress, signal }) => {
   const o = await ort(), row = MODELS.erase;

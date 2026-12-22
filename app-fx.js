@@ -588,7 +588,7 @@ function fxRender() {
   if (sh.kind === 'blend' && l) pane.append(fxEl('h4', { textContent: 'Blending Options' }), ...fxBlendRows(l));
   else if (sh.kind === 'style' && sh.s) pane.append(fxEl('h4', { textContent: FX_NAMES[sh.s.type] }), ...fxRows(sh.s, FX_FIELDS[sh.s.type]));
   else if (sh.kind === 'sub' && sh.s && sh.s[sh.key]) pane.append(fxEl('h4', { textContent: sh.key === 'contour' ? 'Contour' : 'Texture' }), ...fxRows(sh.s[sh.key], FX_FIELDS[sh.key], sh.s));
-  else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l))); }
+  else if (sh.kind === 'item' && l) { const it = PROC_ITEMS.find(q => q.key === sh.key); if (it && it.has(l)) pane.append(fxEl('h4', { textContent: it.name }), ...withModifierFields(() => procSettings(it.key, l)), ...(it.key === 'lightFrom' ? [fxLightNote(l)] : [])); }
   else if ((sh.kind === 'depth' || sh.kind === 'dpane') && l && typeof fxDepthPane === 'function') fxDepthPane(pane, l, sh);
   else if (sh.kind === 'volume') withModifierFields(() => volFxPane(pane));
   else if (sh.kind === 'brush' && typeof fxBrushPane === 'function') fxBrushPane(pane);
@@ -677,6 +677,13 @@ fxDlg.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFx(false); }
   else if (e.key === 'Enter' && !e.target.matches('button, select')) { e.preventDefault(); closeFx(true); }
 });
+// … and with the focus anywhere else (after a press on the canvas, or when the window opened from a menu that has gone): Esc and
+// Enter are still this window's, unless a menu, a modifier's own window or a field is what they belong to
+addEventListener('keydown', e => {
+  if ((e.key !== 'Escape' && e.key !== 'Enter') || !fxWin || !fxDlg.open || fxDlg.contains(e.target) || !pop.hidden || stkOpen || stkLibEl) return;
+  if (e.target.closest?.('input, select, textarea, button, [contenteditable="true"]') || document.querySelector('dialog[open]:not(#fxDlg)')) return;
+  e.preventDefault(); e.stopPropagation(); closeFx(e.key === 'Enter');
+}, true);
 // the corner grip resizes the window; its size is kept with its place
 new ResizeObserver(() => {
   if (!fxWin || !fxDlg.open || !fxDlg.style.width) return;
@@ -743,7 +750,7 @@ function fxTargetAt(x, y, shift) {
     const r = $('#cv').getBoundingClientRect(), l = fxLayerAt({ x: (x - r.left - view.x) / view.z, y: (y - r.top - view.y) / view.z });
     if (l) return { kind: shift || l.kind === 'media' ? 'layer' : 'element', layer: l };      // (a picture has no parts: its layer)
   }
-  return shift ? null : { kind: 'layer', layer: currentLayer() };
+  return { kind: 'layer', layer: currentLayer() };      // (nothing under it: the layer in hand)
 }
 // an element with styles of its own shows a faint outline under the pointer (design mode)
 const fxHoverBox = Object.assign(document.createElement('div'), { className: 'fx-hover' });

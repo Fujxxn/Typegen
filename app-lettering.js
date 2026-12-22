@@ -665,7 +665,7 @@ function syncMode() {
 }
 function setMode(mode) {
   if (font.mode === mode) return;
-  if (mode === '3d' && !TGGL3D.available()) { toast('3D mode needs WebGL 2'); return; }
+  if (mode === '3d' && !TGGL3D.available()) { toast('3D mode ' + GL_OFF, 7000); return; }
   finishPen();
   font.mode = mode;
   sel = null;

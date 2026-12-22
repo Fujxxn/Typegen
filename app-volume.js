@@ -175,5 +175,6 @@ function volFxRow(cat, row, sh) {
 }
 function volFxPane(pane) {
   if (!font.volume) return;
-  pane.append(mk('h4', { textContent: 'Volume' }), ...volRows(font.volume.v, () => fxTouch(), () => fxRender(), false));
+  const off = stkGlOff('volume');
+  pane.append(mk('h4', { textContent: 'Volume' }), ...(off ? [off] : []), ...volRows(font.volume.v, () => fxTouch(), () => fxRender(), false));
 }

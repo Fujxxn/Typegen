@@ -14,7 +14,7 @@ function m3dHost() {
 }
 function m3dEnter() {
   if (m3dOn()) return;
-  if (!TGGL3D.available()) { toast('3D mode needs WebGL 2'); return; }
+  if (!TGGL3D.available()) { toast('3D mode ' + GL_OFF, 7000); return; }
   f3dEnter(m3dHost());
   if (m3dOn() && layout.props && layout.props.open) renderProps();      // (Properties was drawn before the view opened: now with its object list)
 }
@@ -27,6 +27,7 @@ defineMode('3d', {
   preset: () => '3D',
   status() {                           // its scene; no pointer position (the view has its own)
     const n = font.scene3d ? font.scene3d.objects.length : 0, s = F3D ? F3D.sel.size : 0;
+    if (F3D && F3D.id === M3D_ID && (F3D.modal || F3D.hint || F3D.me)) return { sel: F3D.text.textContent, count: '', pos: '' };      // (what a move measures, a hint, Edit Mode's counts)
     return { sel: `3D · ${n} object${n === 1 ? '' : 's'}` + (s ? ` · ${s} selected` : ''), count: '', pos: '' };
   },
   picture: scale => essCanvasBlob(m3dPicture(scale), 'Nothing to show: the 3D scene is empty'),      // (Print, Copy picture)
@@ -48,7 +49,7 @@ defineMode('3d', {
 });
 // the view opens and closes with the mode (syncMode calls this after every mode change, load and undo)
 function m3dSync() {
-  if (in3d() && !TGGL3D.available()) { toast('3D mode needs WebGL 2: opened in Design'); return setMode('design'); }      // (a project saved in 3D, on a computer without it)
+  if (in3d() && !TGGL3D.available()) { toast('Opened in Design: 3D mode ' + GL_OFF, 7000); return setMode('design'); }      // (a project saved in 3D, on a computer without it)
   syncOptRoom();                       // (the options bar's row: the view's in the mode, the tool options' out of it)
   if (in3d() && !m3dOn()) m3dEnter();
   else if (!in3d() && m3dOn()) m3dLeave();
@@ -108,7 +109,7 @@ function m3dMenus(name, items) {      // its menus hook: the rows kept, File's o
 // keys the 3D view lets through to the app in the mode (cam3d attach passKey): open, export, palette, preferences,
 // save as, snapshot, full screen; everything else stays the view's
 const m3dPassKey = e => {
-  if (e.key === 'F11') return true;
+  if (e.key === 'F11' || (e.key === 'Escape' && !$('#help').hidden)) return true;
   if (!(e.ctrlKey || e.metaKey)) return false;
   const k = e.key.toLowerCase();
   return ['o', 'e', 'p', 'k'].includes(k) && !e.shiftKey && !e.altKey || k === 's' && (e.shiftKey || e.altKey);
@@ -155,7 +156,7 @@ function m3dAsk(n) {
 // takes its camera (as the view to start from), light and background. The frame is left as it was. One undo step
 async function m3dOpenFrame(l) {
   if (!l || l.kind !== 'frame3d' || !l.scene) return;
-  if (!TGGL3D.available()) return toast('3D mode needs WebGL 2');
+  if (!TGGL3D.available()) return toast('3D mode ' + GL_OFF, 7000);
   const n = font.scene3d ? font.scene3d.objects.length : 0;
   const how = n ? await m3dAsk(n) : 'replace';
   if (!how) return;

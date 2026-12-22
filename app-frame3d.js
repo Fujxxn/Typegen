@@ -12,6 +12,8 @@
 // options while working inside; tabs() + side(tab, kit) its own sidebar (N) tabs.
 // A plugin with frameOnly: true (Photo match) works only in a frame on the design, never in the 3D mode (app-mode3d.js).
 const F3D_PLUGINS = [];
+// what a browser without 3D graphics is told: '3D mode' → '3D mode needs WebGL 2, …'
+const GL_OFF = 'needs WebGL 2, which this browser has turned off. Turn on graphics acceleration in its settings and restart it';
 const f3dPlugins = () => F3D && F3D.id === M3D_ID ? F3D_PLUGINS.filter(p => !p.frameOnly) : F3D_PLUGINS;
 function f3dPlug(name, ...args) { for (const p of f3dPlugins()) { const r = typeof p[name] === 'function' && p[name](...args); if (r) return r; } return null; }
 const f3dPlugAll = (name, ...args) => f3dPlugins().flatMap(p => typeof p[name] === 'function' ? p[name](...args) || [] : []);
@@ -239,7 +241,7 @@ function f3dEnter(l) {
   if (!l || l.kind !== 'frame3d' || l.locked) return;
   const host = l.id === M3D_ID;      // (the 3D mode's scene: full window, nothing to leave to)
   if (!host && !f3dUpright(l)) { toast('Reset the frame’s turn and distortion to work inside it'); return; }
-  if (!TGGL3D.available()) { toast('3D frames need WebGL 2'); return; }
+  if (!TGGL3D.available()) { toast('A 3D frame ' + GL_OFF, 7000); return; }
   if (F3D) f3dLeave();
   if (!host) { setTool('move'); selectLayer(l.id); }
   const el = document.createElement('div');
@@ -471,18 +473,20 @@ function f3dCamChanged(cam) {
 }
 function f3dHint(msg = 'Nothing selected: click an object, or A for all') {
   if (!F3D) return;
-  F3D.text.textContent = msg;
+  F3D.text.textContent = F3D.hint = msg; statusSoon();      // (the 3D mode shows no line over the frame: its status bar says it)
   clearTimeout(F3D.hintT); F3D.hintT = setTimeout(f3dTag, 2500);
 }
 function f3dTag() {
   if (F3D) clearTimeout(F3D.hintT);
   if (!F3D) return;
+  F3D.hint = '';
   const m = F3D.modal, l = f3dLayer();
   const view3 = l && l.scene.inCam ? 'Camera' : F3D.cam.axis ? F3D.cam.axis[0].toUpperCase() + F3D.cam.axis.slice(1) : 'User', persp = F3D.cam.ortho ? 'Orthographic' : 'Perspective';
-  let s = `${view3} ${persp} · ${l ? l.scene.objects.length : 0} objects`;
+  const n3 = l ? l.scene.objects.length : 0;
+  let s = `${view3} ${persp} · ${n3 + ' object' + (n3 === 1 ? '' : 's')}`;
   if (F3D.sel.size) s += ` · ${F3D.sel.size} selected`;
   if (m) s = f3dModalText(m);
-  F3D.text.textContent = s;
+  F3D.text.textContent = s; if (F3D.id === M3D_ID) statusSoon();
   const on3d = TGCam3D.keyMode() === '3d';
   F3D.chip.textContent = on3d ? '3D keys' : 'Design keys';
   F3D.chip.title = (on3d ? 'Keys go to the 3D frame' : 'Keys go to the design') + ' — Ctrl Space or click to switch';

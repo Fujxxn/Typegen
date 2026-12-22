@@ -470,7 +470,7 @@ const PI = {                            // property icons, 16 x 16, drawn like t
   lightdir: '<circle cx="4.5" cy="4.5" r="2"/><path d="M4.5 1v.8M1 4.5h.8M7.5 7.5L13 13M13 13v-3.2M13 13H9.8"/>',      // (where the light comes from: a sun and its ray)
   film: '<path d="M2.5 12a5.5 5.5 0 0111 0"/><path d="M4.5 12a3.5 3.5 0 017 0"/><path d="M6.5 12a1.5 1.5 0 013 0"/>',      // (thin film: rainbow arcs)
 };
-const shortName = t => t.split(/[:(]/)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
+const shortName = t => t.split(/[:(]|, in /)[0].trim().replace(/^(Shadow|Outline|Canvas) (?=\S)/, '').replace(/^./, c => c.toUpperCase());      // 'Shadow offset X' -> 'Offset X' (inside its group)
 const pIcon = (name, title) => { const e = mk('span', { className: 'ly-ico', title, innerHTML: `<svg viewBox="0 0 16 16">${PI[name]}</svg>` }); e.dataset.label = shortName(title); return e; };
 // Properties holds only what belongs to the selected layer and is nowhere else: its type settings and its effects. Blend,
 // opacity and clipping are at the top of Layers; position and size are in the options bar (Move tool); colours are in Colours;

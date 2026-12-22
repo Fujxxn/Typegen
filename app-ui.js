@@ -1045,7 +1045,7 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (menuName && !['control', 'shift', 'alt', 'meta', 'escape'].includes(k)) closeMenu();      // a shortcut pressed with a menu open runs, and the menu goes
   if (mod && k === 's') { e.preventDefault(); return saveProject(); }
-  if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') return;      // (a mode whose own view owns plain keys, the 3D mode: font / design shortcuts never run there)
+  if (modeHook('ownsPlainKeys') && !mod && e.key !== 'F11') { if (k === 'escape') { closePop(); toggleHelp(false); } return; }      // (a mode whose own view owns plain keys, the 3D mode: font / design shortcuts never run there)
   if (mod && k === 'k') { e.preventDefault(); return openPrefs(); }
   if (k === 'escape') { const popOpen = !pop.hidden; closePop(); setPeek(false); toggleHelp(false); finishPen(); if (designing() && !popOpen && !textEd && !e.target.matches?.('input, select, textarea') && !document.querySelector('dialog[open]')) tfEnd(true); return; }      // (Esc: a transform is cancelled, app-transform.js)
   if (e.target.matches?.('input, select, textarea') || document.querySelector('dialog[open]')) return;      // (a window or question box is up: it owns the keys)

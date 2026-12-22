@@ -48,11 +48,13 @@ const stkSvg = k => `<svg viewBox="0 0 16 16">${(k === 'volume' && VOL_ICON) || 
 const stkKind = l => !!(l && l.kind);      // (every layer: drawing, text, picture, shape, wildstyle, 3D frame; all paint through fxPaint)
 const stkOf = l => layerFx(l).stack;
 function stkMake(l) { if (!l.fx || !l.fx.stack) { l.fx = layerFx(l); } return l.fx.stack; }
+// one more would be lost when the project is read back (undo, open): said, and not added
+const stkFull = l => stkOf(l).length >= STACK_MAX && (toast(`A layer holds at most ${STACK_MAX} modifiers: rasterize it, or take some off`, 5000), true);
 const stkChanged = () => { fxRev++; propDone(); };
 const stkTypeName = type => FX_NAMES[type] || STK_LOOK_NAMES[type] || (lmodOf(type) && lmodOf(type).name) || type;      // (Array, Mirror, Solidify: app-layermods.js)
 const stkNew = (type, l) => (lmodOf(type) ? lmodNew(type) : type === 'adj' ? { type, on: true, a: { ...ADJ_DEF, saturate: 120 } }
   : type === 'material' ? { type, on: true, m: { ...LT.newMaterial(), ...TGMaterial.PRESETS.chrome, type: 'chrome' } }
-    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: l && l.kind === 'ink' ? { ...volCardClean({ depth: 4, bevel: 1 }), pieces: 'stroke' } : { ...volCardClean(), pieces: l ? 'part' : 'whole' } } : type === 'render' ? { type, on: true, v: rmClean({ face: !!l && l.kind !== 'ink' && l.kind !== 'text' ? true : false }) } : TGDeform3D.TYPES.includes(type) ? { type, on: true, v: TGDeform3D.clean(type, {}) } : TGLayerFx.make(type));
+    : type === 'growth' ? { type, on: true, g: TGGrowth.newGrowth('bone') } : type === 'volume' ? { type, on: true, v: l && l.kind === 'ink' ? { ...volCardClean({ depth: 4, bevel: 1 }), pieces: 'stroke' } : { ...volCardClean(), pieces: l ? 'part' : 'whole' } } : type === 'render' ? { type, on: true, v: rmClean({ face: !!l && l.kind !== 'ink' && l.kind !== 'text' ? true : false }) } : TGDeform3D.TYPES.includes(type) ? { type, on: true, v: TGDeform3D.clean(type, type === 'path3d' ? { layer: m3PathFor(l) } : {}) } : TGLayerFx.make(type));
 // (a Volume on a drawing: By stroke, its depth and bevel thin, since they are measured in the drawing's larger side: each stroke a blade, not a slab)
 // a modifier's name: its type, numbered when the stack holds more than one of it
 function stkName(l, s) {
@@ -118,7 +120,7 @@ function stkCard(l, o) {
 }
 function stkMenu(l, i) {
   const n = stkOf(l).length;
-  return [{ label: 'Duplicate', run: () => { checkpoint(); const a = stkMake(l); a.splice(i + 1, 0, JSON.parse(JSON.stringify(a[i]))); stkChanged(); } },
+  return [{ label: 'Duplicate', run: () => { if (stkFull(l)) return; checkpoint(); const a = stkMake(l); a.splice(i + 1, 0, JSON.parse(JSON.stringify(a[i]))); stkChanged(); } },
     { label: 'Move up', kbd: 'Alt ↑', disabled: i === 0, run: () => stkMove(l, i, i - 1) },
     { label: 'Move down', kbd: 'Alt ↓', disabled: i >= n - 1, run: () => stkMove(l, i, i + 1) },
     'sep', { label: 'Remove', kbd: 'Del', run: () => stkRemove(l, i) }];
@@ -338,6 +340,9 @@ function stkShow(l, i) {
   stkFill();
   renderProps();
 }
+// a 3D modifier in a browser without WebGL 2 draws nothing: its card, the typeface's Volume pane and the 3D Render panel say why
+const stkGlOff = type => (!['volume', 'render', 'depth3d', ...TGDeform3D.TYPES].includes(type) || TGGL3D.available() ? null
+  : mk('p', { className: 'fxdlg-note stk-gl-off', textContent: stkTypeName(type) + ' ' + GL_OFF + '. The layer is drawn flat until then; its settings are kept.' }));
 function stkFill() {
   if (!stkOpen) return;
   const { l, s } = stkOpen, on = s.on !== false;
@@ -353,6 +358,8 @@ function stkFill() {
   stkPopDrag(head);
   const body = mk('div', { className: 'stk-pop-body' + (STACK_LOOKS[s.type] ? ' stk-look' : '') });
   withModifierFields(() => {
+    const off = stkGlOff(s.type);
+    if (off) body.append(off);
     if (STACK_LOOKS[s.type]) body.append(...stkLookRows(l, s));
     else body.append(...fxRows(s, FX_FIELDS[s.type]));
     if (s.type === 'bevel') for (const sub of ['contour', 'texture']) {
@@ -434,13 +441,13 @@ function stkLibOpen(l) {
         run = () => { stkLibClose(); openFx({ kind: 'brush' }); };
       } else if (id.startsWith('item:')) {
         const it = PROC_ITEMS.find(x => x.key === id.slice(5));
-        if (!it || (it.only && !it.only(l))) continue;
+        if (!it || (it.only && !it.only(l)) || (it.key === 'lightFrom' && !it.has(l) && !fxPicBelow(l))) continue;      // (light from a picture: only with one below, as in the window)
         have = it.has(l); name = it.name; icon = it.icon; words = FX_WORDS[it.key];
         tip = it.name + (have ? ': already on this layer, click to edit it' : '') + ' (one per layer, applied before the stack; edited in the Layer Style window)';
         run = () => { stkLibClose(); if (!it.has(l)) { checkpoint(); it.add(l); stkChanged(); } stkWindow(l, { kind: 'item', key: it.key }); };
       } else {
         name = stkTypeName(id); icon = id; words = FX_WORDS[id] || (lmodOf(id) && lmodOf(id).words); tip = name + ': added to the bottom of the stack, over everything above it';
-        run = () => { stkLibClose(); checkpoint(); stkMake(l).push(stkNew(id, l)); stkChanged(); stkShow(l, stkOf(l).length - 1); };
+        run = () => { stkLibClose(); if (stkFull(l)) return; checkpoint(); stkMake(l).push(stkNew(id, l)); stkChanged(); stkShow(l, stkOf(l).length - 1); };
       }
       const t = mk('button', { type: 'button', className: 'stk-tile' + (have ? ' have' : ''), title: tip, innerHTML: stkSvg(icon) });
       t.append(mk('span', { textContent: name }));
