@@ -739,18 +739,34 @@ function histLoad(f, keep, done) {
 }
 
 let saveTimer = 0;
+let savePending = false;
 function scheduleSave() {
   fxRev++;
+  savePending = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
-    catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
-      if (!saveFailed && typeof toast === 'function') toast('This project is too big to keep between sessions here: use File › Save project to keep it', 9000);
-      saveFailed = true;
-    }
-  }, 400);
+  saveTimer = setTimeout(saveWork, 400);
+}
+function saveWork() {
+  clearTimeout(saveTimer); savePending = false;
+  if (otherWork) { const w = otherWork; otherWork = null; if (typeof essKeepOther === 'function') essKeepOther(w); }      // (what the other window kept is about to go)
+  try { localStorage.setItem(LS_KEY, projectText(false, true)); saveFailed = false; }
+  catch (e) {      // (the browser's storage is full or off: said once, not swallowed, or the work is silently gone at the next start)
+    if (!saveFailed && typeof toast === 'function') toast('This project is too big to keep between sessions here: use File › Save project to keep it', 9000);
+    saveFailed = true;
+  }
 }
 let saveFailed = false;
+// Closed or reloaded within those 400 ms, the last change was lost.
+addEventListener('pagehide', () => { if (savePending && !drag) saveWork(); });
+// Two windows of the app keep their work in one place: the last one changed is what the next start opens. Said once, and what
+// this window writes over is kept as a snapshot first (essKeepOther, app-essentials.js).
+let otherWork = null, otherSaid = false;
+addEventListener('storage', e => {
+  if (e.key !== LS_KEY || !e.newValue) return;
+  otherWork = e.newValue;
+  if (!otherSaid) toast('Typegen is open in another window too: only the one changed last is kept for next time. Save both with File › Save project', 9000);
+  otherSaid = true;
+});
 
 /* ---------------- geometry: glyph -> contours ---------------- */
 // A contour is a list of segments: ['M',x,y] ['L',x,y] ['C',x1,y1,x2,y2,x,y].
@@ -1067,14 +1083,21 @@ const fmtSize = v => (v >= 100 ? String(Math.round(v)) : v >= 0.01 ? v.toFixed(2
 // a stroke's points kept to a thousandth of a unit, or finer for a stroke so thin that a thousandth is a share of it
 const strokeRound = w => { const q = Math.pow(10, Math.max(3, Math.ceil(-Math.log10(Math.max(+w || 1, SIZE_LEAST))) + 2)); return q === 1000 ? f3 : v => Math.round(v * q) / q; };
 // (c.fine: an outline of a stroke drawn zoomed in, engine-fast.js: it needs more decimals than three)
+// Each outline keeps its own text, and whether its numbers are good: a finished stroke hands back the outlines it had, and
+// writing thousands of them again at every move of the pen cost more than drawing the stroke in hand. (An outline is never
+// changed once it is made: whoever moves or scales one makes a new one.)
+const C_TEXT = Symbol('text'), C_GOOD = Symbol('good');
+const goodContour = c => (c[C_GOOD] === undefined ? (c[C_GOOD] = c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v)))) : c[C_GOOD]);
 function toD(contours) {
-  let d = '';
+  let all = '';
   for (const c of contours) {
+    if (c[C_TEXT] !== undefined) { all += c[C_TEXT]; continue; }
+    let d = '';
     const q = c.fine > 1 ? Math.min(1e12, 1000 * Math.pow(10, Math.ceil(Math.log10(c.fine)) + 1)) : 1000;      // (as fine as the stroke is small)
     for (const s of c) { d += s[0]; for (let i = 1; i < s.length; i++) { if (i > 1) d += ' '; d += Math.round(s[i] * q) / q; } }
-    d += 'Z';
+    all += (c[C_TEXT] = d + 'Z');
   }
-  return d;
+  return all;
 }
 
 const cache = new Map();
@@ -1084,7 +1107,7 @@ function gpath(cp) {
     const g = font.glyphs[cp];
     // (a contour with a NaN in it is dropped: the browser stops reading a path at the first bad number, so one broken
     //  piece - an Ironwork basket, once - blanked every outline drawn after it in the letter)
-    const cs = (g ? buildContours(g) : []).filter(c => c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v))));
+    const cs = (g ? buildContours(g) : []).filter(goodContour);
     const d = toD(cs);
     e = { cs, d, p: new Path2D(d) };
     cache.set(cp, e);

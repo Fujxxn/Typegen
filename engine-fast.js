@@ -17,6 +17,7 @@
                                          - while a stroke is drawn, clusters it does not touch keep the outlines they have
      linkStrokes, measureStructure     strokes too far apart to matter to each other are told by their boxes: the same
                                        numbers to the last bit
+     veilField                         Vesper Veil's ink, kept while the strands it is made of are the same
      run                               a brush with a Metaball node and a size under FINE is worked out at size FINE and
                                        scaled back: its nodes lay points at fixed distances (0.15, 0.12 ... of a cell),
                                        which turned a fine stroke into loose beads
@@ -563,6 +564,35 @@ function TGEngineFastFactory() {
     return { contours: down(r.contours), holes: down(r.holes || []), caps: [], rims: [], blobs: r.blobs.map(b => ({ x: b.x / s, y: b.y / s, r: b.r / s, k: b.k / s, g: b.g, s })) };
   }
 
+  /* ---------------- veilField: Vesper Veil's ink, kept while nothing about it changed ---------------- */
+  // Its ink is a function of the numbers it is given (its own strands, those round it, its windows) and of nothing else, and
+  // it is most of what the brush costs: every finished stroke of a layer was inked again at every move of the pen, whatever
+  // brush was in hand. Told by every number, not only by the hash of them. (own, others: [{ segs: [{ ax, ay, ra, bx, by, rb }], k }])
+  const VEIL = new Map(), VEIL_QUICK = new Map();
+  function veilField(field0, own, others, u, out, holes = []) {
+    let n = 4;
+    for (const L of [own, others]) for (const ch of L) n += 2 + 6 * ch.segs.length;
+    const a = new Float64Array(n + 6 * holes.length);
+    let i = 0;
+    a[i++] = u; a[i++] = own.length; a[i++] = others.length; a[i++] = holes.length;
+    for (const L of [own, others]) for (const ch of L) { a[i++] = ch.k; a[i++] = ch.segs.length; for (const p of ch.segs) { a[i++] = p.ax; a[i++] = p.ay; a[i++] = p.ra; a[i++] = p.bx; a[i++] = p.by; a[i++] = p.rb; } }
+    for (const h of holes) { a[i++] = h.x; a[i++] = h.y; a[i++] = h.a; a[i++] = h.b; a[i++] = h.c; a[i++] = h.s; }
+    let h = 0x811c9dc5;
+    for (const v of new Uint32Array(a.buffer)) h = Math.imul(h ^ v, 16777619);
+    const key = (h >>> 0) + ':' + a.length;
+    for (const M of [VEIL, VEIL_QUICK]) {
+      const hit = M.get(key);
+      if (!hit || !hit.a.every((v, j) => v === a[j])) continue;
+      M.delete(key); M.set(key, hit);      // (newest last)
+      for (const c of hit.ink) out.push(c);
+      return;
+    }
+    const ink = [];
+    field0(own, others, u, ink, holes);
+    if (QUICK) keep(VEIL_QUICK, key, { a, ink }, 60); else keep(VEIL, key, { a, ink }, 600);
+    for (const c of ink) out.push(c);
+  }
+
   /* ---------------- strokes far apart are told by their boxes (linkStrokes, measureStructure) ---------------- */
   // Every stroke was measured against every point of every other one, at every move of the pen, whatever the brush. A pair
   // too far apart for any of the rules to hold is passed over; the rest are measured as they always were. (The margins are
@@ -590,7 +620,7 @@ function TGEngineFastFactory() {
     return back;
   }
 
-  const kit = { carve, boxBlur, isoLoops, meltContours, rimNoise, metaContours, run, boxOf, boxOfPts, gapOf, gapOver, farFrom };
+  const kit = { carve, boxBlur, isoLoops, meltContours, rimNoise, metaContours, run, veilField, boxOf, boxOfPts, gapOf, gapOver, farFrom };
   // name -> the texts it may have (hash of the function, line ends as \n) and what takes its place
   const RULES = {
     boxBlur: { known: ['edaa1f9e376b4586', 'ba6461779aa265b1'], body: 'return h.fast.boxBlur(F, W, H, r);' },
@@ -613,6 +643,7 @@ function TGEngineFastFactory() {
     ] },
     carveInk: { known: ['cb8c3dd05e5221ca'], around: true, body: 'return h.fast.carve(carveInk__0, ink, cuts, pixels, crisp, mayEmpty);' },
     run: { known: ['806349273fff6715', 'fa370621caa5c61d'], around: true, body: 'return h.fast.run(run__0, brush, input, w, seed, probe, ctx);' },
+    veilField: { known: ['f44b80b08914ba10'], around: true, body: 'return h.fast.veilField(veilField__0, own, others, u, out, holes);' },
     linkStrokes: { known: ['c79f6afcb8a41d9'], edits: [
       ['const over = strokes.map(s => {', 'const FA = h.fast, bx = strokes.map(o => FA.boxOf(o.pts));\n  const over = strokes.map((s, si0) => {'],
       ['let near = 0, tot = 0;', 'const apart = 0.25 * (s.w + o.w), few = 0.4 * Math.ceil(n / step) + 1e-6;\n      if (FA.gapOver(bx[si0], bx[oi], apart)) return;\n      let near = 0, tot = 0;'],
@@ -766,7 +797,7 @@ function TGEngineFastFactory() {
     try { e.drawGlyph = f; } catch (x) { /* a frozen engine object: always the full pass */ }
     return e;
   }
-  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, strokeGroups, factorOf, widthOf, BAND, setQuick: v => { QUICK = !!v; }, forget: () => { KEPT.clear(); KEPT_QUICK.clear(); LIVE.length = 0; } };
+  return { kit, patch, wire, isMeta, FINE, textOf, hashOf, RULES, clustersOf, strokeGroups, factorOf, widthOf, BAND, setQuick: v => { QUICK = !!v; }, forget: () => { KEPT.clear(); KEPT_QUICK.clear(); VEIL.clear(); VEIL_QUICK.clear(); LIVE.length = 0; } };
 }
 if (typeof window !== 'undefined') window.TGEngineFast = TGEngineFastFactory();
 if (typeof module !== 'undefined') module.exports = { TGEngineFastFactory };

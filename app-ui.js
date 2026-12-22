@@ -9,8 +9,10 @@
 // hold a tool, right-click the glyph, hold Tab, drag the frame's edges and guides.
 
 let toastTimer = 0;
-function toast(msg, ms = 2600) {
+// tip: said at the foot of the canvas, clear of the bars and windows, and gone with the first press on the canvas
+function toast(msg, ms = 2600, tip = false) {
   const t = $('#toast');
+  t.classList.toggle('tip', tip);
   t.textContent = msg; t.hidden = false;
   announce(msg);                        // (read out by screen readers: a11y.js)
   clearTimeout(toastTimer);
@@ -721,7 +723,7 @@ function menuItems(name) {
       // (the same as their keys: pixels, strokes, layers or the drawing, whichever the key would take)
       { label: 'Cut', inline: 'Clipboard', kbd: 'Ctrl X', disabled: !clipHas(), run: () => menuKey('x') },
       { label: 'Copy', inline: 'Clipboard', kbd: 'Ctrl C', disabled: !clipHas(), run: () => menuKey('c') },
-      { label: 'Paste', inline: 'Clipboard', kbd: 'Ctrl V', run: () => menuKey('v') },
+      { label: 'Paste', inline: 'Clipboard', kbd: 'Ctrl V', disabled: inFont() && !clipboard, why: 'Copy a glyph first', run: () => menuKey('v') },
       ...(designing() ? flipRows() : inFont() ? [{ label: 'Flip horizontally', inline: 'Flip', short: 'Horizontal', disabled: isEmpty(G()), run: () => runAct('flipH') }, { label: 'Flip vertically', inline: 'Flip', short: 'Vertical', disabled: isEmpty(G()), run: () => runAct('flipV') }] : []),
       designing() && { label: tfActive(selMedia()) ? `Transform: ${tfModeName(tfModeOf(selMedia()))} › next` : 'Free transform', kbd: 'Ctrl T', disabled: selMedia() ? selMedia().locked : isEmpty(designInk()) && msIds().length < 2, run: () => (msIds().length > 1 || currentGroup() ? mtStart() : selMedia() ? stepTfMode(1) : stStart()) },
       designing() && tfActive(selMedia()) && { label: 'Apply transform', kbd: 'Enter', run: () => tfEnd(false) },
@@ -836,7 +838,7 @@ const STYLE_FMT = {
 };
 function syncInputs() {
   const s = font.style;
-  $('#fontName').value = font.name;
+  $('#fontName').value = font.name; nameTip();
   $$('#shapeSeg button').forEach(b => b.classList.toggle('on', b.dataset.shape === s.shape));
   $$('[data-style]').forEach(el => {
     const k = el.dataset.style;
@@ -849,7 +851,9 @@ function syncInputs() {
   });
 }
 
-$('#fontName').addEventListener('input', e => { font.name = e.target.value; scheduleSave(); });
+// (the field is narrow: its tooltip has the whole name)
+function nameTip() { $('#fontName').title = (font.name.trim() ? font.name.trim() + ': ' : '') + 'the name of the project and of its font. Click to change it'; }
+$('#fontName').addEventListener('input', e => { font.name = e.target.value; nameTip(); scheduleSave(); });
 $('#fontName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 
 $('#shapeSeg').addEventListener('click', e => {

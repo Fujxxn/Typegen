@@ -205,7 +205,7 @@ kbd { font: inherit; color: var(--muted); border: 1px solid var(--border); borde
 
 #fontName {
   width: 150px; background: transparent; border: 1px solid transparent;
-  border-radius: var(--radius); padding: 6px 8px; font-size: var(--fs-main); font-weight: 500;
+  border-radius: var(--radius); padding: 6px 8px; font-size: var(--fs-main); font-weight: 500; text-overflow: ellipsis;
 }
 #fontName:hover { border-color: var(--border); }
 #fontName:focus { background: var(--canvas); border-color: var(--accent); outline: none; }
@@ -514,6 +514,7 @@ body.lettering #toolbar #styleBtn, body.lettering #toolbar #previewBtn { display
 .pc-btn:disabled { opacity: 0.25; cursor: default; background: none; }
 .pc-body { display: none; padding: 4px 10px 8px; border-top: 1px solid var(--border); }
 .pc.open .pc-body { display: block; }
+.pc-body .gn-row input[type="number"] { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font: inherit; }      /* (the browser's own field is white, with the app's white text in it) */
 .proc-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
 .proc-foot button:not(.primary) { background: var(--panel-2); }
 .proc-foot button:disabled { opacity: 0.4; cursor: default; }
@@ -889,6 +890,8 @@ body.tools-dragging #toolbar { opacity: 0.85; z-index: 26; }
 .panel.dock-left .p-title, .panel.dock-right .p-title { font-size: var(--fs-body); }
 .p-tab { font-size: var(--fs-body); padding: 3px 8px; }
 #toast { top: calc(var(--top-h) + 12px); }
+/* (the first-run tip: at the foot of the canvas, between the docks) */
+#toast.tip { top: auto; bottom: 36px; left: calc((100vw + var(--dock-l, 56px) - var(--dock-r, 12px)) / 2); width: max-content; max-width: calc(100vw - var(--dock-l, 56px) - var(--dock-r, 12px) - 12px); }
 /* typing text on the canvas */
 /* typing on the canvas (app-text.js): the keys go to a hidden textarea at the caret; the caret and selection are drawn over the text */
 .text-edit { position: fixed; z-index: 30; width: 2px; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;

@@ -363,7 +363,7 @@ function sgOverlay() {
   const moving = drag && drag.k === 'strokes' && drag.id === l.id, S = l.strokes.filter(x => sgIn(x, z.path)), P = l.paths.filter(x => sgIn(x, z.path)), seen = [...S, ...P];
   if (!sgHole || (!drag && (sgHole.seen.length !== seen.length || sgHole.seen.some((x, i) => x !== seen[i])))) {
     const g = { adv: l.adv, cells: new Set(), paths: P, strokes: S.map(st => ({ ...st, di: st.di === undefined ? l.strokes.indexOf(st) : st.di })) };
-    sgHole = { seen, p: new Path2D(toD(buildContours(g, { quick: false }).filter(c => c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v)))))) };
+    sgHole = { seen, p: new Path2D(toD(buildContours(g, { quick: false }).filter(goodContour))) };
   }
   if (!sgVeil) sgVeil = document.createElement('canvas');
   if (sgVeil.width !== cv.width || sgVeil.height !== cv.height) { sgVeil.width = cv.width; sgVeil.height = cv.height; }

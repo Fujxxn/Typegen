@@ -24,7 +24,8 @@ if (/[?&]regress\b/.test(location.search)) document.documentElement.classList.ad
   try {
     if (!localStorage.getItem('typegen.hint.v3')) {
       localStorage.setItem('typegen.hint.v3', '1');
-      toast((designing() ? 'B brush · T text · drop a picture on the canvas' : 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one') + ' · Ctrl P finds any command · ? shows every shortcut', 10000);
+      toast((designing() ? 'B brush · T text · drop a picture on the canvas' : 'Pick a letter, then draw it: P pen · B brush · File › Import a font to start from a real one') + ' · Ctrl P finds any command · ? shows every shortcut', 10000, true);
+      cv.addEventListener('pointerdown', () => { if ($('#toast').classList.contains('tip')) $('#toast').hidden = true; }, { once: true });
     }
   } catch (e) { /* ignore */ }
 })();

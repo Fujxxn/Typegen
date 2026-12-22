@@ -67,6 +67,28 @@ function pickStack(p) {
   pickMemo = { key, t: now, out };
   return out;
 }
+// Files just placed (made: a run of layers, above the layer that was current) go over what would hide them: where most of
+// their place is painted by layers further up, they move above the highest of those (above its whole group, if they are not in it).
+// g: the group they came in, when they have one of their own.
+function placeInSight(made, g) {
+  const ls = font.design.layers, bs = made.map(layerBox).filter(Boolean);
+  if (!bs.length) return;
+  const x0 = Math.min(...bs.map(b => b[0])), y0 = Math.min(...bs.map(b => b[1])), x1 = Math.max(...bs.map(b => b[2])), y1 = Math.max(...bs.map(b => b[3]));
+  const at = Math.max(...made.map(l => ls.indexOf(l)));
+  let over = null, n = 0;
+  for (const u of [0.15, 0.5, 0.85]) for (const v of [0.15, 0.5, 0.85]) {
+    const top = pickStack({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * v }).find(l => ls.indexOf(l) > at);
+    if (!top) continue;
+    n++;
+    if (!over || ls.indexOf(top) > ls.indexOf(over)) over = top;
+  }
+  if (n < 5) return;
+  const own = groupChain(g || made[0]).map(q => q.id), out = groupChain(over).find(q => !own.includes(q.id)), into = out ? out.parent : over.group;
+  if (out) over = groupLayers(out.id).pop();
+  for (const o of g ? [g] : made) { const k = g ? 'parent' : 'group'; if (into) o[k] = into; else delete o[k]; }
+  for (const l of made) ls.splice(ls.indexOf(l), 1);
+  ls.splice(ls.indexOf(over) + 1, 0, ...made);
+}
 // the layer counted as selected: the selected picture or text box, else the current drawing layer
 const pickCurrent = () => selMedia() || (designSel ? null : designInk());
 // Auto-select for the tools that change what is already there, as Photoshop's Move tool does with Auto-Select: Layer

@@ -327,12 +327,23 @@ function letteringDown(e) {
       return false;
     }
   }
-  const m = font.metrics, gap = kernGaps().find(k => Math.abs(P.x - k.x) < 6 / view.z && P.y > -m.cap - 1 && P.y < 1 && !pickInk(P));
+  const gap = kernAt(P);
   if (gap) { drag = { lt: 1, k: 'kern', L: gap.L, x0: P.x, k0: gap.L.kern }; draw(); return false; }
   selL = active = pickLetter(P.x, P.y, false);
   if (selL) drag = { lt: 1, k: 'lmove', L: selL, ox: P.x - selL.x, oy: P.y - selL.y, sx: e.clientX, sy: e.clientY };
   draw();
   return false;
+}
+const kernAt = P => kernGaps().find(k => Math.abs(P.x - k.x) < 6 / view.z && P.y > -font.metrics.cap - 1 && P.y < 1 && !pickInk(P));
+// what the Move tool would do at p (gpos), as a pointer (canvasCursor, app-cursors.js)
+function letteringCursor(p) {
+  if (selL && piece().letters.includes(selL)) {
+    const h = selHandles(selL), S = [p.sx, p.sy], q = h.c.find(c => near(S, c, 8));
+    if (near(S, h.rot, 9)) return cur('rotate');
+    if (q) return (q[0] - (h.c[0][0] + h.c[2][0]) / 2) * (q[1] - (h.c[0][1] + h.c[2][1]) / 2) > 0 ? 'nwse-resize' : 'nesw-resize';
+  }
+  const P = { x: p.px, y: p.py };
+  return kernAt(P) ? 'ew-resize' : pickLetter(P.x, P.y, false) ? cur('move') : 'default';
 }
 const pickInk = P => piece().letters.some(L => { const q = LT.toLocal(L, P.x, P.y); return meas.isPointInPath(lpath(L).p, q[0], q[1], 'nonzero'); });
 
@@ -424,6 +435,9 @@ function syncWord() {
   $('#wordFamily').value = p.family;
   $('#wordGuides').checked = p.showGuides;
 }
+// Typing is one undo step until it rests for 1.5 s or the field is left; a letter that takes its drawing with it is a step of its own.
+let wordRun = null;
+$('#wordIn').addEventListener('blur', () => { wordRun = null; });
 $('#wordIn').addEventListener('input', e => {
   finishPen();                                                                       // an open outline must not outlive its letter
   const p = piece(), before = serialize(), keepText = p.text, ia = p.letters.indexOf(active), is = p.letters.indexOf(selL);
@@ -435,7 +449,10 @@ $('#wordIn').addEventListener('input', e => {
     pieceLoaded(); e.target.value = keepText; draw();
     return;
   }
-  hist.push(before); if (hist.length > 80) hist.shift(); fut.length = 0;
+  const now = performance.now();
+  if (lost.length || !wordRun || now - wordRun.t > 1500 || hist[hist.length - 1] !== wordRun.from) { hist.push(before); histTrim(); }
+  wordRun = lost.length ? null : { from: hist[hist.length - 1], t: now };
+  fut.length = 0; syncUndo();
   if (!p.letters.includes(active)) active = null;
   if (!p.letters.includes(selL)) selL = null;
   layoutPiece();
@@ -445,7 +462,9 @@ $('#wordIn').addEventListener('input', e => {
 $('#wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 // one undo step for a whole slider gesture, however it is made (mouse, keys)
 const gesture = el => { if (!el._g) { el._g = true; checkpoint(); } };
-const gestureEnd = el => { el._g = false; el.blur(); };                               // hand the keyboard back to the canvas
+// a slider let go: the keyboard is the canvas's again. One moved with the arrow keys keeps it: the second press moved the drawing
+const letGo = el => { if (!kbdMode()) el.blur(); };
+const gestureEnd = el => { el._g = false; letGo(el); };
 $('#wordSpacing').addEventListener('input', e => { gesture(e.target); piece().spacing = +e.target.value; layoutPiece(); pieceChanged(); });
 $('#wordSpacing').addEventListener('change', e => gestureEnd(e.target));
 $('#wordFamily').addEventListener('change', e => {

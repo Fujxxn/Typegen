@@ -452,7 +452,7 @@ function closeFx(keep) {
   if (!fxWin) return;
   if (!fxWin.preview) fxPreview(true);
   const wide = !!fxWin.wide;                       // (a click step or a new layer from the window: more than this layer's settings changed)
-  const changed = wide || JSON.stringify(fxSnapshot()) !== JSON.stringify(fxWin.snap);
+  const plain = s => JSON.stringify({ ...s, brush: undefined }), changed = wide || plain(fxSnapshot()) !== plain(fxWin.snap);      // (the Processor's nodes are no part of a file or an undo step: one kept for them alone took back nothing)
   if (!keep && !wide) fxRestore(fxWin.snap);
   fxHold = false;
   // (a press on the canvas that moved nothing takes back the step it thinks it made, but none is made while the window is open:
@@ -465,7 +465,7 @@ function closeFx(keep) {
     undo(); fut.pop(); syncUndo();
     return;
   }
-  if (!keep || !changed) hist.pop();             // (nothing kept: the undo step taken at open goes again)
+  if (!keep || !changed) { hist.pop(); syncUndo(); }             // (nothing kept: the undo step taken at open goes again)
   const t = fxWin.target;
   if (t.layer && t.layer.fx && !t.layer.fx.element.length && !t.layer.fx.layer.length && !(t.layer.fx.stack || []).length) delete t.layer.fx;
   if (font.fx && !font.fx.length) delete font.fx;

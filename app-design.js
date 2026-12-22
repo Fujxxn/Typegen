@@ -80,7 +80,7 @@ function layerPath(l) {
   let e = designCache.get(l);
   if (!e) {
     // (a contour with a NaN in it is dropped, as in gpath: one bad number blanks every outline after it)
-    const cs = buildContours(l).filter(c => c.every(s => s.every((v, i) => i === 0 || Number.isFinite(v))));
+    const cs = buildContours(l).filter(goodContour);
     e = { cs, p: new Path2D(toD(cs)) };
     if (!drag) designCache.set(l, e);    // (mid-drag contours are the quick kind: never kept)
   }

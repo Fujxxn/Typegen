@@ -18,7 +18,7 @@ const inkOf = res => res.pieces.flatMap(p => p.contours);
 const area = cs => { let A = 0; for (const c of cs) { let x0 = 0, y0 = 0, px = 0, py = 0; for (const s of c) { const x = s[s.length - 2], y = s[s.length - 1]; if (s[0] === 'M') { x0 = px = x; y0 = py = y; continue; } A += px * y - x * py; px = x; py = y; } A += px * y0 - x0 * py; } return Math.abs(A / 2); };
 const wave = (k, w0, n = 60) => { const pts = []; for (let i = 0; i < n; i++) { const t = i / (n - 1); pts.push(k * 16 * t, k * (1.6 * Math.sin(t * 9) + 0.5 * Math.sin(t * 21))); } return { w: w0 * k, pts, brush: 'liquid', s: 1, seed: 7 }; };
 
-test('every function it knows is in the engine of today', () => { assert.deepStrictEqual(did, ['boxBlur', 'isoLoops', 'meltContours', 'metaContours', 'rimNoise', 'carveInk', 'run', 'linkStrokes', 'measureStructure'], 'brushes.js changed one of them: add its hash to RULES (or the new text to the kit)'); });
+test('every function it knows is in the engine of today', () => { assert.deepStrictEqual(did, ['boxBlur', 'isoLoops', 'meltContours', 'metaContours', 'rimNoise', 'carveInk', 'run', 'veilField', 'linkStrokes', 'measureStructure'], 'brushes.js changed one of them: add its hash to RULES (or the new text to the kit)'); });
 
 test('a text it does not know is left alone', () => {
   const changed = src.replace('function boxBlur(F, W, H, r) {', 'function boxBlur(F, W, H, r) { /* mine */');
@@ -78,4 +78,19 @@ test('clusters: what reaches each other, and nothing else', () => {
   const b = (x, y, r) => ({ x, y, r, k: r * 0.18, g: 0.5 });
   const list = F.clustersOf([b(0, 0, 1), b(100, 0, 1), b(2, 0, 1), b(0, 1.2, 0.001), b(103.5, 0, 1), b(50, 50, 0.01)]);
   assert.deepStrictEqual(list.map(c => c.length), [3, 2, 1]);
+});
+
+test('Vesper Veil: the same to the last bit, and a stroke in hand leaves the finished ones as they are', () => {
+  F.forget();
+  const veil = (dx, dy) => ({ ...wave(1, 1.2), brush: 'thornlace', pts: wave(1, 1.2).pts.map((v, i) => v + (i % 2 ? dy : dx)) });
+  const set = [veil(0, 0), veil(4, 1.5), veil(0, 40)], js = r => JSON.stringify(r.pieces);      // (two that meet, one far away)
+  const done = drawOf(fast, set), again = drawOf(fast, set);
+  assert.strictEqual(js(done), js(drawOf(plain, set)));
+  assert.strictEqual(js(again), js(done));
+  assert.ok(inkOf(done).length && inkOf(again).every(c => inkOf(done).includes(c)), 'finished ink was worked out again');
+  for (const at of [[0, 80], [1, 42]]) {      // away from them all, and over the third
+    const hand = veil(...at), live = drawOf(fast, [...set, hand], true, { k: 'brush', st: hand });
+    assert.strictEqual(js(live), js(drawOf(plain, [...set, hand], true, { k: 'brush', st: hand })));
+    assert.ok(live.pieces.filter(p => p.order === 0).flatMap(p => p.contours).every(c => inkOf(done).includes(c)), 'the first stroke was inked again');
+  }
 });

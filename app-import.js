@@ -60,6 +60,7 @@ function impShapes(r, name, at, perInch) {
   if (!designing()) setMode('design');
   checkpoint();
   for (const l of made) { insertLayer(l); selectLayer(l.id); }      // (each above the last: the file's order, bottom first)
+  placeInSight(made);      // (app-pick.js)
   const g = { id: layerId('G'), name: name.slice(0, 40), visible: true, opacity: 1, open: false };
   groupList().push(g);
   for (const l of made) l.group = g.id;

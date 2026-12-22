@@ -222,6 +222,7 @@ async function addMediaFiles(files, at) {
   if (!designing()) { setMode('design'); at = null; }
   const c = at || viewMid();
   let n = 0, gone = false, smaller = 0;
+  const made = [];
   const bad = [], opens = projectOpens;      // (another project opened while a file converts or decodes: the rest stops, nothing lands in it)
   for (const [orig, kind] of ok) {
     if (projectOpens !== opens) { gone = true; break; }
@@ -247,7 +248,7 @@ async function addMediaFiles(files, at) {
     if (!n) checkpoint();
     const l = { id: layerId('M'), kind: 'media', name: orig.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Picture', visible: true, locked: false, opacity: 1, paused: false,
       media: { id, type: e.type, name: f.name.slice(0, 40), pw: e.pw, ph: e.ph }, x: c[0] - w / 2 + n, y: c[1] - h / 2 + n, w, h };
-    insertLayer(l);
+    insertLayer(l); made.push(l);
     designSel = l.id;
     if (e.type === 'video') e.video.play().catch(() => {});
     n++;
@@ -259,6 +260,7 @@ async function addMediaFiles(files, at) {
     + (smaller ? ` · ${smaller > 1 ? 'animations' : 'animation'} too long to keep every frame at full size: played smaller` : '');
   if (gone && !n) { toast('Another project was opened: the import stopped', 5000); return true; }
   if (n) {
+    placeInSight(made);                 // (over a picture that would hide them: app-pick.js)
     moveToolFor();
     renderLayers(); draw(); scheduleSave();
     toast((n === 1 ? 'Placed. Drag to move it, Ctrl T to resize or turn it' : `Placed ${n} files`) + liveNote + (cant ? ' · ' + cant : ''), cant || live || gone || smaller ? 6000 : 3000);

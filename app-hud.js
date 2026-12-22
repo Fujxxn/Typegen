@@ -605,6 +605,12 @@ addEventListener('keydown', e => {
     if (!e.repeat && ribHudOpen(e.shiftKey)) tabDouble(e);
     return;
   }
+  if (tab && !wingBrush() && tool === 'brush' && !inFont()) {   // a brush without styles says so (Font: Tab shows the glyphs)
+    e.preventDefault(); e.stopImmediatePropagation();
+    const b = ui.nib.startsWith('brush:') && font.brushes.find(x => x.id === ui.nib.slice(6));
+    if (!e.repeat) toast(`${b ? b.name : 'This brush'} has no styles to switch. Hold B for the other brushes`);
+    return;
+  }
   if (!wingBrush() || tool !== 'brush') return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat) return;

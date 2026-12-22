@@ -41,10 +41,10 @@ let essGrab = null;                    // { resolve, reject } while a picture is
     if (essGrab && type === 'image/png' && data instanceof Blob) { const g = essGrab; essGrab = null; g.resolve(data); return; }
     return dl0.call(this, data, filename, type);
   };
-  toast = function (msg, ms) {
+  toast = function (msg) {
     if (essGrab && /^Exported/.test(msg)) return;
     if (essGrab && /before exporting|^(Not|Could not) export/.test(msg)) { const g = essGrab; essGrab = null; g.reject(new Error(msg)); return; }      // (no file is coming: said once, and the next real export is not caught)
-    return toast0.call(this, msg, ms);
+    return toast0.apply(this, arguments);
   };
 }
 // The picture this mode exports, as a PNG blob (Print, Copy picture, JPEG / WebP): each mode's `picture` hook
@@ -105,14 +105,17 @@ async function essCopyPicture() {
 }
 async function essPrint() {
   try {
-    const url = URL.createObjectURL(await essPicture(2));
+    const blob = await essPicture(2), url = URL.createObjectURL(blob), dpi = TGPrintMeta.pngReadDpi(new Uint8Array(await blob.arrayBuffer()));      // (dpi: an artboard with a print size comes out that size on paper)
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.append(f);
     const d = f.contentDocument;
-    d.open(); d.write(`<!doctype html><title>${fileBase()}</title><style>@page{margin:12mm}html,body{margin:0}img{display:block;max-width:100%;max-height:100vh;margin:auto}</style><img>`); d.close();
+    d.open(); d.write(`<!doctype html><title>${fileBase()}</title><style>@page{margin:12mm}html,body{margin:0}img{display:block;max-width:100%;max-height:100vh;object-fit:contain;margin:auto}</style><img>`); d.close();
     const img = d.querySelector('img');
-    img.onload = () => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 1000); };
+    img.onload = () => {
+      if (dpi) img.style.width = +(img.naturalWidth / dpi * 25.4).toFixed(2) + 'mm';
+      f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 1000);
+    };
     img.src = url;
   } catch (err) { toast(err && err.message || 'Nothing to print'); }
 }
@@ -163,6 +166,16 @@ async function essSnapMenu(x, y) {
     'sep',
     { label: 'Delete all snapshots', run: async () => { if (!confirm('Delete every snapshot? This cannot be undone.')) return; await essSnapTx('readwrite', s => s.clear()); toast('Snapshots deleted'); } },
   ], x, y);
+}
+// the work another window kept, before this one's takes its place: at most one every 5 minutes (they are automatic ones, of which 5 stay)
+let essOtherAt = -Infinity;
+async function essKeepOther(data) {
+  if (performance.now() - essOtherAt < 5 * 60e3) return;
+  essOtherAt = performance.now();
+  try {
+    const f = deserialize(data);
+    await essSnapTx('readwrite', s => s.add({ t: Date.now(), kind: 'auto', mode: f.mode, name: ((f.name || '').trim() || 'Untitled') + ' (other window)', data }));
+  } catch (err) { /* no snapshots here */ }
 }
 let essBackedAt = 0;
 setInterval(() => { if (essChanges !== essBackedAt && !/[?&]regress/.test(location.search)) { essBackedAt = essChanges; essSnapshot('auto', true); } }, 5 * 60e3);
@@ -357,6 +370,7 @@ function essentialsMenu(name) {
     edit: [
       { label: 'History…', disabled: !hist.length && !fut.length, run: () => setTimeout(() => essHistoryMenu(...at()), 0) },
       designing() && { label: 'Scale design…', run: essScaleDesign },
+      font_ && { label: 'Clear glyph', kbd: 'Del', disabled: isEmpty(G()), run: () => runAct('clear') },
       font_ && 'sep',
       font_ && { label: 'Go to character…', kbd: 'Ctrl G', run: essGoTo },
       font_ && { label: 'Duplicate glyph to…', disabled: isEmpty(G()), run: essDuplicateGlyph },

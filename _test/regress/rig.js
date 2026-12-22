@@ -5122,6 +5122,58 @@
       stkLibClose();
       need(card().hidden && !thumbRaf, 'closing the menu did not stop the preview');
       res.ok = true;
+    } else if (scene === 'handling') {
+      // everyday handling, each once broken: typing in the word field, sliders by key, the Processor, placed files, keeping
+      // the work, printing at size. Every one is tried and all that fail are listed
+      const bad = [], ck = (ok, msg) => { if (!ok) bad.push(msg); }, said = () => $('#toast').textContent;
+      const key = (k, at = document.body, o = {}) => at.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const type = v => { $('#wordIn').value = v; $('#wordIn').dispatchEvent(new Event('input', { bubbles: true })); };
+      // Lettering: a word typed is one undo step; one that takes a drawing with it is a step of its own
+      T.setMode('lettering'); await wait(100);
+      { const n = hist.length; for (const v of ['R', 'RA', 'RAV', 'RAVE']) type(v); ck(hist.length === n + 1, 'typing four letters made ' + (hist.length - n) + ' undo steps');
+        $('#wordIn').dispatchEvent(new Event('blur')); undo(); ck(T.piece.text === '', 'one undo of the word leaves “' + T.piece.text + '”'); redo(); ck(T.piece.text === 'RAVE', 'redo gives “' + T.piece.text + '”');
+        type('RAVES'); T.piece.letters[4].strokes.push({ w: 1, pts: [1, -1, 3, -9] }); const c0 = window.confirm, m = hist.length; window.confirm = () => true; type('RAVE'); window.confirm = c0;
+        ck(hist.length === m + 1, 'a letter deleted with its drawing is not an undo step of its own'); undo(); ck(T.piece.letters[4] && T.piece.letters[4].strokes.length === 1, 'the drawing of the deleted letter does not come back'); }
+      // the pointer says what the Move tool would do: turn, scale, kern, move
+      { setTool('move'); selL = T.piece.letters[1]; draw(); const h = selHandles(selL), at = q => ({ sx: q[0], sy: q[1], px: (q[0] - view.x) / view.z, py: (q[1] - view.y) / view.z }), k = kernGaps()[2];
+        const got = [h.rot, h.c[2], h.c[1], [view.x + k.x * view.z, view.y - view.z]].map(q => canvasCursor(at(q), {})).join(' ');
+        ck(got === [cur('rotate'), 'nwse-resize', 'nesw-resize', 'ew-resize'].join(' '), 'lettering handles have the pointers ' + got); }
+      // Tab on a brush without styles says so
+      { ui.nib = 'brush:pencil'; setTool('brush'); $('#toast').textContent = ''; document.activeElement.blur(); key('Tab'); ck(/Pencil has no styles/.test(said()), 'Tab on the Pencil says: ' + said()); }
+      // a slider moved with the arrow keys keeps the keyboard (the second press moved the letter); let go by hand it gives it back
+      { const el = $('#wordSpacing'); key('Shift'); key('ArrowRight', el); el.focus(); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); ck(document.activeElement === el, 'a slider moved by key lost the keyboard');
+        dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); ck(document.activeElement !== el, 'a slider let go by hand kept the keyboard'); }
+      // Font: Edit has the glyph's own commands; a name too long shows it is, and is whole in its tooltip
+      T.setMode('font'); await wait(60);
+      { const l = T.menuItems('edit').map(x => x.label); ck(['Copy', 'Paste', 'Clear glyph'].every(x => l.includes(x)), 'Edit in Font mode: ' + l);
+        const n = $('#fontName'), was = n.value; n.value = 'A very long project name that never fits its field'; n.dispatchEvent(new Event('input', { bubbles: true }));
+        ck(getComputedStyle(n).textOverflow === 'ellipsis' && n.title.startsWith(n.value), 'a long project name: ' + getComputedStyle(n).textOverflow + ', tooltip ' + n.title); n.value = was; n.dispatchEvent(new Event('input', { bubbles: true })); }
+      // the first-run tip: under the middle of the canvas, clear of the docks
+      { toast('A tip', 5000, true); const t = $('#toast').getBoundingClientRect(), c = $('#cv').getBoundingClientRect(), p = [...document.querySelectorAll('.panel')].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect());
+        ck(t.top > c.top + c.height * 0.6 && !p.some(b => b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top), 'the tip lies at ' + [t.left, t.top, t.right, t.bottom].map(Math.round)); toast('Another'); ck(!$('#toast').classList.contains('tip'), 'an ordinary message is shown as the tip'); }
+      // the Processor: its numbers can be read, and OK with nothing but nodes changed is no undo step
+      T.setMode('design'); await wait(60); ui.nib = 'brush:liquid'; setTool('brush');
+      { const n = hist.length; T.openFx({ kind: 'brush' }); await wait(40); const s = $('#fxDlg select'); s.value = 'taper'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(40);
+        const i = $('#fxDlg .gn-row input[type=number]'), st = i && getComputedStyle(i); ck(i && st.color !== st.backgroundColor && !/255, 255, 255/.test(st.backgroundColor), 'the Processor’s number field: ' + (i ? st.color + ' on ' + st.backgroundColor : 'none'));
+        T.closeFx(true); ck(hist.length === n, 'Processor nodes left ' + (hist.length - n) + ' empty undo steps'); BR.setProcessor('liquid', []); cache.clear(); }
+      // Vesper Veil gives a layer with other ink its grain: said
+      { const l = designInk(); l.strokes = [{ w: 1, pts: [0, 0, 4, 4] }, { w: 1, pts: [0, 0, 4, 4], brush: 'thornlace', s: 1, seed: 3 }]; $('#toast').textContent = ''; veilGrainFor(l.strokes[1]); ck(/Graphite grain/.test(said()), 'the grain came without a word: ' + said()); delete l.fx; l.strokes = []; designChanged(false); }
+      // files dropped with a layer under a picture current land over the picture, not under it
+      { const c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').fillRect(0, 0, 400, 400); const png = await new Promise(r => c.toBlob(r)), ink = designInk();
+        await addMediaFiles([new File([png], 'cover.png', { type: 'image/png' })], [0, 0]); selectLayer(ink.id);
+        await addMediaFiles([new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><path fill="#ff0000" d="M0,0h60v60h-60Z"/></svg>'], 'mark.svg', { type: 'image/svg+xml' })], [0, 0]);
+        selectLayer(ink.id); await addMediaFiles([new File([png], 'second.png', { type: 'image/png' })], [0, 0]);
+        const o = T.design.layers.map(l => l.kind === 'vec' ? 'mark' : l.name).join(); ck(/cover,mark,second/.test(o), 'the order of the layers, bottom first: ' + o); }
+      // the work is kept when the page goes at once, and another window's is not written over without a word
+      { scheduleSave(); localStorage.removeItem(LS_KEY); dispatchEvent(new PageTransitionEvent('pagehide')); ck(!!localStorage.getItem(LS_KEY), 'closed within the wait, the last change was lost');
+        $('#toast').textContent = ''; const n = (await essSnapList()).length; dispatchEvent(new StorageEvent('storage', { key: LS_KEY, newValue: localStorage.getItem(LS_KEY) })); ck(/another window/.test(said()), 'a second window: ' + said());
+        if (typeof saveWork === 'function') saveWork(); await wait(200); ck((await essSnapList()).length === n + 1, 'the other window’s work was written over and not kept'); }
+      // Print: an artboard with a print size comes out that size
+      { const b = { id: layerId('B'), name: 'Card', x: 0, y: 0, w: TGPrintMeta.toPx(85, 'mm', 300) / Z100, h: TGPrintMeta.toPx(55, 'mm', 300) / Z100, locked: false, print: { unit: 'mm', dpi: 300, bleed: 0, safe: 0 } }; T.design.boards = [b]; boardSel = b.id;
+        let w = ''; const mo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(f => { if (f.tagName === 'IFRAME') f.contentWindow.print = () => { w = f.contentDocument.querySelector('img').style.width; }; }))); mo.observe(document.body, { childList: true });
+        await essPrint(); for (let i = 0; i < 40 && !w; i++) await wait(50); mo.disconnect(); ck(Math.abs(parseFloat(w) - 85) < 0.2 && /mm$/.test(w), 'an 85 mm card prints ' + (w || 'at no size of its own')); }
+      if (bad.length) throw new Error('handling: ' + bad.join(' | '));
+      res.ok = true;
     } else if (scene === 'fontwork') {
       // small things of Font, Lettering and the brushes, each once broken: every one is tried and all that fail are listed
       const bad = [], ck = (ok, msg) => { if (!ok) bad.push(msg); };

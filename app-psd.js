@@ -166,6 +166,7 @@ async function psdImport(file, { place = false, at = null, into = null } = {}) {
       const ls = clean.layers.filter(l => l !== spare || l.group), at2 = layerIndex(currentLayer().id);
       font.design.layers.splice(at2 + 1, 0, ...ls);
       font.design.groups = [...groupList(), ...(clean.groups || [])];
+      placeInSight(ls, groupById(groups[0].id));      // (over a picture that would hide it: app-pick.js)
       selectGroup(groups[0].id);
     } else {
       font.design = Object.assign(newDesign(), { layers: clean.layers, groups: clean.groups || [], boards: clean.boards || [], guides: clean.guides || [], active: clean.active });

@@ -128,7 +128,7 @@ function canvasCursor(p, e) {
     if (nearGuide(p)) return 'ns-resize';
   }
   switch (tool) {
-    case 'move': return lettering() ? 'default' : cur('move');
+    case 'move': return lettering() ? letteringCursor(p) : cur('move');
     case 'width': return cur(hitStroke(p) ? 'width' : 'widthOff');
     case 'pen': return cur(penPath && penPath.nodes.length >= 3 && Math.hypot(p.x - penPath.nodes[0].x, p.y - penPath.nodes[0].y) < 9 / view.z ? 'penClose' : 'pen');
     case 'node': return cur(hitHandle(p) || hitNode(p) ? 'nodeOn' : 'node');

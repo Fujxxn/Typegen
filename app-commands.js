@@ -347,7 +347,7 @@ $('#glyphList').addEventListener('contextmenu', e => {
   const empty = isEmpty(G());
   openPop([
     { label: 'Copy glyph', kbd: 'Ctrl C', disabled: empty, run: () => runAct('copy') },
-    { label: 'Paste glyph', kbd: 'Ctrl V', run: () => runAct('paste') },
+    { label: 'Paste glyph', kbd: 'Ctrl V', disabled: !clipboard, run: () => runAct('paste') },
     'sep',
     { label: 'Flip horizontal', disabled: empty, run: () => runAct('flipH') },
     { label: 'Flip vertical', disabled: empty, run: () => runAct('flipV') },

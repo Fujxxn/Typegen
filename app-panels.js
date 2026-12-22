@@ -390,7 +390,11 @@ function fillBarPop(chip) {
         input.value = r.get();
         out.textContent = +(+r.get()).toFixed(3);
         input.addEventListener('input', () => { r.set(+input.value); out.textContent = +(+input.value).toFixed(3); });
-        input.addEventListener('change', () => { r.done(); input.blur(); barState = ''; syncBar(); });
+        input.addEventListener('change', () => {
+          const at = kbdMode() ? [...barPopEl.querySelectorAll('input')].indexOf(input) : -1;
+          r.done(); letGo(input); barState = ''; syncBar();
+          if (at >= 0) barPopEl.querySelectorAll('input')[at]?.focus();      // (the sheet was made again: arrow keys go on with the same slider)
+        });
         row.append(name, input, out);
         barPopEl.append(row);
       }
@@ -623,4 +627,4 @@ function showDemo(id, anchor) {
 
 $('#bbBrush').onclick = () => { if (!justClosed('bar')) openFlyout($('#toolbar [data-slot="draw"]'), $('#bbBrush'), 'bar'); };
 $('#bbSizeIn').addEventListener('input', e => { ui.brushW = tToSize(+e.target.value); nodeUI.preview(); draw(); });
-$('#bbSizeIn').addEventListener('change', e => { if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } e.target.blur(); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas
+$('#bbSizeIn').addEventListener('change', e => { if (+e.target.value >= 1) { sizeTop *= 2; e.target.value = sizeToT(ui.brushW); } letGo(e.target); });        // (let go at the far end: room for twice as big); hand the keyboard back to the canvas
